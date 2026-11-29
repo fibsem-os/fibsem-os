@@ -8,9 +8,9 @@ without one:
   work folder, in its session.
 - **Connectors**: which of this hub PC's connectors it may use. Their tokens
   stay in the hub PC's key store and are never shown.
-- **Code mode**: the agent writes and runs its own code, always in the
+- **Allow Code Execution** (code mode): the agent writes and runs its own code, always in the
   sandbox (`fibsem.ai.agent.code_mode`); there is no unsandboxed choice. Its
-  network is off unless **Network** is ticked, which gives the sandbox the
+  network is off unless **Allow Network Access** is ticked, which gives the sandbox the
   allowed sites and nothing else. The allowed sites are one list in the Hub's
   settings, never a local address.
 
@@ -147,7 +147,7 @@ def launch(asked: Optional[Dict[str, Any]]) -> Tuple[List[str], Dict[str, Any]]:
         raise GatewayRefused(
             403,
             "not_offered",
-            "A folder, connectors and code mode are not switched on for agents "
+            "A folder, connectors and code execution are not switched on for agents "
             "on this hub PC. They are switched on in the Hub's Settings, at "
             "the hub PC, once the sandbox has been tried there.",
         )
@@ -158,7 +158,7 @@ def launch(asked: Optional[Dict[str, Any]]) -> Tuple[List[str], Dict[str, Any]]:
             raise GatewayRefused(
                 409,
                 "no_sandbox",
-                "Code mode needs the sandbox, which Windows doesn't have: the "
+                "Code execution needs the sandbox, which Windows doesn't have: the "
                 "hub PC must run macOS or Linux.",
             )
         args.append("--code")
@@ -168,7 +168,7 @@ def launch(asked: Optional[Dict[str, Any]]) -> Tuple[List[str], Dict[str, Any]]:
             raise GatewayRefused(
                 422,
                 "network_needs_code",
-                "Network is for the code sandbox: tick Code mode too.",
+                "Network access is for the code sandbox: tick Allow Code Execution too.",
             )
         allowed = now["allowed_sites"]
         sites = [str(site).strip().lower() for site in asked.get("sites") or allowed]

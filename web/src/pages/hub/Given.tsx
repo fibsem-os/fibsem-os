@@ -80,7 +80,7 @@ function Tick({
   );
 }
 
-/** The start form's Folder, Connectors, Code mode and Network, for an agent
+/** The start form's Folder, Connectors, Allow Code Execution and Allow Network Access, for an agent
  * that runs on the hub PC. Nothing until the hub PC has switched them on. */
 export function GivenFields({ value, onChange }: { value: Given; onChange: (value: Given) => void }) {
   const settings = useAgentSettings();
@@ -145,10 +145,10 @@ export function GivenFields({ value, onChange }: { value: Given; onChange: (valu
           hint={
             s.code_mode
               ? "The agent writes and runs its own code on the hub PC, always inside the sandbox: it writes only in its own work folder. There is no unsandboxed choice."
-              : "Code mode needs the sandbox, which Windows doesn't have: the hub PC must run macOS or Linux."
+              : "Code execution needs the sandbox, which Windows doesn't have: the hub PC must run macOS or Linux."
           }
         >
-          Code mode
+          Allow Code Execution
         </Tick>
         <Tick
           on={!!value.network}
@@ -160,7 +160,7 @@ export function GivenFields({ value, onChange }: { value: Given; onChange: (valu
               : "No site is allowed yet. The allowed sites are listed in the Hub's Settings, at the hub PC."
           }
         >
-          Network
+          Allow Network Access
         </Tick>
       </div>
     </div>
@@ -243,20 +243,20 @@ export function AgentSettingsCard() {
       <div className="flex items-center gap-2">
         <CardTitle>What an agent on this hub PC may be given</CardTitle>
         <Hint>
-          A data folder to read, connectors, and code mode in the sandbox. Each start is checked against these lists. Changed only at this PC, on the Hub's own page.
+          A data folder to read, connectors, and code execution in the sandbox. Each start is checked against these lists. Changed only at this PC, on the Hub's own page.
         </Hint>
       </div>
       <Tick
         on={s.offered}
         disabled={!here || save.isPending}
         onChange={(offered) => save.mutate({ offered })}
-        hint="Off, the start form offers none of it and a start that asks for it is refused. Switch it on once code mode has been tried on this hub PC."
+        hint="Off, the start form offers none of it and a start that asks for it is refused. Switch it on once code execution has been tried on this hub PC."
       >
-        Offer a folder, connectors and code mode in the start form
+        Offer a folder, connectors and code execution in the start form
       </Tick>
       {!s.code_mode && (
         <p className="m-0 text-[13px] text-muted-foreground">
-          Code mode needs the sandbox, which Windows doesn't have. A folder and connectors can still be given.
+          Code execution needs the sandbox, which Windows doesn't have. A folder and connectors can still be given.
         </p>
       )}
       <Listed
@@ -270,7 +270,7 @@ export function AgentSettingsCard() {
       />
       <Listed
         label="Allowed sites"
-        hint="The sites a code-mode sandbox may reach when Network is ticked, by host name. A local address is never allowed."
+        hint="The sites the code sandbox may reach when Allow Network Access is ticked, by host name. A local address is never allowed."
         entries={s.allowed_sites}
         placeholder="pypi.org"
         here={here}

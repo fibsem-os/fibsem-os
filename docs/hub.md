@@ -130,12 +130,12 @@ one. Stopping the Hub ends them all, and one that outlived a Hub that crashed is
 and carries its session on when the Hub starts again. Each session is listed in
 **Sessions** under "No instrument", and **Resume** there carries it on in the same folder.
 
-### A folder, connectors and code mode
+### A folder, connectors and code execution
 
 An agent that runs on the hub PC, with an instrument or without one, can be given three
 things beyond its own folder. They are off until **Settings** has "Offer a folder,
-connectors and code mode in the start form" ticked, which is done only at the hub PC. Tick
-it once code mode has been tried on that PC. Until then the start form shows none of it
+connectors and code execution in the start form" ticked, which is done only at the hub PC. Tick
+it once code execution has been tried on that PC. Until then the start form shows none of it
 and a start that asks for it is refused.
 
 - **Folder**: one data folder the agent may read, picked from the **Data folders** listed
@@ -143,9 +143,9 @@ and a start that asks for it is refused.
   session.
 - **Connectors**: which of the Hub's connectors the agent may use. Their tokens stay in
   the hub PC's key store and are never shown.
-- **Code mode**: the agent writes and runs its own code, always inside the sandbox. There
-  is no unsandboxed choice, and a hub PC on Windows has no sandbox, so no code mode. The
-  sandbox has no network unless **Network** is ticked, which lets its code reach the
+- **Allow Code Execution**: the agent writes and runs its own code, always inside the sandbox. There
+  is no unsandboxed choice, and a hub PC on Windows has no sandbox, so no code execution. The
+  sandbox has no network unless **Allow Network Access** is ticked, which lets its code reach the
   **Allowed sites** listed in Settings and nothing else. A local address (localhost, an IP
   address, a name inside the lab's network) is never allowed.
 
