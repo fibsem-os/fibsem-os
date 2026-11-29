@@ -12,6 +12,11 @@ from fibsem.hub.hub import Hub, Instrument, crosses_in_clear
 URL = "https://scope-1:8010"
 
 
+def _one(agents, name="Scope 1"):
+    """The row of the agent for instrument *name*."""
+    return next(row for row in agents.state()["agents"] if row["instrument"] == name)
+
+
 class FakeSlot:
     """The gateway's side of the slot routes, as agreed."""
 
@@ -94,7 +99,11 @@ def made(tmp_path):
     hub.add("Scope 1", url=URL)
     hub.pair("Scope 1", "123456")
     agents = HubAgents(
-        hub, api_key=lambda: "key", clock=lambda: now[0], manager=manager
+        hub,
+        root=tmp_path / "sessions",
+        api_key=lambda: "key",
+        clock=lambda: now[0],
+        manager=manager,
     )
     return SimpleNamespace(
         hub=hub, agents=agents, slot=slot, manager=manager, now=now, tmp=tmp_path
@@ -158,7 +167,7 @@ def test_the_gateways_refusal_is_passed_on_and_nothing_starts(made):
     with pytest.raises(GatewayRefused) as refused:
         _start(made)
     assert refused.value.error_type == "other_holder"
-    assert made.manager.started == [] and made.agents.state() == {}
+    assert made.manager.started == [] and made.agents.state()["agents"] == []
 
 
 def test_an_agent_that_does_not_start_gives_the_slot_back(made):
@@ -192,12 +201,12 @@ def test_a_connection_that_is_away_keeps_the_agent_and_tries_again(made):
     made.slot.down = True
     made.now[0] += 11
     made.agents.poll()
-    assert made.agents.state()["Scope 1"]["state"] == "away"
+    assert _one(made.agents)["state"] == "away"
     assert made.manager.agents["Scope 1"].state == "running"
     made.slot.down = False
     made.now[0] += 4
     made.agents.poll()
-    assert made.agents.state()["Scope 1"]["state"] == "running"
+    assert _one(made.agents)["state"] == "running"
 
 
 def test_the_same_session_joins_again_after_the_slot_was_freed(made):
@@ -205,7 +214,7 @@ def test_the_same_session_joins_again_after_the_slot_was_freed(made):
     made.slot.refuse["renew"] = "lost_slot"
     made.now[0] += 11
     made.agents.poll()
-    assert made.agents.state()["Scope 1"]["state"] == "away"
+    assert _one(made.agents)["state"] == "away"
     made.agents.poll()
     route, body = made.slot.calls[-1]
     assert route == "/gateway/agent/slot"
@@ -214,7 +223,7 @@ def test_the_same_session_joins_again_after_the_slot_was_freed(made):
         "rejoin": True,
         "token": "agent-token",
     }
-    assert made.agents.state()["Scope 1"]["state"] == "running"
+    assert _one(made.agents)["state"] == "running"
     # The gateway made a new token: the agent is stopped and carries on
     # with it.
     assert made.manager.parked == ["Scope 1"]
@@ -238,20 +247,20 @@ def test_an_agent_that_does_not_stop_is_started_again_on_its_session(made):
     assert (name, session_id) == ("Scope 1", state["session_id"])
     assert args[:2] == ["--playbook", "fibsem-agent"] and args[-1] == "--carry-on"
     assert env["FIBSEM_SERVER_TOKEN"] == "new-token"
-    assert made.agents.state()["Scope 1"]["state"] == "running"
+    assert _one(made.agents)["state"] == "running"
     assert "/gateway/agent/slot/release" not in _routes(made)
     # The next poll keeps the slot: the session was not ended.
     made.slot.refuse.pop("renew")
     made.now[0] += 11
     made.agents.poll()
-    assert made.agents.state()["Scope 1"]["state"] == "running"
+    assert _one(made.agents)["state"] == "running"
 
 
 def test_an_agent_that_can_not_be_started_again_ends_and_frees_the_slot(made):
     _start(made)
     made.manager.stuck = made.manager.fail = True
     _join_again(made)
-    state = made.agents.state()["Scope 1"]
+    state = _one(made.agents)
     assert state["state"] == "ended" and "carry on" in state["why"]
     assert "/gateway/agent/slot/release" in _routes(made)
 
@@ -266,7 +275,7 @@ def test_a_refusal_to_join_again_ends_the_agent(made, reason):
     made.agents.poll()
     made.slot.refuse["slot"] = reason
     made.agents.poll()
-    state = made.agents.state()["Scope 1"]
+    state = _one(made.agents)
     assert state["state"] == "ended" and reason in state["why"]
     assert made.manager.agents["Scope 1"].state == "ended"
     # The slot is someone else's now: never released by this hub.
@@ -278,7 +287,7 @@ def test_a_refusal_to_renew_ends_the_agent(made):
     made.slot.refuse["renew"] = "stopped"
     made.now[0] += 11
     made.agents.poll()
-    assert made.agents.state()["Scope 1"]["state"] == "ended"
+    assert _one(made.agents)["state"] == "ended"
 
 
 def test_an_agent_that_ends_by_itself_gives_the_slot_back(made):
@@ -286,18 +295,18 @@ def test_an_agent_that_ends_by_itself_gives_the_slot_back(made):
     made.manager.agents["Scope 1"].state = "ended"
     made.manager.agents["Scope 1"].ended = "finished"
     made.agents.poll()
-    assert made.agents.state()["Scope 1"]["why"] == "finished"
+    assert _one(made.agents)["why"] == "finished"
     assert made.slot.holder is None
 
 
 def test_end_stops_the_agent_and_gives_the_slot_back(made):
-    _start(made)
-    state = made.agents.end("Scope 1", "pat")
+    session_id = _start(made)["session_id"]
+    state = made.agents.end(session_id, "pat")
     assert state["state"] == "ended" and state["why"] == "ended by pat"
     assert made.manager.agents["Scope 1"].state == "ended"
     assert made.slot.holder is None
     with pytest.raises(GatewayRefused):
-        made.agents.end("Scope 1", "pat")
+        made.agents.end(session_id, "pat")
 
 
 def test_the_routes_start_show_and_end_as_the_signed_in_operator(made, tmp_path):
@@ -311,24 +320,23 @@ def test_the_routes_start_show_and_end_as_the_signed_in_operator(made, tmp_path)
         made.hub, hub_auth(token_file, tmp_path / "paired.json"), agents=made.agents
     )
     client = TestClient(app)
-    body = {"playbook": "fibsem-agent", "goal": "Mill", "level": "suggest"}
-    assert (
-        client.post("/hub/instruments/Scope 1/hub-agent/start", json=body).status_code
-        == 401
-    )
+    body = {
+        "instrument": "Scope 1",
+        "playbook": "fibsem-agent",
+        "goal": "Mill",
+        "level": "suggest",
+    }
+    assert client.post("/hub/agents/start", json=body).status_code == 401
     signed = {"Authorization": "Bearer operator-token"}
-    started = client.post(
-        "/hub/instruments/Scope 1/hub-agent/start", json=body, headers=signed
-    )
+    started = client.post("/hub/agents/start", json=body, headers=signed)
     assert started.status_code == 200 and started.json()["state"] == "running"
     assert "token" not in started.text
-    assert (
-        client.get("/hub/agents", headers=signed).json()["Scope 1"]["level"]
-        == "suggest"
-    )
-    ended = client.post("/hub/instruments/Scope 1/hub-agent/end", headers=signed)
+    (row,) = client.get("/hub/agents", headers=signed).json()["agents"]
+    assert row["instrument"] == "Scope 1" and row["level"] == "suggest"
+    end = f"/hub/agents/{row['session_id']}/end"
+    ended = client.post(end, headers=signed)
     assert ended.json()["state"] == "ended"
-    again = client.post("/hub/instruments/Scope 1/hub-agent/end", headers=signed)
+    again = client.post(end, headers=signed)
     assert again.status_code == 409
     assert again.json()["detail"]["error_type"] == "no_agent"
 

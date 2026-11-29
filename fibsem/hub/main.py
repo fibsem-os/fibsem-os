@@ -26,9 +26,9 @@ from pathlib import Path
 from typing import Any, Callable, Optional, Sequence
 
 from fibsem import diagnostics
+from fibsem.config import USER_PREFERENCES_PATH
 from fibsem.gateway.main import pythonw
 from fibsem.hub.agents import HubAgents, stored_key
-from fibsem.hub.free_agents import FreeAgents
 from fibsem.hub.history import HubHistory
 from fibsem.hub.hub import Hub
 from fibsem.hub.server import build_hub_app, hub_auth
@@ -113,14 +113,18 @@ def run(port: int, window: bool = True, minimised: bool = False) -> int:
     # tunnel or a slot is still there after its terminal is closed.
     diagnostics.install("agent-hub")
     hub = Hub()
+    move_old_settings(hub)
     history = HubHistory()
-    agents = HubAgents(hub, api_key=stored_key, history=history)
+    auth = hub_auth()
+    agents = HubAgents(
+        hub,
+        api_key=stored_key,
+        history=history,
+        auth=auth,
+        url=lambda: f"http://127.0.0.1:{port}",
+    )
     simulator = Simulator(hub)
     stopping = threading.Event()
-    auth = hub_auth()
-    free = FreeAgents(
-        auth, lambda: f"http://127.0.0.1:{port}", api_key=stored_key, history=history
-    )
     # The window sets *has_window* once up; the shortcut sets *bring_forward*.
     has_window = threading.Event()
     bring_forward = threading.Event()
@@ -132,9 +136,7 @@ def run(port: int, window: bool = True, minimised: bool = False) -> int:
 
     server = Server(
         uvicorn.Config(
-            build_hub_app(
-                hub, auth, stopping.set, agents, simulator, history, on_show, free=free
-            ),
+            build_hub_app(hub, auth, stopping.set, agents, simulator, history, on_show),
             host="127.0.0.1",
             port=port,
             log_level="warning",
@@ -149,7 +151,6 @@ def run(port: int, window: bool = True, minimised: bool = False) -> int:
     )
     hub.start()
     agents.start_keeping()
-    free.start_keeping()
     print(f"Hub at http://127.0.0.1:{port}. Its page: agent-hub open")
     try:
         if not (
@@ -172,13 +173,47 @@ def run(port: int, window: bool = True, minimised: bool = False) -> int:
     finally:
         # Before the tunnels close: each slot is given back through one.
         agents.stop()
-        free.stop()
         simulator.stop()
         hub.stop()
         server.should_exit = True
         RUNNING_FILE.unlink(missing_ok=True)
         thread.join(10)
     return 0
+
+
+# The Hub's settings as user preferences once named them (``install.hub``),
+# by what the Hub's own file calls each.
+_OLD_SETTINGS = {
+    "free_agents": "agents_with_no_instrument",
+    "data_folders": "data_folders",
+    "allowed_sites": "allowed_sites",
+    "offer_agent_settings": "offer_agent_settings",
+}
+
+
+def move_old_settings(hub: Hub, preferences: Optional[Path] = None) -> None:
+    """Carry the Hub's settings from user preferences, where they once were,
+    into the Hub's own file: once, and only those the file doesn't have."""
+    import yaml
+
+    try:
+        saved = yaml.safe_load(
+            Path(preferences or USER_PREFERENCES_PATH).read_text(encoding="utf-8")
+        )
+    except (OSError, yaml.YAMLError):
+        return
+    install = saved.get("install") if isinstance(saved, dict) else None
+    old = install.get("hub") if isinstance(install, dict) else None
+    if not isinstance(old, dict):
+        return
+    have = hub.settings()
+    moved = {
+        new: old[was]
+        for was, new in _OLD_SETTINGS.items()
+        if was in old and new not in have
+    }
+    if moved:
+        hub.set_settings(**moved)
 
 
 def _run_window(hub, auth, port, agents, stopping, minimised, shown) -> bool:

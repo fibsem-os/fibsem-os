@@ -431,7 +431,8 @@ function InstrumentScope({
         {
           key: "hub",
           label: "This hub PC",
-          start: `/hub/instruments/${encodeURIComponent(instrument.name)}/hub-agent/start`,
+          start: "/hub/agents/start",
+          sent: { instrument: instrument.name },
         },
       ].slice(hubOnly ? 1 : 0),
     }),
@@ -1019,10 +1020,10 @@ function HubSessions({ instruments }: { instruments: Instrument[] }) {
           <ReachedProvider
             key={`${s.instrument}-${s.runs_on}-${s.session_id}`}
             value={{
-              // A session with no instrument is the Hub's own to resume.
+              // A session that ran on this hub PC is the Hub's own to resume.
               prefix:
-                s.instrument === null
-                  ? "/hub/free-agents"
+                s.runs_on === "hub" || s.instrument === null
+                  ? "/hub/agents"
                   : `/hub/instruments/${encodeURIComponent(s.instrument)}`,
               pc: s.runs_on === "hub" ? "this hub PC" : "the microscope PC",
             }}
@@ -1040,13 +1041,7 @@ function HubSessions({ instruments }: { instruments: Instrument[] }) {
               where={[listedUnder(s), s.runs_on === "hub" ? "hub PC" : "microscope PC", s.who]
                 .filter(Boolean)
                 .join(" · ")}
-              resumePath={
-                s.instrument === null
-                  ? "/resume"
-                  : s.runs_on === "hub"
-                    ? "/hub-agent/resume"
-                    : undefined
-              }
+              resumePath={s.runs_on === "hub" ? "/resume" : undefined}
               noLevel={s.instrument === null}
             />
           </ReachedProvider>
@@ -1136,43 +1131,36 @@ function HubHistory() {
   );
 }
 
-/** An agent with no instrument on this hub PC (`fibsem.hub.free_agents`). */
-interface FreeAgent {
-  session_id: string;
-  state: "running" | "waiting" | "ended";
-  why: string | null;
-  started: string | null;
-  goal: string | null;
-  who: string | null;
-  budget_usd: number | null;
-  resumed?: boolean;
-  /** Whether the Hub serves its Agent page now. */
-  page: boolean;
-}
-
-interface FreeAgents {
-  limit: number;
-  agents: FreeAgent[];
-  at_this_pc: boolean;
-  default_budget_usd: number | null;
-}
-
-/** An instrument's agent on this hub PC (`fibsem.hub.agents`). */
+/** An agent on this hub PC, for an instrument or for none
+ * (`fibsem.hub.agents`). */
 interface HubPcAgent {
-  session_id?: string;
-  state?: "running" | "away" | "ended";
-  why?: string | null;
+  instrument: string | null;
+  session_id: string;
+  state: "running" | "waiting" | "away" | "ended";
+  why: string | null;
   started?: string | null;
   playbook?: string;
   goal?: string | null;
   level?: string;
-  who?: string;
+  who?: string | null;
+  budget_usd?: number | null;
+  resumed?: boolean;
+  /** Whether the Hub serves its Agent page itself. */
+  page: boolean;
 }
 
-const useFreeAgents = () =>
+interface HubPcAgents {
+  /** How many agents with no instrument run at once. */
+  limit: number;
+  agents: HubPcAgent[];
+  at_this_pc: boolean;
+  default_budget_usd: number | null;
+}
+
+const useHubAgents = () =>
   useQuery({
-    queryKey: ["hub/free-agents"],
-    queryFn: () => api<FreeAgents>("/hub/free-agents"),
+    queryKey: ["hub/agents"],
+    queryFn: () => api<HubPcAgents>("/hub/agents"),
     refetchInterval: 2000,
   });
 
@@ -1202,7 +1190,6 @@ function HubAgentRow({
     mutationFn: () => api<unknown>(endPath ?? "", { method: "POST", body: "{}" }),
     onSuccess: () => {
       setConfirm(false);
-      client.invalidateQueries({ queryKey: ["hub/free-agents"] });
       client.invalidateQueries({ queryKey: ["hub/agents"] });
     },
   });
@@ -1266,13 +1253,13 @@ function NewAgent({
   onOpenChange,
   instruments,
   simulator,
-  free,
+  found,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   instruments: Instrument[];
   simulator: HubState["simulator"];
-  free?: FreeAgents;
+  found?: HubPcAgents;
 }) {
   const client = useQueryClient();
   const [name, setName] = useState("");
@@ -1281,7 +1268,6 @@ function NewAgent({
   const usable = instruments.filter((i) => i.paired && i.reachable);
   const instrument = usable.find((i) => i.name === name) ?? null;
   const done = () => {
-    client.invalidateQueries({ queryKey: ["hub/free-agents"] });
     client.invalidateQueries({ queryKey: ["hub/agents"] });
     setGoal("");
     setBudget("");
@@ -1289,7 +1275,7 @@ function NewAgent({
   };
   const start = useMutation({
     mutationFn: () =>
-      api<FreeAgent>("/hub/free-agents/start", {
+      api<HubPcAgent>("/hub/agents/start", {
         method: "POST",
         body: JSON.stringify({
           goal: goal.trim(),
@@ -1298,7 +1284,7 @@ function NewAgent({
       }),
     onSuccess: done,
   });
-  const running = free?.agents.filter((a) => a.state !== "ended").length ?? 0;
+  const running = found?.agents.filter((a) => a.instrument === null && a.state !== "ended").length ?? 0;
   return (
     <Dialog
       open={open}
@@ -1335,7 +1321,7 @@ function NewAgent({
                   value={budget}
                   onChange={(event) => setBudget(event.target.value)}
                   inputMode="decimal"
-                  placeholder={free?.default_budget_usd != null ? String(free.default_budget_usd) : "No limit"}
+                  placeholder={found?.default_budget_usd != null ? String(found.default_budget_usd) : "No limit"}
                   className={FIELD}
                 />
               </Field>
@@ -1366,7 +1352,7 @@ function NewAgent({
               {start.error && <p className="m-0 text-[13px] text-destructive">{(start.error as Error).message}</p>}
               <div className="flex flex-wrap items-center justify-end gap-2.5">
                 <span className="text-xs text-muted-foreground">
-                  {free ? `${running} of ${free.limit} running. ` : ""}Uses ANTHROPIC_API_KEY on this hub PC.
+                  {found ? `${running} of ${found.limit} running. ` : ""}Uses ANTHROPIC_API_KEY on this hub PC.
                 </span>
                 <Button variant="primary" disabled={start.isPending} onClick={() => start.mutate()}>
                   {start.isPending ? "Starting…" : "Start the agent"}
@@ -1384,59 +1370,33 @@ function NewAgent({
  * instrument. An agent on a microscope PC is on its instrument's page. */
 function HubAgents({ instruments, simulator }: { instruments: Instrument[]; simulator: HubState["simulator"] }) {
   const [adding, setAdding] = useState(false);
-  const free = useFreeAgents();
-  const forInstruments = useQuery({
-    queryKey: ["hub/agents"],
-    queryFn: () => api<Record<string, HubPcAgent>>("/hub/agents"),
-    refetchInterval: 2000,
-  });
+  const found = useHubAgents();
   const since = (iso: string | null | undefined, resumed?: boolean) =>
     iso ? `${resumed ? "resumed" : "since"} ${fmt.when(iso)}` : null;
-  const rows = [
-    ...Object.entries(forInstruments.data ?? {}).map(([name, a]) => ({
-      key: `i-${name}`,
-      ended: a.state === "ended",
-      started: a.started ?? "",
-      row: (
-        <HubAgentRow
-          key={`i-${name}`}
-          instrument={name}
-          goal={a.goal}
-          state={a.state ?? "running"}
-          why={a.why}
-          about={[a.playbook, a.level && title(a.level), a.who, since(a.started)]}
-          page={agentPagePath(name)}
-          endPath={
-            a.state === "ended" ? undefined : `/hub/instruments/${encodeURIComponent(name)}/hub-agent/end`
-          }
-        />
-      ),
-    })),
-    ...(free.data?.agents ?? []).map((a) => ({
-      key: `s-${a.session_id}`,
-      ended: a.state === "ended",
-      started: a.started ?? "",
-      row: (
-        <HubAgentRow
-          key={`s-${a.session_id}`}
-          instrument={null}
-          goal={a.goal}
-          state={a.state}
-          why={a.why}
-          about={[
-            a.budget_usd != null && `budget ${dollars(a.budget_usd)}`,
-            a.who,
-            since(a.started, a.resumed),
-          ]}
-          page={a.page ? sessionPagePath(a.session_id) : null}
-          endPath={a.state === "ended" ? undefined : `/hub/free-agents/${a.session_id}/end`}
-        />
-      ),
-    })),
-  ].sort((a, b) => b.started.localeCompare(a.started));
+  const rows = (found.data?.agents ?? []).map((a) => ({
+    ended: a.state === "ended",
+    row: (
+      <HubAgentRow
+        key={a.session_id}
+        instrument={a.instrument}
+        goal={a.goal}
+        state={a.state}
+        why={a.why}
+        about={[
+          a.instrument !== null && a.playbook,
+          a.instrument !== null && a.level && title(a.level),
+          a.instrument === null && a.budget_usd != null && `budget ${dollars(a.budget_usd)}`,
+          a.who,
+          since(a.started, a.resumed),
+        ]}
+        page={a.page ? sessionPagePath(a.session_id) : a.instrument ? agentPagePath(a.instrument) : null}
+        endPath={a.state === "ended" ? undefined : `/hub/agents/${encodeURIComponent(a.session_id)}/end`}
+      />
+    ),
+  }));
   const running = rows.filter((r) => !r.ended);
   const ended = rows.filter((r) => r.ended);
-  const error = free.error ?? forInstruments.error;
+  const error = found.error;
   return (
     <>
       <div className="flex items-center gap-3">
@@ -1472,28 +1432,28 @@ function HubAgents({ instruments, simulator }: { instruments: Instrument[]; simu
         onOpenChange={setAdding}
         instruments={instruments}
         simulator={simulator}
-        free={free.data}
+        found={found.data}
       />
     </>
   );
 }
 
 /** How many agents with no instrument run on this hub PC at once. */
-function FreeAgentsLimit() {
+function AgentsLimit() {
   const client = useQueryClient();
-  const free = useFreeAgents();
+  const found = useHubAgents();
   const [typed, setTyped] = useState<string | null>(null);
   const save = useMutation({
     mutationFn: (limit: number) =>
-      api<{ limit: number }>("/hub/free-agents/limit", { method: "PUT", body: JSON.stringify({ limit }) }),
+      api<{ limit: number }>("/hub/agents/limit", { method: "PUT", body: JSON.stringify({ limit }) }),
     onSuccess: () => {
       setTyped(null);
-      client.invalidateQueries({ queryKey: ["hub/free-agents"] });
+      client.invalidateQueries({ queryKey: ["hub/agents"] });
     },
   });
-  if (!free.data) return null;
-  const here = free.data.at_this_pc;
-  const value = typed ?? String(free.data.limit);
+  if (!found.data) return null;
+  const here = found.data.at_this_pc;
+  const value = typed ?? String(found.data.limit);
   const wanted = /^\d+$/.test(value.trim()) ? Number(value.trim()) : null;
   return (
     <Card className="flex flex-col gap-2">
@@ -1515,7 +1475,7 @@ function FreeAgentsLimit() {
           className={cn(FIELD, "w-20")}
         />
         <Button
-          disabled={!here || save.isPending || wanted === null || wanted === free.data.limit}
+          disabled={!here || save.isPending || wanted === null || wanted === found.data.limit}
           onClick={() => wanted !== null && save.mutate(wanted)}
         >
           Save
@@ -1724,7 +1684,7 @@ export function HubPage() {
             <>
               <h1 className="m-0 text-[17px] font-semibold">Settings</h1>
               <HubKeys />
-              <FreeAgentsLimit />
+              <AgentsLimit />
               <HubSettings version={health.data?.version} onQuit={() => setStopped(Date.now())} />
             </>
           )}

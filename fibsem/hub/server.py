@@ -24,14 +24,8 @@ from fibsem.gateway.gateway import GatewayRefused
 from fibsem.gateway.passthrough import PASSED, ROOT_PASSED
 from fibsem.gateway.server import GatewayAuth
 from fibsem.hub import sessions as hub_sessions
-from fibsem.hub.agents import API_KEY, HubAgents
-from fibsem.hub.free_agents import AT as AGENT_SERVERS_AT
-from fibsem.hub.free_agents import (
-    AgentServers,
-    FreeAgents,
-    default_budget_usd,
-    set_limit,
-)
+from fibsem.hub.agent_servers import AT as AGENT_SERVERS_AT
+from fibsem.hub.agents import API_KEY, HubAgents, default_budget_usd
 from fibsem.hub.history import AGENT, APP, INSTRUMENT, SETUP, HubHistory
 from fibsem.hub.hub import TOKENS_DIR, Hub, HubState
 from fibsem.hub.relay import AgentPageRelay
@@ -106,7 +100,6 @@ def build_hub_app(
     history: Optional[HubHistory] = None,
     on_show: Optional[Callable[[], bool]] = None,
     relay_transport: Any = None,
-    free: Optional[FreeAgents] = None,
 ) -> FastAPI:
     app = FastAPI(title="fibsem hub")
     refuse_invalid_requests(app)
@@ -383,75 +376,6 @@ def build_hub_app(
 
     if agents is not None:
 
-        @app.get("/hub/agents")
-        def hub_agents(who: str = Depends(operator)) -> Dict[str, Any]:
-            """The agents this hub PC runs, by instrument: the running one,
-            else the last that ended here and why."""
-            return agents.state()
-
-        @app.post("/hub/instruments/{name}/hub-agent/start")
-        def start_hub_agent(
-            name: str, body: Dict[str, Any], who: str = Depends(operator)
-        ):
-            """``{playbook, goal, level, budget_usd, replace}``: run an agent
-            for the instrument on this hub PC. Its gateway gives the slot, or
-            refuses in its own words."""
-            try:
-                budget = float(body["budget_usd"])
-            except (KeyError, TypeError, ValueError):
-                budget = None
-            return _act(
-                lambda: agents.start(
-                    name,
-                    str(body.get("playbook") or ""),
-                    str(body.get("goal") or "") or None,
-                    str(body.get("level") or "watch"),
-                    who,
-                    budget,
-                    bool(body.get("replace")),
-                )
-            )
-
-        @app.post("/hub/instruments/{name}/hub-agent/resume")
-        def resume_hub_agent(
-            name: str, body: Dict[str, Any], who: str = Depends(operator)
-        ):
-            """``{session_id, level, budget_usd, replace}``: carry on a
-            session that ended on this hub PC. Its gateway gives the slot as
-            for a start, or refuses in its own words."""
-            try:
-                budget = float(body["budget_usd"])
-            except (KeyError, TypeError, ValueError):
-                budget = None
-            return _act(
-                lambda: agents.resume(
-                    name,
-                    str(body.get("session_id") or ""),
-                    str(body.get("level") or "watch"),
-                    who,
-                    budget,
-                    bool(body.get("replace")),
-                )
-            )
-
-        @app.post("/hub/instruments/{name}/hub-agent/end")
-        def end_hub_agent(name: str, who: str = Depends(operator)):
-            """End the instrument's agent on this hub PC; its slot is given
-            back to its gateway."""
-            return _act(lambda: agents.end(name, who))
-
-        @app.get("/hub/sessions")
-        def get_sessions(limit: int = 50, who: str = Depends(operator)) -> dict:
-            """``{sessions, totals, unread, more}``: the agent sessions on
-            this hub PC and on every paired instrument, newest first, with
-            what they spent by instrument and by day
-            (`fibsem.hub.sessions`)."""
-            return hub_sessions.list_sessions(
-                hub, agents.root, limit, free.root if free is not None else None
-            )
-
-    if free is not None:
-
         def _budget(body: Dict[str, Any]) -> Optional[float]:
             try:
                 return float(body["budget_usd"])
@@ -470,53 +394,79 @@ def build_hub_app(
                     budget["usd"] = None
             return budget["usd"]
 
-        @app.get("/hub/free-agents")
-        def free_agents(request: Request, who: str = Depends(operator)) -> dict:
-            """``{limit, agents, at_this_pc}``: the agents with no instrument
-            this hub PC runs, then those that ended while this Hub ran, and
-            how many may run at once."""
+        @app.get("/hub/agents")
+        def hub_agents(request: Request, who: str = Depends(operator)) -> dict:
+            """``{limit, agents, at_this_pc, default_budget_usd}``: the
+            agents this hub PC runs, each for an instrument or for none,
+            then what ended while this Hub ran; and how many with no
+            instrument may run at once."""
             return {
-                **free.state(),
+                **agents.state(),
                 "at_this_pc": at_this_pc(request),
                 "default_budget_usd": default_budget(),
             }
 
-        @app.post("/hub/free-agents/start")
-        def start_free_agent(body: Dict[str, Any], who: str = Depends(operator)):
-            """``{goal, budget_usd}``: run an agent with no instrument on
-            this hub PC."""
+        @app.post("/hub/agents/start")
+        def start_hub_agent(body: Dict[str, Any], who: str = Depends(operator)):
+            """``{instrument, playbook, goal, level, budget_usd, replace}``:
+            run an agent on this hub PC, for *instrument* or with none. An
+            instrument's gateway gives the slot, or refuses in its own
+            words; with no instrument the playbook and level are not used."""
             body = body or {}
             return _act(
-                lambda: free.start(str(body.get("goal") or ""), who, _budget(body))
-            )
-
-        @app.post("/hub/free-agents/resume")
-        def resume_free_agent(body: Dict[str, Any], who: str = Depends(operator)):
-            """``{session_id, budget_usd}``: carry on a session with no
-            instrument that ended on this hub PC."""
-            body = body or {}
-            return _act(
-                lambda: free.resume(
-                    str(body.get("session_id") or ""), who, _budget(body)
+                lambda: agents.start(
+                    str(body.get("instrument") or "") or None,
+                    str(body.get("playbook") or ""),
+                    str(body.get("goal") or "") or None,
+                    str(body.get("level") or "watch"),
+                    who,
+                    _budget(body),
+                    bool(body.get("replace")),
                 )
             )
 
-        @app.post("/hub/free-agents/{session_id}/end")
-        def end_free_agent(session_id: str, who: str = Depends(operator)):
-            """End an agent with no instrument."""
-            return _act(lambda: free.end(session_id, who))
+        @app.post("/hub/agents/resume")
+        def resume_hub_agent(body: Dict[str, Any], who: str = Depends(operator)):
+            """``{session_id, level, budget_usd, replace}``: carry on a
+            session that ended on this hub PC, for the instrument it ran
+            for or for none."""
+            body = body or {}
+            return _act(
+                lambda: agents.resume(
+                    str(body.get("session_id") or ""),
+                    str(body.get("level") or "watch"),
+                    who,
+                    _budget(body),
+                    bool(body.get("replace")),
+                )
+            )
 
-        @app.put("/hub/free-agents/limit", dependencies=[Depends(this_pc_only)])
-        def put_free_limit(body: Dict[str, Any], who: str = Depends(operator)):
+        @app.post("/hub/agents/{session_id}/end")
+        def end_hub_agent(session_id: str, who: str = Depends(operator)):
+            """End the agent of that session on this hub PC; an instrument's
+            slot is given back to its gateway."""
+            return _act(lambda: agents.end(session_id, who))
+
+        @app.put("/hub/agents/limit", dependencies=[Depends(this_pc_only)])
+        def put_agents_limit(body: Dict[str, Any], who: str = Depends(operator)):
             """``{limit}``: how many agents with no instrument run here at
             once. Changed only at this PC."""
-            answer = _act(lambda: set_limit((body or {}).get("limit")))
+            answer = _act(lambda: agents.set_limit((body or {}).get("limit")))
             note(SETUP, f"Set the limit of agents with no instrument to {answer}", who)
             return {"limit": answer}
 
-        # Each such session's own Agent Server: its agent and its Agent page
-        # reach it here, and it checks their tokens itself.
-        app.mount(AGENT_SERVERS_AT, AgentServers(free))
+        @app.get("/hub/sessions")
+        def get_sessions(limit: int = 50, who: str = Depends(operator)) -> dict:
+            """``{sessions, totals, unread, more}``: the agent sessions on
+            this hub PC and on every paired instrument, newest first, with
+            what they spent by instrument and by day
+            (`fibsem.hub.sessions`)."""
+            return hub_sessions.list_sessions(hub, agents.root, limit)
+
+        if agents.servers is not None:
+            # The Agent Server of each session with no instrument: its agent
+            # and its Agent page reach it here, and it checks their tokens.
+            app.mount(AGENT_SERVERS_AT, agents.servers)
 
     # An instrument's Agent page, served here: its calls go on to that
     # instrument's gateway, which decides what a Hub may ask.

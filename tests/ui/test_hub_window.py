@@ -76,17 +76,33 @@ def test_the_instruments_row_says_who_needs_someone():
     assert (text, detail, colour) == ("1 instrument · 1 reachable", "", OK_COLOR)
 
 
+def _agents(*rows):
+    return {
+        "limit": 5,
+        "agents": [{"instrument": name, "state": state} for name, state in rows],
+    }
+
+
 def test_the_agents_row_counts_those_running_here():
     assert agents_line({})[0] == "No agent"
-    assert agents_line({"Scope 1": {"state": "ended"}})[0] == "No agent"
-    found = {"Scope 1": {"state": "running"}, "Scope 2": {"state": "away"}}
+    assert agents_line(_agents(("Scope 1", "ended")))[0] == "No agent"
+    found = _agents(("Scope 1", "running"), ("Scope 2", "away"))
     text, detail, colour = agents_line(found)
     assert text == "2 agents on this PC"
     assert detail == "Waiting for its instrument: Scope 2"
     assert colour == WARN_COLOR
-    assert agents_line({"Scope 1": {"state": "running"}}) == (
+    assert agents_line(_agents(("Scope 1", "running"))) == (
         "1 agent on this PC",
         "Scope 1",
+        OK_COLOR,
+    )
+
+
+def test_the_agents_row_counts_those_with_no_instrument_too():
+    found = _agents(("Scope 1", "running"), (None, "running"), (None, "waiting"))
+    assert agents_line(found) == (
+        "3 agents on this PC",
+        "Scope 1, 2 with no instrument",
         OK_COLOR,
     )
 
@@ -95,7 +111,7 @@ def test_the_window_shows_what_the_hub_last_read(made):
     window, hub, agents, *_ = made
     assert "No instruments yet" in window.instruments.line.text()
     hub.rows = [InstrumentState("Scope 1", paired=True, reachable=True)]
-    agents.found = {"Scope 1": {"state": "running"}}
+    agents.found = _agents(("Scope 1", "running"))
     window.refresh()
     assert "1 instrument · 1 reachable" in window.instruments.line.text()
     assert "1 agent on this PC" in window.agents.line.text()
@@ -114,7 +130,7 @@ def test_pair_shows_a_code_that_signs_a_browser_in_then_hides_it(made):
 
 def test_closing_asks_and_says_what_happens_to_the_agents(made, monkeypatch):
     window, _, agents, _, _, _, quits = made
-    agents.found = {"Scope 1": {"state": "running"}}
+    agents.found = _agents(("Scope 1", "running"))
     asked = []
 
     def question(parent, title, text):
