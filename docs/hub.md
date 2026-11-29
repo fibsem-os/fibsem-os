@@ -117,7 +117,7 @@ says who asked and whether it was refused. It is kept in `~/.fibsem/hub/history.
 The list is `~/.fibsem/hub.yaml`: each instrument's name and where SSH connects to it
 (`user@host`). The Hub opens one tunnel per instrument, to its gateway and nothing else: the
 gateway is the one way onto an instrument, so the Hub never talks to an App Server or a
-microscope server directly. It picks the local port, and opens a tunnel again when it drops. SSH runs in batch mode: it never asks for a password, and a host
+microscope server directly. It picks the local port, and opens a tunnel again when it drops. A tunnel that keeps failing is tried less and less often: after 15 seconds, then 30, then a minute, up to every 10 minutes. **Test** tries at once. SSH runs in batch mode: it never asks for a password, and a host
 this PC has not met is refused until a person has connected to it by hand once. See
 [SSH tunnel](ssh-tunnel.md) for setting up the key on a microscope PC. If your SSH configuration
 gives that host its own forwards (`LocalForward`), give the Hub a host name that has none: ssh
