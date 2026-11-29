@@ -131,7 +131,7 @@ claude mcp add --transport http fibsem http://localhost:8010/mcp/fibsem \
 
 The tools are the same ones `fibsem-mcp` serves, with two differences: a file you fetch
 comes back in the answer rather than being saved on your computer, and evidence is sent as
-its bytes (`upload`, base64) or named as an experiment image. Options the stdio sidecar takes
+its bytes (`upload`, base64) or named as an experiment image. Options the stdio MCP server takes
 as flags go on the address: `?instrument=<kind>`, `?record=no`, `?always_load=<tool>,...`.
 
 Nothing wakes the agent between turns unless it watches. The MCP tells it how at the

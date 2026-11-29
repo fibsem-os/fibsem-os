@@ -396,7 +396,7 @@ key, check the agent starts, then disable the old one.
 
 The gateway serves the fibsem MCP over streamable HTTP at `/mcp/fibsem` on its own port,
 so an agent on another computer needs only an MCP client and the SSH tunnel, not fibsem
-installed ([Running the agent on another computer](ssh-tunnel.md)). It is the same sidecar
+installed ([Running the agent on another computer](ssh-tunnel.md)). It is the same MCP server
 `fibsem-mcp` runs, in a child process of the gateway (`fibsem.ai.agent.mcp.served`),
 started the first time something calls `/mcp` and stopped with the gateway. Its log is in
 `logs/gateway/mcp-*.log`. Without the `mcp` extra on this PC, `/mcp` answers 503
