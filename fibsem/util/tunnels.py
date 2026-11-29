@@ -4,7 +4,8 @@ A server that listens on its own PC only is reached from another PC through
 ``ssh -N``: a forward (``-L``) brings one of its ports here, and a reverse
 forward (``-R``) lends it one of ours. A tunnel forwards the ports it is
 given and nothing else. `Tunnels` picks the local port, keeps each tunnel
-open, opens it again when it drops, and says why when it can't. It never
+open, opens it again when it drops, and says why when it can't. One that
+keeps failing is tried less and less often (`retry_after`). It never
 types a password: the key is set up once by a person (``BatchMode``), and a
 host this PC hasn't met is refused until someone has connected by hand.
 
@@ -31,8 +32,14 @@ __all__ = ["Tunnel", "TunnelDown", "Tunnels", "valid_destination"]
 
 log = logging.getLogger(__name__)
 
-# How long a tunnel that failed waits before it is tried again.
+# How long a tunnel that failed waits before it is tried again: this after
+# its first failure, twice as long after each one more, up to `RETRY_MAX_S`.
 RETRY_S = 15.0
+RETRY_MAX_S = 600.0
+# A tunnel that stayed open this long was working: when it drops it is opened
+# again at once. One that drops sooner is opened again at once the first
+# time, and counts as one more failure each time after.
+STABLE_S = 60.0
 # How long a new tunnel is given to accept a connection.
 OPEN_WAIT_S = 8.0
 END_WAIT_S = 3.0
@@ -49,6 +56,14 @@ class TunnelDown(OSError):
 
 def valid_destination(destination: str) -> bool:
     return bool(_DESTINATION.match(destination))
+
+
+def retry_after(failures: int) -> float:
+    """How long a tunnel that has failed *failures* times in a row waits
+    before it is tried again: 15 s, 30 s, 1 min, ... up to 10 min."""
+    if failures <= 1:
+        return RETRY_S
+    return min(RETRY_S * 2.0 ** min(failures - 1, 16), RETRY_MAX_S)
 
 
 def free_port() -> int:
@@ -125,6 +140,8 @@ class Tunnel:
     opened: Optional[float] = None
     failed: Optional[float] = None
     why: Optional[str] = None
+    # How many times in a row it failed to open, or dropped soon after.
+    failures: int = 0
 
     @property
     def open(self) -> bool:
@@ -172,7 +189,8 @@ def command(tunnel: Tunnel, ssh: str = "ssh") -> List[str]:
 
 class Tunnels:
     """The tunnels by name. `ensure` gives an open one or raises
-    `TunnelDown`; a tunnel that failed is tried again after `RETRY_S`."""
+    `TunnelDown`; a tunnel that failed is tried again after `retry_after`,
+    which grows with each failure in a row."""
 
     def __init__(
         self,
@@ -218,8 +236,10 @@ class Tunnels:
         out for it keeps reaching it. One asked for with other forwards than
         it has is closed and opened with those, on the same port.
 
-        Opening waits up to the open wait for ssh, once per `RETRY_S` while
-        the other PC is down: a caller that must not wait reads `get`."""
+        Opening waits up to the open wait for ssh, once per `retry_after`
+        while the other PC is down (less and less often, up to
+        `RETRY_MAX_S`): a caller that must not wait reads `get`. `close`
+        forgets the failures, so the next `ensure` tries at once."""
         reverse = tuple((int(there), int(here)) for there, here in reverse)
         with self._lock:
             lock = self._locks.setdefault(name, threading.Lock())
@@ -239,16 +259,38 @@ class Tunnels:
             if tunnel is not None and tunnel.open:
                 return tunnel
             now = self._clock()
+            if tunnel is not None and tunnel.failed is None:
+                # It was open and dropped: say so once.
+                held = now - (tunnel.opened if tunnel.opened is not None else now)
+                if held >= STABLE_S:
+                    tunnel.failures = 0
+                    log.warning("The tunnel to %s dropped; opening it again.", name)
+                else:
+                    tunnel.failures += 1
+                    if tunnel.failures < 2:
+                        log.warning("The tunnel to %s dropped; opening it again.", name)
+                    else:
+                        # It keeps dropping soon after it opens: it waits
+                        # its turn like one that doesn't open.
+                        tunnel.failed = now
+                        tunnel.why = (
+                            f"ssh to {destination} keeps dropping: last after "
+                            f"{held:.0f} s."
+                        )
+                        log.warning(
+                            "The tunnel to %s keeps dropping; trying again in %.0f s.",
+                            name,
+                            retry_after(tunnel.failures),
+                        )
             if (
                 tunnel is not None
                 and tunnel.failed is not None
-                and now - tunnel.failed < RETRY_S
+                and now - tunnel.failed < retry_after(tunnel.failures)
             ):
                 raise TunnelDown(tunnel.why or "The tunnel is down.")
-            if tunnel is not None and tunnel.process is not None:
-                # It was open and dropped: say so once, then open it again.
-                log.warning("The tunnel to %s dropped; opening it again.", name)
+            failures = tunnel.failures if tunnel is not None else 0
             tunnel = self._open(name, destination, target, port, reverse)
+            tunnel.failures = failures if tunnel.open else failures + 1
             with self._lock:
                 self._tunnels[name] = tunnel
             if not tunnel.open:
