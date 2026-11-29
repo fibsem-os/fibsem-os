@@ -15,8 +15,9 @@ without one:
   settings, never a local address.
 
 The two lists, and whether any of this is offered at all
-(``install.hub.offer_agent_settings``, off until the sandbox has been tried
-on this PC), are changed only at the hub PC. Every start is checked against
+(``offer_agent_settings``, off until the sandbox has been tried on this PC),
+are kept with the Hub's other settings in its file (``~/.fibsem/hub.yaml``)
+and changed only at the hub PC. Every start is checked against
 them here, whatever page asked: a folder outside the list, a site not on it
 and a local address are each refused by name.
 """
@@ -27,32 +28,38 @@ import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-from fibsem import config
 from fibsem.ai.agent import code_mode, extra_mcp
 from fibsem.gateway.gateway import GatewayRefused
+from fibsem.hub.hub import Hub
 
 __all__ = ["launch", "read", "save"]
 
 LIST_MAX = 50
 
 
-def _hub():
-    return config.load_user_preferences().install.hub
+# What the Hub's file calls each.
+FOLDERS = "data_folders"
+SITES = "allowed_sites"
+OFFERED = "offer_agent_settings"
+
+
+def _list(found: Any) -> List[str]:
+    return [str(one) for one in found] if isinstance(found, list) else []
 
 
 def _same(a: str, b: str) -> bool:
     return code_mode.workdir(a) == code_mode.workdir(b)
 
 
-def read() -> Dict[str, Any]:
+def read(hub: Hub) -> Dict[str, Any]:
     """``{offered, data_folders, allowed_sites, connectors, code_mode}``:
-    the settings, the usable connectors by name, and whether this PC has a
-    sandbox for code mode (macOS and Linux)."""
-    hub = _hub()
+    *hub*'s settings, the usable connectors by name, and whether this PC has
+    a sandbox for code mode (macOS and Linux)."""
+    saved = hub.settings()
     return {
-        "offered": bool(hub.offer_agent_settings),
-        "data_folders": [str(folder) for folder in hub.data_folders or []],
-        "allowed_sites": [str(site) for site in hub.allowed_sites or []],
+        "offered": saved.get(OFFERED) is True,
+        "data_folders": _list(saved.get(FOLDERS)),
+        "allowed_sites": _list(saved.get(SITES)),
         "connectors": sorted(extra_mcp.usable()[0]),
         "code_mode": sys.platform != "win32",
     }
@@ -103,7 +110,7 @@ def _listed(given: Any, check) -> List[str]:
     return found
 
 
-def save(body: Any) -> Dict[str, Any]:
+def save(hub: Hub, body: Any) -> Dict[str, Any]:
     """Change the fields *body* names: ``data_folders``, ``allowed_sites``,
     ``offered``. Each list is checked whole. Raises `GatewayRefused`."""
     if not isinstance(body, dict) or not body:
@@ -116,20 +123,20 @@ def save(body: Any) -> Dict[str, Any]:
     if "offered" in body and not isinstance(body["offered"], bool):
         raise GatewayRefused(422, "bad_value", "offered is true or false.")
 
-    def change(preferences) -> None:
-        hub = preferences.install.hub
-        if folders is not None:
-            hub.data_folders = folders
-        if sites is not None:
-            hub.allowed_sites = sites
-        if "offered" in body:
-            hub.offer_agent_settings = body["offered"]
-
-    config.update_user_preferences(change)
-    return read()
+    changed: Dict[str, Any] = {}
+    if folders is not None:
+        changed[FOLDERS] = folders
+    if sites is not None:
+        changed[SITES] = sites
+    if "offered" in body:
+        changed[OFFERED] = body["offered"]
+    hub.set_settings(**changed)
+    return read(hub)
 
 
-def launch(asked: Optional[Dict[str, Any]]) -> Tuple[List[str], Dict[str, Any]]:
+def launch(
+    hub: Hub, asked: Optional[Dict[str, Any]]
+) -> Tuple[List[str], Dict[str, Any]]:
     """What one start asked for (``{folder, connectors, code, network,
     sites}``), checked against this hub PC's settings as they are now:
     ``fibsem-agent``'s arguments for it, and the same in a few words for the
@@ -142,7 +149,7 @@ def launch(asked: Optional[Dict[str, Any]]) -> Tuple[List[str], Dict[str, Any]]:
     network = bool(asked.get("network"))
     if not (folder or connectors or code or network):
         return [], {}
-    now = read()
+    now = read(hub)
     if not now["offered"]:
         raise GatewayRefused(
             403,

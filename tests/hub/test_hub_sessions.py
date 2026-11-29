@@ -19,6 +19,11 @@ URL = "https://scope-1:8010"
 OPERATOR = {"Authorization": "Bearer operator-token"}
 
 
+def _one(agents, name="Scope 1"):
+    """The row of the agent for instrument *name*."""
+    return next(row for row in agents.state()["agents"] if row["instrument"] == name)
+
+
 class Gateway:
     """An instrument's gateway, as the Hub asks it: the slot routes, its
     sessions, its app."""
@@ -162,7 +167,7 @@ def _routes(made):
 def test_resume_takes_the_slot_for_the_same_session_and_starts_it_again(made):
     _session(made.root, "s-1", "Scope 1", 1)
     agents = made.agents()
-    state = agents.resume("Scope 1", "s-1", "assist", "pat", budget_usd=5)
+    state = agents.resume("s-1", "assist", "pat", budget_usd=5)
     assert state["session_id"] == "s-1" and state["level"] == "assist"
     route, body = made.gateway.calls[-1]
     assert route == "/gateway/agent/slot"
@@ -186,18 +191,20 @@ def test_resume_takes_the_slot_for_the_same_session_and_starts_it_again(made):
     assert line["what"].startswith("Resumed a session") and line["who"] == "pat"
 
 
-def test_resume_is_refused_for_no_session_another_instrument_or_a_running_agent(made):
+def test_resume_is_refused_for_no_session_an_unlisted_instrument_or_a_running_agent(
+    made,
+):
     _session(made.root, "s-1", "Scope 2", 1)
     _session(made.root, "s-2", "Scope 1", 2)
     agents = made.agents()
-    for session, reason in (("nope", "no_session"), ("s-1", "other_instrument")):
+    for session, reason in (("nope", "no_session"), ("s-1", "no_instrument")):
         with pytest.raises(GatewayRefused) as refused:
-            agents.resume("Scope 1", session, "watch", "pat")
+            agents.resume(session, "watch", "pat")
         assert refused.value.error_type == reason
     assert made.gateway.calls == []
-    agents.resume("Scope 1", "s-2", "watch", "pat")
+    agents.resume("s-2", "watch", "pat")
     with pytest.raises(GatewayRefused) as refused:
-        agents.resume("Scope 1", "s-2", "watch", "pat")
+        agents.resume("s-2", "watch", "pat")
     assert refused.value.error_type == "agent_running"
 
 
@@ -205,7 +212,7 @@ def test_a_gateway_that_refuses_the_slot_resumes_nothing(made):
     _session(made.root, "s-1", "Scope 1", 1)
     made.gateway.refuse["slot"] = "busy"
     with pytest.raises(GatewayRefused):
-        made.agents().resume("Scope 1", "s-1", "watch", "pat")
+        made.agents().resume("s-1", "watch", "pat")
     assert made.manager.resumed == []
 
 
@@ -223,11 +230,11 @@ def _left_running(made, session_id="s-1"):
 def test_a_new_hub_takes_its_agent_back_and_renews_its_slot(made):
     _left_running(made)
     agents = made.agents()
-    assert agents.state()["Scope 1"]["state"] == "away"
+    assert _one(agents)["state"] == "away"
     agents.poll()
     assert _routes(made) == ["/gateway/agent/slot/renew"]
     assert made.gateway.calls[0][1] == {"session_id": "s-1"}
-    state = agents.state()["Scope 1"]
+    state = _one(agents)
     assert state["state"] == "running" and state["who"] == "pat"
     assert made.manager.parked == [], "it never stopped"
     assert "Took the agent back" in made.history.read()["events"][0]["what"]
@@ -247,7 +254,7 @@ def test_a_slot_freed_meanwhile_is_asked_for_again_as_the_same_paired_hub(made):
     # The agent is stopped and carries on with the new token.
     assert made.manager.parked == ["Scope 1"]
     assert made.manager.agents["Scope 1"].env["FIBSEM_SERVER_TOKEN"] == "new-token"
-    assert agents.state()["Scope 1"]["state"] == "running"
+    assert _one(agents)["state"] == "running"
 
 
 def test_a_gateway_that_refuses_the_restarted_hub_ends_the_agent(made):
@@ -257,7 +264,7 @@ def test_a_gateway_that_refuses_the_restarted_hub_ends_the_agent(made):
     agents.poll()
     made.gateway.refuse["slot"] = "level_changed"
     agents.poll()
-    state = agents.state()["Scope 1"]
+    state = _one(agents)
     assert state["state"] == "ended" and "level_changed" in state["why"]
 
 
@@ -266,18 +273,18 @@ def test_an_agent_that_stopped_while_no_hub_ran_waits_for_a_person(made):
     made.manager.agents["Scope 1"].state = "waiting"
     agents = made.agents()
     agents.poll()
-    state = agents.state()["Scope 1"]
+    state = _one(agents)
     assert state["state"] == "ended" and "resume it in Sessions" in state["why"]
 
 
 def test_a_hub_stopped_on_purpose_leaves_nothing_to_take_back(made):
     _session(made.root, "s-1", "Scope 1", 1)
     agents = made.agents()
-    agents.resume("Scope 1", "s-1", "watch", "pat")
+    agents.resume("s-1", "watch", "pat")
     agents.stop()
     assert made.manager.agents["Scope 1"].state == "ended"
     again = made.agents()
-    assert again.state() == {}
+    assert again.state()["agents"] == []
     again.poll()
     assert "/gateway/agent/slot/renew" not in _routes(made)
 
@@ -350,8 +357,8 @@ def test_the_routes_list_resume_and_keep_a_history(made, page):
     assert listed["sessions"][0]["session_id"] == "s-1"
     at = "/hub/instruments/Scope 1"
     body = {"session_id": "s-1", "level": "watch"}
-    assert page.post(f"{at}/hub-agent/resume", json=body).status_code == 401
-    resumed = page.post(f"{at}/hub-agent/resume", json=body, headers=OPERATOR)
+    assert page.post("/hub/agents/resume", json=body).status_code == 401
+    resumed = page.post("/hub/agents/resume", json=body, headers=OPERATOR)
     assert resumed.status_code == 200 and resumed.json()["session_id"] == "s-1"
     # Asked of the instrument through the Hub: done, and refused.
     assert page.post(f"{at}/gateway/stop", json={}, headers=OPERATOR).status_code == 200
@@ -359,7 +366,7 @@ def test_the_routes_list_resume_and_keep_a_history(made, page):
     start = {"app": "autolamella", "window": False}
     refused = page.post(f"{at}/gateway/start", json=start, headers=OPERATOR)
     assert refused.status_code == 409
-    page.post(f"{at}/hub-agent/end", headers=OPERATOR)
+    page.post("/hub/agents/s-1/end", headers=OPERATOR)
     page.post(
         "/hub/instruments", json={"name": "Scope 2", "url": URL}, headers=OPERATOR
     )

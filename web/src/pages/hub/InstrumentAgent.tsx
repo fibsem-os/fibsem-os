@@ -1,6 +1,8 @@
-import { useEffect, useState } from "react";
-import { ArrowLeft, Info } from "lucide-react";
-import { getToken } from "@/lib/api";
+import { useQuery } from "@tanstack/react-query";
+import { useEffect } from "react";
+import { ArrowLeft } from "lucide-react";
+import { Hint } from "@/components/ui/hint";
+import { ownApi } from "@/lib/api";
 import { useEventLoop } from "@/lib/events";
 import { AgentPage } from "@/pages/Agent";
 import { type Given, givenWords } from "@/pages/hub/Given";
@@ -41,28 +43,20 @@ const SESSION_HINT =
  * decides what is done from here. Without, a session with no instrument,
  * served by its own Agent Server on the hub PC. */
 /** What the agent of this page was given beyond its folder, when it runs
- * on the hub PC: asked of the Hub itself, not through the page's own calls. */
+ * on the hub PC: read from the Hub's own list of its agents. */
 function useGiven(name?: string, session?: string): string[] {
-  const [given, setGiven] = useState<Given | null>(null);
-  useEffect(() => {
-    let gone = false;
-    const headers = { Authorization: `Bearer ${getToken() ?? ""}` };
-    fetch(name !== undefined ? "/hub/agents" : "/hub/free-agents", { headers })
-      .then((answer) => (answer.ok ? answer.json() : null))
-      .then((state) => {
-        if (gone || !state) return;
-        const row =
-          name !== undefined
-            ? state[name]
-            : (state.agents ?? []).find((a: { session_id: string }) => a.session_id === session);
-        setGiven(row?.state !== "ended" || name === undefined ? (row?.settings ?? null) : null);
-      })
-      .catch(() => undefined);
-    return () => {
-      gone = true;
-    };
-  }, [name, session]);
-  return givenWords(given);
+  const agents = useQuery({
+    queryKey: ["hub/agents"],
+    queryFn: () =>
+      ownApi<{ agents: { instrument: string | null; session_id: string; state: string; settings?: Given | null }[] }>(
+        "/hub/agents",
+      ),
+    staleTime: 10_000,
+  });
+  const row = (agents.data?.agents ?? []).find((a) =>
+    name !== undefined ? a.instrument === name && a.state !== "ended" : a.session_id === session,
+  );
+  return givenWords(row?.settings);
 }
 
 export function InstrumentAgentPage({ name, session }: { name?: string; session?: string }) {
@@ -91,12 +85,7 @@ export function InstrumentAgentPage({ name, session }: { name?: string; session?
         <span className="font-semibold">{name ?? "No instrument"}</span>
         <span className="text-muted-foreground">Agent</span>
         {given.length > 0 && <span className="text-muted-foreground">{given.join(" · ")}</span>}
-        <span
-          className="inline-flex text-muted-foreground"
-          title={name !== undefined ? INSTRUMENT_HINT : SESSION_HINT}
-        >
-          <Info size={13} aria-label="About this page" />
-        </span>
+        <Hint>{name !== undefined ? INSTRUMENT_HINT : SESSION_HINT}</Hint>
       </div>
       <div className="min-h-0 flex-1 overflow-auto">
         <AgentPage />

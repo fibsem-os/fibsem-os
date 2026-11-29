@@ -1,9 +1,9 @@
 """Every agent session the Hub knows of, in one list.
 
 The sessions that ran on this hub PC are read from their folders here
-(``~/.fibsem/hub/sessions/``, and ``~/.fibsem/hub/free-sessions/`` for those
-with no instrument). Those that ran on a microscope PC are read
-from that instrument's gateway (``GET /gateway/agent/sessions``), side by
+(``~/.fibsem/hub/sessions/``); each one's record says its instrument, or that
+it has none. Those that ran on a microscope PC are read from that
+instrument's gateway (``GET /gateway/agent/sessions``), side by
 side, and an instrument that doesn't answer is named rather than waited for.
 Each row says which instrument, where it ran, its status, who started it and
 what it spent; the totals add the spend up by instrument and by day.
@@ -18,6 +18,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from fibsem import records
 from fibsem.ai.agent.manager import MANAGED, read_json
 from fibsem.gateway.gateway import GatewayRefused
+from fibsem.hub.agents import instrument_of
 from fibsem.hub.hub import Hub
 
 __all__ = ["HUB_PC", "MICROSCOPE_PC", "hub_pc_sessions", "list_sessions"]
@@ -35,18 +36,16 @@ _STOPPED = (records.ENDED, records.LEFT, records.CRASHED)
 DAYS = 14
 
 
-def hub_pc_sessions(root: Path, limit: int, free: bool = False) -> List[Dict[str, Any]]:
-    """The newest *limit* sessions that ran on this hub PC under *root*:
-    each for its instrument, or with *free* those with no instrument."""
+def hub_pc_sessions(root: Path, limit: int) -> List[Dict[str, Any]]:
+    """The newest *limit* sessions that ran on this hub PC under *root*,
+    each for its instrument or for none (``instrument`` is then None)."""
     rows = []
     for found in records.list_sessions(limit, root=root):
         managed = read_json(Path(found.folder) / MANAGED)
         about = managed.get("about") or {}
-        instrument = managed.get("microscope")
-        if not instrument:
+        if not managed:
             continue
-        if free:
-            instrument = None
+        instrument = instrument_of(managed)
         rows.append(
             {
                 "instrument": instrument,
@@ -122,21 +121,16 @@ def list_sessions(
     hub: Hub,
     root: Path,
     limit: int = SESSIONS_SHOWN,
-    free_root: Optional[Path] = None,
 ) -> Dict[str, Any]:
     """``{sessions, totals, unread, more}``: the newest *limit* sessions on
-    this hub PC (each instrument's, and under *free_root* those with no
-    instrument) and on each paired instrument, newest first; the spend of the
+    this hub PC (each for its instrument or for none) and on each paired
+    instrument, newest first; the spend of the
     sessions read, by instrument and by day; and the instruments whose list
     could not be read, each with why."""
     limit = max(1, min(int(limit), SESSIONS_MAX))
     rows = hub_pc_sessions(root, limit + 1)
     more = len(rows) > limit
     rows = rows[:limit]
-    if free_root is not None:
-        free = hub_pc_sessions(free_root, limit + 1, free=True)
-        more = more or len(free) > limit
-        rows += free[:limit]
     unread: List[Dict[str, str]] = []
     paired = [i.name for i in hub.instruments() if hub.token(i.name) is not None]
     if paired:

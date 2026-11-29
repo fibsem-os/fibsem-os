@@ -120,13 +120,13 @@ export const BUSY_MESSAGE = "The microscope is busy. Readings resume when it is 
 const isInstrumentRead = (path: string, init: RequestInit) =>
   (init.method ?? "GET") === "GET" && /^\/microscope(\/|$|\?)/.test(path);
 
-async function call(path: string, init: RequestInit): Promise<Response> {
+async function call(path: string, init: RequestInit, at: string = base): Promise<Response> {
   const read = isInstrumentRead(path, init);
   const headers: Record<string, string> = { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
   if (read) headers["X-Fibsem-Read-Wait"] = String(READ_WAIT_S);
   const timeout = read && !init.signal ? AbortSignal.timeout(READ_TIMEOUT_MS) : undefined;
   try {
-    const response = await reach(base + path, { ...init, headers, signal: init.signal ?? timeout });
+    const response = await reach(at + path, { ...init, headers, signal: init.signal ?? timeout });
     if (response.status === 401) forgetToken();
     return response;
   } catch (error) {
@@ -138,6 +138,12 @@ async function call(path: string, init: RequestInit): Promise<Response> {
 /** A call with this browser's token. A 401 forgets the token, so the app asks to pair again. */
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   return answer<T>(await call(path, init));
+}
+
+/** The same call, of the server that serves this page itself, wherever
+ * `setApiBase` sends the page's other calls. */
+export async function ownApi<T>(path: string, init: RequestInit = {}): Promise<T> {
+  return answer<T>(await call(path, init, ""));
 }
 
 /** An instrument read, with how old its value is: null when read just now,
@@ -226,8 +232,9 @@ export interface Reached {
   pc: string;
   /** Where an agent for this instrument can run, when there is a choice
    * (the Hub's page). A place with *start* is started at that route, as it
-   * is; one without, at the gateway's own start. */
-  places?: { key: string; label: string; start?: string }[];
+   * is, with *sent* added to what the form sends; one without, at the
+   * gateway's own start. */
+  places?: { key: string; label: string; start?: string; sent?: Record<string, unknown> }[];
   /** For a start at a place with *start*: more fields for its form, and what
    * they add to what is asked ("settings"). */
   more?: ReactNode;

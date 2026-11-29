@@ -10,11 +10,19 @@ from types import SimpleNamespace
 import pytest
 from fastapi.testclient import TestClient
 
-from fibsem.ai.agent.manager import RECORD, AgentSessionManager
+from fibsem.ai.agent.manager import (
+    MANAGED,
+    RECORD,
+    AgentSessionManager,
+    folder_name,
+    read_json,
+    write_json,
+)
 from fibsem.gateway.gateway import GatewayRefused
-from fibsem.hub import free_agents
+from fibsem.hub import agents as hub_agents
 from fibsem.hub import sessions as hub_sessions
-from fibsem.hub.free_agents import AT, FreeAgents
+from fibsem.hub.agent_servers import AT
+from fibsem.hub.agents import HubAgents
 from fibsem.hub.history import HubHistory
 from fibsem.hub.hub import Hub
 from fibsem.hub.server import build_hub_app, hub_auth
@@ -63,17 +71,17 @@ def made(tmp_path, monkeypatch):
     token_file.write_text('{"token": "operator-token"}')
     auth = hub_auth(token_file, tmp_path / "paired.json")
     history = HubHistory(tmp_path / "history.jsonl")
-    most = [5]
-    root = tmp_path / "free-sessions"
+    root = tmp_path / "sessions"
+    hub = Hub(file=tmp_path / "hub.yaml", tokens=tmp_path / "hub")
 
     def build():
-        return FreeAgents(
-            auth,
-            lambda: HUB_URL,
+        return HubAgents(
+            hub,
             root=root,
             api_key=lambda: "key",
             history=history,
-            limit=lambda: most[0],
+            auth=auth,
+            url=lambda: HUB_URL,
             manager=AgentSessionManager(
                 root=root,
                 command=[sys.executable, str(script)],
@@ -88,7 +96,7 @@ def made(tmp_path, monkeypatch):
         return [json.loads(line) for line in seen.read_text().splitlines()]
 
     made = SimpleNamespace(
-        auth=auth, history=history, most=most, root=root, build=build, runs=runs
+        auth=auth, history=history, hub=hub, root=root, build=build, runs=runs
     )
     made.agents = build()
     yield made
@@ -96,8 +104,17 @@ def made(tmp_path, monkeypatch):
 
 
 def _client(made):
-    hub = Hub(file=made.root.parent / "hub.yaml", tokens=made.root.parent / "hub")
-    return TestClient(build_hub_app(hub, made.auth, free=made.agents))
+    return TestClient(build_hub_app(made.hub, made.auth, agents=made.agents))
+
+
+def _go(made, goal, who="pat", budget=None):
+    """Start an agent with no instrument."""
+    return made.agents.start(None, "", goal, "watch", who, budget)
+
+
+def _running(made):
+    rows = made.agents.state()["agents"]
+    return [row["session_id"] for row in rows if row["state"] != "ended"]
 
 
 def _started(made, n=1):
@@ -106,7 +123,7 @@ def _started(made, n=1):
 
 
 def test_start_runs_a_plain_agent_against_its_own_agent_server(made):
-    row = made.agents.start("Read the papers", "pat", 20)
+    row = _go(made, "Read the papers", budget=20)
     assert row["state"] == "running" and row["who"] == "pat"
     assert row["goal"] == "Read the papers" and row["budget_usd"] == 20
     run = _started(made)
@@ -119,11 +136,11 @@ def test_start_runs_a_plain_agent_against_its_own_agent_server(made):
     assert "--url" not in args
     assert run["key"] == "key" and run["token"]
     said = [e["what"] for e in made.history.read(10)["events"]]
-    assert "Started an agent with no instrument on this hub PC" in said
+    assert "Started an agent on this hub PC with no instrument" in said
 
 
 def test_the_agents_token_is_never_written_down_or_answered(made):
-    row = made.agents.start(None, "pat")
+    row = _go(made, None)
     token = _started(made)["token"]
     assert token not in json.dumps(row) + json.dumps(made.agents.state())
     for path in made.root.rglob("*"):
@@ -133,8 +150,8 @@ def test_the_agents_token_is_never_written_down_or_answered(made):
 
 def test_each_session_has_its_own_agent_server_under_the_hub(made):
     client = _client(made)
-    one = made.agents.start("One", "pat")["session_id"]
-    two = made.agents.start("Two", "pat")["session_id"]
+    one = _go(made, "One")["session_id"]
+    two = _go(made, "Two")["session_id"]
     tokens = {
         run["args"][run["args"].index("--session-id") + 1]: run["token"]
         for run in (_started(made, 1), _started(made, 2))
@@ -152,7 +169,7 @@ def test_each_session_has_its_own_agent_server_under_the_hub(made):
     assert client.get(f"{AT}/{one}/capabilities", headers=paired).status_code == 200
     assert client.get(f"{AT}/{two}/capabilities", headers=mine).status_code == 401
     # Its plan and transcript go in the session's own folder on this hub PC.
-    files = made.agents.server(one).state.host.files.folder(one)
+    files = made.agents.servers.get(one).state.host.files.folder(one)
     assert files == made.agents._manager.folder(one) / "agent"
     missing = client.get(f"{AT}/no-such-session/capabilities", headers=OPERATOR)
     assert missing.status_code == 404
@@ -161,8 +178,8 @@ def test_each_session_has_its_own_agent_server_under_the_hub(made):
 
 def test_a_message_from_the_hubs_page_reaches_the_sessions_agent(made):
     client = _client(made)
-    one = made.agents.start("One", "pat")["session_id"]
-    two = made.agents.start("Two", "pat")["session_id"]
+    one = _go(made, "One")["session_id"]
+    two = _go(made, "Two")["session_id"]
     agent = {"Authorization": f"Bearer {_started(made, 1)['token']}"}
     _started(made, 2)
     sent = client.post(
@@ -184,39 +201,39 @@ def test_a_message_from_the_hubs_page_reaches_the_sessions_agent(made):
 
 
 def test_no_more_run_at_once_than_the_limit(made):
-    made.most[0] = 2
-    first = made.agents.start("One", "pat")
-    made.agents.start("Two", "pat")
+    made.agents.set_limit(2)
+    first = _go(made, "One")
+    _go(made, "Two")
     with pytest.raises(GatewayRefused) as refused:
-        made.agents.start("Three", "pat")
+        _go(made, "Three")
     assert refused.value.error_type == "too_many" and "limit is 2" in str(refused.value)
     _started(made, 2)
     made.agents.end(first["session_id"], "pat")
-    assert made.agents.start("Three", "pat")["state"] == "running"
+    assert _go(made, "Three")["state"] == "running"
 
 
 def test_no_api_key_refuses(made):
     made.agents._api_key = lambda: None
     with pytest.raises(GatewayRefused) as refused:
-        made.agents.start("One", "pat")
+        _go(made, "One")
     assert refused.value.error_type == "no_api_key"
     assert made.agents.state()["agents"] == []
 
 
 def test_a_goal_too_long_is_refused(made):
     with pytest.raises(GatewayRefused) as refused:
-        made.agents.start("x" * 5000, "pat")
+        _go(made, "x" * 5000)
     assert refused.value.error_type == "goal_too_long"
 
 
 def test_end_stops_the_agent_and_its_page_still_reads(made):
     client = _client(made)
-    row = made.agents.start("One", "pat")
+    row = _go(made, "One")
     token = _started(made)["token"]
     session_id = row["session_id"]
     ended = made.agents.end(session_id, "pat")
     assert ended["state"] == "ended" and ended["why"] == "ended by pat"
-    assert made.agents.running() == []
+    assert _running(made) == []
     # The token it had opens nothing now; the operator still reads the page.
     old = {"Authorization": f"Bearer {token}"}
     assert client.get(f"{AT}/{session_id}/capabilities", headers=old).status_code == 401
@@ -229,13 +246,81 @@ def test_end_stops_the_agent_and_its_page_still_reads(made):
     assert refused.value.error_type == "no_agent"
 
 
+def test_an_ended_sessions_server_is_let_go_and_its_page_opens_from_its_folder(made):
+    client = _client(made)
+    session_id = _go(made, "One")["session_id"]
+    _started(made)
+    said = {"text": "Start with 2024"}
+    client.post(f"{AT}/{session_id}/app/agent/messages", json=said, headers=OPERATOR)
+    made.agents.end(session_id, "pat")
+    # Nothing of an ended session is kept in memory.
+    servers = made.agents.servers
+    assert session_id not in servers._running and session_id not in servers._reading
+    recent = f"{AT}/{session_id}/app/agent/recent"
+    assert "Start with 2024" in client.get(recent, headers=OPERATOR).text
+    # A Hub started later opens it the same way.
+    made.agents.stop()
+    made.agents = made.build()
+    later = _client(made)
+    assert made.agents.state()["agents"] == []
+    assert "Start with 2024" in later.get(recent, headers=OPERATOR).text
+
+
+def test_only_a_few_ended_sessions_servers_stay_open(made, monkeypatch):
+    from fibsem.hub import agent_servers
+
+    monkeypatch.setattr(agent_servers, "READING_MAX", 1)
+    made.agents.set_limit(2)
+    one = _go(made, "One")["session_id"]
+    two = _go(made, "Two")["session_id"]
+    _started(made, 2)
+    made.agents.end(one, "pat")
+    made.agents.end(two, "pat")
+    servers = made.agents.servers
+    assert servers.get(one) is not None and servers.get(two) is not None
+    assert list(servers._reading) == [two]
+
+
+def test_an_instruments_session_has_no_agent_server_here(made):
+    folder = made.root / folder_name("s-1", 1)
+    write_json(folder / MANAGED, {"microscope": "Scope 1", "about": {}})
+    write_json(folder / RECORD, {"session_id": "s-1"})
+    assert made.agents.servers.get("s-1") is None
+    missing = _client(made).get(f"{AT}/s-1/capabilities", headers=OPERATOR)
+    assert missing.status_code == 404
+
+
+def test_the_record_says_the_session_has_no_instrument(made):
+    session_id = _go(made, "One")["session_id"]
+    _started(made)
+    managed = read_json(made.agents._manager.folder(session_id) / MANAGED)
+    assert managed["about"]["instrument"] is None
+    assert hub_agents.instrument_of(managed) is None
+    # An instrument's, written before the record named it.
+    assert hub_agents.instrument_of({"microscope": "Scope 1"}) == "Scope 1"
+
+
+def test_sessions_kept_apart_before_are_moved_into_the_one_folder(tmp_path):
+    old, root = tmp_path / "free-sessions", tmp_path / "sessions"
+    name = folder_name("s-9", 1)
+    write_json(old / name / MANAGED, {"microscope": "s-9", "about": {"who": "pat"}})
+    write_json(old / name / RECORD, {"session_id": "s-9", "goal": "Read"})
+    hub_agents._move_old_sessions(root, old)
+    managed = read_json(root / name / MANAGED)
+    assert managed["about"] == {"who": "pat", "instrument": None}
+    assert hub_agents.instrument_of(managed) is None
+    assert not old.exists()
+    # Nothing to move the next time.
+    hub_agents._move_old_sessions(root, old)
+
+
 def test_an_agent_that_ends_by_itself_is_noticed(made):
-    row = made.agents.start("One", "pat")
+    row = _go(made, "One")
     _started(made)
     folder = made.agents._manager.folder(row["session_id"])
     (folder / "stop").touch()
     _wait(
-        lambda: made.agents.poll() or made.agents.running() == [],
+        lambda: made.agents.poll() or _running(made) == [],
         "the agent's end was noticed",
     )
     assert made.agents.state()["agents"][0]["state"] == "ended"
@@ -243,7 +328,7 @@ def test_an_agent_that_ends_by_itself_is_noticed(made):
 
 def test_resume_carries_the_session_on_with_a_new_token(made):
     client = _client(made)
-    session_id = made.agents.start("One", "pat")["session_id"]
+    session_id = _go(made, "One")["session_id"]
     first = _started(made)["token"]
     client.post(
         f"{AT}/{session_id}/app/agent/messages",
@@ -251,7 +336,7 @@ def test_resume_carries_the_session_on_with_a_new_token(made):
         headers=OPERATOR,
     )
     made.agents.end(session_id, "pat")
-    row = made.agents.resume(session_id, "sam", 5)
+    row = made.agents.resume(session_id, "watch", "sam", 5)
     assert row["state"] == "running" and row["resumed"] and row["who"] == "sam"
     run = _started(made, 2)
     assert run["args"][run["args"].index("--resume") + 1] == session_id
@@ -261,20 +346,20 @@ def test_resume_carries_the_session_on_with_a_new_token(made):
     chat = client.get(f"{AT}/{session_id}/app/agent/recent", headers=OPERATOR)
     assert "Before" in chat.text
     with pytest.raises(GatewayRefused) as refused:
-        made.agents.resume(session_id, "sam")
+        made.agents.resume(session_id, "watch", "sam")
     assert refused.value.error_type == "agent_running"
     with pytest.raises(GatewayRefused) as refused:
-        made.agents.resume("no-such-session", "sam")
+        made.agents.resume("no-such-session", "watch", "sam")
     assert refused.value.error_type == "no_session"
 
 
 def test_a_start_carries_what_it_was_given_and_a_resume_is_checked_again(made):
     given = (["--files", "--read", "/data/papers"], {"folder": "/data/papers"})
-    row = made.agents.start("Read the papers", "pat", given=given)
+    row = made.agents.start(None, "", "Read the papers", "watch", "pat", given=given)
     session_id = row["session_id"]
     args = _started(made)["args"]
     assert args[args.index("--read") + 1] == "/data/papers" and "--files" in args
-    listed = hub_sessions.hub_pc_sessions(made.root, 10, free=True)
+    listed = hub_sessions.hub_pc_sessions(made.root, 10)
     assert listed[0]["settings"] == {"folder": "/data/papers"}
     made.agents.end(session_id, "pat")
     asked = []
@@ -283,7 +368,7 @@ def test_a_start_carries_what_it_was_given_and_a_resume_is_checked_again(made):
         asked.append(settings)
         return ["--files", "--read", "/data/papers"], {"folder": "/data/papers"}
 
-    made.agents.resume(session_id, "pat", launch=launch)
+    made.agents.resume(session_id, "watch", "pat", launch=launch)
     # Checked from the session's record, as the settings are now.
     assert asked == [{"folder": "/data/papers"}]
     args = _started(made, 2)["args"]
@@ -294,19 +379,19 @@ def test_a_start_carries_what_it_was_given_and_a_resume_is_checked_again(made):
         raise GatewayRefused(403, "folder_not_listed", "Not listed any more.")
 
     with pytest.raises(GatewayRefused) as refused:
-        made.agents.resume(session_id, "pat", launch=refuses)
+        made.agents.resume(session_id, "watch", "pat", launch=refuses)
     assert refused.value.error_type == "folder_not_listed"
     assert len(made.runs()) == 2
 
 
 def test_an_agent_left_by_an_earlier_hub_carries_on_with_a_new_token(made):
-    session_id = made.agents.start("One", "pat")["session_id"]
+    session_id = _go(made, "One")["session_id"]
     first = _started(made)["token"]
     # The Hub is gone without ending its agents; the next one takes over.
     old = made.agents
     old._held.clear()
     made.agents = made.build()
-    assert made.agents.running() == [session_id]
+    assert _running(made) == [session_id]
     _wait(lambda: made.agents.poll() or len(made.runs()) >= 2, "it started again")
     run = made.runs()[1]
     assert run["args"][run["args"].index("--resume") + 1] == session_id
@@ -319,12 +404,12 @@ def test_an_agent_left_by_an_earlier_hub_carries_on_with_a_new_token(made):
 
 
 def test_stopping_the_hub_ends_its_agents(made):
-    made.agents.start("One", "pat")
-    made.agents.start("Two", "pat")
+    _go(made, "One")
+    _go(made, "Two")
     _started(made, 2)
     made.agents.stop()
-    assert made.agents.running() == []
-    assert made.agents.server(made.agents.state()["agents"][0]["session_id"]) is None
+    assert _running(made) == []
+    assert made.agents.servers._running == {}
     for record in made.root.glob(f"*/{RECORD}"):
         assert "ended" in json.loads(record.read_text())["runs"][-1]
 
@@ -332,76 +417,82 @@ def test_stopping_the_hub_ends_its_agents(made):
 def test_the_routes_start_list_resume_and_end_as_the_operator(made):
     client = _client(made)
     body = {"goal": "Read the papers", "budget_usd": "20"}
-    assert client.post("/hub/free-agents/start", json=body).status_code == 401
-    started = client.post("/hub/free-agents/start", json=body, headers=OPERATOR)
+    assert client.post("/hub/agents/start", json=body).status_code == 401
+    started = client.post("/hub/agents/start", json=body, headers=OPERATOR)
     assert started.status_code == 200 and started.json()["budget_usd"] == 20
     token = _started(made)["token"]
     assert token not in started.text
     session_id = started.json()["session_id"]
-    listed = client.get("/hub/free-agents", headers=OPERATOR).json()
+    listed = client.get("/hub/agents", headers=OPERATOR).json()
     assert listed["limit"] == 5 and listed["at_this_pc"] is True
     assert [a["session_id"] for a in listed["agents"]] == [session_id]
+    assert listed["agents"][0]["instrument"] is None and listed["agents"][0]["page"]
     assert token not in json.dumps(listed)
-    ended = client.post(f"/hub/free-agents/{session_id}/end", headers=OPERATOR)
+    ended = client.post(f"/hub/agents/{session_id}/end", headers=OPERATOR)
     assert ended.json()["state"] == "ended"
-    again = client.post(f"/hub/free-agents/{session_id}/end", headers=OPERATOR)
+    again = client.post(f"/hub/agents/{session_id}/end", headers=OPERATOR)
     assert again.status_code == 409
     resumed = client.post(
-        "/hub/free-agents/resume", json={"session_id": session_id}, headers=OPERATOR
+        "/hub/agents/resume", json={"session_id": session_id}, headers=OPERATOR
     )
     assert resumed.status_code == 200 and resumed.json()["resumed"] is True
 
 
 def test_the_sessions_list_names_them_with_no_instrument(made):
-    session_id = made.agents.start("Read the papers", "pat")["session_id"]
+    session_id = _go(made, "Read the papers")["session_id"]
     _started(made)
-    hub = Hub(file=made.root.parent / "hub.yaml", tokens=made.root.parent / "hub")
-    listed = hub_sessions.list_sessions(
-        hub, made.root.parent / "sessions", free_root=made.root
-    )
+    listed = hub_sessions.list_sessions(made.hub, made.root)
     (row,) = listed["sessions"]
     assert row["session_id"] == session_id and row["instrument"] is None
     assert row["runs_on"] == "hub" and row["who"] == "pat"
     assert row["goal"] == "Read the papers"
 
 
-def test_the_limit_is_changed_only_at_this_pc(made, monkeypatch, tmp_path):
-    from fibsem import config
+def test_the_limit_is_changed_only_at_this_pc_and_kept_in_the_hubs_file(made):
     from fibsem.server.pairing import OPERATOR as OPERATOR_ROLE
 
-    kept = {"prefs": config.UserPreferences()}
-    monkeypatch.setattr(config, "load_user_preferences", lambda: kept["prefs"])
-    monkeypatch.setattr(
-        config,
-        "update_user_preferences",
-        lambda change: change(kept["prefs"]),
-    )
-    made.agents._limit = free_agents.limit
     client = _client(made)
-    assert client.get("/hub/free-agents", headers=OPERATOR).json()["limit"] == 5
-    saved = client.put("/hub/free-agents/limit", json={"limit": 2}, headers=OPERATOR)
+    assert client.get("/hub/agents", headers=OPERATOR).json()["limit"] == 5
+    saved = client.put("/hub/agents/limit", json={"limit": 2}, headers=OPERATOR)
     assert saved.json() == {"limit": 2}
-    assert client.get("/hub/free-agents", headers=OPERATOR).json()["limit"] == 2
+    assert client.get("/hub/agents", headers=OPERATOR).json()["limit"] == 2
     for bad in (-1, 21, "3", True, None):
-        refused = client.put(
-            "/hub/free-agents/limit", json={"limit": bad}, headers=OPERATOR
-        )
+        refused = client.put("/hub/agents/limit", json={"limit": bad}, headers=OPERATOR)
         assert refused.status_code == 422, bad
     # A browser paired with the Hub reads it and may not change it.
     _, paired = made.auth.pairing.tokens.add("laptop", role=OPERATOR_ROLE)
     browser = {"Authorization": f"Bearer {paired}"}
-    shown = client.get("/hub/free-agents", headers=browser).json()
+    shown = client.get("/hub/agents", headers=browser).json()
     assert shown["limit"] == 2 and shown["at_this_pc"] is False
-    refused = client.put("/hub/free-agents/limit", json={"limit": 9}, headers=browser)
+    refused = client.put("/hub/agents/limit", json={"limit": 9}, headers=browser)
     assert refused.status_code == 403
     assert refused.json()["detail"]["error_type"] == "at_this_pc_only"
+    # Kept with the Hub's list, which a change to the list leaves alone.
+    made.hub.add("Scope 1", url="https://scope-1:8010")
+    again = Hub(file=made.hub._file, tokens=made.root.parent / "hub")
+    assert again.settings() == {"agents_with_no_instrument": 2}
+    assert [i.name for i in again.instruments()] == ["Scope 1"]
+
+
+def test_settings_once_in_user_preferences_are_carried_into_the_hubs_file(made):
+    from fibsem.hub.main import move_old_settings
+
+    preferences = made.root.parent / "user-preferences.yaml"
+    preferences.write_text("install:\n  hub:\n    free_agents: 3\n")
+    move_old_settings(made.hub, preferences)
+    assert made.agents.limit() == 3
+    # What the Hub's file has is never written over.
+    made.agents.set_limit(7)
+    move_old_settings(made.hub, preferences)
+    assert made.agents.limit() == 7
+    move_old_settings(made.hub, made.root.parent / "no-such-file.yaml")
 
 
 def test_the_shipped_plain_playbook_has_no_instrument_and_no_servers():
     from fibsem.ai.agent import harness, playbooks
 
     checkout = harness.find_checkout(None)
-    plain = playbooks.load(free_agents.PLAYBOOK, checkout, harness.EFFORTS)
+    plain = playbooks.load(hub_agents.PLAYBOOK, checkout, harness.EFFORTS)
     assert plain.instrument == "none" and plain.mcp == [] and plain.skills == []
     assert harness.mcp_names(plain, {}, host=True) == []
     # Never offered for an instrument's agent: its row says it has none.

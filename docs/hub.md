@@ -120,13 +120,16 @@ no level, and it needs no playbook: it starts on the shipped `plain` playbook
 (`instrument: none`), which a lab's own copy can add connectors to.
 
 Such an agent runs on the hub PC with the hub PC's API key. Its chat, plan and record are
-kept in its session's folder there (`~/.fibsem/hub/free-sessions/`) and served by an Agent
-Server of its own, which the Hub holds: **Open the Agent page** shows the same Agent page
-with the microscope parts left out. The agent's token there is made at each start and kept
-in memory only. The people signed in to the Hub are the operator on that page.
+kept in its session's folder there, in `~/.fibsem/hub/sessions/` with every other session
+of the hub PC (the session's record says it has no instrument), and served by an Agent
+Server of its own under the Hub: **Open the Agent page** shows the same Agent page with the
+microscope parts left out. The agent's token there is made at each start and kept in memory
+only. The people signed in to the Hub are the operator on that page. Once the agent has
+ended its Agent Server is let go, and its page is opened from the session's folder when
+asked for, also after the Hub was restarted.
 
-Up to 5 run at once. **Settings** changes that number, at the hub PC only. **End** stops
-one. Stopping the Hub ends them all, and one that outlived a Hub that crashed is stopped
+Up to 5 run at once. **Settings** changes that number, at the hub PC only; it is kept in
+`~/.fibsem/hub.yaml` with the Hub's other settings. **End** stops one. Stopping the Hub ends them all, and one that outlived a Hub that crashed is stopped
 and carries its session on when the Hub starts again. Each session is listed in
 **Sessions** under "No instrument", and **Resume** there carries it on in the same folder.
 

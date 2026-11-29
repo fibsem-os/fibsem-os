@@ -79,17 +79,26 @@ def instruments_line(state: HubState) -> tuple:
     return text, " · ".join(detail), colour
 
 
-def agents_line(found: Dict[str, Dict[str, Any]]) -> tuple:
+def agents_line(found: Dict[str, Any]) -> tuple:
     """``(text, detail, colour)`` for the row of agents on this PC: *found*
     is `HubAgents.state`."""
-    held = {n: a for n, a in found.items() if a.get("state") != "ended"}
+    held = [a for a in found.get("agents") or [] if a.get("state") != "ended"]
     if not held:
         return "No agent", "Start one on the page.", GRAY_SECONDARY_COLOR
-    away = [n for n, a in held.items() if a.get("state") != "running"]
+    # An agent with no instrument waits only for a person, never for one.
+    away = [
+        a["instrument"]
+        for a in held
+        if a.get("instrument") and a.get("state") != "running"
+    ]
     count = f"{len(held)} agent{'' if len(held) == 1 else 's'} on this PC"
     if away:
         return count, f"Waiting for its instrument: {_names(away)}", WARN_COLOR
-    return count, _names(sorted(held)), OK_COLOR
+    named = sorted(a["instrument"] for a in held if a.get("instrument"))
+    plain = len(held) - len(named)
+    if plain:
+        named.append(f"{plain} with no instrument")
+    return count, _names(named), OK_COLOR
 
 
 class HubWindow(QWidget):
@@ -197,7 +206,7 @@ class HubWindow(QWidget):
 
     def _running(self) -> int:
         found = self._agents.state() if self._agents is not None else {}
-        return sum(1 for a in found.values() if a.get("state") != "ended")
+        return sum(1 for a in found.get("agents") or [] if a.get("state") != "ended")
 
     def _pair_button(self) -> None:
         if self._code_until:

@@ -13,6 +13,11 @@ from tests.gateway.test_gateway_hub_agent import (  # noqa: F401 - fixtures
 from tests.hub.test_hub_agents import FakeManager
 
 
+def _one(agents, name="Scope 1"):
+    """The row of the agent for instrument *name*."""
+    return next(row for row in agents.state()["agents"] if row["instrument"] == name)
+
+
 def test_the_hubs_own_agents_against_these_routes(client, made, tmp_path):  # noqa: F811
     c, tokens = client.client, client.auth.pairing.tokens
     _, hub_token = tokens.add("hub-pc", HUB, grants=(SWITCH_MODES,))
@@ -44,12 +49,12 @@ def test_the_hubs_own_agents_against_these_routes(client, made, tmp_path):  # no
     now[0] += 11
     made.clock.now += 11
     side.poll()
-    assert side.state()["Scope 1"]["state"] == "running"
+    assert _one(side)["state"] == "running"
     # link away past the grace, then back: rejoin with a new token
     down[0] = True
     now[0] += 11
     side.poll()
-    assert side.state()["Scope 1"]["state"] == "away"
+    assert _one(side)["state"] == "away"
     _lapse(made, client.agent)
     assert made.app.level == "watch" and tokens.match(first) is None
     down[0] = False
@@ -57,7 +62,7 @@ def test_the_hubs_own_agents_against_these_routes(client, made, tmp_path):  # no
     side.poll()
     now[0] += 4
     side.poll()
-    assert side.state()["Scope 1"]["state"] == "running", side.state()
+    assert _one(side)["state"] == "running", side.state()
     fresh = manager.agents["Scope 1"].env["FIBSEM_SERVER_TOKEN"]
     assert fresh != first and tokens.match(fresh).role == AGENT
     assert made.app.level == "assist"
@@ -71,7 +76,7 @@ def test_the_hubs_own_agents_against_these_routes(client, made, tmp_path):  # no
     for _ in range(3):
         now[0] += 4
         side.poll()
-    ended = side.state()["Scope 1"]
+    ended = _one(side)
     assert ended["state"] == "ended", ended
     assert manager.agents["Scope 1"].state == "ended"
     assert state["session_id"] == ended["session_id"]

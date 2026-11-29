@@ -296,7 +296,8 @@ function Start({
   const api = useApi();
   const { pc, places, more, settings } = useReached();
   const [place, setPlace] = useState(places?.[0]?.key ?? "");
-  const elsewhere = places?.find((p) => p.key === place)?.start;
+  const chosenPlace = places?.find((p) => p.key === place);
+  const elsewhere = chosenPlace?.start;
   const client = useQueryClient();
   const playbooks = useQuery({
     queryKey: ["gateway/agent/playbooks"],
@@ -347,6 +348,7 @@ function Start({
           ...(sentBudget ? { budget_usd: sentBudget } : {}),
           ...(elsewhere && settings ? { settings } : {}),
           replace,
+          ...(elsewhere ? chosenPlace?.sent : {}),
         }),
       };
       // Started somewhere else (on the hub PC): the gateway's own state

@@ -6,7 +6,6 @@ from types import SimpleNamespace
 import pytest
 from fastapi.testclient import TestClient
 
-from fibsem import config
 from fibsem.ai.agent import code_mode, extra_mcp
 from fibsem.gateway.gateway import GatewayRefused
 from fibsem.hub import agent_settings
@@ -19,11 +18,7 @@ OPERATOR = {"Authorization": "Bearer operator-token"}
 
 @pytest.fixture
 def lab(tmp_path, monkeypatch):
-    kept = {"prefs": config.UserPreferences()}
-    monkeypatch.setattr(config, "load_user_preferences", lambda: kept["prefs"])
-    monkeypatch.setattr(
-        config, "update_user_preferences", lambda change: change(kept["prefs"])
-    )
+    hub = Hub(file=tmp_path / "hub.yaml", tokens=tmp_path / "hub")
     monkeypatch.setattr(
         extra_mcp, "usable", lambda file=None: ({"notebook": object()}, [])
     )
@@ -32,30 +27,35 @@ def lab(tmp_path, monkeypatch):
     data.mkdir()
     other = tmp_path / "other"
     other.mkdir()
-    return SimpleNamespace(data=data, other=other, tmp=tmp_path, kept=kept)
+    return SimpleNamespace(data=data, other=other, tmp=tmp_path, hub=hub)
 
 
 def _ready(lab, sites=("pypi.org",)):
     return agent_settings.save(
-        {"data_folders": [str(lab.data)], "allowed_sites": list(sites), "offered": True}
+        lab.hub,
+        {
+            "data_folders": [str(lab.data)],
+            "allowed_sites": list(sites),
+            "offered": True,
+        },
     )
 
 
-def _refused(asked):
+def _refused(lab, asked):
     with pytest.raises(GatewayRefused) as refused:
-        agent_settings.launch(asked)
+        agent_settings.launch(lab.hub, asked)
     return refused.value
 
 
 def test_nothing_is_offered_until_it_is_switched_on_at_the_hub_pc(lab):
-    shown = agent_settings.read()
+    shown = agent_settings.read(lab.hub)
     assert shown["offered"] is False and shown["data_folders"] == []
     assert shown["allowed_sites"] == [] and shown["connectors"] == ["notebook"]
     # A start that asks for nothing is as it ever was.
-    assert agent_settings.launch(None) == ([], {})
-    assert agent_settings.launch({"code": False, "connectors": []}) == ([], {})
+    assert agent_settings.launch(lab.hub, None) == ([], {})
+    assert agent_settings.launch(lab.hub, {"code": False, "connectors": []}) == ([], {})
     agent_settings.save(
-        {"data_folders": [str(lab.data)], "allowed_sites": ["pypi.org"]}
+        lab.hub, {"data_folders": [str(lab.data)], "allowed_sites": ["pypi.org"]}
     )
     for asked in (
         {"folder": str(lab.data)},
@@ -63,18 +63,19 @@ def test_nothing_is_offered_until_it_is_switched_on_at_the_hub_pc(lab):
         {"code": True},
         {"code": True, "network": True},
     ):
-        assert _refused(asked).error_type == "not_offered"
+        assert _refused(lab, asked).error_type == "not_offered"
 
 
 def test_a_start_is_given_what_it_asked_for_from_the_lists(lab):
     _ready(lab, ["pypi.org", "*.example.org"])
     args, said = agent_settings.launch(
+        lab.hub,
         {
             "folder": str(lab.data),
             "connectors": ["notebook"],
             "code": True,
             "network": True,
-        }
+        },
     )
     assert args == [
         "--code",
@@ -95,34 +96,37 @@ def test_a_start_is_given_what_it_asked_for_from_the_lists(lab):
         "connectors": ["notebook"],
     }
     # What the record says starts it the same way again.
-    assert agent_settings.launch(said) == (args, said)
+    assert agent_settings.launch(lab.hub, said) == (args, said)
     # Without code mode: files in its own folder, and no network.
-    args, said = agent_settings.launch({"folder": str(lab.data)})
+    args, said = agent_settings.launch(lab.hub, {"folder": str(lab.data)})
     assert args == ["--files", "--read", str(lab.data)]
     assert said == {"folder": str(lab.data)}
     # Code mode alone has no network.
-    assert agent_settings.launch({"code": True}) == (["--code"], {"code": True})
+    assert agent_settings.launch(lab.hub, {"code": True}) == (
+        ["--code"],
+        {"code": True},
+    )
 
 
 def test_a_folder_outside_the_list_is_refused(lab):
     _ready(lab)
     for folder in (str(lab.other), str(lab.data / "deeper"), str(lab.tmp), "/"):
-        refused = _refused({"folder": folder})
+        refused = _refused(lab, {"folder": folder})
         assert refused.error_type == "folder_not_listed" and refused.status == 403
     # A listed folder that has gone since is said, not passed on.
     lab.data.rmdir()
-    assert _refused({"folder": str(lab.data)}).error_type == "no_folder"
+    assert _refused(lab, {"folder": str(lab.data)}).error_type == "no_folder"
 
 
 def test_a_site_that_is_not_allowed_is_refused(lab):
     _ready(lab)
-    refused = _refused({"code": True, "network": True, "sites": ["github.com"]})
+    refused = _refused(lab, {"code": True, "network": True, "sites": ["github.com"]})
     assert refused.error_type == "site_not_allowed" and refused.status == 403
     assert "github.com" in str(refused)
     # Network is the sandbox's: never without code mode.
-    assert _refused({"network": True}).error_type == "network_needs_code"
-    agent_settings.save({"allowed_sites": []})
-    assert _refused({"code": True, "network": True}).error_type == "no_sites"
+    assert _refused(lab, {"network": True}).error_type == "network_needs_code"
+    agent_settings.save(lab.hub, {"allowed_sites": []})
+    assert _refused(lab, {"code": True, "network": True}).error_type == "no_sites"
 
 
 @pytest.mark.parametrize(
@@ -142,13 +146,12 @@ def test_a_site_that_is_not_allowed_is_refused(lab):
 )
 def test_a_local_address_is_never_an_allowed_site(lab, site):
     with pytest.raises(GatewayRefused) as refused:
-        agent_settings.save({"allowed_sites": ["pypi.org", site]})
+        agent_settings.save(lab.hub, {"allowed_sites": ["pypi.org", site]})
     assert refused.value.error_type == "local_address"
-    assert agent_settings.read()["allowed_sites"] == []
+    assert agent_settings.read(lab.hub)["allowed_sites"] == []
     # One written into the file by hand is refused at the start too.
-    lab.kept["prefs"].install.hub.allowed_sites = [site]
-    lab.kept["prefs"].install.hub.offer_agent_settings = True
-    assert _refused({"code": True, "network": True}).error_type == "local_address"
+    lab.hub.set_settings(allowed_sites=[site], offer_agent_settings=True)
+    assert _refused(lab, {"code": True, "network": True}).error_type == "local_address"
 
 
 @pytest.mark.parametrize(
@@ -156,7 +159,7 @@ def test_a_local_address_is_never_an_allowed_site(lab, site):
 )
 def test_a_site_is_a_host_name(lab, site):
     with pytest.raises(GatewayRefused) as refused:
-        agent_settings.save({"allowed_sites": [site]})
+        agent_settings.save(lab.hub, {"allowed_sites": [site]})
     assert refused.value.error_type == "bad_site"
 
 
@@ -165,10 +168,10 @@ def test_a_data_folder_is_one_folder_on_this_pc(lab):
 
     for folder in (str(lab.tmp / "missing"), "", str(Path.home()), "/"):
         with pytest.raises(GatewayRefused) as refused:
-            agent_settings.save({"data_folders": [folder]})
+            agent_settings.save(lab.hub, {"data_folders": [folder]})
         assert refused.value.error_type == "bad_folder", folder
     with pytest.raises(GatewayRefused) as refused:
-        agent_settings.save({"anything": 1})
+        agent_settings.save(lab.hub, {"anything": 1})
     assert refused.value.error_type == "unknown_field"
 
 
@@ -176,10 +179,10 @@ def test_a_connector_that_is_not_usable_and_a_pc_with_no_sandbox_are_refused(
     lab, monkeypatch
 ):
     _ready(lab)
-    assert _refused({"connectors": ["nope"]}).error_type == "no_connector"
+    assert _refused(lab, {"connectors": ["nope"]}).error_type == "no_connector"
     monkeypatch.setattr(agent_settings.sys, "platform", "win32")
-    assert agent_settings.read()["code_mode"] is False
-    assert _refused({"code": True}).error_type == "no_sandbox"
+    assert agent_settings.read(lab.hub)["code_mode"] is False
+    assert _refused(lab, {"code": True}).error_type == "no_sandbox"
 
 
 def test_the_settings_are_changed_only_at_the_hub_pc(lab):
@@ -188,8 +191,7 @@ def test_the_settings_are_changed_only_at_the_hub_pc(lab):
     auth = hub_auth(token_file, lab.tmp / "paired.json")
     _, paired = auth.pairing.tokens.add("laptop", role=OPERATOR_ROLE)
     browser = {"Authorization": f"Bearer {paired}"}
-    hub = Hub(file=lab.tmp / "hub.yaml", tokens=lab.tmp / "hub")
-    client = TestClient(build_hub_app(hub, auth))
+    client = TestClient(build_hub_app(lab.hub, auth))
     assert client.get("/hub/agent-settings").status_code == 401
     body = {
         "data_folders": [str(lab.data)],
@@ -209,6 +211,10 @@ def test_the_settings_are_changed_only_at_the_hub_pc(lab):
     )
     assert local.status_code == 422
     assert local.json()["detail"]["error_type"] == "local_address"
+    # Kept in the Hub's own file, beside its list of instruments.
+    kept = Hub(file=lab.tmp / "hub.yaml", tokens=lab.tmp / "hub").settings()
+    assert kept["allowed_sites"] == ["pypi.org"]
+    assert kept["offer_agent_settings"] is True
 
 
 def test_the_sandbox_gets_the_folder_read_only_and_only_the_sites(tmp_path):

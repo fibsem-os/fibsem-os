@@ -1,8 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Info, X } from "lucide-react";
+import { X } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardTitle } from "@/components/ui/card";
+import { Hint } from "@/components/ui/hint";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { Field, FIELD } from "@/pages/gateway/AgentCard";
@@ -40,14 +41,6 @@ export function givenWords(given: Given | null | undefined): string[] {
     given.folder && `reads ${given.folder}`,
     given.connectors?.length && `connectors: ${given.connectors.join(", ")}`,
   ].filter((words): words is string => !!words);
-}
-
-function Hint({ children }: { children: string }) {
-  return (
-    <span title={children} className="inline-flex text-muted-foreground">
-      <Info size={13} aria-label={children} />
-    </span>
-  );
 }
 
 function Tick({
