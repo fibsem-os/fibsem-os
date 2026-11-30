@@ -256,7 +256,7 @@ def test_an_agent_runs_a_position_from_set_up_to_its_last_slice(
     for task in experiment.task_protocol.workflow_config.tasks:
         task.attention = Attention.automated
     experiment.add_position(
-        "aspen", microscope.get_microscope_state(), Point(0, 1e-6), iterations=2
+        "aspen", microscope.get_state(), Point(0, 1e-6), iterations=2
     )
     tasks = [t["name"] for t in _ok(agent.get("/app/experiment/protocol"))["tasks"]]
 
@@ -277,7 +277,7 @@ def test_the_agent_decides_a_supervised_set_up(
 ):
     setup = "Setup FIB Milling Position"
     position = experiment.add_position(
-        "aspen", microscope.get_microscope_state(), Point(0, 1e-6), iterations=1
+        "aspen", microscope.get_state(), Point(0, 1e-6), iterations=1
     )
     # the agent listening at Drive, as a hosted App Server counts it
     session.attach_decider(AGENT)
@@ -381,9 +381,9 @@ def _cut_a_slice(position):
 
 def test_a_pose_is_set_from_the_stage_and_moved_to(agent, experiment, microscope):
     _add(agent, "aspen")
-    stage = microscope.get_stage_position()
+    stage = microscope.stage.position.get_value()
     stage.x += 20e-6
-    microscope.move_stage_absolute(stage)
+    microscope.stage.move_absolute(stage)
 
     set_ = _ok(agent.post("/app/experiment/items/aspen/poses/SEM_IMAGING"))
 
@@ -391,7 +391,7 @@ def test_a_pose_is_set_from_the_stage_and_moved_to(agent, experiment, microscope
     saved = VolumeExperiment.load(experiment.path).get_position_by_name("aspen")
     assert saved.poses["SEM_IMAGING"].stage_position.x == pytest.approx(stage.x)
     stage.x -= 40e-6
-    microscope.move_stage_absolute(stage)
+    microscope.stage.move_absolute(stage)
     moved = _ok(
         agent.post("/app/experiment/items/aspen/move_to", json={"pose": "SEM_IMAGING"})
     )
@@ -423,7 +423,7 @@ def test_a_position_s_milling_pose_is_moved_without_the_stage(
     agent, experiment, microscope
 ):
     _add(agent, "aspen")
-    stage = microscope.get_stage_position()
+    stage = microscope.stage.position.get_value()
 
     _ok(
         agent.post(
@@ -434,7 +434,7 @@ def test_a_position_s_milling_pose_is_moved_without_the_stage(
 
     saved = VolumeExperiment.load(experiment.path).get_position_by_name("aspen")
     assert saved.poses["MILLING"].stage_position.x == pytest.approx(1e-4)
-    assert microscope.get_stage_position().x == pytest.approx(stage.x)
+    assert microscope.stage.position.get_value().x == pytest.approx(stage.x)
     overview = agent.post(
         "/app/experiment/items/aspen/position",
         json={"overview": {"grid_name": "g", "filename": "f", "px": [0, 0]}},

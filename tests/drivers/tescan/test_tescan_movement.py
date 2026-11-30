@@ -45,7 +45,15 @@ class _StubbedTescanStageMovement(TescanStageMovement):
 
     def _beam_value(self, beam_type, name):
         assert name == "scan_rotation"
-        return self.parent.get_scan_rotation(beam_type)
+        return self.parent._test_scan_rotation(beam_type)
+
+    # the stage, stubbed: the microscope has none
+    def _position(self):
+        return self.parent._test_stage_position
+
+    def _move_stage(self, position, relative=False):
+        assert relative
+        self.parent._recorded_moves.append(position)
 
 
 def make_microscope(
@@ -66,12 +74,8 @@ def make_microscope(
         )
     microscope._test_stage_position = stage_position
     microscope._recorded_moves = []
-    microscope.get_stage_position = lambda: microscope._test_stage_position
     # get_scan_rotation returns radians (codebase convention); the test param is degrees
-    microscope.get_scan_rotation = lambda beam_type: np.deg2rad(scan_rotation_deg)
-    microscope.move_stage_relative = lambda position: microscope._recorded_moves.append(
-        position
-    )
+    microscope._test_scan_rotation = lambda beam_type: np.deg2rad(scan_rotation_deg)
     movement = _StubbedTescanStageMovement(parent=microscope)
     movement._roles["stage"] = _TescanFrameStage()
     microscope.stage_movement = movement
@@ -109,10 +113,12 @@ def test_relaxation_is_accepted_but_not_applied_from_the_sem_view():
     dx, dy = 1e-6, 10e-6
 
     m_default = make_microscope(pretilt_deg=40.0, stage_position=stage_at(20.0))
-    m_default.vertical_move(dy=dy, dx=dx, beam_type=beam_type)
+    m_default.stage_movement.vertical_move(dy=dy, dx=dx, beam_type=beam_type)
 
     m_relaxed = make_microscope(pretilt_deg=40.0, stage_position=stage_at(20.0))
-    m_relaxed.vertical_move(dy=dy, dx=dx, beam_type=beam_type, relaxation=0.5)
+    m_relaxed.stage_movement.vertical_move(
+        dy=dy, dx=dx, beam_type=beam_type, relaxation=0.5
+    )
 
     (default,) = m_default._recorded_moves
     (relaxed,) = m_relaxed._recorded_moves
@@ -124,7 +130,7 @@ def test_coincident_from_sem_explicit_values_flat():
     m = make_microscope(pretilt_deg=40.0, stage_position=stage_at(0.0))
     dy = 10e-6
 
-    m.vertical_move(dy=dy, dx=0.0, beam_type=BeamType.ELECTRON)
+    m.stage_movement.vertical_move(dy=dy, dx=0.0, beam_type=BeamType.ELECTRON)
 
     (move,) = m._recorded_moves
     assert move.y == pytest.approx(-10.00e-6, abs=0.01e-6)  # inverted, like stable_move
@@ -140,7 +146,7 @@ def test_coincident_from_sem_logged_milling_pose_regression():
     m = make_microscope(pretilt_deg=40.0, stage_position=stage_at(20.0))
     dy = 33.3e-6
 
-    m.vertical_move(dy=dy, dx=0.0, beam_type=BeamType.ELECTRON)
+    m.stage_movement.vertical_move(dy=dy, dx=0.0, beam_type=BeamType.ELECTRON)
 
     (move,) = m._recorded_moves
     assert move.y == pytest.approx(-35.44e-6, abs=0.01e-6)
@@ -155,7 +161,7 @@ def test_coincident_from_sem_is_pretilt_independent(tilt_deg):
     moves = []
     for pretilt_deg in (0.0, 40.0):
         m = make_microscope(pretilt_deg=pretilt_deg, stage_position=stage_at(tilt_deg))
-        m.vertical_move(dy=dy, dx=0.0, beam_type=BeamType.ELECTRON)
+        m.stage_movement.vertical_move(dy=dy, dx=0.0, beam_type=BeamType.ELECTRON)
         moves.append(m._recorded_moves[0])
 
     assert moves[0].y == pytest.approx(moves[1].y)
@@ -174,7 +180,7 @@ def test_coincident_move_is_invisible_in_fib_view(tilt_deg, pretilt_deg):
     dy = 12e-6
     m = make_microscope(pretilt_deg=pretilt_deg, stage_position=stage_at(tilt_deg))
 
-    m.vertical_move(dy=dy, dx=0.0, beam_type=BeamType.ELECTRON)
+    m.stage_movement.vertical_move(dy=dy, dx=0.0, beam_type=BeamType.ELECTRON)
 
     (move,) = m._recorded_moves
     tilt = np.deg2rad(tilt_deg)
@@ -200,8 +206,8 @@ def test_coincident_from_sem_scan_rotation_180_flips_all_axes():
         pretilt_deg=40.0, stage_position=stage_at(20.0), scan_rotation_deg=180.0
     )
 
-    m0.vertical_move(dy=dy, dx=dx, beam_type=BeamType.ELECTRON)
-    m180.vertical_move(dy=dy, dx=dx, beam_type=BeamType.ELECTRON)
+    m0.stage_movement.vertical_move(dy=dy, dx=dx, beam_type=BeamType.ELECTRON)
+    m180.stage_movement.vertical_move(dy=dy, dx=dx, beam_type=BeamType.ELECTRON)
 
     (move0,) = m0._recorded_moves
     (move180,) = m180._recorded_moves

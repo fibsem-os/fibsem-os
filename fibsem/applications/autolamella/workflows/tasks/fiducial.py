@@ -300,5 +300,5 @@ class MillFiducialTask(AutoLamellaTask):
         self._acquire_set_of_reference_images(image_settings)
 
         # store milling pose and angle
-        self.lamella.milling_pose = self.microscope.get_microscope_state()
+        self.lamella.milling_pose = self.microscope.get_state()
         self.lamella.update_milling_angle(self.microscope)

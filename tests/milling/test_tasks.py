@@ -18,7 +18,6 @@ from fibsem.milling.tasks import (
     run_milling_task,
 )
 from fibsem.structures.settings import (
-    BeamType,
     FibsemMillingSettings,
     ImageSettings,
     MillingState,
@@ -166,7 +165,7 @@ def test_final_image_is_acquired_by_default(tmp_path):
     microscope, task = _task(tmp_path)
     assert task.config.acquisition.acquire_final_image is True
 
-    acquired = _spy(microscope, "acquire_image")
+    acquired = _spy(microscope.imaging, "acquire")
     task.run()
 
     assert acquired, "the post-task FIB refresh should fire by default"
@@ -175,7 +174,7 @@ def test_final_image_is_acquired_by_default(tmp_path):
 def test_final_image_can_be_suppressed(tmp_path):
     microscope, task = _task(tmp_path, acquire_final_image=False)
 
-    acquired = _spy(microscope, "acquire_image")
+    acquired = _spy(microscope.imaging, "acquire")
     task.run()
 
     assert acquired == [], "no image should be acquired when the final refresh is off"
@@ -210,19 +209,19 @@ def test_every_restore_uses_the_captured_voltage(tmp_path):
 
     # image at a voltage that is neither the config default nor the milling voltage,
     # so a wrong restore is unambiguous
-    microscope.set_beam_voltage(voltage=2e3, beam_type=BeamType.ION)
+    microscope.ion.voltage.value = 2e3
     assert microscope.system.ion.beam.voltage != 2e3, (
         "guard: config default must differ"
     )
 
     voltages = []
-    finish = microscope.finish_milling
+    finish = microscope.milling.finish
 
     def restore_and_read():
         finish()
-        voltages.append(microscope.get_beam_voltage(BeamType.ION))
+        voltages.append(microscope.ion.voltage.value)
 
-    microscope.finish_milling = restore_and_read
+    microscope.milling.finish = restore_and_read
     task.run()
 
     assert voltages, "finish_milling should have run"
@@ -351,7 +350,7 @@ def _reject_milling(microscope):
         calls.append((a, k))
         raise _Rejected("could not load type")
 
-    microscope.run_milling = run_milling
+    microscope.milling.run = run_milling
     return calls
 
 
@@ -361,7 +360,7 @@ def test_a_failed_stage_fails_the_task_and_skips_the_rest(tmp_path):
     milled = _reject_milling(microscope)
     progress = []
     microscope.milling.progress.changed.connect(progress.append)
-    restored = _spy(microscope, "finish_milling")
+    restored = _spy(microscope.milling, "finish")
 
     task.run()
 
@@ -387,7 +386,7 @@ def test_a_finished_task_says_so(tmp_path):
 def test_run_milling_task_raises_a_failure_when_asked(tmp_path):
     microscope, task = _task(tmp_path, acquire_final_image=False)
     _reject_milling(microscope)
-    restored = _spy(microscope, "finish_milling")
+    restored = _spy(microscope.milling, "finish")
 
     with pytest.raises(_Rejected):
         run_milling_task(microscope, task.config, raise_on_failure=True)
@@ -523,7 +522,7 @@ def test_the_milling_service_s_stop_ends_the_whole_task(tmp_path):
         milled.append(k.get("stop_event"))
         microscope.milling.stop()  # from elsewhere, while the stage mills
 
-    microscope.run_milling = run_milling
+    microscope.milling.run = run_milling
     events = _milling_events(microscope)
 
     task.run()
@@ -543,7 +542,7 @@ def test_the_final_image_is_taken_only_when_the_task_finished(
     microscope, task = _task(tmp_path, stages=stages, acquire_final_image=True)
     task.config.acquisition.acquire_sem = task.config.acquisition.acquire_fib = False
     if ends == "stopped":
-        microscope.run_milling = lambda *a, **k: microscope.milling.stop()
+        microscope.milling.run = lambda *a, **k: microscope.milling.stop()
     elif ends == "failed":
         _reject_milling(microscope)
     images = []
@@ -568,7 +567,7 @@ def test_the_microscope_s_stop_milling_stops_only_the_pattern(tmp_path):
         milled.append(1)
         microscope.stop_milling()
 
-    microscope.run_milling = run_milling
+    microscope.milling.run = run_milling
 
     task.run()
 

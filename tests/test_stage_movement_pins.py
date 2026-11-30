@@ -138,7 +138,7 @@ def _orientations(microscope) -> List[str]:
     names = []
     for name in ("SEM", "FIB", "MILLING", "FM"):
         try:
-            microscope.get_orientation(name)
+            microscope.stage_movement.orientation(name)
         except ValueError:
             continue
         names.append(name)
@@ -147,11 +147,11 @@ def _orientations(microscope) -> List[str]:
 
 def _place(microscope, orientation: str) -> None:
     """Put the stage at `orientation`, off centre, without going through the moves."""
-    pose = microscope.get_orientation(orientation)
+    pose = microscope.stage_movement.orientation(orientation)
     stage = microscope.devices["stage"]
     position = FibsemStagePosition(r=pose.r, t=pose.t, **START)
     stage._move_absolute(position)
-    microscope.get_stage_position()
+    microscope.stage.position.get_value()
 
 
 def _run(microscope, recorder, call: Callable[[], Any]) -> Dict[str, Any]:
@@ -173,7 +173,7 @@ def _run(microscope, recorder, call: Callable[[], Any]) -> Dict[str, Any]:
 
 def _demo_cases(mount: str) -> Dict[str, Dict[str, Any]]:
     microscope, recorder = _demo(mount)
-    stage = microscope.devices["stage"]
+    stage, movement = microscope.devices["stage"], microscope.stage_movement
     cases: Dict[str, Dict[str, Any]] = {}
 
     def case(key: str, start: str, call: Callable[[], Any], setup=None) -> None:
@@ -189,14 +189,14 @@ def _demo_cases(mount: str) -> Dict[str, Dict[str, Any]]:
                     case(
                         f"stable_move {beam.name} {dx} {dy} static_wd={static_wd}",
                         start,
-                        lambda: microscope.stable_move(
+                        lambda: movement.stable_move(
                             dx=dx, dy=dy, beam_type=beam, static_wd=static_wd
                         ),
                     )
                 case(
                     f"project_stable_move {beam.name} {dx} {dy}",
                     start,
-                    lambda: microscope.project_stable_move(
+                    lambda: movement.project_stable_move(
                         dx=dx,
                         dy=dy,
                         beam_type=beam,
@@ -208,21 +208,21 @@ def _demo_cases(mount: str) -> Dict[str, Dict[str, Any]]:
 
             # A scan rotation is undone before the projection.
             def rotated(beam=beam):
-                microscope.set_scan_rotation(np.pi, beam)
+                microscope.beams[beam].scan_rotation.value = np.pi
 
             case(
                 f"stable_move {beam.name} scan_rotation=180",
                 start,
-                lambda: microscope.stable_move(dx=10e-6, dy=20e-6, beam_type=beam),
+                lambda: movement.stable_move(dx=10e-6, dy=20e-6, beam_type=beam),
                 setup=rotated,
             )
-            microscope.set_scan_rotation(0.0, beam)
+            microscope.beams[beam].scan_rotation.value = 0.0
 
             for dy, relaxation in ((5e-6, 1.0), (5e-6, 0.9), (250e-6, 1.0)):
                 case(
                     f"vertical_move {beam.name} dy={dy} dx=2e-06 relaxation={relaxation}",
                     start,
-                    lambda: microscope.vertical_move(
+                    lambda: movement.vertical_move(
                         dy=dy, dx=2e-6, beam_type=beam, relaxation=relaxation
                     ),
                 )
@@ -236,7 +236,7 @@ def _demo_cases(mount: str) -> Dict[str, Dict[str, Any]]:
             case(
                 "stable_move ELECTRON unlinked",
                 start,
-                lambda: microscope.stable_move(
+                lambda: movement.stable_move(
                     dx=10e-6, dy=20e-6, beam_type=BeamType.ELECTRON
                 ),
                 setup=unlink,
@@ -247,7 +247,7 @@ def _demo_cases(mount: str) -> Dict[str, Dict[str, Any]]:
             case(
                 f"move_to_orientation {target}",
                 start,
-                lambda: microscope.move_to_orientation(target),
+                lambda: movement.move_to_orientation(target),
             )
 
         for angle in (10.0, 25.0):
@@ -255,7 +255,7 @@ def _demo_cases(mount: str) -> Dict[str, Dict[str, Any]]:
                 case(
                     f"move_to_milling_angle {angle} rotation={rotation}",
                     start,
-                    lambda: microscope.move_to_milling_angle(angle, rotation=rotation),
+                    lambda: movement.move_to_milling_angle(angle, rotation=rotation),
                 )
 
         for name, target in (
@@ -266,7 +266,7 @@ def _demo_cases(mount: str) -> Dict[str, Dict[str, Any]]:
             case(
                 f"safe_absolute_stage_movement {name}",
                 start,
-                lambda: microscope.safe_absolute_stage_movement(
+                lambda: movement.safe_absolute_stage_movement(
                     FibsemStagePosition(**target)
                 ),
             )
@@ -280,12 +280,12 @@ def _demo_cases(mount: str) -> Dict[str, Dict[str, Any]]:
                     case(
                         f"fm_stable_move {transform.name} {dx} {dy}",
                         start,
-                        lambda: microscope.fm_stable_move(dx=dx, dy=dy),
+                        lambda: movement.fm_stable_move(dx=dx, dy=dy),
                     )
                     case(
                         f"project_fm_stable_move {transform.name} {dx} {dy}",
                         start,
-                        lambda: microscope.project_fm_stable_move(
+                        lambda: movement.project_fm_stable_move(
                             dx=dx,
                             dy=dy,
                             base_position=FibsemStagePosition(
@@ -298,14 +298,14 @@ def _demo_cases(mount: str) -> Dict[str, Dict[str, Any]]:
                 case(
                     f"fm_stable_move objective {state}",
                     start,
-                    lambda: microscope.fm_stable_move(dx=10e-6, dy=20e-6),
+                    lambda: movement.fm_stable_move(dx=10e-6, dy=20e-6),
                     setup=getattr(fm.objective, state),
                 )
     else:
         case(
             "fm_stable_move without an FM",
             "SEM",
-            lambda: microscope.fm_stable_move(dx=10e-6, dy=20e-6),
+            lambda: movement.fm_stable_move(dx=10e-6, dy=20e-6),
         )
     return cases
 
@@ -331,7 +331,7 @@ def _tescan_cases() -> Dict[str, Dict[str, Any]]:
         )
 
         def case(key: str, start: str, call: Callable[[], Any]) -> None:
-            pose = microscope.get_orientation(start)
+            pose = microscope.stage_movement.orientation(start)
             microscope.devices["stage"]._move_absolute(
                 FibsemStagePosition(
                     x=TESCAN_START[0] * 1e-3,
@@ -341,7 +341,7 @@ def _tescan_cases() -> Dict[str, Dict[str, Any]]:
                     t=pose.t,
                 )
             )
-            microscope.get_stage_position()
+            microscope.stage.position.get_value()
             fake.log.clear()
             events.clear()
             try:
@@ -368,12 +368,14 @@ def _tescan_cases() -> Dict[str, Dict[str, Any]]:
                     case(
                         f"stable_move {beam.name} {dx} {dy}",
                         start,
-                        lambda: microscope.stable_move(dx=dx, dy=dy, beam_type=beam),
+                        lambda: microscope.stage_movement.stable_move(
+                            dx=dx, dy=dy, beam_type=beam
+                        ),
                     )
                     case(
                         f"project_stable_move {beam.name} {dx} {dy}",
                         start,
-                        lambda: microscope.project_stable_move(
+                        lambda: microscope.stage_movement.project_stable_move(
                             dx=dx,
                             dy=dy,
                             beam_type=beam,
@@ -385,23 +387,25 @@ def _tescan_cases() -> Dict[str, Dict[str, Any]]:
                 case(
                     f"vertical_move {beam.name}",
                     start,
-                    lambda: microscope.vertical_move(dy=5e-6, dx=2e-6, beam_type=beam),
+                    lambda: microscope.stage_movement.vertical_move(
+                        dy=5e-6, dx=2e-6, beam_type=beam
+                    ),
                 )
             for target in ("SEM", "FIB"):
                 case(
                     f"move_to_orientation {target}",
                     start,
-                    lambda: microscope.move_to_orientation(target),
+                    lambda: microscope.stage_movement.move_to_orientation(target),
                 )
             case(
                 "move_to_milling_angle 15",
                 start,
-                lambda: microscope.move_to_milling_angle(15.0),
+                lambda: microscope.stage_movement.move_to_milling_angle(15.0),
             )
             case(
                 "safe_absolute_stage_movement full",
                 start,
-                lambda: microscope.safe_absolute_stage_movement(
+                lambda: microscope.stage_movement.safe_absolute_stage_movement(
                     FibsemStagePosition(x=1e-3, y=2e-3, z=3e-3, r=np.pi, t=0.3)
                 ),
             )

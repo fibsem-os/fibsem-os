@@ -95,7 +95,7 @@ class _StubWindow(OverviewHost):
         number = len(self.added) + 1
         name = f"Lamella-{number:02d}"
         if stage_position is None:
-            beam = self.microscope.get_orientation(MILLING_ORIENTATION)
+            beam = self.microscope.stage_movement.orientation(MILLING_ORIENTATION)
             stage_position = FibsemStagePosition(
                 x=0.0, y=0.0, z=0.0, r=beam.r, t=beam.t
             )
@@ -135,7 +135,9 @@ def _at(base, dx=0.0, dy=0.0):
 
 def _lamella(tab, microscope, dx=0.0, dy=0.0):
     """A lamella added the way the canvas adds one."""
-    return tab._add_lamella(stage_position=_at(microscope.get_stage_position(), dx, dy))
+    return tab._add_lamella(
+        stage_position=_at(microscope.stage.position.get_value(), dx, dy)
+    )
 
 
 class TestItMarksTheBeamSidePose:
@@ -235,7 +237,7 @@ class TestMovingAPosition:
             else (before.stage_position.x, before.stage_position.y)
         )
 
-        target = _at(microscope.get_stage_position(), dx=250e-6, dy=-125e-6)
+        target = _at(microscope.stage.position.get_value(), dx=250e-6, dy=-125e-6)
         tab._on_move_requested(lamella.name, target)
 
         assert lamella.stage_position.x == pytest.approx(target.x)
@@ -248,7 +250,9 @@ class TestMovingAPosition:
 
     def test_moving_an_unknown_name_does_nothing(self, tab, microscope):
         _lamella(tab, microscope)
-        tab._on_move_requested("not-a-lamella", _at(microscope.get_stage_position()))
+        tab._on_move_requested(
+            "not-a-lamella", _at(microscope.stage.position.get_value())
+        )
         # No exception, and nothing moved.
         assert tab.experiment.positions[0].stage_position is not None
 
@@ -583,8 +587,8 @@ class TestALamellaMarkedOnAGridOverviewBelongsToThatGrid:
         from fibsem.structures.settings import ImageSettings
 
         image = FibsemImage.generate_blank_image(resolution=(64, 64), hfw=100e-6)
-        state = microscope.get_microscope_state(beam_type=BeamType.ELECTRON)
-        state.stage_position = microscope.get_stage_position()
+        state = microscope.get_state(beam_type=BeamType.ELECTRON)
+        state.stage_position = microscope.stage.position.get_value()
         image.metadata.image_settings = ImageSettings(
             hfw=100e-6, beam_type=BeamType.ELECTRON
         )
@@ -601,7 +605,7 @@ class TestALamellaMarkedOnAGridOverviewBelongsToThatGrid:
         experiment = tab.experiment
         birch = experiment.add_grid(GridRecord(name="grid-birch"))
         record_id = tab.overview.set_image(self._grid_overview(microscope, birch))
-        position = microscope.get_stage_position()
+        position = microscope.stage.position.get_value()
         tab._on_add_requested(position, record_id)
         tab._on_add_requested(position, None)
         tab._on_add_requested(position, "no-such-record")
@@ -823,7 +827,7 @@ class TestAnAlignedImageIsKeptOnTheGrid:
             FluorescenceImageMetadata,
         )
 
-        pose = microscope.get_orientation("FM")
+        pose = microscope.stage_movement.orientation("FM")
         image = FluorescenceImage(
             data=(np.random.default_rng(3).random((1, 1, 32, 32)) * 4000).astype(
                 np.uint16
@@ -858,8 +862,8 @@ class TestAnAlignedImageIsKeptOnTheGrid:
         from fibsem.structures.settings import ImageSettings
 
         image = FibsemImage.generate_blank_image(resolution=(64, 64), hfw=100e-6)
-        state = microscope.get_microscope_state(beam_type=BeamType.ELECTRON)
-        state.stage_position = microscope.get_stage_position()
+        state = microscope.get_state(beam_type=BeamType.ELECTRON)
+        state.stage_position = microscope.stage.position.get_value()
         image.metadata.image_settings = ImageSettings(
             hfw=100e-6, beam_type=BeamType.ELECTRON
         )

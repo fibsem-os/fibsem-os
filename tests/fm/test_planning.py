@@ -33,7 +33,7 @@ def fm_microscope():
     microscope.system.stage.shuttle_pre_tilt = 0
     microscope.stage_device.compustage = True
     microscope.stage_movement.update_orientations()
-    microscope.move_to_device("FM")
+    microscope.stage_movement.move_to_device("FM")
     return microscope
 
 
@@ -48,7 +48,7 @@ def geometry(fm_microscope):
     return dict(
         microscope=m,
         fm_projection=fm_projection,
-        fm_orientation=m.get_orientation("FM"),
+        fm_orientation=m.stage_movement.orientation("FM"),
         fov_x=width * pixel_x,
         fov_y=height * pixel_y,
         resolution=(width, height),
@@ -59,7 +59,7 @@ def beam_view(microscope, beam_type=BeamType.ION, orientation="MILLING"):
     """A projection and a base position for an overview taken at a beam pose."""
     projection = BeamStageProjection.from_microscope(microscope, beam_type)
     assert projection is not None
-    pose = microscope.get_orientation(orientation)
+    pose = microscope.stage_movement.orientation(orientation)
     base = FibsemStagePosition(x=0.0, y=0.0, z=0.0, r=pose.r, t=pose.t)
     return projection, base
 
@@ -356,7 +356,7 @@ def visited_tiles(geometry, plan, overlap=0.0):
 
     out = {}
     for tile in grid:
-        position = m.project_fm_stable_move(
+        position = m.stage_movement.project_fm_stable_move(
             dx=tile.dx - offset_x,
             dy=tile.dy + offset_y,
             base_position=plan.centre_position,
@@ -433,7 +433,7 @@ STAGE_POSES = ["SEM", "MILLING", "FIB", "FM"]
 
 def posed(microscope, name):
     """A stage position at one of the orientations, as the live stage would report it."""
-    pose = microscope.get_orientation(name)
+    pose = microscope.stage_movement.orientation(name)
     return FibsemStagePosition(x=0.0, y=0.0, z=0.0, r=pose.r, t=pose.t)
 
 
@@ -478,7 +478,7 @@ def test_tiles_land_identically_whatever_pose_the_stage_is_in(geometry):
     """
     m = geometry["microscope"]
     plan, _ = make_plan(geometry, [region(0.0, 0.0, 3e-4, 2e-4)])
-    tile = m.project_fm_stable_move(
+    tile = m.stage_movement.project_fm_stable_move(
         dx=geometry["fov_x"], dy=geometry["fov_y"], base_position=plan.centre_position
     )
 

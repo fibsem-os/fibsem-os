@@ -133,8 +133,8 @@ class SemToFmCalibration:
     def fm_pose_difference(self) -> Tuple[float, float]:
         """How far the FM's pose is from FIB's, (rotation, tilt) in degrees, refused
         when either is more than `MAX_FM_POSE_DIFFERENCE`."""
-        fib = self.microscope.get_orientation("FIB")
-        fm = self.microscope.get_orientation(self.fm_orientation())
+        fib = self.microscope.stage_movement.orientation("FIB")
+        fm = self.microscope.stage_movement.orientation(self.fm_orientation())
         dr = float(np.degrees(np.arctan2(np.sin(fm.r - fib.r), np.cos(fm.r - fib.r))))
         dt = float(np.degrees(fm.t - fib.t))
         for what, difference in (("rotation", dr), ("tilt", dt)):
@@ -166,14 +166,14 @@ class SemToFmCalibration:
     def capture_rotation_reference(self) -> FibsemStagePosition:
         """Where a mark is centred in SEM, before the half turn."""
         self._require_at_beams("SEM")
-        self.rotation_reference = self.microscope.get_stage_position()
+        self.rotation_reference = self.microscope.stage.position.get_value()
         return deepcopy(self.rotation_reference)
 
     def turn(self, orientation: str = "FIB") -> FibsemStagePosition:
         """Turn to *orientation* at the beams, keeping the point under the beam."""
         self._require_at_beams()
         target = self.movement.target_position(
-            self.microscope.get_stage_position(),
+            self.microscope.stage.position.get_value(),
             orientation,
             target_device=BEAMS_STAGE_DEVICE,
         )
@@ -187,7 +187,7 @@ class SemToFmCalibration:
         midpoint. p1 is where a stable move to the mark would take the stage."""
         if self.rotation_reference is None:
             raise CalibrationRefused("Capture the SEM reference first.")
-        here = self.microscope.get_stage_position()
+        here = self.microscope.stage.position.get_value()
         centred = self.movement.project_stable_move(dx, dy, BeamType.ELECTRON, here)
         p0 = self.rotation_reference
         self.rotation_centre = (
@@ -224,7 +224,7 @@ class SemToFmCalibration:
             raise CalibrationRefused(f"{SITES} sites are captured.")
         site = Site(
             name=f"site-{len(self.sites) + 1}",
-            beams=self.microscope.get_stage_position(),
+            beams=self.microscope.stage.position.get_value(),
         )
         site.coincidence = self.measure_coincidence(site.name)
         self.sites.append(site)
@@ -258,7 +258,7 @@ class SemToFmCalibration:
         if self.movement.current_device() != "FM":
             raise CalibrationRefused("Travel to the FM first.")
         site = self.sites[-1]
-        site.fm = self.microscope.get_stage_position()
+        site.fm = self.microscope.stage.position.get_value()
         return site
 
     def return_to_beams(self) -> None:
@@ -300,7 +300,7 @@ class SemToFmCalibration:
             if move == "turn":
                 self._require_at_beams()
                 target = movement.target_position(
-                    self.microscope.get_stage_position(),
+                    self.microscope.stage.position.get_value(),
                     "FIB",
                     target_device=BEAMS_STAGE_DEVICE,
                 )
@@ -346,7 +346,7 @@ class SemToFmCalibration:
         site = self.sites[-1] if self.sites else None
         if site is None or site.fm is None:
             raise CalibrationRefused("There is no round trip to measure.")
-        here = self.microscope.get_stage_position()
+        here = self.microscope.stage.position.get_value()
         centred = self.movement.project_stable_move(dx, dy, beam_type, here)
         site.residual = (float(centred.x - here.x), float(centred.y - here.y))
         return site.residual
@@ -453,7 +453,7 @@ class SemToFmCalibration:
     def check(self) -> Tuple[FibsemStagePosition, FibsemStagePosition]:
         """Beams to FM and back, by the saved calibration: where the stage started and
         where it came back to, for the residual to be read from the image."""
-        start = self.microscope.get_stage_position()
+        start = self.microscope.stage.position.get_value()
         self.movement.move_to_device("FM")
         self.movement.move_to_device(BEAMS_STAGE_DEVICE, orientation="SEM")
-        return start, self.microscope.get_stage_position()
+        return start, self.microscope.stage.position.get_value()

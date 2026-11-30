@@ -46,7 +46,7 @@ def tescan(connect, monkeypatch):
         _finishing(fake, running_looks)
         # the resolution of the last image, which the points are scaled to
         microscope.beams[BeamType.ION]._cache.resolution = (1536, 1024)
-        microscope.set_preset(IMAGING_PRESET, BeamType.ION)
+        microscope.ion.preset.value = IMAGING_PRESET
         fake.log.clear()
         return microscope, fake
 

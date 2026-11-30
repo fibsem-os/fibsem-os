@@ -327,12 +327,12 @@ def widget(microscope):
 
 
 def _image(scope, orientation, beam_type):
-    pose = scope.get_orientation(orientation)
+    pose = scope.stage_movement.orientation(orientation)
     position = FibsemStagePosition(x=0.0, y=0.0, z=0.0, r=pose.r, t=pose.t)
     hfw = 128 * 2e-7
     image = FibsemImage.generate_blank_image(resolution=(128, 128), hfw=hfw)
     image.data = (np.random.default_rng(0).random((128, 128)) * 255).astype(np.uint8)
-    state = scope.get_microscope_state(beam_type=beam_type)
+    state = scope.get_state(beam_type=beam_type)
     state.stage_position = position
     image.metadata.image_settings = ImageSettings(hfw=hfw, beam_type=beam_type)
     image.metadata.microscope_state = state

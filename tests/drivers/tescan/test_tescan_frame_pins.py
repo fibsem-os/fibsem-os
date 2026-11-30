@@ -67,13 +67,13 @@ def _system(pretilt: float):
 
 def _go(microscope, fake, pose: str, xyz=BASE_XYZ) -> FibsemStagePosition:
     """Put the fake stage at ``xyz`` (mm) and ``pose``; return the driver's read-back."""
-    orientation = microscope.get_orientation(pose)
+    orientation = microscope.stage_movement.orientation(pose)
     fake.Stage.position = [
         *xyz,
         float(np.rad2deg(orientation.r)),
         float(np.rad2deg(orientation.t)),
     ]
-    return microscope.get_stage_position()
+    return microscope.stage.position.get_value()
 
 
 def _offset(xyz=BASE_XYZ):
@@ -93,19 +93,21 @@ def _point(pt) -> list:
 
 def _stable_move(m, f, pose, beam):
     _go(m, f, pose)
-    m.stable_move(DX, DY, beam)
+    m.stage_movement.stable_move(DX, DY, beam)
     return _moves(f)
 
 
 def _project_stable_move_then_move(m, f, pose, beam):
     base = _go(m, f, pose)
-    m.move_stage_absolute(m.project_stable_move(DX, DY, beam, base))
+    m.stage.move_absolute(m.stage_movement.project_stable_move(DX, DY, beam, base))
     return _moves(f)
 
 
 def _vertical_move(m, f, pose, beam):
     _go(m, f, pose)
-    m.vertical_move(dy=DY, dx=DX if beam is BeamType.ELECTRON else 0.0, beam_type=beam)
+    m.stage_movement.vertical_move(
+        dy=DY, dx=DX if beam is BeamType.ELECTRON else 0.0, beam_type=beam
+    )
     return _moves(f)
 
 
@@ -113,7 +115,7 @@ def _live_click(m, f, pose, beam):
     """Double-click on a live view: the plane offset back to a stage move."""
     base = _go(m, f, pose)
     projection = BeamStageProjection.from_microscope(m, beam)
-    m.move_stage_absolute(projection.from_plane(DX, DY, base))
+    m.stage.move_absolute(projection.from_plane(DX, DY, base))
     return _moves(f)
 
 
@@ -132,7 +134,7 @@ def _image_click(m, f, pose, beam):
     _go(m, f, "SEM", (0.0, 0.0, 0.0))  # the stage has since moved on
     projection = BeamStageProjection.from_image(image)
     base = image.metadata.microscope_state.stage_position
-    m.move_stage_absolute(projection.from_plane(DX, DY, base))
+    m.stage.move_absolute(projection.from_plane(DX, DY, base))
     return _moves(f)
 
 
@@ -179,18 +181,18 @@ BEAM_CASES: Dict[str, Callable] = {
 
 def _relative_move(m, f, pose):
     _go(m, f, pose)
-    m.move_stage_relative(FibsemStagePosition(x=10e-6, y=-20e-6, z=5e-6, r=0.0, t=0.0))
+    m.stage.move_relative(FibsemStagePosition(x=10e-6, y=-20e-6, z=5e-6, r=0.0, t=0.0))
     return _moves(f)
 
 
 def _move_to_pose(m, f, pose):
     """Going to a pose from elsewhere, and what the arrival is classified as."""
     _go(m, f, "SEM", (0.0, 0.0, 0.0))
-    orientation = m.get_orientation(pose)
-    m.move_stage_absolute(FibsemStagePosition(r=orientation.r, t=orientation.t))
+    orientation = m.stage_movement.orientation(pose)
+    m.stage.move_absolute(FibsemStagePosition(r=orientation.r, t=orientation.t))
     return {
         "moves": _moves(f),
-        "classified": m.get_stage_orientation(m.get_stage_position()),
+        "classified": m.stage_movement.stage_orientation(m.stage.position.get_value()),
     }
 
 
@@ -198,7 +200,7 @@ def _absolute_return(m, f, pose):
     """Going back to a position read at ``pose`` after the stage has moved away."""
     saved = _go(m, f, pose, _offset())
     _go(m, f, "SEM", (0.0, 0.0, 0.0))
-    m.move_stage_absolute(saved)
+    m.stage.move_absolute(saved)
     return _moves(f)
 
 

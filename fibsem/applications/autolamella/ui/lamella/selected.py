@@ -401,7 +401,7 @@ class SelectedLamellaController(QObject):
         if lamella is None or not pose_name:
             notification_service.show_toast("No lamella selected.", "warning")
             return
-        state = microscope.get_microscope_state()
+        state = microscope.get_state()
         if state is None or state.stage_position is None:
             notification_service.show_toast(
                 "Failed to get microscope state.", "warning"

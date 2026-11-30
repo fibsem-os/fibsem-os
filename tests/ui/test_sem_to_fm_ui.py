@@ -141,7 +141,7 @@ def test_a_compustage_has_no_fm_button(qapp):
 
 def test_the_route_is_listed_for_a_travel_and_not_for_a_turn(stage_control):
     microscope, _, _ = stage_control
-    microscope.move_to_orientation("SEM")
+    microscope.stage_movement.move_to_orientation("SEM")
 
     assert travel_route(microscope, "FM", "FIB") == [
         "Retract the objective to z = -10.000 mm",
@@ -155,7 +155,7 @@ def test_the_route_is_listed_for_a_travel_and_not_for_a_turn(stage_control):
 def test_the_fm_button_travels_and_sem_brings_the_stage_back(stage_control):
     microscope, control, asked = stage_control
     movement = microscope.stage_movement
-    microscope.move_to_orientation("FIB")
+    microscope.stage_movement.move_to_orientation("FIB")
 
     _press(control, control.pushButton_move_to_fm)
     assert movement.current_device() == "FM"
@@ -178,7 +178,7 @@ def test_the_fm_button_travels_and_sem_brings_the_stage_back(stage_control):
 
 def test_a_turn_at_the_beams_is_not_asked_about(stage_control):
     microscope, control, asked = stage_control
-    microscope.move_to_orientation("FIB")
+    microscope.stage_movement.move_to_orientation("FIB")
 
     _press(control, control.pushButton_move_to_sem_orientation)
 
@@ -188,14 +188,14 @@ def test_a_turn_at_the_beams_is_not_asked_about(stage_control):
 
 def test_a_cancelled_travel_does_not_move(stage_control, monkeypatch):
     microscope, control, _ = stage_control
-    microscope.move_to_orientation("FIB")
-    before = microscope.get_stage_position()
+    microscope.stage_movement.move_to_orientation("FIB")
+    before = microscope.stage.position.get_value()
     monkeypatch.setattr(control, "_confirm_travel", lambda steps: False)
 
     control.pushButton_move_to_fm.click()
     _pump()
 
-    assert microscope.get_stage_position().x == pytest.approx(before.x)
+    assert microscope.stage.position.get_value().x == pytest.approx(before.x)
     assert control.pushButton_move_to_fm.isEnabled()
 
 
@@ -233,11 +233,11 @@ def _dialog(tmp_path, monkeypatch):
     """The dialog on an uncalibrated offset simulator, at SEM, with blank images,
     no coincidence measurement and every move answered yes and recorded."""
     microscope, _, path = _offset_session(tmp_path, calibrated=False)
-    microscope.move_to_orientation("SEM")
+    microscope.stage_movement.move_to_orientation("SEM")
     dialog = SemToFmDialog(microscope, configuration_path=path)
     monkeypatch.setattr(dialog.calibration, "measure_coincidence", lambda name: {})
     blank = FibsemImage.generate_blank_image(resolution=(64, 48))
-    monkeypatch.setattr(microscope, "acquire_image", lambda *a, **k: blank)
+    monkeypatch.setattr(microscope.imaging, "acquire", lambda *a, **k: blank)
     asked = []
 
     def confirm(text):
@@ -269,7 +269,7 @@ def test_a_move_lists_its_route_and_asks_first(qapp, tmp_path, monkeypatch):
     microscope, dialog, asked = _dialog(tmp_path, monkeypatch)
     dialog.button_keep.click()
     assert dialog._step == STEP_BEAMS
-    microscope.move_to_orientation("FIB")
+    microscope.stage_movement.move_to_orientation("FIB")
     _press_line(dialog, "beams", CONFIRM)
 
     route = dialog.findChild(QLabel, "route-travel")
@@ -329,7 +329,7 @@ def test_closing_waits_for_the_stage_to_stop(qapp, tmp_path, monkeypatch):
 def test_a_return_by_hand_is_shown_but_not_recorded(qapp, tmp_path, monkeypatch):
     microscope, dialog, _ = _dialog(tmp_path, monkeypatch)
     dialog.button_keep.click()
-    microscope.move_to_orientation("FIB")
+    microscope.stage_movement.move_to_orientation("FIB")
     _press_line(dialog, "beams", CONFIRM)
     _press_line(dialog, "travel", MOVE)
     _press_line(dialog, "fm", CONFIRM)
@@ -346,7 +346,7 @@ def test_a_return_by_hand_is_shown_but_not_recorded(qapp, tmp_path, monkeypatch)
 def test_ive_moved_counts_only_where_the_stage_is(qapp, tmp_path, monkeypatch):
     microscope, dialog, asked = _dialog(tmp_path, monkeypatch)
     dialog.button_keep.click()
-    microscope.move_to_orientation("FIB")
+    microscope.stage_movement.move_to_orientation("FIB")
     _press_line(dialog, "beams", CONFIRM)
 
     dialog.line_buttons["travel"][MOVED].click()
@@ -367,7 +367,7 @@ def test_the_fm_step_shows_the_sem_image_in_a_corner_and_swaps(
 ):
     microscope, dialog, _ = _dialog(tmp_path, monkeypatch)
     dialog.button_keep.click()
-    microscope.move_to_orientation("FIB")
+    microscope.stage_movement.move_to_orientation("FIB")
     dialog.button_acquire_beam.click()
     assert qt_wait_for(lambda: not dialog._busy())
     _press_line(dialog, "beams", CONFIRM)

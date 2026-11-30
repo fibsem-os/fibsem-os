@@ -8,7 +8,7 @@ import threading
 from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
-from typing import TYPE_CHECKING, Callable, List, Optional
+from typing import TYPE_CHECKING, Any, Callable, List, Optional
 
 import numpy as np
 
@@ -358,8 +358,8 @@ def _run_sweep(
         raise_if_cancelled(
             stop_event, "AutoFocus cancelled by user."
         )  # abort between WD steps
-        microscope.set_working_distance(wd, beam_type)
-        probe = microscope.acquire_image(image_settings=probe_settings)
+        microscope.beams[beam_type].working_distance.value = wd
+        probe = microscope.imaging.acquire(image_settings=probe_settings)
         score = float(np.mean(focus_fn(probe.filtered_data.astype(np.float32))))
         iterations.append(
             AutoFocusIteration(
@@ -457,6 +457,15 @@ def run_auto_focus(
     return result
 
 
+def _put_back(beam: Any, saved: "ImageSettings") -> None:
+    """The beam's resolution, dwell time and field of view as *saved* has them. One
+    the beam only reports (Tescan's resolution) has nothing to undo."""
+    params = beam.parameters
+    for name in ("resolution", "dwell_time", "hfw"):
+        if name in params and params[name].settable:
+            params[name].set_value(getattr(saved, name))
+
+
 def _auto_focus(
     microscope: "FibsemMicroscope",
     beam_type: BeamType,
@@ -535,7 +544,7 @@ def _auto_focus(
                 prev.search_range,
             )
 
-    initial_wd = microscope.get_working_distance(beam_type)
+    initial_wd = microscope.beams[beam_type].working_distance.value
     centre_wd = initial_wd
     iterations: list[AutoFocusIteration] = []
 
@@ -547,7 +556,7 @@ def _auto_focus(
     saved = microscope.get_beam_settings(beam_type)
     try:
         if settings.use_autocontrast:
-            microscope.autocontrast(beam_type, settings.reduced_area)
+            microscope.imaging.autocontrast(beam_type, settings.reduced_area)
 
         try:
             for pass_index, sweep_pass in enumerate(active_passes):
@@ -567,22 +576,20 @@ def _auto_focus(
                 iterations.extend(pass_iters)
         except OperationCancelledError:
             logger.info("AutoFocus cancelled — restoring initial WD %.4e", initial_wd)
-            microscope.set_working_distance(initial_wd, beam_type)
+            microscope.beams[beam_type].working_distance.value = initial_wd
             raise
         except Exception:
             logger.exception("AutoFocus failed — restoring initial WD %.4e", initial_wd)
-            microscope.set_working_distance(initial_wd, beam_type)
+            microscope.beams[beam_type].working_distance.value = initial_wd
             raise
 
         best_idx = int(np.argmax([it.focus_score for it in iterations]))
         best = iterations[best_idx]
 
-        microscope.set_working_distance(best.working_distance, beam_type)
+        microscope.beams[beam_type].working_distance.value = best.working_distance
     finally:
         try:
-            microscope.set_resolution(saved.resolution, beam_type)
-            microscope.set_dwell_time(saved.dwell_time, beam_type)
-            microscope.set_field_of_view(saved.hfw, beam_type)
+            _put_back(microscope.beams[beam_type], saved)
         except Exception:
             # Logged, not raised: it must not hide the error that ended the sweep.
             logger.exception("AutoFocus could not restore the %s beam", beam_type.name)

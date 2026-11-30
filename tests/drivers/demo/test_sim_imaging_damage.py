@@ -29,7 +29,7 @@ def microscope():
     microscope, _ = utils.setup_session(manufacturer="Demo")
     microscope.system.sim["sample"] = {"enabled": True, **PLAIN}
     microscope._connection.setup_sample_scene()
-    microscope.move_to_milling_angle(15)
+    microscope.stage_movement.move_to_milling_angle(15)
     yield microscope
     microscope.disconnect()
 
@@ -42,12 +42,12 @@ def _image(microscope, beam_type, hfw, dwell=1e-6) -> np.ndarray:
         save=False,
         beam_type=beam_type,
     )
-    return microscope.acquire_image(image_settings=settings).data.astype(np.float32)
+    return microscope.imaging.acquire(image_settings=settings).data.astype(np.float32)
 
 
 def test_an_imaging_current_leaves_no_mark(microscope):
     scene = microscope._connection.sample_scene
-    microscope.set_beam_current(20e-12, BeamType.ION)
+    microscope.ion.current.value = 20e-12
     for _ in range(3):
         _image(microscope, BeamType.ION, 40e-6)
     _image(microscope, BeamType.ELECTRON, 40e-6)
@@ -61,9 +61,9 @@ def test_an_imaging_current_leaves_no_mark(microscope):
 @pytest.mark.slow
 def test_a_milling_current_wears_a_rectangle_that_deepens(microscope):
     scene = microscope._connection.sample_scene
-    microscope.set_beam_current(20e-12, BeamType.ION)
+    microscope.ion.current.value = 20e-12
     before = _image(microscope, BeamType.ION, 40e-6)
-    microscope.set_beam_current(1e-9, BeamType.ION)
+    microscope.ion.current.value = 1e-9
     depths = []
     for _ in range(3):
         _image(microscope, BeamType.ION, 10e-6, dwell=4e-6)
@@ -72,7 +72,7 @@ def test_a_milling_current_wears_a_rectangle_that_deepens(microscope):
         depths.append(region.depth)
     assert depths[0] > 100e-9
     assert depths[2] == pytest.approx(3 * depths[0])
-    microscope.set_beam_current(20e-12, BeamType.ION)
+    microscope.ion.current.value = 20e-12
     after = _image(microscope, BeamType.ION, 40e-6)
     # the worn field of view is the middle quarter of the wider image
     h, w = after.shape

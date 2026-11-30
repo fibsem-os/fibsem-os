@@ -38,8 +38,10 @@ def client(microscope, experiment):
 
 
 def _saved(microscope, folder, name="reference") -> str:
-    image = microscope.acquire_image(
-        ImageSettings(beam_type=BeamType.ION, resolution=[384, 256], hfw=150e-6)
+    image = microscope.imaging.acquire(
+        image_settings=ImageSettings(
+            beam_type=BeamType.ION, resolution=[384, 256], hfw=150e-6
+        )
     )
     path = str(folder / f"{name}.tif")
     image.save(path)

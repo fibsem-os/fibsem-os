@@ -47,6 +47,9 @@ import pytest
 
 from tests.drivers.autoscript import recording_env
 
+# These pin the old forwarding methods, which warn until they go.
+pytestmark = pytest.mark.filterwarnings("ignore::fibsem.microscope.MovedWarning")
+
 SCRIPT = Path(__file__).parents[2] / "fixtures" / "autoscript_fm_parity.py"
 # What the old class did in each case, keyed as the cases are.
 PINS = json.loads(

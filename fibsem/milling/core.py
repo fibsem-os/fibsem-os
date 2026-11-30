@@ -52,7 +52,7 @@ def setup_milling(
                 microscope=microscope, milling_stage=milling_stage, full_frame=True
             )
 
-    microscope.setup_milling(mill_settings=milling_stage.milling)
+    microscope.milling.setup(settings=milling_stage.milling)
 
     # align at the milling current to correct for shift
     if alignment_settings.enabled:
@@ -61,7 +61,9 @@ def setup_milling(
         if full_frame_reference is not None:
             # The current the column reads back, not the configured one: a
             # Tescan sets its ion current by preset and ignores milling_current.
-            current = microscope.get_beam_current(milling_stage.milling.milling_channel)
+            current = microscope.beams[
+                milling_stage.milling.milling_channel
+            ].current.value
             if current <= alignment_settings.full_frame_below:
                 reference_image = full_frame_reference
             used = (

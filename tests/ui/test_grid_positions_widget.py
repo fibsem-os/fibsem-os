@@ -86,7 +86,7 @@ def _entry(name, relpath):
 def _save_beam_overview(microscope, path, beam, position):
     image = FibsemImage.generate_blank_image(resolution=(96, 64), hfw=200e-6)
     image.data = (np.random.default_rng(1).random((64, 96)) * 255).astype(np.uint8)
-    state = microscope.get_microscope_state(beam_type=beam)
+    state = microscope.get_state(beam_type=beam)
     state.stage_position = position
     image.metadata.image_settings = ImageSettings(hfw=200e-6, beam_type=beam)
     image.metadata.microscope_state = state
@@ -129,9 +129,9 @@ def grid(ui):
     experiment, microscope = ui.experiment, ui.microscope
     grid = experiment.add_grid(GridRecord(name="grid-oak"))
     root = experiment.grid_path(grid)
-    sem = microscope.get_stage_position()
-    fib = microscope.get_target_position(deepcopy(sem), "FIB")
-    fm = microscope.get_target_position(deepcopy(sem), "FM")
+    sem = microscope.stage.position.get_value()
+    fib = microscope.stage_movement.target_position(deepcopy(sem), "FIB")
+    fm = microscope.stage_movement.target_position(deepcopy(sem), "FM")
     for name, rel, beam, position in (
         ("overview_sem", "overview_sem/overview.tif", BeamType.ELECTRON, sem),
         ("overview_fib", "overview_fib/overview.tif", BeamType.ION, fib),
@@ -223,7 +223,7 @@ class TestMarking:
         assert _names(widget) == ["on-grid", new.name]
         assert widget.lamella_list.selected_name == new.name
         # A beam-view mark is a milling pose, at the view's orientation.
-        sem = ui.microscope.get_stage_position()
+        sem = ui.microscope.stage.position.get_value()
         assert (new.stage_position.r, new.stage_position.t) == (sem.r, sem.t)
 
     def test_a_position_added_on_the_fm_view_is_a_fluorescence_pose(
@@ -234,8 +234,8 @@ class TestMarking:
         _add_at(widget.canvas, cx, cy)
         new = ui.experiment.positions[-1]
         assert new.grid_id == grid.id
-        fm = ui.microscope.get_target_position(
-            deepcopy(ui.microscope.get_stage_position()), "FM"
+        fm = ui.microscope.stage_movement.target_position(
+            deepcopy(ui.microscope.stage.position.get_value()), "FM"
         )
         pose = new.fluorescence_pose.stage_position
         assert (pose.r, pose.t) == (fm.r, fm.t)
@@ -354,7 +354,7 @@ class TestNewOverviewsArrive:
 
         root = experiment.grid_path(grid)
         (root / "overview_sem_2").mkdir()
-        sem = microscope.get_stage_position()
+        sem = microscope.stage.position.get_value()
         later = FibsemStagePosition(
             x=sem.x + 150e-6, y=sem.y, z=sem.z, r=sem.r, t=sem.t
         )

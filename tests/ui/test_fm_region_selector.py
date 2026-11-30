@@ -29,12 +29,14 @@ def microscope(qapp):
 
 def shot(microscope, orientation="MILLING", beam_type=BeamType.ION, hfw=900e-6):
     """An overview acquired at one pose, carrying its own metadata."""
-    pose = microscope.get_orientation(orientation)
-    microscope.move_stage_absolute(
+    pose = microscope.stage_movement.orientation(orientation)
+    microscope.stage.move_absolute(
         FibsemStagePosition(x=0.0, y=0.0, z=0.0, r=pose.r, t=pose.t)
     )
-    return microscope.acquire_image(
-        ImageSettings(hfw=hfw, resolution=[1024, 1024], beam_type=beam_type, save=False)
+    return microscope.imaging.acquire(
+        image_settings=ImageSettings(
+            hfw=hfw, resolution=[1024, 1024], beam_type=beam_type, save=False
+        )
     )
 
 
@@ -60,8 +62,8 @@ def test_it_resolves_against_the_overview_rather_than_the_live_stage(microscope,
     """
     image = shot(microscope, "MILLING")
     recorded = image.metadata.microscope_state.stage_position.t
-    microscope.move_to_device("FM")
-    assert microscope.get_stage_position().t != pytest.approx(recorded), (
+    microscope.stage_movement.move_to_device("FM")
+    assert microscope.stage.position.get_value().t != pytest.approx(recorded), (
         "the stage has to have moved, or this proves nothing"
     )
 

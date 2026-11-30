@@ -142,7 +142,7 @@ class StageMap(QWidget):
                 beam_type=BeamType.ELECTRON,
                 scan_rotation=0.0,
             )
-            sem = microscope.get_orientation("SEM")
+            sem = microscope.stage_movement.orientation("SEM")
             # Fixed once, as a frame's origin must be. z is the sample's: the holder's
             # slot height when it is calibrated, else the first position the map is
             # given (see `set_stage`). The electron view of a pre-tilted stage moves

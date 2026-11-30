@@ -51,8 +51,8 @@ def _overview(rows: int = 2, cols: int = 2, use_zstack: bool = False):
 def _at_the_fm():
     """An offset system parked at the FM: FIB pose, then the 48.8 mm traverse."""
     microscope, _ = utils.setup_session(config_path=IFLM_CONFIG)
-    microscope.move_to_orientation("FIB")
-    microscope.move_to_device("FM")
+    microscope.stage_movement.move_to_orientation("FIB")
+    microscope.stage_movement.move_to_device("FM")
     return microscope
 
 
@@ -73,7 +73,7 @@ def test_an_offset_system_can_acquire_an_overview_at_the_fm():
 def test_the_stage_comes_back_to_where_the_overview_started():
     """The runner restores its starting position -- which is at the FM, not the beams."""
     microscope = _at_the_fm()
-    start_x = microscope.get_stage_position().x
+    start_x = microscope.stage.position.get_value().x
 
     FMTiledAcquisitionRunner(
         microscope=microscope,
@@ -81,7 +81,7 @@ def test_the_stage_comes_back_to_where_the_overview_started():
         overview_parameters=_overview(rows=1, cols=1),
     ).run()
 
-    assert microscope.get_stage_position().x == pytest.approx(start_x)
+    assert microscope.stage.position.get_value().x == pytest.approx(start_x)
     assert microscope.stage_movement.current_device() == "FM"
 
 
@@ -101,7 +101,7 @@ def test_zstacked_overviews_work_at_the_fm_too():
 def test_an_offset_system_still_refuses_at_milling():
     """The gate is narrowed, not removed: MILLING is refused on both mountings."""
     microscope, _ = utils.setup_session(config_path=IFLM_CONFIG)
-    microscope.move_to_orientation("MILLING")
+    microscope.stage_movement.move_to_orientation("MILLING")
 
     with pytest.raises(ValueError, match="MILLING"):
         FMTiledAcquisitionRunner(
@@ -122,7 +122,7 @@ def test_a_compustage_tileset_needs_the_fm_pose():
     microscope, _ = utils.setup_session(config_path=ARCTIS_CONFIG)
     microscope.fm.objective.insert()
 
-    microscope.move_to_device("FM")
+    microscope.stage_movement.move_to_device("FM")
     tiles = FMTiledAcquisitionRunner(
         microscope=microscope,
         channel_settings=CHANNEL,
@@ -130,7 +130,7 @@ def test_a_compustage_tileset_needs_the_fm_pose():
     ).run()
     assert tiles[0][0] is not None
 
-    microscope.move_to_orientation("SEM")
+    microscope.stage_movement.move_to_orientation("SEM")
     with pytest.raises(ValueError, match="Re-pose"):
         FMTiledAcquisitionRunner(
             microscope=microscope,

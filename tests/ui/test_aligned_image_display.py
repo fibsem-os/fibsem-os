@@ -55,10 +55,10 @@ def widget(microscope):
 
 
 def _sem_image(scope):
-    pose = scope.get_orientation("SEM")
+    pose = scope.stage_movement.orientation("SEM")
     hfw = 128 * 2e-6
     image = FibsemImage.generate_blank_image(resolution=(128, 128), hfw=hfw)
-    state = scope.get_microscope_state(beam_type=BeamType.ELECTRON)
+    state = scope.get_state(beam_type=BeamType.ELECTRON)
     state.stage_position = FibsemStagePosition(x=0.0, y=0.0, z=0.0, r=pose.r, t=pose.t)
     image.metadata.image_settings = ImageSettings(hfw=hfw, beam_type=BeamType.ELECTRON)
     image.metadata.microscope_state = state
@@ -85,7 +85,7 @@ def _two_channels(scope, names=("GFP", "RFP")):
     data = np.zeros((2, 1, SIZE, SIZE), dtype=np.uint16)
     data[0, 0, 4:20, 4:20] = 4000
     data[1, 0, 40:56, 40:56] = 4000
-    pose = scope.get_orientation("FM")
+    pose = scope.stage_movement.orientation("FM")
     image = FluorescenceImage(
         data=data,
         metadata=FluorescenceImageMetadata(

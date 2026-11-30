@@ -327,7 +327,7 @@ class FindLamellaSitesGridTask(GridTask):
             raise RuntimeError(f"{os.path.basename(path)} is not a FIB image")
         px = float(meta.pixel_size.x)
         base = meta.microscope_state.stage_position
-        angle = self.microscope.get_current_milling_angle(base)
+        angle = self.microscope.stage_movement.current_milling_angle(base)
         seg = model.segment(tile)
         offsets = self._pattern_offsets(tile.data.shape, px)
         self._offsets[os.path.basename(path)] = offsets
@@ -336,7 +336,7 @@ class FindLamellaSitesGridTask(GridTask):
         result = find_targets(seg.mask, px, angle, classes, targeting)
         found = []
         for c in result.candidates:
-            position = self.microscope.project_stable_move(
+            position = self.microscope.stage_movement.project_stable_move(
                 dx=c.point.x, dy=c.point.y, beam_type=BeamType.ION, base_position=base
             )
             found.append(

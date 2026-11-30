@@ -79,12 +79,12 @@ def scene(fm_microscope, monkeypatch):
     objective's starting position, and a steady control. ``scene["target"]``
     scales the target, as milling would fade it."""
     state = {"target": 1.0}
-    real_acquire = fm_microscope.acquire_image
+    real_acquire = fm_microscope.imaging.acquire
 
-    def acquire_image(image_settings=None, beam_type=None):
+    def acquire_image(beam_type=BeamType.ELECTRON, image_settings=None, **kwargs):
         if beam_type is BeamType.ION:
             return _band_image()
-        return real_acquire(image_settings=image_settings, beam_type=beam_type)
+        return real_acquire(beam_type, image_settings=image_settings, **kwargs)
 
     fm = fm_microscope.fm
     z0 = fm.objective.position
@@ -105,7 +105,7 @@ def scene(fm_microscope, monkeypatch):
         image.data = frame.astype(np.uint16).reshape(np.asarray(image.data).shape)
         return image
 
-    monkeypatch.setattr(fm_microscope, "acquire_image", acquire_image)
+    monkeypatch.setattr(fm_microscope.imaging, "acquire", acquire_image)
     monkeypatch.setattr(fm, "acquire_image", fm_acquire)
     return state
 

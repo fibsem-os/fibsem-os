@@ -126,7 +126,7 @@ def screened(tmp_path_factory):
         )
     )
     sem_centre = sem_meta.microscope_state.stage_position
-    fm_stage = microscope.get_stage_position()  # the runs end at the FM
+    fm_stage = microscope.stage.position.get_value()  # the runs end at the FM
     east = FibsemStagePosition(
         x=sem_centre.x + 50e-6,
         y=sem_centre.y,

@@ -112,7 +112,9 @@ class GridTask(BaseTask):
             )
         if slot.position is None:
             raise RuntimeError(uncalibrated_message(slot.name))
-        return self.microscope.get_target_position(slot.position, orientation)
+        return self.microscope.stage_movement.target_position(
+            slot.position, orientation
+        )
 
     @property
     def output_dir(self) -> Path:

@@ -41,9 +41,9 @@ def microscope():
         "fiducial": True,
     }
     microscope._connection.setup_sample_scene()
-    pose = microscope.get_stage_position()
+    pose = microscope.stage.position.get_value()
     pose.t = MILLING_TILT
-    microscope.move_stage_absolute(pose)
+    microscope.stage.move_absolute(pose)
     yield microscope
     microscope.disconnect()
 
@@ -64,7 +64,7 @@ def _scene(microscope, **kwargs) -> SampleScene:
         **kwargs,
     }
     scene = mammalian_scene(noise_sigma=0.0, noise_fraction=0.0, **kwargs)
-    scene.anchor(microscope.get_stage_position())
+    scene.anchor(microscope.stage.position.get_value())
     microscope._connection.sample_scene = scene
     return scene
 
@@ -100,7 +100,7 @@ def test_contamination_adds_fine_aperiodic_structure(microscope):
             cell_type="none",
             contamination_density=density,
         )
-        image = microscope.acquire_image(image_settings=_settings(BeamType.ELECTRON))
+        image = microscope.imaging.acquire(image_settings=_settings(BeamType.ELECTRON))
         data = image.data.astype(np.float32)
         # speck-scale blobs: a band-pass at their size, counted as components
         dog = ndi.gaussian_filter(data, 2) - ndi.gaussian_filter(data, 10)
@@ -129,20 +129,20 @@ def test_beam_shift_moves_the_content_the_way_the_alignment_expects(microscope):
         contamination_density=0.0,
     )
     settings = _settings(BeamType.ION)
-    reference = microscope.acquire_image(image_settings=settings)
+    reference = microscope.imaging.acquire(image_settings=settings)
     before = _fiducial(reference)
 
-    microscope.stable_move(dx=3e-6, dy=-2e-6, beam_type=BeamType.ION)
-    displaced = _fiducial(microscope.acquire_image(image_settings=settings))
+    microscope.stage_movement.stable_move(dx=3e-6, dy=-2e-6, beam_type=BeamType.ION)
+    displaced = _fiducial(microscope.imaging.acquire(image_settings=settings))
     assert np.hypot(displaced[0] - before[0], displaced[1] - before[1]) > 10
 
     beam_shift_alignment_v2(
         microscope, reference, subsystem=AlignmentSubsystem.BEAM_SHIFT
     )
 
-    after = _fiducial(microscope.acquire_image(image_settings=settings))
+    after = _fiducial(microscope.imaging.acquire(image_settings=settings))
     assert np.hypot(after[0] - before[0], after[1] - before[1]) < 3
-    shift = microscope.get_beam_shift(BeamType.ION)
+    shift = microscope.ion.shift.value
     assert np.hypot(shift.x, shift.y) > 1e-6  # it really was the beam that moved
 
 
@@ -181,21 +181,21 @@ def test_changing_beam_current_moves_the_beam_reproducibly(microscope):
     currents = microscope.beams[BeamType.ION].parameters["current"].choices
     low, high = currents[1], currents[-2]
 
-    microscope.set_beam_current(low, BeamType.ION)
-    reference = microscope.acquire_image(image_settings=settings)
+    microscope.ion.current.value = low
+    reference = microscope.imaging.acquire(image_settings=settings)
     at_low = _fiducial(reference)
-    microscope.set_beam_current(high, BeamType.ION)
-    at_high = _fiducial(microscope.acquire_image(image_settings=settings))
+    microscope.ion.current.value = high
+    at_high = _fiducial(microscope.imaging.acquire(image_settings=settings))
     assert np.hypot(at_high[0] - at_low[0], at_high[1] - at_low[1]) > 3
-    microscope.set_beam_current(low, BeamType.ION)
-    again = _fiducial(microscope.acquire_image(image_settings=settings))
+    microscope.ion.current.value = low
+    again = _fiducial(microscope.imaging.acquire(image_settings=settings))
     assert np.hypot(again[0] - at_low[0], again[1] - at_low[1]) < 1.5
 
-    microscope.set_beam_current(high, BeamType.ION)
+    microscope.ion.current.value = high
     beam_shift_alignment_v2(
         microscope, reference, subsystem=AlignmentSubsystem.BEAM_SHIFT
     )
-    aligned = _fiducial(microscope.acquire_image(image_settings=settings))
+    aligned = _fiducial(microscope.imaging.acquire(image_settings=settings))
     assert np.hypot(aligned[0] - at_low[0], aligned[1] - at_low[1]) < 2
 
 
@@ -210,8 +210,8 @@ def test_scan_rotation_turns_the_content(microscope):
         grid_intensity=0.0,
         contamination_density=0.0,
     )
-    microscope.stable_move(dx=10e-6, dy=0.0, beam_type=BeamType.ELECTRON)
-    pose = microscope.get_stage_position()
+    microscope.stage_movement.stable_move(dx=10e-6, dy=0.0, beam_type=BeamType.ELECTRON)
+    pose = microscope.stage.position.get_value()
     projection = BeamStageProjection.from_microscope(microscope, BeamType.ELECTRON)
     resolution = (1536, 1024)
     hfw = 150e-6
@@ -300,7 +300,7 @@ def test_the_fm_dyes_the_nucleus_and_the_cytoplasm_differently(microscope):
         pixel_size=150e-6 / res[0],
         shape=(res[1], res[0]),
     )
-    pose = microscope.get_stage_position()
+    pose = microscope.stage.position.get_value()
     gfp = scene.render_fm(
         pose, res, projection, weights=fm_channel_weights("Fluorescence", 450)
     ).astype(np.float32)
@@ -420,7 +420,9 @@ def test_a_rip_has_a_bright_curled_edge_in_the_sem(microscope):
         grid_intensity=0.0,
         rip_fraction=1.0,
     )
-    frame = microscope.acquire_image(_settings(BeamType.ELECTRON, hfw=150e-6)).data
+    frame = microscope.imaging.acquire(
+        image_settings=_settings(BeamType.ELECTRON, hfw=150e-6)
+    ).data
     film = np.median(frame)
     dark = frame < film - 40
     assert dark.mean() > 0.02, "no rip in view"
@@ -468,17 +470,19 @@ def test_milled_patterns_persist_in_the_world(microscope):
         ice_density=0.0,
     )
     settings = _settings(BeamType.ION)
-    before = microscope.acquire_image(image_settings=settings)
+    before = microscope.imaging.acquire(image_settings=settings)
 
     # a trench 30 x 6 um, 20 um above and 10 um right of the FIB centre
     # (microscope image coordinates: metres from the centre, y up)
-    microscope.draw_pattern(
-        FibsemRectangleSettings(
-            width=30e-6, height=6e-6, depth=10e-6, centre_x=10e-6, centre_y=20e-6
-        )
+    microscope.milling.draw(
+        [
+            FibsemRectangleSettings(
+                width=30e-6, height=6e-6, depth=10e-6, centre_x=10e-6, centre_y=20e-6
+            )
+        ]
     )
-    microscope.run_milling()
-    after = microscope.acquire_image(image_settings=settings)
+    microscope.milling.run()
+    after = microscope.imaging.acquire(image_settings=settings)
     assert len(microscope._connection.sample_scene.milled) == 1
 
     def trench_pixels(image):
@@ -501,15 +505,15 @@ def test_milled_patterns_persist_in_the_world(microscope):
     assert (xs.max() - xs.min()) * px == pytest.approx(30e-6, rel=0.15)
 
     # it moves with the stage: 25 um to the right in the FIB view
-    microscope.stable_move(dx=25e-6, dy=0.0, beam_type=BeamType.ION)
-    moved = microscope.acquire_image(image_settings=settings)
+    microscope.stage_movement.stable_move(dx=25e-6, dy=0.0, beam_type=BeamType.ION)
+    moved = microscope.imaging.acquire(image_settings=settings)
     xs2, ys2 = trench_pixels(moved)
     assert abs(xs2.mean() - centre[0]) == pytest.approx(25e-6 / px, abs=4)
     assert ys2.mean() == pytest.approx(centre[1], abs=4)
 
     # and the SEM sees a dark trench too (a wider field: the FIB's 20 um
     # "up" is ~77 um along the foreshortened surface at this pose)
-    sem = microscope.acquire_image(
+    sem = microscope.imaging.acquire(
         image_settings=_settings(BeamType.ELECTRON, hfw=400e-6)
     )
     labels, n = ndi.label(sem.data < 40)
@@ -542,18 +546,20 @@ def test_a_rotated_pattern_mills_the_footprint_it_was_drawn_with(microscope):
         fiducial=False,
     )
     settings = _settings(BeamType.ION)
-    microscope.draw_pattern(
-        FibsemRectangleSettings(
-            width=24e-6,
-            height=3e-6,
-            depth=10e-6,
-            centre_x=-5e-6,
-            centre_y=8e-6,
-            rotation=np.deg2rad(45),
-        )
+    microscope.milling.draw(
+        [
+            FibsemRectangleSettings(
+                width=24e-6,
+                height=3e-6,
+                depth=10e-6,
+                centre_x=-5e-6,
+                centre_y=8e-6,
+                rotation=np.deg2rad(45),
+            )
+        ]
     )
-    microscope.run_milling()
-    image = microscope.acquire_image(image_settings=settings)
+    microscope.milling.run()
+    image = microscope.imaging.acquire(image_settings=settings)
     trench = image.data < 100
 
     # the pattern's own footprint in image pixels (centred, y up)
@@ -570,8 +576,10 @@ def test_a_rotated_pattern_mills_the_footprint_it_was_drawn_with(microscope):
 
 
 def _fib_and_sem(microscope, hfw=150e-6):
-    fib = microscope.acquire_image(image_settings=_settings(BeamType.ION, hfw=hfw)).data
-    sem = microscope.acquire_image(
+    fib = microscope.imaging.acquire(
+        image_settings=_settings(BeamType.ION, hfw=hfw)
+    ).data
+    sem = microscope.imaging.acquire(
         image_settings=_settings(BeamType.ELECTRON, hfw=hfw)
     ).data
     return fib.astype(np.float32), sem.astype(np.float32)
@@ -642,10 +650,10 @@ def test_spot_burns_leave_marks_in_every_view(microscope):
     # the reference image sets the field the points are placed in: an
     # acquisition leaves the beam at its field, as on hardware
     sem_settings = _settings(BeamType.ELECTRON, hfw=80e-6)
-    sem_before = microscope.acquire_image(image_settings=sem_settings)
+    sem_before = microscope.imaging.acquire(image_settings=sem_settings)
     settings = _settings(BeamType.ION, hfw=40e-6)
-    before = microscope.acquire_image(image_settings=settings)
-    assert microscope.get_field_of_view(BeamType.ION) == pytest.approx(40e-6)
+    before = microscope.imaging.acquire(image_settings=settings)
+    assert microscope.ion.hfw.value == pytest.approx(40e-6)
 
     # two points, normalised image coordinates: a quarter in from the left
     # and right edges, on the horizontal centre line and a quarter down
@@ -663,7 +671,7 @@ def test_spot_burns_leave_marks_in_every_view(microscope):
     # two marks at the burnt points: at the milling angle the FIB sees a
     # pit's rim and far wall more than its floor, so a mark is where the
     # image changed rather than a dark disc
-    after = microscope.acquire_image(image_settings=settings)
+    after = microscope.imaging.acquire(image_settings=settings)
     height, width = after.data.shape
     labels, blobs = marks(before, after, 40)
     assert len(blobs) == 2, f"expected two marks, found {len(blobs)}"
@@ -674,7 +682,7 @@ def test_spot_burns_leave_marks_in_every_view(microscope):
     assert centres == {(0.25, 0.5), (0.75, 0.25)}
 
     # the SEM sees two marks as well
-    sem_after = microscope.acquire_image(image_settings=sem_settings)
+    sem_after = microscope.imaging.acquire(image_settings=sem_settings)
     assert len(marks(sem_before, sem_after, 30)[1]) >= 2
 
     # and the FM reflection channel: dark discs, bright rims, on a flat film
@@ -683,7 +691,7 @@ def test_spot_burns_leave_marks_in_every_view(microscope):
     fm_projection = FMStageProjection.from_microscope(microscope)
     if fm_projection is not None:
         frame = scene.render_fm(
-            microscope.get_stage_position(),
+            microscope.stage.position.get_value(),
             (512, 512),
             fm_projection,
             weights=(1.0, 0.0, 0.0, 0.0),

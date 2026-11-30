@@ -30,9 +30,9 @@ def _microscope(config_path: str = IFLM_CONFIG):
 
 def test_a_wrong_place_says_travel():
     microscope = _microscope()
-    microscope.move_to_orientation("FIB")
+    microscope.stage_movement.move_to_orientation("FIB")
 
-    message = microscope.explain_imaging_state("FM")
+    message = microscope.stage_movement.explain_imaging_state("FM")
 
     assert "travel" in message
     assert "move_to_device('FM')" in message
@@ -41,9 +41,9 @@ def test_a_wrong_place_says_travel():
 
 def test_a_wrong_pose_says_re_pose():
     microscope = _microscope(ARCTIS_CONFIG)
-    microscope.move_to_orientation("SEM")
+    microscope.stage_movement.move_to_orientation("SEM")
 
-    message = microscope.explain_imaging_state("FM")
+    message = microscope.stage_movement.explain_imaging_state("FM")
 
     assert "Re-pose" in message
     assert "held in the SEM orientation" in message
@@ -52,9 +52,9 @@ def test_a_wrong_pose_says_re_pose():
 
 def test_wrong_on_both_axes_says_both_in_the_bracketing_order():
     microscope = _microscope()
-    microscope.move_to_orientation("SEM")
+    microscope.stage_movement.move_to_orientation("SEM")
 
-    message = microscope.explain_imaging_state("FM")
+    message = microscope.stage_movement.explain_imaging_state("FM")
 
     assert message.index("Re-pose") < message.index("travel")
 
@@ -62,7 +62,7 @@ def test_wrong_on_both_axes_says_both_in_the_bracketing_order():
 def test_no_device_is_terminal_and_says_so():
     microscope = _microscope(cfg.MICROSCOPE_CONFIGURATION_PATH)
 
-    message = microscope.explain_imaging_state("FM")
+    message = microscope.stage_movement.explain_imaging_state("FM")
 
     assert message == "This system has no fluorescence microscope."
 
@@ -71,12 +71,12 @@ def test_an_unrecognised_pose_is_not_called_the_none_orientation():
     """`get_stage_orientation` returns "NONE" for a pose it cannot name, and "held in
     the NONE orientation" is not a thing to say to anyone."""
     microscope = _microscope()
-    microscope.move_to_orientation("FIB")
-    position = microscope.get_stage_position()
+    microscope.stage_movement.move_to_orientation("FIB")
+    position = microscope.stage.position.get_value()
     position.t = position.t + 0.5  # ~29 degrees: nothing classifies this
-    microscope.move_stage_absolute(position)
+    microscope.stage.move_absolute(position)
 
-    message = microscope.explain_imaging_state("FM")
+    message = microscope.stage_movement.explain_imaging_state("FM")
 
     assert "NONE" not in message
     assert "unrecognised" in message
@@ -86,9 +86,11 @@ def test_a_passed_state_is_the_one_described():
     """A gate asks once and describes what it asked -- the message and the decision
     it explains must be about the same moment, even if the stage has since moved."""
     microscope = _microscope()
-    microscope.move_to_orientation("FIB")
+    microscope.stage_movement.move_to_orientation("FIB")
 
-    message = microscope.explain_imaging_state("FM", DeviceImagingState.NEEDS_REPOSE)
+    message = microscope.stage_movement.explain_imaging_state(
+        "FM", DeviceImagingState.NEEDS_REPOSE
+    )
 
     assert "Re-pose" in message
 
@@ -99,7 +101,9 @@ def test_a_passed_state_is_the_one_described():
 def test_refusal_to_start_asks_when_before_where():
     """A busy instrument is the answer wherever the stage is."""
     microscope = _microscope()
-    microscope.move_to_orientation("SEM")  # the where-answer would also refuse
+    microscope.stage_movement.move_to_orientation(
+        "SEM"
+    )  # the where-answer would also refuse
     microscope.fm.set_acquiring(True, "overview acquisition")
     try:
         refusal = microscope.fm.refusal_to_start("a z-stack")
@@ -113,7 +117,7 @@ def test_refusal_to_start_asks_when_before_where():
 
 def test_refusal_to_start_then_asks_where():
     microscope = _microscope()
-    microscope.move_to_orientation("SEM")
+    microscope.stage_movement.move_to_orientation("SEM")
 
     refusal = microscope.fm.refusal_to_start("a z-stack")
 
@@ -124,8 +128,8 @@ def test_refusal_to_start_then_asks_where():
 
 def test_nothing_to_refuse_is_none():
     microscope = _microscope()
-    microscope.move_to_orientation("FIB")
-    microscope.move_to_device("FM")
+    microscope.stage_movement.move_to_orientation("FIB")
+    microscope.stage_movement.move_to_device("FM")
 
     assert microscope.fm.refusal_to_start("a z-stack") is None
 
@@ -134,7 +138,7 @@ def test_a_compustage_at_a_beam_pose_is_not_refused():
     """The allowance, surviving the message layer: acquiring in place is permitted
     from any pose there, so no refusal exists to phrase."""
     microscope = _microscope(ARCTIS_CONFIG)
-    microscope.move_to_orientation("MILLING")
+    microscope.stage_movement.move_to_orientation("MILLING")
 
     assert microscope.fm.refusal_to_start("an image") is None
 
@@ -151,7 +155,7 @@ def test_the_tiled_runner_raises_the_route():
     )
 
     microscope = _microscope()
-    microscope.move_to_orientation("SEM")
+    microscope.stage_movement.move_to_orientation("SEM")
 
     with pytest.raises(ValueError, match="Re-pose at the beams and travel out"):
         FMTiledAcquisitionRunner(

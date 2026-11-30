@@ -580,7 +580,7 @@ def move_based_on_detection(
     # these movements move the needle...
     if _move_system == "manipulator":
         # account for scan_rotation
-        if np.isclose(microscope.get_scan_rotation(beam_type), np.pi):
+        if np.isclose(microscope.beams[beam_type].scan_rotation.value, np.pi):
             dx *= -1.0
             dy *= -1.0
 
@@ -596,7 +596,7 @@ def move_based_on_detection(
 
     if _move_system == "stage":
         # need to reverse the direction to move correctly. investigate if this is to do with scan rotation?
-        microscope.stable_move(
+        microscope.stage_movement.stable_move(
             dx=-dx,
             dy=dy,
             beam_type=beam_type,

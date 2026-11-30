@@ -128,8 +128,10 @@ def test_the_listing_marks_the_stage_and_task_runs_long(client):
 
 
 def _saved_ion_image(microscope, folder) -> str:
-    image = microscope.acquire_image(
-        ImageSettings(beam_type=BeamType.ION, resolution=[768, 512], hfw=150e-6)
+    image = microscope.imaging.acquire(
+        image_settings=ImageSettings(
+            beam_type=BeamType.ION, resolution=[768, 512], hfw=150e-6
+        )
     )
     path = str(folder / "ion.tif")
     image.save(path)

@@ -25,7 +25,7 @@ def main():
     microscope, settings = utils.setup_session(protocol_path=PROTOCOL_PATH)
 
     # move to the milling angle
-    microscope.move_to_orientation("FIB")
+    microscope.stage_movement.move_to_orientation("FIB")
 
     # lens profile files
     npy_path = os.path.join(BASE_PATH, settings.protocol["profile"])
@@ -40,7 +40,7 @@ def main():
     save_profile_to_bmp(profile, bmp_path)
 
     # milling setup
-    microscope.setup_milling(
+    microscope.milling.setup(
         FibsemMillingSettings(
             milling_current=settings.protocol["milling"]["milling_current"],
             application_file=settings.protocol["application_file"],
@@ -52,18 +52,20 @@ def main():
         settings.protocol["milling"]["initial_depth"],
         settings.protocol["milling"]["milling_depth"],
     ):
-        microscope.draw_pattern(
-            FibsemBitmapSettings(
-                width=lens_width,
-                height=lens_height,
-                depth=depth,
-                centre_x=0,
-                centre_y=0,
-                path=bmp_path,
-            )
+        microscope.milling.draw(
+            [
+                FibsemBitmapSettings(
+                    width=lens_width,
+                    height=lens_height,
+                    depth=depth,
+                    centre_x=0,
+                    centre_y=0,
+                    path=bmp_path,
+                )
+            ]
         )
-    microscope.run_milling()
-    microscope.finish_milling()
+    microscope.milling.run()
+    microscope.milling.finish()
 
 
 if __name__ == "__main__":

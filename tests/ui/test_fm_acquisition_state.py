@@ -493,7 +493,11 @@ class _StageAt:
     def __init__(self, state: "DeviceImagingState"):
         self._state = state
 
-    def get_device_imaging_state(self, device: str, stage_position=None):
+    @property
+    def stage_movement(self):
+        return self
+
+    def device_imaging_state(self, device: str, stage_position=None):
         return self._state
 
     def explain_imaging_state(
@@ -501,7 +505,7 @@ class _StageAt:
     ) -> str:
         return f"described({(state or self._state).value})"
 
-    def get_stage_orientation(self, stage_position=None) -> str:
+    def stage_orientation(self, position=None) -> str:
         return "SEM"
 
 

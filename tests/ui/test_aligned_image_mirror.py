@@ -39,10 +39,10 @@ def _destroy_widgets(destroy_widgets_after_test):
 
 
 def _beam_image(scope, orientation, beam_type):
-    pose = scope.get_orientation(orientation)
+    pose = scope.stage_movement.orientation(orientation)
     hfw = 128 * 2e-6
     image = FibsemImage.generate_blank_image(resolution=(128, 128), hfw=hfw)
-    state = scope.get_microscope_state(beam_type=beam_type)
+    state = scope.get_state(beam_type=beam_type)
     state.stage_position = FibsemStagePosition(x=0.0, y=0.0, z=0.0, r=pose.r, t=pose.t)
     image.metadata.image_settings = ImageSettings(hfw=hfw, beam_type=beam_type)
     image.metadata.microscope_state = state
@@ -52,7 +52,7 @@ def _beam_image(scope, orientation, beam_type):
 
 
 def _fm_image(scope):
-    pose = scope.get_orientation("FM")
+    pose = scope.stage_movement.orientation("FM")
     image = fm_image(
         noise(WIDTH, seed=1, height=HEIGHT),
         pixel_size=1e-6,

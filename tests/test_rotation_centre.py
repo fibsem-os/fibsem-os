@@ -165,11 +165,11 @@ class TestTheDemo:
         """The 1.6 mm the overview and the stage map were apart on the Demo: a lamella
         saved at MILLING, with the stage at FIB over it."""
         microscope, _ = utils.setup_session(manufacturer="Demo")
-        lamella = deepcopy(microscope.get_orientation("MILLING"))
+        lamella = deepcopy(microscope.stage_movement.orientation("MILLING"))
         lamella.x, lamella.y, lamella.z = -2.8e-3, 0.2e-3, 0.0
-        at_fib = microscope.get_target_position(lamella, "FIB")
+        at_fib = microscope.stage_movement.target_position(lamella, "FIB")
 
-        sem = microscope.get_orientation("SEM")
+        sem = microscope.stage_movement.orientation("SEM")
         origin = FibsemStagePosition(x=0.0, y=0.0, z=0.0, r=sem.r, t=sem.t)
         projection = BeamStageProjection(
             geometry=microscope.hardware_geometry(),
@@ -191,8 +191,8 @@ def image_with_centre():
     """A real demo image, acquired with a driver-supplied centre."""
     microscope, _ = utils.setup_session(manufacturer="Demo")
     microscope.rotation_centre = CENTRE
-    return microscope.acquire_image(
-        ImageSettings(
+    return microscope.imaging.acquire(
+        image_settings=ImageSettings(
             hfw=2e-3, resolution=[64, 64], beam_type=BeamType.ELECTRON, save=False
         )
     )
@@ -220,8 +220,8 @@ class TestReprojection:
     def test_an_image_without_a_centre_is_drawn_about_the_origin(self):
         microscope, _ = utils.setup_session(manufacturer="Demo")
         microscope.rotation_centre = None
-        image = microscope.acquire_image(
-            ImageSettings(
+        image = microscope.imaging.acquire(
+            image_settings=ImageSettings(
                 hfw=2e-3, resolution=[64, 64], beam_type=BeamType.ELECTRON, save=False
             )
         )
@@ -354,34 +354,34 @@ class TestMoveToOrientation:
     def test_a_half_turn_carries_xy_round_the_centre(self):
         microscope, _ = utils.setup_session(manufacturer="Demo")
         microscope.rotation_centre = CENTRE
-        microscope.move_to_orientation("SEM")
-        microscope.move_stage_absolute(FibsemStagePosition(x=1e-3, y=2e-3))
+        microscope.stage_movement.move_to_orientation("SEM")
+        microscope.stage.move_absolute(FibsemStagePosition(x=1e-3, y=2e-3))
 
-        at_fib = microscope.move_to_orientation("FIB")
+        at_fib = microscope.stage_movement.move_to_orientation("FIB")
 
         assert (at_fib.x, at_fib.y) == pytest.approx(
             (2 * CENTRE[0] - 1e-3, 2 * CENTRE[1] - 2e-3)
         )
-        assert at_fib.r == pytest.approx(microscope.get_orientation("FIB").r)
+        assert at_fib.r == pytest.approx(microscope.stage_movement.orientation("FIB").r)
 
     def test_there_and_back_returns_to_the_feature(self):
         microscope, _ = utils.setup_session(manufacturer="Demo")
         microscope.rotation_centre = CENTRE
-        microscope.move_to_orientation("SEM")
-        microscope.move_stage_absolute(FibsemStagePosition(x=1e-3, y=2e-3))
+        microscope.stage_movement.move_to_orientation("SEM")
+        microscope.stage.move_absolute(FibsemStagePosition(x=1e-3, y=2e-3))
 
-        microscope.move_to_orientation("FIB")
-        back = microscope.move_to_orientation("SEM")
+        microscope.stage_movement.move_to_orientation("FIB")
+        back = microscope.stage_movement.move_to_orientation("SEM")
 
         assert (back.x, back.y) == pytest.approx((1e-3, 2e-3))
 
     def test_staying_at_an_orientation_keeps_xy(self):
         microscope, _ = utils.setup_session(manufacturer="Demo")
         microscope.rotation_centre = CENTRE
-        microscope.move_to_orientation("SEM")
-        microscope.move_stage_absolute(FibsemStagePosition(x=1e-3, y=2e-3))
+        microscope.stage_movement.move_to_orientation("SEM")
+        microscope.stage.move_absolute(FibsemStagePosition(x=1e-3, y=2e-3))
 
-        again = microscope.move_to_orientation("SEM")
+        again = microscope.stage_movement.move_to_orientation("SEM")
 
         assert (again.x, again.y) == pytest.approx((1e-3, 2e-3))
 
@@ -389,9 +389,9 @@ class TestMoveToOrientation:
         """Tescan and Odemis report no centre: their own rotation decides, as before."""
         microscope, _ = utils.setup_session(manufacturer="Demo")
         microscope.rotation_centre = None
-        microscope.move_to_orientation("SEM")
-        microscope.move_stage_absolute(FibsemStagePosition(x=1e-3, y=2e-3))
+        microscope.stage_movement.move_to_orientation("SEM")
+        microscope.stage.move_absolute(FibsemStagePosition(x=1e-3, y=2e-3))
 
-        at_fib = microscope.move_to_orientation("FIB")
+        at_fib = microscope.stage_movement.move_to_orientation("FIB")
 
         assert (at_fib.x, at_fib.y) == pytest.approx((1e-3, 2e-3))

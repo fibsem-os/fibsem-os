@@ -45,7 +45,7 @@ def experiment(microscope, tmp_path):
     os.makedirs(exp.path, exist_ok=True)
     exp.task_protocol = task_protocol(planned(name=SETUP, required=True))
     exp.add_new_lamella(
-        microscope.get_microscope_state(),
+        microscope.get_state(),
         EventedDict(
             {
                 SETUP: SelectMillingPositionTaskConfig(
@@ -55,7 +55,7 @@ def experiment(microscope, tmp_path):
         ),
     )
     exp.positions[0].path.mkdir(parents=True, exist_ok=True)
-    exp.positions[0].milling_pose = microscope.get_microscope_state()
+    exp.positions[0].milling_pose = microscope.get_state()
     yield exp
     assert recorder_for(microscope) is None, "a run left its recorder open"
 

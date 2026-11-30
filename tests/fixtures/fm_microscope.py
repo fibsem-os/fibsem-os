@@ -40,8 +40,8 @@ def build_microscope() -> FibsemMicroscope:
     microscope, _ = utils.setup_session(
         ip_address="localhost", config_path=SIM_COMPUSTAGE_CONFIG
     )
-    pose = microscope.get_orientation("FM")
-    microscope.move_stage_absolute(
+    pose = microscope.stage_movement.orientation("FM")
+    microscope.stage.move_absolute(
         FibsemStagePosition(x=0.0, y=0.0, z=0.0, r=pose.r, t=pose.t)
     )
     assert microscope.fm is not None, f"{SIM_COMPUSTAGE_CONFIG} fits no FM"
@@ -61,12 +61,12 @@ def acquire_beam_overviews(
         ("SEM", BeamType.ELECTRON),
         ("MILLING", BeamType.ION),
     ):
-        pose = microscope.get_orientation(orientation)
-        microscope.move_stage_absolute(
+        pose = microscope.stage_movement.orientation(orientation)
+        microscope.stage.move_absolute(
             FibsemStagePosition(x=0.0, y=0.0, z=0.0, r=pose.r, t=pose.t)
         )
-        image = microscope.acquire_image(
-            ImageSettings(
+        image = microscope.imaging.acquire(
+            image_settings=ImageSettings(
                 hfw=hfw, resolution=[1024, 1024], beam_type=beam_type, save=False
             )
         )

@@ -340,7 +340,7 @@ def test_a_configuration_naming_a_remote_fm_connects_to_it(tmp_path):
         assert microscope.fm.parent is microscope
         microscope.fm.objective.insert()
         image = microscope.fm.acquire_image()
-        assert image.metadata.stage_position == microscope.get_stage_position()
+        assert image.metadata.stage_position == microscope.stage.position.get_value()
         microscope.fm.client.close()
     finally:
         server.stop()
@@ -426,7 +426,7 @@ def test_a_configured_fm_comes_online_after_the_microscope_with_its_calibration(
     try:
         assert isinstance(fm, RemoteFluorescenceMicroscope)
         assert not fm.online
-        microscope.get_stage_position()  # the beams' side works meanwhile
+        microscope.stage.position.get_value()  # the beams' side works meanwhile
 
         local = {d.name: d for d in bind_demo_fm().values()}
         server = DeviceServer(local.values(), port=port).start()

@@ -101,14 +101,14 @@ def test_an_unsupported_view_raises_instead_of_moving(microscope):
     """The failure mode being designed out: correcting a SEM-measured offset with the
     FIB's geometry, which is what the old fallbacks did."""
     microscope.vertical_move_views = (BeamType.ION,)
-    before = microscope.get_stage_position()
+    before = microscope.stage.position.get_value()
 
     with pytest.raises(NotImplementedError) as excinfo:
-        microscope.vertical_move(dy=5e-6, beam_type=BeamType.ELECTRON)
+        microscope.stage_movement.vertical_move(dy=5e-6, beam_type=BeamType.ELECTRON)
 
     assert "DemoMicroscope" in str(excinfo.value)
     assert "ELECTRON" in str(excinfo.value)
-    assert microscope.get_stage_position().is_close2(before, tol=1e-9)
+    assert microscope.stage.position.get_value().is_close2(before, tol=1e-9)
 
 
 # ---------------------------------------------------------------------------
@@ -119,14 +119,14 @@ def test_an_unsupported_view_raises_instead_of_moving(microscope):
 def test_the_two_views_move_the_stage_differently(microscope):
     """The SEM view is not the FIB view's mirror image but a superset -- a stable move
     to centre in the SEM, then a height correction to bring the FIB back."""
-    start = microscope.get_stage_position()
+    start = microscope.stage.position.get_value()
 
-    microscope.vertical_move(dy=5e-6, beam_type=BeamType.ION)
-    from_fib = microscope.get_stage_position()
+    microscope.stage_movement.vertical_move(dy=5e-6, beam_type=BeamType.ION)
+    from_fib = microscope.stage.position.get_value()
 
-    microscope.move_stage_absolute(start)
-    microscope.vertical_move(dy=5e-6, beam_type=BeamType.ELECTRON)
-    from_sem = microscope.get_stage_position()
+    microscope.stage.move_absolute(start)
+    microscope.stage_movement.vertical_move(dy=5e-6, beam_type=BeamType.ELECTRON)
+    from_sem = microscope.stage.position.get_value()
 
     assert not from_fib.is_close2(from_sem, tol=1e-9)
     assert not from_fib.is_close2(start, tol=1e-9)

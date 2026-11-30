@@ -172,12 +172,13 @@ class FibsemDualBeamWidget(QWidget):
 
     def _on_beam_on_clicked(self):
         bt = self.beam_type
-        if self.microscope.is_on(bt):
-            fn, what = self.microscope.turn_off, f"Turn the {bt.name} beam off"
+        beam = self.microscope.beams[bt]
+        if beam.on.value:
+            fn, what = beam.turn_off, f"Turn the {bt.name} beam off"
         else:
-            fn, what = self.microscope.turn_on, f"Turn the {bt.name} beam on"
+            fn, what = beam.turn_on, f"Turn the {bt.name} beam on"
         done = operator_acts(
-            control_of(self.microscope), what[0].lower() + what[1:], fn, bt
+            control_of(self.microscope), what[0].lower() + what[1:], fn
         )
         self.sync_beam_status()
         if done:
@@ -187,12 +188,13 @@ class FibsemDualBeamWidget(QWidget):
 
     def _on_beam_blanked_clicked(self):
         bt = self.beam_type
-        if self.microscope.is_blanked(bt):
-            fn, what = self.microscope.unblank, f"Unblank the {bt.name} beam"
+        beam = self.microscope.beams[bt]
+        if self._is_blanked(bt):
+            fn, what = beam.unblank, f"Unblank the {bt.name} beam"
         else:
-            fn, what = self.microscope.blank, f"Blank the {bt.name} beam"
+            fn, what = beam.blank, f"Blank the {bt.name} beam"
         done = operator_acts(
-            control_of(self.microscope), what[0].lower() + what[1:], fn, bt
+            control_of(self.microscope), what[0].lower() + what[1:], fn
         )
         self.sync_beam_status()
         if done:
@@ -246,11 +248,16 @@ class FibsemDualBeamWidget(QWidget):
         )
         widget.update_from_settings(beam_settings, detector_settings)
 
+    def _is_blanked(self, bt: BeamType) -> bool:
+        """Whether the beam is blanked: never, where it cannot say (Tescan)."""
+        blanked = self.microscope.beams[bt].parameters.get("blanked")
+        return blanked is not None and bool(blanked.get_value())
+
     def sync_beam_status(self):
         """Refresh beam-on and blanked button icons for the active beam."""
         bt = self.beam_type
-        is_on = self.microscope.is_on(bt)
-        is_blanked = self.microscope.is_blanked(bt)
+        is_on = self.microscope.beams[bt].on.value
+        is_blanked = self._is_blanked(bt)
 
         power_color = tokens.GREEN_COLOR if is_on else tokens.ORANGE_COLOR
         self.btn_beam_on.setIcon(fibsem_icon("mdi:power", color=power_color))

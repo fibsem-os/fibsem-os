@@ -77,7 +77,7 @@ def _reference_y_corrected(microscope, expected_y: float, beam_type: BeamType):
         2 * np.pi
     )
 
-    current_stage_position = microscope.get_stage_position()
+    current_stage_position = microscope.stage.position.get_value()
     stage_rotation = current_stage_position.r % (2 * np.pi)
     stage_tilt = current_stage_position.t
 
@@ -97,7 +97,7 @@ def _reference_y_corrected(microscope, expected_y: float, beam_type: BeamType):
 
     if (
         microscope.stage_device.compustage
-        and microscope.get_stage_orientation() == "FIB"
+        and microscope.stage_movement.stage_orientation() == "FIB"
     ):
         expected_y *= -1.0
         PRETILT_SIGN = -1.0
@@ -145,7 +145,7 @@ def _reference_inverse_y_corrected(
         2 * np.pi
     )
 
-    current_stage_position = microscope.get_stage_position()
+    current_stage_position = microscope.stage.position.get_value()
     stage_rotation = (
         current_stage_position.r % (2 * np.pi)
         if current_stage_position.r is not None
@@ -214,7 +214,7 @@ def _configure(microscope, *, pretilt_deg, rotation_deg, tilt_deg, compustage):
         r=np.deg2rad(rotation_deg),
         t=np.deg2rad(tilt_deg),
     )
-    microscope.get_stage_position = lambda: position  # type: ignore[method-assign]
+    microscope.stage.position.get_value = lambda: position  # type: ignore[method-assign]
     return position
 
 
@@ -536,7 +536,9 @@ class TestCompustageInverseRoundTrip:
             tilt_deg=tilt_deg,
             compustage=True,
         )
-        assert microscope.get_stage_orientation() == orientation, "test pose drifted"
+        assert microscope.stage_movement.stage_orientation() == orientation, (
+            "test pose drifted"
+        )
 
         view_tilt = np.deg2rad(view_tilt_deg)
         expected_y = 25e-6
@@ -584,7 +586,7 @@ class TestCompustageInverseRoundTrip:
         _configure(
             microscope, pretilt_deg=0, rotation_deg=0, tilt_deg=-128, compustage=True
         )
-        assert microscope.get_stage_orientation() == "FIB"
+        assert microscope.stage_movement.stage_orientation() == "FIB"
         expected_y = 25e-6
 
         move = microscope.stage_movement.y_corrected_movement(
@@ -635,8 +637,8 @@ class TestTiledInverseMatchesMicroscope:
     def image(self, microscope):
         from fibsem.structures.settings import ImageSettings
 
-        return microscope.acquire_image(
-            ImageSettings(
+        return microscope.imaging.acquire(
+            image_settings=ImageSettings(
                 hfw=80e-6, resolution=[64, 64], beam_type=BeamType.ELECTRON, save=False
             )
         )
@@ -830,7 +832,7 @@ class TestFmStableMove:
     def test_requires_a_fluorescence_microscope(self, microscope):
         microscope.fm = None
         with pytest.raises(ValueError):
-            microscope.fm_stable_move(1e-6, 1e-6)
+            microscope.stage_movement.fm_stable_move(1e-6, 1e-6)
 
     def test_uses_the_camera_tilt_projection(self, microscope):
         """The move must match the shared projection at the camera's own axis tilt."""
@@ -839,9 +841,9 @@ class TestFmStableMove:
         )
         microscope.fm = DemoFluorescenceMicroscope(parent=microscope)
         moved = []
-        microscope.move_stage_relative = lambda p: moved.append(p)  # type: ignore[method-assign]
+        microscope.stage.move_relative = lambda p: moved.append(p)  # type: ignore[method-assign]
 
-        microscope.fm_stable_move(dx=4e-6, dy=25e-6)
+        microscope.stage_movement.fm_stable_move(dx=4e-6, dy=25e-6)
 
         expected = microscope.stage_movement.view_corrected_movement(
             expected_y=25e-6, view_tilt=np.deg2rad(microscope.fm.camera_tilt)
@@ -858,12 +860,12 @@ class TestFmStableMove:
         )
         microscope.fm = DemoFluorescenceMicroscope(parent=microscope)
         moved = []
-        microscope.move_stage_relative = lambda p: moved.append(p)  # type: ignore[method-assign]
+        microscope.stage.move_relative = lambda p: moved.append(p)  # type: ignore[method-assign]
 
         microscope.fm.set_image_transform(CameraImageTransform.NONE)
-        microscope.fm_stable_move(dx=4e-6, dy=25e-6)
+        microscope.stage_movement.fm_stable_move(dx=4e-6, dy=25e-6)
         microscope.fm.set_image_transform(CameraImageTransform.FLIP_X)
-        microscope.fm_stable_move(dx=4e-6, dy=25e-6)
+        microscope.stage_movement.fm_stable_move(dx=4e-6, dy=25e-6)
 
         assert moved[1].x == pytest.approx(-moved[0].x), (
             "flip in x should reverse the x move"
@@ -877,11 +879,11 @@ class TestFmStableMove:
         )
         microscope.fm = DemoFluorescenceMicroscope(parent=microscope)
         moved = []
-        microscope.move_stage_relative = lambda p: moved.append(p)  # type: ignore[method-assign]
+        microscope.stage.move_relative = lambda p: moved.append(p)  # type: ignore[method-assign]
 
         for transform in (CameraImageTransform.NONE, CameraImageTransform.FLIP_Y):
             microscope.fm.set_image_transform(transform)
-            microscope.fm_stable_move(dx=0.0, dy=25e-6)
+            microscope.stage_movement.fm_stable_move(dx=0.0, dy=25e-6)
 
         assert moved[1].y == pytest.approx(-moved[0].y)
 
@@ -891,11 +893,11 @@ class TestFmStableMove:
             microscope, pretilt_deg=0, rotation_deg=0, tilt_deg=-180, compustage=True
         )
         microscope.fm = DemoFluorescenceMicroscope(parent=microscope)
-        microscope.move_stage_relative = lambda p: None  # type: ignore[method-assign]
+        microscope.stage.move_relative = lambda p: None  # type: ignore[method-assign]
         calls = []
         microscope.set_working_distance = lambda *a, **k: calls.append((a, k))  # type: ignore[method-assign]
 
-        microscope.fm_stable_move(dx=0.0, dy=25e-6)
+        microscope.stage_movement.fm_stable_move(dx=0.0, dy=25e-6)
 
         assert calls == []
 
@@ -935,15 +937,17 @@ class TestProjectFmStableMove:
     def test_requires_a_fluorescence_microscope(self, microscope):
         microscope.fm = None
         with pytest.raises(ValueError):
-            microscope.project_fm_stable_move(1e-6, 1e-6, FibsemStagePosition())
+            microscope.stage_movement.project_fm_stable_move(
+                1e-6, 1e-6, FibsemStagePosition()
+            )
 
     def test_does_not_move_the_stage(self, compustage_fm):
         """It is a projection. Nothing may reach the stage."""
         moved = []
-        compustage_fm.move_stage_relative = lambda p: moved.append(p)  # type: ignore[method-assign]
-        compustage_fm.move_stage_absolute = lambda p: moved.append(p)  # type: ignore[method-assign]
+        compustage_fm.stage.move_relative = lambda p: moved.append(p)  # type: ignore[method-assign]
+        compustage_fm.stage.move_absolute = lambda p: moved.append(p)  # type: ignore[method-assign]
 
-        compustage_fm.project_fm_stable_move(
+        compustage_fm.stage_movement.project_fm_stable_move(
             4e-6, 25e-6, FibsemStagePosition(x=0, y=0, z=0)
         )
 
@@ -967,10 +971,10 @@ class TestProjectFmStableMove:
         )
 
         moved = []
-        scope.move_stage_relative = lambda p: moved.append(p)  # type: ignore[method-assign]
-        scope.fm_stable_move(dx=4e-6, dy=25e-6)
+        scope.stage.move_relative = lambda p: moved.append(p)  # type: ignore[method-assign]
+        scope.stage_movement.fm_stable_move(dx=4e-6, dy=25e-6)
 
-        projected = scope.project_fm_stable_move(4e-6, 25e-6, base)
+        projected = scope.stage_movement.project_fm_stable_move(4e-6, 25e-6, base)
 
         assert projected.x == pytest.approx(base.x + moved[0].x)
         assert projected.y == pytest.approx(base.y + moved[0].y)
@@ -981,8 +985,8 @@ class TestProjectFmStableMove:
         origin = FibsemStagePosition(x=0.0, y=0.0, z=0.0)
         offset = FibsemStagePosition(x=1e-3, y=2e-3, z=3e-3)
 
-        a = compustage_fm.project_fm_stable_move(4e-6, 25e-6, origin)
-        b = compustage_fm.project_fm_stable_move(4e-6, 25e-6, offset)
+        a = compustage_fm.stage_movement.project_fm_stable_move(4e-6, 25e-6, origin)
+        b = compustage_fm.stage_movement.project_fm_stable_move(4e-6, 25e-6, offset)
 
         assert b.x - a.x == pytest.approx(offset.x)
         assert b.y - a.y == pytest.approx(offset.y)
@@ -992,7 +996,7 @@ class TestProjectFmStableMove:
         """It returns a new position rather than mutating the caller's."""
         base = FibsemStagePosition(x=1e-3, y=2e-3, z=3e-3)
 
-        compustage_fm.project_fm_stable_move(4e-6, 25e-6, base)
+        compustage_fm.stage_movement.project_fm_stable_move(4e-6, 25e-6, base)
 
         assert (base.x, base.y, base.z) == (1e-3, 2e-3, 3e-3)
 
@@ -1010,7 +1014,9 @@ class TestProjectFmStableMove:
 
         def project(transform):
             compustage_fm.fm.set_image_transform(transform)
-            return compustage_fm.project_fm_stable_move(4e-6, 25e-6, base)
+            return compustage_fm.stage_movement.project_fm_stable_move(
+                4e-6, 25e-6, base
+            )
 
         none = project(CameraImageTransform.NONE)
         flip_x = project(CameraImageTransform.FLIP_X)
@@ -1030,8 +1036,8 @@ class TestProjectFmStableMove:
         """
         base = FibsemStagePosition(x=0.0, y=0.0, z=0.0)
 
-        flat = compustage_fm.project_fm_stable_move(0.0, 25e-6, base)
-        tilted = offset_fm.project_fm_stable_move(0.0, 25e-6, base)
+        flat = compustage_fm.stage_movement.project_fm_stable_move(0.0, 25e-6, base)
+        tilted = offset_fm.stage_movement.project_fm_stable_move(0.0, 25e-6, base)
 
         assert flat.z == pytest.approx(0.0, abs=1e-18)
         assert abs(tilted.z) > 1e-9
@@ -1043,7 +1049,7 @@ class TestProjectFmStableMove:
         )
 
         base = FibsemStagePosition(x=0.0, y=0.0, z=0.0)
-        projected = offset_fm.project_fm_stable_move(0.0, 25e-6, base)
+        projected = offset_fm.stage_movement.project_fm_stable_move(0.0, 25e-6, base)
         expected = offset_fm.stage_movement.view_corrected_movement(
             expected_y=25e-6, view_tilt=np.deg2rad(offset_fm.system.ion.column_tilt)
         )
@@ -1082,15 +1088,15 @@ class TestFmConsumersUseTheFmProjection:
         microscope.fm.objective.insert()
 
         fm_calls, beam_calls = [], []
-        real_project_fm = microscope.project_fm_stable_move
-        microscope.project_fm_stable_move = (  # type: ignore[method-assign]
+        real_project_fm = microscope.stage_movement.project_fm_stable_move
+        microscope.stage_movement.project_fm_stable_move = (  # type: ignore[method-assign]
             lambda **kw: (fm_calls.append(kw), real_project_fm(**kw))[1]
         )
-        microscope.project_stable_move = (  # type: ignore[method-assign]
+        microscope.stage_movement.project_stable_move = (  # type: ignore[method-assign]
             lambda **kw: beam_calls.append(kw)
         )
-        microscope.safe_absolute_stage_movement = lambda p: None  # type: ignore[method-assign]
-        microscope.fm_stable_move = lambda **kw: beam_calls.append(kw)  # type: ignore[method-assign]
+        microscope.stage_movement.safe_absolute_stage_movement = lambda p: None  # type: ignore[method-assign]
+        microscope.stage_movement.fm_stable_move = lambda **kw: beam_calls.append(kw)  # type: ignore[method-assign]
 
         with patch.object(acquisition, "acquire_image", return_value=Mock()):
             acquisition.FMTiledAcquisitionRunner(

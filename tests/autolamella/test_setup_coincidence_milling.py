@@ -48,8 +48,8 @@ def microscope(tmp_path):
 def _lamella(microscope, tmp_path, fm_objective: float = 2.45e-3) -> Lamella:
     lamella = Lamella(path=tmp_path / "lam", number=0, petname="test")
     lamella.path.mkdir(parents=True, exist_ok=True)
-    lamella.milling_pose = microscope.get_microscope_state()
-    fm_pose = microscope.get_microscope_state()
+    lamella.milling_pose = microscope.get_state()
+    fm_pose = microscope.get_state()
     fm_pose.objective_position = fm_objective
     lamella.fluorescence_pose = fm_pose
     lamella.task_config["Acquire Fluorescence Image"] = AcquireFluorescenceImageConfig(
@@ -159,7 +159,7 @@ def test_headless_run_records_the_objective_and_the_reference(microscope, tmp_pa
     # the objective is retracted on the way out
     assert microscope.fm.objective.state is not InsertableDeviceState.INSERTED
     # the stage was left at the milling pose
-    assert microscope.get_stage_position().t == pytest.approx(
+    assert microscope.stage.position.get_value().t == pytest.approx(
         lamella.milling_pose.stage_position.t
     )
 
@@ -250,7 +250,7 @@ def test_an_automated_setup_is_refused_before_anything_moves(microscope, tmp_pat
     from fibsem.workflows.attention import Attention
 
     lamella = _lamella(microscope, tmp_path)
-    before = microscope.get_stage_position()
+    before = microscope.stage.position.get_value()
     task = _managed_task(microscope, lamella, tmp_path, Attention.automated)
 
     with pytest.raises(ValueError, match="cannot run Automated"):
@@ -259,7 +259,7 @@ def test_an_automated_setup_is_refused_before_anything_moves(microscope, tmp_pat
     # nothing recorded, nothing moved
     assert not lamella.task_config["Setup Coincidence Milling"].is_set_up
     assert not os.path.exists(task.setup_reference_path)
-    assert microscope.get_stage_position().t == pytest.approx(before.t)
+    assert microscope.stage.position.get_value().t == pytest.approx(before.t)
 
 
 def test_a_supervised_setup_runs(microscope, tmp_path):

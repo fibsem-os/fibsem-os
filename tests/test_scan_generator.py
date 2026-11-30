@@ -67,7 +67,7 @@ def test_a_bound_beam_images_through_the_scan_generator(bound):
     settings = ImageSettings(
         resolution=(64, 48), dwell_time=1e-7, hfw=80e-6, beam_type=BeamType.ELECTRON
     )
-    image = bound.acquire_image(settings)
+    image = bound.imaging.acquire(image_settings=settings)
 
     assert scanner.sim_frames == 1
     assert image.data.shape == (48, 64)
@@ -177,8 +177,8 @@ def test_the_bound_role_survives_a_save(tmp_path):
 
 
 def test_an_image_names_the_scanner_that_made_it(bound):
-    image = bound.acquire_image(
-        ImageSettings(
+    image = bound.imaging.acquire(
+        image_settings=ImageSettings(
             resolution=(64, 48), dwell_time=1e-7, hfw=80e-6, beam_type=BeamType.ELECTRON
         )
     )
@@ -194,8 +194,8 @@ def test_an_image_names_the_scanner_that_made_it(bound):
 
 
 def test_an_image_from_the_vendors_scan_names_no_scanner(bound):
-    image = bound.acquire_image(
-        ImageSettings(
+    image = bound.imaging.acquire(
+        image_settings=ImageSettings(
             resolution=(64, 48), dwell_time=1e-7, hfw=80e-6, beam_type=BeamType.ION
         )
     )

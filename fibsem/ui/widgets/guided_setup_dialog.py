@@ -1535,7 +1535,7 @@ class GuidedSetupDialog(QtWidgets.QDialog):
         if microscope is None:
             return
         try:
-            position = microscope.get_stage_position()
+            position = microscope.stage.position.get_value()
         except Exception as e:
             logger.warning(f"Could not read the stage position: {e}")
             self._stage_note.setText(f"Could not read the stage position: {e}")

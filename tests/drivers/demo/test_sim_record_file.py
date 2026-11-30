@@ -21,20 +21,22 @@ def test_each_milling_pass_rewrites_the_record_file(tmp_path, monkeypatch):
     try:
         microscope.system.sim["sample"] = {"enabled": True}
         microscope._connection.setup_sample_scene()
-        pose = microscope.get_stage_position()
+        pose = microscope.stage.position.get_value()
         pose.t = np.deg2rad(12.0)
-        microscope.move_stage_absolute(pose)
+        microscope.stage.move_absolute(pose)
         for n in (1, 2):
-            microscope.draw_pattern(
-                FibsemRectangleSettings(
-                    width=10e-6,
-                    height=3e-6,
-                    depth=1e-6,
-                    centre_x=0.0,
-                    centre_y=5e-6 * n,
-                )
+            microscope.milling.draw(
+                [
+                    FibsemRectangleSettings(
+                        width=10e-6,
+                        height=3e-6,
+                        depth=1e-6,
+                        centre_x=0.0,
+                        centre_y=5e-6 * n,
+                    )
+                ]
             )
-            microscope.run_milling()
+            microscope.milling.run()
             record = json.loads(path.read_text())
             assert len(record["passes"]) == n
         assert not (tmp_path / "sim-record.json.part").exists()
@@ -49,12 +51,14 @@ def test_no_file_without_the_setting(tmp_path, monkeypatch):
     try:
         microscope.system.sim["sample"] = {"enabled": True}
         microscope._connection.setup_sample_scene()
-        microscope.draw_pattern(
-            FibsemRectangleSettings(
-                width=10e-6, height=3e-6, depth=1e-6, centre_x=0.0, centre_y=0.0
-            )
+        microscope.milling.draw(
+            [
+                FibsemRectangleSettings(
+                    width=10e-6, height=3e-6, depth=1e-6, centre_x=0.0, centre_y=0.0
+                )
+            ]
         )
-        microscope.run_milling()
+        microscope.milling.run()
         assert list(tmp_path.iterdir()) == []
     finally:
         microscope.disconnect()

@@ -116,7 +116,7 @@ class TestStageRefusesUncalibratedSlots:
         slot.position = _position()
         slot.calibration = _record()
         microscope.sample_handling.move_to_slot("Slot-01")
-        assert abs(microscope.get_stage_position().x + 5e-3) < 1e-9
+        assert abs(microscope.stage.position.get_value().x + 5e-3) < 1e-9
 
     def test_compustage_working_slot_is_the_origin_by_construction(self):
         microscope, _ = demo_session(compustage=True)

@@ -802,8 +802,10 @@ def grid_with_overview(host, microscope):
     grid = experiment.add_grid(GridRecord(name="grid-aspen"))
     outdir = experiment.grid_path(grid) / "overview_sem"
     outdir.mkdir(parents=True)
-    image = microscope.acquire_image(
-        ImageSettings(resolution=(128, 128), hfw=200e-6, beam_type=BeamType.ELECTRON)
+    image = microscope.imaging.acquire(
+        image_settings=ImageSettings(
+            resolution=(128, 128), hfw=200e-6, beam_type=BeamType.ELECTRON
+        )
     )
     image.save(str(outdir / "overview.tif"))
     grid.task_history.append(
@@ -1310,8 +1312,10 @@ def test_draw_pair_puts_two_images_side_by_side_at_one_scale(
 
     overview = host.experiment.grid_path(grid_with_overview) / "overview_sem"
     # Half the field of the overview: drawn half as wide.
-    after = microscope.acquire_image(
-        ImageSettings(resolution=(128, 128), hfw=100e-6, beam_type=BeamType.ELECTRON)
+    after = microscope.imaging.acquire(
+        image_settings=ImageSettings(
+            resolution=(128, 128), hfw=100e-6, beam_type=BeamType.ELECTRON
+        )
     )
     after.save(str(overview / "after.tif"))
     resp = client.post(
@@ -1550,8 +1554,10 @@ def test_item_draw_milling_draws_a_task_with_its_related_tasks_behind(
     none = client.post(url, headers=AUTH, json={"task_names": ["Rough Milling"]})
     assert none.status_code == 404 and "image_path" in none.json()["detail"]["message"]
 
-    image = microscope.acquire_image(
-        ImageSettings(resolution=(384, 256), hfw=150e-6, beam_type=BeamType.ION)
+    image = microscope.imaging.acquire(
+        image_settings=ImageSettings(
+            resolution=(384, 256), hfw=150e-6, beam_type=BeamType.ION
+        )
     )
     path = os.path.join(str(item.path), "ref_ion_ib.tif")
     image.save(path)
@@ -1784,7 +1790,7 @@ def driver(microscope, host, event_buffer):
 def test_an_item_is_added_where_the_stage_is(driver, host, microscope):
     from fibsem.structures.settings import FibsemStagePosition
 
-    microscope.move_stage_absolute(FibsemStagePosition(x=1e-4, y=-2e-4))
+    microscope.stage.move_absolute(FibsemStagePosition(x=1e-4, y=-2e-4))
     before = len(host.experiment.positions)
     resp = driver.post("/app/experiment/items", json={"name": "site-a"})
     assert resp.status_code == 200, resp.text
@@ -1891,19 +1897,19 @@ def test_a_pose_is_set_from_the_stage_and_moved_back_to(driver, host, microscope
     from fibsem.structures.settings import FibsemStagePosition
 
     name = host.experiment.positions[0].name
-    microscope.move_stage_absolute(FibsemStagePosition(x=3e-4, y=1e-4))
+    microscope.stage.move_absolute(FibsemStagePosition(x=3e-4, y=1e-4))
     resp = driver.post(f"/app/experiment/items/{name}/poses/MILLING")
     assert resp.status_code == 200, resp.text
     lamella = host.experiment.get_lamella_by_name(name)
     assert lamella.milling_pose.stage_position.x == pytest.approx(3e-4)
     assert lamella.milling_angle is not None
 
-    microscope.move_stage_absolute(FibsemStagePosition(x=0.0, y=0.0))
+    microscope.stage.move_absolute(FibsemStagePosition(x=0.0, y=0.0))
     moved = driver.post(
         f"/app/experiment/items/{name}/move_to", json={"pose": "MILLING"}
     )
     assert moved.status_code == 200, moved.text
-    assert microscope.get_stage_position().x == pytest.approx(3e-4)
+    assert microscope.stage.position.get_value().x == pytest.approx(3e-4)
     assert moved.json()["stage_position"]["x"] == pytest.approx(3e-4)
 
     no_pose = driver.post(
@@ -1922,7 +1928,7 @@ def test_an_item_is_moved_to_a_point_and_the_stage_stays(driver, host, microscop
     from fibsem.structures.settings import FibsemStagePosition
 
     name = host.experiment.positions[0].name
-    microscope.move_stage_absolute(FibsemStagePosition(x=0.0, y=0.0))
+    microscope.stage.move_absolute(FibsemStagePosition(x=0.0, y=0.0))
     resp = driver.post(
         f"/app/experiment/items/{name}/position",
         json={"stage_position": {"x": 2e-4, "y": -1e-4, "z": 0, "r": 0, "t": 0}},
@@ -1931,7 +1937,7 @@ def test_an_item_is_moved_to_a_point_and_the_stage_stays(driver, host, microscop
     lamella = host.experiment.get_lamella_by_name(name)
     assert lamella.milling_pose.stage_position.x == pytest.approx(2e-4)
     assert lamella.milling_pose.stage_position.y == pytest.approx(-1e-4)
-    assert microscope.get_stage_position().x == pytest.approx(0.0)
+    assert microscope.stage.position.get_value().x == pytest.approx(0.0)
     saved = Experiment.load(os.path.join(host.experiment.path, "experiment.yaml"))
     moved = next(p for p in saved.positions if p.name == name)
     assert moved.milling_pose.stage_position.x == pytest.approx(2e-4)

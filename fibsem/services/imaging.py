@@ -403,7 +403,7 @@ class Imaging(Service):
                     raise_if_cancelled(stop_event, "Focus stack cancelled.")
                 strips.append(self.acquire_image(settings))
         finally:
-            self.parent.set_full_frame_scanning_mode(settings.beam_type)
+            self.parent.beams[settings.beam_type].full_frame()
 
         data = np.vstack([strip.data for strip in strips])
         shape = tuple(settings.resolution[::-1])
@@ -503,7 +503,7 @@ class Imaging(Service):
             self.parent, image_settings.beam_type, asked
         )
         _, unreachable = reachable_overview(
-            self.parent, settings, self.parent.get_stage_position()
+            self.parent, settings, self.parent.stage.position.get_value()
         )
         answer = {
             "tiles": settings.n_enabled_tiles,
@@ -639,11 +639,11 @@ class Imaging(Service):
 
         fm = self.parent.fm
         self._refuse_while_fm_live("auto-focus")
-        state = self.parent.get_device_imaging_state("FM")
+        state = self.parent.stage_movement.device_imaging_state("FM")
         if not state.allows_acquisition:
             raise AcquisitionRefused(
                 "Cannot start auto-focus. "
-                f"{self.parent.explain_imaging_state('FM', state)}"
+                f"{self.parent.stage_movement.explain_imaging_state('FM', state)}"
             )
         with self._routine(), fm.acquiring("auto-focus"):
             result = run_coarse_fine_autofocus(
@@ -785,7 +785,7 @@ class Imaging(Service):
         zparams = zparams if parameters.use_zstack else None
         tiles = parameters.n_enabled_tiles
         _, unreachable = reachable_fluorescence_overview(
-            self.parent, parameters, self.parent.get_stage_position()
+            self.parent, parameters, self.parent.stage.position.get_value()
         )
         return {
             "tiles": tiles,

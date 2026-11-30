@@ -527,7 +527,7 @@ class FibsemImageSettingsWidget(QtWidgets.QWidget):
 
     @thread_worker
     def _autocontrast_worker(self, beam_type: BeamType):
-        self.microscope.autocontrast(
+        self.microscope.imaging.autocontrast(
             beam_type,
             reduced_area=FibsemRectangle(left=0.25, top=0.25, width=0.5, height=0.5),
         )
@@ -552,7 +552,7 @@ class FibsemImageSettingsWidget(QtWidgets.QWidget):
         run_auto_focus(
             self.microscope,
             beam_type=beam_type,
-            hfw=self.microscope.get_field_of_view(beam_type),
+            hfw=self.microscope.beams[beam_type].hfw.value,
             settings=settings,
         )
 

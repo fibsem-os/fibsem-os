@@ -365,7 +365,7 @@ def test_the_beams_meet_at_the_coincident_height_with_no_sideways_gap(tmp_path):
         gaps = []
         for z in (key["coincident_z"], key["coincident_z"] + 5e-6):
             stage = FibsemStagePosition(x=0, y=0, z=z, r=0, t=0)
-            microscope.move_stage_absolute(stage)
+            microscope.stage.move_absolute(stage)
             gaps.append(
                 sim_sites._centre(microscope, BeamType.ION)
                 - sim_sites._centre(microscope, BeamType.ELECTRON)

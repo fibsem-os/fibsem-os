@@ -42,7 +42,7 @@ def _at(microscope, orientation: str, x_mm: float, y_mm: float = 2.0):
     between the two devices, where the conversion is refused -- correctly, and
     confusingly if it happens inside a loop.
     """
-    pose = microscope.get_orientation(orientation)
+    pose = microscope.stage_movement.orientation(orientation)
     return FibsemStagePosition(
         x=x_mm * 1e-3,
         y=y_mm * 1e-3,
@@ -61,11 +61,13 @@ def test_asking_only_for_a_device_is_the_traverse():
     microscope = _microscope()
     position = _at(microscope, "FIB", 5.0)
 
-    target = microscope.get_target_position(position, "FIB", target_device="FM")
+    target = microscope.stage_movement.target_position(
+        position, "FIB", target_device="FM"
+    )
 
     assert target.x == pytest.approx(position.x + TRAVERSE)
     assert target.y == pytest.approx(position.y)
-    assert microscope.is_at_device("FM", target) is True
+    assert microscope.stage_movement.is_at_device("FM", target) is True
 
 
 def test_fm_milling_is_a_device_and_an_orientation_not_a_fifth_orientation():
@@ -76,13 +78,13 @@ def test_fm_milling_is_a_device_and_an_orientation_not_a_fifth_orientation():
     """
     microscope = _microscope()
 
-    target = microscope.get_target_position(
+    target = microscope.stage_movement.target_position(
         _at(microscope, "SEM", 0.0), "MILLING", target_device="FM"
     )
 
     assert microscope.stage_movement.current_device(target) == "FM"
-    assert microscope.get_stage_orientation(target) == "MILLING"
-    assert target.t == pytest.approx(microscope.get_orientation("MILLING").t)
+    assert microscope.stage_movement.stage_orientation(target) == "MILLING"
+    assert target.t == pytest.approx(microscope.stage_movement.orientation("MILLING").t)
 
 
 # ── the order of the two legs ────────────────────────────────────────
@@ -104,8 +106,12 @@ def test_the_orientation_leg_is_bracketed_by_the_device_legs():
     microscope = _microscope()
     start = _at(microscope, "SEM", 0.0)
 
-    at_the_fm = microscope.get_target_position(start, "FIB", target_device="FM")
-    returned = microscope.get_target_position(at_the_fm, "SEM", target_device="FIBSEM")
+    at_the_fm = microscope.stage_movement.target_position(
+        start, "FIB", target_device="FM"
+    )
+    returned = microscope.stage_movement.target_position(
+        at_the_fm, "SEM", target_device="FIBSEM"
+    )
 
     assert at_the_fm.x == pytest.approx(TRAVERSE)
     assert returned.x == pytest.approx(0.0, abs=1e-12)
@@ -129,8 +135,10 @@ def test_every_pair_round_trips_from_anywhere_on_the_grid(
     microscope = _microscope()
     start = _at(microscope, back, x_mm)
 
-    away = microscope.get_target_position(start, there, target_device="FM")
-    returned = microscope.get_target_position(away, back, target_device="FIBSEM")
+    away = microscope.stage_movement.target_position(start, there, target_device="FM")
+    returned = microscope.stage_movement.target_position(
+        away, back, target_device="FIBSEM"
+    )
 
     assert returned.x == pytest.approx(start.x, abs=1e-12)
     assert returned.y == pytest.approx(start.y, abs=1e-12)
@@ -147,7 +155,7 @@ def test_the_traverse_lands_inside_the_fm_range_whatever_the_pose(x_mm: float):
     microscope = _microscope()
 
     for orientation in ORIENTATIONS:
-        target = microscope.get_target_position(
+        target = microscope.stage_movement.target_position(
             _at(microscope, "SEM", x_mm), orientation, target_device="FM"
         )
         assert microscope.stage_movement.current_device(target) == "FM"
@@ -165,8 +173,10 @@ def test_a_compustage_brackets_with_nothing():
     microscope = _microscope(ARCTIS_CONFIG)
     start = _at(microscope, "SEM", 0.0)
 
-    with_device = microscope.get_target_position(start, "FM", target_device="FM")
-    orientation_only = microscope.get_target_position(start, "FM")
+    with_device = microscope.stage_movement.target_position(
+        start, "FM", target_device="FM"
+    )
+    orientation_only = microscope.stage_movement.target_position(start, "FM")
 
     assert with_device.x == pytest.approx(orientation_only.x)
     assert with_device.y == pytest.approx(orientation_only.y)
@@ -177,10 +187,10 @@ def test_asking_for_no_device_is_the_transform_that_was_already_there():
     microscope = _microscope()
     start = _at(microscope, "SEM", 5.0)
 
-    target = microscope.get_target_position(start, "FIB")
+    target = microscope.stage_movement.target_position(start, "FIB")
 
     assert target.x == pytest.approx(-start.x)  # the compucentric half turn, alone
-    assert np.isclose(target.r, microscope.get_orientation("FIB").r)
+    assert np.isclose(target.r, microscope.stage_movement.orientation("FIB").r)
 
 
 def test_converting_to_where_it_already_is_still_returns_the_same_object():
@@ -189,8 +199,11 @@ def test_converting_to_where_it_already_is_still_returns_the_same_object():
     microscope = _microscope()
     start = _at(microscope, "SEM", 0.0)
 
-    assert microscope.get_target_position(start, "SEM") is start
-    assert microscope.get_target_position(start, "SEM", target_device="FM") is not start
+    assert microscope.stage_movement.target_position(start, "SEM") is start
+    assert (
+        microscope.stage_movement.target_position(start, "SEM", target_device="FM")
+        is not start
+    )
 
 
 def test_the_fm_is_still_not_an_orientation_on_an_offset_mount():
@@ -199,7 +212,7 @@ def test_the_fm_is_still_not_an_orientation_on_an_offset_mount():
     microscope = _microscope()
 
     with pytest.raises(ValueError, match="reaches the FM by travelling"):
-        microscope.get_target_position(_at(microscope, "SEM", 0.0), "FM")
+        microscope.stage_movement.target_position(_at(microscope, "SEM", 0.0), "FM")
 
 
 def test_converting_from_no_device_is_refused():
@@ -212,7 +225,7 @@ def test_converting_from_no_device_is_refused():
     assert microscope.stage_movement.current_device(stranded) is None
 
     with pytest.raises(ValueError, match="not at any configured device"):
-        microscope.get_target_position(stranded, "FIB", target_device="FM")
+        microscope.stage_movement.target_position(stranded, "FIB", target_device="FM")
 
 
 # ── one axis at a time ───────────────────────────────────────────────
@@ -240,12 +253,12 @@ def test_asking_for_a_device_alone_keeps_the_pose():
     microscope = _microscope()
     start = _off_nominal(microscope, "FIB")
 
-    target = microscope.get_target_position(start, target_device="FM")
+    target = microscope.stage_movement.target_position(start, target_device="FM")
 
     assert target.x == pytest.approx(start.x + TRAVERSE)
     assert np.isclose(target.r, start.r)
     assert np.isclose(target.t, start.t)  # not snapped to the nominal FIB tilt
-    assert not np.isclose(target.t, microscope.get_orientation("FIB").t)
+    assert not np.isclose(target.t, microscope.stage_movement.orientation("FIB").t)
 
 
 def test_asking_for_an_orientation_alone_still_snaps():
@@ -253,9 +266,9 @@ def test_asking_for_an_orientation_alone_still_snaps():
     microscope = _microscope()
     start = _off_nominal(microscope, "FIB")
 
-    target = microscope.get_target_position(start, "MILLING")
+    target = microscope.stage_movement.target_position(start, "MILLING")
 
-    assert np.isclose(target.t, microscope.get_orientation("MILLING").t)
+    assert np.isclose(target.t, microscope.stage_movement.orientation("MILLING").t)
     assert microscope.stage_movement.current_device(target) == "FIBSEM"
 
 
@@ -264,11 +277,13 @@ def test_asking_for_both_snaps_and_relocates():
     microscope = _microscope()
     start = _off_nominal(microscope, "FIB")
 
-    target = microscope.get_target_position(start, "MILLING", target_device="FM")
+    target = microscope.stage_movement.target_position(
+        start, "MILLING", target_device="FM"
+    )
 
     assert microscope.stage_movement.current_device(target) == "FM"
-    assert microscope.get_stage_orientation(target) == "MILLING"
-    assert np.isclose(target.t, microscope.get_orientation("MILLING").t)
+    assert microscope.stage_movement.stage_orientation(target) == "MILLING"
+    assert np.isclose(target.t, microscope.stage_movement.orientation("MILLING").t)
 
 
 def test_asking_for_neither_is_not_a_conversion():
@@ -276,7 +291,7 @@ def test_asking_for_neither_is_not_a_conversion():
     microscope = _microscope()
     start = _at(microscope, "FIB", 7.0)
 
-    assert microscope.get_target_position(start) is start
+    assert microscope.stage_movement.target_position(start) is start
 
 
 def test_relocating_alone_round_trips():
@@ -285,8 +300,8 @@ def test_relocating_alone_round_trips():
     microscope = _microscope()
     start = _off_nominal(microscope, "FIB")
 
-    away = microscope.get_target_position(start, target_device="FM")
-    returned = microscope.get_target_position(away, target_device="FIBSEM")
+    away = microscope.stage_movement.target_position(start, target_device="FM")
+    returned = microscope.stage_movement.target_position(away, target_device="FIBSEM")
 
     assert returned.x == pytest.approx(start.x, abs=1e-12)
     assert np.isclose(returned.t, start.t)

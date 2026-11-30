@@ -58,7 +58,7 @@ class _Task(AutoLamellaTask):
 
 def _stamped(microscope) -> FibsemExperimentRef:
     """What an image acquired right now would carry."""
-    return microscope.acquire_image(beam_type=BeamType.ELECTRON).metadata.experiment
+    return microscope.imaging.acquire(BeamType.ELECTRON).metadata.experiment
 
 
 def test_outside_a_workflow_there_is_no_item(microscope) -> None:
@@ -163,7 +163,7 @@ def test_each_image_keeps_its_own_copy(microscope, lamella) -> None:
         microscope,
         lamella,
         body=lambda: captured.update(
-            image=microscope.acquire_image(beam_type=BeamType.ELECTRON)
+            image=microscope.imaging.acquire(BeamType.ELECTRON)
         ),
     ).run()
 

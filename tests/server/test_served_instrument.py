@@ -39,7 +39,7 @@ def test_a_microscope_is_an_instrument_of_kind_fibsem(microscope):
     assert isinstance(microscope, Instrument)
     assert microscope.kind == FibsemMicroscope.kind == "fibsem"
     assert microscope.get_state().stage_position == (
-        microscope.get_microscope_state().stage_position
+        microscope.get_state().stage_position
     )
 
 

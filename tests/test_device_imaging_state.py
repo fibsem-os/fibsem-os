@@ -31,8 +31,8 @@ def _microscope(config_path: str = IFLM_CONFIG):
 
 def _offset_at_the_fm():
     microscope = _microscope()
-    microscope.move_to_orientation("FIB")
-    microscope.move_to_device("FM")
+    microscope.stage_movement.move_to_orientation("FIB")
+    microscope.stage_movement.move_to_device("FM")
     return microscope
 
 
@@ -41,23 +41,29 @@ def _offset_at_the_fm():
 
 def test_ready_at_the_fm_on_an_offset_mount():
     assert (
-        _offset_at_the_fm().get_device_imaging_state("FM") is DeviceImagingState.READY
+        _offset_at_the_fm().stage_movement.device_imaging_state("FM")
+        is DeviceImagingState.READY
     )
 
 
 def test_ready_at_the_fm_on_a_compustage():
     microscope = _microscope(ARCTIS_CONFIG)
-    microscope.move_to_device("FM")
+    microscope.stage_movement.move_to_device("FM")
 
-    assert microscope.get_device_imaging_state("FM") is DeviceImagingState.READY
+    assert (
+        microscope.stage_movement.device_imaging_state("FM") is DeviceImagingState.READY
+    )
 
 
 def test_the_failing_term_names_the_remedy_on_an_offset_mount():
     """At the beams in FIB pose: the pose is right, the place is wrong. Travel."""
     microscope = _microscope()
-    microscope.move_to_orientation("FIB")
+    microscope.stage_movement.move_to_orientation("FIB")
 
-    assert microscope.get_device_imaging_state("FM") is DeviceImagingState.NEEDS_TRAVEL
+    assert (
+        microscope.stage_movement.device_imaging_state("FM")
+        is DeviceImagingState.NEEDS_TRAVEL
+    )
 
 
 def test_the_failing_term_names_the_remedy_on_a_compustage():
@@ -65,9 +71,12 @@ def test_the_failing_term_names_the_remedy_on_a_compustage():
     shares the beams' origin), the pose is wrong. Re-pose, which is exactly how a
     compustage reaches its FM."""
     microscope = _microscope(ARCTIS_CONFIG)
-    microscope.move_to_orientation("SEM")
+    microscope.stage_movement.move_to_orientation("SEM")
 
-    assert microscope.get_device_imaging_state("FM") is DeviceImagingState.NEEDS_REPOSE
+    assert (
+        microscope.stage_movement.device_imaging_state("FM")
+        is DeviceImagingState.NEEDS_REPOSE
+    )
 
 
 def test_wrong_on_both_axes_brackets_the_repose_first():
@@ -75,10 +84,10 @@ def test_wrong_on_both_axes_brackets_the_repose_first():
     images from. The remedy order is re-pose THEN travel, so the rotation happens at
     the beams and never under the objective."""
     microscope = _microscope()
-    microscope.move_to_orientation("SEM")
+    microscope.stage_movement.move_to_orientation("SEM")
 
     assert (
-        microscope.get_device_imaging_state("FM")
+        microscope.stage_movement.device_imaging_state("FM")
         is DeviceImagingState.NEEDS_REPOSE_THEN_TRAVEL
     )
 
@@ -92,8 +101,8 @@ def test_a_compustage_can_never_need_travel():
     microscope = _microscope(ARCTIS_CONFIG)
 
     for orientation in ("SEM", "FIB", "MILLING"):
-        microscope.move_to_orientation(orientation)
-        assert microscope.get_device_imaging_state("FM") in (
+        microscope.stage_movement.move_to_orientation(orientation)
+        assert microscope.stage_movement.device_imaging_state("FM") in (
             DeviceImagingState.READY,
             DeviceImagingState.NEEDS_REPOSE,
         )
@@ -108,15 +117,19 @@ def test_the_beams_are_ready_in_every_pose():
     microscope = _microscope()
 
     for orientation in ("SEM", "FIB", "MILLING"):
-        microscope.move_to_orientation(orientation)
-        assert microscope.get_device_imaging_state("FIBSEM") is DeviceImagingState.READY
+        microscope.stage_movement.move_to_orientation(orientation)
+        assert (
+            microscope.stage_movement.device_imaging_state("FIBSEM")
+            is DeviceImagingState.READY
+        )
 
 
 def test_the_beams_need_travel_from_the_fm():
     microscope = _offset_at_the_fm()
 
     assert (
-        microscope.get_device_imaging_state("FIBSEM") is DeviceImagingState.NEEDS_TRAVEL
+        microscope.stage_movement.device_imaging_state("FIBSEM")
+        is DeviceImagingState.NEEDS_TRAVEL
     )
 
 
@@ -130,7 +143,10 @@ def test_a_system_with_no_fluorescence_microscope_says_so():
     microscope = _microscope(cfg.MICROSCOPE_CONFIGURATION_PATH)
     assert microscope.fm is None
 
-    assert microscope.get_device_imaging_state("FM") is DeviceImagingState.NO_DEVICE
+    assert (
+        microscope.stage_movement.device_imaging_state("FM")
+        is DeviceImagingState.NO_DEVICE
+    )
 
 
 # ── stored poses ─────────────────────────────────────────────────────
@@ -143,15 +159,15 @@ def test_a_stored_pose_is_answered_without_moving_anything():
         x=48.8e-3,
         y=0.0,
         z=0.0,
-        r=microscope.get_orientation("FIB").r,
-        t=microscope.get_orientation("FIB").t,
+        r=microscope.stage_movement.orientation("FIB").r,
+        t=microscope.stage_movement.orientation("FIB").t,
     )
-    before = microscope.get_stage_position()
+    before = microscope.stage.position.get_value()
 
-    state = microscope.get_device_imaging_state("FM", at_the_fm_in_fib)
+    state = microscope.stage_movement.device_imaging_state("FM", at_the_fm_in_fib)
 
     assert state is DeviceImagingState.READY
-    assert microscope.get_stage_position().is_close(before, tol=1e-9)
+    assert microscope.stage.position.get_value().is_close(before, tol=1e-9)
 
 
 # ── the connect-time geometry warnings ───────────────────────────────

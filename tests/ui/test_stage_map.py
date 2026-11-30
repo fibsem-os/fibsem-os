@@ -53,7 +53,7 @@ microscope = demo_microscope(scope="function")
 
 def _calibrate(microscope, xs=(-2.5e-3, 2.5e-3)):
     stage = microscope.system.stage
-    z = microscope.get_stage_position().z
+    z = microscope.stage.position.get_value().z
     for slot, x in zip(holder_slots(microscope), xs):
         slot.position = FibsemStagePosition(name=slot.name, x=x, y=0.0, z=z)
         slot.calibration = SlotCalibration(
@@ -71,7 +71,9 @@ def controller(qapp, microscope):
 
 
 def _update(controller, microscope):
-    controller.update_info(microscope, stage_position=microscope.get_stage_position())
+    controller.update_info(
+        microscope, stage_position=microscope.stage.position.get_value()
+    )
     return controller.widget.chamber_view
 
 
@@ -79,10 +81,10 @@ def test_the_map_follows_the_stage_update(controller, microscope):
     chamber = _update(controller, microscope)
     stage_map = chamber.map
     assert stage_map._microscope is microscope
-    assert stage_map._stage == microscope.get_stage_position()
+    assert stage_map._stage == microscope.stage.position.get_value()
     # The origin's z is fixed by the first position, and the frame is the SEM pose.
-    assert stage_map._origin.z == microscope.get_stage_position().z
-    assert stage_map._origin.r == microscope.get_orientation("SEM").r
+    assert stage_map._origin.z == microscope.stage.position.get_value().z
+    assert stage_map._origin.r == microscope.stage_movement.orientation("SEM").r
 
 
 def test_slots_only_for_a_calibrated_holder(controller, microscope):
@@ -118,8 +120,10 @@ def test_closer_steps_get_closer_and_grid_zoom_follows_the_stage(
     controller, microscope
 ):
     _calibrate(microscope)
-    microscope.move_stage_absolute(
-        FibsemStagePosition(x=1e-3, y=-0.5e-3, z=microscope.get_stage_position().z)
+    microscope.stage.move_absolute(
+        FibsemStagePosition(
+            x=1e-3, y=-0.5e-3, z=microscope.stage.position.get_value().z
+        )
     )
     stage_map = _update(controller, microscope).map
 
@@ -133,8 +137,8 @@ def test_closer_steps_get_closer_and_grid_zoom_follows_the_stage(
 
 def test_holder_zoom_shows_the_whole_holder_the_stage_is_on(controller, microscope):
     _calibrate(microscope, xs=(-5e-3, 5e-3))
-    z = microscope.get_stage_position().z
-    microscope.move_stage_absolute(FibsemStagePosition(x=-5e-3, y=0.0, z=z))
+    z = microscope.stage.position.get_value().z
+    microscope.stage.move_absolute(FibsemStagePosition(x=-5e-3, y=0.0, z=z))
     stage_map = _update(controller, microscope).map
 
     frame, scale = _frame(stage_map, ZOOM_HOLDER)
@@ -151,7 +155,7 @@ def test_holder_zoom_shows_the_whole_holder_the_stage_is_on(controller, microsco
     )
 
     # Off the holder -- out at y = 30 mm -- it follows the stage instead.
-    microscope.move_stage_absolute(FibsemStagePosition(x=0.0, y=30e-3, z=z))
+    microscope.stage.move_absolute(FibsemStagePosition(x=0.0, y=30e-3, z=z))
     stage_map = _update(controller, microscope).map
     centre, _ = stage_map._view(RECT, ZOOM_HOLDER)
     assert centre == pytest.approx(stage_map._plane(stage_map._stage))
@@ -161,8 +165,8 @@ def test_travel_zoom_reaches_a_stage_out_at_the_load_position(controller, micros
     """The view fits where the stage is, not the limits: out at y = 30 mm, the grids
     and the stage are both in it."""
     _calibrate(microscope)
-    z = microscope.get_stage_position().z
-    microscope.move_stage_absolute(FibsemStagePosition(x=0.0, y=30e-3, z=z))
+    z = microscope.stage.position.get_value().z
+    microscope.stage.move_absolute(FibsemStagePosition(x=0.0, y=30e-3, z=z))
     stage_map = _update(controller, microscope).map
 
     box = _visible(stage_map, ZOOM_TRAVEL)
@@ -175,8 +179,8 @@ def test_travel_zoom_reaches_a_stage_out_at_the_load_position(controller, micros
 def test_travel_zoom_is_capped_and_keeps_the_stage_in_view(controller, microscope):
     """Past 100 mm across the view stops growing, and slides to keep the stage in."""
     _calibrate(microscope)
-    z = microscope.get_stage_position().z
-    microscope.move_stage_absolute(FibsemStagePosition(x=95e-3, y=-70e-3, z=z))
+    z = microscope.stage.position.get_value().z
+    microscope.stage.move_absolute(FibsemStagePosition(x=95e-3, y=-70e-3, z=z))
     stage_map = _update(controller, microscope).map
 
     box = _visible(stage_map, ZOOM_TRAVEL)
@@ -202,18 +206,18 @@ def test_an_offset_fm_station_is_drawn_where_the_stage_goes_for_it(qapp, pose):
         manufacturer="Demo", config_path=_config("sim-iflm")
     )
     controller = MicroscopeViewController()
-    lamella = deepcopy(microscope.get_orientation("MILLING"))
+    lamella = deepcopy(microscope.stage_movement.orientation("MILLING"))
     lamella.x, lamella.y = -0.3e-3, 0.2e-3
-    lamella.z = microscope.get_stage_position().z
-    at_fm = microscope.get_target_position(
+    lamella.z = microscope.stage.position.get_value().z
+    at_fm = microscope.stage_movement.target_position(
         lamella,
         target_orientation=None if pose == "MILLING" else pose,
         target_device="FM",
     )
-    microscope.move_stage_absolute(at_fm)
+    microscope.stage.move_absolute(at_fm)
     stage_map = _update(controller, microscope).map
     assert (
-        microscope.stage_movement.current_device(microscope.get_stage_position())
+        microscope.stage_movement.current_device(microscope.stage.position.get_value())
         == "FM"
     )
 
@@ -243,7 +247,7 @@ def test_travel_zoom_shows_a_compustage_grid_whole(qapp):
 
 
 def test_the_lamella_under_the_stage_is_the_one_ringed(controller, microscope):
-    here = microscope.get_stage_position()
+    here = microscope.stage.position.get_value()
     elsewhere = deepcopy(here)
     elsewhere.x += 0.3e-3
     controller.set_map_positions([elsewhere, here])
@@ -264,13 +268,15 @@ def test_a_lamella_from_the_other_side_is_drawn_under_the_stage(controller, micr
     """A lamella saved at MILLING, the stage at FIB over it: one place on the map, not
     one each side of the grid."""
     _calibrate(microscope)
-    lamella = deepcopy(microscope.get_orientation("MILLING"))
+    lamella = deepcopy(microscope.stage_movement.orientation("MILLING"))
     lamella.x, lamella.y = -2.8e-3, 0.2e-3
-    lamella.z = microscope.get_stage_position().z
-    microscope.move_stage_absolute(microscope.get_target_position(lamella, "FIB"))
+    lamella.z = microscope.stage.position.get_value().z
+    microscope.stage.move_absolute(
+        microscope.stage_movement.target_position(lamella, "FIB")
+    )
     stage_map = _update(controller, microscope).map
 
-    at_fib = microscope.get_stage_position()
+    at_fib = microscope.stage.position.get_value()
     assert math.degrees(at_fib.r) == pytest.approx(180, abs=1)
     assert math.dist(stage_map._plane(lamella), stage_map._plane(at_fib)) < 1e-6
 
@@ -294,7 +300,7 @@ def test_the_inset_swaps_the_views(controller, microscope):
 def test_both_views_draw_in_both_places(controller, microscope, main):
     _calibrate(microscope)
     chamber = _update(controller, microscope)
-    chamber.set_positions([microscope.get_stage_position()])
+    chamber.set_positions([microscope.stage.position.get_value()])
     chamber.scene.resize(600, 450)
     if main == MAP:
         chamber.scene.swap()
@@ -305,14 +311,17 @@ def test_both_views_draw_in_both_places(controller, microscope, main):
 
 def test_the_lamella_editor_has_no_map(qapp, microscope):
     MicroscopeViewController(view=ItemEditorView()).set_map_positions(
-        [microscope.get_stage_position()]
+        [microscope.stage.position.get_value()]
     )
 
 
 def test_the_window_hands_the_map_the_experiment_s_lamellae(controller, microscope):
     """`_refresh_overview_positions` is the one place that hears the lamellae change;
     the map is marked from it, like the overview tabs."""
-    positions = [microscope.get_stage_position(), microscope.get_orientation("FIB")]
+    positions = [
+        microscope.stage.position.get_value(),
+        microscope.stage_movement.orientation("FIB"),
+    ]
     window = SimpleNamespace(
         view_controller=controller,
         overview_tab=SimpleNamespace(refresh_positions=lambda: None),
@@ -332,7 +341,7 @@ def test_places_outside_the_view_are_pointed_to(controller, microscope):
     """At grid zoom on one slot, the other slot is off the view, and only it."""
     _calibrate(microscope)
     slot = holder_slots(microscope)[0].position
-    microscope.move_stage_absolute(FibsemStagePosition(x=slot.x, y=slot.y, z=slot.z))
+    microscope.stage.move_absolute(FibsemStagePosition(x=slot.x, y=slot.y, z=slot.z))
     stage_map = _update(controller, microscope).map
 
     names = [name for name, _ in stage_map.offscreen_places(RECT, ZOOM_GRID)]
@@ -359,7 +368,7 @@ def test_the_minimised_map_keeps_the_chosen_zoom(controller, microscope, zoom):
     zoom, as a thumbnail."""
     _calibrate(microscope)
     chamber = _update(controller, microscope)
-    chamber.set_positions([microscope.get_stage_position()])
+    chamber.set_positions([microscope.stage.position.get_value()])
     scene = chamber.scene
     scene.resize(600, 450)
     scene.swap()

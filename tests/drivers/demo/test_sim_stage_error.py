@@ -18,7 +18,7 @@ microscope = demo_microscope("sim-arctis-configuration.yaml", scope="function")
 
 def _turn_on(microscope, **kwargs) -> StageMoveError:
     error = StageMoveError(**kwargs)
-    error.start_at(microscope.get_stage_position())
+    error.start_at(microscope.stage.position.get_value())
     microscope.stage.sim_error = error
     return error
 
@@ -35,7 +35,7 @@ def test_it_is_off_without_the_block():
     try:
         assert "stage_error" not in (microscope.system.sim or {})
         assert microscope.stage.sim_error is None
-        position = microscope.get_stage_position()
+        position = microscope.stage.position.get_value()
         assert microscope._connection.scene_stage_position() == position
     finally:
         microscope.disconnect()
@@ -58,12 +58,12 @@ def test_the_config_block(config, expected):
 
 def test_a_move_reads_back_as_sent_but_goes_further(microscope):
     _turn_on(microscope, scale=(1.06, 1.09))
-    start = microscope.get_stage_position()
+    start = microscope.stage.position.get_value()
     actual_start = microscope._connection.scene_stage_position()
 
-    microscope.move_stage_relative(FibsemStagePosition(x=100e-6, y=50e-6))
+    microscope.stage.move_relative(FibsemStagePosition(x=100e-6, y=50e-6))
 
-    reported = microscope.get_stage_position()
+    reported = microscope.stage.position.get_value()
     assert reported.x - start.x == pytest.approx(100e-6)
     assert reported.y - start.y == pytest.approx(50e-6)
     actual = microscope._connection.scene_stage_position()
@@ -71,7 +71,7 @@ def test_a_move_reads_back_as_sent_but_goes_further(microscope):
     assert actual.y - actual_start.y == pytest.approx(54.5e-6)
 
     # back where it started is the same place: the scale is about the start
-    microscope.move_stage_absolute(start)
+    microscope.stage.move_absolute(start)
     back = microscope._connection.scene_stage_position()
     assert back.x == pytest.approx(actual_start.x)
     assert back.y == pytest.approx(actual_start.y)

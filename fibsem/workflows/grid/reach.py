@@ -72,7 +72,9 @@ def overview_reach(
                 )
             if projections[beam] is None:
                 return []
-            centre = microscope.get_target_position(slot.position, config.orientation)
+            centre = microscope.stage_movement.target_position(
+                slot.position, config.orientation
+            )
             settings, skipped = reachable_overview(
                 microscope, config.settings, centre, projections[beam]
             )
@@ -87,7 +89,7 @@ def overview_reach(
                 )
             if projections[FM_PROJECTION] is None:
                 return []
-            centre = microscope.to_device(slot.position, "FM")
+            centre = microscope.stage_movement.to_device(slot.position, "FM")
             overview, skipped = reachable_fluorescence_overview(
                 microscope, config.overview, centre, projections[FM_PROJECTION]
             )

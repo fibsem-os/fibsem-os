@@ -84,12 +84,10 @@ def test_the_devices_and_services_are_the_servers(client, microscope):
 
 def test_a_read_is_live_and_typed(client, microscope):
     electron = client.devices["electron"]
-    microscope.set_field_of_view(140e-6, BeamType.ELECTRON)
+    microscope.electron.hfw.value = 140e-6
     assert electron.get("hfw") == pytest.approx(140e-6)
     assert isinstance(electron.get("stigmation"), Point)
-    assert electron.get("resolution") == tuple(
-        microscope.get_resolution(BeamType.ELECTRON)
-    )
+    assert electron.get("resolution") == tuple(microscope.electron.resolution.value)
     assert isinstance(electron.get("scanning_mode"), ScanMode)
     assert isinstance(client.devices["stage"].get("position"), FibsemStagePosition)
     assert client.services["milling"].get("state") is MillingState.IDLE
@@ -98,15 +96,15 @@ def test_a_read_is_live_and_typed(client, microscope):
 def test_a_write_reaches_the_microscope_and_answers_the_value(client, microscope):
     written = client.devices["ion"].set("stigmation", Point(0.01, -0.01))
     assert isinstance(written, Point)
-    assert microscope.get_stigmation(BeamType.ION).x == pytest.approx(0.01)
+    assert microscope.ion.stigmation.value.x == pytest.approx(0.01)
     client.devices["electron"].set("hfw", 150e-6)
-    assert microscope.get_field_of_view(BeamType.ELECTRON) == pytest.approx(150e-6)
+    assert microscope.electron.hfw.value == pytest.approx(150e-6)
 
 
 def test_values_and_metadata(client, microscope):
     values = client.devices["electron"].values()
     assert isinstance(values["shift"], Point)
-    assert values["voltage"] == microscope.get_beam_voltage(BeamType.ELECTRON)
+    assert values["voltage"] == microscope.electron.voltage.value
     assert "choices" in client.devices["ion"].metadata("current")
 
 
@@ -118,12 +116,17 @@ def test_a_beam_image_comes_back_as_an_image(client):
 
 def test_a_query_and_a_command_are_typed_by_what_they_return(client, microscope):
     stage_movement = client.services["stage_movement"]
-    assert stage_movement.stage_orientation() == microscope.get_stage_orientation()
-    here = microscope.get_stage_position()
+    assert (
+        stage_movement.stage_orientation()
+        == microscope.stage_movement.stage_orientation()
+    )
+    here = microscope.stage.position.get_value()
     projected = stage_movement.project_stable_move(
         dx=2e-6, dy=0.0, beam_type=BeamType.ELECTRON, base_position=here
     )
-    expected = microscope.project_stable_move(2e-6, 0.0, BeamType.ELECTRON, here)
+    expected = microscope.stage_movement.project_stable_move(
+        2e-6, 0.0, BeamType.ELECTRON, here
+    )
     assert isinstance(projected, FibsemStagePosition)
     assert projected.x == pytest.approx(expected.x)
     moved = stage_movement.move_relative(delta=FibsemStagePosition(x=1e-6))

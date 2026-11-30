@@ -77,4 +77,4 @@ def test_a_headless_run_turns_the_beams_off_when_the_protocol_says_so(
     manager(microscope, experiment).execute([])
 
     for beam in (BeamType.ELECTRON, BeamType.ION):
-        assert microscope.is_on(beam) is not turn_beams_off
+        assert microscope.beams[beam].on.value is not turn_beams_off

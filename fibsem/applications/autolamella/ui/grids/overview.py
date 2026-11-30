@@ -632,7 +632,7 @@ def grid_of_root_overview(
     if position is None or stage is None:
         return None
     try:
-        sem = microscope.get_orientation("SEM")
+        sem = microscope.stage_movement.orientation("SEM")
         reference = FibsemStagePosition(x=0.0, y=0.0, z=0.0, r=sem.r, t=sem.t)
         centre = microscope.hardware_geometry().rotation_centre
         place = BeamStageProjection._compucentric_corrected(position, reference, centre)

@@ -102,7 +102,7 @@ def window(qapp, tmp_path_factory):
         planned(name=SPOT, required=True, attention=Attention.supervised)
     )
     experiment.add_new_lamella(
-        ui.microscope.get_microscope_state(),
+        ui.microscope.get_state(),
         EventedDict({SPOT: SpotBurnFiducialTaskConfig(task_name=SPOT)}),
     )
     experiment.positions[0].path.mkdir(parents=True, exist_ok=True)

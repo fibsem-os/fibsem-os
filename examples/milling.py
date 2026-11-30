@@ -85,16 +85,16 @@ def main():
     patterns = [rectangle_shape, circle_shape, line_shape]
 
     # setup milling: the beam conditions and patterning defaults
-    microscope.setup_milling(stage.milling)
+    microscope.milling.setup(stage.milling)
 
     # draw patterns
-    microscope.draw_patterns(patterns)
+    microscope.milling.draw(patterns)
 
     # run milling, returning when the mill ends
-    microscope.run_milling()
+    microscope.milling.run()
 
     # finish milling: clear the patterns, put the ion beam back as setup found it
-    microscope.finish_milling()
+    microscope.milling.finish()
 
     # or run a whole milling stage (setup, draw, mill, finish) through the milling service
     rect = RectanglePattern(

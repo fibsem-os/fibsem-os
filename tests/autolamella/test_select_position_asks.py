@@ -66,7 +66,7 @@ def _experiment(
     )
     os.makedirs(exp.path, exist_ok=True)
     exp.add_new_lamella(
-        microscope.get_microscope_state(),
+        microscope.get_state(),
         EventedDict(
             {
                 SETUP: SelectMillingPositionTaskConfig(
@@ -83,7 +83,7 @@ def _experiment(
     )
     lamella = exp.positions[0]
     lamella.path.mkdir(parents=True, exist_ok=True)
-    lamella.milling_pose = microscope.get_microscope_state()
+    lamella.milling_pose = microscope.get_state()
     return exp
 
 
@@ -154,10 +154,10 @@ def test_the_flags_take_the_position_question_out_of_the_declaration():
 def test_headless_both_confirmations_go_on_the_record_unreviewed(microscope, tmp_path):
     exp = _experiment(tmp_path, microscope)
     lamella = exp.positions[0]
-    assert microscope.get_current_milling_angle() == pytest.approx(38.0), (
+    assert microscope.stage_movement.current_milling_angle() == pytest.approx(38.0), (
         "the Demo stage starts off the angle"
     )
-    before = microscope.get_stage_position()
+    before = microscope.stage.position.get_value()
 
     _task(microscope, exp).run()
 
@@ -186,9 +186,9 @@ def test_headless_both_confirmations_go_on_the_record_unreviewed(microscope, tmp
         SETUP,
         f"ref_{SETUP}_start_ib.tif",
     )
-    assert microscope.get_current_milling_angle() == pytest.approx(MILLING_ANGLE), (
-        "and the task tilted, as it does when nobody answers"
-    )
+    assert microscope.stage_movement.current_milling_angle() == pytest.approx(
+        MILLING_ANGLE
+    ), "and the task tilted, as it does when nobody answers"
 
     assert "Double click the image" in position.provenance["message"]
     pose = position.values["stage_position"]
@@ -253,9 +253,9 @@ def test_without_a_window_both_confirmations_wait_for_an_answer(
         tilt.current.outcome is not DecisionOutcome.Unreviewed
         and position.current.outcome is not DecisionOutcome.Unreviewed
     )
-    assert microscope.get_current_milling_angle() == pytest.approx(MILLING_ANGLE), (
-        "the tilt was confirmed, so the task tilted"
-    )
+    assert microscope.stage_movement.current_milling_angle() == pytest.approx(
+        MILLING_ANGLE
+    ), "the tilt was confirmed, so the task tilted"
 
 
 def test_without_a_window_the_flags_still_switch_the_questions_off(
@@ -279,7 +279,9 @@ def test_without_a_window_the_flags_still_switch_the_questions_off(
     tilt, position = [p for p in lamella.proposals_from(SETUP) if p.kind == STATE]
     assert "turned off" in tilt.current.reason
     assert "turned off" in position.current.reason
-    assert microscope.get_current_milling_angle() == pytest.approx(MILLING_ANGLE)
+    assert microscope.stage_movement.current_milling_angle() == pytest.approx(
+        MILLING_ANGLE
+    )
 
 
 # ---------------------------------------------------------------------------

@@ -32,8 +32,8 @@ def _microscope(config_path: str = IFLM_CONFIG):
 def _parked_at_the_fm():
     """An offset system at the FM. It starts from FIB, as the FM traverse once required."""
     microscope = _microscope()
-    microscope.move_to_orientation("FIB")
-    microscope.move_to_device("FM")
+    microscope.stage_movement.move_to_orientation("FIB")
+    microscope.stage_movement.move_to_device("FM")
     assert microscope.stage_movement.current_device() == "FM"
     return microscope
 
@@ -50,7 +50,7 @@ def test_rotating_at_the_fm_is_refused():
     microscope = _parked_at_the_fm()
 
     with pytest.raises(ValueError, match="Cannot rotate the stage while it is at the"):
-        microscope.move_to_orientation("MILLING")
+        microscope.stage_movement.move_to_orientation("MILLING")
 
 
 def test_the_refusal_happens_before_anything_moves():
@@ -60,12 +60,12 @@ def test_the_refusal_happens_before_anything_moves():
     the check has to come ahead of them rather than anywhere inside.
     """
     microscope = _parked_at_the_fm()
-    before = microscope.get_stage_position()
+    before = microscope.stage.position.get_value()
 
     with pytest.raises(ValueError):
-        microscope.move_to_orientation("MILLING")
+        microscope.stage_movement.move_to_orientation("MILLING")
 
-    after = microscope.get_stage_position()
+    after = microscope.stage.position.get_value()
     assert after.x == pytest.approx(before.x)
     assert np.isclose(after.r, before.r)
     assert np.isclose(after.t, before.t)
@@ -76,27 +76,27 @@ def test_the_refusal_names_the_way_out():
     microscope = _parked_at_the_fm()
 
     with pytest.raises(ValueError, match=r"move_to_device\('FIBSEM'\)"):
-        microscope.move_to_orientation("MILLING")
+        microscope.stage_movement.move_to_orientation("MILLING")
 
 
 def test_the_way_out_actually_works():
     """Traverse back to the beams, re-pose there. What the refusal tells you to do."""
     microscope = _parked_at_the_fm()
 
-    microscope.move_to_device("FIBSEM")
-    microscope.move_to_orientation("MILLING")
+    microscope.stage_movement.move_to_device("FIBSEM")
+    microscope.stage_movement.move_to_orientation("MILLING")
 
     assert microscope.stage_movement.current_device() == "FIBSEM"
-    assert microscope.get_stage_orientation() == "MILLING"
+    assert microscope.stage_movement.stage_orientation() == "MILLING"
 
 
 def test_the_guard_is_on_the_movement_path_not_just_the_named_one():
     """`move_to_orientation` is one caller of ten; the guard sits under all of them."""
     microscope = _parked_at_the_fm()
-    milling = microscope.get_orientation("MILLING")
+    milling = microscope.stage_movement.orientation("MILLING")
 
     with pytest.raises(ValueError, match="Cannot rotate the stage"):
-        microscope.safe_absolute_stage_movement(milling)
+        microscope.stage_movement.safe_absolute_stage_movement(milling)
 
 
 # ── what it does not refuse ──────────────────────────────────────────
@@ -110,7 +110,7 @@ def test_the_pose_it_is_already_in_is_not_a_rotation():
     """
     microscope = _parked_at_the_fm()
 
-    microscope.move_to_orientation("FIB")  # where it already is
+    microscope.stage_movement.move_to_orientation("FIB")  # where it already is
 
     assert microscope.stage_movement.current_device() == "FM"
 
@@ -123,10 +123,10 @@ def test_a_tilt_alone_is_not_refused():
     stricter than the hazard.
     """
     microscope = _parked_at_the_fm()
-    position = microscope.get_stage_position()
+    position = microscope.stage.position.get_value()
     position.t = position.t + np.radians(3)
 
-    microscope.safe_absolute_stage_movement(position)
+    microscope.stage_movement.safe_absolute_stage_movement(position)
 
     assert microscope.stage_movement.current_device() == "FM"
 
@@ -136,8 +136,8 @@ def test_re_posing_at_the_beams_is_untouched():
     microscope = _microscope()
 
     for orientation in ("SEM", "FIB", "MILLING", "SEM"):
-        microscope.move_to_orientation(orientation)
-        assert microscope.get_stage_orientation() == orientation
+        microscope.stage_movement.move_to_orientation(orientation)
+        assert microscope.stage_movement.stage_orientation() == orientation
 
     assert microscope.stage_movement.current_device() == "FIBSEM"
 
@@ -147,10 +147,10 @@ def test_a_compustage_is_not_affected():
     the FM" is not a state it can be in -- and it has no rotation axis to swing about."""
     microscope = _microscope(ARCTIS_CONFIG)
 
-    microscope.move_to_device("FM")
-    microscope.move_to_orientation("SEM")
+    microscope.stage_movement.move_to_device("FM")
+    microscope.stage_movement.move_to_orientation("SEM")
 
-    assert microscope.get_stage_orientation() == "SEM"
+    assert microscope.stage_movement.stage_orientation() == "SEM"
 
 
 def test_a_system_with_no_fluorescence_microscope_is_not_affected():
@@ -169,12 +169,12 @@ def test_a_system_with_no_fluorescence_microscope_is_not_affected():
     microscope = _microscope(cfg.MICROSCOPE_CONFIGURATION_PATH)
     assert microscope.fm is None
 
-    microscope.move_to_orientation("FIB")
-    microscope.move_stage_relative(
+    microscope.stage_movement.move_to_orientation("FIB")
+    microscope.stage.move_relative(
         FibsemStagePosition(x=48.8e-3, y=0.0, z=0.0, r=0.0, t=0.0)
     )
     assert microscope.stage_movement.current_device() == "FIBSEM"
 
-    microscope.move_to_orientation("MILLING")
+    microscope.stage_movement.move_to_orientation("MILLING")
 
-    assert microscope.get_stage_orientation() == "MILLING"
+    assert microscope.stage_movement.stage_orientation() == "MILLING"

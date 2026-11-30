@@ -67,7 +67,7 @@ class MillUndercutTask(AutoLamellaTask):
         undercut_position = self._get_stage_position_for_orientation(
             self.lamella.stage_position, self.config.orientation
         )
-        self.microscope.safe_absolute_stage_movement(undercut_position)
+        self.microscope.stage_movement.safe_absolute_stage_movement(undercut_position)
 
         # align feature coincident
         feature = LamellaCentre()
@@ -98,7 +98,7 @@ class MillUndercutTask(AutoLamellaTask):
             self.log_status_message(
                 f"TILT_UNDERCUT_{nid}", f"Tilting to Undercut Position {nid}..."
             )
-            self.microscope.move_to_milling_angle(milling_angle=undercut_milling_angle)
+            self.microscope.stage_movement.move_to_milling_angle(undercut_milling_angle)
 
             self.log_status_message(
                 f"ALIGN_UNDERCUT_{nid}", f"Aligning Undercut Position {nid}..."
@@ -110,7 +110,7 @@ class MillUndercutTask(AutoLamellaTask):
             )
 
             # get pattern
-            scan_rotation = self.microscope.get_scan_rotation(beam_type=BeamType.ION)
+            scan_rotation = self.microscope.ion.scan_rotation.value
             features = [
                 LamellaTopEdge()
                 if np.isclose(scan_rotation, 0)
@@ -150,7 +150,7 @@ class MillUndercutTask(AutoLamellaTask):
         det = self.detect(image_settings, checkpoint, features)
 
         # align vertical
-        self.microscope.vertical_move(
+        self.microscope.stage_movement.vertical_move(
             dx=det.features[0].feature_m.x,
             dy=det.features[0].feature_m.y,
         )

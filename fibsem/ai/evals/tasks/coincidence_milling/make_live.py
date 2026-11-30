@@ -85,11 +85,11 @@ def _cilium(
         found.sort(key=lambda f: f[0])
         _, sx, sy, mid = found[int(rng.integers(0, min(5, len(found))))]
         optics = sim_sites.optics_key(microscope, sx, sy)
-        microscope.move_to_orientation("SEM")
-        microscope.move_stage_absolute(
+        microscope.stage_movement.move_to_orientation("SEM")
+        microscope.stage.move_absolute(
             FibsemStagePosition(x=sx, y=sy, z=optics["coincident_z"], r=0, t=0)
         )
-        microscope.move_to_orientation("MILLING")
+        microscope.stage_movement.move_to_orientation("MILLING")
         x, y, above = mid
         seen = None
         for _ in range(6):
@@ -97,12 +97,16 @@ def _cilium(
             seen = fib.view(x, y, above + scene._fm_film())
             if np.hypot(*seen) <= CENTRED:
                 break
-            microscope.stable_move(dx=seen[0], dy=-seen[1], beam_type=BeamType.ION)
+            microscope.stage_movement.stable_move(
+                dx=seen[0], dy=-seen[1], beam_type=BeamType.ION
+            )
         if seen is None or np.hypot(*seen) > CENTRED:
             raise ValueError("could not centre the cilium in the FIB's view")
         if off:
-            microscope.stable_move(dx=0.0, dy=off, beam_type=BeamType.ION)
-        pose = microscope.get_stage_position()
+            microscope.stage_movement.stable_move(
+                dx=0.0, dy=off, beam_type=BeamType.ION
+            )
+        pose = microscope.stage.position.get_value()
     finally:
         microscope.disconnect()
     return {

@@ -15,6 +15,7 @@ from fibsem.autofunctions.autofocus import (
     AutoFocusSettings,
     FocusSweepPass,
 )
+from fibsem.microscope import MovedWarning
 from fibsem.services.imaging import Imaging
 from fibsem.structures.settings import BeamType, FibsemRectangle
 from tests.fixtures.microscopes import demo_microscope
@@ -50,7 +51,7 @@ def test_auto_focus_uses_the_beams_own_autofocus(microscope, monkeypatch):
     )
     area = FibsemRectangle(0.25, 0.25, 0.5, 0.5)
 
-    microscope.auto_focus(BeamType.ELECTRON, reduced_area=area)
+    microscope.imaging.auto_focus(BeamType.ELECTRON, reduced_area=area)
 
     assert calls == [area]
 
@@ -67,7 +68,7 @@ def test_auto_focus_sweeps_a_beam_without_its_own(microscope, monkeypatch):
     monkeypatch.setattr(autofocus, "run_auto_focus", sweep)
     area = FibsemRectangle(0.25, 0.25, 0.5, 0.5)
 
-    microscope.auto_focus(BeamType.ELECTRON, reduced_area=area)
+    microscope.imaging.auto_focus(BeamType.ELECTRON, reduced_area=area)
 
     # As the Odemis override did: the sweep at the beam's field of view.
     assert seen["m"] is microscope
@@ -123,7 +124,7 @@ def test_no_beam_no_service(microscope):
 
     assert bind_imaging(Imaging, NoBeams()) is None
     microscope.imaging = None
-    with pytest.raises(ValueError, match="no imaging"):
+    with pytest.warns(MovedWarning), pytest.raises(ValueError, match="no imaging"):
         microscope.auto_focus(BeamType.ELECTRON)
 
 
@@ -148,7 +149,7 @@ def test_an_fm_with_no_beam_has_an_imaging_service(tmp_path):
     assert scope.beams == {}
     assert scope.imaging is not None and scope.imaging.fm is scope.fm_devices["fm"]
     with pytest.raises(ValueError, match="not enabled"):
-        scope.auto_focus(BeamType.ELECTRON)
+        scope.imaging.auto_focus(BeamType.ELECTRON)
 
 
 def test_the_beams_own_autofocus_is_recorded(microscope):
@@ -234,7 +235,8 @@ def test_the_microscope_images_through_the_service(microscope, monkeypatch):
         "acquire",
         lambda self, *a, **k: calls.append(a) or real(self, *a, **k),
     )
-    microscope.acquire_image(beam_type=BeamType.ELECTRON)
+    with pytest.warns(MovedWarning):
+        microscope.acquire_image(beam_type=BeamType.ELECTRON)
     assert calls == [(BeamType.ELECTRON, None)]
 
 

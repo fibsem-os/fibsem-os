@@ -61,7 +61,7 @@ def record_demo_experiment(
     try:
         lamella = Lamella(path=root / LAMELLA, number=1, petname="test")
         lamella.path.mkdir(parents=True, exist_ok=True)
-        lamella.milling_pose = microscope.get_microscope_state()
+        lamella.milling_pose = microscope.get_state()
         SelectMillingPositionTask(
             microscope=microscope,
             config=SelectMillingPositionTaskConfig(use_autofocus=False),

@@ -52,7 +52,7 @@ def _show_page(cell, key: str) -> None:
 
 def _calibrate(microscope):
     stage = microscope.system.stage
-    z = microscope.get_stage_position().z
+    z = microscope.stage.position.get_value().z
     for slot, name in zip(holder_slots(microscope), SLOT_X):
         slot.position = FibsemStagePosition(name=slot.name, x=SLOT_X[name], y=0.0, z=z)
         slot.calibration = SlotCalibration(
@@ -65,17 +65,19 @@ def _calibrate(microscope):
 
 def _at(microscope, x, orientation="SEM"):
     """A stage position over x (at y=0), at an orientation."""
-    sem = deepcopy(microscope.get_orientation("SEM"))
-    sem.x, sem.y, sem.z = x, 0.0, microscope.get_stage_position().z
+    sem = deepcopy(microscope.stage_movement.orientation("SEM"))
+    sem.x, sem.y, sem.z = x, 0.0, microscope.stage.position.get_value().z
     if orientation == "SEM":
         return sem
-    return microscope.get_target_position(sem, orientation)
+    return microscope.stage_movement.target_position(sem, orientation)
 
 
 def _overview(microscope, experiment, name, position, beam):
-    microscope.move_stage_absolute(position)
-    image = microscope.acquire_image(
-        ImageSettings(hfw=1e-3, resolution=[64, 48], beam_type=beam, save=False)
+    microscope.stage.move_absolute(position)
+    image = microscope.imaging.acquire(
+        image_settings=ImageSettings(
+            hfw=1e-3, resolution=[64, 48], beam_type=beam, save=False
+        )
     )
     return image.save(os.path.join(str(experiment.path), f"{name}.tif"))
 
@@ -121,9 +123,9 @@ def world(qapp, tmp_path):
         BeamType.ELECTRON,
     )
     for grid, dx in (("Grid-A", -0.3e-3), ("Grid-A", 0.2e-3), ("Grid-B", 0.1e-3)):
-        position = deepcopy(microscope.get_orientation("MILLING"))
+        position = deepcopy(microscope.stage_movement.orientation("MILLING"))
         position.x, position.y = SLOT_X[grid] + dx, 0.1e-3
-        position.z = microscope.get_stage_position().z
+        position.z = microscope.stage.position.get_value().z
         experiment.add_new_lamella(
             microscope_state=MicroscopeState(stage_position=position),
             task_config=experiment.task_protocol.task_config,

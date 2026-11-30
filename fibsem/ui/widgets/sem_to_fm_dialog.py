@@ -451,7 +451,7 @@ class SemToFmDialog(QtWidgets.QDialog):
         try:
             self.image_settings.use_beam(self.microscope, BeamType.ELECTRON)
             self.image_settings.update_from_settings(
-                self.microscope.get_imaging_settings(BeamType.ELECTRON)
+                self.microscope.electron.image_settings()
             )
         except Exception as e:  # noqa: BLE001 - the defaults are a fair start
             logger.debug(f"Imaging settings not read: {e}")
@@ -937,8 +937,8 @@ class SemToFmDialog(QtWidgets.QDialog):
                 move()
             if fm:
                 return self.microscope.fm.acquire_image(self._channel)
-            return self.microscope.acquire_image(
-                self._image_settings(BeamType.ELECTRON)
+            return self.microscope.imaging.acquire(
+                image_settings=self._image_settings(BeamType.ELECTRON)
             )
 
         def done(image) -> None:
@@ -986,8 +986,8 @@ class SemToFmDialog(QtWidgets.QDialog):
 
         def round_trip():
             self.calibration.check()
-            return self.microscope.acquire_image(
-                self._image_settings(BeamType.ELECTRON)
+            return self.microscope.imaging.acquire(
+                image_settings=self._image_settings(BeamType.ELECTRON)
             )
 
         def done(image) -> None:
@@ -1014,8 +1014,8 @@ class SemToFmDialog(QtWidgets.QDialog):
             self._run(both, self._show_beams)
             return
         self._run(
-            lambda: self.microscope.acquire_image(
-                self._image_settings(BeamType.ELECTRON)
+            lambda: self.microscope.imaging.acquire(
+                image_settings=self._image_settings(BeamType.ELECTRON)
             ),
             lambda image: self._show_current(image, BeamType.ELECTRON, "SEM"),
         )
@@ -1029,7 +1029,7 @@ class SemToFmDialog(QtWidgets.QDialog):
 
         def run() -> None:
             for beam in beams:
-                self.microscope.autocontrast(beam)
+                self.microscope.imaging.autocontrast(beam)
 
         self._run(run, lambda _: self._acquire_beams())
 
@@ -1042,8 +1042,12 @@ class SemToFmDialog(QtWidgets.QDialog):
     _sem_at_beams = None
 
     def _both_beams(self):
-        sem = self.microscope.acquire_image(self._image_settings(BeamType.ELECTRON))
-        fib = self.microscope.acquire_image(self._image_settings(BeamType.ION))
+        sem = self.microscope.imaging.acquire(
+            image_settings=self._image_settings(BeamType.ELECTRON)
+        )
+        fib = self.microscope.imaging.acquire(
+            image_settings=self._image_settings(BeamType.ION)
+        )
         return sem, fib
 
     def _show_beams(self, images) -> None:
@@ -1189,10 +1193,14 @@ class SemToFmDialog(QtWidgets.QDialog):
         elif "Alt" in modifiers:
             dx = point.x if view is BeamType.ION else 0.0
             move = lambda: movement.vertical_move(dy=point.y, dx=dx, beam_type=view)  # noqa: E731
-            again = lambda: self.microscope.acquire_image(self._image_settings(view))  # noqa: E731
+            again = lambda: self.microscope.imaging.acquire(
+                image_settings=self._image_settings(view)
+            )  # noqa: E731
         else:
             move = lambda: movement.stable_move(dx=point.x, dy=point.y, beam_type=view)  # noqa: E731
-            again = lambda: self.microscope.acquire_image(self._image_settings(view))  # noqa: E731
+            again = lambda: self.microscope.imaging.acquire(
+                image_settings=self._image_settings(view)
+            )  # noqa: E731
 
         def move_and_image():
             move()

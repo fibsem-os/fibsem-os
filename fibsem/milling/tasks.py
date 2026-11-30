@@ -407,9 +407,9 @@ class FibsemMillingTask:
         self._emit(MillingProgressStatus.TASK_STARTED, total_stages=len(self.stages))
 
         try:
-            self.initial_beam_shift = self.microscope.get_beam_shift(
-                beam_type=self.config.channel
-            )
+            self.initial_beam_shift = self.microscope.beams[
+                self.config.channel
+            ].shift.value
 
             self._configure_path()
 
@@ -443,11 +443,11 @@ class FibsemMillingTask:
             # must not depend on restoring the beam afterwards.
             self._record_run(started_at)
             # put the beam back as the first setup_milling found it, even when cancelled
-            self.microscope.finish_milling()
+            self.microscope.milling.finish()
             if self.initial_beam_shift is not None:
-                self.microscope.set_beam_shift(
-                    self.initial_beam_shift, beam_type=self.config.channel
-                )
+                self.microscope.beams[
+                    self.config.channel
+                ].shift.value = self.initial_beam_shift
 
             # No beam after a stop or a failure.
             if outcome is MillingProgressStatus.TASK_FINISHED:
@@ -463,7 +463,7 @@ class FibsemMillingTask:
                 self.config.acquisition.acquire_final_image
                 and not self.config.acquisition.enabled
             ):
-                self.microscope.autocontrast(beam_type=self.config.channel)
+                self.microscope.imaging.autocontrast(beam_type=self.config.channel)
                 fib_image = acquire.acquire_current_image(
                     self.microscope, self.config.channel
                 )
@@ -715,7 +715,7 @@ class FibsemMillingTask:
             stage_name (str): Name of the milling stage
             tag (str): Tag to append to the filename
         """
-        self.microscope.finish_milling()
+        self.microscope.milling.finish()
 
         acq_date = current_timestamp(TIME_FILE)
         self.config.acquisition.imaging.filename = (

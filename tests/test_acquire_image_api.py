@@ -3,7 +3,7 @@ from __future__ import annotations
 import pytest
 
 from fibsem import utils
-from fibsem.microscope import FibsemMicroscope
+from fibsem.microscope import FibsemMicroscope, MovedWarning
 from fibsem.structures.image import FibsemImage
 from fibsem.structures.settings import BeamType, ImageSettings
 from fibsem.structures.system import MicroscopeSettings
@@ -24,22 +24,21 @@ def test_parameter_validation(demo_microscope):
     with pytest.raises(
         ValueError, match="Must provide either image_settings.*or beam_type"
     ):
-        microscope.acquire_image()
+        with pytest.warns(MovedWarning):
+            microscope.acquire_image()
 
     # Should work with only image_settings
-    image = microscope.acquire_image(image_settings=settings.image)
+    image = microscope.imaging.acquire(image_settings=settings.image)
     assert isinstance(image, FibsemImage)
     assert image is not None
 
     # Should work with only beam_type
-    image = microscope.acquire_image(beam_type=BeamType.ELECTRON)
+    image = microscope.imaging.acquire(BeamType.ELECTRON)
     assert isinstance(image, FibsemImage)
     assert image is not None
 
     # Should work with both parameters (image_settings takes precedence)
-    image = microscope.acquire_image(
-        image_settings=settings.image, beam_type=BeamType.ION
-    )
+    image = microscope.imaging.acquire(BeamType.ION, image_settings=settings.image)
     assert isinstance(image, FibsemImage)
     assert image is not None
 
@@ -54,9 +53,7 @@ def test_image_settings_precedence(demo_microscope):
 
     # Provide both image_settings (ELECTRON) and beam_type (ION)
     # image_settings should take precedence
-    image = microscope.acquire_image(
-        image_settings=electron_settings, beam_type=BeamType.ION
-    )
+    image = microscope.imaging.acquire(BeamType.ION, image_settings=electron_settings)
 
     # Verify image_settings took precedence over beam_type parameter
     assert image.metadata.image_settings.beam_type == BeamType.ELECTRON
@@ -71,12 +68,12 @@ def test_current_settings_usage(demo_microscope):
 
     # Set up some specific current settings for ELECTRON beam
     test_hfw = 50e-6
-    microscope.set_field_of_view(hfw=test_hfw, beam_type=BeamType.ELECTRON)
+    microscope.electron.hfw.value = test_hfw
 
     # Acquire with beam_type only - should use current microscope settings
-    image: FibsemImage = microscope.acquire_image(beam_type=BeamType.ELECTRON)
+    image: FibsemImage = microscope.imaging.acquire(BeamType.ELECTRON)
 
-    current_settings = microscope.get_imaging_settings(beam_type=BeamType.ELECTRON)
+    current_settings = microscope.electron.image_settings()
 
     # Should use current microscope settings
     assert image.metadata.image_settings.beam_type == BeamType.ELECTRON
@@ -86,10 +83,10 @@ def test_current_settings_usage(demo_microscope):
     )  # Should be close to what we set
 
     test_hfw_ion = 100e-6
-    microscope.set_field_of_view(hfw=test_hfw_ion, beam_type=BeamType.ION)
+    microscope.ion.hfw.value = test_hfw_ion
 
-    image_ion: FibsemImage = microscope.acquire_image(beam_type=BeamType.ION)
-    current_settings_ion = microscope.get_imaging_settings(beam_type=BeamType.ION)
+    image_ion: FibsemImage = microscope.imaging.acquire(BeamType.ION)
+    current_settings_ion = microscope.ion.image_settings()
 
     assert image_ion.metadata.image_settings.beam_type == BeamType.ION
     assert image_ion.metadata.image_settings.hfw == current_settings_ion.hfw
@@ -100,7 +97,7 @@ def test_metadata_consistency(demo_microscope):
     """Test that metadata is correctly set for both calling patterns."""
     microscope, settings = demo_microscope
 
-    image1 = microscope.acquire_image(image_settings=settings.image)
+    image1 = microscope.imaging.acquire(image_settings=settings.image)
     assert image1.metadata.user == microscope.user
     assert image1.metadata.experiment == microscope.experiment
     assert image1.metadata.system_info == microscope.system.info
@@ -108,7 +105,7 @@ def test_metadata_consistency(demo_microscope):
     assert image1.metadata.image_settings is not None
     assert image1.metadata.microscope_state is not None
 
-    image2 = microscope.acquire_image(beam_type=BeamType.ELECTRON)
+    image2 = microscope.imaging.acquire(BeamType.ELECTRON)
     assert image2.metadata.user == microscope.user
     assert image2.metadata.experiment == microscope.experiment
     assert image2.metadata.system_info == microscope.system.info

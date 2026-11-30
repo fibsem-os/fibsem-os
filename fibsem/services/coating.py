@@ -195,7 +195,7 @@ class Coating(Service):
         start = None
         try:
             if self._position is not None:
-                start = self.parent.get_stage_position()
+                start = self.parent.stage.position.get_value()
                 self._step("Moving to the deposition position")
                 self._move_to(self._position)
             self._step("Inserting the needle")

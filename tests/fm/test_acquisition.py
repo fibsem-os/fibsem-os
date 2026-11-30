@@ -49,7 +49,7 @@ def fm_microscope(demo_microscope):
     microscope = demo_microscope
     microscope.system.stage.shuttle_pre_tilt = 0
     microscope.stage_device.compustage = True
-    microscope.move_to_device("FM")
+    microscope.stage_movement.move_to_device("FM")
     return microscope
 
 
@@ -680,7 +680,9 @@ def _record_tile_positions(microscope, monkeypatch):
         positions.append(position)
 
     stub = Mock(spec=FluorescenceImage)
-    monkeypatch.setattr(microscope, "safe_absolute_stage_movement", fake_move)
+    monkeypatch.setattr(
+        microscope.stage_movement, "safe_absolute_stage_movement", fake_move
+    )
     monkeypatch.setattr("fibsem.fm.acquisition.acquire_image", lambda *a, **k: stub)
     return positions
 
@@ -801,7 +803,7 @@ def test_the_tileset_returns_to_the_starting_position(fm_microscope, monkeypatch
     """The grid is centred on wherever the stage was, and it is left there."""
     rows, cols = 2, 2
     microscope = fm_microscope
-    start = microscope.get_stage_position()
+    start = microscope.stage.position.get_value()
     positions = _record_tile_positions(microscope, monkeypatch)
     _run_tileset(microscope, rows, cols)
 
@@ -908,7 +910,7 @@ def test_cancel_midway_keeps_every_acquired_tile_in_its_grid_position(
 def test_cancel_still_restores_the_starting_position(fm_microscope, monkeypatch):
     """The restore is in a finally block and must survive the raise."""
     microscope = fm_microscope
-    start = microscope.get_stage_position()
+    start = microscope.stage.position.get_value()
     positions = _record_tile_positions(microscope, monkeypatch)
     stub = Mock(spec=FluorescenceImage)
     stop_event = threading.Event()
@@ -1207,7 +1209,7 @@ def test_the_mosaic_centre_is_the_run_centre_whatever_was_acquired(
         if predicate is None
         else [[predicate(i, j) for j in range(3)] for i in range(3)]
     )
-    centre = fm_microscope.get_stage_position()
+    centre = fm_microscope.stage.position.get_value()
 
     mosaic = _stitched(
         microscope=fm_microscope,
@@ -1504,7 +1506,7 @@ def _offset_from(position, dx, dy):
 
 @pytest.mark.slow
 def test_the_grid_is_laid_out_around_the_requested_centre(fm_microscope):
-    start = fm_microscope.get_stage_position()
+    start = fm_microscope.stage.position.get_value()
     centre = _offset_from(start, 400e-6, -250e-6)
 
     runner = FMTiledAcquisitionRunner(
@@ -1523,7 +1525,7 @@ def test_the_grid_is_laid_out_around_the_requested_centre(fm_microscope):
 def test_the_stage_still_returns_to_where_it_started(fm_microscope):
     """The centre is where the grid goes, not a new home for the stage. Conflating the
     two would leave the instrument somewhere the user never asked to be."""
-    start = fm_microscope.get_stage_position()
+    start = fm_microscope.stage.position.get_value()
 
     runner = FMTiledAcquisitionRunner(
         microscope=fm_microscope,
@@ -1533,7 +1535,7 @@ def test_the_stage_still_returns_to_where_it_started(fm_microscope):
     )
     runner.run()
 
-    ended = fm_microscope.get_stage_position()
+    ended = fm_microscope.stage.position.get_value()
     assert ended.x == pytest.approx(start.x, abs=1e-9)
     assert ended.y == pytest.approx(start.y, abs=1e-9)
 
@@ -1541,7 +1543,7 @@ def test_the_stage_still_returns_to_where_it_started(fm_microscope):
 def test_the_mosaic_reports_the_requested_centre(fm_microscope):
     """A mosaic acquired over there has to say it is over there, or every position
     later read off it lands back where the stage happened to be."""
-    start = fm_microscope.get_stage_position()
+    start = fm_microscope.stage.position.get_value()
     centre = _offset_from(start, 400e-6, -250e-6)
 
     mosaic = FMTiledAcquisitionRunner(
@@ -1558,7 +1560,7 @@ def test_the_mosaic_reports_the_requested_centre(fm_microscope):
 def test_without_a_centre_the_run_uses_the_stage(fm_microscope):
     """The default has to keep working: an overview is normally of what you are
     looking at, and `centre_position` is resolved rather than left as None."""
-    start = fm_microscope.get_stage_position()
+    start = fm_microscope.stage.position.get_value()
 
     runner = FMTiledAcquisitionRunner(
         microscope=fm_microscope,
@@ -1745,7 +1747,7 @@ def test_the_refusal_names_the_tiles_that_caused_it(fm_microscope, monkeypatch):
 def test_nothing_moves_when_a_grid_is_refused(fm_microscope, monkeypatch):
     """The check runs before the tile loop, so a refused grid costs no stage time."""
     _narrow_limits(fm_microscope, 10e-6, monkeypatch)
-    start = fm_microscope.get_stage_position()
+    start = fm_microscope.stage.position.get_value()
 
     runner = FMTiledAcquisitionRunner(
         microscope=fm_microscope,
@@ -1755,7 +1757,7 @@ def test_nothing_moves_when_a_grid_is_refused(fm_microscope, monkeypatch):
     with pytest.raises(ValueError):
         runner.run()
 
-    after = fm_microscope.get_stage_position()
+    after = fm_microscope.stage.position.get_value()
     assert (after.x, after.y) == pytest.approx((start.x, start.y), abs=1e-12)
     assert runner.tileset == [] or all(t is None for row in runner.tileset for t in row)
 
@@ -2135,7 +2137,9 @@ def test_the_retracted_objective_is_caught_before_anything_moves(
     retracted_at = fm_microscope.fm.objective.position
     moved = []
     monkeypatch.setattr(
-        fm_microscope, "safe_absolute_stage_movement", lambda *a, **k: moved.append(a)
+        fm_microscope.stage_movement,
+        "safe_absolute_stage_movement",
+        lambda *a, **k: moved.append(a),
     )
 
     with pytest.raises(ValueError, match="retracted"):
@@ -2335,7 +2339,7 @@ def test_stitching_places_each_tile_at_a_given_position(fm_microscope):
         overview_parameters=OverviewParameters(rows=2, cols=2, overlap=0.1),
     )
     tileset = runner.run()
-    centre = fm_microscope.get_stage_position()
+    centre = fm_microscope.stage.position.get_value()
     planned = stitch_tileset(tileset, 0.1, centre_position=centre)
     h, w = tileset[0][0].data.shape[-2:]
     step_y, step_x = h - int(h * 0.1), w - int(w * 0.1)

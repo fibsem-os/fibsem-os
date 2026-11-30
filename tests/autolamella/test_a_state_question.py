@@ -45,12 +45,12 @@ def _experiment(tmp_path: Path, microscope, attention=Attention.automated):
     )
     os.makedirs(exp.path, exist_ok=True)
     exp.add_new_lamella(
-        microscope.get_microscope_state(),
+        microscope.get_state(),
         EventedDict({REF: AcquireReferenceImageConfig(task_name=REF)}),
     )
     lamella = exp.positions[0]
     lamella.path.mkdir(parents=True, exist_ok=True)
-    lamella.milling_pose = microscope.get_microscope_state()
+    lamella.milling_pose = microscope.get_state()
     return exp
 
 

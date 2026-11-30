@@ -330,10 +330,14 @@ class _Microscope:
             )
         )
 
-    def get_stage_orientation(self, stage_position=None):
+    @property
+    def stage_movement(self):
+        return self
+
+    def stage_orientation(self, position=None):
         return "SEM"
 
-    def get_current_milling_angle(self, stage_position=None):
+    def current_milling_angle(self, position=None):
         return 10.0
 
 

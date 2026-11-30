@@ -53,7 +53,7 @@ def _experiment(
     )
     os.makedirs(exp.path, exist_ok=True)
     exp.add_new_lamella(
-        microscope.get_microscope_state(),
+        microscope.get_state(),
         EventedDict(
             {
                 ROUGH: MillRoughTaskConfig(task_name=ROUGH),

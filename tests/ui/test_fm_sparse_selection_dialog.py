@@ -41,7 +41,7 @@ def views(microscope):
     from tests.fixtures.fm_microscope import acquire_beam_overviews
 
     acquired = acquire_beam_overviews(microscope)
-    microscope.move_to_device("FM")
+    microscope.stage_movement.move_to_device("FM")
     return acquired
 
 
@@ -385,7 +385,7 @@ def test_the_centre_that_comes_back_is_posed_for_fluorescence(dialog, microscope
 
     dialog._accept()
 
-    fm = microscope.get_orientation("FM")
+    fm = microscope.stage_movement.orientation("FM")
     assert dialog.selection.centre_position.t == pytest.approx(fm.t)
     assert dialog.selection.centre_position.r == pytest.approx(fm.r)
 

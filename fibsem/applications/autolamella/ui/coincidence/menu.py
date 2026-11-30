@@ -136,7 +136,7 @@ class CoincidenceMenu(QObject):
                     microscope, np.radians(microscope.system.stage.milling_angle)
                 )
             else:
-                target = microscope.get_orientation("SEM").t
+                target = microscope.stage_movement.orientation("SEM").t
             return tilt_coincident(
                 microscope, target, reference=BeamType.ION, on_progress=on_progress
             )

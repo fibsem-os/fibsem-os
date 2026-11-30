@@ -94,7 +94,7 @@ def moves(movement, monkeypatch):
     """Record the target of every absolute move, without one happening."""
     seen = []
     monkeypatch.setattr(
-        movement.microscope,
+        movement.microscope.stage_movement,
         "safe_absolute_stage_movement",
         lambda stage_position, *a, **k: seen.append(stage_position),
         raising=False,
@@ -171,7 +171,7 @@ def test_the_buttons_go_down_before_the_stage_starts_moving(movement, monkeypatc
     A second click landing in that window is a second overlapping stage move."""
     enabled_when_the_move_began = []
     monkeypatch.setattr(
-        movement.microscope,
+        movement.microscope.stage_movement,
         "safe_absolute_stage_movement",
         lambda *a, **k: enabled_when_the_move_began.append(
             movement.pushButton_move.isEnabled()
@@ -207,7 +207,10 @@ def test_the_milling_angle_tooltip_follows_the_value(movement):
     after = movement.pushButton_move_to_milling_angle.toolTip()
 
     assert before != after, "the tooltip still describes the old milling angle"
-    assert after == movement.microscope.get_orientation("MILLING").pretty_orientation
+    assert (
+        after
+        == movement.microscope.stage_movement.orientation("MILLING").pretty_orientation
+    )
 
 
 def test_setting_a_milling_angle_does_not_move_the_stage(movement, monkeypatch):
@@ -338,7 +341,7 @@ def test_a_move_leaves_the_form_showing_where_the_stage_went(qapp, movement):
     # assertions below report what it shows instead.
     _spin_until(qapp, _landed)
 
-    stage = movement.microscope.get_stage_position()
+    stage = movement.microscope.stage.position.get_value()
     shown = movement.get_position_from_ui()
 
     assert stage.x == pytest.approx(ASKED.x, abs=1e-9), "the stage did not get there"

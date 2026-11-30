@@ -151,7 +151,7 @@ class SetupCoincidenceMillingTask(AutoLamellaTask):
         # 1. the milling pose, stage only. Tilt first: once the objective is in, z and
         # t are unavailable, so the order here is not negotiable.
         self.log_status_message("MOVE_TO_POSITION", "Moving to Milling Position...")
-        self.microscope.set_microscope_state(self.lamella.milling_pose)
+        self.microscope.set_state(self.lamella.milling_pose)
 
         if self.config.align_coincidence:
             self._align_coincidence()

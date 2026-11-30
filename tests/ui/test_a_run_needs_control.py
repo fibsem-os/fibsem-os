@@ -122,6 +122,17 @@ def test_a_run_that_loses_the_race_for_control_does_not_start(
     assert [c.event for c in fired] == ["workflow_failed"]
 
 
+def _beams_will_not_turn_on(microscope, monkeypatch):
+    """Each beam is off, and refuses to come on."""
+
+    def beam_fails():
+        raise RuntimeError("the beam would not turn on")
+
+    for beam in microscope.beams.values():
+        monkeypatch.setattr(beam.on, "get_value", lambda: False)
+        monkeypatch.setattr(beam, "turn_on", beam_fails)
+
+
 @pytest.mark.parametrize(
     "manager, task",
     [(TaskManager, "Trench"), (GridTaskManager, "Overview")],
@@ -137,12 +148,7 @@ def test_a_run_that_dies_in_set_up_ends_with_workflow_failed(
     hooks.register(
         FunctionHook(name="seen", events=list(HookEvent), callback=fired.append)
     )
-    monkeypatch.setattr(microscope, "is_on", lambda beam_type: False)
-
-    def beam_fails(beam_type):
-        raise RuntimeError("the beam would not turn on")
-
-    monkeypatch.setattr(microscope, "turn_on", beam_fails)
+    _beams_will_not_turn_on(microscope, monkeypatch)
 
     manager(microscope, experiment, hook_manager=hooks).execute([task], [])
 
@@ -160,12 +166,7 @@ def test_a_run_that_dies_in_set_up_says_it_failed(
     from fibsem.workflows.runner import RunOutcome
 
     add_planned(experiment.task_protocol, planned(name="Trench", required=True))
-    monkeypatch.setattr(microscope, "is_on", lambda beam_type: False)
-
-    def beam_fails(beam_type):
-        raise RuntimeError("the beam would not turn on")
-
-    monkeypatch.setattr(microscope, "turn_on", beam_fails)
+    _beams_will_not_turn_on(microscope, monkeypatch)
 
     started = session.runner.start(
         experiment, RunRequest(kind=ITEMS, task_names=("Trench",))

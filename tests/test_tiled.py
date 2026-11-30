@@ -514,7 +514,7 @@ def test_the_grid_is_measured_from_the_centre_it_is_given(tmp_path):
     from fibsem.structures.settings import FibsemStagePosition
 
     microscope, _ = utils.setup_session(manufacturer="Demo")
-    here = microscope.get_stage_position()
+    here = microscope.stage.position.get_value()
     elsewhere = FibsemStagePosition(
         x=here.x + 250e-6, y=here.y - 100e-6, z=here.z, r=here.r, t=here.t
     )
@@ -545,7 +545,7 @@ def test_no_centre_means_wherever_the_stage_is(tmp_path):
     runner._setup()
     runner._compute_grid()
 
-    here = microscope.get_stage_position()
+    here = microscope.stage.position.get_value()
     assert runner._tile_stage_positions[0].x == pytest.approx(here.x, abs=1e-9)
 
 
@@ -561,7 +561,12 @@ def _contrast_calls(tmp_path, mode, centre=None):
 
     def record(beam_type, reduced_area=None):
         calls.append(
-            (beam_type, reduced_area, microscope.get_stage_position(), len(acquired))
+            (
+                beam_type,
+                reduced_area,
+                microscope.stage.position.get_value(),
+                len(acquired),
+            )
         )
 
     def acquire(*args, **kwargs):
@@ -700,13 +705,13 @@ def test_the_helper_asks_about_the_offsets_the_runner_projects(tmp_path, monkeyp
     settings.image_settings.filename = "overview-image"
 
     runner_offsets = []
-    real = microscope.project_stable_move
+    real = microscope.stage_movement.project_stable_move
 
     def recording(dx, dy, beam_type, base_position):
         runner_offsets.append((dx, dy))
         return real(dx=dx, dy=dy, beam_type=beam_type, base_position=base_position)
 
-    monkeypatch.setattr(microscope, "project_stable_move", recording)
+    monkeypatch.setattr(microscope.stage_movement, "project_stable_move", recording)
     runner = TiledAcquisitionRunner(microscope, settings)
     runner._setup()
     runner._compute_grid()

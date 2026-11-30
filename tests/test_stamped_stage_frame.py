@@ -59,7 +59,7 @@ def test_a_tescan_image_records_its_stage_in_fibsem_frame(monkeypatch):
 
     assert loaded.hardware_geometry.stage_frame == STAGE_FRAME_FIBSEM
     stamped = loaded.microscope_state.stage_position
-    live = microscope.get_stage_position()
+    live = microscope.stage.position.get_value()
     for axis in "xyzrt":
         assert getattr(stamped, axis) == pytest.approx(getattr(live, axis))
 

@@ -251,7 +251,7 @@ class BeamStageProjection:
             return cls(
                 geometry=microscope.hardware_geometry(),
                 beam_type=beam_type,
-                scan_rotation=microscope.get_scan_rotation(beam_type=beam_type),
+                scan_rotation=microscope.beams[beam_type].scan_rotation.value,
             )
         except Exception as e:
             logger.debug(f"Could not read the live beam geometry: {e}")

@@ -1043,16 +1043,16 @@ class MicroscopeViewController(QObject):
                 return  # no stage, so no stage position to show
             if stage_position is None:
                 stage_position = microscope.stage.position.last_known
-            orientation = microscope.get_stage_orientation(
-                stage_position=stage_position
+            orientation = microscope.stage_movement.stage_orientation(
+                position=stage_position
             )
             if objective_state is not None:
                 self._objective_state = objective_state
             self._update_chamber_view(microscope, stage_position, orientation)
             self.stage_updated.emit(stage_position)
             grid = microscope.current_grid
-            milling_angle = microscope.get_current_milling_angle(
-                stage_position=stage_position
+            milling_angle = microscope.stage_movement.current_milling_angle(
+                position=stage_position
             )
             if self._stage_bar is not None:
                 self._show_stage(stage_position, orientation, grid, milling_angle)

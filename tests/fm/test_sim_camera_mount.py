@@ -41,15 +41,15 @@ def _fiducial(microscope, mount=None) -> tuple:
         noise_fraction=0.0,
         fm_camera_mount=mount,
     )
-    scene.anchor(microscope.get_stage_position())
+    scene.anchor(microscope.stage.position.get_value())
     microscope._connection.sample_scene = scene
-    microscope.move_stage_relative(
+    microscope.stage.move_relative(
         FibsemStagePosition(x=20e-6, y=-12e-6, z=0, r=0, t=0)
     )
     image = microscope.fm.acquire_image(BLUE)
     data = ndi.gaussian_filter(image.data.astype(np.float32), 2)
     y, x = np.unravel_index(np.argmax(data), data.shape)
-    microscope.move_stage_relative(
+    microscope.stage.move_relative(
         FibsemStagePosition(x=-20e-6, y=12e-6, z=0, r=0, t=0)
     )
     return x - data.shape[1] / 2, y - data.shape[0] / 2
@@ -59,7 +59,7 @@ def test_an_fm_camera_mounted_another_way_flips_the_image_until_it_is_configured
     microscope = _demo(coincidence_offset=0.0)
     try:
         assert microscope.fm is not None
-        microscope.move_to_device("FM")
+        microscope.stage_movement.move_to_device("FM")
         microscope.fm.objective.move_absolute(microscope.fm.objective.focus_position)
         right = _fiducial(microscope)
         assert abs(right[0]) > 20 and abs(right[1]) > 20

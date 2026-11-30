@@ -71,7 +71,7 @@ def test_an_agent_at_drive_moves_the_stage_and_the_window_follows(window, qapp):
         build_server(ui.microscope, auth=auth), raise_server_exceptions=False
     )
     readout = ui.panel.movement_widget.position_widget.spinbox_x
-    before = ui.microscope.get_stage_position().x
+    before = ui.microscope.stage.position.get_value().x
     qapp.processEvents()
 
     out = {}
@@ -100,7 +100,7 @@ def test_an_agent_at_drive_moves_the_stage_and_the_window_follows(window, qapp):
     assert _pump(qapp, lambda: "response" in out)
     assert out["response"].status_code == 200, out["response"].text
 
-    after = ui.microscope.get_stage_position().x
+    after = ui.microscope.stage.position.get_value().x
     assert after == pytest.approx(before + STEP)
     assert _pump(qapp, lambda: readout.value() == pytest.approx(after * 1e3)), (
         f"readout {readout.value()} mm, stage {after * 1e3} mm"

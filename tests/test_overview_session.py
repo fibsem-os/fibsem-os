@@ -35,7 +35,7 @@ def test_each_change_says_which_part_changed(microscope):
 
 def test_a_move_reads_back_where_the_stage_stopped(microscope):
     session = OverviewSession(microscope)
-    start = microscope.get_stage_position()
+    start = microscope.stage.position.get_value()
     target = FibsemStagePosition(
         x=start.x + 20e-6, y=start.y, z=start.z, r=start.r, t=start.t
     )
@@ -43,7 +43,7 @@ def test_a_move_reads_back_where_the_stage_stopped(microscope):
         session.move_to(target)
         assert session.read_stage_position().x == pytest.approx(target.x, abs=1e-7)
     finally:
-        microscope.safe_absolute_stage_movement(start)
+        microscope.stage_movement.safe_absolute_stage_movement(start)
 
 
 def test_the_app_session_keeps_one_per_kind_until_the_microscope_changes(microscope):

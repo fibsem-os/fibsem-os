@@ -491,7 +491,7 @@ class FMControlWidget(QWidget):
         operator_acts(
             control_of(self.microscope),
             "move stage",
-            self.microscope.fm_stable_move,
+            self.microscope.stage_movement.fm_stable_move,
             dx=point_clicked[0],
             dy=point_clicked[1],
         )
@@ -508,12 +508,12 @@ class FMControlWidget(QWidget):
         # the current pose, so from one the objective cannot image from, nothing has
         # checked where it would send the stage.
         if (
-            self.microscope.get_device_imaging_state("FM")
+            self.microscope.stage_movement.device_imaging_state("FM")
             is not DeviceImagingState.READY
         ):
             logger.info(
                 "Stage must be at the fluorescence microscope to move via FM "
-                f"(current: {self.microscope.get_stage_orientation()})"
+                f"(current: {self.microscope.stage_movement.stage_orientation()})"
             )
             return
         shape, pixelsize = self._fm_image_shape, self._fm_pixelsize
@@ -856,7 +856,7 @@ class FMControlWidget(QWidget):
         if pose is None or pose.stage_position is None:
             return  # No fluorescence pose defined, skip check
 
-        current_position = self.microscope.get_stage_position()
+        current_position = self.microscope.stage.position.get_value()
         item_position = pose.stage_position
 
         # Check if positions are close using x, y, z axes with 5 micrometer tolerance
@@ -993,7 +993,7 @@ class FMControlWidget(QWidget):
         # compustage keeps its buttons everywhere (it can never need
         # travel); an offset mount loses them at the beams, where the objective is
         # 48.8 mm from the sample.
-        posed = self.microscope.get_device_imaging_state(
+        posed = self.microscope.stage_movement.device_imaging_state(
             "FM", stage_position
         ).allows_acquisition
         may_start = posed and not acquiring

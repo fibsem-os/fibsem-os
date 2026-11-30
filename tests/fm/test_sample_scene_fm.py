@@ -54,7 +54,7 @@ def microscope():
         "fiducial": True,
     }
     microscope._connection.setup_sample_scene()
-    microscope.move_to_device("FM")
+    microscope.stage_movement.move_to_device("FM")
     # the FM images with the objective inserted and at focus; it boots retracted
     microscope.fm.objective.move_absolute(microscope.fm.objective.focus_position)
     yield microscope
@@ -70,7 +70,7 @@ def _fiducial_only(microscope) -> SampleScene:
         noise_sigma=0.0,
         noise_fraction=0.0,
     )
-    scene.anchor(microscope.get_stage_position())
+    scene.anchor(microscope.stage.position.get_value())
     microscope._connection.sample_scene = scene
     return scene
 
@@ -92,7 +92,7 @@ def _predicted_fiducial(microscope) -> tuple:
         shape=(height, width),
     )
     scene = microscope._connection.sample_scene
-    pose = microscope.get_stage_position()
+    pose = microscope.stage.position.get_value()
     ax, ay = projection.to_plane(scene.reference_position, pose)
     return (
         width / 2 + ax / projection.pixel_size,
@@ -150,7 +150,7 @@ def test_the_fiducial_lands_where_the_fm_projection_says(microscope):
     assert error < 3, f"fiducial {error:.1f} px from the projected position"
 
     # move the stage: the fiducial follows the projection, not the pixels
-    microscope.move_stage_relative(
+    microscope.stage.move_relative(
         FibsemStagePosition(x=20e-6, y=-15e-6, z=0, r=0, t=0)
     )
     image = microscope.fm.acquire_image(BLUE)
@@ -187,11 +187,11 @@ def test_the_solid_sample_shows_in_the_fm_and_loses_what_is_milled(microscope):
     from fibsem.structures.settings import FibsemRectangleSettings
 
     def reflection() -> np.ndarray:
-        microscope.move_to_device("FM")
+        microscope.stage_movement.move_to_device("FM")
         microscope.fm.objective.move_absolute(microscope.fm.objective.focus_position)
         return microscope.fm.acquire_image(REFLECTION).data.astype(np.float32)
 
-    microscope.move_to_device("FIBSEM")
+    microscope.stage_movement.move_to_device("FIBSEM")
     scene = SampleScene(
         cell_type="rpe",
         coincidence_offset=0.0,
@@ -199,18 +199,20 @@ def test_the_solid_sample_shows_in_the_fm_and_loses_what_is_milled(microscope):
         noise_sigma=0.0,
         noise_fraction=0.0,
     )
-    scene.anchor(microscope.get_stage_position())
+    scene.anchor(microscope.stage.position.get_value())
     microscope._connection.sample_scene = scene
     before = reflection()
     assert ndi.gaussian_filter(before, 3).std() > 20  # bars and cells show
 
-    microscope.move_to_device("FIBSEM")
-    microscope.draw_pattern(
-        FibsemRectangleSettings(
-            width=12e-6, height=8e-6, depth=10e-6, centre_x=0.0, centre_y=0.0
-        )
+    microscope.stage_movement.move_to_device("FIBSEM")
+    microscope.milling.draw(
+        [
+            FibsemRectangleSettings(
+                width=12e-6, height=8e-6, depth=10e-6, centre_x=0.0, centre_y=0.0
+            )
+        ]
     )
-    microscope.run_milling()
+    microscope.milling.run()
     after = reflection()
     changed = ndi.gaussian_filter(np.abs(after - before), 2)
     cy, cx = np.unravel_index(np.argmax(changed), changed.shape)

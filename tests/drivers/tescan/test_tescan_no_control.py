@@ -19,6 +19,9 @@ from fibsem import utils
 from fibsem.structures.settings import BeamType
 from tests.fixtures.tescan_sdk import connect
 
+# These pin the old forwarding methods, which warn until they go.
+pytestmark = pytest.mark.filterwarnings("ignore::fibsem.microscope.MovedWarning")
+
 E, I = BeamType.ELECTRON, BeamType.ION
 
 

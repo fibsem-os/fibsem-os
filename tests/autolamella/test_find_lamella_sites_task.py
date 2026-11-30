@@ -97,7 +97,7 @@ class _SimLabels:
         self.microscope = microscope
 
     def segment(self, tile):
-        self.microscope.safe_absolute_stage_movement(
+        self.microscope.stage_movement.safe_absolute_stage_movement(
             tile.metadata.microscope_state.stage_position
         )
         found = sim_labels.of(self.microscope, BeamType.ION, HFW, (RES, RES))
@@ -144,7 +144,7 @@ def _run(microscope, exp, tasks):
 
 def _cell_offset_um(microscope, position) -> float:
     """How far the nearest cell's centre is from the centre of the FIB view."""
-    microscope.safe_absolute_stage_movement(position)
+    microscope.stage_movement.safe_absolute_stage_movement(position)
     classes = sim_labels.of(microscope, BeamType.ION, HFW, (RES, RES)).classes
     cells, n = ndi.label(classes == SIM_CLASSES["target"])
     centres = ndi.center_of_mass(cells > 0, cells, range(1, n + 1))
@@ -326,7 +326,7 @@ def test_the_protocol_s_trenches_and_alignment_area_are_used(
     for lamella in placed:
         area = lamella.alignment_area
         assert area.is_valid_reduced_area
-        microscope.safe_absolute_stage_movement(lamella.stage_position)
+        microscope.stage_movement.safe_absolute_stage_movement(lamella.stage_position)
         classes = sim_labels.of(
             microscope, BeamType.ION, fov, (int(w / 2), int(h / 2))
         ).classes

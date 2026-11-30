@@ -85,11 +85,11 @@ def _target(config_path: Path, rng: np.random.Generator, kind: str) -> Dict[str,
         found.sort(key=lambda f: f[0])
         _, sx, sy, mid = found[int(rng.integers(0, min(5, len(found))))]
         optics = sim_sites.optics_key(microscope, sx, sy)
-        microscope.move_to_orientation("SEM")
-        microscope.move_stage_absolute(
+        microscope.stage_movement.move_to_orientation("SEM")
+        microscope.stage.move_absolute(
             FibsemStagePosition(x=sx, y=sy, z=optics["coincident_z"], r=0, t=0)
         )
-        microscope.move_to_orientation("MILLING")
+        microscope.stage_movement.move_to_orientation("MILLING")
         x, y, above = mid
         z = above + scene._fm_film()
         seen = None
@@ -98,14 +98,18 @@ def _target(config_path: Path, rng: np.random.Generator, kind: str) -> Dict[str,
             seen = fib.view(x, y, z)
             if np.hypot(*seen) <= CENTRED:
                 break
-            microscope.stable_move(dx=seen[0], dy=-seen[1], beam_type=BeamType.ION)
+            microscope.stage_movement.stable_move(
+                dx=seen[0], dy=-seen[1], beam_type=BeamType.ION
+            )
         if seen is None or np.hypot(*seen) > CENTRED:
             raise ValueError(f"could not centre the {kind} in the FIB's view")
         along = rng.uniform(*OFF_ALONG) * rng.choice((-1, 1))
         across = rng.uniform(*OFF_ACROSS) * rng.choice((-1, 1))
         # the view moves the other way to the target: the stage moves it off
-        microscope.stable_move(dx=-along, dy=-across, beam_type=BeamType.ION)
-        pose = microscope.get_stage_position()
+        microscope.stage_movement.stable_move(
+            dx=-along, dy=-across, beam_type=BeamType.ION
+        )
+        pose = microscope.stage.position.get_value()
         fib = _FibMap(microscope, scene, FIB_VIEW, FIB_HFW)
         vx, vy = fib.view(x, y, z)
         px, py = fib.px(x, y, z)

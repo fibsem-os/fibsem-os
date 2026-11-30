@@ -404,9 +404,12 @@ class BaseTaskManager:
         try:
             with self.microscope.control.take(WORKFLOW, self.RUN_DESCRIPTION):
                 try:
-                    for beam in self.beams_needed():
-                        if not self.microscope.is_on(beam):
-                            self.microscope.turn_on(beam)
+                    for beam_type in self.beams_needed():
+                        beam = self.microscope.beams.get(beam_type)
+                        if beam is None or "on" not in beam.parameters:
+                            continue  # no such column, or one that can't switch
+                        if not beam.on.value:
+                            beam.turn_on()
                     names = self._names_for_run(names)
                     logger.info(
                         f"Starting tasks: {task_names}, for {self.ITEM_NOUN}: {names}"
@@ -591,8 +594,11 @@ class BaseTaskManager:
         once both were asked."""
         failed: Optional[BaseException] = None
         for beam in (BeamType.ELECTRON, BeamType.ION):
+            device = self.microscope.beams.get(beam)
+            if device is None or "on" not in device.parameters:
+                continue  # no such column, or one that can't switch
             try:
-                self.microscope.turn_off(beam)
+                device.turn_off()
             except Exception as e:
                 logger.error(f"Could not turn the {beam.name.lower()} beam off: {e}")
                 failed = failed or e

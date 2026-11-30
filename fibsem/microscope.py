@@ -263,12 +263,7 @@ class FibsemMicroscope(Instrument):
         image_settings: Optional[ImageSettings] = None,
         beam_type: Optional[BeamType] = None,
     ) -> FibsemImage:
-        """Acquire an image with `image_settings`, or with the current settings of
-        `beam_type`. Given both, the settings win.
-
-        Raises:
-            ValueError: If neither is given, or the beam is not enabled.
-        """
+        """Moved: `microscope.imaging.acquire`."""
         if image_settings is None and beam_type is None:
             raise ValueError(
                 "Must provide either image_settings (to acquire with specific settings) or beam_type (to acquire with current microscope settings for that beam type)."
@@ -322,9 +317,7 @@ class FibsemMicroscope(Instrument):
     def auto_focus(
         self, beam_type: BeamType, reduced_area: Optional[FibsemRectangle] = None
     ) -> None:
-        """Focus a beam: with the instrument's own autofocus where the beam has one,
-        else with the image-based sweep at its field of view
-        (`microscope.imaging.auto_focus`)."""
+        """Moved: `microscope.imaging.auto_focus`."""
         self._imaging_service().auto_focus(beam_type, reduced_area)
 
     def _imaging_service(self) -> "Imaging":
@@ -361,24 +354,14 @@ class FibsemMicroscope(Instrument):
     def beam_shift(
         self, dx: float, dy: float, beam_type: BeamType = BeamType.ION
     ) -> Optional[Point]:
-        """Shift the beam by (dx, dy) from where it is: the beam's ``shift_by``, which
-        records it. Returns the shift afterwards, or None where there is no such beam
-        or shift (absent = unsupported)."""
+        """Moved: `microscope.beams[beam_type].shift_by`."""
         if self._beam_parameter("shift", beam_type) is None:
             logger.debug(f"shift is not supported here ({beam_type}).")
             return None
         return self.beams[beam_type].shift_by(dx, dy)
 
     def get_stage_position(self) -> FibsemStagePosition:
-        """
-        Get the current stage position.
-
-        This method retrieves the current stage position from the microscope and returns it as
-        a FibsemStagePosition object. FibsemStage Position is in the RAW coordinate frame
-
-        Returns:
-            FibsemStagePosition: The current stage position.
-        """
+        """Moved: `microscope.stage.position.get_value`."""
 
         if self.stage is None:
             raise self._unsupported("get_stage_position")
@@ -670,7 +653,7 @@ class FibsemMicroscope(Instrument):
         set up how I like it, remember this" is the natural way to say it, and the
         instrument already knows the answer.
 
-        **The stage position is deliberately not captured.** `get_microscope_state`
+        **The stage position is deliberately not captured.** `get_state`
         returns it alongside the beams, and it has no business here: applying it
         would move the stage, and where the stage happened to be sitting when
         somebody pressed Save is session state, not a preference. The objective
@@ -681,7 +664,7 @@ class FibsemMicroscope(Instrument):
         act, so pressing this is reversible until someone means it. *beam_type*
         limits it to one column; by default both are captured.
         """
-        state = self.get_microscope_state()
+        state = self.get_state()
         for beam, detector, record in (
             (state.electron_beam, state.electron_detector, self.system.electron),
             (state.ion_beam, state.ion_detector, self.system.ion),
@@ -734,16 +717,7 @@ class FibsemMicroscope(Instrument):
     def stable_move(
         self, dx: float, dy: float, beam_type: BeamType, static_wd: bool = False
     ) -> FibsemStagePosition:
-        """
-        Calculate the corrected stage movements based on the beam_type stage tilt, shuttle pre-tilt,
-        and then move the stage relatively.
-
-        Args:
-            dx (float): distance along the x-axis (image coordinates)
-            dy (float): distance along the y-axis (image coordinates)
-            beam_type (BeamType): beam type to move in
-            static_wd (bool, optional): whether to fix the working distance to the eucentric heights. Defaults to False.
-        """
+        """Moved: `microscope.stage_movement.stable_move`."""
         return self._movement_service().stable_move(
             dx=dx, dy=dy, beam_type=beam_type, static_wd=static_wd
         )
@@ -755,25 +729,7 @@ class FibsemMicroscope(Instrument):
         beam_type: BeamType = BeamType.ION,
         relaxation: float = 1.0,
     ) -> FibsemStagePosition:
-        """Restore coincidence from an offset measured in one of the beam views.
-
-        Args:
-            dy: offset along the image y-axis, in the view named by beam_type.
-            dx: offset along the image x-axis, in the same view.
-            beam_type: the view the offset was measured in. ION (the default, and
-                the historical behaviour) corrects a feature already centred in the
-                SEM; ELECTRON corrects one already centred in the FIB.
-            relaxation: under-relaxation of the correction. 1.0 applies the
-                geometrically exact move; below 1.0 deliberately undershoots it,
-                which keeps a manual look-correct-look loop convergent where a
-                slight model error would otherwise make it oscillate.
-                Every backend must accept it, because ensure_coincident passes it;
-                a backend may ignore it (Tescan's SEM-view move does).
-
-        Raises:
-            NotImplementedError: if this backend cannot correct from that view.
-                Ask supports_vertical_move first rather than catching this.
-        """
+        """Moved: `microscope.stage_movement.vertical_move`."""
         return self._movement_service().vertical_move(
             dy=dy, dx=dx, beam_type=beam_type, relaxation=relaxation
         )
@@ -791,11 +747,7 @@ class FibsemMicroscope(Instrument):
         beam_type: BeamType,
         base_position: FibsemStagePosition,
     ) -> FibsemStagePosition:
-        """Where the stage would end up after a stable move from ``base_position``.
-
-        Nothing moves. The projection is taken at the current stage pose, not at
-        ``base_position``, as it always has been.
-        """
+        """Moved: `microscope.stage_movement.project_stable_move`."""
         return self._movement_service().project_stable_move(
             dx=dx, dy=dy, beam_type=beam_type, base_position=base_position
         )
@@ -895,21 +847,13 @@ class FibsemMicroscope(Instrument):
         return fm
 
     def move_to_orientation(self, orientation: str) -> FibsemStagePosition:
-        """Move the stage to the given named orientation (e.g. 'SEM', 'FIB', 'MILLING').
-        Args:
-            orientation: The name of the orientation to move to.
-        Returns:
-            FibsemStagePosition: The new stage position after moving to the orientation.
-        """
+        """Moved: `microscope.stage_movement.move_to_orientation`."""
         return self._movement_service().move_to_orientation(orientation)
 
     def safe_absolute_stage_movement(
         self, stage_position: FibsemStagePosition
     ) -> FibsemStagePosition:
-        """Move the stage to the desired position in a safe manner, using compucentric rotation.
-        Supports movements in the stage_position coordinate system. Returns the new
-        stage position.
-        """
+        """Moved: `microscope.stage_movement.safe_absolute_stage_movement`."""
         return self._movement_service().safe_absolute_stage_movement(stage_position)
 
     def get_manipulator_position(self) -> Optional[FibsemManipulatorPosition]:
@@ -1025,18 +969,13 @@ class FibsemMicroscope(Instrument):
         return self.milling
 
     def setup_milling(self, mill_settings: FibsemMillingSettings) -> None:
-        """Apply a milling recipe: the channel, the patterning defaults and the beam
-        conditions. The first setup saves the beam conditions `finish_milling` puts
-        back."""
+        """Moved: `microscope.milling.setup`."""
         self._milling_service().setup(mill_settings)
 
     def run_milling(
         self, stop_event: Optional[Union[threading.Event, AnyStopEvent]] = None
     ) -> None:
-        """Mill what is drawn, with the beam conditions `setup_milling` applied, and
-        return when the mill ends. Progress is reported on ``milling.progress``.
-        A set ``stop_event`` stops the beam and raises `OperationCancelledError`. To
-        start a mill and return at once, use `start_milling`."""
+        """Moved: `microscope.milling.run`."""
         logger.debug("running milling now...")
         self._milling_service().run(stop_event=stop_event)
 
@@ -1066,22 +1005,11 @@ class FibsemMicroscope(Instrument):
         return self._milling_service().estimate_time()["seconds"]
 
     def draw_patterns(self, patterns: List[FibsemPatternSettings]) -> None:
-        """Draw milling patterns on the microscope from the list of settings. All
-        are checked first: one this instrument can't draw raises `UnsupportedPattern`
-        with none drawn.
-
-        Args:
-            patterns (List[FibsemPatternSettings]): List of milling patterns
-        """
+        """Moved: `microscope.milling.draw`."""
         self._milling_service().draw(patterns)
 
     def draw_pattern(self, pattern: FibsemPatternSettings) -> None:
-        """Draw a milling pattern from settings. A pattern this instrument can't
-        draw raises `UnsupportedPattern`.
-
-        Args:
-            pattern_settings (FibsemPatternSettings): pattern settings
-        """
+        """Moved: `microscope.milling.draw`."""
         self._milling_service().draw([pattern])
 
     # ---- devices -----------------------------------------------------------------
@@ -1197,6 +1125,20 @@ class FibsemMicroscope(Instrument):
     def beams(self, beams: Mapping[BeamType, Any]) -> None:
         for beam_type, name in _BEAM_DEVICE_NAMES.items():
             self._set_device(name, (beams or {}).get(beam_type))
+
+    @property
+    def electron(self) -> Any:
+        """The electron beam device (`fibsem.devices.Beam`), named as the device
+        is: ``microscope.electron.hfw.value = 150e-6``. Raises where this
+        microscope has no electron column; ``beams.get`` asks without raising."""
+        return self._beam_device(BeamType.ELECTRON)
+
+    @property
+    def ion(self) -> Any:
+        """The ion beam device (`fibsem.devices.Beam`), named as the device is:
+        ``microscope.ion.current.value``. Raises where this microscope has no ion
+        column; ``beams.get`` asks without raising."""
+        return self._beam_device(BeamType.ION)
 
     # The stage as a device (fibsem.devices.Stage), once a backend builds one. A
     # backend keeps its vendor stage object private, on its driver's connection.
@@ -1468,10 +1410,9 @@ class FibsemMicroscope(Instrument):
 
         return
 
-    def get_microscope_state(
-        self, beam_type: Optional[BeamType] = None
-    ) -> MicroscopeState:
-
+    def get_state(self, beam_type: Optional[BeamType] = None) -> MicroscopeState:
+        """`Instrument.get_state`: the stage position and each beam's and detector's
+        settings. *beam_type* reads only that beam's."""
         # default values
         electron_beam, electron_detector = None, None
         ion_beam, ion_detector = None, None
@@ -1505,16 +1446,20 @@ class FibsemMicroscope(Instrument):
 
         return deepcopy(current_microscope_state)
 
-    def get_state(self) -> MicroscopeState:
-        """`Instrument.get_state`: `get_microscope_state`."""
-        return self.get_microscope_state()
-
-    def set_state(self, state: MicroscopeState) -> None:
-        """`Instrument.set_state`: `set_microscope_state`."""
-        self.set_microscope_state(state)
+    def get_microscope_state(
+        self, beam_type: Optional[BeamType] = None
+    ) -> MicroscopeState:
+        """Moved: `get_state`."""
+        return self.get_state(beam_type)
 
     def set_microscope_state(self, microscope_state: MicroscopeState) -> None:
-        """Reset the microscope state to the provided state."""
+        """Moved: `set_state`."""
+        self.set_state(microscope_state)
+
+    def set_state(self, microscope_state: MicroscopeState) -> None:
+        """`Instrument.set_state`: put the beams, their detectors, the stage and the
+        objective back as *microscope_state* has them; what it leaves as None is
+        not set."""
 
         if self.is_available("electron_beam"):
             if microscope_state.electron_beam is not None:
@@ -1951,14 +1896,7 @@ class FibsemMicroscope(Instrument):
     def move_to_milling_angle(
         self, milling_angle: float, rotation: Optional[float] = None
     ) -> bool:
-        """Move the stage to the milling angle, based on the current pretilt and column tilt.
-        Degrees, like the other milling-angle methods.
-        Args:
-            milling_angle (float): The target milling angle in degrees.
-            rotation (Optional[float]): The target rotation angle in degrees. If None, uses the current rotation reference.
-        Returns:
-            bool: True if the stage is close to the target milling angle after the move, False otherwise.
-        """
+        """Moved: `microscope.stage_movement.move_to_milling_angle`."""
         return self._movement_service().move_to_milling_angle(
             milling_angle, rotation=rotation
         )
@@ -1966,32 +1904,7 @@ class FibsemMicroscope(Instrument):
     def project_fm_stable_move(
         self, dx: float, dy: float, base_position: FibsemStagePosition
     ) -> FibsemStagePosition:
-        """Where the stage would end up after an FM displacement, without moving.
-
-        The fluorescence counterpart of :meth:`project_stable_move`. That one is
-        abstract and reimplemented by every driver, because it carries beam-specific
-        work -- scan rotation, `beam_type` dispatch. A camera has neither, and both
-        `camera_tilt` and the projection itself are already concrete here, so this
-        needs no per-driver override.
-
-        Like its beam counterpart, it maps a displacement in the image the user is
-        looking at, so the display transform is undone before projecting -- the same
-        role scan rotation plays for a beam. Both take the displayed frame as their
-        input convention, including for synthesised displacements: `tiled.py` hands
-        `project_stable_move` raw grid offsets and relies on the scan-rotation undo
-        for exactly this reason.
-
-        Args:
-            dx: distance along the x-axis, in displayed image coordinates.
-            dy: distance along the y-axis, in displayed image coordinates.
-            base_position: the position the displacement is measured from.
-
-        Returns:
-            FibsemStagePosition: the absolute position the displacement lands on.
-
-        Raises:
-            ValueError: if no fluorescence microscope is available.
-        """
+        """Moved: `microscope.stage_movement.project_fm_stable_move`."""
         return self._movement_service().project_fm_stable_move(
             dx=dx, dy=dy, base_position=base_position
         )
@@ -2115,25 +2028,7 @@ class FibsemMicroscope(Instrument):
         )
 
     def fm_stable_move(self, dx: float, dy: float) -> FibsemStagePosition:
-        """Move the stage by a displacement seen in the fluorescence image.
-
-        The fluorescence counterpart of :meth:`stable_move`: click a point in the FM
-        view and the stage goes there, holding the focal plane. The projection is the
-        same one the beams use, with the camera's own axis tilt
-        (`FluorescenceMicroscope.camera_tilt`) in place of a column tilt, so the
-        foreshortening of a tilted sample is accounted for and the movement stays in
-        the sample plane -- which is what keeps the objective in focus.
-
-        Args:
-            dx: distance along the x-axis (image coordinates), as for stable_move.
-            dy: distance along the y-axis (image coordinates), as for stable_move.
-
-        Returns:
-            FibsemStagePosition: the stage position after the move.
-
-        Raises:
-            ValueError: if no fluorescence microscope is available.
-        """
+        """Moved: `microscope.stage_movement.fm_stable_move`."""
         return self._movement_service().fm_stable_move(dx=dx, dy=dy)
 
     # The device reads are the stage movement service's (`StageMovement.current_device`,
@@ -2229,22 +2124,7 @@ class FibsemMicroscope(Instrument):
             )
 
     def move_to_device(self, device: str, orientation: Optional[str] = None) -> None:
-        """Travel to `device`, re-posing on the way when the pose has to change.
-
-        One call that owns the safe order -- retract the objective, re-pose at the
-        beams, travel out -- so a rotation never happens with the stage parked under
-        an objective. The rotation guard stays underneath as the last-line
-        assert; the route this composes never trips it.
-
-        `orientation` names the pose to arrive in. Omitted, the pose is carried
-        across untouched whenever the target device can image from it -- that is the
-        point of a traverse, and the reason this must not pass the current
-        orientation's *name* through `move_to_orientation`: doing so would snap r and
-        t to nominal and quietly discard a milling angle somebody dialled in. When
-        the pose does have to change (an offset FM images in the FIB pose; asking
-        for it from SEM), the device's first declared
-        acquisition orientation is used.
-        """
+        """Moved: `microscope.stage_movement.move_to_device`."""
         self._movement_service().move_to_device(device, orientation=orientation)
 
     @property
@@ -2268,3 +2148,9 @@ class FibsemMicroscope(Instrument):
                 "DRIVER.manufacturer."
             )
         return name
+
+
+# The old forwarding methods warn a caller outside fibsem that they moved.
+from fibsem.microscope_moved import MovedWarning, install  # noqa: E402, F401
+
+install(FibsemMicroscope)

@@ -64,15 +64,15 @@ def scene(tmp_path):
         for beam, name in zip((BeamType.ION, BeamType.ELECTRON), filenames):
             image_settings = deepcopy(settings.image)
             image_settings.beam_type = beam
-            image = microscope.acquire_image(image_settings)
+            image = microscope.imaging.acquire(image_settings=image_settings)
             image.save(os.path.join(lamella.path, name))
 
-    old = microscope.get_stage_position()
+    old = microscope.stage.position.get_value()
     acquire((OLD_IB, OLD_EB))
     new = deepcopy(old)
     new.x += MOVE_M
-    microscope.move_stage_absolute(new)
-    lamella.milling_pose = microscope.get_microscope_state()
+    microscope.stage.move_absolute(new)
+    lamella.milling_pose = microscope.get_state()
 
     def editor():
         widget = AutoLamellaProtocolEditorWidget(session=app_session(microscope, exp))
