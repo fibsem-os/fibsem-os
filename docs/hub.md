@@ -141,9 +141,12 @@ connectors and code execution in the start form" ticked, which is done only at t
 it once code execution has been tried on that PC. Until then the start form shows none of it
 and a start that asks for it is refused.
 
-- **Folder**: one data folder the agent may read, picked from the **Data folders** listed
-  in Settings. It never writes there. What it makes stays in its own work folder, in its
-  session.
+- **Folder**: one data folder the agent is given, picked from the **Data folders** listed
+  in Settings. It reads the folder and never writes there: what it makes stays in its own
+  work folder, in its session. A folder with **May write** ticked in Settings is the
+  exception: an agent given that one may also write, change and remove files in it. The
+  tick is per folder, off by default, and set only at the hub PC, never at a start. The
+  start form says which each folder is.
 - **Connectors**: which of the Hub's connectors the agent may use. Their tokens stay in
   the hub PC's key store and are never shown.
 - **Allow Code Execution**: the agent writes and runs its own code, always inside the sandbox. There

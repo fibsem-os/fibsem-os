@@ -217,6 +217,67 @@ def test_the_settings_are_changed_only_at_the_hub_pc(lab):
     assert kept["offer_agent_settings"] is True
 
 
+def test_a_folder_is_read_only_unless_the_hub_says_it_may_be_written(lab):
+    _ready(lab)
+    assert agent_settings.read(lab.hub)["writable_folders"] == []
+    args, said = agent_settings.launch(lab.hub, {"folder": str(lab.data)})
+    assert args == ["--files", "--read", str(lab.data)] and "write" not in said
+    # Only a listed folder, and only by the Hub's settings: never by a start.
+    with pytest.raises(GatewayRefused) as refused:
+        agent_settings.save(lab.hub, {"writable_folders": [str(lab.other)]})
+    assert refused.value.error_type == "folder_not_listed"
+    args, said = agent_settings.launch(
+        lab.hub, {"folder": str(lab.data), "write": True}
+    )
+    assert "--write" not in args and "write" not in said
+    shown = agent_settings.save(lab.hub, {"writable_folders": [str(lab.data)]})
+    assert shown["writable_folders"] == [str(lab.data)]
+    args, said = agent_settings.launch(lab.hub, {"folder": str(lab.data), "code": True})
+    assert args == ["--code", "--write", str(lab.data)]
+    assert said == {"code": True, "folder": str(lab.data), "write": True}
+    # Read only again: a resume is checked against the settings as they are.
+    agent_settings.save(lab.hub, {"writable_folders": []})
+    args, again = agent_settings.launch(lab.hub, said)
+    assert args == ["--code", "--read", str(lab.data)] and "write" not in again
+    # A folder taken off the list is not writable when it is listed again.
+    agent_settings.save(lab.hub, {"writable_folders": [str(lab.data)]})
+    agent_settings.save(lab.hub, {"data_folders": []})
+    shown = agent_settings.save(lab.hub, {"data_folders": [str(lab.data)]})
+    assert shown["writable_folders"] == []
+
+
+def test_the_sandbox_lets_a_folder_given_to_write_be_written(tmp_path):
+    work, data, out = (tmp_path / name for name in ("work", "data", "out"))
+    for folder in (work, data, out):
+        folder.mkdir()
+    given = code_mode.grants([str(data)], [], work, True, [str(out)])
+    assert given.read == (data.resolve(),) and given.write == (out.resolve(),)
+    made = code_mode.settings(work, {}, True, given)
+    files = made["sandbox"]["filesystem"]
+    assert str(out.resolve()) in files["allowRead"]
+    assert files["allowWrite"] == [str(out.resolve())]
+    assert str(out.resolve()) not in files["denyWrite"]
+    assert str(data.resolve()) in files["denyWrite"]
+    # Only a folder it may write is a working folder: the CLI describes
+    # every working folder to the agent as writable.
+    assert made["permissions"]["additionalDirectories"] == [str(out.resolve())]
+    deny = made["permissions"]["deny"]
+    assert f"Edit({code_mode._rule(data.resolve())})" in deny
+    assert f"Edit({code_mode._rule(out.resolve())})" not in deny
+    allowed = code_mode.allowed_tools(work, True, given)
+    assert f"Edit({code_mode._rule(out.resolve())})" in allowed
+    assert f"Read({code_mode._rule(out.resolve())})" in allowed
+    assert "read and write" in code_mode.prompt(work, True, False, given)
+    assert "reads and writes" in code_mode.describe(work, True, given)
+    # With none to write, nothing more is writable.
+    plain = code_mode.settings(work, {}, True, code_mode.grants([], [], work, True))
+    assert "allowWrite" not in plain["sandbox"]["filesystem"]
+    with pytest.raises(ValueError, match="read, or read and written"):
+        code_mode.grants([str(data)], [], work, True, [str(data)])
+    with pytest.raises(ValueError, match="must be apart"):
+        code_mode.grants([], [], work, True, [str(work)])
+
+
 def test_the_sandbox_gets_the_folder_read_only_and_only_the_sites(tmp_path):
     work = tmp_path / "work"
     work.mkdir()
@@ -233,7 +294,8 @@ def test_the_sandbox_gets_the_folder_read_only_and_only_the_sites(tmp_path):
     assert str(data.resolve()) in sandbox["filesystem"]["denyWrite"]
     rule = code_mode._rule(data.resolve())
     assert f"Edit({rule})" in made["permissions"]["deny"]
-    assert made["permissions"]["additionalDirectories"] == [str(data.resolve())]
+    # Read by its rule, never a working folder (which would read as writable).
+    assert "additionalDirectories" not in made["permissions"]
     allowed = code_mode.allowed_tools(work, True, given)
     assert f"Read({rule})" in allowed and f"Edit({rule})" not in allowed
     # With nothing given, no network at all, as before.

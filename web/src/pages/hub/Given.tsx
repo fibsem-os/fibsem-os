@@ -16,6 +16,8 @@ export interface Given {
   code?: boolean;
   network?: boolean;
   sites?: string[];
+  /** Whether the folder is one the agent may also write. */
+  write?: boolean;
 }
 
 /** The Hub's settings for it: the two lists, the usable connectors, whether
@@ -23,6 +25,8 @@ export interface Given {
 interface AgentSettings {
   offered: boolean;
   data_folders: string[];
+  /** The data folders an agent may also write. */
+  writable_folders: string[];
   allowed_sites: string[];
   connectors: string[];
   code_mode: boolean;
@@ -38,7 +42,7 @@ export function givenWords(given: Given | null | undefined): string[] {
   if (!given) return [];
   return [
     given.code && (given.network ? "runs code, sandboxed, with network" : "runs code, sandboxed"),
-    given.folder && `reads ${given.folder}`,
+    given.folder && `${given.write ? "reads and writes" : "reads"} ${given.folder}`,
     given.connectors?.length && `connectors: ${given.connectors.join(", ")}`,
   ].filter((words): words is string => !!words);
 }
@@ -49,16 +53,22 @@ function Tick({
   disabled,
   children,
   hint,
+  quiet,
 }: {
   on: boolean;
   onChange: (on: boolean) => void;
   disabled?: boolean;
   children: string;
   hint?: string;
+  /** The hint on hover over the tick itself, with no icon: in a form. */
+  quiet?: boolean;
 }) {
   return (
     <span className="flex items-center gap-1.5 text-[13px] text-foreground">
-      <label className={cn("flex items-center gap-1.5", disabled ? "opacity-60" : "cursor-pointer")}>
+      <label
+        title={quiet ? hint : undefined}
+        className={cn("flex items-center gap-1.5", disabled ? "opacity-60" : "cursor-pointer")}
+      >
         <input
           type="checkbox"
           className="m-0 accent-[var(--primary)]"
@@ -68,7 +78,7 @@ function Tick({
         />
         {children}
       </label>
-      {hint && <Hint>{hint}</Hint>}
+      {hint && !quiet && <Hint>{hint}</Hint>}
     </span>
   );
 }
@@ -84,11 +94,8 @@ export function GivenFields({ value, onChange }: { value: Given; onChange: (valu
     <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
       <Field
         label={
-          <span className="flex items-center gap-1.5">
+          <span title="One data folder on the hub PC the agent is given, from the folders listed in the Hub's Settings. It reads it, and writes there only if the Hub's Settings say that folder may be written. What it makes otherwise stays in its own work folder, in its session.">
             Folder
-            <Hint>
-              One data folder on the hub PC the agent may read, from the folders listed in the Hub's Settings. It never writes there: what it makes stays in its own work folder, in its session.
-            </Hint>
           </span>
         }
       >
@@ -100,17 +107,14 @@ export function GivenFields({ value, onChange }: { value: Given; onChange: (valu
           <option value="">None</option>
           {s.data_folders.map((folder) => (
             <option key={folder} value={folder}>
-              {folder}
+              {folder} ({s.writable_folders.includes(folder) ? "may write" : "read only"})
             </option>
           ))}
         </select>
       </Field>
       <div className="flex flex-col gap-1 text-xs text-muted-foreground sm:col-span-2">
-        <span className="flex items-center gap-1.5">
+        <span title="Which of this Hub's connectors the agent may use. Their tokens stay in the hub PC's key store and are never shown to the agent or on this page.">
           Connectors
-          <Hint>
-            Which of this Hub's connectors the agent may use. Their tokens stay in the hub PC's key store and are never shown to the agent or on this page.
-          </Hint>
         </span>
         <div className="flex min-h-[31px] flex-wrap items-center gap-x-4 gap-y-1">
           {s.connectors.length === 0 && <span className="text-[13px]">None set up on this hub PC.</span>}
@@ -132,6 +136,7 @@ export function GivenFields({ value, onChange }: { value: Given; onChange: (valu
       </div>
       <div className="flex flex-wrap items-center gap-x-5 gap-y-1 sm:col-span-3">
         <Tick
+          quiet
           on={!!value.code}
           disabled={!s.code_mode}
           onChange={(code) => onChange({ ...value, code, network: code && value.network })}
@@ -144,6 +149,7 @@ export function GivenFields({ value, onChange }: { value: Given; onChange: (valu
           Allow Code Execution
         </Tick>
         <Tick
+          quiet
           on={!!value.network}
           disabled={!value.code || s.allowed_sites.length === 0}
           onChange={(network) => onChange({ ...value, network })}
@@ -169,6 +175,7 @@ function Listed({
   here,
   busy,
   onSave,
+  ticked,
 }: {
   label: string;
   hint: string;
@@ -177,6 +184,8 @@ function Listed({
   here: boolean;
   busy: boolean;
   onSave: (entries: string[], done: () => void) => void;
+  /** A tick beside each entry: its label, which entries have it, and its change. */
+  ticked?: { label: string; hint: string; on: string[]; onChange: (entry: string, on: boolean) => void };
 }) {
   const [typed, setTyped] = useState("");
   const add = () => typed.trim() && onSave([...entries, typed.trim()], () => setTyped(""));
@@ -190,6 +199,17 @@ function Listed({
       {entries.map((entry) => (
         <span key={entry} className="flex items-center gap-2">
           <span className="min-w-0 flex-1 break-all font-mono text-xs">{entry}</span>
+          {ticked && (
+            <Tick
+              quiet
+              hint={ticked.hint}
+              on={ticked.on.includes(entry)}
+              disabled={!here || busy}
+              onChange={(on) => ticked.onChange(entry, on)}
+            >
+              {ticked.label}
+            </Tick>
+          )}
           <Button
             variant="ghost"
             aria-label={`Remove ${entry}`}
@@ -224,7 +244,9 @@ export function AgentSettingsCard() {
   const client = useQueryClient();
   const settings = useAgentSettings();
   const save = useMutation({
-    mutationFn: (body: Partial<{ offered: boolean; data_folders: string[]; allowed_sites: string[] }>) =>
+    mutationFn: (
+      body: Partial<{ offered: boolean; data_folders: string[]; writable_folders: string[]; allowed_sites: string[] }>,
+    ) =>
       api<AgentSettings>("/hub/agent-settings", { method: "PUT", body: JSON.stringify(body) }),
     onSuccess: () => client.invalidateQueries({ queryKey: KEY }),
   });
@@ -254,12 +276,23 @@ export function AgentSettingsCard() {
       )}
       <Listed
         label="Data folders"
-        hint="The folders on this hub PC an agent may be given to read, one per start. An agent never writes there."
+        hint="The folders on this hub PC an agent may be given, one per start. An agent reads the folder and never writes there, unless May write is ticked for it: then it may also change and remove what is in it."
         entries={s.data_folders}
         placeholder="/data/papers"
         here={here}
         busy={save.isPending}
         onSave={(data_folders, done) => save.mutate({ data_folders }, { onSuccess: done })}
+        ticked={{
+          label: "May write",
+          hint: "Off, an agent given this folder reads it and nothing more. Ticked, it may also write, change and remove files in it.",
+          on: s.writable_folders,
+          onChange: (folder, on) =>
+            save.mutate({
+              writable_folders: on
+                ? [...s.writable_folders, folder]
+                : s.writable_folders.filter((f) => f !== folder),
+            }),
+        }}
       />
       <Listed
         label="Allowed sites"

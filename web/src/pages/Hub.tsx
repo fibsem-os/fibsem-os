@@ -1301,11 +1301,8 @@ function NewAgent({
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
             <Field
               label={
-                <span className="flex items-center gap-1.5">
+                <span title="An agent with no instrument acts on no microscope: you give it a goal and talk to it on its Agent page. It runs on this hub PC and uses its API key. An agent for an instrument takes that instrument's one agent slot.">
                   Instrument
-                  <Hint>
-                    An agent with no instrument acts on no microscope: you give it a goal and talk to it on its Agent page. It runs on this hub PC and uses its API key. An agent for an instrument takes that instrument's one agent slot.
-                  </Hint>
                 </span>
               }
             >

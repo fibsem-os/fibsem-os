@@ -94,7 +94,13 @@ INDEX.md. Only conclusions go on the record: a note and one evidence image."""
 
 READ_PROMPT = """\
 - You may also read {folders} with Read, Glob and Grep{code}. You can't \
-write there: what you make goes in your own folder.
+write there, whatever a description of the sandbox lists: what you make goes \
+in your own folder.
+"""
+WRITE_PROMPT = """\
+- You may read and write {folders}, with your file tools{code}. It is a \
+folder people share: change or remove what is already there only where your \
+goal asks for it.
 """
 SITES_PROMPT = """\
 - One exception to no network: your code reaches these sites and nothing \
@@ -111,11 +117,13 @@ _LOCAL_ENDS = (".localhost", ".local", ".internal", ".lan", ".home.arpa", ".intr
 @dataclass(frozen=True)
 class Grants:
     """What one start gives the agent beyond its own folder: folders it
-    reads and never writes (``--read``), and the sites its sandboxed code
-    reaches (``--allow-site``, code mode only)."""
+    reads and never writes (``--read``), the sites its sandboxed code
+    reaches (``--allow-site``, code mode only), and folders it reads and
+    writes (``--write``)."""
 
     read: Tuple[Path, ...] = ()
     sites: Tuple[str, ...] = ()
+    write: Tuple[Path, ...] = ()
 
 
 def site_refusal(site: str) -> Optional[str]:
@@ -142,36 +150,56 @@ def site_refusal(site: str) -> Optional[str]:
 
 
 def grants(
-    read: Sequence[str], sites: Sequence[str], work: Optional[Path], code: bool
+    read: Sequence[str],
+    sites: Sequence[str],
+    work: Optional[Path],
+    code: bool,
+    write: Sequence[str] = (),
 ) -> Grants:
     """The grants a command line asked for, checked. Raises ``ValueError``
     with why not."""
-    if (read or sites) and work is None:
+    if (read or sites or write) and work is None:
         raise ValueError(
-            "--read and --allow-site go with a folder of the agent's own: "
-            "add --files or --code."
+            "--read, --write and --allow-site go with a folder of the agent's "
+            "own: add --files or --code."
         )
     if sites and not code:
         raise ValueError("--allow-site is for the code sandbox: add --code.")
-    folders: List[Path] = []
     home = Path.home().resolve()
-    for given in read:
-        folder = workdir(given)
-        if not folder.is_dir():
-            raise ValueError(f"--read {given} is not a folder on this PC.")
-        if folder in (home, Path(folder.anchor)) or home.is_relative_to(folder):
-            raise ValueError(
-                f"--read {folder} would let the agent read everything of "
-                "yours: give it one data folder."
-            )
-        if work is not None and (
-            folder.is_relative_to(work) or work.is_relative_to(folder)
+
+    def checked(flag: str, asked: Sequence[str]) -> List[Path]:
+        folders: List[Path] = []
+        for given in asked:
+            folder = workdir(given)
+            if not folder.is_dir():
+                raise ValueError(f"{flag} {given} is not a folder on this PC.")
+            if folder in (home, Path(folder.anchor)) or home.is_relative_to(folder):
+                raise ValueError(
+                    f"{flag} {folder} would give the agent everything of "
+                    "yours: give it one data folder."
+                )
+            if work is not None and (
+                folder.is_relative_to(work) or work.is_relative_to(folder)
+            ):
+                raise ValueError(
+                    f"{flag} {folder} and the agent's own folder ({work}) "
+                    "must be apart."
+                )
+            if folder not in folders:
+                folders.append(folder)
+        return folders
+
+    folders = checked("--read", read)
+    written = checked("--write", write)
+    for folder in written:
+        if any(
+            folder.is_relative_to(other) or other.is_relative_to(folder)
+            for other in folders
         ):
             raise ValueError(
-                f"--read {folder} and the agent's own folder ({work}) must be apart."
+                f"--write {folder} is in or around a folder given with "
+                "--read: a folder is read, or read and written."
             )
-        if folder not in folders:
-            folders.append(folder)
     names: List[str] = []
     for site in sites:
         refused = site_refusal(site)
@@ -180,7 +208,7 @@ def grants(
         name = site.strip().lower()
         if name not in names:
             names.append(name)
-    return Grants(tuple(folders), tuple(names))
+    return Grants(tuple(folders), tuple(names), tuple(written))
 
 
 def prompt(
@@ -203,6 +231,11 @@ def prompt(
         text += READ_PROMPT.format(
             folders=", ".join(str(folder) for folder in given.read),
             code=", and your code may read it too" if code else "",
+        )
+    if given is not None and given.write:
+        text += WRITE_PROMPT.format(
+            folders=", ".join(str(folder) for folder in given.write),
+            code=" and your code" if code else "",
         )
     if given is not None and given.sites and code:
         text += SITES_PROMPT.format(sites=", ".join(given.sites))
@@ -246,6 +279,8 @@ def describe(
     more = ""
     if given is not None and given.read:
         more += "; reads " + ", ".join(str(folder) for folder in given.read)
+    if given is not None and given.write:
+        more += "; reads and writes " + ", ".join(str(f) for f in given.write)
     if work is not None and not code:
         return f"Off; reads and writes files in {work} (--files){more}"
     if work is not None:
@@ -298,7 +333,8 @@ def allowed_tools(
     work: Path, code: bool = True, given: Optional[Grants] = None
 ) -> List[str]:
     """The code tools (the file tools, without ``code``), writes in ``work``
-    only; reads in the folders *given* too."""
+    only; reads in the folders *given* too, and writes in those given to
+    write."""
     return (
         ["Bash"] * code
         + [
@@ -309,6 +345,11 @@ def allowed_tools(
             f"Edit({_rule(work)})",
         ]
         + [f"Read({_rule(folder)})" for folder in (given.read if given else ())]
+        + [
+            rule
+            for folder in (given.write if given else ())
+            for rule in (f"Read({_rule(folder)})", f"Edit({_rule(folder)})")
+        ]
     )
 
 
@@ -320,11 +361,13 @@ def settings(
 ) -> dict:
     """The CLI's settings for code mode, given on its command line, where a
     project's own settings can't loosen them. Without ``code`` nothing runs,
-    so there is no sandbox to set. What the start *given* it is added: its
-    read folders are working folders it may not edit, and its sites are the
-    sandbox's whole network."""
+    so there is no sandbox to set. What the start *given* it is added: a
+    folder to read is read by rule and never edited, a folder to write is a
+    working folder beside its own, and its sites are the sandbox's whole
+    network."""
     claude = _rule(work / ".claude")
     read = list(given.read) if given is not None else []
+    write = list(given.write) if given is not None else []
     sites = list(given.sites) if given is not None else []
     permissions = {
         # The Read, Glob and Grep tools, and the sandbox: home and other
@@ -334,9 +377,10 @@ def settings(
         # was given to read is never written.
         "deny": [f"Edit({claude})"] + [f"Edit({_rule(folder)})" for folder in read],
     }
-    if read:
-        # Read as its own folder is, by the file tools.
-        permissions["additionalDirectories"] = [str(folder) for folder in read]
+    if write:
+        # A working folder beside its own. Never a folder given only to
+        # read: the CLI describes every working folder as writable.
+        permissions["additionalDirectories"] = [str(folder) for folder in write]
     if not code:
         return {"permissions": permissions}
     return {
@@ -353,7 +397,8 @@ def settings(
             "network": {"allowedDomains": sites},
             "filesystem": {
                 # Read only: writes stay in ``work``.
-                "allowRead": [str(path) for path in readable() + read],
+                "allowRead": [str(path) for path in readable() + read + write],
+                **({"allowWrite": [str(path) for path in write]} if write else {}),
                 # Not even there: the CLI reads its settings and hooks from it.
                 "denyWrite": [str(work / ".claude")] + [str(path) for path in read],
             },

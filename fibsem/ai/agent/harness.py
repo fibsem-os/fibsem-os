@@ -3558,6 +3558,14 @@ def _parser() -> argparse.ArgumentParser:
         "own folder (with --files or --code); give it again for another",
     )
     parser.add_argument(
+        "--write",
+        action="append",
+        default=None,
+        metavar="FOLDER",
+        help="a data folder the agent may read and write, beside its own "
+        "folder (with --files or --code); give it again for another",
+    )
+    parser.add_argument(
         "--allow-site",
         action="append",
         default=None,
@@ -3704,6 +3712,7 @@ def _setup(args, checkout: Path) -> Setup:
             getattr(args, "allow_site", None) or [],
             work,
             code,
+            getattr(args, "write", None) or [],
         )
     except ValueError as refused:
         raise SetupRefused(str(refused)) from None
@@ -4270,6 +4279,7 @@ def show_config(
         # What the start gives beyond that folder: folders read and never
         # written, and the sites the code sandbox reaches (none: no network).
         "read": [str(folder) for folder in grants.read] if grants else [],
+        "write": [str(folder) for folder in grants.write] if grants else [],
         "sites": list(grants.sites) if grants else [],
         "checkout": str(checkout),
         "skills": list(loaded.skills),

@@ -4,8 +4,9 @@ Three things, picked in the start form for an agent with an instrument or
 without one:
 
 - **Folder**: one data folder the agent may read, from the folders listed in
-  the Hub's settings. It never writes there: what it makes stays in its own
-  work folder, in its session.
+  the Hub's settings. It never writes there (what it makes stays in its own
+  work folder, in its session) unless the Hub's settings say that folder may
+  be written: a choice made per folder at the hub PC, never at a start.
 - **Connectors**: which of this hub PC's connectors it may use. Their tokens
   stay in the hub PC's key store and are never shown.
 - **Allow Code Execution** (code mode): the agent writes and runs its own code, always in the
@@ -40,6 +41,8 @@ LIST_MAX = 50
 # What the Hub's file calls each.
 FOLDERS = "data_folders"
 SITES = "allowed_sites"
+# The data folders an agent may also write, each one of FOLDERS.
+WRITABLE = "writable_folders"
 OFFERED = "offer_agent_settings"
 
 
@@ -52,13 +55,18 @@ def _same(a: str, b: str) -> bool:
 
 
 def read(hub: Hub) -> Dict[str, Any]:
-    """``{offered, data_folders, allowed_sites, connectors, code_mode}``:
-    *hub*'s settings, the usable connectors by name, and whether this PC has
-    a sandbox for code mode (macOS and Linux)."""
+    """``{offered, data_folders, writable_folders, allowed_sites, connectors,
+    code_mode}``: *hub*'s settings, the usable connectors by name, and
+    whether this PC has a sandbox for code mode (macOS and Linux)."""
     saved = hub.settings()
+    folders = _list(saved.get(FOLDERS))
     return {
         "offered": saved.get(OFFERED) is True,
-        "data_folders": _list(saved.get(FOLDERS)),
+        "data_folders": folders,
+        # Only ever a listed folder.
+        "writable_folders": [
+            folder for folder in _list(saved.get(WRITABLE)) if folder in folders
+        ],
         "allowed_sites": _list(saved.get(SITES)),
         "connectors": sorted(extra_mcp.usable()[0]),
         "code_mode": sys.platform != "win32",
@@ -111,11 +119,14 @@ def _listed(given: Any, check) -> List[str]:
 
 
 def save(hub: Hub, body: Any) -> Dict[str, Any]:
-    """Change the fields *body* names: ``data_folders``, ``allowed_sites``,
+    """Change the fields *body* names: ``data_folders``,
+    ``writable_folders`` (each one of the data folders), ``allowed_sites``,
     ``offered``. Each list is checked whole. Raises `GatewayRefused`."""
     if not isinstance(body, dict) or not body:
         raise GatewayRefused(422, "no_change", "Nothing to change was given.")
-    unknown = sorted(set(body) - {"data_folders", "allowed_sites", "offered"})
+    unknown = sorted(
+        set(body) - {"data_folders", "writable_folders", "allowed_sites", "offered"}
+    )
     if unknown:
         raise GatewayRefused(422, "unknown_field", f"No such setting: {unknown[0]}.")
     folders = _listed(body["data_folders"], _folder) if "data_folders" in body else None
@@ -124,8 +135,23 @@ def save(hub: Hub, body: Any) -> Dict[str, Any]:
         raise GatewayRefused(422, "bad_value", "offered is true or false.")
 
     changed: Dict[str, Any] = {}
+    now = read(hub)
+    listed = folders if folders is not None else now["data_folders"]
+    writable = now["writable_folders"]
+    if "writable_folders" in body:
+        writable = _listed(body["writable_folders"], _folder)
+        for folder in writable:
+            if folder not in listed:
+                raise GatewayRefused(
+                    422,
+                    "folder_not_listed",
+                    f"{folder} is not one of this Hub's data folders: list it first.",
+                )
     if folders is not None:
         changed[FOLDERS] = folders
+    if folders is not None or "writable_folders" in body:
+        # A folder taken off the list is no longer writable either.
+        changed[WRITABLE] = [folder for folder in writable if folder in listed]
     if sites is not None:
         changed[SITES] = sites
     if "offered" in body:
@@ -215,7 +241,11 @@ def launch(
         if not code:
             # Its own work folder, which the read folder goes beside.
             args.append("--files")
-        args += ["--read", listed]
+        if any(_same(listed, one) for one in now["writable_folders"]):
+            args += ["--write", listed]
+            said["write"] = True
+        else:
+            args += ["--read", listed]
         said["folder"] = listed
     if connectors:
         for name in connectors:
