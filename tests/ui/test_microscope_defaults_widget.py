@@ -470,3 +470,54 @@ def test_a_preset_read_later_that_is_not_listed_is_shown(preset_widget, microsco
     preset_widget.ion.show_settings(microscope.system.ion)
 
     assert preset_widget.ion.preset.value() == "10 keV; 5 pA"
+
+
+# -- not connected: the configuration file's defaults --------------------------------
+
+
+@pytest.fixture()
+def file_widget(qapp, tmp_path):
+    import yaml
+
+    path = tmp_path / "site.yaml"
+    path.write_text(
+        yaml.safe_dump(
+            utils.load_yaml(
+                os.path.join(cfg.SHIPPED_CONFIG_PATH, "microscope-configuration.yaml")
+            )
+        )
+    )
+    settings = utils.load_microscope_configuration(str(path))
+    w = MicroscopeDefaultsWidget()
+    w.set_configuration(settings, str(path))
+    yield w, settings, str(path)
+    w.close()
+    w.deleteLater()
+
+
+def test_the_file_s_defaults_are_editable_without_a_microscope(file_widget):
+    widget, settings, path = file_widget
+    assert widget.isEnabled()
+    assert not widget.is_modified()
+    assert not widget.button_read_electron.isEnabled()
+    # What the column offers is the instrument's to say.
+    assert not widget.electron.voltage.isEnabled()
+    assert widget.electron.voltage.value() == settings.system.electron.beam.voltage
+
+    widget.electron.hfw.setValue(100.0)
+    widget.apply_on_connect.setChecked(True)
+    assert widget.is_modified()
+    assert widget.save_to_configuration()
+
+    written = utils.load_yaml(path)["defaults"]
+    assert written["electron"]["hfw"] == 1e-4
+    assert written["apply_on_connect"] is True
+    assert settings.system.electron.beam.hfw == 1e-4
+    assert not widget.is_modified()
+
+
+def test_connecting_gives_the_column_s_choices_back(file_widget, microscope):
+    widget, _, _ = file_widget
+    widget.set_microscope(microscope)
+    assert widget.electron.voltage.isEnabled()
+    assert widget.button_read_electron.isEnabled()
