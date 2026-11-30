@@ -19,6 +19,7 @@ from scipy import ndimage as ndi
 
 from fibsem import config as cfg
 from fibsem.alignment import ALIGNMENT_SUBDIR
+from fibsem.alignment.references import crop_reference
 from fibsem.applications.autolamella.structures import (
     AutoLamellaTaskProtocol,
     Experiment,
@@ -28,7 +29,6 @@ from fibsem.applications.autolamella.workflows.grid_sites import (
     SITE_REFERENCE_FILENAME,
     SITES_ROLE,
     FindLamellaSitesGridTaskConfig,
-    site_reference,
 )
 from fibsem.applications.autolamella.workflows.tasks.rough import MillRoughTaskConfig
 from fibsem.applications.autolamella.workflows.tasks.select_position import (
@@ -200,7 +200,7 @@ def test_the_site_reference_is_the_patch_around_the_site():
     )
     tile.data = np.arange(400 * 200, dtype=np.uint16).reshape(200, 400) % 251
     tile.data = tile.data.astype(np.uint8)
-    crop = site_reference(tile, (100.0, 80.0), 0.25)
+    crop = crop_reference(tile, (100.0, 80.0), 0.25)
     assert crop.data.shape == (100, 100)
     assert (crop.data == tile.data[30:130, 50:150]).all()
     area = crop.metadata.image_settings.reduced_area
@@ -208,7 +208,7 @@ def test_the_site_reference_is_the_patch_around_the_site():
         (0.375, 0.25, 0.25, 0.5)
     )
     # Near an edge the patch shrinks to stay centred on the site.
-    near = site_reference(tile, (390.0, 100.0), 0.25)
+    near = crop_reference(tile, (390.0, 100.0), 0.25)
     assert near.data.shape == (100, 18)
 
 

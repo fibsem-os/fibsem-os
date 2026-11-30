@@ -26,7 +26,6 @@ import json
 import logging
 import math
 import os
-from copy import deepcopy
 from dataclasses import dataclass, replace
 from typing import Any, ClassVar, Dict, List, Optional, Tuple, Type
 
@@ -34,6 +33,7 @@ import cv2
 import numpy as np
 
 from fibsem.alignment.area import box_avoid_mask, grown, suggest_area
+from fibsem.alignment.references import crop_reference
 from fibsem.analysis.grid_targets import (
     OVER_TOTAL,
     ClassIds,
@@ -236,35 +236,6 @@ class Site:
         }
 
 
-def site_reference(
-    tile: FibsemImage, pixel: Tuple[float, float], side_fraction: float
-) -> FibsemImage:
-    """A crop of the tile centred on ``pixel``, saved with the tile's image
-    settings and a reduced area of the same size centred in the frame: acquired
-    again with the stage moved to centre the site, the reduced area shows the
-    same patch."""
-    h, w = tile.data.shape[:2]
-    x, y = pixel
-    half = int(side_fraction * w / 2)
-    half_x = min(half, int(x), int(w - 1 - x))
-    half_y = min(half, int(y), int(h - 1 - y))
-    cx, cy = int(round(x)), int(round(y))
-    data = np.ascontiguousarray(
-        tile.data[cy - half_y : cy + half_y, cx - half_x : cx + half_x]
-    )
-    crop = FibsemImage(data=data, metadata=None)
-    if tile.metadata is not None:
-        meta = deepcopy(tile.metadata)
-        meta.image_settings.reduced_area = FibsemRectangle(
-            left=0.5 - half_x / w,
-            top=0.5 - half_y / h,
-            width=2 * half_x / w,
-            height=2 * half_y / h,
-        )
-        crop.metadata = meta
-    return crop
-
-
 def _overlay(
     tile: np.ndarray, grid: np.ndarray, kept: List[Site], box_px: Tuple[float, float]
 ) -> np.ndarray:
@@ -428,7 +399,7 @@ class FindLamellaSitesGridTask(GridTask):
             s.lamella = lamella.name
             existing.append(s.stage_position)
             added += 1
-            reference = site_reference(
+            reference = crop_reference(
                 self._tiles[s.tile], s.pixel, self.config.reference_crop
             )
             os.makedirs(lamella.path, exist_ok=True)
