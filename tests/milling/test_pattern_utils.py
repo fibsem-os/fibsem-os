@@ -47,7 +47,6 @@ class TestBoundingBoxFunctions:
 
         pattern = RectanglePattern(width=10e-6, height=10e-6)
 
-        # Get bbox without expansion
         bbox_normal = get_pattern_bounding_box(pattern, image)
 
         # Get bbox with 20% expansion
@@ -66,7 +65,6 @@ class TestBoundingBoxFunctions:
             resolution=(512, 512), pixel_size=Point(x=250e-9, y=250e-9)
         )
 
-        # Create two patterns at different locations
         pattern1 = RectanglePattern(
             width=10e-6, height=10e-6, point=Point(x=-50e-6, y=-50e-6)
         )
@@ -169,14 +167,12 @@ class TestPatternMask:
             resolution=(256, 256), pixel_size=Point(x=100e-9, y=100e-9)
         )
 
-        # Create pattern with exclusion flag
         pattern = RectanglePattern(width=10e-6, height=10e-6)
         # Manually set exclusion on the first shape
         shapes = pattern.define()
         if shapes:
             shapes[0].is_exclusion = True
 
-        # Test both include_exclusions values
         mask1 = create_pattern_mask(
             pattern,
             image.data.shape,
@@ -199,7 +195,6 @@ class TestPatternMask:
         """Test that mask shape matches image shape for different sizes."""
         pattern = RectanglePattern(width=5e-6, height=5e-6)
 
-        # Test with different image sizes
         for width, height in [(50, 50), (100, 200), (256, 128)]:
             image = FibsemImage.generate_blank_image(
                 resolution=(width, height), pixel_size=Point(x=100e-9, y=100e-9)
@@ -223,7 +218,6 @@ class TestUtilityFunctionIntegration:
             width=50e-6, height=30e-6, point=Point(x=20e-6, y=-10e-6)
         )
 
-        # Get both mask and bounding box
         mask = create_pattern_mask(
             pattern, image.data.shape, pixelsize=image.metadata.pixel_size.x
         )
@@ -250,7 +244,6 @@ class TestUtilityFunctionIntegration:
             resolution=(100, 100), pixel_size=Point(x=1e-6, y=1e-6)
         )
 
-        # Create pattern near edge
         pattern = RectanglePattern(
             width=20e-6,
             height=20e-6,

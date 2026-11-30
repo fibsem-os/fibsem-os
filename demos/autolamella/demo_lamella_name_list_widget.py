@@ -26,7 +26,6 @@ def main():
 
     widget = LamellaNameListWidget()
 
-    # Enable toolbuttons
     widget.enable_add_button(True)
     widget.enable_defect_button(True)
     widget.enable_move_to_action(True)
@@ -35,7 +34,6 @@ def main():
 
     widget.set_lamella(experiment.positions)
 
-    # Connect signals
     widget.lamella_selected.connect(
         lambda lam: print(
             f"Selected: {lam.name if lam else None} (index={widget.selected_index})"

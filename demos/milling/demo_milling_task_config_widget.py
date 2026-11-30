@@ -132,7 +132,6 @@ def main() -> None:
     btn_print.clicked.connect(on_print)
     btn_clear.clicked.connect(widget.clear)
 
-    # select first item if any
     if task_list.count():
         task_list.setCurrentRow(0)
 

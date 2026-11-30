@@ -19,7 +19,6 @@ def test_milling_stage():
     strategy = get_strategy("Standard")
     alignment = MillingAlignment(enabled=True)
 
-    # Create a FibsemMillingStage instance
     milling_stage = FibsemMillingStage(
         name="Test Stage",
         num=1,
@@ -29,7 +28,6 @@ def test_milling_stage():
         alignment=alignment,
     )
 
-    # Check the attributes
     assert milling_stage.name == "Test Stage"
     assert milling_stage.num == 1
     assert isinstance(milling_stage.milling, FibsemMillingSettings)
@@ -43,7 +41,6 @@ def test_milling_stage():
     assert milling_stage.strategy.strategy_name == DEFAULT_STRATEGY.name
     assert milling_stage.alignment.enabled is True
 
-    # test to_dict method
     dict_repr = milling_stage.to_dict()
     assert dict_repr["name"] == "Test Stage"
     assert dict_repr["num"] == 1
@@ -52,7 +49,6 @@ def test_milling_stage():
     assert isinstance(dict_repr["strategy"], dict)
     assert isinstance(dict_repr["alignment"], dict)
 
-    # test from_dict method
     dict_repr = {
         "name": "Test Stage",
         "num": 1,
@@ -73,18 +69,15 @@ def test_milling_stage():
 
 
 def test_get_strategy():
-    # Test with default strategy
     strategy = get_strategy()
     assert isinstance(strategy, MillingStrategy)
     assert strategy.name == DEFAULT_STRATEGY.name
 
-    # Test with a specific strategy name
     strategy_name = "Standard"
     strategy = get_strategy(name=strategy_name)
     assert isinstance(strategy, MillingStrategy)
     assert strategy.name == strategy_name
 
-    # Test with a non-existent strategy name
     strategy = get_strategy(name="NonExistentStrategy")
     assert isinstance(strategy, MillingStrategy)
     assert strategy.name == DEFAULT_STRATEGY.name

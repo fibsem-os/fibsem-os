@@ -14,13 +14,11 @@ from fibsem.fm.calibration import (
 
 def test_laplacian_focus_measure():
     """Test Laplacian focus measure calculation."""
-    # Create test image with sharp edges
     image = np.zeros((32, 32), dtype=np.uint8)
     image[10:20, 10:20] = 255  # Sharp square
 
     focus_measure = laplacian_focus_measure(image)
 
-    # Check output properties
     assert focus_measure.shape == image.shape
     assert focus_measure.dtype == np.float32
     assert np.all(focus_measure >= 0)  # Should be non-negative (absolute value)
@@ -33,16 +31,13 @@ def test_laplacian_focus_measure():
 
 def test_sobel_focus_measure():
     """Test Sobel gradient focus measure calculation."""
-    # Create test image with gradients
     image = np.zeros((32, 32), dtype=np.uint8)
-    # Create diagonal gradient
     for i in range(32):
         for j in range(32):
             image[i, j] = min(255, i * 8)
 
     focus_measure = sobel_focus_measure(image)
 
-    # Check output properties
     assert focus_measure.shape == image.shape
     assert focus_measure.dtype == np.float32
     assert np.all(focus_measure >= 0)
@@ -63,7 +58,6 @@ def test_variance_focus_measure():
 
     focus_measure = variance_focus_measure(image)
 
-    # Check output properties
     assert focus_measure.shape == image.shape
     assert focus_measure.dtype == np.float32
     assert np.all(focus_measure >= 0)
@@ -78,7 +72,6 @@ def test_variance_focus_measure_window_size():
     """Test variance focus measure with different window sizes."""
     image = np.random.randint(0, 255, (16, 16), dtype=np.uint8)
 
-    # Test different window sizes
     for window_size in [3, 5, 7]:
         focus_measure = variance_focus_measure(image, window_size=window_size)
         assert focus_measure.shape == image.shape
@@ -91,12 +84,10 @@ def test_tenengrad_focus_measure():
     image[5:10, 5:25] = 50  # Weak edge
     image[15:20, 5:25] = 255  # Strong edge
 
-    # Test with auto-threshold
     focus_measure_auto = tenengrad_focus_measure(image)
     assert focus_measure_auto.shape == image.shape
     assert np.all(focus_measure_auto >= 0)
 
-    # Test with manual threshold
     threshold = 10.0
     focus_measure_manual = tenengrad_focus_measure(image, threshold=threshold)
     assert focus_measure_manual.shape == image.shape
@@ -105,27 +96,23 @@ def test_tenengrad_focus_measure():
 
 def test_get_focus_measure_function():
     """Test focus measure function retrieval."""
-    # Test valid methods
     valid_methods = ["laplacian", "sobel", "variance", "tenengrad"]
 
     for method in valid_methods:
         func = get_focus_measure_function(method)
         assert callable(func)
 
-        # Test that function works
         test_image = np.random.randint(0, 255, (16, 16), dtype=np.uint8)
         result = func(test_image)
         assert result.shape == test_image.shape
         assert np.all(result >= 0)
 
-    # Test invalid method
     with pytest.raises(ValueError, match="Method 'invalid' not supported"):
         get_focus_measure_function("invalid")
 
 
 def test_find_best_focus_plane():
     """Test finding the best focus plane in a stack."""
-    # Create focus stack with varying sharpness
     nz, ny, nx = 5, 16, 16
     focus_stack = np.random.randint(0, 100, (nz, ny, nx), dtype=np.uint8)
 
@@ -133,14 +120,12 @@ def test_find_best_focus_plane():
     best_plane = 2
     focus_stack[best_plane, 5:11, 5:11] = np.random.randint(200, 255, (6, 6))
 
-    # Test different methods
     for method in ["laplacian", "sobel", "variance"]:
         best_z = find_best_focus_plane(focus_stack, method=method)
         assert isinstance(best_z, int)
         assert 0 <= best_z < nz
         # Should find the plane we made sharper (though not guaranteed due to randomness)
 
-    # Test error cases
     with pytest.raises(ValueError, match="focus_stack must be 3D"):
         find_best_focus_plane(np.random.rand(16, 16), method="laplacian")
 
@@ -150,13 +135,11 @@ def test_find_best_focus_plane():
 
 def test_calculate_focus_quality():
     """Test overall focus quality calculation."""
-    # Create images with different focus qualities
     sharp_image = np.zeros((16, 16), dtype=np.uint8)
     sharp_image[5:11, 5:11] = 255  # Sharp edges
 
     blurry_image = np.ones((16, 16), dtype=np.uint8) * 128  # Uniform (blurry)
 
-    # Test different methods
     for method in ["laplacian", "sobel", "variance"]:
         sharp_quality = calculate_focus_quality(sharp_image, method=method)
         blurry_quality = calculate_focus_quality(blurry_image, method=method)
@@ -169,22 +152,18 @@ def test_calculate_focus_quality():
         # Sharp image should have higher focus quality
         assert sharp_quality > blurry_quality
 
-    # Test error case
     with pytest.raises(ValueError, match="Method 'invalid' not supported"):
         calculate_focus_quality(sharp_image, method="invalid")
 
 
 def test_focus_measures_consistency():
     """Test that all focus measures produce reasonable results on the same image."""
-    # Create test image with clear structure
     image = np.zeros((32, 32), dtype=np.uint8)
-    # Add checkerboard pattern for texture
     for i in range(0, 32, 4):
         for j in range(0, 32, 4):
             if (i // 4 + j // 4) % 2 == 0:
                 image[i : i + 4, j : j + 4] = 255
 
-    # Add sharp edge
     image[15, :] = 255
 
     methods = ["laplacian", "sobel", "variance", "tenengrad"]
@@ -221,7 +200,6 @@ def test_focus_measures_edge_cases():
         assert np.all(result >= 0)
         assert np.max(result) < 1.0  # Should be very low for uniform image
 
-    # Test single pixel image
     tiny_image = np.array([[255]], dtype=np.uint8)
 
     for method in ["laplacian", "sobel", "variance"]:
@@ -272,12 +250,10 @@ def test_block_based_focus_selection():
     focus_stack[0, 64:128, :] = np.random.randint(120, 140, (64, 128))
     focus_stack[1, 64:128, :] = np.random.randint(120, 140, (64, 128))
 
-    # Test block-based selection
     z_selection = block_based_focus_selection(
         focus_stack, method="laplacian", block_size=64
     )
 
-    # Check output properties
     assert z_selection.shape == (ny, nx)
     assert z_selection.dtype == np.int32
     assert np.all(z_selection >= 0)
@@ -302,11 +278,9 @@ def test_block_based_focus_selection():
         f"Bottom should be z=2, got unique values: {np.unique(bottom_selection)}"
     )
 
-    # Test with different block sizes
     z_selection_small = block_based_focus_selection(focus_stack, block_size=32)
     assert z_selection_small.shape == (ny, nx)
 
-    # Test error cases
     with pytest.raises(ValueError, match="focus_stack must be 3D"):
         block_based_focus_selection(np.random.rand(128, 128), method="laplacian")
 
@@ -315,19 +289,15 @@ def test_create_focus_stack_from_selection():
     """Test creating focus stack from selection map."""
     from fibsem.fm.calibration import create_focus_stack_from_selection
 
-    # Create test data
     nz, ny, nx = 3, 64, 64
     image_stack = np.random.randint(0, 255, (nz, ny, nx), dtype=np.uint8)
 
-    # Create selection map
     z_selection = np.zeros((ny, nx), dtype=np.int32)
     z_selection[0:32, :] = 0  # Top half from z=0
     z_selection[32:64, :] = 2  # Bottom half from z=2
 
-    # Create stacked image
     stacked = create_focus_stack_from_selection(image_stack, z_selection)
 
-    # Check output properties
     assert stacked.shape == (ny, nx)
     assert stacked.dtype == image_stack.dtype
 
@@ -338,7 +308,6 @@ def test_create_focus_stack_from_selection():
     # Bottom half should match z=2
     np.testing.assert_array_equal(stacked[32:64, :], image_stack[2, 32:64, :])
 
-    # Test error cases
     with pytest.raises(ValueError, match="image_stack must be 3D"):
         create_focus_stack_from_selection(np.random.rand(64, 64), z_selection)
 
@@ -357,7 +326,6 @@ def test_block_vs_pixel_focus_comparison():
         create_focus_stack_from_selection,
     )
 
-    # Create test stack with clear structure
     nz, ny, nx = 4, 128, 128
     focus_stack = np.random.randint(50, 100, (nz, ny, nx), dtype=np.uint8)
 
@@ -369,7 +337,6 @@ def test_block_vs_pixel_focus_comparison():
                 if (i // 32 + j // 32 + z) % 2 == 0:
                     focus_stack[z, i : i + 32, j : j + 32] = 200
 
-    # Test both methods
     from fibsem.fm.calibration import get_focus_measure_function
 
     focus_func = get_focus_measure_function("laplacian")
@@ -433,12 +400,10 @@ def test_create_block_based_focus_stack():
             else:
                 image_stack[2, i, j] = 80
 
-    # Test the convenience function
     stacked = create_block_based_focus_stack(
         image_stack, method="laplacian", block_size=64
     )
 
-    # Check output properties
     assert stacked.shape == (ny, nx)
     assert stacked.dtype == image_stack.dtype
 
@@ -447,20 +412,17 @@ def test_create_block_based_focus_stack():
     assert np.max(stacked[0:64, 64:128]) >= 200  # Top-right stripes
     assert np.max(stacked[64:128, :]) >= 200  # Bottom diagonal pattern
 
-    # Test with different methods
     for method in ["laplacian", "sobel", "variance", "tenengrad"]:
         result = create_block_based_focus_stack(image_stack, method=method)
         assert result.shape == (ny, nx)
         assert np.all(result >= 0)
 
-    # Test with different block sizes
     stacked_small = create_block_based_focus_stack(image_stack, block_size=32)
     stacked_large = create_block_based_focus_stack(image_stack, block_size=128)
 
     assert stacked_small.shape == (ny, nx)
     assert stacked_large.shape == (ny, nx)
 
-    # Test smoothing options
     stacked_smooth = create_block_based_focus_stack(
         image_stack, smooth_transitions=True, sigma=1.0
     )
@@ -474,7 +436,6 @@ def test_create_block_based_focus_stack():
     # Smoothed version should generally have less sharp transitions
     # (though exact comparison is difficult with random data)
 
-    # Test error cases
     with pytest.raises(ValueError, match="focus_stack must be 3D"):
         create_block_based_focus_stack(np.random.rand(128, 128))
 
@@ -500,23 +461,19 @@ def test_pixel_based_focus_selection():
     # Bottom-right region sharpest at z=2
     focus_stack[2, 40:60, 40:60] = np.random.randint(200, 255, (20, 20))
 
-    # Test pixel-based selection
     z_selection = pixel_based_focus_selection(focus_stack, method="laplacian")
 
-    # Check output properties
     assert z_selection.shape == (ny, nx)
     assert z_selection.dtype == np.int32
     assert np.all(z_selection >= 0)
     assert np.all(z_selection < nz)
 
-    # Test with different methods
     for method in ["laplacian", "sobel", "variance", "tenengrad"]:
         z_sel = pixel_based_focus_selection(focus_stack, method=method)
         assert z_sel.shape == (ny, nx)
         assert np.all(z_sel >= 0)
         assert np.all(z_sel < nz)
 
-    # Test error cases
     with pytest.raises(ValueError, match="focus_stack must be 3D"):
         pixel_based_focus_selection(np.random.rand(64, 64), method="laplacian")
 
@@ -539,10 +496,8 @@ def test_create_pixel_based_focus_stack():
     # Bottom region sharpest at z=2
     image_stack[2, 40:64, :] = np.random.randint(200, 255, (24, nx))
 
-    # Test the convenience function
     stacked = create_pixel_based_focus_stack(image_stack, method="laplacian")
 
-    # Check output properties
     assert stacked.shape == (ny, nx)
     assert stacked.dtype == image_stack.dtype
 
@@ -551,13 +506,11 @@ def test_create_pixel_based_focus_stack():
     assert np.max(stacked[20:40, :]) >= 150  # Middle
     assert np.max(stacked[40:64, :]) >= 150  # Bottom
 
-    # Test with different methods
     for method in ["laplacian", "sobel", "variance", "tenengrad"]:
         result = create_pixel_based_focus_stack(image_stack, method=method)
         assert result.shape == (ny, nx)
         assert np.all(result >= 0)
 
-    # Test error cases
     with pytest.raises(ValueError, match="focus_stack must be 3D"):
         create_pixel_based_focus_stack(np.random.rand(64, 64))
 
@@ -590,7 +543,6 @@ def test_pixel_vs_block_focus_comparison():
                             else:
                                 image_stack[z, ii : ii + 4, jj : jj + 4] = 60
 
-    # Test both methods
     stacked_pixel = create_pixel_based_focus_stack(image_stack, method="laplacian")
     stacked_block = create_block_based_focus_stack(
         image_stack, method="laplacian", block_size=64, smooth_transitions=False

@@ -166,7 +166,6 @@ def main() -> None:
     btn_refresh.clicked.connect(widget._update_pattern_display)
     btn_clear.clicked.connect(widget.clear)
 
-    # Select first task
     if task_list.count():
         task_list.setCurrentRow(0)
         on_task_selected(task_list.item(0))
