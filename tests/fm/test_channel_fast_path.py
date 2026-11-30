@@ -15,7 +15,7 @@ problem has a completely different fix:
 
 The fix is to stop entering the race. When the connection is already on the FM there is
 no view to set and therefore none to put back, so the scope does no work and takes no
-lock. Safe against FIB-517 by construction: the fast path performs no writes, so it
+lock. Safe against the shared-channel fault by construction: the fast path performs no writes, so it
 cannot leave the channel anywhere the next beam operation does not expect.
 """
 
@@ -104,7 +104,7 @@ class TestTheFastPath:
         )
 
     def test_it_writes_nothing_when_the_channel_is_already_ours(self, microscope):
-        """No writes is what makes skipping the lock safe: FIB-517 was a stray *write*."""
+        """No writes is what makes skipping the lock safe: the fault was a stray *write*."""
         fm = microscope.fm
         imaging = microscope._connection.imaging_system
         imaging.active_view = FM_ACTIVE_VIEW
@@ -120,7 +120,7 @@ class TestTheFastPath:
 
 class TestTheSlowPathIsUnchanged:
     def test_a_beam_view_is_still_taken_and_put_back(self, microscope):
-        """The FIB-517 guarantee, which the fast path must not weaken."""
+        """The guarantee, which the fast path must not weaken."""
         fm = microscope.fm
         imaging = microscope._connection.imaging_system
         imaging.active_view = 1  # a beam view — not ours

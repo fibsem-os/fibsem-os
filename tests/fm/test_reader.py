@@ -1,4 +1,4 @@
-"""Reading a fluorescence image from other software for import (FIB-1030).
+"""Reading a fluorescence image from other software for import.
 
 The reader must keep the pixels as stored and suggest only what the file actually
 says: which axis is what, a pixel size in a physical unit (never a print resolution),
@@ -510,7 +510,7 @@ def test_a_meteor_imagej_export_reads_without_an_error_in_the_log(tmp_path, capl
 
 def test_an_imported_image_records_no_acquisition_time(tmp_path):
     """A file's modification time is all an import knows; it is not the
-    acquisition's, so `acquisition_datetime` stays unset (FIB-1190)."""
+    acquisition's, so `acquisition_datetime` stays unset."""
     path = tmp_path / "import.tif"
     tifffile.imwrite(path, planes(1, 2)[0])
     source = ImportSource(path=str(path), data=planes(1, 2)[0], axes="ZYX", roles="ZYX")

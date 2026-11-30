@@ -32,7 +32,7 @@ from tests.protocols import planned, task_protocol
 # and import from fibsem unguarded: wrapping the fibsem import in the try instead
 # also swallows a renamed symbol, and reports it as a missing dependency on a
 # machine that has the whole UI stack -- which left these tests silently skipped
-# everywhere once the parameter-widget classes were replaced (FIB-526/FIB-384).
+# everywhere once the parameter-widget classes were replaced.
 try:
     import superqt  # noqa: F401
     from qtpy import QtWidgets  # noqa: F401
@@ -54,8 +54,7 @@ def mock_microscope():
 
 
 def test_run_spot_burn_module_function_delegates_to_the_microscope(mock_microscope):
-    """The module entry point goes to the microscope, whose spot burn service burns
-    (FIB-297)."""
+    """The module entry point goes to the microscope, whose spot burn service burns."""
     settings = SpotBurnSettings(
         coordinates=[Point(0.5, 0.5)], exposure_time=1.0, milling_current=30e-12
     )
@@ -366,7 +365,7 @@ def _control_widget(widget, field: str):
     """The input widget the form built for *field*.
 
     The per-type parameter widget classes this file used to reach for were
-    replaced by the shared control builder (FIB-526/FIB-384): the form now keeps
+    replaced by the shared control builder: the form now keeps
     a row per field, each holding a `Control` whose `.widget` is the input.
     """
     row = next(r for r in widget._rows if r.field == field)

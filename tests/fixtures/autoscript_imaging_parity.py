@@ -129,7 +129,7 @@ def _image(image):
         "settings": _recorded(metadata.image_settings.to_dict()),
         "pixel_size": [metadata.pixel_size.x, metadata.pixel_size.y],
         "timestamp": metadata.microscope_state.timestamp,
-        # Not in the old recording: added with the field (FIB-1190).
+        # Not in the old recording: added with the field.
         "acquisition_datetime": (
             metadata.acquisition_datetime.isoformat()
             if metadata.acquisition_datetime is not None

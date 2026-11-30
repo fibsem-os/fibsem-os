@@ -281,7 +281,7 @@ class TestGridModel:
 
 
 class TestObjective:
-    """The objective must never be in during an exchange (FIB-1306)."""
+    """The objective must never be in during an exchange."""
 
     @pytest.fixture
     def microscope(self):

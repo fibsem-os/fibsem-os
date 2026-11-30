@@ -4,7 +4,7 @@
 real data -- and `LamellaCardWidget.refresh` re-opened, re-decoded and re-scaled it every
 time it ran, with no cache anywhere. 26 ms per card. `_rebuild_lamella_list` clears and
 re-adds the whole strip whenever a lamella is added or removed, so a 100-lamella
-experiment paid 2.8 s of frozen GUI to add one position (FIB-681).
+experiment paid 2.8 s of frozen GUI to add one position.
 
 Two halves, and both are needed. Writing at display size fixes what lands on disk from
 now on; caching the scaled image fixes the experiments already saved with a full frame

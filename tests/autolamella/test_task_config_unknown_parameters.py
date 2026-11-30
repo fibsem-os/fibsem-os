@@ -3,7 +3,7 @@
 The spot burn and both coincidence-milling configs read their own parameters, and
 used to start by calling the base loader, which checked those parameters against
 the base class's fields: every one of the task's own settings logged "Unknown
-parameter", so a key that really was unknown was lost among them (FIB-1107).
+parameter", so a key that really was unknown was lost among them.
 """
 
 import logging

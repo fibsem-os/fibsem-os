@@ -1,7 +1,7 @@
-"""The correlation point store: one owner for the points and the selection (FIB-973).
+"""The correlation point store: one owner for the points and the selection.
 
 The list widget, the canvas overlay and the tab widget each held a copy of the
-points, and three bugs were the copies disagreeing (FIB-958, FIB-965, FIB-972).
+points, and three bugs were the copies disagreeing.
 These pin what a single owner guarantees: removal by identity, the neighbour
 selection, the state a signal announces already being in place when a slot runs,
 and one emit per bulk operation.

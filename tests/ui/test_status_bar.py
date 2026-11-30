@@ -1,4 +1,4 @@
-"""The shared status bar's one line (FIB-1188): an operation, else the run, else the
+"""The shared status bar's one line: an operation, else the run, else the
 instruction -- and the real windows feed it.
 
 `showMessage` gave whatever spoke last the whole bar: a queue confirmation replaced
@@ -208,7 +208,7 @@ def test_milling_in_a_run_sits_under_the_task(slot):
 
 
 def test_the_agents_action_is_the_line_while_it_is_in_control(slot):
-    # FIB-1375: what the agent does on the microscope reads like a run's step,
+    # What the agent does on the microscope reads like a run's step,
     # over the run's own line (it acts while a run's question waits) and over a
     # failure left from before.
     slot.set_run("lamella-02 › Polishing", None, "3 of 4")
@@ -253,7 +253,7 @@ def _agent_mill(status=None, **fields):
 
 
 def test_the_agents_mill_outside_a_task_is_the_agents_to_its_end(slot):
-    # FIB-1401: the agent mills while the run waits on a question. Its mill was
+    # The agent mills while the run waits on a question. Its mill was
     # filed under the run's task once the agent let go, and its bar never ended.
     from fibsem.milling.progress import MillingProgressStatus
 
@@ -271,7 +271,7 @@ def test_the_agents_mill_outside_a_task_is_the_agents_to_its_end(slot):
 
 
 def test_the_agents_mill_says_its_name_once_however_many_ticks(slot):
-    # FIB-1413: each tick prepended the mill's name to the last step, so the
+    # Each tick prepended the mill's name to the last step, so the
     # line grew "agent test mill · agent test mill · …". It also clears at the end.
     from fibsem.milling.progress import MillingProgressStatus
 

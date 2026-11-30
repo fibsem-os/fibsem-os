@@ -1,4 +1,4 @@
-"""The agent's previews read the experiment with no window (FIB-1459)."""
+"""The agent's previews read the experiment with no window."""
 
 from pathlib import Path
 

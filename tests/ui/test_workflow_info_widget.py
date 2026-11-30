@@ -1,4 +1,4 @@
-"""The workflow settings popover's run options (FIB-1376: Show summary after
+"""The workflow settings popover's run options (Show summary after
 completion). The checkboxes write the options, and show what is set when
 the popover opens, since the agent can change an option while it is closed."""
 

@@ -1,4 +1,4 @@
-"""A fluorescence image laid over the Overview tab and aligned by hand (FIB-1030).
+"""A fluorescence image laid over the Overview tab and aligned by hand.
 
 Two things are pinned. The geometry's part: the map from an FM image's own plane to a
 beam view's plane is the composition of the two projections, and its decomposition is
@@ -368,7 +368,7 @@ class TestTheControls:
 
 
 class TestFitFromPoints:
-    """Three pairs place the image (FIB-1030). Ground truth comes from the placement
+    """Three pairs place the image. Ground truth comes from the placement
     itself: put the image somewhere by `set_placement`, read where three of its
     pixels land, put it back, and the fit from those pairs must find the same four
     numbers -- in a tilted view as well as looking straight down."""
@@ -518,7 +518,7 @@ class TestTheOverviewUnderTheImage:
 
 
 class TestTargetingThroughTheAlignedImage:
-    """The alignment is a targeting input, not a picture (FIB-1030): a double-click on
+    """The alignment is a targeting input, not a picture: a double-click on
     a fluorescent spot moves the stage to where that spot is on the sample, and a
     right-click there offers a lamella. Nothing new is wired for it -- clicks resolve
     through the view's frame and the overlay takes none outside Align mode -- so this

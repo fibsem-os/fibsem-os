@@ -1,7 +1,7 @@
 """Overview acquisition settings as older versions wrote them, in the current shape.
 
 - v0.5.0 turned focus stacking on with a bare ``use_focus_stack``.
-- Before FIB-646 the autofocus mode sat inside ``autofocus_settings`` as ``mode``,
+- Earlier, the autofocus mode sat inside ``autofocus_settings`` as ``mode``,
   in a class that held nothing else, so such a file carries no sweep and gets the
   default one. The sweep config never writes ``mode``, which makes it a safe test.
 - Before ``autocontrast_mode`` the per-image ``autocontrast`` flag meant one contrast

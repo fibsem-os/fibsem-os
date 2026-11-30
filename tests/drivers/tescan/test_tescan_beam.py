@@ -1,7 +1,7 @@
 """The Tescan beam driver makes the SDK calls Tescan's beam keys made before it.
 
-``TescanBeam`` is ``TescanMicroscope``'s beam branches moved onto the ``Beam`` device
-(FIB-1161). Each case runs an old ``get``/``set`` on a microscope connected as the app
+``TescanBeam`` is ``TescanMicroscope``'s beam branches moved onto the ``Beam`` device.
+Each case runs an old ``get``/``set`` on a microscope connected as the app
 connects it, whose beam keys are routed to the drivers, over a recording fake of the SDK
 (``tests/fixtures/tescan_sdk.py``). It must give the result, the SDK calls in order and
 the messages logged at info and above that the old branches gave, recorded in
@@ -86,7 +86,7 @@ def _run(microscope, fake, call):
         root.removeHandler(handler)
         root.setLevel(level)
     # as the recording stored it: JSON, with anything else as its repr
-    # a wrapper's warning on a value the device API would refuse is new (FIB-1623)
+    # a wrapper's warning on a value the device API would refuse is new
     log = [m for m in handler.messages if UNCHECKED_WRITE not in m[1]]
     ran = {"result": result, "sdk": list(fake.log), "log": log}
     return json.loads(json.dumps(ran, default=repr))

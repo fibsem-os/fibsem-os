@@ -127,7 +127,7 @@ STAGE_CONTEXT = (
 # The shapes both tabs draw for stage context. Built once, in `stage_context`, and
 # neither tab may build its own -- which is what let the fluorescence copy drift into
 # gating the travel box on the stage type, sizing the boundary in stage axes rather than
-# along the surface, and handing a frame the `r=None` a holder file leaves (FIB-698).
+# along the surface, and handing a frame the `r=None` a holder file leaves.
 SHARED_BUILDERS = ("limit_shapes", "boundary_shapes", "slot_shapes", "context_shapes")
 
 
@@ -167,7 +167,7 @@ def test_the_fluorescence_tab_sizes_nothing_with_frame_length():
     **The beam tab is deliberately not checked.** It still has three, all in the gridbar
     lattice, and its own comment says they are wrong in the same way -- a square lattice
     on the sample is not square in a tilted view, so at the milling pose the horizontal
-    bars sit about four times too far apart. That is the rest of FIB-615, left on
+    bars sit about four times too far apart. That is left on
     purpose. Asserting it here would be asserting something known to be false, and the
     test would have to be deleted to make the tree green rather than fixed.
     """
@@ -231,7 +231,7 @@ def _action_column(source: str) -> list:
 
 @pytest.mark.parametrize("tab", ["beam", "fm"])
 def test_the_status_is_above_the_acquire_button(tab, sources):
-    """Both tabs report a stage move on their status label (FIB-765), and reported it in
+    """Both tabs report a stage move on their status label, and reported it in
     opposite places: below the button on the FIB/SEM side, above it on the fluorescence
     one. Same message, mirrored layout.
 

@@ -539,7 +539,7 @@ def test_auto_charge_neutralisation():
         assert mock_acquire_image.call_count == 4  # 3 discharge + 1 final
 
 
-# ── run_auto_focus: skip-don't-fake on unsupported backends (FIB-508) ─────────
+# ── run_auto_focus: skip-don't-fake on unsupported backends ─────────
 
 
 def test_run_auto_focus_skips_when_wd_not_settable(caplog):
@@ -558,7 +558,7 @@ def test_run_auto_focus_skips_when_wd_not_settable(caplog):
         result = run_auto_focus(m, beam_type=BeamType.ION)
 
     assert result is None
-    # recording the skip is not touching the hardware (FIB-1255)
+    # recording the skip is not touching the hardware
     hardware = [c for c in m.method_calls if c[0] != "record_event"]
     assert hardware == [call.is_working_distance_settable(BeamType.ION)]
     assert any("skipped" in r.getMessage().lower() for r in caplog.records)

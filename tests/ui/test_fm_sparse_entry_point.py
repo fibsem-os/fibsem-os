@@ -109,7 +109,7 @@ def test_an_image_with_no_beam_geometry_is_not_offered(microscope, tmp_path):
     # under. This is the case the projection check exists for, and the only one: a file
     # with neither -- a plain TIFF dropped in the folder -- is turned away by the
     # position check a few lines later, so testing with one proves nothing about this.
-    # Acquired FM tiles carry no geometry at all (FIB-416), so it is a real shape.
+    # Acquired FM tiles carry no geometry at all, so it is a real shape.
     stray = save_beam_overview(microscope, directory, "MILLING", BeamType.ION)
     stray.metadata.hardware_geometry = None
     stray.save(os.path.join(directory, "no-geometry"))
@@ -138,7 +138,7 @@ def widget(microscope, experiment):
 
 
 def test_the_button_is_there(widget):
-    """No flag left to turn it on: the entry point ships with the tab (FIB-597)."""
+    """No flag left to turn it on: the entry point ships with the tab."""
     assert widget.button_select_ground.isVisibleTo(widget) is True
 
 

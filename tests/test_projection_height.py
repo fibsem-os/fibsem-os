@@ -1,4 +1,4 @@
-"""The inverse projection answers height, not just slide (FIB-766).
+"""The inverse projection answers height, not just slide.
 
 `view_corrected_stage_movement` (the forward) only ever *produces* in-plane
 movements -- a click slides the sample along its own surface. Its inverse is fed
@@ -282,7 +282,7 @@ class TestGoldenValuesAtTheConfiguredOrientations:
             (-23.0, -15.760254),  # MILLING orientation
             (0.0, -15.760254),  # SEM orientation
             # FM orientation: the FIB sees the back of the grid here, so the
-            # instrument mirrors it as it does at the FIB orientation (FIB-1101).
+            # instrument mirrors it as it does at the FIB orientation.
             (-180.0, +15.760254),
         ],
     )

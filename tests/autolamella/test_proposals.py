@@ -297,7 +297,7 @@ def test_an_author_is_a_kind_and_a_name_and_travels_as_kind_colon_name():
 
 
 def test_an_alignment_area_is_a_kind_with_a_rectangle_that_round_trips(tmp_path):
-    """FIB-1053: asked mid-task, written nowhere; a rectangle outside the
+    """Asked mid-task, written nowhere; a rectangle outside the
     frame is refused before the run is released on it."""
     assert PROPOSAL_KINDS[ALIGNMENT_AREA].values == ("alignment_area",)
     assert PROPOSAL_KINDS[ALIGNMENT_AREA].label == "Alignment area"
@@ -580,7 +580,7 @@ def test_confirming_a_value_nothing_consumes_is_refused_before_anything_is_writt
     assert lamella.proposal(SETUP).pending, "no half-applied decision was left"
 
 
-# ── a refused decision changes nothing (FIB-1003) ────────────────────────────
+# ── a refused decision changes nothing ────────────────────────────
 
 
 def _snapshot(lamella):
@@ -898,7 +898,7 @@ def test_decide_refuses_a_value_written_under_any_running_task(tmp_path):
     assert lamella.poi == Point(0.0, 0.0)
 
 
-# ── a decision names the run it saw (FIB-1003) ───────────────────────────────
+# ── a decision names the run it saw ───────────────────────────────
 
 
 def test_a_decision_that_names_no_run_is_refused(tmp_path):

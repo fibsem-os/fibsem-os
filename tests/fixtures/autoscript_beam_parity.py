@@ -39,8 +39,8 @@ class _Messages(logging.Handler):
 
     def emit(self, record):
         message = record.getMessage()
-        # a wrapper's warning on a value the device API would refuse is new
-        # (FIB-1623), not one the old branches logged
+        # a wrapper's warning on a value the device API would refuse is new,
+        # not one the old branches logged
         if UNCHECKED_WRITE not in message:
             self.records.append([record.levelname, message])
 

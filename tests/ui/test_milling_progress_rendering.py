@@ -1,4 +1,4 @@
-"""What each widget renders for a milling progress report (FIB-797).
+"""What each widget renders for a milling progress report.
 
 This decode path has never had a test of any kind -- nothing in `tests/` referenced
 `_on_milling_progress` or `milling_progress_signal` before this file. Three widgets each
@@ -190,7 +190,7 @@ def milling_widget(qapp):
 
 @pytest.fixture
 def main_window(qapp):
-    """The main windows' status bar, which decodes the reports itself since FIB-1188:
+    """The main windows' status bar, which decodes the reports itself:
     the real one, not a host borrowing its method."""
     bar = FibsemStatusBar()
     yield bar
@@ -305,7 +305,7 @@ class TestAnUnknownProducerCannotKillTheApp:
     """The consequence of getting this wrong is not a missing label.
 
     These slots are queued, and on PyQt5 an exception escaping a queued slot is
-    `qFatal`: the process aborts with nothing written to the logfile (FIB-329). An
+    `qFatal`: the process aborts with nothing written to the logfile. An
     `AttributeError` on the first field read would take the milling run with it.
     """
 
@@ -361,7 +361,7 @@ class TestTheCountdown:
         assert "remaining" in milling_widget.progressBar_milling.format()
 
     def test_a_run_with_no_stage_start_still_shows_its_bar(self, milling_widget):
-        """A service run (the agent's mill, FIB-1375) reports only its ticks: the
+        """A service run (the agent's mill) reports only its ticks: the
         countdown gets the bar, and there are no stages to count."""
         milling_widget._on_milling_progress(
             backend_tick(remaining_time=45.0, estimated_time=60.0)
@@ -376,7 +376,7 @@ class TestTheCountdown:
         """`milling_widget` divided by `estimated_time` after checking only that it was
         not `None`, unlike the other two consumers. That division runs inside a queued Qt
         slot, and on PyQt5 an exception escaping one of those is `qFatal`: the process
-        aborts with nothing written to the logfile (FIB-329)."""
+        aborts with nothing written to the logfile."""
         milling_widget._on_milling_progress(
             backend_tick(remaining_time=0.0, estimated_time=0.0)
         )
@@ -406,7 +406,7 @@ class TestATaskEnding:
         assert not milling_widget.progressBar_milling_stages.isVisible()
 
     def test_the_workflows_mill_locks_the_controls_until_it_ends(self, milling_widget):
-        """The workflow mills on its own thread (FIB-1236), not the widget's: its
+        """The workflow mills on its own thread, not the widget's: its
         task start locks the editor and offers Stop, and its end unlocks them."""
         milling_widget._on_milling_progress(
             MillingProgress(MillingProgressStatus.TASK_STARTED, total_stages=1)
@@ -437,7 +437,7 @@ class TestATaskEnding:
 
     def test_stop_stops_the_workflows_mill_on_the_service(self, milling_widget):
         """Stop on the Milling tab during the workflow's mill: the service's
-        stop, which ends the whole task (FIB-1398)."""
+        stop, which ends the whole task."""
         from types import SimpleNamespace
 
         from fibsem.ui.widgets.milling_widget import FibsemMillingWidget
@@ -493,7 +493,7 @@ class TestATaskEnding:
 
 class TestNothingTakesTheProcessDown:
     """Every one of these runs inside a queued Qt slot. On PyQt5 an exception escaping
-    one is `qFatal`: the process aborts with nothing written to the logfile (FIB-329),
+    one is `qFatal`: the process aborts with nothing written to the logfile,
     so a degenerate report has to render badly rather than abort.
 
     Typed now that the payload is, which narrows the risk to field *values* -- a zero

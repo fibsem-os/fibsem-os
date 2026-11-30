@@ -2,8 +2,8 @@
 
 The compustage travels +/-999.9 um in x and only +/-377.8 um in y about the
 working slot. The tile runners refuse a grid with any tile past that, but only at
-acquire time, which for a grid task is after the exchange and again on every grid
-(FIB-1131). The task now turns those tiles off first, acquires the rest, and says
+acquire time, which for a grid task is after the exchange and again on every grid.
+The task now turns those tiles off first, acquires the rest, and says
 in the run's history which it skipped; it fails only when no tile is in reach.
 """
 
@@ -153,7 +153,7 @@ def test_a_fluorescence_overview_skips_its_tiles_out_of_reach(microscope, experi
 
 
 # ---------------------------------------------------------------------------
-# Asked before anything runs, for the Grid page (FIB-1152)
+# Asked before anything runs, for the Grid page
 # ---------------------------------------------------------------------------
 
 
@@ -222,7 +222,7 @@ def test_the_warning_names_whole_rows_and_columns_or_a_few_tiles():
 
 
 # ---------------------------------------------------------------------------
-# The shipped protocol's grid tasks (FIB-1145)
+# The shipped protocol's grid tasks
 # ---------------------------------------------------------------------------
 
 

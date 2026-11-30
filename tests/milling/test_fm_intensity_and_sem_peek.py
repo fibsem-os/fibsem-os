@@ -1,4 +1,4 @@
-"""The built-in monitors (FIB-1482): FM Intensity, on the shared drop rule,
+"""The built-in monitors: FM Intensity, on the shared drop rule,
 and SEM Peek."""
 
 import os

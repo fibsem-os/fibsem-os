@@ -1,5 +1,5 @@
-"""The run's line and the microscope's progress on GET /app/workflow/status
-(FIB-1542): what the window's status bar shows, for a reader with no window."""
+"""The run's line and the microscope's progress on GET /app/workflow/status:
+what the window's status bar shows, for a reader with no window."""
 
 from types import SimpleNamespace
 

@@ -96,7 +96,7 @@ def test_overview_settings_round_trip(mode):
     """The mode now rides on `OverviewAcquisitionSettings` itself.
 
     It used to live inside an `autofocus_settings` object that held nothing else; that
-    class is gone (FIB-646), so this follows the mode to where it went rather than
+    class is gone, so this follows the mode to where it went rather than
     being deleted with it.
     """
     s = OverviewAcquisitionSettings(autofocus_mode=mode)

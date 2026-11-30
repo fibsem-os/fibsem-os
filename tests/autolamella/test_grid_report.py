@@ -1,4 +1,4 @@
-"""The grid screening report's data, read off a screened experiment (FIB-1057).
+"""The grid screening report's data, read off a screened experiment.
 
 Three grids on the Arctis simulator, the shape the issue asks the report to be
 tested on: one screened in full (SEM, FIB, FM) with lamellae placed on it, one

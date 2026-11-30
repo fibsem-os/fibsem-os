@@ -615,7 +615,7 @@ def test_info_bar_survives_image_change():
     _flush(app)
     assert fib._info_text == "STAGE: x", "info must survive an image change"
     # A child widget now, so `cla()` never took it down -- there is nothing to restore
-    # and nothing to forget to restore (FIB-650).
+    # and nothing to forget to restore.
     assert fib._info_label is not None and not fib._info_label.isHidden()
     print("ok: info bar survives an image change (microscope state, not image)")
 

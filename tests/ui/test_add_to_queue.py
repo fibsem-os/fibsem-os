@@ -1,4 +1,4 @@
-"""Adding work to a running queue from the timeline header (FIB-477).
+"""Adding work to a running queue from the timeline header.
 
 The lamella x task picker already exists as LamellaWorkflowWidget, stays live
 during a run and is cleared when one is launched, so the header button commits

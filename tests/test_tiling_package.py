@@ -123,7 +123,7 @@ def test_the_package_exposes_the_public_surface():
 
 # The `ui`-extra import guard that used to live here is now repo-wide, in
 # tests/test_ui_extra_isolation.py. It was parametrised over this package alone, which
-# protected the module FIB-390 had just broken and nothing else -- reporting.py
+# protected the module that had just broken and nothing else -- reporting.py
 # acquired the same module-level import afterwards and kept it. The general version
 # walks the tree, so this package stays covered without naming it.
 _MOVED_TO = "tests/test_ui_extra_isolation.py"

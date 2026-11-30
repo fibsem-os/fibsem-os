@@ -1,7 +1,7 @@
 """Old correlation files read through the one upgrader, and the format written now.
 
 ``fixtures/correlation_file_pins.json`` holds every older shape of a correlation
-file -- the version 1 container, legacy result files before and after FIB-264, and
+file -- the version 1 container, legacy result files before and after the unified file, and
 legacy coordinates files -- with what fibsem loaded from each before the format was
 consolidated (commit 08ea60c11). Each must load to the same structures today, by
 the same loaders: ``load_correlation_file`` for any file, and the type-specific
@@ -187,7 +187,7 @@ def test_every_old_file_loads_as_it_did(tmp_path, case, loader):
     if isinstance(loaded, CorrelationState):
         assert loaded.version == CORRELATION_FILE_VERSION
         if loaded.result is not None and loaded.result.input_data is not None:
-            # the points are a copy of the snapshot, never shared with it (FIB-295)
+            # the points are a copy of the snapshot, never shared with it
             shared = _parts(loaded.input_data) & _parts(loaded.result.input_data)
             assert not shared
     assert _without_version(snapshot(loaded)) == _without_version(expected["loaded"])

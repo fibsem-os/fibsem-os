@@ -1,4 +1,4 @@
-"""Regressions introduced by the Setup-tab move (FIB-319).
+"""Regressions introduced by the Setup-tab move.
 
 Setup moved from implicit seeding in the protocol editor, through a pre-dialog,
 into a section inside the correlation window. Things lost or invented on the way:
@@ -161,7 +161,7 @@ def test_interpolating_does_not_look_like_an_edit(qapp, monkeypatch):
     assert not w.session.has_manual_edits()
 
     w._adopt_interpolated_volume(_fm_image(nz=22, pixel_size_z=100e-9), old_nz=11)
-    # the view is resampled, the points are not (FIB-1248)
+    # the view is resampled, the points are not
     assert w.data.fm_coordinates[0].point.z == pytest.approx(4.0)
     assert not w.session.has_manual_edits()
 

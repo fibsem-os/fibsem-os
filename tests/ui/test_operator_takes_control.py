@@ -1,4 +1,4 @@
-"""The operator's clicks take control of the microscope (FIB-1488): refused,
+"""The operator's clicks take control of the microscope: refused,
 naming who is in control, while the agent, a script or a run acts; lent during
 a question; beside the operator's own mill."""
 

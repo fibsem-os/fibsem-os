@@ -1,5 +1,5 @@
 """A drag on the Workflow tab reorders through `AutoLamellaWorkflowConfig.reorder`,
-the App Server's rule: a task dragged above one it requires is put back (FIB-1446)."""
+the App Server's rule: a task dragged above one it requires is put back."""
 
 import os
 from types import SimpleNamespace

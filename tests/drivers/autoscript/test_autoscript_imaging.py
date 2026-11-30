@@ -68,9 +68,9 @@ def test_the_old_methods_did_not_raise(recording):
     assert raised == ["acquire nothing"]
 
 
-# The one deliberate difference from the old methods (FIB-1190): they overwrote the
+# The one deliberate difference from the old methods: they overwrote the
 # state's timestamp with AutoScript's acquisition_datetime string, so a float field
-# held a string (FIB-487). The state now keeps its own, and the vendor time is the
+# held a string. The state now keeps its own, and the vendor time is the
 # image's acquisition_datetime. Compared separately, below.
 TIMES = ("timestamp", "acquisition_datetime")
 

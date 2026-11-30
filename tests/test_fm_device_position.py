@@ -10,8 +10,6 @@ orientation is byte-identical to the FIB one, so it never comes back.
 So the device is its own axis, alongside orientation. This file pins the first half of
 it: the devices are configuration rather than three constants inlined in
 `move_to_microscope`, and `is_at_device` can ask the question that had no asker.
-
-See FIB-830.
 """
 
 import os
@@ -53,7 +51,7 @@ def _nominal(microscope):
 
 
 def _at_fib(microscope):
-    """`move_to_device("FM")` refuses from any other orientation -- see FIB-832."""
+    """`move_to_device("FM")` refuses from any other orientation --"""
     microscope.move_to_orientation("FIB")
     return microscope
 
@@ -130,7 +128,7 @@ def _can_see_the_sample(microscope, device: str) -> bool:
 
     It is written inline here rather than called because it does not exist yet: this
     file pins the *data* that makes one expression work on both mountings, and the
-    method that asks it lands next (FIB-839). Written out, the two terms and the two
+    method that asks it lands next. Written out, the two terms and the two
     remedies stay visible.
 
     An empty list is vacuously TRUE -- the device does not constrain the pose -- so
@@ -359,7 +357,7 @@ def test_a_device_the_range_cannot_decide_is_never_arrived_at():
     axis the range says nothing about cannot be decided; nor can a device with no
     origin at all, which is what a device that comes to the sample rather than being
     travelled to looks like -- a needle or a knife inserts, and position is simply not
-    the question for it. See FIB-839.
+    the question for it.
     """
     device = StageDeviceSettings(origin=FibsemStagePosition(x=48.8e-3))
     here = FibsemStagePosition(x=48.8e-3, y=0.0, z=0.0)

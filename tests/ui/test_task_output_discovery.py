@@ -56,7 +56,7 @@ def test_the_coincidence_viewer_records_what_the_panel_will_find(tmp_path, monke
 
     recorded = task.outputs["final_fib"]
     assert not os.path.isabs(recorded[0]), "path must be relative"
-    # in the recorded run's own folder, <task>/<YYYYMMDD-HHMMSS>/ (FIB-1275)
+    # in the recorded run's own folder, <task>/<YYYYMMDD-HHMMSS>/
     assert Path(recorded[0]).parts[0] == viewer.COINCIDENCE_REVIEW_TASK_NAME
     assert len(Path(recorded[0]).parts) == 3
 

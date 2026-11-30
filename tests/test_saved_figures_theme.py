@@ -1,4 +1,4 @@
-"""The figures alignment and autofocus save wear the shared dark theme (FIB-1289).
+"""The figures alignment and autofocus save wear the shared dark theme.
 
 Built from synthetic runs and read back off the saved PNG, so what is checked is
 the file the History tab shows, not the in-memory figure.

@@ -1,4 +1,4 @@
-"""The correlation tab widget's lists and canvases draw from one store (FIB-973).
+"""The correlation tab widget's lists and canvases draw from one store.
 
 The five coordinate lists and the two canvases each held a copy of the points
 and of the selection, and the tab widget relayed between them. They now share
@@ -50,7 +50,7 @@ def tab():
     widget.resize(1200, 800)
     widget.show()
     # These check that a removal reaches every view, one point at a time; what a
-    # fiducial's partner does is test_correlation_delete_fiducial_pair (FIB-1243).
+    # fiducial's partner does is test_correlation_delete_fiducial_pair.
     widget._coords_tab._delete_fiducial_combo.set_value("one")
     widget.set_fib_image(FibsemImage(data=np.zeros((200, 300), np.uint8)))
     fib = [_coord(40 + 40 * i, PointType.FIB) for i in range(4)]
@@ -115,7 +115,7 @@ def test_the_lists_and_the_canvases_hold_the_same_store(tab):
 
 
 def test_a_load_selects_nothing(tab):
-    # assigning a list used to select its row 1 as a side effect (FIB-965)
+    # assigning a list used to select its row 1 as a side effect
     assert tab._point_store.selection == ()
     _assert_in_agreement(tab)
 

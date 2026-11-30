@@ -29,7 +29,7 @@ import numpy as np
 
 from fibsem.analysis.checks import beam_checks
 from fibsem.analysis.images import Planes
-from fibsem.analysis.spectrum import (  # noqa: F401 - read here as before
+from fibsem.analysis.spectrum import (  # noqa: F401 - callers import them from here
     FLOOR_FRACTION,
     SIGNAL_OVER_FLOOR,
     radial_spectrum,

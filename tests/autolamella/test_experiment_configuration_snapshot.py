@@ -78,7 +78,7 @@ def test_a_changed_configuration_overwrites_the_copy(microscope, tmp_path):
 
 
 def test_an_experiment_without_a_file_is_not_written_to(microscope, tmp_path):
-    """Constructing an experiment does not touch the disk (FIB-420), and neither
+    """Constructing an experiment does not touch the disk, and neither
     does registering one that has no file yet."""
     experiment = Experiment(path=tmp_path, name="unsaved")
     experiment.task_protocol = AutoLamellaTaskProtocol()

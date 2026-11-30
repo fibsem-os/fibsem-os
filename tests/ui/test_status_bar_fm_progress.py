@@ -1,4 +1,4 @@
-"""A fluorescence acquisition's progress in the status bar's line (FIB-397, FIB-1188).
+"""A fluorescence acquisition's progress in the status bar's line.
 
 It reported only into the Fluorescence tab, so a fluorescence task left the main
 window's status bar idle and the app looking hung. The signal lives on the optional
@@ -94,7 +94,7 @@ def test_finished_says_done_then_gives_the_line_back(bar):
 
 def test_a_routine_that_never_finishes_does_not_linger(bar):
     """The autofocus sweep and the device's own z-stack stop without a FINISHED: the
-    line goes once the reports stop (FIB-374's failure, on this signal)."""
+    line goes once the reports stop (the stuck-line failure, on this signal)."""
     bar._on_fm_progress(
         Report(Status.ACQUIRING_AUTOFOCUS, channel="DAPI", zlevel=15, total_zlevels=15)
     )

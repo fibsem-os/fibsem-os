@@ -1,4 +1,4 @@
-"""The History tab: one row per run, its operations, and a remembered filter (FIB-1256).
+"""The History tab: one row per run, its operations, and a remembered filter.
 
 A lamella in a real experiment folder, its history written by hand and its
 operation events in a real ``events.jsonl`` beside it, read by the tab as the app
@@ -402,7 +402,7 @@ def test_the_filter_menu_has_the_apps_menu_background(widget):
 
 def test_an_opened_mill_lists_each_stage_with_its_drift_correction(qapp, tmp_path):
     """The drift corrections a mill ran fold under it, each with its figure,
-    rather than being lines of their own (FIB-1351)."""
+    rather than being lines of their own."""
     lamella = Lamella(path=tmp_path / "exp" / "01-lam", number=1, petname="lam")
     lamella.path.mkdir(parents=True)
     lamella.task_history = [_run(ROUGH, "r1", 0)]
@@ -468,7 +468,7 @@ def test_an_opened_mill_lists_each_stage_with_its_drift_correction(qapp, tmp_pat
 
 def test_a_run_s_operations_fold_unless_one_needs_a_look(qapp, tmp_path):
     """A run that went to plan is one line; one with a skip shows its lines;
-    a click opens a fold, and a refresh keeps it open (FIB-1361)."""
+    a click opens a fold, and a refresh keeps it open."""
     lamella = Lamella(path=tmp_path / "exp" / "01-lam", number=1, petname="lam")
     lamella.path.mkdir(parents=True)
     lamella.task_history = [_run(ROUGH, "r1", 0), _run(POLISH, "p1", 10)]
@@ -511,7 +511,7 @@ def test_a_run_s_operations_fold_unless_one_needs_a_look(qapp, tmp_path):
 
 
 def _append_outside_a_task(lamella, minute, kind, payload, actor="agent", item=None):
-    """An operation no task ran (FIB-1375): the agent's autofocus between runs."""
+    """An operation no task ran: the agent's autofocus between runs."""
     path = lamella.path.parent / EVENTS_FILENAME
     with open(path, "a") as f:
         record = {
@@ -559,7 +559,7 @@ def test_operations_outside_a_task_are_a_row_among_the_runs(qapp, lamella):
         widget.deleteLater()
 
 
-# --- the workflow GIF (FIB-1311) -----------------------------------------------
+# --- the workflow GIF -----------------------------------------------
 
 
 @pytest.fixture

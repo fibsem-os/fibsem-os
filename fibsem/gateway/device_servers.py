@@ -1,6 +1,6 @@
 """The Device Servers the microscope reaches, as the SEM PC's gateway watches
 them: read from the ``remote:`` entries of the configuration the app connects
-with, so there is no second list to keep in step (Patrick, 25 Nov).
+with, so there is no second list to keep in step.
 
 For each Device Server the gateway asks its ``/health`` (with the token this
 PC was paired with there) and says whether it answers, its version and
@@ -8,7 +8,7 @@ api_version, and whether each of its devices answers. An entry that names a
 ``tunnel: user@host`` is reached through an SSH tunnel the gateway opens and
 keeps open (`fibsem.util.tunnels`), as this PC's user with their own SSH key:
 the gateway stores no secret and makes no key, and one that is missing shows
-ssh's own words (Patrick, 25 Nov). A port that already answers, such as a
+ssh's own words. A port that already answers, such as a
 tunnel opened by hand, is used as it is.
 
 Nothing here connects the microscope or starts anything on the device PC: it

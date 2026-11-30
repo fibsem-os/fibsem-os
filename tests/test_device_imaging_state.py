@@ -1,6 +1,6 @@
 """Can this device see the sample from here -- one question, both mountings.
 
-`get_device_imaging_state` is the conjunction FIB-839 measured, promoted to a method
+`get_device_imaging_state` is the measured conjunction, promoted to a method
 on `FibsemMicroscope` -- the top-level system, which owns the stage and so owns the
 question. It returns a state rather than a bool because the reason is the useful
 part: each failing value names the remedy, and callers act on the value by policy
@@ -73,7 +73,7 @@ def test_the_failing_term_names_the_remedy_on_a_compustage():
 def test_wrong_on_both_axes_brackets_the_repose_first():
     """Offset at the beams in SEM: not at the FM, and SEM is not a pose the objective
     images from. The remedy order is re-pose THEN travel, so the rotation happens at
-    the beams and never under the objective (FIB-841)."""
+    the beams and never under the objective."""
     microscope = _microscope()
     microscope.move_to_orientation("SEM")
 

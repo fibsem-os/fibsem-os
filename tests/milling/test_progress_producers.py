@@ -1,4 +1,4 @@
-"""What the backends and strategies report on ``microscope.milling.progress`` (FIB-797).
+"""What the backends and strategies report on ``microscope.milling.progress``.
 
 Every producer reports a ``MillingProgress``: the backends' run loop, both built-in
 strategies, and the task layer. All of them report on the milling service's
@@ -195,7 +195,7 @@ def _stage(name):
 
 
 class TestHowATaskEnds:
-    """Before FIB-797 both `except` blocks logged and fell through to a `finally` that
+    """Both `except` blocks logged and fell through to a `finally` that
     emitted `finished` regardless, so a mill the user cancelled and a mill that crashed
     both told the UI they had finished. The status bar rendered "Done" either way and the
     exception text reached only the logfile."""
@@ -306,7 +306,7 @@ class TestTheTwoScales:
 
     def test_a_stage_update_says_which_run_and_stage(self, microscope):
         """The backend's ticks name neither; the milling service gives them the run
-        and stage the last stage start named (FIB-1356)."""
+        and stage the last stage start named."""
         task = _task(microscope, [_stage("Rough Mill")], name="Trench")
         emitted = _collect(microscope)
         task.run()

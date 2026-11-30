@@ -190,6 +190,7 @@ class Grids(Protocol):
         screen_all: bool = False,
         unload_at_end: bool = False,
         report_at_end: bool = False,
+        lamellae_at_end: bool = False,
         timeout: float = 15.0,
     ) -> Dict[str, Any]: ...
 

@@ -1,4 +1,4 @@
-"""The import dialog: confirm how a file is read, see it as it will look (FIB-1030).
+"""The import dialog: confirm how a file is read, see it as it will look.
 
 The preview is the FM canvas itself, so these check that what the form says and what
 the canvas shows stay one thing: the axis roles, the channels and their colours, the

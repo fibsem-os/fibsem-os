@@ -180,6 +180,12 @@ OBJECTIVE_STATE_CHANGED = _kind(
 )
 GRID_LOADED = _kind("grid_loaded", STAGE, "A grid was loaded.")
 GRID_UNLOADED = _kind("grid_unloaded", STAGE, "A grid was unloaded.")
+COATING_DEPOSIT_STARTED = _kind(
+    "coating_deposit_started", STAGE, "A GIS deposition started: its time and where."
+)
+COATING_SPUTTER_STARTED = _kind(
+    "coating_sputter_started", STAGE, "A sputter coat started: its time and current."
+)
 CORRELATION = _kind("correlation", OTHER, "An FM to FIB correlation was saved.")
 
 # --- images and files ------------------------------------------------------------------

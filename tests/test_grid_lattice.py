@@ -1,4 +1,4 @@
-"""The grid-bar lattice (`fibsem.analysis.lattice`) on rendered grids of known
+"""The grid-bar lattice (`fibsem.analysis.grid.lattice`) on rendered grids of known
 pitch, angle and bar width, and on an image with no lattice in it."""
 
 import math
@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 from PIL import Image
 from scipy.ndimage import gaussian_filter
 
-from fibsem.analysis import lattice
+from fibsem.analysis.grid import lattice
 from fibsem.analysis.images import Planes
 from fibsem.analysis.tools import ImageTools
 from fibsem.imaging.marks import without_time
@@ -299,3 +299,57 @@ def test_a_pitch_hint_is_reported_against_the_fit():
         "no pixel size"
         in lattice.find_grid_squares(unscaled, pitch_um=125)["hint"]["note"]
     )
+
+
+def _bar_mask(shape=(600, 800), pitch=120, bar=40, origin=(37, 21)):
+    """A fitted bar mask (255 on a bar) of square lattice: bars *bar* px wide
+    centred every *pitch* px from *origin*."""
+    h, w = shape
+    ys, xs = np.mgrid[0:h, 0:w]
+    near = lambda v, o: np.abs(((v - o + pitch / 2) % pitch) - pitch / 2)  # noqa: E731
+    on = (near(xs, origin[0]) < bar / 2) | (near(ys, origin[1]) < bar / 2)
+    return (on * 255).astype(np.uint8)
+
+
+def test_squares_and_points_are_read_off_a_fitted_bar_mask():
+    mask = _bar_mask()
+    answer = lattice.bars_answer(mask, 1e-6, points=[[97, 81], [37, 81]], limit=4)
+    assert answer["source"] == "fitted bar mask"
+    first = answer["squares"][0]
+    assert first["id"] == "s1"
+    assert first["px"] == pytest.approx([97, 81], abs=1)  # a square's centre
+    assert first["in_view"]
+    assert len(answer["squares"]) == 4
+    centre, on_bar = answer["points"]
+    assert centre["square"] == "s1"
+    assert centre["bar_distance_px"] == pytest.approx(40, abs=1.5)
+    assert centre["bar_distance_m"] == pytest.approx(40e-6, abs=1.5e-6)
+    assert on_bar["square"] is None and on_bar["bar_distance_px"] < 0
+    with pytest.raises(ValueError):
+        lattice.bars_answer(np.zeros((10, 10)), 1e-6)
+
+
+def test_the_route_reads_a_saved_bar_mask_beside_the_lattice(tmp_path):
+    (tmp_path / "grid").mkdir()
+    Image.fromarray(_grid(shape=(600, 800))).save(tmp_path / "grid" / "o.png")
+    Image.fromarray(_bar_mask()).save(tmp_path / "grid" / "o_bars.png")
+    Image.fromarray(_bar_mask((100, 100))).save(tmp_path / "grid" / "small.png")
+    app = FastAPI()
+    app.include_router(build_analysis_router(ImageTools(lambda: str(tmp_path))))
+    client = TestClient(app)
+
+    answer = client.post(
+        "/experiment/analysis/grid_squares",
+        json={"path": "grid/o.png", "points": [[97, 81]], "bars": "grid/o_bars.png"},
+    )
+    assert answer.status_code == 200, answer.text
+    bars = answer.json()["result"]["bars"]
+    assert bars["points"][0]["square"] == "s1"
+    assert bars["squares"][0]["stage_position"] is None  # a picture: no geometry
+
+    wrong = client.post(
+        "/experiment/analysis/grid_squares",
+        json={"path": "grid/o.png", "bars": "grid/small.png"},
+    )
+    assert wrong.status_code == 422
+    assert "bar mask" in wrong.text

@@ -1,4 +1,4 @@
-"""Predicted fiducials (FIB-956): the map is the geometry's until the user's
+"""Predicted fiducials: the map is the geometry's until the user's
 pairs correct it, predictions never count as pairs, and a confirmed point is
 never moved by a projection.
 

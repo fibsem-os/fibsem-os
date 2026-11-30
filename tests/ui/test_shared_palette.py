@@ -66,7 +66,7 @@ def _modules():
     will respect.
 
     Third instance of that, and the reason this now matches any ``ui`` package
-    rather than the one under ``fibsem/ui``: FIB-558/559/560 moved 25 widgets to
+    rather than the one under ``fibsem/ui``: a move took 25 widgets to
     ``fibsem/applications/autolamella/ui``. Anchored at ``fibsem/ui``, this walk
     silently stopped covering 22 files -- the ones that happened not to mention
     ``stylesheets`` stayed in only by accident. The test kept passing, with less

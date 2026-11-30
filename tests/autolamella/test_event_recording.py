@@ -1,4 +1,4 @@
-"""The app's event stream and its record on disk (FIB-1031).
+"""The app's event stream and its record on disk.
 
 The rules that matter are the ones a failure would hide: a slow disk must never
 slow the thread emitting the event (often the milling thread), a record lands in
@@ -288,7 +288,7 @@ def test_each_event_says_where_in_the_run_it_happened(
 
 
 def test_an_agent_note_about_an_item_is_filed_under_that_item(tmp_path, microscope):
-    # Not whichever item happens to be running (FIB-1328).
+    # Not whichever item happens to be running.
     ref = microscope.experiment
     recorder = EventRecorder(microscope, experiment_path=tmp_path)
 
@@ -321,7 +321,7 @@ def test_a_proposal_is_filed_under_its_own_item_not_the_running_task(
     tmp_path, microscope
 ):
     """An agent's request is the experiment's: deciding it while 01's task
-    waits does not make it 01's (FIB-1510)."""
+    waits does not make it 01's."""
     ref = microscope.experiment
     recorder = EventRecorder(microscope, experiment_path=tmp_path)
     other = {"id": "L2", "name": "02-other"}
@@ -400,7 +400,7 @@ def test_how_a_run_ends_is_the_task_s_and_its_start_is_whoever_started_it(
     tmp_path, microscope
 ):
     """Workflow events name no task and fire outside any task's mark. The
-    ending is the run's own, so the task's (FIB-1079); the start is whoever
+    ending is the run's own, so the task's; the start is whoever
     started the run: here the operator (unmarked, in the app), and the agent
     through the server."""
     from fibsem.acting import AGENT, OPERATOR, acting
@@ -578,7 +578,7 @@ def test_closing_detaches_the_taps(tmp_path, microscope):
     assert not recorder.writer.alive
 
 
-# ── facts for the record (FIB-1032) ──────────────────────────────────────────
+# ── facts for the record ──────────────────────────────────────────
 
 
 def _of_kind(records, kind):

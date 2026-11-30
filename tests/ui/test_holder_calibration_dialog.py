@@ -14,7 +14,11 @@ pytest.importorskip(
 import fibsem.config as cfg
 from fibsem import utils
 from fibsem.services.sample_handling import BUILTIN_SLOT_NAME, bind_sample_handling
-from fibsem.structures.settings import FibsemStagePosition, SampleHolder
+from fibsem.structures.settings import (
+    GIS_DEPOSITION_POSITION,
+    FibsemStagePosition,
+    SampleHolder,
+)
 from fibsem.ui.widgets.holder_calibration_dialog import (
     CALIBRATION_ORIENTATION,
     HolderCalibrationDialog,
@@ -392,3 +396,49 @@ def test_on_a_compustage_the_working_slot_is_calibrated_and_kept(qapp, tmp_path)
         assert abs(slot.position.z - 20e-6) < 1e-9
     finally:
         again.disconnect()
+
+
+def _gis_microscope():
+    """The Arctis simulator on a fixed holder, with its GIS and no fixed
+    deposition position: each slot needs a GIS position."""
+    from tests.fixtures.demo_stage import demo_session
+
+    microscope, _ = demo_session(
+        compustage=False, config="sim-arctis-configuration.yaml"
+    )
+    microscope.coating._position = None
+    return microscope
+
+
+def test_a_gis_only_pass_keeps_the_slot_positions(qapp, tmp_path):
+    microscope = _gis_microscope()
+    holder = _holder(2)
+    kept = FibsemStagePosition(name="Slot-01", x=-3e-3, y=0.0, z=4e-3, r=0.0, t=0.0)
+    holder.slots["Slot-01"].position = kept
+    microscope.move_to_orientation("FIB")
+    dialog = _dialog(qapp, microscope, holder, tmp_path)
+    assert not dialog.button_capture_gis.isHidden()
+    dialog._on_next()  # Holder -> Orientation
+    dialog._on_next()  # not refused: GIS positions have their own tilt
+    assert dialog.current_slot == "Slot-01"
+
+    gis = microscope.get_stage_position()
+    dialog._on_capture_gis()
+    assert dialog._captured == {}
+    dialog._on_skip()
+    assert "no GIS position" in dialog.review_notes()["Slot-02"]
+    assert "GIS position captured" in dialog.review_notes()["Slot-01"]
+    dialog._show_step(dialog.review_step)
+    dialog._on_next()  # Save
+
+    assert holder.slots["Slot-01"].position is kept
+    again = _saved_holder(tmp_path, holder.name)
+    saved = again.slots["Slot-01"].named_position(GIS_DEPOSITION_POSITION)
+    assert abs(saved.t - gis.t) < 1e-9 and abs(saved.x - gis.x) < 1e-9
+    assert again.slots["Slot-02"].named_position(GIS_DEPOSITION_POSITION) is None
+    microscope.disconnect()
+
+
+def test_without_a_gis_there_is_no_gis_capture(qapp, microscope, tmp_path):
+    dialog = _dialog(qapp, microscope, _holder(1), tmp_path)
+    assert dialog.button_capture_gis.isHidden()

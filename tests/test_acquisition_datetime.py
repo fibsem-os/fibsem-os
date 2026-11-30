@@ -100,7 +100,7 @@ def test_an_image_built_rather_than_acquired_records_none():
 )
 def test_a_thermofisher_image_reads_as_the_instruments_clock_time(name):
     """AutoScript's string in microscope_state.timestamp: the instrument PC's clock,
-    zone unknown. `acquisition_date` raised on these before (FIB-487)."""
+    zone unknown. `acquisition_date` raised on these before."""
     metadata = _fixture(name)
     assert metadata.acquisition_datetime is None
     when = metadata.acquisition_date
@@ -180,7 +180,7 @@ def test_two_images_taken_together_read_the_same_whatever_their_zone():
 
 
 def _as_displayed_before(value) -> str:
-    """What the export bar showed before FIB-1190: a POSIX time in the viewer's zone,
+    """What the export bar used to show: a POSIX time in the viewer's zone,
     a string as it was recorded."""
     if isinstance(value, float):
         return datetime.fromtimestamp(value).strftime("%Y-%m-%d %H:%M")

@@ -1,4 +1,4 @@
-"""Tests for the lamella setup section in the correlation window (FIB-302).
+"""Tests for the lamella setup section in the correlation window.
 
 The section is a chooser: it emits ``seed_requested`` and the widget applies it to
 the live canvas. Covers the default source precedence, enable rules, run
@@ -270,7 +270,7 @@ def test_fm_pixel_size_says_when_the_slice_thickness_is_missing(qapp):
     """Anisotropy is the normal case and the fit converts the units itself, so
     it is reported as a fact. A stack that records no slice thickness is the
     case where depth really is unreliable: the fit cannot convert z at all, and
-    the depth correction is computed from what it finds (FIB-1017)."""
+    the depth correction is computed from what it finds."""
     from fibsem.ui.correlation.widgets.correlation_tab_widget import (
         _format_fm_pixel_size,
     )

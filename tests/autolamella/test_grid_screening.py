@@ -145,7 +145,7 @@ class TestOnTheAutoloader:
 
 
 class TestNamingAtScreen:
-    """Screen all grids' one commit (FIB-1138): the names that differ go to the
+    """Screen all grids' one commit: the names that differ go to the
     slots, the grids are recorded under their final names, and a name the
     Sample view would refuse is refused here too, before anything is written."""
 

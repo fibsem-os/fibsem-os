@@ -1,4 +1,4 @@
-"""A pixel measured on one frame, drawn on another (FIB-1411): the agent's
+"""A pixel measured on one frame, drawn on another: the agent's
 values are kept with the frame they were measured on and shown on whatever
 frame a view holds now."""
 
@@ -91,7 +91,7 @@ def test_a_beam_point_onto_the_other_beam(scope):
 
 
 def test_a_stage_position_onto_a_frame_is_the_inverse_of_a_click(scope):
-    """Where an item's pose falls on a view (FIB-1411): the pixel a click there
+    """Where an item's pose falls on a view: the pixel a click there
     would resolve to that position. None for a frame that does not say where
     it was taken."""
     frame = _frame(scope, 150e-6, dx=10e-6)

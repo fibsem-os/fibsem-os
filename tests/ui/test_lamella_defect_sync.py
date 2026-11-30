@@ -1,4 +1,4 @@
-"""A defect set in one list must reach every other display, and disk (FIB-564).
+"""A defect set in one list must reach every other display, and disk.
 
 Two failures, one report. The visible one was the Experiment tab not redrawing. The one
 that mattered was that a defect set from the minimap was never written at all:
@@ -69,7 +69,7 @@ def test_row_redraws_when_the_defect_changes_elsewhere(row, lamella):
 
 
 def test_the_row_does_not_subscribe_to_task_state(row, lamella):
-    """FIB-565 subscribed it; that is reverted, and the reason is worth keeping.
+    """It once subscribed; that is reverted, and the reason is worth keeping.
 
     `task_state.name`/`.status` are written by the workflow on the FunctionWorker
     thread. @ensure_main_thread made the callback land on the GUI thread, which is
@@ -159,7 +159,7 @@ def _connect_chains(source: str):
     """Every `a.b.c.connect(...)` in *source*, as its attribute chain.
 
     AST rather than substring matching, because the two task_state connections in the
-    list and card widgets are commented out rather than deleted (FIB-604) -- and a
+    list and card widgets are commented out rather than deleted -- and a
     `"task_state.events" in src` check passes happily on a comment. That is the shape
     of test that passes for the wrong reason; the parser does not read comments at all.
     """
@@ -190,26 +190,26 @@ def _connect_chains(source: str):
     ],
 )
 def test_no_widget_holds_a_live_task_state_subscription(module, widget):
-    """Neither may subscribe to task_state. Inverted from FIB-565.
+    """Neither may subscribe to task_state.
 
-    FIB-565 required the opposite -- subscribe, but marshal. That was the wrong
+    An earlier fix required the opposite -- subscribe, but marshal. That was the wrong
     conclusion, and it took a day to show it. Marshalling fixes *which thread* touches
     the widget and says nothing about *whether the widget still exists*: the callback
     arrives later, by which point the list may have been cleared and Qt may have
     destroyed the receiver.
 
     The cost of being wrong is not a logged traceback. No `sys.excepthook` is installed
-    anywhere in the package, so PyQt5 calls qFatal and the process aborts (FIB-329). On
+    anywhere in the package, so PyQt5 calls qFatal and the process aborts. On
     2026-08-12 that killed a run mid-workflow and, because the abort landed inside a
-    thumbnail write, left a 0-byte file that aborted every subsequent load (FIB-602).
+    thumbnail write, left a 0-byte file that aborted every subsequent load.
 
-    `LamellaRow`'s connections are deleted (FIB-603); the card's are commented out
-    pending FIB-604, which has to give the refresh a trigger that fires after the write
+    `LamellaRow`'s connections are deleted; the card's are commented out
+    pending a change that gives the refresh a trigger that fires after the write
     before they can go for good. Either way there is nothing live for the parser to
     find, which is what this asserts.
 
     Resolved through `importlib` rather than a hardcoded path: these files moved package
-    twice in one day (FIB-558/559), and a path-based read would have broken silently
+    twice in one day, and a path-based read would have broken silently
     rather than failed loudly.
     """
     import importlib

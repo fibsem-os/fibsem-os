@@ -1,4 +1,4 @@
-"""The nominal FM->FIB transform built from image geometry (FIB-881).
+"""The nominal FM->FIB transform built from image geometry.
 
 The fixture is nine saved multi-point fits -- two Arctis (compustage), seven
 METEOR (Aquilos2 offset mount) -- with the metadata their images recorded and
@@ -320,7 +320,7 @@ def test_unseeded_run_reports_the_mirror_branch():
 
 
 # The METEOR runs whose unseeded fit landed on its mirror branch for some random
-# draws (FIB-1249): entries 2, 4 and 5 of the fixture, 3 of 8 draws or more.
+# draws: entries 2, 4 and 5 of the fixture, 3 of 8 draws or more.
 _FLIPPED_ON_SOME_DRAWS = [2, 4, 5]
 
 

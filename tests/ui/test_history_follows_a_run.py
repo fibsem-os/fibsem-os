@@ -1,4 +1,4 @@
-"""The Lamella tab's History panel follows a running workflow (FIB-1111).
+"""The Lamella tab's History panel follows a running workflow.
 
 Every status report re-selects the selected lamella, but the panel skips the
 lamella it already shows, so a finished task's images appeared only after

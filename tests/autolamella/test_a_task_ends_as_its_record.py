@@ -131,7 +131,7 @@ def test_a_failed_task_proposes_nothing_and_keeps_its_outputs(microscope, tmp_pa
 
 
 def test_a_proposal_decided_during_the_run_is_what_the_run_leaves(microscope, tmp_path):
-    """A proposal asked mid-run (FIB-1025) stays on the record with its
+    """A proposal asked mid-run stays on the record with its
     decision, and nothing is added after it when the task ends."""
     exp = _experiment(tmp_path, microscope, attention=Attention.supervised)
     lamella = exp.positions[0]
@@ -164,7 +164,7 @@ def test_a_proposal_decided_during_the_run_is_what_the_run_leaves(microscope, tm
 
 
 # ---------------------------------------------------------------------------
-# A finished run that cannot be recorded (FIB-1374)
+# A finished run that cannot be recorded
 # ---------------------------------------------------------------------------
 
 

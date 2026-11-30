@@ -71,7 +71,7 @@ def _make_corrected_result(poi_list=None, fib_image=None) -> CorrelationResult:
 
     Carries a FIB image by default: correcting needs the image shape and pixel
     size to update ``px_m``, and every real result has them — from the image, or
-    restored from JSON via the ``stored_*`` fallbacks (FIB-321).
+    restored from JSON via the ``stored_*`` fallbacks.
     """
     surface = _make_coord(y=200.0, pt=PointType.SURFACE)
     data = CorrelationInputData(

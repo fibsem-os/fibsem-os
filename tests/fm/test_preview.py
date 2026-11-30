@@ -216,7 +216,7 @@ def test_each_channel_is_its_own_projected_layer():
 
 def test_gray_channels_in_a_stack_take_the_colour_of_their_light(stack_on_disk):
     """Gray is the settings' default, so a stack of gray channels would draw as
-    one gray blur (FIB-1517): reflection stays gray and each other channel takes
+    one gray blur: reflection stays gray and each other channel takes
     the colour of its excitation, and the legend says so. A lone gray channel
     stays gray, and a colour set on purpose is kept."""
     data = np.zeros((5, 3, 8, 8), dtype=np.uint16)

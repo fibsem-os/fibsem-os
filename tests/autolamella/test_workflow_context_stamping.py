@@ -2,7 +2,7 @@
 
 The association existed only as filesystem position -- every task hand-set
 `image_settings.path = self.lamella.path` -- which is lost the moment a file is
-copied, emailed or pulled into an export. See FIB-466.
+copied, emailed or pulled into an export.
 
 It is recorded on `FibsemExperimentRef` alongside the experiment, because that is one
 answer to one question. Two things have to hold for that to be safe: the workflow half

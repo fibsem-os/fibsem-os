@@ -49,7 +49,7 @@ def test_start_serves_read_only_with_the_app_router(host, microscope):
     body = _get(host, "/capabilities").json()
     assert body["routers"]["app"] is True
     assert body["level"] == "watch"
-    assert body["level"] == "watch"  # every launch starts watching (FIB-1035)
+    assert body["level"] == "watch"  # every launch starts watching
     # idempotent: a second start is a no-op, not a second server
     assert host.start() is True
 
@@ -147,8 +147,7 @@ def test_env_override_starts_at_drive(microscope, tmp_path, monkeypatch):
 def test_a_restart_keeps_the_token_and_the_level(microscope, tmp_path):
     """A microscope toggle restarts the server; the
     agent's token, the level the operator set and the analysis services (a
-    loaded model) survive it, for the app session only (FIB-1035 app test #5
-    and the reconnect question)."""
+    loaded model) survive it, for the app session only."""
     from fibsem.ai.agent.levels import AgentLevel
 
     session = _session(microscope)

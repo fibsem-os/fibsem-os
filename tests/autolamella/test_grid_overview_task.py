@@ -270,7 +270,7 @@ def test_the_saved_overview_says_which_grid_it_is_of(microscope, experiment):
     """The mosaic carries the task's provenance like every single image does:
     the grid it was taken for, on `metadata.experiment`. That is what lets a
     lamella marked on the overview later be given this grid rather than
-    whichever one is on the stage (FIB-71)."""
+    whichever one is on the stage."""
     from fibsem.structures.image import FibsemImage
 
     grid = experiment.get_grid_by_name("grid-aspen")

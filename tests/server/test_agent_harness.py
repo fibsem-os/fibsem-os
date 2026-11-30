@@ -976,8 +976,8 @@ def test_each_session_has_a_folder_with_its_record_and_log(tmp_path, monkeypatch
 
 def test_the_agent_s_wake_up_timer_is_the_one_its_run_binds(tmp_path, monkeypatch):
     """The wake_after tool and the run share one timer: launched by main, a
-    wake-up the agent sets rings (it answered "can't wake you yet" in the
-    24 Nov rehearsal, because the run never got the timer)."""
+    wake-up the agent sets rings (it answered "can't wake you yet" in a
+    rehearsal, because the run never got the timer)."""
     pytest.importorskip("claude_agent_sdk")
     import uuid
 

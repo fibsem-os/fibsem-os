@@ -177,7 +177,7 @@ def test_a_stop_reaches_a_device_whoever_is_in_control(read_client, microscope):
 
 def test_a_move_past_the_stage_limits_is_refused_not_a_500(armed_client, microscope):
     """A stage move refuses as every device and service route does: a 4xx in the
-    one refusal shape, not a 500 (FIB-1377)."""
+    one refusal shape, not a 500."""
     before = microscope.stage.position.get_value()
     target = FibsemStagePosition(x=before.x, y=1.0, z=before.z, r=before.r, t=before.t)
     resp = armed_client.post(
@@ -199,7 +199,7 @@ def test_a_move_past_the_stage_limits_is_refused_not_a_500(armed_client, microsc
     ],
 )
 def test_an_acquired_image_reaches_the_apps_views(armed_client, microscope, path, body):
-    # FIB-1375: the app's views show what `imaging.show` is given, as for the
+    # The app's views show what `imaging.show` is given, as for the
     # workflow's images, so an agent's frame replaces the one from before its move.
     shown = []
     microscope.imaging.image_shown.connect(shown.append)

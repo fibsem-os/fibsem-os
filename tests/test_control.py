@@ -1,4 +1,4 @@
-"""The control authority (FIB-1270): one action at a time, refused not queued,
+"""The control authority: one action at a time, refused not queued,
 lent during a question."""
 
 import threading

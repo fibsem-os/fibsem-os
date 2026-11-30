@@ -74,7 +74,7 @@ def test_the_instrument_tab_shows_the_geometry(qapp, microscope):
 
 
 def test_the_instrument_tab_shows_the_declared_fib_pose_rotation(qapp, microscope):
-    """Read from the pose the stage declares (FIB-1101), not `stage.rotation_180`."""
+    """Read from the pose the stage declares, not `stage.rotation_180`."""
     import math
 
     microscope.get_orientation("FIB").r = math.radians(123.0)
@@ -382,7 +382,7 @@ def test_closing_with_nothing_to_save_does_not_ask(qapp, site, toasts, monkeypat
 
 
 def test_a_calibration_with_an_offset_shows_in_the_viewers_zone(qapp, microscope):
-    """New records carry their UTC offset (FIB-1190); the fake slot's does not."""
+    """New records carry their UTC offset; the fake slot's does not."""
     _fake_calibrated_slot(microscope)
     holder = microscope.sample_handling.holder
     holder.slots["Slot-01"].calibration.captured_at = "2026-09-24T17:51:10+00:00"

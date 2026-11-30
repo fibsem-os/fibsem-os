@@ -1,7 +1,7 @@
-"""The FM decisions ask whether the stage reaches the FM by re-posing (FIB-1164).
+"""The FM decisions ask whether the stage reaches the FM by re-posing.
 
 They used to ask `stage_is_compustage`. The question each one means is whether the
-stage declares an FM pose (FIB-1101): where it does, the objective is under the grid
+stage declares an FM pose: where it does, the objective is under the grid
 and the beams and the FM are one place; where it does not, the FM is a place the
 stage travels to. Today the two answers agree on every stage, so every answer the
 FM tests pin is unchanged; these tests pull the two apart to show which one decides.

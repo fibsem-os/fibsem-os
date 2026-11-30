@@ -214,7 +214,7 @@ class TestExchange:
         assert loader.device.fail_next_exchange is False
 
     def test_exchanges_are_on_the_record(self):
-        """FIB-1359: a load and an unload are events, as a stage move is."""
+        """A load and an unload are events, as a stage move is."""
         microscope = _compustage_demo()
         loader = _with_magazine(microscope)
         recorded = []
@@ -452,7 +452,7 @@ class TestCreateSampleStage:
         assert slot.loaded_grid is None  # occupancy is the session's, not copied
 
     def test_the_shuttle_slot_has_its_own_name(self):
-        """FIB-1359: not "Slot-01", the loader's first magazine slot too."""
+        """Not "Slot-01", the loader's first magazine slot too."""
         microscope = _compustage_demo()
         loader = _with_magazine(microscope)
         assert list(microscope.sample_handling.holder.slots) == [BUILTIN_SLOT_NAME]

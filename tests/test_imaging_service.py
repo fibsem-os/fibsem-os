@@ -1,4 +1,4 @@
-"""The imaging service (`microscope.imaging`, FIB-1261) on the Demo: built over the
+"""The imaging service (`microscope.imaging`) on the Demo: built over the
 beams, ``auto_focus`` choosing the instrument's own autofocus or the sweep, and
 ``focus_sweep`` with its field of view, its stop and its result."""
 
@@ -152,8 +152,7 @@ def test_an_fm_with_no_beam_has_an_imaging_service(tmp_path):
 
 
 def test_the_beams_own_autofocus_is_recorded(microscope):
-    """It moves the working distance as the sweep does, so it is on the record too
-    (FIB-1355)."""
+    """It moves the working distance as the sweep does, so it is on the record too."""
     recorded = []
     microscope.session.record_signal.connect(
         lambda kind, payload: recorded.append((kind, payload))
@@ -188,7 +187,7 @@ def test_a_failed_beam_autofocus_is_recorded_and_raised(microscope, monkeypatch)
 
 
 def test_the_beam_commands_pass_through_by_beam_type(microscope, monkeypatch):
-    """FIB-1261: acquire, autocontrast and live view are the beam's commands,
+    """Acquire, autocontrast and live view are the beam's commands,
     reached through the service by beam type."""
     from fibsem.structures.image import FibsemImage
     from fibsem.structures.settings import ImageSettings
@@ -240,7 +239,7 @@ def test_the_microscope_images_through_the_service(microscope, monkeypatch):
 
 
 def test_acquire_image_saves_and_records(microscope, tmp_path):
-    """FIB-1261: acquire.py's image (new_image, now acquire_image) moved onto the service."""
+    """Acquire.py's image (new_image, now acquire_image) moved onto the service."""
     from fibsem.structures.settings import ImageSettings
 
     recorded = []

@@ -1,6 +1,6 @@
-"""The objective displays follow the signal instead of the device (FIB-576).
+"""The objective displays follow the signal instead of the device.
 
-FIB-534 added `ObjectiveLens.position_changed` and moved one consumer -- the overview
+An earlier change added `ObjectiveLens.position_changed` and moved one consumer -- the overview
 info bar -- onto it. Two were left, deliberately, so the signal could run on a
 microscope before three widgets depended on it.
 
@@ -11,7 +11,7 @@ The two are not the same problem, and the issue's list conflates them:
   `FibsemMovementWidget._update_position_readout` calls it on every stage-position
   update without passing one. On a TFS system that read takes the shared imaging
   channel, so every stage move pointed the microscope at the FM and back to write a
-  number into a label. That is FIB-517's mechanism in a text field.
+  number into a label. That is the shared-channel fault in a text field.
 
 * **The control widget was stale, not polling.** Its reads are guards, about-to-commit
   reads, or a user pressing "Refresh Position" -- none of them on a poll. What it
@@ -135,7 +135,7 @@ class TestTeardown:
     def test_closing_drops_the_subscription(self, fm):
         """This is the widget's only psygnal, and the reason it needed a `closeEvent` at
         all. The signal belongs to the microscope and outlives the widget; an emit into
-        one Qt has already torn down is a segfault, not an exception (FIB-550)."""
+        one Qt has already torn down is a segfault, not an exception."""
         w = ObjectiveControlWidget(fm)
         assert len(fm.objective.position_changed) == 1
 
@@ -204,7 +204,7 @@ class TestTheLabelStillExistsBeforeTheFirstMove:
 
         controller.update_info(microscope)  # a stage update, carrying no objective
 
-        # On the FM bar now (FIB-1186), and no longer in the canvas's info text.
+        # On the FM bar now, and no longer in the canvas's info text.
         shown = {f.label: f.value for f in visible_fields(controller.widget.fm_bar)}
         assert shown.get("OBJ") == "200.0 µm"
         info = dict(controller._states[controller._widget.fm_canvas].info)

@@ -1,5 +1,5 @@
 """The Fluorescence Image Viewer opens from the View menu, with or without an
-experiment (FIB-942).
+experiment.
 
 It used to sit on the Development menu, hidden unless dev mode was on, and refused to
 open without an experiment loaded, so the user guide could not say where it was. It

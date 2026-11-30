@@ -1,6 +1,6 @@
-"""The agent level (FIB-1035): Off refuses the agent everything, Watch reads and
+"""The agent level: Off refuses the agent everything, Watch reads and
 notes, Drive acts on the session and, with the devices service on, on the
-microscope (FIB-1267). The dashboard's token ignores the level."""
+microscope. The dashboard's token ignores the level."""
 
 import json
 
@@ -68,7 +68,7 @@ def client(tmp_path, microscope, auth):
 
 @pytest.fixture
 def milling_now(monkeypatch, microscope):
-    """A mill in progress, so a stop has something to stop (FIB-1398)."""
+    """A mill in progress, so a stop has something to stop."""
     monkeypatch.setattr(microscope.milling, "_running", True)
 
 
@@ -117,7 +117,7 @@ def test_drive_reads_the_chamber_but_cannot_vent_or_pump_it(client, auth):
 
 @pytest.mark.parametrize("level", [AgentLevel.WATCH, AgentLevel.ASSIST])
 def test_what_is_never_allowed_says_so_below_drive(client, auth, level):
-    """Not "ask first" for a request that is then refused (round 11 F4): the
+    """Not "ask first" for a request that is then refused: the
     blocklist answers before the level, at every level."""
     auth.set_level(level)
     vent = client.post(
@@ -214,7 +214,7 @@ def test_each_level_reaches_itself_and_those_below():
 
 
 def test_assist_asks_first_to_stop_what_is_not_its_own(client, auth):
-    """A wrong stop isn't free (Patrick, 2026-10-14): at Assist the agent asks
+    """A wrong stop isn't free: at Assist the agent asks
     the operator to stop the workflow or someone else's mill, as it asks to act."""
     auth.set_level(AgentLevel.ASSIST)
     for path in (STOP_MILLING, "/app/workflow/stop"):
@@ -230,7 +230,7 @@ def test_the_agent_stops_its_own_action_at_assist_and_drive(
     client, auth, microscope, milling_now
 ):
     """While the agent's own command holds control (its mill, say), it can stop
-    it at the levels it acts at; Watch never stops (Patrick, 2026-10-14). The
+    it at the levels it acts at; Watch never stops. The
     workflow is never its own."""
     with microscope.control.take(AGENT_ACTOR, "milling run"):
         auth.set_level(AgentLevel.WATCH)
@@ -311,7 +311,7 @@ def test_a_stop_with_nothing_milling_is_refused_and_not_recorded(
     client, auth, microscope
 ):
     """A stop that stops nothing says so, rather than answering ok and putting a
-    stop on the record (FIB-1398)."""
+    stop on the record."""
     auth.set_level(AgentLevel.DRIVE)
     recorded = []
     microscope.session.record_signal.connect(
@@ -393,7 +393,7 @@ def test_stop_agent_drops_to_watch_and_says_so(client, auth):
 
 
 def test_a_direct_call_is_described_and_recorded(client, auth, microscope):
-    """FIB-1426: the agent's call reads as a request's card says it, on the Now
+    """The agent's call reads as a request's card says it, on the Now
     line (control) and on the record (``agent_called``), with its level; an
     unnamed one (plain HTTP) by its route."""
     auth.set_level(AgentLevel.DRIVE)
@@ -416,19 +416,19 @@ def test_a_direct_call_is_described_and_recorded(client, auth, microscope):
     try:
         assert client.post(MOVE_RELATIVE, headers=named, json=_NUDGE).status_code == 200
         assert client.post(MOVE_RELATIVE, headers=AGENT, json=_NUDGE).status_code == 200
-        # A read is not on the record, nor a query posted (sim session
-        # 2026-10-16 F2: describing a request filled Recent with these).
+        # A read is not on the record, nor a query posted (describing a request
+        # filled Recent with these).
         assert client.get("/app/workflow/status", headers=AGENT).status_code == 200
         query = "/microscope/services/stage_movement/queries/geometry"
         assert client.post(query, headers=AGENT, json={"kwargs": {}}).status_code < 500
         # Nor the experiment image routes: drawing the items on an image is a
-        # read the agent cites (round 11 R11).
+        # read the agent cites.
         markers = "/app/experiment/images/markers"
         assert client.post(markers, headers=AGENT, json={}).status_code < 500
     finally:
         microscope.session.record_signal.disconnect(record)
         microscope.control.changed.disconnect(control)
-    # Read from where the stage is: ", from x ..." (sim session 2026-10-16).
+    # Read from where the stage is: ", from x ...".
     assert actions[0].startswith("Stage · Move 1 µm in x, from x ")
     assert actions[1] == "move relative"
     calls = [p for kind, p in recorded if kind == "action"]
@@ -453,7 +453,7 @@ def test_a_direct_call_is_described_and_recorded(client, auth, microscope):
 
 
 def test_a_refused_request_at_watch_says_what_was_tried(client, auth, microscope):
-    """Sim session 2026-10-15b (O3): Recent read "Tried to requests"."""
+    """Recent read "Tried to requests"."""
     recorded = []
 
     def record(kind, payload):
@@ -474,7 +474,7 @@ def test_a_refused_request_at_watch_says_what_was_tried(client, auth, microscope
 
 
 def test_a_direct_call_reads_the_state_it_changes(client, auth, microscope):
-    """Sim session 2026-10-16 F7: a direct set read "Set hfw to 0.0003" in
+    """A direct set read "Set hfw to 0.0003" in
     Recent, where its request's card says the field of view, old -> new."""
     auth.set_level(AgentLevel.DRIVE)
     before = client.get("/microscope/devices/ion/hfw", headers=AGENT).json()["value"]

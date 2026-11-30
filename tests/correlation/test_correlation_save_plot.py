@@ -1,4 +1,4 @@
-"""Save Plot's render path (FIB-535).
+"""Save Plot's render path.
 
 `save_plot` used to call `ImagePointCanvas.render_to_axes`, which the shared
 canvas has no equivalent for — so swapping either canvas would have broken the

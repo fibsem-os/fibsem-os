@@ -2,7 +2,7 @@
 
 A channel appears in protocols, the FM working configuration, the recent channels
 and each FM image's metadata, so its upgrade is shared by all of them.
-Before FIB-1439 a channel named its filter by ``emission_wavelength`` (None for
+A channel once named its filter by ``emission_wavelength`` (None for
 reflection, a label for a multi-band filter, or the band's bottom edge in nm).
 
 The rest belongs to one file each:

@@ -533,7 +533,7 @@ def test_a_new_image_discards_the_result():
     """The markers describe a correlation against the image beneath them; over a
     different one they are wrong, not stale. Matches ImagePointCanvas.set_image,
     which started clearing them after "POI (P)" was left in the legend of an image
-    that had no POI (FIB-321)."""
+    that had no POI."""
     canvas, points, results = _with_results([_coord(10, 10)])
     _add_reprojected(results)
 

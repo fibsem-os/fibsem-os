@@ -1,7 +1,7 @@
 """TESCAN pauses before an ion image that directly follows an electron image.
 
 The pause used to live in the shared `acquire.take_reference_images` behind a manufacturer
-check (FIB-1118). It is now the driver's, keyed on the previous requested acquisition.
+check. It is now the driver's, keyed on the previous requested acquisition.
 
 The pause is on the connection, which every beam of one microscope shares. No hardware
 or Tescan SDK required.

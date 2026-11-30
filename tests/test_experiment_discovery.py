@@ -1,7 +1,7 @@
-"""Finding experiments on disk, and narrowing them to a question (FIB-457).
+"""Finding experiments on disk, and narrowing them to a question.
 
 "What did this microscope do this week?" needs something to group by -- the
-session record (FIB-451) -- and a way to find the experiments. This is the
+session record -- and a way to find the experiments. This is the
 second half.
 
 There is no global registry: the default root is inside the installed package,
@@ -135,7 +135,7 @@ def test_a_summary_carries_the_instrument_and_operator(tmp_path) -> None:
 
 @pytest.mark.parametrize("session", [None, "absent"])
 def test_an_experiment_with_no_session_reports_none(tmp_path, session) -> None:
-    """Written before FIB-451, or adopted by nothing yet. A key present but null
+    """Written by an older version, or adopted by nothing yet. A key present but null
     has to read the same as the key being missing -- that is how an experiment
     that no session has touched actually serialises.
     """

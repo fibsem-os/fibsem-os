@@ -7,7 +7,7 @@ a microscope connected as the app connects it, over a recording fake of the SDK
 (``tests/fixtures/tescan_sdk.py``), and requires the result, the SDK calls in order and
 the messages that the same call made on a microscope without beam devices, recorded in
 ``tests/fixtures/tescan_imaging_calls.json`` before the ``_get``/``_set`` branches that
-path read through were deleted (FIB-1161). Nothing here has run on an instrument.
+path read through were deleted. Nothing here has run on an instrument.
 """
 
 import json
@@ -272,8 +272,8 @@ def test_an_image_records_the_headers_time_with_this_machines_offset(
     connected, beam_type
 ):
     """The header's date and time are the instrument's clock; the image records them
-    as ISO 8601 with the local offset, ahead of the default `Beam.acquire` stamps
-    (FIB-1190). The fake header says 2026-10-05 12:00:00."""
+        as ISO 8601 with the local offset, ahead of the default `Beam.acquire` stamps.
+    The fake header says 2026-10-05 12:00:00."""
     microscope, _ = connected
     image = microscope.acquire_image(_settings(beam_type))
     expected = datetime(2026, 10, 5, 12, 0, 0).astimezone()

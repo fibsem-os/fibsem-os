@@ -268,7 +268,7 @@ def _swap_view_frame(ui, hfw):
 
 
 def test_the_poi_marker_follows_the_view_to_another_frame(window, qapp):
-    """FIB-1410: the view takes a frame at another field of view while the
+    """The view takes a frame at another field of view while the
     point waits. The marker moves to the same point on it, and Continue
     decides the point the operator saw, not a pixel read on the wrong frame."""
     from fibsem import conversions
@@ -327,7 +327,7 @@ def test_every_declared_question_has_a_widget_to_answer_it_on():
 
 
 def test_the_run_lends_control_while_the_question_stands(window, qapp):
-    """FIB-1270, supervised: the run is in control, and while its question
+    """Supervised: the run is in control, and while its question
     stands whoever answers may act on the microscope first -- a server command
     here. After the decision, control is the run's again."""
     from fastapi.testclient import TestClient

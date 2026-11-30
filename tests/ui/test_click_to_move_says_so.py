@@ -3,7 +3,7 @@
 Double-clicking either overview drives the stage. The beam tab said nothing at all --
 no status, no toast, no cursor change -- so a double-click that started a multi-second
 move was indistinguishable from one that did nothing. And because `_may_move` refusals
-*do* toast, silence was the state where something was actually happening (FIB-765).
+*do* toast, silence was the state where something was actually happening.
 
 Neither tab reported a *failure*. `_move_worker` caught the exception and logged it, so
 a stage that never arrived looked exactly like one that did: on the fluorescence tab the
@@ -323,7 +323,7 @@ def test_both_tabs_report_a_move_the_same_way(
 ):
     """Same surface, same shape of message, on both tabs.
 
-    These two drifted apart once already -- that drift *is* FIB-765, one tab reporting
+    These two drifted apart once already -- that drift was a bug, one tab reporting
     and the other silent -- and the first version of this fix drifted them again by
     putting the beam tab's message on the progress bar and the fluorescence tab's on the
     status label. Same event, two surfaces.

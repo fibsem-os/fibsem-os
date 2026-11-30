@@ -1,11 +1,11 @@
-"""The typed contract of milling progress, `MillingProgress` (FIB-797).
+"""The typed contract of milling progress, `MillingProgress`.
 
 What is pinned here is the shape, and specifically the decisions that are cheap to
 quietly undo later: that a stage outcome and a task outcome are different things, that
 the offset lives in one place, and that a plugin's empty string is not a request for a
 blank label.
 
-``milling_progress_signal`` had **no** test coverage of any kind before FIB-797.
+``milling_progress_signal`` had **no** test coverage of any kind before this file.
 
 `from_payload` is covered here too. Every in-tree producer now emits a typed report,
 so it decodes nothing of ours -- it is kept as the totality guard at a queued-Qt-slot
@@ -71,7 +71,7 @@ class TestTheStatusVocabulary:
     def test_every_status_has_a_default_message(self):
         """`display_message` indexes `_DEFAULT_MESSAGES` directly. A status added
         without one is a `KeyError` raised inside a queued Qt slot, which on PyQt5 is
-        `qFatal` -- the process aborts with nothing in the logfile (FIB-329)."""
+        `qFatal` -- the process aborts with nothing in the logfile."""
         assert set(_DEFAULT_MESSAGES) == set(MillingProgressStatus)
 
 
@@ -103,7 +103,7 @@ class TestDisplayMessage:
 
     def test_an_empty_message_falls_back_to_the_default(self):
         """Falsy, not `is not None`. A plugin returning `""` is a bug, not a request for
-        a blank label -- FIB-401 hit this exactly, where an empty channel rendered
+        a blank label -- it happened, where an empty channel rendered
         "Acquiring  (1/1)..."."""
         report = MillingProgress(MillingProgressStatus.STAGE_UPDATE, message="")
         assert (
@@ -216,7 +216,7 @@ class TestTheTotalityGuard:
     strategies are plugin-loadable and drive their own execution loops, so one built
     against the older contract still emits a dict. `psygnal` does not validate
     emissions, so that dict reaches the slot unchanged and the first attribute access on
-    it raises -- inside a queued Qt slot, which on PyQt5 is `qFatal` (FIB-329).
+    it raises -- inside a queued Qt slot, which on PyQt5 is `qFatal`.
     """
 
     def test_a_stage_start_decodes(self):
@@ -269,7 +269,7 @@ class TestTheTotalityGuard:
         )
         assert report.status is MillingProgressStatus.TASK_FINISHED
         assert report.status.is_terminal
-        # The older names for the milling run's own id and config name (FIB-1356).
+        # The older names for the milling run's own id and config name.
         assert report.milling_run_id == "abc"
         assert report.milling_task_name == "Trench"
 
@@ -332,7 +332,7 @@ class TestTheTotalityGuard:
     def test_nothing_makes_it_raise(self, payload):
         """Total by construction, which is the entire reason it is kept. This runs
         inside a queued Qt slot, and on PyQt5 an exception escaping one of those is
-        `qFatal`: the process aborts with nothing written to the logfile (FIB-329). A
+        `qFatal`: the process aborts with nothing written to the logfile. A
         bar that does not move is recoverable; a dead application is not."""
         report = MillingProgress.from_payload(payload)
         assert isinstance(report, MillingProgress)

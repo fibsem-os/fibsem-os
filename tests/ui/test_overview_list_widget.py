@@ -1,4 +1,4 @@
-"""The overviews on the canvas, listed in the settings column (FIB-543).
+"""The overviews on the canvas, listed in the settings column.
 
 Run directly (no display needed):
     QT_QPA_PLATFORM=offscreen python -m pytest tests/ui/test_overview_list_widget.py

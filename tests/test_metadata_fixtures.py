@@ -5,7 +5,7 @@ actually at risk when the schema changes. These fixtures are the real output of 
 Thermo instruments and of three generations of this code -- see
 `tests/fixtures/metadata/README.md` for their provenance and what was scrubbed.
 
-This is the guard for FIB-481, which replaces the embedded `SystemSettings` with a
+This is the guard for the change that replaces the embedded `SystemSettings` with a
 compact geometry record. Every value asserted here is one the reprojection path reads.
 """
 
@@ -62,7 +62,7 @@ def test_instrument_identity_survives_the_load(
     metadata = FibsemImageMetadata.from_dict(load(name))
 
     assert metadata.system_info.model == model
-    # The serial is the key any per-instrument aggregation joins on (FIB-445), so it
+    # The serial is the key any per-instrument aggregation joins on, so it
     # has to survive even though the fixture's value is scrubbed to a placeholder.
     assert metadata.system_info.serial_number == "0000000"
 
@@ -71,7 +71,7 @@ def test_instrument_identity_survives_the_load(
 def test_reprojection_geometry_is_readable(name: str) -> None:
     """The five angles `_inverse_y_corrected_stage_movement` needs.
 
-    Since FIB-481 these come from `hardware_geometry`, recovered from the pre-v6
+    These come from `hardware_geometry`, recovered from the pre-v6
     `system` blob these fixtures carry. Asserted as `is not None` rather than by value:
     the Arctis records 0 for three of them, correctly -- a compustage tilts the sample
     directly instead of using a pre-tilted shuttle. Anything inferring "not recorded"
@@ -123,8 +123,8 @@ def test_real_hardware_records_an_empty_sim_dict() -> None:
 def test_experiment_reference_spans_three_eras() -> None:
     """The fixtures cover every shape `FibsemExperimentRef` has had.
 
-    v3 has no `name` and its `id` holds the experiment *name* (FIB-446); v4 added
-    `name`; v5 dropped the duplicated version fields (FIB-448). All three must load,
+    v3 has no `name` and its `id` holds the experiment *name*; v4 added
+    `name`; v5 dropped the duplicated version fields. All three must load,
     and the v3 case must not be silently backfilled -- a reader has to be able to tell
     that its `id` is a name rather than being handed one that claims to be an ID.
     """
@@ -185,9 +185,9 @@ def test_a_partial_legacy_blob_recovers_the_same_geometry_either_way(
     bracket-indexed, so a blob missing any block raised `KeyError`, and that was the
     stated reason `legacy_geometry` reads the raw dict with `.get()`
     chains instead: a migration written through the constructor would have broken
-    loudly on exactly the old files it exists to load. See FIB-481.
+    loudly on exactly the old files it exists to load.
 
-    The readers now default rather than raise -- FIB-834 needed that before any key
+    The readers now default rather than raise -- that was needed before any key
     could be removed from a shipped file -- which took the loud failure away and left
     a quiet one. It was real: a blob with no `ion:` block recovered a FIB column tilt
     of 52 degrees through the geometry record and 0 through `SystemSettings`, because
@@ -256,7 +256,7 @@ def test_a_removed_system_info_field_does_not_break_the_load() -> None:
     """`demo_simulator_v5.json` carries `system.info.application_version`, which this
     build no longer declares. `SystemInfo.from_dict` builds field by field, so an
     unknown key is ignored rather than raising -- that is what made removing the field
-    safe for files already on disk (FIB-448)."""
+    safe for files already on disk."""
     raw = load("demo_simulator_v5.json")
     assert "application_version" in raw["system"]["info"]
 

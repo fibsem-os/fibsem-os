@@ -1,4 +1,4 @@
-"""CorrelationFMCanvasWidget: the FM half of the canvas migration (FIB-535).
+"""CorrelationFMCanvasWidget: the FM half of the canvas migration.
 
 Picking behaviour is covered by the picking and overlay suites. What is pinned
 here is what putting correlation on the *standard* FM widget has to preserve —

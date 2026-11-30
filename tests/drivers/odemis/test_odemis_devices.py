@@ -221,7 +221,7 @@ def run(microscope, call):
         root.removeHandler(messages)
         root.setLevel(level)
     # as the recording stored it: JSON, with anything else as its repr
-    # a wrapper's warning on a value the device API would refuse is new (FIB-1623)
+    # a wrapper's warning on a value the device API would refuse is new
     log = [r for r in messages.records if UNCHECKED_WRITE not in r[1]]
     ran = {"result": result, "calls": list(LOG), "log": log}
     return json.loads(json.dumps(ran, default=repr))

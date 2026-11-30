@@ -1,5 +1,5 @@
 """SelectMillingPositionTask with auto_milling_alignment: coincidence in the
-workflow (FIB-899, initial scope).
+workflow (initial scope).
 
 Two supported starts: at the SEM orientation (align, tilt coincidently,
 undo the walk) and at the milling angle (align only). Runs on the Demo's

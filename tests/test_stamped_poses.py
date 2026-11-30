@@ -1,4 +1,4 @@
-"""Images stamp the stage's declared poses (FIB-1101).
+"""Images stamp the stage's declared poses.
 
 An image records the pose the stage declared for each orientation name, so readers
 working from a saved image can use the whole pose rather than `rotation_180` alone.

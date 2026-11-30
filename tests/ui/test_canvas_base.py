@@ -116,7 +116,7 @@ def test_setting_crosshair_visibility_syncs_its_button():
 
 def test_the_crosshair_is_the_themes_current_position_yellow():
     """The same yellow as the image export and the saved figures, not pure
-    yellow (FIB-1303)."""
+    yellow."""
     from matplotlib.colors import to_hex
 
     from fibsem.theme.plots import DARK
@@ -165,7 +165,7 @@ class TestTheTopStripHasTwoZones:
     again on a Retina display. Each was fixed by arithmetic keeping one coordinate system
     clear of another. This removes the arithmetic: both zones are Qt-laid-out, in logical
     pixels, by the same pass, so they cannot reach each other however long the text or
-    however narrow the pane (FIB-639).
+    however narrow the pane.
     """
 
     @staticmethod
@@ -295,7 +295,7 @@ class TestTheLiveChipClearsTheToolbar:
     toolbar buttons are laid out in *widget* pixels. The axes are ``aspect="equal"``
     inside an edge-to-edge figure, so they reach the widget's top edge for any frame at
     least as tall in aspect as its pane -- and the chip landed underneath the buttons.
-    A square FM frame in a square pane did it every time (FIB-596).
+    A square FM frame in a square pane did it every time.
 
     It is a child widget in the toolbar's own layout pass now, so the two cannot
     collide whatever the aspect ratio is.
@@ -397,7 +397,7 @@ def test_the_scalebar_is_drawn_at_the_smaller_font():
 
     A kwarg matplotlib_scalebar does not accept is swallowed there and the bar simply
     stops appearing, with nothing in the log to say why -- so "it still constructs"
-    is as much the point of this test as the size itself (FIB-583).
+    is as much the point of this test as the size itself.
     """
     c = FibsemImageCanvas()
     c.set_array(_img(32, 32), pixel_size=1e-8)
@@ -557,7 +557,7 @@ class TestTheStatusZoneShowsOneThingAtATime:
 
 
 class TestTheInfoBarIsAWidgetNotAnArtist:
-    """Microscope state, bottom left — moved off the artist path (FIB-650).
+    """Microscope state, bottom left — moved off the artist path.
 
     It updates on every stage read and every objective move, and an artist update ends
     in `draw_idle`, which repaints every image the canvas holds: ~1.7 ms per placed
@@ -643,7 +643,7 @@ class TestTheInfoBarIsAWidgetNotAnArtist:
 
     def test_neither_does_the_status_chip_or_the_live_badge(self):
         """Same trap, and the status chip had it: the top-left corner stopped
-        responding to clicks when the zone moved in (FIB-639)."""
+        responding to clicks when the zone moved in."""
         c = self._canvas()
         c.set_hint("Shift+drag to sweep")
         c.set_live_badge(True)

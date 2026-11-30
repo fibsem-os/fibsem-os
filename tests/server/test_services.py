@@ -1,4 +1,4 @@
-"""The App Server's devices service (FIB-1035): off, nothing that reaches the
+"""The App Server's devices service: off, nothing that reaches the
 instrument is registered; on, everything is."""
 
 from fastapi.testclient import TestClient
@@ -38,7 +38,7 @@ def test_microscope_off_registers_no_instrument_route(microscope):
 
 
 def test_microscope_off_says_why(microscope):
-    """FIB-1359: a bare "Not Found" read as a wrong path; the 404 names the
+    """A bare "Not Found" read as a wrong path; the 404 names the
     operator's switch instead."""
     client = _client(microscope, serve_microscope=False)
     for method, path in INSTRUMENT_ROUTES + [
@@ -75,7 +75,7 @@ def test_the_instrument_tools_are_offered_with_the_microscope_off(microscope):
 
 def test_get_capabilities_is_offered_with_the_microscope_off(microscope):
     """The agent's first read is its level, so it must exist whatever the
-    services (FIB-1035 app test #1)."""
+    services."""
     client = _client(microscope, serve_microscope=False)
     capabilities = client.get("/capabilities", headers=AUTH).json()
     names = {t.name for t in tools_for_capabilities(capabilities)}

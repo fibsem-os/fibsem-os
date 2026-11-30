@@ -1,4 +1,4 @@
-"""The image and movement widgets drive the quad-view canvas (FIB-406 / FIB-407).
+"""The image and movement widgets drive the quad-view canvas.
 
 Both widgets carried two display paths while the tabs migrated one at a time, selected
 per instance by whether the host supplied a ``viewer`` or a ``view_controller``. Every
@@ -107,7 +107,7 @@ def _movement_widget(host) -> FibsemMovementWidget:
 
 
 def _control_widget(host) -> StageControlWidget:
-    """The half that moves the stage (FIB-783). Built through the tab rather than
+    """The half that moves the stage. Built through the tab rather than
     directly, because the tab is what wires it to the form and the saved positions --
     a hand-built control widget would pass tests the application would fail."""
     return _movement_widget(host).control_widget
@@ -387,7 +387,7 @@ class _NoopWorker:
 def test_movement_teardown_stops_canvas_double_clicks_reaching_a_dead_widget():
     """The canvases outlive the widget (removeTab + deleteLater fires neither closeEvent
     nor close). A double-click delivered afterwards raises inside a slot, and PyQt5 turns
-    that into qFatal — the process aborts rather than logging (FIB-329)."""
+    that into qFatal — the process aborts rather than logging."""
     host = _CanvasHost()
     _image_widget(host)
     movement = _movement_widget(host)
@@ -465,7 +465,7 @@ def test_setup_connections_wires_the_whole_widget():
     these is set at a different point in a ``setup_connections``, so a method truncated
     anywhere shows up here.
 
-    Spans both halves since FIB-783 split them -- the instructions label and the
+    Spans both halves since they were split -- the instructions label and the
     orientation text come from ``StageControlWidget.setup_connections``, the saved
     positions from the container's. That is deliberate: this is the tab's wiring guard,
     and a tab is only wired when both are."""
@@ -551,7 +551,7 @@ if __name__ == "__main__":
 
 def test_shift_scroll_flashes_the_working_distance_in_the_bar_s_words():
     """`WD 16.575 mm  +1 µm`: the bar's label and unit, the target to three decimals
-    (a notch is 1 µm, where the bar shows two decimals), then the step (FIB-1188)."""
+    (a notch is 1 µm, where the bar shows two decimals), then the step."""
     host = _CanvasHost()
     widget = _image_widget(host)
     spinbox = _sem_beam_settings(widget).working_distance_spinbox

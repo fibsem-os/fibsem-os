@@ -1,4 +1,4 @@
-"""The agent card's Recent list (FIB-1414): what the agent did lately, one line
+"""The agent card's Recent list: what the agent did lately, one line
 each with how it ended, read from the session's record, oldest first."""
 
 from fibsem.acting import AGENT, OPERATOR, TASK
@@ -36,7 +36,7 @@ def _ended(recent):
 
 
 def _called(action, status=200, level="drive", **extra):
-    """The server's record of a direct call (FIB-1426)."""
+    """The server's record of a direct call."""
     return _record(
         "agent_called",
         dict(action=action, status=status, ok=status < 400, level=level, **extra),
@@ -209,7 +209,7 @@ def test_the_agent_s_own_decision_reads_as_done():
 
 
 def test_a_request_row_reads_as_its_card_did():
-    """Sim session 2026-10-16 F7: "Set hfw to 0.0003" where the card said the
+    """It read "Set hfw to 0.0003" where the card said the
     field of view in µm, old -> new."""
     recent = RecentActions()
     actions = [
@@ -232,7 +232,7 @@ def test_a_long_line_is_kept_whole_for_the_card_to_wrap():
 
 
 def test_a_refusal_gives_its_reason_not_an_exception_s_name():
-    """Sim session 2026-10-16: "refused: StageLimitError", "refused: not at
+    """It read "refused: StageLimitError", "refused: not at
     drive"."""
     recent = RecentActions()
     recent.add(
@@ -273,7 +273,7 @@ def test_a_request_the_agent_took_back_reads_withdrawn():
         if withdrawn:
             payload["withdrawn"] = True
         recent.add(_record("request_cancelled", payload))
-    # A cancel says who ended it (sim session 2026-10-19).
+    # A cancel says who ended it.
     assert [(row.outcome, row.why) for row in recent.rows] == [
         ("withdrawn", ""),
         ("cancelled", "the operator stopped the agent"),
@@ -296,7 +296,7 @@ def test_a_failed_request_says_why():
 
 
 def test_the_operator_s_message_and_the_agent_s_reply_are_rows():
-    # FIB-1423: the operator writes from the card; the agent answers with a note.
+    # The operator writes from the card; the agent answers with a note.
     recent = RecentActions()
     recent.add(_record("agent_level_set", {"level": "drive"}, actor=OPERATOR))
     recent.add(

@@ -1,6 +1,6 @@
 """A select-all has to leave the header agreeing with the rows it just changed.
 
-The same shape as FIB-577, in a list widget the AutoLamella fix did not cover:
+The same shape as an earlier fix, in a list widget the AutoLamella fix did not cover:
 `_on_select_all` ticked every row and emitted, but never called `_sync_select_all()`.
 
 `MillingStageListWidget` is the one that shows it. `_sync_select_all` turns the header

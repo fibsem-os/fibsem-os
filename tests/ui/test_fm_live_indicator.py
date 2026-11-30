@@ -1,4 +1,4 @@
-"""The FM panel shows that it is streaming, like the beam panels do (FIB-596).
+"""The FM panel shows that it is streaming, like the beam panels do.
 
 Neither half of this needed new chrome. `FibsemCanvasBase.set_live_badge` gives every
 canvas the green border and the "● LIVE" badge, and the quad view has kept the FM under
@@ -12,8 +12,7 @@ closed from the outside, which is why the panel that streams was the one panel t
 never said so.
 
 Driven from `fm.is_streaming` rather than from a button press or this widget's own
-worker: the live stream is the microscope's state, and another tab can start or stop one
-(FIB-513).
+worker: the live stream is the microscope's state, and another tab can start or stop one.
 """
 
 import os
@@ -125,8 +124,7 @@ class TestTheStreamDrivesIt:
         # A simulated Arctis: `DemoMicroscope` only builds a
         # `DemoFluorescenceMicroscope` when `sim.is_compustage` is set, and
         # `FMControlWidget` refuses a microscope without one -- so on a plain Demo
-        # session every test in this class errored in setup rather than running
-        # (FIB-734).
+        # session every test in this class errored in setup rather than running.
         microscope, _ = utils.setup_session(
             manufacturer="Demo", config_path=_ARCTIS_CONFIG
         )

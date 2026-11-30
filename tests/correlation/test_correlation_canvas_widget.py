@@ -140,7 +140,7 @@ def test_adding_is_off_when_no_types_are_allowed(monkeypatch):
 
     The stub is menu-shaped and dismisses itself. A bare lambda lets the
     AttributeError escape the slot when this regresses, and PyQt5 turns that into
-    a hard abort (FIB-329) -- taking the whole run down instead of failing here.
+    a hard abort -- taking the whole run down instead of failing here.
     """
     called = []
 

@@ -377,7 +377,7 @@ def test_reading_a_beam_takes_its_scan_rotation(widget, microscope):
 
 
 # ---------------------------------------------------------------------------
-# A column set by preset (FIB-1084)
+# A column set by preset
 # ---------------------------------------------------------------------------
 
 PRESETS = ["30 keV; 20 pA", "30 keV; 150 pA", "30 keV; 1 nA"]

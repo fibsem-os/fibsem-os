@@ -135,7 +135,7 @@ def test_without_the_service_the_moves_say_there_is_no_stage(microscope):
     assert not microscope.supports_vertical_move(BeamType.ION)
 
 
-# -- the milling angle at any rotation (FIB-1392), and the geometry read ---------------
+# -- the milling angle at any rotation, and the geometry read ---------------
 
 
 def _formula(t_deg, pre_tilt=35.0, column_tilt=52.0, side=1):

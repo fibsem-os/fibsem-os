@@ -14,7 +14,7 @@ from fibsem.structures.system import FibsemUser
 
 def test_from_environment_records_the_real_username(monkeypatch) -> None:
     """USERNAME is Windows-only, so reading it directly left Linux and macOS with
-    the literal string "username" -- including every Odemis/METEOR site. FIB-447.
+    the literal string "username" -- including every Odemis/METEOR site.
 
     Removing USERNAME is the trap that catches that, and it can only be set where
     `getpass` has somewhere else to look. On POSIX it falls back to `pwd`, so the
@@ -53,7 +53,7 @@ def _metadata(microscope_state) -> FibsemImageMetadata:
 
 def test_the_user_is_recorded_without_a_microscope_state() -> None:
     """The user was nested under the microscope_state guard, so an image with no
-    captured state silently lost it. FIB-486."""
+    captured state silently lost it."""
     md = _metadata(microscope_state=None)
 
     assert md.to_dict()["user"]["name"] == "a-real-person"

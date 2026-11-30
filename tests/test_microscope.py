@@ -57,7 +57,7 @@ def test_get_stage_orientation_non_compustage(rotation_deg, tilt_deg, expected):
     microscope, _ = demo_session(compustage=False)
     microscope.system.stage.shuttle_pre_tilt = 35
     microscope.system.stage.rotation_reference = 0
-    microscope.system.stage.rotation = True  # so FIB derives to 180 (FIB-834)
+    microscope.system.stage.rotation = True  # so FIB derives to 180
     microscope.stage_movement.update_orientations()
 
     pos = FibsemStagePosition(r=np.radians(rotation_deg), t=np.radians(tilt_deg))

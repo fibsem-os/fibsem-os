@@ -1,4 +1,4 @@
-"""Deleting a FIB or FM fiducial asks what happens to its partner (FIB-1243).
+"""Deleting a FIB or FM fiducial asks what happens to its partner.
 
 FIB and FM fiducials pair by their place in the lists, so deleting FIB 2 alone
 pairs FIB 3 with FM 2 and so on down, silently. Deleting one with a partner now

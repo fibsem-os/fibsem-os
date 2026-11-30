@@ -523,7 +523,7 @@ def test_the_card_s_picture_as_the_session_drew_it(server):
 
 
 def test_the_session_draws_a_waiting_request_without_a_window(server):
-    """FIB-1500: headless, the chat page shows the same picture the card
+    """Headless, the chat page shows the same picture the card
     would: the session draws it as the request is filed."""
     from fibsem.structures.image import FibsemImage
     from fibsem.structures.settings import BeamType

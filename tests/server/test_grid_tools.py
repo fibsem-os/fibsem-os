@@ -224,7 +224,7 @@ def test_a_grid_action_reads_as_what_the_loader_will_do(
 
 
 def test_a_load_after_an_unload_step_doesn_t_say_the_unload_again():
-    """Sim session 2026-10-16: "(unloads 'Grid-01' first)" after a step that
+    """It read "(unloads 'Grid-01' first)" after a step that
     unloads it."""
     from fibsem.ai.agent.catalog.describe import describe_actions
 
@@ -297,7 +297,7 @@ def _held(monkeypatch, service, command) -> threading.Event:
 
 def test_a_request_s_next_step_waits_for_a_long_command_to_end(arctis, monkeypatch):
     """Two loads and an unload in one request run one after another, each to its
-    end (sim session 2026-10-19 F1: the second load started 10 ms after the
+    end (the second load started 10 ms after the
     first, beside it, and failed "A grid is already on the stage")."""
     _slowed(monkeypatch, arctis.sample_handling, "ensure_loaded")
     host = stub_session()
@@ -497,7 +497,7 @@ def test_the_record_lines_say_which_grids_and_what_changes():
 
 
 def test_a_load_the_inventory_doesn_t_hold_is_refused_unless_a_scan_comes_first():
-    """Round 10 (FIB-1493): the operator is never asked to approve a load that
+    """Round 10: the operator is never asked to approve a load that
     can only fail, unless an inventory scan before it may find the grid."""
     from fibsem.ai.agent.catalog.describe import describe_actions
 

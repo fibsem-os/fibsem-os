@@ -1,4 +1,4 @@
-"""Tests for the on-disk correlation history view (FIB-299).
+"""Tests for the on-disk correlation history view.
 
 ``LamellaCorrelation.discover`` reconstructs a lamella's runs from the timestamped
 ``Correlation/<ts>/correlation.json`` folders the app already writes; ``latest``
@@ -58,7 +58,7 @@ def test_discover_skips_unreadable_and_non_run_folders(tmp_path):
 
 
 def test_discover_reads_a_legacy_run_folder(tmp_path):
-    """A run folder from before FIB-264 holds correlation_data.json, not
+    """A run folder from an older version holds correlation_data.json, not
     correlation.json — still discoverable."""
     folder = tmp_path / "2026-07-19-10-00-00"
     folder.mkdir()

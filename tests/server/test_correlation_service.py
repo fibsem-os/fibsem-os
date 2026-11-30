@@ -192,7 +192,7 @@ def test_points_the_gate_refuses_are_refused_in_the_querys_terms(
 
 
 def test_a_beam_image_is_refused_as_the_fm_stack(client, images):
-    """It would fit, unseeded and never judged (round 11 F6)."""
+    """It would fit, unseeded and never judged."""
     resp = _correlate(client, images, fm_image_path=images.fib)
     assert resp.status_code == 422, resp.text
     assert "ref_fib.tif is a FIB image, not an FM stack" in resp.text
@@ -297,7 +297,7 @@ def test_served_with_no_microscope(images, experiment):
 
 def test_the_agent_s_correlation_tools_reach_their_queries(client, images):
     """Each tool's arguments go to its query as the route takes them, wrapped in
-    kwargs, as the sidecar sends them (sim session 2026-10-19 F4: they went flat
+    kwargs, as the sidecar sends them (they went flat
     and every call was refused)."""
     from fibsem.ai.agent.catalog import CATALOG, route_call
 

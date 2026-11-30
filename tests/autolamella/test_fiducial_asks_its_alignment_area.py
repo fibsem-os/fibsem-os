@@ -1,5 +1,5 @@
-"""Mill Fiducial asks its alignment area on the image the mill left behind
-(FIB-1053): declared as a question with a switch, and sat on the milling
+"""Mill Fiducial asks its alignment area on the image the mill left behind:
+declared as a question with a switch, and sat on the milling
 session's ``finished`` acquisition rather than the pre-mill reference."""
 
 import os
@@ -26,7 +26,7 @@ FIDUCIAL = "Mill Fiducial"
 
 def _in_run(relpath: str):
     """(task folder, file name) of an image in a run's own folder,
-    ``<task>/<YYYYMMDD-HHMMSS>/<file>`` (FIB-1275)."""
+    ``<task>/<YYYYMMDD-HHMMSS>/<file>``."""
     parts = Path(relpath).parts
     assert len(parts) == 3, f"{relpath} is not in a run's folder"
     return parts[0], parts[-1]

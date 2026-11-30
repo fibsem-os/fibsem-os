@@ -1,4 +1,4 @@
-"""Tasks that wait for a clock time before they run (FIB-612).
+"""Tasks that wait for a clock time before they run.
 
 The feature shipped in #108 behind a preference that was never covered by a test.
 It is the one part of the workflow that puts a *blocking wait* on the worker thread,
@@ -233,7 +233,7 @@ def test_the_workflow_config_finds_a_task_schedule():
     assert config.get_scheduled_at("Polish") is None
 
 
-# ── the border can tell a parked run from a running one (FIB-676) ─────────────
+# ── the border can tell a parked run from a running one ─────────────
 
 
 class RecordingUI:

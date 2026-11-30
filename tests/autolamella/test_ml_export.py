@@ -1,4 +1,4 @@
-"""Tests for exporting AutoLamella experiments to the targeting ML format (FIB-305).
+"""Tests for exporting AutoLamella experiments to the targeting ML format.
 
 The exported sample is one lamella: the final FIB reference image from its Select
 Milling Position task, labelled with the point of interest the operator picked.
@@ -545,7 +545,7 @@ def test_export_radius_controls_label_size(tmp_path):
 
 
 def test_find_final_fib_image_takes_the_latest_run_s_from_its_folder(tmp_path):
-    """Each run keeps its own images in its own folder (FIB-1275): the export
+    """Each run keeps its own images in its own folder: the export
     takes the latest run's most zoomed, not the earlier run's."""
     from fibsem.workflows.status import TaskState
 

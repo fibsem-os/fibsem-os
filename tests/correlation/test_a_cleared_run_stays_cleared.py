@@ -1,4 +1,4 @@
-"""A run in flight doesn't bring back a result the user has cleared (FIB-1242).
+"""A run in flight doesn't bring back a result the user has cleared.
 
 ``_run`` hands a snapshot to a worker thread and leaves the widget usable. When
 the user then loads another FIB image and agrees to clear its points, the run

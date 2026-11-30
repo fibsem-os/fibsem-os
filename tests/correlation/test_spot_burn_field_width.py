@@ -1,5 +1,4 @@
-"""Spot burns seed only onto a FIB image at the field width they were placed on
-(FIB-1233).
+"""Spot burns seed only onto a FIB image at the field width they were placed on.
 
 The coordinates are fractions of the image the burns were placed on, so they
 land right on any image at the same field width, whatever its resolution, and
