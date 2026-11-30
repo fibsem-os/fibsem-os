@@ -1,67 +1,27 @@
-import { useQuery } from "@tanstack/react-query";
-import { useEffect } from "react";
-import { ArrowLeft } from "lucide-react";
-import { Hint } from "@/components/ui/hint";
-import { ownApi } from "@/lib/api";
+import { Folder } from "lucide-react";
+import { useEffect, useMemo } from "react";
 import { useEventLoop } from "@/lib/events";
 import { AgentPage } from "@/pages/Agent";
-import { type Given, givenWords } from "@/pages/hub/Given";
+import type { ColumnTab } from "@/pages/agent/SideColumn";
+import { FilesTab } from "@/pages/hub/Files";
+import { agentPagePath, hubPath, sessionPagePath } from "@/pages/hub/paths";
+import { HubSidebar, useHubAgents } from "@/pages/hub/Sidebar";
 
-const AT = "/ui/hub/agent/";
-const SESSION_AT = "/ui/hub/session/";
-
-function named(path: string, at: string): string | null {
-  if (!path.startsWith(at)) return null;
-  const name = decodeURIComponent(path.slice(at.length).replace(/\/$/, ""));
-  return name || null;
-}
-
-/** The instrument an Agent page at the Hub is for, from its path; null on any other page. */
-export const agentInstrument = (path: string) => named(path, AT);
-
-/** Where the Hub serves *name*'s Agent page. */
-export const agentPagePath = (name: string) => AT + encodeURIComponent(name);
-
-/** The session with no instrument an Agent page at the Hub is for, from its
- * path; null on any other page. */
-export const agentSession = (path: string) => named(path, SESSION_AT);
-
-/** Where the Hub serves the Agent page of a session with no instrument. */
-export const sessionPagePath = (id: string) => SESSION_AT + encodeURIComponent(id);
-
-/** Where the calls of that session's Agent page go: its own Agent Server on the hub PC. */
-export const sessionApiBase = (id: string) => `/hub/agent-server/${encodeURIComponent(id)}`;
-
-const INSTRUMENT_HINT =
-  "This is the instrument's own Agent page, read through the Hub. From here you can message the agent, answer it, stop it and change its level, as far as the microscope PC allows. Everything else is done at the microscope PC.";
-const SESSION_HINT =
-  "This agent has no instrument. It runs on the hub PC, and its chat, plan and record are kept there. End it on the Hub's Agents page.";
+export { agentInstrument, agentPagePath, agentSession, sessionApiBase, sessionPagePath } from "@/pages/hub/paths";
 
 /** An Agent page served by the Hub: the same page a microscope PC shows,
- * with every call sent where `setApiBase` says (set before this renders).
+ * with every call sent where `setApiBase` says (set before this renders),
+ * and the Hub's sidebar beside it, to go to another agent in one click.
  * With *name*, an instrument's, passed through the Hub to its gateway, which
  * decides what is done from here. Without, a session with no instrument,
- * served by its own Agent Server on the hub PC. */
-/** What the agent of this page was given beyond its folder, when it runs
- * on the hub PC: read from the Hub's own list of its agents. */
-function useGiven(name?: string, session?: string): string[] {
-  const agents = useQuery({
-    queryKey: ["hub/agents"],
-    queryFn: () =>
-      ownApi<{ agents: { instrument: string | null; session_id: string; state: string; settings?: Given | null }[] }>(
-        "/hub/agents",
-      ),
-    staleTime: 10_000,
-  });
-  const row = (agents.data?.agents ?? []).find((a) =>
-    name !== undefined ? a.instrument === name && a.state !== "ended" : a.session_id === session,
-  );
-  return givenWords(row?.settings);
-}
-
+ * served by its own Agent Server on the hub PC. An agent that runs on the
+ * hub PC also gets a Files tab: what is in its own work folder. */
 export function InstrumentAgentPage({ name, session }: { name?: string; session?: string }) {
   useEventLoop();
-  const given = useGiven(name, session);
+  const agents = useHubAgents();
+  // The session on this hub PC, whose files the Hub can show.
+  const onHubPc =
+    session ?? agents.data?.agents.find((a) => a.instrument === name && a.state !== "ended")?.session_id;
   const here = name !== undefined ? agentPagePath(name) : sessionPagePath(session ?? "");
   useEffect(() => {
     // A link on the page to another page (the microscope, a lamella): those
@@ -72,26 +32,18 @@ export function InstrumentAgentPage({ name, session }: { name?: string; session?
     addEventListener("popstate", stay);
     return () => removeEventListener("popstate", stay);
   }, [here]);
+  const extraTabs = useMemo<ColumnTab[]>(
+    () =>
+      onHubPc
+        ? [{ id: "files", label: "Files", icon: <Folder size={14} />, render: () => <FilesTab session={onHubPc} /> }]
+        : [],
+    [onHubPc],
+  );
   return (
-    <div className="flex h-full flex-col">
-      <div className="flex shrink-0 items-center gap-2.5 border-b border-border px-4 py-2 text-[13px]">
-        <a
-          href="/ui/hub"
-          className="flex items-center gap-1 text-muted-foreground no-underline hover:text-foreground"
-        >
-          <ArrowLeft size={14} />
-          Agent Hub
-        </a>
-        <span className="font-semibold">{name ?? "No instrument"}</span>
-        <span className="text-muted-foreground">Agent</span>
-        <Hint>
-          {[name !== undefined ? INSTRUMENT_HINT : SESSION_HINT, given.length > 0 && `This agent ${given.join(", ")}.`]
-            .filter(Boolean)
-            .join(" ")}
-        </Hint>
-      </div>
-      <div className="min-h-0 flex-1 overflow-auto">
-        <AgentPage />
+    <div className="flex h-full flex-col overflow-hidden sm:flex-row">
+      <HubSidebar current={{ instrument: name, session }} go={(to) => location.assign(hubPath(to))} />
+      <div className="min-h-0 min-w-0 flex-1 overflow-auto">
+        <AgentPage extraTabs={extraTabs} />
       </div>
     </div>
   );

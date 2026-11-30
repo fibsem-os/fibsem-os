@@ -1375,7 +1375,9 @@ function paletteEntries(p: {
   return out;
 }
 
-export function AgentPage() {
+/** *extraTabs* go at the end of the side column: what the page's host adds
+ * (the Hub's Files, for an agent on the hub PC). */
+export function AgentPage({ extraTabs }: { extraTabs?: ColumnTab[] } = {}) {
   const client = useQueryClient();
   const agent = useQuery({
     queryKey: ["app/agent"],
@@ -1627,6 +1629,7 @@ export function AgentPage() {
     ) : undefined,
     render: () => <SideChat rows={asides} agent={a} />,
   });
+  tabs.push(...(extraTabs ?? []));
   if (idx.calls.length) {
     const call = idx.calls.find((c) => stepKey(c.session_id, c.seq) === shownRun);
     const answer = call && idx.answered.get(shownRun!);

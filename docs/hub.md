@@ -43,9 +43,14 @@ paired computers.
 ## The page
 
 `agent-hub open` opens the Hub's page (`/ui/hub`), signed in as this PC's operator. The
-instruments are listed down the side, each with a dot: green when it is read and well, amber
-when it needs someone (not paired, a microscope or app that is unwell, an agent waiting), grey
-when it can't be reached. **+** adds one, by name and where ssh connects to its PC.
+sidebar is one list of everything that runs. **Instruments** come first and are always
+shown, each with a dot (green when it is read and well, amber when it needs someone: not
+paired, a microscope or app that is unwell, an agent waiting; grey when it can't be reached)
+and its agent in one line, or "No agent". **+** adds one, by name and where ssh connects to
+its PC. **Agents** under them are the agents with no instrument on this hub PC: the running
+ones, one that waits on you first, then the last few that ended. **+** there starts an
+agent. The same sidebar stays beside every Agent page the Hub serves, so going from one
+agent to another is one click.
 
 Picking an instrument shows it as its own gateway does, in three parts. **Now** has the
 microscope, the app and the agent. **History** is the gateway's own History: the starts and
@@ -69,7 +74,8 @@ microscope's connection, its settings, its keys or its pairing.
 
 ### The Agent page
 
-**Open the Agent page** on an instrument opens that instrument's Agent page at the Hub
+**Open the Agent page** on an instrument, or the chat icon on its row in the sidebar, opens
+that instrument's Agent page at the Hub
 (`/ui/hub/agent/<name>`): the same page the microscope PC serves, with the chat, the plan
 and the review list. There is one conversation, kept at the microscope PC and seen in both
 places. The browser talks to the Hub only, so it is not paired with the microscope PC. The
@@ -112,7 +118,7 @@ Hub does the same. It stays in the list, with its pairing, until it is removed.
 
 ### Agents with no instrument
 
-**Agents** lists the agents running on the hub PC, and **New agent** starts one. Pick an
+**+** beside **Agents** in the sidebar starts an agent on the hub PC. Pick an
 instrument and the form is that instrument's own start form, with the agent running on
 the hub PC. Leave it at **No instrument** and the agent acts on no microscope: you give it a
 goal and a budget, and talk to it on its Agent page. It takes no instrument's slot and has
@@ -122,11 +128,18 @@ no level, and it needs no playbook: it starts on the shipped `plain` playbook
 Such an agent runs on the hub PC with the hub PC's API key. Its chat, plan and record are
 kept in its session's folder there, in `~/.fibsem/hub/sessions/` with every other session
 of the hub PC (the session's record says it has no instrument), and served by an Agent
-Server of its own under the Hub: **Open the Agent page** shows the same Agent page with the
-microscope parts left out. The agent's token there is made at each start and kept in memory
+Server of its own under the Hub: its row in the sidebar opens the same Agent page with the
+microscope parts left out, and the square on a running agent's row ends it. The agent's token there is made at each start and kept in memory
 only. The people signed in to the Hub are the operator on that page. Once the agent has
 ended its Agent Server is let go, and its page is opened from the session's folder when
 asked for, also after the Hub was restarted.
+
+An agent that runs on the hub PC has a **Files** tab on its Agent page: a tree of what is in
+its own work folder, and a file opens in a preview (text, Markdown, JSON, pictures; anything
+else, or over 2 MB, is offered to download). It is for looking only. The Hub serves a file
+only when it is a plain file inside that session's work folder: a path that leaves it, a
+link, and the CLI's own `.claude` folder are refused (`GET /hub/sessions/<id>/files`,
+`.../files/raw?path=`).
 
 Up to 5 run at once. **Settings** changes that number, at the hub PC only; it is kept in
 `~/.fibsem/hub.yaml` with the Hub's other settings. **End** stops one. Stopping the Hub ends them all, and one that outlived a Hub that crashed is stopped
@@ -157,7 +170,7 @@ and a start that asks for it is refused.
 
 The two lists are changed only at the hub PC. Every start and every resume is checked
 against them as they are then: a folder that isn't listed, a site that isn't allowed and a
-local address are each refused by name. An agent's row, its Agent page and **Sessions** say
+local address are each refused by name. Hovering an agent's row, and **Sessions**, say
 what it was given, such as "runs code, sandboxed".
 
 ### Sessions

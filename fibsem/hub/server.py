@@ -15,7 +15,7 @@ from typing import Any, Callable, Dict, Optional
 from urllib.parse import quote
 
 from fastapi import Depends, FastAPI, HTTPException, Request
-from fastapi.responses import RedirectResponse
+from fastapi.responses import FileResponse, RedirectResponse
 from starlette.requests import HTTPConnection
 
 from fibsem import __version__, keystore
@@ -24,6 +24,7 @@ from fibsem.gateway.gateway import GatewayRefused
 from fibsem.gateway.passthrough import PASSED, ROOT_PASSED
 from fibsem.gateway.server import GatewayAuth
 from fibsem.hub import agent_settings
+from fibsem.hub import files as hub_files
 from fibsem.hub import sessions as hub_sessions
 from fibsem.hub.agent_servers import AT as AGENT_SERVERS_AT
 from fibsem.hub.agents import API_KEY, HubAgents, default_budget_usd
@@ -489,6 +490,38 @@ def build_hub_app(
             what they spent by instrument and by day
             (`fibsem.hub.sessions`)."""
             return hub_sessions.list_sessions(hub, agents.root, limit)
+
+        @app.get("/hub/sessions/{session_id}/files")
+        def get_session_files(session_id: str, who: str = Depends(operator)) -> dict:
+            """``{files, more}``: the files in the work folder of a session
+            on this hub PC, to look at (`fibsem.hub.files`)."""
+            return _act(
+                lambda: hub_files.listing(
+                    hub_files.work_folder(agents.root, session_id)
+                )
+            )
+
+        @app.get("/hub/sessions/{session_id}/files/raw")
+        def get_session_file(
+            session_id: str, path: str, who: str = Depends(operator)
+        ) -> FileResponse:
+            """One of those files, as it is. Only a plain file inside that
+            session's work folder; never run or shown as a page."""
+            found = _act(
+                lambda: hub_files.resolve(
+                    hub_files.work_folder(agents.root, session_id), path
+                )
+            )
+            return FileResponse(
+                found,
+                media_type="application/octet-stream",
+                filename=found.name,
+                headers={
+                    "X-Content-Type-Options": "nosniff",
+                    "Content-Security-Policy": "sandbox",
+                    "Cache-Control": "no-store",
+                },
+            )
 
         if agents.servers is not None:
             # The Agent Server of each session with no instrument: its agent

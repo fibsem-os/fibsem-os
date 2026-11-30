@@ -146,6 +146,13 @@ export async function ownApi<T>(path: string, init: RequestInit = {}): Promise<T
   return answer<T>(await call(path, init, ""));
 }
 
+/** A file route's bytes, of the server that serves this page itself. */
+export async function ownFile(path: string): Promise<Blob> {
+  const response = await call(path, {}, "");
+  if (!response.ok) await answer(response);
+  return response.blob();
+}
+
 /** An instrument read, with how old its value is: null when read just now,
  * else the seconds since, while the microscope is busy. */
 export interface Reading<T> {

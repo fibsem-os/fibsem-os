@@ -30,55 +30,23 @@ import { AgentRow, History, stopped } from "@/pages/gateway/History";
 import { SetupAt } from "@/pages/agent/Connectors";
 import { AppCard, type GatewayState } from "@/pages/Gateway";
 import { AgentSettingsCard, type Given, GivenFields, givenWords } from "@/pages/hub/Given";
-import { agentPagePath, sessionPagePath } from "@/pages/hub/InstrumentAgent";
+import { agentPagePath, askedOfHub, type Go, hubPath, type Tab } from "@/pages/hub/paths";
+import {
+  colour,
+  Dot,
+  type HubPcAgent,
+  type HubPcAgents,
+  type HubState,
+  HubSidebar,
+  type Instrument,
+  NO_INSTRUMENT,
+  type Piece,
+  UNWELL,
+  useHubAgents,
+} from "@/pages/hub/Sidebar";
 import { Customise } from "@/pages/gateway/Customise";
 import { KeyRow, type Secret } from "@/pages/gateway/Settings";
 import { Connections } from "@/shell/Settings";
-
-interface Piece {
-  status: string;
-  detail?: string;
-  since?: number;
-}
-
-/** An instrument as the hub last read it (`fibsem.hub.hub.InstrumentState`). */
-interface Instrument {
-  name: string;
-  url: string | null;
-  ssh: string | null;
-  paired: boolean;
-  reachable: boolean | null;
-  since: number | null;
-  why: string | null;
-  gateway: {
-    mode?: "off" | "running";
-    version?: string;
-    app?: string;
-    experiment?: string;
-    since?: number;
-  } | null;
-  agent: {
-    session_id?: string;
-    state?: "running" | "waiting";
-    playbook?: string;
-    goal?: string;
-    level?: string;
-  } | null;
-  /** Its tunnel, when the Hub opens one: the port on this PC that reaches
-   * its gateway. */
-  tunnel: { open?: boolean; gateway_port?: number } | null;
-  health: { app?: Piece; microscope?: Piece } | null;
-  api_version: string | null;
-  // False when its gateway is a version this Hub was not written for.
-  same_version: boolean | null;
-}
-
-interface HubState {
-  instruments: Instrument[];
-  /** This hub PC's simulated instrument: whether the Hub runs it now, and
-   * whether it is in the list. */
-  simulator: { name: string; running: boolean; listed: boolean } | null;
-}
 
 /** One step of a test of how an instrument is reached: ok, failed (with what
  * to do), or not reached (null). */
@@ -96,14 +64,6 @@ interface TestResult {
 
 const WARN = "text-[var(--fibsem-semantic-warning-color)]";
 
-/** The statuses that need someone's eye, and how each reads. */
-const UNWELL: Record<string, string> = {
-  slow: "Slow",
-  not_answering: "Not answering",
-  halted: "Halted",
-  fault: "Fault",
-  unknown: "Can't tell",
-};
 const MICROSCOPE: Record<string, string> = {
   ok: "Connected",
   not_connected: "Not connected",
@@ -111,44 +71,6 @@ const MICROSCOPE: Record<string, string> = {
   stopped: "Not connected",
   starting: "Connecting…",
 };
-
-type Colour = "ok" | "warn" | "off";
-
-function Dot({ colour }: { colour: Colour }) {
-  return (
-    <span
-      aria-hidden
-      className={cn(
-        "inline-block size-2 shrink-0 rounded-full",
-        colour === "ok"
-          ? "bg-[var(--fibsem-ok-color)]"
-          : colour === "warn"
-            ? "bg-[var(--fibsem-semantic-warning-color)]"
-            : "bg-[var(--fibsem-pending-color)]",
-      )}
-    />
-  );
-}
-
-const unwell = (i: Instrument) =>
-  [i.health?.app, i.health?.microscope].some((p) => p && p.status in UNWELL);
-
-/** An instrument in one dot: grey while it can't be read, amber when it needs
- * someone, green otherwise. */
-function colour(i: Instrument): Colour {
-  if (!i.reachable) return "off";
-  if (!i.paired || unwell(i) || i.agent?.state === "waiting") return "warn";
-  return "ok";
-}
-
-/** An instrument in one line, for the list. */
-function line(i: Instrument): string {
-  if (i.reachable === null) return "Reading…";
-  if (!i.reachable) return "Not reachable";
-  if (!i.paired) return "Not paired";
-  const app = i.gateway?.mode === "running" ? (i.gateway.app ?? "App") : "Nothing running";
-  return i.agent ? `${app} · agent` : app;
-}
 
 function PieceLine({ piece }: { piece?: Piece }) {
   if (!piece?.detail || !(piece.status in UNWELL)) return null;
@@ -926,7 +848,6 @@ interface HubSession extends Session {
 }
 
 /** What a session with no instrument is listed under. */
-const NO_INSTRUMENT = "No instrument";
 const listedUnder = (s: { instrument: string | null }) => s.instrument ?? NO_INSTRUMENT;
 
 interface SessionsAnswer {
@@ -1130,122 +1051,6 @@ function HubHistory() {
   );
 }
 
-/** An agent on this hub PC, for an instrument or for none
- * (`fibsem.hub.agents`). */
-interface HubPcAgent {
-  instrument: string | null;
-  session_id: string;
-  state: "running" | "waiting" | "away" | "ended";
-  why: string | null;
-  started?: string | null;
-  playbook?: string;
-  goal?: string | null;
-  level?: string;
-  who?: string | null;
-  budget_usd?: number | null;
-  resumed?: boolean;
-  settings?: Given | null;
-  /** Whether the Hub serves its Agent page itself. */
-  page: boolean;
-}
-
-interface HubPcAgents {
-  /** How many agents with no instrument run at once. */
-  limit: number;
-  agents: HubPcAgent[];
-  at_this_pc: boolean;
-  default_budget_usd: number | null;
-}
-
-const useHubAgents = () =>
-  useQuery({
-    queryKey: ["hub/agents"],
-    queryFn: () => api<HubPcAgents>("/hub/agents"),
-    refetchInterval: 2000,
-  });
-
-/** One agent on this hub PC in a row: what it is for, for which instrument
- * (or none), and its page and End. */
-function HubAgentRow({
-  instrument,
-  goal,
-  state,
-  why,
-  about,
-  page,
-  endPath,
-}: {
-  instrument: string | null;
-  goal: string | null | undefined;
-  state: string;
-  why?: string | null;
-  about: (string | null | undefined | false)[];
-  page: string | null;
-  /** Where its End is asked; none for one that has ended. */
-  endPath?: string;
-}) {
-  const client = useQueryClient();
-  const [confirm, setConfirm] = useState(false);
-  const end = useMutation({
-    mutationFn: () => api<unknown>(endPath ?? "", { method: "POST", body: "{}" }),
-    onSuccess: () => {
-      setConfirm(false);
-      client.invalidateQueries({ queryKey: ["hub/agents"] });
-    },
-  });
-  const ended = state === "ended";
-  return (
-    <div className="flex items-start gap-2.5 border-t border-border pt-2 first:border-t-0 first:pt-0">
-      <span className="pt-1.5">
-        <Dot colour={ended ? "off" : state === "running" ? "ok" : "warn"} />
-      </span>
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="whitespace-pre-wrap break-words text-[13px] text-foreground">
-          {goal || "No goal given"}
-        </span>
-        <span className="text-xs text-muted-foreground">
-          {[instrument ?? NO_INSTRUMENT, ...about, ended ? `ended: ${why ?? "it ended"}` : state !== "running" && (why ?? state)]
-            .filter(Boolean)
-            .join(" · ")}
-        </span>
-        {end.error && !confirm && (
-          <span className="text-xs text-destructive">{(end.error as Error).message}</span>
-        )}
-      </div>
-      {page && (
-        <a href={page} className="shrink-0 pt-0.5 text-xs text-primary underline underline-offset-2">
-          Open the Agent page
-        </a>
-      )}
-      {endPath && (
-        <Button variant="danger" disabled={end.isPending} onClick={() => setConfirm(true)}>
-          End
-        </Button>
-      )}
-      <Dialog
-        open={confirm}
-        onOpenChange={(open) => {
-          setConfirm(open);
-          if (!open) end.reset();
-        }}
-      >
-        <DialogContent title="End the agent?" className="w-[min(460px,calc(100vw-32px))]">
-          <div className="flex flex-col gap-2 px-4 py-3.5 text-[13px]">
-            <p className="m-0">The agent stops now. Its session stays in Sessions, where it can be resumed.</p>
-            {end.error && <p className="m-0 text-destructive">{(end.error as Error).message}</p>}
-            <div className="flex justify-end gap-2.5 pt-2">
-              <Button onClick={() => setConfirm(false)}>Cancel</Button>
-              <Button variant="danger" disabled={end.isPending} onClick={() => end.mutate()}>
-                {end.isPending ? "Ending…" : "End the agent"}
-              </Button>
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
-    </div>
-  );
-}
-
 /** Start an agent on this hub PC: for an instrument, with that instrument's
  * own start form, or for none, with a goal and a budget. */
 function NewAgent({
@@ -1367,79 +1172,6 @@ function NewAgent({
   );
 }
 
-/** The agents this hub PC runs: each instrument's, and those with no
- * instrument. An agent on a microscope PC is on its instrument's page. */
-function HubAgents({ instruments, simulator }: { instruments: Instrument[]; simulator: HubState["simulator"] }) {
-  const [adding, setAdding] = useState(false);
-  const found = useHubAgents();
-  const since = (iso: string | null | undefined, resumed?: boolean) =>
-    iso ? `${resumed ? "resumed" : "since"} ${fmt.when(iso)}` : null;
-  const rows = (found.data?.agents ?? []).map((a) => ({
-    ended: a.state === "ended",
-    row: (
-      <HubAgentRow
-        key={a.session_id}
-        instrument={a.instrument}
-        goal={a.goal}
-        state={a.state}
-        why={a.why}
-        about={[
-          a.instrument !== null && a.playbook,
-          a.instrument !== null && a.level && title(a.level),
-          a.instrument === null && a.budget_usd != null && `budget ${dollars(a.budget_usd)}`,
-          ...givenWords(a.settings),
-          a.who,
-          since(a.started, a.resumed),
-        ]}
-        page={a.page ? sessionPagePath(a.session_id) : a.instrument ? agentPagePath(a.instrument) : null}
-        endPath={a.state === "ended" ? undefined : `/hub/agents/${encodeURIComponent(a.session_id)}/end`}
-      />
-    ),
-  }));
-  const running = rows.filter((r) => !r.ended);
-  const ended = rows.filter((r) => r.ended);
-  const error = found.error;
-  return (
-    <>
-      <div className="flex items-center gap-3">
-        <h1 className="m-0 text-[17px] font-semibold">Agents</h1>
-        <Hint>
-          The agents running on this hub PC: for an instrument, or with no instrument. An agent started on a microscope PC is on its instrument's page.
-        </Hint>
-        <span className="flex-1" />
-        <Button variant="primary" onClick={() => setAdding(true)}>
-          <Plus size={14} />
-          New agent
-        </Button>
-      </div>
-      {error && <p className="m-0 text-[13px] text-destructive">{(error as Error).message}</p>}
-      <Card className="flex flex-col gap-2">
-        <CardTitle>Running on this hub PC</CardTitle>
-        {running.length === 0 && (
-          <p className="m-0 text-[13px] text-muted-foreground">No agent is running on this hub PC.</p>
-        )}
-        {running.map((r) => r.row)}
-      </Card>
-      {ended.length > 0 && (
-        <Card className="flex flex-col gap-2">
-          <div className="flex items-center gap-2">
-            <CardTitle>Ended</CardTitle>
-            <Hint>Ended since the Hub last started. Every session, and Resume, is in Sessions.</Hint>
-          </div>
-          {ended.map((r) => r.row)}
-        </Card>
-      )}
-      <NewAgent
-        open={adding}
-        onOpenChange={setAdding}
-        instruments={instruments}
-        simulator={simulator}
-        found={found.data}
-      />
-    </>
-  );
-}
-
 /** How many agents with no instrument run on this hub PC at once. */
 function AgentsLimit() {
   const client = useQueryClient();
@@ -1488,42 +1220,19 @@ function AgentsLimit() {
   );
 }
 
-type Tab = "instruments" | "agents" | "sessions" | "history" | "pairing" | "customise" | "settings";
-
-function NavRow({
-  current,
-  onClick,
-  children,
-}: {
-  current: boolean;
-  onClick: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      onClick={onClick}
-      aria-current={current ? "page" : undefined}
-      className={cn(
-        "flex w-full cursor-pointer items-center gap-2.5 rounded border-0 px-3 py-1.5 text-left text-[13px]",
-        current
-          ? "bg-accent text-foreground"
-          : "bg-transparent text-muted-foreground hover:bg-accent hover:text-foreground",
-      )}
-    >
-      {children}
-    </button>
-  );
-}
-
-/** The Hub's page: the lab's instruments down the side, and the one picked
- * beside them as its own gateway shows it: microscope, app, agent. */
+/** The Hub's page: its sidebar (the instruments, the agents with no
+ * instrument, its other pages), and what is picked there beside it: an
+ * instrument as its own gateway shows it, or one of those pages. */
 export function HubPage() {
   useEffect(() => {
     document.title = "Agent Hub";
   }, []);
-  const [tab, setTab] = useState<Tab>("instruments");
-  const [picked, setPicked] = useState<string | null>(null);
-  const [adding, setAdding] = useState(false);
+  // A link from an Agent page's sidebar says where to open.
+  const [asked] = useState(() => askedOfHub(location.search));
+  const [tab, setTab] = useState<Tab>(asked.tab);
+  const [picked, setPicked] = useState<string | null>(asked.instrument);
+  const [adding, setAdding] = useState(asked.add === "instrument");
+  const [addingAgent, setAddingAgent] = useState(asked.add === "agent");
   const [stopped, setStopped] = useState<number | null>(null);
   const hub = useQuery({
     queryKey: ["hub"],
@@ -1536,85 +1245,31 @@ export function HubPage() {
     queryFn: () => fetch("/health").then((r) => r.json() as Promise<{ version: string }>),
     staleTime: Infinity,
   });
-  if (stopped !== null) return <Stopped at={stopped / 1000} />;
+  const agents = useHubAgents();
   const simulator = useSimulator((answer) => {
     if (answer.simulator) setPicked(answer.simulator.name);
     setTab("instruments");
   });
   const instruments = hub.data?.instruments ?? [];
   const instrument = instruments.find((i) => i.name === picked) ?? instruments[0] ?? null;
+  useEffect(() => {
+    // The address says what is shown, so a reload or a link comes back to it.
+    const here = hubPath({ tab, instrument: tab === "instruments" ? (picked ?? undefined) : undefined });
+    if (location.pathname + location.search !== here) history.replaceState(null, "", here);
+  }, [tab, picked]);
+  if (stopped !== null) return <Stopped at={stopped / 1000} />;
+  const go = (to: Go) => {
+    if ("add" in to) return to.add === "agent" ? setAddingAgent(true) : setAdding(true);
+    if (to.instrument) setPicked(to.instrument);
+    setTab(to.tab);
+  };
   return (
     <div className="flex h-full flex-col overflow-hidden sm:flex-row">
-      <nav className="flex shrink-0 flex-col gap-0.5 border-b border-border px-3 py-3 sm:w-60 sm:border-r sm:border-b-0 sm:py-5">
-        <div className="px-3 pb-3">
-          <div className="text-[15px] font-semibold">Agent Hub</div>
-          <div className="text-xs text-muted-foreground">{location.host}</div>
-        </div>
-        <div className="flex items-center justify-between px-3 pt-1 pb-1">
-          <span className="text-xs font-semibold text-muted-foreground">Instruments</span>
-          <Button
-            variant="ghost"
-            className="px-1.5 py-1"
-            title="New instrument"
-            aria-label="New instrument"
-            onClick={() => setAdding(true)}
-          >
-            <Plus size={14} />
-          </Button>
-        </div>
-        <div className="flex gap-0.5 overflow-x-auto sm:flex-col">
-          {instruments.map((i) => (
-            <NavRow
-              key={i.name}
-              current={tab === "instruments" && instrument?.name === i.name}
-              onClick={() => {
-                setPicked(i.name);
-                setTab("instruments");
-              }}
-            >
-              <Dot colour={colour(i)} />
-              <span className="flex min-w-0 flex-col">
-                <span className="truncate text-foreground">{i.name}</span>
-                <span className="truncate text-xs text-muted-foreground">{line(i)}</span>
-              </span>
-            </NavRow>
-          ))}
-          {hub.data && instruments.length === 0 && (
-            <span className="px-3 py-1.5 text-xs text-muted-foreground">None yet</span>
-          )}
-          {hub.data?.simulator && !hub.data.simulator.listed && instruments.length > 0 && (
-            <NavRow current={false} onClick={() => simulator.mutate("start")}>
-              <Plus size={12} className="shrink-0" />
-              <span title={SIMULATOR_HINT}>
-                {simulator.isPending ? "Starting the simulator…" : "Start a simulator"}
-              </span>
-            </NavRow>
-          )}
-        </div>
-        <div className="mt-3 flex gap-0.5 border-t border-border pt-3 sm:flex-col">
-          <NavRow current={tab === "agents"} onClick={() => setTab("agents")}>
-            Agents
-          </NavRow>
-          <NavRow current={tab === "sessions"} onClick={() => setTab("sessions")}>
-            Sessions
-          </NavRow>
-          <NavRow current={tab === "history"} onClick={() => setTab("history")}>
-            History
-          </NavRow>
-          <NavRow current={tab === "pairing"} onClick={() => setTab("pairing")}>
-            Browsers
-          </NavRow>
-          <NavRow current={tab === "customise"} onClick={() => setTab("customise")}>
-            Customise
-          </NavRow>
-          <NavRow current={tab === "settings"} onClick={() => setTab("settings")}>
-            Settings
-          </NavRow>
-        </div>
-        <div className="mt-auto hidden px-3 pt-4 text-xs text-muted-foreground sm:block">
-          {health.data && <div>fibsemOS {health.data.version}</div>}
-        </div>
-      </nav>
+      <HubSidebar
+        current={tab === "instruments" ? { instrument: instrument?.name } : { tab }}
+        go={go}
+        simulator={{ pending: simulator.isPending, hint: SIMULATOR_HINT, start: () => simulator.mutate("start") }}
+      />
       <main className="min-w-0 flex-1 overflow-auto">
         <div className="flex max-w-[860px] flex-col gap-3 px-4 py-5 sm:px-6">
           {(hub.error ?? simulator.error) && (
@@ -1651,9 +1306,6 @@ export function HubPage() {
                 </div>
               )
             ))}
-          {tab === "agents" && (
-            <HubAgents instruments={instruments} simulator={hub.data?.simulator ?? null} />
-          )}
           {tab === "sessions" && <HubSessions instruments={instruments} />}
           {tab === "history" && <HubHistory />}
           {tab === "pairing" && (
@@ -1693,7 +1345,21 @@ export function HubPage() {
           )}
         </div>
       </main>
-      <NewInstrument open={adding} onOpenChange={setAdding} onAdded={setPicked} />
+      <NewInstrument
+        open={adding}
+        onOpenChange={setAdding}
+        onAdded={(name) => {
+          setPicked(name);
+          setTab("instruments");
+        }}
+      />
+      <NewAgent
+        open={addingAgent}
+        onOpenChange={setAddingAgent}
+        instruments={instruments}
+        simulator={hub.data?.simulator ?? null}
+        found={agents.data}
+      />
     </div>
   );
 }

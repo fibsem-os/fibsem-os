@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 
 from fibsem.ai.agent.manager import MANAGED, RECORD, folder_name, write_json
 from fibsem.gateway.gateway import GatewayRefused
+from fibsem.hub import files as hub_files
 from fibsem.hub import sessions as hub_sessions
 from fibsem.hub.agents import HubAgents
 from fibsem.hub.history import AGENT, HubHistory
@@ -386,3 +387,69 @@ def test_the_routes_list_resume_and_keep_a_history(made, page):
         ("instrument", "Removed the instrument", True),
     ]
     assert {e["who"] for e in events} == {"operator"}
+
+
+# -- an agent's files -----------------------------------------------------------
+
+
+def test_a_sessions_files_are_listed_and_read_and_only_its_own(made, page):
+    folder = _session(made.root, "s-1", None, 1)
+    other = _session(made.root, "s-2", None, 2)
+    work = folder / "work"
+    (work / "notes").mkdir(parents=True)
+    (work / "notes" / "a.md").write_text("# A")
+    (work / "data.csv").write_text("x,y\n1,2\n")
+    (work / ".claude").mkdir()
+    (work / ".claude" / "settings.json").write_text("{}")
+    (other / "work").mkdir()
+    (other / "work" / "theirs.txt").write_text("theirs")
+    (made.tmp / "secret.txt").write_text("secret")
+    (work / "link.txt").symlink_to(made.tmp / "secret.txt")
+    (work / "out").symlink_to(made.tmp)
+    at = "/hub/sessions/s-1/files"
+    assert page.get(at).status_code == 401
+    assert page.get(f"{at}/raw", params={"path": "data.csv"}).status_code == 401
+    listed = page.get(at, headers=OPERATOR).json()
+    assert [f["path"] for f in listed["files"]] == ["data.csv", "notes/a.md"]
+    assert listed["files"][0]["size"] == 8 and listed["more"] is False
+
+    def read(path, session="s-1"):
+        return page.get(
+            f"/hub/sessions/{session}/files/raw",
+            params={"path": path},
+            headers=OPERATOR,
+        )
+
+    got = read("notes/a.md")
+    assert got.status_code == 200 and got.text == "# A"
+    # Never shown as a page of the Hub's own.
+    assert got.headers["content-type"] == "application/octet-stream"
+    assert got.headers["x-content-type-options"] == "nosniff"
+    for outside in (
+        "../manager.json",
+        "../../" + other.name + "/work/theirs.txt",
+        str(made.tmp / "secret.txt"),
+        "link.txt",
+        "out/secret.txt",
+        ".claude/settings.json",
+        "notes\\a.md",
+    ):
+        assert read(outside).status_code == 403, outside
+    assert read("nothing.txt").status_code == 404
+    assert read("notes").status_code == 404
+    # A session with no work folder has no files; one that isn't here is not found.
+    _session(made.root, "s-3", "Scope 1", 3)
+    assert page.get("/hub/sessions/s-3/files", headers=OPERATOR).json() == {
+        "files": [],
+        "more": False,
+    }
+    assert read("a.txt", "s-3").status_code == 404
+    assert page.get("/hub/sessions/nope/files", headers=OPERATOR).status_code == 404
+    assert page.get("/hub/sessions/*/files", headers=OPERATOR).status_code == 404
+
+
+def test_a_long_file_list_says_there_is_more(tmp_path):
+    for n in range(5):
+        (tmp_path / f"{n}.txt").write_text("x")
+    listed = hub_files.listing(tmp_path, limit=3)
+    assert len(listed["files"]) == 3 and listed["more"] is True
