@@ -136,6 +136,41 @@ def session_spent(runs: List[dict]) -> Optional[float]:
     return round(max(spent), 2) if spent else None
 
 
+# How the agent program records a run it was told to stop, and how a row says it.
+_TOLD_TO_STOP = "stopped at fibsem-agent"
+STOPPED = "stopped"
+
+
+def session_runs(runs: Any, ended: Optional[str] = None) -> List[dict]:
+    """Each of a session record's *runs* as a list shows it: when it started
+    and ended, why it ended and what it spent. A run writes the session's
+    running total, so its own spend is what that grew by. A run that was told
+    to stop says only that; *ended*, why the session was ended, is said for
+    the last."""
+    rows: List[dict] = []
+    before = 0.0
+    for run in runs if isinstance(runs, list) else []:
+        if not isinstance(run, dict) or not run.get("started"):
+            continue
+        total = run.get("spent_usd")
+        spent = None
+        if isinstance(total, (int, float)) and not isinstance(total, bool):
+            spent = round(max(0.0, total - before), 2)
+            before = max(before, total)
+        reason = run.get("reason")
+        rows.append(
+            {
+                "started": run.get("started"),
+                "ended": run.get("ended"),
+                "reason": STOPPED if reason == _TOLD_TO_STOP else reason,
+                "spent_usd": spent,
+            }
+        )
+    if rows and ended and rows[-1]["ended"] and rows[-1]["reason"] == STOPPED:
+        rows[-1]["reason"] = ended
+    return rows
+
+
 def _last_active(folder: Path) -> Optional[str]:
     times = []
     for name in (manager.RECORD, EVENTS_IN_SESSION, manager.OUTPUT):

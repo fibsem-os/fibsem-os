@@ -28,7 +28,7 @@ import { Popup } from "@/components/ui/popup";
 import { api, imageUrl } from "@/lib/api";
 import { ago } from "@/lib/format";
 import { onEvents } from "@/lib/events";
-import { Markdown } from "@/lib/markdown";
+import { Markdown, plain } from "@/lib/markdown";
 import type {
   ItemSummary,
   ReviewItem,
@@ -1066,7 +1066,11 @@ function Record({
   let working: TranscriptLine[] = [];
   const indexed = indexLines(all, heard, live);
   const { answered, pictures, runs, running } = indexed;
-  const lines = indexed.top;
+  // An agent often prints its answer and sends it as a message too: the
+  // message is shown, so the same words are left out of its Working block.
+  const sameWords = (text: string) => text.replace(/\s+/g, " ").trim();
+  const told = new Set(rows.filter((row) => row.kind !== "action").map((row) => sameWords(row.text ?? "")));
+  const lines = indexed.top.filter((l) => !(l.kind === "said" && told.has(sameWords(l.text))));
   // Keyed by what a row says, not where it sits: the oldest rows drop off the
   // window, and a run keyed by position would lose whether the reader opened it.
   const seen = new Map<string, number>();
@@ -1975,7 +1979,7 @@ export function AgentPage({
             <span className="min-w-0">
               <b className="font-semibold">Waiting on you</b>
               <span className="text-muted-foreground"> · the agent has stopped until you answer</span>
-              <span className="line-clamp-2 break-words text-foreground">{waits.text}</span>
+              <span className="line-clamp-2 break-words text-foreground">{plain(waits.text)}</span>
             </span>
           </div>
         )}
