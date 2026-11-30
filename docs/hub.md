@@ -134,6 +134,11 @@ only. The people signed in to the Hub are the operator on that page. Once the ag
 ended its Agent Server is let go, and its page is opened from the session's folder when
 asked for, also after the Hub was restarted.
 
+A Hub that is stopped ends its agents, also when it is killed or its terminal is closed. If
+one is still left open when the Hub starts again (it crashed), an instrument's agent is
+taken back, but an agent with no instrument is not started again: its session is marked
+ended ("the Hub was restarted") and **Resume** in Sessions carries it on.
+
 An agent with no instrument always has a work folder of its own (`work/` in its session's
 folder), which it reads and writes with the file tools and nothing else; it runs code there
 only when **Allow Code Execution** is ticked. The **+** in its message box attaches files,
@@ -146,7 +151,7 @@ An agent that runs on the hub PC has a **Files** tab on its Agent page: a tree o
 its own work folder, and a file opens in a preview (text, Markdown, JSON, pictures; anything
 else, or over 2 MB, is offered to download). It is for looking only. The Hub serves a file
 only when it is a plain file inside that session's work folder: a path that leaves it, a
-link, the CLI's own `.claude` folder and a `.git` folder are refused (`GET /hub/sessions/<id>/files`,
+link, and any name that starts with a dot (the CLI's `.claude`, `.git`) are refused (`GET /hub/sessions/<id>/files`,
 `.../files/raw?path=`).
 
 Up to 5 run at once. **Settings** changes that number, at the hub PC only; it is kept in

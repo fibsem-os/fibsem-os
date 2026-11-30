@@ -28,8 +28,15 @@ __all__ = [
     "work_folder",
 ]
 
-# Folders that are the CLI's, git's and Python's own, not the agent's work.
-HIDDEN = (".claude", ".cache", ".git", "__pycache__")
+# Folders that are Python's own, not the agent's work; and so is every name
+# that starts with a dot (the CLI's .claude, git's .git, .DS_Store).
+HIDDEN = ("__pycache__",)
+
+
+def _hidden(name: str) -> bool:
+    return name.startswith(".") or name in HIDDEN
+
+
 FILES_MAX = 2000
 # Where a person's attached files go, in the work folder.
 UPLOADS = "uploads"
@@ -59,11 +66,11 @@ def listing(work: Optional[Path], limit: int = FILES_MAX) -> Dict[str, Any]:
             folders[:] = sorted(
                 name
                 for name in folders
-                if name not in HIDDEN and not (Path(here) / name).is_symlink()
+                if not _hidden(name) and not (Path(here) / name).is_symlink()
             )
             for name in sorted(names):
                 path = Path(here) / name
-                if path.is_symlink() or not path.is_file():
+                if _hidden(name) or path.is_symlink() or not path.is_file():
                     continue
                 if len(files) >= limit:
                     more = True
@@ -95,7 +102,7 @@ def resolve(work: Optional[Path], asked: str) -> Path:
     wanted = Path(asked)
     if wanted.is_absolute() or ".." in wanted.parts or "\\" in asked:
         raise outside
-    if any(part in HIDDEN for part in wanted.parts):
+    if any(_hidden(part) for part in wanted.parts):
         raise outside
     path = work
     for part in wanted.parts:

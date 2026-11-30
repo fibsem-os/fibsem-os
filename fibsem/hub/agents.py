@@ -170,9 +170,6 @@ class _Held:
     # with it: how long carrying on took, for the log.
     back_at: Optional[float] = None
     instrument: Optional[str] = None
-    # With no instrument, left running by an earlier Hub: stopped and started
-    # again with this Hub's token on the next round.
-    taken_back: bool = False
 
 
 class HubAgents:
@@ -263,11 +260,12 @@ class HubAgents:
         return self.limit()
 
     def _adopt(self) -> None:
-        """Take back the agents an earlier run of the Hub left running (it
-        crashed or was restarted; one stopped on purpose ended them): each
-        slot is renewed from the next round on. Its token went with that
-        Hub, so where the gateway freed the slot meanwhile this Hub asks for
-        it again as the same paired Hub."""
+        """Take back the instruments' agents an earlier run of the Hub left
+        running (it crashed or was restarted; one stopped on purpose ended
+        them): each slot is renewed from the next round on. Its token went
+        with that Hub, so where the gateway freed the slot meanwhile this Hub
+        asks for it again as the same paired Hub. An agent with no
+        instrument is not carried on: it is ended."""
         for instrument in self._hub.instruments():
             agent = self._manager.agent(instrument.name)
             if agent is None or agent.state == "ended":
@@ -297,11 +295,9 @@ class HubAgents:
                 "Took the agent back after the Hub restarted",
                 "the Hub",
             )
-        if self.servers is None or self._url is None:
-            return
-        # One with no instrument: its token went with that Hub too. It gets
-        # a new Agent Server here, and on the next round it is stopped and
-        # carries its session on with the new token.
+        # One with no instrument: nothing waits on it, and nobody asked for
+        # it again, so it is not carried on. It is ended (stopped, where its
+        # process outlived that Hub), and Resume in Sessions carries it on.
         for folder in folders(self._root):
             managed = read_json(folder / MANAGED)
             session_id = managed.get("microscope")
@@ -310,32 +306,15 @@ class HubAgents:
             agent = self._manager.agent(session_id)
             if agent is None or agent.state == "ended" or agent.folder != folder:
                 continue
-            token = self.servers.open(session_id, folder)
-            args = list(managed.get("args") or [])
-            if "--host" in args[:-1]:
-                # A new Hub may listen on another port.
-                args[args.index("--host") + 1] = self._address(session_id)
-                managed["args"] = list(args)
-                write_json(folder / MANAGED, managed)
-            now = self._clock()
-            self._held[session_id] = _Held(
-                session_id,
-                token,
-                0.0,
-                now,
-                now,
-                dict(managed.get("about") or {}),
-                args=args,
-                taken_back=True,
-            )
+            self._manager.end(session_id, "the Hub was restarted")
             log.info(
-                "The Hub took back its agent with no instrument (session %s) "
-                "after a restart.",
+                "The Hub ended an agent with no instrument (session %s) left "
+                "from before it restarted.",
                 session_id,
             )
             self._note(
                 None,
-                "Took an agent with no instrument back after the Hub restarted",
+                "Ended an agent with no instrument left from before the Hub restarted",
                 "the Hub",
             )
 
@@ -748,12 +727,6 @@ class HubAgents:
         the agents that ended by themselves."""
         with self._lock:
             held = dict(self._held)
-        for key, one in held.items():
-            if one.instrument is None and one.taken_back:
-                try:
-                    self._carry_on_plain(key, one)
-                except Exception:  # noqa: BLE001 - one agent never costs the others
-                    log.debug("Carrying an agent on failed.", exc_info=True)
         self._manager.poll()
         for key, one in held.items():
             try:
@@ -766,18 +739,6 @@ class HubAgents:
                     self._keep(key)
             except Exception:  # noqa: BLE001 - one agent never costs the others
                 log.debug("Keeping %s's agent failed.", key, exc_info=True)
-
-    def _carry_on_plain(self, session_id: str, held: _Held) -> None:
-        """Stop an agent with no instrument taken back after a restart; it
-        starts again on its session with this Hub's token on the manager's
-        next round."""
-        held.taken_back = False
-        agent = self._manager.agent(session_id)
-        parked = self._manager.park(session_id)
-        if parked is None or parked is not agent or parked.state == "ended":
-            return  # ended instead: the next round says so
-        parked.env = self._env(session_id)
-        self._manager.unpark(session_id)
 
     def _keep(self, name: str) -> None:
         with self._lock:

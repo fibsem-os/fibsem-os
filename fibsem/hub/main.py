@@ -15,6 +15,7 @@ import argparse
 import json
 import logging
 import os
+import signal
 import subprocess
 import sys
 import threading
@@ -102,6 +103,20 @@ def _parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _stop_on_signals(stopping: threading.Event) -> None:
+    """A Hub told to go (kill, its terminal closed) stops as Ctrl-C stops it:
+    its agents are ended and their slots given back, not left running."""
+    for name in ("SIGTERM", "SIGHUP"):
+        number = getattr(signal, name, None)
+        if number is None:
+            continue
+        try:
+            signal.signal(number, lambda *_: stopping.set())
+        except (ValueError, OSError):
+            # Not the main thread, or not a signal this system lets us take.
+            logger.debug("No handler for %s.", name, exc_info=True)
+
+
 def run(port: int, window: bool = True, minimised: bool = False) -> int:
     import uvicorn
 
@@ -151,6 +166,7 @@ def run(port: int, window: bool = True, minimised: bool = False) -> int:
     )
     hub.start()
     agents.start_keeping()
+    _stop_on_signals(stopping)
     print(f"Hub at http://127.0.0.1:{port}. Its page: agent-hub open")
     try:
         if not (

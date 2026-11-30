@@ -1,6 +1,6 @@
 """An agent with no instrument on the hub PC: its start, its own Agent
-Server under the Hub, the limit, its end and resume, and being taken back
-after the Hub restarted."""
+Server under the Hub, the limit, its end and resume, and being ended when the
+Hub restarted."""
 
 import json
 import sys
@@ -387,22 +387,26 @@ def test_a_start_carries_what_it_was_given_and_a_resume_is_checked_again(made):
     assert len(made.runs()) == 2
 
 
-def test_an_agent_left_by_an_earlier_hub_carries_on_with_a_new_token(made):
+def test_an_agent_left_by_an_earlier_hub_is_ended_not_started_again(made):
     session_id = _go(made, "One")["session_id"]
-    first = _started(made)["token"]
-    # The Hub is gone without ending its agents; the next one takes over.
+    _started(made)
+    # The Hub is gone without ending its agents; the next one ends it.
     old = made.agents
     old._held.clear()
     made.agents = made.build()
-    assert _running(made) == [session_id]
-    _wait(lambda: made.agents.poll() or len(made.runs()) >= 2, "it started again")
-    run = made.runs()[1]
-    assert run["args"][run["args"].index("--resume") + 1] == session_id
-    assert "--carry-on" in run["args"]
-    assert run["token"] and run["token"] != first
-    assert made.agents.state()["agents"][0]["state"] == "running"
-    # The earlier Hub's own handle on the process it started, which stopped.
+    assert _running(made) == []
+    made.agents.poll()
+    assert len(made.runs()) == 1
     old._manager.agent(session_id).process.wait(10)
+    managed = json.loads(next(made.root.glob(f"*{session_id}/{MANAGED}")).read_text())
+    assert managed["ended"] == "the Hub was restarted"
+    said = [e["what"] for e in made.history.read(10)["events"]]
+    assert (
+        "Ended an agent with no instrument left from before the Hub restarted" in said
+    )
+    # Its session is all there: Resume carries it on.
+    made.agents.resume(session_id, "watch", "pat")
+    assert _started(made, 2)["args"].count("--resume") == 1
     old.stop()
 
 

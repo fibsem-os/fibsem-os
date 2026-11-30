@@ -401,6 +401,7 @@ def test_a_sessions_files_are_listed_and_read_and_only_its_own(made, page):
     (work / "data.csv").write_text("x,y\n1,2\n")
     (work / ".claude").mkdir()
     (work / ".claude" / "settings.json").write_text("{}")
+    (work / ".DS_Store").write_text("x")
     (work / "notes" / ".git").mkdir()
     (work / "notes" / ".git" / "HEAD").write_text("ref")
     (other / "work").mkdir()
@@ -435,6 +436,7 @@ def test_a_sessions_files_are_listed_and_read_and_only_its_own(made, page):
         "out/secret.txt",
         ".claude/settings.json",
         "notes/.git/HEAD",
+        ".DS_Store",
         "notes\\a.md",
     ):
         assert read(outside).status_code == 403, outside
