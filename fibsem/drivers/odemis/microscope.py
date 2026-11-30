@@ -270,7 +270,7 @@ class OdemisThermoMicroscope(FibsemMicroscope):
         self,
     ) -> Tuple[Optional[Tuple[float, float]], Optional[Tuple[float, float]]]:
         """stage-bare's CALIB dx, dy and its FM posture (rz, rx). CALIB is the
-        nominal FIB to FM translation, the same as the FM entry's origin; the FM travel
+        nominal FIB to FM translation, the same as the FM entry's origin; the Fluorescence Microscope Travel
         calibration measures the travel that replaces it."""
         return fm_placement_from_metadata(self._connection.vendor_stage.getMetadata())
 

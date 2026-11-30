@@ -1,4 +1,4 @@
-"""FM travel calibration for an offset FM (METEOR, iFLM): where the stage travels
+"""Fluorescence Microscope Travel calibration for an offset FM (METEOR, iFLM): where the stage travels
 between the beams and the objective, measured against the centre of slot 1.
 
 Two parts, in the order the move that matters makes them: SEM to FIB is a half
@@ -95,7 +95,7 @@ def _position_dict(position: FibsemStagePosition) -> Dict[str, float]:
 
 
 class SemToFmCalibration:
-    """The FM travel calibration's steps, run against one microscope.
+    """The Fluorescence Microscope Travel calibration's steps, run against one microscope.
 
     Nothing is written until `save`: the rotation centre applied in step 1 is the
     session's, and Cancel puts it back (`restore`).
@@ -417,7 +417,7 @@ class SemToFmCalibration:
         stage.device_calibration = calibration
         self._correction_before = tuple(stage.rotation_centre_correction)
         logger.info(
-            f"Saved the FM travel calibration: travel {calibration.translation()}"
+            f"Saved the Fluorescence Microscope Travel calibration: travel {calibration.translation()}"
             + ("." if calibration.checked else ", from one site, not cross-checked.")
         )
         return calibration

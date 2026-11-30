@@ -613,17 +613,17 @@ class StageSystemSettings(Configurable):
     # two positions less the instrument's centre is this value. Stage moves and image
     # reprojection both add it.
     rotation_centre_correction: Tuple[float, float] = (0.0, 0.0)
-    # The FM travel calibration of an offset FM (`calibration.devices`), or None
+    # The Fluorescence Microscope Travel calibration of an offset FM (`calibration.devices`), or None
     # until it is run.
     device_calibration: Optional[DeviceCalibration] = None
 
     def fm_calibrated(self) -> bool:
-        """Is there an FM travel calibration that holds for the fitted holder?"""
+        """Is there an Fluorescence Microscope Travel calibration that holds for the fitted holder?"""
         calibration = self.device_calibration
         return calibration is not None and calibration.holds_for(self.active_holder)
 
     def calibrated_device(self, name: str) -> StageDeviceSettings:
-        """The device *name*, with the FM's origin from the FM travel calibration
+        """The device *name*, with the FM's origin from the Fluorescence Microscope Travel calibration
         when it holds: the beams' origin plus the measured travel, on the axes the
         FM's entry sets. Raises KeyError for a device there is not."""
         device = self.devices[name]

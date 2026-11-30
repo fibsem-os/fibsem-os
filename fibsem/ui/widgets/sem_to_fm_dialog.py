@@ -1,4 +1,4 @@
-"""Guided FM travel calibration for an offset FM (METEOR, iFLM).
+"""Guided Fluorescence Microscope Travel calibration for an offset FM (METEOR, iFLM).
 
 Walks the operator through `fibsem.fm.sem_to_fm.SemToFmCalibration`: the
 rotation centre, then slot 1 (and more sites, as a check or when the FM is
@@ -198,7 +198,7 @@ class SemToFmDialog(QtWidgets.QDialog):
         self, microscope, parent=None, configuration_path: Optional[str] = None
     ) -> None:
         super().__init__(parent)
-        self.setWindowTitle("Calibrate FM travel")
+        self.setWindowTitle("Calibrate Fluorescence Microscope Travel")
         self.setModal(False)
         self.setMinimumSize(1100, 720)
         self.setStyleSheet(f"background: {SURFACE_COLOR}; color: {TEXT_COLOR};")
@@ -1210,7 +1210,8 @@ class SemToFmDialog(QtWidgets.QDialog):
         self._worker.errored.connect(self._failed)
         self._worker.finished.connect(self._finished)
         self._worker.start(
-            control=control_of(self.microscope), action="calibrate FM travel"
+            control=control_of(self.microscope),
+            action="calibrate Fluorescence Microscope Travel",
         )
 
     def _finished(self) -> None:

@@ -77,9 +77,7 @@ INSTRUCTIONS_TEXT = (
 # all -- so the same phase looked different depending on how the move was started.
 ACQUIRING_IMAGES = "Acquiring images…"
 
-FM_NEEDS_CALIBRATION = (
-    "Calibrate FM travel first: Microscope Configuration, Calibration tab."
-)
+FM_NEEDS_CALIBRATION = "Calibrate Fluorescence Microscope Travel first: Microscope Configuration, Calibration tab."
 
 
 AT_THE_FM = (
@@ -319,7 +317,7 @@ class StageControlWidget(QWidget):
             self._refresh_fm_button()
 
     def _refresh_fm_button(self) -> None:
-        """The FM button stays off until the FM travel is calibrated for this holder."""
+        """The FM button stays off until Fluorescence Microscope Travel is calibrated for this holder."""
         needed = self.microscope.stage_movement.fm_calibration_needed()
         self.pushButton_move_to_fm.setEnabled(
             not needed and self.pushButton_move.isEnabled()

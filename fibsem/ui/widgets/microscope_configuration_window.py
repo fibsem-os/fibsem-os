@@ -491,7 +491,7 @@ def calibration_tab(
     microscope: FibsemMicroscope, calibrate_slots, calibrate_sem_to_fm=None
 ) -> QWidget:
     """*calibrate_slots* opens the holder's guided calibration, or is None;
-    *calibrate_sem_to_fm* opens the FM travel calibration, or is None."""
+    *calibrate_sem_to_fm* opens the Fluorescence Microscope Travel calibration, or is None."""
     holder = microscope.sample_handling.holder
     rows = slot_rows(holder)
     calibrated = sum(1 for _, state, *_ in rows if state != "Not calibrated")
@@ -525,7 +525,7 @@ def calibration_tab(
     )
 
     left = QVBoxLayout()
-    left.addWidget(_panel("Sample holder", holder_box))
+    left.addWidget(_panel("Sample Holder", holder_box))
     if calibrate_slots is not None:
         button = QPushButton("Calibrate Slots…")
         button.setObjectName("calibrate_slots")
@@ -537,8 +537,8 @@ def calibration_tab(
     right = QVBoxLayout()
     if calibrate_sem_to_fm is not None:
         rows = sem_to_fm_rows(microscope)
-        right.addWidget(_panel("FM travel", _form(rows)))
-        button = QPushButton("Calibrate FM travel…")
+        right.addWidget(_panel("Fluorescence Microscope Travel", _form(rows)))
+        button = QPushButton("Calibrate Fluorescence Microscope Travel…")
         button.setObjectName("calibrate_sem_to_fm")
         button.setStyleSheet(stylesheets.SECONDARY_BUTTON_STYLESHEET)
         button.clicked.connect(calibrate_sem_to_fm)
@@ -933,7 +933,7 @@ class MicroscopeConfigurationWindow(QDialog):
         )
 
     def calibrate_sem_to_fm(self) -> None:
-        """Open the FM travel calibration; this tab follows when it saves."""
+        """Open the Fluorescence Microscope Travel calibration; this tab follows when it saves."""
         from fibsem.ui.widgets.sem_to_fm_dialog import SemToFmDialog
 
         dialog = SemToFmDialog(
