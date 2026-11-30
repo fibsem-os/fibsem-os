@@ -21,8 +21,6 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-########################### SETUP
-
 
 def setup_milling(
     microscope: FibsemMicroscope,
@@ -54,7 +52,6 @@ def setup_milling(
                 microscope=microscope, milling_stage=milling_stage, full_frame=True
             )
 
-    # set up milling settings
     microscope.setup_milling(mill_settings=milling_stage.milling)
 
     # align at the milling current to correct for shift

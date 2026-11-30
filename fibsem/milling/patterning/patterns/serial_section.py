@@ -67,7 +67,6 @@ class SerialSectionPattern(BasePattern[FibsemLineSettings]):
             section_y *= -1.0
             side_height *= -1.0
 
-        # main section pattern
         section_pattern = FibsemLineSettings(
             start_x=point.x - section_width / 2,
             end_x=point.x + section_width / 2,
@@ -95,7 +94,6 @@ class SerialSectionPattern(BasePattern[FibsemLineSettings]):
                 depth=side_depth,
             )
 
-            # side vertical patterns
             left_side_pattern_vertical = FibsemLineSettings(
                 start_x=point.x - section_width / 2,
                 end_x=point.x - section_width / 2,

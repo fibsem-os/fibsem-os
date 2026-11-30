@@ -39,8 +39,6 @@ logger = logging.getLogger(__name__)
 class CoincidenceMillingStrategyConfig(MillingStrategyConfig):
     """Configuration for the Coincidence Milling Strategy."""
 
-    # channel_settings: ChannelSettings = field(default_factory=lambda: channel_settings)
-    # zparams: ZParameters = field(default_factory=lambda: ZParameters(-5e-6, 5e-6, 0.5e-6))
     timeout: int = param(
         1800,
         unit="s",
@@ -54,7 +52,6 @@ class CoincidenceMillingStrategyConfig(MillingStrategyConfig):
     save_rate_limit: int = param(
         2, doc="Save one image every n seconds", display=Display("Save Rate Limit")
     )  # save one image every n seconds
-    # acquire_z_stack: bool = False  # acquire a z-stack after milling
     acquire_fib_image: bool = param(
         True,
         doc="Acquire a FIB image after milling",
@@ -90,7 +87,6 @@ class CoincidenceMillingStrategyConfig(MillingStrategyConfig):
     bbox: Optional[FibsemRectangle] = param(
         None, display=Display(hidden=True)
     )  # reduced area for intensity monitoring
-    # oscillation parameters
 
 
 # ASSUMPTIONS:
@@ -206,7 +202,6 @@ class CoincidenceMillingStrategy(MillingStrategy[CoincidenceMillingStrategyConfi
         os.makedirs(self.image_path, exist_ok=True)
         logger.info(f"Created directory for coincidence images at {self.path}")
 
-        # cache camera resolution
         self.camera_resolution = self.microscope.fm.camera.resolution
 
     def _start_milling_and_acquisition(self) -> float:
@@ -222,14 +217,12 @@ class CoincidenceMillingStrategy(MillingStrategy[CoincidenceMillingStrategyConfi
         return estimated_time
 
     def _connect_signals(self):
-        # connect the acquisition signal
         self.microscope.fm.acquisition_signal.disconnect(self.on_fm_acquisition_signal)  # type: ignore
         self.microscope.fm.acquisition_signal.connect(self.on_fm_acquisition_signal)  # type: ignore
         if self.config.save_fm_images:
             self.cropped_image_signal.connect(self._save_fm_image)
 
     def _setup_milling(self):
-        # setup milling
         self.microscope.stop_milling()
         setup_milling(self.microscope, self.stage)
         self.microscope.draw_patterns(patterns=self.stage.define_patterns())
@@ -247,7 +240,6 @@ class CoincidenceMillingStrategy(MillingStrategy[CoincidenceMillingStrategyConfi
         self._stop_event = stop_event
         self._setup_strategy_components(microscope, stage)
 
-        # acquire pre-task fib image
         if self.config.acquire_fib_image:
             image = acquire.acquire_current_image(
                 microscope,
@@ -258,7 +250,6 @@ class CoincidenceMillingStrategy(MillingStrategy[CoincidenceMillingStrategyConfi
             if self.microscope.imaging is not None:
                 self.microscope.imaging.show(image)
 
-        # connect acquisition signals
         self._connect_signals()
 
         self._setup_milling()
@@ -269,21 +260,16 @@ class CoincidenceMillingStrategy(MillingStrategy[CoincidenceMillingStrategyConfi
         self._drop_detected = False
         self._stats_records = []
 
-        # start milling and acquisition
         milling_started = time.time()
         estimated_time = self._start_milling_and_acquisition()
 
-        # monitor milling progress and check for stop event
         self._monitor_milling_progress(estimated_time=estimated_time)
         milled_for = time.time() - milling_started
 
-        # stop milling and acquisition, finalize milling
         self._stop_milling_and_acquisition()
 
-        # save intensities and timestamps
         self._save_intensities()
 
-        # acquire a fibsem image
         if self.config.acquire_fib_image:
             image = acquire.acquire_current_image(
                 self.microscope,
@@ -294,7 +280,6 @@ class CoincidenceMillingStrategy(MillingStrategy[CoincidenceMillingStrategyConfi
             if self.microscope.imaging is not None:
                 self.microscope.imaging.show(image)
 
-        # save summary figure
         summary = self.save_run_summary_figure()
         return MillingStrategyResult(
             end_reason=_END_REASONS.get(self.end_reason, self.end_reason),
@@ -311,12 +296,10 @@ class CoincidenceMillingStrategy(MillingStrategy[CoincidenceMillingStrategyConfi
                 "Microscope or FM is not set. Cannot stop milling and acquisition."
             )
 
-        # stop milling and fm acquisition
         self.microscope.stop_milling()
         self.microscope.fm.stop_acquisition()
         logger.info("Milling finished. FM acquisition stopped.")
 
-        # finalize
         self.microscope.fm.acquisition_signal.disconnect(self.on_fm_acquisition_signal)
         self.cropped_image_signal.disconnect(self._save_fm_image)
         self.microscope.finish_milling()
@@ -345,10 +328,8 @@ class CoincidenceMillingStrategy(MillingStrategy[CoincidenceMillingStrategyConfi
         SLEEP_DURATION = 1  # seconds
 
         while True:
-            # sleep
             time.sleep(SLEEP_DURATION)
 
-            # check for stop event
             if self.is_cancelled:
                 logger.info("Milling stop event set. Stopping milling.")
                 self.end_reason = "stopped"
@@ -365,7 +346,6 @@ class CoincidenceMillingStrategy(MillingStrategy[CoincidenceMillingStrategyConfi
             # NOTE: the bbox is pushed to self.config.bbox by the viewer via
             # _on_bbox_update as the FM ROI rectangle changes.
 
-            # update milling progress via signal
             remaining_time = max(0.0, max_end_time - time.time())
             report_progress(
                 self.microscope,
@@ -385,7 +365,6 @@ class CoincidenceMillingStrategy(MillingStrategy[CoincidenceMillingStrategyConfi
                     remaining_time=remaining_time,
                 ),
             )
-            # timeout
             if time.time() >= max_end_time:
                 logger.info(
                     f"Max End Time reached: {max_end_time - start_time} seconds have passed. Stopping milling."
@@ -465,7 +444,6 @@ class CoincidenceMillingStrategy(MillingStrategy[CoincidenceMillingStrategyConfi
             )
             return
 
-        # crop to bounding box if specified
         data = image.data
         if self.config.bbox is not None:
             x, y, w, h = self.config.bbox.to_pixel_coordinates(self.camera_resolution)
@@ -476,7 +454,6 @@ class CoincidenceMillingStrategy(MillingStrategy[CoincidenceMillingStrategyConfi
             self.first_fm_acq = image
         self.last_fm_acq = image
 
-        # calc mean intensity
         mean_intensity = data.mean()
         if np.isnan(mean_intensity):
             return
@@ -683,10 +660,8 @@ class CoincidenceMillingStrategy(MillingStrategy[CoincidenceMillingStrategyConfi
                     return
             self._last_save_time = current_time
 
-            # save the full image with metadata
             image: FluorescenceImage = ddict.get("image", None)  # type: ignore
             if image is not None and self.image_path is not None:
-                # convert timestamp from isoformat to formatted string
                 timestamp = image.metadata.acquisition_datetime.strftime(
                     constants.DATETIME_FILE_NANO
                 )
