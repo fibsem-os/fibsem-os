@@ -122,9 +122,10 @@ from one list.
 1. **Sites.** Grade each grid's squares first (screen-grids, *Grade every
    square*: the site finder can do the looking), then visit them in grade
    order and check each by *Finding sites* before you keep it, or hand each
-   grid to a worker (*Workers*). Keep the graded list with
-   `grid_set_sites` (a count line per grid in the plan), and take a dropped
-   site's replacement from it (`grid_get_sites`, status waiting). Call the Verifier with the
+   grid to a worker (*Workers*), which keeps the list itself. The graded
+   list is the grid's site list (`grid_set_sites`; a count line per grid
+   in the plan); take a dropped site's replacement from it
+   (`grid_get_sites`, status waiting). Call the Verifier with the
    marked overview, the intake's rules and the list; drop or replace each
    site it flags. Replacements get no second call: their Setup placement is
    checked in full, and their review item says they weren't second-checked. Then write the
@@ -244,12 +245,12 @@ for it.
   the limits (no milling; the stage within this grid); the skill
   (screen-grids, *Finding sites*); the grid, its overview by path, the
   intake's rule, example, fill rule and number of sites; and what to
-  return: the graded list (grade, square, position, reason), and for each
-  site it visited, keep or drop, why, its coincident height and an image of
-  it, and the overview marked with the grades and the kept ones. The site finder
-  is not needed then. You write the list from its answer
-  (`grid_set_sites`) and ask the
-  Verifier about it, as the run's step 1 says.
+  return: the counts by grade and status (it keeps the grid's site list
+  itself, with `grid_set_sites`, as it goes), and for each site it kept,
+  its coincident height and an image of it, and the overview marked with
+  the grades and the kept ones. The site finder is not needed then. Read
+  the list (`grid_get_sites`) and ask the Verifier about it, as the run's
+  step 1 says.
 - **Setup**, one worker per site, when the site's Setup asks its first
   position question. Brief it with: the task ("place 03's lamella:
   coincidence, point of interest and alignment area, then answer its
