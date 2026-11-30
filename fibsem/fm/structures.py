@@ -159,7 +159,6 @@ def safe_ome_from_tiff(filename: str) -> OMEMetadata:
         OME: Parsed OME metadata object.
     """
     try:
-        # Attempt to read OME metadata directly from the TIFF file
         ome = from_tiff(filename)
     except Exception as e:
         if "Filter" not in str(e):
@@ -718,11 +717,9 @@ class FluorescenceImage:
         nc, nz, ny, nx = self.data.shape  # C, Z, Y, X
         dtype = self.data.dtype.name
 
-        # Use structured metadata directly
         for ch_idx, channel in enumerate(self.metadata.channels):
             id_str = f"{ch_idx + 1:02d}"
 
-            # Extract channel metadata
             light_source_power = channel.power
             camera_binning = BINNING_MAP.get(channel.binning, None)
             camera_gain = channel.gain
@@ -738,7 +735,6 @@ class FluorescenceImage:
             if emission_filter is not None:
                 emission_filters.append(emission_filter)
 
-            # Create OME components
             light_source = LightEmittingDiode(
                 id=f"LightSource:{id_str}", power=light_source_power
             )
@@ -762,7 +758,6 @@ class FluorescenceImage:
             detectors.append(detector)
             light_sources.append(light_source)
 
-            # Create objective if magnification or NA are available
             objective_id = f"Objective:{id_str}"
             if (
                 channel.objective_magnification is not None
@@ -796,7 +791,6 @@ class FluorescenceImage:
             )
             channels_md.append(ch_md)
 
-            # Get pixel sizes and z-positions from metadata
             pixel_size_x = self.metadata.pixel_size_x
             pixel_size_y = self.metadata.pixel_size_y
 
@@ -809,9 +803,7 @@ class FluorescenceImage:
 
             exposure_time = channel.exposure_time
 
-            # Create planes for this channel
             for z_idx in range(nz):
-                # Get stage position if available
                 stage_x = (
                     self.metadata.stage_position.x
                     if self.metadata.stage_position
@@ -858,7 +850,6 @@ class FluorescenceImage:
         # acquiring machine's clock) when it is from before that was recorded.
         acquisition_date = acquisition_datetime_of(self.metadata) or now()
 
-        # Use filename and description from metadata if available
         image_name = self.metadata.filename or "Fluorescence Image"
         image_description = self.metadata.description or "Fluorescence microscopy image"
 
@@ -890,7 +881,6 @@ class FluorescenceImage:
             ),
         )
 
-        # Create structured annotations with full metadata
         metadata_annotation = MapAnnotation(
             id="Annotation:01",
             value={
@@ -1015,7 +1005,6 @@ class FluorescenceImage:
     def create_z_stack(ch_images: List["FluorescenceImage"]) -> "FluorescenceImage":
         """Create a z-stack from a list of FluorescenceImage objects."""
 
-        # Ensure all images have the same shape
         shapes = [img.data.shape for img in ch_images]
         if not all(shape == shapes[0] for shape in shapes):
             raise ValueError("All images must have the same shape for z-stacking.")
@@ -1023,14 +1012,12 @@ class FluorescenceImage:
         # Stack images along Z axis, squeezing singleton dimensions if needed
         data_list = []
         for img in ch_images:
-            # If data is (1, Y, X), squeeze to (Y, X) for stacking
             if img.data.ndim == 3 and img.data.shape[0] == 1:
                 data_list.append(img.data.squeeze(0))
             else:
                 data_list.append(img.data)
         arrs = np.stack(data_list, axis=0)
 
-        # Create z-stack metadata from first image, adding z-positions
         first_metadata = ch_images[0].metadata
         z_positions = [img.metadata.channels[0].objective_position for img in ch_images]
 
@@ -1048,7 +1035,6 @@ class FluorescenceImage:
     ) -> "FluorescenceImage":
         """Create a multi-channel image from a list of FluorescenceImage objects."""
 
-        # Ensure all images have the same shape
         shapes = [img.data.shape for img in images]
         if not all(shape == shapes[0] for shape in shapes):
             raise ValueError(
@@ -1060,19 +1046,14 @@ class FluorescenceImage:
 
         img_data = []
         for img in images:
-            # If the image is 2D, add a singleton z dimension
             if img.data.ndim == 2:
                 img.data = img.data[np.newaxis, :, :]
             img_data.append(img.data)
 
-        # Stack images along the channel dimension (CZYX)
         stacked_data = np.stack(img_data, axis=0)  # Shape: (C, Z, Y, X)
 
-        # Combine metadata from all images into FluorescenceImageMetadata
-        # Extract common metadata from first image
         first_img = images[0]
 
-        # Combine channels from all images
         channels = []
         for img in images:
             channels.extend(img.metadata.channels)
@@ -1102,7 +1083,6 @@ class FluorescenceImage:
             ValueError: If the specified channel index is out of range
             ValueError: If the image has no z-dimension to project
         """
-        # Check if data has z-dimension to project
         if self.data.ndim < 3:
             raise ValueError(
                 "Image must have at least 3 dimensions (C, Z, Y, X) for z-projection"
@@ -1111,7 +1091,6 @@ class FluorescenceImage:
         nc, nz, ny, nx = self.data.shape
 
         if nz == 1:
-            # No z-projection needed, return a copy
             if channel is not None:
                 if channel < 0 or channel >= nc:
                     raise ValueError(
@@ -1123,13 +1102,11 @@ class FluorescenceImage:
                 projected_data = self.data.copy()
                 projected_channels = self.metadata.channels.copy()
         else:
-            # Perform maximum intensity projection along z-axis (axis=1)
             if channel is not None:
                 if channel < 0 or channel >= nc:
                     raise ValueError(
                         f"Channel index {channel} out of range [0, {nc - 1}]"
                     )
-                # Project single channel
                 channel_data = self.data[channel, :, :, :]  # Shape: (Z, Y, X)
                 projected_data = np.max(
                     channel_data, axis=0, keepdims=True
@@ -1139,18 +1116,15 @@ class FluorescenceImage:
                 ]  # Shape: (1, 1, Y, X)
                 projected_channels = [self.metadata.channels[channel]]
             else:
-                # Project all channels
                 projected_data = np.max(
                     self.data, axis=1, keepdims=True
                 )  # Shape: (C, 1, Y, X)
                 projected_channels = self.metadata.channels.copy()
 
-        # Return 2D array if requested
         if return_2d:
             # Remove singleton dimensions for plotting convenience
             return np.squeeze(projected_data)
 
-        # Create new metadata for the projected image
         projected_metadata = FluorescenceImageMetadata(
             acquisition_datetime=self.metadata.acquisition_datetime,
             pixel_size_x=self.metadata.pixel_size_x,
@@ -1228,7 +1202,6 @@ class FluorescenceImage:
             create_pixel_based_focus_stack,
         )
 
-        # Check if data has sufficient z-planes for stacking
         if self.data.ndim < 3:
             raise ValueError(
                 "Image must have at least 3 dimensions (C, Z, Y, X) for focus stacking"
@@ -1244,7 +1217,6 @@ class FluorescenceImage:
 
         get_focus_measure_function(method)  # Just for validation
 
-        # Select channels to process
         if channel is not None:
             if channel < 0 or channel >= nc:
                 raise ValueError(f"Channel index {channel} out of range [0, {nc - 1}]")
@@ -1256,14 +1228,12 @@ class FluorescenceImage:
             data_to_process = self.data  # Shape: (C, Z, Y, X)
             selected_channels = self.metadata.channels.copy()
 
-        # Process each channel separately
         stacked_channels = []
 
         for ch_idx in range(data_to_process.shape[0]):
             channel_data = data_to_process[ch_idx, :, :, :]  # Shape: (Z, Y, X)
 
             if use_blocks:
-                # Use block-based focus selection
                 stacked_image = create_block_based_focus_stack(
                     channel_data,
                     method=method,
@@ -1271,14 +1241,12 @@ class FluorescenceImage:
                     smooth_transitions=smooth_transitions,
                 )
             else:
-                # Use per-pixel focus selection
                 stacked_image = create_pixel_based_focus_stack(
                     channel_data, method=method
                 )
 
             stacked_channels.append(stacked_image)
 
-        # Stack the processed channels
         if len(stacked_channels) == 1:
             stacked_data = stacked_channels[0][
                 np.newaxis, np.newaxis, :, :
@@ -1287,11 +1255,9 @@ class FluorescenceImage:
             stacked_data = np.stack(stacked_channels, axis=0)  # Shape: (C, Y, X)
             stacked_data = stacked_data[:, np.newaxis, :, :]  # Shape: (C, 1, Y, X)
 
-        # Return 2D array if requested
         if return_2d:
             return np.squeeze(stacked_data)
 
-        # Create new metadata for the stacked image
         stacked_metadata = FluorescenceImageMetadata(
             acquisition_datetime=self.metadata.acquisition_datetime,
             pixel_size_x=self.metadata.pixel_size_x,
@@ -1399,7 +1365,6 @@ class FluorescenceImageMetadata:
     pixel_size_z: Optional[float] = None  # meters, for z-stacks
     resolution: Tuple[int, int] = (1024, 1024)  # (width, height) after binning
 
-    # Channel metadata - list of individual channel settings
     channels: List[FluorescenceChannelMetadata] = field(default_factory=list)
 
     # Z-stack parameters (for multi-plane acquisitions)
@@ -1441,7 +1406,6 @@ class FluorescenceImageMetadata:
         if not self.channels:
             raise ValueError("At least one channel must be specified")
 
-        # Validate binning factors
         valid_binning = {1, 2, 4, 8}
         for channel in self.channels:
             if channel.binning not in valid_binning:
@@ -1449,7 +1413,6 @@ class FluorescenceImageMetadata:
                     f"Invalid binning factor {channel.binning}, must be one of {valid_binning}"
                 )
 
-        # Validate z-stack consistency
         if self.z_positions is not None:
             if len(self.z_positions) < 2:
                 raise ValueError("Z-stack must have at least 2 positions")
@@ -1516,10 +1479,8 @@ class FluorescenceImageMetadata:
         if pixel_size_x is None or pixel_size_y is None:
             raise ValueError("OME metadata missing pixel size information")
 
-        # Image dimensions
         resolution = (pixels_md.size_x, pixels_md.size_y)
 
-        # Collect per-plane data
         exposure_times = {}
         x_positions, y_positions, z_positions = [], [], []
         for plane in pixels_md.planes or []:
@@ -1568,7 +1529,6 @@ class FluorescenceImageMetadata:
         channels_md: List[FluorescenceChannelMetadata] = []
         for idx, channel in enumerate(pixels_md.channels or []):
             det_settings = channel.detector_settings
-            # ls_settings = channel.light_source_settings
 
             binning_enum = det_settings.binning if det_settings else None
             binning = BINNING_TO_INT.get(binning_enum, 1)

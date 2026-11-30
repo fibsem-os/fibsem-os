@@ -30,7 +30,6 @@ def interpolate_z_stack(
                 f"Muli-channel images are not supported, got an image of shape {image.shape}, expected (1, Z, Y, X) or (Z, Y, X)"
             )
 
-        # remove the channel dimension
         logger.info(f"Squeezing channel dimension from image of shape {image.shape}")
         image = np.squeeze(image, axis=0)
 
@@ -42,7 +41,6 @@ def interpolate_z_stack(
             f"interpolation method  must be in {INTERPOLATION_METHODS} got {method}"
         )
 
-    # interpolate the image
     return scipy_interpolation(
         image_3d=image,
         original_z_size=pixelsize_in,

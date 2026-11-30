@@ -815,21 +815,16 @@ class FluorescenceMicroscope:
 
         channel_settings.check_units()
 
-        # Configure filter wavelengths
         self.filter_set.excitation_wavelength = channel_settings.excitation_wavelength
         self.filter_set.emission_filter = channel_settings.emission_filter
 
-        # Set light source power
         self.set_power(channel_settings.power)
 
-        # Set camera settings
         self.set_exposure_time(channel_settings.exposure_time)
 
-        # set gain (optional)
         if channel_settings.gain is not None:
             self.set_gain(channel_settings.gain)
 
-        # set channel name
         self.set_channel_name(channel_settings.name)
         self.set_channel_color(channel_settings.color)
 
@@ -1066,7 +1061,7 @@ class FluorescenceMicroscope:
         if self._last_updated_at is not None:
             time_since_last_update = now - self._last_updated_at
             if time_since_last_update >= timedelta(seconds=self._rate_limit):
-                self.acquisition_signal.emit(img)  # Emit the acquired image signal
+                self.acquisition_signal.emit(img)
                 self._last_updated_at = now
 
         return img
@@ -1195,12 +1190,10 @@ class FluorescenceMicroscope:
             logger.warning("Acquisition thread is already running.")
             return
 
-        # reset stop event if needed
         self._stop_acquisition_event.clear()
         self._live_frame_size = None
         self._streaming.set()
 
-        # start acquisition thread
         self._acquisition_thread = threading.Thread(
             target=self._acquisition_worker, args=(channel_settings,), daemon=True
         )
