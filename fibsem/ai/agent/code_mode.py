@@ -10,7 +10,7 @@ unconfined. There is no sandbox on Windows, so code mode is macOS and Linux
 only.
 
 ``fibsem-agent --files [PATH]`` is the same without the shell: the agent reads
-and writes files in PATH (its notebook, what it fetched) and runs nothing, so
+and writes files in PATH (its notes, what it fetched) and runs nothing, so
 it needs no sandbox and works on Windows too. The folder rules are Claude
 Code's permission rules, the same as code mode's file tools.
 """
@@ -18,8 +18,6 @@ Code's permission rules, the same as code mode's file tools.
 import json
 import os
 import re
-import shutil
-import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path, PurePath
@@ -42,18 +40,6 @@ SECRETS = (
     "FIBSEM_SERVER_TOKEN",
 )
 SECRET_NAME = re.compile(r"KEY|TOKEN|SECRET|PASSWORD|CREDENTIAL", re.IGNORECASE)
-
-NOTEBOOK = "notebook"
-INDEX = "INDEX.md"
-INDEX_TEXT = """\
-# Lab notebook
-
-One line per entry: what it is, and its file.
-
-## Lessons
-
-## Scripts
-"""
 
 CODE_PROMPT = """\
 - Your tools are the mcp__fibsem__* tools, Skill, Agent for the subagents the \
@@ -87,9 +73,8 @@ and a wrong pick is only a wasted read (which experiment, which file), pick \
 a reasonable one and say which and why in your note. Where a wrong pick \
 can't be undone, ask the operator with experiment_message_operator and \
 end your turn.
-- Your notebook is notebook/. Read notebook/INDEX.md before your first \
-analysis. Write lessons and scripts worth reusing there, one line each in \
-INDEX.md. Only conclusions go on the record: a note and one evidence image."""
+- Your scripts and working files stay in your folder. Only conclusions go \
+on the record: a note and one evidence image."""
 
 
 READ_PROMPT = """\
@@ -440,14 +425,8 @@ def prepare(
 ) -> None:
     """Make ``work`` ready: the agent's skills and specialists copied in (the
     CLI reads them from its working folder; `sources.assemble`, the lab's
-    winning over the checkout's) and the notebook."""
+    winning over the checkout's)."""
     sources.assemble(work, checkout, skills, agents, pinned)
-    notebook = work / NOTEBOOK
-    notebook.mkdir(exist_ok=True)
-    if not (notebook / INDEX).exists():
-        (notebook / INDEX).write_text(INDEX_TEXT, encoding="utf-8")
-    if not (notebook / ".git").exists() and shutil.which("git"):
-        subprocess.run(["git", "init", "-q", str(notebook)], check=False)
 
 
 def workdir(given: str) -> Path:
