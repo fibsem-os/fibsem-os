@@ -176,7 +176,13 @@ next one. A move under about 1 µm may not happen at all; the position read
 back says so. Move z in small steps and tilt in steps, with an image after
 each.
 
-**Coincidence: do it yourself.** To bring the beams onto the same feature,
+**Coincidence: do it yourself.** Two levels (the playbook's rule): *rough*,
+within about 10 µm at 150-200 µm, for screening and moving between sites,
+one pair and one feature, then move on; *precise*, within 5 µm (2-3 where
+the scene allows) at about 50 µm, at the lamella's placement and before
+polishing, redone there even when the site was rough-checked before. Stop
+the loop once you are inside the level's tolerance. To bring the beams onto
+the same feature,
 centre it in one beam with `stage_stable_move`, find it in the other beam's
 image, and `stage_vertical_move` by the offset the tool converts for you
 (below). Take both images again and repeat until it is centred in
@@ -220,9 +226,10 @@ view or settings.
   alignment, not height: a vertical move can't fix it, so don't chase it.
   Judge the vertical offset alone and say in a note how big the sideways
   one was.
-- *The tolerance is in the image, and it is a guide.* "Within 5 µm, 2-3 µm
-  where the scene allows" means as measured in the FIB image at about a
-  50 µm field of view, the feature against the image centre. A bent grid,
+- *The tolerance is in the image, and it is a guide.* The precise level's
+  "within 5 µm, 2-3 µm where the scene allows" means as measured in the FIB
+  image at about a 50 µm field of view, the feature against the image
+  centre; the rough level's 10 µm, at 150-200 µm. A bent grid,
   a featureless site or a large lamella can make more or less the right
   answer: say what you reached and why it is enough for what comes next.
 

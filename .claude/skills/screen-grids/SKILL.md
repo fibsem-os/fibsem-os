@@ -166,12 +166,11 @@ reason in the plan's Rules in their words, and in the next brief.
   It is something you fix.
 
 Picking on the overview gives candidates by the first check. Then go to
-each candidate (`stage_stable_move`) and do the second there: the same
-feature centred in both beams at about a 50 µm field of view, as measured
-in the FIB image; within 5 µm, 2-3 µm where the scene allows, is the guide
-(fibsem-microscope,
-*Coincidence: do it yourself*), checked with `beam_acquire_pair_preview` at
-150-200 µm, then at 50 µm. If it isn't, fix it:
+each candidate (`stage_stable_move`) and do the second there at the rough
+level: the same feature within about 10 µm in both beams at a 150-200 µm
+field of view, from one `beam_acquire_pair_preview` (fibsem-microscope,
+*Coincidence: do it yourself*). No 50 µm check here: the precise level is
+Setup's, at the placement. If it isn't, fix it:
 focus, then the coincidence loop. Never reject a candidate for focus or
 coincidence. If you can't fix one, say what you tried and ask the operator;
 in a lead run, hold it in the plan's `Held` section and carry on with the
@@ -179,10 +178,9 @@ others. With
 the beams on it, look at the site again: a closer look can still show it
 isn't good, and that is the first check, not the second. Record each site
 with its coincident height: on a bent grid it changes from site to site.
-Once it is coincident, save an SEM and FIB pair at 100-150 µm with a path
-(`beam_acquire_image`), the site centred with its square, bars and
-neighbours in view, besides the 50 µm pair: the operator judges a site
-from the wide pair. Name a site's image folder once its square is final
+The rough pair itself, saved with a path and the site centred with its
+square, bars and neighbours in view, is the site's wide pair: the operator
+judges a site from it, so don't take another. Name a site's image folder once its square is final
 (after any lattice fit), so its folder, name and review item agree.
 
 **The cut footprint.** For AutoLamella, check each kept site's cuts on

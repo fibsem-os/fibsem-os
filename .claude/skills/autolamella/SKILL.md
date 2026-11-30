@@ -207,7 +207,9 @@ Before you decide or place either:
    coincidence loop (fibsem-microscope, *Using the microscope*): centre it
    in one beam with `stage_stable_move`, bring the other beam onto it with
    `stage_vertical_move`, and image both again.
-4. Check it again with both beams at about a 50 µm field of view (from a
+4. This is the precise level, redone here even when the site was
+   rough-checked at screening. Check it again with both beams at about a
+   50 µm field of view (from a
    wider one first if 50 µm shares too few features): the same feature
    near the centre in both images, measured in the image. Within 5 µm,
    2-3 µm where the scene allows, is the guide; say what you reached and
