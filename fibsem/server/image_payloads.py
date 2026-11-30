@@ -6,7 +6,10 @@ composite). Everything returned is plain data.
 """
 
 import base64
+import logging
 from typing import Any, Dict, Optional
+
+logger = logging.getLogger(__name__)
 
 __all__ = ["image_payload", "image_info", "fm_info", "fields_info"]
 
@@ -25,6 +28,7 @@ def _preview_b64(data) -> Optional[Dict[str, Any]]:
             "height": height,
         }
     except Exception:
+        logger.debug("could not encode an image preview", exc_info=True)
         return None
 
 
@@ -60,6 +64,7 @@ def image_payload(image) -> Optional[Dict[str, Any]]:
         try:
             payload = own_preview(image, own)
         except Exception:
+            logger.debug("could not preview another instrument's image", exc_info=True)
             return None
         payload["acquired_at"] = own.get("acquired_at")
         return payload
@@ -67,6 +72,7 @@ def image_payload(image) -> Optional[Dict[str, Any]]:
         try:
             payload = preview_payload(image)
         except Exception:
+            logger.debug("could not preview an image", exc_info=True)
             return None
         # When it was taken, so an agent can tell a stale frame.
         payload["acquired_at"] = _acquired_at(image)
@@ -172,6 +178,7 @@ def _fluorescence_payload(image) -> Optional[Dict[str, Any]]:
             composite_projection(image), pixel_size=md.pixel_size_x
         )
     except Exception:
+        logger.debug("could not preview a fluorescence image", exc_info=True)
         return None
     if md.pixel_size_x is not None:
         payload["hfw"] = float(md.pixel_size_x) * payload["full_width"]

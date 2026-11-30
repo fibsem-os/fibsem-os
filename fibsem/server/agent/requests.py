@@ -24,6 +24,7 @@ knows (applying, each action's result).
 
 import asyncio
 import json
+import logging
 import re
 import secrets
 import threading
@@ -58,6 +59,8 @@ from fibsem.workflows.actions import ACTION, action_record
 from fibsem.workflows.evidence import EvidenceRefused, frame_path
 from fibsem.workflows.evidence import load as load_evidence
 from fibsem.workflows.proposals import ACTIONS, Decision, DecisionOutcome, Proposal
+
+logger = logging.getLogger(__name__)
 
 
 class RequestStatus(str, Enum):
@@ -1011,6 +1014,7 @@ class RequestStore:
             try:
                 listener(request)
             except Exception:  # noqa: BLE001 - a listener never costs the request
+                logger.debug("a request listener failed", exc_info=True)
                 pass
 
 
