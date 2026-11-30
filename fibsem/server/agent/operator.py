@@ -183,7 +183,9 @@ def build_operator_router(agent: AgentControl) -> APIRouter:
         try:
             record = evidence.load(lambda: root, evidence_id)
         except evidence.EvidenceRefused as refusal:
-            raise HTTPException(status_code=refusal.status_code, detail=refusal.detail)
+            raise HTTPException(
+                status_code=refusal.status_code, detail=refusal.detail
+            ) from refusal
         image = record.get("image")
         # A fluorescence stack shows the channels it was marked on, and the
         # plane its marks are on.
@@ -194,7 +196,7 @@ def build_operator_router(agent: AgentControl) -> APIRouter:
         except (TypeError, ValueError, files.FileRefusal) as exc:
             raise refusal_error(
                 404, "not_found", f"The evidence image is missing: {exc}"
-            )
+            ) from exc
         return answer(
             EvidenceView(
                 read.get("preview"),
@@ -257,7 +259,7 @@ def build_operator_router(agent: AgentControl) -> APIRouter:
             except evidence.EvidenceRefused as refusal:
                 raise HTTPException(
                     status_code=refusal.status_code, detail=refusal.detail
-                )
+                ) from refusal
             if under is not None:
                 _keep_example(request, record, under, text)
         message_id = agent.message(text, evidence=record, run=body.run)
@@ -303,7 +305,7 @@ def build_operator_router(agent: AgentControl) -> APIRouter:
             except evidence.EvidenceRefused as refusal:
                 raise HTTPException(
                     status_code=refusal.status_code, detail=refusal.detail
-                )
+                ) from refusal
         # Accepting finished work, with nothing to add, is kept on the list
         # but not told: the agent has nothing to do with it. A change of an
         # answer the agent was told is always told.
@@ -359,9 +361,11 @@ def build_operator_router(agent: AgentControl) -> APIRouter:
     def set_level(body: LevelBody):
         try:
             level = AgentLevel(_text(body.level, "level").lower())
-        except ValueError:
+        except ValueError as exc:
             names = ", ".join(level.value for level in AgentLevel)
-            raise refusal_error(422, "bad_level", f"The level is one of {names}.")
+            raise refusal_error(
+                422, "bad_level", f"The level is one of {names}."
+            ) from exc
         why_not = agent.set_level(level)
         if why_not is not None:
             raise refusal_error(409, "level_refused", why_not)
@@ -381,7 +385,7 @@ def build_operator_router(agent: AgentControl) -> APIRouter:
         try:
             name = agent.allow_connection(ask_id)
         except LookupError as exc:
-            raise refusal_error(404, "not_found", str(exc))
+            raise refusal_error(404, "not_found", str(exc)) from exc
         return answer(ConnectionDecided(ask_id, True, name))
 
     @router.post("/connections/{ask_id}/deny", response_model=ConnectionDecided)
@@ -391,7 +395,7 @@ def build_operator_router(agent: AgentControl) -> APIRouter:
         try:
             agent.deny_connection(ask_id, reason)
         except LookupError as exc:
-            raise refusal_error(404, "not_found", str(exc))
+            raise refusal_error(404, "not_found", str(exc)) from exc
         return answer(ConnectionDecided(ask_id, False))
 
     def _keep_example(
@@ -418,7 +422,7 @@ def build_operator_router(agent: AgentControl) -> APIRouter:
         except (knowledge.KnowledgeError, ValueError) as error:
             raise refusal_error(
                 422, "invalid", f"Couldn't keep it as an example: {error}"
-            )
+            ) from error
 
     def _store() -> None:
         if agent.requests is None:
@@ -432,7 +436,9 @@ def build_operator_router(agent: AgentControl) -> APIRouter:
         try:
             agent.approve(request_id)
         except RequestRefused as refusal:
-            raise HTTPException(status_code=refusal.status_code, detail=refusal.detail)
+            raise HTTPException(
+                status_code=refusal.status_code, detail=refusal.detail
+            ) from refusal
         return answer(RequestDecided(request_id, True))
 
     @router.post("/requests/{request_id}/reject", response_model=RequestDecided)
@@ -442,7 +448,9 @@ def build_operator_router(agent: AgentControl) -> APIRouter:
         try:
             agent.reject(request_id, reason)
         except RequestRefused as refusal:
-            raise HTTPException(status_code=refusal.status_code, detail=refusal.detail)
+            raise HTTPException(
+                status_code=refusal.status_code, detail=refusal.detail
+            ) from refusal
         return answer(RequestDecided(request_id, False))
 
     @router.post("/suggestions/{proposal_id}/approve", response_model=SuggestionDecided)

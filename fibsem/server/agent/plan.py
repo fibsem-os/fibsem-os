@@ -442,9 +442,11 @@ def earlier_plan(
             .astimezone()
             .isoformat(timespec="seconds")
         )
-    except (OSError, ValueError, HTTPException):
+    except (OSError, ValueError, HTTPException) as exc:
         logger.warning("could not read the plan %s", path, exc_info=True)
-        raise refusal_error(404, "no_plan", f"The plan {path.name} can't be read.")
+        raise refusal_error(
+            404, "no_plan", f"The plan {path.name} can't be read."
+        ) from exc
     marked = steps(sections.get("Steps", ""))
     return {
         "session_id": other,

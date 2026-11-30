@@ -1244,7 +1244,7 @@ class SemToFmDialog(QtWidgets.QDialog):
         current = self._current_line()
         for key, buttons in getattr(self, "line_buttons", {}).items():
             line = self._line(key)
-            for name, button in buttons.items():
+            for button in buttons.values():
                 ok = enabled and line is current
                 if ok and key == "mark":
                     ok = self.calibration.rotation_centre is not None

@@ -58,7 +58,7 @@ def draw_rough_milling(case: Case, runs: List[Run], key=None, part=None):
     grid = fig.add_gridspec(2, len(names), height_ratios=(1.6, 0.4 * (len(rows) + 1)))
     _pass_strip(case, [fig.add_subplot(grid[0, i]) for i in range(len(names))])
     ax = fig.add_subplot(grid[1, :])
-    for r, (label, said) in enumerate(rows):
+    for r, (_label, said) in enumerate(rows):
         for c, (check, name) in enumerate(cols):
             value = (said.get(check) or {}).get(name)
             try:

@@ -140,8 +140,8 @@ def _get_component(role: str) -> Any:
     world = _CURRENT[-1]
     try:
         return _Recorded(world.components[role], role, world.log)
-    except KeyError:
-        raise LookupError(f"No stub component with role '{role}'")
+    except KeyError as exc:
+        raise LookupError(f"No stub component with role '{role}'") from exc
 
 
 def _fluo_stream(*args, **kwargs):

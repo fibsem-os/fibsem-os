@@ -60,10 +60,10 @@ def _parse_resolution(s: str) -> tuple:
     """Parse '1536x1024' into (1536, 1024). Used as argparse type=."""
     try:
         return tuple(Resolution.parse(s))
-    except ValueError:
+    except ValueError as exc:
         raise argparse.ArgumentTypeError(
             f"Resolution must be WxH, e.g. '1536x1024', got: {s!r}"
-        )
+        ) from exc
 
 
 def _print_stage_position(pos: FibsemStagePosition) -> None:

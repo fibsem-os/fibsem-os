@@ -97,7 +97,7 @@ def draw_square_quality(case: Case, runs: List[Run]):
         name = str(sq["square"])
         want = square_call(labels.get(name, "?"))
         said = []
-        for result, answer in runs:
+        for _result, answer in runs:
             value = ((answer or {}).get("labels") or {}).get(name)
             said.append(square_call(value)["sites"][0] if value else "-")
         wrong = any(s not in want["sites"] for s in said)
