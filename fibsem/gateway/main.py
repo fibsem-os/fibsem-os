@@ -165,6 +165,19 @@ def _listening(server, thread: threading.Thread, wait_s: float = LISTEN_WAIT_S) 
     return True
 
 
+def _gateway_mcp(auth, port: int) -> GatewayMcp:
+    """The fibsem MCP at /mcp/fibsem, started on its first call by a caller
+    with a token the gateway takes: its own, or any paired computer's."""
+    return GatewayMcp(
+        _python(),
+        f"http://127.0.0.1:{port}",
+        is_connect=auth.is_connect,
+        knows=lambda token: (
+            auth.is_operator(token) or auth.pairing.tokens.match(token) is not None
+        ),
+    )
+
+
 def run(port: int, window: bool, connection: List[str], minimised: bool = False) -> int:
     import uvicorn
 
@@ -205,8 +218,7 @@ def run(port: int, window: bool, connection: List[str], minimised: bool = False)
         host=agent_host.found,
     )
     microscope = HostMicroscope(agent_host=agent_host.found)
-    # The fibsem MCP at /mcp/fibsem, started on its first call.
-    mcp = GatewayMcp(_python(), f"http://127.0.0.1:{port}", is_connect=auth.is_connect)
+    mcp = _gateway_mcp(auth, port)
     # Set by the quit route; *again* starts a new one.
     stopping = threading.Event()
     again = threading.Event()

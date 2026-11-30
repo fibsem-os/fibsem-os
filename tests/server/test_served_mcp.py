@@ -302,7 +302,8 @@ def test_an_mcp_client_calls_the_tools_with_its_token(served_mcp):
 
     init, names, status, waited = asyncio.run(run())
 
-    assert "/watch" in init.instructions
+    assert "app_watch_link" in init.instructions
+    assert "Bearer" not in init.instructions
     assert {"app_wait", "app_get_status", "experiment_fetch_file"} <= names
     assert not status.is_error
     assert "workflow" in json.loads(status.content[0].text)
@@ -326,7 +327,8 @@ def test_the_watch_streams_lines_until_the_caller_leaves(served_mcp, app_server)
 
     reader = threading.Thread(target=read, daemon=True)
     reader.start()
-    assert wait_for(lambda: got == [200])
+    wait_for(lambda: got)
+    assert got[:1] == [200], got
     time.sleep(1.0)  # the watch seeds at the tail
     context._event_buffer.append(
         "request_decided", {"request_id": "gh78", "outcome": "approved"}
@@ -491,3 +493,158 @@ def test_a_changing_call_with_no_answer_says_it_may_have_run():
     assert mcp_server._unreachable(lost, "POST").endswith(mcp_server.MAY_HAVE_RUN)
     assert mcp_server._unreachable(lost, "GET") == str(lost)
     assert mcp_server._unreachable(refused, "POST") == str(refused)
+
+
+def _open_session(url, token=AGENT, query=""):
+    """An initialized MCP session's headers, over plain HTTP."""
+    headers = {
+        **HEADERS,
+        "Authorization": f"Bearer {token}",
+        "MCP-Protocol-Version": "2025-11-25",
+    }
+    opened = httpx.post(
+        url + query,
+        headers=headers,
+        json={
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "initialize",
+            "params": {
+                "protocolVersion": "2025-11-25",
+                "capabilities": {},
+                "clientInfo": {"name": "test", "version": "1"},
+            },
+        },
+    )
+    if opened.status_code != 200:
+        return opened, None
+    session = {**headers, "Mcp-Session-Id": opened.headers["mcp-session-id"]}
+    httpx.post(
+        url + query,
+        headers=session,
+        json={"jsonrpc": "2.0", "method": "notifications/initialized"},
+    )
+    return opened, session
+
+
+def test_a_watch_link_opens_the_callers_watch_without_its_token(served_mcp, app_server):
+    _, context = app_server
+    _, session = _open_session(served_mcp.url)
+    called = httpx.post(
+        served_mcp.url,
+        headers=session,
+        json={
+            "jsonrpc": "2.0",
+            "id": 2,
+            "method": "tools/call",
+            "params": {"name": "app_watch_link", "arguments": {}},
+        },
+    )
+    said = [json.loads(d) for _, d in _sse(called.text) if d]
+    text = said[-1]["result"]["content"][0]["text"]
+    assert AGENT not in text and "curl -sN" in text
+    code = text.split(f"{served.WATCH_CODE}=")[1].split("'")[0]
+
+    ended = httpx.get(
+        served_mcp.url + "/watch?w=not-a-code",
+        headers={"X-Fibsem-Gateway": "s3cret"},
+    )
+    assert ended.status_code == 401
+    assert ended.json()["detail"]["error_type"] == "watch_link_ended"
+
+    got = []
+
+    def read():
+        with httpx.stream(
+            "GET",
+            served_mcp.url + f"/watch?w={code}",
+            headers={"X-Fibsem-Gateway": "s3cret"},
+            timeout=30,
+        ) as answer:
+            got.append(answer.status_code)
+            if answer.status_code != 200:
+                got.append(answer.read())
+            for line in answer.iter_lines():
+                got.append(line)
+                if "wl99" in line:
+                    return
+
+    reader = threading.Thread(target=read, daemon=True)
+    reader.start()
+    wait_for(lambda: got)
+    assert got[:1] == [200], got
+    time.sleep(1.0)  # the watch seeds at the tail
+    context._event_buffer.append(
+        "request_decided", {"request_id": "wl99", "outcome": "approved"}
+    )
+    reader.join(15)
+    assert got[-1] == "REQUEST wl99 approved"
+
+
+def test_a_request_with_no_session_is_checked_whatever_its_method(served_mcp):
+    for method in ("GET", "DELETE"):
+        refused = httpx.request(
+            method,
+            served_mcp.url,
+            headers={**HEADERS, "Authorization": "Bearer nobody"},
+        )
+        assert refused.status_code == 401, method
+        assert refused.json() == {"detail": "unpaired"}
+
+
+def test_the_sets_of_options_and_the_watches_are_capped(served_mcp, monkeypatch):
+    first, _ = _open_session(served_mcp.url)
+    assert first.status_code == 200
+
+    monkeypatch.setattr(served, "MAX_SERVERS", 1)
+    other, _ = _open_session(served_mcp.url, query="?record=no")
+    assert other.status_code == 429
+    assert other.json()["detail"]["error_type"] == "too_many"
+
+    monkeypatch.setattr(served, "MAX_WATCHES", 0)
+    watch = httpx.get(
+        served_mcp.url + "/watch",
+        headers={**HEADERS, "Authorization": f"Bearer {AGENT}"},
+    )
+    assert watch.status_code == 429
+
+
+def test_kept_answers_are_capped_by_bytes():
+    events = served.SessionEvents(kept=100, max_bytes=50)
+
+    async def run():
+        ids = [await events.store_event("1", "x" * 20) for _ in range(5)]
+        return ids
+
+    ids = asyncio.run(run())
+
+    kept = list(events._events)
+    assert kept == ids[-2:]
+    assert events._bytes == 40
+
+
+def test_a_changed_sdk_is_said_at_once():
+    class Manager:
+        max_sessions = 10
+
+    with pytest.raises(served.SdkChanged):
+        served.keep_answers(Manager())
+
+    class Older:
+        max_sessions = 10
+
+        def _admit_session(self, requestor):
+            return object()
+
+    manager = Older()
+    served.keep_answers(manager)
+    assert manager.max_sessions == served.MAX_SESSIONS
+    with pytest.raises(served.SdkChanged):
+        manager._admit_session(None)
+
+
+def test_a_served_mcp_server_refuses_every_local_file(monkeypatch):
+    monkeypatch.setattr(mcp_server, "SERVED", True)
+
+    with pytest.raises(mcp_server.NoLocalFiles):
+        mcp_server._workdir()
