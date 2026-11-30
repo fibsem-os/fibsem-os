@@ -125,7 +125,7 @@ class VolumeSetupMillingTask(VolumeTask):
         self._acquire_alignment_reference_image(
             ImageSettings(), fov, self.position.alignment_area
         )
-        self.position.milling_pose = self.microscope.get_microscope_state()
+        self.position.milling_pose = self.microscope.get_state()
 
     def _mill_piece(self, config: FibsemMillingTaskConfig, msg: str) -> None:
         config.acquisition.imaging.path = self.output_dir
@@ -179,4 +179,4 @@ class VolumeSetupImagingTask(VolumeTask):
         self._acquire_alignment_reference_image(
             ImageSettings(), fov, FULL_FRAME, beam_type=BeamType.ELECTRON
         )
-        self.position.poses[SEM_POSE] = self.microscope.get_microscope_state()
+        self.position.poses[SEM_POSE] = self.microscope.get_state()

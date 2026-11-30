@@ -27,6 +27,9 @@ from fibsem.structures.settings import BeamType, FibsemRectangle, ImageSettings,
 from tests.fixtures.demoted_messages import as_logged_now
 from tests.fixtures.tescan_sdk import connect
 
+# These pin the old forwarding methods, which warn until they go.
+pytestmark = pytest.mark.filterwarnings("ignore::fibsem.microscope.MovedWarning")
+
 E, I = BeamType.ELECTRON, BeamType.ION
 RECORDED = os.path.join(
     os.path.dirname(__file__), "..", "..", "fixtures", "tescan_imaging_calls.json"

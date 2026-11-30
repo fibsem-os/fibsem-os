@@ -101,7 +101,7 @@ def slot_landmark(microscope, slot: object) -> Optional[FibsemStagePosition]:
     if position is None:
         return None
     try:
-        pose = microscope.get_orientation("SEM")
+        pose = microscope.stage_movement.orientation("SEM")
     except Exception as e:
         logger.debug(f"Could not resolve the holder's reference orientation: {e}")
         return None
@@ -152,7 +152,7 @@ class StagePlane:
                 beam_type=BeamType.ELECTRON,
                 scan_rotation=0.0,
             )
-            sem = microscope.get_orientation("SEM")
+            sem = microscope.stage_movement.orientation("SEM")
         except Exception:
             logger.debug("The stage map could not read its geometry", exc_info=True)
             return None
@@ -210,7 +210,7 @@ def device_stations(
     """
     try:
         devices = microscope.system.stage.devices
-        beams = microscope.get_device_origin(BEAMS_DEVICE)
+        beams = microscope.stage_movement.device_origin(BEAMS_DEVICE)
     except Exception:
         return []
     if rotation is None:
@@ -220,7 +220,7 @@ def device_stations(
         if name == BEAMS_DEVICE:
             continue
         try:
-            origin = microscope.get_device_origin(name)
+            origin = microscope.stage_movement.device_origin(name)
         except Exception:
             continue
         x = origin.x if origin.x is not None else beams.x

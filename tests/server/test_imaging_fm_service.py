@@ -43,7 +43,9 @@ def microscope(tmp_path_factory):
         yaml.safe_dump(config, f, sort_keys=False)
     microscope, _ = utils.setup_session(manufacturer="Demo", config_path=str(path))
     assert microscope.fm is not None
-    microscope.move_to_orientation("FM")  # where the FM can see the sample
+    microscope.stage_movement.move_to_orientation(
+        "FM"
+    )  # where the FM can see the sample
     return microscope
 
 
@@ -157,21 +159,21 @@ def test_the_sweep_is_refused_while_the_fm_device_is_live(microscope):
 def test_the_sweep_runs_at_the_milling_pose(microscope):
     """The Arctis FM images at the milling pose (a re-pose), as an acquisition
     does there, and the sweep moves only the objective."""
-    microscope.move_to_orientation("MILLING")
+    microscope.stage_movement.move_to_orientation("MILLING")
     try:
-        state = microscope.get_device_imaging_state("FM")
+        state = microscope.stage_movement.device_imaging_state("FM")
         assert state is DeviceImagingState.NEEDS_REPOSE
         result = microscope.imaging.fm_auto_focus(settings=SHORT)
     finally:
-        microscope.move_to_orientation("FM")
+        microscope.stage_movement.move_to_orientation("FM")
     assert result["status"] in ("completed", "no_focus")
 
 
 def test_the_sweep_is_refused_where_an_acquisition_is(microscope, monkeypatch):
     """Away from an offset FM the objective is nowhere near the sample."""
     monkeypatch.setattr(
-        microscope,
-        "get_device_imaging_state",
+        microscope.stage_movement,
+        "device_imaging_state",
         lambda device, stage_position=None: DeviceImagingState.NEEDS_TRAVEL,
     )
     with pytest.raises(AcquisitionRefused, match="Cannot start auto-focus"):

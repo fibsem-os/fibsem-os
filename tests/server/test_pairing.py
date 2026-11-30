@@ -253,7 +253,7 @@ def test_a_remote_microscope_pairs_and_later_connects_with_no_code(
     monkeypatch.delenv("FIBSEM_SERVER_TOKEN", raising=False)
     remote = RemoteMicroscope.pair(auth.pairing.open(), url, name="laptop")
     try:
-        assert remote.get_stage_position() is not None
+        assert remote.stage.position.get_value() is not None
     finally:
         remote.disconnect()
     (saved,) = (tmp_path / "remote").iterdir()

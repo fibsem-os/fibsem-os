@@ -144,9 +144,9 @@ def write_case(
     options = scene_options(seed, {"gis_thickness": GIS, **(overrides or {})})
     microscope = _arctis()
     try:
-        microscope.move_to_milling_angle(MILLING_ANGLE)
+        microscope.stage_movement.move_to_milling_angle(MILLING_ANGLE)
         scene = SampleScene(**options)
-        scene.anchor(microscope.get_stage_position())
+        scene.anchor(microscope.stage.position.get_value())
         microscope._connection.sample_scene = scene
         target = _pick_target(rng, scene, kind)
         if target is None:
@@ -154,7 +154,7 @@ def write_case(
             return None
         tx, ty, above = target["midpoint"]
         tz = above + scene._fm_film()
-        microscope.move_stage_relative(FibsemStagePosition(x=tx, y=-ty, z=0))
+        microscope.stage.move_relative(FibsemStagePosition(x=tx, y=-ty, z=0))
         fib = _FibMap(microscope, scene, fib_resolution, FIB_HFW)
         v = fib.view(tx, ty, tz)
         sign = 1 if rng.uniform() < 0.5 else -1
@@ -172,10 +172,10 @@ def write_case(
             name = f"P{n:02d}"
             if gap is not None:
                 for pattern in _patterns(cx, cy, gap, previous):
-                    microscope.draw_pattern(pattern)
-                microscope.run_milling()
+                    microscope.milling.draw([pattern])
+                microscope.milling.run()
                 previous = gap
-            image = microscope.acquire_image(
+            image = microscope.imaging.acquire(
                 image_settings=ImageSettings(
                     resolution=fib_resolution,
                     hfw=FIB_HFW,

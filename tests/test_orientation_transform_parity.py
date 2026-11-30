@@ -144,7 +144,7 @@ def _microscope(compustage: bool):
 
 def _position_at(microscope, orientation: str) -> FibsemStagePosition:
     """A stage position sitting at the named orientation."""
-    pose = microscope.get_orientation(orientation)
+    pose = microscope.stage_movement.orientation(orientation)
     return FibsemStagePosition(x=SOURCE_X, y=SOURCE_Y, z=SOURCE_Z, r=pose.r, t=pose.t)
 
 
@@ -179,17 +179,17 @@ def test_every_pair_keeps_its_current_behaviour(
 
     if expected is RAISES:
         with pytest.raises(ValueError):
-            microscope.get_target_position(
+            microscope.stage_movement.target_position(
                 deepcopy(position), target_orientation=target
             )
         return
 
-    result = microscope.get_target_position(
+    result = microscope.stage_movement.target_position(
         deepcopy(position), target_orientation=target
     )
 
     # Whatever happens to x/y, the pose is always rewritten to the target's r and t.
-    target_pose = microscope.get_orientation(target)
+    target_pose = microscope.stage_movement.orientation(target)
     assert np.isclose(result.r, target_pose.r, atol=1e-9)
     assert np.isclose(result.t, target_pose.t, atol=1e-9)
 
@@ -228,7 +228,7 @@ def test_compucentric_legs_carry_the_offset_term(source: str, target: str):
     microscope._get_compucentric_rotation_offset = lambda: offset
 
     position = _position_at(microscope, source)
-    result = microscope.get_target_position(
+    result = microscope.stage_movement.target_position(
         deepcopy(position), target_orientation=target
     )
 
@@ -249,8 +249,12 @@ def test_a_compucentric_round_trip_returns_to_the_start():
     microscope._get_compucentric_rotation_offset = lambda: offset
 
     start = _position_at(microscope, "SEM")
-    at_fib = microscope.get_target_position(deepcopy(start), target_orientation="FIB")
-    back = microscope.get_target_position(deepcopy(at_fib), target_orientation="SEM")
+    at_fib = microscope.stage_movement.target_position(
+        deepcopy(start), target_orientation="FIB"
+    )
+    back = microscope.stage_movement.target_position(
+        deepcopy(at_fib), target_orientation="SEM"
+    )
 
     assert np.isclose(back.x, start.x, atol=1e-12)
     assert np.isclose(back.y, start.y, atol=1e-12)
@@ -273,11 +277,13 @@ def test_going_via_a_third_orientation_agrees_with_the_direct_pair():
 
     start = _position_at(microscope, "SEM")
 
-    direct = microscope.get_target_position(
+    direct = microscope.stage_movement.target_position(
         deepcopy(start), target_orientation="MILLING"
     )
-    at_fib = microscope.get_target_position(deepcopy(start), target_orientation="FIB")
-    via_fib = microscope.get_target_position(
+    at_fib = microscope.stage_movement.target_position(
+        deepcopy(start), target_orientation="FIB"
+    )
+    via_fib = microscope.stage_movement.target_position(
         deepcopy(at_fib), target_orientation="MILLING"
     )
 
@@ -302,7 +308,9 @@ def test_converting_to_the_orientation_it_is_already_at_returns_the_same_object(
     microscope = _microscope(compustage)
     position = _position_at(microscope, "SEM")
 
-    result = microscope.get_target_position(position, target_orientation="SEM")
+    result = microscope.stage_movement.target_position(
+        position, target_orientation="SEM"
+    )
 
     assert result is position
 
@@ -364,7 +372,7 @@ def test_the_correction_applies_to_half_turns_however_they_are_written(
     microscope.orientations["FIB"].r = np.radians(fib_deg)
 
     position = _position_at(microscope, "SEM")
-    result = microscope.get_target_position(
+    result = microscope.stage_movement.target_position(
         deepcopy(position), target_orientation="FIB"
     )
 

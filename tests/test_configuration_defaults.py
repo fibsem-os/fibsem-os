@@ -30,6 +30,10 @@ from fibsem.structures.system import (
 from tests.fixtures.microscopes import demo_microscope
 from tests.test_configuration_schema import SHIPPED
 
+# These wrap the old forwarding methods that the beam settings still go through,
+# which warn until they go.
+pytestmark = pytest.mark.filterwarnings("ignore::fibsem.microscope.MovedWarning")
+
 HARDWARE_KEYS = set(SystemSettings.HARDWARE_BEAM_KEYS)
 DEFAULT_KEYS = {
     "voltage",
@@ -273,7 +277,7 @@ def test_connecting_leaves_the_columns_alone_unless_the_file_says(tmp_path):
     microscope, _ = _connect(_site(tmp_path, apply_on_connect=False))
     try:
         assert "defaults" not in microscope.connect_actions
-        assert microscope.get_field_of_view(BeamType.ION) != pytest.approx(321.0e-6)
+        assert microscope.ion.hfw.value != pytest.approx(321.0e-6)
     finally:
         microscope.disconnect()
 
@@ -282,7 +286,7 @@ def test_connecting_applies_the_defaults_when_the_file_says(tmp_path):
     microscope, _ = _connect(_site(tmp_path, apply_on_connect=True))
     try:
         assert microscope.connect_actions["defaults"] is True
-        assert microscope.get_field_of_view(BeamType.ION) == pytest.approx(321.0e-6)
+        assert microscope.ion.hfw.value == pytest.approx(321.0e-6)
     finally:
         microscope.disconnect()
 
@@ -294,7 +298,7 @@ def test_a_caller_can_decline_what_the_file_asks(tmp_path):
     )
     try:
         assert "defaults" not in microscope.connect_actions
-        assert microscope.get_field_of_view(BeamType.ION) != pytest.approx(321.0e-6)
+        assert microscope.ion.hfw.value != pytest.approx(321.0e-6)
     finally:
         microscope.disconnect()
 
@@ -354,7 +358,7 @@ def test_connecting_leaves_the_beams_off_unless_the_file_says(tmp_path, monkeypa
     microscope, _ = _connect(_site(tmp_path))
     try:
         assert turned_on == []
-        assert not microscope.is_on(BeamType.ELECTRON)
+        assert not microscope.electron.on.value
         assert microscope.connect_actions == {}
     finally:
         microscope.disconnect()
@@ -365,7 +369,7 @@ def test_connecting_turns_the_beams_on_when_the_file_says(tmp_path, monkeypatch)
     microscope, _ = _connect(_site(tmp_path, beams_on=True))
     try:
         assert turned_on == [BeamType.ELECTRON, BeamType.ION]
-        assert microscope.is_on(BeamType.ELECTRON) and microscope.is_on(BeamType.ION)
+        assert microscope.electron.on.value and microscope.ion.on.value
         assert microscope.connect_actions == {"beams_on": True}
     finally:
         microscope.disconnect()
@@ -381,7 +385,7 @@ def test_a_beam_that_is_on_is_left_alone(tmp_path, monkeypatch):
     )
     microscope, _ = _connect(_site(tmp_path, beams_on=True))
     try:
-        assert microscope.is_on(BeamType.ELECTRON)  # the simulator starts them on
+        assert microscope.electron.on.value  # the simulator starts them on
         assert calls == []
     finally:
         microscope.disconnect()
@@ -435,7 +439,7 @@ def test_a_failed_apply_does_not_fail_the_connection(tmp_path, monkeypatch):
 
 def test_capturing_the_defaults_reads_the_instrument(microscope):
     """The gesture the block exists for: "it is set up how I like it, remember this"."""
-    live = microscope.get_microscope_state().electron_beam.voltage
+    live = microscope.get_state().electron_beam.voltage
     microscope.system.electron.beam.voltage = (live or 0) + 4321  # a stale value
 
     microscope.capture_defaults()
@@ -454,7 +458,7 @@ def test_capturing_does_not_record_the_stage_position(microscope):
     `SystemSettings.to_dict` has nowhere to put a stage position, so a test that only
     reads the written file passes whatever `capture_defaults` does.
     """
-    microscope.move_stage_absolute(
+    microscope.stage.move_absolute(
         FibsemStagePosition(x=1.0e-3, y=-2.0e-3, r=0.5, t=0.1)
     )
     before = microscope.system.stage.to_dict()
@@ -472,7 +476,7 @@ def test_capturing_snapshots_rather_than_aliasing(microscope):
     microscope.capture_defaults()
     captured = microscope.system.electron.beam.voltage
 
-    live = microscope.get_microscope_state().electron_beam
+    live = microscope.get_state().electron_beam
     live.voltage = (captured or 0) + 1234
 
     assert microscope.system.electron.beam.voltage == captured
@@ -488,15 +492,15 @@ def test_capturing_takes_only_the_defaults(microscope):
     """
     before = copy.deepcopy(microscope.system.electron.beam)
     # the Demo boots at the eucentric height, so focus somewhere else first
-    focused = microscope.get_working_distance(BeamType.ELECTRON)
-    microscope.set_working_distance(focused + 1e-3, BeamType.ELECTRON)
+    focused = microscope.electron.working_distance.value
+    microscope.electron.working_distance.value = focused + 1e-3
     try:
-        live = microscope.get_microscope_state().electron_beam
+        live = microscope.get_state().electron_beam
         assert live.working_distance != before.working_distance, "fixture is blind"
 
         microscope.capture_defaults()
     finally:
-        microscope.set_working_distance(focused, BeamType.ELECTRON)
+        microscope.electron.working_distance.value = focused
 
     after = microscope.system.electron.beam
     assert after.working_distance == before.working_distance
@@ -572,7 +576,7 @@ def test_capturing_takes_the_scan_rotation(microscope):
     sets it, and without capturing it Apply would turn the column back to 0."""
     import math
 
-    microscope.set_scan_rotation(math.pi, BeamType.ION)
+    microscope.ion.scan_rotation.value = math.pi
 
     microscope.capture_defaults(BeamType.ION)
 

@@ -58,11 +58,11 @@ def widget(microscope):
     """A beam overview with one lamella at the stage position and a grid over it."""
     w = FibsemOverviewWidget(OverviewSession(microscope))
     w.resize(1000, 800)
-    base = microscope.get_stage_position()
+    base = microscope.stage.position.get_value()
 
     image = FibsemImage.generate_blank_image(resolution=(512, 512), hfw=800e-6)
     image.data = np.zeros((512, 512), dtype=np.uint8)
-    state = microscope.get_microscope_state(beam_type=BeamType.ELECTRON)
+    state = microscope.get_state(beam_type=BeamType.ELECTRON)
     state.stage_position = _at(base)
     image.metadata.image_settings = ImageSettings(
         hfw=800e-6, beam_type=BeamType.ELECTRON
@@ -80,7 +80,7 @@ def widget(microscope):
 
 def _marker(widget, microscope):
     """Canvas coordinates of the one marked position."""
-    return widget._frame().to_canvas(_at(microscope.get_stage_position()))
+    return widget._frame().to_canvas(_at(microscope.stage.position.get_value()))
 
 
 def _bare_grid(widget):

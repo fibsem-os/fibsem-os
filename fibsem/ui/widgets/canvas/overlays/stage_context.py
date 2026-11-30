@@ -277,7 +277,7 @@ def at_device(
     if device in (None, BEAMS_DEVICE):
         return place
     try:
-        return microscope.to_device(place, device)
+        return microscope.stage_movement.to_device(place, device)
     except ValueError as e:
         logger.warning(
             f"Could not carry {place.name or 'a holder place'} to the {device} "

@@ -92,7 +92,7 @@ class OverviewSession:
     def read_stage_position(self) -> Optional[FibsemStagePosition]:
         """Read where the stage is and keep it. A failed read keeps the last."""
         try:
-            self.stage_position = deepcopy(self.microscope.get_stage_position())
+            self.stage_position = deepcopy(self.microscope.stage.position.get_value())
         except Exception as e:
             logger.debug(f"Could not read the stage position: {e}")
         return self.stage_position
@@ -112,10 +112,10 @@ class OverviewSession:
         stopped through ``stage.position.changed``.
         """
         try:
-            self.microscope.safe_absolute_stage_movement(target)
+            self.microscope.stage_movement.safe_absolute_stage_movement(target)
         finally:
             try:
-                self.microscope.get_stage_position()
+                self.microscope.stage.position.get_value()
             except Exception as e:
                 logger.debug(f"Could not confirm the stage position after moving: {e}")
 

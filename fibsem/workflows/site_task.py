@@ -556,4 +556,6 @@ class SiteTask(BaseTask):
         """Return target position for orientation, or stage_position unchanged if orientation is None."""
         if orientation is None:
             return stage_position
-        return self.microscope.get_target_position(stage_position, orientation)
+        return self.microscope.stage_movement.target_position(
+            stage_position, orientation
+        )

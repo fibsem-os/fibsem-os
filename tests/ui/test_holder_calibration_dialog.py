@@ -63,8 +63,8 @@ def _saved_holder(tmp_path, name: str) -> SampleHolder:
 
 
 def _move_to(microscope, x, y, z=4e-3):
-    sem = microscope.get_orientation(CALIBRATION_ORIENTATION)
-    microscope.safe_absolute_stage_movement(
+    sem = microscope.stage_movement.orientation(CALIBRATION_ORIENTATION)
+    microscope.stage_movement.safe_absolute_stage_movement(
         FibsemStagePosition(x=x, y=y, z=z, r=sem.r, t=sem.t)
     )
 
@@ -84,23 +84,23 @@ def test_steps_follow_the_capacity(qapp, microscope, tmp_path):
 
 
 def test_orientation_step_refuses_next_until_at_sem(qapp, microscope, tmp_path):
-    microscope.move_to_orientation("FIB")
+    microscope.stage_movement.move_to_orientation("FIB")
     dialog = _dialog(qapp, microscope, _holder(1), tmp_path)
     dialog._on_next()  # Holder -> Orientation
     dialog._on_next()  # refused
     assert dialog.current_slot is None
     assert "refused" in dialog.orientation_status.text().lower()
 
-    microscope.move_to_orientation(CALIBRATION_ORIENTATION)
+    microscope.stage_movement.move_to_orientation(CALIBRATION_ORIENTATION)
     dialog._on_next()
     assert dialog.current_slot == "Slot-01"
 
 
 def test_capture_refused_at_another_orientation(qapp, microscope, tmp_path):
-    microscope.move_to_orientation(CALIBRATION_ORIENTATION)
+    microscope.stage_movement.move_to_orientation(CALIBRATION_ORIENTATION)
     dialog = _dialog(qapp, microscope, _holder(1), tmp_path)
     dialog._show_step(2)
-    microscope.move_to_orientation("FIB")
+    microscope.stage_movement.move_to_orientation("FIB")
     dialog._on_capture()
     assert dialog._captured == {}
     assert "Refused" in dialog.capture_status.text()
@@ -112,7 +112,7 @@ def test_capture_reads_xyz_and_stamps_sem_rt(qapp, microscope, tmp_path):
     dialog._show_step(2)
     dialog._on_capture()
     captured = dialog._captured["Slot-01"]
-    sem = microscope.get_orientation(CALIBRATION_ORIENTATION)
+    sem = microscope.stage_movement.orientation(CALIBRATION_ORIENTATION)
     assert abs(captured.x - 2.5e-3) < 1e-9 and abs(captured.y + 1.0e-3) < 1e-9
     assert captured.r == sem.r and captured.t == sem.t
     assert captured.name == "Slot-01"
@@ -186,7 +186,7 @@ def test_save_writes_the_config_and_emits(qapp, microscope, tmp_path):
     assert again.name == "Two-grid shuttle"
     assert abs(again.slots["Slot-01"].position.x + 3e-3) < 1e-9
     assert abs(again.slots["Slot-02"].position.x - 3e-3) < 1e-9
-    sem = microscope.get_orientation(CALIBRATION_ORIENTATION)
+    sem = microscope.stage_movement.orientation(CALIBRATION_ORIENTATION)
     assert again.slots["Slot-01"].position.t == sem.t
 
 
@@ -215,16 +215,16 @@ def test_live_position_follows_the_stage_signal(qapp, microscope, tmp_path):
 
 def test_orientation_diagram_follows_the_stage(qapp, microscope, tmp_path):
     dialog = _dialog(qapp, microscope, _holder(1), tmp_path)
-    microscope.move_to_orientation("FIB")
+    microscope.stage_movement.move_to_orientation("FIB")
     dialog._show_step(1)
     assert dialog.stage_diagram._orientation == "FIB"
     assert dialog.stage_diagram._mirrored is True
 
-    microscope.move_to_orientation(CALIBRATION_ORIENTATION)
-    dialog._on_stage_moved(microscope.get_stage_position())
+    microscope.stage_movement.move_to_orientation(CALIBRATION_ORIENTATION)
+    dialog._on_stage_moved(microscope.stage.position.get_value())
     assert dialog.stage_diagram._orientation == CALIBRATION_ORIENTATION
     assert dialog.stage_diagram._mirrored is False
-    sem_tilt = microscope.get_orientation(CALIBRATION_ORIENTATION).t
+    sem_tilt = microscope.stage_movement.orientation(CALIBRATION_ORIENTATION).t
     assert abs(dialog.stage_diagram._stage_tilt - math.degrees(sem_tilt)) < 1e-6
 
 

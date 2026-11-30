@@ -57,7 +57,7 @@ def _image_at(
     """An image carrying *pose* and the instrument's geometry, for the metadata path."""
     image = FibsemImage.generate_blank_image(resolution=(64, 64), hfw=100e-6)
     image.data = np.zeros((64, 64), dtype=np.uint8)
-    state = microscope.get_microscope_state(beam_type=beam_type)
+    state = microscope.get_state(beam_type=beam_type)
     state.stage_position = pose
     image.metadata.image_settings = ImageSettings(hfw=100e-6, beam_type=beam_type)
     image.metadata.microscope_state = state
@@ -103,8 +103,8 @@ class TestTheThreePathsAgree:
     def test_the_live_microscope_path_matches(self, microscope, beam_type, tilt_deg):
         """The live path reads the pose off the instrument, so the stage has to be there."""
         pose = FibsemStagePosition(x=0.0, y=0.0, z=0.0, r=0.0, t=np.deg2rad(tilt_deg))
-        microscope.move_stage_absolute(pose)
-        live = microscope.get_stage_position()
+        microscope.stage.move_absolute(pose)
+        live = microscope.stage.position.get_value()
         for dy, dz in DELTAS:
             assert microscope.stage_movement.inverse_y_corrected_movement(
                 dy=dy, dz=dz, beam_type=beam_type

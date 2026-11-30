@@ -56,7 +56,7 @@ def _anchor_scene(microscope, coincidence_offset: float) -> None:
         noise_sigma=0.0,
         noise_fraction=0.0,
     )
-    scene.anchor(microscope.get_stage_position())
+    scene.anchor(microscope.stage.position.get_value())
     microscope._connection.sample_scene = scene
 
 
@@ -66,14 +66,14 @@ def _anchor_in_fib_view(microscope) -> tuple:
     the operator centred there - not the alignment, not the tilt."""
     projection = BeamStageProjection.from_microscope(microscope, BeamType.ION)
     scene = microscope._connection.sample_scene
-    pose = microscope.get_stage_position()
+    pose = microscope.stage.position.get_value()
     return projection.to_plane(scene._non_eucentric_reference(pose, projection), pose)
 
 
 def _make_task(microscope, tmp_path: Path) -> SelectMillingPositionTask:
     lamella = Lamella(path=tmp_path / "lam", number=0, petname="test")
     lamella.path.mkdir(parents=True, exist_ok=True)
-    lamella.milling_pose = microscope.get_microscope_state()
+    lamella.milling_pose = microscope.get_state()
     config = SelectMillingPositionTaskConfig(
         milling_angle=MILLING_ANGLE,
         auto_milling_alignment=True,
@@ -91,15 +91,15 @@ def _make_task(microscope, tmp_path: Path) -> SelectMillingPositionTask:
 def test_at_the_milling_angle_the_task_only_aligns(microscope, tmp_path):
     from fibsem.transformations import get_stage_tilt_from_milling_angle
 
-    pose = microscope.get_stage_position()
+    pose = microscope.stage.position.get_value()
     pose.t = get_stage_tilt_from_milling_angle(microscope, np.radians(MILLING_ANGLE))
-    microscope.move_stage_absolute(pose)
+    microscope.stage.move_absolute(pose)
     _anchor_scene(microscope, coincidence_offset=8e-6)
     task = _make_task(microscope, tmp_path)
 
     task._run()
 
-    assert microscope.get_stage_position().t == pytest.approx(pose.t, abs=1e-6)
+    assert microscope.stage.position.get_value().t == pytest.approx(pose.t, abs=1e-6)
     m = check_coincidence(microscope)
     assert m.is_reliable and abs(m.dz) < 1e-6, (m.refusal_reason, m.dz)
     saved = os.listdir(os.path.join(task.output_dir, ALIGNMENT_SUBDIR))

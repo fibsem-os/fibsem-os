@@ -74,7 +74,7 @@ def align_feature_coincident(
         message=lamella.info,
     )
 
-    microscope.stable_move(
+    microscope.stage_movement.stable_move(
         dx=det.features[0].feature_m.x,
         dy=det.features[0].feature_m.y,
         beam_type=image_settings.beam_type,
@@ -93,7 +93,7 @@ def align_feature_coincident(
     )
 
     # align vertical
-    microscope.vertical_move(
+    microscope.stage_movement.vertical_move(
         dx=det.features[0].feature_m.x,
         dy=det.features[0].feature_m.y,
     )

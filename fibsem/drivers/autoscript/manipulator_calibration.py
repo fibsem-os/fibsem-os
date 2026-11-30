@@ -39,9 +39,9 @@ def calibrate_manipulator(
     model = load_model(settings.protocol["options"]["checkpoint"])
     settings.image.autocontrast = True
 
-    working_distance = microscope.get_working_distance(BeamType.ELECTRON)
-    microscope.set_working_distance(
-        microscope.system.electron.eucentric_height, BeamType.ELECTRON
+    working_distance = microscope.electron.working_distance.value
+    microscope.electron.working_distance.value = (
+        microscope.system.electron.eucentric_height
     )
 
     for hfw in FIELD_WIDTHS:
@@ -51,7 +51,7 @@ def calibrate_manipulator(
 
             features = (
                 [detection.NeedleTip(), detection.ImageCentre()]
-                if np.isclose(microscope.get_scan_rotation(beam_type), 0)
+                if np.isclose(microscope.beams[beam_type].scan_rotation.value, 0)
                 else [detection.NeedleTipBottom(), detection.ImageCentre()]
             )
 
@@ -76,7 +76,7 @@ def calibrate_manipulator(
                 _move_system="manipulator",
             )
 
-    microscope.set_working_distance(working_distance, BeamType.ELECTRON)
+    microscope.electron.working_distance.value = working_distance
     print("The manipulator should now be centred in both beams.")
 
 
@@ -88,7 +88,7 @@ def main() -> None:
     microscope, settings = utils.setup_session()
 
     if len(sys.argv) > 1 and sys.argv[1] == "debug":
-        microscope.set_scan_rotation(np.deg2rad(0), BeamType.ION)
+        microscope.ion.scan_rotation.value = np.deg2rad(0)
         microscope.move_manipulator_to_position_offset(
             offset=FibsemManipulatorPosition(), name="EUCENTRIC"
         )

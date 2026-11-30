@@ -70,28 +70,26 @@ def test_odemis_builds_its_milling_service(odemis_cls):
 def test_without_an_ion_beam_there_is_no_milling(odemis_cls):
     microscope = make(odemis_cls, ion=False)
     assert microscope.milling is None
-    with pytest.raises(ValueError, match="ION beam is not enabled"):
-        microscope.setup_milling(SETTINGS)
 
 
 def _setup(m):
-    m.setup_milling(SETTINGS)
+    m.milling.setup(SETTINGS)
 
 
 def _draw(m):
     for pattern in PATTERNS:
-        m.draw_pattern(pattern)
+        m.milling.draw([pattern])
 
 
 def _run(m):
-    m.setup_milling(SETTINGS)
+    m.milling.setup(SETTINGS)
     _draw(m)
     return [
-        m.estimate_milling_time(),
+        m.milling.estimate_time()["seconds"],
         m.milling.state.get_value(),
-        m.start_milling(),
-        m.pause_milling(),
-        m.resume_milling(),
+        m.milling.start(),
+        m.milling.pause(),
+        m.milling.resume(),
         m.stop_milling(),
         m.milling.clear(),
     ]
@@ -152,8 +150,8 @@ WRITES = ("set_high_voltage", "set_beam_current", "set_field_of_view")
 
 def _finish(microscope):
     """The odemis calls ``finish_milling`` makes after a setup, without the reads."""
-    microscope.setup_milling(SETTINGS)
-    calls = run(microscope, lambda m: m.finish_milling())["calls"]
+    microscope.milling.setup(SETTINGS)
+    calls = run(microscope, lambda m: m.milling.finish())["calls"]
     return [
         c[:2]
         for c in calls

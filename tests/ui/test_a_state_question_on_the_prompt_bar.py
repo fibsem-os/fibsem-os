@@ -54,12 +54,12 @@ def window(qapp, tmp_path):
         planned(name=REF, required=True, attention=Attention.supervised)
     )
     experiment.add_new_lamella(
-        ui.microscope.get_microscope_state(),
+        ui.microscope.get_state(),
         EventedDict({REF: AcquireReferenceImageConfig(task_name=REF)}),
     )
     lamella = experiment.positions[0]
     lamella.path.mkdir(parents=True, exist_ok=True)
-    lamella.milling_pose = ui.microscope.get_microscope_state()
+    lamella.milling_pose = ui.microscope.get_state()
     ui.experiment = experiment
     win._on_experiment_update()
     win.tab_widget.setCurrentIndex(0)
@@ -166,7 +166,7 @@ def test_the_question_is_asked_on_the_prompt_bar_and_continue_decides_it(window,
     assert decision.actor.kind is ActorKind.operator and decision.via == "workflow"
     pose = decision.values["stage_position"]
     assert isinstance(pose, FibsemStagePosition), "filled in by the task"
-    here = ui.microscope.get_stage_position()
+    here = ui.microscope.stage.position.get_value()
     assert (pose.x, pose.y, pose.z) == pytest.approx((here.x, here.y, here.z))
     assert _prompt_is_down(ui), "the prompt came down"
     assert ui.run_relay.hold is None

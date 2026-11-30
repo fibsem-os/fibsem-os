@@ -44,7 +44,7 @@ def test_an_offset_fm_refuses_beam_moves_at_the_fm_only():
 
 def test_a_compustage_never_refuses():
     microscope = _session("sim-arctis-configuration.yaml")
-    microscope.move_stage_absolute(microscope.get_orientation("FM"))
+    microscope.stage.move_absolute(microscope.stage_movement.orientation("FM"))
     assert beam_move_refusal(microscope) is None
 
 

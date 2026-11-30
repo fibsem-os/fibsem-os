@@ -61,7 +61,7 @@ class MillTrenchTask(AutoLamellaTask):
         trench_position = self._get_stage_position_for_orientation(
             self.lamella.stage_position, self.config.orientation
         )
-        self.microscope.safe_absolute_stage_movement(trench_position)
+        self.microscope.stage_movement.safe_absolute_stage_movement(trench_position)
 
         # get trench milling stages
         milling_task_config = self.config.milling[TRENCH_KEY]

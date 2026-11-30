@@ -41,9 +41,9 @@ def microscope():
     )
     microscope.system.sim["sample"] = {"enabled": True, "coincidence_offset": 0.0}
     microscope._connection.setup_sample_scene()
-    pose = microscope.get_stage_position()
+    pose = microscope.stage.position.get_value()
     pose.t = MILLING_TILT
-    microscope.move_stage_absolute(pose)
+    microscope.stage.move_absolute(pose)
     yield microscope
     microscope.disconnect()
 
@@ -51,7 +51,7 @@ def microscope():
 def _use(microscope, **kwargs) -> SampleScene:
     kwargs = {"coincidence_offset": 0.0, **kwargs}
     scene = SampleScene(noise_sigma=0.0, noise_fraction=0.0, **kwargs)
-    scene.anchor(microscope.get_stage_position())
+    scene.anchor(microscope.stage.position.get_value())
     microscope._connection.sample_scene = scene
     return scene
 
@@ -60,17 +60,19 @@ def _image(microscope, beam_type, hfw=150e-6) -> np.ndarray:
     settings = ImageSettings(
         resolution=(512, 342), hfw=hfw, dwell_time=1e-9, save=False, beam_type=beam_type
     )
-    return microscope.acquire_image(image_settings=settings).data.astype(np.float32)
+    return microscope.imaging.acquire(image_settings=settings).data.astype(np.float32)
 
 
 def _mill(microscope, *rectangles) -> None:
     for width, height, y in rectangles:
-        microscope.draw_pattern(
-            FibsemRectangleSettings(
-                width=width, height=height, depth=10e-6, centre_x=0.0, centre_y=y
-            )
+        microscope.milling.draw(
+            [
+                FibsemRectangleSettings(
+                    width=width, height=height, depth=10e-6, centre_x=0.0, centre_y=y
+                )
+            ]
         )
-    microscope.run_milling()
+    microscope.milling.run()
 
 
 def _stack(scene, x, y) -> dict:
@@ -187,12 +189,14 @@ def test_a_shallow_trench_shows_its_floor(microscope, beam_type):
     grey = []
     for depth in (0.3e-6, 1.0e-6, 10e-6):
         _use(microscope, **PLAIN)
-        microscope.draw_pattern(
-            FibsemRectangleSettings(
-                width=12e-6, height=6e-6, depth=depth, centre_x=0.0, centre_y=0.0
-            )
+        microscope.milling.draw(
+            [
+                FibsemRectangleSettings(
+                    width=12e-6, height=6e-6, depth=depth, centre_x=0.0, centre_y=0.0
+                )
+            ]
         )
-        microscope.run_milling()
+        microscope.milling.run()
         image = _image(microscope, beam_type, hfw=40e-6)
         dark = ndi.binary_erosion(image < 0.8 * np.median(image), iterations=8)
         assert dark.sum() > 500
@@ -449,7 +453,7 @@ def test_a_high_current_damages_a_lamella_a_low_one_leaves(microscope, current, 
         damage_current=60e-12,
         **PLAIN,
     )
-    microscope.set_beam_current(current, BeamType.ION)
+    microscope.ion.current.value = current
     _mill(microscope, (12e-6, 4e-6, 2.4e-6), (12e-6, 4e-6, -2.4e-6))
     record = scene.mill_passes[-1]
     assert 0.6e-6 < record["gap"] < 0.9e-6
@@ -646,12 +650,14 @@ def test_the_record_says_what_was_milled_and_goes_to_json(microscope):
     assert record["points"]["beside it"]["milled"] is False
 
     shallow = _use(microscope, **PLAIN)
-    microscope.draw_pattern(
-        FibsemRectangleSettings(
-            width=12e-6, height=6e-6, depth=0.3e-6, centre_x=0.0, centre_y=0.0
-        )
+    microscope.milling.draw(
+        [
+            FibsemRectangleSettings(
+                width=12e-6, height=6e-6, depth=0.3e-6, centre_x=0.0, centre_y=0.0
+            )
+        ]
     )
-    microscope.run_milling()
+    microscope.milling.run()
     x, y = np.mean(shallow.milled[0].points, axis=0)
     points = shallow.record({"under the floor": (x, y, 0.5e-6)})["points"]
     assert points["under the floor"]["milled"] is False
@@ -698,10 +704,10 @@ def _on_and_off_a_bar(scene) -> tuple:
 
 def _face(microscope, orientation: str) -> None:
     """Turn the stage to one of its named orientations."""
-    to = microscope.get_orientation(orientation)
-    pose = microscope.get_stage_position()
+    to = microscope.stage_movement.orientation(orientation)
+    pose = microscope.stage.position.get_value()
     pose.r, pose.t = to.r, to.t
-    microscope.move_stage_absolute(pose)
+    microscope.stage.move_absolute(pose)
 
 
 def test_a_waffle_is_a_slab_of_ice_with_the_bars_standing_in_it():
@@ -775,12 +781,14 @@ def test_a_trench_goes_through_a_waffle_only_if_it_is_set_as_deep(microscope):
     bottom = []
     for depth in (30e-6, 5e-6):
         scene = _use(microscope, **WAFFLE)
-        microscope.draw_pattern(
-            FibsemRectangleSettings(
-                width=20e-6, height=20e-6, depth=depth, centre_x=0.0, centre_y=0.0
-            )
+        microscope.milling.draw(
+            [
+                FibsemRectangleSettings(
+                    width=20e-6, height=20e-6, depth=depth, centre_x=0.0, centre_y=0.0
+                )
+            ]
         )
-        microscope.run_milling()
+        microscope.milling.run()
         px, py = np.mean(scene.milled[0].points, axis=0) * 1e6
         near = np.arange(-2, 3) * 0.5
         z, mat = sim_solid.surface(scene, px + near, py + near)
@@ -795,12 +803,14 @@ def test_a_trench_wall_in_a_waffle_is_a_dark_face_not_a_bright_top(microscope):
     of the slab: darker than the top round it, and darker further down."""
     _face(microscope, "FIB")
     _use(microscope, **WAFFLE)
-    microscope.draw_pattern(
-        FibsemRectangleSettings(
-            width=30e-6, height=30e-6, depth=30e-6, centre_x=0.0, centre_y=0.0
-        )
+    microscope.milling.draw(
+        [
+            FibsemRectangleSettings(
+                width=30e-6, height=30e-6, depth=30e-6, centre_x=0.0, centre_y=0.0
+            )
+        ]
     )
-    microscope.run_milling()
+    microscope.milling.run()
     _face(microscope, "MILLING")
     image = _image(microscope, BeamType.ION, hfw=80e-6)
     top = float(np.median(image[:20]))
@@ -865,12 +875,14 @@ def test_rpe_cells_in_a_waffle_are_round_and_one_deep():
 def test_a_trench_wall_in_a_waffle_shows_the_cells_it_cut(microscope, monkeypatch):
     _face(microscope, "FIB")
     _use(microscope, **{**WAFFLE, "cell_type": "yeast"})
-    microscope.draw_pattern(
-        FibsemRectangleSettings(
-            width=60e-6, height=50e-6, depth=30e-6, centre_x=0.0, centre_y=0.0
-        )
+    microscope.milling.draw(
+        [
+            FibsemRectangleSettings(
+                width=60e-6, height=50e-6, depth=30e-6, centre_x=0.0, centre_y=0.0
+            )
+        ]
     )
-    microscope.run_milling()
+    microscope.milling.run()
     _face(microscope, "MILLING")
     _, hit = _trace(microscope, monkeypatch, BeamType.ION, 100e-6)
     wall = hit["material"][hit["kind"] >= 2]
@@ -905,12 +917,14 @@ def test_a_target_in_a_waffle_is_inside_its_cell_and_gone_with_it(microscope):
         f.x -= x
         f.y -= y
     object.__setattr__(scene, "_solid_cache", None)
-    microscope.draw_pattern(
-        FibsemRectangleSettings(
-            width=6e-6, height=6e-6, depth=30e-6, centre_x=0.0, centre_y=0.0
-        )
+    microscope.milling.draw(
+        [
+            FibsemRectangleSettings(
+                width=6e-6, height=6e-6, depth=30e-6, centre_x=0.0, centre_y=0.0
+            )
+        ]
     )
-    microscope.run_milling()
+    microscope.milling.run()
     near = np.arange(-8, 8, 0.25)
     after, _ = sim_solid.cell_depth(sim_solid.Plan(scene, near, near))
     assert after[32, 32] == 0.0
@@ -936,12 +950,14 @@ def test_a_pattern_reaches_a_target_low_in_its_cell_only_when_scaled(
     near = np.arange(-4, 4, 0.25)
     level = sim_solid.Plan(scene, near, near).col["level"][16, 16]
     assert level - film - z * 1e6 > 2.0  # more than twice the set depth down
-    microscope.draw_pattern(
-        FibsemRectangleSettings(
-            width=4e-6, height=4e-6, depth=1e-6, centre_x=0.0, centre_y=0.0
-        )
+    microscope.milling.draw(
+        [
+            FibsemRectangleSettings(
+                width=4e-6, height=4e-6, depth=1e-6, centre_x=0.0, centre_y=0.0
+            )
+        ]
     )
-    microscope.run_milling()
+    microscope.milling.run()
     assert scene.milled[-1].depth == pytest.approx(scale * 1e-6)
     assert scene._milled_away(0.0, 0.0, z) is through
 
@@ -1123,12 +1139,14 @@ def test_a_view_of_a_carrier_looks_only_a_little_under_its_deepest_cut(
     _face(microscope, "FIB")
     scene = _use(microscope, **CARRIER)
     assert sim_solid.z_min(scene) == -sim_solid.CARRIER_UNDER
-    microscope.draw_pattern(
-        FibsemRectangleSettings(
-            width=20e-6, height=20e-6, depth=40e-6, centre_x=0.0, centre_y=0.0
-        )
+    microscope.milling.draw(
+        [
+            FibsemRectangleSettings(
+                width=20e-6, height=20e-6, depth=40e-6, centre_x=0.0, centre_y=0.0
+            )
+        ]
     )
-    microscope.run_milling()
+    microscope.milling.run()
     assert sim_solid.z_min(scene) == pytest.approx(-40.0 - sim_solid.CARRIER_UNDER)
     # the floor of the trench is there to be seen
     _, hit = _trace(microscope, monkeypatch, BeamType.ION, 60e-6)
@@ -1202,12 +1220,14 @@ def _milled_views(microscope) -> list:
     """Both beams' images of a fresh waffle of yeast with a trench in it."""
     _face(microscope, "FIB")
     _use(microscope, preparation="waffle", cell_type="yeast")
-    microscope.draw_pattern(
-        FibsemRectangleSettings(
-            width=20e-6, height=12e-6, depth=8e-6, centre_x=0.0, centre_y=0.0
-        )
+    microscope.milling.draw(
+        [
+            FibsemRectangleSettings(
+                width=20e-6, height=12e-6, depth=8e-6, centre_x=0.0, centre_y=0.0
+            )
+        ]
     )
-    microscope.run_milling()
+    microscope.milling.run()
     _face(microscope, "MILLING")
     return [_image(microscope, beam, hfw=80e-6) for beam in BeamType]
 
@@ -1263,7 +1283,7 @@ def test_building_a_frame_counts_toward_its_dwell(microscope, monkeypatch):
             save=False,
             beam_type=BeamType.ION,
         )
-        microscope.acquire_image(image_settings=settings)
+        microscope.imaging.acquire(image_settings=settings)
     slow, fast = waits
     assert 0 < slow < 1e-4 * 512 * 342
     assert fast < 0

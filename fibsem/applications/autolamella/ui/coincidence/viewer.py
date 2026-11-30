@@ -1188,7 +1188,7 @@ class FluorescenceCoincidenceViewerWidget(QWidget):
     def _move_stage_to(self, position) -> None:
         """A pose's position, off the GUI thread."""
         self._stage_worker = FunctionWorker(
-            self.microscope.safe_absolute_stage_movement, position
+            self.microscope.stage_movement.safe_absolute_stage_movement, position
         )
         self._stage_worker.start(
             control=control_of(self.microscope), action="move stage"
@@ -1222,7 +1222,9 @@ class FluorescenceCoincidenceViewerWidget(QWidget):
 
         def _move():
             try:
-                self.microscope.safe_absolute_stage_movement(lamella.stage_position)
+                self.microscope.stage_movement.safe_absolute_stage_movement(
+                    lamella.stage_position
+                )
             except Exception:
                 logger.exception("Error moving to lamella position")
 
@@ -1236,7 +1238,7 @@ class FluorescenceCoincidenceViewerWidget(QWidget):
 
         def _worker():
             try:
-                image = self.microscope.acquire_image(beam_type=BeamType.ION)
+                image = self.microscope.imaging.acquire(BeamType.ION)
                 self._fib_image_ready.emit(image)
             except Exception:
                 logger.exception("Error acquiring FIB image")
@@ -1293,13 +1295,13 @@ class FluorescenceCoincidenceViewerWidget(QWidget):
 
         def _worker():
             try:
-                self.microscope.autocontrast(
+                self.microscope.imaging.autocontrast(
                     BeamType.ION,
                     reduced_area=FibsemRectangle(
                         left=0.25, top=0.25, width=0.5, height=0.5
                     ),
                 )
-                image = self.microscope.acquire_image(beam_type=BeamType.ION)
+                image = self.microscope.imaging.acquire(BeamType.ION)
                 self._fib_image_ready.emit(image)
             except Exception:
                 logger.exception("Error running FIB autocontrast")
@@ -1322,13 +1324,13 @@ class FluorescenceCoincidenceViewerWidget(QWidget):
 
         def _worker():
             try:
-                self.microscope.auto_focus(
+                self.microscope.imaging.auto_focus(
                     BeamType.ION,
                     reduced_area=FibsemRectangle(
                         left=0.25, top=0.25, width=0.5, height=0.5
                     ),
                 )
-                image = self.microscope.acquire_image(beam_type=BeamType.ION)
+                image = self.microscope.imaging.acquire(BeamType.ION)
                 self._fib_image_ready.emit(image)
             except Exception:
                 logger.exception("Error running FIB autofocus")
@@ -1796,9 +1798,7 @@ class FluorescenceCoincidenceViewerWidget(QWidget):
 
         # Override field of view with the live FIB field of view
         if self.microscope is not None:
-            milling_task_config.field_of_view = self.microscope.get_field_of_view(
-                beam_type=BeamType.ION
-            )
+            milling_task_config.field_of_view = self.microscope.ion.hfw.value
 
         if not milling_task_config.enabled_stages:
             QMessageBox.critical(self, "Error", "No enabled milling stages configured.")
@@ -2128,7 +2128,10 @@ class FluorescenceCoincidenceViewerWidget(QWidget):
         dx = (x - img_w / 2) * pixel_size
         dy = -(y - img_h / 2) * pixel_size
         worker = FunctionWorker(
-            self.microscope.stable_move, dx=dx, dy=dy, beam_type=BeamType.ION
+            self.microscope.stage_movement.stable_move,
+            dx=dx,
+            dy=dy,
+            beam_type=BeamType.ION,
         )
         worker.start(control=control_of(self.microscope), action="move stage")
 
@@ -2148,11 +2151,11 @@ class FluorescenceCoincidenceViewerWidget(QWidget):
             return
         # READY strictly: the click becomes a stage move computed through a frame
         # built from the current pose.
-        state = self.microscope.get_device_imaging_state("FM")
+        state = self.microscope.stage_movement.device_imaging_state("FM")
         if state is not DeviceImagingState.READY:
             logger.info(
                 "Cannot move the stage via the FM image. "
-                + self.microscope.explain_imaging_state("FM", state)
+                + self.microscope.stage_movement.explain_imaging_state("FM", state)
             )
             return
         image_shape = self.fm_canvas._img_shape
@@ -2169,7 +2172,9 @@ class FluorescenceCoincidenceViewerWidget(QWidget):
         # No hand-applied y-inversion: the projection owns the tilt-dependent sign (it
         # reverses between t=0 and t=-180 on a compustage) and fm_stable_move undoes
         # the display transform. Mirrors FMControlWidget.
-        worker = FunctionWorker(self.microscope.fm_stable_move, dx=px, dy=py)
+        worker = FunctionWorker(
+            self.microscope.stage_movement.fm_stable_move, dx=px, dy=py
+        )
         worker.start(control=control_of(self.microscope), action="move stage")
 
     # Public API

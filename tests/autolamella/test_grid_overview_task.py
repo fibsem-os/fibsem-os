@@ -138,12 +138,12 @@ class TestReachability:
             experiment,
         )
         centre = task.grid_centre()
-        fib = microscope.get_orientation("FIB")
+        fib = microscope.stage_movement.orientation("FIB")
         assert centre.r == pytest.approx(fib.r) and centre.t == pytest.approx(fib.t)
         # a half turn about the stage axis mirrors x: the slot at -4 mm is reached at
         # +4 mm once the stage has rotated to the FIB orientation
         assert abs(centre.x) == pytest.approx(4e-3, abs=1e-6)
-        sem = task.microscope.get_target_position(task.slot.position, "SEM")
+        sem = task.microscope.stage_movement.target_position(task.slot.position, "SEM")
         assert sem.x == pytest.approx(-4e-3, abs=1e-6)
 
 
@@ -199,12 +199,12 @@ class TestRun:
         assert item_outputs(experiment, grid, "overview_sem") == []
 
     def test_stage_is_where_it_started_afterwards(self, microscope, experiment):
-        before = microscope.get_stage_position()
+        before = microscope.stage.position.get_value()
         grid = experiment.get_grid_by_name("grid-aspen")
         run_grid_task(microscope, "overview_sem", experiment, grid)
-        after = microscope.get_stage_position()
+        after = microscope.stage.position.get_value()
         # the runner restores its start, which is the grid centre the task moved to
-        centre = microscope.get_target_position(
+        centre = microscope.stage_movement.target_position(
             microscope.sample_handling.holder.slots["Slot-01"].position, "SEM"
         )
         assert after.x == pytest.approx(centre.x, abs=1e-6)
@@ -246,7 +246,7 @@ class TestRun:
             _small_settings(),
             str(tmp_path / "standalone"),
             stamped_overview_name("ov"),
-            centre_position=microscope.get_stage_position(),
+            centre_position=microscope.stage.position.get_value(),
         )
         image, tiles = result.image, result.tile_paths
         assert len(tiles) == 4 and all(Path(t).is_file() for t in tiles)

@@ -89,7 +89,7 @@ class FMTilePreviewWidget(QWidget):
                 "place a grid."
             )
         self._projection: StageProjection = projection
-        self._fm_orientation = microscope.get_orientation("FM")
+        self._fm_orientation = microscope.stage_movement.orientation("FM")
 
         width, height = microscope.fm.camera.resolution
         pixel_x, pixel_y = microscope.fm.camera.pixel_size
@@ -109,7 +109,7 @@ class FMTilePreviewWidget(QWidget):
         # the whole scene with it, and this pane's whole job is to hold still while the
         # selection changes underneath.
         self._origin = to_fm_pose(
-            microscope.get_stage_position(),
+            microscope.stage.position.get_value(),
             self._fm_orientation,
             fm_is_pose=microscope._fm_is_a_pose(),
         )

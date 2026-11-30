@@ -363,7 +363,7 @@ def beam_overviews_in(
         try:
             view = OverviewView(
                 image.metadata.image_settings.beam_type,
-                microscope.get_stage_orientation(stage_position=position),
+                microscope.stage_movement.stage_orientation(position=position),
             )
         except Exception as e:
             logger.debug(f"Could not tell which view {path} belongs to: {e}")

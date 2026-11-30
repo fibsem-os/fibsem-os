@@ -74,7 +74,7 @@ def _experiment(tmp_path: Path, microscope, attention=Attention.automated):
     )
     os.makedirs(exp.path, exist_ok=True)
     exp.add_new_lamella(
-        microscope.get_microscope_state(),
+        microscope.get_state(),
         # one angle: the default milling config has one undercut stage
         EventedDict(
             {UNDERCUT: MillUndercutTaskConfig(task_name=UNDERCUT, milling_angles=[25])}
@@ -82,7 +82,7 @@ def _experiment(tmp_path: Path, microscope, attention=Attention.automated):
     )
     lamella = exp.positions[0]
     lamella.path.mkdir(parents=True, exist_ok=True)
-    lamella.milling_pose = microscope.get_microscope_state()
+    lamella.milling_pose = microscope.get_state()
     return exp
 
 

@@ -52,7 +52,7 @@ def main():
             acquire.take_reference_images(microscope, settings.image)
 
             lamella = Lamella(
-                state=microscope.get_microscope_state(),
+                state=microscope.get_state(),
                 reference_image=acquire.acquire_image(microscope, settings.image),
                 path=path,
                 num=lamella_no,
@@ -76,7 +76,7 @@ def main():
             logger.info(f"Starting lamella {lamella.num:02d}")
 
             # return to lamella
-            microscope.set_microscope_state(lamella.state)
+            microscope.set_state(lamella.state)
 
             # realign
             alignment.beam_shift_alignment_v2(microscope, lamella.reference_image)

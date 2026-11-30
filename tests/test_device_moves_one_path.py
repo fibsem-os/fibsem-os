@@ -47,11 +47,11 @@ def test_the_fm_is_the_flip_then_the_offset():
     start = _at(microscope, "SEM")
     commands = pinned._record_commands(microscope)
 
-    microscope.move_to_device("FM")
+    microscope.stage_movement.move_to_device("FM")
 
-    arrived = microscope.get_stage_position()
+    arrived = microscope.stage.position.get_value()
     _assert_xy(arrived, start.x + OFFSET.x, start.y + OFFSET.y)
-    assert microscope.get_stage_orientation() == "FM"
+    assert microscope.stage_movement.stage_orientation() == "FM"
     assert microscope.stage_movement.current_device() == "FM"
     assert microscope.fm.objective.state is InsertableDeviceState.INSERTED
     # Retracted, flipped where the stage stands, then the offset, then inserted.
@@ -63,25 +63,25 @@ def test_the_fm_is_the_flip_then_the_offset():
 def test_back_to_the_beams_is_the_offset_then_the_flip():
     microscope = _offset_arctis()
     start = _at(microscope, "SEM")
-    microscope.move_to_device("FM")
+    microscope.stage_movement.move_to_device("FM")
     commands = pinned._record_commands(microscope)
 
-    microscope.move_to_device("FIBSEM")
+    microscope.stage_movement.move_to_device("FIBSEM")
 
-    _assert_xy(microscope.get_stage_position(), start.x, start.y)
-    assert microscope.get_stage_orientation() == "SEM"
+    _assert_xy(microscope.stage.position.get_value(), start.x, start.y)
+    assert microscope.stage_movement.stage_orientation() == "SEM"
     assert [c[0] for c in commands] == ["retract", "relative", "absolute"]
 
 
 def test_an_orientation_asked_for_is_reached_at_the_beams():
     microscope = _offset_arctis()
     start = _at(microscope, "SEM")
-    microscope.move_to_device("FM")
+    microscope.stage_movement.move_to_device("FM")
 
-    microscope.move_to_device("FIBSEM", orientation="MILLING")
+    microscope.stage_movement.move_to_device("FIBSEM", orientation="MILLING")
 
-    _assert_xy(microscope.get_stage_position(), start.x, start.y)
-    assert microscope.get_stage_orientation() == "MILLING"
+    _assert_xy(microscope.stage.position.get_value(), start.x, start.y)
+    assert microscope.stage_movement.stage_orientation() == "MILLING"
 
 
 def test_the_beams_keep_the_pose():
@@ -90,11 +90,11 @@ def test_the_beams_keep_the_pose():
     microscope = _offset_arctis()
     _at(microscope, "FIB")
 
-    microscope.move_to_device("FIBSEM")
-    assert microscope.get_stage_orientation() == "FIB"
+    microscope.stage_movement.move_to_device("FIBSEM")
+    assert microscope.stage_movement.stage_orientation() == "FIB"
 
-    microscope.move_to_device("FIBSEM", orientation="SEM")
-    assert microscope.get_stage_orientation() == "SEM"
+    microscope.stage_movement.move_to_device("FIBSEM", orientation="SEM")
+    assert microscope.stage_movement.stage_orientation() == "SEM"
 
 
 # -- at the beams' origin ----------------------------------------------------------------
@@ -105,10 +105,10 @@ def test_at_the_beams_origin_the_fm_is_the_flip_alone():
     start = _at(microscope, "SEM")
     commands = pinned._record_commands(microscope)
 
-    microscope.move_to_device("FM")
+    microscope.stage_movement.move_to_device("FM")
 
-    _assert_xy(microscope.get_stage_position(), start.x, start.y)
-    assert microscope.get_stage_orientation() == "FM"
+    _assert_xy(microscope.stage.position.get_value(), start.x, start.y)
+    assert microscope.stage_movement.stage_orientation() == "FM"
     assert microscope.fm.objective.state is InsertableDeviceState.INSERTED
     assert [c[0] for c in commands] == ["retract", "absolute", "insert"]
 
@@ -119,11 +119,11 @@ def test_far_from_the_centre_the_fm_is_still_reached():
     microscope = pinned._microscope("arctis")
     position = pinned._start_position(microscope, "SEM")
     position.x = 0.95e-3
-    microscope.move_stage_absolute(position)
+    microscope.stage.move_absolute(position)
 
-    microscope.move_to_device("FM")
+    microscope.stage_movement.move_to_device("FM")
 
-    assert microscope.get_stage_position().x == pytest.approx(0.95e-3, abs=1e-12)
+    assert microscope.stage.position.get_value().x == pytest.approx(0.95e-3, abs=1e-12)
     assert microscope.stage_movement.current_device() == "FM"
 
 
@@ -133,9 +133,9 @@ def test_back_to_the_beams_keeps_a_pose_they_image_from():
     _at(microscope, "FIB")
     commands = pinned._record_commands(microscope)
 
-    microscope.move_to_device("FIBSEM")
+    microscope.stage_movement.move_to_device("FIBSEM")
 
-    assert microscope.get_stage_orientation() == "FIB"
+    assert microscope.stage_movement.stage_orientation() == "FIB"
     assert commands == []
 
 
@@ -146,14 +146,14 @@ def test_the_conversions_carry_the_offset_both_ways():
     microscope = _offset_arctis()
     start = pinned._start_position(microscope, "SEM")
 
-    at_fm = microscope.get_target_position(start, "FM")
+    at_fm = microscope.stage_movement.target_position(start, "FM")
     _assert_xy(at_fm, start.x + OFFSET.x, start.y + OFFSET.y)
-    _assert_xy(microscope.to_device(start, "FM"), at_fm.x, at_fm.y)
+    _assert_xy(microscope.stage_movement.to_device(start, "FM"), at_fm.x, at_fm.y)
     _assert_xy(_to_fluorescence(microscope, start), at_fm.x, at_fm.y)
 
     back = _to_milling(microscope, at_fm)
     _assert_xy(back, start.x, start.y)
-    assert microscope.get_stage_orientation(back) == "MILLING"
+    assert microscope.stage_movement.stage_orientation(back) == "MILLING"
 
 
 def test_the_pose_says_where_the_stage_is_and_no_window_does():
@@ -161,14 +161,14 @@ def test_the_pose_says_where_the_stage_is_and_no_window_does():
     far_out = pinned._start_position(microscope, "FM")
     far_out.x = 1.5e-3  # beyond the 1 mm a configured FM range defaults to
 
-    assert microscope.is_at_device("FM", far_out)
-    assert not microscope.is_at_device("FIBSEM", far_out)
+    assert microscope.stage_movement.is_at_device("FM", far_out)
+    assert not microscope.stage_movement.is_at_device("FIBSEM", far_out)
     assert microscope.stage_movement.current_device(far_out) == "FM"
 
     at_sem = pinned._start_position(microscope, "SEM")
-    assert not microscope.is_at_device("FM", at_sem)
+    assert not microscope.stage_movement.is_at_device("FM", at_sem)
     assert (
-        microscope.get_device_imaging_state("FM", at_sem)
+        microscope.stage_movement.device_imaging_state("FM", at_sem)
         is DeviceImagingState.NEEDS_REPOSE_THEN_TRAVEL
     )
 

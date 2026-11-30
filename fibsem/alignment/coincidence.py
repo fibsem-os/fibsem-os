@@ -764,12 +764,14 @@ def ensure_coincident(
             # follows the surface and leaves the height error unchanged
             # y only: a stage move shifts both views together, so it cannot
             # change dx - chasing dx walked the stage sideways on a false lock
-            microscope.stable_move(
+            microscope.stage_movement.stable_move(
                 dx=0.0,
                 dy=-measurement.dy * measurement.y_stretch,
                 beam_type=BeamType.ELECTRON,
             )
-        microscope.vertical_move(dy=measurement.dy, dx=0, relaxation=relaxation)
+        microscope.stage_movement.vertical_move(
+            dy=measurement.dy, dx=0, relaxation=relaxation
+        )
         moves += 1
 
         # after a correction the residual should be near zero; the window is
@@ -933,7 +935,7 @@ def tilt_coincident(
     if reference is None:
         reference = BeamType.ION
 
-    start_pose = microscope.get_stage_position()
+    start_pose = microscope.stage.position.get_value()
     start_tilt = float(start_pose.t or 0.0)
     last_coincident_tilt = start_tilt
     apex = _tilt_apex(microscope)
@@ -945,9 +947,9 @@ def tilt_coincident(
 
     while pending:
         goal = pending[-1]
-        pose = microscope.get_stage_position()
+        pose = microscope.stage.position.get_value()
         pose.t = goal
-        microscope.move_stage_absolute(pose)
+        microscope.stage.move_absolute(pose)
 
         result = ensure_coincident(
             microscope, reference=reference, on_progress=on_progress, **ensure_kwargs
@@ -1009,7 +1011,7 @@ def tilt_coincident(
 
 def _tilt_apex(microscope: "FibsemMicroscope") -> float:
     """The tilt at which the surface normal is vertical: the SEM orientation."""
-    return float(microscope.get_orientation("SEM").t or 0.0)
+    return float(microscope.stage_movement.orientation("SEM").t or 0.0)
 
 
 def _segment_offset_estimate(
@@ -1046,7 +1048,7 @@ def _undo_surface_walk(
     if projection is None:
         logger.warning("Cannot undo the tilt walk: no SEM projection available")
         return
-    now = microscope.get_stage_position()
+    now = microscope.stage.position.get_value()
     pretilt = StageModel.from_geometry(projection.geometry).surface_slope(now.r or 0.0)
     dy, dz = tilt_swing(
         tilt_axis_offset,
@@ -1059,4 +1061,4 @@ def _undo_surface_walk(
     patch.y = (patch.y or 0.0) + dy
     patch.z = (patch.z or 0.0) + dz
     ax, ay = projection.to_plane(patch, now)
-    microscope.stable_move(dx=-ax, dy=-ay, beam_type=BeamType.ELECTRON)
+    microscope.stage_movement.stable_move(dx=-ax, dy=-ay, beam_type=BeamType.ELECTRON)

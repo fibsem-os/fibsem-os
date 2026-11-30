@@ -62,10 +62,10 @@ def test_the_microscope_says_who_it_is_and_its_state(run):
 
 
 def test_a_relative_move_moves_by_the_offset_in_um(run, microscope):
-    before = microscope.get_stage_position()
+    before = microscope.stage.position.get_value()
     code, _, _ = run("stage", "move-relative", "--x", "10")
     assert code == 0
-    assert math.isclose(microscope.get_stage_position().x - before.x, 10e-6)
+    assert math.isclose(microscope.stage.position.get_value().x - before.x, 10e-6)
 
 
 def test_an_absolute_move_is_the_safe_move_and_keeps_axes_left_out(
@@ -83,11 +83,11 @@ def test_an_absolute_move_is_the_safe_move_and_keeps_axes_left_out(
         return real(stage_position)
 
     monkeypatch.setattr(microscope.stage_movement, "safe_absolute_stage_movement", spy)
-    before = microscope.get_stage_position()
+    before = microscope.stage.position.get_value()
     code, out, _ = run("stage", "move-absolute", "--x", "25")
     assert code == 0, out
     assert len(calls) == 1
-    after = microscope.get_stage_position()
+    after = microscope.stage.position.get_value()
     assert math.isclose(after.x, 25e-6)
     assert math.isclose(after.t, before.t) and math.isclose(after.y, before.y)
 
@@ -170,7 +170,7 @@ def test_device_and_service_by_name(run, microscope):
 def test_kwargs_from_a_file(run, tmp_path, microscope):
     path = tmp_path / "move.yaml"
     path.write_text(yaml.safe_dump({"delta": {**DELTA, "x": 0.0, "y": 2e-6}}))
-    before = microscope.get_stage_position()
+    before = microscope.stage.position.get_value()
     code, _, _ = run(
         "service",
         "call-command",
@@ -180,7 +180,7 @@ def test_kwargs_from_a_file(run, tmp_path, microscope):
         f"@{path}",
     )
     assert code == 0
-    assert math.isclose(microscope.get_stage_position().y - before.y, 2e-6)
+    assert math.isclose(microscope.stage.position.get_value().y - before.y, 2e-6)
 
 
 def test_beam_turns_off_and_on(run, microscope):

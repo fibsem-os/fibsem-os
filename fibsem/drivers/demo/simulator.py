@@ -451,9 +451,9 @@ class DemoSimulator:
             effective_image_settings = image_settings
         elif beam_type is not None:
             effective_beam_type = beam_type
-            effective_image_settings = self.microscope.get_imaging_settings(
-                beam_type=effective_beam_type
-            )
+            effective_image_settings = self.microscope.beams[
+                effective_beam_type
+            ].image_settings()
 
         logger.debug(f"acquiring new {effective_beam_type.name} image.")
 
@@ -465,9 +465,7 @@ class DemoSimulator:
             "hfw", effective_image_settings.hfw, effective_beam_type
         )
 
-        microscope_state = self.microscope.get_microscope_state(
-            beam_type=effective_beam_type
-        )
+        microscope_state = self.microscope.get_state(beam_type=effective_beam_type)
 
         started = time.perf_counter()
 
@@ -487,15 +485,19 @@ class DemoSimulator:
             projection = BeamStageProjection.from_microscope(
                 self.microscope, beam_type=effective_beam_type
             )
-            shift = self.microscope.get_beam_shift(effective_beam_type)
+            shift = self.microscope.beams[effective_beam_type].shift.value
             try:
-                current = float(self.microscope.get_beam_current(effective_beam_type))
+                current = float(
+                    self.microscope.beams[effective_beam_type].current.value
+                )
             except Exception:
                 current = None
             self.sample_scene.holder_slots = self.scene_holder_slots()
-            stigmation = self.microscope.get_stigmation(effective_beam_type)
+            stigmation = self.microscope.beams[effective_beam_type].stigmation.value
             optics = Optics(
-                defocus=self.microscope.get_working_distance(effective_beam_type)
+                defocus=self.microscope.beams[
+                    effective_beam_type
+                ].working_distance.value
                 - self.scene_focus(effective_beam_type),
                 stigmation=(float(stigmation.x), float(stigmation.y)),
                 current=current,
@@ -560,8 +562,10 @@ class DemoSimulator:
 
         image.data = detector_response(
             image.data,
-            brightness=self.microscope.get_detector_brightness(effective_beam_type),
-            contrast=self.microscope.get_detector_contrast(effective_beam_type),
+            brightness=self.microscope.beams[
+                effective_beam_type
+            ].detector_brightness.value,
+            contrast=self.microscope.beams[effective_beam_type].detector_contrast.value,
         )
 
         # One lock over the channel and the frame, as `ThermoMicroscope.acquire_image`
@@ -755,7 +759,7 @@ class DemoSimulator:
                     break
 
                 # "acquire" image
-                image = self.microscope.acquire_image(beam_type=beam_type)
+                image = self.microscope.imaging.acquire(beam_type)
 
                 # simulate acquisition time
                 dwell_time = image.metadata.image_settings.dwell_time
@@ -778,18 +782,18 @@ class DemoSimulator:
         with self.lock:
             self.set_channel(beam_type)
             if reduced_area is not None:
-                self.microscope.set_reduced_area_scanning_mode(reduced_area, beam_type)
+                self.microscope.beams[beam_type].reduced_area(reduced_area)
             logger.debug(f"Autocontrasting {beam_type.name} beam.")
             sim_sleep(
                 random.uniform(0.5, 1.0)
             )  # simulate time taken to calculate auto-contrast
             self._warn_if_channel_moved(beam_type, "autocontrast")
             # Where the Demo detector leaves the scene as rendered.
-            self.microscope.set_detector_brightness(0.5, beam_type)
-            self.microscope.set_detector_contrast(0.5, beam_type)
+            self.microscope.beams[beam_type].detector_brightness.value = 0.5
+            self.microscope.beams[beam_type].detector_contrast.value = 0.5
 
         if reduced_area:
-            self.microscope.set_full_frame_scanning_mode(beam_type)
+            self.microscope.beams[beam_type].full_frame()
         logger.debug({"msg": "autocontrast", "beam_type": beam_type.name})
 
     def auto_focus(
@@ -801,7 +805,7 @@ class DemoSimulator:
         with self.lock:
             self.set_channel(beam_type)
             if reduced_area is not None:
-                self.microscope.set_reduced_area_scanning_mode(reduced_area, beam_type)
+                self.microscope.beams[beam_type].reduced_area(reduced_area)
             logger.debug(f"Auto-focusing {beam_type.name} beam.")
             wd: float = self.microscope._beam_config(
                 "eucentric_height", beam_type
@@ -816,10 +820,10 @@ class DemoSimulator:
                 new_wd += random.uniform(-2e-6, 2e-6)
             else:
                 new_wd = wd + random.uniform(-100e-6, 100e-6)
-            self.microscope.set_working_distance(new_wd, beam_type)
+            self.microscope.beams[beam_type].working_distance.value = new_wd
 
         if reduced_area:
-            self.microscope.set_full_frame_scanning_mode(beam_type)
+            self.microscope.beams[beam_type].full_frame()
         logger.debug({"msg": "auto_focus", "beam_type": beam_type.name})
 
     def scene_focus(self, beam_type: BeamType, here: bool = False) -> float:
@@ -905,7 +909,7 @@ class DemoSimulator:
     def scene_stage_position(self) -> FibsemStagePosition:
         """Where the stage really is, for the sample scene: what it reads back,
         unless `sim.stage_error` is on (``fibsem.drivers.demo.stage_error``)."""
-        position = self.microscope.get_stage_position()
+        position = self.microscope.stage.position.get_value()
         stage = self.microscope.stage
         if stage is None or not hasattr(stage, "sim_actual"):
             return position
@@ -979,7 +983,7 @@ class DemoSimulator:
             self.microscope._write_beam("on", False, beam_type)
             self._beams_down.add(beam_type)
         if "current_drop" in fired:
-            current = float(self.microscope.get_beam_current(beam_type))
+            current = float(self.microscope.beams[beam_type].current.value)
             self.microscope._write_beam(
                 "current", current * fired["current_drop"].amount, beam_type
             )
@@ -1007,13 +1011,13 @@ class DemoSimulator:
         if self._beam_down(beam):
             return  # no beam: the pass mills nothing
         if "current_drop" in fired:
-            milling_current = self.microscope.get_beam_current(beam)
+            milling_current = self.microscope.beams[beam].current.value
         projection = BeamStageProjection.from_microscope(
             self.microscope, beam_type=beam
         )
         if projection is None:
             return
-        shift = self.microscope.get_beam_shift(beam)
+        shift = self.microscope.beams[beam].shift.value
         scene.mill(
             list(self.milling_system.patterns),
             beam,
@@ -1065,7 +1069,7 @@ class DemoSimulator:
         hfw = float(beam.hfw)
         dx = (float(point.x) - 0.5) * hfw
         dy = (0.5 - float(point.y)) * hfw * (height / width)
-        shift = self.microscope.get_beam_shift(beam_type)
+        shift = self.microscope.beams[beam_type].shift.value
         logger.debug(
             {
                 "msg": "sim_spot_burn",

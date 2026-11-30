@@ -12,9 +12,9 @@ from tests.fixtures.fm_microscope import build_microscope
 @pytest.fixture
 def counted():
     microscope = build_microscope()
-    microscope.get_stage_position()  # fills the cache
+    microscope.stage.position.get_value()  # fills the cache
     reads = []
-    read = microscope.get_stage_position
+    read = microscope.stage.position.get_value
 
     def counting():
         # The simulator reads the stage to render its scene; only the metadata's
@@ -23,7 +23,7 @@ def counted():
             reads.append(threading.current_thread().name)
         return read()
 
-    microscope.get_stage_position = counting
+    microscope.stage.position.get_value = counting
     return microscope, reads
 
 

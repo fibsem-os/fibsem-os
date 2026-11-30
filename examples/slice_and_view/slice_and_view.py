@@ -61,12 +61,14 @@ def main():
         # slice
         logger.info("------------------------ SLICE ------------------------")
 
-        microscope.setup_milling(milling_settings)
-        microscope.draw_pattern(pattern_settings)
-        logger.info(f"Estimated milling time: {microscope.estimate_milling_time()} s")
-        microscope.run_milling()
+        microscope.milling.setup(milling_settings)
+        microscope.milling.draw([pattern_settings])
+        logger.info(
+            f"Estimated milling time: {microscope.milling.estimate_time()['seconds']} s"
+        )
+        microscope.milling.run()
         # clear the pattern and put the ion beam back as setup found it
-        microscope.finish_milling()
+        microscope.milling.finish()
 
         # view
         logger.info("------------------------ VIEW ------------------------")

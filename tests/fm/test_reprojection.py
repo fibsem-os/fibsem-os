@@ -57,7 +57,7 @@ def _pose(microscope, *, compustage, pretilt_deg, rotation_deg, tilt_deg):
         r=np.deg2rad(rotation_deg),
         t=np.deg2rad(tilt_deg),
     )
-    microscope.get_stage_position = lambda: position  # type: ignore[method-assign]
+    microscope.stage.position.get_value = lambda: position  # type: ignore[method-assign]
     return position
 
 
@@ -157,7 +157,9 @@ class TestParityWithTheLiveMicroscope:
             rotation_deg=180,
             tilt_deg=-128,
         )
-        assert microscope.get_stage_orientation() != "FIB", "pose assumption drifted"
+        assert microscope.stage_movement.stage_orientation() != "FIB", (
+            "pose assumption drifted"
+        )
 
         live = microscope.stage_movement.inverse_view_corrected_movement(
             dy=12e-6, dz=-3e-6, view_tilt=np.deg2rad(microscope.fm.camera_tilt)

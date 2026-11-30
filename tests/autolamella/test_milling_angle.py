@@ -40,8 +40,8 @@ def test_update_milling_angle_from_pose(microscope, tmp_path):
     lamella.update_milling_angle(microscope)
 
     # milling_angle = 90 - column_tilt + stage_tilt - pretilt = 90 - 52 + 20 - 35 = 23
-    expected = microscope.get_current_milling_angle(
-        stage_position=lamella.stage_position
+    expected = microscope.stage_movement.current_milling_angle(
+        position=lamella.stage_position
     )
     assert lamella.milling_angle == pytest.approx(expected)
     assert lamella.milling_angle == pytest.approx(23.0, abs=0.1)

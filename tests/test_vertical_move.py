@@ -62,7 +62,7 @@ def _fiducial(microscope, beam_type):
     settings = ImageSettings(
         resolution=RESOLUTION, hfw=HFW, dwell_time=1e-9, save=False, beam_type=beam_type
     )
-    image = microscope.acquire_image(image_settings=settings)
+    image = microscope.imaging.acquire(image_settings=settings)
     # the fiducial's beads are the brightest thing in both beams
     data = ndi.gaussian_filter(image.data.astype(np.float32), 3)
     y, x = np.unravel_index(np.argmax(data), data.shape)
@@ -72,12 +72,12 @@ def _fiducial(microscope, beam_type):
 @pytest.mark.parametrize("tilt_deg", [12.0, 35.0])
 def test_vertical_move_is_invisible_to_the_sem(microscope, tilt_deg):
     """The whole premise: correcting the FIB view must not drag the SEM."""
-    pose = microscope.get_stage_position()
+    pose = microscope.stage.position.get_value()
     pose.t = np.deg2rad(tilt_deg)
-    microscope.move_stage_absolute(pose)
+    microscope.stage.move_absolute(pose)
     sx0, sy0 = _fiducial(microscope, BeamType.ELECTRON)
 
-    microscope.vertical_move(dy=-20e-6, dx=0)
+    microscope.stage_movement.vertical_move(dy=-20e-6, dx=0)
 
     sx1, sy1 = _fiducial(microscope, BeamType.ELECTRON)
     drag = np.hypot(sx1 - sx0, sy1 - sy0) * PIXEL_SIZE
@@ -87,13 +87,13 @@ def test_vertical_move_is_invisible_to_the_sem(microscope, tilt_deg):
 @pytest.mark.parametrize("tilt_deg", [12.0, 35.0])
 def test_vertical_move_delivers_the_requested_fib_shift(microscope, tilt_deg):
     """The contract: the FIB view shifts by exactly the requested dy."""
-    pose = microscope.get_stage_position()
+    pose = microscope.stage.position.get_value()
     pose.t = np.deg2rad(tilt_deg)
-    microscope.move_stage_absolute(pose)
+    microscope.stage.move_absolute(pose)
     fx0, fy0 = _fiducial(microscope, BeamType.ION)
 
     requested = -20e-6
-    microscope.vertical_move(dy=requested, dx=0)
+    microscope.stage_movement.vertical_move(dy=requested, dx=0)
 
     fx1, fy1 = _fiducial(microscope, BeamType.ION)
     moved = (fy1 - fy0) * PIXEL_SIZE

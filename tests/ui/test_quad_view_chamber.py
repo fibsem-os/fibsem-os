@@ -47,8 +47,8 @@ def controller(qapp):
 
 
 def _show(controller, microscope, orientation: str):
-    microscope.move_to_orientation(orientation)
-    position = microscope.get_stage_position()
+    microscope.stage_movement.move_to_orientation(orientation)
+    position = microscope.stage.position.get_value()
     controller.update_info(microscope, stage_position=position)
     return controller.widget.chamber_view
 
@@ -162,7 +162,9 @@ def test_a_position_without_tilt_keeps_the_last_drawing(controller, microscope):
 
 def test_lamella_editor_view_has_no_chamber(qapp, microscope):
     controller = MicroscopeViewController(view=ItemEditorView())
-    controller.update_info(microscope, stage_position=microscope.get_stage_position())
+    controller.update_info(
+        microscope, stage_position=microscope.stage.position.get_value()
+    )
 
 
 @pytest.mark.parametrize(
@@ -210,7 +212,7 @@ def test_an_objective_under_the_stage_is_drawn_from_below(controller, arctis):
 def test_the_objective_is_drawn_in_once_it_is_inserted(controller, arctis):
     """Told by whoever moved it, as the FM bar's position is: no read per update."""
     _show(controller, arctis, "FM")
-    position = arctis.get_stage_position()
+    position = arctis.stage.position.get_value()
 
     controller.update_info(
         arctis, stage_position=position, objective_state=InsertableDeviceState.INSERTED

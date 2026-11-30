@@ -73,8 +73,8 @@ def microscope(tmp_path):
 def _lamella(microscope, tmp_path) -> Lamella:
     lamella = Lamella(path=tmp_path / "lam", number=0, petname="test")
     lamella.path.mkdir(parents=True, exist_ok=True)
-    lamella.milling_pose = microscope.get_microscope_state()
-    fm_pose = microscope.get_microscope_state()
+    lamella.milling_pose = microscope.get_state()
+    fm_pose = microscope.get_state()
     fm_pose.objective_position = 2.45e-3
     lamella.fluorescence_pose = fm_pose
     lamella.task_config["Acquire Fluorescence Image"] = AcquireFluorescenceImageConfig(
@@ -200,12 +200,12 @@ def test_the_mill_sets_the_monitoring_channel_on_the_fm(microscope, tmp_path):
 def test_fails_before_moving_without_a_setup_record(microscope, tmp_path):
     lamella = _lamella(microscope, tmp_path)
     task = _mill_task(microscope, lamella)
-    pose_before = microscope.get_stage_position()
+    pose_before = microscope.stage.position.get_value()
 
     with pytest.raises(ValueError, match="Setup Coincidence Milling"):
         task.run()
 
-    assert microscope.get_stage_position() == pose_before
+    assert microscope.stage.position.get_value() == pose_before
     assert microscope.fm.objective.state is not InsertableDeviceState.INSERTED
 
 

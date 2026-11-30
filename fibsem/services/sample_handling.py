@@ -871,7 +871,7 @@ class SampleHandling(Service):
         slot = self.holder.slots[slot_name]
         if slot.position is None:
             raise ValueError(uncalibrated_message(slot_name))
-        return self.parent.safe_absolute_stage_movement(slot.position)
+        return self.parent.stage_movement.safe_absolute_stage_movement(slot.position)
 
     def _holder_slot_name(self, slot_name: str) -> str:
         """The shuttle's slot under the name a script written before it had its
@@ -955,7 +955,7 @@ class SampleHandling(Service):
     def current(self) -> Dict[str, Optional[str]]:
         """Where the stage is now: the holder slot it is at and the grid loaded
         there, by name, each None when it is at none. Reads the stage."""
-        slot = self.slot_at_position(self.parent.get_stage_position())
+        slot = self.slot_at_position(self.parent.stage.position.get_value())
         grid = slot.loaded_grid if slot is not None else None
         return {
             "slot": slot.name if slot is not None else None,

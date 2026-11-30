@@ -65,7 +65,7 @@ def test_a_fiducial_that_does_not_fit_has_no_point():
 def _lamella(tmp_path, microscope, area: FibsemRectangle) -> Lamella:
     lamella = Lamella(path=tmp_path / "lam", number=0, petname="test")
     lamella.path.mkdir(parents=True, exist_ok=True)
-    lamella.milling_pose = microscope.get_microscope_state()
+    lamella.milling_pose = microscope.get_state()
     lamella.task_config = EventedDict(
         {
             FIDUCIAL: MillFiducialTaskConfig(task_name=FIDUCIAL),
@@ -162,7 +162,7 @@ def test_setup_again_after_the_fiducial_saves_and_reloads(
     )
     os.makedirs(exp.path, exist_ok=True)
     exp.add_new_lamella(
-        microscope.get_microscope_state(),
+        microscope.get_state(),
         EventedDict(
             {
                 SETUP: SelectMillingPositionTaskConfig(
@@ -174,7 +174,7 @@ def test_setup_again_after_the_fiducial_saves_and_reloads(
     )
     lamella = exp.positions[0]
     lamella.path.mkdir(parents=True, exist_ok=True)
-    lamella.milling_pose = microscope.get_microscope_state()
+    lamella.milling_pose = microscope.get_state()
     if numpy_area:
         area = FibsemRectangle()
         area.left, area.top, area.width, area.height = (

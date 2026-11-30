@@ -159,7 +159,7 @@ class AutoLamellaTask(SiteTask):
             if self.lamella.fluorescence_pose is not None
             else None
         )
-        self.lamella.fluorescence_pose = self.microscope.get_microscope_state()
+        self.lamella.fluorescence_pose = self.microscope.get_state()
         self.lamella.fluorescence_pose.objective_position = (
             configured_objective_position
         )

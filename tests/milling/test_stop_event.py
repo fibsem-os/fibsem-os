@@ -71,7 +71,7 @@ def test_raise_if_cancelled():
 def test_standard_strategy_aborts_before_milling():
     microscope, _ = utils.setup_session(manufacturer="Demo")
     stage = FibsemMillingStage(name="std")
-    milled = _spy(microscope, "run_milling")
+    milled = _spy(microscope.milling, "run")
     ev = threading.Event()
     ev.set()
     with pytest.raises(OperationCancelledError):
@@ -82,7 +82,7 @@ def test_standard_strategy_aborts_before_milling():
 def test_overtilt_strategy_aborts_before_milling():
     microscope, _ = utils.setup_session(manufacturer="Demo")
     stage = _trench_stage("ot")
-    milled = _spy(microscope, "run_milling")
+    milled = _spy(microscope.milling, "run")
     ev = threading.Event()
     ev.set()
     with pytest.raises(OperationCancelledError):
@@ -96,7 +96,7 @@ def test_overtilt_threads_stop_event_into_alignment(monkeypatch):
     *during* alignment — before the beam mills."""
     microscope, _ = utils.setup_session(manufacturer="Demo")
     stage = _trench_stage("ot")
-    milled = _spy(microscope, "run_milling")
+    milled = _spy(microscope.milling, "run")
     ev = threading.Event()  # not set yet: prep runs, stop arrives mid-alignment
 
     captured = {}
@@ -144,11 +144,11 @@ def test_overtilt_restores_stage_pose_after_a_normal_run(monkeypatch):
 
     # capture the scalar: the simulator hands back its live position object, and
     # move_stage_relative rebinds it while move_stage_absolute mutates in place
-    t0 = microscope.get_stage_position().t
+    t0 = microscope.stage.position.get_value().t
 
     stage.get_strategy().run(microscope, stage)
 
-    assert microscope.get_stage_position().t == pytest.approx(t0)
+    assert microscope.stage.position.get_value().t == pytest.approx(t0)
 
 
 def test_overtilt_restores_stage_pose_when_cancelled_mid_tilt(monkeypatch):
@@ -164,12 +164,12 @@ def test_overtilt_restores_stage_pose_when_cancelled_mid_tilt(monkeypatch):
 
     def stop_after_the_tilt():
         # alignment runs after move_stage_relative, so the stage is tilted right now
-        tilted_at["t"] = microscope.get_stage_position().t
+        tilted_at["t"] = microscope.stage.position.get_value().t
         ev.set()
 
     _stub_alignment(monkeypatch, on_call=stop_after_the_tilt)
 
-    t0 = microscope.get_stage_position().t
+    t0 = microscope.stage.position.get_value().t
 
     with pytest.raises(OperationCancelledError):
         stage.get_strategy().run(microscope, stage, stop_event=ev)
@@ -177,7 +177,7 @@ def test_overtilt_restores_stage_pose_when_cancelled_mid_tilt(monkeypatch):
     assert tilted_at["t"] != pytest.approx(t0), (
         "test is vacuous unless the stage really tilted"
     )
-    assert microscope.get_stage_position().t == pytest.approx(t0)
+    assert microscope.stage.position.get_value().t == pytest.approx(t0)
 
 
 # ── task-level: aborts and still cleans up ───────────────────────────────────
@@ -194,8 +194,8 @@ def test_task_aborts_and_restores_conditions(tmp_path):
     ev = threading.Event()
     ev.set()
 
-    milled = _spy(microscope, "run_milling")
-    finished = _spy(microscope, "finish_milling")
+    milled = _spy(microscope.milling, "run")
+    finished = _spy(microscope.milling, "finish")
 
     task = FibsemMillingTask(microscope, config, stop_event=ev)
     task.run()  # OperationCancelledError is caught inside run(); must not propagate
@@ -207,26 +207,25 @@ def test_task_aborts_and_restores_conditions(tmp_path):
 def test_milling_cleanup_restores_captured_imaging_current(tmp_path):
     """Cleanup puts the beam back as it was before milling (not a config default),
     even when the task is cancelled."""
-    from fibsem.structures.settings import BeamType
 
     microscope, _ = utils.setup_session(manufacturer="Demo")
     stage = FibsemMillingStage(name="s")
     config = FibsemMillingTaskConfig.from_stages(stages=[stage], name="t")
     config.acquisition.imaging.path = str(tmp_path)
 
-    c0 = microscope.get_beam_current(BeamType.ION)
-    v0 = microscope.get_beam_voltage(BeamType.ION)
+    c0 = microscope.ion.current.value
+    v0 = microscope.ion.voltage.value
 
     ev = threading.Event()
     ev.set()  # abort before anything mills
-    finished = _spy(microscope, "finish_milling")
+    finished = _spy(microscope.milling, "finish")
 
     task = FibsemMillingTask(microscope, config, stop_event=ev)
     task.run()
 
     assert finished, "cleanup (finish_milling) still ran"
-    assert microscope.get_beam_current(BeamType.ION) == c0
-    assert microscope.get_beam_voltage(BeamType.ION) == v0
+    assert microscope.ion.current.value == c0
+    assert microscope.ion.voltage.value == v0
 
 
 if __name__ == "__main__":

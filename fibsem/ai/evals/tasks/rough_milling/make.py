@@ -152,10 +152,10 @@ def mill_steps(
     shallow = int(rng.integers(len(STEPS))) if fault(seed) == "shallow" else None
     microscope = _demo_microscope()
     try:
-        microscope.move_to_milling_angle(milling_angle)
+        microscope.stage_movement.move_to_milling_angle(milling_angle)
         scene = SampleScene(**scene_options(seed, overrides))
         scene.features.append(_site_cell(np.random.default_rng([int(seed), 912])))
-        scene.anchor(microscope.get_stage_position())
+        scene.anchor(microscope.stage.position.get_value())
         microscope._connection.sample_scene = scene
         folder.mkdir(parents=True, exist_ok=True)
         entries, records = [], []
@@ -171,13 +171,13 @@ def mill_steps(
                     "kind": kind,
                 }
             for pattern in _patterns(step, depth):
-                microscope.draw_pattern(pattern)
-            microscope.run_milling()
+                microscope.milling.draw([pattern])
+            microscope.milling.run()
             # the step's own cuts, not the damage the scene adds after them
             ours = [r for r in scene.milled[start:] if getattr(r, "face", None) is None]
             entry: Dict[str, Any] = {"name": step}
             for beam, beam_type in (("sem", BeamType.ELECTRON), ("fib", BeamType.ION)):
-                image = microscope.acquire_image(
+                image = microscope.imaging.acquire(
                     image_settings=ImageSettings(
                         resolution=resolution,
                         hfw=hfw[beam],

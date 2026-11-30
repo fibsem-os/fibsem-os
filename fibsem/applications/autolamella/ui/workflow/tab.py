@@ -336,7 +336,7 @@ class WorkflowTab(QWidget):
         off = []
         for beam in (BeamType.ELECTRON, BeamType.ION):
             try:
-                if not microscope.is_on(beam):
+                if not microscope.beams[beam].on.value:
                     off.append(beam)
             except Exception as e:  # noqa: BLE001 - unknown is not "off"
                 logger.warning(

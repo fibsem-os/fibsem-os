@@ -18,7 +18,9 @@ def test_the_stage_is_the_stage_device():
     microscope = _demo()
     assert isinstance(microscope.stage, Stage)
     assert microscope.stage_device is microscope.stage
-    assert microscope.get_stage_position() == microscope.stage.position.get_value()
+    assert (
+        microscope.stage.position.get_value() == microscope.stage.position.get_value()
+    )
 
 
 def test_stage_device_is_an_alias_both_ways():

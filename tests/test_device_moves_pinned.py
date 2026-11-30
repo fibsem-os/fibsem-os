@@ -89,7 +89,7 @@ def _start_position(microscope, start: str) -> FibsemStagePosition:
     off_nominal = start.endswith("+1")
     name = start[:-2] if off_nominal else start
     orientation, _, device = name.partition("@")
-    pose = microscope.get_orientation(orientation)
+    pose = microscope.stage_movement.orientation(orientation)
     position = FibsemStagePosition(
         x=START_XY[0], y=START_XY[1], z=0.0, r=pose.r, t=pose.t
     )
@@ -102,10 +102,10 @@ def _start_position(microscope, start: str) -> FibsemStagePosition:
 
 def _go(microscope, start: str) -> FibsemStagePosition:
     position = _start_position(microscope, start)
-    microscope.move_stage_absolute(position)
+    microscope.stage.move_absolute(position)
     if microscope.fm is not None and "@FM" in start:
         microscope.fm.objective.insert()
-    return microscope.get_stage_position()
+    return microscope.stage.position.get_value()
 
 
 def _point(position: FibsemStagePosition) -> Dict[str, Any]:
@@ -123,8 +123,8 @@ def _record_commands(microscope) -> List[Any]:
 
         return recorded
 
-    microscope.move_stage_absolute = wrap("absolute", microscope.move_stage_absolute)
-    microscope.move_stage_relative = wrap("relative", microscope.move_stage_relative)
+    microscope.stage.move_absolute = wrap("absolute", microscope.stage.move_absolute)
+    microscope.stage.move_relative = wrap("relative", microscope.stage.move_relative)
 
     if microscope.fm is not None:
         objective = microscope.fm.objective
@@ -145,8 +145,8 @@ def _record_commands(microscope) -> List[Any]:
 
 def _state(microscope) -> Dict[str, Any]:
     state = {
-        "position": _point(microscope.get_stage_position()),
-        "orientation": microscope.get_stage_orientation(),
+        "position": _point(microscope.stage.position.get_value()),
+        "orientation": microscope.stage_movement.stage_orientation(),
         "device": microscope.stage_movement.current_device(),
     }
     if microscope.fm is not None:
@@ -185,7 +185,7 @@ def _move_calls(start: str):
 def _call(microscope, call: str):
     name, _, args = call.partition("(")
     args = [None if a == "None" else a for a in args.rstrip(")").split(",")]
-    return getattr(microscope, name)(*args)
+    return getattr(microscope.stage_movement, name)(*args)
 
 
 def _move_case(mount: str, start: str, call: str) -> Dict[str, Any]:
@@ -208,24 +208,30 @@ def _move_case(mount: str, start: str, call: str) -> Dict[str, Any]:
 def _queries_case(mount: str, start: str) -> Dict[str, Any]:
     microscope = _microscope(mount)
     position = _go(microscope, start)
-    result: Dict[str, Any] = {"orientation": microscope.get_stage_orientation(position)}
+    result: Dict[str, Any] = {
+        "orientation": microscope.stage_movement.stage_orientation(position)
+    }
     result["current_device"] = _attempt(
         lambda: microscope.stage_movement.current_device(position)
     )
     for device in DEVICES:
         result[f"is_at_device({device})"] = _attempt(
-            lambda: microscope.is_at_device(device, position)
+            lambda: microscope.stage_movement.is_at_device(device, position)
         )
         result[f"imaging_state({device})"] = _attempt(
-            lambda: microscope.get_device_imaging_state(device, position)
+            lambda: microscope.stage_movement.device_imaging_state(device, position)
         )
         for orientation in (None,) + ORIENTATIONS:
             result[f"to_device({device},{orientation})"] = _attempt(
-                lambda: microscope.to_device(deepcopy(position), device, orientation)
+                lambda: microscope.stage_movement.to_device(
+                    deepcopy(position), device, orientation
+                )
             )
     for orientation in ORIENTATIONS:
         result[f"get_target_position({orientation})"] = _attempt(
-            lambda: microscope.get_target_position(deepcopy(position), orientation)
+            lambda: microscope.stage_movement.target_position(
+                deepcopy(position), orientation
+            )
         )
     result["lamella_to_fluorescence"] = _attempt(
         lambda: _to_fluorescence(microscope, deepcopy(position))

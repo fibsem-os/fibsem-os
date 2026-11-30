@@ -85,7 +85,7 @@ def test_a_tilt_at_the_tilt_axis_height_moves_nothing_else():
 def test_the_device_reads_fibsem_frame(monkeypatch):
     microscope, _ = _connected(monkeypatch)
     native = P(x=1.2e-3, y=-0.8e-3, z=29.0e-3, r=np.radians(180.0), t=np.radians(30.0))
-    position = microscope.get_stage_position()
+    position = microscope.stage.position.get_value()
     expected = from_tescan_frame(native)
     for axis in "xyzrt":
         assert getattr(position, axis) == pytest.approx(getattr(expected, axis))
@@ -95,7 +95,7 @@ def test_the_device_reads_fibsem_frame(monkeypatch):
 def test_an_absolute_move_sends_the_converted_position(monkeypatch):
     microscope, fake = _connected(monkeypatch)
     target = P(x=1e-3, y=2e-3, z=-0.5e-3, r=0.0, t=np.radians(20))
-    microscope.move_stage_absolute(target)
+    microscope.stage.move_absolute(target)
     (call,) = fake.calls("Stage.MoveTo")
     native = to_tescan_frame(target)
     assert call == pytest.approx(
@@ -113,8 +113,8 @@ def test_a_pose_change_alone_is_a_pure_tilt(monkeypatch):
     """Rotation and tilt without x, y or z send none of them, as before the
     conversion: the instrument tilts about its own axis."""
     microscope, fake = _connected(monkeypatch)
-    microscope.move_stage_absolute(P(r=np.radians(0.0), t=np.radians(-20.0)))
-    microscope.move_stage_relative(P(t=np.radians(5.0)))
+    microscope.stage.move_absolute(P(r=np.radians(0.0), t=np.radians(-20.0)))
+    microscope.stage.move_relative(P(t=np.radians(5.0)))
     absolute, relative = fake.calls("Stage.MoveTo")
     assert (absolute["x"], absolute["y"], absolute["z"]) == (None, None, None)
     assert (relative["x"], relative["y"], relative["z"]) == (None, None, None)
@@ -123,9 +123,9 @@ def test_a_pose_change_alone_is_a_pure_tilt(monkeypatch):
 
 def test_y_alone_keeps_z_where_it_is(monkeypatch):
     microscope, _ = _connected(monkeypatch)
-    before = microscope.get_stage_position()
-    microscope.move_stage_absolute(P(y=before.y + 1e-6))
-    after = microscope.get_stage_position()
+    before = microscope.stage.position.get_value()
+    microscope.stage.move_absolute(P(y=before.y + 1e-6))
+    after = microscope.stage.position.get_value()
     assert after.z == pytest.approx(before.z, abs=1e-12)
     assert after.y == pytest.approx(before.y + 1e-6, abs=1e-12)
 
@@ -140,10 +140,10 @@ def test_the_moves_go_through_the_device(monkeypatch):
             name,
             lambda self, p, n=name, h=hook: (seen.append(n), h(self, p))[1],
         )
-    microscope.move_stage_absolute(P(x=0.0))
-    microscope.move_stage_relative(P(x=1e-6))
-    microscope.stable_move(1e-6, 1e-6, BeamType.ION)
-    microscope.vertical_move(1e-6, 0.0, BeamType.ELECTRON)
+    microscope.stage.move_absolute(P(x=0.0))
+    microscope.stage.move_relative(P(x=1e-6))
+    microscope.stage_movement.stable_move(1e-6, 1e-6, BeamType.ION)
+    microscope.stage_movement.vertical_move(1e-6, 0.0, BeamType.ELECTRON)
     # a relative move is an absolute one to where the stage is plus the offset
     relative = ["_move_relative", "_move_absolute"]
     assert seen == ["_move_absolute"] + relative * 3
@@ -162,5 +162,3 @@ def test_a_disabled_stage_gets_no_device(monkeypatch):
     microscope, _ = connect(monkeypatch, _system(stage=False))
     microscope._build_stage()
     assert microscope.stage is None
-    with pytest.raises(NotImplementedError, match="get_stage_position"):
-        microscope.get_stage_position()

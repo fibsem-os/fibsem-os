@@ -68,7 +68,7 @@ def test_calibrated_slot_shows_when_and_can_move(qapp, microscope):
     row.btn_move.click()
     # hosted: a request the Movement widget routes through its own move path
     assert len(requested) == 1 and abs(requested[0].x + 5e-3) < 1e-9
-    assert abs(microscope.get_stage_position().x + 5e-3) > 1e-6  # not moved here
+    assert abs(microscope.stage.position.get_value().x + 5e-3) > 1e-6  # not moved here
 
 
 def test_fully_calibrated_hides_the_hint(qapp, microscope):
@@ -138,7 +138,7 @@ def test_unhosted_widget_moves_the_stage_itself(qapp, microscope):
     widget = SampleHolderWidget(microscope=microscope, move_directly=True)
     widget.set_holder(holder)
     widget._row_widget(0).btn_move.click()
-    assert abs(microscope.get_stage_position().x + 5e-3) < 1e-9
+    assert abs(microscope.stage.position.get_value().x + 5e-3) < 1e-9
 
 
 def test_naming_persists_to_the_session_state_not_the_calibration(qapp, microscope):

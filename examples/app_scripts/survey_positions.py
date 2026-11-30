@@ -26,7 +26,9 @@ def run(ctx):
         ctx.raise_if_cancelled()
 
         ctx.log(f"moving to {lamella.name}")
-        ctx.microscope.safe_absolute_stage_movement(lamella.stage_position)
+        ctx.microscope.stage_movement.safe_absolute_stage_movement(
+            lamella.stage_position
+        )
 
         # Each lamella has its own directory, so images land beside that lamella.
         settings.path = lamella.path

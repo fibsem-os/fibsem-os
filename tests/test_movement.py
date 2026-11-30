@@ -69,12 +69,12 @@ def test_a_simulated_stage_move_takes_time(monkeypatch):
     monkeypatch.setattr(demo, "sim_sleep", lambda seconds: slept.append(seconds))
 
     scope = _demo_microscope()
-    base = scope.get_stage_position()
+    base = scope.stage.position.get_value()
     # Cleared here: reading the stage position has its own 0.1 s in the driver, which
     # predates this and would otherwise be counted as part of the move.
     slept.clear()
 
-    scope.move_stage_absolute(
+    scope.stage.move_absolute(
         FibsemStagePosition(x=base.x + 50e-6, y=base.y, z=base.z, r=base.r, t=base.t)
     )
 
@@ -99,7 +99,7 @@ def test_a_relative_move_takes_time_too(monkeypatch):
     scope = _demo_microscope()
     slept.clear()
 
-    scope.move_stage_relative(FibsemStagePosition(x=10e-6, y=0.0, z=0.0))
+    scope.stage.move_relative(FibsemStagePosition(x=10e-6, y=0.0, z=0.0))
 
     # once: the read before it is the limit check's
     assert slept.count(simulator.STAGE_MOVEMENT_SLEEP_TIME) == 1
@@ -120,9 +120,9 @@ def test_the_delay_is_off_under_the_test_flag():
     )
 
     scope = _demo_microscope()
-    base = scope.get_stage_position()
+    base = scope.stage.position.get_value()
     started = time.perf_counter()
-    scope.move_stage_absolute(
+    scope.stage.move_absolute(
         FibsemStagePosition(x=base.x + 10e-6, y=base.y, z=base.z, r=base.r, t=base.t)
     )
 

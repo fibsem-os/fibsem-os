@@ -78,8 +78,10 @@ def client(microscope, experiment):
 @pytest.fixture
 def images(microscope, experiment):
     lamella = experiment / "01-lamella"
-    fib = microscope.acquire_image(
-        ImageSettings(beam_type=BeamType.ION, resolution=[384, 256], hfw=150e-6)
+    fib = microscope.imaging.acquire(
+        image_settings=ImageSettings(
+            beam_type=BeamType.ION, resolution=[384, 256], hfw=150e-6
+        )
     )
     fib_path = str(lamella / "ref_fib.tif")
     fib.save(fib_path)

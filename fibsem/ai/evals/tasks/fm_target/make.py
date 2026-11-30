@@ -153,9 +153,9 @@ def write_case(
     channels = channels or CHANNELS
     microscope = _arctis()
     try:
-        microscope.move_to_milling_angle(MILLING_ANGLE)
+        microscope.stage_movement.move_to_milling_angle(MILLING_ANGLE)
         scene = SampleScene(**scene_options(seed, overrides))
-        scene.anchor(microscope.get_stage_position())
+        scene.anchor(microscope.stage.position.get_value())
         microscope._connection.sample_scene = scene
         kind = target_kind(seed)
         site = _pick_site(rng, scene, kind)
@@ -167,8 +167,8 @@ def write_case(
         a, r = rng.uniform(0, 2 * np.pi), rng.uniform(*OFFSET)
         cx, cy = sx + r * np.cos(a), sy + r * np.sin(a)
         # the scene's y runs against the stage's
-        microscope.move_stage_relative(FibsemStagePosition(x=cx, y=-cy, z=0))
-        microscope.move_to_device("FM")
+        microscope.stage.move_relative(FibsemStagePosition(x=cx, y=-cy, z=0))
+        microscope.stage_movement.move_to_device("FM")
         fm = microscope.fm
         focus = fm.objective.focus_position
         fm.objective.move_absolute(focus)

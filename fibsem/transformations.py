@@ -73,7 +73,7 @@ def is_close_to_milling_angle(
     Returns:
         bool: True if the stage tilt is within the tolerance of the milling angle
     """
-    current_stage_tilt = microscope.get_stage_position().t
+    current_stage_tilt = microscope.stage.position.get_value().t
     pretilt = np.deg2rad(microscope.system.stage.shuttle_pre_tilt)
     column_tilt = np.deg2rad(microscope.system.ion.column_tilt)
     stage_tilt = convert_milling_angle_to_stage_tilt(

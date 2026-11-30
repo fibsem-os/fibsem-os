@@ -90,10 +90,10 @@ def _experiment(microscope, path: Path, task_type: str) -> Experiment:
     exp = Experiment(path=path, name=task_type)
     os.makedirs(exp.path, exist_ok=True)
     exp.task_protocol = task_protocol(planned(name=name, required=True))
-    exp.add_new_lamella(microscope.get_microscope_state(), EventedDict({name: config}))
+    exp.add_new_lamella(microscope.get_state(), EventedDict({name: config}))
     lamella = exp.positions[0]
     lamella.path.mkdir(parents=True, exist_ok=True)
-    lamella.milling_pose = microscope.get_microscope_state()
+    lamella.milling_pose = microscope.get_state()
     return exp
 
 

@@ -140,10 +140,10 @@ def test_a_refused_beam_setting_shows_the_beams_value_again(toasts):
     widget = FibsemBeamSettingsWidget(microscope=microscope, beam_type=BeamType.ION)
     widget.populate_beam_combos()
     widget.update_from_settings(microscope.get_beam_settings(BeamType.ION))
-    before = microscope.get_field_of_view(BeamType.ION)
+    before = microscope.ion.hfw.value
     with microscope.control.take(AGENT, "acquire"):
         widget.hfw_spinbox.setValue(widget.hfw_spinbox.value() * 2)
-    assert microscope.get_field_of_view(BeamType.ION) == pytest.approx(before)
+    assert microscope.ion.hfw.value == pytest.approx(before)
     assert widget.get_settings().hfw == pytest.approx(before)
     assert toasts and "the agent is in control" in toasts[0]
 
@@ -154,14 +154,17 @@ def test_a_refused_beam_on_off_or_blank_changes_nothing(toasts):
     microscope, _ = utils.setup_session(manufacturer="Demo", setup_logging=False)
     widget = FibsemDualBeamWidget(microscope)
     bt = widget.beam_type
-    on, blanked = microscope.is_on(bt), microscope.is_blanked(bt)
+    on, blanked = microscope.beams[bt].on.value, microscope.beams[bt].blanked.value
     with microscope.control.take(AGENT, "acquire"):
         widget._on_beam_on_clicked()
         widget._on_beam_blanked_clicked()
-    assert (microscope.is_on(bt), microscope.is_blanked(bt)) == (on, blanked)
+    assert (microscope.beams[bt].on.value, microscope.beams[bt].blanked.value) == (
+        on,
+        blanked,
+    )
     assert len(toasts) == 2 and "the agent is in control" in toasts[0]
     widget._on_beam_blanked_clicked()
-    assert microscope.is_blanked(bt) is not blanked
+    assert microscope.beams[bt].blanked.value is not blanked
 
 
 def _arctis():

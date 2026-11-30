@@ -85,14 +85,14 @@ def window(qapp, tmp_path, checkpoint):
         planned(name=UNDERCUT, required=True, attention=Attention.supervised)
     )
     experiment.add_new_lamella(
-        ui.microscope.get_microscope_state(),
+        ui.microscope.get_state(),
         EventedDict(
             {UNDERCUT: MillUndercutTaskConfig(task_name=UNDERCUT, milling_angles=[25])}
         ),
     )
     lamella = experiment.positions[0]
     lamella.path.mkdir(parents=True, exist_ok=True)
-    lamella.milling_pose = ui.microscope.get_microscope_state()
+    lamella.milling_pose = ui.microscope.get_state()
     ui.experiment = experiment
     win._on_experiment_update()
     win.tab_widget.setCurrentIndex(0)
@@ -162,12 +162,15 @@ def test_each_detection_is_answered_on_the_detection_tab_and_the_stage_follows(
     lamella = ui.experiment.positions[0]
     microscope = ui.microscope
     moves = []
-    real_stable, real_vertical = microscope.stable_move, microscope.vertical_move
-    microscope.stable_move = lambda dx, dy, **kw: (
+    real_stable, real_vertical = (
+        microscope.stage_movement.stable_move,
+        microscope.stage_movement.vertical_move,
+    )
+    microscope.stage_movement.stable_move = lambda dx, dy, **kw: (
         moves.append(("stable", dx, dy)),
         real_stable(dx, dy, **kw),
     )[1]
-    microscope.vertical_move = lambda dx, dy, **kw: (
+    microscope.stage_movement.vertical_move = lambda dx, dy, **kw: (
         moves.append(("vertical", dx, dy)),
         real_vertical(dx=dx, dy=dy, **kw),
     )[1]

@@ -101,10 +101,16 @@ def _trace(movement, monkeypatch) -> list:
         seen.append(("orient", orientation))
 
     monkeypatch.setattr(
-        movement.microscope, "safe_absolute_stage_movement", _moved, raising=False
+        movement.microscope.stage_movement,
+        "safe_absolute_stage_movement",
+        _moved,
+        raising=False,
     )
     monkeypatch.setattr(
-        movement.microscope, "move_to_orientation", _oriented, raising=False
+        movement.microscope.stage_movement,
+        "move_to_orientation",
+        _oriented,
+        raising=False,
     )
     monkeypatch.setattr(
         movement,
@@ -156,7 +162,9 @@ def test_a_failed_body_raises_rather_than_reporting(movement, monkeypatch):
     """The exception leaves the body, so ``FunctionWorker`` turns it into ``errored``
     and the ``returned`` slot -- which is where the reporting now lives -- never runs."""
     seen = _trace(movement, monkeypatch)
-    monkeypatch.setattr(movement.microscope, "safe_absolute_stage_movement", _explode)
+    monkeypatch.setattr(
+        movement.microscope.stage_movement, "safe_absolute_stage_movement", _explode
+    )
 
     with pytest.raises(RuntimeError):
         _body("absolute_movement_worker")(movement, stage_position=TARGET)
@@ -213,7 +221,9 @@ def test_a_failed_move_reports_nothing_further(movement, monkeypatch):
     """Nothing after the move runs, so the widget never claims to be acquiring images
     for a move that did not happen."""
     seen = _trace(movement, monkeypatch)
-    monkeypatch.setattr(movement.microscope, "safe_absolute_stage_movement", _explode)
+    monkeypatch.setattr(
+        movement.microscope.stage_movement, "safe_absolute_stage_movement", _explode
+    )
 
     movement._move_to_absolute_position(TARGET)
     _run(lambda: movement.pushButton_move.isEnabled())
@@ -224,7 +234,9 @@ def test_a_failed_move_reports_nothing_further(movement, monkeypatch):
 
 def test_a_failed_orientation_move_reports_nothing_further(movement, monkeypatch):
     seen = _trace(movement, monkeypatch)
-    monkeypatch.setattr(movement.microscope, "move_to_orientation", _explode)
+    monkeypatch.setattr(
+        movement.microscope.stage_movement, "move_to_orientation", _explode
+    )
 
     movement.move_to_orientation("SEM")
     _run(lambda: movement.pushButton_move.isEnabled())
@@ -245,7 +257,9 @@ def test_a_failed_move_gives_the_buttons_back(movement, monkeypatch):
     A move that raises must not leave the widget permanently disabled -- the operator
     would have to restart the app to try again.
     """
-    monkeypatch.setattr(movement.microscope, "safe_absolute_stage_movement", _explode)
+    monkeypatch.setattr(
+        movement.microscope.stage_movement, "safe_absolute_stage_movement", _explode
+    )
     assert movement.pushButton_move.isEnabled(), "precondition: buttons start enabled"
 
     movement._move_to_absolute_position(TARGET)
@@ -266,7 +280,9 @@ def test_the_refresh_runs_before_the_buttons_are_reconsidered(movement, monkeypa
     """
     order = []
     monkeypatch.setattr(
-        movement.microscope, "safe_absolute_stage_movement", lambda *a, **k: None
+        movement.microscope.stage_movement,
+        "safe_absolute_stage_movement",
+        lambda *a, **k: None,
     )
     monkeypatch.setattr(
         movement, "update_ui_after_movement", lambda *a, **k: order.append("refresh")

@@ -42,7 +42,7 @@ def test_the_origin_axes_are_kept_and_the_rest_are_the_samples(microscope):
 
 
 def test_the_pose_is_the_devices_imaging_pose(microscope):
-    fib = microscope.get_orientation("FIB")
+    fib = microscope.stage_movement.orientation("FIB")
     place = microscope.stage_movement.device_position(
         "FM", FibsemStagePosition(x=0.0, y=0.0, z=SAMPLE_Z, r=0.0, t=0.6)
     )
@@ -50,8 +50,8 @@ def test_the_pose_is_the_devices_imaging_pose(microscope):
 
 
 def test_without_a_position_it_is_the_stages(microscope):
-    sem = microscope.get_orientation("SEM")
-    microscope.move_stage_absolute(
+    sem = microscope.stage_movement.orientation("SEM")
+    microscope.stage.move_absolute(
         FibsemStagePosition(x=0.0, y=0.0, z=SAMPLE_Z, r=sem.r, t=sem.t)
     )
     assert microscope.stage_movement.device_position("FM").z == pytest.approx(SAMPLE_Z)

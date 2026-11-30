@@ -45,7 +45,7 @@ def test_its_views_are_the_backends(microscope):
 
 def test_its_plain_moves_check_the_stage_limits(microscope):
     movement = microscope.stage_movement
-    start = microscope.get_stage_position()
+    start = microscope.stage.position.get_value()
 
     end = movement.move_relative(FibsemStagePosition(x=10e-6))
     assert end.x == pytest.approx(start.x + 10e-6)
@@ -64,7 +64,7 @@ def test_a_move_called_on_it_is_recorded_once_under_its_name(microscope):
     )
 
     microscope.stage_movement.stable_move(dx=10e-6, dy=5e-6, beam_type=BeamType.ION)
-    microscope.stable_move(dx=10e-6, dy=5e-6, beam_type=BeamType.ION)
+    microscope.stage_movement.stable_move(dx=10e-6, dy=5e-6, beam_type=BeamType.ION)
 
     assert [m["move"] for m in moves] == ["stable_move", "stable_move"]
     assert moves[0]["request"] == moves[1]["request"]
@@ -119,19 +119,15 @@ def test_the_display_transform_is_held_on_the_camera(iflm):
     assert iflm.fm._transform == CameraImageTransform.FLIP_X
     assert camera.parameters["display_transform"].value == "flip-x"
 
-    base = iflm.get_stage_position()
+    base = iflm.stage.position.get_value()
     flipped = iflm.stage_movement.project_fm_stable_move(1e-6, 0.0, base)
     iflm.fm.set_image_transform(CameraImageTransform.NONE)
     plain = iflm.stage_movement.project_fm_stable_move(1e-6, 0.0, base)
     assert flipped.x - base.x == pytest.approx(-(plain.x - base.x))
 
 
-def test_without_the_service_the_moves_say_there_is_no_stage(microscope):
+def test_without_the_service_there_is_no_vertical_move(microscope):
     microscope.stage_movement = None
-    with pytest.raises(ValueError, match="no stage"):
-        microscope.stable_move(10e-6, 0.0, BeamType.ELECTRON)
-    with pytest.raises(ValueError, match="no stage"):
-        microscope.move_to_orientation("SEM")
     assert not microscope.supports_vertical_move(BeamType.ION)
 
 
@@ -168,7 +164,7 @@ def test_the_milling_angle_move_reaches_it_at_any_rotation(microscope, rotation)
     movement = microscope.stage_movement
     assert movement.move_to_milling_angle(15.0, rotation=rotation) is True
     assert movement.current_milling_angle() == pytest.approx(15.0, abs=0.1)
-    position = microscope.get_stage_position()
+    position = microscope.stage.position.get_value()
     assert np.degrees(position.r) % 360 == pytest.approx(rotation)
 
 
@@ -183,7 +179,7 @@ def test_the_geometry_read(microscope):
         movement.current_milling_angle()
     )
     # Raw +z at the stage's tilt, in the chamber (z up).
-    t = microscope.get_stage_position().t
+    t = microscope.stage.position.get_value().t
     assert geometry["stage_plus_z_in_chamber"] == pytest.approx(
         [0.0, -np.sin(t), np.cos(t)]
     )

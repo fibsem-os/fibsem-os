@@ -71,7 +71,7 @@ def test_the_geometry_tab_shows_the_declared_fib_pose_rotation(qapp, microscope)
     """Read from the pose the stage declares, not `stage.rotation_180`."""
     import math
 
-    microscope.get_orientation("FIB").r = math.radians(123.0)
+    microscope.stage_movement.orientation("FIB").r = math.radians(123.0)
     window = MicroscopeConfigurationWindow(microscope)
 
     assert "123°  (derived)" in _texts(window.tabs.widget(1))
@@ -396,7 +396,7 @@ def test_the_fm_place_shows_the_configured_origin(qapp, site, toasts):
 
     assert window.fm_place.origin_x.value() == pytest.approx(origin.x * 1e3)
     assert window.fm_place.origin_y.value() == pytest.approx((origin.y or 0.0) * 1e3)
-    fib = site.get_orientation("FIB")
+    fib = site.stage_movement.orientation("FIB")
     assert window.fm_place.pose_r.value() == pytest.approx(np.degrees(fib.r), abs=0.01)
     assert window.fm_place.pose_t.value() == pytest.approx(np.degrees(fib.t), abs=0.01)
     assert window.fm_place.values()[1] is None  # FIB's pose: nothing to save
@@ -444,7 +444,7 @@ def test_a_pose_put_back_to_fib_s_saves_no_pose(qapp, site, toasts):
     window = MicroscopeConfigurationWindow(site)  # the session's FM is still at FIB's
     form = window.fm_place
     form.pose_r.setValue(107.0)
-    fib = site.get_orientation("FIB")
+    fib = site.stage_movement.orientation("FIB")
     form.pose_r.setValue(float(np.degrees(fib.r)))
     form.origin_x.setValue(49.0)
 
@@ -468,12 +468,12 @@ def test_clearing_the_pose_goes_back_to_imaging_in_fib(qapp, site, toasts):
 
 
 def test_use_the_stage_s_pose_takes_r_and_t_from_the_stage(qapp, site, toasts):
-    site.move_to_orientation("SEM")
+    site.stage_movement.move_to_orientation("SEM")
     window = MicroscopeConfigurationWindow(site)
 
     window.fm_place.use_stage_pose()
 
-    here = site.get_stage_position()
+    here = site.stage.position.get_value()
     assert window.fm_place.pose_r.value() == pytest.approx(
         float(np.degrees(here.r)) % 360.0, abs=0.01
     )

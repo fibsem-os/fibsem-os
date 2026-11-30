@@ -70,7 +70,9 @@ def test_autofocus_runs_on_the_slices_it_is_due(
     experiment.task_protocol.task_config[IMAGE].autofocus_every = 2
     focused = []
     monkeypatch.setattr(
-        microscope, "auto_focus", lambda beam, reduced_area=None: focused.append(beam)
+        microscope.imaging,
+        "auto_focus",
+        lambda beam, reduced_area=None: focused.append(beam),
     )
 
     for iteration in range(3):

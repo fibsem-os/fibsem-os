@@ -36,7 +36,7 @@ def main():
     )
 
     # get current position
-    intial_position = microscope.get_stage_position()
+    intial_position = microscope.stage.position.get_value()
     logger.info("\nStage Movement Example:")
     logger.info(f"Current stage position: {intial_position}")
 
@@ -56,8 +56,8 @@ def main():
     input(f"Press Enter to move by: {relative_move} (Relative)")
 
     # move by relative position
-    microscope.move_stage_relative(relative_move)
-    current_position = microscope.get_stage_position()
+    microscope.stage.move_relative(relative_move)
+    current_position = microscope.stage.position.get_value()
     logger.info(f"After move stage position: {current_position}")
 
     logger.info(
@@ -78,8 +78,8 @@ def main():
     input(f"Press Enter to move to: {stage_position} (Absolute)")
 
     # move to absolute position
-    microscope.move_stage_absolute(stage_position)
-    current_position = microscope.get_stage_position()
+    microscope.stage.move_absolute(stage_position)
+    current_position = microscope.stage.position.get_value()
     logger.info(f"After move stage position: {current_position}")
 
     logger.info(

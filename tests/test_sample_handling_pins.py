@@ -120,7 +120,7 @@ def _calibrate(microscope) -> None:
     from fibsem.structures.settings import SlotCalibration
 
     stage = microscope.system.stage
-    here = microscope.get_stage_position()
+    here = microscope.stage.position.get_value()
     for slot in _handling(microscope).holder.slots.values():
         position = deepcopy(here)
         position.x = (slot.index - 0.5) * 2e-3

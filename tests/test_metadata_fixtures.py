@@ -240,7 +240,7 @@ def test_an_acquired_image_snapshots_the_instrument_rather_than_aliasing_it() ->
     from fibsem.structures.settings import BeamType
 
     microscope, _ = utils.setup_session(manufacturer="Demo")
-    image = microscope.acquire_image(beam_type=BeamType.ELECTRON)
+    image = microscope.imaging.acquire(BeamType.ELECTRON)
 
     original_model = image.metadata.system_info.model
     original_pretilt = image.metadata.hardware_geometry.shuttle_pre_tilt

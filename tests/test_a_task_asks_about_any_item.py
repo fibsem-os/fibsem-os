@@ -55,7 +55,7 @@ def _asking(task):
     def ask():
         try:
             seen["decision"] = task.ask(
-                STATE, {"stage_position": task.microscope.get_stage_position()}
+                STATE, {"stage_position": task.microscope.stage.position.get_value()}
             )
         except InterruptedError as error:
             seen["error"] = error
@@ -80,7 +80,7 @@ def test_a_grid_task_asks_about_its_grid_and_waits_for_the_answer(task):
             outcome=DecisionOutcome.Confirmed,
             actor="agent:x",
             proposal_id=question.id,
-            values={"stage_position": task.microscope.get_stage_position()},
+            values={"stage_position": task.microscope.stage.position.get_value()},
         ),
     )
     assert result.applied, result.reason

@@ -57,13 +57,13 @@ def _pose(widget, orientation: str) -> None:
 
     from fibsem.structures.settings import FibsemStagePosition
 
-    widget.microscope.move_stage_absolute(
+    widget.microscope.stage.move_absolute(
         FibsemStagePosition(
             x=0.0, y=0.0, z=0.0, r=0.0, t=np.deg2rad(_TILT_DEG[orientation])
         )
     )
-    assert widget.microscope.get_stage_orientation() == orientation
-    widget._on_stage_moved(widget.microscope.get_stage_position())
+    assert widget.microscope.stage_movement.stage_orientation() == orientation
+    widget._on_stage_moved(widget.microscope.stage.position.get_value())
 
 
 @pytest.fixture()
@@ -110,7 +110,7 @@ class TestTheGate:
         """The premise of every other test here, and worth asserting rather than
         assuming: a gate that was open because nothing could close it would look
         exactly like a gate that works."""
-        assert widget.microscope.get_stage_orientation() == "FM"
+        assert widget.microscope.stage_movement.stage_orientation() == "FM"
         assert widget.at_acquisition_orientation() is True
 
     def test_the_wrong_pose_closes_it(self, widget):
@@ -215,16 +215,16 @@ class TestOffsetMounts:
         """The premise: the classifier still cannot name the FM there -- the pose at
         the device is the FIB pose it was carried out in."""
         microscope = offset_widget.microscope
-        microscope.move_to_orientation("FIB")
-        microscope.move_to_device("FM")
+        microscope.stage_movement.move_to_orientation("FIB")
+        microscope.stage_movement.move_to_device("FM")
 
-        assert microscope.get_stage_orientation() == "FIB"
+        assert microscope.stage_movement.stage_orientation() == "FIB"
 
     def test_the_gate_opens_at_the_fm_device(self, offset_widget, qapp):
         microscope = offset_widget.microscope
-        microscope.move_to_orientation("FIB")
-        microscope.move_to_device("FM")
-        offset_widget._on_stage_moved(microscope.get_stage_position())
+        microscope.stage_movement.move_to_orientation("FIB")
+        microscope.stage_movement.move_to_device("FM")
+        offset_widget._on_stage_moved(microscope.stage.position.get_value())
         qapp.processEvents()
 
         assert offset_widget.at_acquisition_orientation() is True
@@ -237,8 +237,8 @@ class TestOffsetMounts:
         predicate said yes, and an overview started there would have stitched tiles
         of nothing 48.8 mm from the objective."""
         microscope = offset_widget.microscope
-        microscope.move_to_orientation("FIB")
-        offset_widget._on_stage_moved(microscope.get_stage_position())
+        microscope.stage_movement.move_to_orientation("FIB")
+        offset_widget._on_stage_moved(microscope.stage.position.get_value())
         qapp.processEvents()
 
         assert offset_widget.at_acquisition_orientation() is False
@@ -372,7 +372,7 @@ class TestTheMoveAction:
 
         widget._move_to_device_worker("FM")
 
-        assert widget.microscope.get_stage_orientation() == "FM"
+        assert widget.microscope.stage_movement.stage_orientation() == "FM"
 
     def test_a_failed_move_is_logged_not_raised(self, widget, monkeypatch, caplog):
         """It runs on a worker thread, where an exception has nowhere to go."""
@@ -380,7 +380,7 @@ class TestTheMoveAction:
         def _boom(target):
             raise RuntimeError("stage refused")
 
-        monkeypatch.setattr(widget.microscope, "move_to_device", _boom)
+        monkeypatch.setattr(widget.microscope.stage_movement, "move_to_device", _boom)
 
         widget._move_to_device_worker("FM")
 
@@ -431,7 +431,7 @@ class TestTheInfoBarDoesNotPollHardware:
     def test_a_stage_poll_reads_nothing(self, widget, qapp, monkeypatch):
         reads = self._count_objective_reads(widget, monkeypatch)
 
-        widget._on_stage_moved(widget.microscope.get_stage_position())
+        widget._on_stage_moved(widget.microscope.stage.position.get_value())
         qapp.processEvents()
 
         assert reads == [], f"stage poll touched the objective: {reads}"

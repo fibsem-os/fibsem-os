@@ -273,7 +273,10 @@ def test_the_refresh_button_asks_the_stage_where_it_is(movement, monkeypatch):
         return SAMPLE
 
     monkeypatch.setattr(
-        movement.microscope, "get_stage_position", _get_stage_position, raising=False
+        movement.microscope.stage.position,
+        "get_value",
+        _get_stage_position,
+        raising=False,
     )
     movement.position_widget.btn_refresh.click()
 

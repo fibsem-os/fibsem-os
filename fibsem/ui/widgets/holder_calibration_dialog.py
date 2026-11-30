@@ -517,7 +517,7 @@ class HolderCalibrationDialog(QtWidgets.QDialog):
 
     def _stage_orientation(self) -> Optional[str]:
         try:
-            return self._microscope.get_stage_orientation()
+            return self._microscope.stage_movement.stage_orientation()
         except Exception as e:  # noqa: BLE001 - no stage, or no r/t
             logger.debug(f"Could not read the stage orientation: {e}")
             return None
@@ -530,7 +530,7 @@ class HolderCalibrationDialog(QtWidgets.QDialog):
         if position is None or position.t is None:
             return
         try:
-            orientation = self._microscope.get_stage_orientation(position)
+            orientation = self._microscope.stage_movement.stage_orientation(position)
         except Exception:  # noqa: BLE001 - r or t missing; nothing to name
             orientation = ""
         self.stage_diagram.set_orientation(
@@ -541,7 +541,7 @@ class HolderCalibrationDialog(QtWidgets.QDialog):
 
     def _refresh_orientation_status(self) -> None:
         try:
-            self._update_diagram(self._microscope.get_stage_position())
+            self._update_diagram(self._microscope.stage.position.get_value())
         except Exception as e:  # noqa: BLE001 - the words below still say where we are
             logger.debug(f"Could not read the stage position: {e}")
         orientation = self._stage_orientation()
@@ -566,7 +566,7 @@ class HolderCalibrationDialog(QtWidgets.QDialog):
         self.button_orientation.setEnabled(False)
         self._set_status(self.orientation_status, "Moving…", TEXT_MUTED_COLOR)
         self._worker = FunctionWorker(
-            self._microscope.move_to_orientation, CALIBRATION_ORIENTATION
+            self._microscope.stage_movement.move_to_orientation, CALIBRATION_ORIENTATION
         )
         self._worker.returned.connect(lambda _: self._after_orientation_move(None))
         self._worker.errored.connect(self._after_orientation_move)
@@ -609,7 +609,7 @@ class HolderCalibrationDialog(QtWidgets.QDialog):
         self.button_move_to_slot.setEnabled(captured is not None)
         self._set_status(self.capture_status, "", TEXT_MUTED_COLOR)
         try:
-            self._on_stage_moved(self._microscope.get_stage_position())
+            self._on_stage_moved(self._microscope.stage.position.get_value())
         except Exception as e:  # noqa: BLE001 - shown as a dash until it moves
             logger.debug(f"Could not read the stage position: {e}")
 
@@ -634,8 +634,10 @@ class HolderCalibrationDialog(QtWidgets.QDialog):
             )
             return
         try:
-            live = self._microscope.get_stage_position()
-            reference = self._microscope.get_orientation(CALIBRATION_ORIENTATION)
+            live = self._microscope.stage.position.get_value()
+            reference = self._microscope.stage_movement.orientation(
+                CALIBRATION_ORIENTATION
+            )
         except Exception as e:  # noqa: BLE001 - surfaced, not swallowed
             self._set_status(self.capture_status, f"Capture failed: {e}", ERROR_COLOR)
             return
@@ -665,7 +667,7 @@ class HolderCalibrationDialog(QtWidgets.QDialog):
             self.capture_status, "Moving to the captured position…", TEXT_MUTED_COLOR
         )
         self._worker = FunctionWorker(
-            self._microscope.safe_absolute_stage_movement, captured
+            self._microscope.stage_movement.safe_absolute_stage_movement, captured
         )
         self._worker.returned.connect(
             lambda _: self._set_status(

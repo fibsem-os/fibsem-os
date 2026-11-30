@@ -316,7 +316,7 @@ class SavedPositionListWidget(QWidget):
         index = len(self.positions)
         while f"Position {index:02d}" in names:
             index += 1
-        position = deepcopy(self.microscope.get_stage_position())
+        position = deepcopy(self.microscope.stage.position.get_value())
         position.name = f"Position {index:02d}"
         self.add_position(position)
 

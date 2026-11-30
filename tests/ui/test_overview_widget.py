@@ -150,7 +150,7 @@ def _tile(microscope, position: FibsemStagePosition, shape=(64, 64), hfw=100e-6)
     """An acquired-looking image that records where it was taken."""
     image = FibsemImage.generate_blank_image(resolution=(shape[1], shape[0]), hfw=hfw)
     image.data = (np.random.default_rng(0).random(shape) * 255).astype(np.uint8)
-    state = microscope.get_microscope_state(beam_type=BeamType.ELECTRON)
+    state = microscope.get_state(beam_type=BeamType.ELECTRON)
     state.stage_position = position
     image.metadata.image_settings = ImageSettings(hfw=hfw, beam_type=BeamType.ELECTRON)
     image.metadata.microscope_state = state
@@ -208,7 +208,7 @@ class TestTheInversion:
     def test_the_mosaic_is_placed_where_the_run_was_centred(self, widget, microscope):
         """It is placed from its own metadata like anything else, so it lands where the
         grid was rather than wherever the display supposes."""
-        base = microscope.get_stage_position()
+        base = microscope.stage.position.get_value()
         widget.place_image(_tile(microscope, _at(base)), key="anchor")
         reference = widget.canvas.reference_pixel_size
 
@@ -231,7 +231,7 @@ class TestTheInversion:
         records a position half a field away from its neighbour's nominal grid slot; the
         placement has to follow the recording.
         """
-        base = microscope.get_stage_position()
+        base = microscope.stage.position.get_value()
         widget.place_image(_tile(microscope, _at(base)), key="first")
         reference = widget.canvas.reference_pixel_size
 
@@ -259,7 +259,7 @@ class TestTheInversion:
         Asserted as *abutment*, which is what a user sees. A 2x2 at zero overlap has to
         meet, not leave a gap and not overlap.
         """
-        base = microscope.get_stage_position()
+        base = microscope.stage.position.get_value()
         # 256 px at this hfw, so the canvas's 512 px cap does not reduce it and only
         # the deliberate reduction below can shrink anything.
         hfw = 256 * 4e-7
@@ -280,7 +280,7 @@ class TestTheInversion:
     def test_a_reduced_tile_is_still_placed_at_full_size(self, widget, microscope):
         """The same property where the reduction actually bites — an image larger than
         the store cap, which a stitched mosaic always is."""
-        base = microscope.get_stage_position()
+        base = microscope.stage.position.get_value()
         cap = 1024
         _hold_at(widget, cap)
         big = cap + cap // 2  # over the cap, so it reduces; not so far over it is slow
@@ -300,7 +300,7 @@ class TestTheInversion:
         self, widget, microscope
     ):
         """Placed at the origin it would look exactly like a correctly placed image."""
-        image = _tile(microscope, microscope.get_stage_position())
+        image = _tile(microscope, microscope.stage.position.get_value())
         # `metadata.stage_position` is a read-only property over the microscope state,
         # so this is the only place it can be absent from.
         image.metadata.microscope_state.stage_position = None
@@ -319,7 +319,7 @@ class TestTheInversion:
                 callback means an exception escaping a Qt slot, and PyQt5 qFatals on that.
         Refusing here turns it into one skipped tile.
         """
-        base = microscope.get_stage_position()
+        base = microscope.stage.position.get_value()
         widget.place_image(_tile(microscope, _at(base)))  # establishes scale and origin
         assert widget.canvas.reference_pixel_size is not None
 
@@ -398,7 +398,7 @@ class TestTheTwoCaps:
         512 was drawn across a ~1100 px canvas as a 2x2 block per stored pixel, which is
         what "way too pixelated" was.
         """
-        base = microscope.get_stage_position()
+        base = microscope.stage.position.get_value()
         cap = 1024
         _hold_at(widget, cap)
         big = cap + cap // 2  # any mosaic over the cap; it reduces to the cap
@@ -423,7 +423,7 @@ class TestTheTwoCaps:
         drawn_cap = widget.canvas.display_max_px
         source = drawn_cap + drawn_cap // 4  # over the draw cap, under the store cap
         _hold_at(widget, source * 2)
-        base = microscope.get_stage_position()
+        base = microscope.stage.position.get_value()
         record_id = widget.set_image(
             _tile(microscope, _at(base), shape=(source, source), hfw=500e-6)
         )
@@ -446,7 +446,7 @@ class TestOneDerivationForBothDirections:
     def test_a_marked_position_picks_and_resolves_back_to_itself(
         self, widget, microscope
     ):
-        base = microscope.get_stage_position()
+        base = microscope.stage.position.get_value()
         widget.place_image(_tile(microscope, _at(base)))
         marks = [
             _at(base, 0.0, 0.0, "A"),
@@ -466,7 +466,7 @@ class TestOneDerivationForBothDirections:
 
     def test_clicking_away_from_every_marker_picks_nothing(self, widget, microscope):
         """A miss must not select the nearest marker on the far side of the canvas."""
-        base = microscope.get_stage_position()
+        base = microscope.stage.position.get_value()
         widget.place_image(_tile(microscope, _at(base)))
         widget.set_positions([_at(base, 0.0, 0.0, "A")])
         frame = widget._frame()
@@ -481,7 +481,7 @@ class TestOneDerivationForBothDirections:
         host fans that selection out to every list in the window with nothing on screen
         to explain it.
         """
-        base = microscope.get_stage_position()
+        base = microscope.stage.position.get_value()
         widget.place_image(_tile(microscope, _at(base)))
         widget.set_positions([_at(base, 0.0, 0.0, "A")])
         frame = widget._frame()
@@ -494,7 +494,7 @@ class TestOneDerivationForBothDirections:
 
     def test_a_marker_shown_again_is_pickable_again(self, widget, microscope):
         """The guard must not outlive the state it reads."""
-        base = microscope.get_stage_position()
+        base = microscope.stage.position.get_value()
         widget.place_image(_tile(microscope, _at(base)))
         widget.set_positions([_at(base, 0.0, 0.0, "A")])
         frame = widget._frame()
@@ -516,7 +516,7 @@ class TestAnOverviewIsReducedOnce:
     """
 
     def test_a_loaded_overview_is_reduced_once(self, widget, microscope, monkeypatch):
-        base = microscope.get_stage_position()
+        base = microscope.stage.position.get_value()
         widget.place_image(_tile(microscope, _at(base)))  # anchors the view
 
         calls = []
@@ -542,7 +542,7 @@ class TestAnOverviewIsReducedOnce:
         `_place_on_canvas`. Asserting the record merely holds *a* tile would pass just
         as well against the version that built two.
         """
-        base = microscope.get_stage_position()
+        base = microscope.stage.position.get_value()
         widget.place_image(_tile(microscope, _at(base)))
 
         placed = []
@@ -572,7 +572,7 @@ class TestItDoesNotReadHardwareOnUiEvents:
     """
 
     def test_drawing_and_picking_read_nothing(self, widget, microscope, monkeypatch):
-        base = microscope.get_stage_position()
+        base = microscope.stage.position.get_value()
         widget.place_image(_tile(microscope, _at(base)))
         widget.set_positions([_at(base, 20e-6, 0.0, "A")])
 
@@ -601,15 +601,16 @@ class TestItDoesNotReadHardwareOnUiEvents:
         """Deliberately not cached: a stale scan rotation here would send the stage to
         the point rotated 180 degrees from where the user clicked. Everything else uses
         the kept projection."""
-        base = microscope.get_stage_position()
+        base = microscope.stage.position.get_value()
         widget.place_image(_tile(microscope, _at(base)))
         reads = []
-        original = microscope.get_scan_rotation
-        monkeypatch.setattr(
-            microscope,
-            "get_scan_rotation",
-            lambda beam_type: (reads.append(beam_type), original(beam_type))[1],
-        )
+        for beam_type, beam in microscope.beams.items():
+            original = beam.scan_rotation.get_value
+            monkeypatch.setattr(
+                beam.scan_rotation,
+                "get_value",
+                lambda bt=beam_type, f=original: (reads.append(bt), f())[1],
+            )
 
         widget._refresh_context_overlays()
         assert reads == [], "drawing re-read the scan rotation"
@@ -622,7 +623,7 @@ class TestWhatIsDrawn:
     def test_the_context_overlays_describe_where_the_stage_can_go(
         self, widget, microscope
     ):
-        base = microscope.get_stage_position()
+        base = microscope.stage.position.get_value()
         widget.place_image(_tile(microscope, _at(base)))
         _show_holder_overlays(widget)
         labels = {spec.label for spec in widget.context_overlay._specs}
@@ -638,7 +639,7 @@ class TestWhatIsDrawn:
     ):
         """Separate overlays rather than a colour within one: `PointsOverlay` paints
         every point the same, so the selection has to be its own layer."""
-        base = microscope.get_stage_position()
+        base = microscope.stage.position.get_value()
         widget.place_image(_tile(microscope, _at(base)))
         widget.set_positions(
             [
@@ -658,7 +659,7 @@ class TestWhatIsDrawn:
     def test_the_planned_footprint_follows_the_settings(self, widget, microscope):
         """It answers "if I press the button now, what do I get?", so it has to change
         when the answer does -- and before anything has been acquired."""
-        base = microscope.get_stage_position()
+        base = microscope.stage.position.get_value()
         widget.place_image(_tile(microscope, _at(base)))
 
         small = widget.tile_grid_overlay._extent()
@@ -677,7 +678,7 @@ class TestTheHostContract:
     """This widget emits requests; a host decides what a position means."""
 
     def test_it_asks_rather_than_creating_anything(self, widget, microscope):
-        base = microscope.get_stage_position()
+        base = microscope.stage.position.get_value()
         widget.place_image(_tile(microscope, _at(base)))
         widget.set_positions([_at(base, 0.0, 0.0, "A")])
         widget.set_selected_position("A")
@@ -691,7 +692,7 @@ class TestTheHostContract:
     def test_nothing_is_offered_to_move_when_nothing_is_selected(
         self, widget, microscope
     ):
-        base = microscope.get_stage_position()
+        base = microscope.stage.position.get_value()
         widget.place_image(_tile(microscope, _at(base)))
         widget.set_selected_position(None)
 
@@ -704,7 +705,7 @@ class TestTheHostContract:
     ):
         """A workflow iterating the experiment's positions is usually why a host takes
         the instrument, and adding one underneath it is not a thing to do quietly."""
-        base = microscope.get_stage_position()
+        base = microscope.stage.position.get_value()
         widget.place_image(_tile(microscope, _at(base)))
         widget.set_interactive(False)
         assert widget._position_menu(0.0, 0.0) is None
@@ -715,7 +716,7 @@ class TestTheHostContract:
     ):
         """A run is many tiles but one overview -- that is what a user acquired and what
         they mean when they hide it."""
-        base = microscope.get_stage_position()
+        base = microscope.stage.position.get_value()
         widget.set_image(_tile(microscope, _at(base)))
         record_id = widget.overviews[0].id
         assert len(widget.canvas.placed_keys) == 1
@@ -775,7 +776,7 @@ class TestThingsOnlyRunningItFound:
         """
         from fibsem.ui.widgets.overview_widget import OverviewRecord
 
-        base = microscope.get_stage_position()
+        base = microscope.stage.position.get_value()
         widget._records["run"] = OverviewRecord("run", "run", [])
         widget._active_record = "run"
         widget._refresh_overview_list()
@@ -863,7 +864,7 @@ class TestTheRunOwnsItsSettings:
             _ = widget.beam_type
             widget._refresh_positions()
             widget._refresh_context_overlays()
-            widget._on_stage_moved(microscope.get_stage_position())
+            widget._on_stage_moved(microscope.stage.position.get_value())
 
         assert running.image_settings.path, (
             "reading the widget mid-run reset the running acquisition's output path — "
@@ -1087,7 +1088,7 @@ class TestViews:
 
     @staticmethod
     def _at_orientation(scope, name, dx=0.0):
-        pose = scope.get_orientation(name)
+        pose = scope.stage_movement.orientation(name)
         return FibsemStagePosition(x=dx, y=0.0, z=0.0, r=pose.r, t=pose.t)
 
     def _image(self, scope, orientation, beam_type, dx=0.0):
@@ -1096,7 +1097,7 @@ class TestViews:
         image.data = (np.random.default_rng(0).random((128, 128)) * 255).astype(
             np.uint8
         )
-        state = scope.get_microscope_state(beam_type=beam_type)
+        state = scope.get_state(beam_type=beam_type)
         state.stage_position = position
         image.metadata.image_settings = ImageSettings(
             hfw=128 * 2e-7, beam_type=beam_type
@@ -1332,7 +1333,7 @@ class TestTheCanvasDrawsBeforeAnythingIsAcquired:
 
     @staticmethod
     def _at(scope, orientation):
-        pose = scope.get_orientation(orientation)
+        pose = scope.stage_movement.orientation(orientation)
         return FibsemStagePosition(x=0.0, y=0.0, z=0.0, r=pose.r, t=pose.t)
 
     def test_a_freshly_opened_tab_has_a_frame(self, widget):
@@ -1373,7 +1374,7 @@ class TestTheCanvasDrawsBeforeAnythingIsAcquired:
         view = widget.current_view
         assert view in widget._provisional, "the anchor was not marked provisional"
 
-        base = microscope.get_stage_position()
+        base = microscope.stage.position.get_value()
         far = _at(base, dx=4e-3, dy=2e-3)
         widget.place_image(_tile(microscope, far), key="first")
 
@@ -1388,7 +1389,7 @@ class TestTheCanvasDrawsBeforeAnythingIsAcquired:
         worth. An image coarser or finer than the plan is still drawn covering the
         ground it images, because `add_image` scales each one by its own pixel size."""
         hfw = 37e-6  # deliberately unlike the settings' field of view
-        base = microscope.get_stage_position()
+        base = microscope.stage.position.get_value()
         widget.place_image(
             _tile(microscope, _at(base), shape=(64, 64), hfw=hfw), key="odd"
         )
@@ -1429,14 +1430,14 @@ class TestOverlaysAreDrawnInTheView:
 
     @staticmethod
     def _image(scope, orientation, beam_type):
-        pose = scope.get_orientation(orientation)
+        pose = scope.stage_movement.orientation(orientation)
         position = FibsemStagePosition(x=0.0, y=0.0, z=0.0, r=pose.r, t=pose.t)
         hfw = 128 * 2e-7
         image = FibsemImage.generate_blank_image(resolution=(128, 128), hfw=hfw)
         image.data = (np.random.default_rng(0).random((128, 128)) * 255).astype(
             np.uint8
         )
-        state = scope.get_microscope_state(beam_type=beam_type)
+        state = scope.get_state(beam_type=beam_type)
         state.stage_position = position
         image.metadata.image_settings = ImageSettings(hfw=hfw, beam_type=beam_type)
         image.metadata.microscope_state = state
@@ -1575,7 +1576,7 @@ class TestOverlaysAreDrawnInTheView:
             widget.set_image(self._image(scope, "FIB", BeamType.ION))
             widget.overlay_controls.set_visible("gridbars", True)
 
-            pose = scope.get_orientation("FIB")
+            pose = scope.stage_movement.orientation("FIB")
             centre = FibsemStagePosition(
                 name="Grid Centre", x=0.0, y=0.0, z=0.0, r=pose.r, t=pose.t
             )
@@ -1735,7 +1736,7 @@ class TestTheHolderIsDrawnOnEveryStage:
         marked position does.
         """
         self._two_slots(widget, monkeypatch)
-        sem = widget.microscope.get_orientation("SEM")
+        sem = widget.microscope.stage_movement.orientation("SEM")
 
         place = stage_context.slot_landmark(
             widget.microscope,
@@ -1922,7 +1923,7 @@ class TestThePlannedTileset:
 
     @staticmethod
     def _at(scope, orientation):
-        pose = scope.get_orientation(orientation)
+        pose = scope.stage_movement.orientation(orientation)
         return FibsemStagePosition(x=0.0, y=0.0, z=0.0, r=pose.r, t=pose.t)
 
     def test_the_grid_is_drawn_as_tiles(self, widget):
@@ -2111,20 +2112,20 @@ def pretilted_widget(pretilted):
         of the beam. The ion view here is also close to grazing, which is what a milling
         view is, and is where a wrong height does the most damage.
     """
-    before = pretilted.get_stage_position()
+    before = pretilted.stage.position.get_value()
     # Flat, and said so rather than inherited from wherever the simulator opens: the
     # tests below raise the stage in plain z, and only at t = 0 is that the same thing as
     # a lift. On a tilted stage a z move is part lift and part travel along the slope
     # (329 um of lift in 490 at 35 degrees), which is what the coincidence tests cover.
     flat = deepcopy(before)
     flat.t = 0.0
-    pretilted.safe_absolute_stage_movement(flat)
+    pretilted.stage_movement.safe_absolute_stage_movement(flat)
     w = FibsemOverviewWidget(OverviewSession(pretilted))
     w.resize(900, 700)
     w.settings_widget.combo_beam.set_value(BeamType.ION)
     yield w
     w.close()
-    pretilted.safe_absolute_stage_movement(before)
+    pretilted.stage_movement.safe_absolute_stage_movement(before)
 
 
 @pytest.fixture
@@ -2134,9 +2135,9 @@ def at_a_known_height(microscope):
     The tests below move it in z on purpose -- that is the whole subject -- and a
     module-scoped stage left half a millimetre high is inherited by everything after.
     """
-    before = microscope.get_stage_position()
+    before = microscope.stage.position.get_value()
     yield microscope
-    microscope.safe_absolute_stage_movement(before)
+    microscope.stage_movement.safe_absolute_stage_movement(before)
 
 
 class TestADraggedGridIsLiftedToTheStage:
@@ -2243,7 +2244,7 @@ class TestADraggedGridIsLiftedToTheStage:
         pretilted_widget._on_grid_moved(-200.0, -120.0)
         on_the_map = pretilted_widget._frame().to_stage(-200.0, -120.0)
 
-        pretilted.move_stage_relative(FibsemStagePosition(x=0.0, y=0.0, z=490e-6))
+        pretilted.stage.move_relative(FibsemStagePosition(x=0.0, y=0.0, z=490e-6))
 
         target = pretilted_widget.target
         assert target.z - on_the_map.z == pytest.approx(490e-6, abs=1e-7)
@@ -2266,11 +2267,11 @@ class TestADraggedGridIsLiftedToTheStage:
         run that followed the stage in z alone came back 28 um along the sample after a
         117 um correction -- at the right height, over the wrong ground.
         """
-        before = pretilted.get_stage_position()
+        before = pretilted.stage.position.get_value()
         try:
             tilted = deepcopy(before)
             tilted.t = np.deg2rad(tilt)
-            pretilted.safe_absolute_stage_movement(tilted)
+            pretilted.stage_movement.safe_absolute_stage_movement(tilted)
             widget = FibsemOverviewWidget(OverviewSession(pretilted))
             widget.resize(900, 700)
             widget.settings_widget.combo_beam.set_value(beam)
@@ -2281,7 +2282,7 @@ class TestADraggedGridIsLiftedToTheStage:
             first = widget.target
             seen = electron.to_plane(first, frame.origin)
 
-            pretilted.vertical_move(dy=100e-6)
+            pretilted.stage_movement.vertical_move(dy=100e-6)
 
             again = widget.target
             assert abs(again.z - first.z) > 50e-6, (
@@ -2291,7 +2292,7 @@ class TestADraggedGridIsLiftedToTheStage:
                 seen, abs=0.1e-6
             ), "the second run is over different ground from the first"
         finally:
-            pretilted.safe_absolute_stage_movement(before)
+            pretilted.stage_movement.safe_absolute_stage_movement(before)
 
     def test_coincidence_set_before_the_first_overview_keeps_the_drag_lifted(
         self, pretilted
@@ -2304,17 +2305,17 @@ class TestADraggedGridIsLiftedToTheStage:
         287 canvas pixels from the image it had just planned, and pressing Acquire again
         sent the stage back down to the old height.
         """
-        before = pretilted.get_stage_position()
+        before = pretilted.stage.position.get_value()
         try:
             tilted = deepcopy(before)
             tilted.t = np.deg2rad(12.0)
-            pretilted.safe_absolute_stage_movement(tilted)
+            pretilted.stage_movement.safe_absolute_stage_movement(tilted)
             widget = FibsemOverviewWidget(OverviewSession(pretilted))
             widget.resize(900, 700)
             widget.settings_widget.combo_beam.set_value(BeamType.ION)
             assert widget.current_view in widget._provisional
 
-            pretilted.vertical_move(dy=100e-6)
+            pretilted.stage_movement.vertical_move(dy=100e-6)
             widget._on_grid_moved(300.0, -400.0)
             sent_to = widget.target
 
@@ -2330,7 +2331,7 @@ class TestADraggedGridIsLiftedToTheStage:
                 (0.0, 0.0), abs=0.5
             ), "the grid is drawn away from the image it planned"
         finally:
-            pretilted.safe_absolute_stage_movement(before)
+            pretilted.stage_movement.safe_absolute_stage_movement(before)
 
     def test_a_position_marked_after_coincidence_is_at_the_new_height(
         self, pretilted_widget, pretilted
@@ -2347,7 +2348,7 @@ class TestADraggedGridIsLiftedToTheStage:
         electron = replace(frame.projection, beam_type=BeamType.ELECTRON)
         on_the_map = frame.to_stage(40.0, 25.0)
 
-        pretilted.vertical_move(dy=100e-6)
+        pretilted.stage_movement.vertical_move(dy=100e-6)
 
         marked = pretilted_widget._stage_position_at(40.0, 25.0)
         assert marked is not None
@@ -2420,7 +2421,7 @@ class TestADraggedGridIsLiftedToTheStage:
         before = widget.target
         assert before is not None
 
-        at_a_known_height.move_stage_relative(FibsemStagePosition(z=490e-6))
+        at_a_known_height.stage.move_relative(FibsemStagePosition(z=490e-6))
 
         after = widget.target
         assert after is not None, "the drag was lost by a z move"
@@ -2515,7 +2516,7 @@ class TestADraggedGridIsLiftedToTheStage:
         before = pretilted_widget.target
         assert before is not None
 
-        pretilted.move_stage_relative(FibsemStagePosition(x=0.0, y=0.0, z=490e-6))
+        pretilted.stage.move_relative(FibsemStagePosition(x=0.0, y=0.0, z=490e-6))
 
         after = pretilted_widget.target
         assert after is not None, "the drag was lost by a z move"
@@ -2536,7 +2537,7 @@ class TestADraggedGridIsLiftedToTheStage:
         drawn = pretilted_widget.tile_grid_overlay._anchor()
         assert drawn == pytest.approx((150.0, 260.0), abs=0.5)
 
-        pretilted.move_stage_relative(FibsemStagePosition(x=0.0, y=0.0, z=490e-6))
+        pretilted.stage.move_relative(FibsemStagePosition(x=0.0, y=0.0, z=490e-6))
 
         assert pretilted_widget.tile_grid_overlay._anchor() == pytest.approx(
             drawn, abs=0.5
@@ -2557,7 +2558,7 @@ class TestADraggedGridIsLiftedToTheStage:
         offset subtracted in the wrong direction.
         """
         origin = pretilted_widget._origins[pretilted_widget.current_view]
-        pretilted.move_stage_relative(FibsemStagePosition(x=2.0e-3, y=2.0e-3, z=0.0))
+        pretilted.stage.move_relative(FibsemStagePosition(x=2.0e-3, y=2.0e-3, z=0.0))
         assert pretilted_widget.session.stage_position.x - origin.x == pytest.approx(
             2.0e-3, abs=1e-6
         ), "the stage did not actually move away from the anchor"
@@ -2571,7 +2572,7 @@ class TestADraggedGridIsLiftedToTheStage:
         planned = pretilted_widget.target
         assert planned is not None
         before = planned.z
-        pretilted.move_stage_relative(FibsemStagePosition(x=0.0, y=0.0, z=200e-6))
+        pretilted.stage.move_relative(FibsemStagePosition(x=0.0, y=0.0, z=200e-6))
         assert pretilted_widget.target.z - before == pytest.approx(200e-6, abs=1e-7)
         assert pretilted_widget.tile_grid_overlay._anchor() == pytest.approx(
             (-420.0, -310.0), abs=0.5
@@ -2598,17 +2599,19 @@ class TestADraggedGridIsLiftedToTheStage:
         """
         launch = np.deg2rad(-17.8)
         milling = np.deg2rad(-23.0)
-        start = microscope.get_stage_position()
-        assert microscope.get_stage_orientation(
-            stage_position=_at_tilt(start, launch)
-        ) == microscope.get_stage_orientation(
-            stage_position=_at_tilt(start, milling)
+        start = microscope.stage.position.get_value()
+        assert microscope.stage_movement.stage_orientation(
+            position=_at_tilt(start, launch)
+        ) == microscope.stage_movement.stage_orientation(
+            position=_at_tilt(start, milling)
         ), (
             "the two tilts stopped being the same orientation, so this tests the "
             "re-pose path instead of the one it was written for"
         )
         try:
-            microscope.safe_absolute_stage_movement(_at_tilt(start, launch))
+            microscope.stage_movement.safe_absolute_stage_movement(
+                _at_tilt(start, launch)
+            )
             widget = FibsemOverviewWidget(OverviewSession(microscope))
             widget.resize(900, 700)
             widget.settings_widget.combo_beam.set_value(BeamType.ION)
@@ -2617,7 +2620,9 @@ class TestADraggedGridIsLiftedToTheStage:
             assert widget.target is not None, "the drag did not set a target"
 
             if announced:
-                microscope.safe_absolute_stage_movement(_at_tilt(start, milling))
+                microscope.stage_movement.safe_absolute_stage_movement(
+                    _at_tilt(start, milling)
+                )
             else:
                 # A tilt nobody polls after: what a move made in the vendor software
                 # looks like from here, and what the subscription cannot see.
@@ -2631,7 +2636,7 @@ class TestADraggedGridIsLiftedToTheStage:
                 f"stage at {np.rad2deg(milling):.2f}"
             )
         finally:
-            microscope.safe_absolute_stage_movement(start)
+            microscope.stage_movement.safe_absolute_stage_movement(start)
 
     def test_re_posing_the_stage_drops_the_drag(self, widget, at_sem):
         """A grid dragged at one orientation names nothing at another: the offset is
@@ -2643,7 +2648,7 @@ class TestADraggedGridIsLiftedToTheStage:
         assert widget.target is not None
         pose_at_the_drag = widget.session.stage_position
 
-        at_sem.move_to_orientation("MILLING")
+        at_sem.stage_movement.move_to_orientation("MILLING")
 
         assert widget.target is None, "the drag survived into another view"
         assert not widget.tile_grid_panel.button_centre.isEnabled(), (
@@ -2686,7 +2691,7 @@ class TestThePlanHoldsStillWhileTheRunWalksTheGrid:
     def test_the_planned_grid_does_not_follow_the_stage(self, widget, microscope):
         from fibsem.ui.widgets.overview_widget import OverviewRecord
 
-        base = microscope.get_stage_position()
+        base = microscope.stage.position.get_value()
         widget._records["run"] = OverviewRecord("run", "run", [])
         widget._active_record = "run"
         widget._set_running(True)
@@ -2705,7 +2710,7 @@ class TestThePlanHoldsStillWhileTheRunWalksTheGrid:
     ):
         """The counterpart. Held still *for the run*, not disconnected: where the next
         run would land is still wherever the stage ends up."""
-        base = microscope.get_stage_position()
+        base = microscope.stage.position.get_value()
         anchored_at = widget.tile_grid_overlay._anchor()
 
         widget._on_stage_moved(_at(base, dx=400e-6))
@@ -2716,7 +2721,7 @@ class TestThePlanHoldsStillWhileTheRunWalksTheGrid:
         """Not everything on the canvas is the plan. Where the stage *is* -- the marker
         and the numbers under it -- has to keep up, and it used to only because placing
         a preview refreshed it as a side effect."""
-        base = microscope.get_stage_position()
+        base = microscope.stage.position.get_value()
         widget._set_running(True)
         before = widget.canvas._info_text
 
@@ -2732,7 +2737,7 @@ class TestThePlanHoldsStillWhileTheRunWalksTheGrid:
         """The mechanism, stated on its own: a redraw per tile is a redraw of the stage
         limits, the holder slots, the gridbars and the view selector too, none of which
         an arriving image changes."""
-        base = microscope.get_stage_position()
+        base = microscope.stage.position.get_value()
         widget.place_image(_tile(microscope, _at(base)))  # anchors the view
         calls = []
         widget._refresh_context_overlays = lambda: calls.append(1)
@@ -2767,7 +2772,7 @@ class TestThePlanHoldsStillWhileTheRunWalksTheGrid:
 
             return _W()
 
-        base = microscope.get_stage_position()
+        base = microscope.stage.position.get_value()
         widget.set_save_directory(str(tmp_path))
         monkeypatch.setattr(
             "fibsem.ui.widgets.overview_widget.FunctionWorker", fake_worker
@@ -2871,7 +2876,7 @@ class TestThePlanHoldsStillWhileTheRunWalksTheGrid:
 
     def test_the_pin_is_let_go_of_when_the_run_ends(self, widget, microscope, tmp_path):
         """Or the plan describes the run that has finished rather than the next one."""
-        widget._run_centre = _at(microscope.get_stage_position(), dx=500e-6)
+        widget._run_centre = _at(microscope.stage.position.get_value(), dx=500e-6)
         widget._on_finished({"cancelled": True})
         assert widget._run_centre is None
 
@@ -2879,7 +2884,7 @@ class TestThePlanHoldsStillWhileTheRunWalksTheGrid:
         """Because that one *does* move the frame: it replaces the provisional anchor
         `_seed_frame` invented with the position the image was really acquired at, which
         moves every overlay drawn in the view."""
-        base = microscope.get_stage_position()
+        base = microscope.stage.position.get_value()
         calls = []
         widget._refresh_context_overlays = lambda: calls.append(1)
 
@@ -2902,7 +2907,7 @@ class TestARunDoesNotReFrameTheCanvas:
     def _run(self, widget, microscope, tiles=3):
         from fibsem.ui.widgets.overview_widget import OverviewRecord
 
-        base = microscope.get_stage_position()
+        base = microscope.stage.position.get_value()
         widget._records["run"] = OverviewRecord("run", "run", [])
         widget._active_record = "run"
         widget._set_running(True)
@@ -2973,7 +2978,7 @@ class TestTheFramingFindsThePlan:
         return min(x0, x1) <= x <= max(x0, x1) and min(y0, y1) <= y <= max(y0, y1)
 
     def test_a_stage_far_from_the_grid_centre_is_framed(self, widget, microscope):
-        widget._on_stage_moved(_at(microscope.get_stage_position(), dx=5e-3))
+        widget._on_stage_moved(_at(microscope.stage.position.get_value(), dx=5e-3))
         assert self._plan_in_view(widget), "the tab opened on empty space"
 
         widget.canvas._view_moved_by_user()
@@ -2984,7 +2989,7 @@ class TestTheFramingFindsThePlan:
     def test_the_grid_boundary_is_still_framed_alongside(self, widget, microscope):
         """The union, not the plan alone: the sample is what the plan is placed on."""
         _show_holder_overlays(widget)
-        widget._on_stage_moved(_at(microscope.get_stage_position(), dx=5e-3))
+        widget._on_stage_moved(_at(microscope.stage.position.get_value(), dx=5e-3))
         width, _, _, _ = widget.canvas.world_extent
         assert width > 5e-3
 
@@ -2992,7 +2997,7 @@ class TestTheFramingFindsThePlan:
         """It used to be framed on any compustage whether drawn or not, which zoomed
         the view out over empty space."""
         widget.overlay_controls.set_visible("boundaries", False)
-        widget._on_stage_moved(_at(microscope.get_stage_position(), dx=5e-3))
+        widget._on_stage_moved(_at(microscope.stage.position.get_value(), dx=5e-3))
         width, _, _, _ = widget.canvas.world_extent
         assert width < 5e-3
         assert self._plan_in_view(widget)
@@ -3018,7 +3023,7 @@ class TestTheFramingFindsThePlan:
             },
         )
         _show_holder_overlays(widget)
-        widget._on_stage_moved(_at(microscope.get_stage_position(), dx=5e-3))
+        widget._on_stage_moved(_at(microscope.stage.position.get_value(), dx=5e-3))
 
         canvas = widget.canvas
         (x0, x1), (y0, y1) = canvas._ax.get_xlim(), canvas._ax.get_ylim()
@@ -3108,13 +3113,13 @@ class TestTheCanvasFollowsTheBeamYouPlanWith:
 
     @staticmethod
     def _image(scope, beam_type):
-        position = scope.get_stage_position()
+        position = scope.stage.position.get_value()
         hfw = 128 * 2e-7
         image = FibsemImage.generate_blank_image(resolution=(128, 128), hfw=hfw)
         image.data = (np.random.default_rng(0).random((128, 128)) * 255).astype(
             np.uint8
         )
-        state = scope.get_microscope_state(beam_type=beam_type)
+        state = scope.get_state(beam_type=beam_type)
         state.stage_position = position
         image.metadata.image_settings = ImageSettings(hfw=hfw, beam_type=beam_type)
         image.metadata.microscope_state = state
@@ -3158,7 +3163,7 @@ class TestTheCanvasFollowsTheBeamYouPlanWith:
         widget.set_image(self._image(microscope, BeamType.ELECTRON))
         assert widget.current_view.orientation == "SEM"
 
-        pose = microscope.get_orientation("MILLING")
+        pose = microscope.stage_movement.orientation("MILLING")
         widget._on_stage_moved(
             FibsemStagePosition(x=0.0, y=0.0, z=0.0, r=pose.r, t=pose.t)
         )
@@ -3175,7 +3180,7 @@ class TestTheCanvasFollowsTheBeamYouPlanWith:
         showing = widget.current_view
         placed = len(widget.canvas.placed_keys)
 
-        here = microscope.get_stage_position()
+        here = microscope.stage.position.get_value()
         widget._on_stage_moved(
             FibsemStagePosition(
                 x=here.x + 250e-6, y=here.y, z=here.z, r=here.r, t=here.t
@@ -3191,7 +3196,7 @@ class TestTheCanvasFollowsTheBeamYouPlanWith:
         the selector: picking a view has to survive the next redraw."""
         widget.set_image(self._image(microscope, BeamType.ELECTRON))
         sem = widget.current_view
-        pose = microscope.get_orientation("MILLING")
+        pose = microscope.stage_movement.orientation("MILLING")
         widget._on_stage_moved(
             FibsemStagePosition(x=0.0, y=0.0, z=0.0, r=pose.r, t=pose.t)
         )
@@ -3209,7 +3214,7 @@ class TestTheCanvasFollowsTheBeamYouPlanWith:
         go and look at it -- the selector only listed views something had been placed
         in, so an empty one was unreachable."""
         widget.set_image(self._image(microscope, BeamType.ELECTRON))
-        pose = microscope.get_orientation("MILLING")
+        pose = microscope.stage_movement.orientation("MILLING")
         widget._on_stage_moved(
             FibsemStagePosition(x=0.0, y=0.0, z=0.0, r=pose.r, t=pose.t)
         )
@@ -3239,7 +3244,7 @@ class TestATranslationRedrawsOnlyWhatFollowsTheStage:
         self, widget, microscope, monkeypatch
     ):
         _show_holder_overlays(widget)
-        here = microscope.get_stage_position()
+        here = microscope.stage.position.get_value()
         widget._on_stage_moved(here)
         chips = dict(widget._view_chip_buttons)
         marker = list(widget.current_position_overlay._points)
@@ -3264,10 +3269,10 @@ class TestATranslationRedrawsOnlyWhatFollowsTheStage:
         """A change of orientation changes the view the next run lands in, and with
         it the frame -- so everything is drawn again."""
         _show_holder_overlays(widget)
-        widget._on_stage_moved(microscope.get_stage_position())
+        widget._on_stage_moved(microscope.stage.position.get_value())
         shapes = self._count(monkeypatch, widget.context_overlay, "set_shapes")
 
-        pose = microscope.get_orientation("MILLING")
+        pose = microscope.stage_movement.orientation("MILLING")
         widget._on_stage_moved(
             FibsemStagePosition(x=0.0, y=0.0, z=0.0, r=pose.r, t=pose.t)
         )
@@ -3294,14 +3299,14 @@ class TestTheViewChips:
 
     @staticmethod
     def _image(scope, orientation, beam_type):
-        pose = scope.get_orientation(orientation)
+        pose = scope.stage_movement.orientation(orientation)
         position = FibsemStagePosition(x=0.0, y=0.0, z=0.0, r=pose.r, t=pose.t)
         hfw = 128 * 2e-7
         image = FibsemImage.generate_blank_image(resolution=(128, 128), hfw=hfw)
         image.data = (np.random.default_rng(0).random((128, 128)) * 255).astype(
             np.uint8
         )
-        state = scope.get_microscope_state(beam_type=beam_type)
+        state = scope.get_state(beam_type=beam_type)
         state.stage_position = position
         image.metadata.image_settings = ImageSettings(hfw=hfw, beam_type=beam_type)
         image.metadata.microscope_state = state
@@ -3513,14 +3518,14 @@ class TestTheMillingAngleIsOnTheBeamTab:
     """
 
     def test_the_info_bar_carries_it(self, widget, microscope):
-        expected = microscope.get_current_milling_angle(
-            stage_position=widget.session.stage_position
+        expected = microscope.stage_movement.current_milling_angle(
+            position=widget.session.stage_position
         )
         assert f"milling {expected:.1f}°" in widget.canvas._info_text
 
     def test_it_follows_the_stage(self, widget, microscope):
         before = widget.canvas._info_text
-        pose = microscope.get_orientation("MILLING")
+        pose = microscope.stage_movement.orientation("MILLING")
         widget._on_stage_moved(
             FibsemStagePosition(x=0.0, y=0.0, z=0.0, r=pose.r, t=pose.t)
         )
@@ -3532,8 +3537,8 @@ class TestTheMillingAngleIsOnTheBeamTab:
     ):
         """It can refuse, and the position is the half of the line that always works."""
         monkeypatch.setattr(
-            widget.microscope,
-            "get_current_milling_angle",
+            widget.microscope.stage_movement,
+            "current_milling_angle",
             lambda **kwargs: (_ for _ in ()).throw(ValueError("no tilt")),
         )
         widget._refresh_stage_info()
@@ -3544,8 +3549,8 @@ class TestTheMillingAngleIsOnTheBeamTab:
         """This runs on every overlay refresh. `get_current_milling_angle` is arithmetic
         over the pose it is handed -- but only if it is handed one."""
         monkeypatch.setattr(
-            microscope,
-            "get_stage_position",
+            microscope.stage.position,
+            "get_value",
             lambda *a, **k: pytest.fail("the info bar polled the stage"),
         )
         widget._refresh_stage_info()
@@ -3687,13 +3692,13 @@ class TestARunIsConfirmedFirst:
         be in the total by then.
         """
         reads = []
-        real = widget.microscope.get_stage_position
+        real = widget.microscope.stage.position.get_value
 
         def counted(*args, **kwargs):
             reads.append(1)
             return real(*args, **kwargs)
 
-        monkeypatch.setattr(widget.microscope, "get_stage_position", counted)
+        monkeypatch.setattr(widget.microscope.stage.position, "get_value", counted)
 
         at_the_dialog = []
         shown = []
@@ -3852,7 +3857,7 @@ class TestAGridTheStageCannotReach:
         rotation on every call, which would be one instrument read per tile for an
         answer the tab already holds."""
         calls = []
-        real = microscope.project_stable_move
+        real = microscope.stage_movement.project_stable_move
 
         def recording(*args, **kwargs):
             # Answers properly rather than returning a stub: a stub would break the
@@ -3861,7 +3866,7 @@ class TestAGridTheStageCannotReach:
             calls.append(1)
             return real(*args, **kwargs)
 
-        monkeypatch.setattr(microscope, "project_stable_move", recording)
+        monkeypatch.setattr(microscope.stage_movement, "project_stable_move", recording)
         self._acquire(widget, monkeypatch, tmp_path, 5, 5)
         assert confirmations[0].unreachable, "the check did not run"
         assert not calls, "the dialog projected through the microscope"
@@ -3923,13 +3928,13 @@ class TestTheGridSaysWhereItCannotGo:
         rotation on every call -- 210 ms each, so a 5x5 would be five seconds of
         instrument traffic per mouse move."""
         calls = []
-        real = microscope.project_stable_move
+        real = microscope.stage_movement.project_stable_move
 
         def recording(*args, **kwargs):
             calls.append(1)
             return real(*args, **kwargs)
 
-        monkeypatch.setattr(microscope, "project_stable_move", recording)
+        monkeypatch.setattr(microscope.stage_movement, "project_stable_move", recording)
         widget._on_grid_moved(*self._beyond_the_travel(widget, microscope))
 
         assert widget.tile_grid_overlay._unreachable, "the check did not run"
@@ -4162,7 +4167,9 @@ class TestAnOverviewDoesNotPaintOverTheOneBeneathIt:
         hands back a mask a filter radius too generous, and admits a fringe of near-zero
         values into the contrast stretch -- which is the bleached rendering again.
         """
-        image = _tile(microscope, _at(microscope.get_stage_position()), shape=(96, 96))
+        image = _tile(
+            microscope, _at(microscope.stage.position.get_value()), shape=(96, 96)
+        )
         data = np.zeros((96, 96), dtype=np.uint8)
         rng = np.random.default_rng(5)
         data[:32] = (rng.random((32, 96)) * 110 + 90).astype(np.uint8)
@@ -4184,7 +4191,9 @@ class TestAnOverviewDoesNotPaintOverTheOneBeneathIt:
     def test_the_canvas_is_given_the_coverage(self, widget, microscope):
         """End to end: what reaches the artist is RGBA, not a 2-D array the canvas would
         colormap opaquely."""
-        image = _tile(microscope, _at(microscope.get_stage_position()), shape=(96, 96))
+        image = _tile(
+            microscope, _at(microscope.stage.position.get_value()), shape=(96, 96)
+        )
         data = np.zeros((96, 96), dtype=np.uint8)
         data[:32] = 200
         image.data = data
@@ -4322,7 +4331,9 @@ class TestContrastActsOnEveryOverview:
     """
 
     def _place(self, widget, microscope, key=None, rows=None):
-        image = _tile(microscope, _at(microscope.get_stage_position()), shape=(96, 96))
+        image = _tile(
+            microscope, _at(microscope.stage.position.get_value()), shape=(96, 96)
+        )
         data = np.zeros((96, 96), dtype=np.uint8)
         rng = np.random.default_rng(8)
         filled = rows if rows is not None else 96
@@ -4515,7 +4526,7 @@ class TestAnOverviewIsDrawnFromWhatIsHeld:
         """One overview held at *store_px*, framed whole."""
         if store_px is not None:
             _hold_at(widget, store_px)
-        base = microscope.get_stage_position()
+        base = microscope.stage.position.get_value()
         image = _tile(microscope, _at(base), shape=(side, side), hfw=500e-6)
         rng = np.random.default_rng(3)
         ramp = np.linspace(10, 245, side)
@@ -4631,10 +4642,10 @@ def at_sem(microscope):
     Both directions bit: these tests are about what a re-pose does, so they cannot start
     from "wherever we happen to be".
     """
-    before = microscope.get_stage_orientation()
-    microscope.move_to_orientation("SEM")
+    before = microscope.stage_movement.stage_orientation()
+    microscope.stage_movement.move_to_orientation("SEM")
     yield microscope
-    microscope.move_to_orientation(before)
+    microscope.stage_movement.move_to_orientation(before)
 
 
 class TestAViewWithNothingInItSaysSo:
@@ -4648,14 +4659,14 @@ class TestAViewWithNothingInItSaysSo:
     """
 
     def _acquired(self, widget, microscope):
-        base = microscope.get_stage_position()
+        base = microscope.stage.position.get_value()
         return widget.set_image(_tile(microscope, _at(base), shape=(64, 64)))
 
     def test_moving_off_the_only_overview_says_where_it_went(self, widget, at_sem):
         self._acquired(widget, at_sem)
         assert widget.canvas._hint_text is None, "it spoke while the overview was shown"
 
-        at_sem.move_to_orientation("MILLING")
+        at_sem.stage_movement.move_to_orientation("MILLING")
 
         assert not widget.canvas.placed_keys, "the canvas did not actually empty"
         assert widget._records, "the record was dropped rather than left behind"
@@ -4671,7 +4682,7 @@ class TestAViewWithNothingInItSaysSo:
 
     def test_coming_back_to_the_view_clears_it(self, widget, at_sem):
         self._acquired(widget, at_sem)
-        at_sem.move_to_orientation("MILLING")
+        at_sem.stage_movement.move_to_orientation("MILLING")
         assert widget.canvas._hint_text is not None
 
         widget.show_view(widget.views[0])
@@ -4685,9 +4696,9 @@ class TestAViewWithNothingInItSaysSo:
         """Naming every view would run past the room the status zone has, and the chips
         directly above already list them."""
         self._acquired(widget, at_sem)
-        at_sem.move_to_orientation("MILLING")
+        at_sem.stage_movement.move_to_orientation("MILLING")
         self._acquired(widget, at_sem)
-        at_sem.move_to_orientation("FIB")
+        at_sem.stage_movement.move_to_orientation("FIB")
 
         hint = widget.canvas._hint_text
         assert hint and "2 other views" in hint, f"hint was {hint!r}"
@@ -4702,12 +4713,12 @@ class TestAnOverviewAtAnotherScanRotationIsFlagged:
 
     @pytest.fixture
     def rotate(self, microscope):
-        before = microscope.get_scan_rotation(BeamType.ELECTRON)
-        yield lambda radians: microscope.set_scan_rotation(radians, BeamType.ELECTRON)
-        microscope.set_scan_rotation(before, BeamType.ELECTRON)
+        before = microscope.electron.scan_rotation.value
+        yield lambda radians: microscope.electron.scan_rotation.set_value(radians)
+        microscope.electron.scan_rotation.value = before
 
     def _overview_at(self, widget, microscope, radians):
-        image = _tile(microscope, _at(microscope.get_stage_position()))
+        image = _tile(microscope, _at(microscope.stage.position.get_value()))
         image.metadata.microscope_state.electron_beam.scan_rotation = radians
         return widget._records[widget.set_image(image)]
 
@@ -4814,7 +4825,7 @@ class TestTheOverlaysCanBeTurnedOff:
         """The saved marks are annotation; where the stage is now is the one mark that
         says which part of the sample you are looking at. Hiding it would make the
         canvas harder to read rather than cleaner."""
-        base = microscope.get_stage_position()
+        base = microscope.stage.position.get_value()
         widget.set_positions(
             [
                 FibsemStagePosition(
@@ -4939,7 +4950,7 @@ class TestTheOverlaySwitchesAreOnTheCanvas:
     def _note_showing(widget, microscope):
         """Look at one view while the stage sits at another."""
         showing = widget.acquisition_view
-        microscope.move_to_orientation("MILLING")
+        microscope.stage_movement.move_to_orientation("MILLING")
         widget.show_view(showing)
 
 
@@ -5002,9 +5013,9 @@ class TestTheTileGridHasItsOwnButton:
         and that writes to the canvas's status zone -- which on this tab already carries
         the "no overview in this view" caption. Two writers to one zone is what the zone
         exists to prevent, so the hint was deliberately not ported."""
-        base = at_sem.get_stage_position()
+        base = at_sem.stage.position.get_value()
         widget.set_image(_tile(at_sem, _at(base), shape=(64, 64)))
-        at_sem.move_to_orientation("MILLING")
+        at_sem.stage_movement.move_to_orientation("MILLING")
         caption = widget.canvas._hint_text
         assert caption and "No overview in this view" in caption
 
@@ -5122,7 +5133,7 @@ class TestItOnlyDrawsItsOwnRuns:
                 modality=MODALITY_FLUORESCENCE,
                 completed=7,
                 total=9,
-                preview=_tile(microscope, microscope.get_stage_position()),
+                preview=_tile(microscope, microscope.stage.position.get_value()),
             )
         )
 
@@ -5147,7 +5158,7 @@ class TestItOnlyDrawsItsOwnRuns:
         from fibsem.imaging.tiling.progress import TiledStatus
         from fibsem.ui.widgets.overview_widget import OverviewRecord
 
-        base = microscope.get_stage_position()
+        base = microscope.stage.position.get_value()
         widget._records["run"] = OverviewRecord("run", "run", [])
         widget._active_record = "run"
         widget._refresh_overview_list()
@@ -5224,7 +5235,7 @@ class TestWhichOverviewAClickIsOn:
         return image
 
     def test_a_loaded_overview_records_its_item(self, widget, microscope):
-        base = microscope.get_stage_position()
+        base = microscope.stage.position.get_value()
         record_id = widget.set_image(self._grid_image(microscope, base, "g-1", "aspen"))
         assert widget.item_of(record_id) == ("g-1", "aspen")
         assert widget.item_of("no-such-record") == (None, None)
@@ -5234,7 +5245,7 @@ class TestWhichOverviewAClickIsOn:
     def test_the_record_under_a_point_is_the_one_whose_ground_covers_it(
         self, widget, microscope
     ):
-        base = microscope.get_stage_position()
+        base = microscope.stage.position.get_value()
         left = widget.set_image(self._grid_image(microscope, base, "g-1", "aspen"))
         right = widget.set_image(
             self._grid_image(microscope, _at(base, dx=300e-6), "g-2", "birch")
@@ -5250,7 +5261,7 @@ class TestWhichOverviewAClickIsOn:
     def test_the_add_request_names_the_overview_it_was_made_on(
         self, widget, microscope
     ):
-        base = microscope.get_stage_position()
+        base = microscope.stage.position.get_value()
         record_id = widget.set_image(self._grid_image(microscope, base, "g-1", "aspen"))
         _settle(widget)
         seen = []
@@ -5321,7 +5332,7 @@ class TestTheLimitsBoxIsWhereClicksAreRefused:
         image.data = (np.random.default_rng(0).random((128, 128)) * 255).astype(
             np.uint8
         )
-        state = scope.get_microscope_state(beam_type=beam_type)
+        state = scope.get_state(beam_type=beam_type)
         state.stage_position = position
         image.metadata.image_settings = ImageSettings(hfw=hfw, beam_type=beam_type)
         image.metadata.microscope_state = state
@@ -5367,7 +5378,7 @@ class TestTheLimitsBoxIsWhereClicksAreRefused:
         """A view the stage is not in refuses clicks, and its box is drawn on the
         plane its images were taken on, not at z = 0."""
         self._check(widget, microscope, "MILLING", BeamType.ION, 300e-6, 0.0)
-        widget._on_stage_moved(microscope.get_orientation("SEM"))
+        widget._on_stage_moved(microscope.stage_movement.orientation("SEM"))
         widget._refresh_context_overlays()
         frame = widget._frame()
         box = next(
@@ -5386,7 +5397,7 @@ class TestTheLimitsBoxIsWhereClicksAreRefused:
         assert abs(top[1] - box.cy) == pytest.approx(box.height / 2, rel=1e-6)
 
     def _check(self, widget, microscope, orientation, beam_type, anchor_z, lift_z):
-        pose = microscope.get_orientation(orientation)
+        pose = microscope.stage_movement.orientation(orientation)
         anchor = FibsemStagePosition(x=0.0, y=0.0, z=anchor_z, r=pose.r, t=pose.t)
         widget.set_image(self._image(microscope, beam_type, anchor))
         # Through the stage poll, at the anchor's height and then lifted: a lift has

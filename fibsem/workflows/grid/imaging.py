@@ -110,7 +110,7 @@ class BeamOverviewGridTask(GridTask):
             )
         if slot.position is None:
             raise RuntimeError(uncalibrated_message(slot.name))
-        return self.microscope.get_target_position(
+        return self.microscope.stage_movement.target_position(
             slot.position, self.config.orientation
         )
 
@@ -120,7 +120,7 @@ class BeamOverviewGridTask(GridTask):
             "MOVE_TO_GRID",
             f"Moving to {self.grid.name} at the {self.config.orientation} orientation",
         )
-        self.microscope.safe_absolute_stage_movement(centre)
+        self.microscope.stage_movement.safe_absolute_stage_movement(centre)
         self._check_for_abort()
 
         settings, skipped = reachable_overview(

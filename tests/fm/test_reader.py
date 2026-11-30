@@ -457,7 +457,11 @@ class _NoFM:
     def hardware_geometry(self):
         return self.geometry
 
-    def get_orientation(self, name):
+    @property
+    def stage_movement(self):
+        return self
+
+    def orientation(self, name):
         if name == "FM":
             raise ValueError(f"Orientation {name} not supported.")
         return FibsemStagePosition(r=0.1, t=0.2)

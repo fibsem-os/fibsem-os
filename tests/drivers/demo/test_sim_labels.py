@@ -95,15 +95,17 @@ def test_each_cell_has_its_own_number_and_a_box(microscope):
 
 @pytest.mark.parametrize("beam_type", [BeamType.ELECTRON, BeamType.ION])
 def test_a_milled_trench_is_labelled_where_the_image_is_dark(microscope, beam_type):
-    microscope.move_to_milling_angle(15.0)
+    microscope.stage_movement.move_to_milling_angle(15.0)
     _, before = _take(microscope, beam_type, hfw=50e-6)
     assert not (before.classes == labels.ID["milled trench"]).any()
-    microscope.draw_pattern(
-        FibsemRectangleSettings(
-            width=12e-6, height=6e-6, depth=10e-6, centre_x=0.0, centre_y=0.0
-        )
+    microscope.milling.draw(
+        [
+            FibsemRectangleSettings(
+                width=12e-6, height=6e-6, depth=10e-6, centre_x=0.0, centre_y=0.0
+            )
+        ]
     )
-    microscope.run_milling()
+    microscope.milling.run()
     image, after = _take(microscope, beam_type, hfw=50e-6)
     trench = after.classes == labels.ID["milled trench"]
     faces = np.isin(after.classes, (labels.ID["cut face"], labels.ID["cell cut face"]))
@@ -125,7 +127,7 @@ def test_the_labels_turn_with_the_scan(ripped):
 
     image, upright = _take(ripped)
     assert agreement(image, upright) > 0.97
-    ripped.set_scan_rotation(np.pi, BeamType.ELECTRON)
+    ripped.electron.scan_rotation.value = np.pi
     image, turned = _take(ripped)
     assert agreement(image, turned) > 0.97
     assert agreement(image, upright) < 0.9, "and the view did turn"
@@ -236,7 +238,7 @@ def test_an_fm_image_comes_with_its_labels():
 
 
 def test_the_dataset_lamella_is_cut_through_a_cell(microscope):
-    microscope.move_to_milling_angle(labels.MILLING_ANGLE)
+    microscope.stage_movement.move_to_milling_angle(labels.MILLING_ANGLE)
     assert labels.centre_on_cell(microscope)
     found = labels.of(microscope, BeamType.ION, 50e-6, RESOLUTION)
     height, width = found.cells.shape

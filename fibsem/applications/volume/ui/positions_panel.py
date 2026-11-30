@@ -253,7 +253,7 @@ class PositionsPanel(QWidget):
             return
         try:
             experiment.add_position(
-                experiment.next_position_name(), microscope.get_microscope_state()
+                experiment.next_position_name(), microscope.get_state()
             )
         except ValueError as exc:
             refused(str(exc))

@@ -183,7 +183,7 @@ def _degrees(value: Optional[float]) -> str:
 
 def _fib_rotation(microscope: FibsemMicroscope) -> float:
     """The rotation of the pose the stage declares for the ion beam, in degrees."""
-    return math.degrees(microscope.get_orientation("FIB").r) % 360
+    return math.degrees(microscope.stage_movement.orientation("FIB").r) % 360
 
 
 # ---- the tabs -------------------------------------------------------------------------

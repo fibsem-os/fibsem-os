@@ -59,17 +59,17 @@ def test_the_beams_are_remote_beams(beams):
 
 
 def test_a_read_is_live(beams, microscope):
-    microscope.set_field_of_view(150e-6, BeamType.ELECTRON)
+    microscope.electron.hfw.value = 150e-6
     hfw = beams["electron"].parameters["hfw"]
     assert hfw.get_value() == pytest.approx(150e-6)
-    microscope.set_field_of_view(160e-6, BeamType.ELECTRON)
+    microscope.electron.hfw.value = 160e-6
     assert hfw.get_value() == pytest.approx(160e-6)
 
 
 def test_a_write_reaches_the_microscope(beams, microscope):
     written = beams["electron"].parameters["hfw"].set_value(120e-6)
     assert written == pytest.approx(120e-6)
-    assert microscope.get_field_of_view(BeamType.ELECTRON) == pytest.approx(120e-6)
+    assert microscope.electron.hfw.value == pytest.approx(120e-6)
 
 
 def test_a_command_runs_on_the_microscope(beams, microscope):

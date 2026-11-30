@@ -72,7 +72,7 @@ def test_a_real_run_reads_back_as_one_row_per_run_with_its_alignment(tmp_path):
             planned(name=SETUP, required=True), planned(name=ROUGH, required=True)
         )
         exp.add_new_lamella(
-            microscope.get_microscope_state(),
+            microscope.get_state(),
             EventedDict(
                 {
                     SETUP: SelectMillingPositionTaskConfig(
@@ -84,7 +84,7 @@ def test_a_real_run_reads_back_as_one_row_per_run_with_its_alignment(tmp_path):
         )
         lamella = exp.positions[0]
         lamella.path.mkdir(parents=True, exist_ok=True)
-        lamella.milling_pose = microscope.get_microscope_state()
+        lamella.milling_pose = microscope.get_state()
 
         run_lamellae(microscope, exp, [SETUP, ROUGH])
         rows = history_rows(
@@ -154,7 +154,7 @@ def test_a_task_run_twice_keeps_both_runs_images_in_their_own_folders(tmp_path):
         os.makedirs(exp.path, exist_ok=True)
         exp.task_protocol = task_protocol(planned(name=SETUP, required=True))
         exp.add_new_lamella(
-            microscope.get_microscope_state(),
+            microscope.get_state(),
             EventedDict(
                 {
                     SETUP: SelectMillingPositionTaskConfig(
@@ -165,7 +165,7 @@ def test_a_task_run_twice_keeps_both_runs_images_in_their_own_folders(tmp_path):
         )
         lamella = exp.positions[0]
         lamella.path.mkdir(parents=True, exist_ok=True)
-        lamella.milling_pose = microscope.get_microscope_state()
+        lamella.milling_pose = microscope.get_state()
 
         run_lamellae(microscope, exp, [SETUP])
         run_lamellae(microscope, exp, [SETUP])

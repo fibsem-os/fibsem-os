@@ -58,7 +58,7 @@ def test_device_routes_need_the_token(microscope):
 def test_read_works_at_watch(read_client, microscope):
     resp = read_client.get("/microscope/devices/ion/current")
     assert resp.status_code == 200
-    assert resp.json()["value"] == microscope.get_beam_current(BeamType.ION)
+    assert resp.json()["value"] == microscope.ion.current.value
 
 
 def test_write_is_refused_below_drive(read_client):
@@ -70,7 +70,7 @@ def test_write_is_refused_below_drive(read_client):
 def test_write_when_armed_reaches_the_device(armed_client, microscope):
     resp = armed_client.put("/microscope/devices/electron/hfw", json={"value": 120e-6})
     assert resp.status_code == 200
-    assert microscope.get_field_of_view(BeamType.ELECTRON) == pytest.approx(120e-6)
+    assert microscope.electron.hfw.value == pytest.approx(120e-6)
 
 
 def test_write_takes_control(armed_client, microscope):

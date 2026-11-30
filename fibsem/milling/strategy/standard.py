@@ -44,9 +44,9 @@ class StandardMillingStrategy(MillingStrategy[StandardMillingConfig]):
         logger.info(f"Running {self.name} Milling Strategy for {stage.name}")
         setup_milling(microscope, milling_stage=stage, stop_event=stop_event)
 
-        microscope.draw_patterns(stage.define_patterns())
+        microscope.milling.draw(stage.define_patterns())
 
-        estimated_time = microscope.estimate_milling_time()
+        estimated_time = microscope.milling.estimate_time()["seconds"]
         logger.info(f"Estimated time for {stage.name}: {estimated_time:.2f} seconds")
 
         # The strategy's own words. This used to carry no `state` at all, so it matched
@@ -67,5 +67,5 @@ class StandardMillingStrategy(MillingStrategy[StandardMillingConfig]):
         )
 
         raise_if_cancelled(stop_event)  # last chance before the beam starts
-        microscope.run_milling(stop_event=stop_event)
+        microscope.milling.run(stop_event=stop_event)
         return MillingStrategyResult(facts={"Pattern": stage.pattern.name})

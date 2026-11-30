@@ -47,9 +47,7 @@ def wide_overview() -> FibsemImage:
     image.metadata.image_settings = ImageSettings(
         hfw=900e-6, beam_type=BeamType.ELECTRON
     )
-    image.metadata.microscope_state = microscope.get_microscope_state(
-        beam_type=BeamType.ELECTRON
-    )
+    image.metadata.microscope_state = microscope.get_state(beam_type=BeamType.ELECTRON)
     image.metadata.system_info = microscope.system.info
     image.metadata.hardware_geometry = microscope.hardware_geometry()
     return image

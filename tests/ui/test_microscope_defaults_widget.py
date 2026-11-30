@@ -149,7 +149,7 @@ def test_the_form_shows_the_configured_defaults(widget, microscope):
 
 
 def test_reading_from_the_microscope_takes_the_live_values(widget, microscope):
-    live = microscope.get_microscope_state().electron_beam.voltage
+    live = microscope.get_state().electron_beam.voltage
     microscope.system.electron.beam.voltage = (live or 0) + 4321  # stale
     widget.show_system()
     assert widget.electron.voltage.value() != live
@@ -339,7 +339,7 @@ def test_disconnecting_forgets_the_acquire_tab(imaging_widget):
 def test_reading_one_beam_leaves_the_other_form_alone(widget, microscope):
     """Each beam's header reads that beam: an unsaved edit to the other survives."""
     widget.ion.voltage.set_value(8000)  # an edit not yet saved
-    live = microscope.get_microscope_state().electron_beam.voltage
+    live = microscope.get_state().electron_beam.voltage
     microscope.system.electron.beam.voltage = (live or 0) + 4321  # stale
 
     widget.button_read_electron.click()
@@ -367,9 +367,7 @@ def test_scan_rotation_is_shown_in_degrees_and_saved_in_radians(widget, microsco
 def test_reading_a_beam_takes_its_scan_rotation(widget, microscope):
     import math
 
-    from fibsem.structures.settings import BeamType
-
-    microscope.set_scan_rotation(math.pi, BeamType.ION)
+    microscope.ion.scan_rotation.value = math.pi
 
     widget.button_read_ion.click()
 

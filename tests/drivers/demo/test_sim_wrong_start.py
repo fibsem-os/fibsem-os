@@ -7,7 +7,6 @@ import pytest
 
 from fibsem import utils
 from fibsem.drivers.demo.sim.scene import SampleScene
-from fibsem.structures.settings import BeamType
 
 
 def _demo(**sample):
@@ -21,11 +20,11 @@ def _demo(**sample):
 def test_the_beams_boot_at_the_scan_rotation_asked_for():
     microscope = _demo(scan_rotation_at_start={"electron": 180, "ion": 0})
     try:
-        assert microscope.get_scan_rotation(BeamType.ELECTRON) == pytest.approx(np.pi)
-        assert microscope.get_scan_rotation(BeamType.ION) == 0.0
+        assert microscope.electron.scan_rotation.value == pytest.approx(np.pi)
+        assert microscope.ion.scan_rotation.value == 0.0
         # and it is the beam's own setting: putting it right is one write
-        microscope.set_scan_rotation(0.0, BeamType.ELECTRON)
-        assert microscope.get_scan_rotation(BeamType.ELECTRON) == 0.0
+        microscope.electron.scan_rotation.value = 0.0
+        assert microscope.electron.scan_rotation.value == 0.0
     finally:
         microscope.disconnect()
 
@@ -36,7 +35,7 @@ def test_a_session_starts_right_unless_asked():
     assert scene.fm_camera_mount is None
     microscope = _demo()
     try:
-        assert microscope.get_scan_rotation(BeamType.ELECTRON) == 0.0
+        assert microscope.electron.scan_rotation.value == 0.0
     finally:
         microscope.disconnect()
 

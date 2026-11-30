@@ -14,6 +14,10 @@ from fibsem.microscope import FibsemMicroscope
 from fibsem.structures.settings import BeamType
 from tests.fixtures.tescan_sdk import connect
 
+# These wrap the old forwarding methods that the beam settings still go through,
+# which warn until they go.
+pytestmark = pytest.mark.filterwarnings("ignore::fibsem.microscope.MovedWarning")
+
 
 def test_only_the_tescan_ion_column_is_set_by_preset(monkeypatch):
     """Read from the beams: the ion column takes a preset but not a voltage. The

@@ -71,27 +71,29 @@ def _recipe(**fields):
 
 def mill(microscope, fake, imaging_preset=IMAGING_PRESET):
     if imaging_preset is not None:
-        microscope.set_preset(imaging_preset, BeamType.ION)
+        microscope.ion.preset.value = imaging_preset
     fake.log.clear()
-    microscope.setup_milling(_recipe(hfw=80e-6))
-    microscope.draw_pattern(
-        FibsemRectangleSettings(
-            width=10e-6, height=5e-6, depth=1e-6, centre_x=0, centre_y=0
-        )
+    microscope.milling.setup(_recipe(hfw=80e-6))
+    microscope.milling.draw(
+        [
+            FibsemRectangleSettings(
+                width=10e-6, height=5e-6, depth=1e-6, centre_x=0, centre_y=0
+            )
+        ]
     )
-    microscope.draw_pattern(
-        FibsemLineSettings(start_x=0, end_x=1e-6, start_y=0, end_y=0, depth=1e-6)
+    microscope.milling.draw(
+        [FibsemLineSettings(start_x=0, end_x=1e-6, start_y=0, end_y=0, depth=1e-6)]
     )
-    microscope.draw_pattern(
-        FibsemCircleSettings(radius=2e-6, depth=1e-6, centre_x=0, centre_y=0)
+    microscope.milling.draw(
+        [FibsemCircleSettings(radius=2e-6, depth=1e-6, centre_x=0, centre_y=0)]
     )
-    estimate = microscope.estimate_milling_time()
-    microscope.start_milling()
+    estimate = microscope.milling.estimate_time()["seconds"]
+    microscope.milling.start()
     running = microscope.milling.state.get_value()
-    microscope.pause_milling()
+    microscope.milling.pause()
     paused = microscope.milling.state.get_value()
-    microscope.resume_milling()
-    microscope.finish_milling()
+    microscope.milling.resume()
+    microscope.milling.finish()
     return estimate, running, paused
 
 
@@ -133,10 +135,10 @@ def test_a_pattern_drawbeam_has_no_shape_for_raises(connect, pattern):
     """A bitmap used to be drawn as nothing, which mills nothing; now it raises,
     before anything is added to the layer."""
     microscope, fake = connect()
-    microscope.setup_milling(_recipe(hfw=80e-6))
+    microscope.milling.setup(_recipe(hfw=80e-6))
     fake.log.clear()
     with pytest.raises(UnsupportedPattern, match="TescanMicroscope cannot draw"):
-        microscope.draw_patterns(
+        microscope.milling.draw(
             [
                 FibsemLineSettings(
                     start_x=0, end_x=1e-6, start_y=0, end_y=0, depth=1e-6
@@ -174,9 +176,9 @@ def test_milling_makes_the_same_drawbeam_calls(connect, imaging_preset):
 def test_the_service_puts_the_field_of_view_back(connect):
     microscope, fake = connect()
     fake.FIB.Optics.viewfield = 0.15  # mm
-    microscope.setup_milling(_recipe(hfw=80e-6))
+    microscope.milling.setup(_recipe(hfw=80e-6))
     fake.FIB.Optics.viewfield = 0.08  # the user zoomed in while it milled
-    microscope.finish_milling()
+    microscope.milling.finish()
     assert fake.FIB.Optics.viewfield == pytest.approx(0.15)
 
 
@@ -184,10 +186,10 @@ def test_the_ion_current_and_voltage_are_left_to_the_preset(connect):
     """Neither is settable on the ion column, so neither is saved or restored: no
     "not supported" write after milling."""
     microscope, fake = connect()
-    microscope.setup_milling(_recipe())
+    microscope.milling.setup(_recipe())
     assert set(microscope.milling._saved) == {"preset", "hfw"}
     fake.log.clear()
-    microscope.finish_milling()
+    microscope.milling.finish()
     paths = [p for p, _, _ in fake.log]
     assert "FIB.Beam.SetCurrent" not in paths
     assert "FIB.Beam.SetVoltage" not in paths
@@ -195,15 +197,15 @@ def test_the_ion_current_and_voltage_are_left_to_the_preset(connect):
 
 def test_a_preset_that_fails_to_come_back_still_ends_milling(connect, monkeypatch):
     microscope, fake = connect()
-    microscope.set_preset(IMAGING_PRESET, BeamType.ION)
-    microscope.setup_milling(_recipe())
+    microscope.ion.preset.value = IMAGING_PRESET
+    microscope.milling.setup(_recipe())
 
     def fail(name):
         raise RuntimeError("preset unavailable")
 
     monkeypatch.setattr(fake.FIB.Preset, "Activate", fail)
     fake.log.clear()
-    microscope.finish_milling()  # must not raise
+    microscope.milling.finish()  # must not raise
 
     assert "DrawBeam.UnloadLayer" in [p for p, _, _ in fake.log]
     assert microscope.milling._saved is None
@@ -211,8 +213,8 @@ def test_a_preset_that_fails_to_come_back_still_ends_milling(connect, monkeypatc
 
 def test_stop_uses_a_second_connection(connect):
     microscope, fake = connect()
-    microscope.setup_milling(_recipe())
-    microscope.start_milling()
+    microscope.milling.setup(_recipe())
+    microscope.milling.start()
     microscope.stop_milling()  # Automation is patched to return the same fake
     assert fake.DrawBeam.status == DBStatus.ProjectLoadedExpositionIdle
 
@@ -292,11 +294,13 @@ def _finishing(fake, running_looks=2):
 
 
 def _drawn(microscope):
-    microscope.setup_milling(_recipe(hfw=80e-6))
-    microscope.draw_pattern(
-        FibsemRectangleSettings(
-            width=10e-6, height=5e-6, depth=1e-6, centre_x=0, centre_y=0
-        )
+    microscope.milling.setup(_recipe(hfw=80e-6))
+    microscope.milling.draw(
+        [
+            FibsemRectangleSettings(
+                width=10e-6, height=5e-6, depth=1e-6, centre_x=0, centre_y=0
+            )
+        ]
     )
 
 
@@ -309,7 +313,7 @@ def test_run_milling_loads_runs_and_unloads_the_layer(connect):
     microscope.milling.progress.changed.connect(updates.append)
     fake.log.clear()
 
-    microscope.run_milling()
+    microscope.milling.run()
 
     paths = [p for p, _, _ in fake.log]
     for step in ("DrawBeam.LoadLayer", "connection.Progress.Show", "DrawBeam.Start"):
@@ -350,7 +354,7 @@ def test_a_failure_while_milling_stops_and_unloads_then_raises(connect):
     fake.DrawBeam.GetStatus = broken
     fake.log.clear()
     with pytest.raises(RuntimeError, match="connection lost"):
-        microscope.run_milling()
+        microscope.milling.run()
 
     paths = [p for p, _, _ in fake.log]
     assert "DrawBeam.Stop" in paths
@@ -378,39 +382,39 @@ def test_clearing_with_no_layer_loaded_is_quiet(connect):
 
 def test_a_second_setup_keeps_the_preset_milling_found(connect):
     microscope, fake = connect()
-    microscope.set_preset(IMAGING_PRESET, BeamType.ION)
-    microscope.setup_milling(_recipe())
-    microscope.setup_milling(_recipe())
-    microscope.finish_milling()
+    microscope.ion.preset.value = IMAGING_PRESET
+    microscope.milling.setup(_recipe())
+    microscope.milling.setup(_recipe())
+    microscope.milling.finish()
     assert activated(fake)[-1] == IMAGING_PRESET
 
 
 def test_each_milling_puts_back_the_preset_it_found(connect):
     microscope, fake = connect()
     for found in (IMAGING_PRESET, sdk.DEFAULT_IMAGING_PRESET):
-        microscope.set_preset(found, BeamType.ION)
-        microscope.setup_milling(_recipe())
-        microscope.finish_milling()
+        microscope.ion.preset.value = found
+        microscope.milling.setup(_recipe())
+        microscope.milling.finish()
         assert activated(fake)[-1] == found
 
 
 def test_finishing_survives_the_preset_and_the_unload_failing(connect, monkeypatch):
     microscope, fake = connect()
-    microscope.set_preset(IMAGING_PRESET, BeamType.ION)
-    microscope.setup_milling(_recipe())
+    microscope.ion.preset.value = IMAGING_PRESET
+    microscope.milling.setup(_recipe())
 
     def fail(name):
         raise RuntimeError("preset unavailable")
 
     monkeypatch.setattr(fake.FIB.Preset, "Activate", fail)
     _no_layer(fake)
-    microscope.finish_milling()  # must not raise
+    microscope.milling.finish()  # must not raise
     assert microscope.milling._saved is None
 
 
 def test_only_the_ion_beam_mills(connect):
     microscope, _ = connect()
     with pytest.raises(ValueError):
-        microscope.setup_milling(
+        microscope.milling.setup(
             FibsemMillingSettings(milling_channel=BeamType.ELECTRON)
         )

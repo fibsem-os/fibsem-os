@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import os
 import threading
+from collections import defaultdict
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import numpy as np
@@ -57,21 +59,43 @@ def make_sharp_image(wd: float, best_wd: float, size: int = 64) -> FibsemImage:
     return FibsemImage(data=data, metadata=None)
 
 
+class _Param:
+    """A beam parameter's ``value``, recording each write."""
+
+    def __init__(self, value):
+        self._value = value
+        self.writes = []
+
+    @property
+    def value(self):
+        return self._value
+
+    @value.setter
+    def value(self, value):
+        self.writes.append(value)
+        self._value = value
+
+
+def _with_beam(m, **values):
+    """*m* with one beam for every beam type, its parameters at *values*."""
+    beam = SimpleNamespace(**{name: _Param(v) for name, v in values.items()})
+    m.beams = defaultdict(lambda: beam)
+    return beam
+
+
 def mock_microscope(best_wd: float = 4.5e-3, initial_wd: float = 7.0e-3):
     m = MagicMock()
-    m.get_working_distance.return_value = initial_wd
-    m.get_detector_brightness.return_value = 0.3
-    m.get_detector_contrast.return_value = 0.5
-    current_wd = [initial_wd]
+    beam = _with_beam(
+        m,
+        working_distance=initial_wd,
+        detector_brightness=0.3,
+        detector_contrast=0.5,
+    )
 
-    def set_wd(wd, beam_type=None):
-        current_wd[0] = wd
+    def acquire(image_settings=None):
+        return make_sharp_image(beam.working_distance.value, best_wd)
 
-    def acquire_image(image_settings=None):
-        return make_sharp_image(current_wd[0], best_wd)
-
-    m.set_working_distance.side_effect = set_wd
-    m.acquire_image.side_effect = acquire_image
+    m.imaging.acquire.side_effect = acquire
     return m
 
 
@@ -217,8 +241,7 @@ def test_acb_settings_round_trip():
 
 def test_run_acb_basic():
     m = MagicMock()
-    m.get_detector_brightness.return_value = 0.3
-    m.get_detector_contrast.return_value = 0.5
+    _with_beam(m, detector_brightness=0.3, detector_contrast=0.5)
     call_count = [0]
 
     def acquire(image_settings=None):
@@ -226,7 +249,7 @@ def test_run_acb_basic():
         call_count[0] += 1
         return make_image(mean_frac=mean)
 
-    m.acquire_image.side_effect = acquire
+    m.imaging.acquire.side_effect = acquire
 
     settings = AutoContrastBrightnessSettings(n_iterations=6)
     result = run_auto_contrast_brightness(m, settings=settings)
@@ -238,9 +261,8 @@ def test_run_acb_basic():
 
 def test_run_acb_preserves_initial_settings():
     m = MagicMock()
-    m.get_detector_brightness.return_value = 0.7
-    m.get_detector_contrast.return_value = 0.9
-    m.acquire_image.return_value = make_image(mean_frac=0.5)
+    _with_beam(m, detector_brightness=0.7, detector_contrast=0.9)
+    m.imaging.acquire.return_value = make_image(mean_frac=0.5)
 
     result = run_auto_contrast_brightness(
         m, settings=AutoContrastBrightnessSettings(n_iterations=2)
@@ -382,13 +404,13 @@ def test_run_auto_focus_iteration_count():
 def test_run_auto_focus_restores_wd_on_error():
     initial_wd = 7.0e-3
     m = mock_microscope(initial_wd=initial_wd)
-    m.acquire_image.side_effect = RuntimeError("hardware error")
+    m.imaging.acquire.side_effect = RuntimeError("hardware error")
 
     settings = AutoFocusSettings(passes=[FocusSweepPass(2.5e-3, 0.5e-3)])
     with pytest.raises(RuntimeError):
         run_auto_focus(m, settings=settings)
 
-    last_set = m.set_working_distance.call_args[0][0]
+    last_set = m.beams[BeamType.ELECTRON].working_distance.writes[-1]
     assert last_set == pytest.approx(initial_wd)
 
 
@@ -407,8 +429,8 @@ def test_run_auto_focus_cancelled_at_entry_restores_wd():
     ):
         with pytest.raises(OperationCancelledError):
             run_auto_focus(m, settings=settings, stop_event=ev)
-    m.acquire_image.assert_not_called()  # aborted before any sweep image
-    assert m.set_working_distance.call_args[0][0] == pytest.approx(
+    m.imaging.acquire.assert_not_called()  # aborted before any sweep image
+    assert m.beams[BeamType.ELECTRON].working_distance.writes[-1] == pytest.approx(
         initial_wd
     )  # WD restored
 
@@ -421,7 +443,7 @@ def test_run_auto_focus_cancelled_mid_sweep_restores_wd():
     m = mock_microscope(initial_wd=initial_wd)
     ev = threading.Event()
     calls = {"n": 0}
-    orig = m.acquire_image.side_effect
+    orig = m.imaging.acquire.side_effect
 
     def acquire_then_cancel(image_settings=None):
         calls["n"] += 1
@@ -429,7 +451,7 @@ def test_run_auto_focus_cancelled_mid_sweep_restores_wd():
             ev.set()  # user clicks Cancel after a couple of steps
         return orig(image_settings)
 
-    m.acquire_image.side_effect = acquire_then_cancel
+    m.imaging.acquire.side_effect = acquire_then_cancel
     settings = AutoFocusSettings(passes=[FocusSweepPass(2.5e-3, 0.1e-3)])  # ~26 steps
     with patch(
         "fibsem.autofunctions.metrics.get_focus_measure_function",
@@ -440,7 +462,7 @@ def test_run_auto_focus_cancelled_mid_sweep_restores_wd():
     assert (
         calls["n"] < settings.passes[0].n_steps + 1
     )  # stopped before completing the sweep
-    assert m.set_working_distance.call_args[0][0] == pytest.approx(
+    assert m.beams[BeamType.ELECTRON].working_distance.writes[-1] == pytest.approx(
         initial_wd
     )  # WD restored
 
@@ -611,19 +633,19 @@ def test_run_auto_focus_puts_back_only_what_its_probe_images_changed():
 
     microscope, _ = utils.setup_session(manufacturer="Demo")
     beam = BeamType.ELECTRON
-    microscope.set_resolution((1536, 1024), beam)
-    microscope.set_dwell_time(3e-6, beam)
-    microscope.set_field_of_view(150e-6, beam)
-    real_acquire = microscope.acquire_image
+    microscope.beams[beam].resolution.value = (1536, 1024)
+    microscope.beams[beam].dwell_time.value = 3e-6
+    microscope.beams[beam].hfw.value = 150e-6
+    real_acquire = microscope.imaging.acquire
 
     def acquire_writing_the_beam(image_settings=None, **kwargs):
         if image_settings is not None:
-            microscope.set_resolution(image_settings.resolution, beam)
-            microscope.set_dwell_time(image_settings.dwell_time, beam)
-            microscope.set_field_of_view(image_settings.hfw, beam)
+            microscope.beams[beam].resolution.value = image_settings.resolution
+            microscope.beams[beam].dwell_time.value = image_settings.dwell_time
+            microscope.beams[beam].hfw.value = image_settings.hfw
         return real_acquire(image_settings=image_settings, **kwargs)
 
-    microscope.acquire_image = acquire_writing_the_beam
+    microscope.imaging.acquire = acquire_writing_the_beam
     detector_writes = []
     microscope.set_detector_settings = lambda *a, **k: detector_writes.append(a)
 
@@ -631,12 +653,12 @@ def test_run_auto_focus_puts_back_only_what_its_probe_images_changed():
         microscope, beam_type=beam, hfw=80e-6, settings=AutoFocusSettings()
     )
 
-    assert tuple(microscope.get_resolution(beam)) == (1536, 1024)
-    assert microscope.get_dwell_time(beam) == pytest.approx(3e-6)
-    assert microscope.get_field_of_view(beam) == pytest.approx(150e-6)
+    assert tuple(microscope.beams[beam].resolution.value) == (1536, 1024)
+    assert microscope.beams[beam].dwell_time.value == pytest.approx(3e-6)
+    assert microscope.beams[beam].hfw.value == pytest.approx(150e-6)
     # The working distance is the sweep's answer, and its autocontrast stays too:
     # nothing writes the detector back.
-    assert microscope.get_working_distance(beam) == pytest.approx(
+    assert microscope.beams[beam].working_distance.value == pytest.approx(
         result.working_distance
     )
     assert detector_writes == []

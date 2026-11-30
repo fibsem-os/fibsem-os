@@ -57,12 +57,12 @@ def test_the_old_imaging_methods_go_through_the_beams(microscope):
     settings = ImageSettings(
         beam_type=BeamType.ELECTRON, resolution=(384, 256), hfw=80e-6
     )
-    image = microscope.acquire_image(settings)
+    image = microscope.imaging.acquire(image_settings=settings)
     assert image.data.shape == (256, 384)
     assert image.metadata.image_settings.beam_type is BeamType.ELECTRON
-    assert isinstance(microscope.acquire_image(beam_type=BeamType.ION), FibsemImage)
-    microscope.autocontrast(BeamType.ELECTRON, AREA)
-    microscope.auto_focus(BeamType.ION)
+    assert isinstance(microscope.imaging.acquire(BeamType.ION), FibsemImage)
+    microscope.imaging.autocontrast(BeamType.ELECTRON, AREA)
+    microscope.imaging.auto_focus(BeamType.ION)
     assert used == [
         f"{sem.name}.acquire",
         f"{fib.name}.acquire",
@@ -128,15 +128,13 @@ def test_a_disabled_beam_does_not_image(microscope):
     electron_only = DemoMicroscope(system)
     assert BeamType.ION not in electron_only.beams
     for call in (
-        lambda: electron_only.acquire_image(beam_type=BeamType.ION),
-        lambda: electron_only.autocontrast(BeamType.ION),
-        lambda: electron_only.auto_focus(BeamType.ION),
+        lambda: electron_only.imaging.acquire(BeamType.ION),
+        lambda: electron_only.imaging.autocontrast(BeamType.ION),
+        lambda: electron_only.imaging.auto_focus(BeamType.ION),
     ):
         with pytest.raises(ValueError, match="ION beam is not enabled"):
             call()
-    assert isinstance(
-        electron_only.acquire_image(beam_type=BeamType.ELECTRON), FibsemImage
-    )
+    assert isinstance(electron_only.imaging.acquire(BeamType.ELECTRON), FibsemImage)
 
 
 def test_a_live_view_that_acquires_each_frame_is_one_image_per_frame(microscope):

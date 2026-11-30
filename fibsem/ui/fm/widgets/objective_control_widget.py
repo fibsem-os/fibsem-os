@@ -409,7 +409,7 @@ class ObjectiveControlWidget(QWidget):
             )
             return
 
-        tilt_deg = np.degrees(self.microscope.get_stage_position().t or 0.0)
+        tilt_deg = np.degrees(self.microscope.stage.position.get_value().t or 0.0)
         if self.microscope._fm_is_a_pose():
             # A compustage images the FM at one of two tilts, so the operator picks.
             dlg = _InsertObjectiveDialog(tilt_deg=tilt_deg, parent=self)

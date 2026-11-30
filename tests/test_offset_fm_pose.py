@@ -32,7 +32,7 @@ def _session(tmp_path, **fm_keys):
     path = tmp_path / "iflm-fm-pose.yaml"
     path.write_text(yaml.safe_dump(_config(**fm_keys)))
     microscope, _ = utils.setup_session(config_path=str(path))
-    microscope.move_to_orientation("SEM")
+    microscope.stage_movement.move_to_orientation("SEM")
     return microscope
 
 
@@ -67,8 +67,10 @@ def test_without_a_pose_nothing_changes(tmp_path):
     assert "FM" not in microscope.stage_movement.orientations
     assert fm_camera_tilt(microscope) == pytest.approx(52.0)
     microscope.stage_movement.move_to_device("FM")
-    assert microscope.get_stage_orientation() == "FIB"
-    assert microscope.get_device_imaging_state("FM") is DeviceImagingState.READY
+    assert microscope.stage_movement.stage_orientation() == "FIB"
+    assert (
+        microscope.stage_movement.device_imaging_state("FM") is DeviceImagingState.READY
+    )
 
 
 def test_the_fm_is_travelled_to_in_its_pose_and_left_in_the_fib_pose(tmp_path):
@@ -81,22 +83,24 @@ def test_the_fm_is_travelled_to_in_its_pose_and_left_in_the_fib_pose(tmp_path):
     turn = [s for s in movement.plan_move_to_device("FM") if s["step"] == "turn"]
     assert [s["orientation"] for s in turn] == ["FM"]
     movement.move_to_device("FM")
-    assert _degrees(microscope.get_stage_position()) == (180.0, 10.0)
-    assert microscope.get_stage_orientation() == "FM"
-    assert microscope.get_device_imaging_state("FM") is DeviceImagingState.READY
+    assert _degrees(microscope.stage.position.get_value()) == (180.0, 10.0)
+    assert microscope.stage_movement.stage_orientation() == "FM"
+    assert (
+        microscope.stage_movement.device_imaging_state("FM") is DeviceImagingState.READY
+    )
 
     # Back at the beams by a tilt to FIB, the turn after the travel.
     steps = [s["step"] for s in movement.plan_move_to_device("FIBSEM")]
     assert steps == ["retract", "travel", "turn"]
     movement.move_to_device("FIBSEM")
-    assert _degrees(microscope.get_stage_position()) == (180.0, 17.0)
-    assert microscope.get_stage_orientation() == "FIB"
+    assert _degrees(microscope.stage.position.get_value()) == (180.0, 17.0)
+    assert microscope.stage_movement.stage_orientation() == "FIB"
 
 
 def test_the_fib_pose_at_the_fm_needs_a_repose_when_the_fm_has_its_own(tmp_path):
     microscope = _session(tmp_path, pose={"t": 10})
-    microscope.move_to_orientation("FIB")
-    position = copy.deepcopy(microscope.get_stage_position())
+    microscope.stage_movement.move_to_orientation("FIB")
+    position = copy.deepcopy(microscope.stage.position.get_value())
     position.x += 48.8e-3
     movement = microscope.stage_movement
     assert movement.stage_orientation(position) == "FIB"
@@ -110,10 +114,15 @@ def test_a_pose_stated_as_the_fib_pose_is_fm_at_the_fm_and_fib_at_the_beams(
 ):
     microscope = _session(tmp_path, pose={"t": 17})
     movement = microscope.stage_movement
-    microscope.move_to_orientation("FIB")
-    assert microscope.get_stage_orientation() == "FIB"
-    assert microscope.get_device_imaging_state("FIBSEM") is DeviceImagingState.READY
+    microscope.stage_movement.move_to_orientation("FIB")
+    assert microscope.stage_movement.stage_orientation() == "FIB"
+    assert (
+        microscope.stage_movement.device_imaging_state("FIBSEM")
+        is DeviceImagingState.READY
+    )
     movement.move_to_device("FM")
-    assert microscope.get_stage_orientation() == "FM"
-    assert microscope.get_device_imaging_state("FM") is DeviceImagingState.READY
+    assert microscope.stage_movement.stage_orientation() == "FM"
+    assert (
+        microscope.stage_movement.device_imaging_state("FM") is DeviceImagingState.READY
+    )
     assert fm_camera_tilt(microscope) == pytest.approx(52.0)

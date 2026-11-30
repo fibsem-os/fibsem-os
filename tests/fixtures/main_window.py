@@ -52,9 +52,7 @@ def main_window(
             for task_name, config in configs.items()
         ]
     )
-    experiment.add_new_lamella(
-        ui.microscope.get_microscope_state(), EventedDict(dict(configs))
-    )
+    experiment.add_new_lamella(ui.microscope.get_state(), EventedDict(dict(configs)))
     experiment.positions[0].path.mkdir(parents=True, exist_ok=True)
     ui.experiment = experiment
     win._on_experiment_update()

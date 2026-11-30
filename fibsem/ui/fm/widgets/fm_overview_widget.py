@@ -1705,7 +1705,8 @@ class FMOverviewWidget(OverviewWidgetBase):
         checked those numbers.
         """
         return (
-            self.microscope.get_device_imaging_state("FM") is DeviceImagingState.READY
+            self.microscope.stage_movement.device_imaging_state("FM")
+            is DeviceImagingState.READY
         )
 
     def move_to_fm_device(self) -> None:
@@ -1729,7 +1730,7 @@ class FMOverviewWidget(OverviewWidgetBase):
             self,
             "Confirm Movement",
             f"Move the stage to the fluorescence microscope?\n\n"
-            f"{self.microscope.explain_imaging_state('FM')}",
+            f"{self.microscope.stage_movement.explain_imaging_state('FM')}",
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
             QMessageBox.StandardButton.No,
         )
@@ -1744,7 +1745,7 @@ class FMOverviewWidget(OverviewWidgetBase):
     def _move_to_device_worker(self, device: str) -> None:
         """Runs off the GUI thread. Only signals may cross back."""
         try:
-            self.microscope.move_to_device(device)
+            self.microscope.stage_movement.move_to_device(device)
             logger.info(f"Moved to the {device} device")
         except Exception as e:
             logger.error(f"Failed to move to the {device} device: {e}")
@@ -1757,7 +1758,7 @@ class FMOverviewWidget(OverviewWidgetBase):
         "NONE" is what `get_stage_orientation` returns for a pose it cannot name, and
         "the NONE orientation" is not a thing to say to anyone.
         """
-        orientation = self.microscope.get_stage_orientation()
+        orientation = self.microscope.stage_movement.stage_orientation()
         if orientation == "NONE":
             return "a position that is not a recognised orientation"
         return f"the {orientation} orientation"
@@ -1832,7 +1833,7 @@ class FMOverviewWidget(OverviewWidgetBase):
         # Gating them on it left the acquire button and the banner stale across the
         # whole traverse. Asked with the polled position, and re-derived only when the
         # answer actually changes.
-        state = self.microscope.get_device_imaging_state("FM", position)
+        state = self.microscope.stage_movement.device_imaging_state("FM", position)
         imaging_changed = state is not self._last_imaging_state
         self._last_imaging_state = state
         # Everything else on the canvas is placed through a frame whose rotation and
@@ -2644,7 +2645,7 @@ class FMOverviewWidget(OverviewWidgetBase):
             return None
         return (
             f"Move to the fluorescence position before marking on the overview "
-            f"(the stage is at {self.microscope.get_stage_orientation()})."
+            f"(the stage is at {self.microscope.stage_movement.stage_orientation()})."
         )
 
     def _subscriptions(self) -> list:

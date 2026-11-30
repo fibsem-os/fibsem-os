@@ -40,7 +40,7 @@ def _image(microscope, beam_type, hfw=60e-6) -> np.ndarray:
     settings = ImageSettings(
         resolution=(512, 342), hfw=hfw, dwell_time=1e-9, save=False, beam_type=beam_type
     )
-    return microscope.acquire_image(image_settings=settings).data.astype(np.float32)
+    return microscope.imaging.acquire(image_settings=settings).data.astype(np.float32)
 
 
 def _detail(image: np.ndarray, axis=None) -> float:
@@ -53,14 +53,14 @@ def _detail(image: np.ndarray, axis=None) -> float:
 
 def _focus(microscope, beam_type, off=0.0) -> None:
     focus = microscope._connection.scene_focus(beam_type, here=True)
-    microscope.set_working_distance(focus + off, beam_type)
+    microscope.beams[beam_type].working_distance.value = focus + off
 
 
 @pytest.mark.parametrize("beam_type", [BeamType.ELECTRON, BeamType.ION])
 def test_the_demo_starts_near_focus_at_the_eucentric_height(microscope, beam_type):
     scene = microscope._connection.sample_scene
     height = microscope._beam_config("eucentric_height", beam_type).eucentric_height
-    assert microscope.get_working_distance(beam_type) == pytest.approx(height)
+    assert microscope.beams[beam_type].working_distance.value == pytest.approx(height)
     off = microscope._connection.scene_focus(beam_type) - height
     assert 0 < abs(off) <= scene.focus_fuzz
     assert off == pytest.approx(scene.focus_offset(beam_type)), "the same every time"
@@ -85,9 +85,9 @@ def test_autofocus_finds_the_focus(microscope):
     _focus(microscope, beam_type)
     sharp = _detail(_image(microscope, beam_type))
     _focus(microscope, beam_type, 400e-6)
-    microscope.auto_focus(beam_type)
+    microscope.imaging.auto_focus(beam_type)
     focus = microscope._connection.scene_focus(beam_type, here=True)
-    assert abs(microscope.get_working_distance(beam_type) - focus) <= 2e-6
+    assert abs(microscope.beams[beam_type].working_distance.value - focus) <= 2e-6
     assert _detail(_image(microscope, beam_type)) > 0.97 * sharp
 
 
@@ -113,10 +113,12 @@ def test_the_default_focus_sweep_finds_the_focus_of_a_noisy_surface():
         )
 
         def score(off):
-            microscope.set_working_distance(focus + off, beam_type)
+            microscope.beams[beam_type].working_distance.value = focus + off
             scores = [
                 tenengrad_focus_measure(
-                    microscope.acquire_image(settings).filtered_data.astype(np.float32)
+                    microscope.imaging.acquire(
+                        image_settings=settings
+                    ).filtered_data.astype(np.float32)
                 ).mean()
                 for _ in range(3)
             ]
@@ -129,7 +131,7 @@ def test_the_default_focus_sweep_finds_the_focus_of_a_noisy_surface():
         # the start). From 20 um off, focus was 5 um from the pass's near end, and
         # the sweep's own scatter (about +-8 um on this noisy surface) sometimes
         # landed on that end: at_edge, so check() said doubtful.
-        microscope.set_working_distance(focus + 10e-6, beam_type)
+        microscope.beams[beam_type].working_distance.value = focus + 10e-6
         result = run_auto_focus(
             microscope, beam_type, hfw=80e-6, settings=AutoFocusSettings()
         )
@@ -152,7 +154,7 @@ def test_a_focus_sweep_finds_the_ion_beam_focus_of_a_noisy_surface(hfw):
     beam_type = BeamType.ION
     try:
         focus = microscope._connection.scene_focus(beam_type, here=True)
-        microscope.set_working_distance(focus + 300e-6, beam_type)
+        microscope.beams[beam_type].working_distance.value = focus + 300e-6
         settings = AutoFocusSettings(
             passes=[FocusSweepPass(1e-3, 100e-6), FocusSweepPass(100e-6, 10e-6)]
         )
@@ -170,7 +172,7 @@ def test_stigmation_stretches_the_blur_one_way(microscope):
     beam_type = BeamType.ELECTRON
     _focus(microscope, beam_type)
     sharp = _image(microscope, beam_type)
-    microscope.set_stigmation(Point(0.2, 0.0), beam_type)
+    microscope.beams[beam_type].stigmation.value = Point(0.2, 0.0)
     across = _image(microscope, beam_type)
     # at focus both directions blur alike; through focus one sharpens
     assert _detail(across) < 0.9 * _detail(sharp)
@@ -187,7 +189,7 @@ def test_a_high_current_is_a_bigger_probe_and_less_noise(microscope):
     beam_type = BeamType.ION
     _focus(microscope, beam_type)
     low = _detail(_image(microscope, beam_type, hfw=20e-6))
-    microscope.set_beam_current(28e-9, beam_type)
+    microscope.beams[beam_type].current.value = 28e-9
     high = _detail(_image(microscope, beam_type, hfw=20e-6))
     assert high < 0.9 * low
     quiet, noisy = Optics(current=7.6e-9), Optics(current=1e-12)
@@ -204,7 +206,7 @@ def test_noise_falls_as_the_current_rises(microscope):
     scene.noise_sigma = 12.0
     _focus(microscope, beam_type)
     low = _detail(_image(microscope, beam_type, hfw=150e-6))
-    microscope.set_beam_current(1e-9, beam_type)
+    microscope.beams[beam_type].current.value = 1e-9
     assert _detail(_image(microscope, beam_type, hfw=150e-6)) < 0.8 * low
 
 
@@ -213,7 +215,7 @@ def test_a_beam_shift_moves_the_image(microscope):
     _focus(microscope, beam_type)
     before = _image(microscope, beam_type)
     pixel = 60e-6 / 512
-    microscope.set_beam_shift(Point(20 * pixel, 0.0), beam_type)
+    microscope.beams[beam_type].shift.value = Point(20 * pixel, 0.0)
     after = _image(microscope, beam_type)
     assert np.abs(after - before).mean() > 1.0
     moved = [
@@ -228,7 +230,7 @@ def test_the_settings_can_be_turned_off(microscope):
     _focus(microscope, beam_type)
     sharp = _image(microscope, beam_type)
     _focus(microscope, beam_type, 500e-6)
-    microscope.set_stigmation(Point(0.3, 0.1), beam_type)
+    microscope.beams[beam_type].stigmation.value = Point(0.3, 0.1)
     assert np.array_equal(_image(microscope, beam_type), sharp)
 
 
@@ -249,14 +251,14 @@ def test_focus_follows_the_stage_height(microscope):
     _focus(microscope, beam_type)
     sharp = _detail(_image(microscope, beam_type))
     before = connection.scene_focus(beam_type, here=True)
-    pose = microscope.get_stage_position()
+    pose = microscope.stage.position.get_value()
     pose.z += 300e-6
-    microscope.move_stage_absolute(pose)
+    microscope.stage.move_absolute(pose)
     after = connection.scene_focus(beam_type, here=True)
     assert abs(after - before) >= 300e-6
     assert _detail(_image(microscope, beam_type)) < 0.8 * sharp
-    microscope.auto_focus(beam_type)
-    assert abs(microscope.get_working_distance(beam_type) - after) <= 2e-6
+    microscope.imaging.auto_focus(beam_type)
+    assert abs(microscope.beams[beam_type].working_distance.value - after) <= 2e-6
     assert _detail(_image(microscope, beam_type)) > 0.95 * sharp
 
 
@@ -297,7 +299,9 @@ def test_a_longer_dwell_is_less_noise(microscope):
             save=False,
             beam_type=beam_type,
         )
-        return microscope.acquire_image(image_settings=settings).data.astype(np.float32)
+        return microscope.imaging.acquire(image_settings=settings).data.astype(
+            np.float32
+        )
 
     assert _detail(image(4e-6)) < 0.8 * _detail(image(0.5e-6))
 

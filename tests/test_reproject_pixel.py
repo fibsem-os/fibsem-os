@@ -39,8 +39,8 @@ def _frame(scope, hfw, beam_type=BeamType.ION, dx=0.0, geometry=True):
     image = FibsemImage.generate_blank_image(resolution=(w, h), hfw=hfw)
     image.metadata.image_settings = ImageSettings(hfw=hfw, beam_type=beam_type)
     if geometry:
-        milling = scope.get_orientation("MILLING")
-        state = scope.get_microscope_state(beam_type=beam_type)
+        milling = scope.stage_movement.orientation("MILLING")
+        state = scope.get_state(beam_type=beam_type)
         state.stage_position = FibsemStagePosition(
             x=dx, y=0.0, z=0.0, r=milling.r, t=milling.t
         )

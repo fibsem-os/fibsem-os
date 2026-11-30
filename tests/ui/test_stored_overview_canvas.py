@@ -56,7 +56,7 @@ def _beam_image(
 ):
     image = FibsemImage.generate_blank_image(resolution=(shape[1], shape[0]), hfw=hfw)
     image.data = (np.random.default_rng(1).random(shape) * 255).astype(np.uint8)
-    state = microscope.get_microscope_state(beam_type=beam)
+    state = microscope.get_state(beam_type=beam)
     state.stage_position = position
     image.metadata.image_settings = ImageSettings(hfw=hfw, beam_type=beam)
     image.metadata.microscope_state = state
@@ -93,7 +93,7 @@ def _at(base, dx=0.0, dy=0.0, name=None):
 
 class TestPlacingImages:
     def test_a_beam_overview_is_placed_from_its_own_metadata(self, widget, microscope):
-        base = microscope.get_stage_position()
+        base = microscope.stage.position.get_value()
         rid = widget.set_image(_beam_image(microscope, base, item=("g-1", "aspen")))
         assert rid is not None
         assert widget.view.startswith("SEM @")
@@ -104,7 +104,7 @@ class TestPlacingImages:
         assert widget.record_at(*widget.canvas.metres_to_canvas(cx + 5e-3, cy)) is None
 
     def test_an_image_with_no_position_is_refused(self, widget, microscope):
-        image = _beam_image(microscope, microscope.get_stage_position())
+        image = _beam_image(microscope, microscope.stage.position.get_value())
         image.metadata.microscope_state.stage_position = None
         assert widget.set_image(image) is None
         assert widget.overviews == []
@@ -112,7 +112,7 @@ class TestPlacingImages:
     def test_images_of_the_same_view_share_a_frame_and_another_view_switches(
         self, widget, microscope
     ):
-        base = microscope.get_stage_position()
+        base = microscope.stage.position.get_value()
         widget.set_image(_beam_image(microscope, base))
         widget.set_image(_beam_image(microscope, _at(base, dx=300e-6)))
         assert len(widget.views) == 1 and len(widget.overviews) == 2
@@ -126,7 +126,7 @@ class TestPlacingImages:
         assert len(widget.canvas.placed_keys) == 2
 
     def test_a_fluorescence_overview_is_placed_too(self, widget, arctis):
-        fm_pose = arctis.get_stage_position()
+        fm_pose = arctis.stage.position.get_value()
         rid = widget.set_image(_fm_image(arctis, fm_pose))
         assert rid is not None and widget.view == VIEW_FM
         _settle(widget)
@@ -140,7 +140,7 @@ class TestPlacingImages:
 
 class TestPositions:
     def test_a_position_round_trips_through_the_frame(self, widget, microscope):
-        base = microscope.get_stage_position()
+        base = microscope.stage.position.get_value()
         widget.set_image(_beam_image(microscope, base))
         marked = _at(base, dx=40e-6, dy=-25e-6, name="01-aspen")
         widget.set_positions([marked])
@@ -157,7 +157,7 @@ class TestPositions:
         assert widget.position_at(x + 400, y + 400) is None
 
     def test_a_click_selects_and_the_menu_offers_a_move(self, widget, microscope):
-        base = microscope.get_stage_position()
+        base = microscope.stage.position.get_value()
         widget.set_image(_beam_image(microscope, base))
         marked = _at(base, dx=10e-6, name="02-birch")
         widget.set_positions([marked])
@@ -173,7 +173,7 @@ class TestPositions:
     def test_a_position_shown_for_context_offers_no_move(self, widget, microscope):
         """A caller drawing what already exists, rather than editing it, says
         so once: the click still selects, and the menu never offers to move it."""
-        base = microscope.get_stage_position()
+        base = microscope.stage.position.get_value()
         widget.set_image(_beam_image(microscope, base))
         marked = _at(base, dx=10e-6, name="03-cedar")
         widget.set_positions([marked], movable=False)
@@ -193,7 +193,7 @@ class TestPlacing:
         """A caller showing a record that is already decided turns placing off,
         and the right-click then offers nothing rather than an action that
         would do nothing."""
-        base = microscope.get_stage_position()
+        base = microscope.stage.position.get_value()
         widget.set_image(_beam_image(microscope, base))
         _settle(widget)
         elsewhere = widget._frame().to_canvas(_at(base, dx=-30e-6))
@@ -206,7 +206,7 @@ class TestPlacing:
         assert widget.position_menu(*elsewhere) is None
 
     def test_an_add_request_names_the_overview_it_was_made_on(self, widget, microscope):
-        base = microscope.get_stage_position()
+        base = microscope.stage.position.get_value()
         rid = widget.set_image(_beam_image(microscope, base, item=("g-1", "aspen")))
         _settle(widget)
         seen = []

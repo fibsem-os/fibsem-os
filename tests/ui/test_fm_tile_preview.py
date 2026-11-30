@@ -41,7 +41,7 @@ def pane(microscope):
 
 def beam_view(microscope, orientation="MILLING", beam_type=BeamType.ION):
     projection = BeamStageProjection.from_microscope(microscope, beam_type)
-    pose = microscope.get_orientation(orientation)
+    pose = microscope.stage_movement.orientation(orientation)
     return projection, FibsemStagePosition(x=0.0, y=0.0, z=0.0, r=pose.r, t=pose.t)
 
 
@@ -96,8 +96,8 @@ def test_the_frame_is_posed_for_fluorescence_wherever_the_stage_is(microscope):
     """Built with the stage at the milling pose, because that is where a beam overview
     was just acquired. Anchoring on the live position draws every tile 1.086x too tall.
     """
-    milling = microscope.get_orientation("MILLING")
-    microscope.move_stage_absolute(
+    milling = microscope.stage_movement.orientation("MILLING")
+    microscope.stage.move_absolute(
         FibsemStagePosition(x=0.0, y=0.0, z=0.0, r=milling.r, t=milling.t)
     )
     widget = FMTilePreviewWidget(microscope)
@@ -169,8 +169,8 @@ def test_the_view_is_framed_on_the_stage_not_on_wherever_it_was_parked(
     beam overview was just acquired. Reading the framing off the live pose rather than
     the fluorescence-posed origin is wrong there and indistinguishable at FM.
     """
-    pose = microscope.get_orientation(orientation)
-    microscope.move_stage_absolute(
+    pose = microscope.stage_movement.orientation(orientation)
+    microscope.stage.move_absolute(
         FibsemStagePosition(x=-450e-6, y=-300e-6, z=0.0, r=pose.r, t=pose.t)
     )
     pane = FMTilePreviewWidget(microscope)
@@ -188,14 +188,14 @@ def test_a_stage_that_moves_under_the_dialog_does_not_take_the_framing_with_it(
     """Framing on the stage origin must not become framing on the *live* stage: the
     origin is fixed for the life of the pane, so the answer cannot depend on when it is
     asked."""
-    fm = microscope.get_orientation("FM")
-    microscope.move_stage_absolute(
+    fm = microscope.stage_movement.orientation("FM")
+    microscope.stage.move_absolute(
         FibsemStagePosition(x=100e-6, y=50e-6, z=0.0, r=fm.r, t=fm.t)
     )
     pane = FMTilePreviewWidget(microscope)
     at_open = pane.canvas.canvas.world_extent
 
-    microscope.move_stage_absolute(
+    microscope.stage.move_absolute(
         FibsemStagePosition(x=-400e-6, y=-250e-6, z=0.0, r=fm.r, t=fm.t)
     )
     select(pane, microscope, *TWO_REGIONS)

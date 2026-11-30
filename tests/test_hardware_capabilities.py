@@ -152,7 +152,7 @@ def test_the_demo_needle_reports_the_sim_block(microscope):
 
 
 def test_a_configuration_that_says_nothing_still_loads_and_images(microscope):
-    image = microscope.acquire_image(beam_type=BeamType.ELECTRON)
+    image = microscope.imaging.acquire(BeamType.ELECTRON)
     assert image is not None
 
 

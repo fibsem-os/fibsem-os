@@ -257,11 +257,11 @@ def _acquire_from_reference_image(
     image_settings.save = False
 
     if use_autocontrast:
-        microscope.autocontrast(
+        microscope.imaging.autocontrast(
             beam_type=image_settings.beam_type, reduced_area=image_settings.reduced_area
         )
     if use_autofocus:
-        microscope.auto_focus(
+        microscope.imaging.auto_focus(
             beam_type=image_settings.beam_type, reduced_area=image_settings.reduced_area
         )
 
@@ -370,9 +370,9 @@ def _apply_shift(
 ):
     """Apply the calculated shift to the microscope subsystem."""
     if subsystem is AlignmentSubsystem.BEAM_SHIFT:
-        microscope.beam_shift(-dx, dy, beam_type)
+        microscope.beams[beam_type].shift_by(-dx, dy)
     elif subsystem is AlignmentSubsystem.STAGE:
-        microscope.stable_move(
+        microscope.stage_movement.stable_move(
             dx=dx,
             dy=-dy,
             beam_type=beam_type,
@@ -382,7 +382,7 @@ def _apply_shift(
         # A backend that cannot correct from that view raises rather than falling
         # back to the other view's geometry, which would apply the FIB's
         # 1/sin(column_tilt) to an SEM-measured shift.
-        microscope.vertical_move(dy=-dy, dx=dx, beam_type=beam_type)
+        microscope.stage_movement.vertical_move(dy=-dy, dx=dx, beam_type=beam_type)
 
 
 def beam_shift_alignment_v2(

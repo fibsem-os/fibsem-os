@@ -166,7 +166,7 @@ def test_changed_carries_the_value_from_both_apis(microscope, beams):
     sem.changed.connect(lambda name, value: on_device.append((name, value)))
 
     sem.hfw.set_value(100e-6)
-    microscope.set_field_of_view(50e-6, BeamType.ELECTRON)
+    microscope.electron.hfw.value = 50e-6
 
     assert seen == [100e-6, 50e-6]
     assert on_device == [("hfw", 100e-6), ("hfw", 50e-6)]
@@ -474,7 +474,7 @@ def test_a_named_method_write_emits_the_parameter_change():
     microscope = _demo()
     seen = []
     microscope.beams[BeamType.ELECTRON].hfw.changed.connect(seen.append)
-    microscope.set_field_of_view(150e-6, BeamType.ELECTRON)
+    microscope.electron.hfw.value = 150e-6
     assert seen == [150e-6]
 
 

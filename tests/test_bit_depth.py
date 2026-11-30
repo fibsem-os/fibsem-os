@@ -33,11 +33,19 @@ def _settings(**kwargs) -> ImageSettings:
 def test_an_image_s_bit_depth_sets_the_beam_and_stays(microscope):
     beam = microscope.imaging.beam(BeamType.ELECTRON)
     assert beam.bit_depth.get_value() == 8
-    assert microscope.acquire_image(_settings(bit_depth=16)).data.dtype == np.uint16
+    assert (
+        microscope.imaging.acquire(image_settings=_settings(bit_depth=16)).data.dtype
+        == np.uint16
+    )
     assert beam.bit_depth.get_value() == 16
     # None takes the beam's own: still 16
-    assert microscope.acquire_image(_settings()).data.dtype == np.uint16
-    assert microscope.acquire_image(_settings(bit_depth=8)).data.dtype == np.uint8
+    assert (
+        microscope.imaging.acquire(image_settings=_settings()).data.dtype == np.uint16
+    )
+    assert (
+        microscope.imaging.acquire(image_settings=_settings(bit_depth=8)).data.dtype
+        == np.uint8
+    )
 
 
 def test_a_beam_without_the_setting_warns(microscope, monkeypatch, caplog):
@@ -45,7 +53,7 @@ def test_a_beam_without_the_setting_warns(microscope, monkeypatch, caplog):
     parameters = {k: v for k, v in beam.parameters.items() if k != "bit_depth"}
     monkeypatch.setattr(type(beam), "parameters", property(lambda self: parameters))
     with caplog.at_level(logging.WARNING):
-        image = microscope.acquire_image(_settings(bit_depth=16))
+        image = microscope.imaging.acquire(image_settings=_settings(bit_depth=16))
     assert image.data.dtype == np.uint8
     assert "no bit depth setting" in caplog.text
 

@@ -40,7 +40,7 @@ microscope = demo_microscope(scope="function")
 @pytest.fixture
 def recorded(microscope, tmp_path):
     """The events recorded while the test body runs, read back from disk."""
-    microscope.get_stage_position()  # a position read, as the app has on connect
+    microscope.stage.position.get_value()  # a position read, as the app has on connect
     recorder = EventRecorder(microscope, experiment_path=tmp_path)
 
     def read(kind):
@@ -55,8 +55,10 @@ def recorded(microscope, tmp_path):
 
 
 def test_a_stable_move_is_one_event_not_two(microscope, recorded):
-    start = microscope.get_stage_position()
-    end = microscope.stable_move(dx=10e-6, dy=5e-6, beam_type=BeamType.ELECTRON)
+    start = microscope.stage.position.get_value()
+    end = microscope.stage_movement.stable_move(
+        dx=10e-6, dy=5e-6, beam_type=BeamType.ELECTRON
+    )
 
     (move,) = recorded("stage_moved")  # not also its relative move
     assert move["move"] == "stable_move"
@@ -74,7 +76,7 @@ def test_a_stable_move_is_one_event_not_two(microscope, recorded):
 
 def test_a_vertical_move_from_the_sem_is_one_event_not_three(microscope, recorded):
     # a stable move, then a vertical move from the FIB, then its relative move
-    microscope.vertical_move(dy=2e-6, beam_type=BeamType.ELECTRON)
+    microscope.stage_movement.vertical_move(dy=2e-6, beam_type=BeamType.ELECTRON)
 
     (move,) = recorded("stage_moved")
     assert move["move"] == "vertical_move"
@@ -89,8 +91,10 @@ def test_a_vertical_move_from_the_sem_is_one_event_not_three(microscope, recorde
 def test_a_move_to_an_orientation_is_one_event_named_for_the_orientation(
     microscope, recorded
 ):
-    start = microscope.get_stage_position()
-    end = microscope.move_to_orientation("FIB")  # a safe move: rotate, then move
+    start = microscope.stage.position.get_value()
+    end = microscope.stage_movement.move_to_orientation(
+        "FIB"
+    )  # a safe move: rotate, then move
 
     (move,) = recorded("stage_moved")
     assert move["move"] == "move_to_orientation"
@@ -103,19 +107,22 @@ def test_a_move_to_an_orientation_is_one_event_named_for_the_orientation(
 def test_the_safe_move_ends_where_it_was_last_read(microscope, recorded):
     target = FibsemStagePosition(x=20e-6, y=0, z=0, r=0, t=np.radians(10))
     # it answers where it is, as every move does
-    returned = microscope.safe_absolute_stage_movement(target)
+    returned = microscope.stage_movement.safe_absolute_stage_movement(target)
 
     (move,) = recorded("stage_moved")
     assert move["move"] == "safe_absolute_stage_movement"
     assert move["request"]["stage_position"]["x"] == pytest.approx(20e-6)
-    assert move["end"] == microscope.get_stage_position().to_dict()
+    assert move["end"] == microscope.stage.position.get_value().to_dict()
     assert move["end"] == returned.to_dict()
 
 
 def test_a_move_to_where_the_stage_already_is_ends_there(microscope, recorded):
     # The position it reads is unchanged: the end is the start, not unknown.
-    here = microscope.get_stage_position()
-    assert microscope.safe_absolute_stage_movement(here).to_dict() == here.to_dict()
+    here = microscope.stage.position.get_value()
+    assert (
+        microscope.stage_movement.safe_absolute_stage_movement(here).to_dict()
+        == here.to_dict()
+    )
 
     (move,) = recorded("stage_moved")
     assert move["end"] == move["start"] == here.to_dict()
@@ -126,13 +133,13 @@ def test_a_move_to_a_device_is_one_event_not_three():
     microscope, _ = utils.setup_session(
         config_path=os.path.join(cfg.SHIPPED_CONFIG_PATH, "sim-iflm-configuration.yaml")
     )
-    microscope.move_to_orientation("SEM")
+    microscope.stage_movement.move_to_orientation("SEM")
     events = []
     microscope.session.record_signal.connect(
         lambda kind, payload: events.append((kind, payload))
     )
 
-    microscope.move_to_device("FM")  # the old name, for move_to_device
+    microscope.stage_movement.move_to_device("FM")  # the old name, for move_to_device
 
     moves = [payload for kind, payload in events if kind == "stage_moved"]
     assert [m["move"] for m in moves] == ["move_to_device"]
@@ -141,8 +148,8 @@ def test_a_move_to_a_device_is_one_event_not_three():
 
 
 def test_moves_made_one_after_another_are_each_recorded(microscope, recorded):
-    microscope.move_stage_relative(FibsemStagePosition(x=1e-6))
-    microscope.move_stage_absolute(FibsemStagePosition(x=0, y=0))
+    microscope.stage.move_relative(FibsemStagePosition(x=1e-6))
+    microscope.stage.move_absolute(FibsemStagePosition(x=0, y=0))
 
     moves = recorded("stage_moved")
     assert [m["move"] for m in moves] == ["move_relative", "move_absolute"]
@@ -151,7 +158,7 @@ def test_moves_made_one_after_another_are_each_recorded(microscope, recorded):
 
 
 def test_a_move_made_on_the_stage_device_is_recorded(microscope, recorded):
-    start = microscope.get_stage_position()
+    start = microscope.stage.position.get_value()
     end = microscope.stage.move_relative(FibsemStagePosition(x=1e-6))
 
     (move,) = recorded("stage_moved")
@@ -170,8 +177,8 @@ def test_a_failed_move_is_recorded_with_why_and_the_caller_still_hears(
     microscope, recorded
 ):
     with pytest.raises(ValueError, match="SIDEWAYS"):
-        microscope.move_to_orientation("SIDEWAYS")
-    microscope.move_stage_relative(FibsemStagePosition(x=1e-6))  # still recorded after
+        microscope.stage_movement.move_to_orientation("SIDEWAYS")
+    microscope.stage.move_relative(FibsemStagePosition(x=1e-6))  # still recorded after
 
     failed, after = recorded("stage_moved")
     assert failed["move"] == "move_to_orientation"
@@ -189,13 +196,13 @@ def test_a_move_on_another_thread_is_its_own_event(microscope, recorded):
         with recording_move(microscope.session, microscope.stage, "slow_move"):
             inside.set()
             release.wait(5)
-            microscope.stable_move(dx=1e-6, dy=0, beam_type=BeamType.ION)
+            microscope.stage_movement.stable_move(dx=1e-6, dy=0, beam_type=BeamType.ION)
 
     worker = threading.Thread(target=slow_move)
     worker.start()
     assert inside.wait(5)
     try:
-        microscope.move_stage_relative(FibsemStagePosition(x=1e-6))
+        microscope.stage.move_relative(FibsemStagePosition(x=1e-6))
     finally:
         release.set()
         worker.join(5)
@@ -209,9 +216,9 @@ def test_a_move_that_cannot_be_described_still_moves(microscope, recorded, monke
         raise RuntimeError("cannot describe it")
 
     monkeypatch.setattr(stage_module, "plain", broken)
-    end = microscope.move_stage_relative(FibsemStagePosition(x=5e-6))
+    end = microscope.stage.move_relative(FibsemStagePosition(x=5e-6))
 
-    assert end.x == pytest.approx(microscope.get_stage_position().x)
+    assert end.x == pytest.approx(microscope.stage.position.get_value().x)
     (move,) = recorded("stage_moved")  # recorded, without what it can't describe
     assert move["move"] == "move_relative"
     assert move["request"] is None and move["end"] is None
@@ -219,8 +226,8 @@ def test_a_move_that_cannot_be_described_still_moves(microscope, recorded, monke
 
 
 def test_a_beam_shift_is_recorded_as_asked(microscope, recorded):
-    before = microscope.get_beam_shift(BeamType.ION)
-    after = microscope.beam_shift(1e-6, -2e-6, BeamType.ION)
+    before = microscope.ion.shift.value
+    after = microscope.ion.shift_by(1e-6, -2e-6)
 
     assert after == before + Point(1e-6, -2e-6)
     (shift,) = recorded("beam_shifted")
@@ -271,7 +278,7 @@ def test_a_tescan_stable_move_is_one_event_not_three(monkeypatch):
         lambda kind, payload: events.append((kind, payload))
     )
 
-    microscope.stable_move(dx=1e-6, dy=1e-6, beam_type=BeamType.ELECTRON)
+    microscope.stage_movement.stable_move(dx=1e-6, dy=1e-6, beam_type=BeamType.ELECTRON)
 
     assert (
         len(fake.calls("Stage.MoveTo")) == 1

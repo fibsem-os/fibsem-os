@@ -1053,7 +1053,7 @@ class StageMovement(Service):
     def _position(self) -> FibsemStagePosition:
         """The stage position, read the way the microscope reads it, so
         ``stage.position.changed`` still says where the stage went."""
-        return self.parent.get_stage_position()
+        return self.parent.stage.position.get_value()
 
     def _move_stage(
         self, position: FibsemStagePosition, relative: bool = False
@@ -1066,8 +1066,8 @@ class StageMovement(Service):
         """
         self._refuse_moving_with_the_objective_in(position, relative)
         if relative:
-            return self.parent.move_stage_relative(position)
-        return self.parent.move_stage_absolute(position)
+            return self.parent.stage.move_relative(position)
+        return self.parent.stage.move_absolute(position)
 
     def _linked(self) -> Optional[bool]:
         param = self.stage.parameters.get("linked")
@@ -1336,8 +1336,8 @@ class StageMovement(Service):
         position_after_sem_move = self._position()
 
         milling_angle = None
-        if self.parent.get_stage_orientation() in ["SEM", "MILLING"]:
-            milling_angle = self.parent.get_current_milling_angle()  # deg
+        if self.stage_orientation() in ["SEM", "MILLING"]:
+            milling_angle = self.current_milling_angle()  # deg
 
         dy = fib_offset_after_sem_move(
             stage_dy=position_after_sem_move.y - base_position.y,
@@ -1801,12 +1801,12 @@ class StageMovement(Service):
         or from a position at no named orientation, the pose alone, as before.
         """
         microscope = self.parent
-        pose = deepcopy(microscope.get_orientation(orientation))
+        pose = deepcopy(self.orientation(orientation))
         if not microscope.system.stage.rotation or microscope.rotation_centre is None:
             return pose
         current = self._position()
         try:
-            target = microscope.get_target_position(deepcopy(current), orientation)
+            target = self.target_position(deepcopy(current), orientation)
         except ValueError as e:
             logger.warning(
                 f"Moving to {orientation} by its pose alone, so the rotation centre "
@@ -1862,7 +1862,7 @@ class StageMovement(Service):
             self.safe_absolute_stage_movement(
                 FibsemStagePosition(t=stage_tilt, r=float(np.radians(rotation)))
             )
-            return microscope.is_close_to_milling_angle(milling_angle)
+            return self.is_close_to_milling_angle(milling_angle)
 
     def _tilt_for_milling_angle(
         self, milling_angle: float, rotation: float, sem_tilt: float

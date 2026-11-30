@@ -53,7 +53,7 @@ def test_add_position_here_takes_the_microscope_state(window):
     first, second = (p.name for p in experiment.positions)
     assert first.startswith("01-") and second.startswith("02-")
     pose = experiment.positions[0].poses[MILLING_POSE]
-    assert pose.stage_position == window.microscope.get_stage_position()
+    assert pose.stage_position == window.microscope.stage.position.get_value()
     assert panel.selected.name == second
     assert row_text(panel, 0)[:2] == [first, "0 of 10"]
     assert window.status_bar.text.startswith("Ready to run")
@@ -79,9 +79,9 @@ def test_a_rows_update_sets_its_milling_pose_from_current(window, toasts):
     panel.add_button.click()
     panel.add_button.click()
     microscope = window.microscope
-    stage = microscope.get_stage_position()
+    stage = microscope.stage.position.get_value()
     stage.x += 20e-6
-    microscope.move_stage_absolute(stage)
+    microscope.stage.move_absolute(stage)
 
     row_button(panel, 0, "Update").click()
 

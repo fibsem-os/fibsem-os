@@ -476,8 +476,8 @@ class Lamella(SiteItem):
         ):
             return
         try:
-            self.milling_angle = microscope.get_current_milling_angle(
-                stage_position=self.milling_pose.stage_position
+            self.milling_angle = microscope.stage_movement.current_milling_angle(
+                position=self.milling_pose.stage_position
             )
         except ValueError:
             logger.debug(

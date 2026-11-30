@@ -135,10 +135,10 @@ class _FibMap:
         self.projection = BeamStageProjection.from_microscope(
             microscope, beam_type=self.beam
         )
-        shift = microscope.get_beam_shift(self.beam)
+        shift = microscope.beams[self.beam].shift.value
         self.shift = (float(shift.x), float(shift.y))
         try:
-            self.current = float(microscope.get_beam_current(self.beam))
+            self.current = float(microscope.beams[self.beam].current.value)
         except Exception:
             self.current = None
         self.position = microscope._connection.scene_stage_position()
@@ -287,9 +287,9 @@ def write_case(
     rng = np.random.default_rng([int(seed), 913])
     microscope = _arctis()
     try:
-        microscope.move_to_milling_angle(milling_angle)
+        microscope.stage_movement.move_to_milling_angle(milling_angle)
         scene = SampleScene(**scene_options(seed, overrides))
-        scene.anchor(microscope.get_stage_position())
+        scene.anchor(microscope.stage.position.get_value())
         microscope._connection.sample_scene = scene
         kind = target_kind(seed)
         target = _pick_target(rng, scene, kind)
@@ -301,7 +301,7 @@ def write_case(
         # from the ice top
         tz = above_film + scene._fm_film()
         # bring the target under the beam: the scene's y runs against the stage's
-        microscope.move_stage_relative(FibsemStagePosition(x=tx, y=-ty, z=0))
+        microscope.stage.move_relative(FibsemStagePosition(x=tx, y=-ty, z=0))
         fib = _FibMap(microscope, scene, fib_resolution, FIB_HFW)
         if not _centred(fib, tx, ty, tz):
             logger.warning(
@@ -323,7 +323,7 @@ def write_case(
             fib.current,
         )
         experiment.mkdir(parents=True, exist_ok=True)
-        image = microscope.acquire_image(
+        image = microscope.imaging.acquire(
             image_settings=ImageSettings(
                 resolution=fib_resolution,
                 hfw=FIB_HFW,
@@ -334,7 +334,7 @@ def write_case(
         )
         image.save(str(experiment / "spot_burns_ib.tif"))
 
-        microscope.move_to_device("FM")
+        microscope.stage_movement.move_to_device("FM")
         fm = microscope.fm
         focus = fm.objective.focus_position
         fm.objective.move_absolute(focus)

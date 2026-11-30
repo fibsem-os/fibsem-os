@@ -594,7 +594,7 @@ def test_a_grid_run_from_the_window_on_a_fixed_holder(main_ui, tmp_path, monkeyp
 
     # A beam that is off is turned on before the first task; the preflight
     # said it would be.
-    microscope.turn_off(BeamType.ION)
+    microscope.ion.turn_off()
     assert main_ui.workflow_tab._beams_off() == [BeamType.ION]
     main_ui.workflow_tab._start_grid_run(["overview_sem"], ["grid-aspen"])
     assert ui.session.runner.is_running
@@ -618,7 +618,7 @@ def test_a_grid_run_from_the_window_on_a_fixed_holder(main_ui, tmp_path, monkeyp
     assert (
         ui.session.runner.last_summary is not None
     )  # the grid summary, for the App Server
-    assert microscope.is_on(BeamType.ION) and main_ui.workflow_tab._beams_off() == []
+    assert microscope.ion.on.value and main_ui.workflow_tab._beams_off() == []
 
 
 def test_adding_grids_to_a_running_queue_appends_their_blocks(

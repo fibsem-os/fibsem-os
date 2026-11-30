@@ -192,7 +192,7 @@ def test_a_remote_run_holds_the_servers_control_for_its_length(remote, microscop
         assert microscope.control.current.by == OPERATOR
         assert remote.control.held.action == "remote lamellae run"
         # The run's own calls go through inside the lease.
-        remote.move_stage_relative(FibsemStagePosition(x=1e-6))
+        remote.stage.move_relative(FibsemStagePosition(x=1e-6))
         with pytest.raises(MicroscopeBusy):
             with microscope.control.take(AGENT, "move"):
                 pass
@@ -246,6 +246,6 @@ def test_a_click_on_a_remote_microscope_holds_its_lease_in_the_worker_only(
 def test_a_remote_click_during_another_shares_its_lease(remote, microscope):
     with remote.control.take(OPERATOR, "mill", join=True):
         with remote.control.take(OPERATOR, "acquire images", join=True):
-            remote.move_stage_relative(FibsemStagePosition(x=1e-6))
+            remote.stage.move_relative(FibsemStagePosition(x=1e-6))
             assert microscope.control.current.action == "mill"
     assert microscope.control.current is None

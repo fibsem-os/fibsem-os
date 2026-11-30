@@ -296,7 +296,7 @@ class JeolBeam(Beam):
             self.connection.select_view(self.beam_type)
             if image_settings is not None:
                 self.hfw.set_value(image_settings.hfw)
-            state = microscope.get_microscope_state(beam_type=self.beam_type)
+            state = microscope.get_state(beam_type=self.beam_type)
             if image_settings is not None:
                 self.resolution.set_value(
                     nearest_resolution(
@@ -558,7 +558,7 @@ class JeolElectronBeam(JeolBeam):
         only: ``sem_live`` reads the imaging process's memory)."""
         # the old driver's order: the SEM's view selected and the state read first
         self.connection.select_view(self.beam_type)
-        state = self.parent.get_microscope_state(beam_type=self.beam_type)
+        state = self.parent.get_state(beam_type=self.beam_type)
         sem_live = self.connection.sdk.sem_live
         pid = sem_live.find_pid()
         if pid is None:

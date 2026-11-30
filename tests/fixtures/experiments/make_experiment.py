@@ -37,7 +37,7 @@ def main(out: str) -> None:
     experiment.task_protocol = protocol
     for name in (*RUN_ON, "untouched"):
         experiment.add_new_lamella(
-            microscope_state=microscope.get_microscope_state(),
+            microscope_state=microscope.get_state(),
             task_config=protocol.task_config,
             name=name,
         )

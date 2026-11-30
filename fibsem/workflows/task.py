@@ -826,7 +826,7 @@ class BaseTask(ABC):
                 f"{self.item.name} has no {name} pose. Set it before running "
                 f"{self.task_name}."
             ) from None
-        self.microscope.set_microscope_state(pose)
+        self.microscope.set_state(pose)
         self._check_for_abort()
 
     # -- status, metadata, hooks -----------------------------------------------

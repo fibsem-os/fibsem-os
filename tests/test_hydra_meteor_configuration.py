@@ -61,29 +61,29 @@ def microscope(tmp_path):
     path = tmp_path / "hydra-meteor-sim.yaml"
     path.write_text(yaml.safe_dump(data))
     microscope, _ = utils.setup_session(config_path=str(path))
-    microscope.move_to_orientation("SEM")
+    microscope.stage_movement.move_to_orientation("SEM")
     return microscope
 
 
 def test_the_fib_pose_is_the_tfs3_fm_posture(microscope):
-    fib = microscope.get_orientation("FIB")
+    fib = microscope.stage_movement.orientation("FIB")
     assert fib.r == pytest.approx(3.14159265, abs=1e-6)
     assert fib.t == pytest.approx(0.29670597, abs=1e-6)  # 17 degrees
 
 
 def test_sem_to_fm_and_back(microscope):
-    start = microscope.get_stage_position()
+    start = microscope.stage.position.get_value()
     movement = microscope.stage_movement
 
     movement.move_to_device("FM")
-    at_fm = microscope.get_stage_position()
+    at_fm = microscope.stage.position.get_value()
     assert at_fm.x - start.x == pytest.approx(50.6252e-3, abs=1e-9)
     assert at_fm.y - start.y == pytest.approx(4.9832e-3, abs=1e-9)
     assert movement.current_device() == "FM"
 
     # Off centre in y, still at the FM.
     microscope.fm.objective.retract()
-    microscope.move_stage_relative(type(at_fm)(y=2.0e-3))
+    microscope.stage.move_relative(type(at_fm)(y=2.0e-3))
     assert movement.current_device() == "FM"
 
     movement.move_to_device("FIBSEM")

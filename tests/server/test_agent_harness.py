@@ -2332,7 +2332,7 @@ def test_a_stage_move_cut_short_finishes_once_and_lets_go_of_control(session):
     assert operator.set_level(AgentLevel.DRIVE) is None
     microscope = session.microscope
     stage = microscope.stage
-    before = microscope.get_stage_position()
+    before = microscope.stage.position.get_value()
     moving, release = threading.Event(), threading.Event()
     move_relative = stage.move_relative
 
@@ -2381,7 +2381,7 @@ def test_a_stage_move_cut_short_finishes_once_and_lets_go_of_control(session):
     assert after.startswith(harness_mod.INTERRUPTED)
     assert "STOPPED by the operator: Stop the agent; your level is now watch" in after
     assert harness_mod.texts().reread_level in after
-    moved = microscope.get_stage_position()
+    moved = microscope.stage.position.get_value()
     assert moved.x == pytest.approx(before.x + 2e-6)
     assert moved.y == pytest.approx(before.y)
     control = microscope.control

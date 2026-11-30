@@ -212,7 +212,7 @@ class TescanMilling(Milling):
         layer_settings = sdk.IEtching(
             syncWriteField=False,
             writeFieldSize=settings.hfw,
-            beamCurrent=microscope.get_beam_current(settings.milling_channel),
+            beamCurrent=microscope.beams[settings.milling_channel].current.value,
             spotSize=own.spot_size,
             rate=own.rate,
             dwellTime=own.dwell_time,

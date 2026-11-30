@@ -203,7 +203,7 @@ def of(microscope, beam_type: BeamType, hfw: float, resolution) -> Labels:
     scene = connection.sample_scene
     if scene is None:
         raise ValueError("labels need the sample scene: set sim.sample.enabled")
-    shift = microscope.get_beam_shift(beam_type)
+    shift = microscope.beams[beam_type].shift.value
     return view(
         scene,
         beam_type,
@@ -212,7 +212,7 @@ def of(microscope, beam_type: BeamType, hfw: float, resolution) -> Labels:
         resolution,
         BeamStageProjection.from_microscope(microscope, beam_type=beam_type),
         beam_shift=(float(shift.x), float(shift.y)),
-        beam_current=float(microscope.get_beam_current(beam_type)),
+        beam_current=float(microscope.beams[beam_type].current.value),
     )
 
 
@@ -221,7 +221,7 @@ def acquire(microscope, settings: ImageSettings) -> Tuple[FibsemImage, Labels]:
     first: a FIB frame wears the sample a little, and they are of the sample
     the frame saw."""
     found = of(microscope, settings.beam_type, settings.hfw, settings.resolution)
-    return microscope.acquire_image(image_settings=settings), found
+    return microscope.imaging.acquire(image_settings=settings), found
 
 
 # ------------------------------------------------------- the fluorescence view
@@ -365,7 +365,7 @@ def centre_on_cell(microscope, hfw: float = 150e-6, within: float = 1e-6) -> boo
         dx, dy = (col - width / 2) * pixel, -(row - height / 2) * pixel
         if np.hypot(dx, dy) <= within:
             break
-        microscope.stable_move(dx=dx, dy=dy, beam_type=BeamType.ION)
+        microscope.stage_movement.stable_move(dx=dx, dy=dy, beam_type=BeamType.ION)
     return True
 
 
@@ -373,18 +373,20 @@ def _shots(kind: str, microscope) -> List[Tuple[BeamType, float]]:
     """Set the microscope up for a kind of view; the (beam, hfw) to take."""
     if kind == "overview":
         return [(BeamType.ELECTRON, 300e-6), (BeamType.ELECTRON, 120e-6)]
-    microscope.move_to_milling_angle(MILLING_ANGLE)
+    microscope.stage_movement.move_to_milling_angle(MILLING_ANGLE)
     if kind == "tilted":
         return [(BeamType.ION, 150e-6), (BeamType.ELECTRON, 150e-6)]
     # a lamella through a cell, where one is in view: a trench either side
     centre_on_cell(microscope)
     for y in (4.5e-6, -4.5e-6):
-        microscope.draw_pattern(
-            FibsemRectangleSettings(
-                width=12e-6, height=6e-6, depth=10e-6, centre_x=0.0, centre_y=y
-            )
+        microscope.milling.draw(
+            [
+                FibsemRectangleSettings(
+                    width=12e-6, height=6e-6, depth=10e-6, centre_x=0.0, centre_y=y
+                )
+            ]
         )
-    microscope.run_milling()
+    microscope.milling.run()
     return [(BeamType.ION, 50e-6), (BeamType.ELECTRON, 50e-6)]
 
 
@@ -395,7 +397,7 @@ def _taken(kind: str, microscope, resolution):
         fm = microscope.fm
         if fm is None:
             raise ValueError("the fm view needs a fluorescence microscope")
-        microscope.move_to_device("FM")
+        microscope.stage_movement.move_to_device("FM")
         fm.objective.move_absolute(fm.objective.focus_position)
         hfw = float(fm.camera.pixel_size[0]) * int(fm.camera.resolution[0])
         for channel in FM_CHANNELS:

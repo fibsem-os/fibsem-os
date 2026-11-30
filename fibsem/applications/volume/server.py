@@ -187,7 +187,7 @@ class VolumeAppContext(AppContext):
         name = (name or "").strip() or experiment.next_position_name()
 
         def add():
-            state = microscope.get_microscope_state()
+            state = microscope.get_state()
             if stage_position is not None:
                 state.stage_position = FibsemStagePosition.from_dict(stage_position)
             experiment.add_position(name, state)
@@ -239,12 +239,12 @@ class VolumeAppContext(AppContext):
         stage_position, why = pose_stage_position(position, pose_name)
         if why:
             return refused("not_found", why, pose_names=list(POSES))
-        microscope.safe_absolute_stage_movement(stage_position)
+        microscope.stage_movement.safe_absolute_stage_movement(stage_position)
         return {
             "applied": True,
             "item_name": item_name,
             "pose": pose_name,
-            "stage_position": microscope.get_stage_position().to_dict(),
+            "stage_position": microscope.stage.position.get_value().to_dict(),
         }
 
     def set_item_pose(self, item_name: str, pose_name: str) -> Dict[str, Any]:

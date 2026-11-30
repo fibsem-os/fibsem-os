@@ -76,7 +76,7 @@ def _pose(microscope, *, compustage, pretilt_deg, rotation_deg, tilt_deg):
         r=np.deg2rad(rotation_deg),
         t=np.deg2rad(tilt_deg),
     )
-    microscope.get_stage_position = lambda: position  # type: ignore[method-assign]
+    microscope.stage.position.get_value = lambda: position  # type: ignore[method-assign]
     return position
 
 
@@ -130,10 +130,10 @@ class TestParityWithTheLiveMicroscope:
             rotation_deg=rot,
             tilt_deg=tilt,
         )
-        microscope.set_scan_rotation(scan_rotation, beam_type)
+        microscope.beams[beam_type].scan_rotation.value = scan_rotation
 
         dx, dy_up = 31e-6, -17e-6  # dy_up is the microscope's image y, pointing up
-        live = microscope.project_stable_move(
+        live = microscope.stage_movement.project_stable_move(
             dx=dx, dy=dy_up, beam_type=beam_type, base_position=base
         )
 
@@ -162,7 +162,10 @@ class TestParityWithTheLiveMicroscope:
             calls.append(beam_type)
             return 0.0
 
-        monkeypatch.setattr(microscope, "get_scan_rotation", counting)
+        for beam_type, beam in microscope.beams.items():
+            monkeypatch.setattr(
+                beam.scan_rotation, "get_value", lambda bt=beam_type: counting(bt)
+            )
         projection = BeamStageProjection.from_microscope(microscope, BeamType.ELECTRON)
         assert len(calls) == 1, (
             "construction should read the scan rotation exactly once"
@@ -184,7 +187,7 @@ class TestParityWithTheTiledReprojection:
 
     @staticmethod
     def _image(microscope, base, beam_type, scan_rotation) -> FibsemImage:
-        state = microscope.get_microscope_state(beam_type=beam_type)
+        state = microscope.get_state(beam_type=beam_type)
         state.stage_position = base
         beam = state.electron_beam if beam_type is BeamType.ELECTRON else state.ion_beam
         beam.scan_rotation = scan_rotation
@@ -255,7 +258,8 @@ class TestParityWithTheTiledReprojection:
             microscope, compustage=False, pretilt_deg=35, rotation_deg=0, tilt_deg=0
         )
         image = self._image(microscope, base, BeamType.ELECTRON, scan_rotation=0.0)
-        monkeypatch.setattr(microscope, "get_scan_rotation", lambda beam_type: np.pi)
+        for beam in microscope.beams.values():
+            monkeypatch.setattr(beam.scan_rotation, "get_value", lambda: np.pi)
 
         from_image = BeamStageProjection.from_image(image)
         from_live = BeamStageProjection.from_microscope(microscope, BeamType.ELECTRON)
@@ -296,7 +300,7 @@ class TestEveryOrientationPair:
         return scope
 
     def _image(self, scope, base, beam_type):
-        state = scope.get_microscope_state(beam_type=beam_type)
+        state = scope.get_state(beam_type=beam_type)
         state.stage_position = base
         h, w = self.SHAPE
         image = FibsemImage.generate_blank_image(
@@ -326,12 +330,12 @@ class TestEveryOrientationPair:
         scope = self._configured(config)
         assert scope._fm_is_a_pose() is compustage, "config assumption drifted"
 
-        overview_pose = scope.get_orientation(overview_at)
-        marker_pose = scope.get_orientation(marker_at)
+        overview_pose = scope.stage_movement.orientation(overview_at)
+        marker_pose = scope.stage_movement.orientation(marker_at)
         base = FibsemStagePosition(
             x=0.0, y=0.0, z=0.0, r=overview_pose.r, t=overview_pose.t
         )
-        scope.get_stage_position = lambda: base  # type: ignore[method-assign]
+        scope.stage.position.get_value = lambda: base  # type: ignore[method-assign]
         image = self._image(scope, base, beam_type)
 
         target = FibsemStagePosition(
@@ -355,8 +359,8 @@ class TestEveryOrientationPair:
         compustage, and SEM/MILLING everywhere — must be left alone, or positions that
         need no correction get one."""
         scope = self._configured("tfs-aquilos2-configuration.yaml")
-        sem = scope.get_orientation("SEM")
-        milling = scope.get_orientation("MILLING")
+        sem = scope.stage_movement.orientation("SEM")
+        milling = scope.stage_movement.orientation("MILLING")
         assert sem.r == pytest.approx(milling.r), "these differ in rotation here"
 
         base = FibsemStagePosition(x=0.0, y=0.0, z=0.0, r=sem.r, t=sem.t)
@@ -474,7 +478,7 @@ class TestSurfaceForeshortening:
     def test_it_is_the_cosine_of_the_beam_to_normal_angle(
         self, aquilos, orientation, beam_type, theta_deg
     ):
-        pose = aquilos.get_orientation(orientation)
+        pose = aquilos.stage_movement.orientation(orientation)
         base = FibsemStagePosition(x=0.0, y=0.0, z=0.0, r=pose.r, t=pose.t)
 
         assert surface_foreshortening(
@@ -489,7 +493,7 @@ class TestSurfaceForeshortening:
         """The statement the bug broke: where the beam looks down the surface normal
         there is no foreshortening at all, so a disc on the sample is a circle. Both of
         these read 1.221 before -- `1 / cos(35)`."""
-        pose = aquilos.get_orientation(orientation)
+        pose = aquilos.stage_movement.orientation(orientation)
         base = FibsemStagePosition(x=0.0, y=0.0, z=0.0, r=pose.r, t=pose.t)
 
         assert surface_foreshortening(

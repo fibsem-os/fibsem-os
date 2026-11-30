@@ -141,7 +141,7 @@ class TestTheBeamNoticesATheft:
     def test_a_beam_acquisition_takes_the_channel(self, microscope, settings):
         microscope.fm.set_active_channel()
 
-        microscope.acquire_image(image_settings=settings)
+        microscope.imaging.acquire(image_settings=settings)
 
         assert (
             microscope._connection.imaging_system.active_view
@@ -150,7 +150,7 @@ class TestTheBeamNoticesATheft:
 
     def test_a_clean_acquisition_says_nothing(self, microscope, settings, caplog):
         with caplog.at_level(logging.WARNING):
-            microscope.acquire_image(image_settings=settings)
+            microscope.imaging.acquire(image_settings=settings)
 
         assert STOLEN not in caplog.text
 
@@ -172,7 +172,7 @@ class TestTheBeamNoticesATheft:
         monkeypatch.setattr("fibsem.drivers.demo.simulator.frame_sleep", steal)
 
         with caplog.at_level(logging.WARNING):
-            microscope.acquire_image(image_settings=settings)
+            microscope.imaging.acquire(image_settings=settings)
 
         assert STOLEN in caplog.text
         assert "found view 3" in caplog.text
@@ -209,7 +209,7 @@ class TestTheBeamNoticesATheft:
         monkeypatch.setattr("fibsem.drivers.demo.simulator.frame_sleep", frame)
 
         with caplog.at_level(logging.WARNING):
-            microscope.acquire_image(image_settings=settings)
+            microscope.imaging.acquire(image_settings=settings)
 
         thief.join(timeout=5)
         assert got_in.is_set(), "the thief never ran -- the test proved nothing"

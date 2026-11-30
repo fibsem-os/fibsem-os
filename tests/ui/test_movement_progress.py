@@ -259,7 +259,7 @@ def test_it_clears_when_the_move_fails(movement, monkeypatch):
     """A raising move still ends: `FunctionWorker` emits `finished` from a `finally`.
     Without that the info bar would keep 'Moving to…' for the rest of the session."""
     monkeypatch.setattr(
-        movement.microscope,
+        movement.microscope.stage_movement,
         "safe_absolute_stage_movement",
         lambda *a, **k: (_ for _ in ()).throw(RuntimeError("stage refused")),
     )
@@ -356,7 +356,7 @@ def _with_images(movement):
     as the latest image, which the image widget shows again later."""
     controller = movement._view_controller()
     for beam in (BeamType.ELECTRON, BeamType.ION):
-        image = movement.microscope.acquire_image(beam_type=beam)
+        image = movement.microscope.imaging.acquire(beam)
         movement.image_widget.images.set(image)
         movement.image_widget._on_acquire(image)
     return controller

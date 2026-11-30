@@ -83,9 +83,13 @@ def test_the_session_connects_a_microscope_behind_another_app_server(
         assert session.microscope is remote
         # The support PC's instrument, as it says it is.
         assert remote.system.info.model == microscope.system.info.model
-        assert remote.get_stage_position() == microscope.get_stage_position()
-        image = remote.acquire_image(
-            ImageSettings(beam_type=BeamType.ELECTRON, resolution=(64, 48))
+        assert (
+            remote.stage.position.get_value() == microscope.stage.position.get_value()
+        )
+        image = remote.imaging.acquire(
+            image_settings=ImageSettings(
+                beam_type=BeamType.ELECTRON, resolution=(64, 48)
+            )
         )
         assert image.data.shape == (48, 64)
 

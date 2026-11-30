@@ -45,13 +45,17 @@ def views(microscope, monkeypatch):
     """A SEM overview at the SEM pose and a FIB image at the milling angle,
     both at the same stage x, y, z, as the Demo takes them."""
     monkeypatch.setenv("FIBSEM_SIM_NO_DELAY", "1")
-    microscope.move_to_orientation("SEM")
-    sem = microscope.acquire_image(
-        ImageSettings(resolution=(512, 512), hfw=900e-6, beam_type=BeamType.ELECTRON)
+    microscope.stage_movement.move_to_orientation("SEM")
+    sem = microscope.imaging.acquire(
+        image_settings=ImageSettings(
+            resolution=(512, 512), hfw=900e-6, beam_type=BeamType.ELECTRON
+        )
     )
-    microscope.move_to_milling_angle(milling_angle=MILLING_ANGLE)
-    fib = microscope.acquire_image(
-        ImageSettings(resolution=(384, 256), hfw=80e-6, beam_type=BeamType.ION)
+    microscope.stage_movement.move_to_milling_angle(milling_angle=MILLING_ANGLE)
+    fib = microscope.imaging.acquire(
+        image_settings=ImageSettings(
+            resolution=(384, 256), hfw=80e-6, beam_type=BeamType.ION
+        )
     )
     return sem, fib
 

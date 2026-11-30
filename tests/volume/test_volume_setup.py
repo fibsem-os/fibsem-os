@@ -38,7 +38,7 @@ def unset(experiment, microscope):
         ).attention = Attention.automated
     return [
         experiment.add_position(
-            name, microscope.get_microscope_state(), Point(0, 1e-6), iterations=2
+            name, microscope.get_state(), Point(0, 1e-6), iterations=2
         )
         for name in ("aspen", "birch")
     ]

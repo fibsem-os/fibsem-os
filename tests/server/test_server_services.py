@@ -147,7 +147,7 @@ def test_the_estimates_and_the_stage_poses_are_queries(read_client, microscope):
 
 
 def test_the_orientation_reads_are_queries(read_client, microscope):
-    sem = microscope.get_orientation("SEM")
+    sem = microscope.stage_movement.orientation("SEM")
     at_sem = FibsemStagePosition(x=0.0, y=0.0, z=0.0, r=sem.r, t=sem.t)
     resp = read_client.post(
         "/microscope/services/stage_movement/queries/stage_orientation",
@@ -161,12 +161,12 @@ def test_the_orientation_reads_are_queries(read_client, microscope):
     )
     assert resp.status_code == 200, resp.text
     assert resp.json()["result"] == pytest.approx(
-        microscope.get_current_milling_angle(at_sem)
+        microscope.stage_movement.current_milling_angle(at_sem)
     )
 
 
 def test_the_device_reads_are_queries(read_client, microscope):
-    sem = microscope.get_orientation("SEM")
+    sem = microscope.stage_movement.orientation("SEM")
     at_sem = FibsemStagePosition(x=0.0, y=0.0, z=0.0, r=sem.r, t=sem.t)
     position = {"stage_position": to_wire(at_sem)}
 
@@ -181,9 +181,9 @@ def test_the_device_reads_are_queries(read_client, microscope):
     device = microscope.stage_movement.current_device(at_sem)
     assert ask("current_device", **position) == device
     assert ask("is_at_device", device=device, **position) is True
-    state = microscope.get_device_imaging_state(device, at_sem)
+    state = microscope.stage_movement.device_imaging_state(device, at_sem)
     assert ask("device_imaging_state", device=device, **position) == to_wire(state)
-    target = microscope.get_target_position(at_sem, target_orientation="FIB")
+    target = microscope.stage_movement.target_position(at_sem, target_orientation="FIB")
     answer = ask("target_position", target_orientation="FIB", **position)
     assert answer["x"] == pytest.approx(target.x)
     assert answer["r"] == pytest.approx(target.r)
@@ -216,8 +216,8 @@ def test_the_milling_angle_is_a_parameter_that_moves_milling(armed_client, micro
         assert resp.status_code == 200, resp.text
         assert resp.json()["value"] == pytest.approx(22.0)
         assert microscope.system.stage.milling_angle == pytest.approx(22.0)
-        milling = microscope.get_orientation("MILLING")
-        assert microscope.get_current_milling_angle(
+        milling = microscope.stage_movement.orientation("MILLING")
+        assert microscope.stage_movement.current_milling_angle(
             FibsemStagePosition(x=0.0, y=0.0, z=0.0, r=milling.r, t=milling.t)
         ) == pytest.approx(22.0)
     finally:

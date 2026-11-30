@@ -329,9 +329,9 @@ class OdemisBeam(Beam):
         if resolution[0] == resolution[1]:
             frame_settings = {"resolution": str(Resolution(*resolution))}
             tmp_resolution = resolution
-            image_settings.resolution = microscope.get_resolution(
-                beam_type=self.beam_type
-            )
+            image_settings.resolution = microscope.beams[
+                self.beam_type
+            ].resolution.value
         microscope.set_imaging_settings(image_settings)
 
         image, _md = client.acquire_image(
@@ -353,7 +353,7 @@ class OdemisBeam(Beam):
     def _image(self, data: np.ndarray, image_settings: ImageSettings) -> FibsemImage:
         """A FibsemImage with the microscope's state; the beam's acquire stamps it."""
         microscope = self.parent
-        state = microscope.get_microscope_state(beam_type=image_settings.beam_type)
+        state = microscope.get_state(beam_type=image_settings.beam_type)
         return images.fibsem_image_from_frame(data, image_settings, state)
 
     def _autocontrast(self, reduced_area: Optional[FibsemRectangle]) -> None:

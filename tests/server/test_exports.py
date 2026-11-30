@@ -48,8 +48,10 @@ def experiment(tmp_path, microscope):
             (BeamType.ELECTRON, "final_sem"),
             (BeamType.ION, "final_fib"),
         ):
-            image = microscope.acquire_image(
-                ImageSettings(resolution=(96, 64), hfw=80e-6, beam_type=beam)
+            image = microscope.imaging.acquire(
+                image_settings=ImageSettings(
+                    resolution=(96, 64), hfw=80e-6, beam_type=beam
+                )
             )
             name = (
                 f"ref_{task}_final_highres_{'eb' if key == 'final_sem' else 'ib'}.tif"

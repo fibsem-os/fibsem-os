@@ -38,9 +38,7 @@ def test_no_channels_is_refused_by_name(microscope, tmp_path):
     exp = Experiment(path=tmp_path, name="fm-exp")
     exp.task_protocol = AutoLamellaTaskProtocol()
     os.makedirs(exp.path, exist_ok=True)
-    exp.add_new_lamella(
-        microscope.get_microscope_state(), EventedDict({ACQUIRE: config})
-    )
+    exp.add_new_lamella(microscope.get_state(), EventedDict({ACQUIRE: config}))
     lamella = exp.positions[0]
     lamella.path.mkdir(parents=True, exist_ok=True)
     task = AcquireFluorescenceImageTask(

@@ -206,8 +206,8 @@ class CoincidenceMillingStrategy(MillingStrategy[CoincidenceMillingStrategyConfi
 
     def _start_milling_and_acquisition(self) -> float:
         # start milling, and estimate time (if supported by microscope)
-        self.microscope.start_milling()  # asynchronous start
-        estimated_time = self.microscope.estimate_milling_time()
+        self.microscope.milling.start()  # asynchronous start
+        estimated_time = self.microscope.milling.estimate_time()["seconds"]
         time.sleep(1)
 
         # start acquisition after starting milling
@@ -225,7 +225,7 @@ class CoincidenceMillingStrategy(MillingStrategy[CoincidenceMillingStrategyConfi
     def _setup_milling(self):
         self.microscope.stop_milling()
         setup_milling(self.microscope, self.stage)
-        self.microscope.draw_patterns(patterns=self.stage.define_patterns())
+        self.microscope.milling.draw(patterns=self.stage.define_patterns())
 
     def run(
         self,
@@ -302,7 +302,7 @@ class CoincidenceMillingStrategy(MillingStrategy[CoincidenceMillingStrategyConfi
 
         self.microscope.fm.acquisition_signal.disconnect(self.on_fm_acquisition_signal)
         self.cropped_image_signal.disconnect(self._save_fm_image)
-        self.microscope.finish_milling()
+        self.microscope.milling.finish()
 
         # post image acquisition handled by parent task
 

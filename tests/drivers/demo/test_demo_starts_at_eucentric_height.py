@@ -39,7 +39,7 @@ def test_a_connected_demo_reads_its_eucentric_working_distance():
             (BeamType.ELECTRON, microscope.system.electron),
             (BeamType.ION, microscope.system.ion),
         ):
-            assert microscope.get_working_distance(beam_type) == pytest.approx(
+            assert microscope.beams[beam_type].working_distance.value == pytest.approx(
                 settings.eucentric_height
             ), beam_type
     finally:

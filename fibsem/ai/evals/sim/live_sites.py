@@ -101,7 +101,7 @@ def stage_to_world(microscope) -> np.ndarray:
     scene = connection.sample_scene
     points = []
     for x, y in ((0.0, 0.0), (1e-4, 0.0), (0.0, 1e-4)):
-        microscope.move_stage_absolute(FibsemStagePosition(x=x, y=y, z=0, r=0, t=0))
+        microscope.stage.move_absolute(FibsemStagePosition(x=x, y=y, z=0, r=0, t=0))
         projection = BeamStageProjection.from_microscope(
             microscope, beam_type=BeamType.ELECTRON
         )
@@ -124,9 +124,9 @@ def _centre(microscope, beam_type) -> np.ndarray:
 
     connection = microscope._connection
     projection = BeamStageProjection.from_microscope(microscope, beam_type=beam_type)
-    shift = microscope.get_beam_shift(beam_type)
+    shift = microscope.beams[beam_type].shift.value
     try:
-        current = float(microscope.get_beam_current(beam_type))
+        current = float(microscope.beams[beam_type].current.value)
     except Exception:
         current = None
     return np.array(
@@ -153,7 +153,7 @@ def optics_key(microscope, x: float = 0.0, y: float = 0.0) -> Dict[str, Any]:
     zs = (0.0, -20e-6)
     focus, gap = [], []
     for z in zs:
-        microscope.move_stage_absolute(FibsemStagePosition(x=x, y=y, z=z, r=0, t=0))
+        microscope.stage.move_absolute(FibsemStagePosition(x=x, y=y, z=z, r=0, t=0))
         focus.append(connection.scene_focus(BeamType.ELECTRON, here=True))
         gap.append(
             _centre(microscope, BeamType.ION) - _centre(microscope, BeamType.ELECTRON)

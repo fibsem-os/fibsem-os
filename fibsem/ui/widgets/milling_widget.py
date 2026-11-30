@@ -284,10 +284,10 @@ class FibsemMillingWidget(QWidget):
         # fluorescence acquisition the strategy is running. Every producer now carries
         # the value on the report, so the widget already has it.
         if self.is_milling and self._milling_state is MillingState.RUNNING:
-            self.microscope.pause_milling()
+            self.microscope.milling.pause()
             self.pushButton_pause_milling.setText("Resume Milling")
         else:
-            self.microscope.resume_milling()
+            self.microscope.milling.resume()
             self.pushButton_pause_milling.setText("Pause Milling")
 
     def _on_stages_changed(self, stages: list):

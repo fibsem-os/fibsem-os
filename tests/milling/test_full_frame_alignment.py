@@ -76,7 +76,7 @@ def test_the_read_back_current_decides_not_the_configured_one(
 ):
     """A Tescan sets its ion current by preset and ignores milling_current."""
     stage = _stage(tmp_path, 60e-12, 80e-12)
-    monkeypatch.setattr(microscope, "get_beam_current", lambda beam_type: 300e-12)
+    monkeypatch.setattr(microscope.ion.current, "get_value", lambda: 300e-12)
 
     setup_milling(microscope, stage)
 
@@ -87,7 +87,7 @@ def test_at_exactly_the_setting_the_stage_aligns_on_the_full_frame(
     tmp_path, microscope, aligned_on, monkeypatch
 ):
     stage = _stage(tmp_path, 80e-12, 80e-12)
-    monkeypatch.setattr(microscope, "get_beam_current", lambda beam_type: 80e-12)
+    monkeypatch.setattr(microscope.ion.current, "get_value", lambda: 80e-12)
 
     setup_milling(microscope, stage)
 

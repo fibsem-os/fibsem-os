@@ -190,7 +190,7 @@ def test_an_autofocus_records_the_working_distance_it_left(microscope, recorded)
     assert focus["beam_type"] == "ELECTRON"
     assert focus["working_distance"] == pytest.approx(result.working_distance)
     assert focus["working_distance"] == pytest.approx(
-        microscope.get_working_distance(BeamType.ELECTRON)
+        microscope.electron.working_distance.value
     )
     assert focus["initial_working_distance"] == pytest.approx(
         result.initial_working_distance

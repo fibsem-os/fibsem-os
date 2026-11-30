@@ -56,10 +56,10 @@ def toasts(monkeypatch):
 
 
 def _beam_image(scope, orientation, beam_type):
-    pose = scope.get_orientation(orientation)
+    pose = scope.stage_movement.orientation(orientation)
     hfw = 128 * 2e-6
     image = FibsemImage.generate_blank_image(resolution=(128, 128), hfw=hfw)
-    state = scope.get_microscope_state(beam_type=beam_type)
+    state = scope.get_state(beam_type=beam_type)
     state.stage_position = FibsemStagePosition(x=0.0, y=0.0, z=0.0, r=pose.r, t=pose.t)
     image.metadata.image_settings = ImageSettings(hfw=hfw, beam_type=beam_type)
     image.metadata.microscope_state = state
@@ -100,7 +100,7 @@ def _foreign_tiff(folder, name="foreign.tif"):
 
 def _placeable_fm(scope, folder):
     """One of our own acquisitions: it says where it was taken."""
-    pose = scope.get_orientation("FM")
+    pose = scope.stage_movement.orientation("FM")
     image = FluorescenceImage(
         data=np.ones((1, 1, 16, 16), dtype=np.uint16),
         metadata=FluorescenceImageMetadata(
@@ -175,8 +175,8 @@ class TestTheStartingPlacement:
         pose alone shows the image upside down; the opposite rotation is taken."""
         import math
 
-        before = microscope.get_scan_rotation(BeamType.ELECTRON)
-        microscope.set_scan_rotation(math.pi, BeamType.ELECTRON)
+        before = microscope.electron.scan_rotation.value
+        microscope.electron.scan_rotation.value = math.pi
         try:
             w = FibsemOverviewWidget(OverviewSession(microscope))
             w.resize(900, 700)
@@ -193,7 +193,7 @@ class TestTheStartingPlacement:
             assert base.r == pytest.approx(pose.r + math.pi)  # the opposite one
             w.close()
         finally:
-            microscope.set_scan_rotation(before, BeamType.ELECTRON)
+            microscope.electron.scan_rotation.value = before
 
 
 class TestLoadAsksOnlyWhenItMustAndKeepsACopy:
@@ -323,7 +323,7 @@ class TestLoadAsksOnlyWhenItMustAndKeepsACopy:
 class TestTheAssumedCamera:
     def test_is_the_systems_fm_camera_when_there_is_one(self, microscope):
         assert assumed_geometry(microscope) == microscope.fm_image_geometry()
-        assert assumed_pose(microscope) == microscope.get_orientation("FM")
+        assert assumed_pose(microscope) == microscope.stage_movement.orientation("FM")
 
     def test_an_offset_fm_images_from_the_pose_its_device_names(self, tmp_path):
         """An offset FM beside the FIB has no FM orientation of its own: it images
@@ -347,8 +347,8 @@ class TestTheAssumedCamera:
         scope = demo_session(path)
         try:
             with pytest.raises(ValueError):
-                scope.get_orientation("FM")
-            assert assumed_pose(scope) == scope.get_orientation("FIB")
+                scope.stage_movement.orientation("FM")
+            assert assumed_pose(scope) == scope.stage_movement.orientation("FIB")
             assert assumed_geometry(scope) == scope.fm_image_geometry()
         finally:
             scope.disconnect()
@@ -358,7 +358,7 @@ class TestTheAssumedCamera:
 
         scope = demo_session("tfs-aquilos2-configuration.yaml")
         try:
-            assert assumed_pose(scope) == scope.get_orientation("SEM")
+            assert assumed_pose(scope) == scope.stage_movement.orientation("SEM")
             assert assumed_geometry(scope).camera_tilt == 0.0
         finally:
             scope.disconnect()

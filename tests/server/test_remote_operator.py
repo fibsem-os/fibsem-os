@@ -63,12 +63,12 @@ def test_the_operator_moves_the_stage_with_the_agent_off(
         return take(by, action)
 
     monkeypatch.setattr(microscope.control, "take", taking)
-    start = microscope.get_stage_position()
+    start = microscope.stage.position.get_value()
     try:
-        operator.move_stage_relative(FibsemStagePosition(x=5e-6))
-        assert microscope.get_stage_position().x == pytest.approx(start.x + 5e-6)
+        operator.stage.move_relative(FibsemStagePosition(x=5e-6))
+        assert microscope.stage.position.get_value().x == pytest.approx(start.x + 5e-6)
     finally:
-        microscope.move_stage_absolute(start)
+        microscope.stage.move_absolute(start)
     assert taken and all(by is OPERATOR for by in taken)
     # Not the agent being heard from.
     assert auth.seconds_since_seen() is None

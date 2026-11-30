@@ -18,7 +18,7 @@ def experiment(tmp_path):
 def set_up_position(experiment, microscope, name: str, iterations: int = 3):
     """A position at the current stage pose, with both alignment references."""
     position = experiment.add_position(
-        name, microscope.get_microscope_state(), Point(0, 1e-6), iterations=iterations
+        name, microscope.get_state(), Point(0, 1e-6), iterations=iterations
     )
     folder = experiment.position_path(position)
     folder.mkdir(parents=True)

@@ -89,7 +89,7 @@ def test_deployment_b(meteor_pc, tmp_path):
         far_objective = built["objective"]
 
         # To the FM and back: the far objective goes in at the FM, out to leave.
-        microscope.move_to_orientation("FIB")
+        microscope.stage_movement.move_to_orientation("FIB")
         movement.move_to_device("FM")
         assert movement.current_device() == "FM"
         assert far_objective.state.get_value() is InsertableDeviceState.INSERTED
@@ -103,7 +103,7 @@ def test_deployment_b(meteor_pc, tmp_path):
         assert wait_for(lambda: not fm.client.connected, timeout=15)
         with pytest.raises(RemoteDeviceUnreachable):
             fm.objective.state
-        microscope.get_stage_position()
+        microscope.stage.position.get_value()
 
         # It changes while away, then comes back: the host binds again and resyncs.
         built["light_source"].power.set_value(0.4)

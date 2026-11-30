@@ -228,8 +228,10 @@ def _marked_image(server) -> str:
     """A FIB image saved in the experiment, as the viewer opens one."""
     from fibsem.structures.settings import BeamType, ImageSettings
 
-    image = server.session.microscope.acquire_image(
-        ImageSettings(resolution=(128, 96), hfw=80e-6, beam_type=BeamType.ION)
+    image = server.session.microscope.imaging.acquire(
+        image_settings=ImageSettings(
+            resolution=(128, 96), hfw=80e-6, beam_type=BeamType.ION
+        )
     )
     image.save(os.path.join(str(server.session.experiment.path), "ref_fib.tif"))
     return "ref_fib.tif"
@@ -255,7 +257,7 @@ def test_a_message_carries_the_image_the_operator_marked(server):
     assert kept["payload"]["by"] == "operator"
     # The centre pixel is where the image was taken.
     point = kept["payload"]["marks"]["points"][0]
-    taken = server.session.microscope.get_stage_position()
+    taken = server.session.microscope.stage.position.get_value()
     assert point["stage"]["x"] == pytest.approx(taken.x, abs=1e-6)
     assert point["stage"]["y"] == pytest.approx(taken.y, abs=1e-6)
     assert "stage1" in kept["payload"]["marks"]["lines"][0]
