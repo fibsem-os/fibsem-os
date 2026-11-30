@@ -1,6 +1,6 @@
 """The `_id` -> `id` rename must not move the on-disk format.
 
-FIB-495 renamed the attribute because it is the system's most externally-facing
+The attribute was renamed because it is the system's most externally-facing
 identifier -- persisted, read from 26 call sites, and carried in image metadata and
 hook payloads -- while the underscore marked it internal.
 

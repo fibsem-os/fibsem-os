@@ -89,7 +89,7 @@ def test_run_task_saves_inside_the_experiment(client, experiment):
 
 
 def test_a_task_that_saved_nothing_still_answers_its_folder(client, experiment):
-    """A task stopped before its first image answered ``path: null`` (FIB-1430):
+    """A task stopped before its first image answered ``path: null``:
     the task's folder is answered however it ended, empty when nothing was
     saved. Here nothing is: no alignment, no acquisition."""
     config = FibsemMillingTaskConfig.from_stages([_stage()], name="Quiet")

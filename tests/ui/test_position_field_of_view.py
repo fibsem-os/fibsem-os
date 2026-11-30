@@ -212,7 +212,7 @@ class TestSettingTheSameExtentIsNotAnEvent:
     """Hosts call `set_extent` from the same refresh that redraws the markers.
 
     Repainting a canvas to tell it what it already knows is the cost that made the grid
-    drag stutter (FIB-752), and here it would also throw away the artists picking is
+    drag stutter, and here it would also throw away the artists picking is
     measured against.
     """
 

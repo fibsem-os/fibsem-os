@@ -3,7 +3,7 @@
 A dataclass field says what its value means and how a form shows it with
 ``param(...)``, whose Parameter is the one shape a device parameter uses too. The
 Parameter's constructor refuses a misspelled or older key (`tooltip`, `minimum`,
-`items`) when the module is imported (FIB-384, FIB-531). What is left is a raw
+`items`) when the module is imported. What is left is a raw
 metadata dict, which a plugin may still write: none of its keys are read, and
 each is warned about once, so a field doesn't silently lose its tooltip.
 """

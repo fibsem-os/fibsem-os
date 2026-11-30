@@ -179,7 +179,7 @@ def test_a_microscope_without_fluorescence_yields_no_projection():
 
 
 def test_an_image_without_a_recorded_geometry_yields_no_projection():
-    """Acquired tiles currently lose their geometry (FIB-416), so this is the live
+    """Acquired tiles currently lose their geometry, so this is the live
     case, not a hypothetical one -- and a caller has to be able to tell."""
 
     class _Metadata:

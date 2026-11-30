@@ -1,4 +1,4 @@
-"""The stage device declares its poses (FIB-1101).
+"""The stage device declares its poses.
 
 `tests/test_stage_poses_pinned.py` holds the values on every shipped stage type, through
 the microscope. This file holds the pieces: the two declarations, which driver declares
@@ -105,7 +105,7 @@ def test_classification_picks_the_nearest_declared_pose():
 
 
 def test_a_declared_pose_inside_the_milling_range_is_not_milling():
-    """A stage that reaches FIB by tilting at the SEM rotation (FIB-1101's JEOL
+    """A stage that reaches FIB by tilting at the SEM rotation (the JEOL
     case): MILLING is a range, so it never shadows a pose the stage declares."""
     microscope = _classifier({"SEM": (0, 0), "FIB": (0, 30), "MILLING": (0, 15)})
     assert microscope.get_stage_orientation(_at(0, 30)) == "FIB"

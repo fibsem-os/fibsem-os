@@ -1,4 +1,4 @@
-"""Simulator shared-scene coincidence projection (FIB-874).
+"""Simulator shared-scene coincidence projection.
 
 The projection mode is opt-in via the sim config and defaults off. When on,
 both beams image one synthetic scene through BeamStageProjection - the same

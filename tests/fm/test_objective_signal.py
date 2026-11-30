@@ -1,9 +1,9 @@
-"""The objective announces its moves, so displays stop polling for them (FIB-534).
+"""The objective announces its moves, so displays stop polling for them.
 
 Around twenty call sites outside the drivers read `fm.objective.position` or `.state`.
 On a TFS system every one of those takes the shared imaging channel, so a label that
 refreshes on each stage poll moves the microscope's own active view to the FM and back
-to fetch a millimetre reading. That is the mechanism behind FIB-517.
+to fetch a millimetre reading. That is how the shared-channel fault happened.
 
 `ObjectiveLens.position_changed` replaces the poll with a notification carrying position and
 state, as `stage.position.changed` does. Read once at the source rather than by each
@@ -149,8 +149,7 @@ class TestThePayload:
         Patched through `monkeypatch`, not by assigning to the class: `state` lives on
         `ObjectiveLens` itself, so a hand-rolled set-then-`del` removes the real property
         rather than an override and leaves every later reader with an AttributeError --
-        which surfaces as a *process abort* rather than a failure once a Qt slot reads it
-        (FIB-329).
+        which surfaces as a *process abort* rather than a failure once a Qt slot reads it.
         """
 
         def raises(self):
@@ -314,7 +313,7 @@ class TestTheGuardsStillReadTheDevice:
             "nothing suppresses z and t while the objective is inserted (FIB-534)"
         )
         # And it has to hand over the destination. Called bare, the predicate falls
-        # back to the pose the stage is standing in -- which is the bug FIB-640 fixed:
+        # back to the pose the stage is standing in -- which was the bug:
         # a move out of the fluorescence pose losing its z to the pose it was leaving.
         assert all(call.args for call in calls), (
             "The absolute move calls `without_blocked_axes` without the target "

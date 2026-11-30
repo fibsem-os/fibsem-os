@@ -1,4 +1,4 @@
-"""Alignment, coincidence and autofocus results on the experiment's record (FIB-1042).
+"""Alignment, coincidence and autofocus results on the experiment's record.
 
 Each test runs the real procedure on Demo, with a real ``EventRecorder`` writing a
 real ``events.jsonl``, and reads back what it wrote.
@@ -107,7 +107,7 @@ def test_a_stop_mid_alignment_takes_no_more_images(
     microscope, recorded, monkeypatch, tmp_path
 ):
     """A stop during a step ends the run there: no later step and no final
-    image to check it, so a stop means no more beam (FIB-1430)."""
+    image to check it, so a stop means no more beam."""
     import fibsem.alignment as alignment_module
 
     stop = threading.Event()
@@ -221,7 +221,7 @@ def test_an_autofocus_given_a_path_saves_its_run_and_says_where(
 
 def test_a_cancelled_autofocus_records_the_stop_but_no_focus(microscope, recorded):
     """Recorded cancelled, and still no working distance: the sweep put the
-    starting one back, so there is no focus to record (FIB-1042)."""
+    starting one back, so there is no focus to record."""
     stop = threading.Event()
     stop.set()
     with pytest.raises(OperationCancelledError):

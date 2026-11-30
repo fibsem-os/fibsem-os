@@ -78,7 +78,7 @@ from fibsem.workflows.status import TaskStatus
 
 logger = logging.getLogger(__name__)
 
-# The filter's section in the per-account session state (FIB-1256): empty until
+# The filter's section in the per-account session state: empty until
 # someone filters, so the tab's default still reaches everyone who never did.
 HISTORY_FILTER = "history_filter"
 

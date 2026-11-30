@@ -1,4 +1,4 @@
-"""The compact lamella card stays compact, and stays clickable (FIB-585).
+"""The compact lamella card stays compact, and stays clickable.
 
 The card was a 300x240 portrait tile with a 170px thumbnail, stacked one per row in a
 340px strip, so two lamellae filled the panel. There are now three arrangements, named
@@ -133,7 +133,7 @@ def test_clicking_the_defect_button_does_not_select_the_card():
     assert seen == []
 
 
-# ── switching density (FIB-585) ───────────────────────────────────────────────
+# ── switching density ───────────────────────────────────────────────
 #
 # All three arrangements share one set of child widgets, re-parented between
 # containers, so what needs pinning is that nothing is lost in the move: the menus,
@@ -173,7 +173,7 @@ def test_the_lamella_events_still_refresh_after_a_toggle():
     """`refresh` is one path for both arrangements, and stays connected across a switch.
 
     Driven from `description` rather than `task_state`: the two task_state connections
-    are disabled (FIB-604), so writing them no longer refreshes anything. What this test
+    are disabled, so writing them no longer refreshes anything. What this test
     is actually about is unaffected -- that `set_mode` rebuilds the arrangement without
     dropping the subscriptions that remain.
     """
@@ -192,7 +192,7 @@ def test_a_task_state_write_no_longer_refreshes_the_card():
 
     Written by the workflow's worker thread, so the marshalled refresh arrived after
     `clear()` may have destroyed the card -- and that is a process abort, not a logged
-    traceback (FIB-329). `_on_workflow_update` refreshes the card by name instead.
+    traceback. `_on_workflow_update` refreshes the card by name instead.
 
     The status label is therefore expected to lag a live write until that update lands,
     which is the whole trade: slightly stale beats a lost run.

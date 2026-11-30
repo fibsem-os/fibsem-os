@@ -274,7 +274,7 @@ def test_configured_path_is_preserved(tmp_path):
 # Where a milling run writes used to be read off the imaging path -- an imaging
 # setting that also meant "where to save" -- and strategies worked out the
 # lamella from its shape. The folder is now an argument to the run and a
-# runtime field on each stage (FIB-1253).
+# runtime field on each stage.
 
 
 def test_a_folder_passed_to_the_run_wins_over_the_imaging_path(tmp_path):
@@ -332,7 +332,7 @@ def test_the_run_folder_is_not_saved_with_the_stage():
     assert FibsemMillingStage.from_dict(data).output_dir is None
 
 
-# ── a stage that raises fails the task (FIB-1112) ────────────────────────────
+# ── a stage that raises fails the task ────────────────────────────
 #
 # A stage's error used to be logged and the task reported finished. On an Aquilos
 # every pattern call was rejected and AutoLamella recorded the rough mill Completed
@@ -397,7 +397,7 @@ def test_run_milling_task_raises_a_failure_when_asked(tmp_path):
     assert returned.outcome is MillingProgressStatus.TASK_FAILED
 
 
-# ── how a run ended, on the record (FIB-1257) ────────────────────────────────
+# ── how a run ended, on the record ────────────────────────────────
 #
 # Each run records one ``milling`` event with how each stage ended. Before, a
 # stage recorded only that it started: a stage that failed or was stopped, and
@@ -513,7 +513,7 @@ def test_a_stop_between_stages_is_recorded_as_cancelled(tmp_path):
 
 def test_the_milling_service_s_stop_ends_the_whole_task(tmp_path):
     """An agent's stop_milling, or Stop agent, stops the milling service. That
-    ended only the stage milling then, and the next started (FIB-1398): it must
+    ended only the stage milling then, and the next started: it must
     end the task."""
     stages = [FibsemMillingStage(name=n) for n in ("one", "two", "three")]
     microscope, task = _task(tmp_path, stages=stages, acquire_final_image=False)
@@ -538,7 +538,7 @@ def test_the_milling_service_s_stop_ends_the_whole_task(tmp_path):
 def test_the_final_image_is_taken_only_when_the_task_finished(
     tmp_path, monkeypatch, ends
 ):
-    """No beam after a stop or a failure (FIB-1430, FIB-1508)."""
+    """No beam after a stop or a failure."""
     stages = [FibsemMillingStage(name="one")]
     microscope, task = _task(tmp_path, stages=stages, acquire_final_image=True)
     task.config.acquisition.acquire_sem = task.config.acquisition.acquire_fib = False
@@ -614,7 +614,7 @@ def test_a_task_that_milled_nothing_records_why(tmp_path):
     assert skipped["stages"] == [{"name": "s", "status": "skipped"}]
 
 
-# ── what a strategy says about its run (FIB-1257) ────────────────────────────
+# ── what a strategy says about its run ────────────────────────────
 
 
 class _PluginStrategy(StandardMillingStrategy):
@@ -731,7 +731,7 @@ def test_a_strategy_that_raised_is_named_on_its_failed_stage(tmp_path):
     assert stage["strategy"] == {"name": "Standard"}
 
 
-# ── stage runs and how they end (FIB-1480) ───────────────────────────────────
+# ── stage runs and how they end ───────────────────────────────────
 
 
 def test_a_stage_records_how_it_ended_and_its_steps(tmp_path):
@@ -842,7 +842,7 @@ def test_a_failed_stage_records_its_end(tmp_path):
     assert stage["steps"] == []
 
 
-# ── monitors on a stage's mill steps (FIB-1481) ──────────────────────────────
+# ── monitors on a stage's mill steps ──────────────────────────────
 
 
 def test_a_stage_s_monitors_are_recorded_on_its_steps(tmp_path, monkeypatch):

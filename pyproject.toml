@@ -269,14 +269,10 @@ ignore = [
     "E702",
     "E701",
     "E741",
-    "E712",
     "E721",
     "F811",
     "F403",
     "F405",
-    # Swallows KeyboardInterrupt and SystemExit along with everything else. On a
-    # long acquisition that is the difference between Ctrl+C working and not.
-    "E722",
     "E731",
     "F402",
     "F601",

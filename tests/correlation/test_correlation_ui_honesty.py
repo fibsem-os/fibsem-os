@@ -1,4 +1,4 @@
-"""UI states that misrepresent the data (FIB-321).
+"""UI states that misrepresent the data.
 
 None of these corrupt what is stored; each shows the user something untrue, and
 two of them let a wrong number reach the experiment:

@@ -1,4 +1,4 @@
-"""The closed-form 2D similarity behind three-point alignment (FIB-1030).
+"""The closed-form 2D similarity behind three-point alignment.
 
 Hand-built cases: a known turn, scale and offset applied to points must come back
 exactly; noise must come back as residuals and not as a reflection; too few or

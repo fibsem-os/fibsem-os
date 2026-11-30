@@ -121,7 +121,7 @@ class TestTheRoutineHoldsIt:
 
 
 class TestItStillGivesItBackAtTheEnd:
-    """Holding it for the routine must not mean keeping it afterwards — that is FIB-517."""
+    """Holding it for the routine must not mean keeping it afterwards — that was the shared-channel fault."""
 
     def test_the_autofocus_sweep_restores_the_beam_view(self, microscope, channel):
         from fibsem.fm.calibration import run_autofocus

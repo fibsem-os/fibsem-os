@@ -1,7 +1,7 @@
 """A column set by preset (the Tescan ion column) has a preset as its default.
 
 The Tescan API refuses to set the ion column's voltage or current directly, so a
-default voltage and current there did nothing. The preset is what sets it (FIB-1084).
+default voltage and current there did nothing. The preset is what sets it.
 """
 
 import os

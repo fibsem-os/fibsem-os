@@ -4,11 +4,9 @@ The old `move_to_microscope` refused what it could have done -- "Cannot move to 
 from SEM or MILLING orientation. Please switch to FIB orientation first." was an
 instruction to the user to perform, by hand, exactly the sequence the software
 composes everywhere else. The replacement owns the safe order: retract the
-objective, re-pose at the beams, travel out. The rotation guard (FIB-841) stays
+objective, re-pose at the beams, travel out. The rotation guard stays
 underneath as the last-line assert -- several tests here would trip it if the legs
 were ever composed in the wrong order.
-
-See FIB-832.
 """
 
 import os
@@ -49,7 +47,7 @@ def test_the_re_pose_happens_at_the_beams_not_at_the_fm():
     """The bracketing order, proven by the guard underneath.
 
     Coming back from the FM and asking for MILLING requires a half turn. Rotating
-    where the stage stands -- at the FM -- is exactly what FIB-841 refuses, so a
+    where the stage stands -- at the FM -- is exactly what the guard refuses, so a
     wrong leg order cannot pass this test quietly: the guard would raise.
     """
     microscope = _microscope()
@@ -63,7 +61,7 @@ def test_the_re_pose_happens_at_the_beams_not_at_the_fm():
 
 
 def test_the_round_trip_is_one_call_each_way():
-    """The FIB-832 complaint: the last leg used to be two moves, every time."""
+    """The last leg used to be two moves, every time."""
     microscope = _microscope()
     microscope.move_to_orientation("SEM")
 

@@ -1,4 +1,4 @@
-"""A run takes control of the microscope (FIB-1270): it is in control from
+"""A run takes control of the microscope: it is in control from
 beams-on to its end, and a start is refused, by name, while someone else is in
 control -- a command from the App Server, say. Both through the session's
 runner, with no window: what any caller, headless included, gets."""
@@ -130,7 +130,7 @@ def test_a_run_that_loses_the_race_for_control_does_not_start(
 def test_a_run_that_dies_in_set_up_ends_with_workflow_failed(
     microscope, experiment, monkeypatch, manager, task
 ):
-    """FIB-1353: the start has answered started by the time the run turns the
+    """The start has answered started by the time the run turns the
     beams on; a failure there ends the run with an event."""
     fired = []
     hooks = HookManager()

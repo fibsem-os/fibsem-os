@@ -63,7 +63,7 @@ def main() -> None:
 
     # ── canvas ───────────────────────────────────────────────────────────
     # Patterns render through the reducer onto the FIB canvas, so the harness needs a
-    # controller — this is the same view the Lamella Editor drives (FIB-407).
+    # controller — this is the same view the Lamella Editor drives.
     view = ItemEditorView()
     controller = MicroscopeViewController(view=view)
     view.show_beams()
@@ -171,7 +171,7 @@ def main() -> None:
         on_task_selected(task_list.item(0))
 
     # Standalone harness: a plain Qt window, not a napari dock. napari was only ever
-    # hosting the widget here (FIB-407).
+    # hosting the widget here.
     window.show()
     sys.exit(app.exec())
 

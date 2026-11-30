@@ -1,7 +1,7 @@
 """The workflow row's attention chip: one control for when a person is
 involved in a task, toggling Automated ↔ Supervised.
 
-There is no Agent step (FIB-1035): a supervised question goes to the operator
+There is no Agent step: a supervised question goes to the operator
 and any connected agent alike."""
 
 import os

@@ -3,7 +3,7 @@
 A hook that lists every terminal event silently stops covering the set the moment a
 new event is added -- HookEvent went from six members to ten in a single day, and any
 configuration written the day before missed four of them with no warning. A group is
-maintained in one place instead of in every config file on every machine. See FIB-494.
+maintained in one place instead of in every config file on every machine.
 """
 
 import logging

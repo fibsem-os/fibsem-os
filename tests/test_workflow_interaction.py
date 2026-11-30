@@ -136,7 +136,7 @@ def test_a_timed_out_wait_cancels_its_future():
     assert future.cancelled()
 
 
-# --- control during an instruction (FIB-1270) ---------------------------------
+# --- control during an instruction ---------------------------------
 
 
 class _TryToActResponder:

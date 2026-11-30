@@ -39,7 +39,7 @@ OUTCOME_S = 2.0
 # How long a fluorescence acquisition's line outlives its last report. Only
 # `acquire_image` says FINISHED; the autofocus sweep and the device's own z-stack
 # stop without a word, and their line would otherwise stay for the session (the
-# FIB-374 failure). Every routine reports at least once per plane or step, well
+# stuck-line failure). Every routine reports at least once per plane or step, well
 # inside this.
 FM_STALE_S = 3.0
 
@@ -110,14 +110,14 @@ class ProgressReader:
 
     def __init__(self) -> None:
         # A delegating strategy names itself once and the backend's ticks carry no
-        # words; this keeps the strategy's (FIB-797).
+        # words; this keeps the strategy's.
         self._milling_label = MillingMessageTracker()
         # The milling run the reports belong to, and its name when it is the
         # agent's own mill outside any task: the line is the agent's, not the run's
-        # current task, to its end (FIB-1401).
+        # current task, to its end.
         self._mill_owner = AgentMillOwner()
         # The mill's step ("stage 2 of 3") on its own, for a tick to keep: the
-        # line's step may carry the agent's mill name before it (FIB-1413).
+        # line's step may carry the agent's mill name before it.
         self._mill_step: Optional[str] = None
         # A tiled run's last count, kept while a state without one (a stage move, the
         # stitch) changes the words: the bar must not snap back to nothing.
@@ -134,7 +134,7 @@ class ProgressReader:
         whose stage a tick keeps.
 
         Total over whatever arrives: the status bar calls it in a queued slot, where
-        an exception is a process abort on PyQt5 (FIB-329), and a plugin strategy may
+        an exception is a process abort on PyQt5, and a plugin strategy may
         still emit the old dict (`from_payload`)."""
         report = MillingProgress.from_payload(payload)
         agent_mill = self._mill_owner.agent_mill(report, agent_in_control)

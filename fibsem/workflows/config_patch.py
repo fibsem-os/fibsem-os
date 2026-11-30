@@ -1,4 +1,4 @@
-"""Apply dotted-path patches to typed config objects (FIB-864).
+"""Apply dotted-path patches to typed config objects.
 
 The write half of the config documents: a patch is ``{"a.b.c": value, ...}``
 against the live dataclass tree a read served. Deliberately a *patch*, never a
@@ -14,7 +14,7 @@ refuses identically:
 - The leaf must be a value, not a section — patching ``milling`` wholesale is
   refused; patch the fields inside it. A field declared as a list of
   dataclasses (a task's ``channel_settings``) is a value: it is set whole, each
-  entry as its saved dict, read through the codec (FIB-1522).
+  entry as its saved dict, read through the codec.
 - The new value must match the old one's type (bool for bool, number for
   number, string for string, an enum member's name for an enum). A ``None``
   field takes the type its annotation declares (``Optional[X]`` is an ``X``,

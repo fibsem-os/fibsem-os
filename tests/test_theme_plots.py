@@ -1,4 +1,4 @@
-"""The matplotlib theme every figure shares (FIB-1288).
+"""The matplotlib theme every figure shares.
 
 A figure built and saved inside ``plot_theme`` has the theme's background and
 text; the colours it names stay readable on that background; and the module

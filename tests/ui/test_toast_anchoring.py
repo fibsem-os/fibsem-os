@@ -162,7 +162,7 @@ def test_each_window_stacks_its_own_toasts(host, viewer):
 
 
 def test_the_anchor_is_remembered_without_keeping_the_window_alive(host):
-    """FIB-992. The manager hears every focus change in the app and outlives most
+    """The manager hears every focus change in the app and outlives most
     windows, so a strong reference made it the owner of whichever window was focused
     last. Replacing that reference dropped the window's last one in the middle of Qt's
     focus change, and Qt went on to emit activeChanged() on the window it had just

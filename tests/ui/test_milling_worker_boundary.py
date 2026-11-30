@@ -105,7 +105,7 @@ def mill(monkeypatch):
     gate = _Mill()
     from fibsem.services.milling import Milling
 
-    # The widget's mill is the milling service's task (FIB-1451).
+    # The widget's mill is the milling service's task.
     monkeypatch.setattr(Milling, "run_task", gate)
     yield gate
     gate.finish()
@@ -227,7 +227,7 @@ def test_the_worker_body_does_not_touch_the_widget(milling, mill):
 def test_stop_ends_the_widget_s_own_mill_through_the_milling_service(
     milling, monkeypatch
 ):
-    """FIB-1451: the Run button's mill is a milling-service task, so its Stop is
+    """The Run button's mill is a milling-service task, so its Stop is
     the service's, which ends the task and not only the pattern."""
     stopped = []
     monkeypatch.setattr(milling.microscope.milling, "stop", lambda: stopped.append(1))

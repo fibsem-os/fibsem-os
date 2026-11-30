@@ -1619,8 +1619,7 @@ class FibsemMicroscope(Instrument):
         nothing where there is no such beam or parameter (absent = unsupported).
 
         A value the device API would refuse or change (`BoundParameter.set_value`)
-        is still written as given, with a warning saying what that API would do
-        (FIB-1623)."""
+        is still written as given, with a warning saying what that API would do."""
         param = self._beam_parameter(name, beam_type)
         if param is None:
             logger.debug(f"{name} is not supported here ({beam_type}).")

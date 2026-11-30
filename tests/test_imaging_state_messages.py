@@ -1,4 +1,4 @@
-"""What a refusal says, now that it can say something true (FIB-858).
+"""What a refusal says, now that it can say something true.
 
 Every refusal string in the FM tree used to be phrased as if the system had no
 fluorescence microscope, or as if the stage were merely "not in a valid orientation"

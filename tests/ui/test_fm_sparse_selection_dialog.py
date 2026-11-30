@@ -254,7 +254,7 @@ def test_the_warning_gets_its_own_row_and_elides(dialog):
     dialog is.
 
     It ran past 90 characters on the counter's row and took the whole bar with it -- the
-    same fault FIB-470 fixed on the FM overview widget, where one long status dragged the
+    same fault once fixed on the FM overview widget, where one long status dragged the
     minimum width from 1030 px to 1728. Two defences: its own row, and a label whose size
     policy refuses to ask for the space.
     """

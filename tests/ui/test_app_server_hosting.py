@@ -81,8 +81,8 @@ def test_the_server_starts_before_a_microscope_and_follows_the_connect(
     assert ui.session.app_server is host and host.running
     assert _get(host, "/capabilities").json()["connected"] is True
     assert _get(host, "/microscope").status_code == 200
-    # The feed is the recorder's, which a run finds and registers for itself
-    # (FIB-1044): not registered a second time by the app's own hooks.
+    # The feed is the recorder's, which a run finds and registers for itself:
+    # not registered a second time by the app's own hooks.
     assert recorder_for(ui.microscope) is ui.session.recorder
     hooks = ui.session.runner.run_hooks("autolamella")._hooks
     assert ui.session.recorder.lifecycle_hook not in hooks
@@ -196,7 +196,7 @@ def test_the_microscope_is_served_by_default_and_restarts_when_changed(
     }
 
     # Turning the microscope off in Tools → App Server rebuilds the server
-    # without the instrument routes, keeping the agent's token (FIB-1359).
+    # without the instrument routes, keeping the agent's token.
     ui.set_app_server_microscope(False)
     second = ui.session.app_server
     assert second is not first and not first.running and second.running
@@ -233,16 +233,16 @@ def test_default_preference_hosts_nothing(ui, monkeypatch):
 
 
 def test_the_event_stream_runs_without_the_app_server(ui, monkeypatch):
-    """The stream is the app's (FIB-1031): connect starts it, server or not."""
+    """The stream is the app's: connect starts it, server or not."""
     monkeypatch.setattr(
         fibsem_cfg, "load_user_preferences", lambda: fibsem_cfg.UserPreferences()
     )
     connect_and_wait(ui.system_widget)
     recorder = ui.session.recorder
     assert recorder is not None and ui.session.app_server is None
-    # A run finds this recorder and registers its lifecycle hook (FIB-1044).
+    # A run finds this recorder and registers its lifecycle hook.
     assert recorder_for(ui.microscope) is recorder
-    # In the app, a call no task or agent marked is the operator's (FIB-1062).
+    # In the app, a call no task or agent marked is the operator's.
     assert recorder.default_actor == "operator"
 
     connect_and_wait(ui.system_widget)  # connected: disconnects
@@ -257,7 +257,7 @@ def test_the_app_server_reads_the_session_stream(ui, app_server_enabled):
     host, recorder = ui.session.app_server, ui.session.recorder
     assert host.running
     assert host.event_buffer is recorder.buffer
-    # Shared, so not registered here: the run registers it, once (FIB-1044).
+    # Shared, so not registered here: the run registers it, once.
     hooks = ui.session.runner.run_hooks("autolamella")._hooks
     assert sum(hook is recorder.lifecycle_hook for hook in hooks) == 0
 

@@ -1,5 +1,4 @@
-"""Pairing through the gateways (C1 in the Device Server design, Patrick's yes
-on 25 Nov).
+"""Pairing through the gateways (C1 in the Device Server design).
 
 **On the device PC** (`PeerAsks`): the SEM PC's gateway asks this PC's gateway
 to pair, giving only its name. Nothing comes back until the operator here

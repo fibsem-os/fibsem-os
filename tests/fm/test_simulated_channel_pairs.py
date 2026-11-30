@@ -1,6 +1,6 @@
-"""The other operations that take the shared imaging channel (FIB-569, FIB-545).
+"""The other operations that take the shared imaging channel.
 
-FIB-542 locked the beam's set-and-grab. Sweeping `ThermoMicroscope` for the same shape
+An earlier fix locked the beam's set-and-grab. Sweeping `ThermoMicroscope` for the same shape
 found two more places where the action is documented as operating on the *active view*
 and the pair is unguarded, plus one that takes the channel and never gives it back:
 
@@ -14,7 +14,7 @@ The autofunctions are the dangerous pair: a stolen grab returns one wrong image,
 autofocus misconfigures the beam for everything after it. `imaging/tiled.py:359` runs
 `auto_focus` once per tile of an unattended tileset.
 
-These run against the simulator, which models the shared channel since FIB-518. The
+These run against the simulator, which models the shared channel. The
 hardware class cannot be built here (no SDK), so its side is pinned structurally in
 `tests/test_imaging_channel_lock.py`.
 """
@@ -53,7 +53,7 @@ class TestTheAutofunctionsHoldTheChannel:
 
     @pytest.mark.parametrize("operation", ["autocontrast", "auto_focus"])
     def test_it_claims_the_channel(self, microscope, operation):
-        """Neither took the channel at all before FIB-569 -- the simulated versions did
+        """Neither took the channel at all before -- the simulated versions did
         not touch it, and neither does the hardware one until it is fixed."""
         microscope.fm.set_active_channel()
 
@@ -72,7 +72,7 @@ class TestTheAutofunctionsHoldTheChannel:
     def test_an_unguarded_fm_read_during_the_routine_is_reported(
         self, microscope, operation, monkeypatch, caplog
     ):
-        """The FIB-517 shape: a getter takes the channel and walks away, mid-routine.
+        """The fault's shape: a getter takes the channel and walks away, mid-routine.
 
         On hardware the routine then tunes the FM's view instead of the beam's, and
         nothing downstream can tell -- which is why this needs to be caught here.
@@ -123,7 +123,7 @@ class TestTheAutofunctionsHoldTheChannel:
 
 
 class TestTheChamberCameraGivesTheChannelBack:
-    """FIB-545. Different failure: not a race, a channel taken and abandoned."""
+    """Different failure: not a race, a channel taken and abandoned."""
 
     def test_it_takes_the_channel(self, microscope, monkeypatch):
         """The premise -- if it did not take the channel there would be nothing to give

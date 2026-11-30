@@ -1,5 +1,5 @@
 """A question the task was waiting on when the app closed is withdrawn when
-the experiment loads: nothing is waiting on it any more (FIB-1046).
+the experiment loads: nothing is waiting on it any more.
 
 ``asking`` is the live flag and is not saved. The fact that the question was
 put to someone is: ``ask_proposal`` stamps ``provenance["asked"]``. A pending

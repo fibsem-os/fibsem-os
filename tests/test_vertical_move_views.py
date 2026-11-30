@@ -1,4 +1,4 @@
-"""``vertical_move`` is parameterised by the view the offset was measured in (FIB-785).
+"""``vertical_move`` is parameterised by the view the offset was measured in.
 
 One method, not two: ``beam_type`` names the view, ION (the FIB) being the default
 and the historical behaviour. ``supports_vertical_move`` is the capability query
@@ -32,7 +32,7 @@ microscope = demo_microscope("microscope-configuration.yaml", scope="function")
 def test_the_simulator_corrects_from_both_views(microscope):
     """The simulator delegates to the ThermoFisher bodies, so it has both views.
 
-    Before FIB-785 it had only the FIB one, and the movement widget refused the
+    It used to have only the FIB one, and the movement widget refused the
     SEM-view Alt-click in demo mode -- the feature could not be exercised at all
     away from hardware.
     """
@@ -66,7 +66,7 @@ def test_the_fib_view_is_the_universal_default():
     ids=lambda c: c.__name__,
 )
 def test_every_backend_takes_the_view_as_a_parameter(cls):
-    """The signature drift FIB-269 warns about: an override that quietly lost beam_type
+    """The signature drift to guard against: an override that quietly lost beam_type
     would send every SEM-view correction down the FIB geometry."""
     assert "beam_type" in inspect.signature(cls.vertical_move).parameters
 

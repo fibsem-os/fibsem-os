@@ -1,4 +1,4 @@
-"""A placement over a grid's overview survives the experiment file (FIB-1030).
+"""A placement over a grid's overview survives the experiment file.
 
 `OverlayRecord` on `GridRecord.overlays`: round trip through the dict form, a grid
 saved before the field existed still loads, one lattice of grid bars per grid, and an

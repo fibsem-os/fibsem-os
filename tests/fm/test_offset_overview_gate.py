@@ -6,8 +6,8 @@ have an answer. At the FM on an offset mount the classifier reports the pose the
 sample was carried out in -- "FIB", measured -- so the runner refused at the one
 place it is meant to run, and nothing noticed.
 
-This file is the pin from FIB-856. The gate started as an interim inline mounting
-split and now asks `get_device_imaging_state` (FIB-839), READY strictly -- the same
+This file is the pin. The gate started as an interim inline mounting
+split and now asks `get_device_imaging_state`, READY strictly -- the same
 gate the overview widget always applied on its acquire button.
 """
 

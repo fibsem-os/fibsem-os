@@ -703,7 +703,7 @@ STEP_TOLERANCES: Dict[str, float] = {
 _SEM_ON = "the SEM's on reads the gun valve but writes the HT: check on hardware"
 # Every detector read and write first sets the view layout, as the old driver did,
 # and the layout puts SEM_LED in the SEM's view: another SEM detector set does not
-# read back (Patrick 2026-10-14: keep the layout as it was).
+# read back (keep the layout as it was).
 _SEM_LAYOUT = "the view layout puts the SEM back on SEM_LED before each read"
 KNOWN_GAPS: Dict[str, str] = {
     "test_on_off_and_blanking[BeamType.ELECTRON]": _SEM_ON,

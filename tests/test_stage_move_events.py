@@ -1,4 +1,4 @@
-"""Stage moves and beam shifts on the experiment's record (FIB-1042).
+"""Stage moves and beam shifts on the experiment's record.
 
 Each test drives the real backend methods on Demo, with a real ``EventRecorder``
 writing a real ``events.jsonl``, and reads back what it wrote -- except the TESCAN
@@ -102,7 +102,7 @@ def test_a_move_to_an_orientation_is_one_event_named_for_the_orientation(
 
 def test_the_safe_move_ends_where_it_was_last_read(microscope, recorded):
     target = FibsemStagePosition(x=20e-6, y=0, z=0, r=0, t=np.radians(10))
-    # it answers where it is, as every move does (FIB-1430)
+    # it answers where it is, as every move does
     returned = microscope.safe_absolute_stage_movement(target)
 
     (move,) = recorded("stage_moved")

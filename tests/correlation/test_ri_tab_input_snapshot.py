@@ -1,6 +1,6 @@
 """The RI tab reads the input snapshot rather than copies of its fields.
 
-FIB-645: `_RITab.set_result` exploded `input_data` into five parallel
+`_RITab.set_result` exploded `input_data` into five parallel
 attributes — the FIB surface, its y, the FM surface, the POI list and the armed
 factor — every one of which had to be reassigned on every refresh to stay
 truthful. It now holds the snapshot and derives all five.
@@ -141,7 +141,7 @@ def test_the_preview_table_follows_the_armed_factor(tab):
 def test_the_tab_reads_the_live_inputs_not_the_results_own_snapshot(tab):
     """A result carries the inputs it was computed from; the tab is handed the
     inputs as they are now. Conflating them is what makes a stale result look
-    current (FIB-315), so the tab must follow the argument, not the result."""
+    current, so the tab must follow the argument, not the result."""
     stale = _post_data()
     result = CorrelationResult(
         poi=[CorrelationPointOfInterest(image_px=Point(x=100.0, y=300.0))],

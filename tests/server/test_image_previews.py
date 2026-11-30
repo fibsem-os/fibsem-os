@@ -123,7 +123,7 @@ def test_preview_needs_the_token(armed_client):
 
 
 def test_the_preview_tool_images_through_the_imaging_service(armed_client):
-    """FIB-1261: acquire_image_preview calls imaging.acquire, with the agent's
+    """Acquire_image_preview calls imaging.acquire, with the agent's
     image settings when it gives them."""
     from fibsem.ai.agent.catalog import CATALOG, route_call
 

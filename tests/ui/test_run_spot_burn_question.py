@@ -1,6 +1,6 @@
 """The spot burn question and its loop: the task burns, the question decides.
 
-The loop is the task's, on the workflow thread, as the mill's is (FIB-1236):
+The loop is the task's, on the workflow thread, as the mill's is:
 each pass is a ``spot_burn`` question on the record, it burns on ``run``, and
 asks again with the pass counted and the burn's error. The window shows the
 settings in the spot burn widget with the pass on the prompt bar, and a button
@@ -162,7 +162,7 @@ def _start(ui, qapp, points=((0.5, 0.5),), wait_for=FIRST_HINT):
 
     def target():
         try:
-            task.run()  # as the workflow runs it: for the task (FIB-1062)
+            task.run()  # as the workflow runs it: for the task
         except Exception as exc:  # noqa: BLE001 - the test inspects it
             outcome["error"] = exc
 

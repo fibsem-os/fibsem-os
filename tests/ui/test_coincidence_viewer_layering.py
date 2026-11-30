@@ -58,17 +58,17 @@ def viewer_widget(qapp, tmp_path):
 def no_other_window_is_active(monkeypatch):
     """Pin ``QApplication.activeWindow`` to nothing for the duration of a test.
 
-    ``_restack_after_run`` declines to raise when another of the app's windows is
-    active, so a test that asserts anything about the raise is really asserting about
-    whichever window the process happens to have left active. Run alone that is
-    nothing and the tests pass; run as part of ``tests/ui/`` it is some earlier test's
-    widget, the guard fires, and the two tests below failed while passing in isolation
-    (FIB-793). The third passed either way -- and would have kept passing had the raise
-    grown an ``activateWindow`` call, because the guard returned before reaching it.
+        ``_restack_after_run`` declines to raise when another of the app's windows is
+        active, so a test that asserts anything about the raise is really asserting about
+        whichever window the process happens to have left active. Run alone that is
+        nothing and the tests pass; run as part of ``tests/ui/`` it is some earlier test's
+        widget, the guard fires, and the two tests below failed while passing in isolation.
+    The third passed either way -- and would have kept passing had the raise
+        grown an ``activateWindow`` call, because the guard returned before reaching it.
 
-    Pinning is the lever ``test_it_leaves_alone_a_window_the_operator_moved_to``
-    already uses to turn the guard *on*. These use it to turn the guard off, so what
-    they assert is the production code rather than the state of the window stack.
+        Pinning is the lever ``test_it_leaves_alone_a_window_the_operator_moved_to``
+        already uses to turn the guard *on*. These use it to turn the guard off, so what
+        they assert is the production code rather than the state of the window stack.
     """
     monkeypatch.setattr(QApplication, "activeWindow", staticmethod(lambda: None))
 

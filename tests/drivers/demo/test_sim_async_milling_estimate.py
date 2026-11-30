@@ -1,4 +1,4 @@
-"""The simulator's milling estimate while an asynchronous mill runs (FIB-1119).
+"""The simulator's milling estimate while an asynchronous mill runs.
 
 `start_milling` on the simulator never ends on its own, so while such a mill runs its
 estimate adds `SIM_ASYNC_MILLING_EXTRA_TIME`. That used to be an `isinstance(Demo)`

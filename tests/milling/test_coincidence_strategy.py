@@ -186,7 +186,7 @@ def test_headless_run_stops_on_the_callers_stop_event(fm_microscope, tmp_path):
     assert elapsed < 30
     # finalised: FM acquisition stopped
     assert not fm_microscope.fm.is_acquiring
-    # and the stage's record says why the mill ended, as the strategy saw it (FIB-1257)
+    # and the stage's record says why the mill ended, as the strategy saw it
     (run,) = milling
     said = run["stages"][0]["strategy"]
     assert said["name"] == CoincidenceMillingStrategy.name
@@ -223,7 +223,7 @@ def test_milling_task_cancels_by_the_stop_event_it_is_given(fm_microscope):
 
 def _old_drop_stats(values, elapsed, settings):
     """Coincidence milling's drop detection as it was before the rule was
-    shared (FIB-1482), reading the settings at every frame."""
+    shared, reading the settings at every frame."""
     peak, below, warm, seen, out = 0.0, 0, False, [], []
     for i, (value, t) in enumerate(zip(values, elapsed)):
         drop_fraction, window, warmup, consecutive = settings(i)

@@ -1,4 +1,4 @@
-"""TESCAN and Odemis stage moves return the position they ended at (FIB-1063).
+"""TESCAN and Odemis stage moves return the position they ended at.
 
 ``FibsemMicroscope.move_stage_absolute`` and ``move_stage_relative`` are declared
 to return the stage position, and ThermoFisher and Demo always have. TESCAN's

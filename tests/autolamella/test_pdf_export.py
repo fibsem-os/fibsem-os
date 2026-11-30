@@ -1,4 +1,4 @@
-"""The report printed to a PDF by the browser already on the machine (FIB-1036).
+"""The report printed to a PDF by the browser already on the machine.
 
 A stand-in browser plays each way a real one can behave. It can write the PDF
 and then not exit, as Chrome does on macOS, with a child process of its own. It

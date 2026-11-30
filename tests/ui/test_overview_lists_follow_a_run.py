@@ -1,4 +1,4 @@
-"""The lamella lists beside both Overview pages follow a running workflow (FIB-995).
+"""The lamella lists beside both Overview pages follow a running workflow.
 
 A task's status report refreshed the Experiment list by name and left the two
 Overview pages' lists -- which carry the same Status column -- stale for the

@@ -192,7 +192,7 @@ def test_a_stop_from_elsewhere_just_ends_the_run(scripted):
 
 
 def test_a_run_stopped_from_elsewhere_answers_cancelled(scripted):
-    """A stopped mill must not answer like a finished one (FIB-1377)."""
+    """A stopped mill must not answer like a finished one."""
     service = scripted([RUNNING, RUNNING, RUNNING, RUNNING])
     waits = service._wait
 
@@ -293,7 +293,7 @@ def _milling_events(microscope):
 
 def test_a_mill_outside_a_task_is_on_the_record_with_its_name(microscope):
     """An agent's prepare and run left no milling event, and the name it was
-    prepared with appeared nowhere (FIB-1377)."""
+    prepared with appeared nowhere."""
     events = _milling_events(microscope)
     updates = []
     microscope.milling.progress.changed.connect(updates.append)
@@ -318,7 +318,7 @@ def test_a_mill_outside_a_task_is_on_the_record_with_its_name(microscope):
 
 
 def test_a_mill_outside_a_task_with_no_name_starts_as_a_task_does(microscope):
-    """Round 10 (FIB-1496): an agent's prepare and run with no name read
+    """Round 10: an agent's prepare and run with no name read
     'None' on the record and never started, so Stop Milling stayed off."""
     from fibsem.services.milling import UNNAMED_RUN
 
@@ -365,7 +365,7 @@ def test_a_stopped_or_failed_mill_outside_a_task_records_how_it_ended(scripted):
 
 def test_a_mill_outside_a_task_ends_its_progress(scripted):
     """No task ends an agent's run, so the bars stayed at its last tick after a
-    stop (FIB-1401): the run ends its own progress, however it ends."""
+    stop: the run ends its own progress, however it ends."""
     service = scripted([RUNNING, IDLE, RUNNING, RUNNING])
     updates = []
     service.progress.changed.connect(updates.append)
@@ -422,7 +422,7 @@ def test_a_mill_part_of_a_spot_burn_reports_to_it_not_as_milling(scripted):
     assert mills, "and to milling progress again once it is over"
 
 
-# ── mill steps and how they end (FIB-1480) ───────────────────────────────────
+# ── mill steps and how they end ───────────────────────────────────
 
 
 def _on_first_wait(service, act):
@@ -523,7 +523,7 @@ def test_ending_with_nothing_milling_is_refused(scripted):
 
 def test_a_stop_before_the_run_mills_cancels_it(scripted):
     """``run`` answers "running" from its own thread before it starts the
-    pattern; a stop then cancels it, and nothing mills (FIB-1506)."""
+    pattern; a stop then cancels it, and nothing mills."""
     service = scripted([RUNNING] * 10)
     gate = threading.Event()
     service._before_run = lambda: (service.steps.append("before"), gate.wait(5))

@@ -18,12 +18,12 @@ What to try
 * Switch Starting Coordinates between Previous / Spot-burn / None and watch the
   points change on the real canvases — the canvas *is* the preview.
 * Drag a seeded point, then switch the radio (or the run dropdown) and Cancel:
-  the control goes back to the source actually on the canvas (FIB-319). Add an FM
+  the control goes back to the source actually on the canvas. Add an FM
   surface point first and the same confirm covers it.
 * ``--no-fib``: the burns are normalised to the FIB image they were placed on, so
   with no image the radio is disabled and says so. The FIB entries are written to
   real files, so picking one loads it for real and the radio comes alive;
-  switching between them raises the discard confirm (FIB-317).
+  switching between them raises the discard confirm.
 """
 
 import os

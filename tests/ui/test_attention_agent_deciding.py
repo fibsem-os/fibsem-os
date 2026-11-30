@@ -1,5 +1,4 @@
-"""Attention Required, or Agent deciding when the agent at Drive is listening
-(round 10, FIB-1498)."""
+"""Attention Required, or Agent deciding when the agent at Drive is listening."""
 
 from unittest.mock import MagicMock
 

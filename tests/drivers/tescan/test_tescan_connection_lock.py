@@ -1,4 +1,4 @@
-"""Every SharkSEM call in the Tescan driver is serialised on the connection's lock (FIB-786).
+"""Every SharkSEM call in the Tescan driver is serialised on the connection's lock.
 
 SharkSEM is one socket. A long call (a frame transfer) running while another thread
 issues any other call interleaves request/response bytes on the shared stream, and

@@ -3,7 +3,7 @@
 Two layers. The overlay on its own, against a bare axes: the lattice's geometry through
 its rotation and squash, and the gesture -- what a press, a drag and a release emit,
 and that none of it happens unless the canvas has made the overlay active. Then the
-Overview tab hosting it: the squash comes off the view's frame (FIB-615), a drag is
+Overview tab hosting it: the squash comes off the view's frame, a drag is
 kept as metres along the sample surface so the same placement draws in every view, and
 the Align button is the canvas's own overlay mode.
 """
@@ -354,7 +354,7 @@ def _show(widget, view):
 
 class TestTheBarsMatchTheView:
     def test_the_squash_is_the_views_surface_foreshortening(self, widget):
-        """The bug pinned (FIB-615): one pitch for both axes, so at the milling pose
+        """The bug pinned: one pitch for both axes, so at the milling pose
         the horizontal bars sat nearly four times too far apart."""
         frame = _show(widget, FORESHORTENED)
         expected = frame.surface_foreshortening()

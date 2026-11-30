@@ -330,7 +330,7 @@ def test_the_single_image_canvas_drops_a_channel_outright():
     assert [layer.name for layer in widget.layers] == ["Channel-01"]
 
 
-# ── placed images do not hide each other where they hold nothing (FIB-519) ──
+# ── placed images do not hide each other where they hold nothing ──
 
 
 def _sparse_plane(h=128, w=128):

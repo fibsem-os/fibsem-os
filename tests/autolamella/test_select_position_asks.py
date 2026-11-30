@@ -47,7 +47,7 @@ MILLING_ANGLE = 15.0
 
 def _in_run(relpath: str):
     """(task folder, file name) of an image in a run's own folder,
-    ``<task>/<YYYYMMDD-HHMMSS>/<file>`` (FIB-1275)."""
+    ``<task>/<YYYYMMDD-HHMMSS>/<file>``."""
     parts = Path(relpath).parts
     assert len(parts) == 3, f"{relpath} is not in a run's folder"
     return parts[0], parts[-1]
@@ -283,7 +283,7 @@ def test_without_a_window_the_flags_still_switch_the_questions_off(
 
 
 # ---------------------------------------------------------------------------
-# The alignment area (FIB-1053)
+# The alignment area
 # ---------------------------------------------------------------------------
 
 

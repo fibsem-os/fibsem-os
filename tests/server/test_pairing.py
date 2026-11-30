@@ -54,7 +54,7 @@ def _wrong(code):
 
 def test_pairing_the_same_browser_again_replaces_its_row(pairing, tmp_path):
     """A browser that pairs again (its token lost or refused) takes its old
-    row's place, rather than leaving rows of the same name (FIB-1517)."""
+    row's place, rather than leaving rows of the same name."""
     first, old_token = pairing.pair(pairing.open(), "Chrome", browser="b1")
     pairing.pair(pairing.open(), "Firefox", browser="b2")
     again, token = pairing.pair(pairing.open(), "Chrome", browser="b1")

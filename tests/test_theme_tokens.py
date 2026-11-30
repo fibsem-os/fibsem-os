@@ -1,4 +1,4 @@
-"""The colour tokens import without Qt (FIB-1287).
+"""The colour tokens import without Qt.
 
 Headless code -- a saved figure, the image export -- needs the palette, and used
 to copy colours out of it by hand because importing anything under ``fibsem.ui``

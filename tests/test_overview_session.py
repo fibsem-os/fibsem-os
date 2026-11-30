@@ -1,4 +1,4 @@
-"""The overview session: what both overview tabs share, without Qt (FIB-1449)."""
+"""The overview session: what both overview tabs share, without Qt."""
 
 import pytest
 

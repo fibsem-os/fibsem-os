@@ -7,7 +7,7 @@ Reported from the microscope, 2026-08-11:
       ... structures.py:950 -> Image.open(thumb_path).convert("RGB")
 
 `save_thumbnail` wrote straight to `thumbnail.png`, and `get_thumbnail` reads that same
-path from the lamella cards. Saving moved off the GUI thread in FIB-563, so the two
+path from the lamella cards. Saving runs off the GUI thread, so the two
 genuinely overlap, and the existence check does not help: the file is there, just
 incomplete.
 
@@ -15,7 +15,7 @@ Two changes, and both are needed. Writing through a temporary file and `os.repla
 means a reader sees the old thumbnail or the new one and never a partial. The read is
 also guarded, because torn files written before the fix are still on disk, and this runs
 from a Qt slot, where an escaping exception aborts the process under PyQt5 rather than
-raising (FIB-329).
+raising.
 """
 
 import os
@@ -57,11 +57,11 @@ class TestTheWriteIsAtomic:
         Checked by watching the destination while a save runs — every version of it that
         exists at all must open cleanly.
 
-        **Windows does not have this property today (FIB-705).** POSIX `rename(2)`
+        **Windows does not have this property today.** POSIX `rename(2)`
         replaces a destination whoever has it open; Windows refuses unless every open
         handle asked for `FILE_SHARE_DELETE`, which `open()` does not. The reader thread
         below is exactly the lamella card, so the rename is refused and the card keeps
-        showing the previous thumbnail -- the symptom FIB-602 was filed for, still live
+        showing the previous thumbnail -- the reported symptom, still live
         on the platform every microscope runs.
         """
         from PIL import Image

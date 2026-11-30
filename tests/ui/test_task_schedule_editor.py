@@ -1,4 +1,4 @@
-"""The task editor's scheduling controls (FIB-612).
+"""The task editor's scheduling controls.
 
 The runtime side of scheduling is covered in
 `tests/autolamella/test_scheduled_tasks.py`; this is the other end, where a

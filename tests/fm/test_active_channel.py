@@ -1,4 +1,4 @@
-"""The FM and the beams share one connection, so an FM read must hand it back (FIB-517).
+"""The FM and the beams share one connection, so an FM read must hand it back.
 
 Setting the FM's channel points the shared connection at the FM. A property getter that
 did it and walked away left the microscope there -- and since the FM overview's info bar
@@ -162,7 +162,7 @@ class TestTheContract:
         That raises out of `__enter__`, so the caller's block never runs and the
         `finally` never runs either. Counting the scope before the channel was actually
         taken left the depth permanently too high -- every later scope then looked
-        nested, nothing ever restored the view again, and FIB-517 was back for the rest
+        nested, nothing ever restored the view again, and the shared-channel fault was back for the rest
         of the session with nothing on screen to say so.
         """
         fm = _FM(view=1)

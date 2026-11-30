@@ -66,7 +66,7 @@ def test_the_task_records_pose_and_reference_either_way(
 def test_the_fluorescence_pose_follows_the_milling_pose(tmp_path, sync):
     """On an instrument with a fluorescence microscope, the task leaves the
     fluorescence pose describing the position it recorded the milling pose
-    at, not the one the lamella was marked at (FIB-954), when asked to. Off,
+    at, not the one the lamella was marked at, when asked to. Off,
     the default, leaves the fluorescence pose where it was."""
     from fibsem.applications.autolamella.poses import (
         _to_fluorescence,
@@ -132,8 +132,8 @@ def test_the_fluorescence_pose_follows_the_milling_pose(tmp_path, sync):
 def test_the_alignment_reference_is_lamella_state_not_the_run_s(
     microscope, tmp_path, monkeypatch
 ):
-    """Later tasks read it from the lamella's folder (FIB-1258), so it is written
-    there even when the run saves everything else in its own folder (FIB-1275)."""
+    """Later tasks read it from the lamella's folder, so it is written
+    there even when the run saves everything else in its own folder."""
     from fibsem.applications.autolamella.workflows.tasks.base import AutoLamellaTask
 
     lamella = Lamella(path=tmp_path / "lam", number=0, petname="test")

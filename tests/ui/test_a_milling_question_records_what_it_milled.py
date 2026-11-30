@@ -1,4 +1,4 @@
-"""A task's milling question leaves a record of what it milled (FIB-1257).
+"""A task's milling question leaves a record of what it milled.
 
 Each run records how it ended (``FibsemMillingTask``). A task that milled
 nothing records that too, with why: Continue pressed without running, or

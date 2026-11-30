@@ -1,6 +1,6 @@
 """The timelapse scrubber stays where the operator put it while a run accumulates frames.
 
-FIB-968: the viewer adds a frame to its timelapse every TIMELAPSE_INTERVAL seconds. The
+The viewer adds a frame to its timelapse every TIMELAPSE_INTERVAL seconds. The
 display path already stood aside while the operator was scrubbing back through earlier
 frames; the accumulation path did not, and every interval it moved the slider to the end
 and rewrote the label with the newest timestamp, while the canvas kept showing the

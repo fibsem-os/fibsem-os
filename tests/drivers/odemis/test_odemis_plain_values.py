@@ -1,4 +1,4 @@
-"""Nothing fibsem sends odemis carries a numpy value (FIB-1367).
+"""Nothing fibsem sends odemis carries a numpy value.
 
 The odemis back end unpickles every request with its own numpy, 1.x on Ubuntu 22.04,
 which cannot read a numpy 2 pickle. On the odemis METEOR simulator a VA write of

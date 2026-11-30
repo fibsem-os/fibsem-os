@@ -99,7 +99,7 @@ def test_the_stepper_reaches_a_good_image_within_its_images(start):
 
 @pytest.mark.parametrize("start", [(0.95, 0.5), (0.5, 0.8), (0.2, 0.25), (0.6, 0.5)])
 def test_a_detector_more_sensitive_than_assumed_does_not_swing(start):
-    """2026-10-19 run: black, saturated, black... for all six images. Here the
+    """Black, saturated, black... for all six images. Here the
     brightness moves the image 2.5x more than the stepper first assumes."""
     detector = _Detector(sensitivity=5.0)
     stepper = BrightnessContrastStepper(SETTINGS)

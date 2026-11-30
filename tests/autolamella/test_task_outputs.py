@@ -298,7 +298,7 @@ def test_the_glob_fallback_yields_one_set_however_many_runs(tmp_path):
     assert [os.path.basename(p) for p in found] == CONVENTIONAL
 
 
-# --- each run in its own folder (FIB-1275) ---------------------------------------
+# --- each run in its own folder ---------------------------------------
 
 
 def _run_in_folder(lamella: Lamella, task: str, stamp: str, **outputs) -> None:

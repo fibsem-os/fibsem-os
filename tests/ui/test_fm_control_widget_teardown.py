@@ -1,4 +1,4 @@
-"""What must stop reaching FMControlWidget once the host has torn it down (FIB-550).
+"""What must stop reaching FMControlWidget once the host has torn it down.
 
 The three signals it takes from the microscope are psygnal, not Qt, so nothing
 disconnects them on its behalf: psygnal's weak reference is to the *Python* object, and

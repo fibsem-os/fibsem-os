@@ -1,6 +1,6 @@
 """Pattern metres → image pixels, through one conversion.
 
-FIB-644: the four `_*_pattern_to_image_pixels` helpers each wrote out
+The four `_*_pattern_to_image_pixels` helpers each wrote out
 `cx + x/ps`, `cy - y/ps` by hand — the inverse of the conversion
 `fibsem.conversions` already owns. They now call it.
 
@@ -96,8 +96,7 @@ def test_the_line_converter_disagrees_with_its_siblings():
     are half a pixel apart, and this is milling pattern placement.
 
     Unifying them is a real decision about where patterns land, not a refactor.
-    When someone makes it, this test should fail and be deleted on purpose
-    (FIB-644).
+    When someone makes it, this test should fail and be deleted on purpose.
     """
     rect = FibsemRectangleSettings(
         width=1e-6, height=1e-6, depth=1e-6, centre_x=OFFSET, centre_y=OFFSET

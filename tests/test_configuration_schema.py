@@ -2,7 +2,7 @@
 
 Two directions, and the readers only handled one of them. A file carrying *extra* keys
 has always loaded -- `from_dict` reads what it names and ignores the rest. A file
-*missing* a key raised `KeyError`, which is why removing `rotation_180` in FIB-834
+*missing* a key raised `KeyError`, which is why removing `rotation_180`
 needed its reader changed first, and why the six dead `milling:` keys and
 `imaging.imaging_current` could not simply be deleted.
 

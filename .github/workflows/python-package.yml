@@ -350,6 +350,18 @@ jobs:
           echo "  ruff format \$(git diff --name-only --diff-filter=d \$(git merge-base origin/main HEAD) HEAD -- '*.py')"
           exit 1
         fi
+    # Only the lines the pull request adds, so older text never fails it.
+    - name: Check the comments this PR adds
+      run: python .github/scripts/check_comments.py
+    # A file over 2,000 lines or a function over 100 fails unless it is listed in
+    # size_baseline.json at that size or more. For the files this PR changes, a file
+    # over 1,000 lines or a function over 50 is noted on the PR, never a failure.
+    - name: Check file and function sizes
+      run: |
+        set -euo pipefail
+        base=$(git merge-base origin/main HEAD)
+        git diff --name-only --diff-filter=d "$base" HEAD -- '*.py' \
+          | xargs python .github/scripts/check_sizes.py --flags
 
   web:
     # The web app's build output is committed so a wheel install serves /ui/

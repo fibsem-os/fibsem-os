@@ -1,4 +1,4 @@
-"""The Observer's offline reader (FIB-1282): an experiment folder read with no
+"""The Observer's offline reader: an experiment folder read with no
 app running, never written to, and never through ``Experiment.load()``."""
 
 import importlib.util

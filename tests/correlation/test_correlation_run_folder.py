@@ -1,10 +1,9 @@
-"""A run folder is created when a correlation is recorded, not when one is opened
-(FIB-320).
+"""A run folder is created when a correlation is recorded, not when one is opened.
 
 ``Correlation/<timestamp>/`` used to be minted before the window appeared, and
 the initial seed auto-saved into it immediately — so cancelling still left a
 complete run on disk. That was harmless while nothing read those folders;
-FIB-299/301/302 made them *functional* (they seed the next correlation), which
+Later work made them *functional* (they seed the next correlation), which
 turned it into two real defects:
 
 * an abandoned session became the next open's starting coordinates — Cancel read
@@ -115,7 +114,7 @@ def test_the_first_result_creates_the_run_folder(qapp, tmp_path):
 
 
 def test_edits_after_a_result_keep_the_file_current(qapp, tmp_path):
-    """Once the folder exists it tracks the session — including the FIB-295 case
+    """Once the folder exists it tracks the session — including the case
     where an edit leaves the stored result stale but still recorded."""
     run = tmp_path / "2026-07-27_09-00-00"
     w = _widget()

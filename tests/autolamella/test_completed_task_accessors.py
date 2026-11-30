@@ -1,6 +1,6 @@
 """A task in the history is not necessarily a task that succeeded.
 
-FIB-490 put failed and cancelled outcomes into ``task_history``, which is what makes
+Failed and cancelled outcomes go into ``task_history``, which is what makes
 failures durable. That changes what the history *contains*, so the accessors that
 answer "what has this lamella completed?" have to filter on status -- otherwise a
 failed task silently counts as done, and the prerequisite gate opens on work that
@@ -93,7 +93,7 @@ def test_last_completed_task_skips_a_failed_entry(lamella: Lamella) -> None:
 
 
 def test_the_history_still_holds_the_failure(lamella: Lamella) -> None:
-    """Filtering the accessors must not undo FIB-490 -- the record itself stays."""
+    """Filtering the accessors must not drop it -- the record itself stays."""
     lamella.task_history.append(_finished("MillTrench", TaskStatus.Failed))
 
     assert len(lamella.task_history) == 1

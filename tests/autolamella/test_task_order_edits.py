@@ -1,5 +1,5 @@
 """Task order and requirements: one function each, which the GUI and the App
-Server both call (FIB-1446)."""
+Server both call."""
 
 from dataclasses import dataclass
 from typing import ClassVar

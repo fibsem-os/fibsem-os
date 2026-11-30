@@ -1,4 +1,4 @@
-"""The milling controls are locked while a mill is running (FIB-580).
+"""The milling controls are locked while a mill is running.
 
 Reported from the 2026-08-11 testing session as "properly disable the milling controls
 when milling". Before this, `_update_button_states` governed only Run / Stop / Pause:
