@@ -1108,7 +1108,7 @@ def test_the_sidecar_shows_an_approved_image_as_an_image(client, app):
     pytest.importorskip("mcp")
     import asyncio
 
-    from fibsem.ai.agent.mcp.sidecar import build_sidecar
+    from fibsem.ai.agent.mcp.server import build_mcp_server
 
     image = {"tool": "beam_acquire_image", "arguments": {"beam_type": "ION"}}
     request_id = _file(client, image).json()["request_id"]
@@ -1117,7 +1117,7 @@ def test_the_sidecar_shows_an_approved_image_as_an_image(client, app):
     assert store.wait(request_id, timeout=10).status == "applied"
 
     client.headers.update(AGENT)
-    sidecar = build_sidecar(client, client.get("/capabilities").json())
+    sidecar = build_mcp_server(client, client.get("/capabilities").json())
     result = asyncio.run(sidecar.call_tool("request_get", {"request_id": request_id}))
     if isinstance(result, tuple):
         result = result[0]

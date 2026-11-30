@@ -15,7 +15,8 @@ import uvicorn
 
 pytest.importorskip("mcp")
 
-from fibsem.ai.agent.mcp import served, sidecar  # noqa: E402
+from fibsem.ai.agent.mcp import served  # noqa: E402
+from fibsem.ai.agent.mcp import server as mcp_server  # noqa: E402
 from fibsem.client.transport import Transport  # noqa: E402
 from tests.waiting import free_port, wait_for  # noqa: E402
 
@@ -183,33 +184,35 @@ def test_a_served_fetch_answers_the_file_itself():
     from mcp.server.mcpserver import Image
     from mcp.types import EmbeddedResource
 
-    about, image = sidecar._fetched_content("exp", "a/b.png", b"\x89PNG", "image/png")
+    about, image = mcp_server._fetched_content(
+        "exp", "a/b.png", b"\x89PNG", "image/png"
+    )
     assert json.loads(about) == {"experiment": "exp", "path": "a/b.png", "size": 4}
     assert isinstance(image, Image)
 
-    _, text = sidecar._fetched_content("exp", "p.yaml", b"key: 1\n", "text/plain")
+    _, text = mcp_server._fetched_content("exp", "p.yaml", b"key: 1\n", "text/plain")
     assert text == "key: 1\n"
 
-    _, blob = sidecar._fetched_content(
+    _, blob = mcp_server._fetched_content(
         "exp", "x.tif", b"\xff\xfe\x00", "application/octet-stream"
     )
     assert isinstance(blob, EmbeddedResource)
     assert base64.b64decode(blob.resource.blob) == b"\xff\xfe\x00"
 
-    big = b"x" * (sidecar.FETCHED_MAX_BYTES + 1)
-    assert sidecar._fetched_content("exp", "big.txt", big, "").startswith("refused")
+    big = b"x" * (mcp_server.FETCHED_MAX_BYTES + 1)
+    assert mcp_server._fetched_content("exp", "big.txt", big, "").startswith("refused")
 
 
 def test_a_served_sidecar_never_reads_a_callers_file(monkeypatch, tmp_path):
-    monkeypatch.setattr(sidecar, "SERVED", True)
+    monkeypatch.setattr(mcp_server, "SERVED", True)
     monkeypatch.setenv("FIBSEM_AGENT_WORKDIR", str(tmp_path))
     (tmp_path / "mark.png").write_bytes(b"png")
 
-    refused = sidecar._evidence_body({"file": str(tmp_path / "mark.png")})
+    refused = mcp_server._evidence_body({"file": str(tmp_path / "mark.png")})
 
     assert "not read through the gateway's MCP" in refused
     # The bytes themselves, or an experiment image, still go.
-    assert sidecar._evidence_body({"upload": "cG5n"}) == {"upload": "cG5n"}
+    assert mcp_server._evidence_body({"upload": "cG5n"}) == {"upload": "cG5n"}
 
 
 class _Served:
@@ -225,7 +228,7 @@ def served_mcp(app_server, monkeypatch):
     """The served MCP on a port, its callers' calls going to the App Server
     (standing in for the gateway's port), with a secret as the gateway adds."""
     url, _ = app_server
-    monkeypatch.setattr(sidecar, "SERVED", True)
+    monkeypatch.setattr(mcp_server, "SERVED", True)
 
     async def admit(token):
         return None if token == AGENT else (401, b'{"detail": "unpaired"}')
@@ -436,6 +439,6 @@ def test_a_changing_call_with_no_answer_says_it_may_have_run():
     lost = ServerUnreachable("POST /microscope/stage/move: no answer", timed_out=True)
     refused = ServerUnreachable("nothing answers", timed_out=False)
 
-    assert sidecar._unreachable(lost, "POST").endswith(sidecar.MAY_HAVE_RUN)
-    assert sidecar._unreachable(lost, "GET") == str(lost)
-    assert sidecar._unreachable(refused, "POST") == str(refused)
+    assert mcp_server._unreachable(lost, "POST").endswith(mcp_server.MAY_HAVE_RUN)
+    assert mcp_server._unreachable(lost, "GET") == str(lost)
+    assert mcp_server._unreachable(refused, "POST") == str(refused)

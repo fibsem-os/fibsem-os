@@ -158,7 +158,7 @@ def test_the_sidecars_history_tool_sends_its_filter(client, host):
     """A read's arguments go as its query: the filter reaches the route
     (FIB-1517, where the tool answered every run whatever it asked)."""
     pytest.importorskip("mcp")
-    from fibsem.ai.agent.mcp.sidecar import build_sidecar
+    from fibsem.ai.agent.mcp.server import build_mcp_server
     from fibsem.workflows.status import TaskState, TaskStatus
 
     lamella = host.experiment.positions[0]
@@ -169,7 +169,7 @@ def test_the_sidecars_history_tool_sends_its_filter(client, host):
         TaskState(name="Rough", task_id="b", status=TaskStatus.Failed)
     )
     client.headers["Authorization"] = f"Bearer {TOKEN}"
-    sidecar = build_sidecar(client, client.get("/capabilities").json())
+    sidecar = build_mcp_server(client, client.get("/capabilities").json())
 
     def history(**filters):
         result = asyncio.run(
@@ -330,7 +330,7 @@ def test_sidecar_returns_a_saved_output_as_image_content(client, host):
     import numpy as np
     import tifffile
 
-    from fibsem.ai.agent.mcp.sidecar import build_sidecar
+    from fibsem.ai.agent.mcp.server import build_mcp_server
     from fibsem.workflows.status import TaskState
 
     lamella = host.experiment.positions[0]
@@ -345,7 +345,7 @@ def test_sidecar_returns_a_saved_output_as_image_content(client, host):
     )
 
     client.headers["Authorization"] = f"Bearer {TOKEN}"
-    sidecar = build_sidecar(client, client.get("/capabilities").json())
+    sidecar = build_mcp_server(client, client.get("/capabilities").json())
 
     def call(filename):
         result = asyncio.run(
@@ -413,11 +413,11 @@ def test_summaries_and_protocol_over_http(client):
 def test_sidecar_grows_the_app_tools_from_capabilities(client):
     pytest.importorskip("mcp")
     from fibsem.ai.agent.catalog import CATALOG
-    from fibsem.ai.agent.mcp.sidecar import build_sidecar
+    from fibsem.ai.agent.mcp.server import build_mcp_server
 
     client.headers["Authorization"] = f"Bearer {TOKEN}"
     capabilities = client.get("/capabilities").json()
-    sidecar = build_sidecar(client, capabilities)
+    sidecar = build_mcp_server(client, capabilities)
     listed = asyncio.run(sidecar.list_tools())
     names = {t.name for t in getattr(listed, "tools", listed)}
     # Every app tool registers whatever the level; the server's 403 is the
@@ -444,10 +444,10 @@ def test_tools_answer_their_route_s_json(client, host):
     pytest.importorskip("mcp")
     from mcp.server.mcpserver.exceptions import ToolError
 
-    from fibsem.ai.agent.mcp.sidecar import build_sidecar
+    from fibsem.ai.agent.mcp.server import build_mcp_server
 
     client.headers["Authorization"] = f"Bearer {TOKEN}"
-    sidecar = build_sidecar(client, client.get("/capabilities").json())
+    sidecar = build_mcp_server(client, client.get("/capabilities").json())
 
     def answer(tool, **arguments):
         result = asyncio.run(sidecar.call_tool(tool, arguments))
@@ -882,10 +882,10 @@ def test_grid_overview_serves_jpeg_and_refuses_unlisted_names(
 
 def test_sidecar_returns_a_grid_overview_as_image_content(client, grid_with_overview):
     pytest.importorskip("mcp")
-    from fibsem.ai.agent.mcp.sidecar import build_sidecar
+    from fibsem.ai.agent.mcp.server import build_mcp_server
 
     client.headers["Authorization"] = f"Bearer {TOKEN}"
-    sidecar = build_sidecar(client, client.get("/capabilities").json())
+    sidecar = build_mcp_server(client, client.get("/capabilities").json())
 
     def call(filename):
         result = asyncio.run(
@@ -2273,10 +2273,10 @@ def test_the_agent_reads_image_answers_with_experiment_relative_paths(
     experiment, once, and a crop of cells says what its crops share once
     (`agent_view`); the route still answers the whole path."""
     pytest.importorskip("mcp")
-    from fibsem.ai.agent.mcp.sidecar import build_sidecar
+    from fibsem.ai.agent.mcp.server import build_mcp_server
 
     client.headers["Authorization"] = f"Bearer {TOKEN}"
-    sidecar = build_sidecar(client, client.get("/capabilities").json())
+    sidecar = build_mcp_server(client, client.get("/capabilities").json())
     overview = host.experiment.grid_path(grid_with_overview) / "overview_sem"
     relative = os.path.relpath(overview / "overview.tif", host.experiment.path)
     relative = relative.replace(os.sep, "/")
@@ -2340,11 +2340,11 @@ def test_sidecar_reads_experiment_files_as_tools_and_resources(
     client, host, grid_with_overview
 ):
     pytest.importorskip("mcp")
-    from fibsem.ai.agent.mcp.sidecar import build_sidecar
+    from fibsem.ai.agent.mcp.server import build_mcp_server
 
     (Path(host.experiment.path) / "notes.md").write_bytes(b"# notes\n")
     client.headers["Authorization"] = f"Bearer {TOKEN}"
-    sidecar = build_sidecar(client, client.get("/capabilities").json())
+    sidecar = build_mcp_server(client, client.get("/capabilities").json())
 
     result = asyncio.run(
         sidecar.call_tool(
@@ -2384,7 +2384,7 @@ def test_thickness_reads_a_saved_fib_image_over_http_and_mcp(client, host):
     around the item's POI, by the route and by the Watch tool, with the
     result's plot."""
     pytest.importorskip("mcp")
-    from fibsem.ai.agent.mcp.sidecar import build_sidecar
+    from fibsem.ai.agent.mcp.server import build_mcp_server
     from fibsem.structures.settings import BeamType
     from fibsem.workflows.status import TaskState
     from tests.test_lamella_thickness import band_image
@@ -2451,7 +2451,7 @@ def test_thickness_reads_a_saved_fib_image_over_http_and_mcp(client, host):
     assert bad.status_code == 422
 
     client.headers["Authorization"] = f"Bearer {TOKEN}"
-    sidecar = build_sidecar(client, client.get("/capabilities").json())
+    sidecar = build_mcp_server(client, client.get("/capabilities").json())
     result = asyncio.run(
         sidecar.call_tool(
             "item_measure_thickness", {"item_name": lamella.name, "path": image_path}

@@ -324,13 +324,13 @@ def test_the_sidecar_fetches_a_file_into_the_working_folder(
     import asyncio
     import json
 
-    from fibsem.ai.agent.mcp.sidecar import build_sidecar
+    from fibsem.ai.agent.mcp.server import build_mcp_server
 
     first = _two_experiments(driver)
     client, recorded = reads
     work = tmp_path / "work"
     monkeypatch.setenv("FIBSEM_AGENT_WORKDIR", str(work))
-    sidecar = build_sidecar(client, client.get("/capabilities").json())
+    sidecar = build_mcp_server(client, client.get("/capabilities").json())
 
     def fetch(arguments):
         result = asyncio.run(sidecar.call_tool("experiment_fetch_file", arguments))

@@ -2262,7 +2262,7 @@ def test_a_stage_move_cut_short_finishes_once_and_lets_go_of_control(session):
     left half done. It finishes, once, and control is free; the next turn
     says to read where the stage is rather than move again."""
     pytest.importorskip("mcp")
-    from fibsem.ai.agent.mcp.sidecar import build_sidecar
+    from fibsem.ai.agent.mcp.server import build_mcp_server
 
     operator = AgentControl(session)
     assert operator.set_level(AgentLevel.DRIVE) is None
@@ -2284,7 +2284,7 @@ def test_a_stage_move_cut_short_finishes_once_and_lets_go_of_control(session):
         # Its own process in fibsem-agent: the CLI stops waiting for it, but
         # its request runs on.
         with _http(session) as http:
-            sidecar = build_sidecar(http, http.get("/capabilities").json())
+            sidecar = build_mcp_server(http, http.get("/capabilities").json())
             answers.append(
                 asyncio.run(sidecar.call_tool("stage_move_relative", {"dx": 2e-6}))
             )

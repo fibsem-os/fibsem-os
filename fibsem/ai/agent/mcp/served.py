@@ -1,6 +1,6 @@
 """The fibsem MCP served by the gateway, at ``/mcp/fibsem`` on its port.
 
-The sidecar (`sidecar.build_sidecar`) over streamable HTTP instead of stdio,
+The MCP server (`mcp_server.build_mcp_server`) over streamable HTTP instead of stdio,
 so an agent on another computer needs only an MCP client and the SSH tunnel,
 not fibsem installed:
 
@@ -18,12 +18,12 @@ Each caller is its own:
   token its caller sent, so the gateway and the App Server check it as they
   check any agent's: the slot, the level, and a connect token's "connect
   first". This process holds no token of its own.
-- **Options.** What the stdio sidecar takes as arguments come as query values
+- **Options.** What the stdio MCP server takes as arguments come as query values
   on the address: ``instrument`` (an instrument kind), ``record=no``
   (``--no-record``) and ``always_load`` (tool names, comma separated). Each
   set of options is its own MCP server, with its own sessions.
 - **Files.** Nothing is read or written on this PC for a caller
-  (`sidecar.SERVED`): a fetched file comes back in the answer, and evidence
+  (`mcp_server.SERVED`): a fetched file comes back in the answer, and evidence
   comes as its bytes.
 
 Waking the agent: ``GET /mcp/fibsem/watch`` streams the lines ``fibsem-mcp
@@ -51,7 +51,7 @@ from contextvars import ContextVar
 from typing import Callable, Dict, List, Optional, Tuple
 
 from fibsem.ai.agent import watch as watching
-from fibsem.ai.agent.mcp import sidecar
+from fibsem.ai.agent.mcp import server as mcp_server
 from fibsem.client.transport import ServerUnreachable, Transport
 from fibsem.server import discovery
 from fibsem.server.gateway_secret import HEADER as SECRET_HEADER
@@ -119,11 +119,11 @@ _calling: "ContextVar[Optional[_Caller]]" = ContextVar(
 
 
 class Callers:
-    """The client a served sidecar's tools call through: the connection of the
+    """The client a served MCP server's tools call through: the connection of the
     caller whose message is being handled, made once for each MCP session with
     the token its caller sent (`bind`)."""
 
-    # The sidecar names each caller's MCP client on its own connection.
+    # The MCP server names each caller's MCP client on its own connection.
     per_caller = True
     # Every session's connection is made at its first message: never waits.
     connected = True
@@ -381,7 +381,7 @@ def add_wait_tool(mcp, waits: Waits) -> None:
         return waits.wait(timeout_s)
 
     mcp.add_tool(
-        sidecar._flag_failures(app_wait),
+        mcp_server._flag_failures(app_wait),
         name="app_wait",
         title="Wait for news",
         description=(
@@ -466,7 +466,7 @@ def keep_answers(manager) -> None:
 
 def options(query) -> Tuple[Optional[str], Optional[bool], Tuple[str, ...]]:
     """The session options a query carries: (instrument, record, always_load).
-    Raises ValueError for a value the sidecar has no such option for."""
+    Raises ValueError for a value the MCP server has no such option for."""
     instrument = (query.get("instrument") or "").strip() or None
     record_given = (query.get("record") or "").strip().lower()
     if record_given in ("", "yes"):
@@ -508,13 +508,13 @@ def build_app(
     gateway_url: str,
     secret: Optional[str] = None,
     callers: Optional[Callers] = None,
-    build: Callable[..., object] = sidecar.build_sidecar,
+    build: Callable[..., object] = mcp_server.build_mcp_server,
     admit: Optional[Callable] = None,
 ):
     """The ASGI app: ``/mcp/fibsem`` (MCP), ``/mcp/fibsem/watch`` and
     ``/health``. With *secret*, every call but /health must carry it
     (`SECRET_HEADER`), as the gateway adds it. The process serving it sets
-    `sidecar.SERVED` (`serve_for_gateway`). *admit* (a test's) answers a
+    `mcp_server.SERVED` (`serve_for_gateway`). *admit* (a test's) answers a
     caller's token as the gateway would: an awaitable of None, or a refusal
     (status, body)."""
     import anyio
@@ -729,7 +729,7 @@ def serve_for_gateway(argv: List[str], stop: threading.Event) -> int:
     args = parser.parse_args(argv)
 
     # Nothing on this PC is read or written for a caller.
-    sidecar.SERVED = True
+    mcp_server.SERVED = True
     sock = _free_socket("127.0.0.1")
     port = sock.getsockname()[1]
     app = build_app(args.gateway, secret=take())

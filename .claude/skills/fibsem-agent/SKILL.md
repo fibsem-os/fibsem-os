@@ -241,7 +241,7 @@ fibsem-mcp watch
 ```
 
 It comes with fibsem and finds the app the way the MCP tools do. Where
-`fibsem-mcp` is not on your PATH, run `python -m fibsem.ai.agent.mcp.sidecar watch` with
+`fibsem-mcp` is not on your PATH, run `python -m fibsem.ai.agent.mcp.server watch` with
 the Python fibsem is installed in, from a folder that holds no other fibsem
 checkout (the current folder is searched first). Check it is the fibsem the
 app runs: a watcher from before Assist prints no `REQUEST` lines and has no
