@@ -51,6 +51,7 @@ from qtpy.QtWidgets import (
     QWidget,
 )
 
+from fibsem.config import load_user_preferences
 from fibsem.fm.structures import ChannelSettings
 from fibsem.microscope import FibsemMicroscope
 from fibsem.structures.settings import ImageSettings
@@ -823,8 +824,6 @@ def _padded(page: QWidget) -> QWidget:
 
 def _development_mode() -> bool:
     try:
-        from fibsem.config import load_user_preferences
-
         return bool(load_user_preferences().qt.dev_mode)
     except Exception:  # preferences unreadable: the plain window
         return False
