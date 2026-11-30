@@ -46,6 +46,10 @@ Either way, stop at once on a stop sign below. For every pass:
   0.19-0.39 µm, varying by lamella, so step from the measured faces. An
   earlier Arctis run read the band at 0.53-0.73× the gap, and other
   instruments differ: measure, don't assume.
+- Centre the pattern on the measured band before the first pass, not on
+  the proposed position: on one run the band sat 0.15-0.31 µm above the
+  pattern's proposed centre on every lamella. Measure it on a focused FIB
+  image and check the offset on the image before you move the pattern.
 - Preview every step's patterns on a fresh ion image first
   (`milling_preview_patterns`), and look at where they land.
 - Polish in passes at least 1 µm deep, each placed from a fresh ion image
@@ -119,9 +123,8 @@ facts before the next pass. With a coincident FM, the pass also takes FM
 stacks and follows a target: autolamella-coincidence-milling's *Iterative
 Polishing with the FM* adds its settings and stop points.
 
-- **Before the first pass.** Take a focused FIB image, measure the band and
-  centre the pattern on it: on one run the band sat 0.15-0.31 µm off the
-  proposed centre on every lamella. Check the offset on the image first.
+- **Before the first pass.** Take a FIB image and measure the band (and
+  centre on it: *For every pass* above).
 - **Each pass needs an SEM image.** Without a coincident FM, set
   `acquire_reflection_stack` false and `acquire_sem_image` true: stacks are
   refused there.
