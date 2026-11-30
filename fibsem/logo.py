@@ -19,8 +19,3 @@ def print_fibsem_logo():
 # Usage:
 if __name__ == "__main__":
     print_fibsem_logo()
-
-
-# In your main application:
-# from logo import print_fibsem_logo
-# print_fibsem_logo()

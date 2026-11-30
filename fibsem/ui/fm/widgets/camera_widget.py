@@ -187,10 +187,8 @@ class CameraWidget(QWidget):
 
     @property
     def binning(self) -> int:
-        """Get current binning value."""
         return self.combobox_binning.currentData()
 
     @property
     def transform(self) -> Optional[CameraImageTransform]:
-        """Get current transform value."""
         return self.comboBox_transform.currentData()

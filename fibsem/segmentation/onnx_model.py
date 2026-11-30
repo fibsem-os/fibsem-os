@@ -108,9 +108,6 @@ def export_model_to_onnx(checkpoint: str, onnx_path: str):
     print("Exported model has been tested with ONNXRuntime, and the result looks good!")
 
 
-# export_model_to_onnx("autolamella-mega-latest.pt", "autolamella-mega-20231230.onnx")
-
-
 ## PPLITESEG WINDOWED MODEL
 def load_windowed_onnx_model(model_path: str) -> tuple:
     """

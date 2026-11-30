@@ -573,7 +573,6 @@ class FibsemImageSettingsWidget(QtWidgets.QWidget):
             notification_service.show_toast("AutoContrast Complete.")
 
     def _get_image_settings_from_ui(self) -> ImageSettings:
-        """Get the image settings from the UI and return an ImageSettings object."""
         self.image_settings = self.image_settings_widget.get_settings()
         self.image_settings.beam_type = self.dual_beam_widget.beam_type
         return self.image_settings
@@ -674,7 +673,6 @@ class FibsemImageSettingsWidget(QtWidgets.QWidget):
             self._spinner.setVisible(True)
 
     def handle_acquisition_progress_update(self, ddict: dict):
-        """Handle the acquisition progress update"""
         logger.debug(f"Acquisition Progress Update: {ddict}")
 
         msg = ddict.get("msg", None)

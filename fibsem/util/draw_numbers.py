@@ -495,7 +495,6 @@ def draw_text(
 
 # Example usage and test function
 def test_draw_numbers():
-    """Test the number drawing functions."""
     import matplotlib.pyplot as plt
 
     # Test single digits
@@ -550,7 +549,6 @@ def test_draw_numbers():
 
 
 def test_draw_letters():
-    """Test the letter drawing functions."""
     import matplotlib.pyplot as plt
 
     # Test all letters A-Z

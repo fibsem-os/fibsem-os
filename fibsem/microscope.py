@@ -1471,7 +1471,6 @@ class FibsemMicroscope(Instrument):
     def get_microscope_state(
         self, beam_type: Optional[BeamType] = None
     ) -> MicroscopeState:
-        """Get the current microscope state."""
 
         # default values
         electron_beam, electron_detector = None, None

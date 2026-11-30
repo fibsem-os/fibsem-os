@@ -356,7 +356,6 @@ class FibsemSpotBurnWidget(QWidget):
             )
 
     def run_spot_burn_worker(self) -> None:
-        """Run the spot burn worker."""
         settings = self.get_settings()
         if len(settings.coordinates) == 0:
             notification_service.show_toast(

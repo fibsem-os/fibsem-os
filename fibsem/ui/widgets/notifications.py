@@ -211,7 +211,6 @@ class ToastNotification(QWidget):
         duration: int = 3000,
         action: Optional[ToastAction] = None,
     ):
-        """Show the toast notification."""
         self.message_label.setText(message)
         self._apply_style(notification_type)
         # A word-wrapped label sizes itself narrower than its text, which broke

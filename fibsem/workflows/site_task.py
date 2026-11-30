@@ -359,7 +359,6 @@ class SiteTask(BaseTask):
         filename: Optional[str] = None,
         field_of_view: float = 150e-6,
     ) -> None:
-        """Acquire a reference image with given field of view."""
         acquire_fib = self.config.reference_imaging.acquire_fib
         acquire_sem = self.config.reference_imaging.acquire_sem
         return self._acquire_channels(
