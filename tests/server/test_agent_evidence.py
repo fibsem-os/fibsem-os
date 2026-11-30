@@ -7,7 +7,9 @@ import base64
 import io
 import os
 
+import numpy as np
 import pytest
+import tifffile
 from fastapi.testclient import TestClient
 from PIL import Image
 from psygnal.containers import EventedDict
@@ -103,8 +105,13 @@ def test_an_upload_is_saved_into_the_experiment(client, context):
     resp = _keep(client, upload=_png(), marks=marks, item_name=item)
     assert resp.status_code == 200, resp.text
     record = resp.json()
-    folder = evidence.folder(os.path.realpath(exp.path))
-    assert record["image"] == os.path.join(folder, f"{record['evidence_id']}.png")
+    root = os.path.realpath(exp.path)
+    # The id is the picture's path: a drawn picture in the experiment.
+    assert record["image"] == os.path.normpath(
+        os.path.join(root, record["evidence_id"])
+    )
+    assert record["evidence_id"].startswith("drawn/upload-")
+    assert not os.path.exists(evidence.folder(root))
     assert record["uploaded"] is True
     with Image.open(record["image"]) as saved:
         assert saved.format == "PNG" and saved.size == (40, 30)
@@ -117,10 +124,9 @@ def test_an_upload_is_saved_into_the_experiment(client, context):
 def test_paths_are_kept_relative_so_a_moved_experiment_finds_them(client, context):
     exp = context._session.experiment
     record = _keep(client, upload=_png()).json()
-    with open(
-        os.path.join(evidence.folder(exp.path), f"{record['evidence_id']}.json")
-    ) as f:
-        assert f.read().count('"evidence/') == 1
+    picture = os.path.join(exp.path, record["evidence_id"])
+    with open(os.path.splitext(picture)[0] + ".json") as f:
+        assert str(exp.path) not in f.read()
 
 
 def test_a_large_upload_is_saved_at_most_2048_px(client):
@@ -333,3 +339,48 @@ def test_marks_read_off_a_crop_are_kept_in_the_image_s_pixels(client, context):
     assert (point["x"], point["y"]) == (778, 703)
     bad = _keep(client, image=path, marks={"crop": "Q1", "points": []})
     assert bad.status_code == 422 and "A1 to D3" in bad.json()["detail"]["message"]
+
+
+def test_marks_on_an_image_are_kept_as_a_drawn_picture_and_a_drawn_one_as_it_is(
+    client, context
+):
+    exp = context._session.experiment
+    root = os.path.realpath(exp.path)
+    image = os.path.join(root, "first.tif")
+    tifffile.imwrite(image, np.zeros((16, 24), np.uint8))
+    marks = {"points": [{"x": 3, "y": 4, "label": "edge"}]}
+    first = _keep(client, image="first.tif", marks=marks).json()
+    second = _keep(client, image="first.tif", marks=marks).json()
+    # Each is its own picture, named by its time, never drawn over.
+    assert first["evidence_id"] != second["evidence_id"]
+    assert first["evidence_id"].startswith("drawn/first-")
+    assert first["image"] == image and first["marks"]["points"][0]["label"] == "edge"
+    loaded = evidence.load(lambda: root, first["evidence_id"])
+    assert loaded == {k: v for k, v in first.items() if k != "recorded"}
+    # Its note says what it was drawn on, as a draw tool's picture does.
+    from fibsem.imaging.marks import drawn_from
+
+    drawn = drawn_from(os.path.join(root, first["evidence_id"]))
+    assert drawn["source"] == image and drawn["marks"]["points"][0]["x"] == 3
+    # A picture the draw tools drew is cited as it is: no new record.
+    cited = _keep(client, image=first["evidence_id"])
+    assert cited.status_code == 200, cited.text
+    cited = cited.json()
+    assert cited["evidence_id"] == first["evidence_id"]
+
+
+def test_a_cited_picture_s_path_travels_in_the_header_quoted():
+    path = "01-better-duck/Mill Fiducial/drawn/ref µm-20261130-153312.png"
+    headers = headers_for("experiment_add_note", {}, evidence=path)
+    headers[EVIDENCE_HEADER].encode("ascii")
+    assert from_headers(headers).evidence == path
+
+
+def test_marks_on_a_drawn_picture_are_kept_beside_it(client, context):
+    root = os.path.realpath(context._session.experiment.path)
+    tifffile.imwrite(os.path.join(root, "first.tif"), np.zeros((16, 24), np.uint8))
+    marks = {"points": [{"x": 3, "y": 4}]}
+    first = _keep(client, image="first.tif", marks=marks).json()
+    again = _keep(client, image=first["evidence_id"], marks=marks).json()
+    assert os.path.dirname(again["evidence_id"]) == "drawn"
+    assert os.path.basename(again["evidence_id"]).startswith("first-")

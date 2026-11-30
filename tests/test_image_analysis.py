@@ -13,6 +13,7 @@ from fibsem.fm.structures import (
     FluorescenceImage,
     FluorescenceImageMetadata,
 )
+from fibsem.imaging.marks import without_time
 
 
 def _spot(shape, x, y, sigma, amplitude):
@@ -210,7 +211,10 @@ def test_the_tools_work_over_any_folder_and_refuse_paths_outside_it(tmp_path):
 
     answer = tools.line_profile("ramp.png", [0, 16], [63, 16])
     assert answer.measurement == "profile-0-16-63-16"
-    assert Path(answer.path).parts[-2:] == ("drawn", "ramp-profile-0-16-63-16.png")
+    assert Path(without_time(answer.path)).parts[-2:] == (
+        "drawn",
+        "ramp-profile-0-16-63-16.png",
+    )
     assert "values" not in answer.result
     resampled = tools.line_profile("ramp.png", [0, 16], [63, 16], points=8)
     assert len(resampled.result["values"]) == 8
@@ -310,12 +314,12 @@ def test_the_histogram_and_spectrum_tools_save_their_figures(tmp_path):
 
     histogram = tools.histogram("noise.png", box=[0, 0, 32, 32])
     assert histogram.measurement == "histogram-box-0-0-32-32"
-    assert Path(histogram.path).parts[-2:] == (
+    assert Path(without_time(histogram.path)).parts[-2:] == (
         "drawn",
         "noise-histogram-box-0-0-32-32.png",
     )
     spectrum = tools.power_spectrum("noise.png")
-    assert Path(spectrum.path).name == "noise-spectrum.png"
+    assert Path(without_time(spectrum.path)).name == "noise-spectrum.png"
     assert Path(spectrum.path).is_file() and spectrum.result["size_px"] == 64
     assert "radial_power" not in spectrum.result
     curve = tools.power_spectrum("noise.png", points=8).result

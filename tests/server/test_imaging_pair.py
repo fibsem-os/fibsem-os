@@ -15,6 +15,7 @@ from fastapi.testclient import TestClient
 
 from fibsem.acting import WORKFLOW
 from fibsem.ai.agent.catalog import CATALOG, route_call
+from fibsem.imaging.marks import without_time
 from fibsem.server import AuthConfig, build_server
 from fibsem.services.imaging import pair_picture
 from fibsem.structures.image import FibsemImage
@@ -70,8 +71,9 @@ def test_a_site_check_saves_both_images_and_answers_compactly(
     assert answer["sem"]["path"] == "02-lamella/site-check/s1_eb.tif"
     assert answer["fib"]["path"] == "02-lamella/site-check/s1_ib.tif"
     assert (folder / "s1_eb.tif").is_file() and (folder / "s1_ib.tif").is_file()
-    assert answer["picture"]["path"] == "02-lamella/site-check/drawn/s1_eb-s1_ib.png"
-    assert (folder / "drawn" / "s1_eb-s1_ib.png").is_file()
+    picture = answer["picture"]["path"]
+    assert without_time(picture) == "02-lamella/site-check/drawn/s1_eb-s1_ib.png"
+    assert (folder.parent.parent / picture).is_file()
 
     # Each saved image is the one described, at the field of view asked.
     for key, beam_type in (("sem", BeamType.ELECTRON), ("fib", BeamType.ION)):

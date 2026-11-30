@@ -420,7 +420,7 @@ TOOLS: Tuple[ToolSpec, ...] = (
     ),
     ToolSpec(
         name="review_add",
-        description="Put a piece of finished work on the operator's review list, with its pictures, so they see what was done without reading the chat: one item per result worth seeing (a lamella thinned, a site placed, a screen done), not per call. level: done, a record (they may still reject it); check, you want a look and carry on; wait, you hold that piece of work until they answer (other work goes on), for a rule that says to ask, a first-of-a-kind decision, something outside the plan's rules or that you are unsure of. Keep waits rare. images: up to 4 experiment images, the key one first; evidence, a picture with your marks. Their answer comes as a MESSAGE naming the item ('Review r3 ...: Reject. ...'), with any marks they drew. Answers the item with its id. Keep the plan's Progress to one line per block of work: the detail goes here.",
+        description="Put a piece of finished work on the operator's review list, with its pictures, so they see what was done without reading the chat: one item per result worth seeing (a lamella thinned, a site placed, a screen done), not per call. level: done, a record (they may still reject it); check, you want a look and carry on; wait, you hold that piece of work until they answer (other work goes on), for a rule that says to ask, a first-of-a-kind decision, something outside the plan's rules or that you are unsure of. Keep waits rare. images: up to 4 experiment images, the key one first, any with your marks. Their answer comes as a MESSAGE naming the item ('Review r3 ...: Reject. ...'), with any marks they drew. Answers the item with its id. Keep the plan's Progress to one line per block of work: the detail goes here.",
         method="POST",
         path="/app/agent/review",
         level="watch",
@@ -431,8 +431,8 @@ TOOLS: Tuple[ToolSpec, ...] = (
             "text": "optional: a sentence or two on what you did and saw",
             "about": "optional: what it is about, as the operator names it ('Lamella 01', 'Setup')",
             "images": arg(
-                "optional: up to 4 image paths inside the experiment, as the image tools answered them",
-                List[str],
+                "optional: up to 4 images inside the experiment, the key one first: each a path as the image tools answered it, or {image, marks} for one with your marks (marks as analysis_draw_image takes them); a picture analysis_draw_image drew shows the image it was drawn on with its marks",
+                list,
             ),
             "facts": arg(
                 "optional: up to 4 {label, value} the operator should see at a glance ({label: 'Thickness', value: '290 nm (target 300 ± 20)'})",

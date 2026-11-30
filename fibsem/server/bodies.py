@@ -178,7 +178,8 @@ class ReviewAddBody:
     level: str = "done"
     text: str = ""
     about: str = ""
-    images: Optional[List[str]] = None
+    # A path, or {image, marks?} for a picture with the agent's marks.
+    images: Optional[List[Union[str, Dict[str, Any]]]] = None
     facts: Optional[List[Dict[str, Any]]] = None
     options: Optional[List[str]] = None
     score: str = ""

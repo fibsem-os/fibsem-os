@@ -175,7 +175,7 @@ def build_operator_router(agent: AgentControl) -> APIRouter:
             )
         )
 
-    @router.get("/evidence/{evidence_id}", response_model=EvidenceView)
+    @router.get("/evidence/{evidence_id:path}", response_model=EvidenceView)
     def get_evidence(evidence_id: str):
         """A piece of evidence: its image as a preview, and its marks in the
         image's pixels."""

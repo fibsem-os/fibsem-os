@@ -17,6 +17,7 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from typing import Any, Dict, Iterator, Mapping, Optional
+from urllib.parse import quote, unquote
 
 TOOL_HEADER = "X-Agent-Tool"
 ARGUMENTS_HEADER = "X-Agent-Arguments"
@@ -106,6 +107,7 @@ def from_headers(headers: Mapping[str, str]) -> AgentCall:
         if isinstance(parsed, dict):
             arguments = parsed
     evidence = headers.get(EVIDENCE_HEADER.lower()) or headers.get(EVIDENCE_HEADER)
+    evidence = unquote(evidence) if evidence else None
     return AgentCall(
         tool=tool or None,
         arguments=arguments,
@@ -121,7 +123,8 @@ def headers_for(
     cites to the server."""
     headers = {TOOL_HEADER: tool}
     if evidence:
-        headers[EVIDENCE_HEADER] = str(evidence)
+        # A picture's path, quoted: a header carries no other characters.
+        headers[EVIDENCE_HEADER] = quote(str(evidence), safe="/")
     try:
         encoded = json.dumps(dict(arguments), ensure_ascii=True, default=str)
     except (TypeError, ValueError):

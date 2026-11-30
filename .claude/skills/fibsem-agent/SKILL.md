@@ -458,8 +458,8 @@ after its next step, and your next wake says what they told it.
 
 **Keep a review list.** It is how the operator, coming back, sees what was
 done: `review_add` puts one item per result worth seeing (a lamella thinned,
-a site placed, a screen finished), with its key images and a picture with your
-marks as evidence. Its level is yours to choose: `done`, a record; `check`,
+a site placed, a screen finished), with its key images, your marks on them
+(`{image, marks}`, or the picture you drew). Its level is yours to choose: `done`, a record; `check`,
 you want a look and carry on; `wait`, you hold that piece of work until they
 answer and carry on with the rest. Wait only when a rule says to ask, for a
 first-of-a-kind decision, for something outside the plan's rules, or when you

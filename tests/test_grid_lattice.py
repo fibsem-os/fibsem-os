@@ -14,6 +14,7 @@ from scipy.ndimage import gaussian_filter
 from fibsem.analysis import lattice
 from fibsem.analysis.images import Planes
 from fibsem.analysis.tools import ImageTools
+from fibsem.imaging.marks import without_time
 from fibsem.server.app_routes import build_analysis_router
 
 
@@ -197,8 +198,8 @@ def test_the_route_answers_and_saves_the_overlay(tmp_path):
     assert answer.status_code == 200, answer.text
     body = answer.json()
     assert body["measurement"] == "grid"
-    assert Path(body["path"]).parts[-2:] == ("drawn", "o-grid.png")
-    assert (tmp_path / "grid" / "drawn" / "o-grid.png").is_file()
+    assert Path(without_time(body["path"])).parts[-2:] == ("drawn", "o-grid.png")
+    assert Path(body["path"]).is_file()
     assert body["plot"]["image_b64_jpeg"]
     result = body["result"]
     assert result["lattice"]["a"]["pitch_m"] is None  # a picture has no scale

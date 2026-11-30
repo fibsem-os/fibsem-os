@@ -15,6 +15,7 @@ from fibsem.applications.autolamella.structures import (
     AutoLamellaTaskProtocol,
     Experiment,
 )
+from fibsem.imaging.marks import without_time
 from fibsem.server import AuthConfig, build_server
 from fibsem.server.app_context import AppContext
 from fibsem.server.files import list_folder
@@ -1223,7 +1224,7 @@ def test_draw_image_saves_the_marks_drawn_beside_the_image(
     )
     assert resp.status_code == 200, resp.text
     body = resp.json()
-    assert body["path"] == str(overview / "drawn" / "overview.png")
+    assert without_time(body["path"]) == str(overview / "drawn" / "overview.png")
     assert os.path.getsize(body["path"]) > 0
     assert base64.b64decode(body["plot"]["image_b64_jpeg"])[:2] == b"\xff\xd8"
     # 100 px of a 200 um field 128 px wide.
@@ -1256,12 +1257,24 @@ def test_draw_image_shows_a_stack_s_plane(client, host):
     poi = {"points": [{"x": 80, "y": 20, "z": 2, "label": "POI"}]}
     resp = client.post(url, headers=AUTH, json={"path": path, "marks": poi})
     assert resp.status_code == 200, resp.text
-    assert resp.json()["path"].replace(os.sep, "/").endswith("drawn/stack-plane-3.png")
+    assert (
+        without_time(resp.json()["path"])
+        .replace(os.sep, "/")
+        .endswith("drawn/stack-plane-3.png")
+    )
     assert resp.json()["marks"]["points"][0]["z"] == 2
     asked = client.post(url, headers=AUTH, json={"path": path, "plane": 0})
-    assert asked.json()["path"].replace(os.sep, "/").endswith("drawn/stack-plane-1.png")
+    assert (
+        without_time(asked.json()["path"])
+        .replace(os.sep, "/")
+        .endswith("drawn/stack-plane-1.png")
+    )
     flat = client.post(url, headers=AUTH, json={"path": path})
-    assert flat.json()["path"].replace(os.sep, "/").endswith("drawn/stack.png")
+    assert (
+        without_time(flat.json()["path"])
+        .replace(os.sep, "/")
+        .endswith("drawn/stack.png")
+    )
     for body in ({"plane": -1}, {"plane": "2"}, {"plane": 3}):
         refused = client.post(url, headers=AUTH, json={"path": path, **body})
         assert refused.status_code == 422, body
@@ -1282,7 +1295,7 @@ def test_draw_image_shows_a_stack_s_plane(client, host):
     )
     assert pair.status_code == 200, pair.text
     assert (
-        pair.json()["path"]
+        without_time(pair.json()["path"])
         .replace(os.sep, "/")
         .endswith("drawn/stack-plane-3-stack-plane-1.png")
     )
@@ -1312,7 +1325,7 @@ def test_draw_pair_puts_two_images_side_by_side_at_one_scale(
     )
     assert resp.status_code == 200, resp.text
     body = resp.json()
-    assert body["path"] == str(overview / "drawn" / "overview-after.png")
+    assert without_time(body["path"]) == str(overview / "drawn" / "overview-after.png")
     with Image.open(body["path"]) as saved:
         width = saved.size[0]
     # Each at most its source's width: the overview 128 px, the after 128 px
@@ -1350,7 +1363,7 @@ def test_draw_answers_each_layer_s_look_and_stats_and_draws_a_region(
     boxed = client.post(
         url, headers=AUTH, json={"path": path, "box": [32, 32, 64, 64]}
     ).json()
-    assert boxed["path"].endswith("overview-box-32-32-64-64.png")
+    assert without_time(boxed["path"]).endswith("overview-box-32-32-64-64.png")
     with Image.open(boxed["path"]) as saved:
         assert saved.size[0] == 64
 
@@ -1408,7 +1421,9 @@ def test_analysis_measures_a_stack_s_points_profile_and_quality(client, host):
     result = profile.json()["result"]
     assert result["fwhm_px"] == pytest.approx(16, abs=1.5)
     assert result["fwhm_m"] == pytest.approx(result["fwhm_px"] * 1e-7)
-    assert profile.json()["path"].endswith("stack-profile-16-30-16-70.png")
+    assert without_time(profile.json()["path"]).endswith(
+        "stack-profile-16-30-16-70.png"
+    )
     assert "values" not in result and "distance_px" not in result
     resampled = client.post(
         "/app/experiment/analysis/profile",
@@ -1476,7 +1491,7 @@ def test_analysis_measures_coincidence_from_two_picked_points(client, host):
     assert resp.status_code == 200, resp.text
     answer = resp.json()
     assert answer["result"]["vertical_move"]["dy"] == pytest.approx(6e-6, rel=1e-3)
-    assert answer["path"].endswith("site-sem-site-fib-coincidence.png")
+    assert without_time(answer["path"]).endswith("site-sem-site-fib-coincidence.png")
 
     pairs = {
         "sem_path": body["sem_path"],
@@ -1552,7 +1567,7 @@ def test_item_draw_milling_draws_a_task_with_its_related_tasks_behind(
     )
     assert resp.status_code == 200, resp.text
     body = resp.json()
-    assert body["path"] == os.path.join(
+    assert without_time(body["path"]) == os.path.join(
         str(item.path), "drawn", "ref_ion_ib-Rough Milling.png"
     )
     assert os.path.getsize(body["path"]) > 0
