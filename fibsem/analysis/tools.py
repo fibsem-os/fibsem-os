@@ -19,7 +19,7 @@ from fibsem.alignment import (
     _calculate_shift,
     compare_alignment_methods,
 )
-from fibsem.analysis import coincidence, lattice, measure
+from fibsem.analysis import coincidence, measure
 from fibsem.analysis.answers import (
     ImageDrawn,
     ImageMeasured,
@@ -30,6 +30,7 @@ from fibsem.analysis.answers import (
     SavedImagePixels,
     SavedImagePosition,
 )
+from fibsem.analysis.grid import lattice
 from fibsem.analysis.images import load_planes
 from fibsem.analysis.root import FileRefusal, resolve
 from fibsem.conversions import image_to_microscope_image_coordinates
@@ -525,7 +526,7 @@ class ImageTools:
     ) -> ImageMeasured:
         """The grid-bar lattice on a saved image (fitted in *box*, preferring
         *pitch_um* when given), its squares and *points* checked against the
-        bars (`fibsem.analysis.lattice`), each with the stage position under
+        bars (`fibsem.analysis.grid.lattice`), each with the stage position under
         it when the image says where it was taken; the figure saved as
         ``drawn/<image>-grid.png``. With *bars*, the path of a fitted bar mask
         of the same image (Find Lamella Sites saves one per tile), the squares

@@ -1,4 +1,4 @@
-"""The grid-bar lattice (`fibsem.analysis.lattice`) on rendered grids of known
+"""The grid-bar lattice (`fibsem.analysis.grid.lattice`) on rendered grids of known
 pitch, angle and bar width, and on an image with no lattice in it."""
 
 import math
@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 from PIL import Image
 from scipy.ndimage import gaussian_filter
 
-from fibsem.analysis import lattice
+from fibsem.analysis.grid import lattice
 from fibsem.analysis.images import Planes
 from fibsem.analysis.tools import ImageTools
 from fibsem.server.app_routes import build_analysis_router
