@@ -1377,7 +1377,10 @@ function paletteEntries(p: {
 
 /** *extraTabs* go at the end of the side column: what the page's host adds
  * (the Hub's Files, for an agent on the hub PC). */
-export function AgentPage({ extraTabs }: { extraTabs?: ColumnTab[] } = {}) {
+export function AgentPage({
+  extraTabs,
+  noInstrument = false,
+}: { extraTabs?: ColumnTab[]; /** An agent with no instrument: no level to set. */ noInstrument?: boolean } = {}) {
   const client = useQueryClient();
   const agent = useQuery({
     queryKey: ["app/agent"],
@@ -1942,7 +1945,7 @@ export function AgentPage({ extraTabs }: { extraTabs?: ColumnTab[] } = {}) {
             dragging && a.experiment && "outline-2 outline-offset-2 outline-primary outline-dashed",
           )}
         >
-          <Composer agent={a} attach={attach} onSent={() => (pinned.current = true)} />
+          <Composer agent={a} attach={attach} level={!noInstrument} onSent={() => (pinned.current = true)} />
         </div>
       </div>
     </div>

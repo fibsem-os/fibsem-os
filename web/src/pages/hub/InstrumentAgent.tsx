@@ -43,7 +43,7 @@ export function InstrumentAgentPage({ name, session }: { name?: string; session?
     <div className="flex h-full flex-col overflow-hidden sm:flex-row">
       <HubSidebar current={{ instrument: name, session }} go={(to) => location.assign(hubPath(to))} />
       <div className="min-h-0 min-w-0 flex-1 overflow-auto">
-        <AgentPage extraTabs={extraTabs} />
+        <AgentPage extraTabs={extraTabs} noInstrument={name === undefined} />
       </div>
     </div>
   );

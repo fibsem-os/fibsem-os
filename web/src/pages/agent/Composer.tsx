@@ -46,10 +46,18 @@ function AgentInfo({ agent }: { agent: AgentState }) {
       label="Agent"
       className="w-[min(340px,calc(100vw-48px))] p-3.5"
       trigger={(open, toggle) => (
-        <button className={plain} aria-expanded={open} onClick={toggle}>
+        // A dot while it is heard from; words only when it has gone quiet.
+        <button
+          className={plain}
+          aria-expanded={open}
+          aria-label={name}
+          title={`${name} · last heard ${heard(agent.last_heard_s)} ago`}
+          onClick={toggle}
+        >
           <Dot colour={connected(agent) ? "var(--fibsem-ok-color)" : "var(--fibsem-gray-secondary-color)"} />
-          {name}
-          <span className="text-muted-foreground">· {heard(agent.last_heard_s)}</span>
+          {!connected(agent) && (
+            <span className="text-muted-foreground">Not heard for {heard(agent.last_heard_s)}</span>
+          )}
         </button>
       )}
     >
@@ -287,7 +295,18 @@ const LEVEL = /^\s*\/level(?:\s+(\S*))?\s*$/i;
 // How long "Sent" stays beside the Send button.
 const SAID_MS = 4000;
 
-export function Composer({ agent, attach, onSent }: { agent: AgentState; attach: Attachments; onSent: () => void }) {
+export function Composer({
+  agent,
+  attach,
+  onSent,
+  level = true,
+}: {
+  agent: AgentState;
+  attach: Attachments;
+  onSent: () => void;
+  /** False for an agent with no instrument, which has no level to set. */
+  level?: boolean;
+}) {
   const [draft, setDraft] = useState("");
   const [said, setSaid] = useState<string | null>(null);
   // A moment's confirmation only: the message itself then shows, marked "Not read
@@ -423,7 +442,7 @@ export function Composer({ agent, attach, onSent }: { agent: AgentState; attach:
       <div className="flex flex-wrap items-center gap-2 px-2 pt-1.5 pb-2">
         <Attach agent={agent} attach={attach} />
         {agent.last_heard_s == null ? <Connect /> : <AgentInfo agent={agent} />}
-        <Level agent={agent} act={act} />
+        {level && <Level agent={agent} act={act} />}
         <span className={cn("min-w-0 truncate text-[12px]", error ? "text-destructive" : "text-muted-foreground")}>
           {error ?? said}
         </span>
