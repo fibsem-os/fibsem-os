@@ -1447,15 +1447,10 @@ def main(
         f"{sorted(devices)} on http://{host}:{port}"
         + (f", with the services {sorted(services)}" if services else "")
     )
+    timeout = contact_timeout(settings)
     try:
-        _serve(
-            build_device_app(
-                devices.values(), auth, services.values(), contact_timeout(settings)
-            ),
-            host,
-            port,
-            stop,
-        )
+        app = build_device_app(devices.values(), auth, services.values(), timeout)
+        _serve(app, host, port, stop)
     finally:
         switch_off_fms(devices.values())
         disconnect_devices(built, cleanups)
