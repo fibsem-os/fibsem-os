@@ -29,7 +29,8 @@ if TYPE_CHECKING:
 
 @dataclass
 class GisDepositionGridTaskConfig(GridTaskConfig):
-    """Deposit a protective layer on the grid with the GIS."""
+    """Deposit a protective layer on the grid with the GIS. Focus the SEM and
+    link Z first, so the needle inserts at the right height."""
 
     task_type: ClassVar[str] = "GIS_DEPOSITION_GRID"
     display_name: ClassVar[str] = "GIS Deposition"
