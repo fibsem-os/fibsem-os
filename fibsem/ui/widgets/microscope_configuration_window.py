@@ -559,41 +559,9 @@ def _calibrate_button(object_name: str, slot) -> QPushButton:
     return button
 
 
-def calibration_tab(
-    microscope: FibsemMicroscope,
-    calibrate_slots,
-    calibrate_sem_to_fm=None,
-    fm_form: Optional[QWidget] = None,
-) -> QWidget:
-    """Every calibration this instrument has, one row each. *calibrate_slots* opens
-    the holder's guided calibration, or is None; *calibrate_sem_to_fm* opens the
-    Fluorescence Microscope Travel calibration, or is None; *fm_form* edits an
-    offset FM's measured origin and pose, or is None."""
-    grid = QGridLayout()
-    grid.setHorizontalSpacing(24)
-    grid.setVerticalSpacing(10)
-    grid.setColumnMinimumWidth(0, 200)
-    grid.setColumnStretch(1, 1)
-
-    holder = microscope.sample_handling.holder
-    rows = slot_rows(holder)
-    calibrated = sum(1 for _, state, *_ in rows if state != "Not calibrated")
-    _calibration_row(
-        grid,
-        "Sample Holder",
-        f"{calibrated} of {len(rows)} slots calibrated",
-        calibrated < len(rows),
-        [(_joined(holder.name, f"pre-tilt {_degrees(holder.pre_tilt)}"), False)]
-        + [
-            (_joined(slot, state, grid_name, where, when), state == "Not calibrated")
-            for slot, state, grid_name, where, when in rows
-        ],
-        _calibrate_button("calibrate_slots", calibrate_slots)
-        if calibrate_slots is not None
-        else None,
-    )
-
-    # The fluorescence microscope: one section, a part for each thing measured.
+def _fm_parts(microscope: FibsemMicroscope, calibrate_sem_to_fm, fm_form) -> List[dict]:
+    """The fluorescence microscope's section: a part for each thing measured, as
+    `_calibration_row` arguments."""
     parts = []
     if calibrate_sem_to_fm is not None:
         record = dict(sem_to_fm_rows(microscope))
@@ -657,6 +625,44 @@ def calibration_tab(
                 ],
             )
         )
+    return parts
+
+
+def calibration_tab(
+    microscope: FibsemMicroscope,
+    calibrate_slots,
+    calibrate_sem_to_fm=None,
+    fm_form: Optional[QWidget] = None,
+) -> QWidget:
+    """Every calibration this instrument has, one row each. *calibrate_slots* opens
+    the holder's guided calibration, or is None; *calibrate_sem_to_fm* opens the
+    Fluorescence Microscope Travel calibration, or is None; *fm_form* edits an
+    offset FM's measured origin and pose, or is None."""
+    grid = QGridLayout()
+    grid.setHorizontalSpacing(24)
+    grid.setVerticalSpacing(10)
+    grid.setColumnMinimumWidth(0, 200)
+    grid.setColumnStretch(1, 1)
+
+    holder = microscope.sample_handling.holder
+    rows = slot_rows(holder)
+    calibrated = sum(1 for _, state, *_ in rows if state != "Not calibrated")
+    _calibration_row(
+        grid,
+        "Sample Holder",
+        f"{calibrated} of {len(rows)} slots calibrated",
+        calibrated < len(rows),
+        [(_joined(holder.name, f"pre-tilt {_degrees(holder.pre_tilt)}"), False)]
+        + [
+            (_joined(slot, state, grid_name, where, when), state == "Not calibrated")
+            for slot, state, grid_name, where, when in rows
+        ],
+        _calibrate_button("calibrate_slots", calibrate_slots)
+        if calibrate_slots is not None
+        else None,
+    )
+
+    parts = _fm_parts(microscope, calibrate_sem_to_fm, fm_form)
     for i, part in enumerate(parts):
         _calibration_row(grid, "Fluorescence Microscope" if i == 0 else "", **part)
 
@@ -913,26 +919,7 @@ class MicroscopeConfigurationWindow(QDialog):
             else getattr(microscope, "configuration_path", None)
         )
         self._file_name = os.path.basename(path) if path else ""
-        title = QLabel("Microscope Configuration")
-        title.setStyleSheet(
-            f"color: {TEXT_STRONG_COLOR}; font-size: 15px; font-weight: bold;"
-        )
-        meta = (
-            [self._file_name]
-            + ([info.name] if info.name != os.path.splitext(self._file_name)[0] else [])
-            if self.offline
-            else [info.name, info.model, str(info.ip_address)]
-        )
-        head = QHBoxLayout()
-        head.setSpacing(12)
-        head.addWidget(title)
-        head.addWidget(_status("  ·  ".join(m for m in meta if m), TEXT_MUTED_COLOR))
-        head.addStretch(1)
-        head.addWidget(
-            _status("Not connected", WARN_COLOR)
-            if self.offline
-            else _status("Connected", TEXT_MUTED_COLOR)
-        )
+        head = self._build_header(info)
 
         self.defaults = MicroscopeDefaultsWidget()
         if self.offline:
@@ -965,20 +952,7 @@ class MicroscopeConfigurationWindow(QDialog):
                 self.tabs.addTab(devices_tab(microscope), "Devices")
         self._calibration_dialog = None
 
-        self.label_unsaved = _status("", WARN_COLOR)
-        self.pushButton_save = QPushButton("Save")
-        self.pushButton_save.setToolTip(
-            "Write the defaults, and an offset FM's place, into the configuration file "
-            "this session was started from. Nothing else in the file is changed."
-        )
-        self.pushButton_save.setStyleSheet(stylesheets.PRIMARY_BUTTON_STYLESHEET)
-        self.pushButton_close = QPushButton("Close")
-        self.pushButton_close.setStyleSheet(stylesheets.SECONDARY_BUTTON_STYLESHEET)
-        foot = QHBoxLayout()
-        foot.addWidget(self.label_unsaved)
-        foot.addStretch()
-        foot.addWidget(self.pushButton_close)
-        foot.addWidget(self.pushButton_save)
+        foot = self._build_footer()
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(18, 14, 18, 14)
@@ -993,6 +967,49 @@ class MicroscopeConfigurationWindow(QDialog):
         self.pushButton_save.clicked.connect(self.save)
         self.pushButton_close.clicked.connect(self.close)
         self._show_unsaved()
+
+    def _build_header(self, info) -> QHBoxLayout:
+        """The title, what the window shows (the file, or the instrument) and
+        whether the microscope is connected."""
+        title = QLabel("Microscope Configuration")
+        title.setStyleSheet(
+            f"color: {TEXT_STRONG_COLOR}; font-size: 15px; font-weight: bold;"
+        )
+        meta = (
+            [self._file_name]
+            + ([info.name] if info.name != os.path.splitext(self._file_name)[0] else [])
+            if self.offline
+            else [info.name, info.model, str(info.ip_address)]
+        )
+        head = QHBoxLayout()
+        head.setSpacing(12)
+        head.addWidget(title)
+        head.addWidget(_status("  ·  ".join(m for m in meta if m), TEXT_MUTED_COLOR))
+        head.addStretch(1)
+        head.addWidget(
+            _status("Not connected", WARN_COLOR)
+            if self.offline
+            else _status("Connected", TEXT_MUTED_COLOR)
+        )
+        return head
+
+    def _build_footer(self) -> QHBoxLayout:
+        """Unsaved changes, Close and Save."""
+        self.label_unsaved = _status("", WARN_COLOR)
+        self.pushButton_save = QPushButton("Save")
+        self.pushButton_save.setToolTip(
+            "Write the defaults, and an offset FM's place, into the configuration file "
+            "this session was started from. Nothing else in the file is changed."
+        )
+        self.pushButton_save.setStyleSheet(stylesheets.PRIMARY_BUTTON_STYLESHEET)
+        self.pushButton_close = QPushButton("Close")
+        self.pushButton_close.setStyleSheet(stylesheets.SECONDARY_BUTTON_STYLESHEET)
+        foot = QHBoxLayout()
+        foot.addWidget(self.label_unsaved)
+        foot.addStretch()
+        foot.addWidget(self.pushButton_close)
+        foot.addWidget(self.pushButton_save)
+        return foot
 
     def _size_to_content(self) -> None:
         """As big as the largest tab needs, within the screen."""
