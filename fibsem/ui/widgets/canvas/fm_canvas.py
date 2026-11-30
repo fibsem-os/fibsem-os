@@ -1101,7 +1101,6 @@ class FMLayersPanel(QFrame):
         root.setContentsMargins(14, 14, 14, 16)
         root.setSpacing(0)
 
-        # header
         header = QHBoxLayout()
         header.setSpacing(8)
         hicon = QLabel()
@@ -1140,7 +1139,6 @@ class FMLayersPanel(QFrame):
         root.addWidget(self._header)
         root.addSpacing(12)
 
-        # channel list
         self._list_box = QVBoxLayout()
         self._list_box.setSpacing(2)
         root.addLayout(self._list_box)
@@ -1168,7 +1166,6 @@ class FMLayersPanel(QFrame):
         root.addLayout(dh)
         root.addSpacing(14)
 
-        # colormap
         cm_row = QHBoxLayout()
         cm_lbl = QLabel("Colormap")
         cm_lbl.setObjectName("ctrlLbl")

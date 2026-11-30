@@ -93,7 +93,6 @@ class RectOverlay(QObject):
         self._x0 = self._y0 = self._x1 = self._y1 = 0.0
         self._saved: Optional[Tuple[float, float, float, float]] = None  # x0,y0,w,h
 
-        # Artists
         self._patch: Optional[MplRectangle] = None
         self._handles: dict = {}  # name → Line2D marker
 
@@ -274,7 +273,6 @@ class RectOverlay(QObject):
                 self._start_drag(hit, event)
                 return
 
-        # Check rect body
         contains, _ = self._patch.contains(event)
         if contains:
             self._start_drag("move", event)

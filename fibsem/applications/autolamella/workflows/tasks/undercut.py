@@ -60,7 +60,7 @@ class MillUndercutTask(AutoLamellaTask):
         # bookkeeping
         image_settings = self.config.imaging
 
-        checkpoint = "autolamella-waffle-20240107.pt"  # if self.lamella.protocol.options.checkpoint is None else self.lamella.protocol.options.checkpoint
+        checkpoint = "autolamella-waffle-20240107.pt"
 
         # move to sem orientation
         self.log_status_message("MOVE_TO_UNDERCUT", "Moving to Undercut Position...")
@@ -100,7 +100,6 @@ class MillUndercutTask(AutoLamellaTask):
             )
             self.microscope.move_to_milling_angle(milling_angle=undercut_milling_angle)
 
-            # detect
             self.log_status_message(
                 f"ALIGN_UNDERCUT_{nid}", f"Aligning Undercut Position {nid}..."
             )
@@ -135,13 +134,9 @@ class MillUndercutTask(AutoLamellaTask):
                 milling_task_config, msg=msg
             )
 
-            # log the task configuration
-            # post_milled_undercut_stages.extend(stages)
-
         # log undercut stages
         self.config.milling[UNDERCUT_KEY] = deepcopy(milling_task_config)
 
-        # take reference images
         self._acquire_set_of_reference_images(
             image_settings, filename=f"ref_{self.task_name}_undercut"
         )
@@ -160,5 +155,4 @@ class MillUndercutTask(AutoLamellaTask):
             dy=det.features[0].feature_m.y,
         )
 
-        # acquire reference images
         self._acquire_set_of_reference_images(image_settings)

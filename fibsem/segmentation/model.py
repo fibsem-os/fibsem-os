@@ -58,7 +58,6 @@ class SegmentationModel:
     def load_model(self, checkpoint: Optional[str], encoder: str = "resnet18") -> None:
         """Load the model, and optionally load a checkpoint"""
 
-        # show depreciation warning
         print(
             f"WARNING: {checkpoint} is a depreciated checkpoint. Please use the latest checkpoint instead."
         )
@@ -85,7 +84,6 @@ class SegmentationModel:
 
     def load_model_v2(self, checkpoint: str):
 
-        # download checkpoint if needed
         checkpoint = download_checkpoint(checkpoint)
         checkpoint_dict = torch.load(checkpoint, map_location=self.device)
 
@@ -104,7 +102,6 @@ class SegmentationModel:
         if self.mode == "train":
             self.model.train()
 
-        # metadata
         self.checkpoint = os.path.basename(checkpoint)
         self.num_classes = checkpoint_dict["nc"]
         self.encoder = checkpoint_dict["encoder"]
@@ -118,7 +115,7 @@ class SegmentationModel:
         img_t = torch.Tensor(img).float().to(self.device)
 
         if self._fix_numeric_scaling:
-            img_t /= 255.0  # scale float to 0 - 1
+            img_t /= 255.0
         if img_t.ndim == 2:
             img_t = img_t.unsqueeze(0).unsqueeze(0)  # add batch dim and channel dim
         elif img_t.ndim == 3:
@@ -150,7 +147,6 @@ class SegmentationModel:
             outputs = F.softmax(outputs, dim=1)
             masks = torch.argmax(outputs, dim=1).detach().cpu().numpy()
 
-        # decode to rgb
         if rgb:
             masks = self.postprocess(masks, nc=self.num_classes)
 
@@ -189,7 +185,6 @@ def load_model(
     if backend is None:
         backend = get_backend(checkpoint=checkpoint)
 
-    # load model
     if backend == "onnx":
         from fibsem.segmentation.onnx_model import (
             SegmentationModelONNX,

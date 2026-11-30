@@ -96,16 +96,13 @@ class TrenchPattern(BasePattern[Union[FibsemRectangleSettings, FibsemCircleSetti
         time = self.time
         fillet = self.fillet
 
-        # calculate the centre of the upper and lower trench
         centre_lower_y = point.y - (spacing / 2 + lower_trench_height / 2)
         centre_upper_y = point.y + (spacing / 2 + upper_trench_height / 2)
 
-        # fillet radius on the corners
         fillet = np.clip(fillet, 0, upper_trench_height / 2)
         if fillet > 0:
-            width = max(0, width - 2 * fillet)  # ensure width is not negative
+            width = max(0, width - 2 * fillet)
 
-        # mill settings
         lower_trench_settings = FibsemRectangleSettings(
             width=width,
             height=lower_trench_height,
@@ -132,7 +129,6 @@ class TrenchPattern(BasePattern[Union[FibsemRectangleSettings, FibsemCircleSetti
 
         self.shapes = [upper_trench_settings, lower_trench_settings]
 
-        # add fillet to the corners
         if fillet > 0:
             left_x_pos = point.x - width / 2
             right_x_pos = point.x + width / 2
@@ -288,7 +284,6 @@ class TrenchBitmapPattern(BasePattern[FibsemBitmapSettings]):
             path = None
         array = self.array
 
-        # calculate the centre of the upper and lower trench
         centre_lower_y = self.point.y - (
             self.spacing / 2 + self.lower_trench_height / 2
         )
@@ -313,7 +308,6 @@ class TrenchBitmapPattern(BasePattern[FibsemBitmapSettings]):
                 path_lower = path
                 array_lower = array
 
-        # mill settings
         lower_pattern_settings = FibsemBitmapSettings(
             width=self.width,
             height=self.lower_trench_height,
@@ -374,7 +368,6 @@ class TrenchTrapezoidPattern(BasePattern):
         angle = -self.angle  # angle in degrees
         depth = self.depth
 
-        # define trapezoid polygon points
         p1 = (-width / 2, 0)  # xy
         p2 = (width / 2, 0)  # xy
         p3 = (width / 2 - height * np.tan(np.radians(angle)), height)  # xy
@@ -382,17 +375,15 @@ class TrenchTrapezoidPattern(BasePattern):
 
         points = np.array([p1, p2, p3, p4])
 
-        # offset all points in y by spacing / 2
         points[:, 1] += spacing / 2
 
         # create mirrored polygon (mirror over y-axis)
         mirrored_points = points.copy()
-        mirrored_points[:, 1] = -mirrored_points[:, 1]  # - spacing /2
+        mirrored_points[:, 1] = -mirrored_points[:, 1]
 
         top_trench = FibsemPolygonSettings(vertices=points, depth=depth)
         bottom_trench = FibsemPolygonSettings(vertices=mirrored_points, depth=depth)
 
-        # apply the verticies offset by the point
         top_trench.vertices[:, 0] += self.point.x
         top_trench.vertices[:, 1] -= self.point.y
         bottom_trench.vertices[:, 0] += self.point.x

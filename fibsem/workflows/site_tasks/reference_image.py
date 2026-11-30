@@ -40,7 +40,6 @@ class AcquireReferenceImageTask(SiteTask):
     def _run(self) -> None:
         """Run the task to acquire reference image with the specified settings."""
 
-        # move to position
         self._move_to_pose()
 
         msg = (
@@ -56,7 +55,6 @@ class AcquireReferenceImageTask(SiteTask):
             decided=lambda: {"stage_position": self.microscope.get_stage_position()},
         )
 
-        # bookkeeping
         image_settings = self.config.imaging
 
         self.log_status_message(

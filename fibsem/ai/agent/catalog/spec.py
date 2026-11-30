@@ -203,8 +203,9 @@ class ToolSpec:
     @property
     def takes_evidence(self) -> bool:
         """Takes the optional ``evidence`` (`EVIDENCE_PARAM`): any tool that
-        acts or adds to the record. The sidecar keeps it and the call cites it."""
-        return not self.read_only
+        acts or adds to the record, but review_add, whose images carry their
+        own marks. The sidecar keeps it and the call cites it."""
+        return not self.read_only and self.name != "review_add"
 
     @property
     def destructive(self) -> bool:
@@ -331,6 +332,7 @@ _WRITES_AT_WATCH = frozenset(
         "analysis_measure_coincidence_offset",  # saves its picture beside the SEM image
         "item_draw_milling",  # saves its picture beside the image
         "grid_draw_milling",  # saves its picture beside the overview
+        "grid_set_sites",  # the grid's site list, in its folder
         "analysis_measure_intensity",  # saves its figure beside the image
         "analysis_measure_profile",  # saves its figure beside the image
         "analysis_measure_histogram",  # saves its figure beside the image

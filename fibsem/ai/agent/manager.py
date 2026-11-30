@@ -471,7 +471,10 @@ class AgentSessionManager:
             current = self._agents.get(microscope)
             if current is not None and current.state != "ended":
                 raise AgentRunning(microscope)
-            folder = self._root / folder_name(session_id, self._clock())
+            # A folder its host already made for this session is the one used.
+            folder = find_folder(session_id, self._root) or (
+                self._root / folder_name(session_id, self._clock())
+            )
             managed = {
                 "microscope": microscope,
                 "args": list(args),
@@ -560,15 +563,18 @@ class AgentSessionManager:
             if agent is not None:
                 agent.parked = False
 
-    def end(self, microscope: str) -> Optional[Agent]:
+    def end(
+        self, microscope: str, why: str = "ended by the operator"
+    ) -> Optional[Agent]:
         """Stop *microscope*'s agent: its stop file, then a kill once it has
-        had ``end_wait_s``. Returns the agent, or None when there was none."""
+        had ``end_wait_s``. *why* is the reason its record keeps. Returns
+        the agent, or None when there was none."""
         with self._lock:
             agent = self._agents.get(microscope)
             if agent is None:
                 return None
             if agent.state == "waiting":
-                self._finish(agent, "ended by the operator")
+                self._finish(agent, why)
                 return agent
             if agent.state == "ended":
                 return agent
@@ -582,7 +588,7 @@ class AgentSessionManager:
                 self._kill(agent)
                 self._finish(agent, "killed: it didn't stop")
             else:
-                self._finish(agent, "ended by the operator")
+                self._finish(agent, why)
             return agent
 
     def folder(self, session_id: str) -> Optional[Path]:

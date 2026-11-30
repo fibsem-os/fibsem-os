@@ -87,12 +87,15 @@ class MarkedEvidence:
 @dataclass
 class MessageBody:
     """POST /app/agent/messages: the operator's message to the agent. ``text``
-    may be empty when ``evidence`` says it."""
+    may be empty when ``evidence`` says it. ``run``, the ``call`` of a
+    subagent's run on the transcript: the message is to that subagent while it
+    runs."""
 
     __pydantic_config__ = STRICT
 
     text: str = ""
     evidence: Optional[MarkedEvidence] = None
+    run: Optional[str] = None
 
 
 @dataclass
@@ -175,7 +178,8 @@ class ReviewAddBody:
     level: str = "done"
     text: str = ""
     about: str = ""
-    images: Optional[List[str]] = None
+    # A path, or {image, marks?} for a picture with the agent's marks.
+    images: Optional[List[Union[str, Dict[str, Any]]]] = None
     facts: Optional[List[Dict[str, Any]]] = None
     options: Optional[List[str]] = None
     score: str = ""
@@ -566,6 +570,15 @@ class GridNoteBody:
 
 
 @dataclass
+class GridSitesBody:
+    """POST .../grids/{grid_name}/sites: sites to add or update, by name."""
+
+    __pydantic_config__ = STRICT
+
+    sites: List[Dict[str, Any]]
+
+
+@dataclass
 class GridItemsBody:
     """POST .../grids/{grid_name}/items: the lamellae to record as on it."""
 
@@ -787,6 +800,7 @@ class GridSquaresBody:
     limit: Optional[Annotated[int, Strict(), Field(ge=0, le=200)]] = None
     box: Optional[Tuple[float, float, float, float]] = None
     pitch_um: Optional[Annotated[float, Field(gt=0)]] = None
+    bars: Optional[str] = None
 
 
 @dataclass

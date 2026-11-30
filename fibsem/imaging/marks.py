@@ -12,6 +12,7 @@ from __future__ import annotations
 import copy
 import io
 import math
+import re
 from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
@@ -528,12 +529,27 @@ def image_stem(path: str) -> str:
     return os.path.splitext(name)[0]
 
 
-def drawn_path(beside: str, name: str) -> str:
-    """Where a picture drawn on the image *beside* is kept: ``drawn/<name>.png``
-    in its folder."""
-    import os
+_DRAWN_TIME = re.compile(r"-\d{8}-\d{6}(-\d+)?(?=\.png$)")
 
-    return os.path.join(os.path.dirname(beside), "drawn", f"{name}.png")
+
+def without_time(path: str) -> str:
+    """A drawn picture's *path* without the time `drawn_path` named it by."""
+    return _DRAWN_TIME.sub("", str(path))
+
+
+def drawn_path(beside: str, name: str) -> str:
+    """Where a new picture drawn on the image *beside* is kept:
+    ``drawn/<name>-<time>.png`` in its folder, a name no other picture has, so
+    a picture cited by its path is never drawn over."""
+    import os
+    from datetime import datetime
+
+    folder = os.path.join(os.path.dirname(beside), "drawn")
+    stem = f"{name}-{datetime.now().strftime('%Y%m%d-%H%M%S')}"
+    path, n = os.path.join(folder, f"{stem}.png"), 2
+    while os.path.exists(path) or os.path.exists(_drawn_note(path)):
+        path, n = os.path.join(folder, f"{stem}-{n}.png"), n + 1
+    return path
 
 
 def save_drawn(

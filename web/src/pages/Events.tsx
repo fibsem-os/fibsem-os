@@ -139,7 +139,7 @@ function useRecords() {
   return { rows, unavailable, atStart: start === 0, loading, earlier };
 }
 
-function Choice({ on, label, count, toggle }: { on: boolean; label: string; count?: number; toggle: () => void }) {
+export function Choice({ on, label, count, toggle }: { on: boolean; label: string; count?: number; toggle: () => void }) {
   return (
     <button
       className="flex cursor-pointer items-center gap-2 rounded border-0 bg-transparent px-2 py-1 text-left text-[13px] text-foreground hover:bg-accent"

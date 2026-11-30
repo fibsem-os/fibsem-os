@@ -98,8 +98,9 @@ judged from, its evidence, with any points or areas it marked: a beam image has
 the actions' values drawn on it too, while an image the agent drew itself is
 shown as it is. Without evidence the picture is the image the values were
 measured on, and "No evidence" shows under the reason. Evidence is kept in the
-experiment under `evidence/`, and the Agent page's record has an "evidence"
-link on each row that cites some.
+experiment as a drawn picture (`drawn/<name>-<time>.png`, its marks in the note
+beside it), and the Agent page's record has an "evidence" link on each row that
+cites some.
 
 - **Approve** runs the actions in order, each checked as if the agent had
   made the call at Drive. The block shows each one's progress. If one is

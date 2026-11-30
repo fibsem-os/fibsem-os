@@ -774,7 +774,6 @@ class FluorescenceCoincidenceViewerWidget(QWidget):
         auto_row.addWidget(self.btn_autofocus_fib)
         layout.addLayout(auto_row)
 
-        # Acquire button
         self.btn_acquire_fib = QPushButton("Acquire FIB Image")
         self.btn_acquire_fib.setStyleSheet(stylesheets.PRIMARY_BUTTON_STYLESHEET)
         layout.addWidget(self.btn_acquire_fib)
@@ -838,8 +837,6 @@ class FluorescenceCoincidenceViewerWidget(QWidget):
         layout.setContentsMargins(4, 4, 4, 4)
         layout.setSpacing(4)
 
-        # Objective control
-
         self.fm_objective_widget = ObjectiveControlWidget(
             fm=fm, microscope=self.microscope
         )
@@ -864,7 +861,6 @@ class FluorescenceCoincidenceViewerWidget(QWidget):
         camera_panel.collapse()
         layout.addWidget(camera_panel)
 
-        # Channel settings
         self.fm_channel_widget = FluorescenceMultiChannelWidget(
             fm=fm,
             channel_settings=[ChannelSettings()],
@@ -875,7 +871,6 @@ class FluorescenceCoincidenceViewerWidget(QWidget):
         channel_panel.expand()
         layout.addWidget(channel_panel)
 
-        # Acquire buttons
         self.btn_acquire_fm = QPushButton("Acquire Fluorescence Image")
         self.btn_acquire_fm.setStyleSheet(stylesheets.PRIMARY_BUTTON_STYLESHEET)
         self.btn_toggle_fm_acquisition = QPushButton("Start Acquisition")

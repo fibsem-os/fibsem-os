@@ -5,7 +5,7 @@ import os
 from dataclasses import dataclass
 from enum import Enum
 from threading import Event as ThreadingEvent
-from typing import TYPE_CHECKING, Optional
+from typing import TYPE_CHECKING, List, Optional
 
 import numpy as np
 
@@ -67,7 +67,7 @@ class AlignmentIteration:
     image: FibsemImage  # new image acquired during this alignment step
     xcorr: Optional[np.ndarray] = None  # cross-correlation map (bandpass method only)
     success: bool = True  # False if score < minimum_response (shift was zeroed)
-    method: Optional[AlignmentMethod] = None  # which method produced this result
+    method: Optional[AlignmentMethod] = None
 
     @property
     def shift_px(self) -> Point:
@@ -142,6 +142,12 @@ class AlignmentResult:
     results: list[AlignmentIteration]
     final_image: Optional[FibsemImage] = None
     validation: Optional[AlignmentDifferential] = None
+
+    @property
+    def weak_steps(self) -> List[int]:
+        """The steps (from 1) that scored under the minimum response and so
+        did not move: the reference was not found there."""
+        return [i + 1 for i, step in enumerate(self.results) if not step.success]
 
     def check(self) -> dict:
         """Whether the run looks trustworthy, without stopping anything:

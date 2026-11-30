@@ -71,7 +71,6 @@ class FibsemManipulatorWidget(QtWidgets.QWidget):
             box.setRange(-limit, limit)
             return box
 
-        # status
         self.calibrated_status_label = QtWidgets.QLabel("")
         layout.addWidget(self.calibrated_status_label, 0, 0)
         self.manipulatorStatus_label = QtWidgets.QLabel("")
@@ -81,7 +80,6 @@ class FibsemManipulatorWidget(QtWidgets.QWidget):
         self.pushButton_refresh_data = QtWidgets.QPushButton("Refresh Data")
         layout.addWidget(self.pushButton_refresh_data, 4, 0, 1, 2)
 
-        # move
         self.move_type_comboBox = QtWidgets.QComboBox()
         self.move_type_comboBox.addItems(["Relative Move", "Corrected Move"])
         layout.addWidget(self.move_type_comboBox, 5, 0, 1, 2)
@@ -109,7 +107,6 @@ class FibsemManipulatorWidget(QtWidgets.QWidget):
         self.moveRelative_button = QtWidgets.QPushButton("Move ")
         layout.addWidget(self.moveRelative_button, 11, 0, 1, 2)
 
-        # saved positions
         self.addSavedPosition_button = QtWidgets.QPushButton("Save Position")
         self.savedPositionName_lineEdit = QtWidgets.QLineEdit()
         layout.addWidget(self.addSavedPosition_button, 12, 0)

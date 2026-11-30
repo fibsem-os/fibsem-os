@@ -33,10 +33,8 @@ def calculate_reprojected_stage_position(
     Returns:
         The reprojected stage position on the image."""
 
-    # difference between current position and image position
     delta = pos - image.metadata.stage_position
 
-    # projection of the positions onto the image
     dx = delta.x
     dy = np.sqrt(delta.y**2 + delta.z**2)
     dy = dy if (delta.y < 0) else -dy
@@ -66,7 +64,6 @@ def calculate_reprojected_stage_position(
     point = image_centre + px_delta
 
     # NB: there is a small reprojection error that grows with distance from centre
-    # print(f"ERROR: dy: {dy}, delta_y: {delta.y}, delta_z: {delta.z}")
 
     return point
 
@@ -81,10 +78,9 @@ def reproject_stage_positions_onto_image(
         bound: Whether to only return points inside the image.
     Returns:
         The reprojected stage positions on the image plane."""
-    # reprojection of positions onto image coordinates
     points = []
     for pos in positions:
-        # hotfix (pat): demo returns None positions #240
+        # a demo microscope's image has no stage position
         if image.metadata.microscope_state.stage_position.x is None:
             image.metadata.microscope_state.stage_position.x = 0
         if image.metadata.microscope_state.stage_position.y is None:
@@ -158,17 +154,14 @@ def calculate_reprojected_stage_position2(
             "Image metadata does not contain a valid scan rotation. Cannot reproject stage position."
         )
 
-    # difference between current position and image position
     delta = pos - base_stage_position
 
-    # projection of the positions onto the image
     dx = delta.x
     if dx is None:
         raise ValueError(
             "Stage position x coordinate is None. Cannot reproject stage position."
         )
 
-    # dy = microscope._inverse_y_corrected_stage_movement(dy=delta.y, dz=delta.z, beam_type=beam_type) # type: ignore
     dy = _inverse_y_corrected_stage_movement(
         image, dy=delta.y, dz=delta.z, beam_type=beam_type
     )  # type: ignore
@@ -195,7 +188,6 @@ def reproject_stage_positions_onto_image2(
         bound: Whether to only return points inside the image.
     Returns:
         The reprojected stage positions on the image plane."""
-    # reprojection of positions onto image coordinates
     points = []
     for pos in positions:
         # compucentric rotation correction

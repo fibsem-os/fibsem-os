@@ -11,7 +11,6 @@ def test_mill_stages_with_acquisitions(tmp_path: Path) -> None:
     """Test milling stages with image acquisitions (alignment, reference images, etc.).
     Smoke test to ensure images are being acquired and saved correctly.
     """
-    # setup a microscope session
     microscope, _ = utils.setup_session(manufacturer="Demo")
 
     milling_stage = FibsemMillingStage(name="test-stage")
@@ -25,7 +24,6 @@ def test_mill_stages_with_acquisitions(tmp_path: Path) -> None:
 
     run_milling_task(microscope, config)
 
-    # check for the alignment reference image
     files = glob.glob(
         os.path.join(tmp_path, "**", "*alignment_reference*.tif"), recursive=True
     )

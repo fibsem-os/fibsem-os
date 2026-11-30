@@ -159,7 +159,6 @@ class FMControlWidget(QWidget):
 
     def initUI(self):
         """Initialize the user interface."""
-        # objective control widget
         self.objectiveControlWidget = ObjectiveControlWidget(fm=self.fm, parent=self)
         self.btn_refresh_objective = IconToolButton(
             icon="mdi:refresh", tooltip="Refresh objective position"
@@ -179,7 +178,6 @@ class FMControlWidget(QWidget):
         self.objectivePanel.add_header_widget(self.btn_refresh_objective)
         self.objectivePanel.expand()  # expand objective control by default
 
-        # create camera widget
         self.cameraWidget = CameraWidget(fm=self.fm, parent=self)
         self.cameraPanel = TitledPanel(
             "Camera", content=self.cameraWidget, collapsible=True
@@ -238,13 +236,11 @@ class FMControlWidget(QWidget):
         self.pushButton_run_autofocus.setStyleSheet(SECONDARY_BUTTON_STYLESHEET)
         self.pushButton_cancel_acquisition.setStyleSheet(SECONDARY_BUTTON_STYLESHEET)
 
-        # Create progress bar (hidden by default)
         self.progressBar_current_acquisition = QProgressBar(self)
         self.progressText = QLabel("Acquisition Progress", self)
         self.progressBar_current_acquisition.hide()
         self.progressText.hide()
 
-        # Create scroll area for main content
         scroll_content = QWidget()
         scroll_layout = QVBoxLayout(scroll_content)
         scroll_layout.addWidget(self.objectivePanel)
@@ -257,7 +253,6 @@ class FMControlWidget(QWidget):
         scroll_area.setWidgetResizable(True)
         scroll_area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
 
-        # create grid layout for buttons
         button_layout = QGridLayout()
         button_layout.addWidget(self.label_default_orientation, 0, 0)
         button_layout.addWidget(self.comboBox_default_orientation, 0, 1)
@@ -270,7 +265,6 @@ class FMControlWidget(QWidget):
         button_layout.addWidget(self.progressText, 6, 0, 1, 2)
         button_layout.addWidget(self.progressBar_current_acquisition, 7, 0, 1, 2)
 
-        # Main layout with scroll area and buttons
         layout = QVBoxLayout()
         layout.addWidget(scroll_area)
         layout.addLayout(button_layout)
@@ -302,10 +296,8 @@ class FMControlWidget(QWidget):
         Returns:
             Dictionary containing all current settings for acquisitions
         """
-        # Get channel settings (always a list now)
         channel_settings = self.acquisitionSettingsWidget.channel_settings
 
-        # Get selected channel for live acquisition
         selected_channel_settings = self.acquisitionSettingsWidget.selected_channel
 
         return {
@@ -318,7 +310,6 @@ class FMControlWidget(QWidget):
 
     def connect_signals(self):
         """Connect internal signals."""
-        # buttons
         self.pushButton_toggle_acquisition.clicked.connect(self.toggle_acquisition)
         self.pushButton_acquire_single_image.clicked.connect(self.acquire_image)
         self.pushButton_acquire_zstack.clicked.connect(self.acquire_image)
@@ -573,10 +564,8 @@ class FMControlWidget(QWidget):
     def _on_acquisition_finished(self):
         """Handle consolidated acquisition completion in the main thread."""
 
-        # clear acquisition state
         self._current_acquisition_type = None
 
-        # hide progress bar when acquisition finishes
         self.progressBar_current_acquisition.hide()
         self.progressText.setText("")
 
@@ -732,7 +721,6 @@ class FMControlWidget(QWidget):
         if self._refuse_to_start("live acquisition"):
             return
 
-        # Get current settings
         settings = self._get_current_settings()
         selected_channel_settings = settings["selected_channel_settings"]
 
@@ -877,7 +865,6 @@ class FMControlWidget(QWidget):
         )
 
         if not is_close:
-            # Show warning dialog to user
             msg_box = QMessageBox(self)
             msg_box.setIcon(QMessageBox.Icon.Warning)
             msg_box.setWindowTitle("Position Mismatch Warning")
@@ -891,7 +878,6 @@ class FMControlWidget(QWidget):
                 f"Do you want to continue with the acquisition?"
             )
 
-            # Create custom buttons
             msg_box.addButton("Continue", QMessageBox.ButtonRole.AcceptRole)
             cancel_button = msg_box.addButton(
                 "Cancel", QMessageBox.ButtonRole.RejectRole
@@ -902,7 +888,6 @@ class FMControlWidget(QWidget):
 
             msg_box.exec()
 
-            # Check which button was clicked
             if msg_box.clickedButton() == cancel_button:
                 logger.info("Acquisition cancelled by user due to position mismatch")
                 raise RuntimeError(
@@ -928,7 +913,6 @@ class FMControlWidget(QWidget):
         if self.sender() is self.pushButton_acquire_zstack:
             z_parameters = settings["z_parameters"]
 
-        # Generate filename for saving
         name = "z-stack" if z_parameters is not None else "image"
         try:
             path, name = self._acquisition_destination(name)
@@ -943,7 +927,6 @@ class FMControlWidget(QWidget):
             channel_settings, session_state_for(self.microscope, writable=True)
         )
 
-        # Start acquisition thread
         self._acquisition_thread = FunctionWorker(
             self._image_acquistion_worker, channel_settings, z_parameters, path, name
         )
@@ -1075,12 +1058,10 @@ class FMControlWidget(QWidget):
         self._current_acquisition_type = "autofocus"
         self._update_acquisition_button_states()
 
-        # Get current settings
         settings = self._get_current_settings()
         channel_settings = settings["selected_channel_settings"]
         autofocus_settings = settings["autofocus_settings"]
 
-        # Start auto-focus thread
         self._acquisition_thread = FunctionWorker(
             self._autofocus_worker, channel_settings, autofocus_settings
         )

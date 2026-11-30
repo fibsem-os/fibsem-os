@@ -15,6 +15,7 @@ from fastapi.testclient import TestClient
 
 from fibsem.acting import WORKFLOW
 from fibsem.ai.agent.catalog import CATALOG, route_call
+from fibsem.imaging.marks import without_time
 from fibsem.server import AuthConfig, build_server
 from fibsem.services.imaging import pair_picture
 from fibsem.structures.image import FibsemImage
@@ -70,8 +71,9 @@ def test_a_site_check_saves_both_images_and_answers_compactly(
     assert answer["sem"]["path"] == "02-lamella/site-check/s1_eb.tif"
     assert answer["fib"]["path"] == "02-lamella/site-check/s1_ib.tif"
     assert (folder / "s1_eb.tif").is_file() and (folder / "s1_ib.tif").is_file()
-    assert answer["picture"]["path"] == "02-lamella/site-check/drawn/s1_eb-s1_ib.png"
-    assert (folder / "drawn" / "s1_eb-s1_ib.png").is_file()
+    picture = answer["picture"]["path"]
+    assert without_time(picture) == "02-lamella/site-check/drawn/s1_eb-s1_ib.png"
+    assert (folder.parent.parent / picture).is_file()
 
     # Each saved image is the one described, at the field of view asked.
     for key, beam_type in (("sem", BeamType.ELECTRON), ("fib", BeamType.ION)):
@@ -89,6 +91,9 @@ def test_a_site_check_saves_both_images_and_answers_compactly(
             "spread",
             "focus",
         }
+        # Each image's flags: in or out against a threshold, no overall verdict.
+        assert set(answer[key]["checks"]) == {"contrast", "detail", "noise"}
+        assert isinstance(answer[key]["out"], list)
         # The field of view stays on the beam.
         assert microscope.imaging.beam(beam_type).hfw.get_value() == pytest.approx(
             80e-6
@@ -102,7 +107,8 @@ def test_a_site_check_saves_both_images_and_answers_compactly(
     facts = dict(
         answer, picture={k: v for k, v in picture.items() if k != "image_b64_jpeg"}
     )
-    assert len(json.dumps(facts)) < 1200
+    # (each image's checks add three short lines)
+    assert len(json.dumps(facts)) < 1500
 
 
 def test_autocontrast_runs_only_on_the_beams_named(client, microscope):
@@ -221,10 +227,10 @@ def test_the_agent_gets_the_facts_and_one_picture(client, microscope):
     import asyncio
 
     pytest.importorskip("mcp")
-    from fibsem.ai.agent.mcp.sidecar import build_sidecar
+    from fibsem.ai.agent.mcp.server import build_mcp_server
 
     _fast(microscope)
-    sidecar = build_sidecar(client, client.get("/capabilities").json())
+    sidecar = build_mcp_server(client, client.get("/capabilities").json())
     result = asyncio.run(
         sidecar.call_tool("beam_acquire_pair_preview", {"hfw": 50e-6, "path": "site"})
     )

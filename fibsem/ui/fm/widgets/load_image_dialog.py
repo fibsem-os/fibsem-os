@@ -58,12 +58,10 @@ class LoadImageDialog(QDialog):
         """Initialize the dialog UI."""
         layout = QVBoxLayout()
 
-        # Title
         title_label = QLabel("Load Fluorescence Images from OME-TIFF Files")
         title_label.setStyleSheet("font-weight: bold; font-size: 14px;")
         layout.addWidget(title_label)
 
-        # File selection section
         file_layout = QHBoxLayout()
 
         file_label = QLabel("Files:")
@@ -80,19 +78,16 @@ class LoadImageDialog(QDialog):
 
         layout.addLayout(file_layout)
 
-        # Info label
         info_label = QLabel(
             "Only OME-TIFF files (.ome.tiff, .ome.tif) are supported. Hold Ctrl to select multiple files."
         )
         info_label.setStyleSheet(f"color: {NEUTRAL_650}; font-size: 11px;")
         layout.addWidget(info_label)
 
-        # Progress bar (initially hidden)
         self.progress_bar = QProgressBar()
         self.progress_bar.setVisible(False)
         layout.addWidget(self.progress_bar)
 
-        # Buttons
         button_layout = QHBoxLayout()
 
         self.load_button = QPushButton("Load Images")
@@ -142,19 +137,16 @@ class LoadImageDialog(QDialog):
 
             path = Path(file_path)
 
-            # Check if file exists
             if not path.exists():
                 invalid_files.append(f"File not found: {file_path}")
                 continue
 
-            # Check file extension
             if not any(file_path.lower().endswith(ext) for ext in valid_extensions):
                 invalid_files.append(f"Invalid file type: {path.name}")
                 continue
 
             valid_files.append(file_path)
 
-        # Show warnings for invalid files
         if invalid_files:
             warning_msg = "Some files were skipped:\\n\\n" + "\\n".join(invalid_files)
             if valid_files:
@@ -176,7 +168,6 @@ class LoadImageDialog(QDialog):
             return
 
         try:
-            # Show progress bar
             self.progress_bar.setVisible(True)
             self.progress_bar.setRange(0, len(valid_file_paths))
             self.load_button.setEnabled(False)
@@ -188,15 +179,12 @@ class LoadImageDialog(QDialog):
 
             for i, file_path in enumerate(valid_file_paths):
                 try:
-                    # Update progress
                     self.progress_bar.setValue(i)
 
-                    # Load the image using FluorescenceImage.load()
                     logger.info(f"Loading fluorescence image from: {file_path}")
                     image = FluorescenceImage.load(file_path)
                     self.loaded_images.append(image)
 
-                    # Emit signal for each loaded image
                     self.image_loaded_signal.emit(image)
                     successful_loads += 1
 
@@ -205,15 +193,12 @@ class LoadImageDialog(QDialog):
                     failed_loads.append(error_msg)
                     logger.error(error_msg)
 
-            # Complete progress bar
             self.progress_bar.setValue(len(valid_file_paths))
 
-            # Hide progress bar and re-enable buttons
             self.progress_bar.setVisible(False)
             self.load_button.setEnabled(True)
             self.browse_button.setEnabled(True)
 
-            # Show results
             if successful_loads > 0:
                 success_msg = f"Successfully loaded {successful_loads} image(s)."
                 if failed_loads:
@@ -232,7 +217,6 @@ class LoadImageDialog(QDialog):
                 QMessageBox.critical(self, "Load Error", error_msg)
 
         except Exception as e:
-            # Hide progress bar and re-enable buttons
             self.progress_bar.setVisible(False)
             self.load_button.setEnabled(True)
             self.browse_button.setEnabled(True)

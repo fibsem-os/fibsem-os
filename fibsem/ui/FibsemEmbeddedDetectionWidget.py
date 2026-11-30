@@ -140,7 +140,6 @@ class FibsemEmbeddedDetectionUI(QtWidgets.QWidget):
     def _setup_ui(self):
         self.gridLayout = QGridLayout(self)
 
-        # title label - bold
         self.label_title = QLabel("Feature Detection")
         font = QFont()
         font.setPointSize(9)
@@ -148,23 +147,19 @@ class FibsemEmbeddedDetectionUI(QtWidgets.QWidget):
         self.label_title.setFont(font)
         self.gridLayout.addWidget(self.label_title, 0, 0, 1, 2)
 
-        # model label
         self.label_model = QLabel("Model:")
         self.gridLayout.addWidget(self.label_model, 1, 0, 1, 2)
 
-        # info label
         self.label_info = QLabel("")
         self.label_info.setWordWrap(True)
         self.gridLayout.addWidget(self.label_info, 2, 0, 1, 2)
 
-        # instructions label
         self.label_instructions = QLabel(
             "Drag to move the features, when finished press confirm."
         )
         self.label_instructions.setWordWrap(True)
         self.gridLayout.addWidget(self.label_instructions, 3, 0, 1, 2)
 
-        # vertical spacer
         self.gridLayout.addItem(
             QSpacerItem(
                 20, 40, QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Expanding

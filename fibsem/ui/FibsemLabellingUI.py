@@ -179,7 +179,6 @@ class FibsemLabellingUI(QtWidgets.QDialog):
         self.logits: np.ndarray = None  # sam logits
         self.image: np.ndarray = None  # sam image
 
-        # widget
         self.model_widget = FibsemSegmentationModelWidget()
 
         self.setup_connections()
@@ -311,7 +310,6 @@ class FibsemLabellingUI(QtWidgets.QDialog):
     def setup_connections(self):
         self.pushButton_load_data.clicked.connect(self.load_data)
 
-        # save path buttons
         self.pushButton_data_path.clicked.connect(self.select_filepath)
         self.pushButton_labels_path.clicked.connect(self.select_filepath)
         self.model_widget.checkpoint_seg_button.clicked.connect(self.select_filepath)
@@ -341,7 +339,6 @@ class FibsemLabellingUI(QtWidgets.QDialog):
         self.pushButton_model_confirm.setVisible(False)
         self.pushButton_model_clear.setVisible(False)
 
-        # style
         self.pushButton_load_data.setStyleSheet(stylesheets.PRIMARY_BUTTON_STYLESHEET)
         self.model_widget.pushButton_load_model.setStyleSheet(
             stylesheets.PRIMARY_BUTTON_STYLESHEET
@@ -353,7 +350,6 @@ class FibsemLabellingUI(QtWidgets.QDialog):
             stylesheets.SECONDARY_BUTTON_STYLESHEET
         )
 
-        # tooltips
         self.checkBox_autosave.setToolTip(CONFIGURATION["TOOLTIPS"]["AUTOSAVE"])
         self.checkBox_save_rgb.setToolTip(CONFIGURATION["TOOLTIPS"]["SAVE_RGB"])
 
@@ -392,21 +388,17 @@ class FibsemLabellingUI(QtWidgets.QDialog):
 
     def load_data(self):
         """Load images, and set up the viewer"""
-        # read raw data
         data_path = self.lineEdit_data_path.text()
         labels_path = self.lineEdit_labels_path.text()
 
-        # create required directories
         os.makedirs(labels_path, exist_ok=True)
 
-        # check if save and raw are the same
         if data_path == labels_path:
             napari.utils.notifications.show_error(
                 "Save and Raw directories cannot be the same"
             )
             return
 
-        # get filenames
         CONFIGURATION["IMAGES"]["FILE_EXT"] = self.comboBox_data_file_ext.currentText()
         file_ext = CONFIGURATION["IMAGES"]["FILE_EXT"]
         filenames = sorted(glob.glob(os.path.join(data_path, f"*{file_ext}*")))
@@ -414,13 +406,11 @@ class FibsemLabellingUI(QtWidgets.QDialog):
             napari.utils.notifications.show_error(f"No images found in {data_path}")
             return
 
-        # assign data
         self.data_path = data_path
         self.labels_path = labels_path
         self.filenames = filenames
         self.is_data_loaded = True
 
-        # remove existing layers
         try:
             self.viewer.layers.remove(self.img_layer)
             self.viewer.layers.remove(self.mask_layer)
@@ -482,7 +472,6 @@ class FibsemLabellingUI(QtWidgets.QDialog):
     def save_image(self, event: Optional[Event] = None) -> None:
         """Save the current mask to the labels path"""
 
-        # save current image
         idx = self.last_idx
         fname = self.filenames[idx]
         file_ext = CONFIGURATION["IMAGES"]["FILE_EXT"]
@@ -520,16 +509,13 @@ class FibsemLabellingUI(QtWidgets.QDialog):
         idx = int(self.viewer.dims.point[0])
         logger.info(f"UPDATING IMAGE: LAST IDX: {self.last_idx}, CURRENT IDX {idx}")
 
-        # save previous image
         if self.last_idx != idx:
             if self.checkBox_autosave.isChecked():
                 self.save_image()
-            self.last_idx = idx  # update last index
+            self.last_idx = idx
 
-        # update mask layer
         self.mask_layer.data = self.get_label_image()
 
-        # set active layers
         if self.model is not None:
             if self.model_type == "SegmentAnythingModel":
                 self.model.is_image_set = False  # TODO: implement this, so we don't have to recompute the image embedding each time
@@ -553,7 +539,6 @@ class FibsemLabellingUI(QtWidgets.QDialog):
 
     def update_instructions(self):
         """Update instructions based on the current state of the UI"""
-        # display instructions
         msg = ""
 
         if not self.is_data_loaded:
@@ -679,7 +664,6 @@ class FibsemLabellingUI(QtWidgets.QDialog):
 
         points = None
         points_labels = None
-        # get the prompt points from sam_pts layer
         if len(self.sam_pts_layer.data) > 0:
             points = [np.flip(self.sam_pts_layer.data, axis=-1).tolist()]
             points_labels = [self.sam_pts_layer.properties["prompt"].tolist()]
@@ -699,7 +683,6 @@ class FibsemLabellingUI(QtWidgets.QDialog):
             multimask_output=False,
         )
 
-        # add layer for mask
         try:
             self.sam_mask_layer.data = mask
         except Exception:
@@ -717,7 +700,6 @@ class FibsemLabellingUI(QtWidgets.QDialog):
     def set_sam_points_active(self):
         """Enable the SAM points layer for interaction"""
         try:
-            # set sam points layer active
             self.viewer.layers.selection.active = self.sam_pts_layer
             self.sam_pts_layer.mode = "add"
         except Exception as e:
@@ -731,13 +713,10 @@ class FibsemLabellingUI(QtWidgets.QDialog):
         # take the current sam mask and add it to the Mask
         sam_mask = self.sam_mask_layer.data
 
-        # get the current class index
         cidx = self.comboBox_model_class_index.currentIndex()
 
-        # set all values of sam mask to class index
         sam_mask[sam_mask > 0] = cidx
 
-        # add to, and update mask layer
         mask = self.mask_layer.data
         mask[sam_mask > 0] = sam_mask[sam_mask > 0]
         self.mask_layer.data = mask
@@ -758,7 +737,6 @@ class FibsemLabellingUI(QtWidgets.QDialog):
         Args:
             val: class index change. Defaults to 0.
         """
-        # get the current class index
         cidx = self.comboBox_model_class_index.currentIndex()
         cidx += val
 
@@ -769,7 +747,6 @@ class FibsemLabellingUI(QtWidgets.QDialog):
         self.comboBox_model_class_index.setCurrentIndex(cidx)
         self.viewer.status = f"Current Class: {cidx}"
 
-        # set the label index for the mask layer
         if self.mask_layer is not None:
             self.mask_layer.selected_label = cidx
 
@@ -780,7 +757,6 @@ class FibsemLabellingUI(QtWidgets.QDialog):
         self.viewer.layers.remove(self.sam_pts_layer)
         self.add_sam_pts_layer()
 
-        # clear mask
         if self.sam_mask_layer is not None:
             self.sam_mask_layer.data = np.zeros_like(self.sam_mask_layer.data)
 

@@ -6,7 +6,6 @@ tile's stage position, so the test checks the task and not a network.
 """
 
 import contextlib
-import json
 import math
 import os
 import time
@@ -19,6 +18,7 @@ from scipy import ndimage as ndi
 
 from fibsem import config as cfg
 from fibsem.alignment import ALIGNMENT_SUBDIR
+from fibsem.alignment.references import crop_reference
 from fibsem.applications.autolamella.structures import (
     AutoLamellaTaskProtocol,
     Experiment,
@@ -28,7 +28,6 @@ from fibsem.applications.autolamella.workflows.grid_sites import (
     SITE_REFERENCE_FILENAME,
     SITES_ROLE,
     FindLamellaSitesGridTaskConfig,
-    site_reference,
 )
 from fibsem.applications.autolamella.workflows.tasks.rough import MillRoughTaskConfig
 from fibsem.applications.autolamella.workflows.tasks.select_position import (
@@ -47,6 +46,7 @@ from fibsem.structures.settings import (
 from fibsem.workflows.grid import BeamOverviewGridTaskConfig
 from fibsem.workflows.grid.manager import GridTaskManager
 from fibsem.workflows.grid.runs import check_grid_run
+from fibsem.workflows.grid.sites import get_sites
 from fibsem.workflows.outputs import item_outputs
 from fibsem.workflows.runner import GRIDS, RunRequest
 from fibsem.workflows.session import AppSession
@@ -162,19 +162,26 @@ def test_sites_become_lamellae_centred_on_their_cells(tmp_path, microscope, sim_
     lamellae = exp.get_lamellae_for_grid(grid)
     assert lamellae, "the simulated grid should give at least one site"
 
-    sites = json.loads(Path(item_outputs(exp, grid, SITES_ROLE)[0]).read_text())[
-        "sites"
-    ]
-    added = {s["lamella"] for s in sites if s["lamella"]}
+    assert item_outputs(exp, grid, SITES_ROLE)
+    sites = get_sites(exp, grid)["sites"]
+    assert all(s["source"] == "auto-targeting" for s in sites)
+    assert sorted(s["name"] for s in sites)[0] == "site-01"
+    added = {s["item_name"] for s in sites if s.get("item_name")}
+    assert all(s["status"] == "kept" for s in sites if s.get("item_name"))
     assert added == {lam.name for lam in lamellae}
     for lamella in lamellae:
         assert os.path.isfile(os.path.join(str(lamella.path), SITE_REFERENCE_FILENAME))
         assert _cell_offset_um(microscope, lamella.stage_position) < 1.0
 
-    # Run again: the same sites are already lamellae, so none is added twice.
+    # Run again: the same sites are already lamellae, so none is added twice,
+    # and the shared list keeps their names.
     runs = _run(microscope, exp, [FIND])
     assert runs[FIND].status is TaskStatus.Completed
     assert len(exp.get_lamellae_for_grid(grid)) == len(lamellae)
+    again = get_sites(exp, grid)["sites"]
+    assert {s["name"] for s in again} >= {
+        s["name"] for s in sites if s.get("item_name")
+    }
 
 
 @pytest.mark.slow
@@ -200,7 +207,7 @@ def test_the_site_reference_is_the_patch_around_the_site():
     )
     tile.data = np.arange(400 * 200, dtype=np.uint16).reshape(200, 400) % 251
     tile.data = tile.data.astype(np.uint8)
-    crop = site_reference(tile, (100.0, 80.0), 0.25)
+    crop = crop_reference(tile, (100.0, 80.0), 0.25)
     assert crop.data.shape == (100, 100)
     assert (crop.data == tile.data[30:130, 50:150]).all()
     area = crop.metadata.image_settings.reduced_area
@@ -208,7 +215,7 @@ def test_the_site_reference_is_the_patch_around_the_site():
         (0.375, 0.25, 0.25, 0.5)
     )
     # Near an edge the patch shrinks to stay centred on the site.
-    near = site_reference(tile, (390.0, 100.0), 0.25)
+    near = crop_reference(tile, (390.0, 100.0), 0.25)
     assert near.data.shape == (100, 18)
 
 
@@ -306,10 +313,8 @@ def test_the_protocol_s_trenches_and_alignment_area_are_used(
     )
     runs = _run(microscope, exp, [OVERVIEW, FIND])
     assert runs[FIND].status is TaskStatus.Completed, runs[FIND].status_message
-    sites = json.loads(
-        Path(item_outputs(exp, exp.grids[0], SITES_ROLE)[0]).read_text()
-    )["sites"]
-    kept = [s for s in sites if s["lamella"]]
+    sites = get_sites(exp, exp.grids[0])["sites"]
+    kept = [s for s in sites if s.get("item_name")]
     assert kept
     assert all(s["sub_scores"]["pattern_on_bar"] <= 0.2 for s in kept)
     default = FibsemRectangle.from_dict(DEFAULT_ALIGNMENT_AREA)

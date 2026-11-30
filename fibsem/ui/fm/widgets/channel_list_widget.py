@@ -301,10 +301,8 @@ class ChannelRowWidget(QWidget):
         self._block_controls(True)
         self.name_edit.setText(self.channel.name)
 
-        # Excitation
         self.excitation_combo.set_value(self.channel.excitation_wavelength)
 
-        # Emission
         self.emission_combo.setCurrentIndex(
             self._emission_index(self.channel.emission_filter)
         )
@@ -316,7 +314,6 @@ class ChannelRowWidget(QWidget):
         ):
             spin.setValue(shown_channel_value(self.channel, name))
 
-        # Color icon
         color = self.channel.color if self.channel.color in AVAILABLE_COLORS else "gray"
         self.btn_color.setIcon(_make_color_icon(color))
 

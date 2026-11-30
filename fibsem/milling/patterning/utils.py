@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import logging
-from typing import TYPE_CHECKING, Any, List, Optional, Tuple
+from copy import deepcopy
+from typing import TYPE_CHECKING, Any, List, Optional, Sequence, Tuple
 
 import numpy as np
 
@@ -44,7 +45,6 @@ def create_pattern_mask(
         shapes.sort(key=lambda s: hasattr(s, "is_exclusion") and s.is_exclusion)
 
         for shape in shapes:
-            # Skip exclusion patterns unless explicitly requested
             if (
                 hasattr(shape, "is_exclusion")
                 and shape.is_exclusion
@@ -58,7 +58,6 @@ def create_pattern_mask(
             drawn_pattern = draw_pattern_shape(shape, image_shape, pixelsize)
             shape_mask = np.zeros(image_shape, dtype=bool)
 
-            # Place the pattern in the image mask
             w = drawn_pattern.pattern.shape[1] // 2
             h = drawn_pattern.pattern.shape[0] // 2
             pos = drawn_pattern.position
@@ -73,7 +72,6 @@ def create_pattern_mask(
                     drawn_pattern.pattern[:pattern_h, :pattern_w].astype(bool)
                 )
 
-            # If this is an exclusion shape, zero out the region instead of adding it
             if hasattr(shape, "is_exclusion") and shape.is_exclusion:
                 pattern_mask &= ~shape_mask
             else:
@@ -83,6 +81,37 @@ def create_pattern_mask(
         logger.debug(f"Failed to create mask for pattern {pattern.name}: {e}")
 
     return pattern_mask
+
+
+def milling_footprint_mask(
+    stages: Sequence[Any],
+    image_shape: Tuple[int, int],
+    pixelsize: float,
+    include_exclusions: bool = False,
+) -> np.ndarray:
+    """Where *stages*' patterns mill on an image of ``image_shape``: the union
+    of `create_pattern_mask` over every stage, each pattern at its own point
+    (metres from the image centre, y up). The whole footprint, so a stress
+    relief's micro-expansion joints count as much as the trenches."""
+    mask = np.zeros(image_shape[:2], dtype=bool)
+    for stage in stages:
+        pattern = getattr(stage, "pattern", None)
+        if pattern is None:
+            continue
+        mask |= create_pattern_mask(
+            deepcopy(pattern), image_shape[:2], pixelsize, include_exclusions
+        )
+    return mask
+
+
+def footprint_overlap(footprint: np.ndarray, mask: np.ndarray) -> float:
+    """The share of *footprint*'s pixels that land on *mask* (a bar, a
+    neighbour's footprint, contamination): 0.0 for an empty footprint."""
+    footprint = np.asarray(footprint, dtype=bool)
+    total = int(footprint.sum())
+    if total == 0:
+        return 0.0
+    return int((footprint & np.asarray(mask, dtype=bool)).sum()) / total
 
 
 def get_pattern_bounding_box(
@@ -100,7 +129,6 @@ def get_pattern_bounding_box(
         Returns (0, 0, 0, 0) if pattern has no area or fails to process.
     """
     try:
-        # Create mask for the pattern
         mask = create_pattern_mask(
             pattern,
             image.data.shape,
@@ -108,27 +136,21 @@ def get_pattern_bounding_box(
             include_exclusions=False,
         )
 
-        # Find coordinates where mask is True
         coords = np.nonzero(mask)
 
         if len(coords[0]) == 0:
-            # No pattern area found
             return (0, 0, 0, 0)
 
-        # Get bounding box coordinates
         y_min, y_max = coords[0].min(), coords[0].max()
         x_min, x_max = coords[1].min(), coords[1].max()
 
-        # Expand bounding box if requested
         if expand_percent > 0:
             width = x_max - x_min
             height = y_max - y_min
 
-            # Calculate expansion in pixels
             expand_x = int(width * expand_percent / 100)
             expand_y = int(height * expand_percent / 100)
 
-            # Apply expansion while staying within image bounds
             image_height, image_width = image.data.shape
             x_min = max(0, x_min - expand_x)
             y_min = max(0, y_min - expand_y)
@@ -161,18 +183,15 @@ def get_patterns_bounding_box(
     if not patterns:
         return (0, 0, 0, 0)
 
-    # Get bounding boxes for all patterns
     all_boxes = [
         get_pattern_bounding_box(pattern, image, expand_percent) for pattern in patterns
     ]
 
-    # Filter out empty boxes
     valid_boxes = [box for box in all_boxes if box != (0, 0, 0, 0)]
 
     if not valid_boxes:
         return (0, 0, 0, 0)
 
-    # Find overall bounding box
     x_mins, y_mins, x_maxs, y_maxs = zip(*valid_boxes)
 
     return (min(x_mins), min(y_mins), max(x_maxs), max(y_maxs))
@@ -193,11 +212,9 @@ def bbox_to_normalized_coords(
     """
     x_min, y_min, x_max, y_max = bbox
 
-    # Check for empty bounding box
     if bbox == (0, 0, 0, 0):
         return (0.0, 0.0, 0.0, 0.0)
 
-    # Get image dimensions
     image_height, image_width = image.data.shape
 
     # Normalize coordinates (0=0.0, shape=1.0)

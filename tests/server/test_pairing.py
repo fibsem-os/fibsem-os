@@ -321,7 +321,7 @@ def test_pairing_is_for_the_operator_or_an_agent(http):
 
 
 def test_fibsem_mcp_pair_keeps_the_agent_token_apart(url, auth, tmp_path, monkeypatch):
-    from fibsem.ai.agent.mcp.sidecar import _pair
+    from fibsem.ai.agent.mcp.server import _pair
     from fibsem.client.transport import resolve
 
     monkeypatch.setattr(client_pairing, "REMOTE_DIR", tmp_path / "remote")

@@ -2,12 +2,12 @@
 
 A grid task. It reads the tiles an earlier FIB overview at the milling angle
 recorded on this grid, segments each with the model at ``model`` (a folder
-holding ``model.json``), finds sites with `fibsem.analysis.grid_targets`, and
-records them (``lamella_sites``, with an overlay per tile). With
-``add_lamellae`` on, each kept site becomes a lamella on this grid, placed so
-the cell is in the centre of the view, with a reference crop of the tile
-around the cell (``ref_site_ib.tif`` in the lamella's folder) that the
-lamella's first task can align to.
+holding ``model.json``), finds sites with `fibsem.analysis.sites.lamella`, and
+records them on the grid's shared site list (``sites.yaml``, with an overlay
+per tile). With ``add_lamellae`` on, each kept site becomes a lamella on this
+grid, placed so the cell is in the centre of the view, with a reference crop
+of the tile around the cell (``ref_site_ib.tif`` in the lamella's folder) that
+the lamella's first task can align to.
 
 Two checks use the experiment's protocol. With ``check_milling_patterns`` on, a
 site is refused when more than ``max_pattern_on_bar`` of the protocol's Rough
@@ -22,29 +22,28 @@ grid templates are built once per pixel size and milling angle.
 
 from __future__ import annotations
 
-import json
 import logging
 import math
 import os
-from copy import deepcopy
 from dataclasses import dataclass, replace
 from typing import Any, ClassVar, Dict, List, Optional, Tuple, Type
 
 import cv2
 import numpy as np
 
-from fibsem.analysis.grid_targets import (
+from fibsem.alignment.area import box_avoid_mask, grown, suggest_area
+from fibsem.alignment.references import crop_reference
+from fibsem.analysis.sites.lamella import (
     OVER_TOTAL,
     ClassIds,
     GridGeometry,
     TargetingConfig,
-    alignment_point,
     find_targets,
     pattern_offsets,
 )
 from fibsem.applications.autolamella.poses import add_lamella
 from fibsem.inference.runtime import default_runtime
-from fibsem.milling.patterning.utils import create_pattern_mask
+from fibsem.milling.patterning.utils import milling_footprint_mask
 from fibsem.structures.image import FibsemImage
 from fibsem.structures.params import Display, RangeLimit, param
 from fibsem.structures.settings import (
@@ -54,6 +53,7 @@ from fibsem.structures.settings import (
     Point,
 )
 from fibsem.workflows.grid.base import GridTask, GridTaskConfig
+from fibsem.workflows.grid.sites import get_sites, set_sites
 from fibsem.workflows.outputs import recorded_outputs
 
 logger = logging.getLogger(__name__)
@@ -61,10 +61,19 @@ logger = logging.getLogger(__name__)
 TILES_ROLE = "overview_fib_tiles"
 SITES_ROLE = "lamella_sites"
 OVERLAY_ROLE = "lamella_sites_overlay"
+# Each tile's fitted grid bars, 255 on a bar: what analysis_find_grid_squares
+# reads squares off with ``bars``.
+BARS_ROLE = "grid_bars"
 SITE_REFERENCE_FILENAME = "ref_site_ib.tif"
 # Two sites closer than this are one cell seen in two overlapping tiles, and a
 # site this close to a lamella already on the grid is that lamella.
 SAME_SITE_M = 10e-6
+# Who the grid's site list says found these sites, and the scores that grade them.
+SITES_SOURCE = "auto-targeting"
+# A new site's name: site-01, site-02, ...
+SITE_NAME = "site-{:02d}"
+HIGH_SCORE = 0.7
+MEDIUM_SCORE = 0.4
 # BGR, for cv2.
 BAR_TINT = (40, 160, 230)
 KEPT = (3, 255, 118)
@@ -236,35 +245,6 @@ class Site:
         }
 
 
-def site_reference(
-    tile: FibsemImage, pixel: Tuple[float, float], side_fraction: float
-) -> FibsemImage:
-    """A crop of the tile centred on ``pixel``, saved with the tile's image
-    settings and a reduced area of the same size centred in the frame: acquired
-    again with the stage moved to centre the site, the reduced area shows the
-    same patch."""
-    h, w = tile.data.shape[:2]
-    x, y = pixel
-    half = int(side_fraction * w / 2)
-    half_x = min(half, int(x), int(w - 1 - x))
-    half_y = min(half, int(y), int(h - 1 - y))
-    cx, cy = int(round(x)), int(round(y))
-    data = np.ascontiguousarray(
-        tile.data[cy - half_y : cy + half_y, cx - half_x : cx + half_x]
-    )
-    crop = FibsemImage(data=data, metadata=None)
-    if tile.metadata is not None:
-        meta = deepcopy(tile.metadata)
-        meta.image_settings.reduced_area = FibsemRectangle(
-            left=0.5 - half_x / w,
-            top=0.5 - half_y / h,
-            width=2 * half_x / w,
-            height=2 * half_y / h,
-        )
-        crop.metadata = meta
-    return crop
-
-
 def _overlay(
     tile: np.ndarray, grid: np.ndarray, kept: List[Site], box_px: Tuple[float, float]
 ) -> np.ndarray:
@@ -319,6 +299,7 @@ class FindLamellaSitesGridTask(GridTask):
         targeting = self.config.targeting()
         sites: List[Site] = []
         self._tiles: Dict[str, FibsemImage] = {}
+        self._tile_paths = {os.path.basename(p): p for p in tiles}
         self._grids: Dict[str, np.ndarray] = {}
         self._offsets: Dict[str, Optional[np.ndarray]] = {}
         self.log_status_message("SEGMENT", f"Finding sites in {len(tiles)} tiles")
@@ -383,6 +364,9 @@ class FindLamellaSitesGridTask(GridTask):
             ),
         )
         self.record_output(OVERLAY_ROLE, overlay)
+        bars = os.path.join(str(self.output_dir), f"{stem}_bars.png")
+        cv2.imwrite(bars, (result.grid_mask > 0).astype(np.uint8) * 255)
+        self.record_output(BARS_ROLE, bars)
         self._tiles[os.path.basename(path)] = tile
         self._grids[os.path.basename(path)] = result.grid_mask
         return found
@@ -428,7 +412,7 @@ class FindLamellaSitesGridTask(GridTask):
             s.lamella = lamella.name
             existing.append(s.stage_position)
             added += 1
-            reference = site_reference(
+            reference = crop_reference(
                 self._tiles[s.tile], s.pixel, self.config.reference_crop
             )
             os.makedirs(lamella.path, exist_ok=True)
@@ -454,15 +438,14 @@ class FindLamellaSitesGridTask(GridTask):
     ) -> Optional[np.ndarray]:
         """The protocol's Rough Milling patterns as offsets from the site, drawn
         on a tile of ``shape``; None when the protocol has none."""
-        mask = None
-        for config in self._protocol_configs(ROUGH_MILLING):
-            for milling in (getattr(config, "milling", None) or {}).values():
-                for stage in milling.enabled_stages:
-                    drawn = create_pattern_mask(
-                        deepcopy(stage.pattern), shape[:2], pixel_size
-                    )
-                    mask = drawn if mask is None else mask | drawn
-        if mask is None or not mask.any():
+        stages = [
+            stage
+            for config in self._protocol_configs(ROUGH_MILLING)
+            for milling in (getattr(config, "milling", None) or {}).values()
+            for stage in milling.enabled_stages
+        ]
+        mask = milling_footprint_mask(stages, shape[:2], pixel_size)
+        if not mask.any():
             return None
         return pattern_offsets(mask, pixel_size)
 
@@ -484,21 +467,26 @@ class FindLamellaSitesGridTask(GridTask):
         px = float(tile.metadata.pixel_size.x)
         box = (default.width * fov / px, default.height * vfw / px)
         cfg = self.config
-        exclude_m = [
-            cfg.lamella_width + 2 * cfg.clearance,
-            cfg.lamella_height + 2 * cfg.clearance,
-        ]
+        grid = self._grids[site.tile]
+        at = Point(x=site.pixel[0], y=site.pixel[1])
+        # The lamella, and the protocol's whole milling footprint around it,
+        # each grown by the clearance.
+        avoid = box_avoid_mask(
+            grid.shape, at, (cfg.lamella_width / px, cfg.lamella_height / px)
+        )
         offsets = self._offsets.get(site.tile)
-        if offsets is not None:  # the milling patterns, too
-            reach = 2 * np.abs(offsets).max(axis=0)
-            exclude_m = [max(exclude_m[0], reach[0]), max(exclude_m[1], reach[1])]
-        exclude = (exclude_m[0] / px, exclude_m[1] / px)
-        point = alignment_point(
-            self._grids[site.tile],
-            Point(x=site.pixel[0], y=site.pixel[1]),
+        if offsets is not None:
+            h, w = grid.shape
+            xs = np.rint(at.x + offsets[:, 0] / px).astype(int)
+            ys = np.rint(at.y + offsets[:, 1] / px).astype(int)
+            inside = (xs >= 0) & (xs < w) & (ys >= 0) & (ys < h)
+            avoid[ys[inside], xs[inside]] = True
+        point = suggest_area(
+            grid,
+            at,
             box,
-            (fov / px, vfw / px),
-            exclude,
+            window_px=(fov / px, vfw / px),
+            avoid=grown(avoid, cfg.clearance / px),
         )
         if point is None:
             return None
@@ -517,15 +505,83 @@ class FindLamellaSitesGridTask(GridTask):
         return call() if executor is None else executor(call).result()
 
     def _write(self, sites: List[Site]) -> None:
-        path = os.path.join(str(self.output_dir), "lamella_sites.json")
-        with open(path, "w", encoding="utf-8") as f:
-            json.dump(
-                {"model": self.config.model, "sites": [s.to_dict() for s in sites]},
-                f,
-                indent=1,
+        """Every candidate onto the grid's shared site list (``sites.yaml``,
+        `fibsem.workflows.grid.sites`), rejected ones too. A site within
+        SAME_SITE_M of one this task wrote before keeps that one's name, so a
+        rerun updates its sites instead of adding them again."""
+        root = str(self.experiment.path)
+        before = get_sites(self.experiment, self.grid)["sites"]
+        mine = [
+            (b["name"], b.get("stage_position") or {})
+            for b in before
+            if b.get("source") == SITES_SOURCE
+        ]
+        others = {b["name"] for b in before if b.get("source") != SITES_SOURCE}
+        next_number = 1
+        entries = []
+        taken = set()
+        for site in sorted(sites, key=lambda x: -x.score):
+            name = next(
+                (
+                    n
+                    for n, p in mine
+                    if n not in taken
+                    and "x" in p
+                    and math.hypot(
+                        p["x"] - site.stage_position.x, p["y"] - site.stage_position.y
+                    )
+                    < SAME_SITE_M
+                ),
+                None,
             )
-            f.write("\n")
-        self.record_output(SITES_ROLE, path)
+            while name is None:
+                candidate = SITE_NAME.format(next_number)
+                next_number += 1
+                used = taken | others | {n for n, _ in mine}
+                if candidate not in used:
+                    name = candidate
+            taken.add(name)
+            entries.append(self._site_entry(name, site, root))
+        answer = set_sites(self.experiment, self.grid, entries, source=SITES_SOURCE)
+        self.record_output(SITES_ROLE, answer["path"])
+
+    def _site_entry(self, name: str, site: Site, root: str) -> Dict[str, Any]:
+        position = site.stage_position
+        if site.rejection is not None:
+            status, grade = "dropped", "none"
+        else:
+            status = "kept" if site.lamella else "waiting"
+            grade = (
+                "high"
+                if site.score >= HIGH_SCORE
+                else "medium"
+                if site.score >= MEDIUM_SCORE
+                else "low"
+            )
+        reference = None
+        if site.lamella:
+            lamella = self.experiment.get_lamella_by_name(site.lamella)
+            path = os.path.join(str(lamella.path), SITE_REFERENCE_FILENAME)
+            reference = os.path.relpath(path, root)
+        return {
+            "name": name,
+            "source": SITES_SOURCE,
+            "grade": grade,
+            "score": min(1.0, max(0.0, float(site.score))),
+            "sub_scores": {k: float(v) for k, v in site.sub_scores.items()},
+            "overview": os.path.relpath(self._tile_paths[site.tile], root),
+            "pixel": [float(v) for v in site.pixel],
+            "stage_position": {
+                k: getattr(position, k)
+                for k in ("x", "y", "z", "r", "t")
+                if getattr(position, k) is not None
+            },
+            "square": None if site.square is None else str(site.square),
+            "status": status,
+            "rejection": site.rejection,
+            "reference": reference,
+            "item_name": site.lamella,
+        }
 
 
 def _distance(a: FibsemStagePosition, b: FibsemStagePosition) -> float:

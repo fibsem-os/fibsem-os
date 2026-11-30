@@ -57,7 +57,6 @@ class FibsemMillingWidget(QWidget):
         self._service_task = False
         layout = QGridLayout()
 
-        # pushbutton for run milling
         self.pushButton_run_milling = QPushButton("Run Milling")
         self.pushButton_run_milling.clicked.connect(lambda: self.run_milling(None))
         self.pushButton_run_milling.setStyleSheet(stylesheets.PRIMARY_BUTTON_STYLESHEET)
@@ -205,18 +204,15 @@ class FibsemMillingWidget(QWidget):
             output_dir: The folder the run writes under, when a task asked for
                     the mill; see ``run_milling_task``. None from the Run button.
         """
-        # If a milling task is already running, do nothing
         if self.is_milling:
             logger.warning("Milling task is already running.")
             return
 
-        # disable gui elements
         self.pushButton_run_milling.setEnabled(False)
 
         if config is None:
             config = self.parent_widget.get_config()
 
-        # Start the milling task in a separate thread
         self._milling_thread = FunctionWorker(
             self._milling_worker, self.microscope, config, output_dir
         )

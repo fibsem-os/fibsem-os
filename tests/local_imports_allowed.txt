@@ -12,7 +12,7 @@ fibsem/ai/agent/drawing.py 3
 fibsem/ai/agent/harness.py 3
 fibsem/ai/agent/library.py 4
 fibsem/ai/agent/manager.py 1
-fibsem/ai/agent/mcp/sidecar.py 4
+fibsem/ai/agent/mcp/server.py 4
 fibsem/ai/agent/pictures.py 17
 fibsem/ai/agent/session.py 8
 fibsem/ai/agent/sources.py 2
@@ -96,6 +96,7 @@ fibsem/geometry/orientations.py 1
 fibsem/geometry/projection.py 2
 fibsem/geometry/saved_images.py 10
 fibsem/guided_setup.py 6
+fibsem/hub/main.py 1
 fibsem/image_format.py 2
 fibsem/imaging/cells.py 6
 fibsem/imaging/export.py 1

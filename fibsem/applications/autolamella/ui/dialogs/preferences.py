@@ -209,7 +209,6 @@ class PreferencesDialog(QDialog):
 
         self._sidebar.currentRowChanged.connect(self._stack.setCurrentIndex)
 
-        # Buttons
         btn_layout = QHBoxLayout()
         self._btn_restore = QPushButton("Restore Defaults")
         self._btn_restore.clicked.connect(self._on_restore_defaults)

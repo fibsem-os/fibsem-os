@@ -204,7 +204,6 @@ class MillFiducialTask(AutoLamellaTask):
 
         image_settings: ImageSettings = self.config.imaging
 
-        # move to lamella milling position
         self._move_to_pose()
 
         # beam_shift alignment
@@ -258,7 +257,6 @@ class MillFiducialTask(AutoLamellaTask):
             image=image, enabled=self.config.confirm_alignment_area
         )
 
-        # # acquire alignment reference image
         self._acquire_alignment_reference_image(
             image_settings=image_settings,
             reduced_area=self.lamella.alignment_area,
@@ -299,7 +297,6 @@ class MillFiducialTask(AutoLamellaTask):
                 MILL_POLISHING_KEY
             ].alignment.rect = deepcopy(self.lamella.alignment_area)
 
-        # reference images
         self._acquire_set_of_reference_images(image_settings)
 
         # store milling pose and angle

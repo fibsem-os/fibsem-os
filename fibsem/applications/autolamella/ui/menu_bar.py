@@ -248,7 +248,6 @@ class MainMenuBar(QObject):
             imaging_menu.addAction(action)
             self.imaging_actions.append(action)
 
-        # add tools menu, reporting submenu
         tools_menu = menu_bar.addMenu("Tools")
         if tools_menu is None:
             raise RuntimeError("Failed to create Tools menu in AutoLamella UI.")
@@ -365,7 +364,6 @@ class MainMenuBar(QObject):
             shortcut_menu.addAction(action)
             self.shortcut_actions["gateway"] = action
 
-        # add help menu
         help_menu = menu_bar.addMenu("Help")
         if help_menu is None:
             raise RuntimeError("Failed to create Help menu in AutoLamella UI.")
@@ -376,7 +374,6 @@ class MainMenuBar(QObject):
         self.action_about.triggered.connect(self._actions.about)
         help_menu.addAction(self.action_about)
 
-        # add development menu
         dev_menu = menu_bar.addMenu("Development")
         if dev_menu is None:
             raise RuntimeError("Failed to create Development menu in AutoLamella UI.")
@@ -474,7 +471,6 @@ class MainMenuBar(QObject):
             lambda: self._run_border.set_state("idle")
         )
 
-        # add to menu bar
         test_menu = self._host.menuBar().addMenu("Test")  # type: ignore
 
         toast_menu = test_menu.addMenu("Toast")  # type: ignore

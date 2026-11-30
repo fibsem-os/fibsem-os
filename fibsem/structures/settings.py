@@ -570,7 +570,6 @@ class FibsemRectangle(Configurable):
         """
         height, width = image_shape
 
-        # Convert normalized coordinates to pixel coordinates
         x = int(self.left * width)
         y = int(self.top * height)
         pixel_width = int(self.width * width)
@@ -584,7 +583,6 @@ def _is_valid_reduced_area(reduced_area: FibsemRectangle) -> bool:
     Left and top must be between 0 and 1, and width and height must be between 0 and 1.
     Must not exceed the boundaries of the image 0 - 1
     """
-    # if left or top is less than 0, or width or height is greater than 1, return False
     if (
         reduced_area.left < 0
         or reduced_area.top < 0
@@ -597,7 +595,6 @@ def _is_valid_reduced_area(reduced_area: FibsemRectangle) -> bool:
         or reduced_area.top + reduced_area.height > 1
     ):
         return False
-    # no negative values
     if (
         reduced_area.left < 0
         or reduced_area.top < 0
@@ -1934,7 +1931,6 @@ class FibsemPolygonSettings(FibsemPatternSettings):
         ymax = max(v[1] for v in self.vertices)
         width = xmax - xmin
         height = ymax - ymin
-        # volume is area * depth
         return width * height * self.depth
 
 

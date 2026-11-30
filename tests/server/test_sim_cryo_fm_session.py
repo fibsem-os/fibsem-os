@@ -17,7 +17,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 import fibsem.config as cfg  # noqa: E402
 from fibsem.ai.agent.levels import AgentLevel  # noqa: E402
-from fibsem.ai.agent.mcp.sidecar import build_sidecar  # noqa: E402
+from fibsem.ai.agent.mcp.server import build_mcp_server  # noqa: E402
 from fibsem.server import AuthConfig, build_server  # noqa: E402
 from fibsem.workflows.session import AppSession  # noqa: E402
 
@@ -69,7 +69,7 @@ def _agent(session, level) -> Agent:
     client.__enter__()
     session.connect(CONFIGURATION)
     capabilities = client.get("/capabilities").json()
-    return Agent(build_sidecar(client, capabilities, CRYO_FM))
+    return Agent(build_mcp_server(client, capabilities, CRYO_FM))
 
 
 def _delta(**axes) -> dict:

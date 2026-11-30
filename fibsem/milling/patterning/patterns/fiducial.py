@@ -47,36 +47,6 @@ class FiducialPattern(BasePattern[FibsemRectangleSettings]):
         rotation = self.rotation * constants.DEGREES_TO_RADIANS
         cross_section = self.cross_section
 
-        # def calculate_angles(num_steps, start_angle=0):
-        #     angles = []
-        #     step_size = 180 / num_steps
-        #     for i in range(num_steps):
-        #         angle = (start_angle + i * step_size) % 180
-        #         angles.append(angle)
-        #     return angles
-
-        # angles = calculate_angles(self.num_steps, start_angle=self.rotation)
-        # print(angles)
-        # shapes = []
-        # for i, angle in enumerate(angles):
-        #     rotation = angle * constants.DEGREES_TO_RADIANS
-        #     shape = FibsemRectangleSettings(
-        #         width=width,
-        #         height=height,
-        #         depth=depth,
-        #         centre_x=self.point.x,
-        #         centre_y=self.point.y,
-        #         scan_direction="TopToBottom",
-        #         cross_section=cross_section,
-        #         rotation=rotation,
-        #     )
-        #     if i >= 2:
-        #         import random
-        #         shape.height *= random.uniform(0.3, 0.7) # make it shorter
-        #     shapes.append(shape)
-        # self.shapes =  shapes
-        # return shapes
-
         left_pattern = FibsemRectangleSettings(
             width=width,
             height=height,

@@ -268,7 +268,6 @@ class ReferenceImageParametersWidget(QWidget):
             Units are converted from display units (μm) to SI units (m).
         """
 
-        # Update settings
         self._settings.imaging = self.imaging_widget.get_settings()
         self._settings.field_of_view1 = (
             self.fov1_spinbox.value() / SI_TO_MICRO
@@ -300,7 +299,6 @@ class ReferenceImageParametersWidget(QWidget):
         self.acquire_image1_check.blockSignals(True)
         self.acquire_image2_check.blockSignals(True)
 
-        # Set field of view values
         self.fov1_spinbox.setValue(
             self._settings.field_of_view1 * SI_TO_MICRO
         )  # Convert m to μm
@@ -308,7 +306,6 @@ class ReferenceImageParametersWidget(QWidget):
             self._settings.field_of_view2 * SI_TO_MICRO
         )  # Convert m to μm
 
-        # Set acquisition options
         self.acquire_sem_check.setChecked(self._settings.acquire_sem)
         self.acquire_fib_check.setChecked(self._settings.acquire_fib)
         self.acquire_image1_check.setChecked(self._settings.acquire_image1)
@@ -322,10 +319,8 @@ class ReferenceImageParametersWidget(QWidget):
         self.fov2_label.setEnabled(settings.acquire_image2)
         self.fov2_spinbox.setEnabled(settings.acquire_image2)
 
-        # Update imaging settings widget if available
         self.imaging_widget.update_from_settings(self._settings.imaging)
 
-        # Unblock signals
         self.fov1_spinbox.blockSignals(False)
         self.fov2_spinbox.blockSignals(False)
         self.acquire_sem_check.blockSignals(False)

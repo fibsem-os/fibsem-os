@@ -72,8 +72,8 @@ class _CanvasOverlayFilter(QObject):
 class LinePlotWidget(QWidget):
     """Widget for displaying line plots with rolling statistics."""
 
-    INITIAL_XLIM_SECONDS = 30  # Initial time window in seconds
-    INITIAL_XLIM_SAMPLES = 100  # Initial sample window
+    INITIAL_XLIM_SECONDS = 30
+    INITIAL_XLIM_SAMPLES = 100
 
     def __init__(
         self,
@@ -91,7 +91,6 @@ class LinePlotWidget(QWidget):
         self.updates_paused = False
         self.use_datetime_axis = True
 
-        # Blitting optimization variables
         self.background = None
         self.line_artist = None
         self.mean_line_artist = None
@@ -119,14 +118,12 @@ class LinePlotWidget(QWidget):
 
         layout = QVBoxLayout()
 
-        # Create matplotlib figure and canvas with the dark theme
         self.figure = Figure(figsize=(4, 3), dpi=80)
         self.figure.patch.set_facecolor(DARK.background)
 
         self.canvas = FigureCanvas(self.figure)
         self.canvas.setMinimumSize(200, 150)
 
-        # Connect pan/zoom mouse events
         self.canvas.mpl_connect("scroll_event", self._on_scroll)
         self.canvas.mpl_connect("button_press_event", self._on_mouse_press)
         self.canvas.mpl_connect("motion_notify_event", self._on_mouse_motion)
@@ -180,12 +177,10 @@ class LinePlotWidget(QWidget):
         )
         self.canvas.installEventFilter(self._canvas_resize_filter)
 
-        # Create the subplot with dark styling
         self.ax = self.figure.add_subplot(111)
 
         self._apply_dark_theme()
 
-        # Initial empty plot
         self._plot_empty_chart()
 
         layout.addWidget(self.canvas)
@@ -233,7 +228,6 @@ class LinePlotWidget(QWidget):
         self.ax.clear()
         self._apply_dark_theme()
 
-        # Set up static elements
         self.ax.set_xlabel("Time" if self.use_datetime_axis else "Sample")
         self.ax.set_ylabel("Value")
         self.ax.set_title("Line Plot")
@@ -303,7 +297,6 @@ class LinePlotWidget(QWidget):
             visible=False,
         )
 
-        # Set up legend in fixed top left corner
         self.legend = self.ax.legend(loc="upper left", fontsize=8)
         style_legend(self.legend, DARK)
 
@@ -325,7 +318,6 @@ class LinePlotWidget(QWidget):
         self.data_buffer.append(value)
         self.time_buffer.append(datetime.now())
 
-        # Skip plot update if paused
         if self.updates_paused:
             return
 
@@ -335,7 +327,6 @@ class LinePlotWidget(QWidget):
 
         current_time = time.time()
 
-        # Rate limiting: only update plot if enough time has passed
         if current_time - self.last_update_time < self.update_interval:
             return
 
@@ -350,15 +341,12 @@ class LinePlotWidget(QWidget):
             return
 
         try:
-            # Convert buffers to arrays
             data_array = np.array(list(self.data_buffer))
             time_array = list(self.time_buffer)
 
-            # Set up axes for blitting if not done yet
             if not self.axes_setup_complete:
                 self._setup_axes_for_blitting()
 
-            # Calculate statistics
             current_val = data_array[-1]
             mean_val = np.mean(data_array)
 
@@ -368,13 +356,11 @@ class LinePlotWidget(QWidget):
             )
             rolling_mean = np.mean(rolling_window_data)
 
-            # Update y-axis limits if needed
             min_val = np.min(data_array)
             max_val = np.max(data_array)
             y_margin = (max_val - min_val) * 0.1 if max_val != min_val else 0.1
             new_ylim = (min_val - y_margin, max_val + y_margin)
 
-            # Compute x values and desired xlim based on axis mode
             if self.use_datetime_axis:
                 x_values = time_array
                 t_min = time_array[0]
@@ -410,14 +396,11 @@ class LinePlotWidget(QWidget):
                 self.canvas.draw()
                 self.background = self.canvas.copy_from_bbox(self.ax.bbox)
 
-            # Restore background
             self.canvas.restore_region(self.background)
 
-            # Update line data
             if self.line_artist is not None:
                 self.line_artist.set_data(x_values, data_array)
 
-            # Update horizontal lines
             if self.mean_line_artist is not None:
                 self.mean_line_artist.set_ydata([mean_val, mean_val])
                 self.mean_line_artist.set_label(f"Average: {mean_val:.2f}")
@@ -445,7 +428,6 @@ class LinePlotWidget(QWidget):
                 self.background = self.canvas.copy_from_bbox(self.ax.bbox)
                 self.canvas.restore_region(self.background)
 
-            # Draw artists
             if self.line_artist is not None:
                 self.ax.draw_artist(self.line_artist)
             if self.mean_line_artist is not None:
@@ -468,10 +450,8 @@ class LinePlotWidget(QWidget):
             ):
                 self.ax.draw_artist(self.scrub_line_artist)
 
-            # Blit the updated artists
             self.canvas.blit(self.ax.bbox)
 
-            # Update statistics label
             std_val = np.std(data_array)
             last_updated = datetime.now().strftime("%I:%M:%S %p")
 
@@ -520,7 +500,6 @@ class LinePlotWidget(QWidget):
                 "X axis: Sample index — click to switch to Time"
             )
 
-        # Force axes re-setup and replot
         self.axes_setup_complete = False
         self.background = None
         self.line_artist = None
@@ -679,7 +658,6 @@ class LinePlotWidget(QWidget):
             self.background = self.canvas.copy_from_bbox(self.ax.bbox)
             return
 
-        # Compute x position in axis coordinates
         if self.use_datetime_axis:
             x_pos = float(mdates.date2num(datetime.fromtimestamp(ts)))
         else:

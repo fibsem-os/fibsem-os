@@ -2,7 +2,8 @@ import numpy as np
 import pytest
 from skimage.measure import label, regionprops
 
-from fibsem.analysis.grid_targets import (
+from fibsem.alignment.area import suggest_area
+from fibsem.analysis.sites.lamella import (
     NEAR_EDGE,
     ON_GRID_BAR,
     OVER_TOTAL,
@@ -12,7 +13,6 @@ from fibsem.analysis.grid_targets import (
     ClassIds,
     GridGeometry,
     TargetingConfig,
-    alignment_point,
     find_targets,
     pattern_offsets,
     template_library,
@@ -169,10 +169,10 @@ def test_the_alignment_point_is_on_a_bar_near_the_site(lib):
     cy, cx = centres[0]
     grid = find_targets(mask, PX, ANGLE, CLASSES, library=lib).grid_mask
     box = (20, 10)
-    point = alignment_point(grid, Point(x=cx, y=cy), box, window_px=(400, 200))
+    point = suggest_area(grid, Point(x=cx, y=cy), box, window_px=(400, 200))
     assert point is not None
     r, c = int(point.y), int(point.x)
     patch = grid[r - box[1] // 2 : r + box[1] // 2, c - box[0] // 2 : c + box[0] // 2]
     assert (patch > 0).mean() >= 0.5
     # Nothing on a bar fits in a view smaller than the square.
-    assert alignment_point(grid, Point(x=cx, y=cy), box, window_px=(40, 20)) is None
+    assert suggest_area(grid, Point(x=cx, y=cy), box, window_px=(40, 20)) is None

@@ -48,7 +48,6 @@ def test_image_settings_precedence(demo_microscope):
     """Test that image_settings takes precedence when both parameters are provided."""
     microscope, settings = demo_microscope
 
-    # Create specific settings with ELECTRON beam
     electron_settings = ImageSettings(
         beam_type=BeamType.ELECTRON, hfw=1e-6, resolution=(1024, 1024), dwell_time=1e-6
     )
@@ -77,7 +76,6 @@ def test_current_settings_usage(demo_microscope):
     # Acquire with beam_type only - should use current microscope settings
     image: FibsemImage = microscope.acquire_image(beam_type=BeamType.ELECTRON)
 
-    # Get current settings to compare
     current_settings = microscope.get_imaging_settings(beam_type=BeamType.ELECTRON)
 
     # Should use current microscope settings
@@ -87,7 +85,6 @@ def test_current_settings_usage(demo_microscope):
         abs(image.metadata.image_settings.hfw - test_hfw) < 1e-9
     )  # Should be close to what we set
 
-    # Test with ION beam as well
     test_hfw_ion = 100e-6
     microscope.set_field_of_view(hfw=test_hfw_ion, beam_type=BeamType.ION)
 
@@ -103,7 +100,6 @@ def test_metadata_consistency(demo_microscope):
     """Test that metadata is correctly set for both calling patterns."""
     microscope, settings = demo_microscope
 
-    # Test with image_settings
     image1 = microscope.acquire_image(image_settings=settings.image)
     assert image1.metadata.user == microscope.user
     assert image1.metadata.experiment == microscope.experiment
@@ -112,7 +108,6 @@ def test_metadata_consistency(demo_microscope):
     assert image1.metadata.image_settings is not None
     assert image1.metadata.microscope_state is not None
 
-    # Test with beam_type only
     image2 = microscope.acquire_image(beam_type=BeamType.ELECTRON)
     assert image2.metadata.user == microscope.user
     assert image2.metadata.experiment == microscope.experiment

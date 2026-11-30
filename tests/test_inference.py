@@ -16,6 +16,8 @@ from fibsem.inference import (  # noqa: E402
     backend_classes,
     load_card,
 )
+from fibsem.inference.backends import normalise  # noqa: E402
+from fibsem.inference.card import card_from_dict  # noqa: E402
 
 
 def _write_model(folder, plan=None, classes=None, beams=("ION",), pixel_range=None):
@@ -172,3 +174,40 @@ def test_onnx_is_built_in_and_an_unknown_backend_says_what_exists(tmp_path):
     (folder / CARD_FILENAME).write_text(json.dumps(card))
     with pytest.raises(BackendUnavailable, match="available: onnx"):
         Runtime().segment(str(folder), _square())
+
+
+def test_clip_zscore_clips_outliers_before_scaling():
+    image = np.zeros((10, 10), dtype=np.float32)
+    image[0, 0] = 1000.0  # one hot pixel
+    plain = normalise(image, "zscore")
+    clipped = normalise(image, "clip_zscore", clip_std=3.0)
+    assert clipped[0, 0] < plain[0, 0]
+    assert clipped[0, 0] == pytest.approx(3.0, abs=1e-4)
+    assert clipped[5, 5] == pytest.approx(plain[5, 5])
+
+
+def test_a_resized_plan_answers_at_the_image_s_own_size(tmp_path):
+    folder = _write_model(
+        tmp_path / "m", plan={"kind": "whole", "resize_long_side": 40}
+    )
+    card = load_card(str(folder))
+    assert card.plan.resize_long_side == 40
+    assert card_from_dict(card.to_dict(), str(folder)).plan.resize_long_side == 40
+    image = _square()
+    result = Runtime(idle_s=1).segment(str(folder), image)
+    assert result.mask.shape == image.shape
+    # The bright square survives the round trip, away from its edges.
+    assert (result.mask[20:36, 24:46] == 5).all()
+    assert (result.mask[50:, :] == 0).all()
+
+
+def test_a_clip_card_keeps_its_clip_and_refuses_a_bad_one(tmp_path):
+    folder = _write_model(tmp_path / "m")
+    data = json.loads((folder / CARD_FILENAME).read_text())
+    data["input"].update(normalise="clip_zscore", clip_std=2.5)
+    card = card_from_dict(data, str(folder))
+    assert card.input.clip_std == 2.5
+    assert card.to_dict()["input"]["clip_std"] == 2.5
+    data["input"]["clip_std"] = 0
+    with pytest.raises(CardError):
+        card_from_dict(data, str(folder))

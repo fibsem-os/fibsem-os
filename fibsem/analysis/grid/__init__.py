@@ -1,0 +1,1 @@
+"""Grids on overview images: `lattice` fits the bar lattice from the image itself (the agent's analysis_find_grid_squares); `fit` matches a rendered grid of known geometry to a bar mask (Find Lamella Sites)."""

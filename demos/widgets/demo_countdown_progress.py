@@ -70,8 +70,6 @@ class CountdownProgressBar(QWidget):
         self.bar.setMinimum(0)
         self.bar.setMaximum(self._duration)
         self.bar.setValue(self._duration)
-        # InvertedAppearance: the chunk shrinks from left → right as value decreases
-        # self.bar.setInvertedAppearance(True)
         self.bar.setFormat(f"{self._duration}s remaining")
         self.bar.setTextVisible(True)
         self.bar.setStyleSheet(_BAR_STYLE)

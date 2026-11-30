@@ -12,6 +12,7 @@ from __future__ import annotations
 import logging
 from typing import Any, Dict, List, Optional, Tuple, Type
 
+import cv2
 import numpy as np
 
 from fibsem.inference.card import ModelCard
@@ -91,10 +92,13 @@ def get_backend(name: str) -> Backend:
 # -- shared pre- and post-processing --------------------------------------------
 
 
-def normalise(image: np.ndarray, how: str) -> np.ndarray:
+def normalise(image: np.ndarray, how: str, clip_std: float = 3.0) -> np.ndarray:
     img = image.astype(np.float32)
-    if how == "zscore":
-        img = (img - img.mean()) / max(float(img.std()), 1e-8)
+    if how in ("zscore", "clip_zscore"):
+        mean, std = float(img.mean()), max(float(img.std()), 1e-8)
+        if how == "clip_zscore":
+            img = np.clip(img, mean - clip_std * std, mean + clip_std * std)
+        img = (img - mean) / std
     elif how == "unit":
         if np.issubdtype(image.dtype, np.integer):
             img /= float(np.iinfo(image.dtype).max)
@@ -171,8 +175,26 @@ def predict_logits(
     backend: Backend, handle: Any, card: ModelCard, image: np.ndarray
 ) -> np.ndarray:
     """``(classes, H, W)`` logits for one 2D image, following the card."""
-    batch = to_batch(normalise(image, card.input.normalise), card.input.channels)
+    h, w = image.shape[:2]
+    long_side = card.plan.resize_long_side
+    resized = long_side is not None and long_side != max(h, w)
+    if resized:
+        scale = long_side / max(h, w)
+        size = (max(1, round(w * scale)), max(1, round(h * scale)))
+        image = cv2.resize(
+            image.astype(np.float32), size, interpolation=cv2.INTER_CUBIC
+        )
+    batch = to_batch(
+        normalise(image, card.input.normalise, card.input.clip_std),
+        card.input.channels,
+    )
     if card.plan.kind == "window":
         assert card.plan.window is not None
-        return run_windows(backend, handle, batch, card.plan.window, card.plan.step)
-    return run_whole(backend, handle, batch)
+        logits = run_windows(backend, handle, batch, card.plan.window, card.plan.step)
+    else:
+        logits = run_whole(backend, handle, batch)
+    if resized:
+        logits = np.stack(
+            [cv2.resize(c, (w, h), interpolation=cv2.INTER_LINEAR) for c in logits]
+        )
+    return logits

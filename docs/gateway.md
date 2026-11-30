@@ -392,6 +392,29 @@ its own Console workspace with a monthly spend limit. To retire a key, disable i
 Console first: that stops it everywhere. Then remove it here. To replace one, store the new
 key, check the agent starts, then disable the old one.
 
+### The MCP at /mcp/fibsem
+
+The gateway serves the fibsem MCP over streamable HTTP at `/mcp/fibsem` on its own port,
+so an agent on another computer needs only an MCP client and the SSH tunnel, not fibsem
+installed ([Running the agent on another computer](ssh-tunnel.md)). It is the same MCP server
+`fibsem-mcp` runs, in a child process of the gateway (`fibsem.ai.agent.mcp.served`),
+started the first time something calls `/mcp` and stopped with the gateway. Its log is in
+`logs/gateway/mcp-*.log`. Without the `mcp` extra on this PC, `/mcp` answers 503
+`no_mcp`.
+
+It takes the tokens the gateway already takes: an agent paired with a code, or the
+operator's. Each MCP session calls the gateway's own port with its caller's token, so every
+tool call meets the same checks as any agent's call: the slot, the level, and a connect
+token's 403 `connect_first`. The child holds no token of its own, and it refuses any call
+that didn't come through the gateway. Nothing is read or written on this PC for a caller: a
+fetched file comes back in the answer.
+
+`/mcp/fibsem/watch` streams the lines `fibsem-mcp watch` prints, for an agent to run in the
+background; a watch started again carries on after the last event the caller's last one
+read. The `app_wait` tool answers the same lines, for a client that can't run commands in
+the background. Agents the gateway or a hub start still run their own `fibsem-mcp` over
+stdio.
+
 ## The desktop shortcut
 
 ```
@@ -430,10 +453,21 @@ under the name "playbook via hub". End on the page ends it.
 The hub renews the slot every 10 s (`/gateway/agent/slot/renew`). If it goes quiet for 2 minutes
 (`install.gateway.hub_agent_grace_s` in the preferences), the gateway sets Watch, unpairs the
 token and frees the slot. The same session can come back with the token it was given, at the
-level it last ran at. It doesn't come back if the level was changed here since, if the agent
+level it last ran at. A hub that was restarted no longer has that token: the same paired hub
+gets the slot back for the same session without it, and a new token. It doesn't come back if the level was changed here since, if the agent
 was stopped here, or if another agent took the slot. A different session never gets the old
 level. A restarted gateway ends a hub's slot it doesn't know. The API key and the playbook's
 code mode are the hub PC's concern, not this PC's.
+
+A paired hub can also serve this PC's Agent page to a person at the hub PC. The hub's calls
+for it come here with the hub's token, and the gateway passes on what a hub may ask as the
+operator, with the hub's name beside it: any read (never the text that connects an agent),
+and from a hub with "May start and stop apps" a message to the agent, an answer to it, Stop
+agent, and a level change. The level is lowered freely and raised only as far as **Remote
+control from a Hub** allows (Settings, This PC; `install.gateway.hub_remote`: `off`, `watch`,
+`assist` or `drive`, set only at this PC). `off` leaves a hub its reads. Everything else a
+hub asks of the app is refused, 403 `not_from_a_hub`. Each thing a hub does is in History
+with its name.
 
 ## At the scope
 

@@ -1471,7 +1471,6 @@ class FibsemMicroscope(Instrument):
     def get_microscope_state(
         self, beam_type: Optional[BeamType] = None
     ) -> MicroscopeState:
-        """Get the current microscope state."""
 
         # default values
         electron_beam, electron_detector = None, None
@@ -1480,27 +1479,24 @@ class FibsemMicroscope(Instrument):
         get_electron_state = beam_type in [BeamType.ELECTRON, None]
         get_ion_state = beam_type in [BeamType.ION, None]
 
-        # get the state of the electron beam
         if self.is_available("electron_beam") and get_electron_state:
             electron_beam = self.get_beam_settings(beam_type=BeamType.ELECTRON)
             electron_detector = self.get_detector_settings(beam_type=BeamType.ELECTRON)
 
-        # get the state of the ion beam
         if self.is_available("ion_beam") and get_ion_state:
             ion_beam = self.get_beam_settings(beam_type=BeamType.ION)
             ion_detector = self.get_detector_settings(beam_type=BeamType.ION)
 
-        # get the state of the stage
         if self.is_available("stage"):
             stage_position = self.get_stage_position()
 
         current_microscope_state = MicroscopeState(
             timestamp=datetime.datetime.timestamp(datetime.datetime.now()),
             stage_position=stage_position,  # get absolute stage coordinates (RAW)
-            electron_beam=electron_beam,  # electron beam state
-            ion_beam=ion_beam,  # ion beam state
-            electron_detector=electron_detector,  # electron beam detector state
-            ion_detector=ion_detector,  # ion beam detector state
+            electron_beam=electron_beam,
+            ion_beam=ion_beam,
+            electron_detector=electron_detector,
+            ion_detector=ion_detector,
         )
 
         logger.debug(

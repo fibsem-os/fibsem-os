@@ -148,7 +148,6 @@ class AutoLamellaLoadExperimentWidget(QtWidgets.QDialog):
         """Set up the user interface."""
         main_layout = QtWidgets.QVBoxLayout()
 
-        # Experiment Information
         exp_content = QtWidgets.QWidget()
         exp_layout = QtWidgets.QVBoxLayout(exp_content)
         exp_layout.setContentsMargins(0, 0, 0, 0)
@@ -160,27 +159,22 @@ class AutoLamellaLoadExperimentWidget(QtWidgets.QDialog):
         # Experiment form fields (all read-only)
         exp_form_layout = QtWidgets.QFormLayout()
 
-        # Experiment Name
         self.lineEdit_experiment_name = QtWidgets.QLineEdit()
         self.lineEdit_experiment_name.setEnabled(False)
         self.lineEdit_experiment_name.setPlaceholderText("No experiment loaded")
 
-        # Experiment Description
         self.lineEdit_experiment_description = QtWidgets.QLineEdit()
         self.lineEdit_experiment_description.setEnabled(False)
         self.lineEdit_experiment_description.setPlaceholderText("No experiment loaded")
 
-        # User
         self.lineEdit_experiment_user = QtWidgets.QLineEdit()
         self.lineEdit_experiment_user.setEnabled(False)
         self.lineEdit_experiment_user.setPlaceholderText("No experiment loaded")
 
-        # Project
         self.lineEdit_experiment_project = QtWidgets.QLineEdit()
         self.lineEdit_experiment_project.setEnabled(False)
         self.lineEdit_experiment_project.setPlaceholderText("No experiment loaded")
 
-        # Organisation
         self.lineEdit_experiment_organisation = QtWidgets.QLineEdit()
         self.lineEdit_experiment_organisation.setEnabled(False)
         self.lineEdit_experiment_organisation.setPlaceholderText("No experiment loaded")
@@ -218,7 +212,6 @@ class AutoLamellaLoadExperimentWidget(QtWidgets.QDialog):
             "Experiment Information", content=exp_content, collapsible=False
         )
 
-        # Protocol Information
         protocol_content = QtWidgets.QWidget()
         protocol_layout = QtWidgets.QVBoxLayout(protocol_content)
         protocol_layout.setContentsMargins(0, 0, 0, 0)
@@ -236,7 +229,6 @@ class AutoLamellaLoadExperimentWidget(QtWidgets.QDialog):
         self.protocol_summary = ProtocolSummary()
         protocol_layout.addWidget(self.protocol_summary)
 
-        # Protocol tooltip/info label
         protocol_info_label = QtWidgets.QLabel(
             "Note: You will be able to edit the protocol after loading the experiment."
         )
@@ -286,7 +278,6 @@ class AutoLamellaLoadExperimentWidget(QtWidgets.QDialog):
         columns_layout.addWidget(right_column, stretch=1)
         main_layout.addLayout(columns_layout)
 
-        # Dialog buttons (OK/Cancel)
         button_box = QtWidgets.QDialogButtonBox()
 
         self.btn_ok = QtWidgets.QPushButton("Load Experiment")
@@ -373,19 +364,14 @@ class AutoLamellaLoadExperimentWidget(QtWidgets.QDialog):
             False if loading failed.
         """
         try:
-            # Load the experiment
             self.experiment = Experiment.load(Path(experiment_path))
 
-            # Load the protocol from the same directory
             experiment_dir = os.path.dirname(experiment_path)
             protocol_path = os.path.join(experiment_dir, "protocol.yaml")
 
             if self.experiment.task_protocol is not None:
-                # Protocol already attached to experiment
-                # Load the protocol
                 self.protocol_path = os.path.join(self.experiment.path, "protocol.yaml")
 
-                # Enable OK button
                 self.btn_ok.setEnabled(True)
 
                 logger.info(f"Experiment loaded successfully from {experiment_path}")
@@ -540,14 +526,12 @@ class AutoLamellaLoadExperimentWidget(QtWidgets.QDialog):
 
     def _on_ok_clicked(self):
         """Handle OK button click - validate and return experiment."""
-        # Validate experiment is loaded
         if self.experiment is None:
             QtWidgets.QMessageBox.warning(
                 self, ERROR_NO_EXPERIMENT_TITLE, ERROR_NO_EXPERIMENT_MSG
             )
             return
 
-        # Validate protocol is loaded
         if self.experiment.task_protocol is None:
             QtWidgets.QMessageBox.warning(
                 self, ERROR_NO_PROTOCOL_TITLE, ERROR_NO_PROTOCOL_MSG
@@ -559,7 +543,6 @@ class AutoLamellaLoadExperimentWidget(QtWidgets.QDialog):
         # The last used experiment, at the top of the recents
         record_recent(self.experiment)
 
-        # Accept the dialog
         self.accept()
 
     def _populate_recent_experiments(self) -> None:
@@ -740,11 +723,9 @@ def load_experiment_dialog(
     Returns:
         Experiment: The loaded experiment with attached protocol, or None if cancelled
     """
-    # Create and show the dialog
     dialog = AutoLamellaLoadExperimentWidget(parent)
     result = dialog.exec()
 
-    # Handle the result
     if result == QtWidgets.QDialog.DialogCode.Accepted:
         experiment = dialog.get_experiment()
         if experiment:

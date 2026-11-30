@@ -134,7 +134,6 @@ class DemoMicroscope(FibsemMicroscope):
         self._build_demo_devices(initial_demo_parts(self.system))
         self._setup_fluorescence()
 
-        # user, experiment metadata
         self.user = FibsemUser.from_environment()
         self.experiment = FibsemExperimentRef()
 
@@ -218,27 +217,22 @@ class DemoMicroscope(FibsemMicroscope):
             port: The port number of the microscope server.
             reset_beam_shift: Whether to reset beam shifts on connect (default: True).
         """
-        # connect to microscope
         self._connection.connect(ip_address=ip_address, port=port)
 
-        # system information
         self.system.info.model = "DemoMicroscope"
         self.system.info.serial_number = "123456"
         self.system.info.software_version = "0.1"
         self.system.info.hardware_version = "v0.23"
         self.system.info.ip_address = ip_address
 
-        # reset beam shifts
         if reset_beam_shift:
             self.reset_beam_shifts()
 
-        # user logging
         info = self.system.info
         logger.info(
             f"Microscope client connected to {info.model} with serial number {info.serial_number} and software version {info.software_version}"
         )
 
-        # logging
         logger.debug(
             {
                 "msg": "connect_to_microscope",

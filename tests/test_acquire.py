@@ -5,7 +5,6 @@ from fibsem.structures.settings import FibsemRectangle
 
 def test_reduced_area_acquisition():
     """Test the reduced area acquisition functionality of the acquire module."""
-    # setup a demo microscope session
     microscope, settings = utils.setup_session(manufacturer="Demo")
 
     resolution = settings.image.resolution

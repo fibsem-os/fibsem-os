@@ -11,6 +11,7 @@ import logging
 import os
 from typing import Any, Callable, Dict, List, Optional
 
+import cv2
 import numpy as np
 
 from fibsem.alignment import (
@@ -18,7 +19,7 @@ from fibsem.alignment import (
     _calculate_shift,
     compare_alignment_methods,
 )
-from fibsem.analysis import coincidence, lattice, measure
+from fibsem.analysis import coincidence, measure
 from fibsem.analysis.answers import (
     ImageDrawn,
     ImageMeasured,
@@ -29,6 +30,7 @@ from fibsem.analysis.answers import (
     SavedImagePixels,
     SavedImagePosition,
 )
+from fibsem.analysis.grid import lattice
 from fibsem.analysis.images import load_planes
 from fibsem.analysis.root import FileRefusal, resolve
 from fibsem.conversions import image_to_microscope_image_coordinates
@@ -461,13 +463,18 @@ class ImageTools:
         return answer
 
     def image_quality(
-        self, path: str, channel: Optional[str] = None, plane: Optional[int] = None
+        self,
+        path: str,
+        channel: Optional[str] = None,
+        plane: Optional[int] = None,
+        need: Optional[float] = None,
     ) -> ImageMeasured:
-        """A saved image's clipping, histogram, focus and, for a stack, each
+        """A saved image's clipping, histogram, focus, a beam image's quality
+        flags against the detail *need* (metres) and, for a stack, each
         plane's sharpness (`fibsem.analysis.measure.image_quality`)."""
         return self._measured(
             path,
-            lambda image: measure.image_quality(image, channel, plane),
+            lambda image: measure.image_quality(image, channel, plane, need),
             name="quality",
         )
 
@@ -520,17 +527,24 @@ class ImageTools:
         limit: Optional[int] = None,
         box: Optional[List[float]] = None,
         pitch_um: Optional[float] = None,
+        bars: Optional[str] = None,
     ) -> ImageMeasured:
         """The grid-bar lattice on a saved image (fitted in *box*, preferring
         *pitch_um* when given), its squares and *points* checked against the
-        bars (`fibsem.analysis.lattice`), each with the stage position under
+        bars (`fibsem.analysis.grid.lattice`), each with the stage position under
         it when the image says where it was taken; the figure saved as
-        ``drawn/<image>-grid.png``."""
+        ``drawn/<image>-grid.png``. With *bars*, the path of a fitted bar mask
+        of the same image (Find Lamella Sites saves one per tile), the squares
+        and points read off that mask too, under ``bars``."""
         target = self.image(path)
         try:
             planes = load_planes(target)
             fit = lattice.fit_lattice(planes, box, pitch_um)
             result = lattice.grid_answer(fit, planes.pixel_size, points, limit)
+            if bars is not None:
+                result["bars"] = self._bars_answer(
+                    bars, fit["shape"], planes.pixel_size, points, limit
+                )
         except ValueError as exc:
             raise ImageRefused("invalid", str(exc)) from None
         measured = result.get("candidate") or result
@@ -539,6 +553,8 @@ class ImageTools:
             for p in measured.get("squares", []) + measured.get("points", [])
             if p.get("bar_distance_px", 0) is not None
         ]
+        if bars is not None:
+            placed += result["bars"]["squares"] + result["bars"]["points"]
         try:
             stages = image_points_to_stage(target, [p["px"] for p in placed])
         except Exception:  # noqa: BLE001 - a picture or a file with no geometry
@@ -548,6 +564,17 @@ class ImageTools:
         saved = drawn_path(target, f"{image_stem(target)}-grid")
         plot = save_drawn(lattice.grid_figure(planes, fit, result), saved)
         return ImageMeasured(path, "grid", result, saved, plot)
+
+    def _bars_answer(self, bars, shape, pixel, points, limit) -> Dict[str, Any]:
+        mask = cv2.imread(self.image(bars), cv2.IMREAD_GRAYSCALE)
+        if mask is None:
+            raise ValueError(f"{bars} can't be read as a bar mask image.")
+        if tuple(mask.shape) != tuple(shape):
+            raise ValueError(
+                f"the bar mask is {mask.shape[1]} x {mask.shape[0]} px, the image "
+                f"{shape[1]} x {shape[0]}: give the mask saved for this image."
+            )
+        return lattice.bars_answer(mask, pixel, points, limit)
 
     def measure_thickness(
         self,

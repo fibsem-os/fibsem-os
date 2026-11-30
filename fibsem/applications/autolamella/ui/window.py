@@ -909,10 +909,8 @@ class AutoLamellaWindow(AppWindow):
             return
         self.panel.experiment_tab.lamella_list.select(lamella.name)
 
-        # Select the lamella in the protocol editor
         self.lamella_tab.editor.select_lamella(lamella.name)
 
-        # Switch to the Lamella tab
         for i in range(self.tab_widget.count()):
             if self.tab_widget.tabText(i) == "Lamella":
                 self.tab_widget.setCurrentIndex(i)
@@ -1158,7 +1156,6 @@ class AutoLamellaWindow(AppWindow):
             )
             return
 
-        # Open the experiment creation dialog
         experiment = create_experiment_dialog(parent=self)  # type: ignore
 
         if experiment is None:
@@ -1177,7 +1174,6 @@ class AutoLamellaWindow(AppWindow):
             )
             return
 
-        # Open the experiment loading dialog
         experiment = load_experiment_dialog(parent=self)  # type: ignore
 
         if experiment is None:
@@ -1444,7 +1440,6 @@ class AutoLamellaWindow(AppWindow):
             )
             return
 
-        # Open the protocol loading dialog
         protocol = load_task_protocol_dialog(experiment=self.experiment, parent=self)
 
         if protocol is None:

@@ -241,7 +241,7 @@ fibsem-mcp watch
 ```
 
 It comes with fibsem and finds the app the way the MCP tools do. Where
-`fibsem-mcp` is not on your PATH, run `python -m fibsem.ai.agent.mcp.sidecar watch` with
+`fibsem-mcp` is not on your PATH, run `python -m fibsem.ai.agent.mcp.server watch` with
 the Python fibsem is installed in, from a folder that holds no other fibsem
 checkout (the current folder is searched first). Check it is the fibsem the
 app runs: a watcher from before Assist prints no `REQUEST` lines and has no
@@ -442,10 +442,24 @@ those stay yours. Read its answer, look at its first one or two evidence
 images yourself, then record the result. To follow up (one more pass, a
 concern to fix), continue the same worker with `SendMessage`.
 
+**Subagents in the background.** A subagent that can't act on the
+microscope (it reads images, files and the record; the site finder, the
+investigator, the auditor, the Verifier) may run in the background: call it with `run_in_background: true` and carry on. Do
+it only when your next steps don't depend on its answer; when they do, call
+it and wait. A worker, or any subagent that can act on the microscope, is
+refused there, as is a third while two run, and a call a subagent makes
+itself. Its answer comes back on its own and wakes you: before you act on
+it, check it still fits where things stand now (the grid, the item and its
+proposal as they are, not as they were when you asked), and drop or ask
+again what no longer fits. To add to its brief while it runs, `SendMessage`
+to the agent id its start answered; `TaskStop` ends one you no longer need.
+The operator may write to a running subagent from its card: it reads it
+after its next step, and your next wake says what they told it.
+
 **Keep a review list.** It is how the operator, coming back, sees what was
 done: `review_add` puts one item per result worth seeing (a lamella thinned,
-a site placed, a screen finished), with its key images and a picture with your
-marks as evidence. Its level is yours to choose: `done`, a record; `check`,
+a site placed, a screen finished), with its key images, your marks on them
+(`{image, marks}`, or the picture you drew). Its level is yours to choose: `done`, a record; `check`,
 you want a look and carry on; `wait`, you hold that piece of work until they
 answer and carry on with the rest. Wait only when a rule says to ask, for a
 first-of-a-kind decision, for something outside the plan's rules, or when you

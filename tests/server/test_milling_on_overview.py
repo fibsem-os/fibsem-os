@@ -23,6 +23,7 @@ from fibsem.applications.autolamella.structures import (
 )
 from fibsem.geometry.projection import image_point_to_stage, stage_to_pixel
 from fibsem.geometry.saved_images import stage_projector
+from fibsem.imaging.marks import without_time
 from fibsem.milling.patterning import footprints as fp
 from fibsem.server import AuthConfig, build_server
 from fibsem.structures.image import FibsemImage
@@ -134,7 +135,7 @@ def test_a_fib_frame_point_lands_where_the_stage_geometry_puts_it(views):
     sem, fib = views
     frame = fp.FibFrame.from_image(fib, "fib")
     assert frame is not None
-    ((x, y),) = frame.to_overview(np.array([[10e-6, 5e-6]]), sem)
+    ((x, y),) = frame.to_image(np.array([[10e-6, 5e-6]]), sem)
     size = sem.metadata.pixel_size.x
     surface = 5e-6 / math.sin(math.radians(MILLING_ANGLE))
     assert x == pytest.approx(256 + 10e-6 / size, abs=1e-6)
@@ -153,8 +154,23 @@ def test_the_fib_centre_lands_on_the_item_s_marker(views, tmp_path):
     _, project = stage_projector(path)
     marker = project(fib.metadata.microscope_state.stage_position)
     frame = fp.FibFrame.from_image(fib, "fib")
-    ((x, y),) = frame.to_overview(np.zeros((1, 2)), FibsemImage.load(path))
+    ((x, y),) = frame.to_image(np.zeros((1, 2)), FibsemImage.load(path))
     assert (x, y) == pytest.approx((marker.x, marker.y))
+
+
+def test_a_footprint_fills_its_outline_on_another_view(views):
+    """A 10 x 4 µm box in the FIB frame, filled on the SEM view: as wide as
+    the box and as tall as the 15 degree view's foreshortening undone."""
+    sem, fib = views
+    frame = fp.FibFrame.from_image(fib, "fib")
+    box = np.array([[-5e-6, -2e-6], [5e-6, -2e-6], [5e-6, 2e-6], [-5e-6, 2e-6]])
+    mask = frame.mask_on([box], sem)
+    assert mask.shape == np.asarray(sem.data).shape[-2:]
+    rows, cols = np.nonzero(mask)
+    size = sem.metadata.pixel_size.x
+    surface = 4e-6 / math.sin(math.radians(MILLING_ANGLE))
+    assert (cols.max() - cols.min()) * size == pytest.approx(10e-6, abs=2 * size)
+    assert (rows.max() - rows.min()) * size == pytest.approx(surface, abs=2 * size)
 
 
 def test_gaps_between_outlines():
@@ -179,7 +195,9 @@ def test_two_items_apart_on_the_overview(client, host, views):
     assert resp.status_code == 200, resp.text
     body = resp.json()
     assert body["image"].endswith("overview_sem/overview.tif")
-    assert body["path"].endswith("overview_sem/drawn/overview-milling.png")
+    assert without_time(body["path"]).endswith(
+        "overview_sem/drawn/overview-milling.png"
+    )
     saved = os.path.join(str(host.experiment.path), body["path"])
     assert os.path.getsize(saved) > 0
     assert body["grid_name"] == "grid-aspen"
