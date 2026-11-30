@@ -106,7 +106,7 @@ def draw_live_polishing(case: Case, runs: List[Run]):
         lw=0,
     )
     ax.axhline(target, color=KEY, lw=1)
-    for n, (result, answer) in enumerate(runs):
+    for n, (_result, answer) in enumerate(runs):
         if not answer:
             continue
         cut, before, damage = passes_of(answer)

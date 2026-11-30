@@ -411,7 +411,7 @@ class BaseTask(ABC):
                         "enabled": milling_enabled,
                     },
                     message=msg,
-                    decided=lambda: {"milling_config": asked},
+                    decided=lambda asked=asked: {"milling_config": asked},
                 )
                 if decision.outcome is DecisionOutcome.Rejected:
                     raise RuntimeError(

@@ -243,7 +243,7 @@ class RectOverlay(QObject):
     def _hit_handle(self, event) -> Optional[str]:
         """Return corner name if click is within _HANDLE_RADIUS_PX of a handle."""
         trans = self._ax.transData
-        for name, line in self._handles.items():
+        for name, _line in self._handles.items():
             hx, hy = self._handle_pos(name)
             sx, sy = trans.transform((hx, hy))
             if ((event.x - sx) ** 2 + (event.y - sy) ** 2) ** 0.5 < _HANDLE_RADIUS_PX:

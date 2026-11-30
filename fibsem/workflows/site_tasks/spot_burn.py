@@ -185,7 +185,7 @@ class SpotBurnFiducialTask(SiteTask):
                         or (None if error is None else str(error)),
                     },
                     message=msg,
-                    decided=lambda: {"spot_burn": asked},
+                    decided=lambda asked=asked: {"spot_burn": asked},
                 )
                 if decision.outcome is DecisionOutcome.Rejected:
                     raise RuntimeError(

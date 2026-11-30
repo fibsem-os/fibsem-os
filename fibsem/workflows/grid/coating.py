@@ -67,7 +67,7 @@ def needs_registered_position(microscope: Any) -> bool:
     if coating is None:
         return False
     try:
-        coating.gis
+        _ = coating.gis
     except RoleUnfilled:
         return False
     return not coating.available_deposition_position()

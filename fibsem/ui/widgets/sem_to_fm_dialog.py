@@ -262,6 +262,32 @@ class SemToFmDialog(QtWidgets.QDialog):
         self._body = QtWidgets.QStackedWidget()
         right.addWidget(self._body, 1)
 
+        self._body.addWidget(self._build_images_page())
+        self._body.addWidget(self._build_save_page())
+
+        self.hint_label = _label("", 11, TEXT_MUTED_COLOR, wrap=True)
+        right.addWidget(self.hint_label)
+
+        self._lines_box = QtWidgets.QVBoxLayout()
+        self._lines_box.setSpacing(2)
+        right.addLayout(self._lines_box)
+
+        self.status_label = _label("", 12, TEXT_MUTED_COLOR, wrap=True)
+        right.addWidget(self.status_label)
+
+        line = QtWidgets.QFrame()
+        line.setFrameShape(QtWidgets.QFrame.Shape.HLine)
+        line.setStyleSheet(f"color: {BORDER_COLOR};")
+        right.addWidget(line)
+
+        right.addLayout(self._build_footer())
+        outer.addLayout(right, 1)
+
+        for button in self.findChildren(QtWidgets.QPushButton):
+            button.setAutoDefault(False)
+
+    def _build_images_page(self) -> QtWidgets.QWidget:
+        """The reference and current images, and the imaging panels."""
         images_page = QtWidgets.QWidget()
         images = QtWidgets.QHBoxLayout(images_page)
         images.setContentsMargins(0, 0, 0, 0)
@@ -293,7 +319,6 @@ class SemToFmDialog(QtWidgets.QDialog):
         self._panels.addWidget(self.sem_panel)
         self._panels.addWidget(self.fm_panel)
         images.addWidget(self._panels)
-        self._body.addWidget(images_page)
 
         self.current_canvas.canvas_clicked.connect(self._on_click)
         self.current_canvas.canvas_double_clicked.connect(self._on_double_click)
@@ -310,6 +335,10 @@ class SemToFmDialog(QtWidgets.QDialog):
         )
         self.current_canvas.add_overlay(self.click_marker)
 
+        return images_page
+
+    def _build_save_page(self) -> QtWidgets.QWidget:
+        """The Check & save page: the summary, the sites table, the problems."""
         save_page = QtWidgets.QWidget()
         save_layout = QtWidgets.QVBoxLayout(save_page)
         save_layout.setContentsMargins(0, 0, 0, 0)
@@ -337,23 +366,10 @@ class SemToFmDialog(QtWidgets.QDialog):
         save_layout.addWidget(self.table, 1)
         self.problems_label = _label("", 12, ERROR_COLOR, wrap=True)
         save_layout.addWidget(self.problems_label)
-        self._body.addWidget(save_page)
+        return save_page
 
-        self.hint_label = _label("", 11, TEXT_MUTED_COLOR, wrap=True)
-        right.addWidget(self.hint_label)
-
-        self._lines_box = QtWidgets.QVBoxLayout()
-        self._lines_box.setSpacing(2)
-        right.addLayout(self._lines_box)
-
-        self.status_label = _label("", 12, TEXT_MUTED_COLOR, wrap=True)
-        right.addWidget(self.status_label)
-
-        line = QtWidgets.QFrame()
-        line.setFrameShape(QtWidgets.QFrame.Shape.HLine)
-        line.setStyleSheet(f"color: {BORDER_COLOR};")
-        right.addWidget(line)
-
+    def _build_footer(self) -> QtWidgets.QHBoxLayout:
+        """Cancel, Keep the current rotation centre, Check round trip, Save."""
         footer = QtWidgets.QHBoxLayout()
         self.button_cancel = QtWidgets.QPushButton("Cancel")
         self.button_cancel.setStyleSheet(stylesheets.SECONDARY_BUTTON_STYLESHEET)
@@ -377,11 +393,7 @@ class SemToFmDialog(QtWidgets.QDialog):
         self.button_save.setStyleSheet(stylesheets.PRIMARY_BUTTON_STYLESHEET)
         self.button_save.clicked.connect(self._save)
         footer.addWidget(self.button_save)
-        right.addLayout(footer)
-        outer.addLayout(right, 1)
-
-        for button in self.findChildren(QtWidgets.QPushButton):
-            button.setAutoDefault(False)
+        return footer
 
     @staticmethod
     def _info_bars(column: QtWidgets.QVBoxLayout) -> Dict[str, QtWidgets.QWidget]:
@@ -1232,7 +1244,7 @@ class SemToFmDialog(QtWidgets.QDialog):
         current = self._current_line()
         for key, buttons in getattr(self, "line_buttons", {}).items():
             line = self._line(key)
-            for name, button in buttons.items():
+            for button in buttons.values():
                 ok = enabled and line is current
                 if ok and key == "mark":
                     ok = self.calibration.rotation_centre is not None

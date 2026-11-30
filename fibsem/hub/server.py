@@ -570,7 +570,9 @@ def build_hub_app(
                 async for chunk in request.stream():
                     upload.add(chunk)
             except hub_files.server_files.FileRefusal as refusal:
-                raise HTTPException(status_code=refusal.status, detail=refusal.detail)
+                raise HTTPException(
+                    status_code=refusal.status, detail=refusal.detail
+                ) from refusal
             except BaseException:
                 upload.cancel()
                 raise
