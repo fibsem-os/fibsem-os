@@ -523,6 +523,31 @@ def build_hub_app(
                 },
             )
 
+        @app.post("/hub/sessions/{session_id}/files/upload")
+        async def upload_session_file(
+            session_id: str, name: str, request: Request, who: str = Depends(operator)
+        ) -> dict:
+            """A file a person attaches for the agent of a session on this
+            hub PC: the body is the file as it is, saved under ``uploads/``
+            in that session's work folder. Answers ``{path, size}``, the
+            path as the agent reads it."""
+            upload = _act(
+                lambda: hub_files.upload(
+                    hub_files.work_folder(agents.root, session_id), name
+                )
+            )
+            try:
+                async for chunk in request.stream():
+                    upload.add(chunk)
+            except hub_files.server_files.FileRefusal as refusal:
+                raise HTTPException(status_code=refusal.status, detail=refusal.detail)
+            except BaseException:
+                upload.cancel()
+                raise
+            entry = upload.finish()
+            note(AGENT, f"Attached {entry['path']} for the agent", who)
+            return {"path": entry["path"], "size": entry["size"]}
+
         if agents.servers is not None:
             # The Agent Server of each session with no instrument: its agent
             # and its Agent page reach it here, and it checks their tokens.

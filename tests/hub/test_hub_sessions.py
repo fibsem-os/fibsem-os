@@ -453,3 +453,42 @@ def test_a_long_file_list_says_there_is_more(tmp_path):
         (tmp_path / f"{n}.txt").write_text("x")
     listed = hub_files.listing(tmp_path, limit=3)
     assert len(listed["files"]) == 3 and listed["more"] is True
+
+
+def test_an_attached_file_is_saved_in_the_sessions_own_folder(made, page):
+    folder = _session(made.root, "s-1", None, 1)
+    (folder / "work").mkdir()
+    at = "/hub/sessions/s-1/files/upload"
+    assert (
+        page.post(at, params={"name": "plan.md"}, content=b"# Plan").status_code == 401
+    )
+
+    def send(name, content=b"# Plan", session="s-1"):
+        return page.post(
+            f"/hub/sessions/{session}/files/upload",
+            params={"name": name},
+            content=content,
+            headers=OPERATOR,
+        )
+
+    saved = send("plan.md")
+    assert saved.status_code == 200
+    assert saved.json() == {"path": "uploads/plan.md", "size": 6}
+    assert (folder / "work" / "uploads" / "plan.md").read_bytes() == b"# Plan"
+    # A taken name is kept, and a path in the name is only its last part.
+    assert send("plan.md").json()["path"] == "uploads/plan-2.md"
+    assert send("../../manager.json").json()["path"] == "uploads/manager.json"
+    assert (folder / "manager.json").read_text() != "# Plan"
+    assert send("run.sh").status_code == 415
+    listed = page.get("/hub/sessions/s-1/files", headers=OPERATOR).json()
+    assert "uploads/plan.md" in [f["path"] for f in listed["files"]]
+    # An uploads folder that leads out of the work folder is refused.
+    other = _session(made.root, "s-2", None, 2)
+    (other / "work").mkdir()
+    (other / "work" / "uploads").symlink_to(made.tmp)
+    assert send("plan.md", session="s-2").status_code == 403
+    assert not (made.tmp / "plan.md").exists()
+    # A session with no work folder has nowhere the agent could read it.
+    _session(made.root, "s-3", None, 3)
+    assert send("plan.md", session="s-3").status_code == 409
+    assert send("plan.md", session="nope").status_code == 404

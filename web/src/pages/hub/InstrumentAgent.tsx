@@ -1,7 +1,9 @@
 import { Folder } from "lucide-react";
 import { useEffect, useMemo } from "react";
 import { useEventLoop } from "@/lib/events";
+import { ownApi } from "@/lib/api";
 import { AgentPage } from "@/pages/Agent";
+import type { AgentFolder } from "@/pages/agent/attach";
 import type { ColumnTab } from "@/pages/agent/SideColumn";
 import { FilesTab } from "@/pages/hub/Files";
 import { agentPagePath, hubPath, sessionPagePath } from "@/pages/hub/paths";
@@ -32,6 +34,16 @@ export function InstrumentAgentPage({ name, session }: { name?: string; session?
     addEventListener("popstate", stay);
     return () => removeEventListener("popstate", stay);
   }, [here]);
+  // An agent with no instrument has no experiment: what a person attaches
+  // goes to its own folder, through the Hub.
+  const folder = useMemo<AgentFolder | undefined>(() => {
+    if (!session) return undefined;
+    const at = `/hub/sessions/${encodeURIComponent(session)}/files`;
+    return {
+      uploadTo: `${at}/upload`,
+      files: () => ownApi<{ files: { path: string; size: number }[] }>(at).then((found) => found.files),
+    };
+  }, [session]);
   const extraTabs = useMemo<ColumnTab[]>(
     () =>
       onHubPc
@@ -43,7 +55,11 @@ export function InstrumentAgentPage({ name, session }: { name?: string; session?
     <div className="flex h-full flex-col overflow-hidden sm:flex-row">
       <HubSidebar current={{ instrument: name, session }} go={(to) => location.assign(hubPath(to))} />
       <div className="min-h-0 min-w-0 flex-1 overflow-auto">
-        <AgentPage extraTabs={extraTabs} noInstrument={name === undefined} />
+        <AgentPage
+          extraTabs={extraTabs}
+          noInstrument={name === undefined}
+          folder={folder}
+        />
       </div>
     </div>
   );

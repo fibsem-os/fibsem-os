@@ -16,12 +16,23 @@ from typing import Any, Dict, List, Optional
 
 from fibsem.ai.agent.manager import WORK, find_folder
 from fibsem.gateway.gateway import GatewayRefused
+from fibsem.server import files as server_files
 
-__all__ = ["FILES_MAX", "HIDDEN", "listing", "resolve", "work_folder"]
+__all__ = [
+    "FILES_MAX",
+    "HIDDEN",
+    "UPLOADS",
+    "listing",
+    "resolve",
+    "upload",
+    "work_folder",
+]
 
 # Folders that are the CLI's and Python's own, not the agent's work.
 HIDDEN = (".claude", ".cache", "__pycache__")
 FILES_MAX = 2000
+# Where a person's attached files go, in the work folder.
+UPLOADS = "uploads"
 _SESSION_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,99}")
 
 
@@ -96,3 +107,28 @@ def resolve(work: Optional[Path], asked: str) -> Path:
     if not path.is_file():
         raise missing
     return path
+
+
+def upload(work: Optional[Path], name: str) -> server_files.Upload:
+    """A file a person attaches for the agent, to be written into
+    ``uploads/`` of *work* as it comes (`fibsem.server.files.Upload`: the
+    same kinds and size as an experiment takes, a taken name gets -2). A
+    session with no work folder is refused, and so is an ``uploads`` that
+    leads out of *work*."""
+    if work is None:
+        raise GatewayRefused(
+            409,
+            "no_folder",
+            "This agent has no folder of its own, so it can't read an attached "
+            "file. An agent started from now on has one.",
+        )
+    if (work / UPLOADS).is_symlink():
+        raise GatewayRefused(
+            403, "outside_folder", "Files are saved in the agent's own folder only."
+        )
+    try:
+        return server_files.Upload(str(work), name, UPLOADS)
+    except server_files.FileRefusal as refusal:
+        raise GatewayRefused(
+            refusal.status, refusal.error_type, refusal.message
+        ) from None

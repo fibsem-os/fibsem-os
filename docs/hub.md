@@ -134,6 +134,14 @@ only. The people signed in to the Hub are the operator on that page. Once the ag
 ended its Agent Server is let go, and its page is opened from the session's folder when
 asked for, also after the Hub was restarted.
 
+An agent with no instrument always has a work folder of its own (`work/` in its session's
+folder), which it reads and writes with the file tools and nothing else; it runs code there
+only when **Allow Code Execution** is ticked. The **+** in its message box attaches files,
+saved under `uploads/` in that folder (`POST /hub/sessions/<id>/files/upload`, the same
+kinds and 50 MB limit as an experiment takes), names one of its own files in the message,
+or lists the commands. A session from before it had a work folder is carried on without
+one, and an attached file is refused there.
+
 An agent that runs on the hub PC has a **Files** tab on its Agent page: a tree of what is in
 its own work folder, and a file opens in a preview (text, Markdown, JSON, pictures; anything
 else, or over 2 MB, is offered to download). It is for looking only. The Hub serves a file

@@ -1,4 +1,4 @@
-import { ChevronDown, Paperclip, Square } from "lucide-react";
+import { ChevronDown, File as FileIcon, Paperclip, Plus, Slash, Square } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Facts } from "@/components/ui/card";
@@ -8,7 +8,7 @@ import { api } from "@/lib/api";
 import type { AgentLevel, AgentState } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { useAct } from "./act";
-import { TAKEN, type Attachments } from "./attach";
+import { type AgentFolder, TAKEN, type Attachments } from "./attach";
 import { AttachedChips } from "./Attachments";
 
 // The server's MESSAGE_LIMIT: past it, pasted text goes as a document instead.
@@ -206,24 +206,143 @@ function Stop({ agent, act }: { agent: AgentState; act: ReturnType<typeof useAct
   );
 }
 
-/** The message box, and under it the agent, its level and Stop. */
-function Attach({ agent, attach }: { agent: AgentState; attach: Attachments }) {
+const ITEM =
+  "flex w-full cursor-pointer items-center gap-2.5 rounded border-0 bg-transparent px-2.5 py-1.5 text-left text-[13px] text-foreground hover:bg-accent disabled:cursor-default disabled:opacity-50";
+
+/** One of the agent's own files, picked to name in the message. */
+function PickFile({
+  folder,
+  open,
+  onOpenChange,
+  onPick,
+}: {
+  folder: AgentFolder;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onPick: (path: string) => void;
+}) {
+  const [files, setFiles] = useState<{ path: string; size: number }[] | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
+  const [find, setFind] = useState("");
+  useEffect(() => {
+    if (!open) return;
+    setFiles(null);
+    setFailed(null);
+    setFind("");
+    folder.files().then(setFiles, (e: Error) => setFailed(e.message));
+  }, [open, folder]);
+  const shown = (files ?? []).filter((f) => f.path.toLowerCase().includes(find.trim().toLowerCase()));
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent title="A file from the agent's folder" className="w-[min(520px,calc(100vw-32px))]">
+        <div className="flex min-h-0 flex-col gap-2 p-3 text-[13px]">
+          <input
+            autoFocus
+            value={find}
+            onChange={(e) => setFind(e.target.value)}
+            placeholder="Find a file"
+            aria-label="Find a file"
+            className="rounded border border-input bg-background px-2.5 py-1.5 text-[13px] text-foreground outline-none"
+          />
+          {failed && <p className="m-0 text-destructive">{failed}</p>}
+          {files === null && !failed && <p className="m-0 text-muted-foreground">Reading…</p>}
+          {files && shown.length === 0 && <p className="m-0 text-muted-foreground">No files.</p>}
+          <div className="flex max-h-[50vh] flex-col overflow-auto">
+            {shown.map((f) => (
+              <button
+                key={f.path}
+                className={ITEM}
+                onClick={() => {
+                  onPick(f.path);
+                  onOpenChange(false);
+                }}
+              >
+                <span className="min-w-0 flex-1 truncate">{f.path}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** The message box's +: what can be added to a message. Attached files are
+ * saved where the agent reads them (the open experiment, or with *folder*
+ * the agent's own folder); the commands are the ones "/" lists; and with
+ * *folder*, one of the agent's own files is named in the message. */
+function Add({
+  agent,
+  attach,
+  folder,
+  onCommands,
+  onFile,
+}: {
+  agent: AgentState;
+  attach: Attachments;
+  folder?: AgentFolder;
+  onCommands: () => void;
+  onFile: (path: string) => void;
+}) {
   const input = useRef<HTMLInputElement>(null);
+  const [picking, setPicking] = useState(false);
+  const canAttach = !!agent.experiment || !!folder;
   return (
     <>
-      <button
-        className={cn(plain, "px-1.5")}
-        aria-label="Attach files"
-        title={
-          agent.experiment
-            ? "Attach files: saved in the experiment's notes folder"
-            : "Open an experiment to attach files"
-        }
-        disabled={!agent.experiment}
-        onClick={() => input.current?.click()}
+      <Popup
+        label="Add to the message"
+        className="w-60"
+        trigger={(open, toggle) => (
+          <button className={cn(plain, "px-1.5 text-muted-foreground")} aria-label="Add" aria-expanded={open} onClick={toggle}>
+            <Plus size={16} />
+          </button>
+        )}
       >
-        <Paperclip size={15} />
-      </button>
+        {(close) => (
+          <div className="flex flex-col">
+            <button
+              className={ITEM}
+              disabled={!canAttach}
+              title={
+                folder
+                  ? "Saved in the agent's own folder"
+                  : agent.experiment
+                    ? "Saved in the experiment's notes folder"
+                    : "Open an experiment to attach files"
+              }
+              onClick={() => {
+                close();
+                input.current?.click();
+              }}
+            >
+              <Paperclip size={14} className="shrink-0 text-muted-foreground" />
+              Attach files
+            </button>
+            {folder && (
+              <button
+                className={ITEM}
+                onClick={() => {
+                  close();
+                  setPicking(true);
+                }}
+              >
+                <FileIcon size={14} className="shrink-0 text-muted-foreground" />
+                A file from the agent's folder
+              </button>
+            )}
+            <button
+              className={ITEM}
+              onClick={() => {
+                close();
+                onCommands();
+              }}
+            >
+              <Slash size={14} className="shrink-0 text-muted-foreground" />
+              Commands
+            </button>
+          </div>
+        )}
+      </Popup>
       <input
         ref={input}
         type="file"
@@ -235,9 +354,11 @@ function Attach({ agent, attach }: { agent: AgentState; attach: Attachments }) {
           e.target.value = "";
         }}
       />
+      {folder && <PickFile folder={folder} open={picking} onOpenChange={setPicking} onPick={onFile} />}
     </>
   );
 }
+
 
 /** Pasted text too long for a message, offered as a Markdown file in notes/. */
 function AttachLong({
@@ -300,12 +421,15 @@ export function Composer({
   attach,
   onSent,
   level = true,
+  folder,
 }: {
   agent: AgentState;
   attach: Attachments;
   onSent: () => void;
   /** False for an agent with no instrument, which has no level to set. */
   level?: boolean;
+  /** The agent's own folder: attached files go there, so no experiment is needed. */
+  folder?: AgentFolder;
 }) {
   const [draft, setDraft] = useState("");
   const [said, setSaid] = useState<string | null>(null);
@@ -402,7 +526,7 @@ export function Composer({
       )}
       <AttachedChips attach={attach} />
       {long != null && (
-        <AttachLong text={long} experiment={!!agent.experiment} attach={attach} done={() => setLong(null)} />
+        <AttachLong text={long} experiment={!!agent.experiment || !!folder} attach={attach} done={() => setLong(null)} />
       )}
       <label htmlFor="msg" className="sr-only">
         Message
@@ -440,7 +564,16 @@ export function Composer({
         className="max-h-[150px] min-h-[52px] resize-none border-0 bg-transparent px-3 py-2.5 font-[inherit] text-foreground outline-none [field-sizing:content]"
       />
       <div className="flex flex-wrap items-center gap-2 px-2 pt-1.5 pb-2">
-        <Attach agent={agent} attach={attach} />
+        <Add
+          agent={agent}
+          attach={attach}
+          folder={folder}
+          onCommands={() => pick("/")}
+          onFile={(path) => {
+            setDraft((was) => (was.trim() ? `${was.trimEnd()} ${path} ` : `${path} `));
+            document.getElementById("msg")?.focus();
+          }}
+        />
         {agent.last_heard_s == null ? <Connect /> : <AgentInfo agent={agent} />}
         {level && <Level agent={agent} act={act} />}
         <span className={cn("min-w-0 truncate text-[12px]", error ? "text-destructive" : "text-muted-foreground")}>

@@ -14,6 +14,7 @@ from fibsem.ai.agent.manager import (
     MANAGED,
     RECORD,
     AgentSessionManager,
+    find_folder,
     folder_name,
     read_json,
     write_json,
@@ -134,6 +135,8 @@ def test_start_runs_a_plain_agent_against_its_own_agent_server(made):
     assert args[args.index("--goal") + 1] == "Read the papers"
     # No instrument: no server address, no level.
     assert "--url" not in args
+    # A folder of its own, for what it writes and what a person attaches.
+    assert args.count("--files") == 1 and "--code" not in args
     assert run["key"] == "key" and run["token"]
     said = [e["what"] for e in made.history.read(10)["events"]]
     assert "Started an agent on this hub PC with no instrument" in said
@@ -499,3 +502,19 @@ def test_the_shipped_plain_playbook_has_no_instrument_and_no_servers():
     rows = {row["name"]: row for row in harness._playbook_rows(checkout)}
     assert rows["plain"]["instrument"] == "none"
     assert rows["fibsem-agent"]["instrument"] == "fibsem"
+
+
+def test_an_agent_with_no_instrument_always_has_its_own_folder(made):
+    # Code mode has its folder already.
+    row = made.agents.start(None, "", "Run it", "watch", "pat", given=(["--code"], {}))
+    args = _started(made)["args"]
+    assert "--code" in args and "--files" not in args
+    made.agents.end(row["session_id"], "pat")
+    # A session carried on keeps how it ran: with its work folder, or with none.
+    folder = find_folder(row["session_id"], made.root)
+    made.agents.resume(row["session_id"], "watch", "pat")
+    assert "--files" not in _started(made, 2)["args"]
+    made.agents.end(row["session_id"], "pat")
+    (folder / "work").mkdir()
+    made.agents.resume(row["session_id"], "watch", "pat")
+    assert "--files" in _started(made, 3)["args"]

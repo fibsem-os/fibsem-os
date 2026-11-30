@@ -51,6 +51,7 @@ from fibsem.ai.agent import playbooks, sources
 from fibsem.ai.agent.manager import (
     MANAGED,
     RECORD,
+    WORK,
     AgentRunning,
     AgentSessionManager,
     find_folder,
@@ -462,6 +463,13 @@ class HubAgents:
         carried on in its own folder): the one way an agent starts here."""
         resumed = record is not None
         more, settings = given or ([], {})
+        if name is None and not {"--code", "--files"} & set(more):
+            # An agent with no instrument always has a folder of its own, for
+            # what it writes and what a person attaches. A session from
+            # before that is carried on as it ran, with none.
+            had = find_folder(session_id, self._root)
+            if not resumed or (had is not None and (had / WORK).is_dir()):
+                more = [*more, "--files"]
         instrument = self._may_run(name) if name is not None else None
         with self._lock:
             if name is None:

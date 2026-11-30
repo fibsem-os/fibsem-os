@@ -42,7 +42,7 @@ import type {
 } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { ConnectCard, RequestCard, SuggestionCard, useGatewayAsk } from "./agent/Cards";
-import { carriesFiles, splitAttached, useAttachments } from "./agent/attach";
+import { type AgentFolder, carriesFiles, splitAttached, useAttachments } from "./agent/attach";
 import { SentFiles } from "./agent/Attachments";
 import { useAct } from "./agent/act";
 import { COMMANDS, compose, Composer } from "./agent/Composer";
@@ -1380,7 +1380,14 @@ function paletteEntries(p: {
 export function AgentPage({
   extraTabs,
   noInstrument = false,
-}: { extraTabs?: ColumnTab[]; /** An agent with no instrument: no level to set. */ noInstrument?: boolean } = {}) {
+  folder,
+}: {
+  extraTabs?: ColumnTab[];
+  /** An agent with no instrument: no level to set. */
+  noInstrument?: boolean;
+  /** The agent's own folder, when the page's host serves it. */
+  folder?: AgentFolder;
+} = {}) {
   const client = useQueryClient();
   const agent = useQuery({
     queryKey: ["app/agent"],
@@ -1469,7 +1476,7 @@ export function AgentPage({
   const lines = transcript.data?.entries ?? [];
   // A row that arrives while the reader is scrolled up shows the way down to it.
   const [newer, setNewer] = useState(false);
-  const attach = useAttachments();
+  const attach = useAttachments(folder?.uploadTo);
   // Files dragged over the chat: enter and leave fire for each child, so count them.
   const drags = useRef(0);
   const [dragging, setDragging] = useState(false);
@@ -1725,7 +1732,7 @@ export function AgentPage({
         e.preventDefault();
         drags.current = 0;
         setDragging(false);
-        if (a.experiment) attach.add(e.dataTransfer.files);
+        if (a.experiment || folder) attach.add(e.dataTransfer.files);
       }}
     >
       <div className="flex items-center justify-end gap-3 pt-2.5">
@@ -1874,11 +1881,13 @@ export function AgentPage({
         </section>
         {dragging && (
           <div className="pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center gap-1.5 rounded-lg border-2 border-dashed border-primary bg-primary/5 text-center">
-            {a.experiment ? (
+            {a.experiment || folder ? (
               <>
                 <div className="text-[15px]">Drop to attach</div>
                 <div className="text-[13px] text-muted-foreground">
-                  Saved in the experiment folder, under notes/, where the agent reads them
+                  {folder
+                    ? "Saved in the agent's own folder, under uploads/, where it reads them"
+                    : "Saved in the experiment folder, under notes/, where the agent reads them"}
                 </div>
               </>
             ) : (
@@ -1942,10 +1951,10 @@ export function AgentPage({
         <div
           className={cn(
             "rounded-md",
-            dragging && a.experiment && "outline-2 outline-offset-2 outline-primary outline-dashed",
+            dragging && (a.experiment || folder) && "outline-2 outline-offset-2 outline-primary outline-dashed",
           )}
         >
-          <Composer agent={a} attach={attach} level={!noInstrument} onSent={() => (pinned.current = true)} />
+          <Composer agent={a} attach={attach} level={!noInstrument} folder={folder} onSent={() => (pinned.current = true)} />
         </div>
       </div>
     </div>
