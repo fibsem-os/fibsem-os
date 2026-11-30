@@ -249,7 +249,7 @@ class SharedPreferences:
     """What both apps follow: the Qt window, and the server for the web app."""
 
     # Which fields the bar under each view shows, by view kind ("SEM", "FIB", "FM"),
-    # in order (FIB-1186). Only a kind someone has customised has an entry: an absent
+    # in order. Only a kind someone has customised has an entry: an absent
     # kind takes the bar's defaults, so a later change to those defaults still reaches
     # everyone who never chose -- which a stored default would not, since every save
     # writes every key.
@@ -270,7 +270,7 @@ class QtPreferences:
     # No `toasts_enabled` here: toasts are how the application talks, not a nicety
     # sitting beside sound. It was a preference defaulting to False, which meant 165
     # call sites emitted feedback that reached nowhere at all. Removed rather than
-    # flipped (FIB-781); older files still carry the key and `_sub_from_dict` drops it.
+    # flipped; older files still carry the key and `_sub_from_dict` drops it.
     border_enabled: bool = True
     # Only errors, warnings and a run's end pop up as toasts; the rest go to the
     # notification bell. Not named `toasts_enabled`: older files still carry that
@@ -391,7 +391,7 @@ class InstallPreferences:
 # Keys an older file kept under its sections (display, movement, experiment,
 # reporting, app_server) and where they live now. Anything not listed was retired,
 # and a retired name is never reused for a new key: an older file still carries it,
-# and every save writes every key (FIB-781). Retired so far: every `features.*` flag
+# and every save writes every key. Retired so far: every `features.*` flag
 # (sample_holder_widget, bug_report_enabled, scripts_enabled, grid_workflow,
 # agent_server_enabled, napari_overview_tab, overview_canvas_tab,
 # proposer_reviewer_workflow_enabled, coincidence_milling_enabled, connection_chip),
