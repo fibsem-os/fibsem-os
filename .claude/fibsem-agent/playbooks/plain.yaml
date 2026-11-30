@@ -7,3 +7,7 @@ instrument: none
 # No servers of its own: its record (plan, messages, notes) is kept on the
 # Agent Server that runs it. A lab's copy may name its connectors here.
 mcp: []
+# What one run may spend when the person names no budget: nobody watches a
+# plain agent, so far less than a night on a microscope is given.
+session:
+  max_budget_usd: 20
