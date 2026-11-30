@@ -77,6 +77,8 @@ MOVED = "I've moved"
 
 PANEL_WIDTH = 340
 INSET_FRACTION = 0.32
+# The parts that show one image large and the other in its corner.
+INSET_STEPS = (STEP_BEAMS, STEP_FM)
 
 
 def _label(
@@ -262,6 +264,7 @@ class SemToFmDialog(QtWidgets.QDialog):
         column.setContentsMargins(0, 0, 0, 0)
         column.addWidget(self.reference_label)
         column.addWidget(self.reference_canvas, 1)
+        self._reference_bars = self._info_bars(column)
         images.addWidget(self._reference_column, 1)
 
         self.current_label = _label("Current", 11, TEXT_MUTED_COLOR)
@@ -271,6 +274,7 @@ class SemToFmDialog(QtWidgets.QDialog):
         column = QtWidgets.QVBoxLayout()
         column.addWidget(self.current_label)
         column.addWidget(self.current_view, 1)
+        self._current_bars = self._info_bars(column)
         images.addLayout(column, 1)
 
         self._panels = QtWidgets.QStackedWidget()
@@ -370,6 +374,39 @@ class SemToFmDialog(QtWidgets.QDialog):
         for button in self.findChildren(QtWidgets.QPushButton):
             button.setAutoDefault(False)
 
+    @staticmethod
+    def _info_bars(column: QtWidgets.QVBoxLayout) -> Dict[str, QtWidgets.QWidget]:
+        """The Microscope tab's metadata bars under a view, one per kind of image;
+        the one for the image shown is visible."""
+        from fibsem.ui.widgets.canvas.view_info_bar import ViewInfoBar
+
+        bars = {}
+        for kind in ("SEM", "FIB", "FM"):
+            bar = ViewInfoBar(kind)
+            bar.setVisible(False)
+            column.addWidget(bar)
+            bars[kind] = bar
+        return bars
+
+    def _show_info(self, canvas, image) -> None:
+        bars = {
+            id(self.reference_canvas): getattr(self, "_reference_bars", None),
+            id(self.current_canvas): getattr(self, "_current_bars", None),
+        }.get(id(canvas))
+        if not bars:
+            return
+        try:
+            from fibsem.imaging.export import image_fields
+
+            info = image_fields(image)
+        except Exception as e:  # noqa: BLE001 - metadata is a label, not a gate
+            logger.debug(f"No image metadata to show: {e}")
+            return
+        for kind, bar in bars.items():
+            bar.setVisible(kind == info.kind)
+            if kind == info.kind:
+                bar.set_image_fields(info)
+
     def _panel_frame(self, title: str) -> tuple:
         frame = QtWidgets.QFrame()
         frame.setObjectName("panel")
@@ -421,7 +458,7 @@ class SemToFmDialog(QtWidgets.QDialog):
 
     def _build_fm_panel(self) -> QtWidgets.QWidget:
         """The Fluorescence tab's channel and objective controls, and Acquire Image."""
-        frame, layout = self._panel_frame("Channel")
+        frame, layout = self._panel_frame("Objective")
         fm = getattr(self.microscope, "fm", None)
         self.channel_widget = None
         self.objective_widget = None
@@ -436,14 +473,14 @@ class SemToFmDialog(QtWidgets.QDialog):
 
             try:
                 self._channel = fm.default_channel()
-                self.channel_widget = ChannelSettingsWidget(fm)
-                self.channel_widget.set_channel(self._channel)
-                layout.addWidget(self.channel_widget)
-                layout.addWidget(_label("Objective", 12, TEXT_STRONG_COLOR, bold=True))
                 self.objective_widget = ObjectiveControlWidget(
                     fm, parent=frame, microscope=self.microscope
                 )
                 layout.addWidget(self.objective_widget)
+                layout.addWidget(_label("Channel", 12, TEXT_STRONG_COLOR, bold=True))
+                self.channel_widget = ChannelSettingsWidget(fm)
+                self.channel_widget.set_channel(self._channel)
+                layout.addWidget(self.channel_widget)
             except Exception as e:  # noqa: BLE001 - an FM without these controls
                 logger.warning(f"FM controls not shown: {e}")
         self.button_acquire_fm = QtWidgets.QPushButton("Acquire Image")
@@ -606,21 +643,22 @@ class SemToFmDialog(QtWidgets.QDialog):
         self._panels.setCurrentWidget(
             self.fm_panel if step == STEP_FM else self.sem_panel
         )
-        self._reference_column.setVisible(step != STEP_FM)
+        self._reference_column.setVisible(step not in INSET_STEPS)
         self._swapped = False
-        self.current_view.set_inset_visible(
-            step == STEP_FM and self._reference_image is not None
-        )
+        self.current_view.set_inset_visible(self._inset()[0] is not None)
         self.button_keep.setVisible(step == STEP_ROTATION)
         self.button_check.setVisible(step == STEP_SAVE)
         self.button_save.setVisible(step == STEP_SAVE)
         self.hint_label.setText(self._hint(step))
         if step == STEP_SAVE:
             self._show_summary()
-        if step == STEP_FM:
+        if step in INSET_STEPS:
             self._draw_inset()
         self._rebuild_side()
         self._rebuild_lines()
+        if step == STEP_BEAMS:
+            # Fresh images of both beams to centre the site in, as before.
+            self._acquire_beams()
 
     def _step_title(self, step: int) -> str:
         if step in (STEP_BEAMS, STEP_FM, STEP_RETURN):
@@ -956,21 +994,9 @@ class SemToFmDialog(QtWidgets.QDialog):
     def _acquire_beams(self) -> None:
         """SEM at the rotation centre and the return; SEM and FIB at the beams."""
         if self._step == STEP_BEAMS:
+            both = self._both_beams
 
-            def both():
-                sem = self.microscope.acquire_image(
-                    self._image_settings(BeamType.ELECTRON)
-                )
-                fib = self.microscope.acquire_image(self._image_settings(BeamType.ION))
-                return sem, fib
-
-            def show(images) -> None:
-                sem, fib = images
-                self._sem_at_beams = sem
-                self._show_on(self.reference_canvas, sem, "SEM", self.reference_label)
-                self._show_current(fib, BeamType.ION, "FIB")
-
-            self._run(both, show)
+            self._run(both, self._show_beams)
             return
         self._run(
             lambda: self.microscope.acquire_image(
@@ -1000,36 +1026,71 @@ class SemToFmDialog(QtWidgets.QDialog):
 
     _sem_at_beams = None
 
+    def _both_beams(self):
+        sem = self.microscope.acquire_image(self._image_settings(BeamType.ELECTRON))
+        fib = self.microscope.acquire_image(self._image_settings(BeamType.ION))
+        return sem, fib
+
+    def _show_beams(self, images) -> None:
+        """At the beams: FIB large, SEM in the corner (or swapped)."""
+        sem, fib = images
+        self._sem_at_beams = sem
+        self._show_current(fib, BeamType.ION, "FIB")
+
     def _sem_at_beams_of_site(self):
         return self._sem_at_beams
 
     def _show_current(self, image, view: Optional[BeamType], name: str) -> None:
         self._current_image, self._current_view = image, view
-        self._swapped = False
         self.click_marker.clear_points()
-        self._show_on(self.current_canvas, image, name, self.current_label)
-        if self._step == STEP_FM:
+        if self._step in INSET_STEPS:
             self._draw_inset()
+        else:
+            self._show_on(self.current_canvas, image, name, self.current_label)
+
+    def _inset(self) -> tuple:
+        """The corner image: (image, view, live). Live means it is where the stage
+        is now, so a click on it, once swapped large, counts. At the beams it is
+        the SEM image beside the FIB one; at the FM, the site's SEM image from the
+        beams, a picture of where it was, not live."""
+        if self._step == STEP_BEAMS:
+            return self._sem_at_beams, BeamType.ELECTRON, True
+        if self._step == STEP_FM:
+            return self._reference_image, BeamType.ELECTRON, False
+        return None, None, False
+
+    def _big(self) -> tuple:
+        """The large image: (image, view, live)."""
+        if self._swapped:
+            return self._inset()
+        return self._current_image, self._current_view, True
+
+    @staticmethod
+    def _view_name(view: Optional[BeamType]) -> str:
+        if view is FM_VIEW:
+            return "FM"
+        return "SEM" if view is BeamType.ELECTRON else "FIB"
 
     def _draw_inset(self) -> None:
-        """The SEM image of the site in the corner of the FM image, or swapped."""
-        big, small = self._current_image, self._reference_image
+        """One image large and the other in its corner; a click on the corner swaps."""
+        inset, inset_view, _ = self._inset()
+        big, big_view = self._current_image, self._current_view
+        small, small_view = inset, inset_view
         if self._swapped:
-            big, small = small, big
+            big, big_view, small, small_view = small, small_view, big, big_view
         if big is not None:
             self._show_on(
-                self.current_canvas,
-                big,
-                "SEM" if self._swapped else "FM",
-                self.current_label,
+                self.current_canvas, big, self._view_name(big_view), self.current_label
             )
         if small is not None:
             self._show_on(self.current_view.inset, small, "", None)
-            self.current_view.inset_label.setText("FM" if self._swapped else "SEM")
+            self.current_view.inset_label.setText(self._view_name(small_view))
         self.current_view.set_inset_visible(small is not None)
 
     def _swap(self) -> None:
-        if self._step != STEP_FM or self._reference_image is None:
+        if self._step not in INSET_STEPS or self._inset()[0] is None:
+            return
+        if self._current_image is None:
             return
         self._swapped = not self._swapped
         self.click_marker.clear_points()
@@ -1045,6 +1106,7 @@ class SemToFmDialog(QtWidgets.QDialog):
         except Exception as e:  # noqa: BLE001 - an image that won't draw
             logger.warning(f"Could not show the {name} image: {e}")
             return
+        self._show_info(canvas, image)
         if label is not None and name:
             label.setText(name)
 
@@ -1057,9 +1119,9 @@ class SemToFmDialog(QtWidgets.QDialog):
 
     def _clicked_offset(self, x: float, y: float) -> Optional[Point]:
         """A click on the large image, in metres from its centre, +y up."""
-        image = self._current_image
+        image, _, live = self._big()
         pixel_size = None if image is None else self._pixel_size(image)
-        if pixel_size is None or self._swapped:
+        if pixel_size is None or not live:
             return None
         h, w = image.data.shape[:2]
         if not (0 <= x < w and 0 <= y < h):
@@ -1073,13 +1135,14 @@ class SemToFmDialog(QtWidgets.QDialog):
         point = self._clicked_offset(x, y)
         if point is None or self._busy():
             return
+        view = self._big()[1]
         try:
             marks = self._step in (STEP_ROTATION, STEP_RETURN, STEP_SAVE)
-            if marks and self._current_view is not None:
+            if marks and view is not None:
                 self.click_marker.set_points([(x, y)])
             if (
                 self._step == STEP_ROTATION
-                and self._current_view is BeamType.ELECTRON
+                and view is BeamType.ELECTRON
                 and self._line("turn").done
             ):
                 centre = self.calibration.measure_rotation_centre(point.x, point.y)
@@ -1088,10 +1151,8 @@ class SemToFmDialog(QtWidgets.QDialog):
                     f"Rotation centre {centre[0] * 1e3:.4f}, {centre[1] * 1e3:.4f} mm; "
                     f"correction {correction[0] * 1e6:.1f}, {correction[1] * 1e6:.1f} µm."
                 )
-            elif self._step in (STEP_RETURN, STEP_SAVE) and self._current_view:
-                residual = self.calibration.record_residual(
-                    point.x, point.y, self._current_view
-                )
+            elif self._step in (STEP_RETURN, STEP_SAVE) and view:
+                residual = self.calibration.record_residual(point.x, point.y, view)
                 self._set_status(
                     f"Return error {residual[0] * 1e6:.1f}, {residual[1] * 1e6:.1f} µm."
                 )
@@ -1106,7 +1167,7 @@ class SemToFmDialog(QtWidgets.QDialog):
         if point is None or self._busy():
             return
         movement = self.microscope.stage_movement
-        view = self._current_view
+        view = self._big()[1]
         if view is FM_VIEW:
             move = lambda: movement.fm_stable_move(dx=point.x, dy=point.y)  # noqa: E731
             again = lambda: self.microscope.fm.acquire_image(self._channel)  # noqa: E731
@@ -1122,9 +1183,15 @@ class SemToFmDialog(QtWidgets.QDialog):
             move()
             return again()
 
-        name = (
-            "FM" if view is FM_VIEW else "SEM" if view is BeamType.ELECTRON else "FIB"
-        )
+        if self._step == STEP_BEAMS:
+            # Both images move with the stage: take both again.
+            def move_and_both():
+                move()
+                return self._both_beams()
+
+            self._run(move_and_both, self._show_beams)
+            return
+        name = self._view_name(view)
         self._run(move_and_image, lambda image: self._show_current(image, view, name))
 
     # -- plumbing ----------------------------------------------------------------
@@ -1180,9 +1247,8 @@ class SemToFmDialog(QtWidgets.QDialog):
             self.button_acquire_fm,
         ):
             button.setEnabled(enabled)
-        self.button_keep.setEnabled(
-            enabled and self.calibration.rotation_reference is None
-        )
+        # Until Apply, the rotation centre is still the one there was.
+        self.button_keep.setEnabled(enabled)
         if self._step == STEP_SAVE:
             summary = self.calibration.summary()
             self.button_save.setEnabled(

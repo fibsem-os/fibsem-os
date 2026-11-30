@@ -355,6 +355,22 @@ def test_the_fm_step_shows_the_sem_image_in_a_corner_and_swaps(
     dialog.reject()
 
 
+def test_at_the_beams_fib_is_large_and_a_swap_makes_sem_clickable(
+    qapp, tmp_path, monkeypatch
+):
+    microscope, dialog, _ = _dialog(tmp_path, monkeypatch)
+    dialog.button_keep.click()
+    dialog.button_acquire_beam.click()
+    assert qt_wait_for(lambda: not dialog._busy())
+
+    assert dialog._big()[1] is BeamType.ION
+    assert dialog.current_view.inset_label.text() == "SEM"
+    dialog._swap()
+    assert dialog._big()[1] is BeamType.ELECTRON
+    assert dialog._clicked_offset(10.0, 10.0) is not None
+    dialog.reject()
+
+
 def test_a_click_is_marked_on_the_image_until_the_next_one(qapp, tmp_path):
     microscope, _, path = _offset_session(tmp_path, calibrated=False)
     dialog = SemToFmDialog(microscope, configuration_path=path)
