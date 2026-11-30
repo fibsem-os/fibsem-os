@@ -440,7 +440,7 @@ def test_a_sessions_files_are_listed_and_read_and_only_its_own(made, page):
     work = folder / "work"
     (work / "notes").mkdir(parents=True)
     (work / "notes" / "a.md").write_text("# A")
-    (work / "data.csv").write_text("x,y\n1,2\n")
+    (work / "data.csv").write_bytes(b"x,y\n1,2\n")
     (work / ".claude").mkdir()
     (work / ".claude" / "settings.json").write_text("{}")
     (work / ".DS_Store").write_text("x")
