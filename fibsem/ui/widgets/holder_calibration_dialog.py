@@ -242,41 +242,7 @@ class HolderCalibrationDialog(QtWidgets.QDialog):
 
         layout.addWidget(_label("Sample Holder", 16, TEXT_STRONG_COLOR, bold=True))
 
-        holder_row = QtWidgets.QHBoxLayout()
-        holder_row.setSpacing(8)
-        self.name_edit = QtWidgets.QLineEdit(self._holder.name)
-        self.name_edit.setMinimumWidth(160)
-        self.capacity_spin = ValueSpinBox(
-            minimum=1.0,
-            maximum=12.0,
-            step=1.0,
-            decimals=0,
-            tooltip="Number of grid slots on this holder",
-        )
-        self.capacity_spin.setValue(float(self._capacity))
-        self.capacity_spin.valueChanged.connect(self._on_capacity_changed)
-        if self._builtin:
-            self.name_edit.setReadOnly(True)
-            self.capacity_spin.setEnabled(False)
-            fixed = "The autoloader's one working slot, where it puts every grid"
-            self.name_edit.setToolTip(fixed)
-            self.capacity_spin.setToolTip(fixed)
-        stage = getattr(self._microscope.system, "stage", None)
-        pre_tilt = float(getattr(stage, "shuttle_pre_tilt", 0.0))
-        rotation = float(getattr(stage, "rotation_reference", 0.0))
-        holder_row.addWidget(_label("Name", 12, TEXT_MUTED_COLOR))
-        holder_row.addWidget(self.name_edit)
-        holder_row.addSpacing(8)
-        holder_row.addWidget(_label("Slots", 12, TEXT_MUTED_COLOR))
-        holder_row.addWidget(self.capacity_spin)
-        holder_row.addStretch()
-        geometry = _label(f"pre-tilt {pre_tilt:.0f}°", 12, TEXT_MUTED_COLOR)
-        geometry.setToolTip(
-            f"Pre-tilt {pre_tilt:.1f}° and reference rotation {rotation:.1f}° "
-            "come from the system configuration."
-        )
-        holder_row.addWidget(geometry)
-        layout.addLayout(holder_row)
+        layout.addLayout(self._build_holder_row())
 
         stage_row = QtWidgets.QHBoxLayout()
         stage_row.setSpacing(8)
@@ -288,24 +254,7 @@ class HolderCalibrationDialog(QtWidgets.QDialog):
         stage_row.addStretch()
         layout.addLayout(stage_row)
 
-        self.orientation_warning = QtWidgets.QWidget()
-        warning_row = QtWidgets.QHBoxLayout(self.orientation_warning)
-        warning_row.setContentsMargins(0, 0, 0, 0)
-        warning_row.addWidget(
-            _label(
-                "Grid centres can only be set at the "
-                f"{CALIBRATION_ORIENTATION} orientation.",
-                12,
-                WARN_COLOR,
-            )
-        )
-        warning_row.addStretch()
-        self.button_orientation = QtWidgets.QPushButton(
-            f"Move to {CALIBRATION_ORIENTATION} orientation"
-        )
-        self.button_orientation.setStyleSheet(stylesheets.SECONDARY_BUTTON_STYLESHEET)
-        self.button_orientation.clicked.connect(self._on_move_to_orientation)
-        warning_row.addWidget(self.button_orientation)
+        self._build_orientation_warning()
         layout.addWidget(self.orientation_warning)
 
         if self._builtin:
@@ -347,6 +296,65 @@ class HolderCalibrationDialog(QtWidgets.QDialog):
 
         install_wheel_blocker_recursive(self)
         self._no_default_buttons()
+
+    def _build_holder_row(self) -> QtWidgets.QHBoxLayout:
+        """The holder's name and slot count, and its pre-tilt."""
+        holder_row = QtWidgets.QHBoxLayout()
+        holder_row.setSpacing(8)
+        self.name_edit = QtWidgets.QLineEdit(self._holder.name)
+        self.name_edit.setMinimumWidth(160)
+        self.capacity_spin = ValueSpinBox(
+            minimum=1.0,
+            maximum=12.0,
+            step=1.0,
+            decimals=0,
+            tooltip="Number of grid slots on this holder",
+        )
+        self.capacity_spin.setValue(float(self._capacity))
+        self.capacity_spin.valueChanged.connect(self._on_capacity_changed)
+        if self._builtin:
+            self.name_edit.setReadOnly(True)
+            self.capacity_spin.setEnabled(False)
+            fixed = "The autoloader's one working slot, where it puts every grid"
+            self.name_edit.setToolTip(fixed)
+            self.capacity_spin.setToolTip(fixed)
+        stage = getattr(self._microscope.system, "stage", None)
+        pre_tilt = float(getattr(stage, "shuttle_pre_tilt", 0.0))
+        rotation = float(getattr(stage, "rotation_reference", 0.0))
+        holder_row.addWidget(_label("Name", 12, TEXT_MUTED_COLOR))
+        holder_row.addWidget(self.name_edit)
+        holder_row.addSpacing(8)
+        holder_row.addWidget(_label("Slots", 12, TEXT_MUTED_COLOR))
+        holder_row.addWidget(self.capacity_spin)
+        holder_row.addStretch()
+        geometry = _label(f"pre-tilt {pre_tilt:.0f}°", 12, TEXT_MUTED_COLOR)
+        geometry.setToolTip(
+            f"Pre-tilt {pre_tilt:.1f}° and reference rotation {rotation:.1f}° "
+            "come from the system configuration."
+        )
+        holder_row.addWidget(geometry)
+        return holder_row
+
+    def _build_orientation_warning(self) -> None:
+        """The line shown when the stage is not at the calibration orientation."""
+        self.orientation_warning = QtWidgets.QWidget()
+        warning_row = QtWidgets.QHBoxLayout(self.orientation_warning)
+        warning_row.setContentsMargins(0, 0, 0, 0)
+        warning_row.addWidget(
+            _label(
+                "Grid centres can only be set at the "
+                f"{CALIBRATION_ORIENTATION} orientation.",
+                12,
+                WARN_COLOR,
+            )
+        )
+        warning_row.addStretch()
+        self.button_orientation = QtWidgets.QPushButton(
+            f"Move to {CALIBRATION_ORIENTATION} orientation"
+        )
+        self.button_orientation.setStyleSheet(stylesheets.SECONDARY_BUTTON_STYLESHEET)
+        self.button_orientation.clicked.connect(self._on_move_to_orientation)
+        warning_row.addWidget(self.button_orientation)
 
     def _no_default_buttons(self) -> None:
         for button in self.findChildren(QtWidgets.QPushButton):
