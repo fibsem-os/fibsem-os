@@ -44,7 +44,7 @@ def auto_charge_neutralisation(
             filename=None,
         )
 
-    for i in range(n_iterations):
+    for _ in range(n_iterations):
         acquire.acquire_image(microscope, discharge_settings)
 
     acquire.acquire_image(microscope, image_settings)
