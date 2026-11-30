@@ -1,11 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { MessageSquare, Plus, Square } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { MessageSquare, MoreHorizontal, Pin, Plus } from "lucide-react";
+import { type ReactNode, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { ownApi } from "@/lib/api";
 import * as fmt from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { Field, FIELD } from "@/pages/gateway/AgentCard";
 import { type Given, givenWords } from "@/pages/hub/Given";
 import { agentPagePath, type Go, sessionPagePath, type Tab } from "@/pages/hub/paths";
 
@@ -170,14 +171,7 @@ function instrumentLine(i: Instrument, onHubPc?: HubPcAgent): string {
   return goal ? `Agent · ${goal}` : "Agent running";
 }
 
-/** An agent with no instrument in one line. */
-function agentLine(a: HubPcAgent): string {
-  if (a.state === "ended") return "ended";
-  if (a.state === "waiting") return "waiting on you";
-  return a.started ? `running · since ${fmt.clock(a.started)}` : "running";
-}
-
-/** Everything else about an agent, said on hover. */
+/** Everything else about an instrument's agent on the hub PC, said on hover. */
 const about = (a: HubPcAgent) =>
   [
     a.goal || "No goal given",
@@ -185,72 +179,301 @@ const about = (a: HubPcAgent) =>
     ...givenWords(a.settings),
     a.who,
     a.started && `${a.resumed ? "resumed" : "started"} ${fmt.when(a.started)}`,
-    a.state === "ended" && `ended: ${a.why ?? "it ended"}`,
   ]
     .filter(Boolean)
     .join("\n");
 
-const ENDED_SHOWN = 3;
-const ORDER = { waiting: 0, running: 1, away: 1, ended: 2 };
+/** A session with no instrument as the sidebar's list has it
+ * (`fibsem.hub.sessions.recent`). */
+interface RecentSession {
+  session_id: string;
+  started: string | null;
+  goal: string | null;
+  who?: string | null;
+  spent_usd?: number | null;
+  status_reason?: string | null;
+  last_budget_usd?: number | null;
+  settings?: Given | null;
+  /** The name a person gave it here, and whether they pinned it. */
+  title: string | null;
+  pinned: boolean;
+}
 
-/** An agent with no instrument: its row opens its Agent page, and a running
- * one can be ended from here. */
-function AgentRow({ agent, current }: { agent: HubPcAgent; current: boolean }) {
+const useRecent = () =>
+  useQuery({
+    queryKey: ["hub/agents/recent"],
+    queryFn: () => ownApi<{ sessions: RecentSession[] }>("/hub/agents/recent"),
+    refetchInterval: 5000,
+  });
+
+/** One row of the Agents list: a session, and its agent while it runs. */
+interface Listed {
+  id: string;
+  state: "running" | "waiting" | "ended";
+  title: string | null;
+  goal: string | null;
+  started: string | null;
+  pinned: boolean;
+  budget: number | null;
+  about: string;
+}
+
+const ORDER = { waiting: 0, running: 1, ended: 2 };
+
+/** The Agents list: pinned first, then waiting, running and the ones that
+ * ended, newest first. An agent the Hub runs now says its own state. */
+function listed(recent: RecentSession[] | undefined, agents: HubPcAgent[]): Listed[] {
+  const live = new Map(
+    agents.filter((a) => a.instrument === null && a.state !== "ended").map((a) => [a.session_id, a]),
+  );
+  const rows: Listed[] = (recent ?? []).map((r) => {
+    const agent = live.get(r.session_id);
+    live.delete(r.session_id);
+    return {
+      id: r.session_id,
+      state: agent ? (agent.state === "waiting" ? "waiting" : "running") : "ended",
+      title: r.title,
+      goal: r.goal,
+      started: r.started,
+      pinned: r.pinned,
+      budget: r.last_budget_usd ?? null,
+      about: [
+        r.goal || "No goal given",
+        ...givenWords(r.settings),
+        r.who,
+        r.started && `started ${fmt.when(r.started)}`,
+        !agent && r.status_reason,
+        r.spent_usd != null && `$${r.spent_usd.toFixed(2)}`,
+      ]
+        .filter(Boolean)
+        .join("\n"),
+    };
+  });
+  // An agent started a moment ago, before the list was read again.
+  for (const a of live.values())
+    rows.unshift({
+      id: a.session_id,
+      state: a.state === "waiting" ? "waiting" : "running",
+      title: null,
+      goal: a.goal ?? null,
+      started: a.started ?? null,
+      pinned: false,
+      budget: a.budget_usd ?? null,
+      about: a.goal || "No goal given",
+    });
+  const rank = (row: Listed) => (row.pinned ? -1 : ORDER[row.state]);
+  return rows.map((row, at) => ({ row, at })).sort((a, b) => rank(a.row) - rank(b.row) || a.at - b.at).map(({ row }) => row);
+}
+
+const MENU_ITEM =
+  "w-full cursor-pointer rounded border-0 bg-transparent px-2.5 py-1.5 text-left text-[13px] text-foreground hover:bg-accent";
+
+/** A small menu at a point of the window; a click elsewhere or Escape closes it. */
+function MenuAt({ at, onClose, children }: { at: { x: number; y: number }; onClose: () => void; children: ReactNode }) {
+  useEffect(() => {
+    const key = (event: KeyboardEvent) => event.key === "Escape" && onClose();
+    addEventListener("keydown", key);
+    return () => removeEventListener("keydown", key);
+  }, [onClose]);
+  return (
+    <>
+      <div
+        className="fixed inset-0 z-40"
+        onClick={onClose}
+        onContextMenu={(event) => {
+          event.preventDefault();
+          onClose();
+        }}
+      />
+      <div
+        role="menu"
+        className="fixed z-50 flex w-40 flex-col rounded-md border border-border bg-popover p-1 shadow-lg"
+        style={{ left: Math.min(at.x, innerWidth - 172), top: Math.min(at.y, innerHeight - 140) }}
+      >
+        {children}
+      </div>
+    </>
+  );
+}
+
+type Asked = "rename" | "resume" | "end" | null;
+
+/** An agent with no instrument: its row opens its Agent page, and its menu
+ * (the … button, or a right click) renames, pins, resumes or ends it. */
+function AgentRow({ agent, current }: { agent: Listed; current: boolean }) {
   const client = useQueryClient();
-  const [confirm, setConfirm] = useState(false);
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const [asked, setAsked] = useState<Asked>(null);
+  const [title, setTitle] = useState("");
+  const [budget, setBudget] = useState("");
+  const at = `/hub/sessions/${encodeURIComponent(agent.id)}`;
+  const again = () => {
+    client.invalidateQueries({ queryKey: ["hub/agents"] });
+    client.invalidateQueries({ queryKey: ["hub/agents/recent"] });
+    client.invalidateQueries({ queryKey: ["hub/sessions"] });
+  };
+  const mark = useMutation({
+    mutationFn: (body: { title?: string; pinned?: boolean }) =>
+      ownApi<unknown>(`${at}/mark`, { method: "PUT", body: JSON.stringify(body) }),
+    onSuccess: () => {
+      setAsked(null);
+      again();
+    },
+  });
   const end = useMutation({
     mutationFn: () =>
-      ownApi<unknown>(`/hub/agents/${encodeURIComponent(agent.session_id)}/end`, { method: "POST", body: "{}" }),
+      ownApi<unknown>(`/hub/agents/${encodeURIComponent(agent.id)}/end`, { method: "POST", body: "{}" }),
     onSuccess: () => {
-      setConfirm(false);
-      client.invalidateQueries({ queryKey: ["hub/agents"] });
+      setAsked(null);
+      again();
+    },
+  });
+  const resume = useMutation({
+    mutationFn: () =>
+      ownApi<unknown>("/hub/agents/resume", {
+        method: "POST",
+        body: JSON.stringify({ session_id: agent.id, ...(budget.trim() ? { budget_usd: budget.trim() } : {}) }),
+      }),
+    onSuccess: () => {
+      again();
+      location.assign(sessionPagePath(agent.id));
     },
   });
   const ended = agent.state === "ended";
+  const goal = (agent.goal ?? "").split("\n")[0];
+  const name = agent.title || goal;
+  const close = () => {
+    setAsked(null);
+    mark.reset();
+    end.reset();
+    resume.reset();
+  };
+  const pick = (what: () => void) => () => {
+    setMenu(null);
+    what();
+  };
+  const failed = (mark.error ?? end.error ?? resume.error) as Error | null;
   return (
-    <div className={cn(ROW, current && "bg-accent text-foreground")}>
+    <div
+      className={cn(ROW, (current || menu) && "bg-accent text-foreground")}
+      onContextMenu={(event) => {
+        event.preventDefault();
+        setMenu({ x: event.clientX, y: event.clientY });
+      }}
+    >
       <a
-        href={sessionPagePath(agent.session_id)}
+        href={sessionPagePath(agent.id)}
         aria-current={current ? "page" : undefined}
-        title={about(agent)}
+        title={agent.about}
         className={ROW_MAIN}
       >
         <Dot colour={ended ? "off" : agent.state === "running" ? "ok" : "warn"} />
-        <span className="flex min-w-0 flex-col">
-          <span className={cn("line-clamp-2 break-words", !ended && "text-foreground")}>
-            {(agent.goal ?? "").split("\n")[0] || "No goal given"}
-          </span>
-          <span className="truncate text-xs text-muted-foreground">{agentLine(agent)}</span>
+        <span className={cn("min-w-0 flex-1 truncate", !ended && "text-foreground")}>
+          {name || `No goal${agent.started ? ` · ${fmt.clock(agent.started)}` : ""}`}
         </span>
+        {agent.pinned && <Pin size={11} className="shrink-0 text-muted-foreground" aria-label="Pinned" />}
       </a>
-      {!ended && (
-        <button
-          title="End the agent"
-          aria-label="End the agent"
-          onClick={() => setConfirm(true)}
-          className={cn(ROW_ACTION, "opacity-0 group-hover:opacity-100 focus:opacity-100")}
-        >
-          <Square size={12} />
-        </button>
-      )}
-      <Dialog
-        open={confirm}
-        onOpenChange={(open) => {
-          setConfirm(open);
-          if (!open) end.reset();
+      <button
+        title="More"
+        aria-label={`More for ${name || "this agent"}`}
+        aria-haspopup="menu"
+        onClick={(event) => {
+          const box = event.currentTarget.getBoundingClientRect();
+          setMenu({ x: box.right + 4, y: box.top });
         }}
+        className={cn(ROW_ACTION, "opacity-0 group-hover:opacity-100 focus:opacity-100", menu && "opacity-100")}
       >
-        <DialogContent title="End the agent?" className="w-[min(460px,calc(100vw-32px))]">
-          <div className="flex flex-col gap-2 px-4 py-3.5 text-[13px] text-foreground">
-            <p className="m-0">The agent stops now. Its session stays in Sessions, where it can be resumed.</p>
-            {end.error && <p className="m-0 text-destructive">{(end.error as Error).message}</p>}
+        <MoreHorizontal size={13} />
+      </button>
+      {menu && (
+        <MenuAt at={menu} onClose={() => setMenu(null)}>
+          {ended && (
+            <button
+              role="menuitem"
+              className={MENU_ITEM}
+              onClick={pick(() => {
+                setBudget(agent.budget != null ? String(agent.budget) : "");
+                setAsked("resume");
+              })}
+            >
+              Resume…
+            </button>
+          )}
+          <button
+            role="menuitem"
+            className={MENU_ITEM}
+            onClick={pick(() => {
+              setTitle(agent.title ?? goal);
+              setAsked("rename");
+            })}
+          >
+            Rename
+          </button>
+          <button role="menuitem" className={MENU_ITEM} onClick={pick(() => mark.mutate({ pinned: !agent.pinned }))}>
+            {agent.pinned ? "Unpin" : "Pin"}
+          </button>
+          {!ended && (
+            <button role="menuitem" className={MENU_ITEM} onClick={pick(() => setAsked("end"))}>
+              End
+            </button>
+          )}
+        </MenuAt>
+      )}
+      <Dialog open={asked !== null} onOpenChange={(open) => !open && close()}>
+        <DialogContent
+          title={asked === "rename" ? "Rename" : asked === "resume" ? "Resume the agent" : "End the agent?"}
+          className="w-[min(460px,calc(100vw-32px))]"
+        >
+          <form
+            className="flex flex-col gap-2 px-4 py-3.5 text-[13px] text-foreground"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (asked === "rename") mark.mutate({ title });
+              else if (asked === "resume") resume.mutate();
+              else end.mutate();
+            }}
+          >
+            {asked === "rename" && (
+              <input
+                autoFocus
+                value={title}
+                maxLength={80}
+                aria-label="Name"
+                placeholder={goal || "Name"}
+                onChange={(event) => setTitle(event.target.value)}
+                className={FIELD}
+              />
+            )}
+            {asked === "resume" && (
+              <Field label="Budget for this run ($)">
+                <input
+                  autoFocus
+                  inputMode="decimal"
+                  value={budget}
+                  onChange={(event) => setBudget(event.target.value)}
+                  className={FIELD}
+                />
+              </Field>
+            )}
+            {asked === "end" && (
+              <p className="m-0">The agent stops now. Its session stays in Sessions, where it can be resumed.</p>
+            )}
+            {failed && <p className="m-0 text-destructive">{failed.message}</p>}
             <div className="flex justify-end gap-2.5 pt-2">
-              <Button onClick={() => setConfirm(false)}>Cancel</Button>
-              <Button variant="danger" disabled={end.isPending} onClick={() => end.mutate()}>
-                {end.isPending ? "Ending…" : "End the agent"}
+              <Button type="button" onClick={close}>
+                Cancel
               </Button>
+              {asked === "end" ? (
+                <Button type="submit" variant="danger" disabled={end.isPending}>
+                  {end.isPending ? "Ending…" : "End the agent"}
+                </Button>
+              ) : (
+                <Button type="submit" variant="primary" disabled={mark.isPending || resume.isPending}>
+                  {asked === "rename" ? "Save" : resume.isPending ? "Resuming…" : "Resume"}
+                </Button>
+              )}
             </div>
-          </div>
+          </form>
         </DialogContent>
       </Dialog>
     </div>
@@ -304,13 +527,8 @@ export function HubSidebar({
   const instruments = hub.data?.instruments ?? [];
   const agents = found.data?.agents ?? [];
   const onHubPc = (name: string) => agents.find((a) => a.instrument === name && a.state !== "ended");
-  const plain = agents
-    .filter((a) => a.instrument === null)
-    .sort((a, b) => ORDER[a.state] - ORDER[b.state]);
-  const shown = [
-    ...plain.filter((a) => a.state !== "ended"),
-    ...plain.filter((a) => a.state === "ended").slice(0, ENDED_SHOWN),
-  ];
+  const recent = useRecent();
+  const shown = listed(recent.data?.sessions, agents);
   return (
     <nav className="flex shrink-0 flex-col gap-0.5 overflow-y-auto border-b border-border px-3 py-3 sm:w-60 sm:border-r sm:border-b-0 sm:py-5">
       <div className="px-3 pb-3">
@@ -364,10 +582,10 @@ export function HubSidebar({
       </div>
       <div className="flex gap-0.5 overflow-x-auto sm:flex-col sm:overflow-x-visible">
         {shown.map((a) => (
-          <AgentRow key={a.session_id} agent={a} current={current.session === a.session_id} />
+          <AgentRow key={a.id} agent={a} current={current.session === a.id} />
         ))}
-        {found.data && shown.length === 0 && (
-          <span className="px-3 py-1.5 text-xs text-muted-foreground">None running</span>
+        {found.data && recent.data && shown.length === 0 && (
+          <span className="px-3 py-1.5 text-xs text-muted-foreground">None yet</span>
         )}
       </div>
       <div className="mt-3 flex gap-0.5 border-t border-border pt-3 sm:flex-col">

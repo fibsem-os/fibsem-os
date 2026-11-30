@@ -47,9 +47,11 @@ sidebar is one list of everything that runs. **Instruments** come first and are 
 shown, each with a dot (green when it is read and well, amber when it needs someone: not
 paired, a microscope or app that is unwell, an agent waiting; grey when it can't be reached)
 and its agent in one line, or "No agent". **+** adds one, by name and where ssh connects to
-its PC. **Agents** under them are the agents with no instrument on this hub PC: the running
-ones, one that waits on you first, then the last few that ended. **+** there starts an
-agent. The same sidebar stays beside every Agent page the Hub serves, so going from one
+its PC. **Agents** under them are the agents with no instrument on this hub PC: the ones
+you pinned, one that waits on you, the running ones, then the last ten. **+** there starts
+an agent. A right click on an agent's row, or its **…** button, opens a menu: **Resume**
+one that ended, **End** one that runs, **Rename** it and **Pin** it. The name and the pin
+are the Hub's own notes (`marks.json` beside the sessions); the agent never sees them. The same sidebar stays beside every Agent page the Hub serves, so going from one
 agent to another is one click.
 
 Picking an instrument shows it as its own gateway does, in three parts. **Now** has the
@@ -189,12 +191,14 @@ what it was given, such as "runs code, sandboxed".
 ### Sessions
 
 **Sessions** lists the agent sessions of every instrument in one place: those that ran on
-each microscope PC, as its gateway lists them, and those that ran on the hub PC. Each row
-says which instrument, where it ran, who started it, how it ended and what it spent. The
-card above totals the spend of the rows listed, per instrument and per day. An instrument
-that can't be read now is named with why, and its sessions are left out until it answers.
+each microscope PC, as its gateway lists them, and those that ran on the hub PC. The rows
+are grouped by day; each has its goal (or the name you gave it) in one line, its
+instrument, what it was given, its status and what it spent. Search, **Running** /
+**Ended** and the instrument buttons narrow the list, and the card above totals the spend
+of the rows shown. The sessions that ran on the hub PC are always listed; those of a
+microscope PC that can't be read now are left out until it answers, and one line says so.
 
-Open a row for **Resume**. A session that ran on a microscope PC is resumed there by its
+Open a row for the rest of it, **Open** (its Agent page) and **Resume**. A session that ran on a microscope PC is resumed there by its
 gateway. One that ran on the hub PC is resumed on the hub PC: the Hub asks the instrument's
 gateway for the slot again, at the level you pick, and the agent carries on with the same
 playbook, goal and folder.

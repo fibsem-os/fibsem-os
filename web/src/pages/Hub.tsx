@@ -17,19 +17,18 @@ import * as fmt from "@/lib/format";
 import { cn } from "@/lib/utils";
 import {
   AgentCard,
-  dollars,
   Field,
   FIELD,
   notReady,
   StartForm,
   type AgentState,
-  type Session,
   title,
 } from "@/pages/gateway/AgentCard";
-import { AgentRow, History, stopped } from "@/pages/gateway/History";
+import { History } from "@/pages/gateway/History";
 import { SetupAt } from "@/pages/agent/Connectors";
 import { AppCard, type GatewayState } from "@/pages/Gateway";
-import { AgentSettingsCard, type Given, GivenFields, givenWords } from "@/pages/hub/Given";
+import { AgentSettingsCard, type Given, GivenFields } from "@/pages/hub/Given";
+import { HubSessions } from "@/pages/hub/Sessions";
 import { agentPagePath, askedOfHub, type Go, hubPath, type Tab } from "@/pages/hub/paths";
 import {
   colour,
@@ -834,145 +833,6 @@ function Stopped({ at }: { at: number }) {
         </p>
       </div>
     </div>
-  );
-}
-
-/** A session in the Hub's list: the gateway's own row, with the instrument
- * it ran for and the PC it ran on. */
-interface HubSession extends Session {
-  /** null for a session with no instrument. */
-  instrument: string | null;
-  runs_on: "hub" | "pc";
-  /** What a session on the hub PC was given beyond its folder. */
-  settings?: Given | null;
-}
-
-/** What a session with no instrument is listed under. */
-const listedUnder = (s: { instrument: string | null }) => s.instrument ?? NO_INSTRUMENT;
-
-interface SessionsAnswer {
-  sessions: HubSession[];
-  totals: {
-    spent_usd: number;
-    by_instrument: Record<string, number>;
-    by_day: { day: string; spent_usd: number }[];
-  };
-  unread: { instrument: string; why: string }[];
-  more: boolean;
-}
-
-const SESSIONS_PAGE = 50;
-
-/** Every agent session the Hub knows of, on this hub PC and on each
- * instrument's PC, newest first, with what they spent. Each row is the
- * gateway's own, and Resume is asked where the session ran. */
-function HubSessions({ instruments }: { instruments: Instrument[] }) {
-  const [pages, setPages] = useState(1);
-  const [only, setOnly] = useState("");
-  const sessions = useQuery({
-    queryKey: ["hub/sessions", pages],
-    queryFn: () => api<SessionsAnswer>(`/hub/sessions?limit=${SESSIONS_PAGE * pages}`),
-    refetchInterval: 5000,
-    placeholderData: keepPreviousData,
-  });
-  const data = sessions.data;
-  const names = [...new Set([...instruments.map((i) => i.name), ...(data?.sessions ?? []).map(listedUnder)])];
-  const shown = (data?.sessions ?? []).filter((s) => !only || listedUnder(s) === only);
-  // An instrument that has an agent now takes no other until that one ends.
-  const busy = (name: string) => !!instruments.find((i) => i.name === name)?.agent;
-  const spent = only ? (data?.totals.by_instrument[only] ?? 0) : (data?.totals.spent_usd ?? 0);
-  return (
-    <>
-      <div className="flex items-center gap-3">
-        <h1 className="m-0 flex-1 text-[17px] font-semibold">Sessions</h1>
-        <select
-          value={only}
-          onChange={(event) => setOnly(event.target.value)}
-          aria-label="Instrument"
-          className={FIELD}
-        >
-          <option value="">All instruments</option>
-          {names.map((name) => (
-            <option key={name} value={name}>
-              {name}
-            </option>
-          ))}
-        </select>
-      </div>
-      {sessions.error && (
-        <p className="m-0 text-[13px] text-destructive">{(sessions.error as Error).message}</p>
-      )}
-      {data?.unread.map((u) => (
-        <p key={u.instrument} className={cn("m-0 text-[13px]", WARN)}>
-          {u.instrument}'s sessions could not be read: {u.why}
-        </p>
-      ))}
-      {data && (
-        <Card className="flex flex-col gap-2">
-          <div className="flex items-center gap-2">
-            <CardTitle>Spent</CardTitle>
-            <Hint>
-              What the sessions listed below spent, as each one's record says. Show older to count more.
-            </Hint>
-            <span className="flex-1" />
-            <span className="text-[15px] font-semibold tabular-nums">{dollars(spent)}</span>
-          </div>
-          {!only && Object.keys(data.totals.by_instrument).length > 1 && (
-            <Facts
-              rows={Object.entries(data.totals.by_instrument).map(([name, usd]) => [name, dollars(usd)])}
-            />
-          )}
-          {!only && data.totals.by_day.length > 0 && (
-            <p className="m-0 text-xs text-muted-foreground tabular-nums">
-              {data.totals.by_day
-                .slice(0, 7)
-                .map((d) => `${d.day.slice(5)} ${dollars(d.spent_usd)}`)
-                .join(" · ")}
-            </p>
-          )}
-        </Card>
-      )}
-      <Card className="flex flex-col gap-2">
-        {data && shown.length === 0 && (
-          <p className="m-0 text-[13px] text-muted-foreground">No sessions yet.</p>
-        )}
-        {shown.map((s) => (
-          <ReachedProvider
-            key={`${s.instrument}-${s.runs_on}-${s.session_id}`}
-            value={{
-              // A session that ran on this hub PC is the Hub's own to resume.
-              prefix:
-                s.runs_on === "hub" || s.instrument === null
-                  ? "/hub/agents"
-                  : `/hub/instruments/${encodeURIComponent(s.instrument)}`,
-              pc: s.runs_on === "hub" ? "this hub PC" : "the microscope PC",
-            }}
-          >
-            <AgentRow
-              session={s}
-              running={s.status === "running" || s.status === "waiting"}
-              canResume={
-                stopped(s) &&
-                !!s.session_id &&
-                !s.cannot_resume &&
-                (s.instrument === null || !busy(s.instrument))
-              }
-              ready={null}
-              where={[listedUnder(s), s.runs_on === "hub" ? "hub PC" : "microscope PC", ...givenWords(s.settings), s.who]
-                .filter(Boolean)
-                .join(" · ")}
-              resumePath={s.runs_on === "hub" ? "/resume" : undefined}
-              noLevel={s.instrument === null}
-            />
-          </ReachedProvider>
-        ))}
-        {data?.more && (
-          <Button variant="ghost" className="self-start" onClick={() => setPages((n) => n + 1)}>
-            Show older
-          </Button>
-        )}
-      </Card>
-    </>
   );
 }
 

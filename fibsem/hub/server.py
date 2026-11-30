@@ -30,6 +30,7 @@ from fibsem.hub.agent_servers import AT as AGENT_SERVERS_AT
 from fibsem.hub.agents import API_KEY, HubAgents, default_budget_usd
 from fibsem.hub.history import AGENT, APP, INSTRUMENT, SETUP, HubHistory
 from fibsem.hub.hub import TOKENS_DIR, Hub, HubState
+from fibsem.hub.marks import Marks
 from fibsem.hub.relay import AgentPageRelay
 from fibsem.hub.simulator import NAME as SIMULATOR
 from fibsem.hub.simulator import Simulator
@@ -400,6 +401,7 @@ def build_hub_app(
             return response
 
     if agents is not None:
+        marks = Marks(agents.root)
 
         def _budget(body: Dict[str, Any]) -> Optional[float]:
             try:
@@ -489,7 +491,32 @@ def build_hub_app(
             this hub PC and on every paired instrument, newest first, with
             what they spent by instrument and by day
             (`fibsem.hub.sessions`)."""
-            return hub_sessions.list_sessions(hub, agents.root, limit)
+            return hub_sessions.list_sessions(hub, agents.root, limit, marks)
+
+        @app.get("/hub/agents/recent")
+        def get_recent_agents(who: str = Depends(operator)) -> dict:
+            """``{sessions}``: the sessions with no instrument the sidebar
+            lists, read from this hub PC only: the pinned ones, then the
+            newest ten."""
+            return hub_sessions.recent(agents.root, marks)
+
+        @app.put("/hub/sessions/{session_id}/mark")
+        def put_session_mark(
+            session_id: str, body: Dict[str, Any], who: str = Depends(operator)
+        ) -> dict:
+            """``{title, pinned}``: name a session on this hub PC, or pin it
+            in the sidebar; what is left out stays as it is, and an empty
+            title takes the name away. The Hub's own note: the session's
+            record is not changed."""
+            body = body or {}
+            title, pinned = body.get("title"), body.get("pinned")
+            if title is not None and not isinstance(title, str):
+                raise HTTPException(422, "title is text")
+            if pinned is not None and not isinstance(pinned, bool):
+                raise HTTPException(422, "pinned is true or false")
+            # Refuses an id that names no session here.
+            _act(lambda: hub_files.work_folder(agents.root, session_id))
+            return marks.set(session_id, title, pinned)
 
         @app.get("/hub/sessions/{session_id}/files")
         def get_session_files(session_id: str, who: str = Depends(operator)) -> dict:

@@ -6,7 +6,9 @@ it has none. Those that ran on a microscope PC are read from that
 instrument's gateway (``GET /gateway/agent/sessions``), side by
 side, and an instrument that doesn't answer is named rather than waited for.
 Each row says which instrument, where it ran, its status, who started it and
-what it spent; the totals add the spend up by instrument and by day.
+what it spent; the totals add the spend up by instrument and by day. A row
+also has the name a person gave the session here and whether they pinned it
+(`fibsem.hub.marks`).
 """
 
 from __future__ import annotations
@@ -20,8 +22,9 @@ from fibsem.ai.agent.manager import MANAGED, read_json
 from fibsem.gateway.gateway import GatewayRefused
 from fibsem.hub.agents import instrument_of
 from fibsem.hub.hub import Hub
+from fibsem.hub.marks import Marks
 
-__all__ = ["HUB_PC", "MICROSCOPE_PC", "hub_pc_sessions", "list_sessions"]
+__all__ = ["HUB_PC", "MICROSCOPE_PC", "hub_pc_sessions", "list_sessions", "recent"]
 
 HUB_PC = "hub"
 MICROSCOPE_PC = "pc"
@@ -34,6 +37,8 @@ READ_S = 4.0
 # The statuses a session can be carried on from.
 _STOPPED = (records.ENDED, records.LEFT, records.CRASHED)
 DAYS = 14
+# The agents with no instrument the sidebar lists besides the pinned ones.
+RECENT = 10
 
 
 def hub_pc_sessions(root: Path, limit: int) -> List[Dict[str, Any]]:
@@ -70,6 +75,29 @@ def hub_pc_sessions(root: Path, limit: int) -> List[Dict[str, Any]]:
             }
         )
     return rows
+
+
+def _marked(rows: List[Dict[str, Any]], marks: Optional[Marks]) -> None:
+    """Each row's ``title`` and ``pinned``, as a person set them here."""
+    found = marks.all() if marks is not None else {}
+    for row in rows:
+        mark = found.get(row.get("session_id") or "") or {}
+        row["title"] = mark.get("title") or None
+        row["pinned"] = bool(mark.get("pinned"))
+
+
+def recent(
+    root: Path, marks: Optional[Marks] = None, limit: int = RECENT
+) -> Dict[str, Any]:
+    """``{sessions}``: the sessions with no instrument on this hub PC that
+    the sidebar lists: the pinned ones, then the newest *limit* others."""
+    rows = [
+        row for row in hub_pc_sessions(root, SESSIONS_MAX) if row["instrument"] is None
+    ]
+    _marked(rows, marks)
+    pinned = [row for row in rows if row["pinned"]]
+    others = [row for row in rows if not row["pinned"]][: max(0, int(limit))]
+    return {"sessions": pinned + others}
 
 
 def _instrument_sessions(
@@ -121,6 +149,7 @@ def list_sessions(
     hub: Hub,
     root: Path,
     limit: int = SESSIONS_SHOWN,
+    marks: Optional[Marks] = None,
 ) -> Dict[str, Any]:
     """``{sessions, totals, unread, more}``: the newest *limit* sessions on
     this hub PC (each for its instrument or for none) and on each paired
@@ -144,6 +173,7 @@ def list_sessions(
                 more = more or len(found) > limit
                 rows += found[:limit]
     rows.sort(key=lambda row: str(row.get("started") or ""), reverse=True)
+    _marked(rows, marks)
     return {
         "sessions": rows,
         "totals": _totals(rows),

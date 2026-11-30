@@ -390,6 +390,47 @@ def test_the_routes_list_resume_and_keep_a_history(made, page):
     assert {e["who"] for e in events} == {"operator"}
 
 
+# -- a session's name and pin ---------------------------------------------------
+
+
+def test_a_session_is_named_and_pinned_for_the_sidebar(made, page):
+    for number in range(1, 13):
+        _session(made.root, f"s-{number:02d}", None, number)
+    _session(made.root, "s-scope", "Scope 1", 20)
+    at = "/hub/sessions/s-01/mark"
+    assert page.put(at, json={"pinned": True}).status_code == 401
+    marked = page.put(
+        at, json={"title": "  Paper   summary ", "pinned": True}, headers=OPERATOR
+    )
+    assert marked.json() == {"title": "Paper summary", "pinned": True}
+    # What is left out stays; a session that is not here is refused.
+    assert page.put(at, json={"title": "Papers"}, headers=OPERATOR).json() == {
+        "title": "Papers",
+        "pinned": True,
+    }
+    assert (
+        page.put(
+            "/hub/sessions/nope/mark", json={"pinned": True}, headers=OPERATOR
+        ).status_code
+        == 404
+    )
+    assert page.put(at, json={"pinned": "yes"}, headers=OPERATOR).status_code == 422
+    # The sidebar's list: the pinned one first, however old, then the newest
+    # ten with no instrument.
+    assert page.get("/hub/agents/recent").status_code == 401
+    recent = page.get("/hub/agents/recent", headers=OPERATOR).json()["sessions"]
+    assert [row["session_id"] for row in recent] == ["s-01"] + [
+        f"s-{number:02d}" for number in range(12, 2, -1)
+    ]
+    assert recent[0]["title"] == "Papers" and recent[1]["title"] is None
+    # The full list says the same of it, and the session's record is as it was.
+    listed = page.get("/hub/sessions", headers=OPERATOR).json()["sessions"]
+    assert {row["session_id"]: row["pinned"] for row in listed}["s-01"] is True
+    # An empty title and no pin leave no note of it.
+    page.put(at, json={"title": "", "pinned": False}, headers=OPERATOR)
+    assert json.loads((made.root / "marks.json").read_text()) == {}
+
+
 # -- an agent's files -----------------------------------------------------------
 
 
