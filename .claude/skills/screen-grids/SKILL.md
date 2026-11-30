@@ -91,6 +91,15 @@ When you pick sites (cells, squares):
   ask the operator first. Once sites have patterns, `grid_draw_milling`
   draws them on the SEM overview and measures the gap between neighbours'
   cuts: check that, not only that patterns don't overlap.
+- The cuts are much bigger than the cell. At the milling angle the rough
+  mill's footprint covers about 45 µm of surface along the tilt direction:
+  a site needs about 57 µm of intact film along the SEM's vertical through
+  the cell, and about 30 µm across. On one run, 5 of 17 sites were dropped
+  only at Setup because a cut fell on a bar; check it at selection
+  (*The cut footprint*, below).
+- A thin line, a damaged edge or a flap near the cell before the GIS opens
+  into a crack after it, even after 60 s (4 of 4 such sites on one run):
+  drop those sites at selection, before the GIS.
 - Where in the square, best first: (1) the clear middle, more than about
   10 µm from any bar, with room for the trenches, fiducial and stress relief;
   (2) within 10 µm of a bar, only if the square has no cell in the middle, and
@@ -175,6 +184,25 @@ Once it is coincident, save an SEM and FIB pair at 100-150 µm with a path
 neighbours in view, besides the 50 µm pair: the operator judges a site
 from the wide pair. Name a site's image folder once its square is final
 (after any lattice fit), so its folder, name and review item agree.
+
+**The cut footprint.** For AutoLamella, check each kept site's cuts on
+the overview before the GIS, as soon as it is an item (*Recording sites*):
+`grid_draw_milling` with `item_names` the new sites draws each one's
+trench, stress-relief, fiducial and polishing outlines from the protocol
+onto the grid's SEM overview, and answers each one's footprint box and its
+nearest neighbour's gap. Look at the drawing (its path is the evidence):
+
+- any cut on a bar, or on a crack or broken film: move the site along the
+  square so every cut sits on film (`item_set_position`, then draw again),
+  or, if no place in the square fits, drop it (`item_remove`) and take the
+  next candidate;
+- a neighbour's cuts closer than about 15 µm: move or drop one of them;
+- the footprint's box, not the cell, decides the room: a cell in the clear
+  middle can still put a trench on the bar along the tilt direction.
+
+Its projection has caveats (it says so): it is a check of the layout from
+above, not a placement, and Setup still judges the placement on the FIB
+image.
 
 **Recording sites.** For AutoLamella, each site is a lamella: `item_add`
 without `name`, so it gets the app's usual name, and how to find it again

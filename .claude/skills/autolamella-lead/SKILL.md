@@ -99,7 +99,7 @@ from one list.
       as a number and the range accepted.
    3. Stop thicker, or try thinner? Either way the lamella goes under the
       target unless it would break (autolamella-polishing, *The target and
-      the stop rules*). Stop thicker accepts a reading a little under it;
+      the stop rules*). Stop thicker accepts a reading within about 20 nm of it;
       try thinner keeps going and may lose a lamella. Default: stop thicker.
    4. Has the grid been screened, or should you find sites first
       (screen-grids)?
