@@ -141,10 +141,8 @@ class SpotBurnFiducialTask(SiteTask):
 
         self.log_status_message("SPOT_BURN_FIDUCIAL", "Running Spot Burn...")
 
-        # update the spot burn parameters in the UI
         self.update_spot_burn_parameters_ui()
 
-        # acquire final reference images
         self._acquire_set_of_reference_images(image_settings)
 
     def update_spot_burn_parameters_ui(self):

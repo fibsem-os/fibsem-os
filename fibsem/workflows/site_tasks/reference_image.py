@@ -40,7 +40,6 @@ class AcquireReferenceImageTask(SiteTask):
     def _run(self) -> None:
         """Run the task to acquire reference image with the specified settings."""
 
-        # move to position
         self._move_to_pose()
 
         msg = (
