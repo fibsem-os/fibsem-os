@@ -129,6 +129,36 @@ When you pick sites (cells, squares):
 - Confirm shorthand before acting on it. "3:3" or "C2" can name a square, a
   cell or a rank; ask which the operator means.
 
+**Grade every square, then visit in order.** When a run needs more than a
+few sites, grade the whole grid from its saved overview first, before the
+microscope visits any of them: it costs no microscope time, and it gives
+the run a ranked list to fill from instead of a new search each time a site
+drops out. Give every readable square one grade, by the operator's
+placement rule where they gave one and these rules where they didn't:
+
+- **high**: intact film, a cell (or the target) in the clear middle, and
+  room for the cut footprint (*The cut footprint*);
+- **medium**: usable but questionable: the cell near a bar, uneven film, a
+  crack away from the footprint, a doubt the overview can't settle;
+- **low**: only to fill the count;
+- **none**: on a bar, broken, sheeted or no target; group these by reason.
+
+A square you couldn't read is unassessed, not none. List the squares with
+`analysis_find_grid_squares` where its fit holds (check its overlay);
+where it doesn't, grade the regions you can read and say the list is not
+the whole grid. Keep the list in the plan, best first: one line per graded
+site with its grade, square, stage position (`analysis_map_pixel_to_stage`),
+a short reason and its status (waiting, kept, dropped and why). Draw the
+grades on the overview (`analysis_draw_image`, one labelled mark per site)
+and put that picture on the review list as the grid's grade map.
+
+Then visit in grade order, high first, doing both checks below at each,
+until the run's count is reached; take medium and low only as the intake's
+fill rule allows. A visit can change a grade, since thin film or ice may
+only show up close: change it in the list and take the next. When a site is
+dropped later, at the cut footprint or at Setup, take the next waiting one
+from the list rather than searching again.
+
 **The site finder.** When picking means looking through many squares or tiles,
 or several grids, the `autolamella-site-finder` agent (when it is in your Agent
 tool) can do the looking in its own context and answer a short list: your

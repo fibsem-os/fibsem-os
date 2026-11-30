@@ -105,7 +105,9 @@ from one list.
    4. Has the grid been screened, or should you find sites first
       (screen-grids)?
    5. The placement rule, with one example site (default: screen-grids'
-      *Finding sites*, one lamella per square).
+      *Finding sites*, one lamella per square), and which grades may fill
+      the count (screen-grids, *Grade every square*; default: high, then
+      medium, low only if still short, never on a bar).
    6. What spare time is for: rework, re-imaging, more sites up to the
       maximum, or stop.
    7. When they are back, and what is worth a message.
@@ -116,9 +118,11 @@ from one list.
    auto are yours; say so, and that the Verifier checks them. Say too that
    a hardware error stops the run until they're back (fibsem-microscope, *A
    hardware error is the operator's*).
-1. **Sites.** Pick them by screen-grids' *Finding sites*, and check each
-   one there before you keep it, or hand each grid to a worker
-   (*Workers*). Call the Verifier with the
+1. **Sites.** Grade each grid's squares first (screen-grids, *Grade every
+   square*: the site finder can do the looking), then visit them in grade
+   order and check each by *Finding sites* before you keep it, or hand each
+   grid to a worker (*Workers*). Keep the graded list in the plan, and take
+   a dropped site's replacement from it. Call the Verifier with the
    marked overview, the intake's rules and the list; drop or replace each
    site it flags. Replacements get no second call: their Setup placement is
    checked in full, and their review item says they weren't second-checked. Then write the
@@ -227,16 +231,18 @@ thinning stay the workflow's; a worker only redoes one of their results by
 hand. One worker at a time: it drives the microscope and your turn waits
 for it.
 
-- **Sites**, one worker per grid: it picks the candidates from the grid's
-  saved overviews and checks each on the microscope, in one job, so what it
-  saw in the overview is still in its context when it looks closer. Brief
+- **Sites**, one worker per grid: it grades the grid's squares from its
+  saved overviews and visits them in grade order on the microscope, in one
+  job, so what it saw in the overview is still in its context when it looks
+  closer. Brief
   it with: the task ("find up to 8 sites on grid 2 by the placement rule:
   pick candidates from the overview, then check each on the microscope");
   the limits (no milling; the stage within this grid); the skill
   (screen-grids, *Finding sites*); the grid, its overview by path, the
-  intake's rule, example and number of sites; and what to return: for each
-  candidate, keep or drop, why, its position, its coincident height and an
-  image of it, and the overview marked with the kept ones. The site finder
+  intake's rule, example, fill rule and number of sites; and what to
+  return: the graded list (grade, square, position, reason), and for each
+  site it visited, keep or drop, why, its coincident height and an image of
+  it, and the overview marked with the grades and the kept ones. The site finder
   is not needed then. You make the list from its answer and ask the
   Verifier about it, as the run's step 1 says.
 - **Setup**, one worker per site, when the site's Setup asks its first
