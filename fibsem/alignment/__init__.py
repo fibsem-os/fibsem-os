@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import math
 import os
 from dataclasses import dataclass
 from enum import Enum
@@ -367,6 +368,11 @@ def compare_alignment_methods(
     )
 
 
+class ShiftOverLimit(RuntimeError):
+    """A measured shift larger than the most the caller lets an alignment move;
+    nothing was moved for it."""
+
+
 def _apply_shift(
     microscope: FibsemMicroscope,
     dx: float,
@@ -398,6 +404,7 @@ def beam_shift_alignment_v2(
     use_autofocus: bool = False,
     subsystem: AlignmentSubsystem = AlignmentSubsystem.BEAM_SHIFT,
     method: AlignmentMethod = DEFAULT_ALIGNMENT_METHOD,
+    max_shift_m: Optional[float] = None,
 ):
     """Aligns the images by adjusting the beam shift instead of moving the stage.
 
@@ -414,6 +421,8 @@ def beam_shift_alignment_v2(
             BEAM_SHIFT applies correction via beam shift (default).
             STAGE moves the stage instead. STAGE_VERTICAL uses vertical stage movement.
         method (AlignmentMethod): Cross-correlation method to use. Defaults to DEFAULT_ALIGNMENT_METHOD.
+        max_shift_m (float): The most this step may correct, in metres; a larger
+            measured shift raises ShiftOverLimit and nothing moves. None: no limit.
 
     Raises:
         ValueError: If the reference image does not have a valid beam type.
@@ -430,6 +439,12 @@ def beam_shift_alignment_v2(
     )
 
     result = _calculate_shift(ref_image, new_image, method)
+    size = math.hypot(result.shift.x, result.shift.y)
+    if max_shift_m is not None and size > max_shift_m:
+        raise ShiftOverLimit(
+            f"measured a {size * 1e6:.1f} um shift, over the {max_shift_m * 1e6:.1f} "
+            "um this alignment may move; nothing moved"
+        )
 
     _apply_shift(
         microscope=microscope,
@@ -459,8 +474,10 @@ def multi_step_alignment_v2(
     validate: bool = True,
     path: Optional[str] = None,
     method: AlignmentMethod = DEFAULT_ALIGNMENT_METHOD,
+    max_shift_m: Optional[float] = None,
 ) -> AlignmentResult:
-    """Runs the beam shift alignment multiple times.
+    """Runs the beam shift alignment multiple times. With *max_shift_m*, the
+    steps together move at most that far (`ShiftOverLimit` otherwise).
 
     Every run records one ``alignment`` event however it ends -- completed,
     stopped, or raising -- with its ``status`` and when it ``started_at`` (the
@@ -482,6 +499,7 @@ def multi_step_alignment_v2(
             path=path,
             method=method,
             started_at=started_at,
+            max_shift_m=max_shift_m,
         )
     except Exception as error:
         _record_alignment_that_raised(
@@ -504,8 +522,10 @@ def _multi_step_alignment(
     path: Optional[str],
     method: AlignmentMethod,
     started_at: str,
+    max_shift_m: Optional[float] = None,
 ) -> AlignmentResult:
     alignment_results = []
+    moved = 0.0
     aborted = False
     for i in range(steps):
         if stop_event is not None and stop_event.is_set():
@@ -521,18 +541,16 @@ def _multi_step_alignment(
             use_autofocus=use_autofocus,
             subsystem=subsystem,
             method=method,
+            max_shift_m=None if max_shift_m is None else max_shift_m - moved,
         )
+        moved += math.hypot(result.shift.x, result.shift.y)
         alignment_results.append(result)
-    # a stop during the last step: no final image either, so a stop means no
-    # more beam
+    # a stop during the last step: no final image either
     if stop_event is not None and stop_event.is_set():
         aborted = True
 
-    # Cancelled before any step completed: there is nothing meaningful to
-    # persist. Skip the final-image acquisition (which would touch the
-    # microscope after a stop request) and the save (which would otherwise
-    # dump an empty AlignmentResult directory, into the CWD when no path is
-    # set), and return an empty result -- recorded, so the stop shows.
+    # Stopped before any step: no final image (more beam after the stop) and no
+    # save (an empty folder), only the record, so the stop shows.
     if aborted and not alignment_results:
         run = AlignmentResult(
             name=run_name,

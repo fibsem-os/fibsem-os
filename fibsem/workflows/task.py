@@ -615,11 +615,13 @@ class BaseTask(ABC):
         filename: str,
         required: bool = False,
         subsystem: "alignment.AlignmentSubsystem" = alignment.AlignmentSubsystem.BEAM_SHIFT,
+        max_shift_m: Optional[float] = None,
     ) -> Optional["AlignmentResult"]:
         """Align to a reference image in the item's folder, saving the run under
         the task's output folder. Returns what the alignment measured. A missing
         reference is skipped and recorded, or fails the task when *required*.
-        ``subsystem`` is what corrects the shift: the beam, or the stage."""
+        ``subsystem`` is what corrects the shift: the beam, or the stage;
+        ``max_shift_m`` the most the alignment may move in all."""
         self.log_status_message("ALIGN_REFERENCE_IMAGE", "Aligning Reference Images...")
         full_filename = os.path.join(str(self.path), filename)
         if not os.path.exists(full_filename):
@@ -652,6 +654,7 @@ class BaseTask(ABC):
             stop_event=self._stop_event,
             run_name=f"{self.item.name} - {self.task_name}",
             path=os.path.join(self.output_dir, alignment.ALIGNMENT_SUBDIR),
+            max_shift_m=max_shift_m,
         )
         self._check_for_abort()
         return result
