@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { MessageSquare, MoreHorizontal, Pin, Plus } from "lucide-react";
-import { type ReactNode, useEffect, useState } from "react";
+import { Menu, MessageSquare, MoreHorizontal, PanelLeftClose, Pin, Plus } from "lucide-react";
+import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { ownApi } from "@/lib/api";
@@ -491,6 +491,38 @@ function GroupHead({ label, add, onAdd }: { label: string; add: string; onAdd: (
   );
 }
 
+// The sidebar's width, dragged at its edge and kept per browser.
+const SIDE_KEY = "fibsem.hub.sidebar.width";
+const SIDE_DEFAULT = 240;
+const SIDE_MIN = 180;
+const SIDE_MAX = 480;
+const sideWidth = (width: number) => Math.round(Math.min(SIDE_MAX, Math.max(SIDE_MIN, width)));
+
+const FOLDED_KEY = "fibsem.hub.sidebar.folded";
+
+function loadSide(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function keepSide(key: string, value: string) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // A browser that keeps nothing starts from the defaults next time.
+  }
+}
+
+function savedWidth(): number {
+  const kept = Number(loadSide(SIDE_KEY));
+  return kept ? sideWidth(kept) : SIDE_DEFAULT;
+}
+
+const keepWidth = (width: number) => keepSide(SIDE_KEY, String(width));
+
 const PAGES: [Tab, string][] = [
   ["sessions", "Sessions"],
   ["history", "History"],
@@ -527,13 +559,80 @@ export function HubSidebar({
   const instruments = hub.data?.instruments ?? [];
   const agents = found.data?.agents ?? [];
   const onHubPc = (name: string) => agents.find((a) => a.instrument === name && a.state !== "ended");
+  const [width, setWidth] = useState(savedWidth);
+  const drag = useRef<{ x: number; width: number } | null>(null);
+  const [folded, setFolded] = useState(() => loadSide(FOLDED_KEY) === "1");
   const recent = useRecent();
   const shown = listed(recent.data?.sessions, agents);
+  const fold = (to: boolean) => {
+    setFolded(to);
+    keepSide(FOLDED_KEY, to ? "1" : "");
+  };
+  // Folded, it is one button; amber when an agent waits on someone.
+  const waiting =
+    shown.filter((a) => a.state === "waiting").length + instruments.filter((i) => i.agent?.state === "waiting").length;
+  if (folded)
+    return (
+      <div className="hidden shrink-0 flex-col items-center border-r border-border px-1.5 py-4 sm:flex">
+        <Button
+          variant="ghost"
+          className="relative px-1.5 py-1"
+          title={waiting ? `Show the sidebar · ${waiting} waiting on you` : "Show the sidebar"}
+          aria-label="Show the sidebar"
+          onClick={() => fold(false)}
+        >
+          <Menu size={16} />
+          {waiting > 0 && (
+            <span className="absolute top-0.5 right-0.5 size-1.5 rounded-full bg-[var(--fibsem-semantic-warning-color)]" />
+          )}
+        </Button>
+      </div>
+    );
   return (
-    <nav className="flex shrink-0 flex-col gap-0.5 overflow-y-auto border-b border-border px-3 py-3 sm:w-60 sm:border-r sm:border-b-0 sm:py-5">
-      <div className="px-3 pb-3">
-        <div className="text-[15px] font-semibold">Agent Hub</div>
-        <div className="text-xs text-muted-foreground">{location.host}</div>
+    <div
+      className="relative flex shrink-0 flex-col sm:w-[var(--hub-sidebar)]"
+      style={{ "--hub-sidebar": `${width}px` } as CSSProperties}
+    >
+      <div
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="Resize the sidebar"
+        aria-valuemin={SIDE_MIN}
+        aria-valuemax={SIDE_MAX}
+        aria-valuenow={width}
+        title="Drag to resize; double-click for the default width"
+        className="absolute inset-y-0 -right-[3px] z-10 hidden w-[6px] cursor-col-resize hover:bg-primary/40 sm:block"
+        onPointerDown={(event) => {
+          event.currentTarget.setPointerCapture(event.pointerId);
+          drag.current = { x: event.clientX, width };
+        }}
+        onPointerMove={(event) => {
+          if (drag.current) setWidth(sideWidth(drag.current.width + event.clientX - drag.current.x));
+        }}
+        onPointerUp={() => {
+          drag.current = null;
+          keepWidth(width);
+        }}
+        onDoubleClick={() => {
+          setWidth(SIDE_DEFAULT);
+          keepWidth(SIDE_DEFAULT);
+        }}
+      />
+    <nav className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto border-b border-border px-3 py-3 sm:border-r sm:border-b-0 sm:py-5">
+      <div className="flex items-start px-3 pb-3">
+        <div className="min-w-0 flex-1">
+          <div className="text-[15px] font-semibold">Agent Hub</div>
+          <div className="truncate text-xs text-muted-foreground">{location.host}</div>
+        </div>
+        <Button
+          variant="ghost"
+          className="hidden px-1.5 py-1 sm:flex"
+          title="Hide the sidebar"
+          aria-label="Hide the sidebar"
+          onClick={() => fold(true)}
+        >
+          <PanelLeftClose size={14} />
+        </Button>
       </div>
       <GroupHead label="Instruments" add="New instrument" onAdd={() => go({ add: "instrument" })} />
       <div className="flex gap-0.5 overflow-x-auto sm:flex-col sm:overflow-x-visible">
@@ -599,5 +698,6 @@ export function HubSidebar({
         {health.data && <div>fibsemOS {health.data.version}</div>}
       </div>
     </nav>
+    </div>
   );
 }

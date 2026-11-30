@@ -1,13 +1,15 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { ChevronDown, ChevronRight, Pin, Search } from "lucide-react";
+import { ChevronDown, ChevronRight, ListFilter, Pin, Search } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardTitle, Facts } from "@/components/ui/card";
+import { Popup } from "@/components/ui/popup";
 import { api, ReachedProvider } from "@/lib/api";
 import * as fmt from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { dollars, FIELD, ResumeForm, type Session } from "@/pages/gateway/AgentCard";
 import { stopped } from "@/pages/gateway/History";
+import { Choice } from "@/pages/Events";
 import { type Given, givenWords } from "@/pages/hub/Given";
 import { agentPagePath, sessionPagePath } from "@/pages/hub/paths";
 import { type Instrument, NO_INSTRUMENT } from "@/pages/hub/Sidebar";
@@ -175,32 +177,20 @@ function SessionRow({ session, canResume }: { session: HubSession; canResume: bo
   );
 }
 
-function Toggle({ on, onClick, children }: { on: boolean; onClick: () => void; children: ReactNode }) {
-  return (
-    <button
-      aria-pressed={on}
-      onClick={onClick}
-      className={cn(
-        "cursor-pointer rounded-full border px-2.5 py-0.5 text-xs",
-        on
-          ? "border-transparent bg-accent text-foreground"
-          : "border-border bg-transparent text-muted-foreground hover:text-foreground",
-      )}
-    >
-      {children}
-    </button>
-  );
-}
-
-type Which = "all" | "running" | "ended";
+const HEAD = "px-2 py-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase";
+const flip = (list: string[], value: string) =>
+  list.includes(value) ? list.filter((v) => v !== value) : [...list, value];
+// What the filter can leave out by status; an instrument is left out by its name.
+const RUNNING = "status:running";
+const ENDED = "status:ended";
 
 /** Every agent session the Hub knows of, on this hub PC and on each
  * instrument's PC, newest first by day, with what they spent. Resume is asked
  * where the session ran. */
 export function HubSessions({ instruments }: { instruments: Instrument[] }) {
   const [pages, setPages] = useState(1);
-  const [only, setOnly] = useState("");
-  const [which, setWhich] = useState<Which>("all");
+  // What the filter leaves out: a status, or an instrument's name.
+  const [off, setOff] = useState<string[]>([]);
   const [find, setFind] = useState("");
   const sessions = useQuery({
     queryKey: ["hub/sessions", pages],
@@ -214,8 +204,8 @@ export function HubSessions({ instruments }: { instruments: Instrument[] }) {
   const words = find.trim().toLowerCase();
   const shown = all.filter(
     (s) =>
-      (!only || listedUnder(s) === only) &&
-      (which === "all" || (status(s).shown === "off") === (which === "ended")) &&
+      !off.includes(`in:${listedUnder(s)}`) &&
+      !off.includes(status(s).shown === "off" ? ENDED : RUNNING) &&
       (!words ||
         [s.title, s.goal, s.session_id, s.playbook].some((text) => text?.toLowerCase().includes(words))),
   );
@@ -231,7 +221,8 @@ export function HubSessions({ instruments }: { instruments: Instrument[] }) {
     if (days.length && days[days.length - 1][0] === day) days[days.length - 1][1].push(s);
     else days.push([day, [s]]);
   }
-  const filtered = !!only || which !== "all" || !!words;
+  const filtered = off.length > 0 || !!words;
+  const count = (test: (s: HubSession) => boolean) => all.filter(test).length;
   return (
     <>
       <div className="flex items-center gap-3">
@@ -246,19 +237,52 @@ export function HubSessions({ instruments }: { instruments: Instrument[] }) {
             className={cn(FIELD, "w-52 pl-7")}
           />
         </label>
-      </div>
-      <div className="flex flex-wrap items-center gap-1.5">
-        {(["all", "running", "ended"] as Which[]).map((w) => (
-          <Toggle key={w} on={which === w} onClick={() => setWhich(w)}>
-            {w === "all" ? "All" : w === "running" ? "Running" : "Ended"}
-          </Toggle>
-        ))}
-        <span className="mx-1 h-4 w-px bg-border" />
-        {names.map((name) => (
-          <Toggle key={name} on={only === name} onClick={() => setOnly(only === name ? "" : name)}>
-            {name}
-          </Toggle>
-        ))}
+        <Popup
+          label="Session filter"
+          side="below"
+          align="right"
+          className="w-64"
+          trigger={(open, toggle) => (
+            <Button variant="ghost" onClick={toggle} aria-expanded={open}>
+              <ListFilter size={14} />
+              {off.length ? `${off.length} hidden` : "Everything"}
+            </Button>
+          )}
+        >
+          {() => (
+            <div className="flex flex-col divide-y divide-border">
+              <div className="flex flex-col py-1">
+                <div className={HEAD}>Status</div>
+                {(
+                  [
+                    [RUNNING, "Running"],
+                    [ENDED, "Ended"],
+                  ] as const
+                ).map(([key, label]) => (
+                  <Choice
+                    key={key}
+                    on={!off.includes(key)}
+                    label={label}
+                    count={count((s) => (status(s).shown === "off") === (key === ENDED))}
+                    toggle={() => setOff(flip(off, key))}
+                  />
+                ))}
+              </div>
+              <div className="flex flex-col py-1">
+                <div className={HEAD}>Instrument</div>
+                {names.map((name) => (
+                  <Choice
+                    key={name}
+                    on={!off.includes(`in:${name}`)}
+                    label={name}
+                    count={count((s) => listedUnder(s) === name)}
+                    toggle={() => setOff(flip(off, `in:${name}`))}
+                  />
+                ))}
+              </div>
+            </div>
+          )}
+        </Popup>
       </div>
       {sessions.error && (
         <p className="m-0 text-[13px] text-destructive">{(sessions.error as Error).message}</p>
