@@ -32,11 +32,12 @@ function refused(file: File): string | undefined {
   if (file.size > LIMIT) return "Over the 50 MB limit";
 }
 
-/** *file* into the open experiment's notes folder, *onProgress* as it goes. */
-function upload(file: File, onProgress: (done: number) => void): Promise<FileEntry> {
+/** *file* into the open experiment's notes folder (or to *to*, a route of
+ * this page's own server that takes it instead), *onProgress* as it goes. */
+function upload(file: File, onProgress: (done: number) => void, to?: string): Promise<Pick<FileEntry, "path">> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
-    xhr.open("POST", `/app/experiment/upload?name=${encodeURIComponent(file.name)}`);
+    xhr.open("POST", `${to ?? "/app/experiment/upload"}?name=${encodeURIComponent(file.name)}`);
     xhr.setRequestHeader("Authorization", `Bearer ${getToken()}`);
     xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded / e.total);
     xhr.onload = () => {
@@ -49,8 +50,9 @@ function upload(file: File, onProgress: (done: number) => void): Promise<FileEnt
   });
 }
 
-/** The files attached to the next message: each uploads as soon as it is added. */
-export function useAttachments() {
+/** The files attached to the next message: each uploads as soon as it is
+ * added, into the open experiment or, with *to*, to that route. */
+export function useAttachments(to?: string) {
   const [items, setItems] = useState<Attachment[]>([]);
   const next = useRef(0);
   const change = (id: number, values: Partial<Attachment>) =>
@@ -64,7 +66,7 @@ export function useAttachments() {
         { id, name: file.name, size: file.size, image: isImage(file.name), progress: 0, error },
       ]);
       if (error) continue;
-      upload(file, (progress) => change(id, { progress }))
+      upload(file, (progress) => change(id, { progress }), to)
         .then((entry) => change(id, { path: entry.path, progress: 1 }))
         .catch((e: Error) => change(id, { error: e.message }));
     }
@@ -81,6 +83,15 @@ export function useAttachments() {
 }
 
 export type Attachments = ReturnType<typeof useAttachments>;
+
+/** The agent's own folder, where the page's host serves one (the Hub, for an
+ * agent with no instrument): where attached files go without an experiment,
+ * and its files, to name one in a message. */
+export interface AgentFolder {
+  /** A route of this page's own server that saves an attached file there. */
+  uploadTo: string;
+  files: () => Promise<{ path: string; size: number }[]>;
+}
 
 const attachedLine = (path: string, size: number) => `Attached ${path} (${fmt.bytes(size)})`;
 const ATTACHED = /^Attached (\S+) \(([^)]+)\)$/;
