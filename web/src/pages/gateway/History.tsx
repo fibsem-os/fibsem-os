@@ -74,7 +74,7 @@ export const stopped = (s: Session) =>
   s.status ? ["ended", "left", "crashed"].includes(s.status) : s.ended != null;
 
 const ROW =
-  "grid grid-cols-1 gap-0.5 border-t border-border py-2 text-[13px] sm:grid-cols-[170px_52px_minmax(0,1fr)_auto] sm:gap-3";
+  "grid grid-cols-1 gap-0.5 border-t border-border py-2 text-[13px] sm:grid-cols-[170px_52px_minmax(0,1fr)_fit-content(40%)] sm:gap-3";
 
 function Tag({ kind }: { kind: Kind }) {
   return (
@@ -219,7 +219,7 @@ export function AgentRow({
             </span>
           </span>
         </button>
-        <span className="text-muted-foreground">
+        <span className="min-w-0 break-words text-muted-foreground">
           {where ?? (session.gateway ? "gateway" : "by hand")}
         </span>
       </div>
