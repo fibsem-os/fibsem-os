@@ -17,7 +17,7 @@ import threading
 import time
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, Sequence
 
 from fibsem.gateway.gateway import _tail
 from fibsem.hub.hub import TOKENS_DIR
@@ -76,18 +76,25 @@ class HubHistory:
         except OSError:
             log.exception("The Hub's history was not written")
 
-    def read(self, limit: int = HISTORY_SHOWN) -> Dict[str, Any]:
+    def read(
+        self, limit: int = HISTORY_SHOWN, without: Sequence[str] = ()
+    ) -> Dict[str, Any]:
         """``{events, more}``: the latest *limit* lines, newest first, and
-        whether the file holds older ones."""
+        whether the file holds older ones. Lines of a kind in *without* are
+        left out, looked for among the latest ``HISTORY_MAX`` lines."""
         limit = max(1, min(int(limit), HISTORY_MAX))
         try:
-            lines = _tail(self._file, limit + 1)
+            lines = _tail(self._file, HISTORY_MAX if without else limit + 1)
         except OSError:
             return {"events": [], "more": False}
         events: List[Dict[str, Any]] = []
-        for line in reversed(lines[-limit:]):
+        for line in reversed(lines):
             try:
-                events.append(asdict(Event(**json.loads(line))))
+                event = asdict(Event(**json.loads(line)))
             except (ValueError, TypeError):
                 continue
-        return {"events": events, "more": len(lines) > limit}
+            if event["kind"] not in without:
+                events.append(event)
+        if not without:
+            return {"events": events[:limit], "more": len(lines) > limit}
+        return {"events": events[:limit], "more": len(events) > limit}

@@ -24,8 +24,8 @@ export const sessionPagePath = (id: string) => SESSION_AT + encodeURIComponent(i
 export const sessionApiBase = (id: string) => `/hub/agent-server/${encodeURIComponent(id)}`;
 
 /** A part of the Hub's own page. */
-export type Tab = "instruments" | "sessions" | "history" | "pairing" | "customise" | "settings";
-const TABS: Tab[] = ["instruments", "sessions", "history", "pairing", "customise", "settings"];
+export type Tab = "instruments" | "sessions" | "pairing" | "customise" | "settings";
+const TABS: Tab[] = ["instruments", "sessions", "pairing", "customise", "settings"];
 
 /** Where the Hub's sidebar leads: a part of the Hub's page (an instrument's,
  * with its name), or one of its two New forms. */

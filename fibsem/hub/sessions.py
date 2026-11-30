@@ -6,7 +6,7 @@ it has none. Those that ran on a microscope PC are read from that
 instrument's gateway (``GET /gateway/agent/sessions``), side by
 side, and an instrument that doesn't answer is named rather than waited for.
 Each row says which instrument, where it ran, its status, who started it and
-what it spent; the totals add the spend up by instrument and by day. A row
+what it spent, and one on this hub PC lists its runs; the totals add the spend up by instrument and by day. A row
 also has the name a person gave the session here and whether they pinned it
 (`fibsem.hub.marks`).
 """
@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from fibsem import records
-from fibsem.ai.agent.manager import MANAGED, read_json
+from fibsem.ai.agent.manager import MANAGED, RECORD, read_json
 from fibsem.gateway.gateway import GatewayRefused
 from fibsem.hub.agents import instrument_of
 from fibsem.hub.hub import Hub
@@ -39,6 +39,31 @@ _STOPPED = (records.ENDED, records.LEFT, records.CRASHED)
 DAYS = 14
 # The agents with no instrument the sidebar lists besides the pinned ones.
 RECENT = 10
+
+
+def _runs(folder: Path) -> List[Dict[str, Any]]:
+    """Each run of the session in *folder*: when it started and ended, why
+    it ended and what it spent. A run writes the session's running total, so
+    its own spend is what that grew by."""
+    rows = []
+    before = 0.0
+    for run in read_json(folder / RECORD).get("runs") or []:
+        if not isinstance(run, dict) or not run.get("started"):
+            continue
+        total = run.get("spent_usd")
+        spent = None
+        if isinstance(total, (int, float)) and not isinstance(total, bool):
+            spent = round(max(0.0, total - before), 2)
+            before = max(before, total)
+        rows.append(
+            {
+                "started": run.get("started"),
+                "ended": run.get("ended"),
+                "reason": run.get("reason"),
+                "spent_usd": spent,
+            }
+        )
+    return rows
 
 
 def hub_pc_sessions(root: Path, limit: int) -> List[Dict[str, Any]]:
@@ -71,6 +96,7 @@ def hub_pc_sessions(root: Path, limit: int) -> List[Dict[str, Any]]:
                 # connectors, code mode and its sites), if anything.
                 "settings": about.get("settings") or None,
                 "output": managed.get("output"),
+                "runs": _runs(Path(found.folder)),
                 "gateway": True,
             }
         )

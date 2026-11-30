@@ -853,29 +853,28 @@ const EVENT_KINDS: Record<HubEvent["kind"], string> = {
 };
 const HISTORY_PAGE = 100;
 
-/** What was asked of the Hub and what its agents did, newest first. */
-function HubHistory() {
+/** What was changed through the Hub, newest first: its instruments, their
+ * apps and what its agents run with. What its agents did is in Sessions. */
+function HubChanges() {
   const [pages, setPages] = useState(1);
   const [shown, setShown] = useState<HubEvent["kind"] | "all">("all");
   const history = useQuery({
     queryKey: ["hub/history", pages],
     queryFn: () =>
-      api<{ events: HubEvent[]; more: boolean }>(`/hub/history?limit=${HISTORY_PAGE * pages}`),
+      api<{ events: HubEvent[]; more: boolean }>(`/hub/history?without=agent&limit=${HISTORY_PAGE * pages}`),
     refetchInterval: 5000,
     placeholderData: keepPreviousData,
   });
   const events = (history.data?.events ?? []).filter((e) => shown === "all" || e.kind === shown);
   return (
-    <>
-      <div className="flex items-center gap-2">
-        <h1 className="m-0 text-[17px] font-semibold">History</h1>
-        <Hint>
-          What was asked of this Hub and what its agents did. What happens at a microscope PC itself is in that gateway's own History.
-        </Hint>
-      </div>
-      <Card className="flex flex-col gap-2">
+    <Card className="flex flex-col gap-2">
+      <CardTitle>
+        <span title="What was changed through this Hub. What its agents did is in Sessions; what happens at a microscope PC itself is in that gateway's own History.">
+          Changes
+        </span>
+      </CardTitle>
         <div className="flex flex-wrap gap-1.5 pb-1">
-          {(["all", "agent", "app", "instrument", "setup"] as const).map((k) => (
+          {(["all", "app", "instrument", "setup"] as const).map((k) => (
             <Button key={k} variant={shown === k ? "default" : "ghost"} onClick={() => setShown(k)}>
               {k === "all" ? "All" : EVENT_KINDS[k]}
             </Button>
@@ -906,8 +905,7 @@ function HubHistory() {
             Show older
           </Button>
         )}
-      </Card>
-    </>
+    </Card>
   );
 }
 
@@ -1167,7 +1165,6 @@ export function HubPage() {
               )
             ))}
           {tab === "sessions" && <HubSessions instruments={instruments} />}
-          {tab === "history" && <HubHistory />}
           {tab === "pairing" && (
             <>
               <h1 className="m-0 text-[17px] font-semibold">Browsers</h1>
@@ -1201,6 +1198,7 @@ export function HubPage() {
               <AgentsLimit />
               <AgentSettingsCard />
               <HubSettings version={health.data?.version} onQuit={() => setStopped(Date.now())} />
+              <HubChanges />
             </>
           )}
         </div>

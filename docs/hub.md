@@ -94,7 +94,7 @@ and the gateway decides:
 What a Hub may do is one setting at the microscope PC, **Remote control from a Hub**
 (Settings, This PC, on its gateway's page): off (read only), message, answer and Stop, or
 those and raising the level to Assist or to Drive. It is changed only at that PC. What is
-done from the Hub is written in the Hub's History and in that gateway's History, with the
+done from the Hub is written in the Hub's history and in that gateway's History, with the
 Hub's name.
 
 ### Test
@@ -216,12 +216,15 @@ that reason, and Sessions has its Resume. Stopping the Hub
 (`agent-hub stop`, Ctrl-C) still ends every agent it runs and gives the slots back. The
 Hub's log says how long each carry-on took.
 
-### History
+### Changes
 
-**History** lists what was done through this Hub, newest first: agents started, resumed
-and ended, apps started and stopped, instruments added, removed and paired, the simulator,
-and changes to connectors, keys (by name, never a value), playbooks and skills. Each line
-says who asked and whether it was refused. It is kept in `~/.fibsem/hub/history.jsonl`.
+**Changes**, at the bottom of **Settings**, lists what was changed through this Hub, newest
+first: apps started and stopped, instruments added, removed and paired, the simulator, and
+changes to connectors, keys (by name, never a value), playbooks and skills. Each line says
+who asked and whether it was refused. What the agents did is in **Sessions**: a session
+that ran on this hub PC lists its runs when its row is opened, each with its times, how it
+ended and what it spent. All of it, the agents' starts and ends too, is kept in
+`~/.fibsem/hub/history.jsonl`.
 
 ## Instruments
 

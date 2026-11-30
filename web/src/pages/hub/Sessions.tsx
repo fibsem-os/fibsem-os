@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { ChevronDown, ChevronRight, ListFilter, Pin, Search } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { Fragment, type ReactNode, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardTitle, Facts } from "@/components/ui/card";
 import { Popup } from "@/components/ui/popup";
@@ -25,6 +25,38 @@ interface HubSession extends Session {
   /** The name a person gave it on this Hub, and whether they pinned it. */
   title?: string | null;
   pinned?: boolean;
+  /** Each run of a session on the hub PC, oldest first. */
+  runs?: Run[];
+}
+
+interface Run {
+  started: string;
+  ended: string | null;
+  reason: string | null;
+  spent_usd: number | null;
+}
+
+/** A session's runs, one line each: its times, how it ended, what it spent. */
+function Runs({ runs }: { runs: Run[] }) {
+  return (
+    <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] gap-x-3 gap-y-0.5">
+      {runs.map((run, at) => (
+        <Fragment key={run.started}>
+          <span className="whitespace-nowrap text-muted-foreground tabular-nums">
+            {fmt.when(run.started)}
+            {run.ended ? ` to ${fmt.clock(run.ended)}` : ""}
+          </span>
+          <span className="min-w-0 break-words">
+            {at ? "Resumed" : "Started"}
+            {run.ended ? ` · ${run.reason || "ended"}` : " · running"}
+          </span>
+          <span className="text-right tabular-nums">
+            {run.spent_usd != null ? `$${run.spent_usd.toFixed(2)}` : ""}
+          </span>
+        </Fragment>
+      ))}
+    </div>
+  );
 }
 
 /** What a session with no instrument is listed under. */
@@ -107,6 +139,7 @@ function SessionRow({ session, canResume }: { session: HubSession; canResume: bo
   rows.push(["Ran on", onHub ? "this hub PC" : "the microscope PC"]);
   if (session.who) rows.push(["Started by", session.who]);
   if (said.why) rows.push([said.shown === "off" ? "Ended" : "Status", said.why]);
+  if (session.runs?.length) rows.push(["Runs", <Runs runs={session.runs} />]);
   if (session.last_active) rows.push(["Last active", fmt.when(session.last_active)]);
   if (session.output) rows.push(["Last said", <span className="font-mono text-xs">{session.output}</span>]);
   if (session.cannot_resume) rows.push(["Can't resume", session.cannot_resume]);

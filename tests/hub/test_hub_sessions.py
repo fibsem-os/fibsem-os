@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import pytest
 from fastapi.testclient import TestClient
 
-from fibsem.ai.agent.manager import MANAGED, RECORD, folder_name, write_json
+from fibsem.ai.agent.manager import MANAGED, RECORD, folder_name, read_json, write_json
 from fibsem.gateway.gateway import GatewayRefused
 from fibsem.hub import files as hub_files
 from fibsem.hub import sessions as hub_sessions
@@ -539,3 +539,22 @@ def test_an_attached_file_is_saved_in_the_sessions_own_folder(made, page):
     _session(made.root, "s-3", None, 3)
     assert send("plan.md", session="s-3").status_code == 409
     assert send("plan.md", session="nope").status_code == 404
+
+
+def test_a_session_on_the_hub_pc_lists_its_runs_each_with_its_own_spend(made):
+    folder = _session(made.root, "s-1", "Scope 1", 1, spent=1.0)
+    record = read_json(folder / RECORD)
+    record["runs"].append(
+        {
+            "started": "2026-11-21T11:00:00+00:00",
+            "ended": "2026-11-21T11:30:00+00:00",
+            "reason": "the Hub was stopped",
+            "spent_usd": 1.75,
+        }
+    )
+    write_json(folder / RECORD, record)
+    (row,) = hub_sessions.hub_pc_sessions(made.root, 10)
+    assert [(run["reason"], run["spent_usd"]) for run in row["runs"]] == [
+        ("ended by pat", 1.0),
+        ("the Hub was stopped", 0.75),
+    ]

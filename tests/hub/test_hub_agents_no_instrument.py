@@ -547,3 +547,14 @@ def test_an_agent_that_asked_a_person_and_stopped_says_so(made):
     host.add_message("And which file?", waits=True)
     made.agents.end(session_id, "pat")
     assert waits() is False
+
+
+def test_the_history_is_read_without_the_kinds_left_out(tmp_path):
+    history = HubHistory(tmp_path / "history.jsonl")
+    history.write("agent", "Started an agent", "operator")
+    history.write("setup", "Saved the connector notes", "operator")
+    history.write("agent", "ended", "the Hub")
+    found = history.read(1, without=["agent"])
+    assert [e["what"] for e in found["events"]] == ["Saved the connector notes"]
+    assert found["more"] is False
+    assert len(history.read(10)["events"]) == 3

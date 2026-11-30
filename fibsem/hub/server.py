@@ -351,12 +351,15 @@ def build_hub_app(
         return {**row, "can_set": True}
 
     @app.get("/hub/history")
-    def get_history(limit: int = 100, who: str = Depends(operator)) -> dict:
+    def get_history(
+        limit: int = 100, without: str = "", who: str = Depends(operator)
+    ) -> dict:
         """``{events, more}``: the latest *limit* lines of the Hub's history,
-        newest first (`fibsem.hub.history`)."""
+        newest first (`fibsem.hub.history`), leaving out the kinds named in
+        *without* (``agent,app``)."""
         if history is None:
             return {"events": [], "more": False}
-        return history.read(limit)
+        return history.read(limit, [kind for kind in without.split(",") if kind])
 
     @app.get("/hub/agent-settings")
     def get_agent_settings(request: Request, who: str = Depends(operator)) -> dict:
