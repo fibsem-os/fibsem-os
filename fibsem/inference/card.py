@@ -20,7 +20,7 @@ CARD_FORMAT = 1
 SEMANTIC_SEGMENTATION = "semantic_segmentation"
 TASKS = (SEMANTIC_SEGMENTATION,)
 
-NORMALISATIONS = ("zscore", "unit", "none")
+NORMALISATIONS = ("zscore", "clip_zscore", "unit", "none")
 PLANS = ("whole", "window")
 
 
@@ -39,8 +39,11 @@ class ModelClass:
 class InputSpec:
     channels: int = 1
     # zscore: subtract the image's mean, divide by its standard deviation.
+    # clip_zscore: clip to the mean +/- clip_std standard deviations first,
+    # then z-score with the unclipped mean and standard deviation.
     # unit: divide by the dtype's full scale (255 for uint8, 65535 for uint16).
     normalise: str = "zscore"
+    clip_std: float = 3.0
     beams: Tuple[str, ...] = ()
     pixel_size_m: Optional[Tuple[float, float]] = None
 
@@ -50,6 +53,9 @@ class Plan:
     kind: str = "whole"
     window: Optional[Tuple[int, int]] = None
     step: float = 0.5
+    # Resize the image (bicubic) so its longer side is this many pixels before
+    # it is run, and the logits back to the image's size after; None keeps it.
+    resize_long_side: Optional[int] = None
 
 
 @dataclass(frozen=True)
@@ -109,9 +115,13 @@ class ModelCard:
         }
         if self.input.pixel_size_m is not None:
             out["input"]["pixel_size_m"] = list(self.input.pixel_size_m)
+        if self.input.normalise == "clip_zscore":
+            out["input"]["clip_std"] = self.input.clip_std
         if self.plan.kind == "window":
             out["plan"]["window"] = list(self.plan.window or ())
             out["plan"]["step"] = self.plan.step
+        if self.plan.resize_long_side is not None:
+            out["plan"]["resize_long_side"] = self.plan.resize_long_side
         return out
 
 
@@ -150,9 +160,13 @@ def card_from_dict(d: Dict[str, Any], folder: str = "") -> ModelCard:
             f"{where}: normalise '{normalise}' is not one of {NORMALISATIONS}"
         )
     pixel_range = inp.get("pixel_size_m")
+    clip_std = float(inp.get("clip_std", 3.0))
+    if clip_std <= 0:
+        raise CardError(f"{where}: clip_std must be above 0, got {clip_std}")
     input_spec = InputSpec(
         channels=int(inp.get("channels", 1)),
         normalise=normalise,
+        clip_std=clip_std,
         beams=tuple(inp.get("beams", ())),
         pixel_size_m=tuple(pixel_range) if pixel_range else None,
     )
@@ -167,8 +181,14 @@ def card_from_dict(d: Dict[str, Any], folder: str = "") -> ModelCard:
     step = float(p.get("step", 0.5))
     if not 0 < step <= 1:
         raise CardError(f"{where}: plan step must be in (0, 1], got {step}")
+    resize = p.get("resize_long_side")
+    if resize is not None and int(resize) < 1:
+        raise CardError(f"{where}: resize_long_side must be a size in pixels")
     plan = Plan(
-        kind=kind, window=tuple(int(v) for v in window) if window else None, step=step
+        kind=kind,
+        window=tuple(int(v) for v in window) if window else None,
+        step=step,
+        resize_long_side=None if resize is None else int(resize),
     )
 
     return ModelCard(

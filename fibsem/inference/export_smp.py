@@ -17,10 +17,19 @@ and any other constructor argument as ``--model-arg key=value`` (such as
 ``decoder_attention_type=scse``). Each ``--class name[=role]`` is one output
 channel, in order.
 
-The card's normalisation is applied before the model at run time, so it must
-be the one the model was trained with: ``zscore`` (per image), ``unit`` (divide
-by the dtype's full scale) or ``none``. A model trained with some other
-preprocessing needs it added to the card first, not exported as is.
+Preprocessing must match training, in one of two ways:
+
+- **In the card**, applied to the whole image at run time: ``--normalise``
+  ``zscore``, ``clip_zscore`` (clipped to the mean +/- ``--clip-std`` standard
+  deviations first), ``unit`` (divide by the dtype's full scale) or ``none``;
+  and ``--resize-long-side N`` to resize the image so its longer side is N
+  pixels before the model runs (bicubic; the answer is resized back).
+- **Baked into the ONNX file** with ``--preprocess FILE.py:FUNCTION``: a
+  function from a ``(N, C, H, W)`` float tensor to one of the same shape, run
+  inside the exported graph before the network, so any preprocessing torch can
+  write runs with no change to fibsem. It sees one window at a time, so
+  statistics over the whole image belong in the card instead; the card's own
+  normalisation is then ``none`` unless ``--normalise`` says otherwise.
 
 The model runs in Gaussian-blended windows (``--window``, 512 by default, a
 multiple of 32 as smp networks need; a smaller image is padded to it), so any
@@ -31,10 +40,11 @@ the same normalisation and plan, and compares their classes.
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import json
 import os
 import sys
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
@@ -120,6 +130,38 @@ def build_model(
     return net
 
 
+def load_preprocess(spec: str) -> Callable[[Any], Any]:
+    """The function ``FILE.py:FUNCTION`` names, to run inside the export."""
+    path, sep, name = spec.rpartition(":")
+    if not sep or not path or not name:
+        raise SystemExit(f"--preprocess {spec!r} is not FILE.py:FUNCTION")
+    if not os.path.isfile(path):
+        raise SystemExit(f"--preprocess: {path} is not a file")
+    module_spec = importlib.util.spec_from_file_location("_fibsem_preprocess", path)
+    assert module_spec is not None and module_spec.loader is not None
+    module = importlib.util.module_from_spec(module_spec)
+    module_spec.loader.exec_module(module)
+    function = getattr(module, name, None)
+    if not callable(function):
+        raise SystemExit(f"--preprocess: {path} has no function {name}")
+    return function
+
+
+def with_preprocess(net: Any, preprocess: Callable[[Any], Any]) -> Any:
+    """*net* with *preprocess* run before it, as one module to export."""
+    import torch
+
+    class _Preprocessed(torch.nn.Module):
+        def __init__(self) -> None:
+            super().__init__()
+            self.net = net
+
+        def forward(self, x: Any) -> Any:
+            return self.net(preprocess(x))
+
+    return _Preprocessed().eval()
+
+
 def card_for(
     name: str,
     version: str,
@@ -129,12 +171,23 @@ def card_for(
     window: int,
     step: float,
     source: Dict[str, Any],
+    clip_std: float = 3.0,
+    resize_long_side: Optional[int] = None,
 ) -> ModelCard:
     if normalise not in NORMALISATIONS:
         raise SystemExit(f"--normalise is one of {NORMALISATIONS}")
     if window <= 0 or window % 32:
         raise SystemExit("--window must be a multiple of 32 for an smp network")
-    plan = Plan(kind="window", window=(window, window), step=step)
+    if clip_std <= 0:
+        raise SystemExit("--clip-std must be above 0")
+    if resize_long_side is not None and resize_long_side < 1:
+        raise SystemExit("--resize-long-side is a size in pixels")
+    plan = Plan(
+        kind="window",
+        window=(window, window),
+        step=step,
+        resize_long_side=resize_long_side,
+    )
     return ModelCard(
         name=name,
         version=version,
@@ -142,7 +195,7 @@ def card_for(
         backend="onnx",
         file="model.onnx",
         classes=classes,
-        input=InputSpec(channels=channels, normalise=normalise),
+        input=InputSpec(channels=channels, normalise=normalise, clip_std=clip_std),
         plan=plan,
         source=source,
     )
@@ -227,7 +280,15 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     )
     ap.add_argument("--model-arg", action="append", default=[], metavar="KEY=VALUE")
     ap.add_argument("--channels", type=int, default=1)
-    ap.add_argument("--normalise", default="zscore", choices=NORMALISATIONS)
+    ap.add_argument(
+        "--normalise",
+        default=None,
+        choices=NORMALISATIONS,
+        help="the card's normalisation (default zscore; none with --preprocess)",
+    )
+    ap.add_argument("--clip-std", type=float, default=3.0)
+    ap.add_argument("--resize-long-side", type=int, default=None)
+    ap.add_argument("--preprocess", default=None, metavar="FILE.py:FUNCTION")
     ap.add_argument("--window", type=int, default=512)
     ap.add_argument("--step", type=float, default=0.5)
     ap.add_argument("--name", required=True)
@@ -245,12 +306,15 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     net = build_model(
         args.weights, args.arch, args.encoder, args.channels, len(classes), model_args
     )
+    normalise = args.normalise or ("none" if args.preprocess else "zscore")
+    if args.preprocess:
+        net = with_preprocess(net, load_preprocess(args.preprocess))
     card = card_for(
         args.name,
         args.version,
         classes,
         args.channels,
-        args.normalise,
+        normalise,
         args.window,
         args.step,
         {
@@ -259,7 +323,14 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             "encoder": args.encoder,
             "model_args": model_args,
             "weights": os.path.basename(args.weights),
+            **(
+                {"preprocess": os.path.basename(args.preprocess)}
+                if args.preprocess
+                else {}
+            ),
         },
+        clip_std=args.clip_std,
+        resize_long_side=args.resize_long_side,
     )
     path = export(net, card, args.out)
     print(f"wrote {path}")
