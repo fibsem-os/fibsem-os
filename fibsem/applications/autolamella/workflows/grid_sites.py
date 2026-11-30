@@ -61,6 +61,9 @@ logger = logging.getLogger(__name__)
 TILES_ROLE = "overview_fib_tiles"
 SITES_ROLE = "lamella_sites"
 OVERLAY_ROLE = "lamella_sites_overlay"
+# Each tile's fitted grid bars, 255 on a bar: what analysis_find_grid_squares
+# reads squares off with ``bars``.
+BARS_ROLE = "grid_bars"
 SITE_REFERENCE_FILENAME = "ref_site_ib.tif"
 # Two sites closer than this are one cell seen in two overlapping tiles, and a
 # site this close to a lamella already on the grid is that lamella.
@@ -354,6 +357,9 @@ class FindLamellaSitesGridTask(GridTask):
             ),
         )
         self.record_output(OVERLAY_ROLE, overlay)
+        bars = os.path.join(str(self.output_dir), f"{stem}_bars.png")
+        cv2.imwrite(bars, (result.grid_mask > 0).astype(np.uint8) * 255)
+        self.record_output(BARS_ROLE, bars)
         self._tiles[os.path.basename(path)] = tile
         self._grids[os.path.basename(path)] = result.grid_mask
         return found

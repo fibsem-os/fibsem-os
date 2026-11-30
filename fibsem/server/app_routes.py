@@ -502,7 +502,7 @@ def build_analysis_router(tools: ImageTools) -> APIRouter:
     def grid_squares(body: GridSquaresBody):
         path = _required_text(body, "path", saved_image)
         points = [list(p) for p in body.points] if body.points else None
-        options = _given(body, "limit", "pitch_um")
+        options = _given(body, "limit", "pitch_um", "bars")
         if body.box is not None:
             options["box"] = list(body.box)
         return _image_answer(

@@ -418,7 +418,10 @@ TOOLS = (
                 "optional: the expected bar pitch in um if known (about 127 for 200 mesh), compared with the longer step",
                 float,
             ),
+            "bars": arg(
+                "optional: path of a fitted bar mask of this image (Find Lamella Sites saves <tile>_bars.png per tile); its squares (id, centre px, stage_position, in_view) and points (bar_distance, square) are answered under bars, beside the lattice",
+            ),
         },
-        optional=("points", "limit", "box", "pitch_um"),
+        optional=("points", "limit", "box", "pitch_um", "bars"),
     ),
 )

@@ -14,6 +14,7 @@ from __future__ import annotations
 import math
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
+import cv2
 import numpy as np
 
 from fibsem.analysis.images import Planes
@@ -1132,3 +1133,69 @@ def _distance_label(point: Dict[str, Any]) -> str:
     if point.get("bar_distance_px") is not None:
         return f"{point['bar_distance_px']:.0f} px"
     return ""
+
+
+def bars_answer(
+    bars: np.ndarray,
+    pixel: Optional[float],
+    points: Optional[Sequence[Sequence[float]]] = None,
+    limit: Optional[int] = None,
+) -> Dict[str, Any]:
+    """The squares and *points* read off a fitted bar mask (1 on a bar), such
+    as Find Lamella Sites saves per tile, instead of a lattice fitted to the
+    image: each square (the open region between bars, wholly in view or not)
+    with id, centre px and area, the *limit* nearest the first point (else the
+    image centre); each point's distance to the nearest bar edge (negative on
+    a bar), in metres too with the *pixel* size, and its square."""
+    limit = DEFAULT_LIMIT if limit is None else int(limit)
+    if not 0 <= limit <= MAX_LIMIT:
+        raise ValueError(f"limit is 0 to {MAX_LIMIT}")
+    on_bar = np.asarray(bars) > 0
+    if on_bar.ndim != 2 or not on_bar.any() or on_bar.all():
+        raise ValueError("the bar mask is not a 2D mask with both bars and squares")
+    height, width = on_bar.shape
+    open_area = (~on_bar).astype(np.uint8)
+    count, labels, stats, centres = cv2.connectedComponentsWithStats(open_area, 8)
+    squares = []
+    for i in range(1, count):
+        x, y, w, h, area = (int(v) for v in stats[i])
+        squares.append(
+            {
+                "label": i,
+                "px": [round(float(centres[i][0]), 1), round(float(centres[i][1]), 1)],
+                "area_px": area,
+                "in_view": x > 0 and y > 0 and x + w < width and y + h < height,
+            }
+        )
+    points = [_point(p) for p in (points or [])]
+    near = points[0] if points else [width / 2, height / 2]
+    squares.sort(key=lambda q: math.dist(q["px"], near))
+    for n, q in enumerate(squares):
+        q["id"] = f"s{n + 1}"
+    by_label = {q["label"]: q["id"] for q in squares}
+    inside = cv2.distanceTransform(open_area, cv2.DIST_L2, 5)
+    on = cv2.distanceTransform(on_bar.astype(np.uint8), cv2.DIST_L2, 5)
+    checked = []
+    for x, y in points:
+        c = min(max(int(round(x)), 0), width - 1)
+        r = min(max(int(round(y)), 0), height - 1)
+        distance = float(inside[r, c] if not on_bar[r, c] else -on[r, c])
+        label = int(labels[r, c])
+        checked.append(
+            {
+                "px": [x, y],
+                "bar_distance_px": round(distance, 1),
+                "bar_distance_m": None if not pixel else distance * pixel,
+                "square": by_label.get(label),
+            }
+        )
+    for q in squares:
+        del q["label"]
+    return {
+        "source": "fitted bar mask",
+        "size_px": [width, height],
+        "pixel_size": pixel,
+        "squares_in_view": sum(1 for q in squares if q["in_view"]),
+        "squares": squares[:limit],
+        "points": checked,
+    }

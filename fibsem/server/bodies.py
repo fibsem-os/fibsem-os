@@ -787,6 +787,7 @@ class GridSquaresBody:
     limit: Optional[Annotated[int, Strict(), Field(ge=0, le=200)]] = None
     box: Optional[Tuple[float, float, float, float]] = None
     pitch_um: Optional[Annotated[float, Field(gt=0)]] = None
+    bars: Optional[str] = None
 
 
 @dataclass
