@@ -361,7 +361,7 @@ def test_a_request_made_at_assist_is_not_run_after_the_level_drops(client, app, 
 def test_assist_asks_to_stop_as_it_asks_for_the_rest(
     client, app, microscope, monkeypatch
 ):
-    """A stop that is not the agent's own needs Drive (Patrick, 2026-10-14): at
+    """A stop that is not the agent's own needs Drive (decided 2026-10-14): at
     Assist it is a request like any action, and runs once approved."""
     why = {"reason": "the mill is off target"}
     for path, body in (

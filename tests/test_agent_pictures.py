@@ -81,7 +81,7 @@ def test_a_request_s_patterns_and_move_targets():
 
 
 def test_a_waiting_request_is_drawn_on_the_card_only_and_comes_down_when_decided():
-    # Patrick, 2026-10-15: the agent's previews go on the card, not the live view.
+    # Decided 2026-10-15: the agent's previews go on the card, not the live view.
     controller = _Controller()
     card = _Card()
     previews = AgentPictures(controller.image, show_picture=card)
@@ -752,7 +752,7 @@ def test_a_task_config_edit_draws_the_milling_as_it_would_be_and_as_it_is():
 
 
 def test_the_legend_is_drawn_on_the_picture():
-    # Patrick, 2026-10-15: the key goes on the image.
+    # Decided 2026-10-15: the key goes on the image.
     from fibsem.ai.agent.drawing import picture_png
     from fibsem.ai.agent.pictures import _Layer
 

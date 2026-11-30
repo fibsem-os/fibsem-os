@@ -6,7 +6,7 @@ When the file exists the gateway starts the Device Server as it starts
 Python the file names under ``server.python`` (another environment on this PC,
 for a vendor's SDK), else its own. A Device Server that ends is shown stopped
 with its last log lines and is not started again by itself: Start on the
-gateway's page starts it (Patrick, 25 Nov). The gateway reads its health with
+gateway's page starts it. The gateway reads its health with
 this install's Device Server token: its program, version and api_version, and
 whether each device it serves answers.
 """

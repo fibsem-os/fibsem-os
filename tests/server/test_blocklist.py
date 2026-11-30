@@ -1,5 +1,5 @@
 """The App Server's blocklist: what the agent may never touch, at any level
-(Patrick, 2026-10-14). The level decides how it acts; the blocklist names what
+(decided 2026-10-14). The level decides how it acts; the blocklist names what
 it never may, and allows everything else.
 """
 
@@ -133,7 +133,7 @@ def test_an_image_saves_inside_the_open_experiment_only(client, tmp_path):
 
 
 def test_the_agent_switches_a_beam_with_its_commands(client, microscope):
-    """The ion beam switches itself off when idle (Patrick, 2026-10-23): the
+    """The ion beam switches itself off when idle (decided 2026-10-23): the
     agent switches a beam on and off with turn_on and turn_off, not the on
     write."""
     ion = microscope.devices["ion"]

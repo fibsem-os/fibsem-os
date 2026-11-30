@@ -214,7 +214,7 @@ def test_each_level_reaches_itself_and_those_below():
 
 
 def test_assist_asks_first_to_stop_what_is_not_its_own(client, auth):
-    """A wrong stop isn't free (Patrick, 2026-10-14): at Assist the agent asks
+    """A wrong stop isn't free (decided 2026-10-14): at Assist the agent asks
     the operator to stop the workflow or someone else's mill, as it asks to act."""
     auth.set_level(AgentLevel.ASSIST)
     for path in (STOP_MILLING, "/app/workflow/stop"):
@@ -230,7 +230,7 @@ def test_the_agent_stops_its_own_action_at_assist_and_drive(
     client, auth, microscope, milling_now
 ):
     """While the agent's own command holds control (its mill, say), it can stop
-    it at the levels it acts at; Watch never stops (Patrick, 2026-10-14). The
+    it at the levels it acts at; Watch never stops (decided 2026-10-14). The
     workflow is never its own."""
     with microscope.control.take(AGENT_ACTOR, "milling run"):
         auth.set_level(AgentLevel.WATCH)
