@@ -1,4 +1,4 @@
-"""A task run writes nothing outside the experiment.
+"""A task run writes nothing outside the experiment (FIB-1252).
 
 Every built-in task that runs headless on Demo, through the session's runner, with the
 working directory and the two global data folders (``DATA_CC_PATH``,
@@ -12,7 +12,7 @@ per-stage images) are exercised too.
 Inside the experiment, everything a task writes is in its lamella's folder; the
 experiment folder itself holds only the experiment's own records.
 
-Guards the explicit output folder: a boundary it misses fails here.
+Guards the explicit output folder (FIB-1253): a boundary it misses fails here.
 """
 
 import os
@@ -46,7 +46,7 @@ CANNOT_RUN_HERE = {
 EXPERIMENT_RECORDS = {"experiment.yaml", "events.jsonl", "logfile.log"}
 
 # What a lamella's folder holds for itself, beside its runs' folders, each
-# overwritten as it changes: references later tasks read, and the
+# overwritten as it changes: references later tasks read (FIB-1258), and the
 # lamella card's thumbnail.
 LAMELLA_STATE = {
     "ref_alignment_ib.tif",
@@ -124,7 +124,7 @@ def test_a_task_run_writes_only_into_its_lamella_folder(
     assert set(outside_lamella) <= EXPERIMENT_RECORDS, (
         f"{task_type} wrote into the experiment folder, outside its lamella"
     )
-    # and inside the lamella's folder, into its own run's folder
+    # and inside the lamella's folder, into its own run's folder (FIB-1275)
     task_name = exp.task_protocol.workflow_config.tasks[0].name
     loose = [f for f in _files(lamella.path) if Path(f).parts[0] != task_name]
     assert set(loose) <= LAMELLA_STATE, (
