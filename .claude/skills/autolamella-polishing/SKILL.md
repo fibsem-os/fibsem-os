@@ -41,8 +41,8 @@ Either way, stop at once on a stop sign below.
   leaves about 500 nm, at the higher current: a thick slab has room, and
   small steps there only cost time. From about 500 nm, step down gently:
   narrow the gap a step at a time, lowering the current as it narrows, and
-  drop to 30 pA. Never jump to the final gap. What worked on the Arctis in
-  Nov 2026, with the FIB in focus, in 4-5 passes: gaps 1.00 and 0.75 µm at
+  drop to 30 pA. Never jump to the final gap. What worked on one Arctis
+  run, with the FIB in focus, in 4-5 passes: gaps 1.00 and 0.75 µm at
   100 pA, then 0.60 and about 0.50 µm at 30 pA, then one-face steps of
   0.03-0.08 µm on the face that stalled. The band ran at the gap less
   0.19-0.39 µm, varying by lamella, so step from the measured faces. An
