@@ -26,6 +26,8 @@ import numpy as np
 
 from fibsem import config as cfg
 from fibsem import utils
+from fibsem.acting import OPERATOR
+from fibsem.control import Control, MicroscopeBusy
 from fibsem.structures.settings import BeamType, FibsemStagePosition
 from fibsem.structures.system import BEAMS_STAGE_DEVICE, DEVICE_AXES, DeviceCalibration
 from fibsem.util.timestamps import now, now_iso
@@ -61,6 +63,9 @@ class Site:
     # After the round trip back to the beams: how far the point is from where it
     # was centred, as the stage move that would centre it again (x, y), metres.
     residual: Optional[Tuple[float, float]] = None
+    # Brought back by hand (in other software): the residual then measures that
+    # move, not the travel, so it is shown but not recorded as this site's error.
+    returned_by_hand: bool = False
     coincidence: Dict[str, Any] = field(default_factory=dict)
 
     def travel(self) -> Optional[FibsemStagePosition]:
@@ -81,7 +86,10 @@ class Site:
             "beams": _position_dict(self.beams),
             "fm": None if self.fm is None else _position_dict(self.fm),
             "travel": None if travel is None else _position_dict(travel),
-            "residual": None if self.residual is None else list(self.residual),
+            "residual": None
+            if self.residual is None or self.returned_by_hand
+            else list(self.residual),
+            "returned_by_hand": self.returned_by_hand,
             "coincidence": dict(self.coincidence),
         }
 
@@ -272,7 +280,21 @@ class SemToFmCalibration:
     def plan(self, move: str) -> List[str]:
         """What *move* ("turn", "travel" or "back") would do, one line per step with
         where it ends, without moving: for the operator to read before saying yes.
-        Empty when the move would be refused; the move itself then says why."""
+        Empty when the move would be refused, or when someone else is in control;
+        the move itself then says why. Planned holding the operator's control, so
+        nothing else moves while "back" plans by this site's measurement."""
+        control = getattr(self.microscope, "control", None)
+        if not isinstance(control, Control):
+            return self._plan(move)
+        try:
+            with control.take(
+                OPERATOR, "plan a Fluorescence Microscope Travel move", join=True
+            ):
+                return self._plan(move)
+        except MicroscopeBusy:
+            return []
+
+    def _plan(self, move: str) -> List[str]:
         movement = self.movement
         try:
             if move == "turn":
