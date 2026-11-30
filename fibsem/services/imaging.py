@@ -44,6 +44,7 @@ if TYPE_CHECKING:
 
 # At import, not under TYPE_CHECKING: the App Server decodes a command's arguments
 # from its type hints (an AutoFocusSettings sent as a dict).
+from fibsem.analysis.checks import beam_checks, compact
 from fibsem.autofunctions.autofocus import AutoFocusResult, AutoFocusSettings
 from fibsem.autofunctions.brightness_contrast import (
     BrightnessContrastError,
@@ -1052,7 +1053,6 @@ def _pair_image(image: FibsemImage, path: str, contrasted: bool) -> Dict[str, An
     view), and its quality flags (`fibsem.analysis.checks.beam_checks`:
     each measure against its threshold, in or out, with no overall verdict).
     What the image shows is the caller's to judge."""
-    from fibsem.analysis.checks import beam_checks, compact
 
     data = image.data
     settings = BrightnessContrastSettings()

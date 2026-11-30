@@ -47,6 +47,7 @@ LEAD_ONLY = frozenset(
         "plan_set_section",
         "plan_append",
         "plan_check_step",
+        "grid_set_sites",  # the site list is the record, like the plan
         "review_add",
         "review_close",
         "experiment_add_note",

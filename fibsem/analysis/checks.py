@@ -26,7 +26,12 @@ from typing import Any, Dict, Optional
 
 import numpy as np
 
-from fibsem.analysis.measure import radial_spectrum
+from fibsem.analysis.spectrum import radial_spectrum
+from fibsem.autofunctions.brightness_contrast import (
+    BrightnessContrastSettings,
+    measure,
+    problems,
+)
 
 # With no need given, an image is sharp enough when its finest detail above
 # the noise floor is at most this many pixels.
@@ -62,12 +67,6 @@ def beam_checks(
     ``in`` (True, False, or None when it can't be measured), what it
     measured, its threshold and the ``fix`` to try when out; and ``out``,
     the names of those that are out."""
-    from fibsem.autofunctions.brightness_contrast import (
-        BrightnessContrastSettings,
-        measure,
-        problems,
-    )
-
     settings = BrightnessContrastSettings()
     stats = measure(data, settings)
     found = problems(stats, settings)

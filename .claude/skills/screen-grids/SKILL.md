@@ -146,18 +146,27 @@ placement rule where they gave one and these rules where they didn't:
 A square you couldn't read is unassessed, not none. List the squares with
 `analysis_find_grid_squares` where its fit holds (check its overlay);
 where it doesn't, grade the regions you can read and say the list is not
-the whole grid. Keep the list in the plan, best first: one line per graded
-site with its grade, square, stage position (`analysis_map_pixel_to_stage`),
-a short reason and its status (waiting, kept, dropped and why). Draw the
-grades on the overview (`analysis_draw_image`, one labelled mark per site)
-and put that picture on the review list as the grid's grade map.
+the whole grid. Keep the list with `grid_set_sites`, the grid's site
+list in the experiment (every site considered, by name: S1, S2, ...): for
+each, its grade, square, `overview` and `pixel`, stage position
+(`analysis_map_pixel_to_stage`), a short reason, and its status (waiting,
+visited, kept, dropped). The plan keeps only a count line per grid
+("grid-02: 14 graded, 5 kept, 2 dropped"). Draw the grades on the overview
+(`analysis_draw_image`, one labelled mark per site) and put that picture on
+the review list as the grid's grade map. A site-finding task may have
+written the list already (`source: auto-targeting`): read it with
+`grid_get_sites` and grade on from there rather than starting again.
 
 Then visit in grade order, high first, doing both checks below at each,
 until the run's count is reached; take medium and low only as the intake's
 fill rule allows. A visit can change a grade, since thin film or ice may
 only show up close: change it in the list and take the next. When a site is
-dropped later, at the cut footprint or at Setup, take the next waiting one
-from the list rather than searching again.
+dropped, at the visit, the cut footprint or Setup, set its status dropped
+with the reason (and a `rejection` code where one fits: on_grid_bar,
+pattern_on_bar, crack, broken_film), and take the next one
+(`grid_get_sites` with status waiting) rather than searching again. A kept
+site gets its `item_name` once it is an item. `grid_get_markers` places the
+list's sites on an overview with their grades and status.
 
 **The site finder.** When picking means looking through many squares or tiles,
 or several grids, the `autolamella-site-finder` agent (when it is in your Agent
