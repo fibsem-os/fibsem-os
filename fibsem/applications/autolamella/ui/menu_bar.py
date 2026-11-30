@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, Any, Callable, Optional
 
 from qtpy.QtCore import QObject, Qt, Signal
 from qtpy.QtGui import QKeySequence
-from qtpy.QtWidgets import QAction, QDialog, QMainWindow, QMessageBox
+from qtpy.QtWidgets import QAction, QDialog, QMainWindow, QMessageBox, QTabWidget
 
 import fibsem.config as fibsem_cfg
 from fibsem import unreleased
@@ -23,7 +23,6 @@ from fibsem.theme.tokens import GRAY_ICON_COLOR
 from fibsem.tools.apps import AUTOLAMELLA, GATEWAY, App, apps
 from fibsem.ui.icon import fibsem_icon
 from fibsem.ui.sound import play_notification_sound
-from fibsem.ui.widgets.connection_dialog import connect_to_microscope_dialog
 from fibsem.ui.widgets.run_border import RunBorder
 
 if TYPE_CHECKING:
@@ -118,9 +117,7 @@ class MainMenuBar(QObject):
         # menu (see ExperimentHeader), where the icons do the work of
         # telling create from load at a glance. Qt hides action icons in menus on
         # macOS unless each action asks for them, hence set_menu_icon.
-        # Connecting had no menu entry at all -- the Connection tab was the only
-        # door, which is what made that tab impossible to remove. Built
-        # unconditionally, offered only when the feature flag is on: see below.
+        # Connecting is done on the Connection tab; the menu entry brings it forward.
         self.action_connect_microscope = QAction("Connect to Microscope...", self._host)
         set_menu_icon(self.action_connect_microscope, "mdi:connection")
         self.action_connect_microscope.triggered.connect(self.connect_microscope)
@@ -574,9 +571,14 @@ class MainMenuBar(QObject):
         ), ""
 
     def connect_microscope(self):
-        """Connect or disconnect the session from the dialog: everything else
-        in the application follows the session's ``changed``."""
-        connect_to_microscope_dialog(self._session, parent=self._host)
+        """Bring the Connection tab forward: it is where the operator connects."""
+        widget = self._system_widget()
+        parent = widget.parentWidget()
+        while parent is not None and not isinstance(parent, QTabWidget):
+            parent = parent.parentWidget()
+        if parent is not None:
+            parent.setCurrentWidget(widget)
+        widget.setFocus()
 
     def _on_export_image(self):
         """Handle Export Image action: pick an image, starting in the experiment."""

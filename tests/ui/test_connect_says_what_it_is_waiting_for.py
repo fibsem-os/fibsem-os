@@ -17,12 +17,11 @@ import pytest
 
 pytest.importorskip("qtpy.QtWidgets")
 
-from qtpy.QtWidgets import QApplication, QDialog  # noqa: E402
+from qtpy.QtWidgets import QApplication  # noqa: E402
 
 from fibsem import utils  # noqa: E402
 from fibsem.ui import notification_service  # noqa: E402
 from fibsem.ui.FibsemSystemSetupWidget import FibsemSystemSetupWidget  # noqa: E402
-from fibsem.ui.widgets.connection_dialog import ConnectionDialog  # noqa: E402
 from fibsem.workflows.session import AppSession  # noqa: E402
 from tests.fixtures.connecting import wait_connected  # noqa: E402
 
@@ -132,71 +131,6 @@ def test_cancel_on_the_tab_lets_the_microscope_go(tab, monkeypatch, toasts):
     # Cancelled is not failed.
     assert tab._label_status_title.text() == "Not Connected"
     assert tab.pushButton_connect_to_microscope.isEnabled()
-
-
-@pytest.fixture
-def dialog(qapp):
-    d = ConnectionDialog()
-    d.show()
-    yield d
-    d.session.disconnect()
-    d.deleteLater()
-
-
-def test_the_dialog_shows_each_step_while_it_connects(dialog, monkeypatch):
-    midway = Midway()
-    monkeypatch.setattr(utils, "setup_session", midway)
-
-    dialog.connect_to_microscope()
-    assert midway.reported.wait(10)
-    _until(lambda: dialog.message_label.text() == "Turning the beams on…")
-
-    assert not dialog.connect_button.isEnabled()
-    assert not dialog.configuration_combo.isEnabled()
-    assert dialog.cancel_button.isVisible()
-    assert not dialog.offline_button.isVisible()
-
-    midway.go.set()
-    wait_connected(dialog)
-    assert dialog.result() == QDialog.DialogCode.Accepted
-
-
-def test_escape_mid_connect_cancels_and_keeps_the_dialog(dialog, monkeypatch):
-    """Closing would leave a connect running that nobody is watching."""
-    midway = Midway()
-    monkeypatch.setattr(utils, "setup_session", midway)
-
-    dialog.connect_to_microscope()
-    assert midway.reported.wait(10)
-    dialog.reject()
-    # Given back at once, while the step under way is still running.
-    assert dialog.isVisible()
-    assert dialog.offline_button.isVisible() and dialog.offline_button.isEnabled()
-    assert not dialog.cancel_button.isVisible()
-    assert not dialog.connect_button.isEnabled()
-    midway.go.set()
-    wait_connected(dialog)
-
-    assert dialog.isVisible()
-    assert dialog.result() != QDialog.DialogCode.Accepted
-    assert dialog.session.instrument is None
-    assert dialog.message_label.text() == "Connecting was cancelled."
-    assert dialog.connect_button.isEnabled()
-    assert dialog.offline_button.isVisible()
-
-
-def test_a_second_escape_closes_the_dialog_while_it_lets_go(dialog, monkeypatch):
-    midway = Midway()
-    monkeypatch.setattr(utils, "setup_session", midway)
-
-    dialog.connect_to_microscope()
-    assert midway.reported.wait(10)
-    dialog.reject()
-    dialog.reject()
-    assert dialog.result() == QDialog.DialogCode.Rejected
-    midway.go.set()
-    wait_connected(dialog)
-    assert dialog.session.instrument is None
 
 
 def test_the_steps_are_reported_in_order():

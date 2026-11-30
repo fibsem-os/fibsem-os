@@ -7,7 +7,7 @@ from a Device Server file with no microscope. A route answers 409
 ``not_connected`` when nothing is served, and the state routes when no
 microscope is.
 Connecting and disconnecting are the session's (``AppSession.connect``), the
-same calls the window's connection dialog makes; the routes here are the
+same calls the window's Connection tab makes; the routes here are the
 operator's only, never the agent's.
 """
 

@@ -162,7 +162,6 @@ fibsem/ui/fm/widgets/objective_control_widget.py 1
 fibsem/ui/qt/threading.py 1
 fibsem/ui/utils.py 2
 fibsem/ui/widgets/about_dialog.py 5
-fibsem/ui/widgets/connection_dialog.py 1
 fibsem/ui/widgets/custom_widgets.py 1
 fibsem/ui/widgets/fibsem_overview_settings_widget.py 1
 fibsem/ui/widgets/guided_setup_dialog.py 2
