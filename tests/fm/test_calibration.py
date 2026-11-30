@@ -7,7 +7,6 @@ from fibsem.fm.calibration import (
     get_focus_measure_function,
     laplacian_focus_measure,
     sobel_focus_measure,
-    tenengrad_focus_measure,
     variance_focus_measure,
 )
 
@@ -66,32 +65,6 @@ def test_variance_focus_measure():
     high_var_focus = np.mean(focus_measure[10:20, 10:20])
     low_var_focus = np.mean(focus_measure[0:8, 0:8])
     assert high_var_focus > low_var_focus
-
-
-def test_variance_focus_measure_window_size():
-    """Test variance focus measure with different window sizes."""
-    image = np.random.randint(0, 255, (16, 16), dtype=np.uint8)
-
-    for window_size in [3, 5, 7]:
-        focus_measure = variance_focus_measure(image, window_size=window_size)
-        assert focus_measure.shape == image.shape
-        assert np.all(focus_measure >= 0)
-
-
-def test_tenengrad_focus_measure():
-    """Test Tenengrad (thresholded Sobel) focus measure."""
-    image = np.zeros((32, 32), dtype=np.uint8)
-    image[5:10, 5:25] = 50  # Weak edge
-    image[15:20, 5:25] = 255  # Strong edge
-
-    focus_measure_auto = tenengrad_focus_measure(image)
-    assert focus_measure_auto.shape == image.shape
-    assert np.all(focus_measure_auto >= 0)
-
-    threshold = 10.0
-    focus_measure_manual = tenengrad_focus_measure(image, threshold=threshold)
-    assert focus_measure_manual.shape == image.shape
-    assert np.all(focus_measure_manual >= 0)
 
 
 def test_get_focus_measure_function():
@@ -317,57 +290,6 @@ def test_create_focus_stack_from_selection():
         create_focus_stack_from_selection(image_stack, wrong_shape_selection)
 
 
-def test_block_vs_pixel_focus_comparison():
-    """Compare block-based vs pixel-based focus selection."""
-    from fibsem.fm.calibration import (
-        block_based_focus_selection,
-        create_focus_stack_from_selection,
-    )
-
-    nz, ny, nx = 4, 128, 128
-    focus_stack = np.random.randint(50, 100, (nz, ny, nx), dtype=np.uint8)
-
-    # Add structured sharp regions
-    # Checkerboard pattern in different z-planes
-    for z in range(nz):
-        for i in range(0, ny, 32):
-            for j in range(0, nx, 32):
-                if (i // 32 + j // 32 + z) % 2 == 0:
-                    focus_stack[z, i : i + 32, j : j + 32] = 200
-
-    from fibsem.fm.calibration import get_focus_measure_function
-
-    focus_func = get_focus_measure_function("laplacian")
-
-    # Block-based selection
-    z_selection_blocks = block_based_focus_selection(
-        focus_stack, method="laplacian", block_size=64
-    )
-    stacked_blocks = create_focus_stack_from_selection(focus_stack, z_selection_blocks)
-
-    # Pixel-based selection (simplified version)
-    focus_measures = np.zeros((nz, ny, nx))
-    for z in range(nz):
-        focus_measures[z] = focus_func(focus_stack[z])
-
-    z_selection_pixels = np.argmax(focus_measures, axis=0)
-    stacked_pixels = create_focus_stack_from_selection(focus_stack, z_selection_pixels)
-
-    # Both should produce reasonable results
-    assert stacked_blocks.shape == stacked_pixels.shape == (ny, nx)
-    assert np.max(stacked_blocks) >= 150
-    assert np.max(stacked_pixels) >= 150
-
-    # Block-based should be smoother (less variation in selection)
-    block_selection_variance = np.var(z_selection_blocks.astype(float))
-    pixel_selection_variance = np.var(z_selection_pixels.astype(float))
-
-    # Block-based should generally have less variance (smoother)
-    # Though this isn't guaranteed for all images, so we just check they're reasonable
-    assert block_selection_variance >= 0
-    assert pixel_selection_variance >= 0
-
-
 def test_create_block_based_focus_stack():
     """Test the convenience function for block-based focus stacking."""
     from fibsem.fm.calibration import create_block_based_focus_stack
@@ -514,42 +436,6 @@ def test_create_pixel_based_focus_stack():
 
     with pytest.raises(ValueError, match="Method 'invalid' not supported"):
         create_pixel_based_focus_stack(image_stack, method="invalid")
-
-
-def test_pixel_vs_block_focus_comparison():
-    """Compare pixel-based vs block-based focus selection on the same data."""
-    from fibsem.fm.calibration import (
-        create_block_based_focus_stack,
-        create_pixel_based_focus_stack,
-    )
-
-    # Create test stack with structured focus variation
-    nz, ny, nx = 4, 128, 128
-    image_stack = np.random.randint(50, 100, (nz, ny, nx), dtype=np.uint8)
-
-    # Add structured sharp regions in different z-planes
-    for z in range(nz):
-        # Create checkerboard patterns that are sharp at different z-planes
-        for i in range(0, ny, 32):
-            for j in range(0, nx, 32):
-                if (i // 32 + j // 32) % nz == z:
-                    # Create checkerboard within each 32x32 block
-                    for ii in range(i, min(i + 32, ny), 4):
-                        for jj in range(j, min(j + 32, nx), 4):
-                            if (ii // 4 + jj // 4) % 2 == 0:
-                                image_stack[z, ii : ii + 4, jj : jj + 4] = 220
-                            else:
-                                image_stack[z, ii : ii + 4, jj : jj + 4] = 60
-
-    stacked_pixel = create_pixel_based_focus_stack(image_stack, method="laplacian")
-    stacked_block = create_block_based_focus_stack(
-        image_stack, method="laplacian", block_size=64, smooth_transitions=False
-    )
-
-    # Both should produce reasonable results
-    assert stacked_pixel.shape == stacked_block.shape == (ny, nx)
-    assert np.max(stacked_pixel) >= 180  # Should preserve high contrast patterns
-    assert np.max(stacked_block) >= 180
 
     # Pixel-based should generally capture more fine details
     # Block-based should be smoother

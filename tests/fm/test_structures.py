@@ -926,11 +926,6 @@ def test_fluorescence_image_z_stack_creation():
     assert z_stack.metadata.channels[0].name == "GFP"
 
 
-def test_fluorescence_image():
-    """Legacy test placeholder - now covered by specific tests above."""
-    pass
-
-
 def test_max_intensity_projection_single_z():
     """Test maximum intensity projection with single z-plane (no projection needed)."""
     data = np.random.randint(0, 255, (2, 1, 256, 256), dtype=np.uint8)  # C, Z, Y, X
