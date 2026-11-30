@@ -161,10 +161,7 @@ class ConnectionDialog(QDialog):
             f"background: transparent; border: none; color: {PRIMARY_COLOR}; "
             "font-weight: bold; font-size: 11px;"
         )
-        subtitle = QLabel(
-            "A guided walkthrough that configures fibsemOS to work with your "
-            "microscope."
-        )
+        subtitle = QLabel("Set up fibsemOS for your microscope, step by step.")
         subtitle.setWordWrap(True)
         subtitle.setStyleSheet(
             f"background: transparent; border: none; color: {TEXT_MUTED_COLOR}; "
@@ -173,6 +170,9 @@ class ConnectionDialog(QDialog):
         text.addWidget(title)
         text.addWidget(subtitle)
         frame_layout.addLayout(text, 1)
+        # Fixed at two lines: a wrapped label inside a row is laid out one line
+        # tall before it wraps, which cut the second line off.
+        subtitle.setMinimumHeight(2 * subtitle.fontMetrics().lineSpacing() + 2)
 
         self.guided_setup_button = QPushButton("Start Guided Setup")
         self.guided_setup_button.setStyleSheet(f"""
