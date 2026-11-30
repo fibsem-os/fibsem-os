@@ -91,15 +91,15 @@ def build_notifications_router() -> APIRouter:
         try:
             channel_id = send_test(settings, link=f"{request.base_url}ui")
         except ValueError as e:
-            raise refusal_error(422, "not_set_up", str(e))
+            raise refusal_error(422, "not_set_up", str(e)) from e
         except SlackError as e:
             raise refusal_error(
                 502, "slack_refused", f"Slack refused: {e.error}.", slack_error=e.error
-            )
+            ) from e
         except httpx.HTTPError as e:
             raise refusal_error(
                 502, "slack_unreachable", f"Couldn't reach Slack ({type(e).__name__})."
-            )
+            ) from e
 
         def keep(preferences):
             preferences.install.notifications.channel_id = channel_id

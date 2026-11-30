@@ -324,8 +324,8 @@ def use_components(components: Dict[str, object]) -> Dict[str, object]:
 def _get_component(role: str):
     try:
         return _COMPONENTS[role]
-    except KeyError:
-        raise LookupError(f"No stub component with role '{role}'")
+    except KeyError as exc:
+        raise LookupError(f"No stub component with role '{role}'") from exc
 
 
 def install_odemis_stubs() -> None:

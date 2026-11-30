@@ -119,7 +119,7 @@ def build_knowledge_router(
         try:
             rows = knowledge.entries(section, sample, playbook, status, lasts, resolved)
         except knowledge.KnowledgeError as error:
-            raise _refused(error)
+            raise _refused(error) from error
         return answer(KnowledgeIndex(rows, knowledge.samples(), knowledge.playbooks()))
 
     @router.get("/{section}/{id}", response_model=KnowledgeEntry)
@@ -141,7 +141,7 @@ def build_knowledge_router(
                     if os.path.isfile(os.path.join(folder, name))
                 ]
         except knowledge.KnowledgeError as error:
-            raise _refused(error)
+            raise _refused(error) from error
         return answer(KnowledgeEntry(entry, shown))
 
     @router.get("/{section}/{id}/images/{name}")
@@ -155,7 +155,7 @@ def build_knowledge_router(
         try:
             path = knowledge.image(section, id, name, sample, playbook)
         except knowledge.KnowledgeError as error:
-            raise _refused(error)
+            raise _refused(error) from error
         return FileResponse(str(path), media_type="image/png")
 
     @router.post("", response_model=KnowledgeEntry)
@@ -197,7 +197,9 @@ def build_knowledge_router(
         try:
             sources = [files.resolve(experiment, path) for path in images]
         except files.FileRefusal as refusal:
-            raise HTTPException(status_code=refusal.status, detail=refusal.detail)
+            raise HTTPException(
+                status_code=refusal.status, detail=refusal.detail
+            ) from refusal
         try:
             entry = knowledge.write(
                 section,
@@ -216,7 +218,7 @@ def build_knowledge_router(
                 image_names=images,
             )
         except knowledge.KnowledgeError as error:
-            raise _refused(error)
+            raise _refused(error) from error
         return answer(KnowledgeEntry(entry))
 
     @router.post(
@@ -233,7 +235,7 @@ def build_knowledge_router(
         try:
             entry = knowledge.keep(section, id, sample, playbook)
         except knowledge.KnowledgeError as error:
-            raise _refused(error)
+            raise _refused(error) from error
         return answer(KnowledgeEntry(entry))
 
     @router.post(
@@ -250,7 +252,7 @@ def build_knowledge_router(
         try:
             entry = knowledge.resolve(section, id, sample, playbook)
         except knowledge.KnowledgeError as error:
-            raise _refused(error)
+            raise _refused(error) from error
         return answer(KnowledgeEntry(entry))
 
     @router.delete(
@@ -267,7 +269,7 @@ def build_knowledge_router(
         try:
             entry = knowledge.delete(section, id, sample, playbook)
         except knowledge.KnowledgeError as error:
-            raise _refused(error)
+            raise _refused(error) from error
         return answer(KnowledgeRemoved(True, entry))
 
     return router

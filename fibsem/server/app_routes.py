@@ -259,10 +259,10 @@ def _numbers(text: Optional[str]) -> Optional[List[float]]:
         return None
     try:
         return [float(part) for part in text.split(",")]
-    except ValueError:
+    except ValueError as exc:
         raise refusal_error(
             422, "invalid", f"A region is four numbers, x,y,width,height; not {text!r}."
-        )
+        ) from exc
 
 
 def _run_body(body: RunBody) -> Tuple[List[str], Optional[List[str]]]:
@@ -548,7 +548,9 @@ def _files_over(root: Callable[[Optional[str]], Optional[str]]):
         try:
             return read(root(experiment), *args, **kwargs)
         except files.FileRefusal as refusal:
-            raise HTTPException(status_code=refusal.status, detail=refusal.detail)
+            raise HTTPException(
+                status_code=refusal.status, detail=refusal.detail
+            ) from refusal
 
     return answer
 
@@ -1064,7 +1066,9 @@ def build_app_router(context: "AppContext") -> APIRouter:
             async for chunk in request.stream():
                 upload.add(chunk)
         except files.FileRefusal as refusal:
-            raise HTTPException(status_code=refusal.status, detail=refusal.detail)
+            raise HTTPException(
+                status_code=refusal.status, detail=refusal.detail
+            ) from refusal
         except BaseException:
             upload.cancel()
             raise
@@ -1113,7 +1117,9 @@ def build_app_router(context: "AppContext") -> APIRouter:
                 found["item_name"], found["steps"], body.options, body.format
             )
         except files.FileRefusal as refusal:
-            raise HTTPException(status_code=refusal.status, detail=refusal.detail)
+            raise HTTPException(
+                status_code=refusal.status, detail=refusal.detail
+            ) from refusal
         return _download(content, name)
 
     @router.get("/workflow/proposals", response_model=Proposals)
