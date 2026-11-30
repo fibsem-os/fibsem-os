@@ -68,7 +68,7 @@ def test_a_checkout_is_on(monkeypatch):
     ("main", "args"),
     [
         ("fibsem.ai.agent.harness:main", ([],)),
-        ("fibsem.ai.agent.mcp.sidecar:main", ([],)),
+        ("fibsem.ai.agent.mcp.server:main", ([],)),
         ("fibsem.gateway.main:main", ([],)),
         ("fibsem.gateway.launch:open_gateway_page", ()),
     ],

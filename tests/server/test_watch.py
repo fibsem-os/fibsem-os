@@ -569,7 +569,7 @@ def test_a_skip_line_says_why_and_which_requirement(app):
 
 
 def test_watch_is_found_after_the_shared_options():
-    from fibsem.ai.agent.mcp.sidecar import _watch_argv
+    from fibsem.ai.agent.mcp.server import _watch_argv
 
     assert _watch_argv(["watch", "--help"]) == ["--help"]
     assert _watch_argv(["--url", "http://x", "watch", "--help"]) == [
@@ -958,7 +958,7 @@ def test_the_subcommand_runs_without_the_mcp_extra(tmp_path):
         "import sys\n"
         "for name in ('mcp', 'fastapi', 'uvicorn', 'starlette', 'requests'):\n"
         "    sys.modules[name] = None\n"
-        "from fibsem.ai.agent.mcp.sidecar import main\n"
+        "from fibsem.ai.agent.mcp.server import main\n"
         "main(['watch', '--url', 'http://127.0.0.1:9', '--token', 't'])\n"
     )
     result = subprocess.run(

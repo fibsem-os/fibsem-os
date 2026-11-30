@@ -448,14 +448,16 @@ def test_the_agent_has_the_fibsem_tools_and_its_skills_and_nothing_else(tmp_path
         "mcp__fibsem__*",
         "ToolSearch",
         "SendMessage",
+        "TaskStop",
         harness_mod.WAKE_TOOL,
         harness_mod.WAKE_ON_TOOL,
         *harness_mod.PLAYBOOK_TOOLS,
         harness_mod.HANDOFF_TOOL,
     ] + [f"Agent({name})" for name in _all().agents]
-    # SendMessage carries a specialist on (one Verifier per lamella's passes).
-    # The checklist is a fibsem tool, so the operator sees it: no CLI todo list.
-    assert options.tools == ["Skill", "ToolSearch", "Agent", "SendMessage"]
+    # SendMessage carries a specialist on (one Verifier per lamella's passes),
+    # TaskStop ends one in the background. The checklist is a fibsem tool, so
+    # the operator sees it: no CLI todo list.
+    assert options.tools == ["Skill", "ToolSearch", "Agent", "SendMessage", "TaskStop"]
     for tool in ("Bash", "Read", "Grep", "Glob", "Write", "Edit", "WebFetch"):
         assert tool in options.disallowed_tools
     assert options.effort == "high"
@@ -2262,7 +2264,7 @@ def test_a_stage_move_cut_short_finishes_once_and_lets_go_of_control(session):
     left half done. It finishes, once, and control is free; the next turn
     says to read where the stage is rather than move again."""
     pytest.importorskip("mcp")
-    from fibsem.ai.agent.mcp.sidecar import build_sidecar
+    from fibsem.ai.agent.mcp.server import build_mcp_server
 
     operator = AgentControl(session)
     assert operator.set_level(AgentLevel.DRIVE) is None
@@ -2284,7 +2286,7 @@ def test_a_stage_move_cut_short_finishes_once_and_lets_go_of_control(session):
         # Its own process in fibsem-agent: the CLI stops waiting for it, but
         # its request runs on.
         with _http(session) as http:
-            sidecar = build_sidecar(http, http.get("/capabilities").json())
+            sidecar = build_mcp_server(http, http.get("/capabilities").json())
             answers.append(
                 asyncio.run(sidecar.call_tool("stage_move_relative", {"dx": 2e-6}))
             )

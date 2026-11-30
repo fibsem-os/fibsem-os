@@ -206,13 +206,13 @@ def test_the_sidecar_keeps_a_file_and_the_call_cites_it(
     """An acting tool's evidence: the sidecar reads the file in the agent's
     working folder, keeps it in the experiment, and the call names it."""
     pytest.importorskip("mcp")
-    from fibsem.ai.agent.mcp.sidecar import build_sidecar
+    from fibsem.ai.agent.mcp.server import build_mcp_server
 
     monkeypatch.setenv("FIBSEM_AGENT_WORKDIR", str(tmp_path))
     overlay = tmp_path / "overlay.png"
     overlay.write_bytes(base64.b64decode(_png()))
     client.headers.update(AGENT)
-    sidecar = build_sidecar(client, client.get("/capabilities").json())
+    sidecar = build_mcp_server(client, client.get("/capabilities").json())
     recorded = []
 
     def record(kind, payload):
@@ -246,7 +246,7 @@ def test_the_sidecar_reads_an_evidence_file_only_in_the_working_folder(
     """The sidecar runs outside code mode's sandbox, so it reads no file
     outside the agent's working folder, through a link or not."""
     pytest.importorskip("mcp")
-    from fibsem.ai.agent.mcp.sidecar import _evidence_body, _Failure
+    from fibsem.ai.agent.mcp.server import _evidence_body, _Failure
 
     work, elsewhere = tmp_path / "work", tmp_path / "elsewhere"
     work.mkdir()
