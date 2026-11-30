@@ -215,10 +215,10 @@ def test_no_experiment_is_refused(client, host):
 
 def test_the_tool_passes_the_window(client):
     pytest.importorskip("mcp")
-    from fibsem.ai.agent.mcp.sidecar import build_sidecar
+    from fibsem.ai.agent.mcp.server import build_mcp_server
 
     client.headers["Authorization"] = f"Bearer {TOKEN}"
-    sidecar = build_sidecar(client, client.get("/capabilities").json())
+    sidecar = build_mcp_server(client, client.get("/capabilities").json())
     since = (T0 + timedelta(seconds=100)).isoformat() + "+10:00"
     result = asyncio.run(sidecar.call_tool("app_get_log", {"since": since, "lines": 2}))
     if isinstance(result, tuple):

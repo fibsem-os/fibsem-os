@@ -3427,7 +3427,7 @@ def sidecar_command() -> List[str]:
     found = shutil.which("fibsem-mcp", path=scripts) if scripts else None
     if found:
         return [str(Path(found).resolve())]
-    return [sys.executable, "-I", "-m", "fibsem.ai.agent.mcp.sidecar"]
+    return [sys.executable, "-I", "-m", "fibsem.ai.agent.mcp.server"]
 
 
 def always_loaded(playbook: Optional[playbooks.Playbook]) -> List[str]:

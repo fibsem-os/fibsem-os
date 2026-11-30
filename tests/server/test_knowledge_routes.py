@@ -302,7 +302,7 @@ def test_the_tools_call_their_routes(server):
 
 def test_knowledge_get_answers_its_images_as_pictures(server):
     pytest.importorskip("mcp")
-    from fibsem.ai.agent.mcp.sidecar import build_sidecar
+    from fibsem.ai.agent.mcp.server import build_mcp_server
 
     client, _, _ = server
     entry = client.post(
@@ -314,7 +314,7 @@ def test_knowledge_get_answers_its_images_as_pictures(server):
             "images": ["figure.png"],
         },
     ).json()["entry"]
-    sidecar = build_sidecar(client, client.get("/capabilities").json())
+    sidecar = build_mcp_server(client, client.get("/capabilities").json())
     result = asyncio.run(
         sidecar.call_tool("knowledge_get", {"section": "instrument", "id": entry["id"]})
     )

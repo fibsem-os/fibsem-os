@@ -8,7 +8,7 @@ it would block the agent from acting on what it prints.
 
     fibsem-mcp watch
     fibsem-mcp watch --since 42          # resume after event 42
-    python -m fibsem.ai.agent.mcp.sidecar watch   # where fibsem-mcp is not on PATH
+    python -m fibsem.ai.agent.mcp.server watch   # where fibsem-mcp is not on PATH
 
 The lines: ``PROPOSAL``, ``PROPOSAL RELEASED``, ``SUGGESTION APPROVED`` and
 ``DECLINED``, ``REQUEST`` (the agent's request decided, finished or
@@ -1044,7 +1044,7 @@ def connect(url=None, token=None, transport=Transport):
 
 def main(argv=None):
     """``fibsem-mcp watch``; returns the exit code."""
-    from fibsem.ai.agent.mcp.sidecar import _NO_SERVER_MSG
+    from fibsem.ai.agent.mcp.server import _NO_SERVER_MSG
 
     parser = argparse.ArgumentParser(
         prog="fibsem-mcp watch",
