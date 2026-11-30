@@ -46,6 +46,7 @@ TOOLS: Tuple[ToolSpec, ...] = (
     ),
     ToolSpec(
         name="milling_run_stage",
+        mills=True,
         description=(
             "Mill one stage as a task of its own: prepare its patterns, run them "
             "with the stage's strategy, and put the beam back. stage is a "
@@ -76,6 +77,7 @@ TOOLS: Tuple[ToolSpec, ...] = (
     ),
     ToolSpec(
         name="milling_run_spot_burn",
+        mills=True,
         description=(
             "Burn spots with the ion beam, as the Spot Burn tab does: each point "
             "for exposure_time at milling_current, the beam blanked between them "
@@ -118,6 +120,7 @@ TOOLS: Tuple[ToolSpec, ...] = (
     ),
     ToolSpec(
         name="milling_run_task",
+        mills=True,
         description=(
             "Run a milling task as the app runs a protocol's: each enabled stage "
             "in turn with its strategy, aligning to the task's reference image "
@@ -253,6 +256,7 @@ TOOLS: Tuple[ToolSpec, ...] = (
     ),
     ToolSpec(
         name="milling_resume",
+        mills=True,
         description=(
             "Resume the mill milling_pause paused. While a monitor has it "
             "paused, it resumes when the monitor is done."
