@@ -81,6 +81,8 @@ OTHER_RECEIVERS = {
     "m_relaxed",
     "m0",
     "m180",
+    "bound",
+    "scope[1]",
 }
 
 
