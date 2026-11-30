@@ -1480,17 +1480,14 @@ class FibsemMicroscope(Instrument):
         get_electron_state = beam_type in [BeamType.ELECTRON, None]
         get_ion_state = beam_type in [BeamType.ION, None]
 
-        # get the state of the electron beam
         if self.is_available("electron_beam") and get_electron_state:
             electron_beam = self.get_beam_settings(beam_type=BeamType.ELECTRON)
             electron_detector = self.get_detector_settings(beam_type=BeamType.ELECTRON)
 
-        # get the state of the ion beam
         if self.is_available("ion_beam") and get_ion_state:
             ion_beam = self.get_beam_settings(beam_type=BeamType.ION)
             ion_detector = self.get_detector_settings(beam_type=BeamType.ION)
 
-        # get the state of the stage
         if self.is_available("stage"):
             stage_position = self.get_stage_position()
 

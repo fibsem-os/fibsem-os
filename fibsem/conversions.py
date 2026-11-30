@@ -138,7 +138,6 @@ def microscope_image_to_image_coordinates(
     mx, my = point.x, point.y
     pmx, pmy = mx / pixel_size, my / pixel_size
 
-    # convert to image coordinates
     cy, cx = get_image_pixel_centre(image_shape, subpixel_precision)
     px = cx + pmx
     py = cy - pmy
