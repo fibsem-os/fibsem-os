@@ -6,6 +6,7 @@
     "pre_tilt": 35.0,
     "rotation_reference": 10.0
   },
+  "deposition_position": null,
   "index": 0,
   "loaded_grid": {
     "description": "cryo",

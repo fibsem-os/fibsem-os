@@ -1440,6 +1440,12 @@ class GridSlot:
     A holder *working* slot has a stage ``position`` once it has been calibrated, and
     a ``calibration`` record saying so; until then ``position`` is None and nothing
     will move to it. A loader *magazine* slot is storage and never has a position.
+
+    ``deposition_position`` is where the GIS deposits on this slot's grid, registered
+    by the operator (`SampleHandling.set_deposition_position`): the stage position,
+    in RAW coordinates, that puts the needle at the right height and tilt. Where the
+    instrument has no fixed deposition position of its own, GIS Deposition refuses a
+    slot without one.
     """
 
     name: str
@@ -1447,6 +1453,7 @@ class GridSlot:
     position: Optional[FibsemStagePosition] = None
     loaded_grid: Optional[SampleGrid] = None
     calibration: Optional[SlotCalibration] = None
+    deposition_position: Optional[FibsemStagePosition] = None
 
     def __post_init__(self) -> None:
         if self.position is not None:

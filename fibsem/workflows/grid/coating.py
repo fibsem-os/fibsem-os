@@ -5,7 +5,10 @@ The procedures are the service's (`fibsem.services.coating.Coating`):
 
 * **GIS Deposition** deposits for ``seconds``. Where the instrument has a fixed
   deposition position (an Arctis) the service moves there and back itself;
-  elsewhere the task first moves to the grid, and the deposition runs there.
+  elsewhere the task moves to the deposition position registered for the grid's
+  holder slot (`GridSlot.deposition_position`), and refuses a slot without one.
+  A grid run with the task refuses to start for such a grid
+  (`missing_deposition_positions`).
 * **Sputter Coating** sputters for ``seconds``. A coater that moves the stage to
   each grid itself is given this grid's number on the shuttle; a coater that
   coats whatever is under it is used after moving to the grid.
@@ -14,7 +17,7 @@ The procedures are the service's (`fibsem.services.coating.Coating`):
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, ClassVar, Type
+from typing import TYPE_CHECKING, Any, ClassVar, List, Sequence, Type
 
 from fibsem import timing
 from fibsem.devices.core import RoleUnfilled
@@ -42,17 +45,59 @@ class GisDepositionGridTaskConfig(GridTaskConfig):
         doc="How long the valve is open.",
         display=Display("Time", step=1.0, decimals=0),
     )
-    orientation: str = param(
-        "SEM",
-        choices=BEAM_ORIENTATIONS,
-        doc="Where the instrument has no fixed deposition position: the stage "
-        "orientation the grid is moved to before depositing.",
-        display=Display("Orientation", advanced=True),
-    )
 
     @property
     def estimated_duration(self) -> float:
         return timing.stage_move_cost(2) + self.seconds
+
+
+def no_deposition_position_message(slot_name: str) -> str:
+    return (
+        f"No GIS deposition position is registered for {slot_name}. Move to where "
+        "the needle deposits on its grid and register it in the Sample Holder "
+        "panel first."
+    )
+
+
+def needs_registered_position(microscope: Any) -> bool:
+    """Whether GIS Deposition on this instrument needs a position per slot: it
+    has a GIS and no fixed deposition position of its own."""
+    coating = getattr(microscope, "coating", None)
+    if coating is None:
+        return False
+    try:
+        coating.gis
+    except RoleUnfilled:
+        return False
+    return not coating.available_deposition_position()
+
+
+def missing_deposition_positions(
+    experiment: Any, microscope: Any, task_names: Sequence[str], grid_names: Any
+) -> List[str]:
+    """The holder slots of the named grids (every occupied slot when None) that a
+    GIS Deposition among the tasks would refuse: no registered position. A grid
+    not in a holder slot yet is the task's to refuse once loaded."""
+    configs = experiment.grid_protocol.task_config
+    if not any(
+        isinstance(configs.get(name), GisDepositionGridTaskConfig)
+        for name in task_names
+    ):
+        return []
+    if not needs_registered_position(microscope):
+        return []
+    holder = getattr(getattr(microscope, "sample_handling", None), "holder", None)
+    if holder is None:
+        return []
+    if grid_names is None:
+        slots = holder.occupied_slots
+    else:
+        slots = [holder.find_slot_by_grid_name(name) for name in grid_names]
+    return [
+        slot.name
+        for slot in slots
+        if slot is not None and slot.deposition_position is None
+    ]
 
 
 @dataclass
@@ -102,6 +147,20 @@ class _CoatGridTask(GridTask):
         except RoleUnfilled:
             raise RuntimeError(f"This instrument has no {what}.") from None
 
+    def move_to_deposition_position(self) -> None:
+        slot = self.slot
+        if slot is None:
+            raise RuntimeError(
+                f"Grid '{self.grid.name}' is not in a holder slot. Load it first."
+            )
+        if slot.deposition_position is None:
+            raise RuntimeError(no_deposition_position_message(slot.name))
+        self.log_status_message(
+            "MOVE_TO_DEPOSITION", f"Moving to {slot.name}'s GIS deposition position"
+        )
+        self.microscope.safe_absolute_stage_movement(slot.deposition_position)
+        self._check_for_abort()
+
     def move_to_grid(self, orientation: str) -> None:
         self.log_status_message("MOVE_TO_GRID", f"Moving to {self.grid.name}")
         self.microscope.safe_absolute_stage_movement(self.grid_centre(orientation))
@@ -122,7 +181,7 @@ class GisDepositionGridTask(_CoatGridTask):
         coating = self.coating()
         self.device("gis", "GIS")
         if not coating.available_deposition_position():
-            self.move_to_grid(self.config.orientation)
+            self.move_to_deposition_position()
         self.log_status_message(
             "DEPOSIT", f"Depositing on {self.grid.name} for {self.config.seconds:g} s"
         )

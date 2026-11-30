@@ -13,11 +13,14 @@ _POSITION_KEYS = ("x", "y", "z", "r", "t", "coordinate_system")
 
 
 def slot(data: Dict[str, Any]) -> Dict[str, Any]:
-    """``GridSlot`` data from any version, in the current shape."""
-    position = data.get("position")
-    if not isinstance(position, dict):
-        return data
-    return {**data, "position": {**dict.fromkeys(_POSITION_KEYS), **position}}
+    """``GridSlot`` data from any version, in the current shape. A slot from before
+    slots carried a GIS deposition position has none, which is its default."""
+    data = dict(data)
+    for key in ("position", "deposition_position"):
+        position = data.get(key)
+        if isinstance(position, dict):
+            data[key] = {**dict.fromkeys(_POSITION_KEYS), **position}
+    return data
 
 
 def holder(data: Dict[str, Any]) -> Dict[str, Any]:

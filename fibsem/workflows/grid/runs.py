@@ -5,6 +5,10 @@ from __future__ import annotations
 
 from typing import Any, List, Tuple, Union
 
+from fibsem.workflows.grid.coating import (
+    missing_deposition_positions,
+    no_deposition_position_message,
+)
 from fibsem.workflows.grid.manager import GridTaskManager, plan_grid_run
 from fibsem.workflows.runner import (
     QueueEdit,
@@ -63,6 +67,13 @@ def check_grid_run(experiment: Any, microscope: Any, request: RunRequest) -> Run
             )
     if not screen_all and not names:
         return refused("no grids", grid_names=known_grids)
+    unregistered = missing_deposition_positions(
+        experiment, microscope, task_names, None if screen_all else names
+    )
+    if unregistered:
+        return refused(
+            " ".join(no_deposition_position_message(s) for s in unregistered)
+        )
     details: dict = {"screen_all": screen_all}
     if not screen_all:
         details["plan"] = [

@@ -35,6 +35,7 @@ import yaml
 from psygnal import Signal
 
 from fibsem import config as cfg
+from fibsem import utils
 from fibsem.config import SAMPLE_HOLDER_CONFIGURATION_PATH
 from fibsem.devices.core import Role, command, query, session_of
 from fibsem.devices.sample_loader import (
@@ -674,6 +675,17 @@ def _to_slot_line(kwargs: Dict[str, Any], ctx: wording.ActionContext) -> Dict[st
     return {"what": "Stage", "change": change}
 
 
+def _deposition_line(
+    kwargs: Dict[str, Any], ctx: wording.ActionContext
+) -> Dict[str, Any]:
+    name = str(kwargs.get("slot_name"))
+    change = f"Register the GIS deposition position for slot '{name}'"
+    now = ctx.stage_now()
+    if now:
+        change += f": {wording.position_text(now)}"
+    return {"what": "Sample holder", "change": change + "; nothing moves"}
+
+
 class SampleHandling(Service):
     """Which grid is where, and making a grid reachable.
 
@@ -1041,6 +1053,51 @@ class SampleHandling(Service):
             save_holder_occupancy(
                 self.holder, session_state_for(self.parent, writable=True)
             )
+
+    @command(line=_deposition_line)
+    def set_deposition_position(self, slot_name: str) -> FibsemStagePosition:
+        """Register where the GIS deposits on this slot's grid: the stage position
+        now, saved with the holder in the configuration. Move to the height and
+        tilt the needle needs over this slot's grid first. GIS Deposition refuses a
+        slot without one, where the instrument has no fixed deposition position."""
+        if self.holder is None:
+            raise ValueError("No sample holder defined.")
+        if self.holder_is_builtin:
+            raise ValueError(
+                "The built-in shuttle's holder is not saved per slot; this "
+                "instrument deposits from its own deposition position."
+            )
+        slot_name = self._holder_slot_name(slot_name)
+        slot = self.holder.slots.get(slot_name)
+        if slot is None:
+            raise ValueError(f"Slot '{slot_name}' not found in sample holder.")
+        position = deepcopy(self.parent.get_stage_position())
+        position.name = f"{slot_name} GIS deposition"
+        slot.deposition_position = position
+        self._save_holder()
+        logger.info(
+            f"Registered the GIS deposition position for {slot_name}: {position.pretty}"
+        )
+        self.holder_changed.emit(self.holder)
+        return position
+
+    def _save_holder(self) -> None:
+        """Write the session's holders, this one selected, into the configuration,
+        as the calibration wizard does. Without a configuration file the change
+        stays in memory and is said so."""
+        path = getattr(self.parent, "configuration_path", None)
+        if not path:
+            logger.warning(
+                "No configuration file: the sample holder change is kept for this "
+                "session only."
+            )
+            return
+        stage_settings = self.parent.system.stage
+        holders = getattr(stage_settings, "holders", None) or {}
+        holders = {**holders, self.holder.name: self.holder}
+        utils.write_holder_calibration(
+            path, {name: h.to_dict() for name, h in holders.items()}, self.holder.name
+        )
 
     def restore_occupancy(self) -> bool:
         """Put back the grids the session state records in the holder's slots.
