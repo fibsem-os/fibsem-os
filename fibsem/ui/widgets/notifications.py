@@ -95,11 +95,9 @@ class ToastNotification(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
 
-        # Main container
         self.container = QWidget(self)
         self.container.setObjectName("toast_container")
 
-        # Layout
         layout = QHBoxLayout(self.container)
         layout.setContentsMargins(12, 10, 12, 10)
         layout.setSpacing(10)
@@ -110,7 +108,6 @@ class ToastNotification(QWidget):
         self.icon_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(self.icon_label, 0, Qt.AlignmentFlag.AlignTop)
 
-        # Message label
         self.message_label = QLabel()
         self.message_label.setWordWrap(True)
         self.message_label.setMaximumWidth(400)
@@ -128,7 +125,6 @@ class ToastNotification(QWidget):
         text_layout.addWidget(self.action_btn, 0, Qt.AlignmentFlag.AlignLeft)
         layout.addLayout(text_layout, 1)
 
-        # Close button
         self.close_btn = QToolButton()
         self.close_btn.setIcon(fibsem_icon("mdi:close", color="#888"))
         self.close_btn.setFixedSize(20, 20)
@@ -136,7 +132,6 @@ class ToastNotification(QWidget):
         self.close_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         layout.addWidget(self.close_btn, 0, Qt.AlignmentFlag.AlignTop)
 
-        # Main layout
         main_layout = QVBoxLayout(self)
         main_layout.setContentsMargins(0, 0, 0, 0)
         main_layout.addWidget(self.container)
@@ -151,16 +146,13 @@ class ToastNotification(QWidget):
         self.setGraphicsEffect(self.opacity_effect)
         self.opacity_effect.setOpacity(1.0)
 
-        # Fade animation
         self.fade_animation = QPropertyAnimation(self.opacity_effect, b"opacity")
         self.fade_animation.setDuration(200)
 
-        # Auto-hide timer
         self.hide_timer = QTimer(self)
         self.hide_timer.setSingleShot(True)
         self.hide_timer.timeout.connect(self.hide_toast)
 
-        # Apply base styling
         self._apply_style("info")
 
     def _apply_style(self, notification_type: str):
@@ -232,7 +224,6 @@ class ToastNotification(QWidget):
             self._action_callback = action[1]
             self.action_btn.show()
 
-        # Adjust size to content
         self.adjustSize()
 
         # Position in bottom-right corner of parent (using global coordinates)
@@ -244,14 +235,12 @@ class ToastNotification(QWidget):
             y = global_pos.y() + parent_rect.height() - self.height() - 20
             self.move(x, y)
 
-        # Fade in
         self.opacity_effect.setOpacity(0)
         self.show()
         self.fade_animation.setStartValue(0)
         self.fade_animation.setEndValue(1)
         self.fade_animation.start()
 
-        # Start auto-hide timer
         hide_duration = duration if duration is not None else self.duration
         if hide_duration > 0:
             self.hide_timer.start(hide_duration)
@@ -277,7 +266,6 @@ class ToastNotification(QWidget):
         except TypeError:
             pass  # Already disconnected
         self.hide()
-        # Call cleanup callback if set
         if hasattr(self, "_cleanup_callback") and self._cleanup_callback:
             self._cleanup_callback()
 
@@ -291,21 +279,17 @@ class NotificationHistoryPopup(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setFixedSize(350, 500)
 
-        # Container
         self.container = QWidget(self)
         self.container.setObjectName("notification_popup")
 
-        # Main layout
         main_layout = QVBoxLayout(self)
         main_layout.setContentsMargins(0, 0, 0, 0)
         main_layout.addWidget(self.container)
 
-        # Container layout
         container_layout = QVBoxLayout(self.container)
         container_layout.setContentsMargins(0, 0, 0, 0)
         container_layout.setSpacing(0)
 
-        # Header
         header = QWidget()
         header.setObjectName("notification_header")
         header_layout = QHBoxLayout(header)
@@ -363,7 +347,6 @@ class NotificationHistoryPopup(QWidget):
         self.empty_label.setStyleSheet(f"color: {DISABLED_TEXT_COLOR}; padding: 20px;")
         self.notifications_layout.insertWidget(0, self.empty_label)
 
-        # Apply styling
         self.container.setStyleSheet(f"""
             #notification_popup {{
                 background-color: {PANEL_COLOR};
@@ -390,14 +373,12 @@ class NotificationHistoryPopup(QWidget):
         """Add a notification to the history, with its toast's link if it had one."""
         self.empty_label.hide()
 
-        # Create notification item
         item = QWidget()
         item.setObjectName("notification_item")
         item_layout = QHBoxLayout(item)
         item_layout.setContentsMargins(12, 10, 12, 10)
         item_layout.setSpacing(10)
 
-        # Icon
         color = ToastNotification.TYPES.get(notification_type, ACCENT_COLOR)
         icons = {"info": "ℹ", "success": "✓", "warning": "⚠", "error": "✕"}
         icon_label = QLabel(icons.get(notification_type, "ℹ"))
@@ -475,13 +456,11 @@ class NotificationBell(QWidget):
         self.bell_btn.setIconSize(self.bell_btn.size() * 0.7)
         self.bell_btn.clicked.connect(self._on_clicked)
 
-        # Badge
         self.badge = QLabel("0")
         self.badge.setFixedSize(14, 14)
         self.badge.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.badge.hide()
 
-        # Layout
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addWidget(self.bell_btn)
@@ -490,11 +469,9 @@ class NotificationBell(QWidget):
         self.badge.setParent(self)
         self.badge.move(14, 0)
 
-        # Popup
         self.popup = NotificationHistoryPopup()
         self.popup.clear_btn.clicked.connect(self._on_clear_all)
 
-        # Apply styling
         self._apply_style()
 
     def _apply_style(self):
@@ -530,7 +507,6 @@ class NotificationBell(QWidget):
         self.badge.setText(str(min(self.count, 99)))
         self.badge.show()
 
-        # Add to popup history
         timestamp = datetime.now().strftime(TIME_DISPLAY)
         self.popup.add_notification(message, notification_type, timestamp, action)
 
@@ -661,7 +637,6 @@ class ToastManager:
 
         toast.show_toast(message, notification_type, duration, action=action)
 
-        # Reposition all toasts
         self._reposition_toasts()
 
         # Add to notification bell history — skip if temporary

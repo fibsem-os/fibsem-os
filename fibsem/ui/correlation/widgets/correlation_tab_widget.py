@@ -920,7 +920,6 @@ class _CoordinatesTab(QWidget):
         hint.setStyleSheet(f"{CAPTION_STYLE} padding: 4px 6px 2px;")
         layout.addWidget(hint)
 
-        # FIB fiducials
         self.fib_list = CoordinateListWidget(
             point_type=PointType.FIB, store=self._store
         )
@@ -988,7 +987,6 @@ class _CoordinatesTab(QWidget):
         self._fm_panel.add_header_widget(self._fm_count_label)
         layout.addWidget(self._fm_panel)
 
-        # POI
         self.poi_list = CoordinateListWidget(
             point_type=PointType.POI, store=self._store
         )
@@ -1241,7 +1239,6 @@ class _ResultsTab(QWidget):
         layout.setContentsMargins(8, 8, 8, 8)
         layout.setSpacing(8)
 
-        # Summary
         summary_body = QWidget()
         summary_form = QFormLayout(summary_body)
         summary_form.setContentsMargins(8, 4, 8, 4)

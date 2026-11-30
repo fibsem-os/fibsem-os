@@ -176,10 +176,8 @@ class WorkflowSummaryDialog(QDialog):
             )
             layout.addWidget(self.note_label)
 
-        # count chips
         layout.addLayout(self._build_chip_row(dataframe))
 
-        # table
         self.table = self._build_table(dataframe)
         layout.addWidget(self.table)
 

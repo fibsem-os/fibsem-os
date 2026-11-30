@@ -257,7 +257,6 @@ class FibsemImageSettingsWidget(QtWidgets.QWidget):
     def setup_connections(self) -> None:
         """Set up the connections for the UI components, signals and initialise the UI"""
 
-        # buttons
         self.pushButton_acquire_sem_image.clicked.connect(self.acquire_sem_image)
         self.pushButton_acquire_fib_image.clicked.connect(self.acquire_fib_image)
         self.pushButton_take_all_images.clicked.connect(self.acquire_reference_images)
@@ -281,21 +280,17 @@ class FibsemImageSettingsWidget(QtWidgets.QWidget):
         # the image settings offer what the selected beam can acquire
         self.dual_beam_widget.sem_radio.toggled.connect(self._use_selected_beam)
 
-        # image advanced toggle
         self._btn_advanced_image.toggled.connect(
             self.image_settings_widget.set_show_advanced
         )
 
-        # signals
         self.acquisition_progress_signal.connect(
             self.handle_acquisition_progress_update
         )
 
-        # auto functions
         self.pushButton_run_autocontrast.clicked.connect(self.run_autocontrast)
         self.pushButton_run_autofocus.clicked.connect(self.run_autofocus)
 
-        # set ui stylesheets
         self.pushButton_acquire_sem_image.setStyleSheet(
             stylesheets.PRIMARY_BUTTON_STYLESHEET
         )
@@ -325,7 +320,6 @@ class FibsemImageSettingsWidget(QtWidgets.QWidget):
             self.pushButton_acquire_fib_image,
         ]
 
-        # live acquisition
         self.pushButton_start_acquisition.setStyleSheet(
             stylesheets.SECONDARY_BUTTON_STYLESHEET
         )
@@ -476,7 +470,6 @@ class FibsemImageSettingsWidget(QtWidgets.QWidget):
         self._spinner.setVisible(False)
 
     def _start_live(self) -> None:
-        # disable other buttons while live acquisition is running
         for btn in self.acquisition_buttons:
             btn.setEnabled(False)
         for btn in [self.pushButton_run_autocontrast, self.pushButton_run_autofocus]:
@@ -717,11 +710,9 @@ class FibsemImageSettingsWidget(QtWidgets.QWidget):
         self, both: bool = False, beam_type: Optional[BeamType] = None
     ) -> None:
         """Start the image acquisition process"""
-        # disable interactions
         self.is_acquiring = True
         self._toggle_interactions(enable=False, imaging=True)
 
-        # get imaging settings from ui
         self.image_settings = self._get_image_settings_from_ui()
         if beam_type is not None:
             self.image_settings.beam_type = beam_type
@@ -746,7 +737,6 @@ class FibsemImageSettingsWidget(QtWidgets.QWidget):
         if controller is not None:
             controller.views_acquiring(beams)
 
-        # start the acquisition worker
         worker = self.acquisition_worker(self.image_settings, both=both)
         # A bound method, not a lambda: PyQt drops the connection when this
         # widget is deleted, so a late ``finished`` can't call into a dead one.

@@ -191,7 +191,6 @@ class StageControlWidget(QWidget):
         ]
 
     def setup_connections(self) -> None:
-        # buttons
         self.pushButton_move.clicked.connect(lambda: self.move_to_position(None))
         self.pushButton_move_to_fib_orientation.clicked.connect(
             lambda: self.move_to_orientation("FIB")
@@ -222,12 +221,10 @@ class StageControlWidget(QWidget):
         self.label_movement_instructions.setText(INSTRUCTIONS_TEXT)
         self.label_movement_instructions.setStyleSheet(LABEL_INSTRUCTIONS_STYLE)
 
-        # signals
         self.image_widget.acquisition_progress_signal.connect(
             self.handle_acquisition_update
         )
 
-        # stylesheets
         self.pushButton_move.setStyleSheet(PRIMARY_BUTTON_STYLESHEET)
         self.pushButton_move_to_fib_orientation.setStyleSheet(
             SECONDARY_BUTTON_STYLESHEET
@@ -398,7 +395,6 @@ class StageControlWidget(QWidget):
         if self.pushButton_move.isEnabled():
             self._refresh_fm_button()
 
-        # update the current position label
         self._update_position_readout(stage_position=stage_position)
 
     @ensure_main_thread
@@ -590,7 +586,6 @@ class StageControlWidget(QWidget):
             dx = point.x if beam_type is BeamType.ION else 0
             self.microscope.vertical_move(dx=dx, dy=point.y, beam_type=beam_type)
         else:
-            # corrected stage movement
             self.microscope.stable_move(
                 dx=point.x,
                 dy=point.y,

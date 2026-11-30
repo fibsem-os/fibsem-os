@@ -27,7 +27,6 @@ class FibsemMillingTaskAcquisitionSettingsWidget(QWidget):
         self._setup_ui(show_advanced)
         self._connect_signals()
         self.update_from_settings(self._settings)
-        # Initial enabled state update
         self._update_image_settings_enabled()
 
     def _setup_ui(self, show_advanced: bool):
@@ -51,7 +50,6 @@ class FibsemMillingTaskAcquisitionSettingsWidget(QWidget):
         self.acquire_fib_checkbox.setChecked(True)
         self.acquire_fib_checkbox.setToolTip(specs["acquire_fib"].doc or "")
 
-        # Image settings widget
         self.image_settings_widget = ImageSettingsWidget(show_advanced=show_advanced)
         self.image_settings_widget.show_field_of_view(False)  # uses milling task fov
 
@@ -115,7 +113,6 @@ class FibsemMillingTaskAcquisitionSettingsWidget(QWidget):
         self.acquire_fib_checkbox.setChecked(settings.acquire_fib)
         self.image_settings_widget.update_from_settings(settings.imaging)
 
-        # Update enabled state of image settings widget
         self._update_image_settings_enabled()
         self.acquire_sem_checkbox.blockSignals(False)
         self.acquire_fib_checkbox.blockSignals(False)

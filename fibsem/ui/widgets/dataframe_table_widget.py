@@ -59,16 +59,13 @@ class DataFrameTableWidget(QWidget):
         self.dataframe = dataframe
         self.cell_formatter = cell_formatter
 
-        # Create layout
         layout = QVBoxLayout()
         self.setLayout(layout)
 
-        # Create table widget
         self.table_widget = QTableWidget()
         self.table_widget.setSortingEnabled(True)
         self.table_widget.setAlternatingRowColors(True)
 
-        # Set selection behavior
         self.table_widget.setSelectionBehavior(
             QTableWidget.SelectionBehavior.SelectRows
         )
@@ -85,7 +82,6 @@ class DataFrameTableWidget(QWidget):
 
         layout.addWidget(self.table_widget)
 
-        # Populate table if dataframe is provided
         if self.dataframe is not None:
             self.update_table()
 
@@ -99,15 +95,12 @@ class DataFrameTableWidget(QWidget):
         # Disable sorting temporarily for better performance
         self.table_widget.setSortingEnabled(False)
 
-        # Set dimensions
         num_rows, num_cols = self.dataframe.shape
         self.table_widget.setRowCount(num_rows)
         self.table_widget.setColumnCount(num_cols)
 
-        # Set column headers
         self.table_widget.setHorizontalHeaderLabels(self.dataframe.columns.tolist())
 
-        # Populate table
         for i in range(num_rows):
             for j in range(num_cols):
                 value = self.dataframe.iloc[i, j]
@@ -142,12 +135,10 @@ class DataFrameTableWidget(QWidget):
                             font.setBold(True)
                             item.setFont(font)
 
-                # Make items read-only
                 item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
 
                 self.table_widget.setItem(i, j, item)
 
-        # Resize columns to content
         self.table_widget.resizeColumnsToContents()
 
         # Set column resize mode - allow user to resize but start with content width
@@ -156,7 +147,6 @@ class DataFrameTableWidget(QWidget):
         for i in range(num_cols):
             header.setSectionResizeMode(i, QHeaderView.ResizeMode.Interactive)
 
-        # Re-enable sorting
         self.table_widget.setSortingEnabled(True)
 
     def clear(self):

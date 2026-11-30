@@ -121,14 +121,12 @@ class ObjectiveControlWidget(QWidget):
         self.pushButton_refresh_position.setStyleSheet(SECONDARY_BUTTON_STYLESHEET)
         self.pushButton_refresh_position.setVisible(False)
 
-        # add focus position controls
         self.label_focus_position = QLabel("Focus Position", self)
         self.doubleSpinBox_focus_position = ValueSpinBox(parent=self)
         self.doubleSpinBox_focus_position.setRange(
             self.fm.objective.limits[0] * METRE_TO_MICRON,
             self.fm.objective.limits[1] * METRE_TO_MICRON,
         )
-        # Set initial value from objective's focus position if available
         if self.fm.objective.focus_position is not None:
             self.doubleSpinBox_focus_position.setValue(
                 self.fm.objective.focus_position * METRE_TO_MICRON
@@ -149,7 +147,6 @@ class ObjectiveControlWidget(QWidget):
             "Set current objective position as focus position"
         )
 
-        # add double spin box for objective position
         self.label_objective_control = QLabel("Current Position", self)
         self.label_objective_step_size = QLabel("Step Size", self)
         self.doubleSpinBox_objective_position = ValueSpinBox(parent=self)
@@ -180,7 +177,6 @@ class ObjectiveControlWidget(QWidget):
             False
         )  # Disable keyboard tracking for immediate updates
 
-        # add user-defined limit controls
         self.label_objective_limit = QLabel("Limit Position", self)
         self.doubleSpinBox_objective_limit = ValueSpinBox(parent=self)
         self.doubleSpinBox_objective_limit.setRange(
@@ -195,14 +191,12 @@ class ObjectiveControlWidget(QWidget):
         )
         self.doubleSpinBox_objective_limit.setKeyboardTracking(False)
 
-        # instructions label
         self.label_instructions = QLabel(
             "Instructions: Use Shift + Mouse Wheel to move objective by the step size",
             self,
         )
         self.label_instructions.setStyleSheet("font-style: italic; color: gray;")
 
-        # Create the layout
         layout = QGridLayout()
         layout.addWidget(self.pushButton_insert_objective, 0, 0)
         layout.addWidget(self.pushButton_retract_objective, 0, 1)
@@ -221,7 +215,6 @@ class ObjectiveControlWidget(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)  # Remove margins around the grid layout
         self.setLayout(layout)
 
-        # connect signals
         self.pushButton_insert_objective.clicked.connect(self.insert_objective)
         self.pushButton_retract_objective.clicked.connect(self.retract_objective)
         self.doubleSpinBox_focus_position.valueChanged.connect(
@@ -259,7 +252,6 @@ class ObjectiveControlWidget(QWidget):
         # A focus position saved elsewhere (the agent) shows here too.
         self.fm.objective.focus_position_changed.connect(self._on_focus_position_saved)
 
-        # set stylesheets
         self.pushButton_insert_objective.setStyleSheet(PRIMARY_BUTTON_STYLESHEET)
         self.pushButton_retract_objective.setStyleSheet(SECONDARY_BUTTON_STYLESHEET)
         self.pushButton_move_to_focus.setStyleSheet(SECONDARY_BUTTON_STYLESHEET)
@@ -466,7 +458,6 @@ class ObjectiveControlWidget(QWidget):
             )
             return
 
-        # confirmation dialog
         ret = message_box_ui(
             title="Retract Objective",
             text="Are you sure you want to retract the objective?",
@@ -694,7 +685,6 @@ class ObjectiveControlWidget(QWidget):
                 parent=self,
             )
 
-        # Update the objective position label
         self.update_objective_position_labels()
 
     def set_focus_position(self):
@@ -716,7 +706,6 @@ class ObjectiveControlWidget(QWidget):
             logger.info("Set focus position cancelled by user.")
             return
 
-        # set microscope objective focus position
         logger.info(f"Setting focus position to {current_position_um:.1f} µm")
         self.fm.objective.save_focus_position()
 
@@ -820,7 +809,6 @@ class ObjectiveControlWidget(QWidget):
             event.handled = True
             return
 
-        # Calculate step size based on wheel delta
         objective_step_size = self.doubleSpinBox_objective_step_size.value()  # µm
         step_um = np.clip(
             objective_step_size * event.delta[1],

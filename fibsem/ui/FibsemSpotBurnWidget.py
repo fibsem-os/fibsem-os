@@ -152,7 +152,6 @@ class FibsemSpotBurnWidget(QWidget):
         form.addRow(self.checkBox_align)
         layout.addLayout(form)
 
-        # info
         self.label_information = QLabel("")
         self.label_information.setWordWrap(True)
         layout.addWidget(self.label_information)
@@ -182,14 +181,12 @@ class FibsemSpotBurnWidget(QWidget):
         self.comboBox_beam_current.currentIndexChanged.connect(self._refresh_info)
         self.doubleSpinBox_exposure_time.valueChanged.connect(self._refresh_info)
 
-        # run button
         self.pushButton_run_spot_burn.clicked.connect(self.run_spot_burn_worker)
         self.pushButton_run_spot_burn.setStyleSheet(
             stylesheets.PRIMARY_BUTTON_STYLESHEET
         )
         self.pushButton_run_spot_burn.setEnabled(False)
 
-        # coordinate signal
         self.coord_editor.settings_changed.connect(self._refresh_info)
 
         # progress is driven by the spot burn service's progress (shared with the

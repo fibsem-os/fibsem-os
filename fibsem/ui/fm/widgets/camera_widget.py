@@ -52,7 +52,6 @@ class CameraWidget(QWidget):
     def initUI(self):
         """Initialize the UI components for the camera widget."""
 
-        # Gain
         self.label_gain = QLabel(GAIN_FIELD.label, self)
         self.spinBox_gain = ValueSpinBox(parent=self)
         configure_spinbox(self.spinBox_gain, GAIN_FIELD)
@@ -67,38 +66,32 @@ class CameraWidget(QWidget):
             self.spinBox_gain.setValue(gain * 100)  # Convert to percentage
             show_native_units(self.spinBox_gain, gain_scale(self.fm))
 
-        # Binning
         self.label_binning = QLabel("Binning", self)
         self.combobox_binning = ValueComboBox(parent=self)
         for b in available_binnings(self.fm):
             self.combobox_binning.addItem(f"{b}x{b}", b)
         self.combobox_binning.setToolTip("Pixel binning")
 
-        # Set current binning
         current_binning = self.fm.camera.binning
         for i in range(self.combobox_binning.count()):
             if self.combobox_binning.itemData(i) == current_binning:
                 self.combobox_binning.setCurrentIndex(i)
                 break
 
-        # Image Transform
         self.label_transform = QLabel("Image Transform", self)
         self.comboBox_transform = ValueComboBox(parent=self)
         self.comboBox_transform.setToolTip("Image transformation (flip/rotate)")
 
-        # Populate transform combobox with enum values
         for transform in CameraImageTransform:
             display_name = TRANSFORM_DISPLAY_NAMES.get(transform, transform.name)
             self.comboBox_transform.addItem(display_name, transform)
 
-        # Set current transform
         current_transform = self.fm._transform
         for i in range(self.comboBox_transform.count()):
             if self.comboBox_transform.itemData(i) == current_transform:
                 self.comboBox_transform.setCurrentIndex(i)
                 break
 
-        # Create the layout
         layout = QGridLayout()
         layout.addWidget(self.label_gain, 0, 0)
         layout.addWidget(self.spinBox_gain, 0, 1)
@@ -108,7 +101,6 @@ class CameraWidget(QWidget):
         layout.addWidget(self.comboBox_transform, 2, 1)
         self.setLayout(layout)
 
-        # Connect signals
         self.spinBox_gain.valueChanged.connect(self._on_gain_changed)
         self.combobox_binning.currentIndexChanged.connect(self._on_binning_changed)
         self.comboBox_transform.currentIndexChanged.connect(self._on_transform_changed)
@@ -168,27 +160,22 @@ class CameraWidget(QWidget):
         self.combobox_binning.blockSignals(True)
         self.comboBox_transform.blockSignals(True)
 
-        # Update UI values
         self.spinBox_gain.setValue(value.gain * 100)  # Convert to percentage
 
-        # Set binning
         for i in range(self.combobox_binning.count()):
             if self.combobox_binning.itemData(i) == value.binning:
                 self.combobox_binning.setCurrentIndex(i)
                 break
 
-        # Set transform
         for i in range(self.comboBox_transform.count()):
             if self.comboBox_transform.itemData(i) == value.transform:
                 self.comboBox_transform.setCurrentIndex(i)
                 break
 
-        # Unblock signals
         self.spinBox_gain.blockSignals(False)
         self.combobox_binning.blockSignals(False)
         self.comboBox_transform.blockSignals(False)
 
-        # set values in the microscope
         self.fm.set_gain(value.gain)
         self.fm.set_binning(value.binning)
         self.fm.set_image_transform(value.transform)
