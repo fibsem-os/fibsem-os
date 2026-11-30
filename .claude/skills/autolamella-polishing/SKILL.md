@@ -15,13 +15,20 @@ autolamella-coincidence-milling.
 ## The target and the stop rules
 
 The target is a ceiling: done means the band is under the
-operator's target, 200 nm unless they gave another. How far below it to go
-is the operator's answer to "stop thicker, or try thinner?":
+operator's target, 200 nm unless they gave another. A lamella above it is
+of little use for imaging, so reaching it is the job: stop above the target
+only on evidence the lamella will break or is already lost (the stop signs
+below), never because a pass was slow. How far below it to go is the
+operator's answer to "stop thicker, or try thinner?":
 
-- **Stop thicker** (the default, and whenever you can't ask): accept at the
-  first pass that measures under the target. A lost lamella is to be
-  avoided.
-- **Try thinner**: once under the target, keep polishing while nothing says
+- **Stop thicker** (the default, and whenever you can't ask): keep
+  polishing until the band reads clearly under the target, then accept.
+  The thickness readings are not yet calibrated against an independent
+  measurement, so hedge a little: aim for a reading about 20-30 nm under
+  the target (under about 175 nm for 200 nm), not the first pass that reads
+  just under it. A lost lamella is still to be avoided: below the target,
+  any doubt stops.
+- **Try thinner**: once under that margin, keep polishing while nothing says
   stop, accepting that a lamella may be lost.
 
 Either way, stop at once on a stop sign below. For every pass:
@@ -53,12 +60,13 @@ Either way, stop at once on a stop sign below. For every pass:
   FIB images 3072 px wide: on a real run, faces read on 1536 px images led
   to three passes that milled nothing.
 - Measure the band, don't trust the gap, and stop on the first of: the band
-  under the target (with stop thicker); the band faint or low in contrast, even if it still looks
+  under the target's margin (with stop thicker); the band faint or low in contrast, even if it still looks
   wide (a faint band is already thin: a lamella milled through on the next
   pass when this was read as width); the band stops thinning (a pass that
   milled leaves it no thinner, within about 20 nm, than the pass before: more
-  passes only cost time and risk the faces, so stop there, above the target
-  if need be, and say why); the SEM shows a crack, a break, a hole, bending
+  passes only cost time and risk the faces; above the target, refocus the
+  FIB and measure again first, since a soft image under-reads the band and
+  showed false stalls on a real run, then stop there and say why); the SEM shows a crack, a break, a hole, bending
   or the face deteriorating.
 - On a correlative lamella, the faces follow the target:
   autolamella-correlative's *Polishing to a target*.
