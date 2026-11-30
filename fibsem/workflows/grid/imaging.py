@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import (
     TYPE_CHECKING,
     ClassVar,
+    Optional,
     Type,
 )
 
@@ -22,7 +23,6 @@ from fibsem import timing
 from fibsem.imaging.thumbnail import write_thumbnail
 from fibsem.imaging.tiled import acquire_tiled_overview, stamped_overview_name
 from fibsem.imaging.tiling.reach import reachable_overview
-from fibsem.services.sample_handling import uncalibrated_message
 from fibsem.structures.params import Display, param
 from fibsem.structures.settings import (
     BeamType,
@@ -96,23 +96,9 @@ class BeamOverviewGridTask(GridTask):
     config_cls: ClassVar[Type[GridTaskConfig]] = BeamOverviewGridTaskConfig
     config: BeamOverviewGridTaskConfig
 
-    def grid_centre(self) -> FibsemStagePosition:
-        """The grid's calibrated slot position, in the requested orientation.
-
-        Refuses a grid that is not in a holder slot (nothing has made it reachable)
-        and a slot with no calibrated position, with the same message the stage
-        gives, rather than acquiring an overview of wherever the stage happens to be.
-        """
-        slot = self.slot
-        if slot is None:
-            raise RuntimeError(
-                f"Grid '{self.grid.name}' is not in a holder slot. Load it first."
-            )
-        if slot.position is None:
-            raise RuntimeError(uncalibrated_message(slot.name))
-        return self.microscope.stage_movement.target_position(
-            slot.position, self.config.orientation
-        )
+    def grid_centre(self, orientation: Optional[str] = None) -> FibsemStagePosition:
+        """The grid's calibrated slot position, in the task's orientation."""
+        return super().grid_centre(orientation or self.config.orientation)
 
     def _run(self) -> None:
         centre = self.grid_centre()

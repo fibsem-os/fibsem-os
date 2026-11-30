@@ -1,9 +1,9 @@
 """The sample holder as hardware: its slots, whether each is calibrated, and what sits in it.
 
-Slot *positions* are set only by the calibration wizard (``holder_calibration_dialog``),
-which moves the stage to the right orientation first and writes a record saying so.
+Slot *positions* are set only by the calibration dialog (``holder_calibration_dialog``),
+which sets them only at the right orientation and writes a record saying so.
 Holder *geometry* -- the slot
-count -- is set in the wizard's first step, because changing it means recalibrating.
+count -- is set in the calibration dialog, because changing it means recalibrating.
 
 This shows what an operator needs at a glance: is each slot calibrated, when,
 against what, which grid is in it, and a way to drive to it. Pre-tilt and reference
@@ -29,6 +29,7 @@ from qtpy.QtWidgets import (
 )
 
 from fibsem.structures.settings import (
+    GIS_DEPOSITION_POSITION,
     FibsemStagePosition,
     GridSlot,
     SampleGrid,
@@ -113,6 +114,14 @@ _STATUS_TEXT = {
 
 def calibration_tooltip(slot: GridSlot) -> str:
     """Everything about a slot's calibration, for hovering; the row itself stays quiet."""
+    text = _calibration_text(slot)
+    gis = slot.named_position(GIS_DEPOSITION_POSITION)
+    if gis is not None:
+        text += f"\nGIS position: {gis.pretty}"
+    return text
+
+
+def _calibration_text(slot: GridSlot) -> str:
     status = _STATUS_TEXT[slot_status(slot)]
     if not slot.is_calibrated:
         return (
@@ -240,8 +249,8 @@ class SampleHolderWidget(QWidget):
     """The holder's slots: calibration state, the grid in each, and Move.
 
     ``holder_changed`` fires after a grid was named or cleared here and after the
-    wizard saved a calibration, for hosts that draw the holder. Nothing is saved
-    from here: the wizard writes the holder into the configuration, and naming a
+    calibration dialog saved a calibration, for hosts that draw the holder. Nothing is saved
+    from here: the dialog writes the holder into the configuration, and naming a
     grid goes through ``Stage.assign_grid``, which records the occupancy in the
     session state (or, with a loader, writes the hardware). ``set_holder`` swaps
     which holder is shown.
@@ -356,7 +365,7 @@ class SampleHolderWidget(QWidget):
             return
 
         # One title, not two: the panel is named after the holder it shows. The
-        # name itself is set in the calibration wizard, with the slot count.
+        # name itself is set in the calibration dialog, with the slot count.
         self._panel.set_title(holder.name)
         slots = sorted(holder.slots.values(), key=lambda s: s.index)
         calibrated = sum(1 for s in slots if s.is_calibrated)

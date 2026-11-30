@@ -48,6 +48,7 @@ from fibsem.theme.tokens import (
     TEXT_COLOR,
     TEXT_MUTED_COLOR,
     TEXT_STRONG_COLOR,
+    WARN_COLOR,
 )
 from fibsem.ui import stylesheets
 from fibsem.ui.control import control_of
@@ -229,6 +230,7 @@ class SemToFmDialog(QtWidgets.QDialog):
         # Moves made in other software: the round trip measured after one is
         # that move's error, not the calibration's.
         self._moved_by_hand: Dict[int, bool] = {}
+        self._routes: Dict[tuple, List[str]] = {}
         self._build_ui()
         self._show_step(STEP_ROTATION)
 
@@ -262,6 +264,32 @@ class SemToFmDialog(QtWidgets.QDialog):
         self._body = QtWidgets.QStackedWidget()
         right.addWidget(self._body, 1)
 
+        self._body.addWidget(self._build_images_page())
+        self._body.addWidget(self._build_save_page())
+
+        self.hint_label = _label("", 11, TEXT_MUTED_COLOR, wrap=True)
+        right.addWidget(self.hint_label)
+
+        self._lines_box = QtWidgets.QVBoxLayout()
+        self._lines_box.setSpacing(2)
+        right.addLayout(self._lines_box)
+
+        self.status_label = _label("", 12, TEXT_MUTED_COLOR, wrap=True)
+        right.addWidget(self.status_label)
+
+        line = QtWidgets.QFrame()
+        line.setFrameShape(QtWidgets.QFrame.Shape.HLine)
+        line.setStyleSheet(f"color: {BORDER_COLOR};")
+        right.addWidget(line)
+
+        right.addLayout(self._build_footer())
+        outer.addLayout(right, 1)
+
+        for button in self.findChildren(QtWidgets.QPushButton):
+            button.setAutoDefault(False)
+
+    def _build_images_page(self) -> QtWidgets.QWidget:
+        """The reference and current images, and the imaging panels."""
         images_page = QtWidgets.QWidget()
         images = QtWidgets.QHBoxLayout(images_page)
         images.setContentsMargins(0, 0, 0, 0)
@@ -293,7 +321,6 @@ class SemToFmDialog(QtWidgets.QDialog):
         self._panels.addWidget(self.sem_panel)
         self._panels.addWidget(self.fm_panel)
         images.addWidget(self._panels)
-        self._body.addWidget(images_page)
 
         self.current_canvas.canvas_clicked.connect(self._on_click)
         self.current_canvas.canvas_double_clicked.connect(self._on_double_click)
@@ -310,6 +337,10 @@ class SemToFmDialog(QtWidgets.QDialog):
         )
         self.current_canvas.add_overlay(self.click_marker)
 
+        return images_page
+
+    def _build_save_page(self) -> QtWidgets.QWidget:
+        """The Check & save page: the summary, the sites table, the problems."""
         save_page = QtWidgets.QWidget()
         save_layout = QtWidgets.QVBoxLayout(save_page)
         save_layout.setContentsMargins(0, 0, 0, 0)
@@ -337,23 +368,10 @@ class SemToFmDialog(QtWidgets.QDialog):
         save_layout.addWidget(self.table, 1)
         self.problems_label = _label("", 12, ERROR_COLOR, wrap=True)
         save_layout.addWidget(self.problems_label)
-        self._body.addWidget(save_page)
+        return save_page
 
-        self.hint_label = _label("", 11, TEXT_MUTED_COLOR, wrap=True)
-        right.addWidget(self.hint_label)
-
-        self._lines_box = QtWidgets.QVBoxLayout()
-        self._lines_box.setSpacing(2)
-        right.addLayout(self._lines_box)
-
-        self.status_label = _label("", 12, TEXT_MUTED_COLOR, wrap=True)
-        right.addWidget(self.status_label)
-
-        line = QtWidgets.QFrame()
-        line.setFrameShape(QtWidgets.QFrame.Shape.HLine)
-        line.setStyleSheet(f"color: {BORDER_COLOR};")
-        right.addWidget(line)
-
+    def _build_footer(self) -> QtWidgets.QHBoxLayout:
+        """Cancel, Keep the current rotation centre, Check round trip, Save."""
         footer = QtWidgets.QHBoxLayout()
         self.button_cancel = QtWidgets.QPushButton("Cancel")
         self.button_cancel.setStyleSheet(stylesheets.SECONDARY_BUTTON_STYLESHEET)
@@ -377,11 +395,7 @@ class SemToFmDialog(QtWidgets.QDialog):
         self.button_save.setStyleSheet(stylesheets.PRIMARY_BUTTON_STYLESHEET)
         self.button_save.clicked.connect(self._save)
         footer.addWidget(self.button_save)
-        right.addLayout(footer)
-        outer.addLayout(right, 1)
-
-        for button in self.findChildren(QtWidgets.QPushButton):
-            button.setAutoDefault(False)
+        return footer
 
     @staticmethod
     def _info_bars(column: QtWidgets.QVBoxLayout) -> Dict[str, QtWidgets.QWidget]:
@@ -600,7 +614,8 @@ class SemToFmDialog(QtWidgets.QDialog):
         if site is None or site.residual is None:
             return ""
         dx, dy = site.residual
-        return f"{(dx * dx + dy * dy) ** 0.5 * 1e6:.1f} µm"
+        text = f"{(dx * dx + dy * dy) ** 0.5 * 1e6:.1f} µm"
+        return f"{text}, by hand" if site.returned_by_hand else text
 
     # -- the steps ---------------------------------------------------------------
 
@@ -730,7 +745,7 @@ class SemToFmDialog(QtWidgets.QDialog):
             text.addWidget(_label(line.text, 12, colour))
             if line.kind == "move" and is_current:
                 # Where the move ends, read before Move is pressed.
-                route = self.calibration.plan(line.key)
+                route = self._route(line.key)
                 if route:
                     detail = _label("\n".join(route), 11, TEXT_MUTED_COLOR, wrap=True)
                     detail.setObjectName(f"route-{line.key}")
@@ -898,7 +913,7 @@ class SemToFmDialog(QtWidgets.QDialog):
                 return
             move = None
         else:
-            route = self.calibration.plan(key)
+            route = self._route(key, fresh=True)
             question = self._MOVE_QUESTIONS[key]
             if route:
                 question += "\n\n" + "\n".join(
@@ -913,6 +928,8 @@ class SemToFmDialog(QtWidgets.QDialog):
             }[key]
         if key == "back":
             self._moved_by_hand[self._site_in_hand()] = by_hand
+            if self.calibration.sites:
+                self.calibration.sites[-1].returned_by_hand = by_hand
         fm = key == "travel"
 
         def move_and_image():
@@ -1202,6 +1219,14 @@ class SemToFmDialog(QtWidgets.QDialog):
 
     # -- plumbing ----------------------------------------------------------------
 
+    def _route(self, key: str, fresh: bool = False) -> List[str]:
+        """Where the move *key* ends, planned once per step and site rather than
+        at every redraw; *fresh* plans again, as Move does before it asks."""
+        cache_key = (key, self._step, len(self.calibration.sites))
+        if fresh or cache_key not in self._routes:
+            self._routes = {cache_key: self.calibration.plan(key)}
+        return self._routes[cache_key]
+
     def _busy(self) -> bool:
         return self._running
 
@@ -1222,6 +1247,7 @@ class SemToFmDialog(QtWidgets.QDialog):
 
     def _finished(self) -> None:
         self._running = False
+        self._routes = {}  # the stage has moved: plan again
         self._set_buttons(True)
 
     def _done(self, on_done, result) -> None:
@@ -1240,7 +1266,7 @@ class SemToFmDialog(QtWidgets.QDialog):
         current = self._current_line()
         for key, buttons in getattr(self, "line_buttons", {}).items():
             line = self._line(key)
-            for name, button in buttons.items():
+            for button in buttons.values():
                 ok = enabled and line is current
                 if ok and key == "mark":
                     ok = self.calibration.rotation_centre is not None
@@ -1252,6 +1278,7 @@ class SemToFmDialog(QtWidgets.QDialog):
             self.button_acquire_beam,
             self.button_autocontrast,
             self.button_acquire_fm,
+            self.button_cancel,
         ):
             button.setEnabled(enabled)
         # Until Apply, the rotation centre is still the one there was.
@@ -1317,7 +1344,9 @@ class SemToFmDialog(QtWidgets.QDialog):
                 "–"
                 if travel is None
                 else f"{travel['x'] * 1e3:.4f}, {travel['y'] * 1e3:.4f} mm",
-                "–"
+                "by hand, not recorded"
+                if site.get("returned_by_hand")
+                else "–"
                 if residual is None
                 else f"{residual[0] * 1e6:.1f}, {residual[1] * 1e6:.1f} µm",
             ]
@@ -1330,7 +1359,17 @@ class SemToFmDialog(QtWidgets.QDialog):
             self.calibration.restore()
         super().accept()
 
+    def _refuse_close_while_busy(self) -> bool:
+        """A step is running: closing now would put back the rotation centre under
+        a moving stage. Wait for it instead."""
+        if not self._busy():
+            return False
+        self._set_status("Wait for the stage to stop before closing.", WARN_COLOR)
+        return True
+
     def reject(self) -> None:
+        if self._refuse_close_while_busy():
+            return
         if not self._saved:
             self.calibration.restore()
         self._cleanup()
@@ -1344,6 +1383,9 @@ class SemToFmDialog(QtWidgets.QDialog):
                 logger.debug(f"Objective panel cleanup: {e}")
 
     def closeEvent(self, event) -> None:  # noqa: N802 - Qt naming
+        if self._refuse_close_while_busy():
+            event.ignore()
+            return
         self._closed = True
         if not self._saved:
             self.calibration.restore()

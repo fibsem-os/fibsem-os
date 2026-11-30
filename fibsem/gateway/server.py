@@ -403,8 +403,10 @@ def build_gateway_app(
             budget = body.get("budget_usd")
             try:
                 budget = float(budget) if budget not in (None, "") else None
-            except (TypeError, ValueError):
-                raise _refused(422, "bad_budget", "The budget is a number of dollars.")
+            except (TypeError, ValueError) as exc:
+                raise _refused(
+                    422, "bad_budget", "The budget is a number of dollars."
+                ) from exc
             if budget is not None and budget <= 0:
                 raise _refused(422, "bad_budget", "The budget is above $0.")
             return budget

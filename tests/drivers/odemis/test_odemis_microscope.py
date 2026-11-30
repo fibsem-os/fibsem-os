@@ -76,7 +76,7 @@ class FakeOdemisClient:
     def set_reduced_area_scan_mode(self, channel, left, top, width, height):
         self._record("set_reduced_area_scan_mode", channel)
 
-    def run_auto_contrast_brightness(self, channel, parameters={}):
+    def run_auto_contrast_brightness(self, channel, parameters=None):
         self._record("run_auto_contrast_brightness", channel)
 
     # beam

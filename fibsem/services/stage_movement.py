@@ -22,6 +22,7 @@ every backend.
 from __future__ import annotations
 
 import logging
+import threading
 from contextlib import contextmanager
 from copy import deepcopy
 from dataclasses import dataclass
@@ -209,8 +210,8 @@ class StageMovement(Service):
         # The orientation table, built from the stage's poses and the milling angle
         # on first use, and again whenever either changes.
         self._orientations: Optional[Dict[str, FibsemStagePosition]] = None
-        # Set while the Fluorescence Microscope Travel calibration travels by the nominal origin.
-        self._calibrating = False
+        # Set, on its own thread only, while `calibrating()` travels by the nominal origin.
+        self._calibrating = threading.local()
 
     # -- orientations --------------------------------------------------------------------
 
@@ -1953,7 +1954,7 @@ class StageMovement(Service):
         return self.travels_to_fm() and not self.parent.system.stage.fm_calibrated()
 
     def _refuse_uncalibrated_fm_travel(self) -> None:
-        if self._calibrating or not self.fm_calibration_needed():
+        if getattr(self._calibrating, "on", False) or not self.fm_calibration_needed():
             return
         stage = self.parent.system.stage
         calibration = stage.device_calibration
@@ -1970,13 +1971,12 @@ class StageMovement(Service):
 
     @contextmanager
     def calibrating(self) -> Iterator[None]:
-        """Travel to the FM by its nominal origin while the Fluorescence Microscope Travel calibration
-        measures it: the one travel the gate lets through."""
-        self._calibrating = True
+        """Let this thread travel to the FM by its nominal origin, past the gate."""
+        self._calibrating.on = True
         try:
             yield
         finally:
-            self._calibrating = False
+            self._calibrating.on = False
 
     @query
     def plan_move_to_device(

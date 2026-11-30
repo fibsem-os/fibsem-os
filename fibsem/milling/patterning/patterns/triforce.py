@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from typing import (
     ClassVar,
     List,
+    Optional,
 )
 
 from fibsem.milling.patterning.base import BasePattern
@@ -49,8 +50,13 @@ class TriForcePattern(BasePattern[FibsemRectangleSettings]):
 
 
 def create_triangle_patterns(
-    width: float, height: float, depth: float, angle: float = 30, point: Point = Point()
+    width: float,
+    height: float,
+    depth: float,
+    angle: float = 30,
+    point: Optional[Point] = None,
 ) -> List[FibsemRectangleSettings]:
+    point = point if point is not None else Point()
     h_offset = height / 2 * math.sin(math.radians(angle))
 
     left_pattern = FibsemRectangleSettings(

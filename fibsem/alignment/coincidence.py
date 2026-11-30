@@ -764,14 +764,10 @@ def ensure_coincident(
             # follows the surface and leaves the height error unchanged
             # y only: a stage move shifts both views together, so it cannot
             # change dx - chasing dx walked the stage sideways on a false lock
-            microscope.stage_movement.stable_move(
-                dx=0.0,
-                dy=-measurement.dy * measurement.y_stretch,
-                beam_type=BeamType.ELECTRON,
-            )
-        microscope.stage_movement.vertical_move(
-            dy=measurement.dy, dx=0, relaxation=relaxation
-        )
+            dy = -measurement.dy * measurement.y_stretch
+            microscope.stage_movement.stable_move(0.0, dy, BeamType.ELECTRON)
+        dy = measurement.dy
+        microscope.stage_movement.vertical_move(dy=dy, relaxation=relaxation)
         moves += 1
 
         # after a correction the residual should be near zero; the window is

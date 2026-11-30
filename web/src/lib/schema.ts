@@ -819,6 +819,8 @@ export interface components {
         GridRunBody: {
             grid_names?: string[] | null;
             /** @default false */
+            lamellae_at_end?: boolean;
+            /** @default false */
             report_at_end?: boolean;
             /** @default false */
             screen_all?: boolean;
@@ -856,6 +858,7 @@ export interface components {
          *     saved image, *limit* squares and the *points* to check against the bars;
          *     fitted in *box* and preferring *pitch_um* when given. */
         GridSquaresBody: {
+            bars?: string | null;
             box?: [
                 number,
                 number,

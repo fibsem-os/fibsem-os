@@ -52,6 +52,8 @@ def test_a_session_loads_what_its_playbooks_name(lab, checkout):
         "autolamella",
     ]
     assert "autolamella-verifier" in autolamella.agents
+    # The correlator, which may run in the background: it only reads saved images.
+    assert "autolamella-correlator" in autolamella.agents
 
     experiment = _loaded("fibsem-experiment", checkout)
     assert experiment.skills == [

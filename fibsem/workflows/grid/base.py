@@ -20,6 +20,7 @@ from typing import (
     Type,
 )
 
+from fibsem.services.sample_handling import uncalibrated_message
 from fibsem.workflows.attention import Attention
 from fibsem.workflows.grids import GridRecord
 from fibsem.workflows.task import BaseTask, iteration_folder
@@ -28,7 +29,7 @@ from fibsem.workflows.task_config import TaskConfig
 if TYPE_CHECKING:
     from fibsem.microscope import FibsemMicroscope
     from fibsem.services.sample_handling import SampleHandling
-    from fibsem.structures.settings import GridSlot
+    from fibsem.structures.settings import FibsemStagePosition, GridSlot
     from fibsem.workflows.grid.protocol import GridExperiment
 
 logger = logging.getLogger(__name__)
@@ -96,6 +97,24 @@ class GridTask(BaseTask):
     def slot(self) -> Optional["GridSlot"]:
         """The holder slot this grid is in right now, resolved live; None if not."""
         return self.stage.holder.find_slot_by_grid_name(self.grid.name)
+
+    def grid_centre(self, orientation: str) -> "FibsemStagePosition":
+        """The grid's calibrated slot position, in ``orientation``.
+
+        Refuses a grid that is not in a holder slot (nothing has made it reachable)
+        and a slot with no calibrated position, with the same message the stage
+        gives, rather than working wherever the stage happens to be.
+        """
+        slot = self.slot
+        if slot is None:
+            raise RuntimeError(
+                f"Grid '{self.grid.name}' is not in a holder slot. Load it first."
+            )
+        if slot.position is None:
+            raise RuntimeError(uncalibrated_message(slot.name))
+        return self.microscope.stage_movement.target_position(
+            slot.position, orientation
+        )
 
     @property
     def output_dir(self) -> Path:

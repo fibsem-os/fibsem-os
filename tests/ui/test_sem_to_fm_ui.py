@@ -205,14 +205,14 @@ def test_a_cancelled_travel_does_not_move(stage_control, monkeypatch):
 def _calibration_tab_button(window):
     from qtpy.QtWidgets import QPushButton
 
-    return window.tabs.widget(2).findChild(QPushButton, "calibrate_sem_to_fm")
+    return window.tabs.widget(1).findChild(QPushButton, "calibrate_sem_to_fm")
 
 
 def test_the_calibration_tab_offers_sem_to_fm_on_an_offset_mount(qapp, tmp_path):
     microscope, _, _ = _offset_session(tmp_path, calibrated=False)
     window = MicroscopeConfigurationWindow(microscope)
 
-    assert window.tabs.tabText(2) == "Calibration"
+    assert window.tabs.tabText(1) == "Calibration"
     assert _calibration_tab_button(window) is not None
     window.close_without_asking()
 
@@ -312,6 +312,35 @@ def test_one_site_round_trip_to_save(qapp, tmp_path, monkeypatch):
 
     dialog.reject()
     assert microscope.system.stage.rotation_centre_correction == before
+
+
+def test_closing_waits_for_the_stage_to_stop(qapp, tmp_path, monkeypatch):
+    _, dialog, _ = _dialog(tmp_path, monkeypatch)
+    dialog._running = True
+    dialog._set_buttons(False)
+    assert not dialog.button_cancel.isEnabled()
+    dialog.reject()
+    assert "Wait for the stage to stop" in dialog.status_label.text()
+    dialog._finished()
+    assert dialog.button_cancel.isEnabled()
+    dialog.reject()
+
+
+def test_a_return_by_hand_is_shown_but_not_recorded(qapp, tmp_path, monkeypatch):
+    microscope, dialog, _ = _dialog(tmp_path, monkeypatch)
+    dialog.button_keep.click()
+    microscope.stage_movement.move_to_orientation("FIB")
+    _press_line(dialog, "beams", CONFIRM)
+    _press_line(dialog, "travel", MOVE)
+    _press_line(dialog, "fm", CONFIRM)
+    microscope.stage_movement.move_to_device("FIBSEM", orientation="FIB")
+    _press_line(dialog, "back", MOVED)
+    dialog._on_click(32.0, 24.0, [])
+    _press_line(dialog, "residual", CONFIRM)
+    site = dialog.calibration.sites[-1]
+    assert site.returned_by_hand
+    assert site.to_dict()["residual"] is None
+    dialog.reject()
 
 
 def test_ive_moved_counts_only_where_the_stage_is(qapp, tmp_path, monkeypatch):

@@ -317,7 +317,7 @@ def test_an_offset_mount_has_no_fm_orientation_to_ask_for():
     offset = _microscope()
     compustage = _microscope(ARCTIS_CONFIG)
 
-    with pytest.raises(Exception):
+    with pytest.raises(ValueError, match="not supported"):
         offset.stage_movement.orientation("FM")
 
     assert compustage.stage_movement.orientation("FM") is not None

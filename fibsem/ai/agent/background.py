@@ -18,12 +18,13 @@ its run never read, because it ended first, goes to the lead instead.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
-from fibsem.ai.agent import subagents
+from fibsem.ai.agent import subagents, watch
 from fibsem.ai.agent.catalog import CATALOG
 
 log = logging.getLogger("fibsem.agent.harness")
@@ -51,6 +52,42 @@ SHELL = (
 )
 NESTED = (
     "A subagent's own calls run in its turn: call {name} without run_in_background."
+)
+# A Verifier in the background is waited for before anything mills: its
+# answer may be a veto. Its verdict stays advice (the skill's rule).
+VERIFIER = "autolamella-verifier"
+MILLS = {
+    "milling_run_stage",
+    "milling_run_spot_burn",
+    "milling_run_task",
+    "milling_resume",
+    "workflow_start",
+    "workflow_start_grids",
+}
+# How long milling waits for a Verifier before it is taken as no answer.
+VERIFIER_WAIT_S = 600.0
+WAIT = (
+    "{tool} is refused while the Verifier runs in the background: its answer "
+    "may be a veto. Wait for its answer (it wakes you), then decide. If it "
+    "has run long, stop it with TaskStop and take it as no answer: a "
+    "disagreement, so hold its item."
+)
+OVERDUE = (
+    "The Verifier in the background has run over {minutes} minutes without an "
+    "answer, so milling no longer waits for it. Take it as no answer, a "
+    "disagreement: hold the item it was checking, and stop it with TaskStop "
+    "if you no longer need it"
+)
+# What the lead is told of the operator's messages to a run.
+TOLD_RUN = (
+    "The operator wrote to the {name} while it ran (message id={id}), and it "
+    "read it: {text}"
+)
+MISSED_RUN = (
+    "MESSAGE id={id} from the operator to the {name}, which ended before it "
+    "read it: {text} -- answer with experiment_message_operator "
+    "(reply_to={id}). It is not an approval: your level still decides what you "
+    "may do"
 )
 LEASE = (
     "{tool} is refused: a subagent in the background doesn't act on the "
@@ -99,6 +136,8 @@ class Run:
     seq: Optional[int] = None
     # The operator's messages it hasn't read yet: (message id, text).
     waiting: List[tuple] = field(default_factory=list)
+    # A Verifier past `VERIFIER_WAIT_S`: milling no longer waits for it.
+    overdue: bool = False
 
 
 class Runs:
@@ -114,6 +153,9 @@ class Runs:
         # (run, message id, text).
         self.on_delivered: Optional[Callable[[Run, str, str], None]] = None
         self.on_unread: Optional[Callable[[Run, str, str], None]] = None
+        # Told of a background Verifier that ran past its wait.
+        self.on_overdue: Optional[Callable[[Run], None]] = None
+        self.verifier_wait_s = VERIFIER_WAIT_S
 
     def may_run_in_background(self, name: str) -> bool:
         if name not in self._may:
@@ -132,6 +174,17 @@ class Runs:
     def running_in_background(self) -> int:
         return sum(1 for run in self._runs.values() if run.background)
 
+    def verifying(self) -> bool:
+        """Whether a Verifier runs in the background."""
+        return any(
+            run.background and run.subagent == VERIFIER and not run.overdue
+            for run in self._runs.values()
+        )
+
+    def unplaced_in_background(self) -> bool:
+        """Whether a background run's task id hasn't come yet."""
+        return any(run.background and not run.task_id for run in self._runs.values())
+
     def called(self, call_id: str, subagent: str, background: bool) -> Run:
         """An Agent call allowed (`agent_hook`), or shown (`shown`), whichever
         comes first: the CLI asks the hook and prints the call side by side."""
@@ -140,7 +193,25 @@ class Runs:
             run = self._runs[call_id] = Run(call_id, subagent, background)
         else:
             run.subagent, run.background = subagent or run.subagent, background
+        if background and run.subagent == VERIFIER:
+            try:
+                loop = asyncio.get_running_loop()
+            except RuntimeError:
+                loop = None
+            if loop is not None:
+                loop.call_later(self.verifier_wait_s, self.overdue, call_id)
         return run
+
+    def overdue(self, call_id: str) -> None:
+        """A background Verifier ran past its wait: milling goes on without
+        it, and the lead is told (`on_overdue`)."""
+        run = self._runs.get(call_id)
+        if run is None or run.overdue:
+            return
+        run.overdue = True
+        log.info("the Verifier ran past %.0f s in the background", self.verifier_wait_s)
+        if self.on_overdue is not None:
+            self.on_overdue(run)
 
     def shown(self, call_id: str, seq: Optional[int]) -> None:
         """The call's transcript line, which the operator's messages name."""
@@ -233,21 +304,56 @@ def agent_hook(runs: Runs):
 
 
 def lease_hook(runs: Runs):
-    """PreToolUse on every tool: a background run's call that may act on the
-    microscope is refused."""
+    """PreToolUse on every tool: a call that may act on the microscope from a
+    background run is refused. It fails closed: a subagent's call whose run
+    the harness can't place (its task id never came) is refused when it is a
+    subagent that only looks, or when a background run's task id is still
+    missing and the call doesn't say which subagent it is."""
 
     async def hook(hook_input, tool_use_id, context):
         task_id = hook_input.get("agent_id")
-        run = runs.of_task(task_id) if task_id else None
-        if run is None or not run.background:
-            return {}
+        if not task_id:
+            return {}  # the lead's own call
         tool = str(hook_input.get("tool_name") or "")
         if off_microscope(tool):
             return {}
-        log.info("refused %s from %s in the background", tool, run.subagent)
+        run = runs.of_task(task_id)
+        name = str(hook_input.get("agent_type") or "")
+        if run is not None:
+            refuse = run.background
+            name = run.subagent
+        elif name:
+            refuse = runs.may_run_in_background(name)
+        else:
+            refuse = runs.unplaced_in_background()
+        if not refuse:
+            return {}
+        log.info("refused %s from %s in the background", tool, name or task_id)
         return _deny("PreToolUse", LEASE.format(tool=tool.split("__")[-1]))
 
     return hook
+
+
+def wait_hook(runs: Runs):
+    """PreToolUse on every tool: nothing mills while a Verifier runs in the
+    background, from the lead or its worker."""
+
+    async def hook(hook_input, tool_use_id, context):
+        tool = str(hook_input.get("tool_name") or "")
+        parts = tool.split("__")
+        if len(parts) != 3 or parts[1] not in FIBSEM_SERVERS or parts[2] not in MILLS:
+            return {}
+        if not runs.verifying():
+            return {}
+        log.info("refused %s while the Verifier runs in the background", tool)
+        return _deny("PreToolUse", WAIT.format(tool=parts[2]))
+
+    return hook
+
+
+def overdue():
+    """The lead's wake for a background Verifier past its wait."""
+    return watch.Wake(watch.NOTE, OVERDUE.format(minutes=round(VERIFIER_WAIT_S / 60)))
 
 
 def deliver_hook(runs: Runs):
@@ -281,6 +387,7 @@ def with_hooks(hooks: Optional[dict], runs: Optional[Runs]) -> Optional[dict]:
     hooks["PreToolUse"] = [
         HookMatcher(matcher="Agent|Task|Bash", hooks=[agent_hook(runs)]),
         HookMatcher(hooks=[lease_hook(runs)]),
+        HookMatcher(hooks=[wait_hook(runs)]),
     ] + list(hooks.get("PreToolUse", []))
     hooks["PostToolUse"] = [HookMatcher(hooks=[deliver_hook(runs)])] + list(
         hooks.get("PostToolUse", [])

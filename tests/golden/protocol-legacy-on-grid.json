@@ -556,6 +556,7 @@
       "task_type": "MILL_ROUGH"
     },
     "Setup Lamella Position": {
+      "align_to_site": true,
       "auto_milling_alignment": false,
       "confirm_alignment_area": true,
       "confirm_position": true,
@@ -590,6 +591,7 @@
         }
       },
       "select_poi": true,
+      "suggest_alignment_area": false,
       "sync_fiducial_position": true,
       "sync_fluorescence_pose": false,
       "task_name": "Setup Lamella Position",

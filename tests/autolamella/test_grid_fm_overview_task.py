@@ -16,6 +16,7 @@ from fibsem.applications.autolamella.structures import (
     AutoLamellaTaskProtocol,
     Experiment,
 )
+from fibsem.cancellation import OperationCancelledError
 from fibsem.fm.acquisition import OverviewDestination, acquire_fm_tiled_overview
 from fibsem.fm.structures import ChannelSettings, OverviewParameters, ZParameters
 from fibsem.services.sample_handling import BUILTIN_SLOT_NAME
@@ -184,7 +185,7 @@ class TestProgressEndsTheRun:
         microscope.stage_movement.move_to_device("FM")
         directory = experiment.grid_path(grid) / "overview_fm"
         directory.mkdir(parents=True, exist_ok=True)
-        with pytest.raises(Exception):
+        with pytest.raises(OperationCancelledError):
             acquire_fm_tiled_overview(
                 microscope,
                 config.channels,

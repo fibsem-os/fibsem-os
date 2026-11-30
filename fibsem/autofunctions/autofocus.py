@@ -8,7 +8,7 @@ import threading
 from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
-from typing import TYPE_CHECKING, Callable, List, Optional
+from typing import TYPE_CHECKING, Any, Callable, List, Optional
 
 import numpy as np
 
@@ -457,6 +457,15 @@ def run_auto_focus(
     return result
 
 
+def _put_back(beam: Any, saved: "ImageSettings") -> None:
+    """The beam's resolution, dwell time and field of view as *saved* has them. One
+    the beam only reports (Tescan's resolution) has nothing to undo."""
+    params = beam.parameters
+    for name in ("resolution", "dwell_time", "hfw"):
+        if name in params and params[name].settable:
+            params[name].set_value(getattr(saved, name))
+
+
 def _auto_focus(
     microscope: "FibsemMicroscope",
     beam_type: BeamType,
@@ -580,11 +589,7 @@ def _auto_focus(
         microscope.beams[beam_type].working_distance.value = best.working_distance
     finally:
         try:
-            params = microscope.beams[beam_type].parameters
-            for name in ("resolution", "dwell_time", "hfw"):
-                # one the beam only reports (Tescan's resolution) has nothing to undo
-                if name in params and params[name].settable:
-                    params[name].set_value(getattr(saved, name))
+            _put_back(microscope.beams[beam_type], saved)
         except Exception:
             # Logged, not raised: it must not hide the error that ended the sweep.
             logger.exception("AutoFocus could not restore the %s beam", beam_type.name)

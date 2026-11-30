@@ -1704,10 +1704,8 @@ class FMOverviewWidget(OverviewWidgetBase):
         into a lamella. From a pose the objective cannot image from, nothing has
         checked those numbers.
         """
-        return (
-            self.microscope.stage_movement.device_imaging_state("FM")
-            is DeviceImagingState.READY
-        )
+        state = self.microscope.stage_movement.device_imaging_state("FM")
+        return state is DeviceImagingState.READY
 
     def move_to_fm_device(self) -> None:
         """Drive the stage to where the FM can image, having asked first.

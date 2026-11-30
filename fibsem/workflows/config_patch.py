@@ -184,7 +184,7 @@ def _decode(type_: type, value: Any, path: str) -> Any:
             if listed
             else getattr(type_, "__name__", type_)
         )
-        raise PatchError(path, f"{value!r} is not a {what}: {e}")
+        raise PatchError(path, f"{value!r} is not a {what}: {e}") from e
 
 
 def _child(obj: Any, part: str, path: str) -> Any:
@@ -231,11 +231,11 @@ def _coerce(old: Any, value: Any, path: str) -> Any:
             return members[value]
         try:
             return type(old)(value)
-        except (KeyError, ValueError):
+        except (KeyError, ValueError) as exc:
             raise PatchError(
                 path,
                 f"{value!r} is not a {type(old).__name__}; one of: {sorted(members)}",
-            )
+            ) from exc
     if isinstance(old, bool):
         if not isinstance(value, bool):
             raise PatchError(path, f"{path!r} is a boolean; got {value!r}")

@@ -604,13 +604,10 @@ class TestItDoesNotReadHardwareOnUiEvents:
         base = microscope.stage.position.get_value()
         widget.place_image(_tile(microscope, _at(base)))
         reads = []
-        for beam_type, beam in microscope.beams.items():
-            original = beam.scan_rotation.get_value
-            monkeypatch.setattr(
-                beam.scan_rotation,
-                "get_value",
-                lambda bt=beam_type, f=original: (reads.append(bt), f())[1],
-            )
+        for bt, beam in microscope.beams.items():
+            f = beam.scan_rotation.get_value
+            spy = lambda bt=bt, f=f: (reads.append(bt), f())[1]  # noqa: E731
+            monkeypatch.setattr(beam.scan_rotation, "get_value", spy)
 
         widget._refresh_context_overlays()
         assert reads == [], "drawing re-read the scan rotation"
@@ -2608,10 +2605,9 @@ class TestADraggedGridIsLiftedToTheStage:
             "the two tilts stopped being the same orientation, so this tests the "
             "re-pose path instead of the one it was written for"
         )
+        move = microscope.stage_movement.safe_absolute_stage_movement
         try:
-            microscope.stage_movement.safe_absolute_stage_movement(
-                _at_tilt(start, launch)
-            )
+            move(_at_tilt(start, launch))
             widget = FibsemOverviewWidget(OverviewSession(microscope))
             widget.resize(900, 700)
             widget.settings_widget.combo_beam.set_value(BeamType.ION)
@@ -2620,9 +2616,7 @@ class TestADraggedGridIsLiftedToTheStage:
             assert widget.target is not None, "the drag did not set a target"
 
             if announced:
-                microscope.stage_movement.safe_absolute_stage_movement(
-                    _at_tilt(start, milling)
-                )
+                move(_at_tilt(start, milling))
             else:
                 # A tilt nobody polls after: what a move made in the vendor software
                 # looks like from here, and what the subscription cannot see.
@@ -4167,9 +4161,7 @@ class TestAnOverviewDoesNotPaintOverTheOneBeneathIt:
         hands back a mask a filter radius too generous, and admits a fringe of near-zero
         values into the contrast stretch -- which is the bleached rendering again.
         """
-        image = _tile(
-            microscope, _at(microscope.stage.position.get_value()), shape=(96, 96)
-        )
+        image = _tile(microscope, _at(microscope.stage.position.value), shape=(96, 96))
         data = np.zeros((96, 96), dtype=np.uint8)
         rng = np.random.default_rng(5)
         data[:32] = (rng.random((32, 96)) * 110 + 90).astype(np.uint8)
@@ -4191,9 +4183,7 @@ class TestAnOverviewDoesNotPaintOverTheOneBeneathIt:
     def test_the_canvas_is_given_the_coverage(self, widget, microscope):
         """End to end: what reaches the artist is RGBA, not a 2-D array the canvas would
         colormap opaquely."""
-        image = _tile(
-            microscope, _at(microscope.stage.position.get_value()), shape=(96, 96)
-        )
+        image = _tile(microscope, _at(microscope.stage.position.value), shape=(96, 96))
         data = np.zeros((96, 96), dtype=np.uint8)
         data[:32] = 200
         image.data = data
@@ -4331,9 +4321,7 @@ class TestContrastActsOnEveryOverview:
     """
 
     def _place(self, widget, microscope, key=None, rows=None):
-        image = _tile(
-            microscope, _at(microscope.stage.position.get_value()), shape=(96, 96)
-        )
+        image = _tile(microscope, _at(microscope.stage.position.value), shape=(96, 96))
         data = np.zeros((96, 96), dtype=np.uint8)
         rng = np.random.default_rng(8)
         filled = rows if rows is not None else 96

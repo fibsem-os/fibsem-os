@@ -2248,9 +2248,7 @@ class FibsemOverviewWidget(OverviewWidgetBase):
             return None
         try:
             beam_type = metadata.image_settings.beam_type
-            orientation = self.microscope.stage_movement.stage_orientation(
-                position=position
-            )
+            orientation = self.microscope.stage_movement.stage_orientation(position)
         except Exception as e:
             logger.debug(f"Could not tell which view an image belongs to: {e}")
             return None

@@ -131,6 +131,7 @@ class ScreenGridsDialog(QDialog):
         clock: Callable[[], float] = time.monotonic,
         unload_at_end: bool = False,
         report_at_end: bool = False,
+        lamellae_at_end: bool = False,
         parent: Optional[QWidget] = None,
     ) -> None:
         super().__init__(parent)
@@ -140,7 +141,7 @@ class ScreenGridsDialog(QDialog):
         self.grid_names: List[str] = []
         self._beams_off = list(beams_off)
         # How the run ends, from the Grids page's ⚙: said, not chosen.
-        self._ending = run_ending(unload_at_end, report_at_end)
+        self._ending = run_ending(unload_at_end, report_at_end, lamellae_at_end)
         # Prices a run of these tasks over (grid names, exchanges); asked at the
         # review, so the quote is for the grids the scan found.
         self._estimate = estimate

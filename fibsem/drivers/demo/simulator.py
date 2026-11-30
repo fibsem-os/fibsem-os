@@ -451,10 +451,9 @@ class DemoSimulator:
             effective_image_settings = image_settings
         elif beam_type is not None:
             effective_beam_type = beam_type
-            effective_image_settings = self.microscope.beams[
-                effective_beam_type
-            ].image_settings()
+            effective_image_settings = self.microscope.beams[beam_type].image_settings()
 
+        beam = self.microscope.beams[effective_beam_type]
         logger.debug(f"acquiring new {effective_beam_type.name} image.")
 
         # set the imaging hfw, as the hardware drivers do: an acquisition leaves
@@ -485,19 +484,15 @@ class DemoSimulator:
             projection = BeamStageProjection.from_microscope(
                 self.microscope, beam_type=effective_beam_type
             )
-            shift = self.microscope.beams[effective_beam_type].shift.value
+            shift = beam.shift.value
             try:
-                current = float(
-                    self.microscope.beams[effective_beam_type].current.value
-                )
+                current = float(beam.current.value)
             except Exception:
                 current = None
             self.sample_scene.holder_slots = self.scene_holder_slots()
-            stigmation = self.microscope.beams[effective_beam_type].stigmation.value
+            stigmation = beam.stigmation.value
             optics = Optics(
-                defocus=self.microscope.beams[
-                    effective_beam_type
-                ].working_distance.value
+                defocus=beam.working_distance.value
                 - self.scene_focus(effective_beam_type),
                 stigmation=(float(stigmation.x), float(stigmation.y)),
                 current=current,
@@ -562,10 +557,8 @@ class DemoSimulator:
 
         image.data = detector_response(
             image.data,
-            brightness=self.microscope.beams[
-                effective_beam_type
-            ].detector_brightness.value,
-            contrast=self.microscope.beams[effective_beam_type].detector_contrast.value,
+            brightness=beam.detector_brightness.value,
+            contrast=beam.detector_contrast.value,
         )
 
         # One lock over the channel and the frame, as `ThermoMicroscope.acquire_image`

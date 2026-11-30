@@ -35,6 +35,7 @@ from fibsem.imaging.marks import (
     png_bytes,
     without_time,
 )
+from fibsem.util.files import write_atomic
 
 logger = logging.getLogger(__name__)
 
@@ -224,9 +225,9 @@ def _marks(marks: Any) -> Optional[Dict[str, List[Dict[str, Any]]]]:
             422,
             "invalid",
             f"A mark's label is at most {MAX_LABEL} characters: shorten {str(long)!r}.",
-        )
-    except (KeyError, TypeError, ValueError, AttributeError):
-        raise EvidenceRefused(422, "invalid", _SHAPE)
+        ) from long
+    except (KeyError, TypeError, ValueError, AttributeError) as exc:
+        raise EvidenceRefused(422, "invalid", _SHAPE) from exc
     if sum(len(kind) for kind in checked.values()) > MAX_MARKS:
         raise EvidenceRefused(422, "invalid", f"At most {MAX_MARKS} marks.")
     checked = {name: kind for name, kind in checked.items() if kind}
@@ -373,7 +374,7 @@ def _moved(
     try:
         scale, x0, y0, _ = from_crop(image_path, crop)
     except ValueError as exc:
-        raise EvidenceRefused(422, "invalid", str(exc))
+        raise EvidenceRefused(422, "invalid", str(exc)) from exc
     return scaled_marks(marks, scale, scale, x0, y0)
 
 
@@ -449,8 +450,10 @@ def _save_upload(data: Any, target: str) -> None:
 
     try:
         raw = base64.b64decode(str(data), validate=True)
-    except (binascii.Error, ValueError):
-        raise EvidenceRefused(422, "invalid", "upload is base64 PNG or JPEG bytes.")
+    except (binascii.Error, ValueError) as exc:
+        raise EvidenceRefused(
+            422, "invalid", "upload is base64 PNG or JPEG bytes."
+        ) from exc
     if len(raw) > MAX_UPLOAD_BYTES:
         raise EvidenceRefused(
             413,
@@ -463,8 +466,10 @@ def _save_upload(data: Any, target: str) -> None:
                 raise ValueError(image.format)
             image.load()
             image = image.convert("RGBA" if "A" in image.getbands() else "RGB")
-    except Exception:  # noqa: BLE001 - anything PIL can't read is refused
-        raise EvidenceRefused(422, "invalid", "upload must be a PNG or JPEG image.")
+    except Exception as exc:  # noqa: BLE001 - anything PIL can't read is refused
+        raise EvidenceRefused(
+            422, "invalid", "upload must be a PNG or JPEG image."
+        ) from exc
     image.thumbnail((MAX_SIDE, MAX_SIDE))
     image.save(target, format="PNG")
 
@@ -516,7 +521,7 @@ def _answered(
             refusal.status_code,
             refusal.error_type,
             f"answers is the evidence id of the picture: {refusal.message}",
-        )
+        ) from refusal
 
 
 _JUDGED = (
@@ -585,12 +590,12 @@ def _judged(
                 one["moved_px"] = pixels
                 one["moved_m"] = pixels * size if size else None
             out.append(one)
-    except (IndexError, TypeError):
+    except (IndexError, TypeError) as exc:
         raise EvidenceRefused(
             422, "invalid", f"{_JUDGED} The picture has no such mark."
-        )
-    except (KeyError, ValueError, AttributeError):
-        raise EvidenceRefused(422, "invalid", _JUDGED)
+        ) from exc
+    except (KeyError, ValueError, AttributeError) as exc:
+        raise EvidenceRefused(422, "invalid", _JUDGED) from exc
     moved = [one for one in out if "moved_to" in one]
     if moved:
         staged = _with_stage(
@@ -757,49 +762,66 @@ def _keep(root: str, picture: str, record: Dict[str, Any], uploaded: bool) -> No
             }
         )
     os.makedirs(os.path.dirname(picture), exist_ok=True)
-    with open(_note(picture), "w") as f:
-        json.dump(note, f, indent=2)
     if not uploaded:
-        _draw(picture, _absolute(record, root))
+        # A picture that could not be drawn is said so on its record.
+        record["drawn"] = _draw(picture, _absolute(record, root))
+    write_atomic(_note(picture), json.dumps(note, indent=2))
 
 
-def _draw(picture: str, record: Dict[str, Any]) -> None:
-    """Draw *record*'s marks on its image, saved as *picture*."""
+def _draw(picture: str, record: Dict[str, Any]) -> bool:
+    """Draw *record*'s marks on its image, saved as *picture*; whether it was."""
     try:
         plane, marks = plane_shown(record.get("marks"))
         image, options = load_marked_image(
             str(record["image"]), record.get("channels"), plane
         )
-        if image is not None:
-            rgb = marked_picture(
-                image, marks, mark_colour(record.get("by")), options, DRAWN_WIDTH
+        if image is None:
+            logger.warning(
+                "could not draw %s: no image at %s", picture, record["image"]
             )
-            with open(picture, "wb") as f:
-                f.write(png_bytes(rgb))
+            return False
+        rgb = marked_picture(
+            image, marks, mark_colour(record.get("by")), options, DRAWN_WIDTH
+        )
+        with open(picture, "wb") as f:
+            f.write(png_bytes(rgb))
+        return True
     except Exception:  # noqa: BLE001 - the record is kept whether or not it draws
-        logger.debug("could not draw %s", picture, exc_info=True)
+        logger.warning("could not draw %s", picture, exc_info=True)
+        return False
 
 
 def _note(picture: str) -> str:
     return os.path.splitext(picture)[0] + ".json"
 
 
+def _record_file(root: str, evidence_id: str) -> Optional[str]:
+    """The file that holds the record of *evidence_id* in the experiment at
+    *root* (a real path): an id from before in ``evidence/``, else the note
+    beside the picture; None for a path outside the experiment."""
+    if _ID.match(evidence_id):
+        return os.path.join(folder(root), f"{evidence_id}.json")
+    picture = os.path.realpath(os.path.join(root, evidence_id))
+    try:
+        inside = os.path.commonpath([root, picture]) == root
+    except ValueError:  # another drive, on Windows
+        inside = False
+    return _note(picture) if inside else None
+
+
 def _say_of(root: str, evidence_id: str, verdict: str, at: str) -> None:
     """Keep what the operator said of the whole picture *evidence_id* in its
     record, for `said_of`."""
-    target = (
-        os.path.join(folder(root), f"{evidence_id}.json")
-        if _ID.match(evidence_id)
-        else _note(os.path.join(root, evidence_id))
-    )
+    target = _record_file(root, evidence_id)
     try:
+        if target is None:
+            raise ValueError(f"{evidence_id} is outside the experiment")
         with open(target) as f:
             kept = json.load(f)
         kept["said"] = {"verdict": verdict, "at": at}
-        with open(target, "w") as f:
-            json.dump(kept, f, indent=2)
+        write_atomic(target, json.dumps(kept, indent=2))
     except (OSError, ValueError, TypeError):
-        logger.debug("could not keep what was said of %s", evidence_id, exc_info=True)
+        logger.warning("could not keep what was said of %s", evidence_id, exc_info=True)
 
 
 def _absolute(record: Dict[str, Any], root: str) -> Dict[str, Any]:
@@ -824,19 +846,20 @@ def load(
             with open(os.path.join(folder(root), f"{evidence_id}.json")) as f:
                 return _absolute(json.load(f), root)
         return _absolute(_picture_record(root, evidence_id), root)
-    except (OSError, ValueError, KeyError, TypeError):
+    except (OSError, ValueError, KeyError, TypeError) as exc:
         raise EvidenceRefused(
             404, "not_found", f"No evidence {evidence_id} in the open experiment."
-        )
+        ) from exc
 
 
 def _picture_record(root: str, evidence_id: str) -> Dict[str, Any]:
     """The record a drawn picture's note keeps, or, for a picture the draw
     tools drew, the record of the picture itself."""
-    picture = os.path.realpath(os.path.join(root, evidence_id))
-    if os.path.commonpath([root, picture]) != root:
+    note_file = _record_file(root, evidence_id)
+    if note_file is None:
         raise ValueError(evidence_id)
-    with open(_note(picture)) as f:
+    picture = os.path.realpath(os.path.join(root, evidence_id))
+    with open(note_file) as f:
         note = json.load(f)
     if isinstance(note.get("record"), dict):
         return note["record"]
@@ -877,11 +900,9 @@ def said_of(experiment_path: Optional[str], evidence_id: str) -> Optional[str]:
     if not experiment_path or not evidence_id:
         return None
     root = os.path.realpath(experiment_path)
-    target = (
-        os.path.join(folder(root), f"{evidence_id}.json")
-        if _ID.match(evidence_id)
-        else _note(os.path.join(root, evidence_id))
-    )
+    target = _record_file(root, evidence_id)
+    if target is None:
+        return None
     try:
         with open(target) as f:
             said = (json.load(f).get("said") or {}).get("verdict")

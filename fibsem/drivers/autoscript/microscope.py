@@ -120,8 +120,10 @@ try:
     version = autoscript_sdb_microscope_client.build_information.INFO_VERSIONSHORT
     try:
         AUTOSCRIPT_VERSION = parse_version(version)
-    except InvalidVersion:
-        raise AutoScriptException(f"Failed to parse AutoScript version '{version}'")
+    except InvalidVersion as exc:
+        raise AutoScriptException(
+            f"Failed to parse AutoScript version '{version}'"
+        ) from exc
 
     # special case for Monash development environment
     if os.environ.get("COMPUTERNAME", "hostname") == "MU00190108":

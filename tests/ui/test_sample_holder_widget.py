@@ -174,13 +174,13 @@ def test_names_are_read_only_with_a_loader(qapp):
     assert row.name_edit.text() == "Grid-01"
 
 
-def test_calibrate_opens_the_wizard_non_modal(qapp, microscope):
+def test_calibrate_opens_the_dialog_non_modal(qapp, microscope):
     widget = SampleHolderWidget(microscope=microscope)
     widget.set_holder(microscope.sample_handling.holder)
     widget.btn_calibrate.click()
     dialog = widget._calibration_dialog
     assert dialog is not None and not dialog.isModal()
-    assert dialog.step_titles[0] == "Holder"
+    assert dialog.windowTitle() == "Sample Holder"
     dialog.close()
 
 

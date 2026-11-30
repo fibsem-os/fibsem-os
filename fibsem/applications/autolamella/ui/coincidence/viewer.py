@@ -2128,10 +2128,7 @@ class FluorescenceCoincidenceViewerWidget(QWidget):
         dx = (x - img_w / 2) * pixel_size
         dy = -(y - img_h / 2) * pixel_size
         worker = FunctionWorker(
-            self.microscope.stage_movement.stable_move,
-            dx=dx,
-            dy=dy,
-            beam_type=BeamType.ION,
+            self.microscope.stage_movement.stable_move, dx, dy, BeamType.ION
         )
         worker.start(control=control_of(self.microscope), action="move stage")
 
@@ -2172,9 +2169,7 @@ class FluorescenceCoincidenceViewerWidget(QWidget):
         # No hand-applied y-inversion: the projection owns the tilt-dependent sign (it
         # reverses between t=0 and t=-180 on a compustage) and fm_stable_move undoes
         # the display transform. Mirrors FMControlWidget.
-        worker = FunctionWorker(
-            self.microscope.stage_movement.fm_stable_move, dx=px, dy=py
-        )
+        worker = FunctionWorker(self.microscope.stage_movement.fm_stable_move, px, py)
         worker.start(control=control_of(self.microscope), action="move stage")
 
     # Public API

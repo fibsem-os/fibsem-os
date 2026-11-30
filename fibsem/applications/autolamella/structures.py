@@ -29,6 +29,9 @@ from psygnal.containers import EventedDict, EventedList
 from pydantic import PlainSerializer, PlainValidator
 
 from fibsem.applications.autolamella import config as cfg
+from fibsem.applications.autolamella.workflows.grid_sites import (
+    FindLamellaSitesGridTask,
+)
 from fibsem.codec import decode, encode, saved
 from fibsem.codec.upgrades import pre_task_protocol
 from fibsem.codec.upgrades import protocol as upgrade
@@ -48,6 +51,7 @@ from fibsem.util.timestamps import now
 from fibsem.workflows.deciding import ProposalDecisions
 from fibsem.workflows.experiment import BaseExperiment
 from fibsem.workflows.grid.protocol import GridTaskProtocol
+from fibsem.workflows.grid.registry import GRID_TASK_PLUGINS
 from fibsem.workflows.grids import ExperimentGrids, GridRecord
 from fibsem.workflows.item import FLUORESCENCE_POSE, SiteItem
 from fibsem.workflows.proposals import (
@@ -70,6 +74,12 @@ if TYPE_CHECKING:
     from fibsem.microscope import FibsemMicroscope
 
 logger = logging.getLogger(__name__)
+
+# An AutoLamella grid task: it adds lamellae, so it is registered by the app
+# rather than built in to the core grid tasks.
+GRID_TASK_PLUGINS.register(
+    FindLamellaSitesGridTask.config_cls.task_type, FindLamellaSitesGridTask
+)
 
 
 @dataclass

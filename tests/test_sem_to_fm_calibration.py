@@ -7,13 +7,15 @@ entry's nominal origin, and what it measures is what the stage travels by after.
 """
 
 import os
+import threading
 
 import numpy as np
 import pytest
 
 import fibsem.config as cfg
 from fibsem import utils
-from fibsem.fm.sem_to_fm import CalibrationRefused, SemToFmCalibration
+from fibsem.acting import ActorKind
+from fibsem.fm.sem_to_fm import CalibrationRefused, SemToFmCalibration, Site
 from fibsem.structures.settings import BeamType, FibsemStagePosition
 from fibsem.structures.system import (
     DeviceCalibration,
@@ -84,6 +86,44 @@ def test_the_way_back_is_never_refused(tmp_path):
 
     assert movement.current_device() == "FIBSEM"
     assert microscope.fm.objective.state is InsertableDeviceState.RETRACTED
+
+
+def test_the_calibration_s_travel_is_let_through_on_its_own_thread_only(tmp_path):
+    microscope, _ = _uncalibrated(tmp_path)
+    movement = microscope.stage_movement
+    microscope.stage_movement.move_to_orientation("FIB")
+    refused = []
+
+    def elsewhere():
+        try:
+            movement._refuse_uncalibrated_fm_travel()
+        except ValueError as e:
+            refused.append(e)
+
+    with movement.calibrating():
+        movement._refuse_uncalibrated_fm_travel()  # its own thread: let through
+        other = threading.Thread(target=elsewhere)
+        other.start()
+        other.join()
+    assert len(refused) == 1
+
+
+def test_a_plan_is_empty_while_someone_else_is_in_control(tmp_path):
+    microscope, _ = _uncalibrated(tmp_path)
+    calibration = SemToFmCalibration(microscope)
+    microscope.stage_movement.move_to_orientation("FIB")
+    assert calibration.plan("travel")
+    with microscope.control.take(ActorKind.agent, "a run"):
+        assert calibration.plan("travel") == []
+
+
+def test_a_return_by_hand_is_not_recorded_as_the_residual():
+    site = Site(name="site-01", beams=FibsemStagePosition(x=0, y=0, z=0, r=0, t=0))
+    site.residual = (1e-6, 2e-6)
+    assert site.to_dict()["residual"] == [1e-6, 2e-6]
+    site.returned_by_hand = True
+    record = site.to_dict()
+    assert record["residual"] is None and record["returned_by_hand"] is True
 
 
 def test_another_holder_asks_for_a_recheck(tmp_path):

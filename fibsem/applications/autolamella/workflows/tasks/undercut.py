@@ -98,9 +98,7 @@ class MillUndercutTask(AutoLamellaTask):
             self.log_status_message(
                 f"TILT_UNDERCUT_{nid}", f"Tilting to Undercut Position {nid}..."
             )
-            self.microscope.stage_movement.move_to_milling_angle(
-                milling_angle=undercut_milling_angle
-            )
+            self.microscope.stage_movement.move_to_milling_angle(undercut_milling_angle)
 
             self.log_status_message(
                 f"ALIGN_UNDERCUT_{nid}", f"Aligning Undercut Position {nid}..."
