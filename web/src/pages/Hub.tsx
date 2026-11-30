@@ -6,11 +6,13 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { Check, Minus, Plus, Square, Trash2, X } from "lucide-react";
+import { Check, ListFilter, Minus, Plus, Square, Trash2, X } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardTitle, Facts } from "@/components/ui/card";
 import { Hint } from "@/components/ui/hint";
+import { Popup } from "@/components/ui/popup";
+import { Choice } from "@/pages/Events";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { api, ApiError, ReachedProvider, useApi } from "@/lib/api";
 import * as fmt from "@/lib/format";
@@ -857,7 +859,7 @@ const HISTORY_PAGE = 100;
  * apps and what its agents run with. What its agents did is in Sessions. */
 function HubChanges() {
   const [pages, setPages] = useState(1);
-  const [shown, setShown] = useState<HubEvent["kind"] | "all">("all");
+  const [off, setOff] = useState<HubEvent["kind"][]>([]);
   const history = useQuery({
     queryKey: ["hub/history", pages],
     queryFn: () =>
@@ -865,21 +867,41 @@ function HubChanges() {
     refetchInterval: 5000,
     placeholderData: keepPreviousData,
   });
-  const events = (history.data?.events ?? []).filter((e) => shown === "all" || e.kind === shown);
+  const events = (history.data?.events ?? []).filter((e) => !off.includes(e.kind));
   return (
     <Card className="flex flex-col gap-2">
-      <CardTitle>
-        <span title="What was changed through this Hub. What its agents did is in Sessions; what happens at a microscope PC itself is in that gateway's own History.">
-          Changes
-        </span>
-      </CardTitle>
-        <div className="flex flex-wrap gap-1.5 pb-1">
-          {(["all", "app", "instrument", "setup"] as const).map((k) => (
-            <Button key={k} variant={shown === k ? "default" : "ghost"} onClick={() => setShown(k)}>
-              {k === "all" ? "All" : EVENT_KINDS[k]}
+      <div className="flex items-center">
+        <CardTitle className="flex-1">
+          <span title="What was changed through this Hub. What its agents did is in Sessions; what happens at a microscope PC itself is in that gateway's own History.">
+            Changes
+          </span>
+        </CardTitle>
+        <Popup
+          label="Changes filter"
+          side="above"
+          align="right"
+          className="w-52"
+          trigger={(open, toggle) => (
+            <Button variant="ghost" onClick={toggle} aria-expanded={open}>
+              <ListFilter size={14} />
+              {off.length ? `${off.length} hidden` : "Everything"}
             </Button>
-          ))}
-        </div>
+          )}
+        >
+          {() => (
+            <div className="flex flex-col py-1">
+              {(["app", "instrument", "setup"] as const).map((k) => (
+                <Choice
+                  key={k}
+                  on={!off.includes(k)}
+                  label={EVENT_KINDS[k]}
+                  toggle={() => setOff(off.includes(k) ? off.filter((o) => o !== k) : [...off, k])}
+                />
+              ))}
+            </div>
+          )}
+        </Popup>
+      </div>
         {history.error && (
           <p className="m-0 text-[13px] text-destructive">{(history.error as Error).message}</p>
         )}

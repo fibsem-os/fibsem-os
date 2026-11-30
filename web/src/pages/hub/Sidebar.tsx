@@ -1,11 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Menu, MessageSquare, MoreHorizontal, PanelLeftClose, Pin, Plus } from "lucide-react";
+import { ListFilter, Menu, MessageSquare, MoreHorizontal, PanelLeftClose, Pin, Plus } from "lucide-react";
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { ownApi } from "@/lib/api";
 import * as fmt from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { Choice } from "@/pages/Events";
 import { Field, FIELD } from "@/pages/gateway/AgentCard";
 import { type Given, givenWords } from "@/pages/hub/Given";
 import { agentPagePath, type Go, sessionPagePath, type Tab } from "@/pages/hub/paths";
@@ -228,9 +229,38 @@ const ORDER = { waiting: 0, running: 1, paused: 1, ended: 2 };
 const stateOf = (a: HubPcAgent): Listed["state"] =>
   a.waits ? "waiting" : a.state === "waiting" ? "paused" : "running";
 
-/** The Agents list: pinned first, then waiting, running and the ones that
- * ended, newest first. An agent the Hub runs now says its own state. */
-function listed(recent: RecentSession[] | undefined, agents: HubPcAgent[]): Listed[] {
+/** How the Agents list is ordered under the pinned ones, and which of its
+ * rows are left out; kept per browser. */
+type Sort = "needs" | "newest" | "name";
+interface AgentsView {
+  sort: Sort;
+  /** "running" and "ended": the rows left out. */
+  off: string[];
+}
+const VIEW_KEY = "fibsem.hub.sidebar.agents";
+const SORTS: [Sort, string][] = [
+  ["needs", "Needs you first"],
+  ["newest", "Newest first"],
+  ["name", "Name"],
+];
+
+function savedView(): AgentsView {
+  try {
+    const kept = JSON.parse(loadSide(VIEW_KEY) ?? "{}");
+    return {
+      sort: SORTS.some(([sort]) => sort === kept.sort) ? kept.sort : "needs",
+      off: Array.isArray(kept.off) ? kept.off.filter((key: unknown) => key === "running" || key === "ended") : [],
+    };
+  } catch {
+    return { sort: "needs", off: [] };
+  }
+}
+
+/** The Agents list: pinned first, then as *view* orders them (by default
+ * waiting, running and the ones that ended, newest first). A row *view*
+ * leaves out is still listed while it is pinned or waits on a person. An
+ * agent the Hub runs now says its own state. */
+function listed(recent: RecentSession[] | undefined, agents: HubPcAgent[], view: AgentsView): Listed[] {
   const live = new Map(
     agents.filter((a) => a.instrument === null && a.state !== "ended").map((a) => [a.session_id, a]),
   );
@@ -270,15 +300,43 @@ function listed(recent: RecentSession[] | undefined, agents: HubPcAgent[]): List
       budget: a.budget_usd ?? null,
       about: a.goal || "No goal given",
     });
-  const rank = (row: Listed) => (row.pinned ? -1 : ORDER[row.state]);
-  return rows.map((row, at) => ({ row, at })).sort((a, b) => rank(a.row) - rank(b.row) || a.at - b.at).map(({ row }) => row);
+  const kept = rows.filter(
+    (row) => row.pinned || row.state === "waiting" || !view.off.includes(row.state === "ended" ? "ended" : "running"),
+  );
+  const rank = (row: Listed) => (row.pinned ? -1 : view.sort === "needs" ? ORDER[row.state] : 0);
+  const called = (row: Listed) => (row.title || row.goal || "").toLowerCase();
+  return kept
+    .map((row, at) => ({ row, at }))
+    .sort(
+      (a, b) =>
+        rank(a.row) - rank(b.row) || (view.sort === "name" ? called(a.row).localeCompare(called(b.row)) : 0) || a.at - b.at,
+    )
+    .map(({ row }) => row);
 }
+
+/** When it started, short: the time today, else the day. */
+const startedShort = (started: string | null) =>
+  !started
+    ? ""
+    : fmt.day(started) === "Today"
+      ? fmt.clock(started, true)
+      : fmt.day(started);
 
 const MENU_ITEM =
   "w-full cursor-pointer rounded border-0 bg-transparent px-2.5 py-1.5 text-left text-[13px] text-foreground hover:bg-accent";
 
 /** A small menu at a point of the window; a click elsewhere or Escape closes it. */
-function MenuAt({ at, onClose, children }: { at: { x: number; y: number }; onClose: () => void; children: ReactNode }) {
+function MenuAt({
+  at,
+  onClose,
+  children,
+  height = 140,
+}: {
+  at: { x: number; y: number };
+  onClose: () => void;
+  children: ReactNode;
+  height?: number;
+}) {
   useEffect(() => {
     const key = (event: KeyboardEvent) => event.key === "Escape" && onClose();
     addEventListener("keydown", key);
@@ -297,7 +355,7 @@ function MenuAt({ at, onClose, children }: { at: { x: number; y: number }; onClo
       <div
         role="menu"
         className="fixed z-50 flex w-40 flex-col rounded-md border border-border bg-popover p-1 shadow-lg"
-        style={{ left: Math.min(at.x, innerWidth - 172), top: Math.min(at.y, innerHeight - 140) }}
+        style={{ left: Math.min(at.x, innerWidth - 172), top: Math.min(at.y, innerHeight - height) }}
       >
         {children}
       </div>
@@ -378,8 +436,9 @@ function AgentRow({ agent, current }: { agent: Listed; current: boolean }) {
       >
         <Dot colour={ended ? "off" : agent.state === "waiting" ? "warn" : agent.state === "paused" ? "hold" : "ok"} />
         <span className={cn("min-w-0 flex-1 truncate", !ended && "text-foreground")}>
-          {name || `No goal${agent.started ? ` · ${fmt.clock(agent.started)}` : ""}`}
+          {name || "No goal"}
         </span>
+        <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">{startedShort(agent.started)}</span>
         {agent.pinned && <Pin size={11} className="shrink-0 text-muted-foreground" aria-label="Pinned" />}
       </a>
       <button
@@ -489,16 +548,29 @@ function AgentRow({ agent, current }: { agent: Listed; current: boolean }) {
   );
 }
 
-function GroupHead({ label, add, onAdd }: { label: string; add: string; onAdd: () => void }) {
+function GroupHead({
+  label,
+  add,
+  onAdd,
+  children,
+}: {
+  label: string;
+  add: string;
+  onAdd: () => void;
+  children?: ReactNode;
+}) {
   return (
-    <div className="flex items-center justify-between px-3 pt-1 pb-1">
-      <span className="text-xs font-semibold text-muted-foreground">{label}</span>
+    <div className="flex items-center gap-0.5 px-3 pt-1 pb-1">
+      <span className="flex-1 text-xs font-semibold text-muted-foreground">{label}</span>
+      {children}
       <Button variant="ghost" className="px-1.5 py-1" title={add} aria-label={add} onClick={onAdd}>
         <Plus size={14} />
       </Button>
     </div>
   );
 }
+
+const MENU_HEAD = "px-2 py-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase";
 
 // The sidebar's width, dragged at its edge and kept per browser.
 const SIDE_KEY = "fibsem.hub.sidebar.width";
@@ -571,7 +643,13 @@ export function HubSidebar({
   const drag = useRef<{ x: number; width: number } | null>(null);
   const [folded, setFolded] = useState(() => loadSide(FOLDED_KEY) === "1");
   const recent = useRecent();
-  const shown = listed(recent.data?.sessions, agents);
+  const [view, setView] = useState(savedView);
+  const [viewAt, setViewAt] = useState<{ x: number; y: number } | null>(null);
+  const see = (to: AgentsView) => {
+    setView(to);
+    keepSide(VIEW_KEY, JSON.stringify(to));
+  };
+  const shown = listed(recent.data?.sessions, agents, view);
   const fold = (to: boolean) => {
     setFolded(to);
     keepSide(FOLDED_KEY, to ? "1" : "");
@@ -685,7 +763,51 @@ export function HubSidebar({
         )}
       </div>
       <div className="mt-2">
-        <GroupHead label="Agents" add="New agent" onAdd={() => go({ add: "agent" })} />
+        <GroupHead label="Agents" add="New agent" onAdd={() => go({ add: "agent" })}>
+          <Button
+            variant="ghost"
+            className={cn("px-1.5 py-1", view.off.length > 0 && "text-foreground")}
+            title={view.off.length ? "Some agents are hidden" : "Filter and sort"}
+            aria-label="Filter and sort the agents"
+            aria-haspopup="menu"
+            onClick={(event) => {
+              const box = event.currentTarget.getBoundingClientRect();
+              setViewAt({ x: box.left, y: box.bottom + 4 });
+            }}
+          >
+            <ListFilter size={14} />
+          </Button>
+          {viewAt && (
+            <MenuAt at={viewAt} onClose={() => setViewAt(null)} height={240}>
+            <div className="flex flex-col divide-y divide-border">
+              <div className="flex flex-col py-1">
+                <div className={MENU_HEAD}>Show</div>
+                {(
+                  [
+                    ["running", "Running"],
+                    ["ended", "Ended"],
+                  ] as const
+                ).map(([key, label]) => (
+                  <Choice
+                    key={key}
+                    on={!view.off.includes(key)}
+                    label={label}
+                    toggle={() =>
+                      see({ ...view, off: view.off.includes(key) ? view.off.filter((k) => k !== key) : [...view.off, key] })
+                    }
+                  />
+                ))}
+              </div>
+              <div className="flex flex-col py-1">
+                <div className={MENU_HEAD}>Sort</div>
+                {SORTS.map(([sort, label]) => (
+                  <Choice key={sort} on={view.sort === sort} label={label} toggle={() => see({ ...view, sort })} />
+                ))}
+              </div>
+            </div>
+            </MenuAt>
+          )}
+        </GroupHead>
       </div>
       <div className="flex gap-0.5 overflow-x-auto sm:flex-col sm:overflow-x-visible">
         {shown.map((a) => (

@@ -60,9 +60,11 @@ function date(t: Time): Date | null {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
-/** "05:52", in this browser's zone. */
-export function clock(t: Time): string {
-  return date(t)?.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }) ?? "";
+/** "05:52", in this browser's zone; *short* is always the 24 hour clock, with no AM or PM. */
+export function clock(t: Time, short = false): string {
+  return (
+    date(t)?.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", ...(short ? { hour12: false } : {}) }) ?? ""
+  );
 }
 
 /** "21 Oct 2026, 05:52", in this browser's zone. */
