@@ -391,4 +391,5 @@ class RefractiveIndexWidget(QWidget):
                 self.zeta_computed.emit(zeta)
                 self._factor_computed = True
         except Exception:
+            logger.debug("could not compute the refractive index factor", exc_info=True)
             self._zeta = None

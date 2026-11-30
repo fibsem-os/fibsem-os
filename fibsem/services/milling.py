@@ -974,6 +974,9 @@ class Milling(Service):
         try:
             return self._poll().milling_state in ACTIVE_MILLING_STATES
         except Exception:  # noqa: BLE001 - unsure counts as milling: stop it
+            logger.debug(
+                "could not read the milling state; counted as milling", exc_info=True
+            )
             return True
 
     @command(line=_said("Pause the mill"))

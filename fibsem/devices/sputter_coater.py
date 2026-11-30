@@ -18,11 +18,14 @@ whose instrument can say whether the coater is fitted answers ``is_installed``.
 
 from __future__ import annotations
 
+import logging
 from contextlib import ExitStack
 from typing import Any, Optional, Sequence, Tuple
 
 from fibsem.devices.core import Device, DeviceParameter, command
 from fibsem.devices.stage import STAGE_RESOURCE
+
+logger = logging.getLogger(__name__)
 
 SPUTTER_COATER_RESOURCE = "sputter_coater"
 
@@ -93,6 +96,9 @@ class SputterCoater(Device):
         try:
             return self.is_installed()
         except Exception:  # a missing coater and a sick connection look the same
+            logger.debug(
+                "could not read whether the sputter coater is installed", exc_info=True
+            )
             return None
 
     # -- what a backend implements -------------------------------------------------

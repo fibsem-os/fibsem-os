@@ -454,7 +454,7 @@ concern to fix), continue the same worker with `SendMessage`.
 
 **Subagents in the background.** A subagent that can't act on the
 microscope (it reads images, files and the record; the site finder, the
-investigator, the auditor, the Verifier) may run in the background: call it with `run_in_background: true` and carry on. Do
+investigator, the auditor, the Verifier, the correlator) may run in the background: call it with `run_in_background: true` and carry on. Do
 it only when your next steps don't depend on its answer; when they do, call
 it and wait. A worker, or any subagent that can act on the microscope, is
 refused there, as is a third while two run, and a call a subagent makes

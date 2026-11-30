@@ -630,6 +630,7 @@ class GatewayAgent:
         try:
             return watch is not None and watch.state().app.status == STARTING
         except Exception:  # noqa: BLE001 - a read never refuses a start
+            logger.debug("could not read whether the app is starting", exc_info=True)
             return False
 
     def _ready(

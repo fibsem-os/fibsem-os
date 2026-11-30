@@ -292,6 +292,7 @@ class FMSparseSelectionDialog(QDialog):
                 tile_mask=self.preview.mask,
             )
         except Exception:
+            logger.debug("could not estimate the acquisition time", exc_info=True)
             return enabled, total, None
         return enabled, total, estimate.get("total_time")
 

@@ -491,6 +491,9 @@ class DemoSimulator:
             try:
                 current = float(self.microscope.get_beam_current(effective_beam_type))
             except Exception:
+                logger.debug(
+                    "could not read the beam current for the scene", exc_info=True
+                )
                 current = None
             self.sample_scene.holder_slots = self.scene_holder_slots()
             stigmation = self.microscope.get_stigmation(effective_beam_type)
@@ -968,6 +971,9 @@ class DemoSimulator:
                 if slot.position is not None
             ]
         except Exception:
+            logger.debug(
+                "could not read the holder's slots for the scene", exc_info=True
+            )
             return []
 
     def _beam_faults(self, event: str, beam_type: BeamType) -> dict:

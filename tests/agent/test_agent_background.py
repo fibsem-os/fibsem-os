@@ -17,6 +17,7 @@ READERS = (
     "autolamella-investigator",
     "autolamella-auditor",
     "autolamella-site-finder",
+    "autolamella-correlator",
 )
 
 
@@ -26,10 +27,12 @@ def runs(tmp_path):
     return background.Runs(tmp_path)
 
 
-def _call(hook, tool, arguments, call_id="toolu_1", agent_id=None):
+def _call(hook, tool, arguments, call_id="toolu_1", agent_id=None, agent_type=None):
     given = {"tool_name": tool, "tool_input": arguments}
     if agent_id:
         given["agent_id"] = agent_id
+    if agent_type:
+        given["agent_type"] = agent_type
     return asyncio.run(hook(given, call_id, None))
 
 
@@ -91,6 +94,24 @@ def test_a_background_run_only_reads(runs):
     # The blocking worker and the lead keep the microscope.
     assert _call(hook, move, {}, agent_id="task-w") == {}
     assert _call(hook, move, {}) == {}
+
+
+def test_the_lease_refuses_a_call_it_cant_place(runs):
+    hook = background.lease_hook(runs)
+    move = "mcp__fibsem__stage_move_absolute"
+    # A run whose task id never came: a subagent that only looks is refused
+    # by its name, a worker isn't.
+    runs.called("b1", "autolamella-verifier", True)
+    assert _refused(
+        _call(hook, move, {}, agent_id="task-x", agent_type="autolamella-verifier")
+    )
+    assert _call(hook, move, {}, agent_id="task-y", agent_type="fibsem-worker") == {}
+    # Without a name, any background run still unplaced refuses it.
+    assert _refused(_call(hook, move, {}, agent_id="task-x"))
+    runs.started("b1", "task-b")
+    assert _call(hook, move, {}, agent_id="task-y") == {}
+    # Reading is never refused.
+    assert _call(hook, "mcp__fibsem__item_get", {}, agent_id="task-x") == {}
 
 
 def test_the_operators_message_goes_to_its_run_after_its_next_call(runs):
@@ -291,3 +312,45 @@ def test_the_operators_message_to_a_running_run_skips_the_leads_queue(runs):
     gone = watch_mod._message_line({"id": "cd34", "text": "late", "run": "b9"})
     harness._put(harness._watcher, gone)
     assert harness._items.get_nowait()[1] is gone
+
+
+def test_nothing_mills_while_the_verifier_runs_in_the_background(runs):
+    hook = background.wait_hook(runs)
+    mill = "mcp__fibsem__milling_run_stage"
+    start = "mcp__fibsem__workflow_start"
+    assert _call(hook, mill, {}) == {}
+    runs.called("v1", "autolamella-verifier", True)
+    runs.started("v1", "task-v")
+    # The lead and its worker wait; looking and deciding go on.
+    assert _refused(_call(hook, mill, {}))
+    assert _refused(_call(hook, start, {}, agent_id="task-w"))
+    assert _call(hook, "mcp__fibsem__proposal_decide", {}) == {}
+    assert _call(hook, "mcp__fibsem__beam_acquire_image", {}) == {}
+    # A site finder in the background doesn't hold milling up.
+    runs.ended("v1")
+    runs.called("b1", "autolamella-site-finder", True)
+    assert _call(hook, mill, {}) == {}
+
+
+def test_milling_waits_for_the_verifier_only_so_long(runs):
+    told = []
+    runs.on_overdue = told.append
+    runs.verifier_wait_s = 0.05
+    hook = background.wait_hook(runs)
+    mill = "mcp__fibsem__milling_run_stage"
+
+    async def go():
+        runs.called("v1", "autolamella-verifier", True)
+        refused = await hook({"tool_name": mill, "tool_input": {}}, "t1", None)
+        await asyncio.sleep(0.1)
+        after = await hook({"tool_name": mill, "tool_input": {}}, "t2", None)
+        return refused, after
+
+    refused, after = asyncio.run(go())
+    assert _refused(refused)
+    assert "TaskStop" in refused["hookSpecificOutput"]["permissionDecisionReason"]
+    # Past its wait the gate lifts, and the lead is told once.
+    assert after == {}
+    assert [run.subagent for run in told] == ["autolamella-verifier"]
+    runs.overdue("v1")
+    assert len(told) == 1

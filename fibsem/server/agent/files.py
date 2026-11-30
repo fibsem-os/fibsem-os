@@ -160,6 +160,7 @@ class AgentFiles:
         try:
             experiment_id = self._experiment_id()
         except Exception:  # noqa: BLE001 - the path still links them
+            logger.debug("could not read the experiment's id", exc_info=True)
             experiment_id = None
         if experiment_id:
             link["id"] = experiment_id

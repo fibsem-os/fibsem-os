@@ -52,6 +52,7 @@ def holder_slots(microscope) -> List[object]:
     try:
         return list(microscope.sample_handling.holder.slots.values())
     except Exception:
+        logger.debug("could not read the holder's slots", exc_info=True)
         return []
 
 
@@ -212,6 +213,7 @@ def device_stations(
         devices = microscope.system.stage.devices
         beams = microscope.get_device_origin(BEAMS_DEVICE)
     except Exception:
+        logger.debug("could not read the stage's devices", exc_info=True)
         return []
     if rotation is None:
         rotation = plane.origin.r
@@ -222,6 +224,7 @@ def device_stations(
         try:
             origin = microscope.get_device_origin(name)
         except Exception:
+            logger.debug("could not read a device's origin", exc_info=True)
             continue
         x = origin.x if origin.x is not None else beams.x
         y = origin.y if origin.y is not None else beams.y
@@ -323,12 +326,14 @@ def stage_map(
         try:
             x, y = plane.point(position)
         except Exception:
+            logger.debug("could not place a saved position on the map", exc_info=True)
             continue
         out.positions.append(MapPlace(position.name or "", x, y))
     if stage is not None:
         try:
             sx, sy = plane.point(stage)
         except Exception:
+            logger.debug("could not place the stage on the map", exc_info=True)
             return out
         out.stage = [sx, sy]
         out.here = [

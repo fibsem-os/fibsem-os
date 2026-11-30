@@ -12,12 +12,15 @@ it here lets it be tested without Qt and reused outside the History panel.
 from __future__ import annotations
 
 import glob
+import logging
 import os
 from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Tuple
 
 from fibsem.applications.autolamella.structures import Lamella
 from fibsem.workflows.outputs import recorded_outputs
 from fibsem.workflows.status import TaskState
+
+logger = logging.getLogger(__name__)
 
 if TYPE_CHECKING:
     from fibsem.applications.autolamella.structures import Experiment
@@ -222,6 +225,7 @@ class PreviewSources:
         try:
             return FibsemImage.load(os.path.join(lamella.path, filename))
         except Exception:  # noqa: BLE001 - a broken file: nothing to draw on
+            logger.debug("could not load a lamella image", exc_info=True)
             return None
 
     def overview_image(self, grid_name: str, filename: str) -> Optional["FibsemImage"]:
@@ -260,6 +264,9 @@ class PreviewSources:
             try:
                 return FibsemImage.load(path)
             except Exception:  # noqa: BLE001 - a broken file: try the next
+                logger.debug(
+                    "could not load an item's overview; trying the next", exc_info=True
+                )
                 continue
         return None
 

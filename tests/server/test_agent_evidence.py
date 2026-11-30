@@ -384,3 +384,33 @@ def test_marks_on_a_drawn_picture_are_kept_beside_it(client, context):
     again = _keep(client, image=first["evidence_id"], marks=marks).json()
     assert os.path.dirname(again["evidence_id"]) == "drawn"
     assert os.path.basename(again["evidence_id"]).startswith("first-")
+
+
+def test_said_of_and_feedback_stay_inside_the_experiment(tmp_path, caplog):
+    root = tmp_path / "exp"
+    root.mkdir()
+    outside = tmp_path / "other.json"
+    outside.write_text('{"said": {"verdict": "good"}}')
+    assert evidence.said_of(str(root), "../other.png") is None
+    evidence._say_of(str(root), "../other.png", "bad", "now")
+    assert "good" in outside.read_text()
+    assert "outside the experiment" in caplog.text
+
+
+def test_a_picture_that_could_not_be_drawn_says_so(
+    context, client, caplog, monkeypatch
+):
+    root = os.path.realpath(context._session.experiment.path)
+    tifffile.imwrite(os.path.join(root, "first.tif"), np.zeros((16, 24), np.uint8))
+    marks = {"points": [{"x": 3, "y": 4}]}
+    drawn = _keep(client, image="first.tif", marks=marks).json()
+    assert drawn["drawn"] is True
+
+    def broken(*args, **kwargs):
+        raise RuntimeError("no figure")
+
+    monkeypatch.setattr(evidence, "marked_picture", broken)
+    failed = _keep(client, image="first.tif", marks=marks).json()
+    assert failed["drawn"] is False
+    assert evidence.load(lambda: root, failed["evidence_id"])["drawn"] is False
+    assert "could not draw" in caplog.text

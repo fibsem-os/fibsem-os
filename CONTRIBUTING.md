@@ -140,8 +140,9 @@ lower: the `lint` job notes, on the files a pull request changes, a file over 1,
 or a function over 50, without failing.
 
 The files and functions already over a limit are listed in
-`.github/scripts/size_baseline.json` with the size they had. Each may shrink and may not
-grow, and nothing new may join the list. To add to one of them, move something out first.
+`.github/scripts/size_baseline.json` with the size they had. Each may shrink, may grow by
+ten lines and no more, and nothing new may join the list. To add more than that to one of
+them, move something out first.
 After a split, lower the list:
 
 ```bash

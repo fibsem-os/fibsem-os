@@ -190,6 +190,7 @@ class EventFileWriter:
                 try:
                     handle.flush()
                 except Exception:  # noqa: BLE001
+                    logger.warning("could not flush the event record", exc_info=True)
                     handle = _close(handle)
 
 
@@ -610,6 +611,7 @@ class EventRecorder:
             try:
                 dispose()
             except Exception:  # noqa: BLE001
+                logger.warning("a recorder's disposer failed", exc_info=True)
                 pass
         self._disposers = []
         self.writer.close()

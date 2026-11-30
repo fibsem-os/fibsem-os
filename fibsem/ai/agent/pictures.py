@@ -22,12 +22,15 @@ in the beam's field, not on the sample: drawn against the frame's field.
 
 from __future__ import annotations
 
+import logging
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from fibsem.services.milling import parse_patterns
 from fibsem.structures.settings import BeamType, Point
 from fibsem.theme.tokens import ERROR_COLOR, ORANGE_COLOR, WHITE_ICON_COLOR
 from fibsem.workflows.evidence import frame_path
+
+logger = logging.getLogger(__name__)
 
 # What a request places on the sample, by kind.
 TARGET_MARK = "target"
@@ -99,6 +102,10 @@ def request_stages(request: Dict[str, Any]) -> List:
                 config = FibsemMillingTaskConfig.from_dict(dict(kwargs["config"]))
                 stages.extend(stage for stage in config.stages if stage.enabled)
         except Exception:  # noqa: BLE001 - described, not drawn
+            logger.debug(
+                "could not read a request's milling stages; described, not drawn",
+                exc_info=True,
+            )
             continue
     return stages
 
@@ -176,6 +183,10 @@ def decided_passes(
             if arguments.get("patch"):
                 values = patch_values(kind, values, dict(arguments["patch"]))
         except Exception:  # noqa: BLE001 - described, not drawn
+            logger.debug(
+                "could not read a proposal's values; described, not drawn",
+                exc_info=True,
+            )
             continue
         runs = arguments.get("action") == ACTION_RUN
         if kind == SPOT_BURN:
@@ -302,6 +313,7 @@ def _agent_image(load: Callable[[str], object], path: Any):
     try:
         image = load(str(path))
     except Exception:  # noqa: BLE001 - shown without it
+        logger.debug("could not load the image to draw on", exc_info=True)
         return None
     if not _has_pixel_size(image) or getattr(image.data, "ndim", 0) != 2:
         return None

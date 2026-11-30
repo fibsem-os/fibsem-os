@@ -81,12 +81,13 @@ Polishing (autolamella-coincidence-milling).
 ## Workers
 
 When the lead hands jobs to `fibsem-worker` (autolamella-lead, *Workers*),
-each lamella's target and its correlation are two more jobs, one worker
-each, so the FM planes and crops stay out of the lead's context. They are
-separate because finding the target can mean imaging: trying channels,
-exposures and focus until the target shows.
+each lamella's target and its correlation are two more jobs, so the FM
+planes and crops stay out of the lead's context. They are separate because
+finding the target can mean imaging (trying channels, exposures and focus
+until the target shows), which is a worker's, while correlating needs only
+the saved images, which is the Correlator's.
 
-- **Target**, one worker per lamella, before its first correlation. Brief
+- **Target**, one `fibsem-worker` per lamella, before its first correlation. Brief
   it with: the task ("find 04's target"); the limits (no milling; the stage
   at this lamella; FM stacks and channels as needed, the objective
   retracted when it is done); the skill (fibsem-microscope for the FM objective, focus and images, and this
@@ -98,17 +99,25 @@ exposures and focus until the target shows.
   is. It stores the objective's position on the lamella
   (`item_set_objective_position`). With no target it is sure of, it says
   so and why.
-- **Correlation**, one worker per lamella, once the target is found and a
-  FIB image is saved. Brief it with: the task ("correlate 04's target to
-  the FIB"); the limits (no milling; no stage moves; apply only on a `good`
-  verdict); the skill (this one, *Correlating FM to FIB*); the stack's and
-  the FIB image's paths and the target worker's answer; and what to return:
-  the verdict, `ri_correction`, the overlay and whether it applied it.
+- **Correlation**, one `autolamella-correlator` per lamella, once the
+  target is found and a FIB image is saved. It works from saved images
+  only, so it may run in the background (fibsem-agent, *Subagents in the
+  background*) while a worker drives the microscope on another lamella:
+  correlate 04 while 03 is polished. Brief it with: the lamella; the
+  stack's and the FIB image's paths; the target worker's answer (the
+  target and control punctum as FM pixel and z); and whether it is the
+  first correlation or the one after rough milling. It answers the
+  verdict, `ri_correction`, the overlay and the run folder, and never
+  applies it. Before you apply its run (`item_apply_correlation` with its
+  `run_path`), check it still fits: its `apply` is true, you looked at the
+  overlay, and the FIB image it used is still the lamella's latest (nothing
+  milled or moved the lamella since). Wait for a lamella's correlation
+  before anything that mills on it.
 - **After rough milling**, the lead takes a new stack (or the Target worker
-  does, briefed with the last channel and target to refit) and a
-  Correlation worker correlates again with a surface point.
+  does, briefed with the last channel and target to refit), saves a FIB
+  image, and the Correlator correlates again with a surface point.
 
 The best channel and settings for the target go in the plan's What worked,
 so the next lamella's Target worker starts there. A doubtful target or a
-correlation it didn't apply comes back to the lead, which holds the
+correlation that isn't `good` comes back to the lead, which holds the
 lamella or asks the operator; a worker never asks them.

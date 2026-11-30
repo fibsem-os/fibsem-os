@@ -1566,6 +1566,7 @@ class FluorescenceCoincidenceViewerWidget(QWidget):
                 if info:
                     self._on_fm_rect_changed(info)
             except Exception:
+                logger.debug("could not read the FM rectangle", exc_info=True)
                 pass
 
         # Seed the status-bar controls FROM the strategy config (single source of
@@ -2184,6 +2185,7 @@ class FluorescenceCoincidenceViewerWidget(QWidget):
         try:
             self._info_widget.set_fib_pixel_size(image.metadata.pixel_size.x)
         except Exception:
+            logger.debug("could not read the FIB image's pixel size", exc_info=True)
             pass
         self._update_fib_rect_from_pattern()
 
@@ -2193,6 +2195,7 @@ class FluorescenceCoincidenceViewerWidget(QWidget):
         try:
             self._info_widget.set_fm_pixel_size(image.metadata.pixel_size_x)
         except Exception:
+            logger.debug("could not read the FM image's pixel size", exc_info=True)
             pass
 
     def set_experiment(self, experiment: "Experiment"):
