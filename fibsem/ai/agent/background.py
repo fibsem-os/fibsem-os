@@ -132,6 +132,10 @@ class Runs:
     def running_in_background(self) -> int:
         return sum(1 for run in self._runs.values() if run.background)
 
+    def unplaced_in_background(self) -> bool:
+        """Whether a background run's task id hasn't come yet."""
+        return any(run.background and not run.task_id for run in self._runs.values())
+
     def called(self, call_id: str, subagent: str, background: bool) -> Run:
         """An Agent call allowed (`agent_hook`), or shown (`shown`), whichever
         comes first: the CLI asks the hook and prints the call side by side."""
@@ -233,18 +237,31 @@ def agent_hook(runs: Runs):
 
 
 def lease_hook(runs: Runs):
-    """PreToolUse on every tool: a background run's call that may act on the
-    microscope is refused."""
+    """PreToolUse on every tool: a call that may act on the microscope from a
+    background run is refused. It fails closed: a subagent's call whose run
+    the harness can't place (its task id never came) is refused when it is a
+    subagent that only looks, or when a background run's task id is still
+    missing and the call doesn't say which subagent it is."""
 
     async def hook(hook_input, tool_use_id, context):
         task_id = hook_input.get("agent_id")
-        run = runs.of_task(task_id) if task_id else None
-        if run is None or not run.background:
-            return {}
+        if not task_id:
+            return {}  # the lead's own call
         tool = str(hook_input.get("tool_name") or "")
         if off_microscope(tool):
             return {}
-        log.info("refused %s from %s in the background", tool, run.subagent)
+        run = runs.of_task(task_id)
+        name = str(hook_input.get("agent_type") or "")
+        if run is not None:
+            refuse = run.background
+            name = run.subagent
+        elif name:
+            refuse = runs.may_run_in_background(name)
+        else:
+            refuse = runs.unplaced_in_background()
+        if not refuse:
+            return {}
+        log.info("refused %s from %s in the background", tool, name or task_id)
         return _deny("PreToolUse", LEASE.format(tool=tool.split("__")[-1]))
 
     return hook

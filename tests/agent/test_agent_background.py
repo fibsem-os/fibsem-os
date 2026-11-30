@@ -17,6 +17,7 @@ READERS = (
     "autolamella-investigator",
     "autolamella-auditor",
     "autolamella-site-finder",
+    "autolamella-correlator",
 )
 
 
@@ -26,10 +27,12 @@ def runs(tmp_path):
     return background.Runs(tmp_path)
 
 
-def _call(hook, tool, arguments, call_id="toolu_1", agent_id=None):
+def _call(hook, tool, arguments, call_id="toolu_1", agent_id=None, agent_type=None):
     given = {"tool_name": tool, "tool_input": arguments}
     if agent_id:
         given["agent_id"] = agent_id
+    if agent_type:
+        given["agent_type"] = agent_type
     return asyncio.run(hook(given, call_id, None))
 
 
@@ -91,6 +94,24 @@ def test_a_background_run_only_reads(runs):
     # The blocking worker and the lead keep the microscope.
     assert _call(hook, move, {}, agent_id="task-w") == {}
     assert _call(hook, move, {}) == {}
+
+
+def test_the_lease_refuses_a_call_it_cant_place(runs):
+    hook = background.lease_hook(runs)
+    move = "mcp__fibsem__stage_move_absolute"
+    # A run whose task id never came: a subagent that only looks is refused
+    # by its name, a worker isn't.
+    runs.called("b1", "autolamella-verifier", True)
+    assert _refused(
+        _call(hook, move, {}, agent_id="task-x", agent_type="autolamella-verifier")
+    )
+    assert _call(hook, move, {}, agent_id="task-y", agent_type="fibsem-worker") == {}
+    # Without a name, any background run still unplaced refuses it.
+    assert _refused(_call(hook, move, {}, agent_id="task-x"))
+    runs.started("b1", "task-b")
+    assert _call(hook, move, {}, agent_id="task-y") == {}
+    # Reading is never refused.
+    assert _call(hook, "mcp__fibsem__item_get", {}, agent_id="task-x") == {}
 
 
 def test_the_operators_message_goes_to_its_run_after_its_next_call(runs):
