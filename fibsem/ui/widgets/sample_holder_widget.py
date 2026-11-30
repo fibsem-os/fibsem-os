@@ -41,6 +41,7 @@ from fibsem.theme.tokens import (
     TEXT_COLOR,
     TEXT_MUTED_COLOR,
     TEXT_STRONG_COLOR,
+    WARN_COLOR,
 )
 from fibsem.ui import stylesheets
 from fibsem.ui.icon import ICON_MOVE_TO_POSITION, fibsem_icon
@@ -249,9 +250,7 @@ class _SlotRow(QWidget):
             self.btn_gis.setIcon(
                 fibsem_icon(
                     ICON_GIS_POSITION,
-                    color=tokens.GRAY_ICON_COLOR
-                    if registered is None
-                    else TEXT_STRONG_COLOR,
+                    color=WARN_COLOR if registered is None else OK_COLOR,
                 )
             )
             self.btn_gis.setEnabled(self._has_microscope)
