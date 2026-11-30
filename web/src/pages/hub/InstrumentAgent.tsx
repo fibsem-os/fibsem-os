@@ -84,8 +84,11 @@ export function InstrumentAgentPage({ name, session }: { name?: string; session?
         </a>
         <span className="font-semibold">{name ?? "No instrument"}</span>
         <span className="text-muted-foreground">Agent</span>
-        {given.length > 0 && <span className="text-muted-foreground">{given.join(" · ")}</span>}
-        <Hint>{name !== undefined ? INSTRUMENT_HINT : SESSION_HINT}</Hint>
+        <Hint>
+          {[name !== undefined ? INSTRUMENT_HINT : SESSION_HINT, given.length > 0 && `This agent ${given.join(", ")}.`]
+            .filter(Boolean)
+            .join(" ")}
+        </Hint>
       </div>
       <div className="min-h-0 flex-1 overflow-auto">
         <AgentPage />
