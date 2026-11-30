@@ -151,7 +151,7 @@ def test_loading_past_the_cap_unloads_the_least_recent_idle_model(tmp_path):
 
 
 def test_card_problems_are_refused_with_the_reason(tmp_path):
-    with pytest.raises(CardError, match="no fibsem_model.json"):
+    with pytest.raises(CardError, match="no model.json"):
         load_card(str(tmp_path))
     folder = _write_model(
         tmp_path, classes=[{"id": 1, "name": "a"}, {"id": 1, "name": "b"}]

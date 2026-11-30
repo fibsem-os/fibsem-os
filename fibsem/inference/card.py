@@ -1,4 +1,4 @@
-"""A model's card: the ``fibsem_model.json`` beside its weights.
+"""A model's card: the ``model.json`` beside its weights.
 
 The card says what the model answers (its task), how to feed it (channels,
 normalisation, whole image or sliding windows) and what its output classes
@@ -14,7 +14,7 @@ import os
 from dataclasses import dataclass, field
 from typing import Any, Dict, Optional, Tuple
 
-CARD_FILENAME = "fibsem_model.json"
+CARD_FILENAME = "model.json"
 CARD_FORMAT = 1
 
 SEMANTIC_SEGMENTATION = "semantic_segmentation"

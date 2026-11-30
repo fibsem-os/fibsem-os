@@ -187,7 +187,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     ap.add_argument(
         "results", help="nnU-Net results folder (plans.json, dataset.json, fold_*)"
     )
-    ap.add_argument("out", help="folder to write model.onnx and fibsem_model.json to")
+    ap.add_argument("out", help="folder to write model.onnx and model.json to")
     ap.add_argument("--name", required=True)
     ap.add_argument("--version", required=True)
     ap.add_argument(
