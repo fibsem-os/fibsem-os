@@ -2255,6 +2255,7 @@ class FibsemMicroscope(Instrument):
                 return "NONE"
             return grid.name
         except Exception:
+            logger.debug("could not read the current grid", exc_info=True)
             return "NONE"
 
     @property

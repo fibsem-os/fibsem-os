@@ -14,11 +14,14 @@ patches, when ``read`` can supply it. Where the app can reach the typed config
 Mill 01 · trench depth 2 µm → 2.5 µm".
 """
 
+import logging
 import re
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 from fibsem.ai.agent.catalog import CATALOG, route_call
 from fibsem.util import wording
+
+logger = logging.getLogger(__name__)
 
 # The app's own description of an action it can say better (a config edit, from
 # the typed config): a partial ``{"what", "change", "details"}``, or None.
@@ -132,6 +135,7 @@ def _describe(
         try:
             own = describe(tool, a)
         except Exception:  # noqa: BLE001 - the server's own lines stand
+            logger.debug("the server's own description failed", exc_info=True)
             own = None
         if own:
             line = {**line, **own}

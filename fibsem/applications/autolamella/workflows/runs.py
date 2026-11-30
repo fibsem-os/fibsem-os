@@ -95,6 +95,7 @@ def _on_the_stage(stage: "SampleHandling", which: str) -> str:
     try:
         names = [g.name for g in stage.loaded_grids]
     except Exception:  # noqa: BLE001 - the refusal stands without it
+        logger.debug("could not read the loaded grids", exc_info=True)
         return ""
     held = f"'{names[0]}'" if names else "no grid"
     return (

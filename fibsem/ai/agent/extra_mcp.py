@@ -452,6 +452,7 @@ def read_level(url: Optional[str], token: Optional[str]) -> Optional[str]:
         with urllib.request.urlopen(request, timeout=10.0) as response:
             level = json.loads(response.read().decode("utf-8")).get("level")
     except Exception:  # noqa: BLE001 - unreadable reads as no level
+        logger.debug("could not read the agent level", exc_info=True)
         return None
     return level if isinstance(level, str) else None
 

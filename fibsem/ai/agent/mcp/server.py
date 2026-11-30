@@ -31,6 +31,7 @@ and needs nothing beyond fibsem itself (see :mod:`fibsem.ai.agent.watch`).
 import argparse
 import base64
 import json
+import logging
 import os
 import re
 import sys
@@ -56,6 +57,8 @@ from fibsem.client.transport import ServerUnreachable, Transport
 from fibsem.extras import missing_extra_message
 from fibsem.server.discovery import api_mismatch, code_mismatch
 from fibsem.unreleased import refuse
+
+logger = logging.getLogger(__name__)
 
 # True in the process the gateway serves the MCP server from (`fibsem.ai.agent.mcp.served`):
 # its callers are on other computers, so a tool never reads or writes a file on
@@ -249,6 +252,7 @@ def _probe(url, token, connect=_connect):
         resp = transport.request("GET", "/capabilities", timeout=_PROBE_S)
         return resp.json() if resp.status_code == 200 else None
     except Exception:  # noqa: BLE001 - refused, timed out: start without it
+        logger.debug("could not read the App Server's capabilities", exc_info=True)
         return None
     finally:
         transport.close()
@@ -569,6 +573,7 @@ def build_mcp_server(
         try:
             status, err = _answer(tools.send(client, "app_get_status", {}))
         except Exception:  # noqa: BLE001 - no app, or no server: paths stay whole
+            logger.debug("could not read the app's status", exc_info=True)
             return root
         experiment = (status or {}).get("experiment") if not err else None
         known_root["root"] = (experiment or {}).get("path")
@@ -965,6 +970,7 @@ def build_mcp_server(
         try:
             data, err = _route("experiment_list_files")
         except Exception:  # noqa: BLE001 - no server: a listing with no files
+            logger.debug("could not list the experiment's files", exc_info=True)
             return []
         if err:
             return []  # no experiment open, or no app

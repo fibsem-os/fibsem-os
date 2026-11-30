@@ -803,6 +803,7 @@ class QuadOverviewPage(GridOverviewView):
         try:
             grid = self._microscope.sample_handling.grid_at_position(self._stage)
         except Exception:
+            logger.debug("could not read the grid at the stage position", exc_info=True)
             return None
         if grid is None:
             return None

@@ -9,6 +9,7 @@ install's operator token, or a browser paired as the operator with a code from
 
 from __future__ import annotations
 
+import logging
 import re
 from pathlib import Path
 from typing import Any, Callable, Dict, Optional
@@ -41,6 +42,8 @@ from fibsem.server.operator_token import load_operator_token
 from fibsem.server.pairing import OPERATOR, PairedTokens, Pairing
 from fibsem.server.pairing_routes import build_pairing_router
 from fibsem.server.web_app import web_app_router
+
+logger = logging.getLogger(__name__)
 
 __all__ = ["PAIRED_FILE", "build_hub_app", "hub_auth"]
 
@@ -421,6 +424,7 @@ def build_hub_app(
                 try:
                     budget["usd"] = default_budget_usd()
                 except Exception:  # noqa: BLE001 - the form just shows none
+                    logger.debug("could not read the default budget", exc_info=True)
                     budget["usd"] = None
             return budget["usd"]
 

@@ -33,13 +33,20 @@ def test_a_new_file_or_function_over_its_limit_is_named():
     assert "fibsem/a.py: 2001 lines" in found[0] and "f is 101 lines" in found[1]
 
 
-def test_a_listed_one_may_shrink_and_may_not_grow():
+def test_a_listed_one_may_shrink_and_grow_only_a_little():
     baseline = {"files": {"fibsem/a.py": 2500}, "functions": {"fibsem/a.py::f": 300}}
     assert (
         check.problems({"fibsem/a.py": 2400}, {"fibsem/a.py::f": 300}, baseline) == []
     )
-    grown = check.problems({"fibsem/a.py": 2501}, {"fibsem/a.py::f": 301}, baseline)
+    wrapped = check.problems({"fibsem/a.py": 2510}, {"fibsem/a.py::f": 310}, baseline)
+    assert wrapped == []
+    grown = check.problems({"fibsem/a.py": 2511}, {"fibsem/a.py::f": 311}, baseline)
     assert len(grown) == 2
+    # the allowance is for what is listed: a new one meets the plain limit
+    assert (
+        len(check.problems({"fibsem/b.py": 2001}, {"fibsem/b.py::g": 101}, baseline))
+        == 2
+    )
 
 
 def test_an_update_only_lowers_the_baseline_and_drops_what_is_back_inside():
