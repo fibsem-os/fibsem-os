@@ -647,7 +647,8 @@ def test_code_mode_is_sandboxed_in_its_work_folder(tmp_path, monkeypatch):
     assert options.cwd == str(work)
     for skill in _all().skills:
         assert (work / ".claude" / "skills" / skill / "SKILL.md").is_file()
-    assert (work / "notebook" / "INDEX.md").is_file()
+    # No notebook folder is made: what the agent writes is its own to place.
+    assert not (work / "notebook").exists()
     for agent in _all().agents:
         assert (work / ".claude" / "agents" / f"{agent}.md").is_file()
 
@@ -739,7 +740,8 @@ def test_files_mode_reads_and_writes_its_folder_and_runs_nothing(tmp_path):
     assert "sandbox" not in settings
     prompt = options.system_prompt["append"]
     assert str(work) in prompt and "can't run code" in prompt
-    assert "Run Python" not in prompt and "notebook/INDEX.md" in prompt
+    assert "Run Python" not in prompt and "notebook/" not in prompt
+    assert "Only conclusions go" in prompt
 
 
 def test_files_mode_works_on_windows_but_still_needs_a_folder_of_its_own(
@@ -803,6 +805,7 @@ def test_code_mode_rebuilds_its_claude_folder_every_start(tmp_path):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text('{"hooks": {}}')
     (work / ".claude" / "skills" / skills[0] / "SKILL.md").write_text("changed")
+    (work / "notebook").mkdir()
     (work / "notebook" / "lesson.md").write_text("kept")
 
     code_mode.prepare(work, checkout, skills, agents)
@@ -814,7 +817,8 @@ def test_code_mode_rebuilds_its_claude_folder_every_start(tmp_path):
     assert {p.name for p in (work / ".claude" / "agents").iterdir()} == {
         f"{name}.md" for name in agents
     }
-    # The notebook is the agent's own and stays.
+    # What the agent wrote in its folder is its own and stays (here, an older
+    # session's notebook).
     assert (work / "notebook" / "lesson.md").read_text() == "kept"
 
 
