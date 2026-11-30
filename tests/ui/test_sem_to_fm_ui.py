@@ -1,4 +1,4 @@
-"""SEM to FM in the Qt app: the stage control's FM button, the Calibration tab's
+"""FM travel in the Qt app: the stage control's FM button, the Calibration tab's
 entry, and the calibration dialog, on the offset simulator."""
 
 import os

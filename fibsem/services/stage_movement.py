@@ -209,7 +209,7 @@ class StageMovement(Service):
         # The orientation table, built from the stage's poses and the milling angle
         # on first use, and again whenever either changes.
         self._orientations: Optional[Dict[str, FibsemStagePosition]] = None
-        # Set while the SEM to FM calibration travels by the nominal origin.
+        # Set while the FM travel calibration travels by the nominal origin.
         self._calibrating = False
 
     # -- orientations --------------------------------------------------------------------
@@ -485,7 +485,7 @@ class StageMovement(Service):
 
     def _device(self, device: str) -> StageDeviceSettings:
         """The configuration for `device`, or a refusal naming the ones there are.
-        An offset FM's origin is the SEM to FM calibration's once it is run
+        An offset FM's origin is the FM travel calibration's once it is run
         (`StageSystemSettings.calibrated_device`)."""
         try:
             return self.parent.system.stage.calibrated_device(device)
@@ -1947,7 +1947,7 @@ class StageMovement(Service):
 
     @query
     def fm_calibration_needed(self) -> bool:
-        """Is travel to the FM refused until SEM to FM is calibrated? True on an
+        """Is travel to the FM refused until the FM travel is calibrated? True on an
         offset mount until a calibration holds for the fitted holder; never on a
         compustage or a system with no FM."""
         return self.travels_to_fm() and not self.parent.system.stage.fm_calibrated()
@@ -1959,18 +1959,18 @@ class StageMovement(Service):
         calibration = stage.device_calibration
         if calibration is not None:
             raise ValueError(
-                f"Recheck SEM to FM first: it was calibrated on the holder "
+                f"Recheck the FM travel first: it was calibrated on the holder "
                 f"'{calibration.holder}', and '{stage.active_holder}' is fitted. "
                 "Travel to the fluorescence microscope stays off until then."
             )
         raise ValueError(
-            "Calibrate SEM to FM first: travel to the fluorescence microscope stays "
-            "off until the SEM to FM calibration is run for this holder."
+            "Calibrate FM travel first: travel to the fluorescence microscope stays "
+            "off until the FM travel calibration is run for this holder."
         )
 
     @contextmanager
     def calibrating(self) -> Iterator[None]:
-        """Travel to the FM by its nominal origin while the SEM to FM calibration
+        """Travel to the FM by its nominal origin while the FM travel calibration
         measures it: the one travel the gate lets through."""
         self._calibrating = True
         try:

@@ -46,7 +46,7 @@ def _microscope(config_path: str = IFLM_CONFIG):
 
 
 def _nominal(microscope):
-    """With no SEM to FM calibration, so the entries' origins decide; travel to
+    """With no FM travel calibration, so the entries' origins decide; travel to
     the FM then goes as the calibration's own first trip does."""
     microscope.system.stage.device_calibration = None
     return microscope

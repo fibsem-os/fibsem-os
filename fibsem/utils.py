@@ -871,7 +871,7 @@ def write_device_calibration(
     devices: dict,
     rotation_centre_correction: Tuple[float, float],
 ) -> None:
-    """Record the SEM to FM calibration (`calibration.devices`) and the rotation
+    """Record the FM travel calibration (`calibration.devices`) and the rotation
     centre it was measured with in the configuration at *path*."""
     config = _read_for_writing(path)
     calibration = config.get("calibration")

@@ -6,7 +6,7 @@
 # (r 180, t 17 here) and sits a pure translation from the beams. Its origin is
 # odemis's CALIB dx, dy for this stage (`odemis-cli --list-prop stage-bare` on the
 # METEOR PC); the values below are the meteor-tfs3-sim's, so replace them with this
-# site's. They are nominal: the SEM to FM calibration measures the real offset, and
+# site's. They are nominal: the FM travel calibration measures the real offset, and
 # travel to the FM is refused until it has been saved.
 version: 2                                                  # configuration schema version
 info:

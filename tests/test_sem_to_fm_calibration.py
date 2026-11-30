@@ -1,4 +1,4 @@
-"""SEM to FM calibration on an offset FM: the record, the gate on travel to the
+"""FM travel calibration on an offset FM: the record, the gate on travel to the
 FM, and the calibration's steps, on the offset simulator.
 
 Travel to the FM is refused until the calibration holds for the fitted holder;
@@ -27,7 +27,7 @@ NOMINAL_X = 48.8e-3
 
 
 def _uncalibrated(tmp_path, fm_pose=None, **sim):
-    """The offset simulator with no SEM to FM calibration, from a file of its own;
+    """The offset simulator with no FM travel calibration, from a file of its own;
     with *fm_pose* (degrees), its FM images in that pose."""
     settings = utils.load_yaml(IFLM_CONFIG)
     del settings["calibration"]["devices"]
@@ -60,12 +60,12 @@ def test_travel_to_the_fm_waits_for_the_calibration(tmp_path):
     before = microscope.get_stage_position()
 
     assert movement.fm_calibration_needed() is True
-    with pytest.raises(ValueError, match="Calibrate SEM to FM first"):
+    with pytest.raises(ValueError, match="Calibrate FM travel first"):
         movement.move_to_device("FM")
     assert microscope.get_stage_position().x == pytest.approx(before.x)
     # the safe move to a position at the FM goes the same way
     at_the_fm = movement.target_position(before, target_device="FM")
-    with pytest.raises(ValueError, match="Calibrate SEM to FM first"):
+    with pytest.raises(ValueError, match="Calibrate FM travel first"):
         movement.safe_absolute_stage_movement(at_the_fm)
 
 
@@ -88,7 +88,7 @@ def test_another_holder_asks_for_a_recheck(tmp_path):
     stage.device_calibration = _calibrated(NOMINAL_X, holder="the other holder")
     microscope.move_to_orientation("FIB")
 
-    with pytest.raises(ValueError, match="Recheck SEM to FM first"):
+    with pytest.raises(ValueError, match="Recheck the FM travel first"):
         microscope.stage_movement.move_to_device("FM")
     stage.device_calibration.holder = stage.active_holder
     microscope.stage_movement.move_to_device("FM")
