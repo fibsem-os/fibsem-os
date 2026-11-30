@@ -1509,7 +1509,7 @@ def test_a_request_can_t_decide_a_proposal(client, app):
 def test_a_relative_folder_is_read_inside_the_experiment_and_one_outside_refused(
     client, app, context, tmp_path
 ):
-    """Round 10 F11: "overviews" is the experiment's folder, never the app's,
+    """The "overviews" folder is the experiment's folder, never the app's,
     and a folder outside the experiment is refused at filing, not after."""
     store = app.state.requests
     overview = {

@@ -119,6 +119,20 @@ When the pre-existing formatting debt in a file is large, put it in its own `[fo
 commit at the bottom of the branch rather than mixing it with the change, so the review is
 not four hundred lines of whitespace around thirty lines of substance.
 
+## Comments
+
+A comment says something the code does not: a reason, a unit, a constraint. It does not
+restate the next line, and it does not point outside the code. No issue tags (the tracker
+is private), no names, no "decided on" dates, no session or review-round labels, no
+history of how the code used to be: those belong in the commit message. A test's docstring
+says what the test pins, in a line or two.
+
+The `lint` job checks the lines a pull request adds:
+
+```bash
+python .github/scripts/check_comments.py
+```
+
 ## Tests
 
 **Run the files your change affects, not the whole suite.** The full suite takes several

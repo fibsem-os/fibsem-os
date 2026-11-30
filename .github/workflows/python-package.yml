@@ -350,6 +350,9 @@ jobs:
           echo "  ruff format \$(git diff --name-only --diff-filter=d \$(git merge-base origin/main HEAD) HEAD -- '*.py')"
           exit 1
         fi
+    # Only the lines the pull request adds, so older text never fails it.
+    - name: Check the comments this PR adds
+      run: python .github/scripts/check_comments.py
 
   web:
     # The web app's build output is committed so a wheel install serves /ui/
