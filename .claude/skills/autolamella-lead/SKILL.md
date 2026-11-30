@@ -36,7 +36,9 @@ their answer (fibsem-agent, *Subagents in the background*): the Verifier on
 the site list while you screen the next grid, on a Setup placement while you
 place another site, the site finder on one grid while you work on another,
 the auditor at the end. Before anything that would mill on an item, wait for
-that item's Verifier: the Verifier on a polishing pass, and the one a worker
+that item's Verifier (while one runs in the background, milling and starting
+the workflow are refused, for up to 10 minutes: after that it counts as no
+answer, so hold its item): the Verifier on a polishing pass, and the one a worker
 asks, is called and waited for. Put everything it needs in the prompt, since it sees nothing of
 yours: the intake, the item and its neighbours, the proposal, the images by
 the paths a tool answered, the item notes, the plan's What worked. Its answer ends

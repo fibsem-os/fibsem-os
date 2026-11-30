@@ -1179,6 +1179,9 @@ MEASURES = {
     "analysis_find_grid_squares",
     "analysis_measure_coincidence_offset",
     "grid_draw_milling",
+    # A correlation run in the lamella's Correlation folder, and a fit figure.
+    "correlation_correlate",
+    "correlation_refine_point",
 }
 # Only the Run Lead decides, starts, stops, mills, edits and keeps the record.
 LEAD_ONLY = {
