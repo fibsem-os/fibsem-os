@@ -548,13 +548,14 @@ def test_a_session_on_the_hub_pc_lists_its_runs_each_with_its_own_spend(made):
         {
             "started": "2026-11-21T11:00:00+00:00",
             "ended": "2026-11-21T11:30:00+00:00",
-            "reason": "the Hub was stopped",
+            "reason": "stopped at fibsem-agent",
             "spent_usd": 1.75,
         }
     )
     write_json(folder / RECORD, record)
     (row,) = hub_sessions.hub_pc_sessions(made.root, 10)
+    # A run told to stop says why the Hub ended it, not the program's own word.
     assert [(run["reason"], run["spent_usd"]) for run in row["runs"]] == [
         ("ended by pat", 1.0),
-        ("the Hub was stopped", 0.75),
+        ("ended by pat", 0.75),
     ]

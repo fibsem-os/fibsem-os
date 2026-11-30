@@ -141,7 +141,9 @@ function SessionRow({ session, canResume }: { session: HubSession; canResume: bo
   if (said.why) rows.push([said.shown === "off" ? "Ended" : "Status", said.why]);
   if (session.runs?.length) rows.push(["Runs", <Runs runs={session.runs} />]);
   if (session.last_active) rows.push(["Last active", fmt.when(session.last_active)]);
-  if (session.output) rows.push(["Last said", <span className="font-mono text-xs">{session.output}</span>]);
+  // The agent program's last line of output: worth reading only when it didn't end as asked.
+  if (session.output && said.shown === "warn")
+    rows.push(["Last output", <span className="font-mono text-xs">{session.output}</span>]);
   if (session.cannot_resume) rows.push(["Can't resume", session.cannot_resume]);
   if (session.session_id)
     rows.push(["Session", <span className="font-mono text-xs">{session.session_id}</span>]);
