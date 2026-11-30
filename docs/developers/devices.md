@@ -1020,7 +1020,10 @@ every two seconds:
   answering has it within a moment. The Device Server then refuses writes and
   commands from anyone, a program calling it directly included, and calls `stop`,
   `cancel` and `stop_live` on every part that has one. It lifts there a moment after
-  the App Server's halt is cleared.
+  the App Server's halt is cleared. The Device Server keeps the halt for the computer
+  that sent it, known by the token it paired with: another paired computer saying it
+  is not halted lifts nothing, and a halt whose computer never calls again stands
+  until the Device Server is restarted.
 - **A halt set on the Device Server halts the instrument.** A service there sets it
   (`self.safety_halt.set(reason, clear_command)`); the App Server sees it within two
   seconds and halts with the reason and the Device Server's address, which halts its

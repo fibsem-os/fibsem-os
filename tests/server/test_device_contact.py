@@ -12,8 +12,10 @@ from fibsem.devices.core import SafetyHalt, SafetyHalted
 from fibsem.devices.entries import build_device_entries, resolve_device_entries
 from fibsem.drivers.demo.microscope import DemoMicroscope
 from fibsem.drivers.remote.link import HaltLink, link_halt
+from fibsem.server.device_auth import DeviceAuth
 from fibsem.server.device_contact import CONTACT_TIMEOUT_S, Contact, contact_timeout
 from fibsem.server.devices import DeviceServer, build_device_app, demo_devices
+from fibsem.server.pairing import PairedTokens, Pairing
 from fibsem.structures.system import DeviceEntry
 
 
@@ -115,6 +117,37 @@ def test_the_app_servers_halt_comes_back_after_this_computers_own_is_cleared():
     contact.heard("door open")
 
     assert contact.halted == "door open (on the App Server)"
+
+
+def test_only_the_caller_that_sent_a_halt_lifts_it():
+    contact = Contact(_probes(tip=False).values())
+    contact.heard("door open", caller="a1", name="sem-pc")
+
+    contact.heard(None, caller="b2", name="laptop")  # another paired computer
+
+    assert contact.halted == "door open (on the App Server on sem-pc)"
+
+    contact.heard(None, caller="a1", name="sem-pc")
+
+    assert contact.halted is None
+
+
+def test_two_callers_halted_stay_halted_until_both_are_clear():
+    probes = _probes(tip=False)
+    contact = Contact(probes.values())
+    contact.heard("door open", caller="a1", name="sem-pc")
+    assert probes["tip"].stopped.wait(2)
+    probes["tip"].stopped.clear()
+
+    contact.heard("lid up", caller="b2", name="laptop")
+    assert contact.halted == "door open (on the App Server on sem-pc)"
+    assert not probes["tip"].stopped.wait(0.2)  # halted already: nothing new to stop
+
+    contact.heard(None, caller="a1", name="sem-pc")
+    assert contact.halted == "lid up (on the App Server on laptop)"
+
+    contact.heard(None, caller="b2", name="laptop")
+    assert contact.halted is None
 
 
 def test_calls_arriving_together_leave_no_halt_behind():
@@ -229,6 +262,28 @@ def test_the_route_and_health():
         refused = http.post("/devices/tip/commands/move", json={"kwargs": {}})
         assert refused.status_code == 409  # whoever calls, the App Server or not
     assert TestClient(app).post("/contact", json={}).status_code == 401
+
+
+def test_the_route_tells_paired_computers_apart(tmp_path):
+    tokens = PairedTokens(tmp_path / "paired.json")
+    _, sem = tokens.add("sem-pc")
+    _, laptop = tokens.add("laptop")
+    app = build_device_app(
+        [Probe("tip").connect()], DeviceAuth("install", Pairing(tokens))
+    )
+
+    def call(token, halt):
+        headers = {"Authorization": f"Bearer {token}"}
+        return http.post("/contact", json={"halt": halt}, headers=headers)
+
+    with TestClient(app) as http:
+        call(sem, "door open")
+        call(laptop, None)
+        call("install", None)  # this computer's own token is a caller of its own
+        assert app.state.contact.halted == "door open (on the App Server on sem-pc)"
+
+        call(sem, None)
+        assert app.state.contact.halted is None
 
 
 # -- the App Server's side -----------------------------------------------------------

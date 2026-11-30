@@ -6,7 +6,10 @@ That one call does three things:
 
 - **A halt on the App Server becomes a halt here.** Every device and service of this
   computer shares one Safety Halt. While the App Server is halted they refuse
-  writes and commands from anyone, and what was running is stopped.
+  writes and commands from anyone, and what was running is stopped. The halt is
+  kept for the caller that sent it, known by the token it was paired with: only
+  that computer's call lifts it, so another paired computer saying it is not
+  halted changes nothing.
 - **A halt set here is told to the App Server**, in the answer, so it halts the
   rest of the instrument. It is cleared here, by the command that clears it.
 - **Lost contact is noticed.** Once an App Server has called, a part marked
@@ -21,9 +24,9 @@ interlock.
 import logging
 import threading
 import time
-from typing import Any, Callable, Dict, Iterable, Optional
+from typing import Any, Callable, Dict, Iterable, Optional, Tuple
 
-from fastapi import APIRouter, Body
+from fastapi import APIRouter, Body, Request
 
 from fibsem.devices.core import SafetyHalt, safety_action, share_safety_halt
 
@@ -61,6 +64,8 @@ class Contact:
         self._clock = clock
         self._guard = threading.RLock()  # a halt's listener may read this back
         self._from_link: Optional[str] = None  # the halt's text while it is the link's
+        # The halt each caller is in, as the text shown here, by the caller's id.
+        self._callers: Dict[str, str] = {}
         self._last: Optional[float] = None
         self._stopped: set = set()
         self._closing = threading.Event()
@@ -80,26 +85,38 @@ class Contact:
         reason = self.halt.reason
         return None if reason == self._from_link else reason
 
-    def heard(self, halt: Optional[str]) -> Dict[str, Any]:
+    def heard(
+        self, halt: Optional[str], caller: str = "", name: str = ""
+    ) -> Dict[str, Any]:
         """The App Server called, in a Safety Halt for *halt* or in none. Answers
-        this computer's own halt, for it to take on."""
+        this computer's own halt, for it to take on.
+
+        *caller* is who called (`caller_of`: the paired computer's id, or empty for
+        this computer's own token) and *name* the name it paired with. A halt
+        stands until the caller that sent it says it is over. One whose caller
+        never calls again stands until this server is restarted: a computer going
+        away does not make the instrument safe."""
         # The halt is set and lifted under the lock too, so two calls arriving
         # together can't leave one's halt standing after the other lifted it.
         with self._guard:
             self._last = self._clock()
             self._stopped.clear()
             self.lost = None
-            own = self.own_halt
+            if halt:
+                where = f"the App Server on {name}" if name else "the App Server"
+                self._callers[caller] = f"{halt} (on {where})"
+            else:
+                self._callers.pop(caller, None)
+            wanted = next(iter(self._callers.values()), None)
             newly = False
-            if halt and own is None:
-                text = f"{halt} (on the App Server)"
-                newly = self.halt.reason != text
-                self._from_link = text
-                if newly:
-                    self.halt.set(text)
-            elif not halt and own is None and self._from_link is not None:
-                self._from_link = None
-                self.halt.clear()
+            if self.own_halt is None:
+                if wanted is not None and self.halt.reason != wanted:
+                    newly = self.halt.reason is None  # not a change of whose it is
+                    self._from_link = wanted
+                    self.halt.set(wanted)
+                elif wanted is None and self._from_link is not None:
+                    self._from_link = None
+                    self.halt.clear()
         if newly:
             self.stop_running(self.parts, f"Safety Halt on the App Server: {halt}")
         return {
@@ -195,14 +212,28 @@ def contact_timeout(settings: Any) -> float:
     return timeout
 
 
+def caller_of(request: Request) -> Tuple[str, str]:
+    """Who makes *request*, as (id, name): the paired computer whose token it
+    carries, or two empty strings for this computer's own token. The route is
+    behind the token check already, so this only tells valid callers apart; it
+    reads the pairing and changes nothing."""
+    header = request.headers.get("Authorization") or ""
+    token = header[len("Bearer ") :] if header.startswith("Bearer ") else None
+    pairing = getattr(request.app.state.auth, "pairing", None)
+    computer = pairing.tokens.match(token) if pairing is not None else None
+    return ("", "") if computer is None else (computer.id, computer.name)
+
+
 def build_contact_router(contact: Contact) -> APIRouter:
     router = APIRouter()
 
     @router.post("/contact")
-    def heard(body: Dict[str, Any] = Body(default={})) -> Dict[str, Any]:
+    def heard(
+        request: Request, body: Dict[str, Any] = Body(default={})
+    ) -> Dict[str, Any]:
         """The App Server's call: ``{"halt": reason or null}``. Answers this
         computer's own halt (``halt``, ``clear_command``) and ``timeout_s``."""
         halt = body.get("halt")
-        return contact.heard(str(halt) if halt else None)
+        return contact.heard(str(halt) if halt else None, *caller_of(request))
 
     return router
