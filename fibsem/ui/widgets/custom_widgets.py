@@ -189,7 +189,7 @@ def _create_combobox_control(
         control.addItem(item_str, item)
 
     if isinstance(value, tuple) and len(value) == 2:
-        value = list(value)  # Convert tuple to list for easier handling
+        value = list(value)
 
     # find the closest match to the current value (should only be used for numerical values)
     idx = control.findData(value)

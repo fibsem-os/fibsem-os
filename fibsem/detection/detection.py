@@ -527,12 +527,6 @@ def plot_det(
         ax.legend(loc="best")
     ax.axis("off")
 
-    # if len(det.features) == 2:
-    #     # plot white line between features
-    #     ax.plot([det.features[0].px.x, det.features[1].px.x],
-    #             [det.features[0].px.y, det.features[1].px.y],
-    #             color="w", linestyle="--")
-
     if show:
         plt.show()
 
@@ -643,7 +637,7 @@ def detect_multi_features(
     image: np.ndarray, mask: np.ndarray, feature: Feature, class_idx: int = 1
 ):
 
-    mask = mask == class_idx  # filter to class
+    mask = mask == class_idx
     mask = mask_contours(mask)
     idxs = np.unique(mask)
 

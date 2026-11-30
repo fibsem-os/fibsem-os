@@ -536,7 +536,7 @@ class StageControlWidget(QWidget):
         logger.debug(
             {
                 "msg": "stage_movement",  # message type
-                "movement_mode": movement_mode,  # movement mode
+                "movement_mode": movement_mode,
                 "beam_type": beam_type.name,  # beam type
                 "dm": point.to_dict(),  # shift in microscope coordinates
                 "coords": coords,  # coords in image coordinates

@@ -370,8 +370,6 @@ class AutoLamellaLoadExperimentWidget(QtWidgets.QDialog):
             protocol_path = os.path.join(experiment_dir, "protocol.yaml")
 
             if self.experiment.task_protocol is not None:
-                # Protocol already attached to experiment
-                # Load the protocol
                 self.protocol_path = os.path.join(self.experiment.path, "protocol.yaml")
 
                 self.btn_ok.setEnabled(True)

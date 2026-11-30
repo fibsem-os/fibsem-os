@@ -119,7 +119,6 @@ class SpotBurnFiducialTask(SiteTask):
 
     def _run(self) -> None:
         """Run the task to mill spot fiducial markers for correlation."""
-        # bookkeeping
         image_settings = self.config.imaging
 
         # restore the full milling-pose state, then align to the stored reference so
@@ -136,7 +135,6 @@ class SpotBurnFiducialTask(SiteTask):
         if self.config.autofocus:
             self._run_autofocus(BeamType.ION, hfw=field_of_view)
 
-        # acquire images, set ui
         self._acquire_reference_image(image_settings, field_of_view=field_of_view)
 
         self.log_status_message("SPOT_BURN_FIDUCIAL", "Running Spot Burn...")

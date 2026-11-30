@@ -76,7 +76,7 @@ class ZParametersWidget(QWidget):
         layout.addWidget(self.label_num_planes_value, 3, 1)
         layout.addWidget(self.label_order, 4, 0)
         layout.addWidget(self.combo_order, 4, 1)
-        layout.setContentsMargins(0, 0, 0, 0)  # Remove margins around the grid layout
+        layout.setContentsMargins(0, 0, 0, 0)
         self.setLayout(layout)
 
         self.doubleSpinBox_zmin.valueChanged.connect(self._on_zmin_changed)

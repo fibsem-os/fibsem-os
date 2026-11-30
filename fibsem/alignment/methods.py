@@ -128,7 +128,7 @@ def shift_from_crosscorrelation(
         new_data_norm = rect_mask * new_data_norm
 
     if ref_mask is not None:
-        ref_data_norm = ref_mask * ref_data_norm  # mask the reference
+        ref_data_norm = ref_mask * ref_data_norm
 
     bandpass = masks.create_bandpass_mask(
         shape=ref_data_norm.shape, lp=lowpass, hp=highpass, sigma=sigma

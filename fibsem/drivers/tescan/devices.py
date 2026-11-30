@@ -537,7 +537,7 @@ class TescanBeam(Beam):
             logger.error(
                 f"Failed to activate preset {preset_name} for {beam_type}: {e}"
             )
-            raise  # Re-raise to ensure finally block runs and then propagate error
+            raise
 
         finally:
             if preserve_settings:

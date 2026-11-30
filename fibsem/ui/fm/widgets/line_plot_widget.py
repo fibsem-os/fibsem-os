@@ -72,8 +72,8 @@ class _CanvasOverlayFilter(QObject):
 class LinePlotWidget(QWidget):
     """Widget for displaying line plots with rolling statistics."""
 
-    INITIAL_XLIM_SECONDS = 30  # Initial time window in seconds
-    INITIAL_XLIM_SAMPLES = 100  # Initial sample window
+    INITIAL_XLIM_SECONDS = 30
+    INITIAL_XLIM_SAMPLES = 100
 
     def __init__(
         self,

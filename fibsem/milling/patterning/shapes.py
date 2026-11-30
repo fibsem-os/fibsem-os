@@ -109,7 +109,7 @@ def convert_pattern_to_napari_circle(
     xmin, ymin = cx - r, cy - r
     xmax, ymax = cx + r, cy + r
 
-    circle = [[ymin, xmin], [ymin, xmax], [ymax, xmax], [ymax, xmin]]  # ??
+    circle = [[ymin, xmin], [ymin, xmax], [ymax, xmax], [ymax, xmin]]
     return np.array(circle), {"translate": translation}
 
 

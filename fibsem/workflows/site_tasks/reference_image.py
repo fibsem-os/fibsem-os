@@ -55,7 +55,6 @@ class AcquireReferenceImageTask(SiteTask):
             decided=lambda: {"stage_position": self.microscope.get_stage_position()},
         )
 
-        # bookkeeping
         image_settings = self.config.imaging
 
         self.log_status_message(

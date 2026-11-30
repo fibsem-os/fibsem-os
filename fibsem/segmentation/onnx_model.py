@@ -73,13 +73,13 @@ def export_model_to_onnx(checkpoint: str, onnx_path: str):
     torch_out = model.model(x)
 
     torch.onnx.export(
-        model.model,  # model being run
+        model.model,
         x,  # model input (or a tuple for multiple inputs)
-        onnx_path,  # where to save the model (can be a file or file-like object)
+        onnx_path,
         export_params=True,  # store the trained parameter weights inside the model file
         do_constant_folding=True,  # whether to execute constant folding for optimization
-        input_names=["input"],  # the model's input names
-        output_names=["output"],  # the model's output names
+        input_names=["input"],
+        output_names=["output"],
         dynamic_axes={
             "input": {0: "batch_size"},  # variable length axes
             "output": {0: "batch_size"},
@@ -168,8 +168,6 @@ class SegmentationModelWindowONNX:
         self.num_workers = min(8, os.cpu_count())
 
     def load_model(self, checkpoint="autolamella-mega.onnx"):
-        # download checkpoint if needed
-        # checkpoint = download_checkpoint(checkpoint)
         self.checkpoint = os.path.basename(checkpoint)
 
         session = load_windowed_onnx_model(checkpoint)

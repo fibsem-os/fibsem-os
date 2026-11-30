@@ -2042,7 +2042,7 @@ IFLM_CONFIGURATION = {
 }
 
 # 2.74822695035461e-08
-DEFAULT_CONFIGURATION = ARCTIS_CONFIGURATION  # Default to ARCTIS configuration
+DEFAULT_CONFIGURATION = ARCTIS_CONFIGURATION
 
 HFW = 150e-6  # Horizontal field width for ARCTIS (diagonal)
 IFLM_HFW = 500e-6  # Horizontal field width for iFlm

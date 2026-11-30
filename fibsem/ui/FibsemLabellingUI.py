@@ -512,7 +512,7 @@ class FibsemLabellingUI(QtWidgets.QDialog):
         if self.last_idx != idx:
             if self.checkBox_autosave.isChecked():
                 self.save_image()
-            self.last_idx = idx  # update last index
+            self.last_idx = idx
 
         self.mask_layer.data = self.get_label_image()
 

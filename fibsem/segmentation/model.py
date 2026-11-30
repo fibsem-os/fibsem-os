@@ -115,7 +115,7 @@ class SegmentationModel:
         img_t = torch.Tensor(img).float().to(self.device)
 
         if self._fix_numeric_scaling:
-            img_t /= 255.0  # scale float to 0 - 1
+            img_t /= 255.0
         if img_t.ndim == 2:
             img_t = img_t.unsqueeze(0).unsqueeze(0)  # add batch dim and channel dim
         elif img_t.ndim == 3:

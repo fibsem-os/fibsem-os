@@ -305,13 +305,6 @@ class CoincidenceMillingStrategy(MillingStrategy[CoincidenceMillingStrategyConfi
         self.microscope.finish_milling()
 
         # post image acquisition handled by parent task
-        # acquire a z-stack post-milling
-        # if self.config.acquire_z_stack:
-        #     image = acquire_z_stack(
-        #         self.microscope.fm,
-        #         channel_settings=self.config.channel_settings,
-        #         zparams=self.config.zparams,
-        #     )
 
     @property
     def is_cancelled(self) -> bool:

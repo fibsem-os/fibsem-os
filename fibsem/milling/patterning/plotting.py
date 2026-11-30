@@ -706,7 +706,7 @@ def draw_milling_patterns(
         if show_depth:
             depth_m = getattr(pattern, "depth", None)
             if depth_m is not None:
-                depth_um = depth_m * 1e6  # Convert from meters to microns
+                depth_um = depth_m * 1e6
                 extra_parts.append(f"{depth_um:.1f}μm")
 
         extra = ", ".join(extra_parts)

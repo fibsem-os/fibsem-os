@@ -68,17 +68,17 @@ def save_ml_feature_data(
     # beam_type is a BeamType enum when metadata is present, else the "NULL" string fallback
     beam_type_name = beam_type.name if hasattr(beam_type, "name") else str(beam_type)
 
-    fd = []  # feature detections
+    fd = []
     for f0, f1 in zip(det.features, initial_features):
         px_diff = f1.px - f0.px
         msgd = {
             "msg": "feature_detection",
             "fname": fname,  # filename
             "feature": f0.name,  # feature name
-            "px": f0.px.to_dict(),  # pixel coordinates
-            "dpx": px_diff.to_dict(),  # pixel difference
-            "dm": (px_diff * det.pixelsize).to_dict(),  # metre difference
-            "is_correct": not np.any(px_diff.to_list()),  # is the feature correct
+            "px": f0.px.to_dict(),
+            "dpx": px_diff.to_dict(),
+            "dm": (px_diff * det.pixelsize).to_dict(),
+            "is_correct": not np.any(px_diff.to_list()),
             "beam_type": beam_type_name,  # beam type
             "pixelsize": det.pixelsize,  # pixelsize
             "checkpoint": det.checkpoint,  # checkpoint

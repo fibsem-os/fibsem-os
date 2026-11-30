@@ -43,7 +43,7 @@ STEP_SIZE_CONTROL = {
     "range": (0.1, 250.0),  # µm
     "step": 0.1,  # µm
     "default": 1.0,  # µm
-    "decimals": 1,  # number of decimal places
+    "decimals": 1,
     "suffix": " µm",  # unit suffix
     "tooltip": "Step size for objective movement in microns",
 }
@@ -212,7 +212,7 @@ class ObjectiveControlWidget(QWidget):
         layout.addWidget(self.doubleSpinBox_objective_step_size, 5, 1)
         layout.addWidget(self.pushButton_refresh_position, 6, 0, 1, 2)
         layout.addWidget(self.label_instructions, 7, 0, 1, 2)
-        layout.setContentsMargins(0, 0, 0, 0)  # Remove margins around the grid layout
+        layout.setContentsMargins(0, 0, 0, 0)
         self.setLayout(layout)
 
         self.pushButton_insert_objective.clicked.connect(self.insert_objective)
@@ -498,7 +498,7 @@ class ObjectiveControlWidget(QWidget):
         self.doubleSpinBox_objective_position.setValue(
             objective_position * METRE_TO_MICRON
         )  # Convert m to µm
-        self.doubleSpinBox_objective_position.blockSignals(False)  # Unblock signals
+        self.doubleSpinBox_objective_position.blockSignals(False)
 
         if self.parent_widget is not None:
             # quad-view info bar (OBJECTIVE on the FM canvas), via the controller.

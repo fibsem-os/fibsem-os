@@ -1494,10 +1494,10 @@ class FibsemMicroscope(Instrument):
         current_microscope_state = MicroscopeState(
             timestamp=datetime.datetime.timestamp(datetime.datetime.now()),
             stage_position=stage_position,  # get absolute stage coordinates (RAW)
-            electron_beam=electron_beam,  # electron beam state
-            ion_beam=ion_beam,  # ion beam state
-            electron_detector=electron_detector,  # electron beam detector state
-            ion_detector=ion_detector,  # ion beam detector state
+            electron_beam=electron_beam,
+            ion_beam=ion_beam,
+            electron_detector=electron_detector,
+            ion_detector=ion_detector,
         )
 
         logger.debug(

@@ -1348,7 +1348,7 @@ class FluorescenceChannelMetadata(ChannelSettings):
         0.0,
         doc="The camera's gain, as a fraction of its range; null when the camera has no gain control.",
     )
-    offset: float = 0.0  # camera offset
+    offset: float = 0.0
     binning: int = 1  # binning factor (1, 2, 4, 8)
     objective_position: float = 0.0  # z-axis position in meters
     objective_magnification: Optional[float] = None
@@ -1388,7 +1388,7 @@ class FluorescenceImageMetadata:
 
     # File information
     filename: Optional[str] = None  # original filename
-    description: Optional[str] = None  # image description/notes
+    description: Optional[str] = None
 
     # System information (optional)
     system_info: Optional[dict] = None

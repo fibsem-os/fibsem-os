@@ -518,12 +518,12 @@ class SiteTask(BaseTask):
         )
         self._record_channel_outputs(phase, images)
 
-        sem_image, fib_image = images[-1]  # last acquired image
+        sem_image, fib_image = images[-1]
         if fib_image is not None:
             self._last_fib_image = fib_image
         set_images_ui(
             self.task_manager, sem_image, fib_image, check_abort=not self._closing
-        )  # show the last acquired image
+        )
 
     def _retract_objective(self) -> None:
         """Retract the FM objective if it is inserted.

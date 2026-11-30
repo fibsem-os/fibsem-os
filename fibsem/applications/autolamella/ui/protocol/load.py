@@ -215,7 +215,7 @@ class AutoLamellaLoadTaskProtocolWidget(QtWidgets.QDialog):
         self._protocol_changed = not self._is_protocol_same_as_initial(loaded_protocol)
         if not self._protocol_changed and self._initial_protocol_path:
             self.protocol_path = self._initial_protocol_path
-        self.btn_ok.setEnabled(True)  # Enable OK button when new protocol is loaded
+        self.btn_ok.setEnabled(True)
         self._update_protocol_display()
 
     def _update_protocol_display(self):

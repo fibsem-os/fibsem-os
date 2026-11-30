@@ -20,10 +20,6 @@ from fibsem.applications.autolamella.workflows.tasks.manager import (
     TaskManager,
     run_task,
 )
-
-# Built-in task classes
-# Built-in task config classes
-# Helper functions and exceptions
 from fibsem.applications.autolamella.workflows.tasks.tasks import (
     AcquireFluorescenceImageConfig,
     AcquireFluorescenceImageTask,
