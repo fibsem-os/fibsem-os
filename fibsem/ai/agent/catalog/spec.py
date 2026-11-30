@@ -330,7 +330,7 @@ _WRITES_AT_WATCH = frozenset(
         "experiment_render_markers",  # saves its picture beside the image
         "analysis_draw_image",  # saves its picture beside the image
         "model_segment_image",  # saves its mask and picture beside the image
-        "model_find_lamella_sites",  # saves its picture and bar mask beside the image
+        "analysis_find_lamella_sites",  # saves its picture and bar mask beside the image
         "analysis_draw_pair",  # saves its picture beside the first image
         "analysis_measure_coincidence_offset",  # saves its picture beside the SEM image
         "item_draw_milling",  # saves its picture beside the image

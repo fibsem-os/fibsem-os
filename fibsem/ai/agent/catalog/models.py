@@ -4,7 +4,7 @@ saves its pictures beside them, and moves nothing."""
 
 from typing import Tuple
 
-from fibsem.ai.agent.catalog.spec import ToolSpec, arg
+from fibsem.ai.agent.catalog.spec import ToolSpec
 
 TOOLS: Tuple[ToolSpec, ...] = (
     ToolSpec(
@@ -47,43 +47,6 @@ TOOLS: Tuple[ToolSpec, ...] = (
             "path": "a saved image file path inside the experiment folder",
             "model": "the model's name or name@version from model_list, or a path to its folder",
         },
-    ),
-    ToolSpec(
-        name="model_find_lamella_sites",
-        returns="ImageSites",
-        description=(
-            "Lamella sites on one saved FIB image (a tile or a view at the milling "
-            "angle), as the Find Lamella Sites grid task finds them on each tile: "
-            "segmented with a model whose classes have the roles target and "
-            "grid_bar (model_list), the grid fitted to the bars (fit: dice 0-1, "
-            "under about 0.6 is a poor fit), each cell checked and scored. Answers "
-            "every candidate, best first: pixel, stage_position, score (0-1) and "
-            "sub_scores, its square, and rejection (on_grid_bar, near_edge, "
-            "too_small, too_large, superseded: another in its square scored "
-            "higher; null when accepted). Saves a picture (accepted sites boxed "
-            "with their score, refused ones crossed, bars tinted) and the fitted "
-            "bar mask (bars, for analysis_find_grid_squares) beside the image; "
-            "look at the picture. The milling angle comes from the image's stage "
-            "position on the connected microscope, else pass milling_angle_deg. "
-            "Records nothing: keep the sites you want with grid_set_sites. Nothing "
-            "moves."
-        ),
-        method="POST",
-        path="/app/experiment/models/sites",
-        level="watch",
-        router="app",
-        params={
-            "path": "a saved FIB image file path inside the experiment folder",
-            "model": "the model's name or name@version from model_list, or a path to its folder",
-            "milling_angle_deg": arg(
-                "optional: the milling angle the image was taken at, in degrees", float
-            ),
-            "max_per_square": arg(
-                "optional: sites accepted per grid square, best first; 0 keeps all (default 1)",
-                int,
-            ),
-        },
-        optional=("milling_angle_deg", "max_per_square"),
     ),
     ToolSpec(
         name="model_unload",
