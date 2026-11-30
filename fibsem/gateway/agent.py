@@ -648,9 +648,11 @@ class GatewayAgent:
         instrument's checks: the API key and code mode are the hub PC's."""
         try:
             level = AgentLevel(str(level).lower()).value
-        except ValueError:
+        except ValueError as exc:
             names = ", ".join(lvl.value for lvl in AgentLevel)
-            raise GatewayRefused(422, "bad_level", f"The level is one of {names}.")
+            raise GatewayRefused(
+                422, "bad_level", f"The level is one of {names}."
+            ) from exc
         waits = wait and self._own_url is not None
         starting = self._app_starting()
         server = self._server()

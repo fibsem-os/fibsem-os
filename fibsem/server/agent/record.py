@@ -95,7 +95,7 @@ def cited_evidence(
     try:
         return evidence.load(lambda: source.experiment_path, call.evidence)
     except evidence.EvidenceRefused as refusal:
-        raise evidence_refused(refusal)
+        raise evidence_refused(refusal) from refusal
 
 
 def _note_body(body: NoteBody) -> Tuple[str, Optional[str]]:
@@ -203,7 +203,7 @@ def build_record_router(
         try:
             result = source.add_evidence(item_name, save)
         except evidence.EvidenceRefused as refusal:
-            raise evidence_refused(refusal)
+            raise evidence_refused(refusal) from refusal
         return _answered(result)
 
     return router

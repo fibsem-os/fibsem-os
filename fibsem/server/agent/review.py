@@ -125,7 +125,9 @@ def _marked(
     try:
         return path, evidence.checked_marks(entry["marks"], full) or None
     except evidence.EvidenceRefused as refusal:
-        raise refusal_error(refusal.status_code, refusal.error_type, refusal.message)
+        raise refusal_error(
+            refusal.status_code, refusal.error_type, refusal.message
+        ) from refusal
 
 
 def _images(
@@ -279,7 +281,7 @@ class ReviewStore:
                     503,
                     "not_saved",
                     f"The review list could not be saved ({error}): nothing was changed.",
-                )
+                ) from error
         self._apply(change)
 
     def find(self, item_id: Any) -> Optional[Dict[str, Any]]:

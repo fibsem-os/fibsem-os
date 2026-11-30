@@ -476,7 +476,9 @@ def _read_block(name: str, cls: type, block: Any, strict: bool) -> Any:
         where = ".".join(str(part) for part in (name, *first["loc"]))
         if first["type"] in ("extra_forbidden", "unexpected_keyword_argument"):
             known = ", ".join(f.name for f in dataclasses.fields(cls) if f.init)
-            raise ValueError(f"{where} is not a setting; {name} takes: {known}")
+            raise ValueError(
+                f"{where} is not a setting; {name} takes: {known}"
+            ) from error
         message = first["msg"].removeprefix("Value error, ")
         raise ValueError(f"{where}: {message}") from None
 

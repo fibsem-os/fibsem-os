@@ -137,7 +137,7 @@ class Reviewer:
         else:
             captions = [case.task]
         repeats = []
-        for folder, (result, answer) in items:
+        for _folder, (result, answer) in items:
             scores = _now_scores(case, answer)
             repeats.append(
                 {
@@ -289,7 +289,7 @@ def _view(
                     "r": radius,
                 }
             )
-        for result, answer in runs:
+        for _result, answer in runs:
             for x, y in review._squares_found(answer):
                 marks.append({"x": x, "y": y, "kind": "agent"})
     else:
@@ -397,7 +397,7 @@ def _item_png(
                             lw=1.5,
                         )
                     )
-            for result, answer in runs:
+            for _result, answer in runs:
                 for pick in (answer or {}).get("picks") or []:
                     try:
                         ax.plot(

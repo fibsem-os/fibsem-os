@@ -52,7 +52,7 @@ def draw_target_present(case: Case, runs: List[Run], key=None, part=None):
             answer if part is None else ((answer or {}).get("parts") or {}).get(part)
         )
         rows.append((f"r{result['repeat']}", (answer or {}).get("present") or {}))
-    for r, (label, said) in enumerate(rows):
+    for r, (_label, said) in enumerate(rows):
         for c, name in enumerate(names):
             if name not in said:
                 continue

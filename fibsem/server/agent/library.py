@@ -43,14 +43,14 @@ def build_library_router(
         try:
             return answer(LibraryIndex(kind, library.items(kind)))
         except library.LibraryError as error:
-            raise _refused(error)
+            raise _refused(error) from error
 
     @router.get("/{kind}/{name}", response_model=library.File)
     def library_read(kind: str, name: str, source: Optional[str] = None):
         try:
             return answer(library.read(kind, name, source))
         except library.LibraryError as error:
-            raise _refused(error)
+            raise _refused(error) from error
 
     @router.put("/{kind}/{name}", response_model=library.File, dependencies=operator)
     def library_save(kind: str, name: str, body: LibraryFileBody):
@@ -60,20 +60,20 @@ def build_library_router(
                 text = library.dump(kind, body.data)
             return answer(library.save(kind, name, text))
         except library.LibraryError as error:
-            raise _refused(error)
+            raise _refused(error) from error
 
     @router.post("/{kind}/{name}", response_model=library.File, dependencies=operator)
     def library_create(kind: str, name: str):
         try:
             return answer(library.create(kind, name))
         except library.LibraryError as error:
-            raise _refused(error)
+            raise _refused(error) from error
 
     @router.delete("/{kind}/{name}", response_model=LibraryItem, dependencies=operator)
     def library_remove(kind: str, name: str):
         try:
             return answer(library.remove(kind, name))
         except library.LibraryError as error:
-            raise _refused(error)
+            raise _refused(error) from error
 
     return router

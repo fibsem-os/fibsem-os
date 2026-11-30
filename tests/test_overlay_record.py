@@ -161,7 +161,7 @@ class TestTheExperimentCarriesIt:
             before = f.read()
 
         grid.overlays[0].fit = {"pairs": object()}  # nothing can write this
-        with pytest.raises(Exception):
+        with pytest.raises(Exception, match="cannot encode"):
             experiment.save()
 
         with open(path) as f:

@@ -178,8 +178,8 @@ def _picture(raw: Dict[str, Any]) -> tuple:
         raise _invalid("image is the picture, base64.")
     try:
         image = base64.b64decode(data, validate=True)
-    except (binascii.Error, ValueError):
-        raise _invalid("image is the picture, base64.")
+    except (binascii.Error, ValueError) as exc:
+        raise _invalid("image is the picture, base64.") from exc
     if not image or len(image) > MAX_PICTURE_BYTES:
         raise _invalid(f"a picture is at most {MAX_PICTURE_BYTES} bytes.")
     return PICTURE_TYPES[media_type], image
@@ -305,8 +305,8 @@ def read(
     if since:
         try:
             start = datetime.fromisoformat(since)
-        except ValueError:
-            raise _invalid("since is an ISO time.")
+        except ValueError as exc:
+            raise _invalid("since is an ISO time.") from exc
         entries = [e for e in entries if e["_at"] >= start]
     return _public(entries)[-READ_LIMIT:]
 
@@ -448,10 +448,10 @@ def build_agent_transcript_router(
                 return None
             try:
                 found = datetime.fromisoformat(value)
-            except ValueError:
+            except ValueError as exc:
                 raise _invalid(
                     f"{name} is an ISO time, such as 2026-11-27T21:30:00+11:00."
-                )
+                ) from exc
             # A time with no zone is the PC's own.
             return found if found.tzinfo else found.astimezone()
 

@@ -1,3 +1,5 @@
+from typing import Optional
+
 from fibsem import constants
 from fibsem.structures.params import (  # noqa: F401  (distance_param, DISTANCE_LIMITS: re-exported)
     DISTANCE_LIMITS,
@@ -21,14 +23,14 @@ def angle_param(
     label: str,
     doc: str,
     *,
-    limits: RangeLimit = RangeLimit(0.0, 360.0),
+    limits: Optional[RangeLimit] = None,
     step: float = 1.0,
     advanced: bool = False,
 ) -> Parameter:
     """An angle in degrees, not radians: a pattern's rotation is kept in degrees."""
     return Parameter(
         unit=constants.DEGREE_SYMBOL,
-        limits=limits,
+        limits=limits if limits is not None else RangeLimit(0.0, 360.0),
         doc=doc,
         display=Display(label, step=step, decimals=2, advanced=advanced),
     )
