@@ -157,7 +157,9 @@ from one list.
    baseline in its item notes. A poor one: move the area to a feature-richer
    patch and test again; still poor, mark the site `alignment-risk`.
 4. **The first lamella** goes through every task supervised. Polish it with
-   finer steps than the protocol's, measuring after each, and write what it
+   finer steps than the protocol's once it is under about 500 nm (above
+   that, autolamella-polishing lets the first pass go further), measuring after
+   each, and write what it
    showed in the plan's What worked, under Polishing: the band against the
    gap, what faint looked like, the smallest gap and current that left the
    band intact, the fields of view it used, the stop rules. Switch the other tasks to auto only by
