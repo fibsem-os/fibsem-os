@@ -6,7 +6,6 @@ from PIL import Image
 from fibsem import utils
 from fibsem.structures.settings import FibsemBitmapSettings, FibsemMillingSettings
 
-
 BASE_PATH = os.path.dirname(__file__)
 
 
@@ -26,7 +25,6 @@ def main():
     microscope, settings = utils.setup_session(protocol_path=PROTOCOL_PATH)
 
     # move to the milling angle
-
     microscope.move_to_orientation("FIB")
 
     # lens profile files
