@@ -1,4 +1,4 @@
-"""The GIS and sputter coat grid tasks on the Arctis simulator."""
+"""The GIS Deposition and Sputter Coating grid tasks on the Arctis simulator."""
 
 import pytest
 
@@ -8,15 +8,15 @@ from fibsem.applications.autolamella.structures import (
 )
 from fibsem.drivers.demo.devices import _sample_scene
 from fibsem.workflows.grid.coating import (
-    GisCoatGridTaskConfig,
-    SputterCoatGridTaskConfig,
+    GisDepositionGridTaskConfig,
+    SputterCoatingGridTaskConfig,
 )
 from fibsem.workflows.grid.manager import GridTaskManager
 from fibsem.workflows.status import TaskStatus
 from tests.fixtures.microscopes import demo_microscope
 
-GIS = "GIS coat"
-SPUTTER = "Sputter coat"
+GIS = "GIS Deposition"
+SPUTTER = "Sputter Coating"
 
 microscope = demo_microscope("sim-arctis-configuration.yaml", scope="function")
 
@@ -26,8 +26,8 @@ def experiment(tmp_path, microscope):
     exp = Experiment(path=tmp_path, name="exp")
     (tmp_path / "exp").mkdir()
     exp.task_protocol = AutoLamellaTaskProtocol()
-    exp.grid_protocol.add(GisCoatGridTaskConfig(task_name=GIS, seconds=5))
-    exp.grid_protocol.add(SputterCoatGridTaskConfig(task_name=SPUTTER, seconds=5))
+    exp.grid_protocol.add(GisDepositionGridTaskConfig(task_name=GIS, seconds=5))
+    exp.grid_protocol.add(SputterCoatingGridTaskConfig(task_name=SPUTTER, seconds=5))
     exp.sync_grids_from_inventory(microscope.sample_handling)
     return exp
 

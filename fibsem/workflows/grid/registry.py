@@ -10,7 +10,7 @@ from fibsem.workflows.grid.base import (
     GridTask,
     GridTaskConfig,
 )
-from fibsem.workflows.grid.coating import GisCoatGridTask, SputterCoatGridTask
+from fibsem.workflows.grid.coating import GisDepositionGridTask, SputterCoatingGridTask
 from fibsem.workflows.grid.fluorescence import (
     FluorescenceOverviewGridTask,
 )
@@ -29,8 +29,8 @@ BUILTIN_GRID_TASKS: Dict[str, Type[GridTask]] = {
     for cls in (
         BeamOverviewGridTask,
         FluorescenceOverviewGridTask,
-        GisCoatGridTask,
-        SputterCoatGridTask,
+        GisDepositionGridTask,
+        SputterCoatingGridTask,
     )
 }
 

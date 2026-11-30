@@ -1,12 +1,12 @@
-"""The GIS and sputter coat grid tasks: thin wrappers over the coating service.
+"""The GIS Deposition and Sputter Coating grid tasks: thin wrappers over the coating service.
 
 Each runs on one grid, like every grid task, and is turned on per protocol.
 The procedures are the service's (`fibsem.services.coating.Coating`):
 
-* **GIS coat** deposits for ``seconds``. Where the instrument has a fixed
+* **GIS Deposition** deposits for ``seconds``. Where the instrument has a fixed
   deposition position (an Arctis) the service moves there and back itself;
   elsewhere the task first moves to the grid, and the deposition runs there.
-* **Sputter coat** sputters for ``seconds``. A coater that moves the stage to
+* **Sputter Coating** sputters for ``seconds``. A coater that moves the stage to
   each grid itself is given this grid's number on the shuttle; a coater that
   coats whatever is under it is used after moving to the grid.
 """
@@ -28,11 +28,11 @@ if TYPE_CHECKING:
 
 
 @dataclass
-class GisCoatGridTaskConfig(GridTaskConfig):
+class GisDepositionGridTaskConfig(GridTaskConfig):
     """Deposit a protective layer on the grid with the GIS."""
 
-    task_type: ClassVar[str] = "GIS_COAT_GRID"
-    display_name: ClassVar[str] = "GIS coat"
+    task_type: ClassVar[str] = "GIS_DEPOSITION_GRID"
+    display_name: ClassVar[str] = "GIS Deposition"
 
     seconds: float = param(
         30.0,
@@ -55,11 +55,11 @@ class GisCoatGridTaskConfig(GridTaskConfig):
 
 
 @dataclass
-class SputterCoatGridTaskConfig(GridTaskConfig):
+class SputterCoatingGridTaskConfig(GridTaskConfig):
     """Sputter a conductive layer on the grid."""
 
-    task_type: ClassVar[str] = "SPUTTER_COAT_GRID"
-    display_name: ClassVar[str] = "Sputter coat"
+    task_type: ClassVar[str] = "SPUTTER_COATING_GRID"
+    display_name: ClassVar[str] = "Sputter Coating"
 
     seconds: float = param(
         120.0,
@@ -113,9 +113,9 @@ class _CoatGridTask(GridTask):
         self.log_status_message("FINISHED", f"{what.capitalize()} done")
 
 
-class GisCoatGridTask(_CoatGridTask):
-    config_cls: ClassVar[Type[GridTaskConfig]] = GisCoatGridTaskConfig
-    config: GisCoatGridTaskConfig
+class GisDepositionGridTask(_CoatGridTask):
+    config_cls: ClassVar[Type[GridTaskConfig]] = GisDepositionGridTaskConfig
+    config: GisDepositionGridTaskConfig
 
     def _run(self) -> None:
         coating = self.coating()
@@ -129,9 +129,9 @@ class GisCoatGridTask(_CoatGridTask):
         self.ended(status, "GIS deposition")
 
 
-class SputterCoatGridTask(_CoatGridTask):
-    config_cls: ClassVar[Type[GridTaskConfig]] = SputterCoatGridTaskConfig
-    config: SputterCoatGridTaskConfig
+class SputterCoatingGridTask(_CoatGridTask):
+    config_cls: ClassVar[Type[GridTaskConfig]] = SputterCoatingGridTaskConfig
+    config: SputterCoatingGridTaskConfig
 
     def _run(self) -> None:
         coating = self.coating()
