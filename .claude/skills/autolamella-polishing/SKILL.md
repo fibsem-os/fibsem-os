@@ -52,16 +52,14 @@ Either way, stop at once on a stop sign below. For every pass:
   image and check the offset on the image before you move the pattern.
   Not on a correlative lamella: there the pattern stays on the target, and
   autolamella-correlative's *Polishing to a target* places the faces.
-- Preview every step's patterns on a fresh ion image first
-  (`milling_preview_patterns`), and look at where they land.
+- Before every step, fibsem-microscope's *Just before a mill*.
 - Polish in passes at least 1 µm deep, each placed from a fresh ion image
   (the field of view is in *Fields of view*). 0.4 µm passes at 10 pA removed
   nothing seven times out of seven.
-- Align before every step. In the Polishing task, the task aligns before
-  each pass: set its `alignment.full_frame_below` (80 pA, say) so the
-  low-current passes align on the full frame, and don't re-align by hand as
-  well. By hand (`milling_run_stage`), re-align to the reference yourself
-  before every step (fibsem-microscope, *Align to the image you placed on*).
+- In the Polishing task, the task aligns before each pass: set its
+  `alignment.full_frame_below` (80 pA, say) so the low-current passes align
+  on the full frame. By hand (`milling_run_stage`), you align (*Just before
+  a mill*).
 - After every step, a FIB image and an SEM image, both saved as files, not
   previews, so the operator can review them later. Read the faces only on
   FIB images 3072 px wide: on a real run, faces read on 1536 px images led

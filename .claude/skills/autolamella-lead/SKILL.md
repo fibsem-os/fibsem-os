@@ -120,7 +120,8 @@ from one list.
    one there before you keep it, or hand each grid to a worker
    (*Workers*). Call the Verifier with the
    marked overview, the intake's rules and the list; drop or replace each
-   site it flags, and ask it again about the replacements. Then write the
+   site it flags. Replacements get no second call: their Setup placement is
+   checked in full, and their review item says they weren't second-checked. Then write the
    sites in the plan's Steps, add the list to the review list with the
    marked overview as its picture (score `site-coverage`), and one scored
    item per site (`site-selection`; autolamella, *Scored results*).
@@ -135,10 +136,10 @@ from one list.
    earlier reset. If the beams aren't coincident, fix it there: refocus, then
    the coincidence loop. If that doesn't work, let Setup finish on this site
    and run it again (`workflow_requeue`) to fix it there. Place the point of
-   interest and the alignment area (which places the fiducial), draw the
-   site and its neighbours on the SEM overview (`grid_draw_milling`: the
-   fiducial and trenches clear of bars, the gap to the nearest neighbour's
-   cuts), then call the Verifier with the fresh images, your values, that
+   interest and the alignment area (which places the fiducial). If the
+   placement moved the site from where selection drew its cuts
+   (screen-grids, *The cut footprint*), draw it again on the SEM overview
+   (`grid_draw_milling`); otherwise use that drawing. Then call the Verifier with the fresh images, your values, that
    picture and the neighbours while the alignment area's proposal is still pending: once it is decided,
    Setup ends and nothing can be placed again. If it disagrees, place again
    and ask again.
@@ -204,11 +205,13 @@ Gather this before you decide, and give the Verifier the same:
   file name you built. Take any the task didn't with `beam_acquire_image`
   and a `path` (e.g. the lamella's folder), at the question: the run lends
   you the microscope only while it waits on one;
-- the widest FIB image the lamella has (Rough Milling's, around 100 µm)
-  and the latest at that field of view, for ice near the lamella;
+- on the lamella's first pass only: the widest FIB image it has (Rough
+  Milling's, around 100 µm) and a new one at that field of view, for ice
+  near the lamella. Later passes reuse them unless a pass image shows new
+  debris;
 - `item_measure_thickness` on the post-pass image, with its warnings;
-- the pass's `ALIGNMENT` line, the site's baseline and whether it is
-  `alignment-risk`, the working distance against the session's;
+- the pass's `ALIGNMENT` and `AUTOFOCUS` lines, the site's baseline and
+  whether it is `alignment-risk`;
 - What worked's next step and stop rules.
 
 Apply a `centre_offset` only when you have checked it on the image and the
@@ -259,7 +262,8 @@ workers' jobs too, and a coincidence-milling polish gives the Polishing worker m
 in its brief: autolamella-correlative's and autolamella-coincidence-milling's
 *Workers*.
 
-When it answers, look at its first one or two evidence images yourself,
+When it answers, look at its evidence images yourself only where the
+Verifier was not asked, or where it or the worker flagged something;
 then add the review item (its images, the result, the Verifier's answer as a
 fact) and update the plan. A result you disagree with: continue the same
 worker with `SendMessage` and what to change, or hold the item in the

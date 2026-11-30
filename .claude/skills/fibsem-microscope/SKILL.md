@@ -105,9 +105,10 @@ that explains it:
 
 **Check every result yourself.** An auto function's answer is a claim, not a
 fact: alignment, autofocus, brightness and contrast, coincidence, thickness.
-After each one, look at the image it left and read its numbers (score,
-agreement, converged, at_edge, contrast), and check that they match what you
-see. Never apply a correction a tool hands you (a thickness `centre_offset`,
+After each one, read its numbers (score, agreement, converged, at_edge,
+contrast) and its check. Look at the image it left when they say doubtful,
+unchecked or out of range, and always for an alignment you mill on, a
+thickness and any offset you apply. Never apply a correction a tool hands you (a thickness `centre_offset`,
 a coincidence `dy`) without finding it on the image first. A task's own
 alignment and autofocus are no different: read what they did before you
 decide the next proposal. When one went wrong, you own it: fix it, or stop
@@ -171,9 +172,10 @@ xT's objective restrictions are on: ask the operator to turn them off in the
 xT GUI, and don't retry.
 
 After every move, read the position back and compare it with what you asked
-for, then take a fresh image and check where the feature landed before the
-next one. A move under about 1 µm may not happen at all; the position read
-back says so. Move z in small steps and tilt in steps, with an image after
+for. A move under about 1 µm may not happen at all; the position read back
+says so. Take a fresh image only when the next step depends on where the
+feature is (a measurement, a placement, a coincidence step, a mill), not
+between moves that don't. Move z in small steps and tilt in steps, with an image after
 each.
 
 **Coincidence: do it yourself.** Two levels (the playbook's rule): *rough*,
@@ -265,9 +267,25 @@ own refusals (`403`, `409`, `422`) are not hardware errors: they keep their
 rules above.
 
 **Milling.** Mill a protocol's stage with `milling_run_stage` and a
-multi-stage job with `milling_run_task`. Before milling, look at
-`milling_preview_patterns` on a saved ion image. It takes the stages as
-`milling_run_stage` does, in metres, so never convert µm to pixels by hand.
+multi-stage job with `milling_run_task`. `milling_preview_patterns` takes
+the stages as `milling_run_stage` does, in metres, so never convert µm to
+pixels by hand.
+
+**Just before a mill.** This is the one check before anything is milled,
+whoever's skill the mill comes from. Do it once, right before the step that
+can't be undone, not after every cheap step on the way:
+
+1. The patterns on an ion image you take and save now
+   (`milling_preview_patterns`; `item_draw_milling` for an item's task
+   config): where they land against the feature, the band or the target.
+2. Aligned to that image (*Align to the image you placed on*). A workflow
+   task aligns before its own mill: don't align by hand as well.
+3. The current and depth against what the protocol or the plan says, and
+   only listed currents.
+4. In a lead run, the Verifier where autolamella-lead says.
+
+Between cheap steps (a move, an autofocus, a re-image), check only what the
+next step uses.
 
 Only where neither fits, `prepare` the settings and patterns, mill with `run`
 (not `start`, which reports no progress and records nothing), then `clear`

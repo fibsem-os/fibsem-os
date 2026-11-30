@@ -115,8 +115,7 @@ and an `action`: `provenance.actions` lists the ones allowed now, and
 `provenance.passes` says how many times the mill has run for this task. No
 values mills it as proposed.
 - *Before a pass* (`passes: 0`): `run` mills the config; check the config's
-  name and the stages look right first (`milling_preview_patterns` draws
-  them). **`skip` goes on without milling.** That is the operator's call;
+  name first, and the rest as fibsem-microscope's *Just before a mill* says. **`skip` goes on without milling.** That is the operator's call;
   escalate rather than skip.
 - *After a pass* (`passes` ≥ 1): **`run` mills AGAIN, `accept` goes on.**
   Pull a fresh image (rules 2–3), judge it, and accept. Do not re-mill
@@ -301,8 +300,10 @@ runs, not that nobody checks it.
 ## After every task
 
 When a task finishes, supervised or on auto, look at its result before the
-lamella goes on: its final images, the wide view with its neighbours, and
-the task's `ALIGNMENT` and `AUTOFOCUS` lines. Is anything torn, missing,
+lamella goes on: its final images and the task's `ALIGNMENT` and
+`AUTOFOCUS` lines (read them; image again only where they say doubtful).
+After Rough Milling, and after any task on auto, the wide view with its
+neighbours as well. Is anything torn, missing,
 shifted, or damaged next door? After Rough Milling, look at the widest FIB
 image too: a large ice clump near the lamella, even outside the SEM frame,
 can move onto it later. Note it, with its size and distance, and polish
@@ -402,8 +403,8 @@ Draw an item's milling as well as your own marks (fibsem-agent, *Draw what
 you mean*):
 
 - `item_draw_milling`: an item's patterns as its task configs have them, on
-  its latest ion image. Draw it before a mill, and before you decide or
-  suggest a milling proposal.
+  its latest ion image. Draw it before you decide or suggest a milling
+  proposal (fibsem-microscope, *Just before a mill*).
 - `grid_draw_milling`: the items' patterns on the grid's SEM overview, where
   the bars show and the FIB view at the milling angle hides them. Use it to
   check a fiducial or trench is clear of a bar and the gap between

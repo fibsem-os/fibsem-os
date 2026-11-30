@@ -7,8 +7,10 @@ description: >-
 skills: [fibsem-experiment]
 reminders:
   before_milling: >-
-    Check the pattern, current and depth against the plan you agreed with
-    the operator, and that this run changes only what the plan says it does.
+    Just before this mill (fibsem-microscope): the patterns on an ion image
+    saved now, aligned to it, the current and depth against the plan you
+    agreed with the operator, and that this run changes only what the plan
+    says it does.
   after_auto: Check the auto step's result on its image before the next step.
 rules:
   - Agree the question, what you will vary and what counts as done before the first step.

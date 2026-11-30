@@ -44,12 +44,14 @@ decision. Ask:
   skill's tolerance at a 50 µm field of view? Does the point sit on it?
 - Polishing: is the band still bright and continuous, or has it turned
   faint, patchy or holed? Does the SEM show a crack, a break or bending?
-  Does the thickness the decision implies match what you measure, with one
-  band in the window? Would the pass go past a stop rule, or below the
+  Does the thickness the decision implies match the saved
+  `item_measure_thickness` result, with one band in the window? Measure
+  again only if you doubt that image. Would the pass go past a stop rule, or below the
   smallest gap and current already proven on this grid? Do the alignment
   checks say it may land off target?
-- Ice and debris, for placements and polishing: look at the widest FIB
-  image (around 100 µm), not only the SEM, which may not reach that far.
+- Ice and debris, for placements and a lamella's first polishing pass (or
+  a later one given a new wide image): look at the widest FIB image (around
+  100 µm), not only the SEM, which may not reach that far.
   Is there a large dark clump on the surface near the lamella (not the
   milled trenches)? Has it grown or moved closer since the earlier wide
   image? A clump can slide onto the lamella later in the run. Name its

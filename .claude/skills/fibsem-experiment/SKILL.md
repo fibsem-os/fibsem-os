@@ -104,10 +104,8 @@ centre, y up. Fields you leave out take their defaults.
   strategies, and the currents and settings this instrument mills with. Ask
   for a listed current only.
 - `milling_estimate_time` first, and tell the operator how long.
-- Preview on a fresh ion image at the site (`milling_preview_patterns`), look
-  at where it lands against the feature, and draw it for the operator.
-- Save that ion image and align to it before the mill (fibsem-microscope, *Align
-  to the image you placed on*).
+- Check it as fibsem-microscope's *Just before a mill* says, and draw the
+  preview for the operator.
 - Mill, follow it (`service_wait_for_run` milling), and check the `MILL
   ENDED` line: the current it ran at, and whether it completed.
 - Then image in both beams and look before the next step.
