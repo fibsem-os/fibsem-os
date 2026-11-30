@@ -1301,6 +1301,7 @@ class FibsemCanvasBase(FigureCanvasQTAgg):
                 )
                 self._ax.add_artist(self._scalebar_artist)
             except Exception:
+                _logger.debug("could not draw the scale bar", exc_info=True)
                 pass
 
     def _refresh_crosshair(self):

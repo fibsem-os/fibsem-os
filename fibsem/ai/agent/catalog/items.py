@@ -1,5 +1,6 @@
 """The tools on an experiment's items (lamellae): their records, poses and task configs."""
 
+import logging
 import os
 import re
 from typing import Any, Dict, List, Optional, Tuple
@@ -7,6 +8,8 @@ from typing import Any, Dict, List, Optional, Tuple
 from fibsem.ai.agent.catalog.spec import RETRACT_FIRST_SAFE_MOVE, ToolSpec, arg
 from fibsem.server.parts import ITEMS, LAMELLAE, MILLING_STAGES, POSES
 from fibsem.util import wording
+
+logger = logging.getLogger(__name__)
 
 
 def _fit_quality(result: Any) -> str:
@@ -24,6 +27,7 @@ def _fit_quality(result: Any) -> str:
         try:
             found = verdict(FitEvidence.from_dict(result.diagnostics))
         except Exception:  # noqa: BLE001 - the line reads without it
+            logger.debug("could not read the fit's evidence", exc_info=True)
             found = None
     if found is not None:
         parts.append(found.headline.rstrip("."))
@@ -145,6 +149,9 @@ def _item_apply_correlation(
         )
         change += _fit_quality(result)
     except Exception:  # the request still reads without the run's numbers
+        logger.debug(
+            "could not read the run's numbers for the request line", exc_info=True
+        )
         pass
     change += "\nThe patterns that follow the point move with it"
     return {"what": str(item), "change": change}

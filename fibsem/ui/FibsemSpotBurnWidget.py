@@ -202,6 +202,7 @@ class FibsemSpotBurnWidget(QWidget):
             try:
                 iw.viewer_update_signal.connect(self._feed_image_shape)
             except Exception:
+                logger.debug("could not follow the live image", exc_info=True)
                 pass
 
         self._refresh_info()

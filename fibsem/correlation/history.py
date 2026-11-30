@@ -424,6 +424,7 @@ def _recorded_image_names(found: Dict[str, Optional[str]]) -> Dict[str, Optional
         try:
             state = load_correlation_file(found[key])
         except Exception:
+            logger.debug("could not load a correlation file", exc_info=True)
             continue
         sources = [state.input_data]
         if state.result is not None and state.result.input_data is not None:

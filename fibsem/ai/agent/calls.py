@@ -13,11 +13,14 @@ No FastAPI: the runs read it too.
 from __future__ import annotations
 
 import json
+import logging
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from typing import Any, Dict, Iterator, Mapping, Optional
 from urllib.parse import quote, unquote
+
+logger = logging.getLogger(__name__)
 
 TOOL_HEADER = "X-Agent-Tool"
 ARGUMENTS_HEADER = "X-Agent-Arguments"
@@ -77,6 +80,9 @@ def describe(tool: Optional[str], arguments: Mapping[str, Any]) -> Optional[str]
     try:
         line = describe_action(tool, dict(arguments or {}), "")
     except Exception:  # noqa: BLE001 - the route's name stands in
+        logger.debug(
+            "could not describe the action; the route's name stands in", exc_info=True
+        )
         return None
     return join_line(line.get("what"), line.get("change"))
 
