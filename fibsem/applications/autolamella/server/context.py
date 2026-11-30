@@ -2059,13 +2059,10 @@ class AutoLamellaAppContext(AppContext):
         timeout: float = 15.0,
     ) -> Dict[str, Any]:
         """Start a grid run as the Grids view's Run (or Screen all grids) would,
-        with the confirmation's end-of-run options: unload the last grid, write
-        the report, start the lamella workflow.
-
-        Started like :meth:`start_workflow`; shares its run slot, so it is refused while any workflow — lamella or grid —
-        is running. The agent at Drive stands in for the preflight dialog's
-        Run click; :meth:`grid_workflow_plan` is that dialog's content.
-        """
+        with the confirmation's end-of-run options (unload the last grid, write
+        the report, start the lamella workflow). Started like `start_workflow`,
+        sharing its run slot; the agent at Drive stands in for the preflight
+        dialog's Run click (`grid_workflow_plan` is that dialog's content)."""
         result = self._start_run(
             RunRequest(
                 kind=GRIDS,

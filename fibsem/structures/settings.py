@@ -1430,7 +1430,7 @@ class SlotCalibration:
         return decode(cls, data)
 
 
-# The slot's named position GIS Deposition moves to (`GridSlot.named_positions`).
+# Where GIS Deposition deposits on a slot's grid (`GridSlot.named_positions`).
 GIS_DEPOSITION_POSITION = "gis_deposition"
 
 
@@ -1442,12 +1442,8 @@ class GridSlot:
     a ``calibration`` record saying so; until then ``position`` is None and nothing
     will move to it. A loader *magazine* slot is storage and never has a position.
 
-    ``named_positions`` are other stage positions registered for this slot's grid,
-    by name, in RAW coordinates (`SampleHandling.set_slot_position`). The one in use
-    today is ``GIS_DEPOSITION`` (`GIS_DEPOSITION_POSITION`): where the GIS deposits
-    on this slot's grid, captured in the holder calibration, at the height and tilt
-    the needle needs. Where the instrument has no fixed deposition position of its
-    own, GIS Deposition refuses a slot without one.
+    ``named_positions``: other RAW stage positions for this slot's grid, by name
+    (`SampleHandling.set_slot_position`), such as `GIS_DEPOSITION_POSITION`.
     """
 
     name: str
@@ -1462,8 +1458,7 @@ class GridSlot:
             self.position.name = self.name
 
     def named_position(self, name: str) -> Optional[FibsemStagePosition]:
-        """The position registered under *name* for this slot, or None."""
-        return self.named_positions.get(name)
+        return self.named_positions.get(name)  # None when not registered
 
     @property
     def is_calibrated(self) -> bool:
@@ -1480,21 +1475,10 @@ class GridSlot:
 
 @dataclass
 class SampleHolder(Configurable):
-    # First, and with no default, so it cannot be left out. The pre-tilt is a property
-    # of *this holder* -- swap a 35 degree shuttle for a flat one and it changes with
-    # the shuttle, which is why it stopped being a field on the stage.
-    #
-    # Required because the alternatives both fail quietly. A default of 0.0 turns a
-    # construction site that forgot into a flat shuttle and wrongs every projection
-    # made from it, with nothing to report; a `None` sentinel spreads its own handling
-    # into every reader, and one reader that formats it instead becomes a hard abort
-    # (PyQt5 turns an exception in a slot into `qFatal`). Ordered first because a
-    # dataclass cannot put a non-default field after defaulted ones.
-    #
-    # Absence in a *file* is a different question and is not this field's to answer:
-    # `from_dict` supplies the configured value, and `_resolve_configured_holder`
-    # seeds it at connect.
-    # The stage reads the holder, so the holder never reads the stage.
+    # Required and first: the pre-tilt belongs to this holder (a 35 degree shuttle
+    # and a flat one differ), and a default would silently mean flat. Absent in a
+    # file, `from_dict` supplies the configured value. The stage reads the holder,
+    # so the holder never reads the stage.
     pre_tilt: float = param(
         unit="°",
         limits=RangeLimit(-90.0, 90.0),

@@ -61,7 +61,7 @@
     "fibsem/alignment/plotting.py::_plot_coincidence_alignment": 118,
     "fibsem/alignment/plotting.py::_plot_multi_step_alignment": 137,
     "fibsem/analysis/coincidence.py::coincidence_offset": 126,
-    "fibsem/analysis/lattice.py::grid_figure": 118,
+    "fibsem/analysis/grid/lattice.py::grid_figure": 118,
     "fibsem/applications/autolamella/server/context.py::AutoLamellaAppContext.draw_milling_on_overview": 226,
     "fibsem/applications/autolamella/structures.py::Experiment.apply_lamella_config": 103,
     "fibsem/applications/autolamella/tools/event_tables.py::event_tables": 143,

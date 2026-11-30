@@ -207,8 +207,6 @@ class SelectMillingPositionTask(AutoLamellaTask):
 
     def _run(self) -> None:
         """Run the task to select the milling position for the lamella for milling."""
-
-        # bookkeeping
         self.image_settings: ImageSettings = self.config.imaging
 
         self._move_to_pose()
@@ -318,12 +316,8 @@ class SelectMillingPositionTask(AutoLamellaTask):
         # store milling pose and angle
         self.lamella.milling_pose = self.microscope.get_microscope_state()
         self.lamella.update_milling_angle(self.microscope)
-        # the task moved the lamella (the coincidence walk, the operator's own
-        # centring), so the fluorescence pose derived when it was marked now
-        # describes where it was. Every UI path that moves a lamella
-        # syncs it; a fluorescence stack taken from the stale pose lands tens
-        # of microns off the marks it is meant to show. Opt-in: the
-        # default leaves the pose alone, as the task always has.
+        # The task moved the lamella, so the fluorescence pose derived when it
+        # was marked is stale (a stack from it lands microns off). Opt-in.
         if self.config.sync_fluorescence_pose:
             sync_fluorescence_pose(self.microscope, self.lamella, force=True)
 
