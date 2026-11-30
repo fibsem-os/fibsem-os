@@ -27,7 +27,7 @@ import {
 import { History } from "@/pages/gateway/History";
 import { SetupAt } from "@/pages/agent/Connectors";
 import { AppCard, type GatewayState } from "@/pages/Gateway";
-import { AgentSettingsCard, type Given, GivenFields } from "@/pages/hub/Given";
+import { AgentSettingsPart, type Given, GivenFields } from "@/pages/hub/Given";
 import { HubSessions } from "@/pages/hub/Sessions";
 import { agentPagePath, askedOfHub, type Go, hubPath, type Tab } from "@/pages/hub/paths";
 import {
@@ -1074,6 +1074,7 @@ function AgentsLimit() {
         </Button>
       </div>
       {save.error && <p className="m-0 text-[13px] text-destructive">{(save.error as Error).message}</p>}
+      <AgentSettingsPart />
     </Card>
   );
 }
@@ -1196,7 +1197,6 @@ export function HubPage() {
               <h1 className="m-0 text-[17px] font-semibold">Settings</h1>
               <HubKeys />
               <AgentsLimit />
-              <AgentSettingsCard />
               <HubSettings version={health.data?.version} onQuit={() => setStopped(Date.now())} />
               <HubChanges />
             </>

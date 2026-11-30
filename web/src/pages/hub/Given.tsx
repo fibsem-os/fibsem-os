@@ -2,7 +2,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { X } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Card, CardTitle } from "@/components/ui/card";
 import { Hint } from "@/components/ui/hint";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -240,7 +239,8 @@ function Listed({
 
 /** The Hub's settings for what an agent on this hub PC may be given: changed
  * only at the hub PC, on the Hub's own page. */
-export function AgentSettingsCard() {
+/** What an agent on this hub PC may be given, as a part of the Agents card. */
+export function AgentSettingsPart() {
   const client = useQueryClient();
   const settings = useAgentSettings();
   const save = useMutation({
@@ -254,18 +254,12 @@ export function AgentSettingsCard() {
   if (!s) return null;
   const here = s.at_this_pc;
   return (
-    <Card className="flex flex-col gap-2.5">
-      <div className="flex items-center gap-2">
-        <CardTitle>What an agent on this hub PC may be given</CardTitle>
-        <Hint>
-          A data folder to read, connectors, and code execution in the sandbox. Each start is checked against these lists. Changed only at this PC, on the Hub's own page.
-        </Hint>
-      </div>
+    <div className="flex flex-col gap-2.5 border-t border-border pt-2.5">
       <Tick
         on={s.offered}
         disabled={!here || save.isPending}
         onChange={(offered) => save.mutate({ offered })}
-        hint="Off, the start form offers none of it and a start that asks for it is refused. Switch it on once code execution has been tried on this hub PC."
+        hint="A data folder to read, connectors, and code execution in the sandbox. Each start is checked against the lists below. Off, the start form offers none of it and a start that asks for it is refused. Changed only at this PC, on the Hub's own page."
       >
         Offer a folder, connectors and code execution in the start form
       </Tick>
@@ -304,6 +298,6 @@ export function AgentSettingsCard() {
         onSave={(allowed_sites, done) => save.mutate({ allowed_sites }, { onSuccess: done })}
       />
       {save.error && <p className="m-0 text-[13px] text-destructive">{(save.error as Error).message}</p>}
-    </Card>
+    </div>
   );
 }
