@@ -40,6 +40,7 @@ from fibsem.analysis.sites.lamella import (
     TargetingConfig,
     find_targets,
     pattern_offsets,
+    sites_overlay,
 )
 from fibsem.applications.autolamella.poses import add_lamella
 from fibsem.inference.runtime import default_runtime
@@ -74,9 +75,6 @@ SITES_SOURCE = "auto-targeting"
 SITE_NAME = "site-{:02d}"
 HIGH_SCORE = 0.7
 MEDIUM_SCORE = 0.4
-# BGR, for cv2.
-BAR_TINT = (40, 160, 230)
-KEPT = (3, 255, 118)
 ROUGH_MILLING = "MILL_ROUGH"
 SETUP = "SELECT_MILLING_POSITION"
 
@@ -245,34 +243,6 @@ class Site:
         }
 
 
-def _overlay(
-    tile: np.ndarray, grid: np.ndarray, kept: List[Site], box_px: Tuple[float, float]
-) -> np.ndarray:
-    grey = tile.astype(np.float32)
-    lo, hi = np.percentile(grey, (1, 99))
-    grey = np.clip((grey - lo) / max(hi - lo, 1e-6) * 255, 0, 255).astype(np.uint8)
-    rgb = cv2.cvtColor(grey, cv2.COLOR_GRAY2BGR)
-    bars = grid > 0
-    rgb[bars] = (0.6 * rgb[bars] + 0.4 * np.array(BAR_TINT)).astype(np.uint8)
-    bw, bh = box_px
-    for s in kept:
-        x, y = s.pixel
-        p0, p1 = (int(x - bw / 2), int(y - bh / 2)), (int(x + bw / 2), int(y + bh / 2))
-        cv2.rectangle(rgb, p0, p1, KEPT, 2)
-        label = s.lamella or f"{s.score:.2f}"
-        cv2.putText(
-            rgb,
-            label,
-            (p1[0] + 4, p0[1] + 10),
-            cv2.FONT_HERSHEY_SIMPLEX,
-            0.5,
-            KEPT,
-            1,
-            cv2.LINE_AA,
-        )
-    return rgb
-
-
 class FindLamellaSitesGridTask(GridTask):
     config_cls: ClassVar[Type[GridTaskConfig]] = FindLamellaSitesGridTaskConfig
     config: FindLamellaSitesGridTaskConfig
@@ -351,18 +321,9 @@ class FindLamellaSitesGridTask(GridTask):
                     rejection=c.rejection,
                 )
             )
-        box = (targeting.lamella_width_m / px, targeting.lamella_height_m / px)
         stem = os.path.splitext(os.path.basename(path))[0]
         overlay = os.path.join(str(self.output_dir), f"{stem}_sites.png")
-        cv2.imwrite(
-            overlay,
-            _overlay(
-                tile.data,
-                result.grid_mask,
-                [s for s in found if s.rejection is None],
-                box,
-            ),
-        )
+        cv2.imwrite(overlay, sites_overlay(tile.data, result, targeting, px))
         self.record_output(OVERLAY_ROLE, overlay)
         bars = os.path.join(str(self.output_dir), f"{stem}_bars.png")
         cv2.imwrite(bars, (result.grid_mask > 0).astype(np.uint8) * 255)

@@ -17,7 +17,9 @@ from typing import Any, Callable, Dict, List, Optional
 from fibsem.acting import OPERATOR, WORKFLOW, Actor, current_actor, signer
 from fibsem.analysis.tools import ImageRefused, ImageTools
 from fibsem.codec import decode, encode
-from fibsem.config import get_recent_experiments
+from fibsem.config import get_recent_experiments, load_user_preferences
+from fibsem.inference.library import models_folder
+from fibsem.inference.tools import ModelTools
 from fibsem.instrument import needs_microscope
 from fibsem.server import log_tail
 from fibsem.server.agent.files import record_files, session_record_file
@@ -192,6 +194,13 @@ class AppContext:
         self._progress = ProgressLines()
         # The image tools, over the open experiment's folder.
         self.images = ImageTools(lambda: self.experiment_path)
+        # The model tools over the same images, reading installed models from
+        # the folder the preferences name.
+        self.models = ModelTools(
+            self.images,
+            lambda: models_folder(load_user_preferences().shared.models_folder),
+            milling_angle=self._milling_angle_at,
+        )
         self._progress_microscope = None
         self._stop_progress: Optional[Callable[[], None]] = None
 
@@ -289,6 +298,16 @@ class AppContext:
     @property
     def _microscope(self):
         return self._session.microscope
+
+    def _milling_angle_at(self, position) -> Optional[float]:
+        """The milling angle *position* gives on the connected microscope."""
+        microscope = self._microscope
+        if microscope is None:
+            return None
+        try:
+            return float(microscope.get_current_milling_angle(position))
+        except Exception:  # noqa: BLE001 - a position or geometry it can't read
+            return None
 
     # --- status ---------------------------------------------------------------
 

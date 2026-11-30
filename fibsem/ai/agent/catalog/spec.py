@@ -297,6 +297,7 @@ GROUP_TITLES: Dict[str, str] = {
     "alignment": "Alignment",
     "correlation": "Correlation",
     "analysis": "Analysis",
+    "model": "Model",
     "app": "App",
     "experiment": "Experiment",
     "protocol": "Protocol",
@@ -328,6 +329,8 @@ _WRITES_AT_WATCH = frozenset(
         "correlation_refine_point",  # saves its fit figure beside the image
         "experiment_render_markers",  # saves its picture beside the image
         "analysis_draw_image",  # saves its picture beside the image
+        "model_segment_image",  # saves its mask and picture beside the image
+        "model_find_lamella_sites",  # saves its picture and bar mask beside the image
         "analysis_draw_pair",  # saves its picture beside the first image
         "analysis_measure_coincidence_offset",  # saves its picture beside the SEM image
         "item_draw_milling",  # saves its picture beside the image

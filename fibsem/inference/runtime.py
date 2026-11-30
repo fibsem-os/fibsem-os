@@ -169,6 +169,11 @@ class Runtime:
         with self._lock:
             return [m.card.label for m in self._models.values()]
 
+    def loaded_paths(self) -> List[Tuple[str, str]]:
+        """(label, folder) of each model in memory."""
+        with self._lock:
+            return [(m.card.label, m.card.folder) for m in self._models.values()]
+
     def unload(self, path: Optional[str] = None) -> List[str]:
         """Unload one idle model, or every idle model. Returns what was unloaded."""
         key = _key(path) if path else None

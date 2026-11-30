@@ -23,6 +23,7 @@ import math
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Tuple
 
+import cv2
 import numpy as np
 from skimage.measure import label, regionprops
 
@@ -41,6 +42,12 @@ ON_GRID_BAR = "on_grid_bar"
 PATTERN_ON_BAR = "pattern_on_bar"
 SUPERSEDED = "superseded"
 OVER_TOTAL = "over_total"
+
+# The sites picture: its longer side at most this, and its colours (BGR).
+OVERLAY_SIDE = 1024
+BAR_TINT = (40, 160, 230)
+KEPT = (3, 255, 118)
+REFUSED = (40, 40, 220)
 
 
 @dataclass(frozen=True)
@@ -288,3 +295,46 @@ def find_targets(
         fit_dice=_dice(grid.astype(bool), bars),
         fit_rotation_deg=rotation,
     )
+
+
+def sites_overlay(
+    image: np.ndarray, result: TargetingResult, config: TargetingConfig, px: float
+) -> np.ndarray:
+    """The tile (BGR, for cv2) in grey with the fitted bars tinted, kept sites boxed in green
+    and refused ones (other than fragments too small to be cells)
+    crossed in red."""
+    grey = image.astype(np.float32)
+    lo, hi = np.percentile(grey, (1, 99))
+    grey = np.clip((grey - lo) / max(hi - lo, 1e-6) * 255, 0, 255).astype(np.uint8)
+    rgb = cv2.cvtColor(grey, cv2.COLOR_GRAY2BGR)
+    bars = result.grid_mask > 0
+    rgb[bars] = (0.6 * rgb[bars] + 0.4 * np.array(BAR_TINT)).astype(np.uint8)
+    bw, bh = config.lamella_width_m / px, config.lamella_height_m / px
+    scale = max(1, int(round(max(image.shape) / OVERLAY_SIDE)))
+    for c in result.candidates:
+        x, y = int(c.pixel.x), int(c.pixel.y)
+        if c.accepted:
+            p0 = (int(x - bw / 2), int(y - bh / 2))
+            p1 = (int(x + bw / 2), int(y + bh / 2))
+            cv2.rectangle(rgb, p0, p1, KEPT, 2 * scale)
+            cv2.putText(
+                rgb,
+                f"{c.score:.2f}",
+                (p1[0] + 4, p0[1]),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.5 * scale,
+                KEPT,
+                scale,
+                cv2.LINE_AA,
+            )
+        elif c.rejection != TOO_SMALL:  # fragments would bury the picture
+            cv2.drawMarker(
+                rgb, (x, y), REFUSED, cv2.MARKER_TILTED_CROSS, 12 * scale, scale
+            )
+    if scale > 1:
+        rgb = cv2.resize(
+            rgb,
+            (image.shape[1] // scale, image.shape[0] // scale),
+            interpolation=cv2.INTER_AREA,
+        )
+    return rgb
