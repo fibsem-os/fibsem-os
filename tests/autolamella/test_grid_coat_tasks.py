@@ -58,4 +58,3 @@ def test_an_instrument_without_a_gis_says_so(microscope, experiment, monkeypatch
 def test_the_coater_numbers_slots_from_one(microscope):
     coater = microscope.coating.sputter_coater
     assert [coater.grid_number(i) for i in (0, 1)] == [1, 2]
-
