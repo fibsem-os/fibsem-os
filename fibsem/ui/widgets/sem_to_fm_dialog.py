@@ -657,7 +657,7 @@ class SemToFmDialog(QtWidgets.QDialog):
         self._rebuild_side()
         self._rebuild_lines()
         if step == STEP_BEAMS:
-            # Fresh images of both beams to centre the site in, as before.
+            # Fresh images of both beams to centre the site in.
             self._acquire_beams()
 
     def _step_title(self, step: int) -> str:
