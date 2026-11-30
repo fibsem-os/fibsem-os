@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Optional
 
 from fibsem.server.discovery import DISCOVERY_DIR
+from fibsem.util.files import read_whole, write_atomic
 
 logger = logging.getLogger(__name__)
 
@@ -30,8 +31,7 @@ def read_operator_token(path: Optional[Path] = None) -> Optional[str]:
     file is unreadable). Never makes one: for a client on this machine."""
     path = Path(path) if path is not None else OPERATOR_TOKEN_FILE
     try:
-        with open(path) as f:
-            token = json.load(f).get("token")
+        token = json.loads(read_whole(path)).get("token")
     except FileNotFoundError:
         return None
     except (OSError, ValueError, AttributeError):
@@ -65,14 +65,15 @@ def _save(path: Optional[Path], token: str, replace: bool) -> bool:
     only where there is no file yet. Whether it was written."""
     path = Path(path) if path is not None else OPERATOR_TOKEN_FILE
     path.parent.mkdir(parents=True, exist_ok=True)
+    text = json.dumps({"token": token, "person": None}, indent=2)
+    if replace:
+        write_atomic(path, text, mode=0o600)
+        return True
     tmp = path.with_name(f".{path.name}.{secrets.token_hex(6)}")
     with open(tmp, "w") as f:
-        json.dump({"token": token, "person": None}, f, indent=2)
+        f.write(text)
     os.chmod(tmp, 0o600)
     try:
-        if replace:
-            os.replace(tmp, path)
-            return True
         try:
             os.link(tmp, path)
         except FileExistsError:

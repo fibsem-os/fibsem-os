@@ -542,6 +542,25 @@ def _by_hand(tmp_path, **about):
     return session.folder
 
 
+def test_a_session_lists_its_runs_each_with_how_it_ended(made, tmp_path):
+    session = SessionFolder.open(
+        "s-runs", {"playbook": "default", "mode": "none"}, tmp_path / "sessions"
+    )
+    session.end(0, "stopped at fibsem-agent", spent_usd=1.0)
+    again = SessionFolder.open(
+        "s-runs", {"playbook": "default", "mode": "none"}, tmp_path / "sessions"
+    )
+    again.end(0, "budget spent", spent_usd=1.75)
+    agent, _, _ = made()
+    (row,) = agent.sessions().sessions
+    # The program's own word for a stop is said plainly; each run has its own spend.
+    assert [(run["reason"], run["spent_usd"]) for run in row["runs"]] == [
+        ("stopped", 1.0),
+        ("budget spent", 0.75),
+    ]
+    assert all(run["started"] and run["ended"] for run in row["runs"])
+
+
 def test_history_pages_through_every_session_not_only_the_newest(made, tmp_path):
     for i in range(SESSIONS_SHOWN + 3):
         session = SessionFolder.open(

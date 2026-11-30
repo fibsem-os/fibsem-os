@@ -43,7 +43,12 @@ CANNOT_RUN_HERE = {
 }
 
 # What the experiment writes for itself, beside the lamella folders.
-EXPERIMENT_RECORDS = {"experiment.yaml", "events.jsonl", "logfile.log"}
+EXPERIMENT_RECORDS = {
+    "experiment.yaml",
+    "experiment.summary.json",
+    "events.jsonl",
+    "logfile.log",
+}
 
 # What a lamella's folder holds for itself, beside its runs' folders, each
 # overwritten as it changes: references later tasks read (FIB-1258), and the

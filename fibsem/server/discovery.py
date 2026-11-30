@@ -21,6 +21,7 @@ from typing import TYPE_CHECKING, Any, Dict, Optional
 
 import fibsem
 from fibsem import paths
+from fibsem.util.files import read_whole, write_atomic
 from fibsem.util.process import process_started, same_process
 
 if TYPE_CHECKING:
@@ -224,12 +225,7 @@ def write_discovery_file(
         # (fibsem.server.connections). Never the agent's own token. The App
         # Server has none: an agent asks at the gateway.
         payload["connect_token"] = auth.connect_token
-    # Written whole, then moved into place: a reader never sees it half written.
-    partial = path.with_name(path.name + ".partial")
-    with open(partial, "w") as f:
-        json.dump(payload, f, indent=2)
-    os.chmod(partial, 0o600)
-    os.replace(partial, path)
+    write_atomic(path, json.dumps(payload, indent=2), mode=0o600)
     return path
 
 
@@ -251,8 +247,7 @@ def read_discovery_file(path: Optional[Path] = None) -> Optional[dict]:
 
 def _read(path: Path) -> Optional[dict]:
     try:
-        with open(path) as f:
-            data = json.load(f)
+        data = json.loads(read_whole(path))
     except (OSError, ValueError):
         return None
     if not isinstance(data, dict) or "url" not in data:
@@ -266,8 +261,7 @@ def read_gateway_file(path: Optional[Path] = None) -> Optional[dict]:
     """The running gateway's ``{"url", "pid", "connect_token"}``, or None when
     none runs."""
     try:
-        with open(path or GATEWAY_FILE) as f:
-            data = json.load(f)
+        data = json.loads(read_whole(path or GATEWAY_FILE))
     except (OSError, ValueError):
         return None
     if not isinstance(data, dict) or "url" not in data:

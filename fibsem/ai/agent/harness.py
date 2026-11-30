@@ -697,6 +697,74 @@ class Alarm:
             self._ring(line)
 
 
+IDLE_LINE = (
+    "IDLE: no workflow is running, you have no wake-up set and nothing has "
+    "happened for {minutes:g} min. If the session's work isn't done, take the "
+    "next step. If it can't go on without the operator (a workflow start that "
+    "failed twice, a fault you can't clear), message them with waits and set "
+    "wake_after. If it is done, end your turn. Said once until something happens."
+)
+
+
+class Idle:
+    """The backstop for a session gone still. A turn that ends with no
+    workflow running and no wake-up set waits for the next line, and with
+    nothing running nothing may come, however long the operator is away.
+    So *after_s* after the last turn or line, when *still* (a coroutine)
+    says nothing is going on, one ``IDLE`` line wakes the agent; the next
+    waits for something else to happen first. 0 never says it."""
+
+    def __init__(self, after_s: float, still: Callable[[], Any]) -> None:
+        self.after_s = after_s
+        self._still = still
+        self._loop: Optional[asyncio.AbstractEventLoop] = None
+        self._ring: Optional[Callable[[str], None]] = None
+        self._timer: Optional[asyncio.TimerHandle] = None
+        # Said since the last thing that happened: not said again until another.
+        self.said = False
+
+    def bind(self, loop: asyncio.AbstractEventLoop, ring: Callable[[str], None]):
+        self._loop, self._ring = loop, ring
+
+    def heard(self) -> None:
+        """A line came: the stillness counts from now, and may be said again."""
+        self.said = False
+        self.restart()
+
+    def restart(self) -> None:
+        self.cancel()
+        if self._loop is None or not self.after_s or self.said:
+            return
+        self._timer = self._loop.call_later(self.after_s, self._rang)
+
+    def cancel(self) -> None:
+        if self._timer is not None:
+            self._timer.cancel()
+        self._timer = None
+
+    def _rang(self) -> None:
+        self._timer = None
+        asyncio.ensure_future(self._check())
+
+    async def _check(self) -> None:
+        try:
+            still = await self._still()
+        except Exception:  # noqa: BLE001 - a backstop that can't tell stays quiet
+            log.debug("Could not tell whether the session is idle.", exc_info=True)
+            return
+        if not still or self.said or self._ring is None:
+            return
+        self.said = True
+        log.info(
+            "Idle for %g min with nothing running: waking the agent.", self.after_s / 60
+        )
+        self._ring(
+            watch_mod.Wake(
+                ALARM, IDLE_LINE.format(minutes=self.after_s / 60), idle=True
+            )
+        )
+
+
 class Deadlines:
     """The plan's deadlines (Rules with a time): each wakes the agent *warn_s*
     before it (the playbook's ``deadline_warn_min``) and at it, with a
@@ -1307,6 +1375,11 @@ class Harness:
         # The agent's wake-up timer: it rings into the watcher's lines.
         self._alarm = alarm
         self._deadlines = Deadlines(deadline_warn_s)
+        # Wakes the agent once when the session has gone still (`Idle`).
+        self._idle = Idle(
+            quiet_s if quiet_s is not None else defaults().quiet_min * 60,
+            self._is_still,
+        )
         # The transcript's sends go one at a time: (its loop, the lock).
         self._sending: Optional[Tuple[Any, asyncio.Lock]] = None
         self._goal = goal
@@ -1381,6 +1454,22 @@ class Harness:
         )
         return idle, (self._context or {}).get("used")
 
+    async def _is_still(self) -> bool:
+        """Whether nothing is going on that will wake the agent: no turn, no
+        wake-up set, a level it acts at, and no workflow running (a running
+        one has its QUIET line)."""
+        if self._in_turn or self._wakes.off or self._client is None:
+            return False
+        if self._alarm is not None and self._alarm.set_for is not None:
+            return False
+        if self._wake_on.level in ("off", "watch"):
+            return False
+        live = await asyncio.get_running_loop().run_in_executor(
+            None, watch_mod._run_is_live, self._client
+        )
+        # A turn may have started while the App Server answered.
+        return live is False and not self._in_turn
+
     def outcome(self) -> dict:
         """How the run ended, for its session's record."""
         return {
@@ -1420,6 +1509,7 @@ class Harness:
         if hasattr(self._agent, "on_own_turn"):
             self._agent.on_own_turn = self._own_turn_ended
         self._wake_on.bind(self._loop, ring)
+        self._idle.bind(self._loop, ring)
         if self._stop_requested:
             return 0
         # The kickoff's own actions are news: the watch starts at the tail, so
@@ -1463,6 +1553,7 @@ class Harness:
             if self._alarm is not None:
                 self._alarm.cancel()
             self._deadlines.cancel()
+            self._idle.cancel()
             # Before the watcher stops: stopping it closes the client.
             await self._keep_unstarted_handoff()
             # Sent with the last report: no step of this run still runs.
@@ -1509,6 +1600,12 @@ class Harness:
                     self._keep_given_cursor()
             return
         self._items.put_nowait((watcher, item))
+        if (
+            watcher is self._watcher
+            and isinstance(item, str)
+            and not (getattr(item, "facts", None) or {}).get("idle")
+        ):
+            self._idle.heard()
         if watcher is self._watcher and is_urgent(item):
             self._urgent.set()
 
@@ -1591,6 +1688,7 @@ class Harness:
         interrupter = asyncio.ensure_future(self._interrupt_on_stop())
         cutter = asyncio.ensure_future(self._interrupt_on_urgent())
         sender = asyncio.ensure_future(self._send_transcript_every())
+        self._idle.cancel()
         self._in_turn, self._live_sent = True, None
         reporter = asyncio.ensure_future(self._report_every())
         try:
@@ -1598,6 +1696,7 @@ class Harness:
         finally:
             self._in_turn = False
             self._turn_ended_at = time.monotonic()
+            self._idle.restart()
             interrupter.cancel()
             cutter.cancel()
             sender.cancel()
