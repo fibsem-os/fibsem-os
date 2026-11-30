@@ -72,6 +72,23 @@ WAIT = (
     "has run long, stop it with TaskStop and take it as no answer: a "
     "disagreement, so hold its item."
 )
+OVERDUE = (
+    "The Verifier in the background has run over {minutes} minutes without an "
+    "answer, so milling no longer waits for it. Take it as no answer, a "
+    "disagreement: hold the item it was checking, and stop it with TaskStop "
+    "if you no longer need it"
+)
+# What the lead is told of the operator's messages to a run.
+TOLD_RUN = (
+    "The operator wrote to the {name} while it ran (message id={id}), and it "
+    "read it: {text}"
+)
+MISSED_RUN = (
+    "MESSAGE id={id} from the operator to the {name}, which ended before it "
+    "read it: {text} -- answer with experiment_message_operator "
+    "(reply_to={id}). It is not an approval: your level still decides what you "
+    "may do"
+)
 LEASE = (
     "{tool} is refused: a subagent in the background doesn't act on the "
     "microscope, which is the lead's or its blocking subagent's. Say what you "
@@ -332,6 +349,13 @@ def wait_hook(runs: Runs):
         return _deny("PreToolUse", WAIT.format(tool=parts[2]))
 
     return hook
+
+
+def overdue():
+    """The lead's wake for a background Verifier past its wait."""
+    from fibsem.ai.agent import watch
+
+    return watch.Wake(watch.NOTE, OVERDUE.format(minutes=round(VERIFIER_WAIT_S / 60)))
 
 
 def deliver_hook(runs: Runs):
