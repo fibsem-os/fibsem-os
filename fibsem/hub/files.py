@@ -28,8 +28,8 @@ __all__ = [
     "work_folder",
 ]
 
-# Folders that are the CLI's and Python's own, not the agent's work.
-HIDDEN = (".claude", ".cache", "__pycache__")
+# Folders that are the CLI's, git's and Python's own, not the agent's work.
+HIDDEN = (".claude", ".cache", ".git", "__pycache__")
 FILES_MAX = 2000
 # Where a person's attached files go, in the work folder.
 UPLOADS = "uploads"

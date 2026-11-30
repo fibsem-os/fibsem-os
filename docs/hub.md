@@ -146,7 +146,7 @@ An agent that runs on the hub PC has a **Files** tab on its Agent page: a tree o
 its own work folder, and a file opens in a preview (text, Markdown, JSON, pictures; anything
 else, or over 2 MB, is offered to download). It is for looking only. The Hub serves a file
 only when it is a plain file inside that session's work folder: a path that leaves it, a
-link, and the CLI's own `.claude` folder are refused (`GET /hub/sessions/<id>/files`,
+link, the CLI's own `.claude` folder and a `.git` folder are refused (`GET /hub/sessions/<id>/files`,
 `.../files/raw?path=`).
 
 Up to 5 run at once. **Settings** changes that number, at the hub PC only; it is kept in
