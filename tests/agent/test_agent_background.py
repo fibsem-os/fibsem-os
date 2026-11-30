@@ -276,6 +276,7 @@ def test_without_runs_the_cli_runs_no_subagent_in_the_background(tmp_path):
 
 
 def test_the_operators_message_to_a_running_run_skips_the_leads_queue(runs):
+    pytest.importorskip("claude_agent_sdk")
     agent = harness_mod.SdkAgent(harness_mod.build_options(harness_mod.find_checkout()))
     agent.background = runs
     harness = harness_mod.Harness(agent, lambda: None)
