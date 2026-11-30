@@ -20,6 +20,7 @@ this sits beside it. The live position comes from the stage device's
 
 from __future__ import annotations
 
+import copy
 import logging
 import math
 import os
@@ -464,16 +465,17 @@ class HolderCalibrationDialog(QtWidgets.QDialog):
                 line.value.setToolTip(position.pretty)
                 _style(line.value, TEXT_STRONG_COLOR if new else TEXT_MUTED_COLOR)
             line.tag.setVisible(new)
-            line.button_move.setEnabled(position is not None)
+            busy = self._busy()
+            line.button_move.setEnabled(position is not None and not busy)
             settable = kind == GIS or self._at_calibration
-            line.button_set.setEnabled(settable)
+            line.button_set.setEnabled(settable and not busy)
             line.button_set.setToolTip(
                 "Set from the stage as it is now"
                 if settable
                 else f"Grid centres can only be set at the {CALIBRATION_ORIENTATION} "
                 "orientation"
             )
-            problems = notes.get(slot, []) if kind == CENTRE else []
+            problems = notes.get(slot, []) if kind == CENTRE else self._gis_notes(slot)
             line.note.setText("; ".join(problems))
             _style(
                 line.note,
@@ -484,6 +486,16 @@ class HolderCalibrationDialog(QtWidgets.QDialog):
         self.orientation_warning.setVisible(not self._at_calibration)
         self._fit_list()
         self._refresh_footer()
+
+    def _gis_notes(self, slot: str) -> List[str]:
+        """A GIS position kept from before this slot's grid centre was set again."""
+        if (
+            slot in self._captured
+            and slot not in self._captured_gis
+            and self._gis_position_for(slot) is not None
+        ):
+            return ["set before the grid centre changed: check it"]
+        return []
 
     def _fit_list(self) -> None:
         """Show every slot without scrolling, up to a screenful; scroll beyond it."""
@@ -563,17 +575,20 @@ class HolderCalibrationDialog(QtWidgets.QDialog):
         return self._worker is not None and self._worker.is_alive()
 
     def _run(self, message: str, action: str, fn, *args) -> None:
-        self._refresh_footer(message)
         self._worker = FunctionWorker(fn, *args)
         self._worker.returned.connect(lambda _: self._after_move(None))
         self._worker.errored.connect(self._after_move)
         self._worker.start(control=control_of(self._microscope), action=action)
+        self._refresh()  # Set and Move are off while the stage moves
+        self._refresh_footer(message)
 
     def _after_move(self, error) -> None:
         if self._closed:
             return
+        self._worker = None
         self.button_orientation.setEnabled(True)
         if error is not None:
+            self._refresh()
             self._refresh_footer(f"Move failed: {error}", ERROR_COLOR)
             return
         try:
@@ -587,7 +602,10 @@ class HolderCalibrationDialog(QtWidgets.QDialog):
     def set_from_stage(self, slot: str, kind: str = CENTRE) -> bool:
         """Set one position from the stage. A grid centre reads x/y/z from the stage
         and r/t from the calibration orientation, and is refused anywhere else; a
-        GIS position is the stage as it is, tilt included."""
+        GIS position is the stage as it is, tilt included. Refused while a move
+        runs: the stage is not where it will stop."""
+        if self._busy():
+            return False
         if kind == CENTRE:
             orientation = self._stage_orientation()
             if orientation != CALIBRATION_ORIENTATION:
@@ -689,16 +707,9 @@ class HolderCalibrationDialog(QtWidgets.QDialog):
             for note in notes
         )
 
-    def _save(self) -> None:
-        if not self.can_save():
-            self._refresh()
-            return
-        holder = self._holder
-        holder.name = self.name_edit.text().strip() or holder.name
-        holder.capacity = self._capacity
-        holder._ensure_slots()
+    def _record(self) -> SlotCalibration:
         stage_settings = getattr(self._microscope.system, "stage", None)
-        record = SlotCalibration(
+        return SlotCalibration(
             orientation=CALIBRATION_ORIENTATION,
             pre_tilt=float(getattr(stage_settings, "shuttle_pre_tilt", 0.0)),
             rotation_reference=float(
@@ -707,51 +718,96 @@ class HolderCalibrationDialog(QtWidgets.QDialog):
             captured_at=now(),
             fibsem_version=fibsem_version(),
         )
+
+    def _apply(self, holder: SampleHolder, record: SlotCalibration) -> None:
+        """The page's name, slot count and positions, onto *holder*."""
+        holder.name = self.name_edit.text().strip() or holder.name
+        holder.capacity = self._capacity
+        holder._ensure_slots()
         for name, position in self._captured.items():
             holder.slots[name].position = position
             holder.slots[name].calibration = replace(record)
         for name, position in self._captured_gis.items():
             holder.slots[name].named_positions[GIS_DEPOSITION_POSITION] = position
-        # The session's holders, with this one under its (possibly new) name and
-        # selected: what the configuration records, and what a later save of it
-        # or an experiment's copy of it will carry.
+
+    def _name_taken(self) -> Optional[str]:
+        """The new name, when another of the session's holders already has it."""
+        name = self.name_edit.text().strip()
+        stage_settings = getattr(self._microscope.system, "stage", None)
+        holders = getattr(stage_settings, "holders", None) or {}
+        other = holders.get(name)
+        return name if other is not None and other is not self._holder else None
+
+    def _save(self) -> None:
+        """Write the file first; the session's holder changes only once it is
+        written, so a failed save leaves the session as it was."""
+        if not self.can_save():
+            self._refresh()
+            return
+        taken = self._name_taken()
+        if taken:
+            self._refresh_footer(
+                f"Another holder is already called '{taken}': choose another name.",
+                ERROR_COLOR,
+            )
+            return
+        record = self._record()
+        live = self._holder
+        saved = copy.deepcopy(live)
+        self._apply(saved, record)
+        stage_settings = getattr(self._microscope.system, "stage", None)
         holders = getattr(stage_settings, "holders", None)
-        if holders is not None:
-            for key in [k for k, h in holders.items() if h is holder]:
-                del holders[key]
-            holders[holder.name] = holder
-            stage_settings.active_holder = holder.name
-        else:
-            holders = {holder.name: holder}
+        others = {k: h for k, h in (holders or {}).items() if h is not live}
         try:
             utils.write_holder_calibration(
                 self._configuration_path,
-                {name: h.to_dict() for name, h in holders.items()},
-                holder.name,
+                {
+                    **{name: h.to_dict() for name, h in others.items()},
+                    saved.name: saved.to_dict(),
+                },
+                saved.name,
             )
         except Exception as e:  # noqa: BLE001 - surfaced in the footer
             self._refresh_footer(f"Save failed: {e}", ERROR_COLOR)
             return
+        # Written: now the session's holder, under its (possibly new) name and
+        # selected, so a later save or an experiment's copy carries the same.
+        self._apply(live, record)
+        if holders is not None:
+            for key in [k for k, h in holders.items() if h is live]:
+                del holders[key]
+            holders[live.name] = live
+            stage_settings.active_holder = live.name
         logger.info(
-            f"Saved sample holder '{holder.name}' with {len(self._captured)} "
+            f"Saved sample holder '{live.name}' with {len(self._captured)} "
             f"recalibrated slot(s) to {self._configuration_path}."
         )
         # On the microscope as well as here: this dialog is opened from more than one
         # place, and what draws the slots is not told by whichever opened it.
         handling = getattr(self._microscope, "sample_handling", None)
         if handling is not None:
-            handling.holder_changed.emit(holder)
-        self.holder_saved.emit(holder)
+            handling.holder_changed.emit(live)
+        self.holder_saved.emit(live)
         self.accept()
 
     # -- plumbing --------------------------------------------------------------
 
-    def closeEvent(self, event) -> None:  # noqa: N802 - Qt naming
+    def _stop_listening(self) -> None:
+        if self._closed:
+            return
         self._closed = True
         try:
             self._microscope.stage.position.changed.disconnect(self._stage_moved.emit)
         except Exception:  # noqa: BLE001 - never subscribed, or already gone
             pass
+
+    def done(self, result: int) -> None:
+        """Save, Cancel and Escape all end here."""
+        self._stop_listening()
+        super().done(result)
+
+    def closeEvent(self, event) -> None:  # noqa: N802 - Qt naming
+        self._stop_listening()
         super().closeEvent(event)
 
 

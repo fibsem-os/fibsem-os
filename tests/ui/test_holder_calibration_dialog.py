@@ -430,3 +430,83 @@ def test_a_gis_only_pass_keeps_the_slot_positions(qapp, tmp_path):
 def test_without_a_gis_there_is_no_gis_line(qapp, microscope, tmp_path):
     dialog = _dialog(qapp, microscope, _holder(1), tmp_path)
     assert ("Slot-01", GIS) not in dialog._lines
+
+
+def test_a_failed_save_leaves_the_session_s_holder_as_it_was(
+    qapp, microscope, tmp_path, monkeypatch
+):
+    holder = _holder(2)
+    before = holder.slots["Slot-01"].position
+    dialog = _dialog(qapp, microscope, holder, tmp_path)
+    dialog.name_edit.setText("Renamed")
+    _move_to(microscope, x=-3e-3, y=0.0)
+    dialog.set_from_stage("Slot-01")
+
+    def refuse(*args, **kwargs):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(utils, "write_holder_calibration", refuse)
+    dialog._save()
+
+    assert "Save failed" in dialog.status.text()
+    assert holder.name == "Test shuttle"
+    assert holder.slots["Slot-01"].position is before
+
+
+def test_a_name_another_holder_has_is_refused(qapp, microscope, tmp_path):
+    holder = _holder(1)
+    stage = microscope.system.stage
+    other = _holder(1)
+    other.name = "Other shuttle"
+    stage.holders = {holder.name: holder, other.name: other}
+    dialog = _dialog(qapp, microscope, holder, tmp_path)
+    dialog.name_edit.setText("Other shuttle")
+
+    dialog._save()
+
+    assert "already called 'Other shuttle'" in dialog.status.text()
+    assert stage.holders["Other shuttle"] is other
+    assert holder.name == "Test shuttle"
+
+
+def test_set_and_move_are_off_while_the_stage_moves(qapp, microscope, tmp_path):
+    holder = _holder(1)
+    _move_to(microscope, x=1e-3, y=0.0)
+    dialog = _dialog(qapp, microscope, holder, tmp_path)
+    dialog.set_from_stage("Slot-01")
+    dialog._busy = lambda: True
+
+    dialog._refresh()
+
+    line = dialog.line("Slot-01")
+    assert not line.button_set.isEnabled()
+    assert not line.button_move.isEnabled()
+    assert dialog.set_from_stage("Slot-01") is False
+
+
+def test_closing_stops_following_the_stage(qapp, microscope, tmp_path):
+    dialog = _dialog(qapp, microscope, _holder(1), tmp_path)
+    dialog.reject()
+    shown = dialog.live_position.text()
+
+    _move_to(microscope, x=2e-3, y=1e-3)
+
+    assert dialog.live_position.text() == shown
+
+
+def test_a_gis_position_kept_after_a_new_centre_is_flagged(qapp, tmp_path):
+    microscope = _gis_microscope()
+    holder = _holder(1)
+    holder.slots["Slot-01"].named_positions[GIS_DEPOSITION_POSITION] = (
+        FibsemStagePosition(name="gis", x=0.0, y=0.0, z=4e-3, r=0.0, t=0.0)
+    )
+    microscope.move_to_orientation(CALIBRATION_ORIENTATION)
+    dialog = _dialog(qapp, microscope, holder, tmp_path)
+    assert dialog.line("Slot-01", GIS).note.isHidden()
+
+    dialog.set_from_stage("Slot-01")
+
+    note = dialog.line("Slot-01", GIS).note
+    assert not note.isHidden()
+    assert "before the grid centre changed" in note.text()
+    microscope.disconnect()
