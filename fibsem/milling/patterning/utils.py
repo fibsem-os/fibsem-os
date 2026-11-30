@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import logging
-from typing import TYPE_CHECKING, Any, List, Optional, Tuple
+from copy import deepcopy
+from typing import TYPE_CHECKING, Any, List, Optional, Sequence, Tuple
 
 import numpy as np
 
@@ -80,6 +81,37 @@ def create_pattern_mask(
         logger.debug(f"Failed to create mask for pattern {pattern.name}: {e}")
 
     return pattern_mask
+
+
+def milling_footprint_mask(
+    stages: Sequence[Any],
+    image_shape: Tuple[int, int],
+    pixelsize: float,
+    include_exclusions: bool = False,
+) -> np.ndarray:
+    """Where *stages*' patterns mill on an image of ``image_shape``: the union
+    of `create_pattern_mask` over every stage, each pattern at its own point
+    (metres from the image centre, y up). The whole footprint, so a stress
+    relief's micro-expansion joints count as much as the trenches."""
+    mask = np.zeros(image_shape[:2], dtype=bool)
+    for stage in stages:
+        pattern = getattr(stage, "pattern", None)
+        if pattern is None:
+            continue
+        mask |= create_pattern_mask(
+            deepcopy(pattern), image_shape[:2], pixelsize, include_exclusions
+        )
+    return mask
+
+
+def footprint_overlap(footprint: np.ndarray, mask: np.ndarray) -> float:
+    """The share of *footprint*'s pixels that land on *mask* (a bar, a
+    neighbour's footprint, contamination): 0.0 for an empty footprint."""
+    footprint = np.asarray(footprint, dtype=bool)
+    total = int(footprint.sum())
+    if total == 0:
+        return 0.0
+    return int((footprint & np.asarray(mask, dtype=bool)).sum()) / total
 
 
 def get_pattern_bounding_box(

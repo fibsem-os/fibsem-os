@@ -121,6 +121,8 @@ test = [
     "pytest-timeout>=2.1", # fail a hung test instead of blocking the whole run
     "jsonschema>=4",       # checks encoded structures against their JSON schema
     "httpx2",              # starlette's TestClient, which warns when it falls back to httpx
+    "onnx",                # tests/test_inference.py builds a tiny model to run
+    "onnxruntime",
 ]
 
 # Lint tooling. Install with `pip install .[dev]`.

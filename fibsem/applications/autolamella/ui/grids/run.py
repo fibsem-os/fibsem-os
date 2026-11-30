@@ -536,11 +536,27 @@ class GridRunOptionsPopup(OptionsPopup):
             "the unload. No grid has a verdict yet then: write it again once "
             "they do."
         )
+        self.lamellae_check = QCheckBox(
+            "Start the lamella workflow when the run finishes"
+        )
+        self.lamellae_check.setToolTip(
+            "Once every grid task has run, run the lamella workflow on the "
+            "lamellae of the grids on the stage, such as the sites Find lamella "
+            "sites added. Not with an unload: the lamellae need their grid."
+        )
         # Unload is off until asked for, since it moves the hardware after the
         # operator has stopped watching; the report only writes a file, so it is on.
         self.unload_check.setChecked(False)
         self.report_check.setChecked(True)
-        for box in (self.unload_check, self.report_check):
+        self.lamellae_check.setChecked(False)
+        # Unloading the last grid would take the lamellae's grid away.
+        self.lamellae_check.toggled.connect(
+            lambda on: on and self.unload_check.setChecked(False)
+        )
+        self.unload_check.toggled.connect(
+            lambda on: on and self.lamellae_check.setChecked(False)
+        )
+        for box in (self.unload_check, self.report_check, self.lamellae_check):
             box.setStyleSheet(
                 f"QCheckBox {{ color: {TEXT_COLOR}; font-size: 12px; "
                 "background: transparent; } "
@@ -564,6 +580,10 @@ class GridRunOptionsPopup(OptionsPopup):
     def report_at_end(self) -> bool:
         """Whether a run writes the grid screening report as it ends."""
         return self.report_check.isChecked()
+
+    def lamellae_at_end(self) -> bool:
+        """Whether a run starts the lamella workflow when it completes."""
+        return self.lamellae_check.isChecked()
 
 
 class GridWorkflowWidget(QWidget):
@@ -662,10 +682,16 @@ class GridWorkflowWidget(QWidget):
         """The ⚙'s choice: a run writes the grid screening report as it ends."""
         return self.options.report_at_end()
 
+    def lamellae_at_end(self) -> bool:
+        """The ⚙'s choice: a run starts the lamella workflow when it completes."""
+        return self.options.lamellae_at_end()
+
     def _refresh_settings_button(self) -> None:
         """The ⚙ in the accent colour while an option is off its default, as the
         Lamella page's is while something in it is set."""
-        changed = self.unload_at_end() or not self.report_at_end()
+        changed = (
+            self.unload_at_end() or not self.report_at_end() or self.lamellae_at_end()
+        )
         self.btn_settings.setIcon(
             fibsem_icon(
                 "mdi:cog-outline",

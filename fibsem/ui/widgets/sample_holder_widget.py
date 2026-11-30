@@ -29,6 +29,7 @@ from qtpy.QtWidgets import (
 )
 
 from fibsem.structures.settings import (
+    GIS_DEPOSITION_POSITION,
     FibsemStagePosition,
     GridSlot,
     SampleGrid,
@@ -113,6 +114,14 @@ _STATUS_TEXT = {
 
 def calibration_tooltip(slot: GridSlot) -> str:
     """Everything about a slot's calibration, for hovering; the row itself stays quiet."""
+    text = _calibration_text(slot)
+    gis = slot.named_position(GIS_DEPOSITION_POSITION)
+    if gis is not None:
+        text += f"\nGIS position: {gis.pretty}"
+    return text
+
+
+def _calibration_text(slot: GridSlot) -> str:
     status = _STATUS_TEXT[slot_status(slot)]
     if not slot.is_calibrated:
         return (

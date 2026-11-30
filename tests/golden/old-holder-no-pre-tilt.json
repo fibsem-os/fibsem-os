@@ -6,6 +6,7 @@
   "slots": {
     "Slot-01": {
       "calibration": null,
+      "named_positions": {},
       "index": 0,
       "loaded_grid": null,
       "name": "Slot-01",
@@ -21,6 +22,7 @@
     },
     "Slot-02": {
       "calibration": null,
+      "named_positions": {},
       "index": 1,
       "loaded_grid": null,
       "name": "Slot-02",
