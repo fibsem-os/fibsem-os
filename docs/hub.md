@@ -143,7 +143,7 @@ and a start that asks for it is refused.
 
 - **Folder**: one data folder the agent is given, picked from the **Data folders** listed
   in Settings. It reads the folder and never writes there: what it makes stays in its own
-  work folder, in its session. A folder with **May write** ticked in Settings is the
+  work folder, in its session. A folder with **Allow Write** ticked in Settings is the
   exception: an agent given that one may also write, change and remove files in it. The
   tick is per folder, off by default, and set only at the hub PC, never at a start. The
   start form says which each folder is.

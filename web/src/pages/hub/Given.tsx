@@ -107,7 +107,7 @@ export function GivenFields({ value, onChange }: { value: Given; onChange: (valu
           <option value="">None</option>
           {s.data_folders.map((folder) => (
             <option key={folder} value={folder}>
-              {folder} ({s.writable_folders.includes(folder) ? "may write" : "read only"})
+              {folder} ({s.writable_folders.includes(folder) ? "write allowed" : "read only"})
             </option>
           ))}
         </select>
@@ -276,14 +276,14 @@ export function AgentSettingsCard() {
       )}
       <Listed
         label="Data folders"
-        hint="The folders on this hub PC an agent may be given, one per start. An agent reads the folder and never writes there, unless May write is ticked for it: then it may also change and remove what is in it."
+        hint="The folders on this hub PC an agent may be given, one per start. An agent reads the folder and never writes there, unless Allow Write is ticked for it: then it may also change and remove what is in it."
         entries={s.data_folders}
         placeholder="/data/papers"
         here={here}
         busy={save.isPending}
         onSave={(data_folders, done) => save.mutate({ data_folders }, { onSuccess: done })}
         ticked={{
-          label: "May write",
+          label: "Allow Write",
           hint: "Off, an agent given this folder reads it and nothing more. Ticked, it may also write, change and remove files in it.",
           on: s.writable_folders,
           onChange: (folder, on) =>
