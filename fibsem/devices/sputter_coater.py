@@ -56,6 +56,12 @@ class SputterCoater(Device):
             self._run(seconds, numbers)
             return self._read_back()
 
+    def grid_number(self, slot_index: int) -> int:
+        """The coater's number for the grid in the holder slot at *slot_index*
+        (0 for the first slot), where it coats grids by number. Slot order from
+        1 unless a backend says otherwise."""
+        return int(slot_index) + 1
+
     def _grid_numbers(
         self, grids: Optional[Sequence[int]]
     ) -> Optional[Tuple[int, ...]]:

@@ -53,3 +53,9 @@ def test_an_instrument_without_a_gis_says_so(microscope, experiment, monkeypatch
     runs = _run(microscope, experiment, [GIS])
     assert runs[GIS].status is TaskStatus.Failed
     assert "no coating service" in runs[GIS].status_message
+
+
+def test_the_coater_numbers_slots_from_one(microscope):
+    coater = microscope.coating.sputter_coater
+    assert [coater.grid_number(i) for i in (0, 1)] == [1, 2]
+
