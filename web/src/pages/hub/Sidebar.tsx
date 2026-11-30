@@ -162,7 +162,7 @@ const ROW_ACTION =
 /** An instrument in one line: why it can't be used, else its agent. */
 function instrumentLine(i: Instrument, onHubPc?: HubPcAgent): string {
   if (i.reachable === null) return "Reading…";
-  if (!i.reachable) return "Not reachable";
+  if (!i.reachable) return "Not Available";
   if (!i.paired) return "Not paired";
   if (!i.agent && !onHubPc) return "No agent";
   const goal = (onHubPc?.goal ?? i.agent?.goal ?? "").split("\n")[0];

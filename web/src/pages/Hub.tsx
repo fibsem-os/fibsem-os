@@ -557,7 +557,7 @@ function NotReachable({ instrument, simulated }: { instrument: Instrument; simul
     <Card className="flex flex-col gap-3">
       <div className="flex items-center gap-2">
         <Dot colour="off" />
-        <CardTitle>{simulated ? "The simulator is not running" : "Not reachable"}</CardTitle>
+        <CardTitle>{simulated ? "The simulator is not running" : "Not Available"}</CardTitle>
         <span className="flex-1" />
         {simulated ? (
           <Button

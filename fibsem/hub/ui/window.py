@@ -70,7 +70,7 @@ def instruments_line(state: HubState) -> tuple:
     text = f"{count} · {len(well)} reachable"
     detail = []
     if away:
-        detail.append(f"Not reachable: {_names(away)}")
+        detail.append(f"Not Available: {_names(away)}")
     if unpaired:
         detail.append(f"Not paired: {_names(unpaired)}")
     colour = WARN_COLOR if detail else OK_COLOR

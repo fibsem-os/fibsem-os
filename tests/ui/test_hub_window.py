@@ -70,7 +70,7 @@ def test_the_instruments_row_says_who_needs_someone():
     ]
     text, detail, colour = instruments_line(HubState(instruments=rows))
     assert text == "3 instruments · 1 reachable"
-    assert detail == "Not reachable: Scope 2 · Not paired: Scope 3"
+    assert detail == "Not Available: Scope 2 · Not paired: Scope 3"
     assert colour == WARN_COLOR
     text, detail, colour = instruments_line(HubState(instruments=rows[:1]))
     assert (text, detail, colour) == ("1 instrument · 1 reachable", "", OK_COLOR)
