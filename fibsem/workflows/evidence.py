@@ -1,11 +1,14 @@
 """Evidence: the image someone judged from, with marks on it, kept in the open
-experiment. The words for it are the reason of what cites it.
+experiment as a drawn picture. The words for it are the reason of what cites it.
 
 An agent's acting call, request, suggestion, decision or note may cite one by
-id, and so may an operator's message to the agent (``by`` says whose it is). The image is either one inside the experiment or one the agent made (an
-overlay its own code drew), uploaded and saved under ``<experiment>/evidence/``
-so it is kept with the run. Paths inside the experiment are kept relative to
-it, so a moved experiment still finds them.
+its id, and so may an operator's message to the agent (``by`` says whose it
+is). The id is the drawn picture's path in the experiment: a picture the draw
+tools drew is cited as it is; marks on any other image, or an image the agent
+made (uploaded), are kept as a new ``drawn/<name>-<time>.png`` with its note
+beside it, which holds the record. Paths are kept relative to the experiment,
+so a moved experiment still finds them. Experiments from before keep their
+records in ``<experiment>/evidence/<id>.json``, read as they are.
 """
 
 from __future__ import annotations
@@ -14,12 +17,16 @@ import base64
 import binascii
 import io
 import json
+import logging
 import math
 import os
 import re
-import secrets
 from datetime import datetime, timezone
 from typing import Any, Callable, Dict, List, Optional
+
+from fibsem.imaging.marks import drawn_path, image_stem, without_time
+
+logger = logging.getLogger(__name__)
 
 FOLDER = "evidence"
 # The record's kind for evidence kept.
@@ -636,8 +643,6 @@ def save(
     checked_channels = _channels(channels)
     checked_source = _inside(source, root, "source", item_name) if source else None
     drawn_on: Dict[str, Any] = {}
-    evidence_id = secrets.token_hex(4)
-    where = folder(root)
     if upload is not None:
         if _crop(marks) is not None:
             raise EvidenceRefused(
@@ -647,9 +652,14 @@ def save(
             )
         if any("z" in m for kind in (checked_marks or {}).values() for m in kind):
             raise EvidenceRefused(422, "invalid", _NOT_A_STACK)
-        os.makedirs(where, exist_ok=True)
-        _save_upload(upload, os.path.join(where, f"{evidence_id}.png"))
-        path = f"{FOLDER}/{evidence_id}.png"
+        picture = (
+            _new_picture(root, checked_source)
+            if checked_source
+            else drawn_path(os.path.join(root, "upload.png"), "upload")
+        )
+        os.makedirs(os.path.dirname(picture), exist_ok=True)
+        _save_upload(upload, picture)
+        path = os.path.relpath(picture, root).replace(os.sep, "/")
     else:
         path = _inside(image, root, "image", item_name)
         if checked_channels is not None:
@@ -675,6 +685,18 @@ def save(
         if judged is not None
         else None
     )
+    if (
+        drawn_on
+        and upload is None
+        and checked_marks is None
+        and checked_channels is None
+        and answered is None
+    ):
+        # A picture the draw tools drew, cited as it is: its own record.
+        return load(experiment_path, path)
+    if upload is None:
+        picture = _new_picture(root, path)
+    evidence_id = os.path.relpath(picture, root).replace(os.sep, "/")
     record = {
         "evidence_id": evidence_id,
         "by": by,
@@ -691,10 +713,79 @@ def save(
         record["answers"] = answered["evidence_id"]
         record["verdict"] = verdict
         record["judged"] = checked_judged
-    os.makedirs(where, exist_ok=True)
-    with open(os.path.join(where, f"{evidence_id}.json"), "w") as f:
-        json.dump(record, f, indent=2)
+    _keep(root, picture, record, uploaded=upload is not None)
+    if answered is not None and by == OPERATOR and verdict is not None:
+        _say_of(root, answered["evidence_id"], verdict, record["created_at"])
     return _absolute(record, root)
+
+
+def _new_picture(root: str, image: str) -> str:
+    """Where a new picture of *image* (inside the experiment at *root*) is
+    kept: in its folder's ``drawn/``, or beside it when it is a drawn
+    picture itself."""
+    beside = os.path.join(root, without_time(image))
+    if os.path.basename(os.path.dirname(beside)) == "drawn":
+        beside = os.path.dirname(beside)
+    return drawn_path(beside, image_stem(without_time(image)))
+
+
+def _keep(root: str, picture: str, record: Dict[str, Any], uploaded: bool) -> None:
+    """The note beside *picture* holding *record*, with the image to answer it
+    on and its marks there, as a drawn picture's note says them
+    (`fibsem.imaging.marks.drawn_from`); then, unless it is the upload itself,
+    the picture drawn."""
+    image, marks, plane = marked_on(_absolute(record, root))
+    note: Dict[str, Any] = {"record": record}
+    if image:
+        note.update(
+            {
+                "source": os.path.relpath(image, os.path.dirname(picture)).replace(
+                    os.sep, "/"
+                ),
+                "marks": marks,
+                "plane": plane,
+            }
+        )
+    os.makedirs(os.path.dirname(picture), exist_ok=True)
+    with open(_note(picture), "w") as f:
+        json.dump(note, f, indent=2)
+    if not uploaded:
+        _draw(picture, _absolute(record, root))
+
+
+def _draw(picture: str, record: Dict[str, Any]) -> None:
+    """Draw *record*'s marks on its image, saved as *picture*."""
+    try:
+        from fibsem.ai.agent.drawing import evidence_png
+
+        png = evidence_png(record)
+        if png is not None:
+            with open(picture, "wb") as f:
+                f.write(png)
+    except Exception:  # noqa: BLE001 - the record is kept whether or not it draws
+        logger.debug("could not draw %s", picture, exc_info=True)
+
+
+def _note(picture: str) -> str:
+    return os.path.splitext(picture)[0] + ".json"
+
+
+def _say_of(root: str, evidence_id: str, verdict: str, at: str) -> None:
+    """Keep what the operator said of the whole picture *evidence_id* in its
+    record, for `said_of`."""
+    target = (
+        os.path.join(folder(root), f"{evidence_id}.json")
+        if _ID.match(evidence_id)
+        else _note(os.path.join(root, evidence_id))
+    )
+    try:
+        with open(target) as f:
+            kept = json.load(f)
+        kept["said"] = {"verdict": verdict, "at": at}
+        with open(target, "w") as f:
+            json.dump(kept, f, indent=2)
+    except (OSError, ValueError, TypeError):
+        logger.debug("could not keep what was said of %s", evidence_id, exc_info=True)
 
 
 def _absolute(record: Dict[str, Any], root: str) -> Dict[str, Any]:
@@ -709,17 +800,50 @@ def _absolute(record: Dict[str, Any], root: str) -> Dict[str, Any]:
 def load(
     experiment_path: Callable[[], Optional[str]], evidence_id: Any
 ) -> Dict[str, Any]:
-    """The record of the evidence *evidence_id* in the open experiment."""
+    """The record of the evidence *evidence_id* in the open experiment: a
+    drawn picture's path, or an id from before (``evidence/<id>.json``)."""
     root = _root(experiment_path)
-    if not isinstance(evidence_id, str) or not _ID.match(evidence_id):
+    if not isinstance(evidence_id, str) or not evidence_id:
         raise EvidenceRefused(422, "invalid", "evidence is an evidence_id.")
     try:
-        with open(os.path.join(folder(root), f"{evidence_id}.json")) as f:
-            return _absolute(json.load(f), root)
-    except (OSError, ValueError):
+        if _ID.match(evidence_id):
+            with open(os.path.join(folder(root), f"{evidence_id}.json")) as f:
+                return _absolute(json.load(f), root)
+        return _absolute(_picture_record(root, evidence_id), root)
+    except (OSError, ValueError, KeyError, TypeError):
         raise EvidenceRefused(
             404, "not_found", f"No evidence {evidence_id} in the open experiment."
         )
+
+
+def _picture_record(root: str, evidence_id: str) -> Dict[str, Any]:
+    """The record a drawn picture's note keeps, or, for a picture the draw
+    tools drew, the record of the picture itself."""
+    picture = os.path.realpath(os.path.join(root, evidence_id))
+    if os.path.commonpath([root, picture]) != root:
+        raise ValueError(evidence_id)
+    with open(_note(picture)) as f:
+        note = json.load(f)
+    if isinstance(note.get("record"), dict):
+        return note["record"]
+    if not os.path.isfile(picture):
+        raise ValueError(evidence_id)
+    drawn = _drawn_on(picture, root)
+    if not drawn:
+        raise ValueError(evidence_id)
+    created = datetime.fromtimestamp(os.path.getmtime(picture), timezone.utc)
+    return {
+        "evidence_id": evidence_id,
+        "by": AGENT,
+        "image": evidence_id,
+        "uploaded": False,
+        "source": drawn.pop("source"),
+        "marks": None,
+        "channels": None,
+        "item_name": None,
+        "created_at": created.isoformat(),
+        **drawn,
+    }
 
 
 def find(experiment_path: Optional[str], evidence_id: Any) -> Optional[Dict[str, Any]]:
@@ -735,9 +859,28 @@ def find(experiment_path: Optional[str], evidence_id: Any) -> Optional[Dict[str,
 
 def said_of(experiment_path: Optional[str], evidence_id: str) -> Optional[str]:
     """What the operator last said of the whole picture *evidence_id*, good
-    or bad, from the feedback records answering it; None when nothing."""
-    if not experiment_path:
+    or bad; None when nothing."""
+    if not experiment_path or not evidence_id:
         return None
+    root = os.path.realpath(experiment_path)
+    target = (
+        os.path.join(folder(root), f"{evidence_id}.json")
+        if _ID.match(evidence_id)
+        else _note(os.path.join(root, evidence_id))
+    )
+    try:
+        with open(target) as f:
+            said = (json.load(f).get("said") or {}).get("verdict")
+    except (OSError, ValueError, AttributeError):
+        said = None
+    if said in VERDICTS:
+        return said
+    return _said_before(root, evidence_id)
+
+
+def _said_before(experiment_path: str, evidence_id: str) -> Optional[str]:
+    """What an experiment from before says of *evidence_id*, from the feedback
+    records answering it in its ``evidence/`` folder."""
     last: tuple = ("", None)
     try:
         names = os.listdir(folder(experiment_path))

@@ -14,6 +14,7 @@ from fibsem.alignment.coincidence import geometry_from_images
 from fibsem.alignment.coincidence_target import measure_coincidence_at_target
 from fibsem.analysis.coincidence import coincidence_offset
 from fibsem.geometry.projection import BeamStageProjection, stage_to_pixel
+from fibsem.imaging.marks import without_time
 from fibsem.structures.settings import BeamType
 from tests.test_coincidence import _image_with_metadata
 from tests.test_coincidence_target import PIXEL_SIZE, SHAPE, _fib, _pair, make_scene
@@ -260,7 +261,7 @@ def test_the_tool_reads_saved_files_and_saves_a_picture(tmp_path):
     assert answer.measurement == "coincidence"
     assert answer.result["vertical_move"]["dy"] == pytest.approx(6e-6, rel=1e-3)
     assert answer.result["fib_path"] == "site-fib.tif"
-    assert Path(answer.path).parts[-2:] == (
+    assert Path(without_time(answer.path)).parts[-2:] == (
         "drawn",
         "site-sem-site-fib-coincidence.png",
     )
