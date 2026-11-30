@@ -66,7 +66,7 @@ class SputterCoatingGridTaskConfig(GridTaskConfig):
         120.0,
         unit="s",
         limits=RangeLimit(1.0, 1200.0),
-        doc="How long the coater runs.",
+        doc="How long the coater runs on this grid.",
         display=Display("Time", step=1.0, decimals=0),
     )
     current: float = param(

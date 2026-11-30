@@ -1791,8 +1791,8 @@ class AutoscriptHydraBioSputterCoater(_AutoscriptSputterCoater):
     is homed unless ``is_homed``. The coater runs at 1 nA unless its current is set,
     so each run then sets the device's current: ``HYDRA_BIO_SPUTTER_CURRENT`` (0.12
     uA, the bench value) until a caller sets another. The current is one of the
-    coater's presets (``current.available_values``); a run refuses one that isn't. Whether ``seconds`` is per grid or for the whole run
-    is not known yet; the bench runs coated both grids with one 120 s run.
+    coater's presets (``current.available_values``); a run refuses one that isn't. ``seconds`` is taken as per grid (not yet
+    confirmed on the instrument); the bench runs coated both grids with one 120 s run.
     """
 
     coats_grids = True
