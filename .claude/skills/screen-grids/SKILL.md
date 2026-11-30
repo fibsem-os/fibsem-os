@@ -91,8 +91,17 @@ When you pick sites (cells, squares):
   ask the operator first. Once sites have patterns, `grid_draw_milling`
   draws them on the SEM overview and measures the gap between neighbours'
   cuts: check that, not only that patterns don't overlap.
+- The cuts are much bigger than the cell. At the milling angle the rough
+  mill's footprint covers about 45 µm of surface along the tilt direction:
+  a site needs about 57 µm of intact film along the SEM's vertical through
+  the cell, and about 30 µm across. On one run, 5 of 17 sites were dropped
+  only at Setup because a cut fell on a bar; check it at selection
+  (*The cut footprint*, below).
+- A thin line, a damaged edge or a flap near the cell before the GIS opens
+  into a crack after it, even after 60 s (4 of 4 such sites on one run):
+  drop those sites at selection, before the GIS.
 - Where in the square, best first: (1) the clear middle, more than about
-  10 µm from any bar, with room for the trenches, fiducial and stress relief;
+  10 µm from any bar, with room for the trenches and stress relief;
   (2) within 10 µm of a bar, only if the square has no cell in the middle, and
   ranked below every square that has; (3) on a bar: never mill it.
 - `analysis_find_grid_squares` helps with the bars and square centres:
@@ -119,6 +128,45 @@ When you pick sites (cells, squares):
 - A square you haven't looked at is unassessed, never "empty" or "bad".
 - Confirm shorthand before acting on it. "3:3" or "C2" can name a square, a
   cell or a rank; ask which the operator means.
+
+**Grade every square, then visit in order.** When a run needs more than a
+few sites, grade the whole grid from its saved overview first, before the
+microscope visits any of them: it costs no microscope time, and it gives
+the run a ranked list to fill from instead of a new search each time a site
+drops out. Give every readable square one grade, by the operator's
+placement rule where they gave one and these rules where they didn't:
+
+- **high**: intact film, a cell (or the target) in the clear middle, and
+  room for the cut footprint (*The cut footprint*);
+- **medium**: usable but questionable: the cell near a bar, uneven film, a
+  crack away from the footprint, a doubt the overview can't settle;
+- **low**: only to fill the count;
+- **none**: on a bar, broken, sheeted or no target; group these by reason.
+
+A square you couldn't read is unassessed, not none. List the squares with
+`analysis_find_grid_squares` where its fit holds (check its overlay);
+where it doesn't, grade the regions you can read and say the list is not
+the whole grid. Keep the list with `grid_set_sites`, the grid's site
+list in the experiment (every site considered, by name: S1, S2, ...): for
+each, its grade, square, `overview` and `pixel`, stage position
+(`analysis_map_pixel_to_stage`), a short reason, and its status (waiting,
+visited, kept, dropped). The plan keeps only a count line per grid
+("grid-02: 14 graded, 5 kept, 2 dropped"). Draw the grades on the overview
+(`analysis_draw_image`, one labelled mark per site) and put that picture on
+the review list as the grid's grade map. A site-finding task may have
+written the list already (`source: auto-targeting`): read it with
+`grid_get_sites` and grade on from there rather than starting again.
+
+Then visit in grade order, high first, doing both checks below at each,
+until the run's count is reached; take medium and low only as the intake's
+fill rule allows. A visit can change a grade, since thin film or ice may
+only show up close: change it in the list and take the next. When a site is
+dropped, at the visit, the cut footprint or Setup, set its status dropped
+with the reason (and a `rejection` code where one fits: on_grid_bar,
+pattern_on_bar, crack, broken_film), and take the next one
+(`grid_get_sites` with status waiting) rather than searching again. A kept
+site gets its `item_name` once it is an item. `grid_get_markers` places the
+list's sites on an overview with their grades and status.
 
 **The site finder.** When picking means looking through many squares or tiles,
 or several grids, the `autolamella-site-finder` agent (when it is in your Agent
@@ -157,12 +205,11 @@ reason in the plan's Rules in their words, and in the next brief.
   It is something you fix.
 
 Picking on the overview gives candidates by the first check. Then go to
-each candidate (`stage_stable_move`) and do the second there: the same
-feature centred in both beams at about a 50 µm field of view, as measured
-in the FIB image; within 5 µm, 2-3 µm where the scene allows, is the guide
-(fibsem-microscope,
-*Coincidence: do it yourself*), checked with `beam_acquire_pair_preview` at
-150-200 µm, then at 50 µm. If it isn't, fix it:
+each candidate (`stage_stable_move`) and do the second there at the rough
+level: the same feature within about 10 µm in both beams at a 150-200 µm
+field of view, from one `beam_acquire_pair_preview` (fibsem-microscope,
+*Coincidence: do it yourself*). No 50 µm check here: the precise level is
+Setup's, at the placement. If it isn't, fix it:
 focus, then the coincidence loop. Never reject a candidate for focus or
 coincidence. If you can't fix one, say what you tried and ask the operator;
 in a lead run, hold it in the plan's `Held` section and carry on with the
@@ -170,11 +217,34 @@ others. With
 the beams on it, look at the site again: a closer look can still show it
 isn't good, and that is the first check, not the second. Record each site
 with its coincident height: on a bent grid it changes from site to site.
-Once it is coincident, save an SEM and FIB pair at 100-150 µm with a path
-(`beam_acquire_image`), the site centred with its square, bars and
-neighbours in view, besides the 50 µm pair: the operator judges a site
-from the wide pair. Name a site's image folder once its square is final
+The rough pair itself, saved with a path and the site centred with its
+square, bars and neighbours in view, is the site's wide pair: the operator
+judges a site from it, so don't take another. Name a site's image folder once its square is final
 (after any lattice fit), so its folder, name and review item agree.
+
+**The cut footprint.** For AutoLamella, check each kept site's cuts on
+the overview before the GIS, as soon as it is an item (*Recording sites*):
+`grid_draw_milling` with `item_names` the new sites draws each one's
+trench, stress-relief, fiducial and polishing outlines from the protocol
+onto the grid's SEM overview, and answers each one's footprint box and its
+nearest neighbour's gap. Look at the drawing (its path is the evidence):
+
+- the lamella, or a large part of a trench, on a bar, a crack or broken
+  film: move the site along the square until they sit on film
+  (`item_set_position`, then draw again), or, if no place in the square
+  fits, drop it (`item_remove`) and take the next candidate. A cut needn't
+  be 100% clear: a little overlap at a cut's outer edge (the end of a
+  trench, a stress-relief cut or the fiducial clipping a bar) is fine;
+- a neighbour's cuts closer than about 15 µm: move or drop one of them;
+- the footprint's box, not the cell, decides the room: a cell in the clear
+  middle can still put a trench on the bar along the tilt direction;
+- the fiducial is best on a bar where the alignment area allows it: it sits
+  on solid material and leaves the film near the lamella alone. On film is
+  fine too.
+
+Its projection has caveats (it says so): it is a check of the layout from
+above, not a placement, and Setup still judges the placement on the FIB
+image.
 
 **Recording sites.** For AutoLamella, each site is a lamella: `item_add`
 without `name`, so it gets the app's usual name, and how to find it again

@@ -8,7 +8,7 @@ import it lazily inside four separate function bodies to avoid the cycle.
 These pin the behaviour as it was, including the off-by-one below, so the move is
 provably inert.
 
-The image → microscope conversions had no coverage at all until FIB-362 factored
+The image → microscope conversions had no coverage at all until a refactor factored
 their shared centring into `image_to_microscope_image_coordinates_px`. They are
 read by movement, milling, detection, the minimap and tiled acquisition, so the
 tests below pin the behaviour the refactor had to preserve rather than the
@@ -192,7 +192,7 @@ def test_a_non_2d_shape_is_rejected():
 
 
 # ---------------------------------------------------------------------------
-# the shared centre (FIB-644)
+# the shared centre
 # ---------------------------------------------------------------------------
 
 
@@ -236,7 +236,7 @@ def test_a_non_2d_shape_has_no_centre():
 @pytest.mark.parametrize("shape", [EVEN, ODD])
 @pytest.mark.parametrize("subpixel", [False, True])
 def test_the_inverse_round_trips(shape, subpixel):
-    """The defect FIB-644 tier 1 fixes.
+    """The inverse must round-trip.
 
     The inverse used to floor the centre unconditionally, so pairing it with a
     forward conversion at subpixel precision lost half a pixel on an odd image

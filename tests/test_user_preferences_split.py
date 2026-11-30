@@ -1,4 +1,4 @@
-"""The preferences file by owner (FIB-1538): shared, qt and install.
+"""The preferences file by owner: shared, qt and install.
 
 An older file, sectioned by topic, must keep loading with every setting it chose:
 each key moves to its new section, what the application remembered (recents, the
@@ -75,7 +75,7 @@ def test_an_older_file_keeps_every_choice():
 
 
 def test_the_retired_keys_are_not_written_back():
-    """Never reused either (FIB-781): a name an older file carries means what it
+    """Never reused either: a name an older file carries means what it
     meant then."""
     written = str(cfg.UserPreferences.from_dict(OLDER_FILE).to_dict())
 
@@ -147,3 +147,13 @@ def test_the_session_state_is_not_overwritten_by_an_older_file(tmp_path, monkeyp
     cfg.load_user_preferences()
 
     assert user_state().load_section("recent_experiments") == ["/newer.yaml"]
+
+
+def test_the_gateway_settings_load_back_as_they_were_saved():
+    saved = cfg.UserPreferences()
+    saved.install.gateway.port = 8123
+    saved.install.gateway.hub_remote = "watch"
+    back = cfg.UserPreferences.from_dict(saved.to_dict())
+    assert isinstance(back.install.gateway, cfg.GatewayPreferences)
+    assert back.install.gateway.port == 8123
+    assert back.install.gateway.hub_remote == "watch"

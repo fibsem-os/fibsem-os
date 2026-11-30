@@ -1,4 +1,4 @@
-"""Rebuilding the run-selection lists keeps the operator's ticks (FIB-966, FIB-967).
+"""Rebuilding the run-selection lists keeps the operator's ticks.
 
 Both lists are the run selection, and both are rebuilt on routine events: the lamella
 list on every insert or removal in the experiment, the task list on every protocol

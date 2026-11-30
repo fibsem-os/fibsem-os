@@ -120,8 +120,10 @@ try:
     version = autoscript_sdb_microscope_client.build_information.INFO_VERSIONSHORT
     try:
         AUTOSCRIPT_VERSION = parse_version(version)
-    except InvalidVersion:
-        raise AutoScriptException(f"Failed to parse AutoScript version '{version}'")
+    except InvalidVersion as exc:
+        raise AutoScriptException(
+            f"Failed to parse AutoScript version '{version}'"
+        ) from exc
 
     # special case for Monash development environment
     if os.environ.get("COMPUTERNAME", "hostname") == "MU00190108":
@@ -518,17 +520,13 @@ class ThermoMicroscope(FibsemMicroscope):
         if not THERMO_API_AVAILABLE:
             raise Exception(autoscript_unavailable_message())
 
-        # create microscope client
         self._connection = self._new_connection()
 
-        # initialise system settings
         self.system: SystemSettings = system_settings
 
-        # user, experiment metadata
         self.user = FibsemUser.from_environment()
         self.experiment = FibsemExperimentRef()
 
-        # logging
         logger.debug(
             {
                 "msg": "create_microscope_client",

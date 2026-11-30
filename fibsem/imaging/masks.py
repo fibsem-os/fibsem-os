@@ -54,7 +54,6 @@ def create_bandpass_mask(
     return mask
 
 
-# FROM AUTOLAMELLA
 def _mask_rectangular(image_shape, sigma=5.0, *, start=None, extent=None):
     """Make a rectangular mask with soft edges for image normalization.
 

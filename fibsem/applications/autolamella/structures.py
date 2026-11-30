@@ -29,6 +29,9 @@ from psygnal.containers import EventedDict, EventedList
 from pydantic import PlainSerializer, PlainValidator
 
 from fibsem.applications.autolamella import config as cfg
+from fibsem.applications.autolamella.workflows.grid_sites import (
+    FindLamellaSitesGridTask,
+)
 from fibsem.codec import decode, encode, saved
 from fibsem.codec.upgrades import pre_task_protocol
 from fibsem.codec.upgrades import protocol as upgrade
@@ -48,6 +51,7 @@ from fibsem.util.timestamps import now
 from fibsem.workflows.deciding import ProposalDecisions
 from fibsem.workflows.experiment import BaseExperiment
 from fibsem.workflows.grid.protocol import GridTaskProtocol
+from fibsem.workflows.grid.registry import GRID_TASK_PLUGINS
 from fibsem.workflows.grids import ExperimentGrids, GridRecord
 from fibsem.workflows.item import FLUORESCENCE_POSE, SiteItem
 from fibsem.workflows.proposals import (
@@ -70,6 +74,12 @@ if TYPE_CHECKING:
     from fibsem.microscope import FibsemMicroscope
 
 logger = logging.getLogger(__name__)
+
+# An AutoLamella grid task: it adds lamellae, so it is registered by the app
+# rather than built in to the core grid tasks.
+GRID_TASK_PLUGINS.register(
+    FindLamellaSitesGridTask.config_cls.task_type, FindLamellaSitesGridTask
+)
 
 
 @dataclass
@@ -573,7 +583,6 @@ class Lamella(SiteItem):
         synced_tasks: List[str] = []
         moves: List[Tuple[Any, Point]] = []
         for task_name, task_config in self.task_config.items():
-            # check if task has sync_to_poi enabled
             if not getattr(task_config, "sync_to_poi", False):
                 continue
             if not task_config.milling:
@@ -751,7 +760,6 @@ class Experiment(ExperimentGrids, ProposalDecisions, BaseExperiment):
         in the same directory if it exists.
         """
 
-        # read and open existing yaml file
         path = Path(fname).with_suffix(".yaml")
         if not os.path.exists(path):
             raise FileNotFoundError(f"No file with name {path} found.")
@@ -759,7 +767,6 @@ class Experiment(ExperimentGrids, ProposalDecisions, BaseExperiment):
             ddict = fast_yaml.safe_load(f)
         check_app(ddict, Experiment.app, path)
 
-        # create experiment from dict
         experiment = Experiment.from_dict(ddict)
         experiment.path = os.path.dirname(fname)
         # a question the task was waiting on when the app closed: nothing is
@@ -951,7 +958,6 @@ class Experiment(ExperimentGrids, ProposalDecisions, BaseExperiment):
         if not isinstance(lamella, Lamella):
             raise TypeError("lamella must be an instance of Lamella")
 
-        # check if lamella already exists
         if lamella in self.positions:
             raise ValueError(
                 f"Lamella {lamella.name} already exists in the experiment."
@@ -977,7 +983,6 @@ class Experiment(ExperimentGrids, ProposalDecisions, BaseExperiment):
         Returns:
             Experiment: The created experiment instance.
         """
-        # create the experiment
         experiment = Experiment(path=path, name=name, metadata=metadata)
 
         os.makedirs(experiment.path, exist_ok=True)
@@ -985,7 +990,6 @@ class Experiment(ExperimentGrids, ProposalDecisions, BaseExperiment):
         # NOTE: as with load(), creating an experiment does not reconfigure the
         # calling process's logging -- the app does that when it adopts one.
 
-        # save the experiment
         experiment.save()
 
         logger.info(f"Created new experiment {experiment.name} at {experiment.path}")
@@ -1033,7 +1037,6 @@ class Experiment(ExperimentGrids, ProposalDecisions, BaseExperiment):
                 name = f"{template.name_prefix}{sep}Lamella-{number:02d}"
         path = Path(os.path.join(self.path, name))
 
-        # create the lamella
         lamella = Lamella(
             petname=name,
             path=path,
@@ -1049,7 +1052,6 @@ class Experiment(ExperimentGrids, ProposalDecisions, BaseExperiment):
         if fluorescence_pose is not None:
             lamella.fluorescence_pose = fluorescence_pose
 
-        # create the lamella directory
         os.makedirs(lamella.path, exist_ok=True)
 
         logger.info(f"Created new lamella {lamella.name} at {lamella.path}")

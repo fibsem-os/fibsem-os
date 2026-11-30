@@ -783,11 +783,9 @@ class AutoscriptBeam(Beam):
             while True:
                 if stop.is_set():
                     break
-                # fast continuous acquisition
                 self._live_fast(stop)
                 if stop.is_set():
                     break
-                # acquire an image with the current beam settings
                 self.live_frame.emit(self.acquire())
         except Exception as e:
             logger.error(f"Error in acquisition worker: {e}")
@@ -1351,7 +1349,6 @@ class AutoscriptManipulator(Manipulator):
         else:
             raise ValueError(f"Unknown beam type: {beam_type}")
 
-        # explicitly set the coordinate system
         self._needle.set_default_coordinate_system(ManipulatorCoordinateSystem.STAGE)
         self._move_relative(
             FibsemManipulatorPosition(
@@ -1364,10 +1361,8 @@ class AutoscriptManipulator(Manipulator):
     ) -> FibsemManipulatorPosition:
         saved_position = self.saved_position(name)
 
-        # calculate corrected manipulator movement
         yz_move = self._z_corrected(offset.z, self._stage_tilt())
 
-        # adjust for offset
         saved_position.x += offset.x
         saved_position.y += yz_move.y + offset.y
         saved_position.z += yz_move.z  # RAW, up = negative, STAGE: down = negative
@@ -1791,8 +1786,8 @@ class AutoscriptHydraBioSputterCoater(_AutoscriptSputterCoater):
     is homed unless ``is_homed``. The coater runs at 1 nA unless its current is set,
     so each run then sets the device's current: ``HYDRA_BIO_SPUTTER_CURRENT`` (0.12
     uA, the bench value) until a caller sets another. The current is one of the
-    coater's presets (``current.available_values``); a run refuses one that isn't. Whether ``seconds`` is per grid or for the whole run
-    is not known yet; the bench runs coated both grids with one 120 s run.
+    coater's presets (``current.available_values``); a run refuses one that isn't. ``seconds`` is taken as per grid (not yet
+    confirmed on the instrument); the bench runs coated both grids with one 120 s run.
     """
 
     coats_grids = True
@@ -2047,7 +2042,7 @@ IFLM_CONFIGURATION = {
 }
 
 # 2.74822695035461e-08
-DEFAULT_CONFIGURATION = ARCTIS_CONFIGURATION  # Default to ARCTIS configuration
+DEFAULT_CONFIGURATION = ARCTIS_CONFIGURATION
 
 HFW = 150e-6  # Horizontal field width for ARCTIS (diagonal)
 IFLM_HFW = 500e-6  # Horizontal field width for iFlm

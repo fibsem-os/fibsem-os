@@ -538,11 +538,93 @@ def test_a_scored_item_names_what_it_scores_and_keeps_accept_or_reject(server):
 
 def test_review_add_with_its_optional_fields_left_out_sends_none_of_them():
     """The MCP server hands a left-out optional argument over as None; sent as
-    null, ReviewAddBody (level: str = "done") refused the call (rehearsal,
-    24 Nov)."""
+    null, ReviewAddBody (level: str = "done") refused the call."""
     from fibsem.ai.agent.catalog import CATALOG, route_call
 
     spec = next(s for s in CATALOG if s.name == "review_add")
     left_out = {name: None for name in spec.optional}
     method, path, body = route_call(spec, {"title": "Sites", **left_out})
     assert (method, path, body) == ("POST", "/app/agent/review", {"title": "Sites"})
+
+
+def test_an_items_pictures_carry_the_agents_marks(server):
+    agent, operator, _, experiment, _ = server
+    from fibsem.imaging.marks import save_drawn
+
+    drawn = experiment / "lamella-01" / "drawn" / "polish.png"
+    drawn.parent.mkdir()
+    picked = {"points": [{"x": 3, "y": 4, "label": "site"}]}
+    save_drawn(
+        np.zeros((8, 12, 3), np.uint8),
+        str(drawn),
+        source=str(experiment / "lamella-01" / "polish.tif"),
+        marks=picked,
+    )
+    tifffile.imwrite(
+        experiment / "lamella-01" / "after.tif", np.zeros((8, 12), np.uint8)
+    )
+    item = add(
+        agent,
+        title="Polished to 290 nm",
+        images=[
+            {
+                "image": "lamella-01/after.tif",
+                "marks": {"areas": [{"x": 1, "y": 1, "width": 4, "height": 3}]},
+            },
+            {"image": "lamella-01/drawn/polish.png"},
+            "lamella-01/after.tif",
+        ],
+    )
+    assert item.status_code == 200, item.text
+    item = item.json()
+    # A drawn picture shows the image it was drawn on, with the marks drawn there.
+    assert item["images"] == ["lamella-01/after.tif", "lamella-01/polish.tif"]
+    assert item["marks"]["lamella-01/polish.tif"]["points"][0]["label"] == "site"
+    assert item["marks"]["lamella-01/after.tif"]["areas"][0]["width"] == 4
+    assert "evidence" not in item
+    listed = operator.get("/app/agent/review").json()["items"][0]
+    assert listed["marks"] == item["marks"]
+    bad = add(
+        agent,
+        title="x",
+        images=[{"image": "lamella-01/after.tif", "marks": {"areas": [{"x": 1}]}}],
+    )
+    assert bad.status_code == 422
+    assert add(agent, title="x", images=[{"image": "../out.tif"}]).status_code == 422
+
+
+def test_an_item_saved_with_an_evidence_id_shows_its_marked_picture_first(server):
+    agent, operator, _, experiment, _ = server
+    from fibsem.workflows import evidence
+
+    tifffile.imwrite(
+        experiment / "lamella-01" / "after.tif", np.zeros((8, 12), np.uint8)
+    )
+    record = evidence.save(
+        lambda: str(experiment),
+        image="lamella-01/polish.tif",
+        marks={"points": [{"x": 2, "y": 2}]},
+    )
+    store = ReviewStore(lambda: str(experiment))
+    store.current("s1")
+    store.items.append(
+        {
+            "id": "r1",
+            "at": "2026-11-20T10:00:00+11:00",
+            "level": "done",
+            "title": "Old item",
+            "images": ["lamella-01/after.tif", "lamella-01/polish.tif"],
+            "evidence": record["evidence_id"],
+        }
+    )
+    shown = store.view(store.items[0])
+    assert shown["images"] == ["lamella-01/polish.tif", "lamella-01/after.tif"]
+    assert shown["marks"]["lamella-01/polish.tif"]["points"][0]["x"] == 2
+    assert "evidence" not in shown
+
+
+def test_review_add_takes_no_evidence_argument():
+    from fibsem.ai.agent.catalog import CATALOG
+
+    spec = next(s for s in CATALOG if s.name == "review_add")
+    assert not spec.takes_evidence

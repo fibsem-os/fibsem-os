@@ -54,7 +54,7 @@ def _wrong(code):
 
 def test_pairing_the_same_browser_again_replaces_its_row(pairing, tmp_path):
     """A browser that pairs again (its token lost or refused) takes its old
-    row's place, rather than leaving rows of the same name (FIB-1517)."""
+    row's place, rather than leaving rows of the same name."""
     first, old_token = pairing.pair(pairing.open(), "Chrome", browser="b1")
     pairing.pair(pairing.open(), "Firefox", browser="b2")
     again, token = pairing.pair(pairing.open(), "Chrome", browser="b1")
@@ -321,7 +321,7 @@ def test_pairing_is_for_the_operator_or_an_agent(http):
 
 
 def test_fibsem_mcp_pair_keeps_the_agent_token_apart(url, auth, tmp_path, monkeypatch):
-    from fibsem.ai.agent.mcp.sidecar import _pair
+    from fibsem.ai.agent.mcp.server import _pair
     from fibsem.client.transport import resolve
 
     monkeypatch.setattr(client_pairing, "REMOTE_DIR", tmp_path / "remote")

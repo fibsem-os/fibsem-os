@@ -1,4 +1,4 @@
-"""The Demo boots each column focused at its configured eucentric height (FIB-819).
+"""The Demo boots each column focused at its configured eucentric height.
 
 A beam whose working distance starts away from its eucentric height images a
 sample at the eucentric point out of focus until something autofocuses it.

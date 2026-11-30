@@ -26,10 +26,8 @@ def laplacian_focus_measure(image: np.ndarray) -> np.ndarray:
     # Convert to float32 for numerical stability
     image_f = image.astype(np.float32)
 
-    # Discrete Laplacian kernel
     laplacian_kernel = np.array([[0, -1, 0], [-1, 4, -1], [0, -1, 0]], dtype=np.float32)
 
-    # Apply Laplacian filter
     filtered = ndimage.convolve(image_f, laplacian_kernel, mode="reflect")
 
     # Return absolute value to measure variation magnitude
@@ -57,11 +55,9 @@ def sobel_focus_measure(image: np.ndarray) -> np.ndarray:
     # Convert to float32 for numerical stability
     image_f = image.astype(np.float32)
 
-    # Compute Sobel gradients in x and y directions
     sobel_x = ndimage.sobel(image_f, axis=1)
     sobel_y = ndimage.sobel(image_f, axis=0)
 
-    # Compute gradient magnitude
     return np.sqrt(sobel_x**2 + sobel_y**2)
 
 
@@ -87,12 +83,10 @@ def variance_focus_measure(image: np.ndarray, window_size: int = 3) -> np.ndarra
     # Convert to float32 for numerical stability
     image_f = image.astype(np.float32)
 
-    # Create averaging kernel
     kernel = np.ones((window_size, window_size), dtype=np.float32) / (
         window_size * window_size
     )
 
-    # Compute local mean and mean of squares
     local_mean = ndimage.convolve(image_f, kernel, mode="reflect")
     local_mean_sq = ndimage.convolve(image_f**2, kernel, mode="reflect")
 
@@ -122,10 +116,8 @@ def tenengrad_focus_measure(
     Note:
         Good for noisy images where weak gradients should be ignored.
     """
-    # Compute Sobel gradient magnitude
     gradient_mag = sobel_focus_measure(image)
 
-    # Apply threshold if specified
     if threshold is not None:
         gradient_mag = np.where(gradient_mag > threshold, gradient_mag, 0)
     else:

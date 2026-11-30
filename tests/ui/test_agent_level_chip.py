@@ -1,4 +1,4 @@
-"""The agent chip (FIB-1035): the agent's level in the status bar, set in two
+"""The agent chip: the agent's level in the status bar, set in two
 clicks, shown whenever the App Server runs."""
 
 import os
@@ -218,7 +218,7 @@ def test_now_shows_while_a_request_waits_too(qapp):
     card.deleteLater()
 
 
-# --- the agent's request (FIB-1283, FIB-1404) -----------------------------------
+# --- the agent's request -----------------------------------
 
 
 def _request(status="pending", results=(), request_id="ab12"):
@@ -527,7 +527,7 @@ def test_how_a_request_ended_is_no_toast(main_ui, host, monkeypatch):
     assert shown == []
 
 
-# --- the level as a menu (FIB-1418) ---------------------------------------------
+# --- the level as a menu ---------------------------------------------
 
 
 def test_the_level_is_drawn_as_the_chip_and_opens_a_menu_of_the_four(qapp):
@@ -565,7 +565,7 @@ def test_the_level_and_stop_agent_keep_their_width_at_every_level(qapp):
     card.deleteLater()
 
 
-# --- Recent (FIB-1414), and the clamped Why (FIB-1412) ---------------------------
+# --- Recent, and the clamped Why ---------------------------
 
 
 def test_what_the_agent_does_shows_in_the_card_s_now_line(qapp):
@@ -592,7 +592,7 @@ def test_what_the_agent_does_shows_in_the_card_s_now_line(qapp):
 
 
 def test_a_new_request_asks_for_attention_and_opens_nothing(qapp, monkeypatch):
-    """FIB-1501: the card opening itself brought the window forward and took
+    """The card opening itself brought the window forward and took
     focus from the operator's browser. A new request or suggestion asks the
     system for attention instead, once per new one."""
     from qtpy.QtWidgets import QApplication, QMainWindow
@@ -778,7 +778,7 @@ def test_the_chip_pulses_while_the_agent_acts_and_ends_a_whole_cycle(qapp):
 
 
 def test_the_chip_names_the_step_it_is_running():
-    """Round 10 (FIB-1492): "applying" read as writing a config, whatever the
+    """Round 10: "applying" read as writing a config, whatever the
     step was."""
     from fibsem.ui.agent.level_chip import chip_request_text
 

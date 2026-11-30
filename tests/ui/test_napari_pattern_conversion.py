@@ -1,6 +1,6 @@
 """Milling patterns must land on the same side of the image in both renderers.
 
-FIB-692: `convert_pattern_to_napari_polygon` added the image centre to the
+`convert_pattern_to_napari_polygon` added the image centre to the
 vertex y instead of subtracting it, so polygons drew mirrored about the centre —
 a vertex 100 px above centre rendered 100 px below. Microscope +y is up while
 image rows go down, so y has to be mirrored; every sibling converter and
@@ -104,7 +104,7 @@ def test_a_polygon_with_no_vertices_is_empty_not_an_error():
 
 
 # ---------------------------------------------------------------------------
-# every converter reads the centre the same way (FIB-644)
+# every converter reads the centre the same way
 # ---------------------------------------------------------------------------
 
 ODD = (511, 1023)
@@ -158,7 +158,7 @@ def test_rectangle_agrees_with_the_shared_conversion(shape):
 
 
 def test_a_bitmap_pattern_converts_without_reaching_for_a_name_it_has_not_got():
-    """FIB-1027: `convert_bitmap_pattern_to_napari_image` read
+    """`convert_bitmap_pattern_to_napari_image` read
     `SHAPES_LAYER_PROPERTIES` from the module it was extracted out of, which
     never followed it here, so drawing any bitmap pattern raised NameError.
 

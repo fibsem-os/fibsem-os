@@ -58,6 +58,11 @@ reads it with no token passed; *Unpair* on the PC cuts that agent off. With a
 url other than the tunnel's, register the MCP server with `--url` too.
 (`--token`, or `FIBSEM_SERVER_URL` / `FIBSEM_SERVER_TOKEN`, still work for scripts.)
 
+With nothing installed on that computer, use the MCP the gateway serves instead,
+`http://localhost:8010/mcp/fibsem` over streamable HTTP with your agent token
+(`served.py`; [docs/ssh-tunnel.md](../../../../docs/ssh-tunnel.md), "Claude Code
+with nothing installed").
+
 For Claude Desktop, merge this into the `mcpServers` already in
 `claude_desktop_config.json` (don't replace the file):
 
@@ -109,7 +114,7 @@ level at Off it prints `AGENT OFF` and waits, then `AGENT BACK`. A running workf
 that says nothing for 20 minutes gets one `QUIET` line, so the agent wakes to look at
 it (`--quiet-after MIN`, 0 for never). It exits 1 when the app cannot be
 watched, and otherwise runs until it is stopped. It needs only fibsem, not the `[mcp]` extra; where
-`fibsem-mcp` is not on the PATH, `python -m fibsem.ai.agent.mcp.sidecar watch` is the
+`fibsem-mcp` is not on the PATH, `python -m fibsem.ai.agent.mcp.server watch` is the
 same thing.
 
 ## 5. Or run it with nobody at a terminal: `fibsem-agent`

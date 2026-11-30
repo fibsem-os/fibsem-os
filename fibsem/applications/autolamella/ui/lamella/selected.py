@@ -222,7 +222,6 @@ class SelectedLamellaWidget(QWidget):
         # "Use Current Objective Position" stays enabled as the recovery path.
         self._action_apply_obj_to_all.setEnabled(obj_pos is not None)
 
-        # poses
         self.pose_list.set_lamella(lamella)
         self.pose_list.setVisible(bool(lamella.poses))
 

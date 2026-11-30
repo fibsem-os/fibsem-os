@@ -181,7 +181,7 @@ def test_it_is_the_same_picture_over_black():
 
 
 def test_it_shows_the_overview_underneath_where_this_one_has_nothing():
-    """The reported bug (FIB-519): a sparse overview acquired over a full one drew
+    """The reported bug: a sparse overview acquired over a full one drew
     its unacquired tiles as black over real data."""
     beneath = composite_fm_layers([_layer("green")])
     # `stitch_tileset` leaves an unacquired tile as canvas zeros, so that is what the

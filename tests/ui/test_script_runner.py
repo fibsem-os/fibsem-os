@@ -1,4 +1,4 @@
-"""ScriptRunner: what may run, how it runs, and what the user is told (FIB-338/340).
+"""ScriptRunner: what may run, how it runs, and what the user is told.
 
 Driven with no menu and no dialog around it -- the runner is the one path both
 surfaces go through, so this is where the running rules are pinned down.
@@ -149,7 +149,7 @@ def test_without_the_flag_the_save_hook_is_not_called(qapp, tmp_path):
 
 
 def test_a_failing_script_notifies_instead_of_raising(qapp, tmp_path):
-    """PyQt5 aborts the process on an exception escaping a slot (FIB-329)."""
+    """PyQt5 aborts the process on an exception escaping a slot."""
     _write(tmp_path, "bad.py", "def run(ctx):\n    raise RuntimeError('nope')\n")
     notes = []
     runner = _runner(tmp_path, context=FakeContext(), notes=notes)
@@ -378,7 +378,7 @@ class _MicroscopeWithControl:
 
 
 def test_a_microscope_script_is_in_control_while_it_runs(qapp, tmp_path):
-    """FIB-1270: a command from the App Server cannot move the stage under it."""
+    """A command from the App Server cannot move the stage under it."""
     _write(
         tmp_path,
         "hw.py",

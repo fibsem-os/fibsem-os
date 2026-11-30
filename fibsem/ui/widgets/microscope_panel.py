@@ -221,7 +221,6 @@ class MicroscopeControls(QWidget):
                 parent=self,
             )
 
-            # add widgets to tabs
             self.tabWidget.addTab(self.image_widget, "Image")
             self.tabWidget.addTab(self.movement_widget, "Movement")
             self.milling_task_config_widget = MillingTaskViewerWidget(
@@ -297,7 +296,6 @@ class MicroscopeControls(QWidget):
             if self.image_widget is None:
                 return
 
-            # remove tabs
             if self.manipulator_widget is not None:
                 self.tabWidget.removeTab(
                     self.tabWidget.indexOf(self.manipulator_widget)
@@ -479,7 +477,6 @@ class MicroscopePanel(MicroscopeControls):
         in front, the editors cleared and their own buttons back."""
         self.show_experiment_tab()
 
-        # clear milling task config
         if self.milling_task_config_widget is not None:
             self.milling_task_config_widget.clear()
             self.milling_task_config_widget.milling_widget.pushButton_run_milling.setVisible(
@@ -493,7 +490,6 @@ class MicroscopePanel(MicroscopeControls):
             self.spot_burn_widget.set_workflow_mode(False)
             self.spot_burn_widget.clear_points_layer()
 
-        # clear detection layers
         if self.det_widget is not None:
             self.det_widget.clear_layers()
 

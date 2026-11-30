@@ -18,6 +18,7 @@ from fibsem.fm.structures import (
     FluorescenceImage,
     FluorescenceImageMetadata,
 )
+from fibsem.imaging.marks import without_time
 from fibsem.server import AuthConfig, build_server
 from fibsem.structures.settings import BeamType, ImageSettings
 from tests.fixtures.app_contexts import ExperimentContext
@@ -191,7 +192,7 @@ def test_points_the_gate_refuses_are_refused_in_the_querys_terms(
 
 
 def test_a_beam_image_is_refused_as_the_fm_stack(client, images):
-    """It would fit, unseeded and never judged (round 11 F6)."""
+    """It would fit, unseeded and never judged."""
     resp = _correlate(client, images, fm_image_path=images.fib)
     assert resp.status_code == 422, resp.text
     assert "ref_fib.tif is a FIB image, not an FM stack" in resp.text
@@ -245,7 +246,7 @@ def test_refine_point_saves_its_fit_figure_and_answers_the_z_fit(client, images)
     assert result["status"] != "error", result["message"]
     assert result["fitted"][2] == pytest.approx(5, abs=0.2)
     figure = result["figure_path"].replace(os.sep, "/")
-    assert figure.endswith("/drawn/bead-fit-50-50.png")
+    assert without_time(figure).endswith("/drawn/bead-fit-50-50.png")
     assert os.path.getsize(result["figure_path"]) > 0
     assert base64.b64decode(result["plot"]["image_b64_jpeg"])[:2] == b"\xff\xd8"
     z_fit = result["z_fit"]
@@ -296,7 +297,7 @@ def test_served_with_no_microscope(images, experiment):
 
 def test_the_agent_s_correlation_tools_reach_their_queries(client, images):
     """Each tool's arguments go to its query as the route takes them, wrapped in
-    kwargs, as the sidecar sends them (sim session 2026-10-19 F4: they went flat
+    kwargs, as the sidecar sends them (they went flat
     and every call was refused)."""
     from fibsem.ai.agent.catalog import CATALOG, route_call
 

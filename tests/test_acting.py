@@ -1,4 +1,4 @@
-"""Who is acting on the microscope, per thread of control (FIB-1062)."""
+"""Who is acting on the microscope, per thread of control."""
 
 import threading
 
@@ -44,7 +44,7 @@ def test_as_a_decorator_it_marks_each_call():
 
 
 def test_carried_work_runs_on_another_thread_as_whoever_handed_it_over():
-    # A request marshalled to the GUI thread is the agent's there (FIB-1276).
+    # A request marshalled to the GUI thread is the agent's there.
     seen = []
     with acting(AGENT):
         work = carried(lambda: seen.append(current_actor()))

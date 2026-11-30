@@ -17,6 +17,7 @@ from fibsem.ai.agent.mcp.agent_view import (
 )
 from fibsem.analysis.tools import ImageTools
 from fibsem.codec import encode
+from fibsem.imaging.marks import without_time
 from fibsem.server import files
 from fibsem.server.images import image_answer
 from fibsem.structures.settings import BeamType, ImageSettings
@@ -146,7 +147,7 @@ def experiment(tmp_path, microscope):
 
 
 def _without_previews(answer):
-    from fibsem.ai.agent.mcp.sidecar import _pop_previews
+    from fibsem.ai.agent.mcp.server import _pop_previews
 
     _pop_previews(answer)
     return answer
@@ -200,7 +201,9 @@ def test_a_drawing_answers_what_it_computed_not_the_marks_it_was_given(experimen
     seen = view(copy.deepcopy(before), "analysis_draw_image", root)
     _measured("analysis_draw_image", before, seen)
 
-    assert seen["path"] == os.path.dirname(path) + "/drawn/overview_eb.png"
+    assert (
+        without_time(seen["path"]) == os.path.dirname(path) + "/drawn/overview_eb.png"
+    )
     assert "image" not in seen
     points = seen["marks"]["points"]
     assert points[0] == {

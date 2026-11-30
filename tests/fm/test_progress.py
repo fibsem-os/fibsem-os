@@ -1,4 +1,4 @@
-"""The typed contract carried by ``acquisition_progress_signal`` (FIB-401).
+"""The typed contract carried by ``acquisition_progress_signal``.
 
 Nothing emits or reads a ``FluorescenceAcquisitionProgress`` yet -- the producers still
 build dicts and the consumers still read them. What is worth pinning before either moves

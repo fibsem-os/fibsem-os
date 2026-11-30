@@ -1,4 +1,4 @@
-"""What the Add to Queue dialog says about time (FIB-731).
+"""What the Add to Queue dialog says about time.
 
 The arithmetic is tested in tests/autolamella/test_run_estimate.py without a widget.
 What is checked here is the dialog's own job: showing two figures that are allowed to

@@ -1,7 +1,7 @@
 """Tescan's own coincidence move from the SEM view.
 
-Every other Tescan move runs the shared maths through TescanStage's frame conversion
-(FIB-1114); this one is kept as Tescan's because it is the one verified on hardware
+Every other Tescan move runs the shared maths through TescanStage's frame conversion;
+this one is kept as Tescan's because it is the one verified on hardware
 (2026-08-26: the coincident move from the SEM leaves the FIB image untouched). It slides
 the sample along the FIB line of sight, computed in Tescan's own frame: y rides the
 tilt module, z is chamber-vertical with +z down. See
@@ -94,7 +94,7 @@ def stage_at(
 
 def test_tescan_declares_the_sem_view_as_supported():
     """The movement widget's vertical gate and the alignment STAGE_VERTICAL path both
-    ask supports_vertical_move; declaring the view is what lights them up (FIB-785)."""
+    ask supports_vertical_move; declaring the view is what lights them up."""
     m = make_microscope()
 
     assert m.supports_vertical_move(BeamType.ELECTRON)
@@ -132,7 +132,7 @@ def test_coincident_from_sem_explicit_values_flat():
 
 
 def test_coincident_from_sem_logged_milling_pose_regression():
-    """Pinned at the 2026-07-22 session's milling pose (stage tilt 20 deg).
+    """Pinned at a real session's milling pose (stage tilt 20 deg).
 
     tan(t) + cot(55) == 1/cos(t) exactly at t = 2*55 - 90 = 20 deg, so the y and
     z commands come out equal at this pose -- not a typo.

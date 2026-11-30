@@ -2,7 +2,7 @@
 
 `manipulator.enabled` was a configuration key, which meant a site could describe
 hardware it does not have, or omit hardware it does, and nothing would disagree. The
-same move `rotation` made in FIB-834, one record over: the device answers
+same move `rotation` made, one record over: the device answers
 (`Manipulator.is_installed`), and where it cannot say, the backend answers for itself
 with `DEFAULT_FITTED`, which is what its shipped configuration used to say. The ion
 beam device likewise reports the gas its source runs (`Beam.installed_plasma_gas`).

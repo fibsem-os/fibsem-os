@@ -1,4 +1,4 @@
-"""The workflow's POI marker is drawn like every other POI marker (FIB-582).
+"""The workflow's POI marker is drawn like every other POI marker.
 
 The same concept is drawn in three places -- the workflow's Select Position step, the
 lamella protocol editor, and the default-config preview -- and the workflow one had

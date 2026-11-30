@@ -22,6 +22,7 @@ from fibsem.ai.agent.calls import EVIDENCE_HEADER
 from fibsem.ai.agent.harness import _reachable
 from fibsem.ai.agent.levels import AgentLevel
 from fibsem.client.transport import Transport
+from fibsem.imaging.marks import without_time
 from fibsem.server.agent.host import EVENTS_FILENAME, InstrumentLink, build_agent_host
 from fibsem.server.auth import AuthConfig
 
@@ -176,9 +177,8 @@ def test_pictures_go_both_ways_through_the_host(host, agent, operator):
         == 200
     )
     folder = host.state.host.experiment_path
-    assert folder is not None and f"{evidence_id}.json" in json.dumps(
-        sorted(p.name for p in Path(folder).rglob("*.json"))
-    )
+    assert folder is not None
+    assert (Path(folder) / evidence_id).with_suffix(".json").is_file()
 
 
 def test_the_level_gates_the_agent_and_stop_lowers_it(host, agent, operator):
@@ -614,7 +614,9 @@ def test_a_data_folder_is_served_with_the_image_tools(tmp_path, monkeypatch):
             "/app/experiment/analysis/histogram", json={"path": "run/ramp.png"}
         )
         assert histogram.status_code == 200, histogram.text
-        assert (data / "run" / "drawn" / "ramp-histogram.png").is_file()
+        assert [
+            without_time(p.name) for p in (data / "run" / "drawn").glob("*.png")
+        ] == ["ramp-histogram.png"]
 
         past = agent.get("/app/experiment/files", params={"experiment": "/elsewhere"})
         assert past.status_code == 404

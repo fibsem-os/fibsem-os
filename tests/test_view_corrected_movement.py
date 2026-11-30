@@ -1,4 +1,4 @@
-"""Tests for the view-parameterised stage projection (FIB-133).
+"""Tests for the view-parameterised stage projection.
 
 `_y_corrected_stage_movement` used to hardcode a two-branch choice between the
 electron and ion columns. It is now a thin wrapper over
@@ -21,7 +21,7 @@ returned the wrong sign there. The correctness criterion is round-trip identity,
 those tests assert the round-trip rather than agreement with the old formula, and one
 test pins the old formula's wrong answer so the defect cannot creep back.
 
-*Deliberately changed (2), FIB-766* -- the inverse is also fed movements the forward
+*Deliberately changed (2)* -- the inverse is also fed movements the forward
 cannot produce. A click slides the sample along its own surface, but two saved
 positions can differ in height and a coincidence correction is chamber-vertical. The
 old form read stage `dy` and discarded `dz`, so it was exact on the forward's line
@@ -56,7 +56,7 @@ from tests.fixtures.microscopes import demo_microscope
 # -128 is the compustage FIB orientation for pretilt 0 (fib_column_tilt - pretilt - 180
 # = 52 - 0 - 180). Without it `is_fib_orientation` was False in all 36 combinations, so
 # the compustage sign flip and the pretilt-sign override it drives went untested
-# despite compustage being parametrised. Added with FIB-481.
+# despite compustage being parametrised.
 STAGE_TILTS_DEG = [-128, -50, -23, 0, 15, 35, 52]
 PRETILTS_DEG = [0, 35, 45]
 ROTATIONS_DEG = [0, 180]
@@ -226,7 +226,7 @@ def _sync_image_metadata(image, microscope, position, *, is_compustage: bool) ->
     depend on whatever the ambient default configuration happens to advertise, which
     differs between machines and CI.
 
-    Since FIB-481 that is a recorded field rather than a `system.sim` entry standing in
+    That is now a recorded field rather than a `system.sim` entry standing in
     for one, so this sets what the projection actually reads.
     """
     image.metadata.system_info = microscope.system.info
@@ -270,10 +270,10 @@ class TestRefactorParity:
     def test_forward_parity_compustage(self, microscope, tilt_deg, beam_type):
         """A compustage as built: no pre-tilt, no rotation.
 
-        The pre-refactor formula mirrored the image only at the FIB pose; the
-        projection now mirrors wherever the view sees the back of the grid
-        (FIB-1101). The two agree at every pose a view images at; the one tilt here
-        where they part is the FIB view at -50, past edge-on, which no pose uses.
+                The pre-refactor formula mirrored the image only at the FIB pose; the
+                projection now mirrors wherever the view sees the back of the grid.
+        The two agree at every pose a view images at; the one tilt here
+                where they part is the FIB view at -50, past edge-on, which no pose uses.
         """
         _configure(
             microscope,
@@ -309,7 +309,7 @@ class TestRefactorParity:
         it, the current inverse and the pre-fix formula agree to ~1e-20 at every pose.
 
         Off that domain they deliberately disagree, and the old answer is the wrong
-        one -- FIB-766, pinned in `TestTheInverseCarriesHeight`. This test used to use
+        one, pinned in `TestTheInverseCarriesHeight`. This test used to use
         a hardcoded `(12e-6, -3e-6)`, which is off-plane, so it was asserting the
         discarded-height behaviour without meaning to.
         """
@@ -338,7 +338,7 @@ class TestRefactorParity:
 
 
 class TestTheInverseCarriesHeight:
-    """FIB-766. The deliberate off-plane change, on the pre-tilted shuttle path.
+    """The deliberate off-plane change, on the pre-tilted shuttle path.
 
     The old form recovered a movement from stage `dy` alone -- `dy / cos(pretilt)`
     whenever the cosine dominated, `-dz / sin(pretilt)` otherwise -- so it read one
@@ -427,7 +427,7 @@ class TestTheInverseCarriesHeight:
         chamber. The sample's own pretilt says how the stage axes relate to the
         surface, which this question does not ask.
 
-        Recorded because FIB-766 rejected `dy*cos(t) - dz*sin(t)` as a candidate on the
+        Recorded because a review rejected `dy*cos(t) - dz*sin(t)` as a candidate on the
         grounds that it disagreed with the old answer for in-plane movements. It does --
         the term it was missing is the view tilt, and with that the disagreement is
         confined to exactly the off-plane movements the old form got wrong.
@@ -1076,7 +1076,7 @@ class TestFmConsumersUseTheFmProjection:
             microscope, pretilt_deg=0, rotation_deg=0, tilt_deg=-180, compustage=True
         )
         microscope.fm = DemoFluorescenceMicroscope(parent=microscope)
-        # A fresh objective is retracted, and a run refuses that (FIB-417) before it
+        # A fresh objective is retracted, and a run refuses that before it
         # projects anything. This test is about which projection tiles are placed with,
         # so it needs a run that gets as far as placing them.
         microscope.fm.objective.insert()

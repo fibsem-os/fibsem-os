@@ -1,5 +1,5 @@
 """Tools → Reporting → Generate Report writes the page from the
-experiment's events.jsonl, opens it, and prints it to a PDF (FIB-1036).
+experiment's events.jsonl, opens it, and prints it to a PDF.
 
 The real main window, with no microscope: the report reads records only. What
 the browser is asked to open is caught, not opened, and the printing is a

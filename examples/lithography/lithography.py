@@ -6,8 +6,6 @@ from PIL import Image
 from fibsem import utils
 from fibsem.structures.settings import FibsemBitmapSettings, FibsemMillingSettings
 
-# from fibsem.ui import windows
-
 BASE_PATH = os.path.dirname(__file__)
 
 
@@ -27,21 +25,7 @@ def main():
     microscope, settings = utils.setup_session(protocol_path=PROTOCOL_PATH)
 
     # move to the milling angle
-    # stage_position = FibsemStagePosition(
-    #     r=np.deg2rad(settings.protocol["stage_rotation"]),
-    #     t=np.deg2rad(settings.protocol["stage_tilt"]),
-    # )
-    # microscope.safe_absolute_stage_movement(stage_position)
-
     microscope.move_to_orientation("FIB")
-
-    # eucentric, select position
-    # windows.ask_user_movement(
-    #     microscope,
-    #     settings,
-    #     msg_type="eucentric",
-    #     msg="Select a position to mill the pattern.",
-    # )
 
     # lens profile files
     npy_path = os.path.join(BASE_PATH, settings.protocol["profile"])

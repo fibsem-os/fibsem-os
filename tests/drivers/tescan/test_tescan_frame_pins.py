@@ -1,7 +1,7 @@
 """Pin what Tescan's moves and projections do today, where the operator sees it.
 
-The Tescan stage is moving onto a device, and then into fibsem's stage frame (FIB-1161,
-FIB-1114). Positions in fibsem's frame are what that work changes, so nothing here is
+The Tescan stage is moving onto a device, and then into fibsem's stage frame.
+Positions in fibsem's frame are what that work changes, so nothing here is
 pinned in them. Everything is pinned where it must not change:
 
 * **the stage command**: the ``Stage.MoveTo`` a move, a click on a live view or a click

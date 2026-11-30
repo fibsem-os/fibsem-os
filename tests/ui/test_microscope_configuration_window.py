@@ -36,16 +36,20 @@ def _texts(widget) -> str:
 
 
 def test_the_window_has_its_tabs(qapp, microscope):
-    window = MicroscopeConfigurationWindow(microscope)
+    window = MicroscopeConfigurationWindow(microscope, development=False)
 
     assert [window.tabs.tabText(i) for i in range(window.tabs.count())] == [
         "Instrument",
-        "Geometry",
         "Calibration",
         "Defaults",
         "Session",
-        "Devices",
     ]
+
+
+def test_development_mode_adds_the_devices_tab(qapp, microscope):
+    window = MicroscopeConfigurationWindow(microscope, development=True)
+
+    assert window.tabs.tabText(window.tabs.count() - 1) == "Devices"
 
 
 def test_the_instrument_tab_shows_the_live_session(qapp, microscope):
@@ -57,24 +61,26 @@ def test_the_instrument_tab_shows_the_live_session(qapp, microscope):
     assert "config/session/sim-iflm-configuration.yaml" in text
 
 
-def test_the_geometry_tab_shows_the_configured_numbers(qapp, microscope):
+def test_the_instrument_tab_shows_the_geometry(qapp, microscope):
     window = MicroscopeConfigurationWindow(microscope)
-    text = _texts(window.tabs.widget(1))
+    text = _texts(window.tabs.widget(0))
 
     assert f"{microscope.system.ion.column_tilt:g}°" in text
     assert f"{microscope.system.ion.eucentric_height * 1e3:.2f} mm" in text
-    fm_origin = microscope.system.stage.devices["FM"].origin.x
-    assert f"{fm_origin * 1e3:.2f} mm" in text  # the plain position, not an offset
+    assert "FIBSEM position" in text
+    # an offset FM's position is measured: it is on the Calibration tab
+    assert "FM position" not in text
+    assert window.tabs.widget(1).isAncestorOf(window.fm_place)
 
 
-def test_the_geometry_tab_shows_the_declared_fib_pose_rotation(qapp, microscope):
-    """Read from the pose the stage declares (FIB-1101), not `stage.rotation_180`."""
+def test_the_instrument_tab_shows_the_declared_fib_pose_rotation(qapp, microscope):
+    """Read from the pose the stage declares, not `stage.rotation_180`."""
     import math
 
     microscope.get_orientation("FIB").r = math.radians(123.0)
     window = MicroscopeConfigurationWindow(microscope)
 
-    assert "123°  (derived)" in _texts(window.tabs.widget(1))
+    assert "123°  (derived)" in _texts(window.tabs.widget(0))
 
 
 def test_devices_say_who_reported_them(microscope):
@@ -155,7 +161,7 @@ def test_the_calibration_tab_shows_each_slot(qapp, microscope):
     )
     assert rows[1][1] == "Not calibrated"
     window = MicroscopeConfigurationWindow(microscope)
-    assert "1 of 2 calibrated" in _texts(window.tabs.widget(2))
+    assert "1 of 2 slots calibrated" in _texts(window.tabs.widget(1))
 
 
 def test_the_objective_values_are_shown_read_only(qapp, microscope):
@@ -163,7 +169,7 @@ def test_the_objective_values_are_shown_read_only(qapp, microscope):
     microscope.system.fm.limit_position = None
 
     window = MicroscopeConfigurationWindow(microscope)
-    text = _texts(window.tabs.widget(2))
+    text = _texts(window.tabs.widget(1))
 
     assert "8.00 mm" in text
     assert "Not calibrated" in text
@@ -172,13 +178,13 @@ def test_the_objective_values_are_shown_read_only(qapp, microscope):
 
 def test_saving_a_slot_calibration_refreshes_the_tab(qapp, microscope):
     window = MicroscopeConfigurationWindow(microscope)
-    assert "0 of 2 calibrated" in _texts(window.tabs.widget(2))
+    assert "0 of 2 slots calibrated" in _texts(window.tabs.widget(1))
 
     _fake_calibrated_slot(microscope)
     window.refresh_calibration(microscope.sample_handling.holder)
 
-    assert window.tabs.tabText(2) == "Calibration"
-    assert "1 of 2 calibrated" in _texts(window.tabs.widget(2))
+    assert window.tabs.tabText(1) == "Calibration"
+    assert "1 of 2 slots calibrated" in _texts(window.tabs.widget(1))
 
 
 def test_a_loader_holder_has_no_slots_to_calibrate(qapp):
@@ -190,7 +196,7 @@ def test_a_loader_holder_has_no_slots_to_calibrate(qapp):
     )
     try:
         window = MicroscopeConfigurationWindow(microscope)
-        buttons = window.tabs.widget(2).findChildren(QPushButton, "calibrate_slots")
+        buttons = window.tabs.widget(1).findChildren(QPushButton, "calibrate_slots")
         assert microscope.sample_handling.magazine is not None
         assert buttons == []
         assert [row[1] for row in slot_rows(microscope.sample_handling.holder)] == [
@@ -258,7 +264,7 @@ def test_the_calibration_tab_shows_the_grid_in_each_slot(qapp, microscope):
 
     assert slot_rows(microscope.sample_handling.holder)[0][2] == "grid-ash"
     window = MicroscopeConfigurationWindow(microscope)
-    assert "grid-ash" in _texts(window.tabs.widget(2))
+    assert "grid-ash" in _texts(window.tabs.widget(1))
 
 
 def test_the_session_tab_shows_this_configuration_s_file(qapp, microscope):
@@ -270,7 +276,7 @@ def test_the_session_tab_shows_this_configuration_s_file(qapp, microscope):
         [FibsemStagePosition(name="cryo")], session_state_for(microscope, writable=True)
     )
     window = MicroscopeConfigurationWindow(microscope)
-    text = _texts(window.tabs.widget(4))
+    text = _texts(window.tabs.widget(3))
 
     assert session_state_for(microscope).path.name in text
     assert "Saved positions  ·  1" in text
@@ -308,7 +314,7 @@ def test_a_new_window_has_nothing_to_save(qapp, site, toasts):
     assert not window.has_unsaved_changes()
     assert window.label_unsaved.text() == ""
     assert not window.pushButton_save.isEnabled()
-    assert window.tabs.tabText(3) == "Defaults"
+    assert window.tabs.tabText(2) == "Defaults"
 
 
 def test_an_edit_says_where_the_unsaved_change_is(qapp, site, toasts):
@@ -317,7 +323,7 @@ def test_an_edit_says_where_the_unsaved_change_is(qapp, site, toasts):
     _edit(window)
 
     assert window.label_unsaved.text() == "Unsaved changes  ·  Defaults  ·  site.yaml"
-    assert window.tabs.tabText(3) == "Defaults •"
+    assert window.tabs.tabText(2) == "Defaults •"
     assert window.pushButton_save.isEnabled()
 
 
@@ -330,7 +336,7 @@ def test_save_writes_the_defaults_and_clears_the_change(qapp, site, toasts):
     written = utils.load_yaml(site.configuration_path)
     assert written["defaults"]["electron"]["hfw"] == pytest.approx(80.0e-6)
     assert not window.has_unsaved_changes()
-    assert window.tabs.tabText(3) == "Defaults"
+    assert window.tabs.tabText(2) == "Defaults"
 
 
 @pytest.mark.parametrize(
@@ -376,7 +382,7 @@ def test_closing_with_nothing_to_save_does_not_ask(qapp, site, toasts, monkeypat
 
 
 def test_a_calibration_with_an_offset_shows_in_the_viewers_zone(qapp, microscope):
-    """New records carry their UTC offset (FIB-1190); the fake slot's does not."""
+    """New records carry their UTC offset; the fake slot's does not."""
     _fake_calibrated_slot(microscope)
     holder = microscope.sample_handling.holder
     holder.slots["Slot-01"].calibration.captured_at = "2026-09-24T17:51:10+00:00"
@@ -402,14 +408,16 @@ def test_the_fm_place_shows_the_configured_origin(qapp, site, toasts):
     assert window.fm_place.values()[1] is None  # FIB's pose: nothing to save
 
 
-def test_an_fm_place_edit_is_unsaved_on_the_geometry_tab(qapp, site, toasts):
+def test_an_fm_place_edit_is_unsaved_on_the_calibration_tab(qapp, site, toasts):
     window = MicroscopeConfigurationWindow(site)
 
     window.fm_place.origin_x.setValue(48.7852)
 
     assert window.has_unsaved_changes()
-    assert window.label_unsaved.text() == "Unsaved changes  ·  Geometry  ·  site.yaml"
-    assert window.tabs.tabText(1) == "Geometry •"
+    assert (
+        window.label_unsaved.text() == "Unsaved changes  ·  Calibration  ·  site.yaml"
+    )
+    assert window.tabs.tabText(1) == "Calibration •"
 
 
 def test_save_writes_the_fm_origin_and_pose(qapp, site, toasts):

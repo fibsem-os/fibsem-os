@@ -1,4 +1,4 @@
-"""The lamella editor says when its FIB image was taken somewhere else (FIB-1170).
+"""The lamella editor says when its FIB image was taken somewhere else.
 
 Images are acquired with the Demo microscope at two stage positions and saved into the
 lamella's folder, so each carries the metadata a real acquisition writes. The lamella's
@@ -221,7 +221,7 @@ def test_a_lamella_with_no_position_shows_nothing(scene):
 
 
 def test_a_run_s_images_in_its_own_folder_are_offered_and_chosen(scene):
-    """Each run keeps its images in its own folder (FIB-1275): the pickers list
+    """Each run keeps its images in its own folder: the pickers list
     them with the run's time, and land on the last completed task's latest run."""
     from fibsem.workflows.status import TaskState, TaskStatus
 
@@ -253,7 +253,7 @@ def test_a_run_s_images_in_its_own_folder_are_offered_and_chosen(scene):
 
 def test_the_pickers_list_images_in_the_order_they_were_taken(scene):
     """By name a run's ``final_res`` images come before its ``start`` image; the
-    pickers list them as they were taken, oldest first (FIB-1275)."""
+    pickers list them as they were taken, oldest first."""
     lamella = scene["lamella"]
     start = "ref_Rough Milling_start_ib.tif"
     os.rename(os.path.join(lamella.path, OLD_IB), os.path.join(lamella.path, start))

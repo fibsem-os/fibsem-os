@@ -1,4 +1,4 @@
-"""A driver-supplied half-turn centre, shared by stage moves and reprojection (FIB-1081).
+"""A driver-supplied half-turn centre, shared by stage moves and reprojection.
 
 A position recorded on one side of a rotating stage is at 2c - p on the other, for a
 rotation centre c. Reprojection hardcoded one instrument's c, and every backend but
@@ -93,7 +93,7 @@ class TestGeometry:
         )
 
     def test_without_one_none_is_recorded(self):
-        """Not ThermoFisher's legacy calibration (FIB-1081)."""
+        """Not ThermoFisher's legacy calibration."""
         microscope, _ = utils.setup_session(manufacturer="Demo")
         microscope.rotation_centre = (
             None  # the Demo names one; this is a driver that does not
@@ -296,7 +296,7 @@ def _thermo(correction=(0.0, 0.0), monkeypatch=None):
 
 
 class TestThermoFisher:
-    """xT's centre, read once at connect, plus the calibrated correction (FIB-655)."""
+    """xT's centre, read once at connect, plus the calibrated correction."""
 
     def test_the_centre_is_minus_the_specimen_offset(self, monkeypatch):
         microscope = _thermo(monkeypatch=monkeypatch)
@@ -349,7 +349,7 @@ class TestCorrectionConfiguration:
 
 class TestMoveToOrientation:
     """A move to a named orientation turns about the same centre a saved position is
-    converted about, so the correction reaches the Move to FIB button (FIB-655)."""
+    converted about, so the correction reaches the Move to FIB button."""
 
     def test_a_half_turn_carries_xy_round_the_centre(self):
         microscope, _ = utils.setup_session(manufacturer="Demo")

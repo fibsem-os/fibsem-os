@@ -3,9 +3,8 @@
 After a z-interpolation each FM point must still sit on the feature it was
 placed on: the points used to move by ``new_nz / old_nz`` while the volume was
 resampled end slice to end slice, which drifts a point off its feature by up to
-a slice, more with depth (FIB-1238). A point placed on the max projection takes
-z = 0, which the projection cannot do better than; the user is told so
-(FIB-1241).
+a slice, more with depth. A point placed on the max projection takes
+z = 0, which the projection cannot do better than; the user is told so.
 
 Run directly (no display needed):
     QT_QPA_PLATFORM=offscreen python -m pytest tests/ui/test_correlation_fm_z.py
@@ -166,14 +165,14 @@ def test_a_fib_point_never_warns_about_the_fm_projection(tab, toasts):
 @pytest.mark.parametrize(
     "recorded_nz,recorded_step",
     [
-        (81, _Z_STEP * 20 / 80),  # saved after FIB-1238: the grid's own step
+        (81, _Z_STEP * 20 / 80),  # newer: the grid's own step
         (81, _Z_STEP * _NZ / 81),  # saved before it: new_nz / old_nz
     ],
 )
 def test_a_run_saved_on_an_interpolated_stack_reopens_on_the_same_features(
     tab, tmp_path, recorded_nz, recorded_step
 ):
-    """FIB-1239: a file records z in the planes of the stack it was picked on.
+    """A file records z in the planes of the stack it was picked on.
     Opened on the acquired stack, its points used to keep those plane numbers,
     four times too deep here and off the bottom of the stack."""
     from fibsem.correlation.structures import CorrelationState
@@ -214,7 +213,7 @@ def test_the_interpolated_view_keeps_the_stacks_corrected_pixel_size(tab):
 
 
 def test_a_view_finished_after_the_stack_changed_is_not_shown(tab):
-    """FIB-1242: an interpolation that finishes after another stack was loaded
+    """An interpolation that finishes after another stack was loaded
     must not put its planes over that stack."""
     import time
 

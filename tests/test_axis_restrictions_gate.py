@@ -2,7 +2,7 @@
 
 The Thermo stage's absolute move (`AutoscriptStage._move_absolute`) blanks the axes
 the stage movement service's `blocked_axes` says the microscope will refuse. The objective half used to be compustage-gated, because it dropped z and
-r, and r is a real rotation axis on an offset mount. FIB-640 measured the inserted
+r, and r is a real rotation axis on an offset mount. A bench check measured the inserted
 objective blocking z and t, and that pair was settled (2026-10-05), so the half now
 applies on every mount and names z and t (`ObjectiveLens.blocked_axes`).
 
@@ -139,7 +139,7 @@ def _pose(microscope, orientation: str, z: float) -> FibsemStagePosition:
 
 
 def test_leaving_the_fluorescence_pose_with_the_objective_out_is_not_restricted():
-    """The reported bug (FIB-640). Measured: z and t are both available at t = -180
+    """The reported bug. Measured: z and t are both available at t = -180
     once the objective is retracted, so the move out carries its z and lands on the
     first press. Asking the stage's current pose here is what dropped it."""
     microscope = _microscope(ARCTIS_CONFIG)

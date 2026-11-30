@@ -1,5 +1,5 @@
 """While a run is on, the window edits every lamella, the one it is on included
-(only the running task's config waits, FIB-1505), as the App Server does; the
+(only the running task's config waits), as the App Server does; the
 stage and objective stay the run's, and the lamella it is on is not removed."""
 
 from __future__ import annotations

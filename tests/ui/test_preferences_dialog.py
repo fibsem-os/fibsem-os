@@ -82,7 +82,7 @@ def test_the_app_server_is_not_in_preferences(qapp):
 
 
 def test_the_app_server_fails_closed():
-    # Absent section, empty section and the retired flag all read as off (FIB-1035):
+    # Absent section, empty section and the retired flag all read as off:
     # `agent_server_enabled` was never in a release, so it is not migrated.
     app_server = lambda d: UserPreferences.from_dict(d).install.app_server  # noqa: E731
     assert app_server({"features": {}}).enabled is False
@@ -126,6 +126,7 @@ def _every_field_changed() -> UserPreferences:
     prefs.install.app_server.allow_local_agents = True
     prefs.install.gateway.port = 8020
     prefs.install.gateway.hub_agent_grace_s = 300.0
+    prefs.install.gateway.hub_remote = "watch"
     n = prefs.install.notifications
     n.enabled = True
     n.channel = "#microscope-alerts"

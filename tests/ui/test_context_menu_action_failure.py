@@ -1,4 +1,4 @@
-"""A failing context-menu action warns the user without breaking the caller (FIB-407).
+"""A failing context-menu action warns the user without breaking the caller.
 
 `_invoke_action_callback` used to reach for `napari.utils.notifications` inside a bare
 `except Exception: pass`. Phase 5 repoints it at `notification_service`, and the shape of

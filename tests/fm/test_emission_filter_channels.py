@@ -1,4 +1,4 @@
-"""A channel's emission is an EmissionFilter (FIB-1439): matching it against a
+"""A channel's emission is an EmissionFilter: matching it against a
 filter set, loading channels saved as a value, and writing it to OME."""
 
 import numpy as np

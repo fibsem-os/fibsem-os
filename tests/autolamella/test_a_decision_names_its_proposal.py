@@ -3,7 +3,7 @@
 ``Experiment.decide`` refuses a stale decision -- one made on something that is
 no longer what the record holds. It used to tell by the run: the decision's
 ``task_id`` against the proposal's. That is enough while a task proposes once
-per run, and it is not once a task asks questions during a run (FIB-1025): an
+per run, and it is not once a task asks questions during a run: an
 undercut asks four or more detections, every one of them from the same run. A
 decision naming the run would be accepted against any of them.
 

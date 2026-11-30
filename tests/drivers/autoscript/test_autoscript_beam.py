@@ -410,7 +410,7 @@ def test_a_size_off_the_list_is_scanned_at_the_nearest_listed_one():
 
 
 def test_a_gas_list_xt_cannot_read_leaves_the_beam_with_no_choices(caplog):
-    """The Arctis, 25 Nov: xT raised "Failed to get available states from
+    """On an Arctis, xT raised "Failed to get available states from
     ...PlasmaGas" and the ion beam was never built."""
     from types import SimpleNamespace
 

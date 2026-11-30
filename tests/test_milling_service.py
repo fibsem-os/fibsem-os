@@ -276,7 +276,7 @@ def test_autoscript_draws_polygons_from_4_12(monkeypatch, version, polygons):
 
 
 def test_the_drawn_patterns_are_announced_until_they_are_removed(microscope):
-    # FIB-1375: the app draws an agent's mill from these; it has no config of it.
+    # The app draws an agent's mill from these; it has no config of it.
     milling = microscope.milling
     seen = []
     milling.patterns_changed.connect(lambda patterns: seen.append(len(patterns)))
@@ -291,7 +291,7 @@ def test_the_drawn_patterns_are_announced_until_they_are_removed(microscope):
 
 
 def test_the_estimate_takes_stages_before_anything_is_drawn(microscope):
-    """Round 10 (FIB-1496): the estimate only answered for what was drawn."""
+    """Round 10: the estimate only answered for what was drawn."""
     from fibsem.milling import FibsemMillingStage
 
     stage = FibsemMillingStage(name="Rough")

@@ -65,7 +65,7 @@ def acquire_channels(
     """Acquire images for multiple channels."""
 
     if not isinstance(channel_settings, list):
-        channel_settings = [channel_settings]  # Ensure settings is a list
+        channel_settings = [channel_settings]
 
     images: List[FluorescenceImage] = []
     for i, channel in enumerate(channel_settings):
@@ -81,7 +81,6 @@ def acquire_channels(
             )
         )
 
-        # Check for cancellation before each channel
         if stop_event and stop_event.is_set():
             logger.info("Multi-channel acquisition cancelled")
             return None
@@ -114,7 +113,7 @@ def acquire_z_stack(
     # a capture, a set and a restore, and a visible flick of the microscope's own
     # active view. The depth count stops the inner scopes restoring between slices.
     with microscope.active_channel():
-        z_init = microscope.objective.position  # initial z position of the objective
+        z_init = microscope.objective.position
         z_positions = zparams.generate_positions(z_init=z_init)
         images: List[FluorescenceImage] = []
 
@@ -190,7 +189,6 @@ def acquire_z_stack(
 
                 images.append(FluorescenceImage.create_z_stack(ch_images))
 
-        # restore objective to initial position
         microscope.objective.move_absolute(z_init)
 
         image = FluorescenceImage.create_multi_channel_image(images)
@@ -299,16 +297,12 @@ def acquire_image(
         )
 
     if zparams is not None:
-        # Acquire Z-stack if zparams is provided
         image = acquire_z_stack(microscope, channel_settings, zparams, stop_event)
     else:
-        # Acquire single image(s) for specified channel(s)
         image = acquire_channels(microscope, channel_settings, stop_event)
 
-    # Save image if filename is provided and acquisition was successful
     if image is not None and filename is not None:
         try:
-            # Set description from filename (without extension)
             image.metadata.description = os.path.basename(filename).removesuffix(
                 ".ome.tiff"
             )
@@ -1438,7 +1432,6 @@ def stitch_tileset(
     rows = len(tileset)
     cols = len(tileset[0])
 
-    # Validate tileset is rectangular
     for row in tileset:
         if len(row) != cols:
             raise ValueError("Tileset must be rectangular (all rows same length)")
@@ -1460,9 +1453,7 @@ def stitch_tileset(
     # necessarily (0, 0).
     ref_tile = acquired[0]
 
-    # Handle both 2D and multi-dimensional data
     if ref_tile.data.ndim == 2:
-        # 2D data (Y, X)
         tile_height, tile_width = ref_tile.data.shape
         nc_channels = 1
         nz_planes = 1
@@ -1471,16 +1462,13 @@ def stitch_tileset(
         nz_planes, tile_height, tile_width = ref_tile.data.shape
         nc_channels = 1
     elif ref_tile.data.ndim == 4:
-        # 4D data (C, Z, Y, X)
         nc_channels, nz_planes, tile_height, tile_width = ref_tile.data.shape
     else:
         raise ValueError(f"Unsupported data dimensions: {ref_tile.data.ndim}")
 
-    # Calculate overlap in pixels
     overlap_pixels_x = int(tile_width * tile_overlap)
     overlap_pixels_y = int(tile_height * tile_overlap)
 
-    # Calculate final mosaic dimensions
     effective_tile_width = tile_width - overlap_pixels_x
     effective_tile_height = tile_height - overlap_pixels_y
 
@@ -1492,7 +1480,6 @@ def stitch_tileset(
     )
     logger.info(f"Channels: {nc_channels}, Z-planes: {nz_planes}")
 
-    # Initialize mosaic array with proper dimensions (C, Z, Y, X)
     mosaic_data = np.zeros(
         (nc_channels, 1, mosaic_height, mosaic_width), dtype=ref_tile.data.dtype
     )
@@ -1506,17 +1493,14 @@ def stitch_tileset(
             if tile is None:
                 continue  # not acquired: leave the canvas zeros
 
-            # Calculate position in mosaic
             y_start = row * effective_tile_height
             x_start = col * effective_tile_width
             y_end = y_start + tile_height
             x_end = x_start + tile_width
 
-            # Ensure we don't exceed mosaic boundaries
             y_end = min(y_end, mosaic_height)
             x_end = min(x_end, mosaic_width)
 
-            # Calculate actual tile region to use
             tile_y_end = y_end - y_start
             tile_x_end = x_end - x_start
 
@@ -1549,7 +1533,6 @@ def stitch_tileset(
                 planes[(row, col)] = tile_data[:, 0, :, :]
                 continue
 
-            # Place tile data for each channel
             mosaic_data[:, 0, y_start:y_end, x_start:x_end] = tile_data[:, 0, :, :]
 
     for channel in range(nc_channels):
@@ -1562,10 +1545,8 @@ def stitch_tileset(
             dtype=mosaic_data.dtype,
         )
 
-    # Create updated metadata for stitched image
     stitched_metadata = deepcopy(ref_tile.metadata)
 
-    # Update resolution to reflect new mosaic size
     stitched_metadata.resolution = (mosaic_width, mosaic_height)
 
     # Where the mosaic is. The grid is laid out centred on wherever the stage was when
@@ -1580,7 +1561,6 @@ def stitch_tileset(
         for channel in stitched_metadata.channels:
             channel.objective_position = objective_position
 
-    # Create stitched FluorescenceImage
     stitched_image = FluorescenceImage(data=mosaic_data, metadata=stitched_metadata)
 
     logger.info(f"Stitching complete: {mosaic_height}x{mosaic_width} mosaic created")

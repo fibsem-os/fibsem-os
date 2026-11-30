@@ -1,7 +1,7 @@
 """The FM channels panel can be moved, closes with its host, and reopens where it was left.
 
-FIB-961: the per-channel contrast/gamma popover opened over the FM image with no way to
-move it. FIB-962: it is a top-level tool window, so it outlived the correlation dialog it
+The per-channel contrast/gamma popover opened over the FM image with no way to
+move it. It is a top-level tool window, so it outlived the correlation dialog it
 was opened from and stayed on top of whatever came next.
 
 Now the header is a drag handle with a close button, the dragged-to position is kept as an

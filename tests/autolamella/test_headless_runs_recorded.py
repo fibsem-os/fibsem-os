@@ -1,5 +1,5 @@
 """A workflow run without the GUI records its events, the same way a GUI run
-does (FIB-1044).
+does.
 
 The task manager, the one path headless and GUI runs share, finds the
 microscope's recorder -- the app keeps one from connecting -- or makes one for
@@ -113,7 +113,7 @@ def test_a_run_that_breaks_still_closes_the_recorder_it_made(
     run_lamellae(microscope, experiment, [SETUP])
 
     # closed (the fixture checks), and what it recorded is on disk: the run's
-    # failure included, recorded before the recorder closed (FIB-1327)
+    # failure included, recorded before the recorder closed
     kinds = _kinds(read_events(Path(experiment.path) / EVENTS_FILENAME))
     assert kinds == ["workflow_started", "workflow_failed"]
 
@@ -200,7 +200,7 @@ def test_the_registry_does_not_keep_a_recorder_alive():
 
 def test_a_run_s_end_is_the_task_s_in_the_app_s_stream(microscope, experiment):
     """The app's recorder calls anything unmarked the operator's; a run's own
-    ending is still the task's (FIB-1079), and its start the operator's."""
+    ending is still the task's, and its start the operator's."""
     from fibsem.acting import OPERATOR
 
     kept = EventRecorder(

@@ -33,7 +33,7 @@ def test_demo_offers_the_standard_resolutions_and_its_ranges(beam_type):
 
 def test_the_old_wrapper_still_writes_without_checking(caplog):
     """``set_resolution`` writes as the old key did, and warns that the device API
-    would refuse it; only the device API checks (FIB-1623)."""
+    would refuse it; only the device API checks."""
     microscope = _demo()
     with caplog.at_level(logging.WARNING, logger="fibsem.microscope"):
         microscope.set_resolution((1024, 1024), E)

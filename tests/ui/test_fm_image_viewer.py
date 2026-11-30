@@ -1,7 +1,7 @@
 """The standalone FM Image Viewer — loading, the filmstrip, and what it displays.
 
 This widget used to host a napari viewer and push one layer per channel, then a list
-beside an ``FMCanvasWidget``. It is now the image viewer (FIB-1189) with an Open…
+beside an ``FMCanvasWidget``. It is now the image viewer with an Open…
 button: loaded files join its filmstrip, and because ``set_fm_image`` resets the channel
 set on every call, *which* image is displayed is what these tests pin.
 

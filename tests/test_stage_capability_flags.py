@@ -2,7 +2,7 @@
 
 Two booleans sat side by side in the stage configuration and looked like a pair. They
 were not. `rotation` distinguishes the two mountings this project drives -- it is what
-`rotation_180` is derived from (FIB-834) -- while `tilt` had one reachable value, was
+`rotation_180` is derived from -- while `tilt` had one reachable value, was
 read by nothing, and existed only as somewhere for a typo to sit.
 
 The manipulator's identically-spelled `rotation` and `tilt` have since followed the

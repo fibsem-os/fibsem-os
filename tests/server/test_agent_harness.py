@@ -405,6 +405,64 @@ def test_a_turn_that_reaches_its_step_limit_carries_on_at_once(session):
     running.stop()
 
 
+def _idle(after_s, still):
+    async def check():
+        return still()
+
+    return harness_mod.Idle(after_s, check)
+
+
+def test_a_session_gone_still_is_woken_once_until_something_happens():
+    async def main():
+        rang = []
+        idle = _idle(0.05, lambda: True)
+        idle.bind(asyncio.get_running_loop(), rang.append)
+        idle.restart()
+        await asyncio.sleep(0.3)
+        assert len(rang) == 1 and rang[0].startswith("IDLE: no workflow is running")
+        assert rang[0].kind == harness_mod.ALARM
+        # The turn it woke ends: not said again.
+        idle.restart()
+        await asyncio.sleep(0.3)
+        assert len(rang) == 1
+        # A line came: it counts again from there.
+        idle.heard()
+        await asyncio.sleep(0.3)
+        assert len(rang) == 2
+        idle.cancel()
+
+    asyncio.run(main())
+
+
+def test_a_session_with_something_going_on_is_not_woken():
+    async def main():
+        rang = []
+        for idle in (_idle(0.05, lambda: False), _idle(0, lambda: True)):
+            idle.bind(asyncio.get_running_loop(), rang.append)
+            idle.restart()
+        await asyncio.sleep(0.3)
+        assert rang == []
+
+    asyncio.run(main())
+
+
+def test_an_idle_session_at_drive_is_woken_and_not_at_watch(session):
+    agent = ScriptedAgent()
+    running = _harness(session, agent, quiet_s=0.5)
+    assert wait_for(lambda: len(agent.prompts) >= 1, timeout=20), "no kickoff"
+    # At Watch the operator has the session: nothing wakes the agent.
+    time.sleep(1.5)
+    assert len(agent.prompts) == 1
+    assert AgentControl(session).set_level(AgentLevel.DRIVE) is None
+    assert wait_for(lambda: len(agent.prompts) >= 3, timeout=20), "no idle turn"
+    assert "LEVEL" in agent.prompts[1]
+    assert "IDLE: no workflow is running" in agent.prompts[2]
+    # Said once: the agent did nothing with it, and nothing else happened.
+    time.sleep(1.5)
+    assert len(agent.prompts) == 3
+    running.stop()
+
+
 def test_the_kickoff_reads_the_base_skill_then_the_task_skill_or_asks():
     first = kickoff()
     assert "Read the fibsem-agent and fibsem-microscope skills" in first
@@ -448,14 +506,16 @@ def test_the_agent_has_the_fibsem_tools_and_its_skills_and_nothing_else(tmp_path
         "mcp__fibsem__*",
         "ToolSearch",
         "SendMessage",
+        "TaskStop",
         harness_mod.WAKE_TOOL,
         harness_mod.WAKE_ON_TOOL,
         *harness_mod.PLAYBOOK_TOOLS,
         harness_mod.HANDOFF_TOOL,
     ] + [f"Agent({name})" for name in _all().agents]
-    # SendMessage carries a specialist on (one Verifier per lamella's passes).
-    # The checklist is a fibsem tool, so the operator sees it: no CLI todo list.
-    assert options.tools == ["Skill", "ToolSearch", "Agent", "SendMessage"]
+    # SendMessage carries a specialist on (one Verifier per lamella's passes),
+    # TaskStop ends one in the background. The checklist is a fibsem tool, so
+    # the operator sees it: no CLI todo list.
+    assert options.tools == ["Skill", "ToolSearch", "Agent", "SendMessage", "TaskStop"]
     for tool in ("Bash", "Read", "Grep", "Glob", "Write", "Edit", "WebFetch"):
         assert tool in options.disallowed_tools
     assert options.effort == "high"
@@ -645,7 +705,8 @@ def test_code_mode_is_sandboxed_in_its_work_folder(tmp_path, monkeypatch):
     assert options.cwd == str(work)
     for skill in _all().skills:
         assert (work / ".claude" / "skills" / skill / "SKILL.md").is_file()
-    assert (work / "notebook" / "INDEX.md").is_file()
+    # No notebook folder is made: what the agent writes is its own to place.
+    assert not (work / "notebook").exists()
     for agent in _all().agents:
         assert (work / ".claude" / "agents" / f"{agent}.md").is_file()
 
@@ -737,7 +798,8 @@ def test_files_mode_reads_and_writes_its_folder_and_runs_nothing(tmp_path):
     assert "sandbox" not in settings
     prompt = options.system_prompt["append"]
     assert str(work) in prompt and "can't run code" in prompt
-    assert "Run Python" not in prompt and "notebook/INDEX.md" in prompt
+    assert "Run Python" not in prompt and "notebook/" not in prompt
+    assert "Only conclusions go" in prompt
 
 
 def test_files_mode_works_on_windows_but_still_needs_a_folder_of_its_own(
@@ -801,6 +863,7 @@ def test_code_mode_rebuilds_its_claude_folder_every_start(tmp_path):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text('{"hooks": {}}')
     (work / ".claude" / "skills" / skills[0] / "SKILL.md").write_text("changed")
+    (work / "notebook").mkdir()
     (work / "notebook" / "lesson.md").write_text("kept")
 
     code_mode.prepare(work, checkout, skills, agents)
@@ -812,7 +875,8 @@ def test_code_mode_rebuilds_its_claude_folder_every_start(tmp_path):
     assert {p.name for p in (work / ".claude" / "agents").iterdir()} == {
         f"{name}.md" for name in agents
     }
-    # The notebook is the agent's own and stays.
+    # What the agent wrote in its folder is its own and stays (here, an older
+    # session's notebook).
     assert (work / "notebook" / "lesson.md").read_text() == "kept"
 
 
@@ -912,8 +976,8 @@ def test_each_session_has_a_folder_with_its_record_and_log(tmp_path, monkeypatch
 
 def test_the_agent_s_wake_up_timer_is_the_one_its_run_binds(tmp_path, monkeypatch):
     """The wake_after tool and the run share one timer: launched by main, a
-    wake-up the agent sets rings (it answered "can't wake you yet" in the
-    24 Nov rehearsal, because the run never got the timer)."""
+    wake-up the agent sets rings (it answered "can't wake you yet" in a
+    rehearsal, because the run never got the timer)."""
     pytest.importorskip("claude_agent_sdk")
     import uuid
 
@@ -2262,7 +2326,7 @@ def test_a_stage_move_cut_short_finishes_once_and_lets_go_of_control(session):
     left half done. It finishes, once, and control is free; the next turn
     says to read where the stage is rather than move again."""
     pytest.importorskip("mcp")
-    from fibsem.ai.agent.mcp.sidecar import build_sidecar
+    from fibsem.ai.agent.mcp.server import build_mcp_server
 
     operator = AgentControl(session)
     assert operator.set_level(AgentLevel.DRIVE) is None
@@ -2284,7 +2348,7 @@ def test_a_stage_move_cut_short_finishes_once_and_lets_go_of_control(session):
         # Its own process in fibsem-agent: the CLI stops waiting for it, but
         # its request runs on.
         with _http(session) as http:
-            sidecar = build_sidecar(http, http.get("/capabilities").json())
+            sidecar = build_mcp_server(http, http.get("/capabilities").json())
             answers.append(
                 asyncio.run(sidecar.call_tool("stage_move_relative", {"dx": 2e-6}))
             )

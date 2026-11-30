@@ -28,7 +28,7 @@ import { Popup } from "@/components/ui/popup";
 import { api, imageUrl } from "@/lib/api";
 import { ago } from "@/lib/format";
 import { onEvents } from "@/lib/events";
-import { Markdown } from "@/lib/markdown";
+import { Markdown, plain } from "@/lib/markdown";
 import type {
   ItemSummary,
   ReviewItem,
@@ -42,7 +42,7 @@ import type {
 } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { ConnectCard, RequestCard, SuggestionCard, useGatewayAsk } from "./agent/Cards";
-import { carriesFiles, splitAttached, useAttachments } from "./agent/attach";
+import { type AgentFolder, carriesFiles, splitAttached, useAttachments } from "./agent/attach";
 import { SentFiles } from "./agent/Attachments";
 import { useAct } from "./agent/act";
 import { COMMANDS, compose, Composer } from "./agent/Composer";
@@ -53,6 +53,7 @@ import { Palette, PALETTE_KEY, type PaletteEntry, usePaletteKey } from "./agent/
 import { PlanDialog } from "./agent/PlanDialog";
 import { say, since } from "./agent/steps";
 import { asking, SideChat } from "./agent/SideChat";
+import { RunMessage, RunNow, RunsLine, RunTag, runNow } from "./agent/Runs";
 import { waitingOn } from "@/shell/Notices";
 import { ReviewTab, useReview } from "./agent/ReviewTab";
 import {
@@ -187,9 +188,12 @@ function Message({ row, unread }: { row: RecentRow; unread?: [string, string, bo
   return (
     <div data-row={row.at || undefined} className="my-2 flex gap-2 rounded-md py-1 pl-2.5">
       <Time when={row.when} />
-      <div className="min-w-0 flex-1 break-words text-[15px]">
+      <div className="min-w-0 flex-1 break-words">
         <div className="text-[12px] font-semibold text-[#c4b5fd]">{row.kind === "note" ? "Agent · note" : "Agent"}</div>
-        <Markdown text={row.text} />
+        {/* Softer than headings and a line short enough to read in one sweep. */}
+        <div className="max-w-[72ch] text-[14px] leading-[1.6] text-[var(--fibsem-text-color)]">
+          <Markdown text={row.text} />
+        </div>
         {row.evidence && <EvidenceImage id={row.evidence.evidence_id} />}
       </div>
     </div>
@@ -596,10 +600,12 @@ function RunCard({
             )}
           >
             {runs && <Loader size={11} className="animate-spin" aria-label="running" />}
+            <RunTag call={call} running={runs} />
             <RunBadge badge={state.badge} />
             {state.text}
           </span>
         </div>
+        <RunNow lines={lines} running={runs} />
       </div>
       {tab && parent && (
         <div className="text-[12px] text-muted-foreground">
@@ -670,6 +676,7 @@ function RunCard({
           </button>
         </div>
       )}
+      {tab && runs && <RunMessage call={call} name={agentName(call.subagent ?? "")} />}
     </div>
   );
 }
@@ -763,11 +770,14 @@ function SubagentList({
   calls,
   answered,
   running,
+  lines,
   onOpen,
 }: {
   calls: TranscriptLine[];
   answered: Answers;
   running: (step: TranscriptLine) => boolean;
+  /** Each run's lines, by the Agent call that started it. */
+  lines: Runs;
   onOpen: (call: TranscriptLine) => void;
 }) {
   const [view, setView] = useState(readRunView);
@@ -896,10 +906,16 @@ function SubagentList({
                     )}
                   >
                     {runs(c) && <Loader size={11} className="animate-spin" aria-label="running" />}
+                    <RunTag call={c} running={runs(c)} />
                     <RunBadge badge={state.badge} />
                     {state.text}
                     {!runs(c) && <span className="text-muted-foreground/70"> · {when(c.t, clock)}</span>}
                   </span>
+                  {runs(c) && runNow(lines.get(stepKey(c.session_id, c.seq)) ?? []) && (
+                    <span className="min-w-0 truncate text-[12px] text-muted-foreground">
+                      Now: {runNow(lines.get(stepKey(c.session_id, c.seq)) ?? [])}
+                    </span>
+                  )}
                   {c.run != null && (
                     <span className="min-w-0 truncate text-[12px] text-muted-foreground">
                       Asked by {parentOf(c) ? runTitle(parentOf(c)!) : "another run"}
@@ -1050,7 +1066,11 @@ function Record({
   let working: TranscriptLine[] = [];
   const indexed = indexLines(all, heard, live);
   const { answered, pictures, runs, running } = indexed;
-  const lines = indexed.top;
+  // An agent often prints its answer and sends it as a message too: the
+  // message is shown, so the same words are left out of its Working block.
+  const sameWords = (text: string) => text.replace(/\s+/g, " ").trim();
+  const told = new Set(rows.filter((row) => row.kind !== "action").map((row) => sameWords(row.text ?? "")));
+  const lines = indexed.top.filter((l) => !(l.kind === "said" && told.has(sameWords(l.text))));
   // Keyed by what a row says, not where it sits: the oldest rows drop off the
   // window, and a run keyed by position would lose whether the reader opened it.
   const seen = new Map<string, number>();
@@ -1375,7 +1395,19 @@ function paletteEntries(p: {
   return out;
 }
 
-export function AgentPage() {
+/** *extraTabs* go at the end of the side column: what the page's host adds
+ * (the Hub's Files, for an agent on the hub PC). */
+export function AgentPage({
+  extraTabs,
+  noInstrument = false,
+  folder,
+}: {
+  extraTabs?: ColumnTab[];
+  /** An agent with no instrument: no level to set. */
+  noInstrument?: boolean;
+  /** The agent's own folder, when the page's host serves it. */
+  folder?: AgentFolder;
+} = {}) {
   const client = useQueryClient();
   const agent = useQuery({
     queryKey: ["app/agent"],
@@ -1464,7 +1496,7 @@ export function AgentPage() {
   const lines = transcript.data?.entries ?? [];
   // A row that arrives while the reader is scrolled up shows the way down to it.
   const [newer, setNewer] = useState(false);
-  const attach = useAttachments();
+  const attach = useAttachments(folder?.uploadTo);
   // Files dragged over the chat: enter and leave fire for each child, so count them.
   const drags = useRef(0);
   const [dragging, setDragging] = useState(false);
@@ -1627,6 +1659,7 @@ export function AgentPage() {
     ) : undefined,
     render: () => <SideChat rows={asides} agent={a} />,
   });
+  tabs.push(...(extraTabs ?? []));
   if (idx.calls.length) {
     const call = idx.calls.find((c) => stepKey(c.session_id, c.seq) === shownRun);
     const answer = call && idx.answered.get(shownRun!);
@@ -1661,7 +1694,13 @@ export function AgentPage() {
             />
           </div>
         ) : (
-          <SubagentList calls={idx.calls} answered={idx.answered} running={idx.running} onOpen={openRun} />
+          <SubagentList
+            calls={idx.calls}
+            answered={idx.answered}
+            running={idx.running}
+            lines={idx.runs}
+            onOpen={openRun}
+          />
         ),
     });
   }
@@ -1719,7 +1758,7 @@ export function AgentPage() {
         e.preventDefault();
         drags.current = 0;
         setDragging(false);
-        if (a.experiment) attach.add(e.dataTransfer.files);
+        if (a.experiment || folder) attach.add(e.dataTransfer.files);
       }}
     >
       <div className="flex items-center justify-end gap-3 pt-2.5">
@@ -1868,11 +1907,13 @@ export function AgentPage() {
         </section>
         {dragging && (
           <div className="pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center gap-1.5 rounded-lg border-2 border-dashed border-primary bg-primary/5 text-center">
-            {a.experiment ? (
+            {a.experiment || folder ? (
               <>
                 <div className="text-[15px]">Drop to attach</div>
                 <div className="text-[13px] text-muted-foreground">
-                  Saved in the experiment folder, under notes/, where the agent reads them
+                  {folder
+                    ? "Saved in the agent's own folder, under uploads/, where it reads them"
+                    : "Saved in the experiment folder, under notes/, where the agent reads them"}
                 </div>
               </>
             ) : (
@@ -1905,6 +1946,15 @@ export function AgentPage() {
             Live while something runs; else the running step says it in the record, and
             here only when no step shows it. */}
         <LiveLine agent={a} heard={isWorking && !a.stopped} hide={nowOnStep} />
+        <RunsLine
+          running={idx.calls.filter((c) => !idx.answered.has(stepKey(c.session_id, c.seq)) && idx.running(c))}
+          name={(c) => agentName(c.subagent ?? "")}
+          onOpen={openRun}
+          onList={() => {
+            setShownRun(null);
+            setFocus("subagents");
+          }}
+        />
         {a.waiting &&
           (a.waiting.agent_reviewing ? (
             <div className="text-[13px]">
@@ -1929,17 +1979,17 @@ export function AgentPage() {
             <span className="min-w-0">
               <b className="font-semibold">Waiting on you</b>
               <span className="text-muted-foreground"> · the agent has stopped until you answer</span>
-              <span className="line-clamp-2 break-words text-foreground">{waits.text}</span>
+              <span className="line-clamp-2 break-words text-foreground">{plain(waits.text)}</span>
             </span>
           </div>
         )}
         <div
           className={cn(
             "rounded-md",
-            dragging && a.experiment && "outline-2 outline-offset-2 outline-primary outline-dashed",
+            dragging && (a.experiment || folder) && "outline-2 outline-offset-2 outline-primary outline-dashed",
           )}
         >
-          <Composer agent={a} attach={attach} onSent={() => (pinned.current = true)} />
+          <Composer agent={a} attach={attach} level={!noInstrument} folder={folder} onSent={() => (pinned.current = true)} />
         </div>
       </div>
     </div>

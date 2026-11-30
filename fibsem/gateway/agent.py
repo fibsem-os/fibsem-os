@@ -235,6 +235,8 @@ def _row(record: dict, platform: str = sys.platform) -> Dict[str, Any]:
         "spent_usd": _spent(record),
         "ended": ended,
         "gateway": bool(managed),
+        # Who started it, as the gateway was told.
+        "who": (managed.get("about") or {}).get("who"),
         "resumed": bool((managed.get("about") or {}).get("resumed")),
         # The level the operator last set while it ran (Stop agent as Watch),
         # else its start level: Resume's first choice.
@@ -407,6 +409,9 @@ class GatewayAgent:
                     "status": found.status,
                     "status_reason": found.reason,
                     "last_active": found.last_active_at,
+                    "runs": records.session_runs(
+                        record.get("runs"), managed.get("ended")
+                    ),
                     "experiment": (
                         asdict(found.experiment) if found.experiment else None
                     ),
@@ -643,9 +648,11 @@ class GatewayAgent:
         instrument's checks: the API key and code mode are the hub PC's."""
         try:
             level = AgentLevel(str(level).lower()).value
-        except ValueError:
+        except ValueError as exc:
             names = ", ".join(lvl.value for lvl in AgentLevel)
-            raise GatewayRefused(422, "bad_level", f"The level is one of {names}.")
+            raise GatewayRefused(
+                422, "bad_level", f"The level is one of {names}."
+            ) from exc
         waits = wait and self._own_url is not None
         starting = self._app_starting()
         server = self._server()

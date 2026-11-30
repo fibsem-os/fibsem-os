@@ -12,12 +12,21 @@ from typing import Any, Dict
 _POSITION_KEYS = ("x", "y", "z", "r", "t", "coordinate_system")
 
 
+def _padded(position: Any) -> Any:
+    if isinstance(position, dict):
+        return {**dict.fromkeys(_POSITION_KEYS), **position}
+    return position
+
+
 def slot(data: Dict[str, Any]) -> Dict[str, Any]:
-    """``GridSlot`` data from any version, in the current shape."""
-    position = data.get("position")
-    if not isinstance(position, dict):
-        return data
-    return {**data, "position": {**dict.fromkeys(_POSITION_KEYS), **position}}
+    """``GridSlot`` data from any version, in the current shape. A slot from before
+    slots carried named positions has none, which is its default."""
+    data = dict(data)
+    data["position"] = _padded(data.get("position"))
+    named = data.get("named_positions")
+    if isinstance(named, dict):
+        data["named_positions"] = {k: _padded(v) for k, v in named.items()}
+    return data
 
 
 def holder(data: Dict[str, Any]) -> Dict[str, Any]:

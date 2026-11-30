@@ -1,4 +1,4 @@
-"""Tools → Reporting → Generate Grid Screening Report (FIB-1057).
+"""Tools → Reporting → Generate Grid Screening Report.
 
 The action lives with the lamella report and hands the work to the Grids tab,
 which does the writing and says how it went on its strip.

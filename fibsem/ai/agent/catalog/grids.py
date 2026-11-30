@@ -58,6 +58,15 @@ def _grid_set_note(a: Dict[str, Any], ctx: wording.ActionContext) -> Dict[str, A
     }
 
 
+def _grid_set_sites(a: Dict[str, Any], ctx: wording.ActionContext) -> Dict[str, Any]:
+    sites = [s for s in a.get("sites") or [] if isinstance(s, dict)]
+    names = [str(s.get("name")) for s in sites]
+    return {
+        "what": f"Grid '{a.get('grid_name')}' sites",
+        "change": f"Keep {wording.names_cut(names)}" if names else "Keep no sites",
+    }
+
+
 def _grid_remove(a: Dict[str, Any], ctx: wording.ActionContext) -> Dict[str, Any]:
     return {
         "what": f"Grid '{a.get('grid_name')}'",
@@ -167,7 +176,7 @@ TOOLS: Tuple[ToolSpec, ...] = (
     ToolSpec(
         name="grid_get_markers",
         returns="GridMarkers",
-        description="Where the experiment's items fall on one overview (one grid_get lists, or any saved image in the experiment), in source-image pixels with each item's status, plus the image's scale block (size, pixel size, field width, stage position). Computed server-side; never re-derive stage geometry. Items that cannot be placed are listed with the reason.",
+        description="Where the experiment's items fall on one overview (one grid_get lists, or any saved image in the experiment), in source-image pixels with each item's status, the grid's site list (grid_set_sites) under sites with each site's grade and status, plus the image's scale block (size, pixel size, field width, stage position). Computed server-side; never re-derive stage geometry. Items that cannot be placed are listed with the reason.",
         method="GET",
         path="/app/experiment/grids/{grid_name}/outputs/{filename}/markers",
         level="watch",
@@ -273,6 +282,56 @@ TOOLS: Tuple[ToolSpec, ...] = (
             "note": "the note, at most 4000 characters ('' clears it)",
         },
         line=_grid_set_note,
+    ),
+    ToolSpec(
+        name="grid_set_sites",
+        returns="GridSites",
+        description=(
+            "Keep candidate sites on a grid's site list (sites.yaml in its folder), "
+            "the one list of every site considered: graded, visited, kept or "
+            "dropped and why. By name: a new name adds a site (status waiting), a "
+            "known one updates only the fields you give (null clears one); nothing "
+            "is deleted, so a site no longer wanted is status dropped with a "
+            "rejection or reason. Fields, all but name optional: name, source "
+            "(default agent), grade (high, medium, low, none), score (0-1), "
+            "sub_scores, overview (image path), pixel [x, y], stage_position "
+            "{x, y, z, r, t}, square, reason, status (waiting, visited, kept, "
+            "dropped), rejection (a code such as on_grid_bar), reference (a crop "
+            "path to align back to), item_name (the lamella made from it), note. "
+            "Answers the names added and updated and the counts by status and "
+            "grade. grid_get_sites reads it back; grid_get_markers places it."
+        ),
+        method="POST",
+        path="/app/experiment/grids/{grid_name}/sites",
+        level="watch",  # a working record, like the plan: it moves nothing
+        router="app",
+        part=GRIDS,
+        params={
+            "grid_name": "the grid name, from grid_list",
+            "sites": arg("the sites to add or update, each with a name", list),
+        },
+        line=_grid_set_sites,
+    ),
+    ToolSpec(
+        name="grid_get_sites",
+        returns="GridSites",
+        description=(
+            "A grid's site list (grid_set_sites), best first: by grade, then "
+            "score, then the order added. Filter by status or grade, e.g. "
+            "status 'waiting' for the next site to visit. Always answers the "
+            "counts of the whole list by status and grade."
+        ),
+        method="GET",
+        path="/app/experiment/grids/{grid_name}/sites",
+        level="watch",
+        router="app",
+        part=GRIDS,
+        params={
+            "grid_name": "the grid name, from grid_list",
+            "status": "optional: statuses to keep, comma-separated (waiting, visited, kept, dropped)",
+            "grade": "optional: grades to keep, comma-separated (high, medium, low, none)",
+        },
+        optional=("status", "grade"),
     ),
     ToolSpec(
         name="grid_remove",

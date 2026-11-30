@@ -4,7 +4,7 @@ import warnings
 
 
 def _default_qt_binding() -> None:
-    """Pick PySide6 unless QT_API names a binding (FIB-1565). An environment upgraded
+    """Pick PySide6 unless QT_API names a binding. An environment upgraded
     from 0.6 can still hold PyQt5, which qtpy would otherwise take first. Must run
     before qtpy is imported, hence here."""
     if sys.platform == "win32" and sys.getwindowsversion().build < 17763:

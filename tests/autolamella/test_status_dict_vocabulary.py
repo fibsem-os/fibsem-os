@@ -2,7 +2,7 @@
 
 Both streams describe one task lifecycle. They stay separate on purpose — see the
 _emit_report docstring — but a subscriber reading one and then the other should not
-have to learn two words for the item. See FIB-464.
+have to learn two words for the item.
 """
 
 from pathlib import Path
@@ -85,7 +85,7 @@ def test_the_positioning_fields_keep_their_names(manager: TaskManager):
     They are no longer the task x lamella matrix indices this originally asserted:
     those were replaced by a position in the live queue, because the queue can be
     added to and reordered mid-run and a matrix coordinate then has no answer. That
-    is FIB-472, not a vocabulary change — the point this test makes is unaffected.
+    is a separate problem, not a vocabulary change — the point this test makes is unaffected.
     """
     import dataclasses
 
@@ -96,7 +96,7 @@ def test_the_positioning_fields_keep_their_names(manager: TaskManager):
     _emit(manager)
 
     # Field names on the type rather than keys in a dict, now that the payload is a
-    # record (FIB-827). A stronger check than membership: a field cannot be present
+    # record. A stronger check than membership: a field cannot be present
     # on one emission and absent on another.
     fields = {f.name for f in dataclasses.fields(WorkflowStatusUpdate)}
     assert {"queue_position", "queue_total"} <= fields

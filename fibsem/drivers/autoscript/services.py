@@ -172,7 +172,6 @@ class AutoScriptMilling(BeamMilling):
             AutoscriptError: if an error occurs while creating the pattern.
         """
 
-        # get patterning api
         patterning_api = self._sdk.patterning
         if pattern_settings.cross_section is CrossSectionPattern.RegularCrossSection:
             create_pattern_function = patterning_api.create_regular_cross_section
@@ -193,7 +192,6 @@ class AutoScriptMilling(BeamMilling):
             # AutoScript rejects for a plain Rectangle pattern.
             self._set_application_file("Si", strict=False)
 
-        # create pattern
         pattern = create_pattern_function(
             center_x=pattern_settings.centre_x,
             center_y=pattern_settings.centre_y,
@@ -206,13 +204,10 @@ class AutoScriptMilling(BeamMilling):
             logger.debug(f"Setting pattern time to {pattern_settings.time}.")
             pattern.time = pattern_settings.time
 
-        # set pattern rotation
         pattern.rotation = pattern_settings.rotation
 
-        # set exclusion
         pattern.is_exclusion_zone = pattern_settings.is_exclusion
 
-        # set scan direction
         available_scan_directions = TFS_SCAN_DIRECTIONS
 
         if pattern_settings.scan_direction in available_scan_directions:
@@ -226,7 +221,6 @@ class AutoScriptMilling(BeamMilling):
                 f"Supported scan directions are: {available_scan_directions}"
             )
 
-        # set passes
         if pattern_settings.passes:  # not zero
             if isinstance(pattern, autoscript.RegularCrossSectionPattern):
                 pattern.multi_scan_pass_count = pattern_settings.passes
@@ -322,7 +316,6 @@ class AutoScriptMilling(BeamMilling):
                 inner_diameter=inner_diameter,
                 depth=pattern_settings.depth,
             )
-        # set exclusion
         pattern.is_exclusion_zone = pattern_settings.is_exclusion
 
         logger.debug(
@@ -339,7 +332,6 @@ class AutoScriptMilling(BeamMilling):
             logger.warning("Bitmap pattern will be skipped as no bitmap has been set")
             return None
 
-        # Get bitmap from pattern settings
         bitmap_pattern = autoscript.BitmapPatternDefinition()
 
         if pattern_settings.flip_y:
@@ -386,13 +378,10 @@ class AutoScriptMilling(BeamMilling):
             logger.debug("Setting pattern time to %f", pattern_settings.time)
             pattern.time = pattern_settings.time
 
-        # set pattern rotation
         pattern.rotation = pattern_settings.rotation
 
-        # set exclusion
         pattern.is_exclusion_zone = pattern_settings.is_exclusion
 
-        # set scan direction
         available_scan_directions = TFS_SCAN_DIRECTIONS
 
         if pattern_settings.scan_direction in available_scan_directions:
@@ -407,7 +396,6 @@ class AutoScriptMilling(BeamMilling):
                 "Supported scan directions are: %s", str(available_scan_directions)
             )
 
-        # set passes
         if pattern_settings.passes:  # not zero
             pattern.dwell_time = pattern.dwell_time * (
                 pattern.pass_count / pattern_settings.passes

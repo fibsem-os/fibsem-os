@@ -1,7 +1,7 @@
 """Both overview modalities are wired into every lifecycle point the other is.
 
 The two used to be separate tabs. They are now two pages of one Overview tab
-(`AutoLamellaOverviewContainerTab`, FIB-780), and both host tabs stay built and
+(`AutoLamellaOverviewContainerTab`), and both host tabs stay built and
 subscribed under the stack. The window tells the container; the container tells
 both pages. What these check is that fan-out, and that the window goes through it:
 a page left out of a connection, a loaded experiment, a workflow lock or a
@@ -99,7 +99,7 @@ def test_the_overview_tab_is_created(window_source):
 
 def test_the_window_has_no_names_of_its_own_for_the_pages(window_source):
     """The window reaches the pages through the container, so a call it makes reaches
-    both, and nothing it tells one page alone can drift from the other (FIB-765)."""
+    both, and nothing it tells one page alone can drift from the other."""
     assert "fm_overview_tab" not in window_source
     assert "beam_overview_tab" not in window_source
 
@@ -131,7 +131,7 @@ def test_a_selection_on_one_page_reaches_the_other(container_tree):
 
 
 def test_the_lock_is_derived_from_both_pages(container_tree):
-    """One overview must not drive the stage while the other acquires (FIB-706), so
+    """One overview must not drive the stage while the other acquires, so
     both report to the locks and the locks set both."""
     init = _method(container_tree, "OverviewLocks", "__init__")
     connected = ast.get_source_segment(CONTAINER_SOURCE.read_text(), init) or ""
@@ -176,7 +176,7 @@ def test_the_retired_flag_is_gone_everywhere(window_source):
 
 
 def test_the_overview_tab_is_not_behind_any_flag(window_source):
-    """It replaced a tab that shipped to everyone with an FM (FIB-611). Putting the merged
+    """It replaced a tab that shipped to everyone with an FM. Putting the merged
     tab behind a flag would take the fluorescence overview away from every user who had
     not turned that flag on."""
     import re
@@ -224,7 +224,7 @@ def test_the_window_no_longer_imports_napari(window_source):
 
     Worth pinning: napari stays installed for labelling and segmentation, so an import
     creeping back here would cost nothing visible and would quietly re-couple the main
-    window to it (FIB-407).
+    window to it.
     """
     assert "import napari" not in window_source
 
@@ -253,9 +253,9 @@ def test_the_two_host_tabs_share_one_base():
     version of this test imported the classes and turned the whole run red on every
     platform.
 
-    The first pass moved only the methods whose code was byte-identical (FIB-697); the
+    The first pass moved only the methods whose code was byte-identical; the
     second moved the ones that differed solely in *which pose they read*, behind the
-    `_pose_of` hook (FIB-709). What is left below is the whole shared surface, and a
+    `_pose_of` hook. What is left below is the whole shared surface, and a
     subclass defining any of it again is a subclass that can drift.
 
     `_on_move_requested` is deliberately absent: dragging a marker writes one pose on
@@ -330,7 +330,7 @@ def test_the_base_owns_the_signals_the_window_connects_to():
 def test_a_lamella_added_anywhere_reaches_both_canvases(window_source):
     """The window's position-change handler re-marks the Overview tab, which re-marks
     both pages. Neither page subscribes to the experiment itself, so this handler is
-    the only thing that sees a lamella added, removed or re-posed anywhere (FIB-709)."""
+    the only thing that sees a lamella added, removed or re-posed anywhere."""
     tree = ast.parse(window_source)
     handler = next(
         (

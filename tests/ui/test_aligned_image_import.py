@@ -1,4 +1,4 @@
-"""An image from other software, imported onto the Overview tab (FIB-1030).
+"""An image from other software, imported onto the Overview tab.
 
 Load… takes any image now. One that says where it was taken is placed from its
 metadata, as before; any other goes through the import dialog, starts upright at the

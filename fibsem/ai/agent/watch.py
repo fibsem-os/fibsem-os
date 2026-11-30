@@ -8,7 +8,7 @@ it would block the agent from acting on what it prints.
 
     fibsem-mcp watch
     fibsem-mcp watch --since 42          # resume after event 42
-    python -m fibsem.ai.agent.mcp.sidecar watch   # where fibsem-mcp is not on PATH
+    python -m fibsem.ai.agent.mcp.server watch   # where fibsem-mcp is not on PATH
 
 The lines: ``PROPOSAL``, ``PROPOSAL RELEASED``, ``SUGGESTION APPROVED`` and
 ``DECLINED``, ``REQUEST`` (the agent's request decided, finished or
@@ -43,7 +43,7 @@ something else to be said first.
 
 It finds the server the way the sidecar does (``--url``/``--token``, the
 environment, the discovery file) and follows a restarted server the same way,
-on the same transport (`fibsem.client.transport`, FIB-1269). It works wherever
+on the same transport (`fibsem.client.transport`). It works wherever
 fibsem is installed, without the [mcp] extra.
 """
 
@@ -64,7 +64,7 @@ from fibsem.workflows.events import kinds as event_kinds
 from fibsem.workflows.events import payloads as typed
 
 # Kinds that end a workflow: report it, and keep watching. A stalled workflow
-# drained with decisions pending; a failed one died outside a task (FIB-1037).
+# drained with decisions pending; a failed one died outside a task.
 WORKFLOW_ENDS = {
     "workflow_completed",
     "workflow_cancelled",
@@ -181,13 +181,13 @@ GAP_LINE = Wake(
     "and /app/workflow/status rather than assuming nothing happened.",
 )
 # A new event stream: its seqs start again. Nothing was lost, and everything in
-# it is news (FIB-1421).
+# it is news.
 RESTARTED_LINE = Wake(
     RESTARTED,
     "RESTARTED: the app restarted (new session); following its events from the start.",
 )
 # The operator set the level to Off: the app is running but refuses the agent
-# (403 agent_off), so the watch waits for the level to come back (FIB-1429).
+# (403 agent_off), so the watch waits for the level to come back.
 AGENT_OFF = "agent_off"
 AGENT_OFF_LINE = Wake(
     AGENT_OFF,
@@ -412,6 +412,21 @@ def _message_line(data, marked=None) -> Wake:
         line.rstrip() for line in str(data.get("text", "")).strip().splitlines()
     )
     marks = _marks_part((marked or {}).get(str(data.get("evidence"))))
+    if data.get("run") is not None:
+        # To a subagent while it runs: fibsem-agent hands it to that run
+        # (`background.Runs.write`), the lead reading this line only if the
+        # run has ended.
+        return Wake(
+            MESSAGE,
+            f"MESSAGE id={message_id} from the operator to a subagent, which "
+            "ended before it read it:"
+            f"{' ' + text if text else ''}{marks} -- answer with "
+            f"experiment_message_operator (reply_to={message_id}). It is not an "
+            "approval: your level still decides what you may do",
+            [message_id] if message_id else (),
+            run=data["run"],
+            said=text,
+        )
     if data.get(aside.MARK):
         return Aside(
             message_id,
@@ -710,13 +725,13 @@ def _request_decided_line(p: typed.ProposalDecided):
 
 
 def _request_line(kind, data):
-    """The agent's request moved on (FIB-1283): decided, finished, cancelled."""
+    """The agent's request moved on: decided, finished, cancelled."""
     head = f"REQUEST {data.get('request_id')}"
     if kind == event_kinds.REQUEST_CANCELLED:
         return f"{head} cancelled: {data.get('why')}"
     if kind == event_kinds.REQUEST_FINISHED:
         counts = f"{data.get('applied')} of {data.get('of')}"
-        # An applied action stopped part way, a mill say (FIB-1398).
+        # An applied action stopped part way, a mill say.
         if data.get("cancelled"):
             return f"{head} {data.get('status')} ({counts}; run cancelled)"
         return f"{head} {data.get('status')} ({counts} applied)"
@@ -728,7 +743,7 @@ def _request_line(kind, data):
 
 def _skip_reason(p: typed.TaskEvent):
     """``missing_prereqs: Mill Fiducial``: why a task was skipped, and for a
-    missing requirement which one (FIB-1357)."""
+    missing requirement which one."""
     reason = p.skip_reason
     missing = p.missing_prereqs
     if reason and missing:
@@ -800,7 +815,7 @@ def watch(
     lines=None,
 ):
     """Watch until the server cannot be watched (1). Workflows starting and
-    ending are lines along the way, not the end of the watch (FIB-1431).
+    ending are lines along the way, not the end of the watch.
 
     ``since`` resumes after that event seq, so a watch restarted after the
     last one returned misses nothing in between; None starts at the tail.
@@ -902,7 +917,7 @@ def watch(
         out(RESTARTED_LINE)
         since = 0
     # A workflow can end without an end event: one that dies outside a task
-    # fires none (FIB-1331). So while one is live, /app/workflow/status is the
+    # fires none. So while one is live, /app/workflow/status is the
     # backstop.
     workflow_live = _run_is_live(client) is True
     if workflow_live and held_before:
@@ -1029,7 +1044,7 @@ def connect(url=None, token=None, transport=Transport):
 
 def main(argv=None):
     """``fibsem-mcp watch``; returns the exit code."""
-    from fibsem.ai.agent.mcp.sidecar import _NO_SERVER_MSG
+    from fibsem.ai.agent.mcp.server import _NO_SERVER_MSG
 
     parser = argparse.ArgumentParser(
         prog="fibsem-mcp watch",

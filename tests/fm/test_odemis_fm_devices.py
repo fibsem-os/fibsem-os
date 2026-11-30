@@ -140,8 +140,8 @@ def _get_component(role: str) -> Any:
     world = _CURRENT[-1]
     try:
         return _Recorded(world.components[role], role, world.log)
-    except KeyError:
-        raise LookupError(f"No stub component with role '{role}'")
+    except KeyError as exc:
+        raise LookupError(f"No stub component with role '{role}'") from exc
 
 
 def _fluo_stream(*args, **kwargs):
@@ -248,7 +248,7 @@ def _undated(value):
     """*value* with each ``acquisition_date`` reduced to whether there is one.
 
     The pins hold the old naive string, the stub's POSIX time read in the zone that
-    recorded them; a frame now carries it with its offset (FIB-1190), which
+    recorded them; a frame now carries it with its offset, which
     `test_a_frame_carries_odemis_time_with_its_offset` checks exactly. Compared as
     strings, the pins held only in the recording's zone.
     """
@@ -826,7 +826,7 @@ def _enumerated_gain(choices):
 
 
 def test_a_default_channel_sets_an_enumerated_gain(odemis, caplog):
-    # FIB-1088: a channel's gain defaults to 0, which an enumerated gain often lacks
+    # A channel's gain defaults to 0, which an enumerated gain often lacks
     # (a Zyla's choices start above 0). The channel still applies, at the lowest gain.
     from fibsem.fm.microscope import FluorescenceMicroscope
 
@@ -1115,7 +1115,7 @@ def test_an_odemis_microscope_builds_its_fm_from_the_devices(odemis):
 
 
 def test_numpy_values_reach_odemis_as_plain_python(odemis):
-    """FIB-1367: an odemis back end on numpy 1 cannot unpickle a numpy 2 value."""
+    """An odemis back end on numpy 1 cannot unpickle a numpy 2 value."""
     devices = _bound(odemis, "inserted")
     camera = _unwrap(devices["camera"]._camera)
     focuser = _unwrap(devices["objective"]._focuser)

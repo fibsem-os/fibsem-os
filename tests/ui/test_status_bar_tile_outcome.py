@@ -1,4 +1,4 @@
-"""How a tiled acquisition reads in the status bar's line (FIB-1188).
+"""How a tiled acquisition reads in the status bar's line.
 
 Everything terminal used to take one branch and render "Done", so a run that was
 cancelled -- or that failed -- told the status bar it had completed. The runner has
@@ -104,7 +104,7 @@ def test_a_terminal_report_needs_no_counts(bar):
 
 def test_both_modalities_reach_the_status_bar(bar):
     """Deliberately unfiltered, unlike the two overview widgets: its whole job is saying
-    what is happening while you are looking at another tab (FIB-725)."""
+    what is happening while you are looking at another tab."""
     bar._on_tiled_progress(
         _report(
             TiledStatus.TILE_COLLECTED,

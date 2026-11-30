@@ -243,7 +243,7 @@ def test_task_is_cancellation_classifies_stop_vs_failure(tmp_path: Path):
     assert stopped_task.is_stopped is False  # ... and the run is untouched
 
 
-# ── which role a task's reference set is recorded under (FIB-579) ──────────────
+# ── which role a task's reference set is recorded under ──────────────
 #
 # The default rule -- default filename means "final", a caller-supplied one means
 # "other" -- is already pinned in both directions above, by

@@ -1,4 +1,4 @@
-"""Headless tests for the Lamella Editor's cutover from napari to the canvas (FIB-404).
+"""Headless tests for the Lamella Editor's cutover from napari to the canvas.
 
 Phase 2 of the napari deprecation. The editor now owns a
 ``MicroscopeViewController(view=ItemEditorView())`` instead of a napari ``Viewer``,
@@ -226,7 +226,7 @@ def test_only_one_alignment_rectangle_is_ever_drawn():
 
 def test_alignment_edit_toggle_arms_and_disarms():
     """Arming is an explicit user action; redraws must never touch it, or a task change
-    would silently steal input focus from the spot-burn overlay (FIB-354)."""
+    would silently steal input focus from the spot-burn overlay."""
     editor, exp = _editor()
     editor.image = FibsemImage.generate_blank_image(resolution=_RESOLUTION, hfw=_HFW)
     editor._selected_lamella = exp.positions[0]
@@ -242,7 +242,7 @@ def test_alignment_edit_toggle_arms_and_disarms():
 
 
 def test_a_redraw_never_steals_input_from_the_spot_burn_overlay():
-    """FIB-354: the alignment overlay and the spot-burn editor share the FIB canvas, and
+    """The alignment overlay and the spot-burn editor share the FIB canvas, and
     the reducer allows exactly one armed overlay. Arming must therefore stay tied to the
     explicit edit toggle — if _draw_alignment_area armed as a side effect, every task
     change or alignment redraw would silently disarm a spot-burn session mid-edit.
@@ -360,7 +360,7 @@ def test_a_controller_less_widget_takes_an_image_and_draws_nothing():
     So a controller-less pattern update must be a quiet no-op, not a raise. It reaches
     here through the debounce, which sits behind a ``QTimer.singleShot`` — an exception
     would surface from the Qt event loop rather than the caller, and under PyQt5 that
-    aborts the process (FIB-329) rather than failing a test.
+    aborts the process rather than failing a test.
     """
     microscope, _ = _session()
     image = FibsemImage.generate_blank_image(resolution=_RESOLUTION, hfw=_HFW)

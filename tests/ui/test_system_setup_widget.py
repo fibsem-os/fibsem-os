@@ -3,7 +3,7 @@
 Failing to connect is an ordinary outcome on this tab -- the vendor API may not be
 installed, the instrument may be off, the address may belong to another bay. What it
 must never be is fatal: this runs as a Qt slot, and PyQt5 turns an unhandled exception
-in a slot into ``qFatal``, which aborts the whole application (FIB-329).
+in a slot into ``qFatal``, which aborts the whole application.
 """
 
 import pytest
@@ -62,7 +62,7 @@ def _fail_to_connect(monkeypatch, error: Exception) -> None:
 
     Patched rather than driven by pointing at a real ThermoFisher configuration: that
     would pass or fail depending on whether the developer's machine has AutoScript,
-    which is the environment dependence FIB-779 is about. The failure being simulated
+    which is the environment dependence to avoid. The failure being simulated
     is precisely `setup_session` raising, so patching it is the whole of the fixture.
     """
 
@@ -301,7 +301,10 @@ def test_the_configuration_is_locked_while_connected(
     would show a configuration it is not using."""
     assert widget.comboBox_configuration.isEnabled()
     assert widget.action_add_configuration.isEnabled()
-    assert not widget.action_edit_configuration.isEnabled()
+    # Not connected, it edits the selected file.
+    assert widget.action_edit_configuration.isEnabled() == (
+        widget._configuration is not None
+    )
     assert widget.pushButton_connect_to_microscope.isVisibleTo(widget)
 
     _connect(widget, monkeypatch, demo_microscope)
@@ -325,6 +328,41 @@ def test_edit_configuration_opens_the_window(
     widget.action_edit_configuration.trigger()
 
     assert widget.configurationWindow.isVisible()
+    widget.microscope = None
+    widget.update_ui()
+
+
+def test_not_connected_edit_configuration_opens_the_file(
+    widget, monkeypatch, toasts, tmp_path, demo_microscope
+):
+    import yaml
+
+    import fibsem.config as cfg
+
+    path = tmp_path / "bay-3.yaml"
+    path.write_text(
+        yaml.safe_dump(
+            utils.load_yaml(f"{cfg.SHIPPED_CONFIG_PATH}/microscope-configuration.yaml")
+        )
+    )
+    monkeypatch.setitem(cfg.USER_CONFIGURATIONS, "bay-3", {"path": str(path)})
+    widget.comboBox_configuration.addItem("bay-3")
+    widget.comboBox_configuration.setCurrentText("bay-3")
+    assert widget.action_edit_configuration.isEnabled()
+
+    widget.action_edit_configuration.trigger()
+    window = widget.configurationWindow
+    assert window.isVisible() and window.offline
+    tabs = [window.tabs.tabText(i) for i in range(window.tabs.count())]
+    assert tabs == ["Instrument", "Defaults"]
+
+    window.defaults.electron.hfw.setValue(100.0)
+    assert window.save()
+    assert utils.load_yaml(str(path))["defaults"]["electron"]["hfw"] == 1e-4
+
+    # Connecting closes the file's window: the session has its own.
+    _connect(widget, monkeypatch, demo_microscope)
+    assert widget.configurationWindow is None
     widget.microscope = None
     widget.update_ui()
 

@@ -406,7 +406,7 @@ class RequestStore:
         except EvidenceRefused as refusal:
             raise RequestRefused(
                 refusal.status_code, refusal.error_type, refusal.message
-            )
+            ) from refusal
 
     def create(
         self,
@@ -1046,7 +1046,7 @@ def build_request_router(store: RequestStore) -> APIRouter:
                 evidence=call.evidence if call is not None else None,
             )
         except RequestRefused as refusal:
-            raise _refused(refusal)
+            raise _refused(refusal) from refusal
         return answer(created.view(), status_code=202)
 
     @router.post("/requests/{request_id}/withdraw", response_model=AgentRequestView)
@@ -1054,7 +1054,7 @@ def build_request_router(store: RequestStore) -> APIRouter:
         try:
             withdrawn = store.withdraw(request_id, body.reason)
         except RequestRefused as refusal:
-            raise _refused(refusal)
+            raise _refused(refusal) from refusal
         return answer(withdrawn.view())
 
     @router.get("/requests", response_model=RequestList)

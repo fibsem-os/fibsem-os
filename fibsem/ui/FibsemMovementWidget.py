@@ -59,10 +59,8 @@ class FibsemMovementWidget(QtWidgets.QWidget):
         self.setup_connections()
 
     def _setup_ui(self):
-        # Outer layout
         self.gridLayout = QtWidgets.QGridLayout(self)
 
-        # Scroll area
         self.scrollArea = QtWidgets.QScrollArea(self)
         self.scrollArea.setWidgetResizable(True)
         self.scrollAreaWidgetContents = QtWidgets.QWidget()
@@ -95,8 +93,6 @@ class FibsemMovementWidget(QtWidgets.QWidget):
         self.stage_panel.add_header_widget(self.position_widget.btn_refresh)
         self.gridLayout_2.addWidget(self.stage_panel, 0, 0)
 
-        # Options panel removed — movement acquisition prefs are now in Edit > Preferences
-
         # --- Panel: Saved Positions ---
         from fibsem.ui.widgets.saved_position_widget import SavedPositionListWidget
 
@@ -125,7 +121,6 @@ class FibsemMovementWidget(QtWidgets.QWidget):
             lambda: self.control_widget.update_ui(None)
         )
 
-        # saved positions
         self.saved_positions_widget.microscope = self.microscope
         self.saved_positions_widget._header.btn_add.setEnabled(True)
         self.saved_positions_widget._load_default_positions()

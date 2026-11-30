@@ -6,7 +6,7 @@ under them keeps whatever microscope it was constructed with unless something
 tells it otherwise -- and reconnecting is exactly when that matters, because the
 new microscope may have a fluorescence detector where the previous one had none.
 
-Reported as FIB-525: connect to a non-FM system, disconnect, reconnect to an
+Reported: connect to a non-FM system, disconnect, reconnect to an
 FM-enabled one, and the channel editor's excitation/emission dropdowns stay
 empty for the life of the process.
 
@@ -157,7 +157,7 @@ def test_the_fluorescence_subtree_keeps_no_reference_to_the_old_microscope(
     anyone remembering to add it.
 
     Scoped to the fluorescence subtree because the milling subtree has the same
-    fault and is fixed separately (FIB-530); widening this to the whole editor is
+    fault and is fixed separately; widening this to the whole editor is
     part of that change.
     """
     old = _microscope_without_fm()

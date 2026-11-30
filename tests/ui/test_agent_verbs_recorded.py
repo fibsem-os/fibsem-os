@@ -1,4 +1,4 @@
-"""What the agent does through the App Server is the agent's in the record (FIB-1276).
+"""What the agent does through the App Server is the agent's in the record.
 
 The server marks each request as the agent's, but a mark stays on its thread of
 control, and the start verbs run on the GUI thread. The run's worker is started

@@ -97,7 +97,7 @@ def test_a_beam_bound_field_keeps_its_own_limits(config):
 
 def test_a_field_nothing_reads_is_refused_with_why(config):
     """An edit to a field marked not_used would do nothing, so it is refused
-    with the field's note rather than accepted silently (FIB-1297)."""
+    with the field's note rather than accepted silently."""
     path = "milling.mill_rough.alignment.interval"
     before = config.milling["mill_rough"].alignment.interval
     with pytest.raises(PatchError, match="not used"):
@@ -196,7 +196,7 @@ def test_a_none_field_written_with_a_bar_takes_its_type():
 
 def test_a_float_field_holding_a_whole_number_takes_a_float():
     """A Point made with ints, as a saved file can hold it, still patches as the
-    float its fields are declared (sim session 2026-10-19 F3)."""
+    float its fields are declared."""
     from fibsem.structures.settings import Point
 
     point = Point(0, 0)
@@ -216,7 +216,7 @@ def test_check_patch_refuses_as_apply_does_and_sets_nothing(config):
 
 
 def test_a_list_of_settings_is_set_whole():
-    """FIB-1522: an Acquire Fluorescence Image task added by the agent had no
+    """An Acquire Fluorescence Image task added by the agent had no
     channels, and neither the whole list nor channel_settings.0.* could set one."""
     from fibsem.applications.autolamella.workflows.tasks.acquire_fluorescence import (
         AcquireFluorescenceImageConfig,

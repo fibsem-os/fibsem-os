@@ -4,7 +4,7 @@ The client is a hand-written stand-in for ``odemis.driver.autoscript_client.SEM`
 every method on it exists on the real client with the same name and arguments, and
 nothing else does, so a call to a method odemis does not have fails here as it would
 on a METEOR. A ``MagicMock`` answers every call, which is how ``run_auto_focus`` and
-``connection.vacuum`` went unnoticed (FIB-1091).
+``connection.vacuum`` went unnoticed.
 
 No odemis installation or hardware required: odemis is replaced by the stub modules
 in tests/fm/_odemis_stubs.py, and the microscope is created without __init__.
@@ -76,7 +76,7 @@ class FakeOdemisClient:
     def set_reduced_area_scan_mode(self, channel, left, top, width, height):
         self._record("set_reduced_area_scan_mode", channel)
 
-    def run_auto_contrast_brightness(self, channel, parameters={}):
+    def run_auto_contrast_brightness(self, channel, parameters=None):
         self._record("run_auto_contrast_brightness", channel)
 
     # beam
@@ -361,7 +361,7 @@ def test_voltage_choices(microscope):
     ]
 
 
-# -- milling (FIB-1092) ------------------------------------------------------------
+# -- milling ------------------------------------------------------------
 
 
 def test_finish_milling_restores_the_beam_and_the_patterning_mode(microscope):
@@ -402,7 +402,7 @@ def test_a_task_with_an_unsupported_pattern_fails_and_cleans_up(microscope):
     """The raise replaces a silent no-op that left an empty stage to wait on.
 
     The stage never reports finished, the task ends failed with the error, and the
-    task's cleanup still restores the beam (FIB-1112).
+    task's cleanup still restores the beam.
     """
     progress = []
     microscope.milling.progress.changed.connect(progress.append)
@@ -461,7 +461,7 @@ def test_an_annulus_is_drawn_with_its_inner_diameter(microscope):
 
 
 def test_a_move_to_an_orientation_carries_x_and_y_round_the_rotation_centre(microscope):
-    """FIB-1373: Delmic's adapter turns compucentric rotation off, so the driver gives
+    """Delmic's adapter turns compucentric rotation off, so the driver gives
     the centre and the move itself carries x and y round it. Seen on the odemis sim:
     without it, SEM (1.0, 0.5) mm to FIB turned the stage and left x and y."""
     assert microscope.rotation_centre == (0.0, 0.0)

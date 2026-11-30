@@ -52,6 +52,7 @@ from fibsem.server.bodies import (
     GridQualityBody,
     GridRequirementsBody,
     GridRunBody,
+    GridSitesBody,
     GridSquaresBody,
     HistogramBody,
     ImageExportBody,
@@ -115,6 +116,7 @@ from fibsem.server.responses import (
     GridMarkers,
     GridPlan,
     Grids,
+    GridSites,
     GridTasksQueued,
     ImageDrawn,
     ImageExportForm,
@@ -257,10 +259,10 @@ def _numbers(text: Optional[str]) -> Optional[List[float]]:
         return None
     try:
         return [float(part) for part in text.split(",")]
-    except ValueError:
+    except ValueError as exc:
         raise refusal_error(
             422, "invalid", f"A region is four numbers, x,y,width,height; not {text!r}."
-        )
+        ) from exc
 
 
 def _run_body(body: RunBody) -> Tuple[List[str], Optional[List[str]]]:
@@ -502,7 +504,7 @@ def build_analysis_router(tools: ImageTools) -> APIRouter:
     def grid_squares(body: GridSquaresBody):
         path = _required_text(body, "path", saved_image)
         points = [list(p) for p in body.points] if body.points else None
-        options = _given(body, "limit", "pitch_um")
+        options = _given(body, "limit", "pitch_um", "bars")
         if body.box is not None:
             options["box"] = list(body.box)
         return _image_answer(
@@ -528,9 +530,12 @@ def build_analysis_router(tools: ImageTools) -> APIRouter:
 
     @router.get("/experiment/analysis/quality", response_model=ImageMeasured)
     def image_quality(
-        path: str, channel: Optional[str] = None, plane: Optional[int] = None
+        path: str,
+        channel: Optional[str] = None,
+        plane: Optional[int] = None,
+        need: Optional[float] = None,
     ):
-        return _image_answer(lambda: tools.image_quality(path, channel, plane))
+        return _image_answer(lambda: tools.image_quality(path, channel, plane, need))
 
     return router
 
@@ -543,7 +548,9 @@ def _files_over(root: Callable[[Optional[str]], Optional[str]]):
         try:
             return read(root(experiment), *args, **kwargs)
         except files.FileRefusal as refusal:
-            raise HTTPException(status_code=refusal.status, detail=refusal.detail)
+            raise HTTPException(
+                status_code=refusal.status, detail=refusal.detail
+            ) from refusal
 
     return answer
 
@@ -871,6 +878,30 @@ def build_app_router(context: "AppContext") -> APIRouter:
     def grid_markers(grid_name: str, filename: str):
         return context.grid_markers(grid_name, filename)
 
+    # The grid's candidate sites: a working record like the plan, kept at
+    # Watch, so here with the reads.
+    @router.post(
+        "/experiment/grids/{grid_name}/sites", response_model=GridSites, tags=[GRIDS]
+    )
+    def set_grid_sites(grid_name: str, body: GridSitesBody):
+        if not body.sites or len(body.sites) > 500:
+            raise _missing_field("Pass sites: 1 to 500 sites, each with a name.")
+        return _answer_or_refusal(context.set_grid_sites(grid_name, body.sites))
+
+    @router.get(
+        "/experiment/grids/{grid_name}/sites", response_model=GridSites, tags=[GRIDS]
+    )
+    def grid_sites(
+        grid_name: str, status: Optional[str] = None, grade: Optional[str] = None
+    ):
+        # comma-separated, as the tool passes them
+        def split(text):
+            return [t.strip() for t in text.split(",") if t.strip()] if text else None
+
+        return _answer_or_refusal(
+            context.grid_sites(grid_name, status=split(status), grade=split(grade))
+        )
+
     # {filename:path}, as the tool says: a saved image's path in the
     # experiment has slashes. After the routes above, which end in a word
     # this one would otherwise take as part of the path.
@@ -1035,7 +1066,9 @@ def build_app_router(context: "AppContext") -> APIRouter:
             async for chunk in request.stream():
                 upload.add(chunk)
         except files.FileRefusal as refusal:
-            raise HTTPException(status_code=refusal.status, detail=refusal.detail)
+            raise HTTPException(
+                status_code=refusal.status, detail=refusal.detail
+            ) from refusal
         except BaseException:
             upload.cancel()
             raise
@@ -1084,7 +1117,9 @@ def build_app_router(context: "AppContext") -> APIRouter:
                 found["item_name"], found["steps"], body.options, body.format
             )
         except files.FileRefusal as refusal:
-            raise HTTPException(status_code=refusal.status, detail=refusal.detail)
+            raise HTTPException(
+                status_code=refusal.status, detail=refusal.detail
+            ) from refusal
         return _download(content, name)
 
     @router.get("/workflow/proposals", response_model=Proposals)
@@ -1179,6 +1214,7 @@ def build_app_control_router(context: "AppContext") -> APIRouter:
             screen_all,
             unload_at_end=body.unload_at_end,
             report_at_end=body.report_at_end,
+            lamellae_at_end=body.lamellae_at_end,
         )
 
     @router.post("/experiment/protocol/supervision", response_model=TaskEdit)

@@ -171,7 +171,7 @@ def test_a_row_with_an_image_offers_to_mark_positions_on_it(qapp, experiment, gr
     assert seen == [(grid, str(root / "overview_sem" / "overview.tif"))]
 
 
-# --- the image viewer (FIB-1189) ---------------------------------------------------
+# --- the image viewer ---------------------------------------------------
 
 
 @pytest.fixture

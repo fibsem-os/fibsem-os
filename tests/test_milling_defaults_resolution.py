@@ -2,7 +2,7 @@
 
 Odemis and Demo used to call ThermoMicroscope's `run_milling`, `finish_milling`,
 `get_orientation` and `get_application_file` unbound, which fails only at runtime when
-the borrowed body reaches something the borrower lacks (FIB-1154). The milling methods
+the borrowed body reaches something the borrower lacks. The milling methods
 are the base class's now, over each backend's milling service, and this pins that no
 backend has its own. Application files are a ThermoFisher setting, so
 their matching lives in the AutoScript driver:

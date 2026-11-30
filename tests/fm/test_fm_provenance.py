@@ -1,8 +1,8 @@
 """A fluorescence image should say what produced it, like a beam image does.
 
-FM had the geometry (FIB-481) but not the experiment, so a forwarded OME-TIFF could
+FM had the geometry but not the experiment, so a forwarded OME-TIFF could
 say which instrument took it and under what arrangement, but not which run, lamella or
-task. Same record, same reason: the file has to stand alone. See FIB-466.
+task. Same record, same reason: the file has to stand alone.
 """
 
 import os

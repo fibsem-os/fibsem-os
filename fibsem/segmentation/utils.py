@@ -28,7 +28,6 @@ def decode_segmap(image, nc=5):
     label_colors[6, :] = (0, 0, 255)
     label_colors[7, :] = (128, 0, 0)  # TODO: convert this to use CLASS_COLORS
 
-    # pre-allocate r, g, b channels as zero
     r = np.zeros_like(image, dtype=np.uint8)
     g = np.zeros_like(image, dtype=np.uint8)
     b = np.zeros_like(image, dtype=np.uint8)
@@ -37,12 +36,10 @@ def decode_segmap(image, nc=5):
     # apply the class label colours to each pixel
     for class_idx in range(1, nc + 1):
         idx = image == class_idx
-        # class_idx = class_idx % len(label_colors)
         r[idx] = label_colors[class_idx, 0]
         g[idx] = label_colors[class_idx, 1]
         b[idx] = label_colors[class_idx, 2]
 
-    # stack rgb channels to form an image
     rgb_mask = np.stack([r, g, b], axis=-1).squeeze()
     return rgb_mask
 
@@ -58,7 +55,6 @@ def decode_segmap_v2(image, colormap: List[tuple] = None) -> np.ndarray:
 
         colormap = CLASS_COLORS_RGB
 
-    # convert class masks to rgb values
     rgb_mask = np.zeros((image.shape[0], image.shape[1], 3), dtype=np.uint8)
     unique_labels = np.unique(image)
 
@@ -130,7 +126,6 @@ def _get_cached_huggingface_checkpoints() -> List[str]:
     # TODO: de-duplicate checkpoints from the cache
     checkpoints = []
 
-    # get cached repositories
     cache_dir = os.environ.get(
         "HF_HUB_CACHE", os.path.expanduser("~/.cache/huggingface/hub")
     )
@@ -139,7 +134,6 @@ def _get_cached_huggingface_checkpoints() -> List[str]:
     latest_revision_date = None
     latest_revision_hash = None
 
-    # find specify repo in cache
     selected_repo = None
     for repo_info in cached_repos.repos:
         if cfg.HUGGINFACE_REPO in repo_info.repo_id:
@@ -149,9 +143,7 @@ def _get_cached_huggingface_checkpoints() -> List[str]:
         logger.warning(f"Cannot find repoistory {cfg.HUGGINFACE_REPO} in cache.")
         return checkpoints
 
-    # get info about each revision
     for revision in selected_repo.revisions:
-        # get datetime of last modified
         revision_date = revision.last_modified
         if latest_revision_date is None:
             latest_revision_date = revision_date

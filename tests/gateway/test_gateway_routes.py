@@ -1001,6 +1001,7 @@ def test_this_pc_settings_and_who_may_change_them(keys, tmp_path, monkeypatch):
         "allow_local_agents": False,
         "port": 8010,
         "update_check": False,
+        "hub_remote": "drive",
         "at_this_pc": True,
     }
     laptop = _paired_operator(client)
@@ -1063,7 +1064,7 @@ def test_a_connector_that_fails_its_test_says_the_error_under_the_group(
     keys, monkeypatch
 ):
     """The MCP client fails inside a task group: the page said only
-    "ExceptionGroup" (the Arctis, 26 Nov)."""
+    "ExceptionGroup"."""
     from fibsem.ai.agent import extra_mcp
 
     class Group(Exception):
@@ -1094,7 +1095,7 @@ def test_a_connector_that_fails_its_test_says_the_error_under_the_group(
 
 
 def test_the_test_asks_the_address_itself_with_and_without_the_token():
-    """The notebook (26 Nov) answered 400 with an empty body; the MCP client
+    """The notebook answered 400 with an empty body; the MCP client
     keeps no status, so the Test asks the address for it."""
     import threading
     from http.server import BaseHTTPRequestHandler, HTTPServer

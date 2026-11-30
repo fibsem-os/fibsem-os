@@ -317,7 +317,7 @@ def test_the_scripted_agent_calls_a_site_good_only_with_a_clear_cell_at_centre()
 # The whole run takes about 4.5 minutes alone on one core (5 with the textured
 # surface of #2577), so under a loaded `-n auto` run it passes the suite's 300 s
 # per-test timeout. Windows runners are about half as fast again, and 600 s was
-# not enough there under load (nightly of 15 Nov 2026), so its own run is capped
+# not enough there under load, so its own run is capped
 # at 1200 s (timeout_s below); this gives pytest room past that, so a hang still
 # fails.
 @pytest.mark.slow

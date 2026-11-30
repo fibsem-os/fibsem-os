@@ -170,7 +170,7 @@ def test_a_run_in_flight_holds_the_gate(ready):
 
 
 def test_a_run_finishing_after_the_result_is_discarded_is_dropped(ready):
-    """FIB-1242: what it was started on was cleared while it ran."""
+    """What it was started on was cleared while it ran."""
     pending = ready.start_run()
     ready.discard_result()
 
@@ -421,7 +421,7 @@ def test_a_factor_alone_is_armed_with_the_experiments_optics(ready):
 
 
 def test_a_refused_second_correction_keeps_the_result_stale(ready):
-    """FIB-315: Apply, drag the FIB surface (the result is stale), Apply again.
+    """Apply, drag the FIB surface (the result is stale), Apply again.
     The second is refused, and must not record the dragged surface on the
     result first, which made the stale result read as current."""
     result = ready.run()
@@ -453,7 +453,7 @@ def test_a_post_correction_moves_poi_1_about_the_fib_surface(ready):
     assert ready.result is result
     assert result.poi[0].image_px.y == pytest.approx(100.0 + (y - 100.0) * 1.5)
     assert result.poi_uncorrected[0].image_px.y == pytest.approx(y)
-    # the record holds a copy, so a later drag cannot rewrite it (FIB-315)
+    # the record holds a copy, so a later drag cannot rewrite it
     assert result.input_data.surface_coordinate is not surface
     with pytest.raises(ValueError, match="already been applied"):
         ready.apply_post_correction(1.5)

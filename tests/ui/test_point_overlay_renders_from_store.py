@@ -1,4 +1,4 @@
-"""The correlation point overlay is a view of the point store (FIB-973).
+"""The correlation point overlay is a view of the point store.
 
 The overlay used to own the points it drew and the index of the selected one.
 It now draws what a ``PointStore`` holds, and a gesture on the canvas

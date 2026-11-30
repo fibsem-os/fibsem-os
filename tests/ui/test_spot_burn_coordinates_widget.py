@@ -1,4 +1,4 @@
-"""Headless tests for the protocol-level spot-burn coordinate editor (FIB-380).
+"""Headless tests for the protocol-level spot-burn coordinate editor.
 
 Covers the widget itself (settings round-trip, list <-> overlay sync, teardown) and
 the config bridge the protocol editor's dialog relies on:
@@ -196,7 +196,7 @@ def test_deactivate_removes_the_overlay():
     assert SpotBurnCoordinatesWidget.OVERLAY_ID not in controller._scene.fib.overlays
 
 
-# ── multi-selection (FIB-1171) ──────────────────────────────────────────────
+# ── multi-selection ──────────────────────────────────────────────
 
 _FIVE = [
     Point(0.1, 0.1),

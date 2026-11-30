@@ -17,7 +17,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 from fibsem import utils  # noqa: E402
 from fibsem.ai.agent.catalog import CATALOG  # noqa: E402
 from fibsem.ai.agent.levels import AgentLevel  # noqa: E402
-from fibsem.ai.agent.mcp.sidecar import build_sidecar  # noqa: E402
+from fibsem.ai.agent.mcp.server import build_mcp_server  # noqa: E402
 from fibsem.server import AuthConfig, build_server  # noqa: E402
 
 TOKEN = "test-token"
@@ -39,7 +39,7 @@ def _capabilities(client):
 @pytest.fixture(scope="module")
 def armed_sidecar():
     client = _make_client("drive")
-    return build_sidecar(client, _capabilities(client))
+    return build_mcp_server(client, _capabilities(client))
 
 
 def _tool_names(sidecar):
@@ -57,10 +57,10 @@ def test_armed_sidecar_registers_the_full_microscope_catalog(armed_sidecar):
 
 def test_each_tool_takes_the_arguments_its_catalog_entry_names():
     """The catalog's params and optional are each tool's arguments: a request
-    is checked against them at filing (FIB-1425), so they must be the
+    is checked against them at filing, so they must be the
     sidecar's own, required and optional alike."""
     client = _make_client("drive")
-    listed = asyncio.run(build_sidecar(client, None).list_tools())
+    listed = asyncio.run(build_mcp_server(client, None).list_tools())
     schemas = {
         t.name: getattr(t, "input_schema", None) or t.inputSchema
         for t in getattr(listed, "tools", listed)
@@ -81,7 +81,7 @@ def test_each_argument_carries_its_catalog_description():
     """The catalog's words for an argument reach the client in the input
     schema, where an agent reads them, not only in the catalog."""
     client = _make_client("drive")
-    listed = asyncio.run(build_sidecar(client, None).list_tools())
+    listed = asyncio.run(build_mcp_server(client, None).list_tools())
     schemas = {
         t.name: getattr(t, "input_schema", None) or t.inputSchema
         for t in getattr(listed, "tools", listed)
@@ -102,7 +102,7 @@ def test_each_tool_takes_the_types_and_defaults_its_catalog_entry_declares():
     from mcp.server.mcpserver.utilities.func_metadata import func_metadata
 
     client = _make_client("drive")
-    listed = asyncio.run(build_sidecar(client, None).list_tools())
+    listed = asyncio.run(build_mcp_server(client, None).list_tools())
     schemas = {
         t.name: getattr(t, "input_schema", None) or t.inputSchema
         for t in getattr(listed, "tools", listed)
@@ -123,7 +123,7 @@ def test_each_tool_takes_the_types_and_defaults_its_catalog_entry_declares():
 
 
 def test_hardware_tools_are_offered_at_watch():
-    """Tools don't follow the level (FIB-1035): the server's 403 is the gate,
+    """Tools don't follow the level: the server's 403 is the gate,
     so hardware tools are offered at Watch too, and refused there."""
     os.environ.setdefault("FIBSEM_SIM_NO_DELAY", "1")
     microscope, _ = utils.setup_session(manufacturer="Demo", ip_address="localhost")
@@ -133,7 +133,7 @@ def test_hardware_tools_are_offered_at_watch():
         build_server(microscope, auth=auth), raise_server_exceptions=False
     )
     client.headers["Authorization"] = f"Bearer {TOKEN}"
-    sidecar = build_sidecar(client, _capabilities(client))
+    sidecar = build_mcp_server(client, _capabilities(client))
     assert "stage_move_relative" in _tool_names(sidecar)
     assert "level" in _refused(sidecar, "stage_move_relative", {"dx": 1e-6})
 
@@ -376,14 +376,14 @@ def test_a_hardware_refusal_is_an_error_with_the_server_s_text():
     # gets it flagged an error, with the server's structured refusal as its text.
     read_client = _make_client("watch")
     armed_shape = {"routers": {"microscope": True, "app": False}, "level": "drive"}
-    sidecar = build_sidecar(read_client, armed_shape)
+    sidecar = build_mcp_server(read_client, armed_shape)
     text = _refused(sidecar, "stage_move_relative", {"dx": 1e-6})
     assert "refused (403): " in text
     assert "level" in text
 
 
 def test_service_query_tool_round_trip(armed_sidecar):
-    """FIB-1359: a service query was reachable over raw HTTP only."""
+    """A service query was reachable over raw HTTP only."""
     here = asyncio.run(armed_sidecar.call_tool("stage_get_position", {}))
     position = json.loads("".join(getattr(c, "text", "") for c in _contents(here)))
     result = asyncio.run(
@@ -411,7 +411,7 @@ def _call_json(sidecar, tool, arguments):
 
 
 def test_the_milling_angle_tools_speak_degrees(armed_sidecar):
-    """The tools and the stage movement command all speak degrees (FIB-853).
+    """The tools and the stage movement command all speak degrees.
     Moving to 15 deg must read back as ~15 deg, not ~859."""
     moved = _call_json(
         armed_sidecar, "stage_move_to_milling_angle", {"milling_angle_deg": 15.0}
@@ -468,7 +468,7 @@ def test_a_command_that_images_answers_the_agent_an_image(armed_sidecar, device)
 
 def test_the_milling_state_is_answered_by_name(armed_sidecar):
     """The tool says IDLE, RUNNING, ...; the wire carries the enum's number."""
-    from fibsem.ai.agent.mcp.sidecar import _MILLING_STATES
+    from fibsem.ai.agent.mcp.server import _MILLING_STATES
     from fibsem.structures.settings import MillingState
 
     assert _MILLING_STATES == tuple(state.name for state in MillingState)
@@ -518,7 +518,7 @@ def test_a_server_error_is_flagged_and_says_failed():
 
     client = httpx.Client(transport=httpx.MockTransport(answer), base_url="http://x")
     shape = {"routers": {"microscope": True, "app": False}, "level": "drive"}
-    sidecar = build_sidecar(client, shape)
+    sidecar = build_mcp_server(client, shape)
     with pytest.raises(ToolError, match=r"failed \(500\).*the stage stopped"):
         asyncio.run(sidecar.call_tool("stage_move_relative", {"dx": 1e-6}))
 
@@ -534,16 +534,16 @@ def test_an_unexpected_error_reaches_the_agent_with_its_message():
 
     client = httpx.Client(transport=httpx.MockTransport(answer), base_url="http://x")
     shape = {"routers": {"microscope": True, "app": False}, "level": "drive"}
-    sidecar = build_sidecar(client, shape)
+    sidecar = build_mcp_server(client, shape)
     with pytest.raises(ToolError, match="ConnectError: the server went away"):
         asyncio.run(sidecar.call_tool("stage_get_position", {}))
 
 
 def test_an_acting_tool_names_itself_to_the_server():
-    """FIB-1426: the server describes the agent's call as a request's card does,
+    """The server describes the agent's call as a request's card does,
     from the tool and arguments the sidecar names; a read names nothing."""
     client = _make_client("drive")
-    sidecar = build_sidecar(client, _capabilities(client))
+    sidecar = build_mcp_server(client, _capabilities(client))
     microscope = client.app.state.served.current
     recorded = []
 
@@ -577,7 +577,7 @@ def test_a_name_with_a_slash_reaches_its_route_whole():
 
     client = httpx.Client(transport=httpx.MockTransport(answer), base_url="http://x")
     shape = {"routers": {"microscope": True, "app": True}, "level": "drive"}
-    sidecar = build_sidecar(client, shape)
+    sidecar = build_mcp_server(client, shape)
     asyncio.run(sidecar.call_tool("item_get", {"item_name": "Lamella 01/2"}))
     asyncio.run(
         sidecar.call_tool(

@@ -80,10 +80,8 @@ def calculate_total_images_count(
     num_channels = len(channel_settings)
 
     if zparams is None:
-        # No z-stack, one image per channel
         num_z_planes = 1
     else:
-        # Z-stack acquisition
         num_z_planes = zparams.num_planes
 
     return num_channels * num_z_planes
@@ -182,18 +180,14 @@ def estimate_acquisition_time(
     if not isinstance(channel_settings, list):
         channel_settings = [channel_settings]
 
-    # Calculate total exposure time
     total_exposure_time = 0.0
     for channel in channel_settings:
         total_exposure_time += channel.exposure_time
 
-    # Calculate total number of images
     total_images = calculate_total_images_count(channel_settings, zparams)
 
-    # Calculate overhead time (readout, processing, etc.)
     total_overhead_time = total_images * DEFAULT_OVERHEAD_PER_IMAGE
 
-    # Calculate z-movement time
     z_movement_time = 0.0
     if zparams is not None and zparams.num_planes > 1:
         # Channel-wise: objective traverses full z-range once per channel
@@ -204,7 +198,6 @@ def estimate_acquisition_time(
             num_z_moves = (zparams.num_planes - 1) * len(channel_settings)
         z_movement_time = num_z_moves * DEFAULT_Z_MOVE_TIME
 
-    # For z-stack: multiply exposure time by number of z-planes
     if zparams is not None:
         total_exposure_time *= zparams.num_planes
 
@@ -265,7 +258,6 @@ def estimate_tileset_acquisition_time(
 
     rows, cols = grid_size
 
-    # Validate grid dimensions
     if rows <= 0 or cols <= 0:
         raise ValueError(
             f"Grid dimensions must be positive integers, got rows={rows}, cols={cols}"
@@ -281,11 +273,9 @@ def estimate_tileset_acquisition_time(
     else:
         total_tiles = rows * cols
 
-    # Calculate image acquisition time per tile
     tile_acquisition_time = estimate_acquisition_time(channel_settings, zparams)
     total_image_acquisition_time = tile_acquisition_time * total_tiles
 
-    # Calculate total images
     total_images = calculate_total_images_count(channel_settings, zparams) * total_tiles
 
     # Calculate stage movement time. One absolute move per tile: the runner projects
@@ -296,11 +286,9 @@ def estimate_tileset_acquisition_time(
 
     total_stage_movement_time = total_stage_moves * DEFAULT_STAGE_MOVE_TIME
 
-    # Calculate autofocus time
     total_autofocus_time = 0.0
     autofocus_operations = 0
 
-    # Handle AutoFocusMode enum
     if autofocus_mode == AutoFocusMode.ONCE:
         autofocus_operations = 1
     elif autofocus_mode == AutoFocusMode.EACH_ROW:
@@ -310,7 +298,6 @@ def estimate_tileset_acquisition_time(
     elif autofocus_mode == AutoFocusMode.NONE:
         autofocus_operations = 0
     else:
-        # Handle unknown enum value
         logger.warning(
             f"Unknown autofocus mode: {autofocus_mode}, defaulting to no autofocus"
         )
@@ -318,12 +305,10 @@ def estimate_tileset_acquisition_time(
 
     total_autofocus_time = autofocus_operations * DEFAULT_AUTOFOCUS_TIME
 
-    # Calculate total time
     total_time = (
         total_image_acquisition_time + total_stage_movement_time + total_autofocus_time
     )
 
-    # Create detailed breakdown
     breakdown = {
         "image_acquisition": {
             "time_per_tile": tile_acquisition_time,

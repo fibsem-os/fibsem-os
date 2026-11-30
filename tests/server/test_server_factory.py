@@ -1,5 +1,5 @@
-"""Tests for the fibsem server factory: auth, scopes, control of the microscope
-(FIB-1270), and the degree-normalized milling-angle boundary (FIB-852).
+"""Tests for the fibsem server factory: auth, scopes, control of the microscope,
+and the degree-normalized milling-angle boundary.
 """
 
 import pytest
@@ -87,7 +87,7 @@ def test_capabilities_reports_the_level_and_routers(read_client):
     assert body["level"] == "watch"
     assert body["app_name"] == "fibsemOS"  # no app hosted: the operator's window
     assert "manufacturer" not in body  # the microscope's own: GET /microscope
-    # the code it runs, for a sidecar to compare its own with (FIB-1429)
+    # the code it runs, for a sidecar to compare its own with
     import fibsem
     from fibsem.server.discovery import fibsem_folder
 
@@ -125,7 +125,7 @@ def test_hardware_route_refused_below_drive(read_client):
 
 
 def test_stop_milling_needs_assist(read_client):
-    # Watch and a watching agent stops nothing (FIB-1035).
+    # Watch and a watching agent stops nothing.
     resp = read_client.post(STOP_MILLING, headers=AUTH)
     assert resp.status_code == 403
 
@@ -166,7 +166,7 @@ def test_hardware_route_works_when_armed(armed_client):
 
 
 def test_hardware_command_while_someone_is_in_control_is_409(armed_client, microscope):
-    # FIB-1270: a run (or a script, or another command) in control refuses the
+    # A run (or a script, or another command) in control refuses the
     # command at once, naming who, rather than interleaving with it.
     with microscope.control.take("workflow", "a lamellae run"):
         resp = armed_client.post(
@@ -231,7 +231,7 @@ def test_hardware_command_takes_control_as_the_agent(armed_client, microscope):
     ],
 )
 def test_the_action_is_named_in_words_not_the_route(method, path, params, expected):
-    """FIB-1359: Stop agent's record and toast read the action, not the route."""
+    """Stop agent's record and toast read the action, not the route."""
     from starlette.requests import Request
 
     from fibsem.server.auth import action_name

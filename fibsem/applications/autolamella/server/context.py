@@ -115,6 +115,7 @@ from fibsem.workflows.grid.naming import (
     record_inventoried_grids,
     rename_and_save_grid,
 )
+from fibsem.workflows.grid.sites import get_sites, set_sites
 from fibsem.workflows.outputs import (
     all_item_outputs,
     files_by_run,
@@ -193,6 +194,38 @@ class LamellaProtocol(ProtocolView):
     # the grid protocol beside it: what a grid run can name
     grid_tasks: List[GridTaskRef] = field(default_factory=list)
     options: Optional[RunOptions] = None
+
+
+def _site_markers(experiment, grid, project, width, height) -> List[Dict[str, Any]]:
+    """The grid's candidate sites (``sites.yaml``) placed on the overview, by
+    their stage positions; a site with none, or one that can't be placed, is
+    left out. Best first."""
+
+    try:
+        sites = get_sites(experiment, grid)["sites"]
+    except Exception:  # noqa: BLE001 - a broken sites file must not hide the items
+        return []
+    placed: List[Dict[str, Any]] = []
+    for site in sites:
+        position = site.get("stage_position")
+        if not position:
+            continue
+        try:
+            point = project(FibsemStagePosition(**position))
+        except Exception:  # noqa: BLE001 - one site must not hide the rest
+            continue
+        placed.append(
+            {
+                "name": site["name"],
+                "x": float(point.x),
+                "y": float(point.y),
+                "inside": bool(0 <= point.x < width and 0 <= point.y < height),
+                "grade": site.get("grade"),
+                "status": site.get("status"),
+                "item_name": site.get("item_name"),
+            }
+        )
+    return placed
 
 
 def _grid_items(experiment, grid):
@@ -575,6 +608,7 @@ class AutoLamellaAppContext(AppContext):
                     "is_failure": lamella.is_failure,
                 }
             )
+        payload["sites"] = _site_markers(experiment, grid, project, width, height)
         return payload
 
     def render_markers(
@@ -810,7 +844,7 @@ class AutoLamellaAppContext(AppContext):
                     item_names=elsewhere,
                 )
         try:
-            overview = fp.load_overview(target)
+            overview = fp.load_saved_image(target)
             surface = fp.Surface.of(overview)
         except Exception as exc:  # noqa: BLE001 - a file that can't be drawn on
             return refused("invalid", f"{path or target}: {exc}")
@@ -859,7 +893,7 @@ class AutoLamellaAppContext(AppContext):
                         lamella.name,
                         fp.stage_kind(stage, name),
                         stage.name,
-                        frame.to_overview(outline, overview),
+                        frame.to_image(outline, overview),
                     )
                     for name, stage in stages
                     for outline in fp.stage_outlines(stage)
@@ -1344,6 +1378,37 @@ class AutoLamellaAppContext(AppContext):
         if record is not None:
             self.record_event(NOTE, record)
         return {"applied": True, "grid_name": grid_name, "note": note}
+
+    def set_grid_sites(
+        self, grid_name: str, sites: List[Dict[str, Any]]
+    ) -> Dict[str, Any]:
+        """Add or update candidate sites on a grid's list (``sites.yaml`` in
+        its folder), by name, as :func:`fibsem.workflows.grid.sites.set_sites`
+        does: the fields given replace those kept, nothing is deleted. The
+        agent's sites say ``source: agent`` unless they name another."""
+        experiment, grid, refusal = self._grid_record(grid_name)
+        if refusal:
+            return refusal
+        try:
+            answer = set_sites(experiment, grid, sites, source="agent")
+        except ValueError as exc:
+            return refused("invalid", str(exc))
+        return {"applied": True, **answer}
+
+    def grid_sites(
+        self,
+        grid_name: str,
+        status: Optional[List[str]] = None,
+        grade: Optional[List[str]] = None,
+    ) -> Dict[str, Any]:
+        """A grid's candidate sites, best first, filtered by status or grade."""
+        experiment, grid, refusal = self._grid_record(grid_name)
+        if refusal:
+            return refusal
+        try:
+            return get_sites(experiment, grid, status=status, grade=grade)
+        except Exception as exc:  # noqa: BLE001 - a broken file is a data fact
+            return refused("invalid", f"Could not read {grid_name}'s sites: {exc}")
 
     def remove_grid(self, grid_name: str) -> Dict[str, Any]:
         """Stop tracking a grid, as the Grids tab's Remove does: its files stay,
@@ -1990,11 +2055,12 @@ class AutoLamellaAppContext(AppContext):
         screen_all: bool = False,
         unload_at_end: bool = False,
         report_at_end: bool = False,
+        lamellae_at_end: bool = False,
         timeout: float = 15.0,
     ) -> Dict[str, Any]:
         """Start a grid run as the Grids view's Run (or Screen all grids) would,
         with the confirmation's end-of-run options: unload the last grid, write
-        the report.
+        the report, start the lamella workflow.
 
         Started like :meth:`start_workflow`; shares its run slot, so it is refused while any workflow — lamella or grid —
         is running. The agent at Drive stands in for the preflight dialog's
@@ -2009,6 +2075,7 @@ class AutoLamellaAppContext(AppContext):
                     "inventory_first": bool(screen_all),
                     "unload_at_end": bool(unload_at_end),
                     "report_at_end": bool(report_at_end),
+                    "lamellae_at_end": bool(lamellae_at_end),
                 },
             ),
             timeout,

@@ -1,9 +1,9 @@
 """Image metadata carries a stable experiment key, not just a display name.
 
 Metadata embedded in an image is a snapshot: authoritative only when the experiment
-record is missing, with the record winning on conflict (FIB-445 D2). That rule needs a
+record is missing, with the record winning on conflict. That rule needs a
 key that does not change -- given only a name, a renamed experiment is indistinguishable
-from a different one. Up to v0.5.2 the `id` field held the name. See FIB-446.
+from a different one. Up to v0.5.2 the `id` field held the name.
 """
 
 from fibsem.config import METADATA_VERSION, UNVERSIONED_METADATA

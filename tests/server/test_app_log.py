@@ -1,4 +1,4 @@
-"""The session log over the App Server (FIB-905): windows, levels, caps, and the
+"""The session log over the App Server: windows, levels, caps, and the
 route and tool that serve it."""
 
 import asyncio
@@ -182,7 +182,7 @@ def test_a_failed_runs_errors_over_http(client):
 
 
 def test_a_runs_log_defaults_to_info(client, host):
-    # FIB-1330: at DEBUG a run's window is mostly noise, and the cap keeps
+    # At DEBUG a run's window is mostly noise, and the cap keeps
     # its end. Given a level, the agent gets what it asked for.
     log = host.experiment.path / "logfile.log"
     with open(log, "a", encoding="utf-8") as f:
@@ -215,10 +215,10 @@ def test_no_experiment_is_refused(client, host):
 
 def test_the_tool_passes_the_window(client):
     pytest.importorskip("mcp")
-    from fibsem.ai.agent.mcp.sidecar import build_sidecar
+    from fibsem.ai.agent.mcp.server import build_mcp_server
 
     client.headers["Authorization"] = f"Bearer {TOKEN}"
-    sidecar = build_sidecar(client, client.get("/capabilities").json())
+    sidecar = build_mcp_server(client, client.get("/capabilities").json())
     since = (T0 + timedelta(seconds=100)).isoformat() + "+10:00"
     result = asyncio.run(sidecar.call_tool("app_get_log", {"since": since, "lines": 2}))
     if isinstance(result, tuple):

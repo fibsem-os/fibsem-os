@@ -285,7 +285,7 @@ Once, on the support PC:
 
    If the objective images in another pose than FIB's, state that pose in place
    of `available_orientations`, in degrees, for example `pose: {r: 107, t: 20.3}`;
-   a missing `r` or `t` is FIB's. The SEM to FM calibration takes up to 15° from
+   a missing `r` or `t` is FIB's. The Fluorescence Microscope Travel calibration takes up to 15° from
    FIB in each, and one site within 5°. See
    [Devices](docs/developers/devices.md#configuring-devices) for the other keys.
 

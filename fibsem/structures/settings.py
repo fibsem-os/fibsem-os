@@ -570,7 +570,6 @@ class FibsemRectangle(Configurable):
         """
         height, width = image_shape
 
-        # Convert normalized coordinates to pixel coordinates
         x = int(self.left * width)
         y = int(self.top * height)
         pixel_width = int(self.width * width)
@@ -584,7 +583,6 @@ def _is_valid_reduced_area(reduced_area: FibsemRectangle) -> bool:
     Left and top must be between 0 and 1, and width and height must be between 0 and 1.
     Must not exceed the boundaries of the image 0 - 1
     """
-    # if left or top is less than 0, or width or height is greater than 1, return False
     if (
         reduced_area.left < 0
         or reduced_area.top < 0
@@ -597,7 +595,6 @@ def _is_valid_reduced_area(reduced_area: FibsemRectangle) -> bool:
         or reduced_area.top + reduced_area.height > 1
     ):
         return False
-    # no negative values
     if (
         reduced_area.left < 0
         or reduced_area.top < 0
@@ -1433,6 +1430,10 @@ class SlotCalibration:
         return decode(cls, data)
 
 
+# The slot's named position GIS Deposition moves to (`GridSlot.named_positions`).
+GIS_DEPOSITION_POSITION = "gis_deposition"
+
+
 @dataclass
 class GridSlot:
     """A slot that may hold one SampleGrid.
@@ -1440,6 +1441,13 @@ class GridSlot:
     A holder *working* slot has a stage ``position`` once it has been calibrated, and
     a ``calibration`` record saying so; until then ``position`` is None and nothing
     will move to it. A loader *magazine* slot is storage and never has a position.
+
+    ``named_positions`` are other stage positions registered for this slot's grid,
+    by name, in RAW coordinates (`SampleHandling.set_slot_position`). The one in use
+    today is ``GIS_DEPOSITION`` (`GIS_DEPOSITION_POSITION`): where the GIS deposits
+    on this slot's grid, captured in the holder calibration, at the height and tilt
+    the needle needs. Where the instrument has no fixed deposition position of its
+    own, GIS Deposition refuses a slot without one.
     """
 
     name: str
@@ -1447,10 +1455,15 @@ class GridSlot:
     position: Optional[FibsemStagePosition] = None
     loaded_grid: Optional[SampleGrid] = None
     calibration: Optional[SlotCalibration] = None
+    named_positions: Dict[str, FibsemStagePosition] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         if self.position is not None:
             self.position.name = self.name
+
+    def named_position(self, name: str) -> Optional[FibsemStagePosition]:
+        """The position registered under *name* for this slot, or None."""
+        return self.named_positions.get(name)
 
     @property
     def is_calibrated(self) -> bool:
@@ -1918,7 +1931,6 @@ class FibsemPolygonSettings(FibsemPatternSettings):
         ymax = max(v[1] for v in self.vertices)
         width = xmax - xmin
         height = ymax - ymin
-        # volume is area * depth
         return width * height * self.depth
 
 

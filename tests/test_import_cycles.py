@@ -144,7 +144,7 @@ def test_spot_imports_the_microscope_for_typing_only():
 
 
 def test_milling_does_not_pull_in_the_microscope():
-    """The same property, for `fibsem.milling` -- established by FIB-797.
+    """The same property, for `fibsem.milling`.
 
     `fibsem/milling/__init__.py` imports `base` and `core`, so one runtime
     `fibsem.microscope` import in either makes *every* `fibsem.milling.*` import drag

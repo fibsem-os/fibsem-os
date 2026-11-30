@@ -1,4 +1,3 @@
-# style sheets
 import os as _os
 
 # The QSS constants below interpolate the colour palette from fibsem.theme.tokens.

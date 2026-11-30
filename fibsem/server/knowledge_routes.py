@@ -12,12 +12,12 @@ import os
 from typing import Any, Callable, Dict, List, Optional
 
 import numpy as np
-import yaml
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse
 from PIL import Image
 
 from fibsem import knowledge
+from fibsem.config import peek_experiment
 from fibsem.server import files
 from fibsem.server.auth import (
     is_operator_token,
@@ -74,13 +74,7 @@ def _experiment_id(folder: Optional[str]) -> Optional[str]:
     """The open experiment's own id, from its experiment.yaml, if it reads."""
     if not folder:
         return None
-    try:
-        with open(os.path.join(folder, "experiment.yaml"), encoding="utf-8") as f:
-            saved = yaml.safe_load(f)
-    except (OSError, yaml.YAMLError):
-        return None
-    value = saved.get("_id") if isinstance(saved, dict) else None
-    return str(value) if value else None
+    return peek_experiment(os.path.join(folder, "experiment.yaml")).id
 
 
 def entry_source(request: Request, experiment: Optional[str], item: Optional[str]):
@@ -125,7 +119,7 @@ def build_knowledge_router(
         try:
             rows = knowledge.entries(section, sample, playbook, status, lasts, resolved)
         except knowledge.KnowledgeError as error:
-            raise _refused(error)
+            raise _refused(error) from error
         return answer(KnowledgeIndex(rows, knowledge.samples(), knowledge.playbooks()))
 
     @router.get("/{section}/{id}", response_model=KnowledgeEntry)
@@ -147,7 +141,7 @@ def build_knowledge_router(
                     if os.path.isfile(os.path.join(folder, name))
                 ]
         except knowledge.KnowledgeError as error:
-            raise _refused(error)
+            raise _refused(error) from error
         return answer(KnowledgeEntry(entry, shown))
 
     @router.get("/{section}/{id}/images/{name}")
@@ -161,7 +155,7 @@ def build_knowledge_router(
         try:
             path = knowledge.image(section, id, name, sample, playbook)
         except knowledge.KnowledgeError as error:
-            raise _refused(error)
+            raise _refused(error) from error
         return FileResponse(str(path), media_type="image/png")
 
     @router.post("", response_model=KnowledgeEntry)
@@ -203,7 +197,9 @@ def build_knowledge_router(
         try:
             sources = [files.resolve(experiment, path) for path in images]
         except files.FileRefusal as refusal:
-            raise HTTPException(status_code=refusal.status, detail=refusal.detail)
+            raise HTTPException(
+                status_code=refusal.status, detail=refusal.detail
+            ) from refusal
         try:
             entry = knowledge.write(
                 section,
@@ -222,7 +218,7 @@ def build_knowledge_router(
                 image_names=images,
             )
         except knowledge.KnowledgeError as error:
-            raise _refused(error)
+            raise _refused(error) from error
         return answer(KnowledgeEntry(entry))
 
     @router.post(
@@ -239,7 +235,7 @@ def build_knowledge_router(
         try:
             entry = knowledge.keep(section, id, sample, playbook)
         except knowledge.KnowledgeError as error:
-            raise _refused(error)
+            raise _refused(error) from error
         return answer(KnowledgeEntry(entry))
 
     @router.post(
@@ -256,7 +252,7 @@ def build_knowledge_router(
         try:
             entry = knowledge.resolve(section, id, sample, playbook)
         except knowledge.KnowledgeError as error:
-            raise _refused(error)
+            raise _refused(error) from error
         return answer(KnowledgeEntry(entry))
 
     @router.delete(
@@ -273,7 +269,7 @@ def build_knowledge_router(
         try:
             entry = knowledge.delete(section, id, sample, playbook)
         except knowledge.KnowledgeError as error:
-            raise _refused(error)
+            raise _refused(error) from error
         return answer(KnowledgeRemoved(True, entry))
 
     return router

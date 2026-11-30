@@ -22,7 +22,7 @@ def test_the_default_set_is_what_it_is():
     """Pins the shipped defaults. If this fails, the change was intended or it wasn't."""
     hooks = _by_name(default_hooks())
 
-    # No completion toast: one per lamella per task is noise (FIB-1538).
+    # No completion toast: one per lamella per task is noise.
     assert set(hooks) == {
         "task_logger",
         "failure_toast",

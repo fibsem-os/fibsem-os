@@ -764,6 +764,17 @@ class Unplaced:
 
 
 @dataclass
+class SiteMarker:
+    name: str
+    x: float
+    y: float
+    inside: bool
+    grade: Optional[str] = None
+    status: Optional[str] = None
+    item_name: Optional[str] = None
+
+
+@dataclass
 class GridMarkers:
     grid_name: Optional[str] = None
     filename: Optional[str] = None
@@ -774,6 +785,8 @@ class GridMarkers:
     unplaced: List[Unplaced] = field(default_factory=list)
     linked: Optional[bool] = None
     reason: Optional[str] = None
+    # the grid's candidate sites (sites.yaml) that could be placed
+    sites: List[SiteMarker] = field(default_factory=list)
 
 
 # --- Replay: what an experiment recorded, step by step ---
@@ -1307,6 +1320,20 @@ class ConfigEdit(Edit):
     task_names: Optional[List[str]] = None
     # a correlation's run, under the item's folder
     run_path: Optional[str] = None
+
+
+@dataclass
+class GridSites(Edit):
+    grid_name: Optional[str] = None
+    path: Optional[str] = None
+    # set: the names added and updated
+    added: Optional[List[str]] = None
+    updated: Optional[List[str]] = None
+    # get: the sites, best first
+    sites: Optional[List[Dict[str, Any]]] = None
+    total: Optional[int] = None
+    by_status: Optional[Dict[str, int]] = None
+    by_grade: Optional[Dict[str, int]] = None
 
 
 @dataclass

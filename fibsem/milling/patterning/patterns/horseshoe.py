@@ -59,11 +59,9 @@ class HorseshoePattern(BasePattern[FibsemRectangleSettings]):
         cross_section = self.cross_section
         side_width = self.side_width
 
-        # calculate the centre of the upper and lower trench
         centre_upper_y = point.y + (spacing / 2 + upper_trench_height / 2)
         centre_lower_y = point.y - (spacing / 2 + lower_trench_height / 2)
 
-        # calculate the centre of the side trench
         side_height = spacing + upper_trench_height + lower_trench_height
         side_offset = (width / 2) + (side_width / 2)
         if self.inverted:

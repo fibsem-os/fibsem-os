@@ -1,6 +1,6 @@
-"""Today's stage poses and every reader of `rotation_180`, pinned per stage type (FIB-1101).
+"""Today's stage poses and every reader of `rotation_180`, pinned per stage type.
 
-FIB-1101 moves the poses onto the stage device: the stage declares SEM, FIB and FM, the
+This work moves the poses onto the stage device: the stage declares SEM, FIB and FM, the
 compustage branch leaves `_update_orientations`, classification becomes "nearest
 declared pose", and each reader of `rotation_180` moves to the whole FIB pose. None of
 that should change a value on any stage this repository ships. This file is the
@@ -21,7 +21,7 @@ those two facts set the way `ThermoMicroscope` sets them.
 
 Readers measured, with the stage at each declared pose:
 - `vertical_move`, which reverses dy once the stage is tilted past -90 degrees (a
-  compustage at its FIB and FM poses; FIB-1124 step 2);
+  compustage at its FIB and FM poses);
 - the geometry stamped onto images (`hardware_geometry`);
 - the view-corrected move's terms: the surface slope it slides along, and whether
   the image is mirrored in the SEM and FIB views (`fibsem.geometry.movement._image_y_flip`);
@@ -386,7 +386,7 @@ PINNED: Dict[str, Dict[str, Any]] = {
         "mirrored MILLING": (False, False),
         "coincidence warns MILLING": False,
         "surface slope FM": 0.0,
-        # Both beams see the back of the grid at FM (FIB-1101).
+        # Both beams see the back of the grid at FM.
         "mirrored FM": (True, True),
         "coincidence warns FM": False,
         "complete_fm_pose.r": 0.0,

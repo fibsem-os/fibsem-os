@@ -3,6 +3,7 @@ playbook named at launch, else the base ``fibsem-agent``, its session settings
 and rules."""
 
 import asyncio
+import dataclasses
 import json
 import re
 import sys
@@ -133,7 +134,12 @@ def test_the_shipped_playbooks_build_on_the_base(checkout):
     for name in playbooks.available(checkout):
         found = playbooks.load(name, checkout, harness_mod.EFFORTS)
         assert found.description, name
-        assert found.session == base.session, "they keep the base's settings"
+        # The plain playbook alone lowers what a run may spend: nobody
+        # watches an agent with no instrument.
+        budget = 20 if name == "plain" else base.session.max_budget_usd
+        assert found.session == dataclasses.replace(
+            base.session, max_budget_usd=budget
+        ), "they keep the base's settings"
         # Another instrument kind's stand on their own: the base's rules are a
         # FIB-SEM's.
         if found.instrument != base.instrument:

@@ -1,5 +1,5 @@
 """A lamella run is refused, by name, while a linked lamella's grid is off the
-stage (FIB-71). See `workflows/runs.py`."""
+stage. See `workflows/runs.py`."""
 
 import os
 

@@ -1,4 +1,4 @@
-"""Removing a task removes it from the whole experiment (FIB-1109).
+"""Removing a task removes it from the whole experiment.
 
 The protocol editor's Remove Task used to delete only the protocol's config, so
 the workflow still listed the task, still required it, and each lamella still

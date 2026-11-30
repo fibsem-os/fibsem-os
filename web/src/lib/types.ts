@@ -262,8 +262,8 @@ export interface ReviewItem {
   about: string;
   /** Images inside the experiment, the key one first. */
   images: string[];
-  /** The picture with the agent's marks, if it gave one. */
-  evidence: string | null;
+  /** The agent's marks, by the path of the image they are on. */
+  marks: Record<string, Marks>;
   facts: { label: string; value: string }[];
   options: string[];
   /** The result it scores, when it is a scored item: Accept is a pass, Reject a fail. */
@@ -335,6 +335,12 @@ export interface TranscriptLine {
   subagent?: string;
   /** For the Agent call that starts a subagent: the brief it was given. */
   brief?: string;
+  /** For the Agent call that starts a subagent: the call's id, which a message
+   * to its run names. */
+  call?: string;
+  /** For the Agent call that starts a subagent: the lead carried on while it
+   * ran, and its answer came on its own. */
+  background?: boolean;
   /** On a subagent call's "done": whether it agreed with the decision it checked. */
   verdict?: "agree" | "concern";
   /** On a subagent call's "done": the subagent says someone should look before going on. */

@@ -4,7 +4,7 @@ Odemis used to delegate to ``ThermoMicroscope.vertical_move``, which called
 ``self._vertical_move_from_fib/sem(..., relaxation=...)``. On an Odemis
 microscope ``self`` resolved to Odemis's own overrides, so every one of them
 had to take ``relaxation`` or every vertical move raised ``TypeError``. Both now
-inherit the one implementation on ``FibsemMicroscope`` (FIB-643), which is now
+inherit the one implementation on ``FibsemMicroscope``, which is now
 the stage movement service's.
 
 The oracle is ThermoMicroscope itself: given the same stage state, an Odemis

@@ -3,7 +3,7 @@
 On an offset mount the controls are off at the beams and on at the FM. They used to be
 worked out only when the tab was built, when the FM started or stopped acquiring, and
 from the tab's own buttons, so a travel to the FM made anywhere else (the Movement tab,
-the SEM to FM calibration) left every control off at the FM, where the microscope said
+the Fluorescence Microscope Travel calibration) left every control off at the FM, where the microscope said
 it could image. Found on the odemis simulator, deployment B, 2026-10-26.
 """
 

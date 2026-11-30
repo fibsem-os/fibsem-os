@@ -77,9 +77,7 @@ INSTRUCTIONS_TEXT = (
 # all -- so the same phase looked different depending on how the move was started.
 ACQUIRING_IMAGES = "Acquiring images…"
 
-FM_NEEDS_CALIBRATION = (
-    "Calibrate SEM to FM first: Microscope Configuration, Calibration tab."
-)
+FM_NEEDS_CALIBRATION = "Calibrate Fluorescence Microscope Travel first: Microscope Configuration, Calibration tab."
 
 
 AT_THE_FM = (
@@ -191,7 +189,6 @@ class StageControlWidget(QWidget):
         ]
 
     def setup_connections(self) -> None:
-        # buttons
         self.pushButton_move.clicked.connect(lambda: self.move_to_position(None))
         self.pushButton_move_to_fib_orientation.clicked.connect(
             lambda: self.move_to_orientation("FIB")
@@ -222,12 +219,10 @@ class StageControlWidget(QWidget):
         self.label_movement_instructions.setText(INSTRUCTIONS_TEXT)
         self.label_movement_instructions.setStyleSheet(LABEL_INSTRUCTIONS_STYLE)
 
-        # signals
         self.image_widget.acquisition_progress_signal.connect(
             self.handle_acquisition_update
         )
 
-        # stylesheets
         self.pushButton_move.setStyleSheet(PRIMARY_BUTTON_STYLESHEET)
         self.pushButton_move_to_fib_orientation.setStyleSheet(
             SECONDARY_BUTTON_STYLESHEET
@@ -319,7 +314,7 @@ class StageControlWidget(QWidget):
             self._refresh_fm_button()
 
     def _refresh_fm_button(self) -> None:
-        """The FM button stays off until SEM to FM is calibrated for this holder."""
+        """The FM button stays off until Fluorescence Microscope Travel is calibrated for this holder."""
         needed = self.microscope.stage_movement.fm_calibration_needed()
         self.pushButton_move_to_fm.setEnabled(
             not needed and self.pushButton_move.isEnabled()
@@ -398,7 +393,6 @@ class StageControlWidget(QWidget):
         if self.pushButton_move.isEnabled():
             self._refresh_fm_button()
 
-        # update the current position label
         self._update_position_readout(stage_position=stage_position)
 
     @ensure_main_thread
@@ -540,7 +534,7 @@ class StageControlWidget(QWidget):
         logger.debug(
             {
                 "msg": "stage_movement",  # message type
-                "movement_mode": movement_mode,  # movement mode
+                "movement_mode": movement_mode,
                 "beam_type": beam_type.name,  # beam type
                 "dm": point.to_dict(),  # shift in microscope coordinates
                 "coords": coords,  # coords in image coordinates
@@ -590,7 +584,6 @@ class StageControlWidget(QWidget):
             dx = point.x if beam_type is BeamType.ION else 0
             self.microscope.vertical_move(dx=dx, dy=point.y, beam_type=beam_type)
         else:
-            # corrected stage movement
             self.microscope.stable_move(
                 dx=point.x,
                 dy=point.y,

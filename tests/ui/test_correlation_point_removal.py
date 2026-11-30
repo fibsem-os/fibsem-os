@@ -1,4 +1,4 @@
-"""Deleting one point on the correlation canvas removes exactly one point (FIB-958).
+"""Deleting one point on the correlation canvas removes exactly one point.
 
 `PointOverlay.remove_point` used to emit `point_removed(index)` before popping its own
 lists. The tab widget answers that signal by filtering its list model and rebuilding
@@ -105,7 +105,7 @@ def test_list_widget_removes_by_identity_not_equality():
     lw.close()
 
 
-# ── FIB-965: which row is selected after a removal ───────────────────────
+# ── Which row is selected after a removal ───────────────────────
 
 
 def _list_with(n: int) -> CoordinateListWidget:

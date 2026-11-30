@@ -149,7 +149,7 @@ def test_the_rim_rings_each_grid(microscope):
 
 
 # ---------------------------------------------------------------------------
-# The Arctis working slot (FIB-1144): the autoloader puts a grid off the origin
+# The Arctis working slot: the autoloader puts a grid off the origin
 # ---------------------------------------------------------------------------
 
 ARCTIS_CONFIG = os.path.join(cfg.SHIPPED_CONFIG_PATH, "sim-arctis-configuration.yaml")

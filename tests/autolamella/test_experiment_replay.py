@@ -79,7 +79,7 @@ def test_every_saved_image_is_found_on_disk(recorded):
     ]
     assert {e.beam for e in saved} == {"ELECTRON", "ION"}
     # Found under the lamella's directory -- in its run's own folder
-    # (<task>/<YYYYMMDD-HHMMSS>/, FIB-1275), or the lamella's own for its shared
+    # (<task>/<YYYYMMDD-HHMMSS>/), or the lamella's own for its shared
     # state -- with the beam suffix the save adds.
     assert all(
         LAMELLA in [parent.name for parent in e.image_path.parents] for e in saved
@@ -528,7 +528,7 @@ def test_a_recorded_path_is_found_in_a_copied_and_renamed_experiment(tmp_path):
 
 
 @pytest.mark.parametrize(
-    # The milling run's id and config name, and a pre-FIB-1356 file's names for them.
+    # The milling run's id and config name, and an older file's names for them.
     "run_key,name_key",
     [("milling_run_id", "milling_task_name"), ("task_id", "task_name")],
 )
@@ -835,7 +835,7 @@ def test_beam_shifts_alignment_focus_and_coincidence_are_alignment_rows(tmp_path
 
 
 def test_an_operation_that_did_not_run_to_an_end_says_so(tmp_path):
-    """Skipped with why, cancelled, failed with the error (FIB-1255). A skip
+    """Skipped with why, cancelled, failed with the error. A skip
     the task recorded has no image, so no beam to name."""
     _write_events(
         tmp_path,
@@ -896,7 +896,7 @@ def _fm_file(path):
 @pytest.mark.parametrize(
     "acquired_at",
     [
-        "2026-09-21T14:00:10",  # before FIB-1190: the instrument's clock, no offset
+        "2026-09-21T14:00:10",  # older: the instrument's clock, no offset
         "2026-09-21T14:00:10+10:00",  # after: with it, kept on the instrument's clock
     ],
 )

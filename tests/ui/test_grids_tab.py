@@ -642,7 +642,7 @@ class TestReport:
 
 
 class TestNote:
-    """The operator's note on a grid (FIB-1132): written from the card's actions
+    """The operator's note on a grid: written from the card's actions
     menu, kept on the record, and printed by the grid screening report."""
 
     NOTE = "Even ice across the centre, cells on the east half."

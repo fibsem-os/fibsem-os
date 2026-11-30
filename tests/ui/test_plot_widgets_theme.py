@@ -1,4 +1,4 @@
-"""The app's matplotlib plot widget wears the shared dark plot theme (FIB-1291).
+"""The app's matplotlib plot widget wears the shared dark plot theme.
 
 Each clears and rebuilds its axes on every redraw, so the theme is checked after
 data has gone through, not just at construction.

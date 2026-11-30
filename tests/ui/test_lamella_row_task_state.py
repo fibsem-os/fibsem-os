@@ -5,7 +5,7 @@ Reported from a workflow run:
     RuntimeError: wrapped C/C++ object of type QLabel has been deleted
       lamella/rows.py in refresh -> self.name_label.setText(...)
 
-FIB-565 subscribed the row to `task_state.events.name` / `.status` so it would follow a
+An earlier change subscribed the row to `task_state.events.name` / `.status` so it would follow a
 running workflow. Those are written from the workflow's FunctionWorker thread, so
 `refresh` is marshalled and arrives *later* — by which point `set_lamella` may have
 replaced the row and Qt may have destroyed its widgets.
@@ -13,7 +13,7 @@ replaced the row and Qt may have destroyed its widgets.
 The comment above those connections argued no disconnect was needed, because psygnal
 holds bound methods weakly and a dropped row would be collected. True of the Python
 object and beside the point: Qt's teardown does not wait for the collector, so a live
-weakref over a destroyed QLabel is exactly the reachable state. Same family as FIB-550.
+weakref over a destroyed QLabel is exactly the reachable state.
 
 The fix is removal rather than a disconnect. What replaces it is
 `AutoLamellaWindow._on_workflow_update`, which already refreshed the workflow list and
@@ -23,7 +23,7 @@ touches one lamella at a time, and `refresh_all` is O(rows) of GUI-thread work f
 ~2.4 ms per update at 70 lamellae, against ~0.05 ms targeted.
 
 `defect` and `description` stay. They are written by GUI widgets on the GUI thread, and
-nothing else refreshes this list when one changes (FIB-564).
+nothing else refreshes this list when one changes.
 """
 
 import ast
@@ -121,7 +121,7 @@ class TestItDoesNotSubscribeAcrossThreads:
 
 class TestWhatItStillFollows:
     def test_it_still_follows_defect_and_description(self, widget, tmp_path):
-        """GUI-thread writes, and nothing else refreshes the list for them (FIB-564)."""
+        """GUI-thread writes, and nothing else refreshes the list for them."""
         lam = lamella(tmp_path, 1)
 
         widget.set_lamella([lam])

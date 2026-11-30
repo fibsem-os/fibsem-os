@@ -69,12 +69,10 @@ class PickTaskDialog(QDialog):
         layout = QVBoxLayout()
         self.setLayout(layout)
 
-        # Instructions
         info_label = QLabel("Select a task to add to the workflow:")
         info_label.setWordWrap(True)
         layout.addWidget(info_label)
 
-        # Task selector
         self.task_selector = ValueComboBox()
         self.task_selector.addItem("Select a task...", None)
 
@@ -93,7 +91,6 @@ class PickTaskDialog(QDialog):
             no_tasks_label.setStyleSheet("color: gray; font-style: italic;")
             layout.addWidget(no_tasks_label)
 
-        # Dialog buttons
         button_box = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel  # type: ignore
         )

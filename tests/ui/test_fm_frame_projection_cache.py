@@ -60,7 +60,7 @@ def reads(widget, monkeypatch):
     * counting `active_channel()` entries counted nothing at all, because only the *TFS*
       camera's `binning` takes the channel. The simulated one returns a plain attribute,
       so the very cost being tested does not exist here — the same blind spot that sent
-      the whole FIB-517 class to hardware to be found (FIB-518).
+      a whole class of fault to hardware to be found.
 
     So this counts the geometry access itself, which is what the UI does and is identical
     on both. On hardware each of these is an `active_channel()` scope and a handful of

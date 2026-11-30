@@ -1,4 +1,4 @@
-"""A run is in control of the microscope for its whole length (FIB-1270), the
+"""A run is in control of the microscope for its whole length, the
 same headless as in the app: a command from the App Server or a script is
 refused beside it, and a run does not start beside them. Every run executes
 through ``BaseTaskManager.execute``, whoever starts it."""

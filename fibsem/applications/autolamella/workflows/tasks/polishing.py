@@ -57,13 +57,11 @@ class MillPolishingTask(AutoLamellaTask):
         # bookkeeping
         image_settings = self.config.imaging
 
-        # move to lamella milling position
         self._move_to_pose()
 
         # beam_shift alignment
         self._align_reference_image(ALIGNMENT_REFERENCE_IMAGE_FILENAME)
 
-        # reference images
         self._acquire_reference_image(
             image_settings,
             field_of_view=self.config.milling[MILL_POLISHING_KEY].field_of_view,
@@ -80,5 +78,4 @@ class MillPolishingTask(AutoLamellaTask):
         )
         self.config.milling[MILL_POLISHING_KEY] = deepcopy(milling_task_config)
 
-        # reference images
         self._acquire_set_of_reference_images(image_settings)

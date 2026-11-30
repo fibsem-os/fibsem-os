@@ -367,12 +367,10 @@ class FibsemSystemSetupWidget(QtWidgets.QWidget):
 
     def setup_connections(self):
 
-        # connection
         self.pushButton_connect_to_microscope.clicked.connect(
             self.connect_to_microscope
         )
 
-        # configuration
         self.comboBox_configuration.addItems(cfg.USER_CONFIGURATIONS.keys())
         self.comboBox_configuration.setCurrentText(cfg.DEFAULT_CONFIGURATION_NAME)
         self.comboBox_configuration.currentTextChanged.connect(
@@ -432,7 +430,6 @@ class FibsemSystemSetupWidget(QtWidgets.QWidget):
             )
             return None
 
-        # load the configuration
         try:
             self.settings = utils.load_microscope_configuration(configuration_path)
         except Exception as e:
@@ -443,6 +440,12 @@ class FibsemSystemSetupWidget(QtWidgets.QWidget):
                 f"Unable to load configuration {configuration_name}: {e}", "error"
             )
             return None
+
+        # An open window on the file that was selected is about another file now.
+        window = self.configurationWindow
+        if window is not None and window.offline:
+            self._drop_configuration_window()
+        self.action_edit_configuration.setEnabled(True)
 
         # print, not log: logging is configured when the microscope connects
         info = self.settings.to_dict()["info"]
@@ -651,8 +654,17 @@ class FibsemSystemSetupWidget(QtWidgets.QWidget):
         if self.configurationWindow is not None:
             self.configurationWindow.defaults.set_current_imaging(provider)
 
+    def _selected_configuration_path(self) -> Optional[str]:
+        configuration = cfg.USER_CONFIGURATIONS.get(
+            self.comboBox_configuration.currentText()
+        )
+        return configuration.get("path") if configuration else None
+
     def open_configuration(self) -> None:
-        if self.microscope is None:
+        """The configuration window: the connected microscope's, or, not connected,
+        the selected configuration file's, to edit its defaults."""
+        path = self._selected_configuration_path()
+        if self.microscope is None and (self._configuration is None or not path):
             return
         window = self.configurationWindow
         if window is not None and window.isVisible():
@@ -661,12 +673,20 @@ class FibsemSystemSetupWidget(QtWidgets.QWidget):
             window.activateWindow()
             return
         self._drop_configuration_window()
-        self.configurationWindow = MicroscopeConfigurationWindow(
-            self.microscope,
-            parent=self,
-            image_settings=getattr(self.settings, "image", None),
-            current_imaging=self._current_imaging,
-        )
+        if self.microscope is None:
+            self.configurationWindow = MicroscopeConfigurationWindow(
+                None,
+                parent=self,
+                settings=self._configuration,
+                configuration_path=path,
+            )
+        else:
+            self.configurationWindow = MicroscopeConfigurationWindow(
+                self.microscope,
+                parent=self,
+                image_settings=getattr(self.settings, "image", None),
+                current_imaging=self._current_imaging,
+            )
         self.configurationWindow.show()
         self.configurationWindow.raise_()
         self.configurationWindow.activateWindow()
@@ -690,8 +710,13 @@ class FibsemSystemSetupWidget(QtWidgets.QWidget):
         # and picking or adding another would show one it is not using.
         self.comboBox_configuration.setEnabled(not is_microscope_connected)
         self.action_add_configuration.setEnabled(not is_microscope_connected)
-        self.action_edit_configuration.setEnabled(is_microscope_connected)
-        if not is_microscope_connected:
+        self.action_edit_configuration.setEnabled(
+            is_microscope_connected or self._configuration is not None
+        )
+        # A window shows either the session or the file: the other one closes when
+        # the microscope connects or goes away.
+        window = self.configurationWindow
+        if window is not None and window.offline == is_microscope_connected:
             self._drop_configuration_window()
 
         if is_microscope_connected:

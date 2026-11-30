@@ -1,4 +1,4 @@
-"""Acquire Image takes every channel in the list, one plane (FIB-943).
+"""Acquire Image takes every channel in the list, one plane.
 
 It used to take the selected channel only, so the one way to a single image with
 all its channels in it was a two-plane z-stack. The selected channel is what the
@@ -95,7 +95,7 @@ def test_the_live_view_still_streams_the_selected_channel(widget, monkeypatch):
 def test_an_image_is_acquired_and_saved_through_the_imaging_service(
     widget, tmp_path, monkeypatch
 ):
-    """FIB-1447: the button's worker is the service's acquisition, a run the agent
+    """The button's worker is the service's acquisition, a run the agent
     can see, and the FM is free again after."""
     monkeypatch.setattr(
         widget, "_acquisition_destination", lambda name: (str(tmp_path), name)

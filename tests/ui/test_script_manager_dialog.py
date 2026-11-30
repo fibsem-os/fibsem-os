@@ -1,4 +1,4 @@
-"""The Scripts manager dialog, driven without an application around it (FIB-338)."""
+"""The Scripts manager dialog, driven without an application around it."""
 
 import time
 from pathlib import Path
@@ -76,7 +76,7 @@ def _cell_text(dialog, row: int, col: int) -> str:
 
 
 def test_the_dialog_carries_the_no_safety_checks_warning(qapp, tmp_path):
-    """The warning used to sit on the preference that unlocked the menu (FIB-338).
+    """The warning used to sit on the preference that unlocked the menu.
     The menu is on for everyone now, so the dialog says it instead, and always."""
     dialog = _dialog(tmp_path)
 

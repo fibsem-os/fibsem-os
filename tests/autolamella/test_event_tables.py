@@ -1,5 +1,5 @@
 """The record's tables, read from ``events.jsonl``, which the second version of
-the report is built from (FIB-1036).
+the report is built from.
 
 The first tests run real tasks through the session's runner on Demo and read the file
 the run wrote, so a producer changing the shape of a record the tables read
@@ -325,8 +325,7 @@ def test_how_each_run_ended():
     assert pd.isna(steps["running"]["duration"])
 
 
-# The milling run's id and config name, and the names a file recorded before
-# FIB-1356 has for them.
+# The milling run's id and config name, and the names an older file has for them.
 MILLING_RUN_NAMES = [("milling_run_id", "milling_task_name"), ("task_id", "task_name")]
 
 
@@ -628,7 +627,7 @@ def test_each_fm_acquisition_with_what_and_how_long():
 
 
 def test_an_fm_start_with_an_offset_stays_on_the_instruments_clock():
-    """FM metadata records its start with its offset now (FIB-1190), as the records
+    """FM metadata records its start with its offset now, as the records
     carry theirs: both drop it, so neither moves into the reader's zone and the
     acquisition still lasts 42 s, whatever zone this runs in."""
     started = (T0 + timedelta(seconds=10)).isoformat() + "-03:30"

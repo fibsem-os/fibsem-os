@@ -2,7 +2,7 @@
 
 Covers the two states that previously looked identical: a completed operation and
 a failed one both painted a full green bar, so a failed spot burn read as "Done"
-in everything but the text (FIB-375).
+in everything but the text.
 
 Uses the shared offscreen ``qapp`` fixture from tests/conftest.py.
 """

@@ -1,4 +1,4 @@
-"""The simulated FM images the same sample scene as the beams (FIB-874).
+"""The simulated FM images the same sample scene as the beams.
 
 Runs under the fm package's sim-arctis configuration (compustage, FM
 present). The scene is rendered through FMStageProjection, so where a

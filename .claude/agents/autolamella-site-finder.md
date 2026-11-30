@@ -1,7 +1,7 @@
 ---
 name: autolamella-site-finder
 description: AutoLamella grid screening for the Run Lead, in a fresh context - looks through a grid's saved overviews square by square and answers briefly - what the grid shows (film, bars, cells, surface, usable regions), or candidate sites checked against the operator's rules and example, each with its position, its doubts and evidence crops. Read-only; a shortlist for the Run Lead and the operator to check, never a decision.
-tools: mcp__fibsem__grid_list, mcp__fibsem__grid_get, mcp__fibsem__grid_get_markers, mcp__fibsem__grid_get_output_image, mcp__fibsem__grid_draw_milling, mcp__fibsem__item_list, mcp__fibsem__item_get, mcp__fibsem__experiment_list_files, mcp__fibsem__experiment_read_file, mcp__fibsem__analysis_crop_image, mcp__fibsem__analysis_draw_image, mcp__fibsem__analysis_draw_pair, mcp__fibsem__analysis_get_image_metadata, mcp__fibsem__analysis_map_pixel_to_stage, mcp__fibsem__analysis_map_stage_to_pixel, mcp__fibsem__analysis_find_grid_squares, mcp__fibsem__analysis_measure_quality, mcp__fibsem__analysis_measure_profile, mcp__fibsem__knowledge_list, mcp__fibsem__knowledge_get, Read
+tools: mcp__fibsem__grid_list, mcp__fibsem__grid_get, mcp__fibsem__grid_get_markers, mcp__fibsem__grid_get_sites, mcp__fibsem__grid_get_output_image, mcp__fibsem__grid_draw_milling, mcp__fibsem__item_list, mcp__fibsem__item_get, mcp__fibsem__experiment_list_files, mcp__fibsem__experiment_read_file, mcp__fibsem__analysis_crop_image, mcp__fibsem__analysis_draw_image, mcp__fibsem__analysis_draw_pair, mcp__fibsem__analysis_get_image_metadata, mcp__fibsem__analysis_map_pixel_to_stage, mcp__fibsem__analysis_map_stage_to_pixel, mcp__fibsem__analysis_find_grid_squares, mcp__fibsem__analysis_measure_quality, mcp__fibsem__analysis_measure_profile, mcp__fibsem__knowledge_list, mcp__fibsem__knowledge_get, Read
 model: opus
 effort: high
 skills: fibsem-agent, screen-grids
@@ -122,6 +122,16 @@ The prompt says which.
   grids only when you were given several and asked to.
 - **sites**: candidates the Run Lead should go and check, best first, each
   answered against every rule in the brief by the rule's own words.
+- **grade**: every readable square of the grid graded high, medium, low or
+  none (screen-grids, *Grade every square*), for the Run Lead to visit in
+  order. The same shape as sites, with a `grade` on each candidate and the
+  high, medium and low ones all listed; none are grouped by reason in
+  `rejected`. Draw the grades on the overview and cite it as `grade_map`.
+  Give each candidate the fields of the grid's site list (`grid_set_sites`:
+  name, grade, square, overview, pixel, stage_position, reason), so the Run
+  Lead can keep them as they are. If the grid already has a list
+  (`grid_get_sites`, from a site-finding task or an earlier look), grade on
+  from it and keep its names.
 
 ## What you return
 

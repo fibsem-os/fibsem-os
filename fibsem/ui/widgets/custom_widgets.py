@@ -189,12 +189,11 @@ def _create_combobox_control(
         control.addItem(item_str, item)
 
     if isinstance(value, tuple) and len(value) == 2:
-        value = list(value)  # Convert tuple to list for easier handling
+        value = list(value)
 
     # find the closest match to the current value (should only be used for numerical values)
     idx = control.findData(value)
     if idx == -1 and len(items) > 0:
-        # get the closest value
         closest_value = min(items, key=lambda x: abs(x - value))
         idx = control.findData(closest_value)
 
@@ -555,7 +554,6 @@ class TitledPanel(QWidget):
         outer.setContentsMargins(0, 0, 0, 0)
         outer.setSpacing(0)
 
-        # Header
         self._header = QWidget()
         self._header.setStyleSheet(
             f"background: {CANVAS_BG}; border-radius: 3px 3px 0 0;"
@@ -594,7 +592,6 @@ class TitledPanel(QWidget):
 
         outer.addWidget(self._header)
 
-        # Body
         self._body = QWidget()
         self._body_layout = QVBoxLayout(self._body)
         self._body_layout.setContentsMargins(4, 4, 4, 4)
@@ -812,7 +809,6 @@ class TaskNameListWidget(QWidget):
         outer.setContentsMargins(0, 0, 0, 0)
         outer.setSpacing(0)
 
-        # Header
         header = QWidget()
         header.setStyleSheet(f"background: {CANVAS_BG};")
         header_layout = QHBoxLayout(header)
@@ -833,7 +829,6 @@ class TaskNameListWidget(QWidget):
         header_layout.addWidget(self.btn_remove)
         outer.addWidget(header)
 
-        # List
         self._list = QListWidget()
         self._list.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self._list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
@@ -844,7 +839,6 @@ class TaskNameListWidget(QWidget):
         self._states: Dict[str, Tuple[str, str]] = {}
         self._tooltips: Dict[str, str] = {}
 
-        # Wire signals
         self._list.itemSelectionChanged.connect(
             lambda: self.task_selected.emit(self.selected_task)
         )

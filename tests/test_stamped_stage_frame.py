@@ -1,7 +1,7 @@
-"""Images stamp the frame their stage position is in (FIB-1114).
+"""Images stamp the frame their stage position is in.
 
-Every stage device reports fibsem's frame, Tescan's included since TescanStage converts
-(FIB-1114). An image records it, so a Tescan image from before the conversion, which
+Every stage device reports fibsem's frame, Tescan's included since TescanStage converts.
+An image records it, so a Tescan image from before the conversion, which
 has no stamp, can be told apart from one after.
 """
 

@@ -905,7 +905,6 @@ class WorkflowProgressWidget(QWidget):
             self._paused_since = None
             self._elapsed_timer.start(1000)
             self._show_inner_at(self._outer_index)
-            # Auto-scroll to the active row
             self._outer._scroll.ensureWidgetVisible(
                 self._outer._rows[self._outer_index]
             )
@@ -931,7 +930,6 @@ class WorkflowProgressWidget(QWidget):
                     error_msg = report.error_message
                     if error_msg:
                         self._outer._rows[idx].set_error(error_msg)
-                # Refresh the row so the updated subtitle is rendered
                 self._outer._rows[idx].refresh(self._outer._steps[idx])
                 self._outer._rows[idx].set_inner_visible(False)
             self._finish_inner(failed=(task_status == TaskStatus.Failed))

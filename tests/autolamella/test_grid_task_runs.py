@@ -205,7 +205,7 @@ def test_item_path_is_a_lamellas_own_and_a_grids_derived(tmp_path, experiment):
 
 
 # ---------------------------------------------------------------------------
-# A task that requires another (FIB-1002 PR 4)
+# A task that requires another
 # ---------------------------------------------------------------------------
 
 
@@ -289,7 +289,7 @@ class TestATaskThatRequiresAnother:
 
 
 # ---------------------------------------------------------------------------
-# The latest run of a requirement counts (FIB-1006)
+# The latest run of a requirement counts
 # ---------------------------------------------------------------------------
 
 
@@ -331,7 +331,7 @@ class TestTheLatestRunOfARequirementCounts:
 
 
 # ---------------------------------------------------------------------------
-# A grid is loaded for work that can run (FIB-1005)
+# A grid is loaded for work that can run
 # ---------------------------------------------------------------------------
 
 

@@ -1,4 +1,4 @@
-"""fibsem-mcp: the MCP sidecar that connects an agent to a fibsem server.
+"""fibsem-mcp: the MCP server that connects an agent to a fibsem server.
 
 Runs on the agent host (the machine running Claude Code / Claude Desktop) and
 proxies MCP tool calls to a fibsem server over HTTP with a bearer token. It
@@ -57,6 +57,12 @@ from fibsem.extras import missing_extra_message
 from fibsem.server.discovery import api_mismatch, code_mismatch
 from fibsem.unreleased import refuse
 
+# True in the process the gateway serves the MCP server from (`fibsem.ai.agent.mcp.served`):
+# its callers are on other computers, so a tool never reads or writes a file on
+# this PC on their behalf. A fetched file comes back in the answer, and evidence
+# comes as its bytes.
+SERVED = False
+
 # How long start-up looks for the server before answering the MCP client anyway:
 # a client gives a server only so long to start.
 _PROBE_S = 2.0
@@ -111,7 +117,7 @@ def _connect_with_retry(
 ):
     """Find and reach a server, retrying until the deadline.
 
-    MCP clients launch the sidecar at session start, often before the human has
+    MCP clients launch the MCP server at session start, often before the human has
     started the server — dying instantly turns a harmless ordering mistake into
     a CONNECTION_CLOSED (learned in the very first live session). So: keep
     looking (the discovery file appears when the server starts) and re-trying
@@ -166,7 +172,7 @@ class _LazyClient:
 
     An MCP client gives a server only so long to answer its handshake, and the
     App Server may be slow to answer, or not started yet, while the client
-    launches all its servers at once. So the sidecar answers the handshake
+    launches all its servers at once. So the MCP server answers the handshake
     first, and the wait for a server (``--wait``) happens in the first call,
     whose answer says what was wrong if none turns up.
     """
@@ -214,9 +220,9 @@ class _LazyClient:
 
 
 def _connected_lines(base_url, capabilities):
-    """What ``--check`` and the first call print: where the sidecar connected,
+    """What ``--check`` and the first call print: where the MCP server connected,
     the agent level when the server says one, and a warning when the app runs
-    other ``fibsem`` code than this sidecar."""
+    other ``fibsem`` code than this MCP server."""
     level = capabilities.get("level")
     line = f"fibsem-mcp: connected to {base_url}"
     lines = [f"{line} (agent level {level})" if level else line]
@@ -233,7 +239,7 @@ def _say_connected(base_url, capabilities):
 
 def _probe(url, token, connect=_connect):
     """The server's /capabilities if it answers within ``_PROBE_S``, so the
-    tools can match it; None otherwise, and the sidecar starts anyway."""
+    tools can match it; None otherwise, and the MCP server starts anyway."""
     transport = connect(url, token)
     if transport is None:
         return None
@@ -263,12 +269,12 @@ _calling: "ContextVar[Optional[Tuple[str, dict]]]" = ContextVar(
     "fibsem_mcp_calling", default=None
 )
 
-# The evidence the running tool's call cites, by id, once the sidecar has kept
+# The evidence the running tool's call cites, by id, once the MCP server has kept
 # it (`_with_evidence`).
 _citing: "ContextVar[Optional[str]]" = ContextVar("fibsem_mcp_citing", default=None)
 
-# fibsem.structures.settings.MillingState by value, without importing it: the sidecar
-# stays light. tests/server/test_sidecar.py pins the two in step.
+# fibsem.structures.settings.MillingState by value, without importing it: the MCP server
+# stays light. tests/server/test_mcp_server.py pins the two in step.
 _MILLING_STATES = ("IDLE", "RUNNING", "STOPPING", "PAUSED", "ERROR", "UNKNOWN")
 
 
@@ -345,8 +351,23 @@ def _call(client, method, path, payload=None):
     try:
         resp = client.request(method, path, **kwargs)
     except ServerUnreachable as exc:
-        return None, _Failure(str(exc))
+        return None, _Failure(_unreachable(exc, method))
     return _answer(resp)
+
+
+# Said when a call that changes something got no answer: it may have run.
+MAY_HAVE_RUN = (
+    " It may have run all the same: check what it would have changed (the "
+    "stage position, app_get_status, app_get_events) before you call it again."
+)
+
+
+def _unreachable(exc: ServerUnreachable, method: str) -> str:
+    """What a call that reached no answer says: a changing call that timed out
+    or lost its answer says it may have run, so it isn't sent twice blind."""
+    if getattr(exc, "timed_out", False) and method.upper() != "GET":
+        return str(exc) + MAY_HAVE_RUN
+    return str(exc)
 
 
 def _answer(resp):
@@ -369,14 +390,16 @@ def _name_the_client(mcp, client):
     which agent it is hearing from.
 
     Middleware is provisional in the mcp SDK; if it is missing or changes
-    shape, the sidecar still works and the app shows "Agent"."""
+    shape, the MCP server still works and the app shows "Agent"."""
     middleware = getattr(mcp, "middleware", None)
     if not isinstance(middleware, list):
         return
     named = []
+    # A served MCP server's client is each caller's own (`served`): each names its own.
+    per_caller = getattr(client, "per_caller", False)
 
     async def name_client(ctx, call_next):
-        if not named:
+        if per_caller or not named:
             try:
                 info = ctx.session.client_params.client_info
             except AttributeError:
@@ -399,7 +422,15 @@ def _devices(kind):
 ALWAYS_LOAD = "anthropic/alwaysLoad"
 
 
-def build_sidecar(client, capabilities, instrument=None, record=None, always_load=()):
+def build_mcp_server(
+    client,
+    capabilities,
+    instrument=None,
+    record=None,
+    always_load=(),
+    instructions=None,
+    middleware=(),
+):
     """Build the MCP server over an httpx-compatible client.
 
     ``capabilities`` is the full /capabilities payload; a tool registers when
@@ -413,6 +444,9 @@ def build_sidecar(client, capabilities, instrument=None, record=None, always_loa
     those, for an instrument whose agent keeps its record on a host.
     *always_load* names tools Claude Code loads from the first turn rather
     than deferring them behind its tool search (``anthropic/alwaysLoad``).
+    *instructions* are the server's words to the agent at the handshake, and
+    *middleware* runs on each message before the MCP server's own (the served
+    MCP server's binds each caller's connection, `served`).
     """
     from mcp.server.mcpserver import Image, MCPServer
     from mcp.types import ToolAnnotations
@@ -439,7 +473,7 @@ def build_sidecar(client, capabilities, instrument=None, record=None, always_loa
     # The open experiment's files as resources, beside the tools that read them.
     files_offered = "experiment_read_file" in offered
 
-    class Sidecar(MCPServer):
+    class FibsemMCP(MCPServer):
         """The MCP server: resources/list adds the experiment's top level, and
         an experiment resource's previews are read as images."""
 
@@ -457,7 +491,9 @@ def build_sidecar(client, capabilities, instrument=None, record=None, always_loa
                 return contents
             return [part for content in contents for part in _with_blobs(content)]
 
-    mcp = Sidecar("fibsem")
+    mcp = FibsemMCP("fibsem", instructions=instructions)
+    if isinstance(getattr(mcp, "middleware", None), list):
+        mcp.middleware.extend(middleware)
     _name_the_client(mcp, client)
 
     # The tool's name is positional-only: a tool may take an argument called
@@ -470,7 +506,8 @@ def build_sidecar(client, capabilities, instrument=None, record=None, always_loa
             # Refused before it reached the server: an error, as a 422 would be.
             return None, _Failure(f"refused: {exc}")
         except ServerUnreachable as exc:
-            return None, _Failure(str(exc))
+            spec = by_name.get(tool_name)
+            return None, _Failure(_unreachable(exc, spec.method if spec else "POST"))
         return _answer(resp)
 
     def _send(tool_name, arguments):
@@ -903,6 +940,13 @@ def build_sidecar(client, capabilities, instrument=None, record=None, always_loa
             return _Failure(str(exc))
         if resp.status_code >= 400:
             return _refusal(resp)
+        if SERVED:
+            return _fetched_content(
+                unquote(resp.headers.get("X-Experiment", "experiment")),
+                unquote(resp.headers.get("X-Experiment-Path", os.path.basename(path))),
+                resp.content,
+                resp.headers.get("content-type", ""),
+            )
         return _save_fetched(
             unquote(resp.headers.get("X-Experiment", "experiment")),
             unquote(resp.headers.get("X-Experiment-Path", os.path.basename(path))),
@@ -1337,7 +1381,7 @@ def build_sidecar(client, capabilities, instrument=None, record=None, always_loa
     unknown = set(overrides) - set(by_name)
     if unknown:
         raise RuntimeError(
-            f"sidecar overrides tools not in the catalog: {sorted(unknown)}"
+            f"MCP server overrides tools not in the catalog: {sorted(unknown)}"
         )
     implementations = {
         spec.name: overrides.get(spec.name) or _answered(spec) for spec in CATALOG
@@ -1368,12 +1412,12 @@ def build_sidecar(client, capabilities, instrument=None, record=None, always_loa
 
 
 # Where experiment_fetch_file keeps what it fetches, under the agent's working
-# folder (FIBSEM_AGENT_WORKDIR, else where the sidecar runs).
+# folder (FIBSEM_AGENT_WORKDIR, else where the MCP server runs).
 FETCHED = "fetched"
 
 
 def _workdir() -> str:
-    """The agent's working folder: FIBSEM_AGENT_WORKDIR, else where the sidecar
+    """The agent's working folder: FIBSEM_AGENT_WORKDIR, else where the MCP server
     runs."""
     return os.path.realpath(os.environ.get("FIBSEM_AGENT_WORKDIR") or os.getcwd())
 
@@ -1398,6 +1442,54 @@ def _save_fetched(experiment: str, relative: str, content: bytes):
         "experiment": experiment,
         "path": relative,
     }
+
+
+# The largest file a served MCP server answers whole (`_fetched_content`).
+FETCHED_MAX_BYTES = 20 * 1024 * 1024
+
+
+def _fetched_content(experiment: str, relative: str, content: bytes, media: str):
+    """A fetched file in the answer itself, for a served MCP server: an image as
+    image content, text as text, anything else as an embedded resource
+    (base64). Nothing is written on the microscope PC."""
+    from mcp.server.mcpserver import Image
+    from mcp.types import BlobResourceContents, EmbeddedResource
+
+    if len(content) > FETCHED_MAX_BYTES:
+        return _Failure(
+            f"refused: {relative} is {len(content)} bytes, more than the "
+            f"{FETCHED_MAX_BYTES} a served fetch answers; read a part with "
+            "experiment_read_file, or crop an image with analysis_crop_image"
+        )
+    about = json.dumps(
+        {"experiment": experiment, "path": relative, "size": len(content)}
+    )
+    media = media.split(";")[0].strip().lower()
+    suffix = os.path.splitext(relative)[1].lower().lstrip(".")
+    if media in ("image/png", "image/jpeg", "image/gif", "image/webp") or suffix in (
+        "png",
+        "jpg",
+        "jpeg",
+        "gif",
+        "webp",
+    ):
+        fmt = {"jpg": "jpeg"}.get(suffix, suffix) if suffix else media.split("/")[1]
+        return [about, Image(data=content, format=fmt)]
+    try:
+        text = content.decode("utf-8")
+    except UnicodeDecodeError:
+        text = None
+    if text is not None:
+        return [about, text]
+    blob = EmbeddedResource(
+        type="resource",
+        resource=BlobResourceContents(
+            uri=EXPERIMENT_URI + quote(relative),
+            mime_type=media or "application/octet-stream",
+            blob=base64.b64encode(content).decode("ascii"),
+        ),
+    )
+    return [about, blob]
 
 
 def _described(fn, params):
@@ -1435,6 +1527,19 @@ def _evidence_body(evidence):
         )
     body = {k: v for k, v in evidence.items() if k != "file"}
     path = evidence.get("file")
+    if path and SERVED:
+        # The caller's files are on its own computer, never this PC's.
+        return _Failure(
+            "refused (422): "
+            + json.dumps(
+                {
+                    "error_type": "invalid",
+                    "message": "evidence file is not read through the gateway's "
+                    "MCP: send the file's bytes as upload (base64), or name an "
+                    "experiment image as image.",
+                }
+            )
+        )
     if path:
         root = _workdir()
         target = os.path.realpath(os.path.expanduser(str(path)))
@@ -1540,7 +1645,7 @@ def _flag_failures(fn, name=None):
 def _watch_argv(argv):
     """``argv`` minus the ``watch`` subcommand, or None when it is not one.
 
-    ``watch`` takes the same --url/--token as the sidecar, so they may come
+    ``watch`` takes the same --url/--token as the MCP server, so they may come
     before it (``fibsem-mcp --url ... watch --help``) and still reach it.
     """
     i = 0
@@ -1689,7 +1794,9 @@ def main(argv=None):
         )
     )
     always_load = {n.strip() for n in args.always_load.split(",") if n.strip()}
-    build_sidecar(client, capabilities, args.instrument, args.record, always_load).run()
+    build_mcp_server(
+        client, capabilities, args.instrument, args.record, always_load
+    ).run()
 
 
 if __name__ == "__main__":

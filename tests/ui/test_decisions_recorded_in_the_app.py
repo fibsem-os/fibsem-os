@@ -1,5 +1,5 @@
 """The app's event recorder watches the experiment the app has open, for its
-questions and decisions (FIB-1034): whether the experiment was opened after
+questions and decisions: whether the experiment was opened after
 the microscope connected, or before it.
 
 The real main window on Demo, with the recorder it builds itself.

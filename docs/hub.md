@@ -24,8 +24,17 @@ agent-hub            # run the Hub, on 127.0.0.1:8020
 agent-hub open       # its page, in this PC's browser
 agent-hub status     # the instruments as last read
 agent-hub pair       # a code that signs a browser on another computer in
+agent-hub shortcut   # an "Agent Hub" shortcut on the Desktop
 agent-hub stop
 ```
+
+The Hub runs in a small window, as a gateway does: how many instruments it has and which
+need someone, the agents running on this PC, **Pair** for a code that signs a browser on
+another computer in, and **Open page**. Closing the window asks first, then stops the Hub
+and says what happens to its agents. `agent-hub run --no-window` runs it with no window,
+until Ctrl-C or `agent-hub stop`, and so does a PC with no display. `--minimised` starts with
+the window minimised. The desktop shortcut starts the Hub when none runs and brings its
+window to the front.
 
 The Hub listens on its own PC only. Its sign in is its own: the install's operator token, and
 browsers paired with a code from `agent-hub pair`. They are kept apart from a gateway's
@@ -34,12 +43,25 @@ paired computers.
 ## The page
 
 `agent-hub open` opens the Hub's page (`/ui/hub`), signed in as this PC's operator. The
-instruments are listed down the side, each with a dot: green when it is read and well, amber
-when it needs someone (not paired, a microscope or app that is unwell, an agent waiting), grey
-when it can't be reached. **+** adds one, by name and where ssh connects to its PC.
+sidebar is one list of everything that runs. **Instruments** come first and are always
+shown, each with a dot (green when it is read and well, amber when it needs someone: not
+paired, a microscope or app that is unwell, an agent waiting; grey when it can't be reached)
+and its agent in one line, or "No agent". **+** adds one, by name and where ssh connects to
+its PC. **Agents** under them are the agents with no instrument on this hub PC: the ones
+you pinned, one that waits on you, the running ones, then the last ten. **+** there starts
+an agent. A right click on an agent's row, or its **…** button, opens a menu: **Resume**
+one that ended, **End** one that runs, **Rename** it and **Pin** it. The name and the pin
+are the Hub's own notes (`marks.json` beside the sessions); the agent never sees them. The same sidebar stays beside every Agent page the Hub serves, so going from one
+agent to another is one click.
 
-Picking an instrument shows it as its own gateway does: the microscope, the app, and the
-agent. The microscope is read only. The app card is the gateway's own: while nothing runs,
+Picking an instrument shows it as its own gateway does, in three parts. **Now** has the
+microscope, the app and the agent. **History** is the gateway's own History: the starts and
+stops of its app and the agent sessions that ran on the microscope PC, with their Resume.
+**About** lists what its gateway says of itself: its version, how it connects the microscope
+and the configurations it has, its apps, its experiments folder and its Device Servers. About
+is read only: these are set at the microscope PC.
+
+In **Now**, the microscope is read only. The app card is the gateway's own: while nothing runs,
 pick the app, its experiment and whether its window shows on the microscope PC, and start it;
 stop one that runs with no window. From the Hub an app that can run with no window starts
 without one, because a window is closed only at its own PC: the gateway never lets a Hub close
@@ -47,10 +69,33 @@ a window or force a stop. The agent card is the gateway's own too: start an agen
 with a playbook, level, budget and goal, resume the last session, or end the one running.
 These are asked of the instrument's gateway, which decides. The agent runs on the microscope
 PC, and the gateway refuses a Hub that was not given "May start and stop apps" when it was
-paired. The agent's chat and plan stay on the Agent page at the microscope PC.
+paired.
 
-Nothing else of an instrument is reached through the Hub: not its app's own pages, its
+Nothing else of an instrument is changed through the Hub: not its app's other pages, its
 microscope's connection, its settings, its keys or its pairing.
+
+### The Agent page
+
+**Open the Agent page** on an instrument, or the chat icon on its row in the sidebar, opens
+that instrument's Agent page at the Hub
+(`/ui/hub/agent/<name>`): the same page the microscope PC serves, with the chat, the plan
+and the review list. There is one conversation, kept at the microscope PC and seen in both
+places. The browser talks to the Hub only, so it is not paired with the microscope PC. The
+Hub passes each of the page's calls to the instrument's gateway with its own pairing token,
+and the gateway decides:
+
+- **Reading** is allowed to any paired Hub.
+- **A message, an answer to the agent's question, and Stop agent** are allowed to a Hub that
+  was given "May start and stop apps".
+- **The level** can be lowered freely, and raised as far as the microscope PC allows.
+- **Everything else** is refused with "This is done at the microscope PC": approving a
+  request, a workflow, the microscope, the plan, the library.
+
+What a Hub may do is one setting at the microscope PC, **Remote control from a Hub**
+(Settings, This PC, on its gateway's page): off (read only), message, answer and Stop, or
+those and raising the level to Assist or to Drive. It is changed only at that PC. What is
+done from the Hub is written in the Hub's history and in that gateway's History, with the
+Hub's name.
 
 ### Test
 
@@ -72,6 +117,114 @@ with a code. A PC runs one gateway, so the simulator is refused while
 another gateway runs there; add that one by its address (`http://127.0.0.1:8010`) instead.
 **Stop the simulator** stops its gateway and an app it runs with no window, and stopping the
 Hub does the same. It stays in the list, with its pairing, until it is removed.
+
+### Agents with no instrument
+
+**+** beside **Agents** in the sidebar starts an agent on the hub PC. Pick an
+instrument and the form is that instrument's own start form, with the agent running on
+the hub PC. Leave it at **No instrument** and the agent acts on no microscope: you give it a
+goal and a budget, and talk to it on its Agent page. It takes no instrument's slot and has
+no level, and it needs no playbook: it starts on the shipped `plain` playbook
+(`instrument: none`), which a lab's own copy can add connectors to.
+
+Such an agent runs on the hub PC with the hub PC's API key. Its chat, plan and record are
+kept in its session's folder there, in `~/.fibsem/hub/sessions/` with every other session
+of the hub PC (the session's record says it has no instrument), and served by an Agent
+Server of its own under the Hub: its row in the sidebar opens the same Agent page with the
+microscope parts left out, and the square on a running agent's row ends it. The agent's token there is made at each start and kept in memory
+only. The people signed in to the Hub are the operator on that page. Once the agent has
+ended its Agent Server is let go, and its page is opened from the session's folder when
+asked for, also after the Hub was restarted.
+
+A Hub that is stopped ends its agents, also when it is killed or its terminal is closed. If
+one is still left open when the Hub starts again (it crashed), an instrument's agent is
+taken back, but an agent with no instrument is not started again: its session is marked
+ended ("the Hub was restarted") and **Resume** in Sessions carries it on.
+
+An agent with no instrument always has a work folder of its own (`work/` in its session's
+folder), which it reads and writes with the file tools and nothing else; it runs code there
+only when **Allow Code Execution** is ticked. The **+** in its message box attaches files,
+saved under `uploads/` in that folder (`POST /hub/sessions/<id>/files/upload`, the same
+kinds and 50 MB limit as an experiment takes); **Select File** names one of its own files in
+the message; **Commands** lists the commands. A session from before it had a work folder is carried on without
+one, and an attached file is refused there.
+
+An agent that runs on the hub PC has a **Files** tab on its Agent page: a tree of what is in
+its own work folder, and a file opens in a preview (text, Markdown, JSON, pictures; anything
+else, or over 2 MB, is offered to download). It is for looking only. The Hub serves a file
+only when it is a plain file inside that session's work folder: a path that leaves it, a
+link, and any name that starts with a dot (the CLI's `.claude`, `.git`) are refused (`GET /hub/sessions/<id>/files`,
+`.../files/raw?path=`).
+
+Up to 5 run at once. **Settings** changes that number, at the hub PC only; it is kept in
+`~/.fibsem/hub.yaml` with the Hub's other settings. **End** stops one. Stopping the Hub ends them all, and one that outlived a Hub that crashed is stopped
+and carries its session on when the Hub starts again. Each session is listed in
+**Sessions** under "No instrument", and **Resume** there carries it on in the same folder.
+
+### A folder, connectors and code execution
+
+An agent that runs on the hub PC, with an instrument or without one, can be given three
+things beyond its own folder. They are off until **Settings** has "Offer a folder,
+connectors and code execution in the start form" ticked, which is done only at the hub PC. Tick
+it once code execution has been tried on that PC. Until then the start form shows none of it
+and a start that asks for it is refused.
+
+- **Folder**: one data folder the agent is given, picked from the **Data folders** listed
+  in Settings. It reads the folder and never writes there: what it makes stays in its own
+  work folder, in its session. A folder with **Allow Write** ticked in Settings is the
+  exception: an agent given that one may also write, change and remove files in it. The
+  tick is per folder, off by default, and set only at the hub PC, never at a start. The
+  start form says which each folder is.
+- **Connectors**: which of the Hub's connectors the agent may use. Their tokens stay in
+  the hub PC's key store and are never shown.
+- **Allow Code Execution**: the agent writes and runs its own code, always inside the sandbox. There
+  is no unsandboxed choice, and a hub PC on Windows has no sandbox, so no code execution. The
+  sandbox has no network unless **Allow Network Access** is ticked, which lets its code reach the
+  **Allowed sites** listed in Settings and nothing else. A local address (localhost, an IP
+  address, a name inside the lab's network) is never allowed.
+
+The two lists are changed only at the hub PC. Every start and every resume is checked
+against them as they are then: a folder that isn't listed, a site that isn't allowed and a
+local address are each refused by name. Hovering an agent's row, and **Sessions**, say
+what it was given, such as "runs code, sandboxed".
+
+### Sessions
+
+**Sessions** lists the agent sessions of every instrument in one place: those that ran on
+each microscope PC, as its gateway lists them, and those that ran on the hub PC. The rows
+are grouped by day; each has its goal (or the name you gave it) in one line, its
+instrument, what it was given, its status and what it spent. Search, **Running** /
+**Ended** and the instrument buttons narrow the list, and the card above totals the spend
+of the rows shown. The sessions that ran on the hub PC are always listed; those of a
+microscope PC that can't be read now are left out until it answers, and one line says so.
+
+Open a row for the rest of it, **Open** (its Agent page) and **Resume**. A session that ran on a microscope PC is resumed there by its
+gateway. One that ran on the hub PC is resumed on the hub PC: the Hub asks the instrument's
+gateway for the slot again, at the level you pick, and the agent carries on with the same
+playbook, goal and folder.
+
+### After the Hub restarts
+
+An agent on the hub PC is its own process, so it keeps running if the Hub ends without
+being stopped (a crash, a closed terminal, a restart of the PC's session). The Hub that
+starts next finds it, asks the instrument's gateway for the same slot back and carries on
+keeping it. If the gateway had already set Watch and freed the slot, it gives the slot back
+to the same paired Hub for the same session, and the agent carries on at the level it last
+ran at. The gateway still refuses if the level was changed at the microscope PC since, if
+the agent was stopped there, or if another agent took the slot: the agent is then ended with
+that reason, and Sessions has its Resume. Stopping the Hub
+(`agent-hub stop`, Ctrl-C) still ends every agent it runs and gives the slots back. The
+Hub's log says how long each carry-on took.
+
+### Changes
+
+**Changes**, at the bottom of **Settings**, lists what was changed through this Hub, newest
+first: apps started and stopped, instruments added, removed and paired, the simulator, and
+changes to connectors, keys (by name, never a value), playbooks and skills. Each line says
+who asked and whether it was refused. What the agents did is in **Sessions**: a session
+lists its runs when its row is opened, each with its times, how it
+ended and what it spent. All of it, the agents' starts and ends too, is kept in
+`~/.fibsem/hub/history.jsonl`.
 
 ## Instruments
 

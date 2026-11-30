@@ -364,10 +364,8 @@ def setup_session(
         tuple: microscope, settings
     """
 
-    # load settings
     settings = load_microscope_configuration(config_path, protocol_path)
 
-    # create session directories
     session = f"{settings.protocol.get('name', 'fibsem-os')}_{current_timestamp()}"
     if protocol_path is None:
         protocol_path = os.getcwd()
@@ -421,7 +419,6 @@ def setup_session(
     milling = getattr(microscope, "milling", None)
     set_milling_time_estimator(getattr(type(milling), "estimate_stage", None))
 
-    # set default image_settings path
     settings.image.path = session_path
 
     # Remembered so a calibration action can write back to the file it came from.
@@ -520,15 +517,12 @@ def load_microscope_configuration(
 
         config_path = DEFAULT_CONFIGURATION_PATH
 
-    # load config
     config = _load_configuration_file(config_path)
 
     report_unrecognised_configuration_keys(config, source=str(config_path))
 
-    # load protocol
     protocol = load_protocol(protocol_path)
 
-    # create settings
     settings = MicroscopeSettings.from_dict(config, protocol=protocol)
 
     # The FM working state for this configuration: session state, read-only here
@@ -871,7 +865,7 @@ def write_device_calibration(
     devices: dict,
     rotation_centre_correction: Tuple[float, float],
 ) -> None:
-    """Record the SEM to FM calibration (`calibration.devices`) and the rotation
+    """Record the Fluorescence Microscope Travel calibration (`calibration.devices`) and the rotation
     centre it was measured with in the configuration at *path*."""
     config = _read_for_writing(path)
     calibration = config.get("calibration")
@@ -948,8 +942,6 @@ def load_protocol(protocol_path: Path = None) -> dict:
         protocol = load_yaml(protocol_path)
     else:
         protocol = {"name": "demo"}
-
-    # protocol = _format_dictionary(protocol)
 
     return protocol
 

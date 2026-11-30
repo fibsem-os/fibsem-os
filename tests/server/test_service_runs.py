@@ -166,10 +166,10 @@ def test_a_failed_task_s_run_says_why(client, microscope):
 
 def test_service_wait_for_run_waits_for_a_task_s_mill(client, microscope):
     pytest.importorskip("mcp")
-    from fibsem.ai.agent.mcp.sidecar import build_sidecar
+    from fibsem.ai.agent.mcp.server import build_mcp_server
 
     task = run_milling_task(microscope, _config("Rough"))
-    sidecar = build_sidecar(client, client.get("/capabilities").json())
+    sidecar = build_mcp_server(client, client.get("/capabilities").json())
     result = asyncio.run(
         sidecar.call_tool("service_wait_for_run", {"service": "milling", "wait": 5})
     )
@@ -182,7 +182,7 @@ def test_service_wait_for_run_waits_for_a_task_s_mill(client, microscope):
 
 def test_a_run_that_ends_while_someone_waits_says_so():
     """The waiter has the end, so the watcher need not wake an agent for it
-    again (2026-10-19 run: a COMMAND ENDED after every waited overview)."""
+    again (a COMMAND ENDED after every waited overview)."""
     from types import SimpleNamespace
 
     from fibsem.devices.runs import Runs

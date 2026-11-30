@@ -1,4 +1,4 @@
-"""The point-pair dialog behind "Fit from points" (FIB-1030).
+"""The point-pair dialog behind "Fit from points".
 
 The dialog does no geometry: it pairs the i-th point on each side, says how many pairs
 there are, enables the fit at three, and hands the host's preview what the fit would

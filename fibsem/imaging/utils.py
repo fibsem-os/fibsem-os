@@ -21,5 +21,4 @@ def rotate_image(image: FibsemImage):
 
 
 def normalise_image(img: FibsemImage) -> np.ndarray:
-    """Normalise the image"""
     return (img.data - np.mean(img.data)) / np.std(img.data)

@@ -480,7 +480,7 @@ def test_a_device_only_driver_builds_an_added_entry(restore_registry):
 
 
 # ---------------------------------------------------------------------------
-# Names and their spellings (FIB-300): the registry's normalize_name, which
+# Names and their spellings: the registry's normalize_name, which
 # configuration files, image headers and the command line all go through.
 # ---------------------------------------------------------------------------
 

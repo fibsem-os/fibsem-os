@@ -8,8 +8,6 @@ The thing worth reading this file for is the **order**. The two legs do not comm
 and only one arrangement round-trips -- see
 `test_the_orientation_leg_is_bracketed_by_the_device_legs`, which is where the wrong
 one was caught.
-
-See FIB-830.
 """
 
 import itertools
@@ -71,7 +69,7 @@ def test_asking_only_for_a_device_is_the_traverse():
 
 
 def test_fm_milling_is_a_device_and_an_orientation_not_a_fifth_orientation():
-    """The request that settles the design (FIB-833): at the FM, posed for milling.
+    """The request that settles the design: at the FM, posed for milling.
 
     Nothing was added to `orientations` for this. It is a pair the model could already
     express the moment the device became its own axis.
