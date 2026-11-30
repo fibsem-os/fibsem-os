@@ -203,8 +203,9 @@ class ToolSpec:
     @property
     def takes_evidence(self) -> bool:
         """Takes the optional ``evidence`` (`EVIDENCE_PARAM`): any tool that
-        acts or adds to the record. The sidecar keeps it and the call cites it."""
-        return not self.read_only
+        acts or adds to the record, but review_add, whose images carry their
+        own marks. The sidecar keeps it and the call cites it."""
+        return not self.read_only and self.name != "review_add"
 
     @property
     def destructive(self) -> bool:

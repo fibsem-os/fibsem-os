@@ -262,8 +262,8 @@ export interface ReviewItem {
   about: string;
   /** Images inside the experiment, the key one first. */
   images: string[];
-  /** The picture with the agent's marks, if it gave one. */
-  evidence: string | null;
+  /** The agent's marks, by the path of the image they are on. */
+  marks: Record<string, Marks>;
   facts: { label: string; value: string }[];
   options: string[];
   /** The result it scores, when it is a scored item: Accept is a pass, Reject a fail. */

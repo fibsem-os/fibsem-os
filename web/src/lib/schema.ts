@@ -2173,7 +2173,9 @@ export interface components {
             facts?: {
                 [key: string]: unknown;
             }[] | null;
-            images?: string[] | null;
+            images?: (string | {
+                [key: string]: unknown;
+            })[] | null;
             /** @default  */
             item_name?: string;
             /** @default done */
