@@ -133,6 +133,22 @@ The `lint` job checks the lines a pull request adds:
 python .github/scripts/check_comments.py
 ```
 
+## Size
+
+A Python file is at most 2,000 lines (a test file 3,000) and a function at most 100. Aim
+lower: the `lint` job notes, on the files a pull request changes, a file over 1,000 lines
+or a function over 50, without failing.
+
+The files and functions already over a limit are listed in
+`.github/scripts/size_baseline.json` with the size they had. Each may shrink and may not
+grow, and nothing new may join the list. To add to one of them, move something out first.
+After a split, lower the list:
+
+```bash
+python .github/scripts/check_sizes.py            # the check
+python .github/scripts/check_sizes.py --update   # lower the baseline, never raise it
+```
+
 ## Tests
 
 **Run the files your change affects, not the whole suite.** The full suite takes several
