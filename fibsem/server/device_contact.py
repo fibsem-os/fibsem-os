@@ -9,7 +9,8 @@ That one call does three things:
   writes and commands from anyone, and what was running is stopped. The halt is
   kept for the caller that sent it, known by the token it was paired with: only
   that computer's call lifts it, so another paired computer saying it is not
-  halted changes nothing.
+  halted changes nothing. A halt set on this computer comes first: when it is
+  cleared while a caller is still halted, that caller's halt is applied at once.
 - **A halt set here is told to the App Server**, in the answer, so it halts the
   rest of the instrument. It is cleared here, by the command that clears it.
 - **Lost contact is noticed.** Once an App Server has called, a part marked
@@ -40,6 +41,18 @@ STOPS = ("stop", "cancel", "stop_live")
 
 CHECK_EVERY_S = 1.0
 
+LIFTS = (
+    "Clear it there; if that computer is not coming back, restart this Device Server."
+)
+"""Added to the reason of a halt that came over the link, for the operator here."""
+
+
+def linked_reason(halt: str, name: str = "") -> str:
+    """The reason shown here for *halt* on the App Server of the computer paired
+    as *name*."""
+    where = f"the App Server on {name}" if name else "the App Server"
+    return f"{halt} (on {where}). {LIFTS}"
+
 
 class Contact:
     """The one Safety Halt of this computer's *parts* (its devices and services),
@@ -63,13 +76,20 @@ class Contact:
         once the App Server is back."""
         self._clock = clock
         self._guard = threading.RLock()  # a halt's listener may read this back
-        self._from_link: Optional[str] = None  # the halt's text while it is the link's
+        # The halt set on this computer, as (reason, clear command), kept apart from
+        # the callers' by who set it: `_changed` hears every change `_settle` did
+        # not make.
+        self._local: Optional[Tuple[str, str]] = None
+        if self.halt.reason is not None:
+            self._local = (self.halt.reason, self.halt.clear_command)
+        self._applying: Optional[int] = None  # the thread `_settle` is setting on
         # The halt each caller is in, as the text shown here, by the caller's id.
         self._callers: Dict[str, str] = {}
         self._last: Optional[float] = None
         self._stopped: set = set()
         self._closing = threading.Event()
         self._thread: Optional[threading.Thread] = None
+        self.halt.changed.connect(self._changed)
 
     # -- the halt -------------------------------------------------------------------
 
@@ -82,8 +102,42 @@ class Contact:
     def own_halt(self) -> Optional[str]:
         """The reason of a halt set on this computer; None for one that came over
         the link, or none at all."""
-        reason = self.halt.reason
-        return None if reason == self._from_link else reason
+        local = self._local
+        return local[0] if local else None
+
+    def _changed(self, reason: Optional[str]) -> None:
+        """The halt was set or cleared by something on this computer: that is its
+        own halt now, or the end of it. A caller still halted is applied again at
+        once, on this thread, so clearing a halt here never leaves this computer
+        running while the App Server is halted."""
+        if self._applying == threading.get_ident():
+            return  # `_settle`'s own change
+        with self._guard:
+            if reason is None:
+                self._local = None
+            else:
+                same = self.halt.reason == reason
+                self._local = (reason, self.halt.clear_command if same else "")
+            self._settle()
+
+    def _settle(self) -> bool:
+        """Make the halt what it should be, under the lock: this computer's own,
+        else the first halted caller's, else none. True when it went from no halt
+        to a caller's, which is when running work is stopped."""
+        if self._local is not None:
+            text, clear = self._local
+        else:
+            text, clear = next(iter(self._callers.values()), None), ""
+        was = self.halt.reason
+        self._applying = threading.get_ident()
+        try:
+            if text is None:
+                self.halt.clear()
+            else:
+                self.halt.set(text, clear)
+        finally:
+            self._applying = None
+        return was is None and text is not None and self._local is None
 
     def heard(
         self, halt: Optional[str], caller: str = "", name: str = ""
@@ -103,25 +157,16 @@ class Contact:
             self._stopped.clear()
             self.lost = None
             if halt:
-                where = f"the App Server on {name}" if name else "the App Server"
-                self._callers[caller] = f"{halt} (on {where})"
+                self._callers[caller] = linked_reason(halt, name)
             else:
                 self._callers.pop(caller, None)
-            wanted = next(iter(self._callers.values()), None)
-            newly = False
-            if self.own_halt is None:
-                if wanted is not None and self.halt.reason != wanted:
-                    newly = self.halt.reason is None  # not a change of whose it is
-                    self._from_link = wanted
-                    self.halt.set(wanted)
-                elif wanted is None and self._from_link is not None:
-                    self._from_link = None
-                    self.halt.clear()
+            newly = self._settle()
+            local = self._local
         if newly:
             self.stop_running(self.parts, f"Safety Halt on the App Server: {halt}")
         return {
-            "halt": self.own_halt,
-            "clear_command": self.halt.clear_command if self.own_halt else "",
+            "halt": local[0] if local else None,
+            "clear_command": local[1] if local else "",
             "timeout_s": self.timeout,
         }
 
@@ -191,6 +236,10 @@ class Contact:
 
     def close(self) -> None:
         self._closing.set()
+        try:
+            self.halt.changed.disconnect(self._changed)
+        except Exception:  # noqa: BLE001 - gone already
+            pass
 
     def _watch(self) -> None:
         while not self._closing.wait(CHECK_EVERY_S):

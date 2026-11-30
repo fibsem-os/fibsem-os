@@ -1023,12 +1023,18 @@ every two seconds:
   the App Server's halt is cleared. The Device Server keeps the halt for the computer
   that sent it, known by the token it paired with: another paired computer saying it
   is not halted lifts nothing, and a halt whose computer never calls again stands
-  until the Device Server is restarted.
+  until the Device Server is restarted. The reason shown on the Device Server says
+  so: clear it on the App Server, or restart the Device Server if that computer is
+  not coming back.
 - **A halt set on the Device Server halts the instrument.** A service there sets it
   (`self.safety_halt.set(reason, clear_command)`); the App Server sees it within two
   seconds and halts with the reason and the Device Server's address, which halts its
   other Device Servers too. It is cleared where it was set, by its clear command, and
   the App Server's copy lifts with it.
+- **Both halted.** Each side keeps its own halt first and remembers the other's.
+  Whose a halt is goes by who set it, not by its words. When one side's own halt is
+  cleared while the other is still halted, the other's is applied at once, with no
+  call in between, so neither computer runs while the other is halted.
 - **After a dropped connection** the next call compares both sides, so a halt is
   never missed because a message was.
 

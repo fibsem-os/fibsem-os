@@ -9,6 +9,10 @@ Safety Halt, and hears whether the Device Server is in one of its own
   halts, and lifted here once it is cleared there;
 - the calls themselves are how the Device Server knows the App Server is there.
 
+Whose a halt is goes by who set it, never by its text: a change the link did not
+make is this instrument's own. When this instrument's own halt is cleared while the
+Device Server's still stands, the link applies that one again at once.
+
 A change of this instrument's halt wakes the link, which sends it at once from its
 own thread: setting a halt here never waits for a Device Server, so what stops this
 instrument is not held up by one that isn't answering. A call that fails is tried
@@ -47,17 +51,23 @@ class HaltLink:
         self.client, self.halt, self.where, self.every = client, halt, where, every
         self.recheck = recheck
         self.taken: Optional[str] = None
-        """The reason this link set on the instrument's halt, while it stands."""
+        """The Device Server's own halt as last heard, in the words shown here;
+        None when it has none. It is this instrument's halt unless the instrument
+        has one of its own."""
+        self._clear = ""  # the command that clears `taken`, on the Device Server
+        self._own: Optional[str] = halt.reason  # the halt this instrument set
+        self._guard = threading.RLock()
+        self._applying: Optional[int] = None  # the thread `_apply` is setting on
         self.in_contact = False
         self.supported: Optional[bool] = None
         """Whether the Device Server has ``/contact``; None until it has answered."""
         self._wake = threading.Event()
         self._closing = threading.Event()
         self._thread: Optional[threading.Thread] = None
+        self.halt.changed.connect(self._changed)
 
     def start(self) -> "HaltLink":
         if self._thread is None:
-            self.halt.changed.connect(self._changed)
             self._thread = threading.Thread(target=self._run, daemon=True)
             self._thread.start()
         return self
@@ -72,9 +82,29 @@ class HaltLink:
         except Exception:  # noqa: BLE001 - never connected, or gone already
             pass
 
-    def _changed(self, _reason: Optional[str]) -> None:
-        # On the thread that set or cleared the halt: only wake the link.
+    def _changed(self, reason: Optional[str]) -> None:
+        # On the thread that set or cleared the halt. Nothing is sent from here:
+        # the link is only woken.
+        if self._applying == threading.get_ident():
+            return  # the link's own change
+        with self._guard:
+            self._own = reason
+            if reason is None and self.taken is not None:
+                # Cleared here while the Device Server is still halted.
+                self._apply(self.taken, self._clear)
         self._wake.set()
+
+    def _apply(self, text: Optional[str], clear: str = "") -> None:
+        """Set or lift the instrument's halt as the link's own change, under the
+        lock."""
+        self._applying = threading.get_ident()
+        try:
+            if text is None:
+                self.halt.clear()
+            else:
+                self.halt.set(text, clear)
+        finally:
+            self._applying = None
 
     def check(self) -> bool:
         """Whether the Device Server can be linked, from its /health: one too old
@@ -109,9 +139,8 @@ class HaltLink:
     def contact(self) -> None:
         """One call: send this instrument's halt, and take on or lift the Device
         Server's own. Only the link's thread calls it."""
-        reason = self.halt.reason
-        # Never send the Device Server its own halt back as this instrument's.
-        ours = None if reason == self.taken else reason
+        # Only this instrument's own halt is sent, never the Device Server's back.
+        ours = self._own
         answer = self.client.request(
             "POST", "contact", CONTACT_TIMEOUT_S, json={"halt": ours}
         )
@@ -119,16 +148,17 @@ class HaltLink:
             logger.info(f"{self.where}: in contact, Safety Halt linked")
         self.in_contact = True
         theirs = answer.get("halt")
-        if theirs:
-            text = f"{theirs} (on the Device Server at {self.where})"
-            # This instrument's own halt stands as it is: both are halted already.
-            if self.halt.reason in (None, self.taken):
-                self.taken = text
-                self.halt.set(text, answer.get("clear_command") or "")
-        elif self.taken is not None:
-            taken, self.taken = self.taken, None
-            if self.halt.reason == taken:
-                self.halt.clear()
+        with self._guard:
+            if theirs:
+                self.taken = f"{theirs} (on the Device Server at {self.where})"
+                self._clear = answer.get("clear_command") or ""
+                # This instrument's own halt stands as it is: both are halted.
+                if self._own is None:
+                    self._apply(self.taken, self._clear)
+            elif self.taken is not None:
+                self.taken, self._clear = None, ""
+                if self._own is None:
+                    self._apply(None)
 
 
 def link_halt(client: Any, microscope: Any, where: str) -> Optional[HaltLink]:

@@ -13,7 +13,12 @@ from fibsem.devices.entries import build_device_entries, resolve_device_entries
 from fibsem.drivers.demo.microscope import DemoMicroscope
 from fibsem.drivers.remote.link import HaltLink, link_halt
 from fibsem.server.device_auth import DeviceAuth
-from fibsem.server.device_contact import CONTACT_TIMEOUT_S, Contact, contact_timeout
+from fibsem.server.device_contact import (
+    CONTACT_TIMEOUT_S,
+    Contact,
+    contact_timeout,
+    linked_reason,
+)
 from fibsem.server.devices import DeviceServer, build_device_app, demo_devices
 from fibsem.server.pairing import PairedTokens, Pairing
 from fibsem.structures.system import DeviceEntry
@@ -77,7 +82,10 @@ def test_the_app_servers_halt_halts_here_and_stops_what_runs():
 
     answer = contact.heard("door open")
 
-    assert contact.halted == "door open (on the App Server)"
+    assert contact.halted == (
+        "door open (on the App Server). Clear it there; if that computer is not "
+        "coming back, restart this Device Server."
+    )
     assert answer["halt"] is None  # not this computer's own: nothing to send back
     assert probes["tip"].stopped.wait(2)
     with pytest.raises(SafetyHalted):
@@ -116,7 +124,7 @@ def test_the_app_servers_halt_comes_back_after_this_computers_own_is_cleared():
 
     contact.heard("door open")
 
-    assert contact.halted == "door open (on the App Server)"
+    assert contact.halted == linked_reason("door open")
 
 
 def test_only_the_caller_that_sent_a_halt_lifts_it():
@@ -125,7 +133,7 @@ def test_only_the_caller_that_sent_a_halt_lifts_it():
 
     contact.heard(None, caller="b2", name="laptop")  # another paired computer
 
-    assert contact.halted == "door open (on the App Server on sem-pc)"
+    assert contact.halted == linked_reason("door open", "sem-pc")
 
     contact.heard(None, caller="a1", name="sem-pc")
 
@@ -140,11 +148,11 @@ def test_two_callers_halted_stay_halted_until_both_are_clear():
     probes["tip"].stopped.clear()
 
     contact.heard("lid up", caller="b2", name="laptop")
-    assert contact.halted == "door open (on the App Server on sem-pc)"
+    assert contact.halted == linked_reason("door open", "sem-pc")
     assert not probes["tip"].stopped.wait(0.2)  # halted already: nothing new to stop
 
     contact.heard(None, caller="a1", name="sem-pc")
-    assert contact.halted == "lid up (on the App Server on laptop)"
+    assert contact.halted == linked_reason("lid up", "laptop")
 
     contact.heard(None, caller="b2", name="laptop")
     assert contact.halted is None
@@ -258,7 +266,7 @@ def test_the_route_and_health():
 
         http.post("/contact", json={"halt": "door open"})
 
-        assert http.get("/health").json()["halted"] == "door open (on the App Server)"
+        assert http.get("/health").json()["halted"] == linked_reason("door open")
         refused = http.post("/devices/tip/commands/move", json={"kwargs": {}})
         assert refused.status_code == 409  # whoever calls, the App Server or not
     assert TestClient(app).post("/contact", json={}).status_code == 401
@@ -280,7 +288,7 @@ def test_the_route_tells_paired_computers_apart(tmp_path):
         call(sem, "door open")
         call(laptop, None)
         call("install", None)  # this computer's own token is a caller of its own
-        assert app.state.contact.halted == "door open (on the App Server on sem-pc)"
+        assert app.state.contact.halted == linked_reason("door open", "sem-pc")
 
         call(sem, None)
         assert app.state.contact.halted is None
@@ -331,6 +339,59 @@ def test_the_link_takes_on_the_device_servers_halt_and_lifts_it():
     server.halt = None
     link.contact()
     assert halt.reason is None
+
+
+def test_clearing_a_halt_set_here_leaves_a_halted_callers_halt_at_once():
+    contact = Contact(_probes(tip=False).values())
+    contact.halt.set("tip crash", "tip.clear")
+    answer = contact.heard("door open", "c1", "sem-pc")
+    assert contact.halted == "tip crash"
+    assert (answer["halt"], answer["clear_command"]) == ("tip crash", "tip.clear")
+
+    contact.halt.clear()  # no call from the App Server in between
+
+    assert contact.halted == linked_reason("door open", "sem-pc")
+    assert contact.own_halt is None
+    assert contact.heard(None, "c1", "sem-pc")["halt"] is None
+    assert contact.halted is None
+
+
+def test_a_halt_set_here_is_its_own_whatever_its_text():
+    contact = Contact(_probes(tip=False).values())
+    contact.heard("door open", "c1")
+    contact.halt.set(linked_reason("door open"), "tip.clear")  # the same words
+
+    assert contact.own_halt == linked_reason("door open")
+    contact.heard(None, "c1")
+    assert contact.halted == linked_reason(
+        "door open"
+    )  # only clearing it here lifts it
+
+
+def test_clearing_this_instruments_halt_leaves_the_device_servers_at_once():
+    halt, server = SafetyHalt(), _Server(halt="tip crash")
+    link = HaltLink(server, halt, "pc:8765")
+    halt.set("door open")
+    link.contact()
+    assert halt.reason == "door open"
+
+    halt.clear()  # no call to the Device Server in between
+
+    assert halt.reason == "tip crash (on the Device Server at pc:8765)"
+    assert halt.clear_command == "tip.clear"
+    link.contact()
+    assert server.sent == ["door open", None]
+
+
+def test_this_instruments_halt_is_its_own_whatever_its_text():
+    halt, server = SafetyHalt(), _Server(halt="tip crash")
+    link = HaltLink(server, halt, "pc:8765")
+    link.contact()
+    halt.set(link.taken)  # set here, in the same words
+
+    link.contact()
+
+    assert server.sent == [None, link.taken]
 
 
 def test_the_link_leaves_this_instruments_own_halt_alone():
@@ -427,7 +488,7 @@ def test_a_halt_on_the_microscope_reaches_the_device_server_at_once(linked):
     halt.set("door open")  # sent at once, not at the next call two seconds on
 
     assert _until(lambda: server.contact.halted is not None, 1.0)
-    assert server.contact.halted == "door open (on the App Server)"
+    assert server.contact.halted == linked_reason("door open")
     halt.clear()
     assert _until(lambda: server.contact.halted is None, 1.0)
 
