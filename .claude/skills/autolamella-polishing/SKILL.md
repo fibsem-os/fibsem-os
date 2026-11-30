@@ -32,7 +32,9 @@ operator's answer to "stop thicker, or try thinner?":
 - **Try thinner**: under 180 nm, keep polishing while nothing says stop,
   accepting that a lamella may be lost.
 
-Either way, stop at once on a stop sign below. For every pass:
+Either way, stop at once on a stop sign below.
+
+**For every pass:**
 
 - Measure the band first, then start by how thick it is. Well above the
   target (over about 600 nm), the first pass may go straight to a gap that
@@ -58,8 +60,8 @@ Either way, stop at once on a stop sign below. For every pass:
   nothing seven times out of seven.
 - In the Polishing task, the task aligns before each pass: set its
   `alignment.full_frame_below` (80 pA, say) so the low-current passes align
-  on the full frame. By hand (`milling_run_stage`), you align (*Just before
-  a mill*).
+  on the full frame. By hand (`milling_run_stage`), you align
+  (fibsem-microscope, *Just before a mill*).
 - After every step, a FIB image and an SEM image, both saved as files, not
   previews, so the operator can review them later. Read the faces only on
   FIB images 3072 px wide: on a real run, faces read on 1536 px images led
