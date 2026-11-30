@@ -9,10 +9,10 @@ Safety Halt, and hears whether the Device Server is in one of its own
   halts, and lifted here once it is cleared there;
 - the calls themselves are how the Device Server knows the App Server is there.
 
-A change of this instrument's halt is sent as it is made, on the thread that made
-it, so once a halt is set or cleared here the Device Server has been told (or could
-not be reached within `CHANGE_TIMEOUT_S`). A call that fails is tried again at the
-next: after a dropped connection the two sides compare and catch up.
+A change of this instrument's halt wakes the link, which sends it at once from its
+own thread: setting a halt here never waits for a Device Server, so what stops this
+instrument is not held up by one that isn't answering. A call that fails is tried
+again at the next: after a dropped connection the two sides compare and catch up.
 """
 
 import logging
@@ -28,8 +28,8 @@ CONTACT_EVERY_S = 2.0
 
 CONTACT_TIMEOUT_S = 5.0
 
-CHANGE_TIMEOUT_S = 2.0
-"""How long setting or clearing a halt here waits for a Device Server to hear it."""
+RECHECK_S = 60.0
+"""Seconds between looks at a Device Server too old to link: it may be updated."""
 
 
 class HaltLink:
@@ -42,16 +42,16 @@ class HaltLink:
         halt: SafetyHalt,
         where: str,
         every: float = CONTACT_EVERY_S,
+        recheck: float = RECHECK_S,
     ):
         self.client, self.halt, self.where, self.every = client, halt, where, every
+        self.recheck = recheck
         self.taken: Optional[str] = None
         """The reason this link set on the instrument's halt, while it stands."""
         self.in_contact = False
         self.supported: Optional[bool] = None
         """Whether the Device Server has ``/contact``; None until it has answered."""
         self._wake = threading.Event()
-        self._calling = threading.RLock()  # one call at a time
-        self._caller: Optional[int] = None
         self._closing = threading.Event()
         self._thread: Optional[threading.Thread] = None
 
@@ -73,24 +73,16 @@ class HaltLink:
             pass
 
     def _changed(self, _reason: Optional[str]) -> None:
-        # A change this link made itself, while taking on the Device Server's
-        # halt, is sent at the next call.
-        if self.supported and self._caller != threading.get_ident():
-            try:
-                self.contact(CHANGE_TIMEOUT_S)
-                return
-            except Exception as error:  # noqa: BLE001 - the loop tries again
-                logger.warning(
-                    f"{self.where}: could not send the halt's change: {error}"
-                )
+        # On the thread that set or cleared the halt: only wake the link.
         self._wake.set()
 
     def check(self) -> bool:
         """Whether the Device Server can be linked, from its /health: one too old
         to have ``/contact`` is left as it was, and its log line says so."""
         health = self.client.health()
+        was = self.supported
         self.supported = isinstance(health, dict) and "halted" in health
-        if not self.supported:
+        if not self.supported and was is None:
             logger.warning(
                 f"{self.where}: this Device Server is too old to link its Safety "
                 "Halt with this instrument's. A halt here refuses new calls to it, "
@@ -103,10 +95,10 @@ class HaltLink:
             self._wake.clear()
             try:
                 # Asked until it answers: a Device Server may come up after this.
-                if self.supported is None:
-                    self.check()
-                if not self.supported:
-                    return
+                # One too old is asked again now and then: it may be updated.
+                if not self.supported and not self.check():
+                    self._closing.wait(self.recheck)
+                    continue
                 self.contact()
             except Exception as error:  # noqa: BLE001 - tried again at the next
                 if self.in_contact:
@@ -114,21 +106,15 @@ class HaltLink:
                 self.in_contact = False
             self._wake.wait(self.every)
 
-    def contact(self, timeout: float = CONTACT_TIMEOUT_S) -> None:
+    def contact(self) -> None:
         """One call: send this instrument's halt, and take on or lift the Device
-        Server's own."""
-        with self._calling:
-            self._caller = threading.get_ident()
-            try:
-                self._contact(timeout)
-            finally:
-                self._caller = None
-
-    def _contact(self, timeout: float) -> None:
+        Server's own. Only the link's thread calls it."""
         reason = self.halt.reason
         # Never send the Device Server its own halt back as this instrument's.
         ours = None if reason == self.taken else reason
-        answer = self.client.request("POST", "contact", timeout, json={"halt": ours})
+        answer = self.client.request(
+            "POST", "contact", CONTACT_TIMEOUT_S, json={"halt": ours}
+        )
         if not self.in_contact:
             logger.info(f"{self.where}: in contact, Safety Halt linked")
         self.in_contact = True

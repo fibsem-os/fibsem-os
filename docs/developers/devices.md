@@ -1015,10 +1015,12 @@ The two computers also keep their halts in step. Every device and service of a
 Device Server shares one Safety Halt, and the App Server calls its `POST /contact`
 every two seconds:
 
-- **A halt on the App Server halts the Device Server.** It is sent at once. The
-  Device Server then refuses writes and commands from anyone, a program calling it
-  directly included, and calls `stop`, `cancel` and `stop_live` on every part that
-  has one. It lifts when the App Server's halt is cleared.
+- **A halt on the App Server halts the Device Server.** It is sent at once, from the
+  link's own thread, so setting it never waits for a Device Server; one that is
+  answering has it within a moment. The Device Server then refuses writes and
+  commands from anyone, a program calling it directly included, and calls `stop`,
+  `cancel` and `stop_live` on every part that has one. It lifts there a moment after
+  the App Server's halt is cleared.
 - **A halt set on the Device Server halts the instrument.** A service there sets it
   (`self.safety_halt.set(reason, clear_command)`); the App Server sees it within two
   seconds and halts with the reason and the Device Server's address, which halts its

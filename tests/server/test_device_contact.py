@@ -44,6 +44,15 @@ class Clock:
         return self.now
 
 
+def _until(condition, seconds=8.0):
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        if condition():
+            return True
+        time.sleep(0.05)
+    return False
+
+
 def _probes(**policies):
     return {name: Probe(name, policy).connect() for name, policy in policies.items()}
 
@@ -106,6 +115,27 @@ def test_the_app_servers_halt_comes_back_after_this_computers_own_is_cleared():
     contact.heard("door open")
 
     assert contact.halted == "door open (on the App Server)"
+
+
+def test_calls_arriving_together_leave_no_halt_behind():
+    contact = Contact(_probes(tip=False).values())
+
+    def call(halt):
+        for _ in range(200):
+            contact.heard(halt)
+
+    threads = [
+        threading.Thread(target=call, args=(halt,))
+        for halt in ("door open", None, "door open", None)
+    ]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+
+    contact.heard(None)
+
+    assert contact.halted is None and contact.own_halt is None
 
 
 def test_nothing_is_stopped_before_an_app_server_has_called():
@@ -274,28 +304,40 @@ def test_no_link_without_a_microscope():
     assert link_halt(_Server(), None, "pc:8765") is None
 
 
-def test_an_older_device_server_is_left_as_it_was(caplog):
+def test_an_older_device_server_is_linked_once_it_is_updated(caplog):
     old = _Server(health={"ok": True})
-    link = HaltLink(old, SafetyHalt(), "pc:8765")
+    link = HaltLink(old, SafetyHalt(), "pc:8765", every=0.02, recheck=0.02)
 
     assert link.check() is False
     assert "too old to link its Safety Halt" in caplog.text
 
     link.start()
-    link._thread.join(2)
-    assert not link._thread.is_alive() and old.sent == []
+    time.sleep(0.2)
+    assert old.sent == []  # asked now and then, never called
+
+    old._health = {"halted": None}  # fibsem updated on that computer
+    assert _until(lambda: old.sent, 2)
+    link.close()
+
+
+def test_setting_a_halt_never_waits_for_a_device_server():
+    class Slow(_Server):
+        def request(self, *args, **kwargs):
+            time.sleep(1.0)
+            return super().request(*args, **kwargs)
+
+    halt = SafetyHalt()
+    link = HaltLink(Slow(), halt, "pc:8765").start()
+    time.sleep(0.1)  # its first call is under way
+
+    started = time.monotonic()
+    halt.set("door open")
+
+    assert time.monotonic() - started < 0.2
+    link.close()
 
 
 # -- both, over the network ------------------------------------------------------------
-
-
-def _until(condition, seconds=8.0):
-    deadline = time.monotonic() + seconds
-    while time.monotonic() < deadline:
-        if condition():
-            return True
-        time.sleep(0.05)
-    return False
 
 
 @pytest.fixture
@@ -327,11 +369,12 @@ def test_a_halt_on_the_microscope_reaches_the_device_server_at_once(linked):
     halt, server = linked
     assert _until(lambda: server.contact._last is not None)
 
-    halt.set("door open")  # told before this returns
+    halt.set("door open")  # sent at once, not at the next call two seconds on
 
+    assert _until(lambda: server.contact.halted is not None, 1.0)
     assert server.contact.halted == "door open (on the App Server)"
     halt.clear()
-    assert server.contact.halted is None
+    assert _until(lambda: server.contact.halted is None, 1.0)
 
 
 def test_a_halt_on_the_device_server_halts_the_microscope(linked):

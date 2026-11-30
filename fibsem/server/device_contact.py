@@ -59,7 +59,7 @@ class Contact:
         """What was stopped the last time contact was lost, for /health; None
         once the App Server is back."""
         self._clock = clock
-        self._guard = threading.Lock()
+        self._guard = threading.RLock()  # a halt's listener may read this back
         self._from_link: Optional[str] = None  # the halt's text while it is the link's
         self._last: Optional[float] = None
         self._stopped: set = set()
@@ -83,6 +83,8 @@ class Contact:
     def heard(self, halt: Optional[str]) -> Dict[str, Any]:
         """The App Server called, in a Safety Halt for *halt* or in none. Answers
         this computer's own halt, for it to take on."""
+        # The halt is set and lifted under the lock too, so two calls arriving
+        # together can't leave one's halt standing after the other lifted it.
         with self._guard:
             self._last = self._clock()
             self._stopped.clear()
@@ -93,11 +95,12 @@ class Contact:
                 text = f"{halt} (on the App Server)"
                 newly = self.halt.reason != text
                 self._from_link = text
+                if newly:
+                    self.halt.set(text)
             elif not halt and own is None and self._from_link is not None:
                 self._from_link = None
                 self.halt.clear()
         if newly:
-            self.halt.set(text)
             self.stop_running(self.parts, f"Safety Halt on the App Server: {halt}")
         return {
             "halt": self.own_halt,
