@@ -187,9 +187,12 @@ function Message({ row, unread }: { row: RecentRow; unread?: [string, string, bo
   return (
     <div data-row={row.at || undefined} className="my-2 flex gap-2 rounded-md py-1 pl-2.5">
       <Time when={row.when} />
-      <div className="min-w-0 flex-1 break-words text-[15px]">
+      <div className="min-w-0 flex-1 break-words">
         <div className="text-[12px] font-semibold text-[#c4b5fd]">{row.kind === "note" ? "Agent · note" : "Agent"}</div>
-        <Markdown text={row.text} />
+        {/* Softer than headings and a line short enough to read in one sweep. */}
+        <div className="max-w-[72ch] text-[14px] leading-[1.6] text-[var(--fibsem-text-color)]">
+          <Markdown text={row.text} />
+        </div>
         {row.evidence && <EvidenceImage id={row.evidence.evidence_id} />}
       </div>
     </div>
