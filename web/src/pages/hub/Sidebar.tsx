@@ -63,7 +63,7 @@ export const UNWELL: Record<string, string> = {
   fault: "Fault",
   unknown: "Can't tell",
 };
-export type Colour = "ok" | "warn" | "off";
+export type Colour = "ok" | "warn" | "hold" | "off";
 
 export function Dot({ colour }: { colour: Colour }) {
   return (
@@ -75,7 +75,9 @@ export function Dot({ colour }: { colour: Colour }) {
           ? "bg-[var(--fibsem-ok-color)]"
           : colour === "warn"
             ? "bg-[var(--fibsem-semantic-warning-color)]"
-            : "bg-[var(--fibsem-pending-color)]",
+            : colour === "hold"
+              ? "border border-[var(--fibsem-ok-color)]"
+              : "bg-[var(--fibsem-pending-color)]",
       )}
     />
   );
@@ -109,6 +111,8 @@ export interface HubPcAgent {
   settings?: Given | null;
   /** Whether the Hub serves its Agent page itself. */
   page: boolean;
+  /** Whether it asked a person and has stopped until they answer. */
+  waits?: boolean;
 }
 
 export interface HubPcAgents {
@@ -209,7 +213,8 @@ const useRecent = () =>
 /** One row of the Agents list: a session, and its agent while it runs. */
 interface Listed {
   id: string;
-  state: "running" | "waiting" | "ended";
+  /** "waiting": it asked a person and stopped; "paused": parked by the Hub. */
+  state: "running" | "waiting" | "paused" | "ended";
   title: string | null;
   goal: string | null;
   started: string | null;
@@ -218,7 +223,10 @@ interface Listed {
   about: string;
 }
 
-const ORDER = { waiting: 0, running: 1, ended: 2 };
+const ORDER = { waiting: 0, running: 1, paused: 1, ended: 2 };
+
+const stateOf = (a: HubPcAgent): Listed["state"] =>
+  a.waits ? "waiting" : a.state === "waiting" ? "paused" : "running";
 
 /** The Agents list: pinned first, then waiting, running and the ones that
  * ended, newest first. An agent the Hub runs now says its own state. */
@@ -231,13 +239,14 @@ function listed(recent: RecentSession[] | undefined, agents: HubPcAgent[]): List
     live.delete(r.session_id);
     return {
       id: r.session_id,
-      state: agent ? (agent.state === "waiting" ? "waiting" : "running") : "ended",
+      state: agent ? stateOf(agent) : "ended",
       title: r.title,
       goal: r.goal,
       started: r.started,
       pinned: r.pinned,
       budget: r.last_budget_usd ?? null,
       about: [
+        agent?.waits ? "Waiting on you" : agent?.state === "waiting" ? "Paused" : null,
         r.goal || "No goal given",
         ...givenWords(r.settings),
         r.who,
@@ -253,7 +262,7 @@ function listed(recent: RecentSession[] | undefined, agents: HubPcAgent[]): List
   for (const a of live.values())
     rows.unshift({
       id: a.session_id,
-      state: a.state === "waiting" ? "waiting" : "running",
+      state: stateOf(a),
       title: null,
       goal: a.goal ?? null,
       started: a.started ?? null,
@@ -367,7 +376,7 @@ function AgentRow({ agent, current }: { agent: Listed; current: boolean }) {
         title={agent.about}
         className={ROW_MAIN}
       >
-        <Dot colour={ended ? "off" : agent.state === "running" ? "ok" : "warn"} />
+        <Dot colour={ended ? "off" : agent.state === "waiting" ? "warn" : agent.state === "paused" ? "hold" : "ok"} />
         <span className={cn("min-w-0 flex-1 truncate", !ended && "text-foreground")}>
           {name || `No goal${agent.started ? ` · ${fmt.clock(agent.started)}` : ""}`}
         </span>
@@ -570,7 +579,7 @@ export function HubSidebar({
   };
   // Folded, it is one button; amber when an agent waits on someone.
   const waiting =
-    shown.filter((a) => a.state === "waiting").length + instruments.filter((i) => i.agent?.state === "waiting").length;
+    shown.filter((a) => a.state === "waiting").length;
   if (folded)
     return (
       <div className="hidden shrink-0 flex-col items-center border-r border-border px-1.5 py-4 sm:flex">

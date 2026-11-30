@@ -325,8 +325,8 @@ class HubAgents:
         then what ended while this Hub ran (the last agent of each
         instrument, and each agent with no instrument); and how many with
         no instrument may run at once. Each row says its ``instrument``, None
-        for none, and whether the Hub serves its Agent page itself
-        (``page``)."""
+        for none, whether the Hub serves its Agent page itself (``page``),
+        and whether it has stopped until a person answers (``waits``)."""
         with self._lock:
             rows = [dict(about) for about in self._ended.values()]
             for key, held in self._held.items():
@@ -346,6 +346,13 @@ class HubAgents:
                 )
         for row in rows:
             row["page"] = row.get("instrument") is None
+            # An agent with no instrument that asked a person and stopped.
+            row["waits"] = bool(
+                row["page"]
+                and row["state"] == "running"
+                and self.servers is not None
+                and self.servers.waits(row["session_id"])
+            )
         rows.sort(key=lambda row: str(row.get("started") or ""), reverse=True)
         rows.sort(key=lambda row: row["state"] == "ended")
         return {"limit": self.limit(), "agents": rows}

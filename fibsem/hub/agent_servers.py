@@ -28,6 +28,8 @@ from typing import Any, Callable, Optional
 
 from fibsem.server.agent.host import build_agent_host
 from fibsem.server.auth import AuthConfig
+from fibsem.server.pairing import AGENT, OPERATOR
+from fibsem.workflows.actions import NOTE
 
 __all__ = ["AT", "HOST_FOLDER", "AgentServers"]
 
@@ -98,6 +100,30 @@ class AgentServers:
                 server = held.pop(session_id, None)
                 if server is not None:
                     self._shut(server)
+
+    def waits(self, session_id: str) -> bool:
+        """Whether the running agent of session *session_id* has stopped
+        until a person answers: its newest message to them is marked
+        ``waits`` and they have written nothing since. The same rule as the
+        Agent page's "Waiting on you"."""
+        with self._lock:
+            server = self._running.get(session_id)
+        if server is None:
+            return False
+        waits = False
+        try:
+            events = server.state.host.buffer.events_since(0)["events"]
+        except Exception:  # noqa: BLE001 - a row's dot never costs the list
+            return False
+        for event in events:
+            payload = event.get("payload") or {}
+            if event.get("kind") != NOTE or payload.get("aside"):
+                continue
+            if payload.get("to") == AGENT:
+                waits = False
+            elif payload.get("to") == OPERATOR:
+                waits = bool(payload.get("waits"))
+        return waits
 
     def close_all(self) -> None:
         with self._lock:

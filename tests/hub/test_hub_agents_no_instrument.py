@@ -522,3 +522,28 @@ def test_an_agent_with_no_instrument_always_has_its_own_folder(made):
     (folder / "work").mkdir()
     made.agents.resume(row["session_id"], "watch", "pat")
     assert "--files" in _started(made, 3)["args"]
+
+
+def test_an_agent_that_asked_a_person_and_stopped_says_so(made):
+    """The sidebar's amber dot: the agent's newest message waits for an
+    answer, and the person has written nothing since."""
+    from fibsem.workflows.actions import NOTE
+
+    session_id = _go(made, "Ask me one question")["session_id"]
+    host = made.agents.servers.get(session_id).state.host
+
+    def waits():
+        rows = made.agents.state()["agents"]
+        return next(row["waits"] for row in rows if row["session_id"] == session_id)
+
+    assert waits() is False
+    host.add_message("Working on it.")
+    assert waits() is False
+    host.add_message("Which folder?", waits=True)
+    assert waits() is True
+    # The person answers: it no longer waits.
+    host.record(NOTE, {"text": "work-dir", "to": "agent", "id": "m1"}, actor="operator")
+    assert waits() is False
+    host.add_message("And which file?", waits=True)
+    made.agents.end(session_id, "pat")
+    assert waits() is False
