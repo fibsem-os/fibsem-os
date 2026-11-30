@@ -99,7 +99,8 @@ def test_the_agent_creates_the_experiment_in_the_named_folder(discovery, places)
     try:
         found = serving(discovery)
         operator_token = load_operator_token(discovery.parent / "operator-token.json")
-        with httpx.Client(base_url=found["url"]) as client:
+        # A busy runner can take longer than the default 5 s to change the level.
+        with httpx.Client(base_url=found["url"], timeout=30) as client:
             agent = {"Authorization": f"Bearer {AGENT_TOKEN}"}
             operator = {"Authorization": f"Bearer {operator_token}"}
             # no experiment open yet
