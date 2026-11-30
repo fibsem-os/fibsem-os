@@ -59,9 +59,10 @@ class FakeManager:
         self.started.append((name, session_id, args, env))
         self.agents[name] = SimpleNamespace(state="running", ended=None)
 
-    def end(self, name):
+    def end(self, name, why="ended by the operator"):
         if name in self.agents:
             self.agents[name].state = "ended"
+            self.agents[name].ended = why
 
     def park(self, name):
         self.parked.append(name)
@@ -351,6 +352,8 @@ def test_stopping_the_hub_ends_its_agents_and_gives_the_slots_back(made):
     _start(made)
     made.agents.stop()
     assert made.manager.agents["Scope 1"].state == "ended"
+    # The record says the Hub stopped it, not a person.
+    assert made.manager.agents["Scope 1"].ended == "the Hub was stopped"
     assert made.slot.holder is None
 
 

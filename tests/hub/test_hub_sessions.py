@@ -82,9 +82,10 @@ class Manager:
     def unpark(self, name):
         self.agents[name].state = "running"
 
-    def end(self, name):
+    def end(self, name, why="ended by the operator"):
         if name in self.agents:
             self.agents[name].state = "ended"
+            self.agents[name].ended = why
 
     def poll(self):
         pass

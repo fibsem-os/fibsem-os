@@ -676,7 +676,7 @@ class HubAgents:
         gateway said the slot is not ours); with no instrument its Agent
         Server is let go, and opens again from its folder when its page is
         read."""
-        self._manager.end(name)
+        self._manager.end(name, why)
         with self._lock:
             held = self._held.pop(name, None)
             if held is None:
@@ -912,7 +912,7 @@ class HubAgents:
         with self._lock:
             names = list(self._held)
         for name in names:
-            self._finish(name, "the hub was stopped")
+            self._finish(name, "the Hub was stopped")
         if self.servers is not None:
             self.servers.close_all()
 
