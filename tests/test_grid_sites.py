@@ -139,3 +139,10 @@ def test_sites_are_placed_on_an_overview(grid_and_experiment):
             "item_name": None,
         }
     ]
+
+
+def test_a_background_subagent_may_not_change_a_site_list():
+    from fibsem.ai.agent.background import off_microscope
+
+    assert off_microscope("mcp__fibsem__grid_get_sites")
+    assert not off_microscope("mcp__fibsem__grid_set_sites")

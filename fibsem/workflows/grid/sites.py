@@ -15,14 +15,14 @@ and one lock.
 
 from __future__ import annotations
 
-import os
-import tempfile
 import threading
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional
 
 import yaml
+
+from fibsem.util.files import write_atomic
 
 __all__ = [
     "FIELDS",
@@ -81,15 +81,7 @@ def _write(path: Path, grid_name: str, sites: List[Dict[str, Any]]) -> None:
     text = yaml.safe_dump(
         {"grid": grid_name, "sites": sites}, sort_keys=False, allow_unicode=True
     )
-    fd, tmp = tempfile.mkstemp(dir=str(path.parent), prefix=".sites-", suffix=".yaml")
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
-            f.write(text)
-        os.replace(tmp, path)
-    except BaseException:
-        if os.path.exists(tmp):
-            os.unlink(tmp)
-        raise
+    write_atomic(path, text)
 
 
 def _number(value: Any, what: str) -> float:

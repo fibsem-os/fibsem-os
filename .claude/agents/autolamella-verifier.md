@@ -38,9 +38,9 @@ Judge the images and numbers yourself first, then compare with the
 decision. Ask:
 
 - Is every image fresh, and good enough to read? Read its checks (`out`
-  empty on its pair-preview or quality answer, when you were given them)
-  rather than judging its quality again; look yourself where one is out or
-  you have none. An image you can't read means the decision rests on
+  and `unknown` empty on its pair-preview or quality answer, when you were
+  given them) rather than judging its quality again; look yourself where
+  one is out or unknown, or you have none. An image you can't read means the decision rests on
   nothing: disagree.
 - Sites: is each one in the clear middle of an intact square, one per
   square, with room for its trenches, fiducial and stress relief?

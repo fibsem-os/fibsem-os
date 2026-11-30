@@ -122,8 +122,10 @@ frame without a long dwell. Then take it again.
 
 `beam_acquire_pair_preview` and `analysis_measure_quality` answer each beam
 image's checks: contrast, detail and noise, each in or out against its
-threshold, and `out` naming those out. With nothing out, the image is good
-enough to read: don't refocus or take it again for quality. With one out,
+threshold, `out` naming those out and `unknown` those it couldn't
+measure. With nothing out or unknown, no check found a problem: don't
+refocus or take it again for quality alone. An unknown check is not a
+pass: look at that yourself. With one out,
 try its fix once, then go on or say why not. Give `analysis_measure_quality`
 the detail the job needs as `need` (about 1e-6 m for rough coincidence at
 150-200 µm, finer to place at 50 µm or read a band). The checks start
