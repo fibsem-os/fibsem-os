@@ -101,9 +101,10 @@ server = []
 
 # The MCP server (fibsem-mcp). The fibsem package itself never imports mcp.
 mcp = [
-    # The served MCP reaches into the SDK (`served.keep_answers`): the minor
-    # version tested, until a newer one is tried.
-    "mcp>=2.3,<2.4",
+    # At least the version tested. The served MCP reaches into the SDK
+    # (`served.keep_answers`): a newer one that changes that fails loudly at
+    # the first call, and test_served_mcp's dropped-stream test fails with it.
+    "mcp>=2.3,<3",
 ]
 
 # The headless agent (fibsem-agent): the Claude Agent SDK, which bundles the

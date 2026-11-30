@@ -422,8 +422,9 @@ request that opens no MCP session is checked with the gateway whatever its metho
 16 sets of address options are served at once (429 `too_many` after), 64 sessions each,
 and 4 watches per token. Each session keeps its own answers for a dropped stream, at most
 1,000 events or 64 MB, until it has been idle 30 minutes. The served MCP reaches into the
-`mcp` SDK to keep those answers, so `pyproject.toml` pins `mcp` to the minor version
-tested, and a changed SDK fails at the first call (`SdkChanged`) rather than silently.
+`mcp` SDK to keep those answers, so `pyproject.toml` asks for at least the version
+tested (`mcp>=2.3,<3`), and an SDK that changes what it relies on fails at the first call
+(`SdkChanged`) rather than silently; the dropped-stream test fails with it.
 
 ## The desktop shortcut
 
