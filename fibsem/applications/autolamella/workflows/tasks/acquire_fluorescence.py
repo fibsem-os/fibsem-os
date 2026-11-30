@@ -123,7 +123,6 @@ class AcquireFluorescenceImageTask(AutoLamellaTask):
 
         self._move_to_objective_position()
 
-        # Run autofocus if requested
         if self.config.autofocus_settings.enabled:
             result = self._run_autofocus()
             # autofocus found a better focus — make it the lamella's saved objective position
@@ -141,7 +140,6 @@ class AcquireFluorescenceImageTask(AutoLamellaTask):
         basename = f"{self.lamella.name}-zstack-{timestamp}.ome.tiff"
         filename = os.path.join(self.output_dir, basename)  # the run's
 
-        # Acquire image
         self.log_status_message(
             "ACQUIRE_FLUORESCENCE_IMAGE", "Acquiring Fluorescence Image..."
         )
@@ -270,12 +268,10 @@ class AcquireFluorescenceImageTask(AutoLamellaTask):
             )
             return
 
-        # Move stage to the saved stage position and objective position
         self.log_status_message("MOVE_TO_POSITION", "Moving to Position...")
         self.microscope.safe_absolute_stage_movement(stage_position)
 
     def _move_to_objective_position(self):
-        # move objective to saved position
         self.log_status_message("MOVE_OBJECTIVE", "Moving Objective to position...")
         if self.microscope.fm.objective.state is not InsertableDeviceState.INSERTED:
             logger.warning(

@@ -35,7 +35,6 @@ class AutoLamellaFluorescenceAcquisitionTaskConfigWidget(QWidget):
     def initUI(self):
         layout = QGridLayout()
 
-        # Orientation selector
         orientation_label = QLabel("Orientation:")
         self.orientation_combo = ValueComboBox(
             items=[None, "FM", "SEM"],

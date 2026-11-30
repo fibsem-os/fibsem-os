@@ -82,7 +82,6 @@ def _get_microscope_state_from_tescan_md(
         beam_type = BeamType.ELECTRON
         k = "SEM"
 
-    # stage position
     stage_position = FibsemStagePosition(
         x=float(ddict[k]["StageX"]),
         y=float(ddict[k]["StageY"]),
@@ -97,13 +96,11 @@ def _get_microscope_state_from_tescan_md(
     resolution = image_shape[1], image_shape[0]
     hfw = pixelsize.x * resolution[0]
 
-    # default values
     electron_beam = BeamSettings(beam_type=BeamType.ELECTRON)
     ion_beam = BeamSettings(beam_type=BeamType.ION)
     electron_detector = FibsemDetectorSettings()
     ion_detector = FibsemDetectorSettings()
 
-    # beam settings
     if beam_type is BeamType.ION:
         ion_detector = _get_detector_settings_from_tescan_md(ddict[k])
         ion_beam = _get_beam_settings_from_tescan_md(ddict[k], BeamType.ION)
@@ -115,7 +112,6 @@ def _get_microscope_state_from_tescan_md(
         electron_beam.hfw = hfw
         electron_beam.resolution = resolution
 
-    # acquisition timestamp
     acquisition_time = ddict["MAIN"]["Date"] + " " + ddict["MAIN"]["Time"]
     timestamp = datetime.datetime.strptime(
         acquisition_time, "%Y-%m-%d %H:%M:%S"

@@ -137,7 +137,6 @@ class FibsemDualBeamWidget(QWidget):
 
         layout.addWidget(self._panel)
 
-        # Set initial selection
         if self._initial_beam_type is BeamType.ELECTRON:
             self.sem_radio.setChecked(True)
             self.sem_widget.setVisible(True)

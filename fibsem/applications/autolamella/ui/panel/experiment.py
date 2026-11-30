@@ -204,7 +204,6 @@ class ExperimentTab(QWidget):
         lamella: Lamella = self.experiment.positions[idx]
         stage_position = lamella.milling_pose.stage_position
 
-        # confirmation dialog
         ret = QMessageBox.question(
             self,
             "Move to Lamella Position",
@@ -324,7 +323,6 @@ class ExperimentTab(QWidget):
         lamella: Lamella = self.experiment.positions[idx]
         current_position = self.microscope.get_stage_position()
 
-        # message box to confirm
         ret = QMessageBox.question(
             self,
             "Save Position Confirmation",

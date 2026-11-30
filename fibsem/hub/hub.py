@@ -322,6 +322,7 @@ class Hub:
         self._every_s = every_s
         self._tunnels = tunnels or Tunnels()
         self._lock = threading.Lock()
+        self._settings_lock = threading.Lock()
         self._read: Dict[str, InstrumentState] = {}
         self._stop = threading.Event()
         self._thread: Optional[threading.Thread] = None
@@ -366,8 +367,39 @@ class Hub:
             }
             for i in instruments
         ]
+        self._save(rows, self.settings())
+
+    def _save(self, rows: List[Dict[str, Any]], settings: Dict[str, Any]) -> None:
+        saved: Dict[str, Any] = {"instruments": rows}
+        if settings:
+            saved["settings"] = settings
         self._file.parent.mkdir(parents=True, exist_ok=True)
-        write_atomic(self._file, yaml.safe_dump({"instruments": rows}, sort_keys=False))
+        write_atomic(self._file, yaml.safe_dump(saved, sort_keys=False))
+
+    # -- the Hub's own settings ----------------------------------------------
+
+    def settings(self) -> Dict[str, Any]:
+        """The Hub's own settings, kept in its file beside the instruments;
+        empty when there is no file or none was set."""
+        try:
+            saved = yaml.safe_load(self._file.read_text(encoding="utf-8"))
+        except (OSError, yaml.YAMLError):
+            return {}
+        found = saved.get("settings") if isinstance(saved, dict) else None
+        return dict(found) if isinstance(found, dict) else {}
+
+    def set_settings(self, **changed: Any) -> Dict[str, Any]:
+        """Save *changed* over the Hub's settings; the instruments stay as
+        they are in the file."""
+        with self._settings_lock:
+            try:
+                saved = yaml.safe_load(self._file.read_text(encoding="utf-8"))
+            except (OSError, yaml.YAMLError):
+                saved = None
+            rows = saved.get("instruments") if isinstance(saved, dict) else None
+            settings = {**self.settings(), **changed}
+            self._save(rows if isinstance(rows, list) else [], settings)
+            return settings
 
     def add(
         self, name: str, url: Optional[str] = None, ssh: Optional[str] = None

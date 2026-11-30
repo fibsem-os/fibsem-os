@@ -23,6 +23,7 @@ from fibsem.applications.autolamella.structures import (
 )
 from fibsem.geometry.projection import image_point_to_stage, stage_to_pixel
 from fibsem.geometry.saved_images import stage_projector
+from fibsem.imaging.marks import without_time
 from fibsem.milling.patterning import footprints as fp
 from fibsem.server import AuthConfig, build_server
 from fibsem.structures.image import FibsemImage
@@ -194,7 +195,9 @@ def test_two_items_apart_on_the_overview(client, host, views):
     assert resp.status_code == 200, resp.text
     body = resp.json()
     assert body["image"].endswith("overview_sem/overview.tif")
-    assert body["path"].endswith("overview_sem/drawn/overview-milling.png")
+    assert without_time(body["path"]).endswith(
+        "overview_sem/drawn/overview-milling.png"
+    )
     saved = os.path.join(str(host.experiment.path), body["path"])
     assert os.path.getsize(saved) > 0
     assert body["grid_name"] == "grid-aspen"

@@ -32,7 +32,6 @@ from fibsem.milling.patterning.patterns import (
 )
 from fibsem.plugins.loader import PluginRegistry, subclass_of
 
-# Built-in patterns registry
 BUILTIN_PATTERNS: Dict[str, Type[BasePattern]] = {
     RectanglePattern.name: RectanglePattern,
     LinePattern.name: LinePattern,
@@ -56,7 +55,6 @@ BUILTIN_PATTERNS: Dict[str, Type[BasePattern]] = {
 }
 
 
-# Default pattern
 DEFAULT_PATTERN = RectanglePattern
 
 

@@ -98,7 +98,6 @@ def convert_pattern_to_napari_circle(
     if not isinstance(pattern_settings, FibsemCircleSettings):
         raise ValueError(f"Pattern is not a Circle: {pattern_settings}")
 
-    # pattern to pixel coords
     r = int(pattern_settings.radius / pixelsize)
     centre = microscope_image_to_image_coordinates(
         Point(x=pattern_settings.centre_x, y=pattern_settings.centre_y),
@@ -107,12 +106,10 @@ def convert_pattern_to_napari_circle(
     )
     cx, cy = int(centre.x), int(centre.y)
 
-    # create corner coords
     xmin, ymin = cx - r, cy - r
     xmax, ymax = cx + r, cy + r
 
-    # create circle
-    circle = [[ymin, xmin], [ymin, xmax], [ymax, xmax], [ymax, xmin]]  # ??
+    circle = [[ymin, xmin], [ymin, xmax], [ymax, xmax], [ymax, xmin]]
     return np.array(circle), {"translate": translation}
 
 
@@ -125,13 +122,11 @@ def convert_pattern_to_napari_line(
     if not isinstance(pattern_settings, FibsemLineSettings):
         raise ValueError(f"Pattern is not a Line: {pattern_settings}")
 
-    # extract pattern information from settings
     start_x = pattern_settings.start_x
     start_y = pattern_settings.start_y
     end_x = pattern_settings.end_x
     end_y = pattern_settings.end_y
 
-    # pattern to pixel coords
     start = microscope_image_to_image_coordinates(
         Point(x=start_x, y=start_y), shape, pixelsize
     )
@@ -172,14 +167,12 @@ def convert_pattern_to_napari_rect(
     if not isinstance(pattern_settings, FibsemRectangleSettings):
         raise ValueError(f"Pattern is not a Rectangle: {pattern_settings}")
 
-    # extract pattern information from settings
     pattern_width = pattern_settings.width
     pattern_height = pattern_settings.height
     pattern_centre_x = pattern_settings.centre_x
     pattern_centre_y = pattern_settings.centre_y
     pattern_rotation = pattern_settings.rotation
 
-    # pattern to pixel coords
     w = int(pattern_width / pixelsize)
     h = int(pattern_height / pixelsize)
     centre = microscope_image_to_image_coordinates(
@@ -215,8 +208,6 @@ def convert_bitmap_pattern_to_napari_image(
             pattern_settings.bitmap[:, :, 0].astype(float), (resize_y, resize_x)
         )
 
-    # scale = (img_array.shape[1] / resize_y, img_array.shape[0] / resize_x)
-    # Add border
     ew = SHAPES_LAYER_PROPERTIES["image_edge_width"]
     img_array[:ew, :] = 1
     img_array[:, :ew] = 1

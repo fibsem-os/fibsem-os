@@ -36,14 +36,12 @@ class PolygonPattern(BasePattern):
         if self.vertices.ndim != 2 or self.vertices.shape[1] != 2:
             raise ValueError("Vertices must be a 2D array with shape (n, 2)")
 
-        # Create a polygon milling pattern
         polygon = FibsemPolygonSettings(
             vertices=np.array(self.vertices, copy=True),
             depth=self.depth,
             is_exclusion=self.is_exclusion,
         )
 
-        # Offset the vertices by the point
         polygon.vertices[:, 0] += self.point.x
         polygon.vertices[:, 1] -= self.point.y
 

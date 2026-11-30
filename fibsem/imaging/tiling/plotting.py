@@ -392,7 +392,6 @@ def plot_minimap(
         all_positions.extend(grid_positions)
         kinds.extend(["grid"] * len(grid_positions))
 
-    # construct matplotlib figure/axes
     if ax is None:
         if figsize is None:
             figsize = figsize_for_image(image.data.shape)
@@ -403,12 +402,10 @@ def plot_minimap(
         fig = ax.figure
     ax.imshow(image.data, cmap="gray")
 
-    # reproject stage positions onto image
     points = reproject_stage_positions_onto_image2(image=image, positions=all_positions)
 
     marker_entries: List[dict] = []
     for i, pt in enumerate(points):
-        # if points outside image, don't plot
         if bound and not is_inside_image_bounds(
             (pt.y, pt.x), (image.data.shape[0], image.data.shape[1])
         ):
@@ -436,7 +433,6 @@ def plot_minimap(
             }
         )
 
-        # show grid radius
         if kind == "grid" and show_grid_radius:
             r_pixels = 1000e-6 / image.metadata.pixel_size.x
             ax.add_artist(
@@ -498,7 +494,6 @@ def plot_minimap(
 
     if show_scalebar:
         try:
-            # add scalebar
             from matplotlib_scalebar.scalebar import ScaleBar
 
             ax.add_artist(

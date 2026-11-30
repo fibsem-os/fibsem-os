@@ -72,10 +72,9 @@ def fit_guass1d(
 
     data = data - data.min()  # shift data to 0
     p0 = [data.max(), data.argmax(), 1]  # initial guess
-    x = np.arange(len(data))  # x values
+    x = np.arange(len(data))
     popt, pcov = curve_fit(gauss1d, x, data, p0=p0)
 
-    # plot the data and the fit
     if ax is not None:
         ax.plot(data, label="Data")
         ax.plot(gauss1d(x, *popt), label="Gaussian 1D fit")
@@ -109,7 +108,7 @@ def gauss1d(x: np.ndarray, A: float, mu: float, sigma: float) -> float:
 
 
 def gauss2d_offset(coords, a, x0, y0, sigma_x, sigma_y, offset):
-    x, y = coords  # unpack the coordinates
+    x, y = coords
     return (
         a
         * np.exp(
@@ -130,12 +129,10 @@ def fit_gauss_2d_mod(
     is not centred on it, and a start in the wrong place lands the fit on
     nothing."""
     y_indices, x_indices = np.indices(slc.shape)
-    # Flatten the coordinate arrays and the slice data for fitting.
     x_data = x_indices.ravel()
     y_data = y_indices.ravel()
     slc_data = slc.ravel()
 
-    # define initial guess
     if center is None:
         center = (slc.shape[1] / 2, slc.shape[0] / 2)
     p0 = [
@@ -327,12 +324,6 @@ def target_fitting_fluorescence(
         z_sigma=abs(float(popt_z[2])),
     )
     return xi, yi, zi, diagnostic
-
-    # vals = np.array(zvalues).astype(np.float32)
-    # ch_idx = np.argmax(vals[:, 0])
-
-    # logging.info(f"solution found: Channel Index: {ch_idx}: xyz: {xyz_vals[ch_idx]}")
-    # return ch_idx, xyz_vals[ch_idx]
 
 
 # Fewer planes than this around the click and the z fit is a line through two

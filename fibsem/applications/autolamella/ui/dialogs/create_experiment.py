@@ -128,20 +128,16 @@ class AutoLamellaCreateExperimentWidget(QtWidgets.QDialog):
         """Set up the user interface."""
         main_layout = QtWidgets.QVBoxLayout()
 
-        # Experiment Information
         exp_content = QtWidgets.QWidget()
         exp_layout = QtWidgets.QVBoxLayout(exp_content)
         exp_layout.setContentsMargins(0, 0, 0, 0)
 
-        # Experiment form fields
         exp_form_layout = QtWidgets.QFormLayout()
 
-        # Experiment Name
         self.lineEdit_experiment_name = QtWidgets.QLineEdit()
         current_date = datetime.datetime.now().strftime(DATETIME_EXPERIMENT)
         self.lineEdit_experiment_name.setText(f"{cfg.EXPERIMENT_NAME}-{current_date}")
 
-        # Experiment Description
         self.lineEdit_experiment_description = QtWidgets.QLineEdit()
         self.lineEdit_experiment_description.setPlaceholderText(
             "Optional description of the experiment..."
@@ -167,7 +163,6 @@ class AutoLamellaCreateExperimentWidget(QtWidgets.QDialog):
             "Optional organisation name..."
         )
 
-        # Experiment Directory
         self.lineEdit_experiment_directory = QDirectoryLineEdit()
         prefs = load_user_preferences()
         self.lineEdit_experiment_directory.setText(default_experiment_directory())
@@ -199,7 +194,6 @@ class AutoLamellaCreateExperimentWidget(QtWidgets.QDialog):
 
         exp_layout.addLayout(exp_form_layout)
 
-        # Validation warning label
         self.label_validation_warning = QtWidgets.QLabel("")
         self.label_validation_warning.setStyleSheet(
             "color: orange; font-style: italic;"
@@ -212,7 +206,6 @@ class AutoLamellaCreateExperimentWidget(QtWidgets.QDialog):
         )
         main_layout.addWidget(exp_group)
 
-        # Protocol Information
         protocol_content = QtWidgets.QWidget()
         protocol_layout = QtWidgets.QVBoxLayout(protocol_content)
         protocol_layout.setContentsMargins(0, 0, 0, 0)
@@ -224,7 +217,6 @@ class AutoLamellaCreateExperimentWidget(QtWidgets.QDialog):
         self.protocol_summary = ProtocolSummary()
         protocol_layout.addWidget(self.protocol_summary)
 
-        # Protocol tooltip/info label
         protocol_info_label = QtWidgets.QLabel(
             "Note: You will be able to edit the protocol after creating the experiment."
         )
@@ -240,7 +232,6 @@ class AutoLamellaCreateExperimentWidget(QtWidgets.QDialog):
         protocol_group.add_header_widget(self.btn_select_protocol)
         main_layout.addWidget(protocol_group)
 
-        # Dialog buttons (Create/Cancel)
         button_box = QtWidgets.QDialogButtonBox()
 
         self.btn_ok = QtWidgets.QPushButton("Create Experiment")
@@ -413,7 +404,6 @@ class AutoLamellaCreateExperimentWidget(QtWidgets.QDialog):
 
     def _on_ok_clicked(self):
         """Handle OK button click - validate and create experiment."""
-        # Validate experiment name
         experiment_name = self.lineEdit_experiment_name.text().strip()
         if not experiment_name:
             QtWidgets.QMessageBox.warning(
@@ -421,7 +411,6 @@ class AutoLamellaCreateExperimentWidget(QtWidgets.QDialog):
             )
             return
 
-        # Validate directory
         directory = self.lineEdit_experiment_directory.text()
         if not directory or not os.path.exists(directory):
             QtWidgets.QMessageBox.warning(
@@ -429,14 +418,12 @@ class AutoLamellaCreateExperimentWidget(QtWidgets.QDialog):
             )
             return
 
-        # Validate protocol
         if self.protocol is None:
             QtWidgets.QMessageBox.warning(
                 self, "No Protocol", "Please select a task protocol file."
             )
             return
 
-        # Check if experiment already exists
         experiment_path = os.path.join(directory, experiment_name)
         if os.path.exists(experiment_path):
             reply = QtWidgets.QMessageBox.question(
@@ -450,9 +437,7 @@ class AutoLamellaCreateExperimentWidget(QtWidgets.QDialog):
             if reply == QtWidgets.QMessageBox.StandardButton.No:
                 return
 
-        # Create the experiment
         try:
-            # Collect metadata from optional fields
             metadata = {}
             experiment_description = self.lineEdit_experiment_description.text().strip()
             experiment_user = self.lineEdit_experiment_user.text().strip()
@@ -483,7 +468,6 @@ class AutoLamellaCreateExperimentWidget(QtWidgets.QDialog):
                 f"Experiment '{experiment_name}' created successfully at {self.experiment.path}"
             )
 
-            # Accept the dialog
             self.accept()
 
         except Exception as e:
@@ -508,11 +492,9 @@ def create_experiment_dialog(
     Returns:
         Experiment: The created experiment with attached protocol, or None if cancelled
     """
-    # Create and show the dialog
     dialog = AutoLamellaCreateExperimentWidget(parent)
     result = dialog.exec()
 
-    # Handle the result
     if result == QtWidgets.QDialog.DialogCode.Accepted:
         experiment = dialog.get_experiment()
         if experiment:

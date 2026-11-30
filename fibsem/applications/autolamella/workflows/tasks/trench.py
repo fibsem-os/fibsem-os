@@ -66,12 +66,10 @@ class MillTrenchTask(AutoLamellaTask):
         # get trench milling stages
         milling_task_config = self.config.milling[TRENCH_KEY]
 
-        # acquire reference images
         self._acquire_reference_image(
             image_settings, field_of_view=milling_task_config.field_of_view
         )
 
-        # log the task configuration
         self.log_status_message("MILL_TRENCH", "Milling Trench...")
         msg = f"Mill the Trench for {self.lamella.name}."
         milling_task_config = self.update_milling_config_ui(
@@ -88,5 +86,4 @@ class MillTrenchTask(AutoLamellaTask):
             image_settings.beam_type = BeamType.ELECTRON
             auto_charge_neutralisation(self.microscope, image_settings)
 
-        # reference images
         self._acquire_set_of_reference_images(image_settings)

@@ -898,13 +898,11 @@ def convert_image_coord_to_stage_position(
     Returns:
         The stage position.
     """
-    # convert image to microscope image coordinates
     point = conversions.image_to_microscope_image_coordinates(
         coord=Point(x=coord[1], y=coord[0]),
         image=image.data,
         pixelsize=image.metadata.pixel_size.x,
     )
-    # project as stage position
     stage_position = microscope.project_stable_move(
         dx=point.x,
         dy=point.y,

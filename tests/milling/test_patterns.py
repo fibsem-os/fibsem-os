@@ -272,7 +272,6 @@ def test_rectangle_pattern():
     )
     rect.define()
 
-    # test shape definition
     assert len(rect.shapes) == 1
     assert rect.shapes[0].width == width
     assert rect.shapes[0].height == height
@@ -281,7 +280,6 @@ def test_rectangle_pattern():
     assert rect.shapes[0].centre_x == 0
     assert rect.shapes[0].centre_y == 0
 
-    # test serialization
     ddict = rect.to_dict()
     assert ddict["width"] == width
     assert ddict["height"] == height
@@ -290,7 +288,6 @@ def test_rectangle_pattern():
     assert ddict["point"]["x"] == 0
     assert ddict["point"]["y"] == 0
 
-    # test deserialization
     rect2 = RectanglePattern.from_dict(ddict)
     assert rect2.width == width
     assert rect2.height == height
@@ -300,7 +297,6 @@ def test_rectangle_pattern():
 
 class TestTrenchPattern:
     def test_init(self):
-        # Test default initialization
         trench = TrenchPattern(
             width=100.0,
             depth=50.0,
@@ -339,7 +335,6 @@ class TestTrenchPattern:
         assert isinstance(shapes[0], FibsemRectangleSettings)
         assert isinstance(shapes[1], FibsemRectangleSettings)
 
-        # Check lower trench
         assert shapes[0].width == 100.0
         assert shapes[0].height == 30.0
         assert shapes[0].depth == 50.0
@@ -347,7 +342,6 @@ class TestTrenchPattern:
         assert shapes[0].scan_direction == "TopToBottom"
         assert shapes[0].time == 5.0
 
-        # Check upper trench
         assert shapes[1].width == 100.0
         assert shapes[1].height == 25.0
         assert shapes[1].depth == 50.0
@@ -355,7 +349,6 @@ class TestTrenchPattern:
         assert shapes[1].scan_direction == "BottomToTop"
         assert shapes[1].time == 5.0
 
-        # Check calculated positions
         expected_upper_y = 20.0 + (20.0 / 2 + 30.0 / 2)
         expected_lower_y = 20.0 - (20.0 / 2 + 25.0 / 2)
         assert abs(shapes[0].centre_y - expected_upper_y) < 1e-6
@@ -380,11 +373,9 @@ class TestTrenchPattern:
         assert isinstance(shapes[0], FibsemRectangleSettings)
         assert isinstance(shapes[1], FibsemRectangleSettings)
 
-        # Check width reduction due to fillet
         assert shapes[0].width == 90.0  # 100 - 2*5
         assert shapes[1].width == 90.0  # 100 - 2*5
 
-        # Check fillet shapes
         fillet_shapes = shapes[2:]
         circle_shapes = [
             s for s in fillet_shapes if isinstance(s, FibsemCircleSettings)
@@ -396,7 +387,6 @@ class TestTrenchPattern:
         assert len(circle_shapes) == 4  # 4 circle fillets
         assert len(rect_shapes) == 4  # 4 rectangle fills
 
-        # Check fillet radius
         for circle in circle_shapes:
             assert circle.radius == 5.0
 
@@ -497,7 +487,6 @@ class TestTrenchPattern:
 
 class TestArrayPattern:
     def test_init(self):
-        # Test default initialization
         array = ArrayPattern(
             width=10.0,
             height=20.0,
@@ -655,7 +644,6 @@ class TestArrayPattern:
 
 class TestCloverPattern:
     def test_init(self):
-        # Test initialization
         clover = CloverPattern(radius=10.0, depth=5.0)
 
         assert clover.radius == 10.0
@@ -672,7 +660,6 @@ class TestCloverPattern:
 
         assert len(shapes) == 4  # 3 circles + 1 rectangle
 
-        # Check the circles
         circles = [s for s in shapes if isinstance(s, FibsemCircleSettings)]
         assert len(circles) == 3
 
@@ -680,7 +667,6 @@ class TestCloverPattern:
             assert circle.radius == 10.0
             assert circle.depth == 5.0
 
-        # Check positions
         expected_circle_positions = [
             (5.0, 25.0),  # top
             (15.0, 15.0),  # right
@@ -724,7 +710,6 @@ class TestCloverPattern:
 
 class TestFiducialPattern:
     def test_init(self):
-        # Test initialization
         fiducial = FiducialPattern(width=10.0, height=20.0, depth=5.0)
 
         assert fiducial.width == 10.0
@@ -961,7 +946,6 @@ class TestGetPattern:
         assert pattern.height == 20.0
         assert pattern.depth == 5.0
 
-        # Test with another pattern type
         config = {"radius": 10.0, "depth": 5.0}
 
         pattern = get_pattern("circle", config)
@@ -970,7 +954,6 @@ class TestGetPattern:
         assert pattern.radius == 10.0
         assert pattern.depth == 5.0
 
-        # Test case insensitivity
         pattern = get_pattern("CIRCLE", config)
         assert isinstance(pattern, CirclePattern)
 

@@ -365,7 +365,6 @@ def run_correlation(
     seed: Optional[Start] = None,
 ) -> dict:
     """Fit the FIB and FM fiducials and package the fit as a run records it."""
-    # run the correlation
     correlation_results = correlate(
         markers_3d=fm_coords,
         markers_2d=fib_coords,
@@ -374,7 +373,6 @@ def run_correlation(
         imageProps=image_props,
         seed=seed,
     )
-    # input data
     input_data = {
         "fib_coordinates": fib_coords.tolist(),
         "fm_coordinates": fm_coords.tolist(),
@@ -391,7 +389,6 @@ def run_correlation(
         "method": "multi-point",
     }
 
-    # output data
     correlation_data = parse_correlation_result_v2(
         cor_ret=correlation_results, input_data=input_data
     )
@@ -421,7 +418,6 @@ def _microscope_coordinates(
     return image_px, px, px_um, px_m
 
 
-# convert 2D image coordinates to microscope image coordinates
 def convert_poi_to_microscope_coordinates(
     poi_coordinates: np.ndarray, fib_image_shape: tuple, pixel_size_um: float
 ) -> list:

@@ -57,16 +57,13 @@ def frame_integration(
             f"axis {axis} is out of bounds for array with {image_stack.ndim} dimensions"
         )
 
-    # Determine output dtype
     if dtype is None:
         dtype = image_stack.dtype
 
-    # Get dtype info for clipping
     dtype_info = (
         np.iinfo(dtype) if np.issubdtype(dtype, np.integer) else np.finfo(dtype)
     )
 
-    # Apply integration method
     if method == "mean":
         result = np.mean(image_stack, axis=axis)
     elif method == "sum":
@@ -85,7 +82,6 @@ def frame_integration(
             f"Method '{method}' not supported. Available methods: {supported_methods}"
         )
 
-    # Convert to desired dtype
     if result.dtype != dtype:
         result = result.astype(dtype)
 
@@ -149,7 +145,6 @@ def adaptive_frame_integration(
     # Reshape to 2D for easier processing: (all_pixels, frames)
     pixels_flat = stack_moved.reshape(-1, num_frames)
 
-    # Calculate median and MAD for each pixel across frames
     median_values = np.median(pixels_flat, axis=1, keepdims=True)
     mad_values = np.median(np.abs(pixels_flat - median_values), axis=1, keepdims=True)
 
@@ -163,7 +158,6 @@ def adaptive_frame_integration(
         np.abs(pixels_flat - median_values) > (outlier_threshold * std_equiv)
     )
 
-    # Ensure minimum number of frames per pixel
     valid_frames_per_pixel = np.sum(~outlier_mask, axis=1)
     insufficient_mask = valid_frames_per_pixel < min_frames
 
@@ -172,10 +166,8 @@ def adaptive_frame_integration(
         for pixel_idx in np.where(insufficient_mask)[0]:
             pixel_values = pixels_flat[pixel_idx]
 
-            # Calculate distances from median
             distances = np.abs(pixel_values - median_values[pixel_idx, 0])
 
-            # Keep the min_frames closest to median
             closest_indices = np.argsort(distances)[:min_frames]
 
             # Reset outlier mask for this pixel
@@ -197,19 +189,15 @@ def adaptive_frame_integration(
             f"Method '{method}' not supported. Available methods: {supported_methods}"
         )
 
-    # Reshape back to original spatial dimensions
     result_shape = original_shape[:-1]  # Remove frame dimension
     integrated_image = integrated_pixels.reshape(result_shape)
 
-    # Convert to appropriate dtype and clip if needed
     if method == "sum":
-        # Get dtype info for clipping
         dtype_info = (
             np.iinfo(image_stack.dtype)
             if np.issubdtype(image_stack.dtype, np.integer)
             else np.finfo(image_stack.dtype)
         )
-        # Clip to original dtype range
         integrated_image = np.clip(integrated_image, dtype_info.min, dtype_info.max)
 
     integrated_image = integrated_image.astype(image_stack.dtype)

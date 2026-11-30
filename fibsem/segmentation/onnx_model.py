@@ -27,11 +27,9 @@ class SegmentationModelONNX:
 
     def load_model(self, checkpoint="autolamella-mega.onnx"):
 
-        # download checkpoint if needed
         checkpoint = download_checkpoint(checkpoint)
         self.checkpoint = os.path.basename(checkpoint)
 
-        # load inference session
         self.session = onnxruntime.InferenceSession(
             checkpoint, providers=["CPUExecutionProvider"]
         )
@@ -45,7 +43,6 @@ class SegmentationModelONNX:
         imgt = np.expand_dims(imgt, axis=0)
         imgt /= 255.0
 
-        # inference
         ort_inputs = {self.session.get_inputs()[0].name: imgt}
         ort_outs = self.session.run(None, ort_inputs)
 
@@ -55,7 +52,6 @@ class SegmentationModelONNX:
         masks = np.argmax(outputs, axis=1)
         mask = masks[0, :, :]
 
-        # convert to rgb
         if rgb:
             mask = decode_segmap_v2(mask)
         return mask
@@ -67,7 +63,6 @@ def export_model_to_onnx(checkpoint: str, onnx_path: str):
 
     from fibsem.segmentation.model import load_model
 
-    # get fibsem model
     model = load_model(checkpoint)
     model.model.to("cpu")
     model.model.eval()
@@ -77,26 +72,23 @@ def export_model_to_onnx(checkpoint: str, onnx_path: str):
     x = torch.randn(batch_size, 1, 1024, 1536, requires_grad=True, dtype=torch.float)
     torch_out = model.model(x)
 
-    # Export the model
     torch.onnx.export(
-        model.model,  # model being run
+        model.model,
         x,  # model input (or a tuple for multiple inputs)
-        onnx_path,  # where to save the model (can be a file or file-like object)
+        onnx_path,
         export_params=True,  # store the trained parameter weights inside the model file
         do_constant_folding=True,  # whether to execute constant folding for optimization
-        input_names=["input"],  # the model's input names
-        output_names=["output"],  # the model's output names
+        input_names=["input"],
+        output_names=["output"],
         dynamic_axes={
             "input": {0: "batch_size"},  # variable length axes
             "output": {0: "batch_size"},
         },
     )
 
-    # load onnx model
     onnx_model = onnx.load(onnx_path)
     onnx.checker.check_model(onnx_model)
 
-    # load inference session
     ort_session = onnxruntime.InferenceSession(
         onnx_path, providers=["CPUExecutionProvider"]
     )
@@ -108,17 +100,12 @@ def export_model_to_onnx(checkpoint: str, onnx_path: str):
             else tensor.cpu().numpy()
         )
 
-    # compute ONNX Runtime output prediction
     ort_inputs = {ort_session.get_inputs()[0].name: to_numpy(x)}
     ort_outs = ort_session.run(None, ort_inputs)
 
-    # compare ONNX Runtime and PyTorch results
     np.testing.assert_allclose(to_numpy(torch_out), ort_outs[0], rtol=1e-03, atol=1e-05)
 
     print("Exported model has been tested with ONNXRuntime, and the result looks good!")
-
-
-# export_model_to_onnx("autolamella-mega-latest.pt", "autolamella-mega-20231230.onnx")
 
 
 ## PPLITESEG WINDOWED MODEL
@@ -178,11 +165,8 @@ class SegmentationModelWindowONNX:
         self.num_workers = min(8, os.cpu_count())
 
     def load_model(self, checkpoint="autolamella-mega.onnx"):
-        # download checkpoint if needed
-        # checkpoint = download_checkpoint(checkpoint)
         self.checkpoint = os.path.basename(checkpoint)
 
-        # load inference session
         session = load_windowed_onnx_model(checkpoint)
         (
             self.session,
@@ -200,7 +184,6 @@ class SegmentationModelWindowONNX:
             ksize=ksize, sigma=ksize / 4
         )  #  sigma may need to be adjust based on window size
         w_matrix = np.outer(w_matrix, w_matrix)
-        #   normalize kernel
         w_matrix = w_matrix / np.max(w_matrix)
         w_matrix = w_matrix[np.newaxis, ...]
         del ksize
@@ -215,11 +198,9 @@ class SegmentationModelWindowONNX:
         if img.dtype != np.float32:
             img = img.astype(np.float32)
 
-        # image and window parameters
         h, w, c = img.shape
         stride = self.window_shape[0] // 5  # MAGIC_NUMBER
 
-        #   standardize image
         img = standardize(img)
 
         #   transpose dimensions from HWC to CHW
@@ -231,7 +212,6 @@ class SegmentationModelWindowONNX:
         img = np.pad(img, ((0, 0), (0, pad_h), (0, pad_w)), mode="constant")
         _, pad_h, pad_w = img.shape
 
-        #   window input image
         windows = view_as_windows(
             img, (3, self.window_shape[0], self.window_shape[1]), step=stride
         ).reshape(-1, 3, self.window_shape[0], self.window_shape[1])

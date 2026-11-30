@@ -91,17 +91,14 @@ def _rect_pattern_to_image_pixels(
     Returns:
         Tuple[float, float, float, float]: Parameters (center_x, center_y, width, height) in image pixel coordinates.
     """
-    # get pattern parameters
     width = pattern.width
     height = pattern.height
     mx, my = pattern.centre_x, pattern.centre_y
 
-    # convert to image coordinates
     centre = microscope_image_to_image_coordinates(
         Point(x=mx, y=my), image_shape, pixel_size, subpixel_precision=False
     )
 
-    # convert parameters to pixels
     width = width / pixel_size
     height = height / pixel_size
 
@@ -119,19 +116,16 @@ def _circle_pattern_to_image_pixels(
     Returns:
         Tuple[float, float, float, float, float, float]: Parameters (center_x, center_y, radius, inner_radius, start_angle, end_angle) in image pixel coordinates.
     """
-    # get pattern parameters
     radius = pattern.radius
     thickness = pattern.thickness
     mx, my = pattern.centre_x, pattern.centre_y
     start_angle = pattern.start_angle
     end_angle = pattern.end_angle
 
-    # convert to image coordinates
     centre = microscope_image_to_image_coordinates(
         Point(x=mx, y=my), image_shape, pixel_size, subpixel_precision=False
     )
 
-    # convert parameters to pixels
     radius_px = radius / pixel_size
     inner_radius_px = max(0, (radius - thickness) / pixel_size) if thickness > 0 else 0
 
@@ -149,7 +143,6 @@ def _line_pattern_to_image_pixels(
     Returns:
         Tuple[int, int, int, int]: Parameters (start_x, start_y, end_x, end_y) in image pixel coordinates.
     """
-    # get pattern parameters
     start_x, start_y = pattern.start_x, pattern.start_y
     end_x, end_y = pattern.end_x, pattern.end_y
 
@@ -181,10 +174,8 @@ def _polygon_pattern_to_image_pixels(
     Returns:
         np.ndarray: Vertices in image pixel coordinates as array of (x, y) pairs.
     """
-    # get pattern parameters
     vertices = pattern.vertices
 
-    # convert vertices to image coordinates
     pixel_vertices = []
     for vertex in vertices:
         pt = microscope_image_to_image_coordinates(
@@ -432,7 +423,6 @@ def _add_bitmap_mpl(
     Returns:
         Patch to be used for the legend if a label is given, otherwise None
     """
-    # common image properties
     pixel_size = image.metadata.pixel_size.x  # assume isotropic
     image_shape = image.data.shape
 
@@ -443,7 +433,6 @@ def _add_bitmap_mpl(
 
     rgba = bitmap_to_rgba(shape, width, height, colour, opacity=style.fill)
 
-    # Draw the edges
     edge_rectangle = mpatches.Rectangle(
         (
             px - width / 2,
@@ -565,7 +554,6 @@ def _add_overlaps_mpl(
 
     overlap_patches = []
 
-    # Create masks for each pattern
     pattern_masks = []
     for stage in milling_stages:
         stage_mask = create_pattern_mask(
@@ -576,12 +564,10 @@ def _add_overlaps_mpl(
         )
         pattern_masks.append(stage_mask)
 
-    # Find overlaps between patterns
     for i in range(len(pattern_masks)):
         for j in range(i + 1, len(pattern_masks)):
             overlap = pattern_masks[i] & pattern_masks[j]
             if np.any(overlap):
-                # Create contour patches for overlap regions
                 try:
                     import skimage.measure
 
@@ -718,15 +704,13 @@ def draw_milling_patterns(
             ]
             extra_parts.extend(presets[:1])
         if show_depth:
-            # Get depth from pattern
             depth_m = getattr(pattern, "depth", None)
             if depth_m is not None:
-                depth_um = depth_m * 1e6  # Convert from meters to microns
+                depth_um = depth_m * 1e6
                 extra_parts.append(f"{depth_um:.1f}μm")
 
         extra = ", ".join(extra_parts)
 
-        # Get all shapes from the pattern
         try:
             shapes = stage.define_patterns()
         except Exception:
@@ -737,7 +721,6 @@ def draw_milling_patterns(
         if extra:
             label += f" ({extra})"
 
-        # Process each shape individually
         for j, shape in enumerate(shapes):
             handle = None
             zorder += 1
@@ -760,7 +743,6 @@ def draw_milling_patterns(
                 )
                 continue
 
-    # Detect and highlight overlaps if requested
     if highlight_overlaps:
         handle = _add_overlaps_mpl(
             milling_stages,
@@ -774,16 +756,13 @@ def draw_milling_patterns(
 
     ax.legend(handles=handles)
 
-    # set axis limits
     ax.set_xlim(0, image.data.shape[1])
     ax.set_ylim(image.data.shape[0], 0)
 
-    # draw crosshair at centre of image
     if crosshair:
         cy, cx = get_image_pixel_centre(image.data.shape)
         ax.plot(cx, cy, "y+", markersize=PROPERTIES["crosshair_size"])
 
-    # draw scalebar
     if scalebar:
         try:
             # A core dependency; the guard below is for a ScaleBar that cannot be
@@ -802,7 +781,6 @@ def draw_milling_patterns(
         except ImportError:
             logger.debug("Scalebar not available, skipping")
 
-    # set title
     ax.set_title(title)
 
     return fig, ax
@@ -819,12 +797,10 @@ class DrawnPattern:
 
 
 def _create_annulus_shape(width, height, inner_radius, outer_radius):
-    # Create a grid of coordinates
     x = np.linspace(-1, 1, width)
     y = np.linspace(-1, 1, height)
     X, Y = np.meshgrid(x, y)
     distance = np.sqrt(X**2 + Y**2)
-    # Generate the donut shape
     donut = np.logical_and(distance <= outer_radius, distance >= inner_radius).astype(
         int
     )
@@ -845,11 +821,9 @@ def draw_annulus_shape(
         DrawnPattern: Annulus shape in image.
     """
 
-    # image parameters (centre, pixel size)
     icy, icx = get_image_pixel_centre(image_shape)
     pixelsize_x, pixelsize_y = pixelsize, pixelsize
 
-    # pattern parameters
     radius = pattern_settings.radius
     thickness = pattern_settings.thickness
     center_x = pattern_settings.centre_x
@@ -865,7 +839,6 @@ def draw_annulus_shape(
         width=shape, height=shape, inner_radius=inner_radius_ratio, outer_radius=1
     )
 
-    # get pattern centre in image coordinates
     pattern_centre_x = int(icx + center_x / pixelsize_x)
     pattern_centre_y = int(icy - center_y / pixelsize_y)
 
@@ -891,27 +864,22 @@ def draw_rectangle_shape(
     """
     from scipy.ndimage import rotate
 
-    # image parameters (centre, pixel size)
     icy, icx = get_image_pixel_centre(image_shape)
     pixelsize_x, pixelsize_y = pixelsize, pixelsize
 
-    # pattern parameters
     width = pattern_settings.width
     height = pattern_settings.height
     centre_x = pattern_settings.centre_x
     centre_y = pattern_settings.centre_y
     rotation = pattern_settings.rotation
 
-    # pattern to pixel coords
     w = int(width / pixelsize_x)
     h = int(height / pixelsize_y)
-    cx = int(icx + (centre_x / pixelsize_x))  # Fix: use pixelsize_x for x coordinate
+    cx = int(icx + (centre_x / pixelsize_x))
     cy = int(icy - (centre_y / pixelsize_y))
 
-    # Create base rectangle shape
     shape = np.ones((h, w), dtype=float)
 
-    # Apply rotation if specified
     if not np.isclose(rotation, 0):
         # Convert radians to degrees for scipy
         rotation_degrees = np.degrees(rotation)
@@ -922,7 +890,6 @@ def draw_rectangle_shape(
         # Convert back to binary (rotation may introduce intermediate values)
         shape = (shape > 0.5).astype(float)
 
-    # get pattern centre in image coordinates
     pos = Point(x=cx, y=cy)
 
     return DrawnPattern(
@@ -937,21 +904,18 @@ def draw_bitmap_shape(
 ) -> DrawnPattern:
     from PIL import Image
 
-    # image parameters (centre, pixel size)
     icy, icx = get_image_pixel_centre(image_shape)
     pixelsize_x, pixelsize_y = pixelsize, pixelsize
 
-    # pattern parameters
     width = pattern_settings.width
     height = pattern_settings.height
     centre_x = pattern_settings.centre_x
     centre_y = pattern_settings.centre_y
     rotation = pattern_settings.rotation
 
-    # pattern to pixel coords
     w = int(width / pixelsize_x)
     h = int(height / pixelsize_y)
-    cx = int(icx + (centre_x / pixelsize_x))  # Fix: use pixelsize_x for x coordinate
+    cx = int(icx + (centre_x / pixelsize_x))
     cy = int(icy - (centre_y / pixelsize_y))
 
     bitmap = pattern_settings.bitmap
@@ -969,10 +933,8 @@ def draw_bitmap_shape(
     if not np.isclose(rotation, 0):
         image_resized = image_resized.rotate(pattern_settings.rotation, expand=True)
 
-    # Create base rectangle shape
     shape = np.asarray(image_resized, dtype=np.float64)
 
-    # get pattern centre in image coordinates
     pos = Point(x=cx, y=cy)
 
     return DrawnPattern(
@@ -1026,17 +988,13 @@ def draw_polygon_shape(
     """
     from skimage.draw import polygon
 
-    # image parameters (centre, pixel size)
     icy, icx = get_image_pixel_centre(image_shape)
     pixelsize_x, pixelsize_y = pixelsize, pixelsize
 
-    # Convert vertices to pixel coordinates
     vertices_px = []
     for vertex in pattern_settings.vertices:
-        # position in metres from image centre
         pmx, pmy = vertex[0] / pixelsize_x, vertex[1] / pixelsize_y
 
-        # convert to image coordinates
         px = icx + pmx
         py = icy - pmy
 
@@ -1044,26 +1002,20 @@ def draw_polygon_shape(
 
     vertices_px = np.array(vertices_px)
 
-    # Find bounding box of polygon
     min_x, min_y = np.floor(vertices_px.min(axis=0)).astype(int)
     max_x, max_y = np.ceil(vertices_px.max(axis=0)).astype(int)
 
-    # Create shape array with some padding
     padding = 2
     shape_width = max_x - min_x + 2 * padding
     shape_height = max_y - min_y + 2 * padding
 
-    # Offset vertices to shape coordinates
     vertices_shape = vertices_px - [min_x - padding, min_y - padding]
 
-    # Create the polygon mask
     shape = np.zeros((shape_height, shape_width), dtype=float)
 
-    # Use skimage.draw.polygon to fill the polygon
     rr, cc = polygon(vertices_shape[:, 1], vertices_shape[:, 0], shape.shape)
     shape[rr, cc] = 1.0
 
-    # Calculate center position
     center_x = (min_x + max_x) // 2
     center_y = (min_y + max_y) // 2
     pos = Point(x=center_x, y=center_y)

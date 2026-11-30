@@ -356,7 +356,7 @@ class FibsemMillingStage(Configurable):
     def __post_init__(self):
 
         if self.imaging.resolution is None:
-            self.imaging.resolution = [1536, 1024]  # default resolution for imaging
+            self.imaging.resolution = [1536, 1024]
         if self.imaging.hfw is None:
             self.imaging.hfw = 150e-6
         if self.imaging.dwell_time is None:
@@ -551,10 +551,8 @@ def estimate_volume_time(volume: float, milling_current: float) -> float:
     sp_keys = list(MILLING_SPUTTER_RATE.keys())
     sp_keys.sort(key=lambda x: abs(x - milling_current))
 
-    # get the sputter rate for the closest key
     sputter_rate = MILLING_SPUTTER_RATE[sp_keys[0]]  # um3/s
 
-    # scale the sputter rate based on the expected current
     sputter_rate = sputter_rate * (milling_current / sp_keys[0])
 
     time = (volume * 1e6**3) / sputter_rate

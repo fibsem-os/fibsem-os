@@ -76,11 +76,9 @@ class OvertiltTrenchMillingStrategy(MillingStrategy[OvertiltTrenchMillingConfig]
         based on https://www.sciencedirect.com/science/article/abs/pii/S1047847716301514 and autolamella v1"""
         logger.info(f"Running {self.fullname} for {stage.name}")
 
-        # assert pattern is TrenchPattern
         if not isinstance(stage.pattern, TrenchPattern):
             raise ValueError("Pattern must be TrenchPattern for overtilt milling")
 
-        # save initial position
         initial_position = microscope.get_stage_position()
         overtilt_in_radians = np.deg2rad(self.config.overtilt)
 
@@ -144,7 +142,6 @@ class OvertiltTrenchMillingStrategy(MillingStrategy[OvertiltTrenchMillingConfig]
                 t = +overtilt_in_radians
             microscope.move_stage_relative(FibsemStagePosition(t=t))
 
-            # beam alignment
             image_settings = ImageSettings.fromFibsemImage(ref_image)
             image_settings.filename = f"{stage.name}_overtilt_alignment_target_{i}"
 
@@ -164,15 +161,12 @@ class OvertiltTrenchMillingStrategy(MillingStrategy[OvertiltTrenchMillingConfig]
                 microscope=microscope, milling_stage=stage, stop_event=stop_event
             )
 
-            # draw pattern
             microscope.draw_pattern(pattern=pattern)
 
             raise_if_cancelled(stop_event)  # last chance before the beam starts
-            # run milling
             microscope.run_milling(stop_event=stop_event)
 
             # finish milling (clear patterns, put the beam back)
             microscope.finish_milling()
 
-            # return to initial position
             microscope.move_stage_absolute(initial_position)

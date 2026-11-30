@@ -18,6 +18,7 @@ from fibsem.fm.structures import (
     FluorescenceImage,
     FluorescenceImageMetadata,
 )
+from fibsem.imaging.marks import without_time
 from fibsem.server import AuthConfig, build_server
 from fibsem.structures.settings import BeamType, ImageSettings
 from tests.fixtures.app_contexts import ExperimentContext
@@ -245,7 +246,7 @@ def test_refine_point_saves_its_fit_figure_and_answers_the_z_fit(client, images)
     assert result["status"] != "error", result["message"]
     assert result["fitted"][2] == pytest.approx(5, abs=0.2)
     figure = result["figure_path"].replace(os.sep, "/")
-    assert figure.endswith("/drawn/bead-fit-50-50.png")
+    assert without_time(figure).endswith("/drawn/bead-fit-50-50.png")
     assert os.path.getsize(result["figure_path"]) > 0
     assert base64.b64decode(result["plot"]["image_b64_jpeg"])[:2] == b"\xff\xd8"
     z_fit = result["z_fit"]

@@ -109,7 +109,6 @@ def shift_from_crosscorrelation(
         (in meters), xcorr is the cross-correlation map between the images, and score is the normalised
         correlation at the peak: 1 for identical images, about 0 for unrelated ones.
     """
-    # get pixel_size
     pixelsize_x = new_image.metadata.pixel_size.x
     pixelsize_y = new_image.metadata.pixel_size.y
 
@@ -120,28 +119,23 @@ def shift_from_crosscorrelation(
             new_image.data, ref_image.data.shape, preserve_range=True
         ).astype(new_image.data.dtype)
 
-    # normalise both images
     ref_data_norm = image_utils.normalise_image(ref_image)
     new_data_norm = image_utils.normalise_image(new_image)
 
-    # cross-correlate normalised images
     if use_rect_mask:
         rect_mask = masks._mask_rectangular(new_data_norm.shape)
         ref_data_norm = rect_mask * ref_data_norm
         new_data_norm = rect_mask * new_data_norm
 
     if ref_mask is not None:
-        ref_data_norm = ref_mask * ref_data_norm  # mask the reference
+        ref_data_norm = ref_mask * ref_data_norm
 
-    # bandpass mask
     bandpass = masks.create_bandpass_mask(
         shape=ref_data_norm.shape, lp=lowpass, hp=highpass, sigma=sigma
     )
 
-    # crosscorrelation
     xcorr = crosscorrelation_v2(ref_data_norm, new_data_norm, bandpass=bandpass)
 
-    # limit xcorr range
     if xcorr_limit:
         xcorr = masks.apply_circular_mask(xcorr, xcorr_limit)
 
@@ -378,11 +372,9 @@ def _save_alignment_data(
     ts = utils.current_timestamp(DATETIME_FILE_NANO)
     fname = os.path.join(cfg.DATA_CC_PATH, str(ts))
 
-    # save fibsem images
     ref_image.save(fname + "_ref.tif")
     new_image.save(fname + "_new.tif")
 
-    # convert to tiff , save
     tff.imwrite(fname + "_xcorr.tif", xcorr)
     tff.imwrite(fname + "_bandpass.tif", bandpass)
     if ref_mask is not None:

@@ -184,6 +184,17 @@ def test_a_message_goes_on_the_record_as_the_operators(server):
     assert str(note["actor"]).startswith(str(OPERATOR))
 
 
+def test_a_message_to_a_running_subagent_names_its_run_and_is_plain(server):
+    body = {"text": "/now look at square C", "run": "toolu_01AbC"}
+    answer = server.post("/app/agent/messages", headers=server.operator, json=body)
+    assert answer.status_code == 201, answer.text
+    note = _notes(server)[-1]
+    assert note["payload"]["run"] == "toolu_01AbC"
+    assert note["payload"]["text"] == body["text"]
+    # Not a stop of the lead's turn: it is for the subagent.
+    assert not note["payload"].get("interrupt")
+
+
 def test_a_stop_message_is_marked_to_interrupt_and_a_plain_one_is_not(server):
     for text, interrupt in (("/now look at 01", True), ("look at 01", False)):
         answer = server.post(
@@ -468,7 +479,7 @@ def test_evidence_names_its_image_for_the_files_panel(server):
     answer = server.get(
         f"/app/agent/evidence/{record['evidence_id']}", headers=server.operator
     ).json()
-    assert answer["path"] == f"evidence/{record['evidence_id']}.png"
+    assert answer["path"] == record["evidence_id"]
     assert answer["preview"]["full_width"] == 32
     # Drawn from no image: the picture itself is marked in reply.
     assert answer["source"] == answer["path"]
@@ -1176,3 +1187,31 @@ def test_the_operator_names_the_sample_when_keeping(server, monkeypatch, tmp_pat
     assert kept.status_code == 201, kept.text
     rows = knowledge.entries(knowledge.SAMPLE, sample="root tips")
     assert len(rows) == 2
+
+
+def test_evidence_is_read_by_its_picture_s_path_as_the_page_encodes_it(server):
+    from urllib.parse import quote
+
+    import numpy as np
+    import tifffile
+
+    from fibsem.workflows import evidence
+
+    root = str(server.session.experiment.path)
+    os.makedirs(os.path.join(root, "Mill Fiducial"), exist_ok=True)
+    tifffile.imwrite(
+        os.path.join(root, "Mill Fiducial", "ref ib.tif"), np.zeros((16, 24), np.uint8)
+    )
+    record = evidence.save(
+        lambda: root,
+        image="Mill Fiducial/ref ib.tif",
+        marks={"points": [{"x": 3, "y": 4}]},
+    )
+    assert record["evidence_id"].startswith("Mill Fiducial/drawn/ref ib-")
+    answer = server.get(
+        f"/app/agent/evidence/{quote(record['evidence_id'], safe='')}",
+        headers=server.operator,
+    )
+    assert answer.status_code == 200, answer.text
+    assert answer.json()["path"] == "Mill Fiducial/ref ib.tif"
+    assert answer.json()["marks"]["points"][0]["x"] == 3

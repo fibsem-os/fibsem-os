@@ -146,17 +146,13 @@ def run_autofocus(
     # this work: the moves and acquisitions inside open their own scopes and must
     # not restore between steps.
     with microscope.active_channel():
-        # Set up default z parameters if not provided
         if z_parameters is None:
             z_parameters = ZParameters(zmin=-10e-6, zmax=10e-6, zstep=1e-6)
 
-        # Generate z positions around current objective position
         z_positions = z_parameters.generate_positions(microscope.objective.position)
 
-        # Validate focus measure method
         get_focus_measure_function(method)  # Will raise error if invalid
 
-        # Apply channel settings if provided
         if channel_settings is not None:
             microscope.set_channel(channel_settings=channel_settings)
 

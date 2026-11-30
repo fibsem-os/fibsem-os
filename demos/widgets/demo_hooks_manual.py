@@ -92,7 +92,6 @@ class HookTestWindow(QMainWindow):
         )
         self.manager.set_notifier(self._hook_toast_signal.emit)
 
-        # Layout
         central = QWidget()
         self.setCentralWidget(central)
         layout = QVBoxLayout(central)

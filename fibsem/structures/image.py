@@ -511,8 +511,6 @@ class FibsemImage:
 
 def check_data_format(data: np.ndarray) -> bool:
     """Checks that data is in the correct format."""
-    # assert data.ndim == 2  # or data.ndim == 3
-    # assert data.dtype in [np.uint8, np.uint16]
     if data.ndim == 3 and data.shape[2] == 1:
         data = data[:, :, 0]
     return data.ndim == 2 and data.dtype in [np.uint8, np.uint16]

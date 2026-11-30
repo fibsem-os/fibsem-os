@@ -77,11 +77,9 @@ class SelectFluorescencePositionTask(AutoLamellaTask):
             )
             return
 
-        # Move stage to the saved stage position and objective position
         self.log_status_message("MOVE_TO_POSITION", "Moving to Position...")
         self.microscope.safe_absolute_stage_movement(stage_position)
 
-        # move objective to saved position
         self.log_status_message("MOVE_OBJECTIVE", "Moving Objective to position...")
         if self.microscope.fm.objective.state is not InsertableDeviceState.INSERTED:
             logger.info(

@@ -50,7 +50,6 @@ class FibsemMillingAlignmentWidget(QWidget):
         self._setup_ui()
         self._connect_signals()
         self.update_from_settings(self._settings)
-        # Initial enabled state update
         self._update_controls_enabled()
         self._update_advanced_visibility()
 
@@ -86,7 +85,6 @@ class FibsemMillingAlignmentWidget(QWidget):
         self.full_frame_spinbox.setSpecialValueText("Off")
         layout.addWidget(self.full_frame_spinbox, 4, 1)
 
-        # Image settings widget
         self.image_settings_widget = ImageSettingsWidget(show_advanced=False)
         # Hide HFW, autocontrast, and drift correction - only show resolution and dwell time
         self.image_settings_widget.show_field_of_view(False)
@@ -184,13 +182,10 @@ class FibsemMillingAlignmentWidget(QWidget):
             settings.full_frame_below * _SPECS["full_frame_below"].scale
         )
 
-        # Update image settings widget
         self.image_settings_widget.update_from_settings(settings.imaging)
 
-        # Update enabled states
         self._update_controls_enabled()
 
-        # Update advanced visibility
         self._update_advanced_visibility()
 
         self.enabled_checkbox.blockSignals(False)

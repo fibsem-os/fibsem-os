@@ -159,7 +159,6 @@ class FluorescenceMultiChannelWidget(QWidget):
             value = [value]
         channels = list(value)
         self._list.channel_settings = channels
-        # Select first channel and show detail
         if channels:
             self._list.select_channel(channels[0])
         else:

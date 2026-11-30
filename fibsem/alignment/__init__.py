@@ -67,7 +67,7 @@ class AlignmentIteration:
     image: FibsemImage  # new image acquired during this alignment step
     xcorr: Optional[np.ndarray] = None  # cross-correlation map (bandpass method only)
     success: bool = True  # False if score < minimum_response (shift was zeroed)
-    method: Optional[AlignmentMethod] = None  # which method produced this result
+    method: Optional[AlignmentMethod] = None
 
     @property
     def shift_px(self) -> Point:

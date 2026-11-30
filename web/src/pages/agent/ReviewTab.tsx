@@ -10,7 +10,7 @@ import { api } from "@/lib/api";
 import { useFileRead } from "@/lib/files";
 import * as fmt from "@/lib/format";
 import { type Mark, listMarks, toMarks } from "@/lib/marks";
-import type { EvidenceAnswer, ReviewItem, ReviewList } from "@/lib/types";
+import type { ReviewItem, ReviewList } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 type Show = "all" | "to_score" | ReviewItem["state"];
@@ -343,10 +343,8 @@ function Scores({
  * next through its pictures and marking on them, with the answer beside; an
  * item with no pictures shows the answer alone. */
 function Picked({ item, onDone }: { item: ReviewItem; onDone: () => void }) {
-  const marked = useEvidence(item.evidence);
-  const paths = imagesOf(item, marked?.image ?? null);
+  const paths = item.images;
   const editor = useMarkEditor(1, 1);
-  if (item.evidence && !marked && paths.length) return null;
   return (
     <div className="flex flex-col gap-3">
       <h3 className="m-0 px-4 pt-3 text-[14px] font-semibold">{item.title}</h3>
@@ -358,8 +356,7 @@ function Picked({ item, onDone }: { item: ReviewItem; onDone: () => void }) {
           onClose={() => {}}
           review={{
             title: item.title,
-            agentMarks: (path: string): Mark[] | undefined =>
-              marked && path === marked.image ? marked.marks : undefined,
+            agentMarks: (path: string) => agentMarks(item, path),
             panel: ({ editor, path, channels }) => (
               <Answer key={item.id} item={item} editor={editor} path={path} channels={channels} onDone={onDone} />
             ),
@@ -389,23 +386,10 @@ export function useReview() {
   return useQuery({ queryKey: ["app/agent", "review"], queryFn: () => api<ReviewList>("/app/agent/review") });
 }
 
-/** The evidence picture's image and the agent's marks on it, when the item has one. */
-function useEvidence(id: string | null) {
-  const answer = useQuery({
-    queryKey: ["app/agent/evidence", id],
-    queryFn: () => api<EvidenceAnswer>(`/app/agent/evidence/${encodeURIComponent(id!)}`),
-    enabled: !!id,
-    staleTime: Infinity,
-  });
-  const data = answer.data;
-  if (!data?.source) return null;
-  const marks = data.source === data.path ? listMarks(data.marks) : listMarks(data.source_marks);
-  return { image: data.source, marks };
-}
-
-/** The item's images, its marked picture's image first. */
-function imagesOf(item: ReviewItem, marked: string | null): string[] {
-  return marked ? [marked, ...item.images.filter((p) => p !== marked)] : item.images;
+/** The agent's marks on the item's image at *path*, when it marked it. */
+function agentMarks(item: ReviewItem, path: string): Mark[] | undefined {
+  const marks = item.marks?.[path];
+  return marks ? listMarks(marks) : undefined;
 }
 
 function Picture({ path }: { path: string }) {
@@ -419,8 +403,7 @@ function Picture({ path }: { path: string }) {
 }
 
 function Row({ item, selected, onOpen }: { item: ReviewItem; selected: boolean; onOpen: () => void }) {
-  const marked = useEvidence(item.evidence);
-  const shown = imagesOf(item, marked?.image ?? null).slice(0, 2);
+  const shown = item.images.slice(0, 2);
   const choice = item.answer?.choice;
   const line = [item.about, item.score, SAYS[item.state], choice && `${choice}${item.answer?.note ? `: “${item.answer.note}”` : ""}`]
     .filter(Boolean)
@@ -597,9 +580,8 @@ function Plain({ item, onClose }: { item: ReviewItem; onClose: () => void }) {
 }
 
 function Viewer({ item, onClose }: { item: ReviewItem; onClose: () => void }) {
-  const marked = useEvidence(item.evidence);
-  const paths = imagesOf(item, marked?.image ?? null);
-  if (!paths.length) return item.evidence && !marked ? null : <Plain item={item} onClose={onClose} />;
+  const paths = item.images;
+  if (!paths.length) return <Plain item={item} onClose={onClose} />;
   return (
     <ImageViewer
       paths={paths}
@@ -607,7 +589,7 @@ function Viewer({ item, onClose }: { item: ReviewItem; onClose: () => void }) {
       onClose={onClose}
       review={{
         title: item.title,
-        agentMarks: (path: string): Mark[] | undefined => (marked && path === marked.image ? marked.marks : undefined),
+        agentMarks: (path: string) => agentMarks(item, path),
         panel: ({ editor, path, channels }) => (
           <Answer key={item.id} item={item} editor={editor} path={path} channels={channels} onDone={onClose} />
         ),

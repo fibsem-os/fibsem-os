@@ -22,19 +22,16 @@ def decode_segmap(image, nc=3):
     # 0=background, 1=lamella, 2= needle
     label_colors = np.array([(0, 0, 0), (255, 0, 0), (0, 255, 0)])
 
-    # pre-allocate r, g, b channels as zero
     r = np.zeros_like(image, dtype=np.uint8)
     g = np.zeros_like(image, dtype=np.uint8)
     b = np.zeros_like(image, dtype=np.uint8)
 
-    # apply the class label colours to each pixel
     for l in range(0, nc):
         idx = image == l
         r[idx] = label_colors[l, 0]
         g[idx] = label_colors[l, 1]
         b[idx] = label_colors[l, 2]
 
-    # stack rgb channels to form an image
     rgb_mask = np.stack([r, g, b], axis=2)
     return rgb_mask
 
@@ -49,7 +46,6 @@ def save_ml_feature_data(
 ):
     """Save the feature data to disk"""
 
-    # if initial features are not provided, use the current features
     if initial_features is None:
         initial_features = det.features
         det.mask = det.mask.astype(np.uint8)
@@ -72,17 +68,17 @@ def save_ml_feature_data(
     # beam_type is a BeamType enum when metadata is present, else the "NULL" string fallback
     beam_type_name = beam_type.name if hasattr(beam_type, "name") else str(beam_type)
 
-    fd = []  # feature detections
+    fd = []
     for f0, f1 in zip(det.features, initial_features):
         px_diff = f1.px - f0.px
         msgd = {
             "msg": "feature_detection",
             "fname": fname,  # filename
             "feature": f0.name,  # feature name
-            "px": f0.px.to_dict(),  # pixel coordinates
-            "dpx": px_diff.to_dict(),  # pixel difference
-            "dm": (px_diff * det.pixelsize).to_dict(),  # metre difference
-            "is_correct": not np.any(px_diff.to_list()),  # is the feature correct
+            "px": f0.px.to_dict(),
+            "dpx": px_diff.to_dict(),
+            "dm": (px_diff * det.pixelsize).to_dict(),
+            "is_correct": not np.any(px_diff.to_list()),
             "beam_type": beam_type_name,  # beam type
             "pixelsize": det.pixelsize,  # pixelsize
             "checkpoint": det.checkpoint,  # checkpoint
@@ -90,7 +86,6 @@ def save_ml_feature_data(
         logger.debug(msgd)
         fd.append(deepcopy(msgd))  # to write to disk
 
-    # save features data csv
     save_feature_data_to_csv(det, features=fd, filename=fname)
 
 
@@ -100,13 +95,11 @@ def save_feature_data_to_csv(
     """Save the feature data to a csv file. Includes saving the image and mask to disk.
     All data is saved at the cfg.DATA_ML_PATH location. This can be configured in the config.py file."""
 
-    # save image
     image = det.fibsem_image
     filename = os.path.join(cfg.DATA_ML_PATH, f"{filename}")
     image.save(filename)  # type: ignore
     logger.debug(f"Saved detection image to {filename}")
 
-    # save mask to disk
     os.makedirs(os.path.join(cfg.DATA_ML_PATH, "mask"), exist_ok=True)
     mask_fname = os.path.join(cfg.DATA_ML_PATH, "mask", os.path.basename(filename))
     mask_fname = Path(mask_fname).with_suffix(".tif")
@@ -114,7 +107,6 @@ def save_feature_data_to_csv(
     im.save(mask_fname)
     logger.debug(f"Saved detection mask to {mask_fname}")
 
-    # convert to csv format
     csv_data = []
     for fd in features:
         dat = deepcopy(fd)

@@ -142,17 +142,14 @@ class OverviewImageWidget(QWidget):
     def initUI(self):
         """Initialize the widget UI components."""
 
-        # Display Options Panel
         display_content = QWidget()
         display_layout = QFormLayout(display_content)
         display_layout.setContentsMargins(0, 0, 0, 0)
 
-        # Title Text
         self.title_textbox = QLineEdit()
         self.title_textbox.setStyleSheet(LINEEDIT_STYLESHEET)
         self.title_textbox.setText("Overview Image")
 
-        # Marker color
         self.color_label = QLabel("●")
         self.color_label.setStyleSheet(
             f"color: {self.marker_color.name()}; font-size: 20px;"
@@ -165,21 +162,18 @@ class OverviewImageWidget(QWidget):
         color_layout.addWidget(self.color_button)
         color_layout.addStretch()
 
-        # Text size
         self.text_size_spinbox = IntegerValueSpinBox()
         self.text_size_spinbox.setStyleSheet(SPINBOX_STYLESHEET)
         self.text_size_spinbox.setRange(6, 48)
         self.text_size_spinbox.setValue(10)
         self.text_size_spinbox.setKeyboardTracking(False)
 
-        # Marker size
         self.markersize_spinbox = IntegerValueSpinBox()
         self.markersize_spinbox.setStyleSheet(SPINBOX_STYLESHEET)
         self.markersize_spinbox.setRange(5, 100)
         self.markersize_spinbox.setValue(20)
         self.markersize_spinbox.setKeyboardTracking(False)
 
-        # Show names checkbox
         self.show_names_checkbox = QCheckBox("")
         self.show_names_checkbox.setStyleSheet(CHECKBOX_STYLESHEET)
         self.show_names_checkbox.setChecked(True)
@@ -189,12 +183,10 @@ class OverviewImageWidget(QWidget):
         self.show_descriptions_checkbox.setStyleSheet(CHECKBOX_STYLESHEET)
         self.show_descriptions_checkbox.setChecked(False)
 
-        # Show scalebar checkbox
         self.show_scalebar_checkbox = QCheckBox("")
         self.show_scalebar_checkbox.setStyleSheet(CHECKBOX_STYLESHEET)
         self.show_scalebar_checkbox.setChecked(True)
 
-        # display layout
         display_layout.addRow("Title", self.title_textbox)
         display_layout.addRow("Marker Color", color_layout)
         display_layout.addRow("Text Size", self.text_size_spinbox)
@@ -215,19 +207,15 @@ class OverviewImageWidget(QWidget):
         self.show_scalebar_checkbox.stateChanged.connect(self._on_preview_clicked)
         self.title_textbox.editingFinished.connect(self._on_preview_clicked)
 
-        # Preview canvas
         self.canvas = None
         self.figure = None
 
-        # Create a placeholder widget for the canvas
         self.canvas_container = QWidget()
         self.canvas_layout = QVBoxLayout(self.canvas_container)
         self.canvas_layout.setContentsMargins(0, 0, 0, 0)
 
-        # Create initial empty figure
         self._create_empty_canvas()
 
-        # Action buttons
         self.load_image_button = QPushButton("Load Image", self)
         self.load_image_button.setStyleSheet(BUTTON_STYLESHEET)
         self.load_image_button.clicked.connect(self._on_browse_image_clicked)
@@ -246,19 +234,16 @@ class OverviewImageWidget(QWidget):
         hlayout.addWidget(self.canvas_container)
         hlayout.addWidget(display_group)
 
-        # button layouts
         button_layout = QHBoxLayout()
         button_layout.addWidget(self.load_image_button)
         button_layout.addWidget(self.reset_view_button)
         button_layout.addWidget(self.save_button)
         button_layout.addStretch()
 
-        # Info label
         self.info_label = QLabel("No experiment loaded")
         self.info_label.setStyleSheet(f"color: {NEUTRAL_400}; font-size: 10px;")
         self.info_label.setAlignment(Qt.AlignmentFlag.AlignLeft)
 
-        # main layout
         main_layout = QVBoxLayout()
         main_layout.addLayout(hlayout)
         main_layout.addLayout(button_layout)
@@ -268,11 +253,9 @@ class OverviewImageWidget(QWidget):
 
     def _create_empty_canvas(self):
         """Create an empty canvas with placeholder text."""
-        # Create empty figure
         self.figure = Figure(figsize=(10, 6), dpi=80)
         self.figure.patch.set_facecolor(SURFACE_COLOR)
 
-        # Create canvas from figure
         if self.canvas is not None:
             self._disconnect_canvas_events()
             self.canvas_layout.removeWidget(self.canvas)
@@ -282,7 +265,6 @@ class OverviewImageWidget(QWidget):
         self.canvas.setMinimumSize(400, 300)
         self.canvas_layout.addWidget(self.canvas)
 
-        # Add placeholder text
         ax = self.figure.add_subplot(111)
         ax.set_facecolor("black")
         ax.text(
@@ -308,7 +290,6 @@ class OverviewImageWidget(QWidget):
         Args:
             new_figure: Matplotlib Figure object to display
         """
-        # Remove old canvas
         if self.canvas is not None:
             self._disconnect_canvas_events()
             self.canvas_layout.removeWidget(self.canvas)
@@ -319,11 +300,9 @@ class OverviewImageWidget(QWidget):
         # Apply dark theme to the figure
         self.figure.patch.set_facecolor(SURFACE_COLOR)
 
-        # Create new canvas with the figure
         self.canvas = FigureCanvas(self.figure)
         self.canvas_layout.addWidget(self.canvas)
 
-        # Draw the canvas
         self.canvas.draw()
         self._enable_canvas_events()
         self._capture_initial_view_limits()
@@ -527,7 +506,6 @@ class OverviewImageWidget(QWidget):
     def _load_overview_image(self, file_path: str):
         """Load the overview image from the specified file path."""
         try:
-            # Load the overview image
             self.overview_image = FibsemImage.load(file_path)
             self.info_label.setText(f"Loaded: {os.path.basename(file_path)}")
 
@@ -593,7 +571,6 @@ class OverviewImageWidget(QWidget):
 
             fig = self._build_figure(title_color="white")
 
-            # Store and display figure
             self.current_figure = fig
             self._replace_canvas_with_figure(fig)
 
@@ -621,7 +598,6 @@ class OverviewImageWidget(QWidget):
             self.info_label.setText("Error: Missing required data")
             return
 
-        # Open save file dialog
         default_name = f"{self.experiment.name}_overview_final.png"
         start_filename = os.path.join(str(self.experiment.path), default_name)
 
@@ -685,15 +661,12 @@ def create_overview_image_widget(
     Returns:
         QDialog: Dialog containing the initialized widget with the experiment loaded
     """
-    # Create dialog
     dialog = QDialog(parent)
     dialog.setWindowTitle(f"Generate Overview Image - {experiment.name}")
     dialog.setMinimumSize(800, 800)
 
-    # Create layout
     layout = QVBoxLayout()
 
-    # Create and add widget
     widget = OverviewImageWidget(parent=parent)
     widget.set_experiment(experiment)
     layout.addWidget(widget)
