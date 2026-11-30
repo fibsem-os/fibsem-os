@@ -405,6 +405,64 @@ def test_a_turn_that_reaches_its_step_limit_carries_on_at_once(session):
     running.stop()
 
 
+def _idle(after_s, still):
+    async def check():
+        return still()
+
+    return harness_mod.Idle(after_s, check)
+
+
+def test_a_session_gone_still_is_woken_once_until_something_happens():
+    async def main():
+        rang = []
+        idle = _idle(0.05, lambda: True)
+        idle.bind(asyncio.get_running_loop(), rang.append)
+        idle.restart()
+        await asyncio.sleep(0.3)
+        assert len(rang) == 1 and rang[0].startswith("IDLE: no workflow is running")
+        assert rang[0].kind == harness_mod.ALARM
+        # The turn it woke ends: not said again.
+        idle.restart()
+        await asyncio.sleep(0.3)
+        assert len(rang) == 1
+        # A line came: it counts again from there.
+        idle.heard()
+        await asyncio.sleep(0.3)
+        assert len(rang) == 2
+        idle.cancel()
+
+    asyncio.run(main())
+
+
+def test_a_session_with_something_going_on_is_not_woken():
+    async def main():
+        rang = []
+        for idle in (_idle(0.05, lambda: False), _idle(0, lambda: True)):
+            idle.bind(asyncio.get_running_loop(), rang.append)
+            idle.restart()
+        await asyncio.sleep(0.3)
+        assert rang == []
+
+    asyncio.run(main())
+
+
+def test_an_idle_session_at_drive_is_woken_and_not_at_watch(session):
+    agent = ScriptedAgent()
+    running = _harness(session, agent, quiet_s=0.5)
+    assert wait_for(lambda: len(agent.prompts) >= 1, timeout=20), "no kickoff"
+    # At Watch the operator has the session: nothing wakes the agent.
+    time.sleep(1.5)
+    assert len(agent.prompts) == 1
+    assert AgentControl(session).set_level(AgentLevel.DRIVE) is None
+    assert wait_for(lambda: len(agent.prompts) >= 3, timeout=20), "no idle turn"
+    assert "LEVEL" in agent.prompts[1]
+    assert "IDLE: no workflow is running" in agent.prompts[2]
+    # Said once: the agent did nothing with it, and nothing else happened.
+    time.sleep(1.5)
+    assert len(agent.prompts) == 3
+    running.stop()
+
+
 def test_the_kickoff_reads_the_base_skill_then_the_task_skill_or_asks():
     first = kickoff()
     assert "Read the fibsem-agent and fibsem-microscope skills" in first
@@ -918,8 +976,8 @@ def test_each_session_has_a_folder_with_its_record_and_log(tmp_path, monkeypatch
 
 def test_the_agent_s_wake_up_timer_is_the_one_its_run_binds(tmp_path, monkeypatch):
     """The wake_after tool and the run share one timer: launched by main, a
-    wake-up the agent sets rings (it answered "can't wake you yet" in the
-    24 Nov rehearsal, because the run never got the timer)."""
+    wake-up the agent sets rings (it answered "can't wake you yet" in a
+    rehearsal, because the run never got the timer)."""
     pytest.importorskip("claude_agent_sdk")
     import uuid
 

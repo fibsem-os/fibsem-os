@@ -105,7 +105,7 @@ def test_run_autofocus_finds_best_z():
 
 
 def test_a_flat_sweep_finds_no_focus_and_puts_the_objective_back():
-    """FIB-1519: flat scores (139.0 to 139.25) answered completed and left the
+    """Flat scores (139.0 to 139.25) answered completed and left the
     objective at the noisiest frame, 2 mm from focus."""
     m = _mock_fm(initial_z=5e-6)
     scores = iter([139.0, 139.25, 139.1, 139.2] * 10)

@@ -1,10 +1,10 @@
 """A point overlay finishes its own bookkeeping before it announces anything.
 
-FIB-958 was one instance of a general trap: emit a signal, and a synchronously
+This was one instance of a general trap: emit a signal, and a synchronously
 connected listener may rebuild the overlay (set_points) before control comes back.
 Anything the emitting method still does with indices or artists afterwards then
 runs against the rebuilt lists. remove_point was fixed there; these pin the two
-remaining emit-before-mutate sites (FIB-972) so a listener that rebuilds on
+remaining emit-before-mutate sites so a listener that rebuilds on
 point_selected or point_dragging cannot leave a drag pointing at a dead artist.
 
 Run directly (no display needed):

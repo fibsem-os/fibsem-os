@@ -1,4 +1,4 @@
-"""A new lamella carries the id of the grid it is on (FIB-941).
+"""A new lamella carries the id of the grid it is on.
 
 Resolved by name, the way the rest of the system finds a grid: with a loader the
 one grid on the stage, on a fixed holder the calibrated slot the position falls

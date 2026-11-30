@@ -1,5 +1,4 @@
-"""Questions and decisions on the experiment's record, in the event stream
-(FIB-1034).
+"""Questions and decisions on the experiment's record, in the event stream.
 
 The app's own ``EventRecorder`` on Demo, watching a real ``Experiment``. Every
 decision is made through the experiment's own methods -- ``decide`` for a
@@ -139,7 +138,7 @@ def test_a_decision_is_recorded_with_what_was_proposed_and_what_was_decided(
 def test_a_detection_names_the_model_that_made_it(experiment, recorder):
     """The prediction, the correction and the checkpoint the prediction came
     from, as ``detect`` asks it: a correction only means something against the
-    model that made it (FIB-1066)."""
+    model that made it."""
     feature = LamellaCentre()
     feature.px = Point(10.0, 20.0)
     detection = DetectedFeatures(
@@ -188,7 +187,7 @@ def test_a_question_is_recorded_and_so_is_the_position_it_was_confirmed_at(
 ):
     """A state asked mid-run, confirmed "as it stands" from the prompt bar:
     the task fills in the position afterwards, and the decision is recorded
-    once, with it (FIB-1491)."""
+    once, with it."""
     lamella = experiment.positions[0]
     lamella.task_state.status = TaskStatus.InProgress
     asked_at = FibsemStagePosition(x=1e-3, y=0, z=0, r=0, t=0, name="asked")

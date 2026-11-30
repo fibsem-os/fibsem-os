@@ -1,4 +1,4 @@
-"""Where a reference image was taken, against where the lamella is now (FIB-1170).
+"""Where a reference image was taken, against where the lamella is now.
 
 Images are real FibsemImages written to disk and read back from their headers, as the
 lamella editor reads them.

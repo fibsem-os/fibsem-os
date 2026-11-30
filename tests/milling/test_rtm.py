@@ -1,4 +1,4 @@
-"""RTM as a milling monitor (FIB-1178): frames from the milling service, read
+"""RTM as a milling monitor: frames from the milling service, read
 by the RTM monitor while a step mills, simulated on the Demo."""
 
 import numpy as np

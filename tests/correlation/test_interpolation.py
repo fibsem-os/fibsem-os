@@ -1,4 +1,4 @@
-"""Tests for FM z-stack interpolation (FIB-253).
+"""Tests for FM z-stack interpolation.
 
 Pure-array + FluorescenceImage-level; no Qt. Uses small synthetic volumes so it
 runs fast and deterministically, with the numbers chosen to mirror the real
@@ -199,7 +199,7 @@ def test_interpolate_fm_volume_makes_it_isotropic():
 def test_pixel_size_z_matches_the_actual_grid_not_the_nominal():
     """The slice count is rounded and the end slices land on the end slices, so
     pixel_size_z must come from the achieved grid — otherwise metadata and data
-    drift apart (FIB-1238)."""
+    drift apart."""
     fm = _fake_fm(nz=21, z_step=500e-9, xy=130e-9)
     out = interpolate_fm_volume(fm, target_z_size_m=130e-9)
 
@@ -217,7 +217,7 @@ def test_a_rescaled_point_stays_on_its_feature(z_in, z_out, method):
     feature in the resampled volume. The ramp makes each slice's value its own
     source position, so the value under the moved point is where it came from.
     The new_nz / old_nz it used to move by put slice 16 of 21 at 32.0 of 42
-    instead of 32.8 — 0.4 of a source slice off, growing with depth (FIB-1238)."""
+    instead of 32.8 — 0.4 of a source slice off, growing with depth."""
     fm = _fake_fm(nz=21, z_step=z_in)
     out = interpolate_fm_volume(fm, target_z_size_m=z_out, method=method)
     ramp = out.data[0, :, 0, 0]
@@ -442,7 +442,7 @@ def test_interpolating_shows_embedded_progress_and_locks_the_button(qapp):
 
 def test_adopt_interpolated_volume_only_resamples_the_view(qapp):
     """The resampled volume is shown on the canvas; the points, the stack the
-    fits and the file use, and its z step are untouched (FIB-1248)."""
+    fits and the file use, and its z step are untouched."""
     from fibsem.correlation.structures import PointType
     from fibsem.fm.interpolation import interpolate_fm_volume
 
@@ -533,7 +533,7 @@ def _aniso_fm(nz=8, xy=1e-7, z=5e-7, shape=(8, 8)):
 
 
 def test_auto_interpolation_only_runs_when_asked_and_worth_it(qapp, monkeypatch):
-    """FIB-1023: off by default; and when on, it skips a stack that is already
+    """Off by default; and when on, it skips a stack that is already
     isotropic, a single plane, or one with no slice thickness to aim at."""
     from fibsem.ui.correlation.widgets.correlation_tab_widget import (
         CorrelationTabWidget,

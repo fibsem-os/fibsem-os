@@ -262,7 +262,7 @@ def test_stop_workflow_takes_the_stop_path_only_while_running():
 
 
 def test_a_stop_tells_the_run_who_stopped_it_and_why():
-    """The stopped task's record says the agent stopped it and why (FIB-1517)."""
+    """The stopped task's record says the agent stopped it and why."""
     from fibsem.acting import ActorKind, acting
 
     manager = type(
@@ -320,7 +320,7 @@ def test_set_workflow_options_turns_the_run_summary_off_and_saves(experiment):
 
 def test_supervision_sets_attention_and_names_no_supervisor(experiment):
     # A supervised question goes to the operator and the agent alike, and the
-    # first answer wins (FIB-1035): no task says whose its questions are.
+    # first answer wins: no task says whose its questions are.
     add_planned(
         experiment.task_protocol,
         planned(name="Rough Milling", attention=Attention.automated, required=True),
@@ -483,7 +483,7 @@ def test_edit_queue_removes_or_moves_a_waiting_pair(experiment, microscope):
 
 
 def test_edit_queue_keeps_the_grid_load_step(experiment, microscope):
-    """FIB-1454: the server refuses what the timeline refuses."""
+    """The server refuses what the timeline refuses."""
     from fibsem.workflows.grid.manager import (
         LOAD_ENTRY_NAME,
         GridTaskManager,

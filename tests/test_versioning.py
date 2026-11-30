@@ -94,7 +94,7 @@ def _git(repo, *args):
     not (REPO_ROOT / ".git").exists(),
     reason="not running from a source checkout",
 )
-# FIB-1029: on Windows CI runners a git call can take longer than
+# On Windows CI runners a git call can take longer than
 # _GIT_TIMEOUT_SECONDS, so the lookup correctly returns None and this fails. The
 # real-checkout path is still covered on the Linux and macOS jobs.
 @pytest.mark.skipif(
@@ -360,7 +360,7 @@ def test_describe_measures_from_release_tags_only(monkeypatch, tmp_path):
 def test_uncommitted_changes_do_not_change_the_revision(monkeypatch, tmp_path):
     """The revision is the commit. Checking the working tree for changes
     (--dirty) could outlast the timeout on a slow Windows machine and lose the
-    revision entirely (FIB-1029), so a changed file is not marked."""
+    revision entirely, so a changed file is not marked."""
     repo = tmp_path / "repo"
     repo.mkdir()
     _git(repo, "init", "--quiet")
@@ -451,7 +451,7 @@ def test_metadata_construction_forks_once(monkeypatch):
     calls it once per image. Without the cache on _describe that is a subprocess each
     time, which is the regression this test exists to prevent.
 
-    Until FIB-448 the motivating case was FibsemExperimentRef, which carried its own
+    The motivating case was FibsemExperimentRef, which carried its own
     copy of the revision and was built per acquired image. That duplicate is gone;
     SystemInfo owns the field now, and the invariant is unchanged.
     """

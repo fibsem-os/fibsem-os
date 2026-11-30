@@ -1,9 +1,9 @@
-"""The Tescan stage device converts between fibsem's stage frame and Tescan's (FIB-1114).
+"""The Tescan stage device converts between fibsem's stage frame and Tescan's.
 
 ``TescanStage.position`` is in fibsem's frame, and every ``Stage.MoveTo`` is in
 Tescan's. What the app sends for each move and click is pinned in
 ``tests/drivers/tescan/test_tescan_frame_pins.py``, which runs through this device. These tests pin
-the conversion itself: that it is the change of axes FIB-1114 derives, and how the
+the conversion itself: that it is the derived change of axes, and how the
 device handles a move that leaves axes out. Nothing here has run on an instrument.
 """
 

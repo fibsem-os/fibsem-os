@@ -1,4 +1,4 @@
-"""Tests for the fit diagnostics — the compute → data → render split (FIB-281).
+"""Tests for the fit diagnostics — the compute → data → render split.
 
 Each fit function computes a refined coordinate and returns a ``PointFitDiagnostic``
 (data, no matplotlib); ``plot_fit_diagnostic`` renders it. Tests assert on the
@@ -83,7 +83,7 @@ def test_fluorescence_fit_returns_z_and_xy_diagnostic():
     assert d.fitted_xy is None  # default has no XY fitting -> no fitted marker
 
 
-# --- FIB-1216: the FIB hole fit finds a burn anywhere in its window ----------
+# --- The FIB hole fit finds a burn anywhere in its window ----------
 
 
 def _fib_burn(cx: float, cy: float, size: int = 80) -> np.ndarray:
@@ -123,7 +123,7 @@ def test_fib_hole_fit_with_no_burn_fails_instead_of_returning_the_click():
         hole_fitting_FIB(200.0 - 1.5 * xx, 40.0, 40.0)
 
 
-# --- FIB-282: the input marker tracks the sub-pixel click ------------------
+# --- The input marker tracks the sub-pixel click ------------------
 
 
 def test_fib_input_marker_tracks_subpixel_click():
@@ -141,7 +141,7 @@ def test_fib_input_marker_tracks_subpixel_click():
     assert d.fitted_xy == pytest.approx(d.input_xy, abs=0.25)
 
 
-# --- the reflection fit's windows stop at the stack and the image (FIB-980) --
+# --- the reflection fit's windows stop at the stack and the image --
 
 
 def _refl_vol_at(cx: float, cy: float, cz: int, nz: int = 21, size: int = 60):
@@ -158,7 +158,7 @@ def _refl_vol_at(cx: float, cy: float, cz: int, nz: int = 21, size: int = 60):
 def test_reflection_fit_works_in_the_lower_planes(z):
     """A click below plane 10 used to make the z window's start negative; the
     slice wrapped to the end of the stack, came back empty, and the fit raised.
-    Eight of those in one bench session (FIB-980)."""
+    Eight of those in one bench session."""
     vol = _refl_vol_at(30, 30, cz=max(z, 1))
     xr, yr, zr, d = hole_fitting_reflection(vol, 30, 30, z, 2)
     assert xr == pytest.approx(30, abs=0.5) and yr == pytest.approx(30, abs=0.5)
@@ -209,8 +209,7 @@ def _fluor_vol_at(cx: float, cy: float, nz: int = 21, size: int = 40):
 @pytest.mark.parametrize("cx, cy", [(3, 3), (3, 20), (20, 3), (1, 1)])
 def test_fluorescence_target_fit_works_near_the_top_and_left_edges(cx, cy):
     """The target fit's window wrapped the same way: a click within the cutout
-    of the top or left edge raised "array must not contain infs or NaNs"
-    (FIB-1220)."""
+    of the top or left edge raised "array must not contain infs or NaNs"."""
     vol = _fluor_vol_at(cx, cy)
     xr, yr, zr, d = target_fitting_fluorescence(vol, cx, cy, 10, cutout=5)
     assert (xr, yr) == (cx, cy)  # xy is the click: no xy fit by default
@@ -252,7 +251,7 @@ def test_reflection_fit_at_the_centre_is_unchanged():
     assert d.z_axis[0] == 0 and len(d.z_axis) == 15
 
 
-# --- FIB-1219: an answer outside the region searched is a failure, not a fit --
+# --- An answer outside the region searched is a failure, not a fit --
 
 
 def _blend_in_at_plane_10(plane: np.ndarray, nz: int = 21) -> np.ndarray:

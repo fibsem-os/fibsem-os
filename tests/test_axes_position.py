@@ -1,4 +1,4 @@
-"""FibsemAxesPosition: the shared maths of stage and manipulator positions (FIB-1247).
+"""FibsemAxesPosition: the shared maths of stage and manipulator positions.
 
 The dict pins were written against the two classes before they shared a base, so they
 check that the base changed nothing on disk or on the wire: lamella YAML, image

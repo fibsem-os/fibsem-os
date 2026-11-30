@@ -4,7 +4,7 @@ Saved inside both image metadata and fluorescence image metadata, so each reader
 upgrades it with this. What changed, oldest first:
 
 - ``is_compustage`` meant both ``fm_is_pose`` and ``mirrors_back_view``;
-- there was no ``rotation_centre`` before FIB-1081, and every such image was drawn
+- there was once no ``rotation_centre``, and every such image was drawn
   about `LEGACY_ROTATION_CENTRE`.
 """
 

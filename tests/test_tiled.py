@@ -403,7 +403,7 @@ def test_the_terminal_report_carries_what_consumers_draw(monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# sparse tilesets (FIB-618)
+# sparse tilesets
 #
 # The layout half of the mask is covered in `tests/test_sparse_tiles.py`, against
 # the geometry core both tilers share. What is left, and what these cover, is the
@@ -569,7 +569,7 @@ def _contrast_calls(tmp_path, mode, centre=None):
         acquired.append(image)
         return image
 
-    # Tiles go through the imaging service (FIB-1261), so it is the seam.
+    # Tiles go through the imaging service, so it is the seam.
     microscope.imaging.autocontrast = record
     microscope.imaging.acquire = acquire
     settings = _make_settings(2, 2, resolution=(128, 128))
@@ -855,7 +855,7 @@ def test_the_centring_counts_disabled_tiles_too():
 
 
 # ---------------------------------------------------------------------------
-# the focus sweep the runner now drives (FIB-646)
+# the focus sweep the runner now drives
 # ---------------------------------------------------------------------------
 
 
@@ -966,7 +966,7 @@ def test_the_stop_event_is_handed_to_the_sweep(monkeypatch):
 
 def test_an_unavailable_focus_warns_once_and_lets_the_run_continue(monkeypatch, caplog):
     """None means the backend cannot set the working distance, so the sweep declined
-    rather than faking a completed focus (FIB-508, TESCAN ION).
+    rather than faking a completed focus (TESCAN ION).
 
     Unfocused is not the same as wrong -- the tiles are still worth having -- so this
     warns instead of stopping. Once, not per tile: on a 5 x 5 at EACH_TILE the per-tile
@@ -1045,7 +1045,7 @@ def test_an_all_disabled_sweep_is_fine_when_autofocus_is_off(tmp_path):
 
 def test_a_stitched_overview_records_when_its_first_tile_was_acquired(tmp_path):
     """The mosaic is built, not acquired through `Beam.acquire`, so it takes its
-    acquisition time from its first tile (FIB-1190), and keeps it through a save."""
+    acquisition time from its first tile, and keeps it through a save."""
     from fibsem import utils
     from fibsem.imaging.tiled import acquire_tiled_overview
     from fibsem.structures.image import FibsemImage

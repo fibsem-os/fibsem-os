@@ -1,4 +1,4 @@
-"""The History tab's rows: one per task run, with its operations (FIB-1256).
+"""The History tab's rows: one per task run, with its operations.
 
 ``history_rows`` joins a lamella's ``task_history`` to the operation events its
 runs recorded. The first test is a real run on Demo read back from the
@@ -103,7 +103,7 @@ def test_a_real_run_reads_back_as_one_row_per_run_with_its_alignment(tmp_path):
     assert align.label == "Align" and align.status == "completed"
     assert " µm · 3 steps" in align.detail
     # the mill, after the task's own alignment, each stage with its drift
-    # correction under it rather than a line of its own (FIB-1257, FIB-1351)
+    # correction under it rather than a line of its own
     (mill,) = [op for op in rough.operations if op.kind == "milling"]
     assert rough.operations == [align, mill]
     stages = [
@@ -138,7 +138,7 @@ def test_a_real_run_reads_back_as_one_row_per_run_with_its_alignment(tmp_path):
 
 
 def test_a_task_run_twice_keeps_both_runs_images_in_their_own_folders(tmp_path):
-    """Each run saves into ``<lamella>/<task>/<YYYYMMDD-HHMMSS>/`` (FIB-1275): a
+    """Each run saves into ``<lamella>/<task>/<YYYYMMDD-HHMMSS>/``: a
     re-run overwrites nothing, and the History tab shows each run's own images
     rather than "replaced by the later run"."""
     os.environ.setdefault("FIBSEM_SIM_NO_DELAY", "1")
@@ -406,7 +406,7 @@ def test_only_this_lamellas_operations_are_its_own(tmp_path):
     )
 
     assert run.operations == []
-    # no task ran it: a row of its own, not the run's (FIB-1375)
+    # no task ran it: a row of its own, not the run's
     assert outside.outside_task and len(outside.operations) == 1
 
 
@@ -451,7 +451,7 @@ def test_operations_outside_a_task_are_a_row_per_session_among_the_runs(tmp_path
 def test_an_image_saved_in_the_lamellas_folder_outside_a_task_is_on_its_row(
     tmp_path,
 ):
-    """FIB-1521: the agent's z-stack, saved in the lamella's folder outside any
+    """The agent's z-stack, saved in the lamella's folder outside any
     task, was missing from its "Outside a task" row (images: [])."""
     lamella = _lamella(tmp_path)
     lamella.task_history = [_run(SETUP, "s", 0)]
@@ -575,7 +575,7 @@ def test_a_saved_filter_round_trips_and_refuses_what_it_does_not_have():
     assert not HistoryFilter().active
 
 
-# --- milling (FIB-1257) -------------------------------------------------------
+# --- milling -------------------------------------------------------
 
 
 def _at(minute, second=0):
@@ -691,7 +691,7 @@ def test_a_mill_comes_before_an_alignment_it_started_before(tmp_path):
     assert [op.label for op in run.operations] == ["Mill", "Align (Rough Mill 01)"]
 
 
-# --- drift corrections, under their stage (FIB-1351) -------------------------
+# --- drift corrections, under their stage -------------------------
 
 
 def _drift(lamella, name, start, end, x=3e-8, **payload):
@@ -809,7 +809,7 @@ def test_a_mill_that_did_not_complete_does_not_add_the_drift(tmp_path):
 
 def test_an_fm_autofocus_has_its_duration_and_figure(tmp_path):
     """It records when it started and where it saved, as the beam autofocus
-    does (FIB-1257)."""
+    does."""
     lamella = _lamella(tmp_path)
     lamella.task_history = [_run("Acquire Fluorescence Image", "f", 0)]
     saved = tmp_path / "autofunctions" / "af"
@@ -836,7 +836,7 @@ def test_an_fm_autofocus_has_its_duration_and_figure(tmp_path):
     assert op.plot == str(saved / "plot.png")
 
 
-# --- what each stage's strategy said (FIB-1257) --------------------------------
+# --- what each stage's strategy said --------------------------------
 
 
 def test_a_strategy_with_only_facts_says_them_on_its_stage_s_line(tmp_path):
@@ -931,7 +931,7 @@ def test_a_stage_without_monitors_lists_none(tmp_path):
     assert all(not s.monitors for s in milling_stages(run.operations[0]))
 
 
-# --- a run's operations, folded unless one needs a look (FIB-1361) ------------
+# --- a run's operations, folded unless one needs a look ------------
 
 
 def _aligned(lamella, minute, **payload):

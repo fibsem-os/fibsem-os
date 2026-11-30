@@ -4,8 +4,7 @@ The tile grid claimed every left press inside its bounding box and turned it int
 tile toggle. Claiming also suppresses the canvas's `canvas_clicked` signal -- which is
 what stops the view panning out from under a grid drag -- and position picking hangs
 off that signal. So while a grid was displayed, selecting a marked position inside its
-footprint was impossible, and the footprint is exactly where the marked positions are
-(FIB-767).
+footprint was impossible, and the footprint is exactly where the marked positions are.
 
 The grid now asks the host first, through `TileGridOverlay.set_reserved`. These tests
 drive the real dispatch order -- the canvas connects its own handlers in `__init__`,

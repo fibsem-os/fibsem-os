@@ -1,6 +1,6 @@
 """Acquire Fluorescence Image with no channels configured fails up front,
 naming the problem, rather than with an IndexError from the autofocus's
-first-channel fallback (FIB-1067). On the simulated Arctis, which has a
+first-channel fallback. On the simulated Arctis, which has a
 fluorescence microscope; nothing is acquired."""
 
 import os

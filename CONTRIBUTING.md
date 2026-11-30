@@ -119,6 +119,36 @@ When the pre-existing formatting debt in a file is large, put it in its own `[fo
 commit at the bottom of the branch rather than mixing it with the change, so the review is
 not four hundred lines of whitespace around thirty lines of substance.
 
+## Comments
+
+A comment says something the code does not: a reason, a unit, a constraint. It does not
+restate the next line, and it does not point outside the code. No issue tags (the tracker
+is private), no names, no "decided on" dates, no session or review-round labels, no
+history of how the code used to be: those belong in the commit message. A test's docstring
+says what the test pins, in a line or two.
+
+The `lint` job checks the lines a pull request adds:
+
+```bash
+python .github/scripts/check_comments.py
+```
+
+## Size
+
+A Python file is at most 2,000 lines (a test file 3,000) and a function at most 100. Aim
+lower: the `lint` job notes, on the files a pull request changes, a file over 1,000 lines
+or a function over 50, without failing.
+
+The files and functions already over a limit are listed in
+`.github/scripts/size_baseline.json` with the size they had. Each may shrink and may not
+grow, and nothing new may join the list. To add to one of them, move something out first.
+After a split, lower the list:
+
+```bash
+python .github/scripts/check_sizes.py            # the check
+python .github/scripts/check_sizes.py --update   # lower the baseline, never raise it
+```
+
 ## Tests
 
 **Run the files your change affects, not the whole suite.** The full suite takes several

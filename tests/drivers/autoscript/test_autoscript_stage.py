@@ -131,7 +131,7 @@ def test_routed_thermo_refuses_a_target_outside_the_limits_before_moving(recordi
 
 def test_compustage_axis_restriction_is_exercised(recording):
     """An inserted objective drops z and tilt (the compustage's ``a``) from an
-    absolute move, on both sides (FIB-640)."""
+    absolute move, on both sides."""
     dropped = [
         c
         for c in recording["cases"]

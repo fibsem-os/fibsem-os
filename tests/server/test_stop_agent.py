@@ -1,4 +1,4 @@
-"""Stop agent stops what the agent is doing on the microscope (FIB-1267), and
+"""Stop agent stops what the agent is doing on the microscope, and
 nothing anyone else is doing."""
 
 import pytest
@@ -18,7 +18,7 @@ def stops(microscope, monkeypatch):
     monkeypatch.setattr(
         microscope, "stop_acquisition", lambda: seen.append("acquisition")
     )
-    # The milling service's stop, which ends a milling task too (FIB-1398).
+    # The milling service's stop, which ends a milling task too.
     for name in ("milling", "spot_burn", "imaging"):
         service = getattr(microscope, name, None)
         if service is not None:
@@ -63,7 +63,7 @@ def test_a_run_or_script_in_control_is_left_alone(host, microscope, stops, by):
 
 
 def test_nothing_milling_is_no_failure(host, microscope):
-    """The milling service refuses a stop with nothing milling (FIB-1398); Stop
+    """The milling service refuses a stop with nothing milling; Stop
     agent lets that be, and stops the rest."""
     with microscope.control.take(AGENT, "POST /run_milling"):
         assert host.stop_agent(microscope) == "POST /run_milling"
@@ -96,7 +96,7 @@ def test_one_stop_failing_does_not_keep_the_others_from_running(
 
 
 def test_an_operator_s_stop_records_that_the_operator_stopped_it():
-    """Round 10 (FIB-1495): the operator's Stop buttons ask no reason, and the
+    """Round 10: the operator's Stop buttons ask no reason, and the
     record said nothing at all."""
     from fibsem.workflows.actions import OPERATOR_STOP, action_record
 

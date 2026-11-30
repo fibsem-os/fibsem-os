@@ -1,6 +1,6 @@
 """``fibsem-mcp watch`` against a real App Server on a real socket: the urllib
 client, the sidecar's reconnecting client and the /app/events long-poll, with
-nothing faked but the moment events arrive (FIB-1269, FIB-870)."""
+nothing faked but the moment events arrive."""
 
 import os
 import subprocess
@@ -124,7 +124,7 @@ def _watch(steps, sleeps=None, since=None, until=_ended, **kwargs):
     """Watch the discovered server, running ``steps[n]`` before request n, until
     ``until(lines)`` (by default, a workflow's end).
 
-    The watch runs for the whole session (FIB-1431), so the test stops it.
+    The watch runs for the whole session, so the test stops it.
     ``code`` is None when it did, or what the watch returned when it gave up."""
     client_type = type("Steered", (_Steered,), {"steps": steps, "requests": 0})
     client = watch_mod.connect(transport=client_type)
@@ -214,7 +214,7 @@ def test_after_an_id_the_app_no_longer_has_is_a_gap(app):
 
 
 def test_the_operator_s_message_is_a_line_that_says_how_to_answer(app):
-    # FIB-1423: the operator wrote from the card.
+    # The operator wrote from the card.
     def run():
         app.buffer.append("operator_message", {"id": "ab12", "text": "skip\n03"})
         app.buffer.append("workflow_completed", {})
@@ -404,7 +404,7 @@ def test_the_agent_s_request_is_followed_to_its_end(app):
     assert lines[:5] == [
         "REQUEST ab12 approved",
         "REQUEST ab12 failed (1 of 2 applied)",
-        # A mill in it was stopped part way (FIB-1398).
+        # A mill in it was stopped part way.
         "REQUEST gh78 applied (2 of 2; run cancelled)",
         "REQUEST cd34 rejected: not now",
         "REQUEST ef56 cancelled: the operator stopped the agent",
@@ -656,7 +656,7 @@ def test_nothing_running_is_never_quiet(app):
 
 
 def test_a_workflow_that_stops_without_an_end_event_is_reported(app):
-    # FIB-1331: the run died outside a task, so no end event was recorded;
+    # The run died outside a task, so no end event was recorded;
     # only /app/workflow/status knows it is over.
     app.set_running(True)
 
@@ -693,7 +693,7 @@ def test_a_watch_started_before_the_workflow_waits_for_it(app):
 
 
 def test_a_workflow_s_end_does_not_end_the_watch(app):
-    # FIB-1431: the agent starts the next workflow itself, and between the two
+    # The agent starts the next workflow itself, and between the two
     # it still has to hear the app.
     def first():
         app.buffer.append("workflow_started", {})
@@ -783,7 +783,7 @@ def test_evicted_events_print_a_gap_then_carry_on(microscope, tmp_path, discover
 
 def test_a_new_stream_says_the_app_restarted_and_reads_it_from_the_start(app):
     """A restarted app's seqs start again: nothing was lost, so the line says it
-    restarted rather than GAP (FIB-1421)."""
+    restarted rather than GAP."""
     for _ in range(5):
         app.buffer.append("tick", {})
 
@@ -869,7 +869,7 @@ def test_a_server_that_stays_gone_ends_the_watch(app):
 
 def test_agent_off_is_not_the_app_stopping(app):
     """The operator set the level to Off: the app still runs, and refuses the
-    agent until the level comes back (FIB-1429). Events wait in the buffer."""
+    agent until the level comes back. Events wait in the buffer."""
 
     def off():
         app.auth.set_level(AgentLevel.OFF)
@@ -934,7 +934,7 @@ def test_without_an_event_stream_the_poll_parks_and_the_watch_ends(
     keep_agent_token(f"http://127.0.0.1:{app.port}", TOKEN)
     try:
         client = watch_mod.connect()
-        # FIB-870: no buffer still honours the timeout, so a client that
+        # No buffer still honours the timeout, so a client that
         # misses `available` waits instead of spinning.
         start = time.monotonic()
         payload, failure = watch_mod._poll(client, since=0, timeout=0.5)

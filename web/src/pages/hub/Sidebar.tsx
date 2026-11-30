@@ -88,10 +88,12 @@ export const unwell = (i: Instrument) =>
   [i.health?.app, i.health?.microscope].some((p) => p && p.status in UNWELL);
 
 /** An instrument in one dot: grey while it can't be read, amber when it needs
- * someone, green otherwise. */
+ * someone, a ring while its agent is paused (waiting for its app, not for a
+ * person), green otherwise. */
 export function colour(i: Instrument): Colour {
   if (!i.reachable) return "off";
-  if (!i.paired || unwell(i) || i.agent?.state === "waiting") return "warn";
+  if (!i.paired || unwell(i)) return "warn";
+  if (i.agent?.state === "waiting") return "hold";
   return "ok";
 }
 
@@ -172,7 +174,7 @@ function instrumentLine(i: Instrument, onHubPc?: HubPcAgent): string {
   if (!i.paired) return "Not paired";
   if (!i.agent && !onHubPc) return "No agent";
   const goal = (onHubPc?.goal ?? i.agent?.goal ?? "").split("\n")[0];
-  if ((onHubPc?.state ?? i.agent?.state) === "waiting") return goal ? `Waiting · ${goal}` : "Agent waiting";
+  if ((onHubPc?.state ?? i.agent?.state) === "waiting") return goal ? `Paused · ${goal}` : "Agent paused";
   return goal ? `Agent · ${goal}` : "Agent running";
 }
 

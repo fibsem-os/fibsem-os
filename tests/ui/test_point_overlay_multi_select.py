@@ -1,4 +1,4 @@
-"""PointOverlay multi-selection (FIB-1171): several points selected, moved and removed
+"""PointOverlay multi-selection: several points selected, moved and removed
 together, with the canvas pan still working.
 
 Events go through the canvas's own matplotlib callback registry, with a real

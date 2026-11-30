@@ -1,7 +1,7 @@
 """What a HookContext carries, and why it has to stand alone.
 
 A webhook consumer is out of process and out of band: it cannot ask a follow-up
-question, so the payload has to make sense by itself. See FIB-489.
+question, so the payload has to make sense by itself.
 """
 
 import logging

@@ -18,22 +18,20 @@ def test_angle_difference():
 
 
 def test_rotation_angle_is_larger():
-    assert angles.rotation_angle_is_larger(np.deg2rad(0), np.deg2rad(0)) == False
-    assert angles.rotation_angle_is_larger(np.deg2rad(0), np.deg2rad(360)) == False
-    assert angles.rotation_angle_is_larger(np.deg2rad(-45), np.deg2rad(45)) == False
-    assert angles.rotation_angle_is_larger(np.deg2rad(0), np.deg2rad(180)) == True
-    assert angles.rotation_angle_is_larger(np.deg2rad(-90), np.deg2rad(90)) == True
-    assert angles.rotation_angle_is_larger(np.deg2rad(0), np.deg2rad(720)) == False
+    assert not angles.rotation_angle_is_larger(np.deg2rad(0), np.deg2rad(0))
+    assert not angles.rotation_angle_is_larger(np.deg2rad(0), np.deg2rad(360))
+    assert not angles.rotation_angle_is_larger(np.deg2rad(-45), np.deg2rad(45))
+    assert angles.rotation_angle_is_larger(np.deg2rad(0), np.deg2rad(180))
+    assert angles.rotation_angle_is_larger(np.deg2rad(-90), np.deg2rad(90))
+    assert not angles.rotation_angle_is_larger(np.deg2rad(0), np.deg2rad(720))
 
 
 def test_rotation_angle_is_smaller():
-    assert angles.rotation_angle_is_smaller(np.deg2rad(0), np.deg2rad(0), 5) == True
-    assert angles.rotation_angle_is_smaller(np.deg2rad(0), np.deg2rad(360), 5) == True
-    assert angles.rotation_angle_is_smaller(np.deg2rad(0), np.deg2rad(180)) == False
-    assert (
-        angles.rotation_angle_is_smaller(np.deg2rad(-90), np.deg2rad(90), 180) == False
-    )
-    assert angles.rotation_angle_is_smaller(np.deg2rad(0), np.deg2rad(-360), 1) == True
+    assert angles.rotation_angle_is_smaller(np.deg2rad(0), np.deg2rad(0), 5)
+    assert angles.rotation_angle_is_smaller(np.deg2rad(0), np.deg2rad(360), 5)
+    assert not angles.rotation_angle_is_smaller(np.deg2rad(0), np.deg2rad(180))
+    assert not angles.rotation_angle_is_smaller(np.deg2rad(-90), np.deg2rad(90), 180)
+    assert angles.rotation_angle_is_smaller(np.deg2rad(0), np.deg2rad(-360), 1)
 
 
 # ── the simulator pretends a stage move takes time ───────────────────────────
@@ -57,7 +55,7 @@ def _demo_microscope():
 def test_a_simulated_stage_move_takes_time(monkeypatch):
     """The simulator models how long an acquisition takes and modelled a stage move as
     instantaneous, which put anything the UI says *during* a move out of reach: the
-    message went up and came down inside one event loop iteration (FIB-765).
+    message went up and came down inside one event loop iteration.
 
     Asserted through `sim_sleep` rather than a wall clock, so the test neither sleeps
     nor becomes flaky on a loaded machine.

@@ -37,41 +37,8 @@ READ_S = 4.0
 # The statuses a session can be carried on from.
 _STOPPED = (records.ENDED, records.LEFT, records.CRASHED)
 DAYS = 14
-# How the agent program records a run it was told to stop, and how a row says it.
-_TOLD_TO_STOP = "stopped at fibsem-agent"
-STOPPED = "stopped"
 # The agents with no instrument the sidebar lists besides the pinned ones.
 RECENT = 10
-
-
-def _runs(folder: Path, ended: Optional[str] = None) -> List[Dict[str, Any]]:
-    """Each run of the session in *folder*: when it started and ended, why
-    it ended and what it spent. A run writes the session's running total, so
-    its own spend is what that grew by. A run that was told to stop says
-    only that; *ended*, why the Hub ended the session, is said for the last."""
-    rows = []
-    before = 0.0
-    for run in read_json(folder / RECORD).get("runs") or []:
-        if not isinstance(run, dict) or not run.get("started"):
-            continue
-        total = run.get("spent_usd")
-        spent = None
-        if isinstance(total, (int, float)) and not isinstance(total, bool):
-            spent = round(max(0.0, total - before), 2)
-            before = max(before, total)
-        rows.append(
-            {
-                "started": run.get("started"),
-                "ended": run.get("ended"),
-                "reason": STOPPED
-                if run.get("reason") == _TOLD_TO_STOP
-                else run.get("reason"),
-                "spent_usd": spent,
-            }
-        )
-    if rows and ended and rows[-1]["ended"] and rows[-1]["reason"] == STOPPED:
-        rows[-1]["reason"] = ended
-    return rows
 
 
 def hub_pc_sessions(root: Path, limit: int) -> List[Dict[str, Any]]:
@@ -104,7 +71,10 @@ def hub_pc_sessions(root: Path, limit: int) -> List[Dict[str, Any]]:
                 # connectors, code mode and its sites), if anything.
                 "settings": about.get("settings") or None,
                 "output": managed.get("output"),
-                "runs": _runs(Path(found.folder), managed.get("ended")),
+                "runs": records.session_runs(
+                    read_json(Path(found.folder) / RECORD).get("runs"),
+                    managed.get("ended"),
+                ),
                 "gateway": True,
             }
         )

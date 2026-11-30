@@ -761,7 +761,7 @@ def test_run_and_screen_all_name_the_grids_running_for_the_first_time(
     assert not ui.session.runner.is_running
 
     # Screen all grids asks its own dialog, which names and records the grids,
-    # and runs on exactly the grids it hands back (FIB-1138).
+    # and runs on exactly the grids it hands back.
     started = []
     told = []
 
@@ -780,7 +780,7 @@ def test_run_and_screen_all_name_the_grids_running_for_the_first_time(
         lambda *args, **kwargs: started.append((args, kwargs)),
     )
     main_ui.workflow_tab._on_screen_all_grids()
-    # the run ends as the Grids page's ⚙ says, and the dialog says so (FIB-1133)
+    # the run ends as the Grids page's ⚙ says, and the dialog says so
     ending = main_ui.workflow_tab._end_of_run()
     assert told == [(ending["unload_at_end"], ending["report_at_end"])]
     assert started == [((["overview_sem"], ["grid-birch"]), ending)]
@@ -793,7 +793,7 @@ def _labels(dialog) -> list:
 def test_the_preflight_quotes_the_time_per_task_and_the_finish(
     qapp, view, experiment, arctis
 ):
-    """FIB-1134: the run confirmation shows a time per task, the exchanges as a
+    """The run confirmation shows a time per task, the exchanges as a
     row of their own priced at the loader's figure, a total and a finish."""
     from datetime import datetime
 

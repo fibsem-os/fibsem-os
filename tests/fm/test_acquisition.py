@@ -974,7 +974,7 @@ def test_a_genuine_failure_is_not_reported_as_a_cancel(fm_microscope, monkeypatc
         _runner(microscope, 2, 2).run()
 
 
-# ── sparse tilesets (FIB-392) ────────────────────────────────────────────
+# ── sparse tilesets ────────────────────────────────────────────
 #
 # A masked run acquires a subset of the grid. What must not change is *where* the
 # acquired tiles go: same stage positions and same canvas coordinates as the dense
@@ -1072,7 +1072,7 @@ def test_progress_totals_count_enabled_tiles_not_grid_cells(fm_microscope, monke
     # Read from the payload that reports progress rather than the one that announces a
     # tile: `acquiring` is emitted *before* its tile and so carries no count at all --
     # it could only ever be one short, and a bar driven from it stopped there for the
-    # whole run (FIB-736).
+    # whole run.
     counters = [p.completed for p in emitted if p.completed is not None]
     assert counters[-1] == 9, "the bar never reached the last tile"
     assert counters == sorted(counters), f"the count went backwards: {counters}"
@@ -1394,8 +1394,8 @@ def _sweep_settings():
 
 def _autofocus_payloads(microscope, monkeypatch, mode):
     _record_tile_positions(microscope, monkeypatch)
-    # The sim's frames score flat, which ends a sweep after its first pass
-    # (FIB-1519); these tests are about which passes run.
+    # The sim's frames score flat, which ends a sweep after its first pass;
+    # these tests are about which passes run.
     monkeypatch.setattr("fibsem.fm.calibration.has_peak", lambda scores: True)
     seen = []
     microscope.fm.acquisition_progress_signal.connect(
@@ -1799,7 +1799,7 @@ def test_a_grid_within_the_limits_is_untouched(fm_microscope):
 
 
 # ---------------------------------------------------------------------------
-# Autofocus has to survive the objective reset before each tile (FIB-516).
+# Autofocus has to survive the objective reset before each tile.
 #
 # Every tile resets the objective before acquiring, so that a long run does not
 # accumulate drift. That reset used to target the position the *run* started at,
@@ -1876,7 +1876,7 @@ def test_autofocus_off_acquires_every_tile_where_the_run_started(
 def test_a_once_sweep_is_kept_for_every_tile(fm_microscope, monkeypatch):
     """`once` exists to focus one time and acquire the whole grid there. It ran
     before the tile loop, and the first tile's reset undid it -- so it cost a sweep
-    and changed nothing (FIB-516)."""
+    and changed nothing."""
     positions, _ = _acquired_at(monkeypatch, fm_microscope, AutoFocusMode.ONCE)
 
     assert positions == [pytest.approx(FOUND_FOCUS)] * 2
@@ -1923,7 +1923,7 @@ def test_the_mosaic_records_where_its_tiles_were_actually_taken(
 
 
 # ---------------------------------------------------------------------------
-# Where an overview starts from (FIB-417).
+# Where an overview starts from.
 #
 # The runner took whatever the objective happened to be at, so acquiring from a
 # known-good focus meant driving there by hand first and remembering to.
@@ -2157,7 +2157,7 @@ def test_the_stitch_is_announced_between_the_last_tile_and_the_mosaic(fm_microsc
     The tile bar stopped at N/N and the run looked complete while the app built and
     wrote a multi-gigabyte array — measured at ~2.1 s per GB of mosaic on a local SSD,
     about 7 s for a 5x5 at ARCTIS resolution in four channels, and worse to a network
-    drive. The beam tiler has always said "Stitching Tiles" here (FIB-725).
+    drive. The beam tiler has always said "Stitching Tiles" here.
     """
     emitted = []
     fm_microscope.imaging.tiled_progress.connect(emitted.append)
@@ -2218,7 +2218,7 @@ def test_the_count_reaches_the_last_tile(fm_microscope):
     counted payload must equal the total. It did not when the count rode on the
     announcement emitted *before* each tile: that can only ever report one fewer than
     the truth, so the bar sat at 3/4 while the fourth tile was acquired and then the run
-    ended (FIB-736).
+    ended.
     """
     emitted = []
     fm_microscope.imaging.tiled_progress.connect(emitted.append)
@@ -2260,7 +2260,7 @@ def test_the_announcement_carries_no_progress(fm_microscope):
 
 def test_every_counted_payload_carries_an_estimate(fm_microscope):
     """One payload, the whole picture. Splitting the count from the estimate is what let
-    a consumer render two different bars in one widget (FIB-739)."""
+    a consumer render two different bars in one widget."""
     emitted = []
     fm_microscope.imaging.tiled_progress.connect(emitted.append)
 
@@ -2275,7 +2275,7 @@ def test_every_counted_payload_carries_an_estimate(fm_microscope):
         assert payload.estimated_total_seconds > 0
 
 
-# ── tile layout check (FIB-1385) ────────────────────────────────────────
+# ── tile layout check ────────────────────────────────────────
 
 
 def test_layout_plane_weights_channels_equally_and_ignores_flat_ones():
@@ -2313,7 +2313,7 @@ def test_a_run_writes_its_tile_layout_beside_the_tiles(fm_microscope, tmp_path):
     assert all(t["planned"] and t["position"] for t in record["tiles"])
 
 
-# ── experimental tile alignment (FIB-1385) ──────────────────────────────
+# ── experimental tile alignment ──────────────────────────────
 
 
 def test_overview_parameters_align_tiles_is_off_by_default_and_round_trips():

@@ -227,8 +227,8 @@ def test_a_layer_edit_does_not_re_place_the_image(widget, monkeypatch):
 
 
 def test_a_source_asked_about_pixels_that_are_gone_declines(widget):
-    """It runs off a timer, and PyQt5 aborts the process on an exception out of a slot
-    (FIB-329). Declining leaves whatever is drawn alone."""
+    """It runs off a timer, and PyQt5 aborts the process on an exception out of a slot.
+    Declining leaves whatever is drawn alone."""
     assert widget._patch("never-placed", WHOLE_IMAGE, 512) is None
 
 

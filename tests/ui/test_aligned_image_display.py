@@ -1,4 +1,4 @@
-"""How an image aligned over the Overview tab is shown (FIB-1030).
+"""How an image aligned over the Overview tab is shown.
 
 Each channel is kept as its own layer, so a colour, a hidden channel or a contrast edit
 re-blends what is in hand and never moves the image. By default the image is drawn
@@ -361,7 +361,7 @@ class TestTheChannelControls:
 
     def test_go_with_the_widget(self, widget):
         """A top-level tool window: it would float over whatever came next once
-        the tab is left (FIB-962) unless the widget hides it."""
+        the tab is left unless the widget hides it."""
         _add(widget)
         widget.show()
         widget.aligned_image_panel.btn_channels.click()

@@ -1,4 +1,4 @@
-"""Report v2, the page built from ``events.jsonl`` (FIB-1036).
+"""Report v2, the page built from ``events.jsonl``.
 
 The first tests write the report of a real run through the session's runner on Demo.
 The rest render records written here in the recorder's shape, for what a

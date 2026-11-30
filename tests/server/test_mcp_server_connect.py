@@ -176,9 +176,9 @@ def test_the_client_is_named_once_initialize_says_who_it_is():
 
 
 def test_start_up_does_not_wait_for_the_server(monkeypatch):
-    """The MCP client's handshake is answered whether or not a server answers
-    (FIB-1416): the probe gives up at once, every tool is offered, and the
-    first call is where the wait and its guidance happen."""
+    """The MCP client's handshake is answered whether or not a server answers:
+    the probe gives up at once, every tool is offered, and the
+        first call is where the wait and its guidance happen."""
     refused = _FakeClient([_refused()])
     assert mcp_server._probe(None, None, connect=lambda u, t: refused) is None
     assert refused.closed
@@ -195,7 +195,7 @@ def test_start_up_does_not_wait_for_the_server(monkeypatch):
     assert names == {t.name for t in mcp_server.CATALOG}
     data, err = mcp_server._call(client, "GET", "/app/workflow/status")
     assert data is None and err == "fibsem-mcp: no server found."
-    # An error the agent can't take for a result (sim session 2026-10-19).
+    # An error the agent can't take for a result.
     assert isinstance(err, mcp_server._Failure)
     assert connects == [True]
 
@@ -224,7 +224,7 @@ def test_a_server_that_answers_at_start_up_shapes_the_tools(monkeypatch):
 
 
 def test_the_connected_line_leaves_out_what_the_server_does_not_say():
-    """``--check`` printed a raw None for a field the server left out (FIB-1429)."""
+    """``--check`` printed a raw None for a field the server left out."""
     assert mcp_server._connected_lines("http://127.0.0.1:8001", {}) == [
         "fibsem-mcp: connected to http://127.0.0.1:8001"
     ]
@@ -235,7 +235,7 @@ def test_the_connected_line_leaves_out_what_the_server_does_not_say():
 
 def test_the_connected_line_warns_when_the_app_runs_other_code(tmp_path):
     """A sidecar registered bare imports the environment's fibsem, not the
-    worktree on the app's PYTHONPATH: say so, and how to fix it (FIB-1429)."""
+    worktree on the app's PYTHONPATH: say so, and how to fix it."""
     from fibsem.server.discovery import fibsem_folder
 
     same = {"level": "assist", "fibsem": {"path": fibsem_folder()}}

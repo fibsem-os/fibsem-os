@@ -1,4 +1,4 @@
-"""The Lamella tab's protocol editor shows the selected card, and nothing without one (FIB-1370).
+"""The Lamella tab's protocol editor shows the selected card, and nothing without one.
 
 Clicking the selected card again deselects it. The editor kept the lamella it had,
 and an edit made there was still written to it.

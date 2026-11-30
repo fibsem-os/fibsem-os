@@ -1,6 +1,6 @@
 """The protocol editor's Global Edit sets reference imaging and the milling
 field of view, and with "Also update existing lamella configurations" sets
-those two on each lamella too -- and nothing else (FIB-1071).
+those two on each lamella too -- and nothing else.
 
 It used to copy the protocol's whole task config onto every lamella, keeping
 only the pattern positions, so a lamella's own depths, currents and parameters

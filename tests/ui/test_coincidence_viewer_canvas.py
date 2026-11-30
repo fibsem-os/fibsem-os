@@ -1,4 +1,4 @@
-"""Headless regression tests for the coincidence viewer's two image quadrants (FIB-351).
+"""Headless regression tests for the coincidence viewer's two image quadrants.
 
 The viewer is in production and was the only consumer of the legacy
 ``fibsem/ui/widgets/image_canvas.py``. Retiring that module repointed it at
@@ -360,7 +360,7 @@ def test_the_viewer_builds_and_its_milling_widget_draws_nothing_itself():
     mean "no viewer" — it latched whichever napari viewer happened to be open (the
     minimap's) and appended a mouse callback to it. The napari draw stayed inert only
     because ``_fib_image_layer`` was also never set. Two independent accidents; the
-    argument is gone now (FIB-407).
+    argument is gone now.
     """
     widget = _coincidence_viewer()
     milling = widget.milling_viewer_widget
@@ -380,7 +380,7 @@ def test_the_viewer_builds_and_its_milling_widget_draws_nothing_itself():
     )
 
     # Reaches here through a QTimer.singleShot in the app, where a raise would escape the
-    # Qt event loop and abort the process under PyQt5 (FIB-329) rather than fail a test.
+    # Qt event loop and abort the process under PyQt5 rather than fail a test.
     milling._update_pattern_display()
     assert milling._pattern_update_pending is False
 

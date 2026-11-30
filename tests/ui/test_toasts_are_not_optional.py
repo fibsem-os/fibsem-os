@@ -7,7 +7,7 @@ reached nowhere at all, not even the bell.
 Removed rather than flipped. ``UserPreferences.to_dict`` is ``dataclasses.asdict``, so
 every save writes every key, and merely opening an experiment triggers a save: a new
 default would have reached only a machine that had never run the application, while
-everyone who had run it kept the ``false`` already pinned in their file (FIB-781).
+everyone who had run it kept the ``false`` already pinned in their file.
 """
 
 import dataclasses

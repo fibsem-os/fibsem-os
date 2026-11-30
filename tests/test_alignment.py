@@ -574,7 +574,7 @@ def test_alignment_run_save_load_round_trip(demo_session, tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# the cross-correlation score says how good the match is (FIB-1299)
+# the cross-correlation score says how good the match is
 # ---------------------------------------------------------------------------
 
 
@@ -619,7 +619,7 @@ def test_unrelated_images_score_near_zero():
 
 def test_the_skimage_score_says_how_good_the_match_is():
     """It was 0 for every pair, a perfect match included: skimage's error is
-    not a measure with phase normalisation (FIB-1299)."""
+    not a measure with phase normalisation."""
     ref = _textured(0)
     moved = FibsemImage.generate_blank_image(resolution=(512, 384), hfw=50e-6)
     moved.data = np.roll(ref.data, (6, -9), axis=(0, 1))

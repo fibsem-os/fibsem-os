@@ -3,7 +3,7 @@
 
 Every image on that page is produced here, from the scene as it is, and
 the key table is read from SampleScene's defaults - so the page cannot
-drift from the simulator (the FIB-772 pattern). Run from the repo root:
+drift from the simulator. Run from the repo root:
 
     python docs/developers/render_simulator_examples.py            # figures + table
     python docs/developers/render_simulator_examples.py --table-only

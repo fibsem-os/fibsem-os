@@ -1,4 +1,4 @@
-"""The needle's axes come from its position limits, as the stage's do (FIB-1247)."""
+"""The needle's axes come from its position limits, as the stage's do."""
 
 import math
 from copy import deepcopy

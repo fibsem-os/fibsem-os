@@ -1,4 +1,4 @@
-"""Tests for fibsem.alignment.coincidence (FIB-868).
+"""Tests for fibsem.alignment.coincidence.
 
 Synthetic scenes: a blob/edge-rich SEM view, and a FIB view built by applying
 the inverse of the geometric transform the measurement is supposed to undo
@@ -309,7 +309,7 @@ def test_a_single_structure_has_no_serious_rival():
     assert m.rival_ratio < 0.9
 
 
-# ── FIB-987: the alignment frames carry signal; the coarse gate fits its job ──
+# ── The alignment frames carry signal; the coarse gate fits its job ──
 
 
 def test_default_alignment_frames_use_a_one_microsecond_dwell():

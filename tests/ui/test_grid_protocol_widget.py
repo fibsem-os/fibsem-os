@@ -307,7 +307,7 @@ def test_the_protocol_tab_hosts_it_under_the_selector(main_ui, tmp_path):
     assert not editor.task_editor.parameters.isVisibleTo(editor)
     assert not editor.task_editor.milling.isVisibleTo(editor)
     config = editor.grid_protocol.add_task(BEAM, "overview_sem")
-    # after the shipped protocol's own grid tasks (FIB-1145)
+    # after the shipped protocol's own grid tasks
     assert [
         t["name"] for t in saved_protocol(exp)["grid_tasks"]["workflow_config"]["tasks"]
     ] == [
@@ -328,7 +328,7 @@ def test_the_protocol_tab_hosts_it_under_the_selector(main_ui, tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# The reach warning (FIB-1152)
+# The reach warning
 # ---------------------------------------------------------------------------
 
 

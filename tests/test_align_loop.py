@@ -1,4 +1,4 @@
-"""ensure_coincident: the measure -> correct -> re-measure loop (FIB-868).
+"""ensure_coincident: the measure -> correct -> re-measure loop.
 
 Runs against the simulator's projection-true scene: every layer below the
 loop (measurement geometry, vertical_move decomposition, scene rendering)

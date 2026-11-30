@@ -1,8 +1,8 @@
-"""The simulator models the imaging channel the FM and the beams share (FIB-518).
+"""The simulator models the imaging channel the FM and the beams share.
 
 On a TFS system the FM and the beams are one connection with one active view and one
 active device -- whoever writes last owns the microscope. Every bug in that class
-(FIB-517, FIB-542, FIB-544, FIB-545) had to be found on hardware, because the simulator
+ had to be found on hardware, because the simulator
 modelled the beam half only: `imaging_system.active_view` existed, but the simulated FM
 never contended for it, so no test could show a beam operation losing the channel. One
 of those bugs stopped a running workflow task.
@@ -157,10 +157,10 @@ class TestTheBeamNoticesATheft:
     def test_an_unguarded_fm_read_during_the_frame_is_reported(
         self, microscope, settings, monkeypatch, caplog
     ):
-        """The failure FIB-517 was, reproduced without hardware.
+        """The shared-channel failure, reproduced without hardware.
 
         The FM read is unscoped -- `set_active_channel` and walk away -- which is what
-        every property getter did before FIB-517, and what the getters FIB-544 covers
+        every property getter used to do, and what some getters
         still do. It lands mid-frame, where on hardware `grab_frame` would then read the
         FM's buffer and hand it back labelled as an ion image.
         """

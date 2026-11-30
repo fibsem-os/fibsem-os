@@ -1,4 +1,4 @@
-"""The agent and milling monitors (FIB-1484): it lists them, follows their
+"""The agent and milling monitors: it lists them, follows their
 readings, and ends a stage on a monitor's suggestion, keeping what it milled.
 
 The Demo is an Arctis here, its FM a made-up stream that drops."""

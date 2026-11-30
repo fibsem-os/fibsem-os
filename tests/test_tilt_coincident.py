@@ -1,4 +1,4 @@
-"""tilt_coincident: tilt the stage and restore coincidence there (FIB-899).
+"""tilt_coincident: tilt the stage and restore coincidence there.
 
 The simulator's scene is eucentric by construction - the projection tilts
 the world about the point the stage reports - so these tests give it a

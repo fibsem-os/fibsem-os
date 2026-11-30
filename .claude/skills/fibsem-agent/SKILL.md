@@ -322,6 +322,11 @@ Its lines:
   `stopped without an end event` (it died without saying so). For the last
   two, read `app_get_log` with the workflow's `task_id` and `level=WARNING`
   before you report.
+  A run that failed before any task ran, such as a save that failed
+  (`[WinError 5] Access is denied` on experiment.yaml), is started again
+  once, a few seconds later. If it fails again, message the operator with
+  `waits`, say what failed, and set a wake-up. Never end the turn with the
+  run neither going nor reported.
 - `GAP`: events were lost. Re-read `/app/workflow/proposals` and
   `/app/workflow/status`. `RESTARTED`: the app restarted, and the watcher
   reads it from the start. With an autoloader, check the grid on the stage
@@ -334,6 +339,11 @@ Its lines:
 - `QUIET`: a workflow is running and nothing has happened for a while. Check
   `app_get_status`, `proposal_list` and any unanswered message; if the run is
   fine, end your turn. It comes once until something else happens.
+- `IDLE` (fibsem-agent only): no workflow is running, you set no wake-up,
+  and nothing has happened for a while. If the work isn't done, take the
+  next step; if it can't go on without the operator, message them with
+  `waits` and set a wake-up; if it is done, end your turn. It comes once
+  until something else happens.
 - `LEVEL <level> (was <level>)`: the operator changed your level. Re-read
   `server_get_capabilities` and work as the new level allows.
 - `MESSAGE id=…`: the operator wrote to you from the web Agent page. See

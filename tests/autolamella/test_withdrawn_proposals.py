@@ -3,7 +3,7 @@
 ``Confirmed`` and ``Rejected`` are answers: a decider looked and said
 something. ``Withdrawn`` is not -- whatever asked the question is gone, so
 there is nothing to read and nothing to compare a proposal against. It exists
-because an in-run question (FIB-1025) is raised mid-task and has to be closed
+because an in-run question is raised mid-task and has to be closed
 when that task fails, the run stops or the operator aborts.
 
 The risk is that it quietly reads as an answer, so most of these are about

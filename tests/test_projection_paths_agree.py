@@ -4,7 +4,7 @@
 `imaging/tiling/reprojection._inverse_y_corrected_stage_movement` each used to carry
 their own copy of the trigonometry that recovers an in-image y-displacement from a y/z
 stage movement. Three copies of one decision, kept consistent only by everyone
-remembering to edit all three -- and they had already drifted (FIB-500).
+remembering to edit all three -- and they had already drifted.
 
 Both now defer to `fibsem.geometry.movement.inverse_view_corrected_dy`. These tests are what makes
 that worth having: they fail if a copy ever comes back, and they pin the reachability
@@ -138,7 +138,7 @@ class TestTheThreePathsAgree:
 
 
 class TestTheCompustageFibDivergenceIsClosed:
-    """FIB-500. The tiled copy decided the FIB orientation from tilt alone, where the
+    """The tiled copy decided the FIB orientation from tilt alone, where the
     other two also require the rotation to match the reference -- so at tilt -128 with a
     non-zero rotation the sign inverted between them."""
 

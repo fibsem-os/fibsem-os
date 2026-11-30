@@ -1,7 +1,7 @@
-"""The live preview averages what it reduces, instead of sampling it (FIB-629).
+"""The live preview averages what it reduces, instead of sampling it.
 
 `_paint_preview` decimated each tile by striding -- `data[:, ::stride, ::stride]` --
-which is the reduction FIB-589 removed from the canvas path, left in place on the
+which is the reduction removed from the canvas path, left in place on the
 preview path. Sampling is free and wrong: it does not blur what it leaves out, it
 deletes it, so a feature a pixel or two across survives only when it happens to land on
 a sampled row. `fibsem/imaging/reduce.py` states the case, and states it about

@@ -2,7 +2,7 @@
 
 Registration used to happen only in AutoLamellaUI, so images acquired from a script
 or a headless run carried the microscope's default ``FibsemExperimentRef()`` -- id
-``None`` -- and could not be associated with an experiment afterwards. See FIB-449.
+``None`` -- and could not be associated with an experiment afterwards.
 """
 
 import os
@@ -25,7 +25,7 @@ microscope = demo_microscope(scope="function")
 def experiment(tmp_path: Path) -> Experiment:
     exp = Experiment(path=tmp_path, name="test-experiment")
     exp.task_protocol = AutoLamellaTaskProtocol()
-    # Constructing an Experiment deliberately does not write to disk (FIB-420);
+    # Constructing an Experiment deliberately does not write to disk;
     # Experiment.create() is what makes the directory in the app.
     os.makedirs(exp.path, exist_ok=True)
     return exp
@@ -43,11 +43,11 @@ def test_register_metadata_stamps_the_experiment_onto_the_microscope(
 ) -> None:
     experiment.register_metadata(microscope)
 
-    # The UUID is the join key; the name is the display string (FIB-446).
+    # The UUID is the join key; the name is the display string.
     assert microscope.experiment.id == experiment.id
     assert microscope.experiment.name == "test-experiment"
     # Which application is running lives on SystemInfo, not the experiment reference:
-    # it is a property of the running system, not of an experiment. See FIB-448.
+    # it is a property of the running system, not of an experiment.
     assert microscope.system.info.application == "autolamella"
 
 
@@ -56,7 +56,7 @@ def test_a_task_manager_run_registers_without_a_gui(
 ) -> None:
     """A headless run goes through TaskManager, never through AutoLamellaUI.
     It registers when the run starts, inside it, so a failure ends the run
-    with an event (FIB-1353)."""
+    with an event."""
     manager = TaskManager(microscope=microscope, experiment=experiment)
     assert microscope.experiment.id is None, "making the manager does not register"
 
@@ -69,7 +69,7 @@ def test_a_task_manager_run_registers_without_a_gui(
 def test_loading_an_experiment_does_not_touch_the_microscope(
     microscope: FibsemMicroscope, experiment: Experiment, tmp_path: Path
 ) -> None:
-    """Mirrors configure_logging (FIB-421): reading an experiment must not reach
+    """Mirrors configure_logging: reading an experiment must not reach
     into the caller's microscope. The load dialog reads one on every click to
     preview it, and previewing is not adopting."""
     experiment.save()

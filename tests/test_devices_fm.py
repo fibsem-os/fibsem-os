@@ -102,7 +102,7 @@ def test_the_emission_filter_is_one_typed_choice(fm):
 
 
 def test_an_excitation_between_bands_selects_the_nearest(fm, caplog):
-    """FIB-1094: 488 nm means the band at 450 on a filter set of 365/450/550/635,
+    """488 nm means the band at 450 on a filter set of 365/450/550/635,
     as the Odemis driver has always read it, rather than a refusal."""
     excitation = fm["filter_set"].excitation_wavelength
 

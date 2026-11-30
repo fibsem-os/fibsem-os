@@ -264,14 +264,14 @@ def test_apply_delta_leaves_the_base_position_alone():
 @pytest.mark.parametrize("backend", [ThermoMicroscope, DemoMicroscope])
 @pytest.mark.parametrize("name", SHARED_MOVES)
 def test_the_backends_share_one_implementation(backend, name):
-    """FIB-643: Demo and Odemis called ThermoMicroscope's methods on themselves.
+    """Demo and Odemis called ThermoMicroscope's methods on themselves.
 
     Odemis is held to the same in test_odemis_vertical_move.py, which needs stubs.
     """
     assert getattr(backend, name) is getattr(FibsemMicroscope, name)
 
 
-# FIB-1124: the shared moves ask the stage what it can do, not whether it is a
+# The shared moves ask the stage what it can do, not whether it is a
 # compustage. These build real sessions from configuration -- the `microscope` fixture
 # re-poses after connect, which does not select either behaviour.
 ARCTIS_CONFIG = os.path.join(cfg.SHIPPED_CONFIG_PATH, "sim-arctis-configuration.yaml")

@@ -1,6 +1,6 @@
 """The bar under each view: the displayed image's metadata, in the export bar's words.
 
-FIB-1186. The bar replaces the title row above each SEM, FIB and FM panel, in the quad
+The bar replaces the title row above each SEM, FIB and FM panel, in the quad
 view and the lamella editor alike, and reads the image through the same
 `image_fields` the export does -- so the two can never disagree about an image.
 """
@@ -599,7 +599,7 @@ def test_z_value(plane, expected):
     assert z_value(21, 568e-9, plane=plane) == expected
 
 
-# --- a changed value lights up (FIB-1188) ------------------------------------------
+# --- a changed value lights up ------------------------------------------
 
 
 def _with_wd(wd: float, beam_type=BeamType.ELECTRON):
@@ -672,7 +672,7 @@ def test_a_chosen_image_does_not_light_up():
     assert highlighted_fields(editor.widget.fib_bar) == []
 
 
-# --- the status chips: does each view still match the stage? (FIB-1188) ------------
+# --- the status chips: does each view still match the stage? ------------
 
 
 def _chips(controller):
@@ -785,7 +785,7 @@ def test_a_cleared_view_has_no_chip(controller):
 
 
 def test_the_chip_passes_clicks_through_to_the_image(controller):
-    """A chip over the image must not eat a double-click-to-move (the FIB-650 trap)."""
+    """A chip over the image must not eat a double-click-to-move."""
     controller.set_image(BeamType.ELECTRON, _beam_image())
     controller.stage_move_started()
     badge = controller.widget.sem_canvas._live_badge

@@ -5,14 +5,14 @@ CI asks for `.[test]`. So a module-level import of one of those from code on a n
 path does not degrade gracefully -- it raises at *collection* time, which reads as a
 pile of unrelated tests failing rather than as one bad import.
 
-That has happened: FIB-390 hoisted a deferred `matplotlib_scalebar` import into a
+That has happened: an extraction hoisted a deferred `matplotlib_scalebar` import into a
 module header during an extraction and broke every CI job on every Python version.
 The guard written in response lived in `test_tiling_package.py` and was parametrised
 over the tiling package alone, so it protected the module that had just been fixed and
 nothing else. `applications/autolamella/tools/reporting.py` then acquired the same
 module-level import and kept it, because nothing was looking.
 
-`matplotlib_scalebar` has since been promoted to a core dependency (FIB-562) -- it was
+`matplotlib_scalebar` has since been promoted to a core dependency -- it was
 the wrong thing to gate, being a matplotlib plugin the non-UI plotting code needed --
 so that particular breakage cannot recur. The rule it motivated still holds for the
 packages that really are UI-only.
@@ -55,7 +55,7 @@ UI_ONLY_PACKAGES = (
 )
 
 # Importing anything under fibsem.ui pulls Qt in transitively -- `fibsem/ui/__init__.py`
-# imports every widget eagerly (FIB-352), so even a leaf module costs the whole tree.
+# imports every widget eagerly, so even a leaf module costs the whole tree.
 UI_PACKAGE_PREFIX = "fibsem.ui"
 
 # Modules that violate the rule and are not being fixed here. Each entry needs a

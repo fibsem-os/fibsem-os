@@ -1,4 +1,4 @@
-"""What `FMControlWidget` renders for each fluorescence progress report (FIB-401).
+"""What `FMControlWidget` renders for each fluorescence progress report.
 
 This decode path has never had a test. Its only existing test file covers teardown, and
 nothing in `tests/` asserted a rendered label from it -- every check during steps 1 and 2

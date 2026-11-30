@@ -2,7 +2,7 @@
 
 ``Experiment.decide`` refuses a decision on a task that is running, twice over:
 once because the proposal is from the run in progress, and once because the
-decision carries values that running task may be reading (FIB-1008). Both are
+decision carries values that running task may be reading. Both are
 right for a result somebody wandered in and decided under a live run.
 
 They are wrong for the one case they also catch: an in-run question, where the

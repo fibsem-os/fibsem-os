@@ -1,4 +1,4 @@
-"""Predicted fiducials in the correlation widget (FIB-956): one button
+"""Predicted fiducials in the correlation widget: one button
 projects the FIB fiducials into the FM, predictions are drawn but never fed
 to the fit, a drop confirms a pair, and projecting again moves only what the
 user has not touched.
@@ -238,7 +238,7 @@ def test_predictions_are_saved_with_their_state(loaded, tmp_path):
 
 def test_a_second_projection_moves_the_rows_and_the_markers_with_the_points(loaded):
     """Placing predictions moves coordinates in place, outside the point store;
-    the store is told, and the list and the canvas follow (FIB-973)."""
+    the store is told, and the list and the canvas follow."""
     loaded.seed_fib_fiducials_from_spot_burns(_burns(ARCTIS))
     loaded.project_fm_from_fib()
     fm = _fm(loaded)
@@ -675,7 +675,7 @@ def test_a_seeded_run_shows_the_verdict_and_annotates_the_rows(loaded):
 
 
 def test_re_run_on_change_waits_for_the_points_to_settle(loaded, monkeypatch):
-    """Opt-in auto re-run (FIB-1020): a drag emits data_changed on every mouse
+    """Opt-in auto re-run: a drag emits data_changed on every mouse
     move, so the run waits out the burst and happens once. Off by default."""
     from fibsem.ui.correlation.widgets import correlation_tab_widget as ctw
 
@@ -714,7 +714,7 @@ def test_re_run_on_change_waits_for_the_points_to_settle(loaded, monkeypatch):
 def test_re_run_on_change_is_carried_by_the_experiment_config(loaded):
     """The tick is remembered per experiment, not per dialog: the protocol
     editor builds a new correlation dialog for every lamella, so a session-only
-    preference would have to be re-set on each one (FIB-1020)."""
+    preference would have to be re-set on each one."""
     from fibsem.correlation.config import CorrelationConfig
 
     assert loaded.correlation_config.auto_rerun is False
@@ -764,7 +764,7 @@ def test_a_run_says_when_the_stack_records_no_slice_thickness(loaded):
     """The fit needs all three axes in one unit, so it converts z (slices) to
     xy pixels. With no slice thickness that conversion silently becomes 1 and
     the depth the fit reports is not a measurement — and the refractive-index
-    correction is computed from it. The run says so (FIB-1017).
+    correction is computed from it. The run says so.
 
     Not a warning about anisotropy: that is the normal case on both systems and
     the fit handles it.
@@ -796,7 +796,7 @@ def test_a_run_says_when_the_stack_records_no_slice_thickness(loaded):
 
 
 def test_a_poor_verdict_warns_but_allows_continue(loaded, monkeypatch):
-    """FIB-1172: the user may take a poor fit, with the warning in front of them."""
+    """The user may take a poor fit, with the warning in front of them."""
     from qtpy.QtWidgets import QMessageBox
 
     from fibsem.ui.correlation.widgets import correlation_tab_widget as ctw
@@ -868,7 +868,7 @@ def test_the_image_panes_split_by_aspect_ratio_until_the_user_drags(widget, tmp_
     assert widget._splitter.sizes() == before
 
 
-# ── the placement offset and the Method panel's projection row (FIB-979) ──
+# ── the placement offset and the Method panel's projection row ──
 
 
 def _offset_runs(offset_um, *, rms_um=0.5, age_days=0.0):
@@ -1060,7 +1060,7 @@ def test_a_previous_run_far_from_the_geometry_is_not_used_as_the_prior(loaded):
     )
 
 
-# ── the Setup tab's Images panel (FIB-978) ───────────────────────────────
+# ── the Setup tab's Images panel ───────────────────────────────
 
 
 def test_a_preloaded_image_from_outside_the_lamella_shows_its_file(widget, tmp_path):
@@ -1078,7 +1078,7 @@ def test_a_preloaded_image_from_outside_the_lamella_shows_its_file(widget, tmp_p
     # offering the lamella's (empty) list afterwards must not blank it
     widget.add_lamella_setup(spot_burns=_burns(ARCTIS))
     assert tab._fib_picker.current_path() == str(fib_path)
-    # a bare name cannot be loaded again, so it is not shown (FIB-321)
+    # a bare name cannot be loaded again, so it is not shown
     fm.filepath = "stack.ome.tiff"
     widget.set_fm_image(fm)
     assert tab._fm_picker.current_path() == ""
@@ -1104,7 +1104,7 @@ def test_the_setup_tab_has_one_images_panel_with_interpolate_in_its_header(loade
     ).isAncestorOf(btn)
 
 
-# ── the run bar (FIB-978 §1.4) ───────────────────────────────────────────
+# ── the run bar ───────────────────────────────────────────
 
 
 def test_the_status_line_names_the_next_step_and_the_bar_shows_one_primary_button(
@@ -1158,7 +1158,7 @@ def test_the_status_line_names_the_next_step_and_the_bar_shows_one_primary_butto
     assert status.text() == "Ready to run with 7 pairs."
 
     # a live result: Continue is the primary, Run becomes "Run again". A real
-    # run snapshots the inputs (FIB-315); so must the stand-in, or the edit
+    # run snapshots the inputs; so must the stand-in, or the edit
     # below mutates the snapshot and the result never reads as stale.
     loaded._on_run_finished(
         CorrelationResult(

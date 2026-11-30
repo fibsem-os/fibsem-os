@@ -1,7 +1,7 @@
 """The manager fills in which experiment an event belongs to, and how much is left.
 
 Without these a consumer handling more than one run cannot tell events apart, and a
-failure reads as a dead workflow when the queue is still moving. See FIB-489.
+failure reads as a dead workflow when the queue is still moving.
 """
 
 from pathlib import Path

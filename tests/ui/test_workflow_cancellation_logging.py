@@ -1,4 +1,4 @@
-"""A user Stop is logged as a cancellation, not as an error (FIB-859).
+"""A user Stop is logged as a cancellation, not as an error.
 
 The run's catch-all (``BaseTaskManager.execute``, once the window's worker)
 treated the cancellation unwind the same as a

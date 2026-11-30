@@ -130,7 +130,7 @@ def test_the_shipped_values_are_offered_as_a_starting_point():
 
 
 def test_no_model_writes_a_rotation_180():
-    """The wizard writes the reference; the opposite is derived from it (FIB-834).
+    """The wizard writes the reference; the opposite is derived from it.
 
     Asserted over every model, asked and unasked, because the key leaving the file is
     the whole change: a `rotation_180` written here would be a number nothing reads,

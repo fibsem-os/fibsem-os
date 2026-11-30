@@ -1,4 +1,4 @@
-"""A toast can carry a link (FIB-1376): the run-end toast's "Show summary".
+"""A toast can carry a link: the run-end toast's "Show summary".
 
 The link is on the toast and on its entry in the notification bell, so it
 stays a click away after the toast fades. Following it runs the callback once

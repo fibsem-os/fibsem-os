@@ -229,7 +229,7 @@ def test_the_date_reads_from_any_recorded_timestamp(timestamp):
 
 def test_the_recorded_acquisition_time_wins_over_the_states(viewer_utc):
     """`acquisition_datetime` is when the image was acquired; the state's timestamp
-    is when the state was read (FIB-1190)."""
+    is when the state was read."""
     image = _sem_image()
     image.metadata.microscope_state.timestamp = 0.0
     image.metadata.acquisition_datetime = datetime.fromisoformat(
@@ -594,7 +594,7 @@ def test_every_channel_hidden_is_a_black_image():
     assert out.shape == (256, 256, 3) and not out.any()
 
 
-# --- the one-line caption and the tooltip, for a History tile (FIB-1189) -----------
+# --- the one-line caption and the tooltip, for a History tile -----------
 
 
 def test_a_caption_is_one_line_for_a_narrow_tile():

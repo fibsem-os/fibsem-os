@@ -335,7 +335,7 @@ def test_apply_post_creates_ghost_and_status(qapp):
 
     w = _widget(qapp)
     # Correcting needs the image dimensions: px_m is derived from them, and px_m
-    # is what Continue commits (FIB-321).
+    # is what Continue commits.
     w.set_fib_image(FibsemImage.generate_blank_image(resolution=(512, 512), hfw=100e-6))
     w._on_canvas_add_requested(1.0, 200.0, PointType.SURFACE)
 
@@ -608,7 +608,7 @@ def _loaded_surface_without_a_factor(w):
 
 
 def test_placing_the_fm_surface_arms_the_factor_on_screen(qapp):
-    """FIB-590: a plain Run has to apply the correction, so the point arms the
+    """A plain Run has to apply the correction, so the point arms the
     factor as it lands — whatever the spinbox is showing."""
     w = _widget(qapp)
     w._ri_tab._ri_widget.set_factor(1.42)
@@ -635,7 +635,7 @@ def test_auto_arm_does_not_overwrite_a_chosen_factor(qapp):
 
 
 def test_a_loaded_surface_without_a_factor_asks_for_apply(qapp):
-    """FIB-590: a correlation saved before anyone pressed Apply restores a
+    """A correlation saved before anyone pressed Apply restores a
     surface point that corrects nothing, and has to say so."""
     w = _widget(qapp)
     _loaded_surface_without_a_factor(w)
@@ -648,7 +648,7 @@ def test_a_loaded_surface_without_a_factor_asks_for_apply(qapp):
 
 
 def test_run_with_a_surface_but_no_factor_says_why_nothing_moved(qapp):
-    """FIB-590: the RI tab opens only after a run, so the status line has to
+    """The RI tab opens only after a run, so the status line has to
     carry this — it is where the user is looking when nothing moves."""
     w = _widget(qapp)
     _loaded_surface_without_a_factor(w)
@@ -661,7 +661,7 @@ def test_run_with_a_surface_but_no_factor_says_why_nothing_moved(qapp):
 
 
 def test_unapplied_factor_edit_is_reported(qapp):
-    """FIB-591: Run uses the armed factor, not the spinbox, so a divergence
+    """Run uses the armed factor, not the spinbox, so a divergence
     between them must be visible rather than silently ignored."""
     w = _widget(qapp)
     _setup_pre_mode(w)
@@ -685,7 +685,7 @@ def test_unapplied_factor_edit_is_reported(qapp):
 
 
 def test_an_optical_parameter_edit_counts_as_an_unapplied_factor(qapp):
-    """FIB-591: the parameters feed the factor through zeta, so editing one is
+    """The parameters feed the factor through zeta, so editing one is
     just as un-applied as typing the number."""
     w = _widget(qapp)
     _setup_pre_mode(w)
@@ -849,7 +849,7 @@ def _fake_fm(n_c=2, n_z=5, filename="/data/BeforeMilling_G1.ome.tiff"):
     return SimpleNamespace(
         data=np.zeros((n_c, n_z, 8, 8), dtype=np.float32),
         # filepath is where the volume was loaded from and is what names it in the
-        # UI (FIB-509); metadata.filename is the name it was acquired under.
+        # UI; metadata.filename is the name it was acquired under.
         filepath=filename,
         metadata=SimpleNamespace(filename=filename, channels=chans),
     )
@@ -921,7 +921,7 @@ def test_fm_header_shows_image_name(qapp):
 
 
 def test_fib_header_shows_image_name(qapp):
-    """The file it was loaded from, extension and all — see FIB-509 for why the
+    """The file it was loaded from, extension and all — the
     acquisition metadata's name is not it."""
     from types import SimpleNamespace
 
@@ -1292,7 +1292,7 @@ def test_the_results_tab_reports_the_transform_a_person_can_check(qapp):
     """The fitted map is the answer the correlation produced, so it is on the
     tab in quantities that can be checked against the instrument: tilt, the
     in-plane turn, scale, the depth gain the RI correction rides on, and the
-    translation. The raw matrix is there too, folded away (FIB-1021)."""
+    translation. The raw matrix is there too, folded away."""
     import numpy as np
 
     from fibsem.correlation.structures import CorrelationResult
@@ -1391,7 +1391,7 @@ def test_labels_toggle_hides_labels(qapp):
 
 
 # ---------------------------------------------------------------------------
-# FIB-263: Load Coordinates on a result file
+# Load Coordinates on a result file
 # ---------------------------------------------------------------------------
 
 
@@ -1491,8 +1491,8 @@ def test_an_unreadable_file_leaves_a_pending_save_armed(qapp, tmp_path):
 def test_menu_load_correlation_accepts_a_legacy_result_file(
     qapp, tmp_path, monkeypatch
 ):
-    """FIB-264: the single Load action dispatches on shape, so selecting the
-    legacy result file — the exact FIB-263 misclick — now just loads it."""
+    """The single Load action dispatches on shape, so selecting the
+    legacy result file — an easy misclick — now just loads it."""
     from qtpy.QtWidgets import QFileDialog, QMessageBox
 
     w = _widget(qapp)
@@ -1534,7 +1534,7 @@ def test_menu_load_correlation_warns_on_a_foreign_file(qapp, tmp_path, monkeypat
 
 
 # ---------------------------------------------------------------------------
-# FIB-252: per-point fit confirmation
+# Per-point fit confirmation
 # ---------------------------------------------------------------------------
 
 
@@ -2147,7 +2147,7 @@ def test_refit_applies_on_accept_not_on_reject(qapp, monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# Seam between the fit confirmation (FIB-252) and the result-live state (#143)
+# Seam between the fit confirmation and the result-live state (#143)
 # ---------------------------------------------------------------------------
 
 
@@ -2273,7 +2273,7 @@ def test_loading_a_current_result_stays_live(qapp):
 
 
 def test_load_result_can_keep_the_coordinates_already_loaded(qapp):
-    """The destructive half of FIB-295: the result's embedded snapshot used to
+    """The destructive half: the result's embedded snapshot used to
     overwrite the lists unconditionally, so reopening a project silently
     discarded every edit made after the last run."""
     w = _widget(qapp)
@@ -2330,7 +2330,7 @@ def test_stale_status_outranks_the_ri_note(qapp):
 
 
 # ---------------------------------------------------------------------------
-# FIB-264 — one consolidated correlation.json
+# One consolidated correlation.json
 # ---------------------------------------------------------------------------
 
 
@@ -2378,7 +2378,7 @@ def test_load_correlation_round_trips_a_consolidated_file(qapp, tmp_path):
 
 def test_load_correlation_flags_a_stale_consolidated_file(qapp, tmp_path):
     """A file saved after a post-run edit carries the new points plus the old
-    result; on load, matches_inputs must still flag it (FIB-295 within one file)."""
+    result; on load, matches_inputs must still flag it."""
     import json
 
     w = _widget(qapp)
@@ -2431,7 +2431,7 @@ def test_load_project_falls_back_to_legacy_when_no_consolidated_file(qapp, tmp_p
 
 
 def test_load_correlation_reads_a_legacy_data_file(qapp, tmp_path):
-    """A pre-FIB-264 correlation_data.json still loads via the unified entry."""
+    """An older correlation_data.json still loads via the unified entry."""
     p = tmp_path / "correlation_data.json"
     _input(fib=(7.0, 8.0)).save(str(p))
 
@@ -2488,7 +2488,7 @@ def test_load_correlation_file_dispatches_on_every_shape(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# FIB-298 — CorrelationConfig passed in on open, read back on close
+# CorrelationConfig passed in on open, read back on close
 # ---------------------------------------------------------------------------
 
 
@@ -2574,7 +2574,7 @@ def _fake_fm_with_optics(names=("Reflection", "GFP"), wl_nm=(488, 520), na=0.85)
 
 
 def test_ri_seeds_wavelength_and_na_from_poi_channel(qapp):
-    """FIB-277: λ comes from the *POI* channel's excitation wavelength, NA from
+    """Λ comes from the *POI* channel's excitation wavelength, NA from
     the objective — both read from metadata, not left at the generic default."""
     from fibsem.correlation.config import CorrelationConfig, FitSettings
 
@@ -2612,7 +2612,7 @@ def test_ri_seed_skips_when_metadata_absent(qapp):
 
 
 # ---------------------------------------------------------------------------
-# FIB-299 — seed a new correlation from the previous run
+# Seed a new correlation from the previous run
 # ---------------------------------------------------------------------------
 
 
@@ -2637,7 +2637,7 @@ def test_stored_fm_pixel_size_z_round_trips():
     assert d.to_dict()["stored_fm_pixel_size_z"] == 500e-9
     assert CorrelationInputData.from_dict(d.to_dict()).stored_fm_pixel_size_z == 500e-9
     legacy = d.to_dict()
-    del legacy["stored_fm_pixel_size_z"]  # a file written before FIB-299
+    del legacy["stored_fm_pixel_size_z"]  # an older file
     assert CorrelationInputData.from_dict(legacy).stored_fm_pixel_size_z is None
 
 

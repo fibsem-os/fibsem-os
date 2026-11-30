@@ -232,7 +232,7 @@ def test_lifecycle_hook_feeds_the_buffer_through_a_real_hook_manager():
 
 
 def test_a_skip_and_a_completed_run_say_what_they_carry():
-    """Which requirement stopped a task, and how a run's tasks ended (FIB-1357)."""
+    """Which requirement stopped a task, and how a run's tasks ended."""
     from fibsem.hooks import HookContext, HookEvent, HookManager
 
     buffer = EventBuffer()

@@ -1,4 +1,4 @@
-"""Images are reduced for display by averaging, not by sampling (FIB-589).
+"""Images are reduced for display by averaging, not by sampling.
 
 Every canvas caps what each placed image stores, so a 1024-px tile is drawn from a few
 hundred. The reduction used to be `arr[::n, ::n]`, which does not blur what it leaves
@@ -182,9 +182,9 @@ class TestTheTwoImplementationsAgree:
     def test_cv2_really_does_accept_every_listed_dtype(self, dtype):
         """The list is a hand-written claim about OpenCV. Check it against OpenCV.
 
-        Getting it wrong in this direction is the silent failure: an unsupported dtype
-        would raise `cv2.error` out of a paint, which PyQt5 turns into a process abort
-        (FIB-329) rather than a traceback.
+               Getting it wrong in this direction is the silent failure: an unsupported dtype
+               would raise `cv2.error` out of a paint, which PyQt5 turns into a process abort
+        rather than a traceback.
         """
         arr = (np.random.default_rng(3).random((600, 600)) * 100).astype(dtype)
 
@@ -261,7 +261,7 @@ class TestReducingACoverageMask:
         """Box-averaging intensities and testing for "greater than zero" marks a block
         acquired when *any* of it is — which over a mosaic's unacquired ground is most
         of it, and is how a part-finished overview comes to paint black over the one
-        beneath it (FIB-630)."""
+        beneath it."""
         data = np.zeros((100, 100), np.uint8)
         data[:, ::10] = 255  # one column of every 10x10 block, so each is a tenth set
 
@@ -294,7 +294,7 @@ class TestReducingACoverageMask:
         assert np.array_equal(downsample_mask(mask, max_px), float_mask(mask, max_px))
 
     def test_a_sparse_tileset_reduces_the_same_way(self):
-        """The other real shape: a masked run leaves whole tiles unacquired (FIB-618),
+        """The other real shape: a masked run leaves whole tiles unacquired,
         so coverage is a chequerboard rather than one region."""
         mask = np.zeros((5120, 5120), dtype=bool)
         for row in range(5):
@@ -337,7 +337,7 @@ if __name__ == "__main__":
 class TestPreviewMosaic:
     """The decimated mosaic both tiled runners fill in as a run goes.
 
-    Written twice until FIB-699, with the same stride rule, the same `downsample` call
+    Once written twice, with the same stride rule, the same `downsample` call
     and the same paste — the only real difference being the channel axis. Tested here
     rather than through either runner: this is where the arithmetic lives, and neither
     runner's tests can be run by CI.
@@ -398,9 +398,9 @@ class TestPreviewMosaic:
         assert not mosaic.canvas.any()
 
     def test_a_small_bright_feature_survives_the_reduction(self):
-        """The whole reason this uses `downsample` rather than `data[::n, ::n]`
-        (FIB-589, FIB-629): sampling deletes what it leaves out, so a punctum a couple
-        of pixels across is present or absent depending on where it lands."""
+        """The whole reason this uses `downsample` rather than `data[::n, ::n]`:
+        sampling deletes what it leaves out, so a punctum a couple
+                of pixels across is present or absent depending on where it lands."""
         mosaic = PreviewMosaic(4096, 4096, dtype=np.uint16, channels=1)  # stride 2
         tile = np.zeros((1, 512, 512), dtype=np.uint16)
         tile[0, 101, 101] = 4000  # an odd row and column, which striding drops

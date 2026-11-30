@@ -189,7 +189,7 @@ def test_holders_are_replaced_whole_and_an_old_file_is_kept(tmp_path):
 
 def test_numpy_scalars_round_trip_through_safe_dump():
     """A numpy scalar that reaches yaml.safe_dump is written as the plain
-    number it is, rather than refusing the whole file (FIB-1326)."""
+    number it is, rather than refusing the whole file."""
     import numpy as np
 
     data = {

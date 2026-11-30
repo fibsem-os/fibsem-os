@@ -1,4 +1,4 @@
-"""Tier 1 user scripts: discovery, flags, and the runner (FIB-338)."""
+"""Tier 1 user scripts: discovery, flags, and the runner."""
 
 import threading
 from pathlib import Path
@@ -156,7 +156,7 @@ def test_run_passes_the_experiment_and_returns_the_value(tmp_path):
 
 def test_a_failing_script_is_captured_not_raised(tmp_path):
     """This runs from a Qt slot, and PyQt5 aborts the process on any exception
-    that escapes one (FIB-329)."""
+    that escapes one."""
     exp = _experiment(tmp_path)
     _write(tmp_path / "s", "bad.py", "def run(ctx):\n    raise RuntimeError('nope')\n")
     script = discover_scripts(tmp_path / "s")[0]

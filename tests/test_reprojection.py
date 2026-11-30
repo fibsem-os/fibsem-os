@@ -1,7 +1,7 @@
 """Characterisation tests for the stage-position reprojection maths.
 
 Written against `fibsem.imaging.tiled` before that code moves into the
-`fibsem.imaging.tiling` package (FIB-390), so the move can be shown to be inert:
+`fibsem.imaging.tiling` package, so the move can be shown to be inert:
 these must pass unchanged before and after.
 
 Reprojection had no direct coverage. `TestTiledInverseMatchesMicroscope` in
@@ -197,7 +197,7 @@ class TestTransformPositionLogging:
 
 class TestTheTurnedOverFlip:
     """`calculate_reprojected_stage_position` flips image y for an image taken with
-    the stage at -180 degrees tilt, where the grid is turned over (FIB-1350, C3). Only
+    the stage at -180 degrees tilt, where the grid is turned over (C3). Only
     an instrument that mirrors its images of the back of the grid does that flip; on
     any other stage that reaches -180 the image is as the beam saw it."""
 

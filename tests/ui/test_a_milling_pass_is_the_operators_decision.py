@@ -133,7 +133,7 @@ def test_skip_is_the_operators_decision_on_the_pass(ui, qapp):
 def test_the_mill_the_task_asks_for_writes_under_the_task_s_folder(
     ui, qapp, monkeypatch
 ):
-    """The supervised mill is handed the task's output folder (FIB-1253)."""
+    """The supervised mill is handed the task's output folder."""
     from fibsem.workflows import task as task_module
 
     folders = []

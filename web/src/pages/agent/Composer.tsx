@@ -14,7 +14,7 @@ import { AttachedChips } from "./Attachments";
 // The server's MESSAGE_LIMIT: past it, pasted text goes as a document instead.
 const LIMIT = 20000;
 
-// Watch's mark is white (Patrick 2026-10-21).
+// Watch's mark is white.
 export const LEVEL_COLOUR: Record<AgentLevel, string> = {
   off: "var(--fibsem-gray-secondary-color)",
   watch: "var(--fibsem-gray-text-color)",

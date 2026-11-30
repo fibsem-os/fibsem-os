@@ -1,4 +1,4 @@
-"""PointPicking: one picking implementation, any FibsemImageCanvas (FIB-535).
+"""PointPicking: one picking implementation, any FibsemImageCanvas.
 
 The behaviour itself is covered by the point-overlay and canvas-widget suites.
 What is pinned here is the property the extraction exists for — that picking is

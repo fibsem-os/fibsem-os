@@ -243,3 +243,24 @@ export function Markdown({
   flush();
   return <>{out}</>;
 }
+
+/** *text* without its Markdown marks, on one line: for a short preview where
+ * the marks would only be noise (headings, lists, bold, code, links, tables). */
+export function plain(text: string): string {
+  return text
+    .split("\n")
+    .filter((line) => !/^\s*\|?[\s:|-]+\|[\s:|-]*$/.test(line) && !/^\s*(```|---+\s*$)/.test(line))
+    .map((line) =>
+      line
+        .replace(/^\s*(#{1,6}|>|[-*+]|\d+[.)])\s+/, "")
+        .replace(/^\s*\|/, "")
+        .replace(/\|\s*$/, "")
+        .replace(/\s*\|\s*/g, " · ")
+        .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+        .replace(/(\*\*|__|`)/g, "")
+        .replace(/(^|\s)[*_]([^*_\s][^*_]*)[*_](?=\s|[.,;:!?]|$)/g, "$1$2")
+        .trim(),
+    )
+    .filter(Boolean)
+    .join(" ");
+}

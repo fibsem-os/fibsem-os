@@ -94,7 +94,7 @@ def test_fm_focus_sweep_runs_on_and_saves_inside_the_experiment(
     )
     assert run["state"] == "done", run
     # Noise frames score flat: no focus found, and the objective goes back
-    # rather than to the noisiest frame (FIB-1519).
+    # rather than to the noisiest frame.
     assert run["result"]["status"] == "no_focus"
     assert run["result"]["found"] is False
     assert run["result"]["working_distance"] == pytest.approx(start)
@@ -222,7 +222,7 @@ def test_an_fm_image_runs_on_and_saves_inside_the_experiment(client, experiment)
 
 
 def test_an_fm_image_says_when_a_wavelength_was_substituted(client, experiment):
-    """FIB-1520: GFP asked at 488 nm was taken at the Demo's nearest, 450 nm,
+    """GFP asked at 488 nm was taken at the Demo's nearest, 450 nm,
     and the answer said nothing."""
     gfp = ChannelSettings(name="GFP", excitation_wavelength=488, exposure_time=0.01)
     run = _acquire(

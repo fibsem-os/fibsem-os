@@ -431,7 +431,7 @@ def test_an_existing_connection_is_borrowed_rather_than_duplicated(
 
 
 def test_a_late_connection_does_not_touch_a_closed_dialog(dialog):
-    """PyQt5 turns an exception in a slot into a process abort (FIB-329).
+    """PyQt5 turns an exception in a slot into a process abort.
 
     A connection that lands after the dialog closed must close itself rather than
     paint into a deleted widget.

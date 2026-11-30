@@ -18,7 +18,7 @@ What to try
 * **Z** — slider, `‹` / `›` step buttons, an ``n/N`` readout, and Shift+scroll on
   the image. Loading a stack starts you **mid-stack**, not at plane 0, because
   plane 0 is the out-of-focus edge of the volume. Shift+scroll is dead on a macOS
-  mouse (FIB-552, parked); the arrows and slider work everywhere.
+  mouse (parked); the arrows and slider work everywhere.
 * **Max projection** — the toolbar button. Off by default here: a projection has
   no plane, so a point picked on one has no z to take.
 * **Channels** — the layers popover (``mdi:layers``): visibility, colormap,

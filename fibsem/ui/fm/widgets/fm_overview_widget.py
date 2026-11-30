@@ -2629,7 +2629,7 @@ class FMOverviewWidget(OverviewWidgetBase):
     def _orientation_refusal(self) -> Optional[str]:
         """A click is a stage move computed through a frame built from the current
         pose, and from a pose the objective cannot image from nothing has checked where
-        it would send the stage (FIB-436)."""
+        it would send the stage."""
         if self.at_acquisition_orientation():
             return None
         return (

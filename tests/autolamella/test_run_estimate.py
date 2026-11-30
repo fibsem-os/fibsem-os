@@ -1,4 +1,4 @@
-"""Run-level assembly of the per-task estimates (FIB-666).
+"""Run-level assembly of the per-task estimates.
 
 The per-task numbers are tested in test_task_duration_estimates.py; these are about
 what the run does with them -- ordering, holds, and which rows are flagged -- over
@@ -329,7 +329,7 @@ def test_the_running_task_contributes_only_what_is_left_of_it():
 def test_a_task_past_its_estimate_contributes_zero_not_a_negative():
     """The total must not go backwards. It slides later by a second per second instead,
     which is the honest answer once the task's end is unknown -- a total that stalls or
-    goes negative is the FIB-522 failure."""
+    goes negative is the failure pinned here."""
     items = _items(("01", "A", TaskStatus.InProgress), ("02", "A"))
     est = estimate_queue(items, _flat(100.0), now=NOW, active_elapsed=250.0)
     assert est.active_remaining == 0.0

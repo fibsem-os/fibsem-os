@@ -11,8 +11,10 @@ import yaml
 
 import fibsem.util.numpy_yaml  # noqa: F401  numpy scalars dump as numbers
 from fibsem import paths, state_move
+from fibsem.util import fast_yaml
+from fibsem.util.files import read_whole, write_atomic
 from fibsem.util.timestamps import to_datetime
-from fibsem.workflows.saved_format import saved_app
+from fibsem.workflows.saved_format import read_summary, saved_app, summary_of
 
 logger = logging.getLogger(__name__)
 
@@ -111,8 +113,7 @@ DEFAULT_USER_CONFIGURATION_YAML: dict = {
 }
 USER_CONFIGURATIONS_PATH = os.path.join(CONFIG_PATH, "user-configurations.yaml")
 if os.path.exists(USER_CONFIGURATIONS_PATH):
-    with open(USER_CONFIGURATIONS_PATH) as f:
-        USER_CONFIGURATIONS_YAML = yaml.safe_load(f)
+    USER_CONFIGURATIONS_YAML = yaml.safe_load(read_whole(USER_CONFIGURATIONS_PATH))
 else:
     USER_CONFIGURATIONS_YAML = DEFAULT_USER_CONFIGURATION_YAML
 USER_CONFIGURATIONS = USER_CONFIGURATIONS_YAML["configurations"]
@@ -140,8 +141,7 @@ def saved_configurations() -> List[Dict[str, Any]]:
     one imported the module. Entries without a path are left out."""
     data: Dict[str, Any] = {}
     if os.path.exists(USER_CONFIGURATIONS_PATH):
-        with open(USER_CONFIGURATIONS_PATH) as f:
-            data = yaml.safe_load(f) or {}
+        data = yaml.safe_load(read_whole(USER_CONFIGURATIONS_PATH)) or {}
     configurations = dict(data.get("configurations") or USER_CONFIGURATIONS)
     default = data.get("default")
     entry = configurations.get(default) or {}
@@ -170,8 +170,7 @@ def add_configuration(configuration_name: str, path: str):
 
     USER_CONFIGURATIONS[configuration_name] = {"path": path}
     USER_CONFIGURATIONS_YAML["configurations"] = USER_CONFIGURATIONS
-    with open(USER_CONFIGURATIONS_PATH, "w") as f:
-        yaml.dump(USER_CONFIGURATIONS_YAML, f)
+    write_atomic(USER_CONFIGURATIONS_PATH, yaml.dump(USER_CONFIGURATIONS_YAML))
 
 
 def register_configuration(path: str, configuration_name: Optional[str] = None) -> str:
@@ -201,8 +200,7 @@ def set_default_configuration(configuration_name: str):
         raise ValueError(f"Configuration name '{configuration_name}' does not exist.")
 
     USER_CONFIGURATIONS_YAML["default"] = configuration_name
-    with open(USER_CONFIGURATIONS_PATH, "w") as f:
-        yaml.dump(USER_CONFIGURATIONS_YAML, f)
+    write_atomic(USER_CONFIGURATIONS_PATH, yaml.dump(USER_CONFIGURATIONS_YAML))
 
 
 # machine learning
@@ -251,7 +249,7 @@ class SharedPreferences:
     """What both apps follow: the Qt window, and the server for the web app."""
 
     # Which fields the bar under each view shows, by view kind ("SEM", "FIB", "FM"),
-    # in order (FIB-1186). Only a kind someone has customised has an entry: an absent
+    # in order. Only a kind someone has customised has an entry: an absent
     # kind takes the bar's defaults, so a later change to those defaults still reaches
     # everyone who never chose -- which a stored default would not, since every save
     # writes every key.
@@ -272,7 +270,7 @@ class QtPreferences:
     # No `toasts_enabled` here: toasts are how the application talks, not a nicety
     # sitting beside sound. It was a preference defaulting to False, which meant 165
     # call sites emitted feedback that reached nowhere at all. Removed rather than
-    # flipped (FIB-781); older files still carry the key and `_sub_from_dict` drops it.
+    # flipped; older files still carry the key and `_sub_from_dict` drops it.
     border_enabled: bool = True
     # Only errors, warnings and a run's end pop up as toasts; the rest go to the
     # notification bell. Not named `toasts_enabled`: older files still carry that
@@ -393,7 +391,7 @@ class InstallPreferences:
 # Keys an older file kept under its sections (display, movement, experiment,
 # reporting, app_server) and where they live now. Anything not listed was retired,
 # and a retired name is never reused for a new key: an older file still carries it,
-# and every save writes every key (FIB-781). Retired so far: every `features.*` flag
+# and every save writes every key. Retired so far: every `features.*` flag
 # (sample_holder_widget, bug_report_enabled, scripts_enabled, grid_workflow,
 # agent_server_enabled, napari_overview_tab, overview_canvas_tab,
 # proposer_reviewer_workflow_enabled, coincidence_milling_enabled, connection_chip),
@@ -545,8 +543,7 @@ def load_user_preferences() -> UserPreferences:
         return copy.deepcopy(cached[1])
 
     try:
-        with open(USER_PREFERENCES_PATH) as f:
-            loaded = yaml.safe_load(f) or {}
+        loaded = yaml.safe_load(read_whole(USER_PREFERENCES_PATH)) or {}
         preferences = UserPreferences.from_dict(loaded)
     except Exception as e:
         logger.warning(
@@ -571,8 +568,7 @@ def save_user_preferences(preferences) -> None:
             data = preferences.to_dict()
         else:
             data = preferences  # legacy dict callers
-        with open(USER_PREFERENCES_PATH, "w") as f:
-            yaml.safe_dump(data, f)
+        write_atomic(USER_PREFERENCES_PATH, yaml.safe_dump(data))
     except Exception as e:
         logger.warning(
             f"Failed to save user preferences to {USER_PREFERENCES_PATH}: {e}"
@@ -607,6 +603,7 @@ class ExperimentSummary:
 
     path: str  # path to the experiment.yaml file
     name: str
+    id: Optional[str] = None  # the experiment's own id; None if unread
     app: Optional[str] = None  # the application that wrote it; None if unread
     created_at: Optional[datetime] = None  # None when the file does not say
     num_items: int = 0
@@ -619,7 +616,8 @@ class ExperimentSummary:
 
 
 def peek_experiment(experiment_yaml_path: str) -> ExperimentSummary:
-    """Read an experiment.yaml's summary without fully loading it.
+    """Read an experiment.yaml's summary without fully loading it: from the
+    summary its save writes beside it (`read_summary`), else the file itself.
 
     Falls back to the parent directory name if the file is missing or unreadable.
     A file that exists but cannot be parsed is kept (exists=True) but flagged
@@ -639,8 +637,10 @@ def peek_experiment(experiment_yaml_path: str) -> ExperimentSummary:
         )
 
     try:
-        with open(experiment_yaml_path) as f:
-            ddict = yaml.safe_load(f) or {}
+        ddict = read_summary(experiment_yaml_path)
+        if ddict is None:
+            ddict = fast_yaml.safe_load(read_whole(experiment_yaml_path)) or {}
+            ddict = summary_of(ddict)
         # `or {}` at each level, not `.get(k, {})`: a key present but null is how
         # an experiment no session has adopted serialises, and that has to read
         # the same as the key being absent entirely.
@@ -650,9 +650,10 @@ def peek_experiment(experiment_yaml_path: str) -> ExperimentSummary:
         return ExperimentSummary(
             path=experiment_yaml_path,
             name=ddict.get("name") or fallback_name,
+            id=str(ddict["_id"]) if ddict.get("_id") else None,
             app=saved_app(ddict),
             created_at=to_datetime(ddict.get("created_at")),
-            num_items=len(ddict.get("positions") or []),
+            num_items=int(ddict.get("num_items") or 0),
             exists=True,
             available=True,
             instrument_serial=system.get("serial_number"),

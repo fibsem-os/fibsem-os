@@ -1,4 +1,4 @@
-"""One predicate behind every abort check (groundwork for FIB-499).
+"""One predicate behind every abort check.
 
 There are two `_check_for_abort` functions at different layers: the method on
 AutoLamellaTask, which has a task to ask, and the module-level one in

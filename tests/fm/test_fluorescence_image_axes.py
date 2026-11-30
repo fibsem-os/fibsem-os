@@ -1,4 +1,4 @@
-"""Which axis of a fluorescence file is channels and which is z (FIB-279).
+"""Which axis of a fluorescence file is channels and which is z.
 
 `FluorescenceImage.load` used to guess the order by comparing the array's sizes to the
 channel count and the number of z positions in its metadata. With as many channels as

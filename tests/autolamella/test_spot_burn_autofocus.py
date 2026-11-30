@@ -1,4 +1,4 @@
-"""Tests for the FIB autofocus step in SpotBurnFiducialTask (FIB-378).
+"""Tests for the FIB autofocus step in SpotBurnFiducialTask.
 
 Covers the config field round-trip, the ordering (focus before the reference image
 the points are placed on), and the `_run_autofocus` helper — which until now read
@@ -213,7 +213,7 @@ def test_run_autofocus_lets_cancellation_propagate(tmp_path, monkeypatch):
     assert task._is_cancellation(OperationCancelledError("stopped")) is True
 
 
-# --- the None skip (FIB-508: backends that cannot set the working distance) --
+# --- the None skip (backends that cannot set the working distance) --
 
 
 def test_run_autofocus_skips_cleanly_when_the_sweep_is_declined(tmp_path, monkeypatch):
@@ -240,7 +240,7 @@ def test_run_autofocus_skips_cleanly_when_the_sweep_is_declined(tmp_path, monkey
 
 
 def test_run_autofocus_tells_the_sweep_where_to_save_its_run(tmp_path, monkeypatch):
-    """The sweep saves its own run, as an alignment does (FIB-1255), so its
+    """The sweep saves its own run, as an alignment does, so its
     record can say where; the task hands it its autofunctions folder."""
     import os
 

@@ -145,8 +145,6 @@ class FMPlacementForm(QWidget):
         logger.info(f"FM origin {origin} m and pose {pose} deg saved to {path}")
         message = "FM origin and pose saved. Reconnect to use them."
         if pose_changed and self.microscope.system.stage.fm_calibrated():
-            message += (
-                " The SEM to FM calibration was measured in the old pose: run it again."
-            )
+            message += " The Fluorescence Microscope Travel calibration was measured in the old pose: run it again."
         notification_service.show_toast(message, "info")
         return True

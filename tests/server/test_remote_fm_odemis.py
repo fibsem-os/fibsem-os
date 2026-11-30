@@ -2,7 +2,7 @@
 
 Its band centres carry the float noise of a metre-to-nanometre conversion
 (450.00000000000006), so this is where a value snapped on the client has to reach
-the server, the hardware and back again unchanged (FIB-1094).
+the server, the hardware and back again unchanged.
 
 No odemis installation required: odemis is replaced by the stub modules in
 tests/fm/_odemis_stubs.py.

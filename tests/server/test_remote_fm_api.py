@@ -89,7 +89,7 @@ def test_light_and_filters_read_and_write_the_far_side(served):
 
 
 def test_an_excitation_between_bands_selects_the_nearest_remotely(served):
-    """FIB-1094: the server used to refuse what the local FM accepts."""
+    """The server used to refuse what the local FM accepts."""
     far, fm = served
     fm.filter_set.excitation_wavelength = 488
     assert far.filter_set.excitation_wavelength == 450
@@ -346,7 +346,7 @@ def test_a_configuration_naming_a_remote_fm_connects_to_it(tmp_path):
         server.stop()
 
 
-# ── a server that starts after the microscope (FIB-1086) ─────────────
+# ── a server that starts after the microscope ─────────────
 
 
 def test_without_offline_an_unserved_fm_refuses_to_connect():

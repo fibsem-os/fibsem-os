@@ -1,4 +1,4 @@
-"""The vertical-move capability gate (FIB-507 T4a, FIB-785).
+"""The vertical-move capability gate.
 
 An Alt-click vertical move dispatches to ``microscope.vertical_move(..., beam_type=...)``,
 where ``beam_type`` names the view the offset was measured in. Not every backend can
@@ -91,7 +91,7 @@ def test_the_sem_view_is_passed_through_as_the_beam_type(toasts):
     m = RecordingMicroscope()
     dispatch(make_widget(m), BeamType.ELECTRON, vertical=True)
 
-    # dx is still discarded on this path -- see FIB-773
+    # dx is still discarded on this path
     assert m.calls == [("vertical_move", 0, 2e-6, BeamType.ELECTRON)]
     assert toasts == []
 

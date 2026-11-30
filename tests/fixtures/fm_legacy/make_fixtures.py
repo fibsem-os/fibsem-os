@@ -1,4 +1,4 @@
-"""Write the legacy fluorescence fixtures with the `save` FibsemOS had before FIB-279.
+"""Write the legacy fluorescence fixtures with the `save` FibsemOS used to have.
 
 Run against an export of the last commit before the fix, not against this checkout --
 the point is bytes written by the old code:

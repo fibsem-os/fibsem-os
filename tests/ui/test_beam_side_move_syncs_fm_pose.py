@@ -98,7 +98,7 @@ def test_dragging_a_lamella_on_the_overview_moves_its_fluorescence_pose(tmp_path
     `test_overview_tab_host.py` also drives this handler, but only checks that the
     fluorescence pose *moved*. The orientation assertion at the end is what this test is
     for: x and y moving is equally true of the milling pose copied across, and on a
-    compustage the two poses differ only in tilt (FIB-709).
+    compustage the two poses differ only in tilt.
     """
     from fibsem.applications.autolamella.ui.overview.beam import BeamOverviewTab
 
@@ -186,7 +186,7 @@ def test_saving_a_new_position_from_the_lamella_list_moves_it_too(
 
 def test_saving_a_new_position_keeps_the_objective_position(tmp_path, monkeypatch):
     """The microscope state does not capture the FM objective, so Update
-    Position keeps the milling pose's stored focus, as Set pose does (FIB-1456)."""
+    Position keeps the milling pose's stored focus, as Set pose does."""
     module = sys.modules["fibsem.applications.autolamella.ui.panel.experiment"]
 
     microscope = _microscope()

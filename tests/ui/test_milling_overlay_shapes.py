@@ -318,7 +318,7 @@ if __name__ == "__main__":
 
 
 def test_patterns_drawn_on_their_own_have_no_crosshair(axes):
-    """An agent's mill (FIB-1375) is drawn from its patterns, with no stage pattern
+    """An agent's mill is drawn from its patterns, with no stage pattern
     placed at a point: the shapes and the legend, and no crosshair."""
     from fibsem.structures.settings import FibsemRectangleSettings
     from fibsem.ui.agent.activity import DrawnStage
@@ -335,7 +335,7 @@ def test_patterns_drawn_on_their_own_have_no_crosshair(axes):
 
 
 def test_a_preview_is_drawn_in_one_colour_dashed(axes):
-    """The agent's waiting request (FIB-1404): every stage in the agent's purple,
+    """The agent's waiting request: every stage in the agent's purple,
     dashed, with a fainter fill than patterns on the microscope."""
     from matplotlib.colors import to_rgba
 

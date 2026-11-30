@@ -57,7 +57,7 @@ def test_armed_sidecar_registers_the_full_microscope_catalog(armed_sidecar):
 
 def test_each_tool_takes_the_arguments_its_catalog_entry_names():
     """The catalog's params and optional are each tool's arguments: a request
-    is checked against them at filing (FIB-1425), so they must be the
+    is checked against them at filing, so they must be the
     sidecar's own, required and optional alike."""
     client = _make_client("drive")
     listed = asyncio.run(build_mcp_server(client, None).list_tools())
@@ -123,7 +123,7 @@ def test_each_tool_takes_the_types_and_defaults_its_catalog_entry_declares():
 
 
 def test_hardware_tools_are_offered_at_watch():
-    """Tools don't follow the level (FIB-1035): the server's 403 is the gate,
+    """Tools don't follow the level: the server's 403 is the gate,
     so hardware tools are offered at Watch too, and refused there."""
     os.environ.setdefault("FIBSEM_SIM_NO_DELAY", "1")
     microscope, _ = utils.setup_session(manufacturer="Demo", ip_address="localhost")
@@ -383,7 +383,7 @@ def test_a_hardware_refusal_is_an_error_with_the_server_s_text():
 
 
 def test_service_query_tool_round_trip(armed_sidecar):
-    """FIB-1359: a service query was reachable over raw HTTP only."""
+    """A service query was reachable over raw HTTP only."""
     here = asyncio.run(armed_sidecar.call_tool("stage_get_position", {}))
     position = json.loads("".join(getattr(c, "text", "") for c in _contents(here)))
     result = asyncio.run(
@@ -411,7 +411,7 @@ def _call_json(sidecar, tool, arguments):
 
 
 def test_the_milling_angle_tools_speak_degrees(armed_sidecar):
-    """The tools and the stage movement command all speak degrees (FIB-853).
+    """The tools and the stage movement command all speak degrees.
     Moving to 15 deg must read back as ~15 deg, not ~859."""
     moved = _call_json(
         armed_sidecar, "stage_move_to_milling_angle", {"milling_angle_deg": 15.0}
@@ -540,7 +540,7 @@ def test_an_unexpected_error_reaches_the_agent_with_its_message():
 
 
 def test_an_acting_tool_names_itself_to_the_server():
-    """FIB-1426: the server describes the agent's call as a request's card does,
+    """The server describes the agent's call as a request's card does,
     from the tool and arguments the sidecar names; a read names nothing."""
     client = _make_client("drive")
     sidecar = build_mcp_server(client, _capabilities(client))

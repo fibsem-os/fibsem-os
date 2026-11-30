@@ -222,7 +222,7 @@ Hub's log says how long each carry-on took.
 first: apps started and stopped, instruments added, removed and paired, the simulator, and
 changes to connectors, keys (by name, never a value), playbooks and skills. Each line says
 who asked and whether it was refused. What the agents did is in **Sessions**: a session
-that ran on this hub PC lists its runs when its row is opened, each with its times, how it
+lists its runs when its row is opened, each with its times, how it
 ended and what it spent. All of it, the agents' starts and ends too, is kept in
 `~/.fibsem/hub/history.jsonl`.
 

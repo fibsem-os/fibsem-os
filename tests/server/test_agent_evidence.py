@@ -300,7 +300,7 @@ def test_a_suggestion_and_a_decision_keep_the_evidence_they_cite():
 
 
 def test_a_reference_image_is_cited_as_proposal_list_gives_it(client, context):
-    """Round 10 (FIB-1494): proposal_list gives a reference image relative to
+    """Round 10: proposal_list gives a reference image relative to
     its item's folder, and evidence took only absolute paths."""
     exp = context._session.experiment
     item = exp.positions[0].name

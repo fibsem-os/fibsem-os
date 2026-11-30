@@ -93,7 +93,7 @@ def test_every_tile_update_carries_the_keys_its_consumers_index(payloads):
     They used to be *indexed* -- `FibsemMinimapWidget.handle_tile_acquisition_progress`
     raised on a payload without them, so this test stood between that consumer and a
     `KeyError` mid-acquisition. Both consumers now read with `.get` and skip the update
-    instead (FIB-402), so the stake is lower: a per-tile payload missing these shows no
+    instead, so the stake is lower: a per-tile payload missing these shows no
     progress rather than taking the widget out. Still a contract, and still worth
     asserting -- a run whose progress silently stops moving is its own bug."""
     updates = _per_tile(payloads)
@@ -154,7 +154,7 @@ def test_every_payload_says_which_modality_produced_it(payloads):
     Consumers used to work out what they had received from which keys were present,
     which was survivable while `imaging/tiled.py` was the only emitter. It is not once a
     second producer reports here: two consumers hand the mosaic straight to a *beam*
-    canvas, and a fluorescence preview reaching one would be drawn into it (FIB-725).
+    canvas, and a fluorescence preview reaching one would be drawn into it.
 
     Asserted on every report, not just the per-tile ones: a terminal that could not say
     whose run had finished would leave a consumer unable to decide whether to clear its

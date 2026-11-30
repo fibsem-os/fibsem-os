@@ -1,4 +1,4 @@
-"""The typed record carried on `workflow_update_signal`'s `status` key (FIB-827).
+"""The typed record carried on `workflow_update_signal`'s `status` key.
 
 Nothing emits one yet -- `BaseTaskManager._emit_report` still builds a dict, and both
 consumers decode through `from_payload`, which accepts either. What is worth pinning
@@ -20,7 +20,7 @@ class TestTheDecodeIsTotal:
     """`from_payload` runs inside a queued Qt slot.
 
     PyQt5 turns any exception escaping such a slot into `qFatal`: the process aborts
-    mid-run and the abort reaches no logfile (FIB-329). This signal has already killed
+    mid-run and the abort reaches no logfile. This signal has already killed
     the app that way once, over a missing `msg` key. So these are not politeness tests
     -- each one is a payload that must not be able to take the application down.
     """

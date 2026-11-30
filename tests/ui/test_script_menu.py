@@ -1,4 +1,4 @@
-"""The Scripts menu, exercised without any application around it (FIB-338).
+"""The Scripts menu, exercised without any application around it.
 
 The menu is a way *in*, not a way to run: it offers the manager and the folder
 and nothing else. Running lives in the dialog, which is the only surface with a
@@ -82,6 +82,6 @@ def test_the_menu_is_usable_with_no_experiment_loaded(qapp, tmp_path):
 
 def test_the_controller_exposes_the_runner_it_built(qapp, tmp_path):
     """Whether a script is running. A running script is in control of the
-    microscope, which is what refuses a workflow meanwhile (FIB-340, FIB-1270)."""
+    microscope, which is what refuses a workflow meanwhile."""
     controller, _ = _controller(tmp_path, context=FakeContext())
     assert controller.runner.is_running is False

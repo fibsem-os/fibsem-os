@@ -1,4 +1,4 @@
-"""Seeding correlation FIB fiducials from spot-burn coordinates (FIB-259).
+"""Seeding correlation FIB fiducials from spot-burn coordinates.
 
 Spot burns are stored normalised (0-1, top-left origin, no y-flip) to the FIB
 image they were placed on. The correlation widget converts them to absolute FIB

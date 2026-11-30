@@ -1,5 +1,5 @@
 """The objective's saved focus position is a device parameter: the FM tab and
-the agent save and read the same one (Patrick, 2026-10-23)."""
+the agent save and read the same one."""
 
 import pytest
 

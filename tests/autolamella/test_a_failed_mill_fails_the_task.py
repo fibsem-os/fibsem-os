@@ -1,4 +1,4 @@
-"""A mill the microscope rejects fails the AutoLamella task (FIB-1112).
+"""A mill the microscope rejects fails the AutoLamella task.
 
 On an Aquilos every pattern call was rejected, each milling stage logged the
 error and moved on, and a headless run recorded Rough Milling Completed with

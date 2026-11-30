@@ -203,7 +203,7 @@ class TestInventory:
         assert not rows["Slot-05"].present
 
     def test_a_loaded_slot_puts_its_grid_on_the_stage_on_a_fresh_connect(self):
-        """AutoScript 4.14 (FIB-952): the home slot of the grid on the stage reads
+        """AutoScript 4.14: the home slot of the grid on the stage reads
         LOADED. On a fresh connect, with no memory of any exchange, that grid is
         present in its slot, loaded, and in our working slot, named from the slot
         description. States are matched case-blind, as the enum names arrive."""

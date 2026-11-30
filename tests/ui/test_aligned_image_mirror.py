@@ -1,4 +1,4 @@
-"""Mirroring an image laid over the Overview tab (FIB-1030).
+"""Mirroring an image laid over the Overview tab.
 
 An image from another microscope may have been recorded mirrored, and no turn lines a
 mirror image up. The Mirror button flips it left to right about its own axis -- one axis

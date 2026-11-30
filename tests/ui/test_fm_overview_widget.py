@@ -259,7 +259,7 @@ def test_the_dialog_refuses_an_empty_selection(qapp):
 def test_the_dialog_refuses_a_grid_the_stage_cannot_reach(qapp):
     """The second refusal, for the same reason as the empty one: the runner rejects
     these grids too, but from `_compute_grid` -- after the dialog has been accepted, a
-    directory made and the stage started moving (FIB-741)."""
+    directory made and the stage started moving."""
     dialog = _dialog(OverviewParameters(rows=3, cols=3))
     assert dialog.button_start.isEnabled()
 
@@ -474,7 +474,7 @@ def test_a_state_this_bar_cannot_render_moves_nothing(qapp):
 
     `FINISHED` describes the acquisition ending rather than progress within it, so it is
     dropped rather than drawn as a bar with nothing in it. The free-form task names that
-    used to arrive here are gone -- step 1 of FIB-401 deleted the workflow emits -- so a
+    used to arrive here are gone -- the workflow emits were deleted -- so a
     closed enum is now the whole vocabulary and there is no "unknown task" left to test.
     """
     router = _Router()
@@ -732,7 +732,7 @@ def _click(overlay, x, y):
 
     Ends by letting the deferred toggle out. A release schedules the toggle rather than
     emitting it, waiting out the double-click interval first, because a double-click on
-    the canvas is a stage move and used to toggle the tile under it as well (FIB-520).
+    the canvas is a stage move and used to toggle the tile under it as well.
     Firing the timer by hand keeps these tests instant and about the wiring rather than
     about the delay; the delay itself is pinned in `test_tile_grid_overlay.py`.
     """
@@ -752,7 +752,7 @@ def overview_widget(qapp):
     microscope = build_microscope()
     # Inserted, so the widget under test is one that could actually run. Left retracted
     # -- which is how `build_microscope` leaves it -- every test that reaches `acquire`
-    # is really testing the objective guard rather than whatever it meant to (FIB-417).
+    # is really testing the objective guard rather than whatever it meant to.
     microscope.fm.objective.insert()
     widget = FMOverviewWidget(OverviewSession(microscope, FLUORESCENCE))
     widget.resize(1200, 800)
@@ -1168,7 +1168,7 @@ def test_declaring_a_working_area_without_a_refit_does_not_move_the_view(
 
 
 def test_a_run_hands_the_camera_over(qapp):
-    """The framing you pressed Acquire with is the framing you keep (FIB-648).
+    """The framing you pressed Acquire with is the framing you keep.
 
     This tab meets the problem less often than the beam one -- one composite under one
     key while the run goes, rather than a preview whose extent grows -- but it ends the
@@ -1266,7 +1266,7 @@ def test_the_stage_and_grid_limits_are_drawn_in_the_canvas_frame(qapp, overview_
         GRID_BOUNDARY_RADIUS_M,
     )
 
-    # An ellipse of the full diameter per axis, not a circle of one radius (FIB-698).
+    # An ellipse of the full diameter per axis, not a circle of one radius.
     # A circle on the sample is a circle on screen only where the view looks down the
     # surface normal, which the fluorescence pose does and the milling pose does not --
     # so the shape is chosen by the geometry rather than by which tab drew it. Equal
@@ -1381,7 +1381,7 @@ class _SynchronousWorker(QObject):
     `finished`. The exception is caught and re-emitted rather than propagated, which is
     what the real worker does -- a stub that let it escape would make the caller's error
     handling untestable, and a stub missing the signals altogether is what made
-    `move_to`'s failure path unreachable from a test at all (FIB-765).
+    `move_to`'s failure path unreachable from a test at all.
     """
 
     started = Signal()
@@ -1813,7 +1813,7 @@ def test_a_grid_that_jumps_clear_of_an_empty_canvas_re_frames(qapp):
     widget.close()
 
 
-# ── anchoring the frame (FIB-418) ────────────────────────────────────────
+# ── anchoring the frame ────────────────────────────────────────
 
 
 def test_the_canvas_is_anchored_at_the_fm_device_not_at_the_stage(qapp):
@@ -2162,7 +2162,7 @@ class _StubHost(OverviewHost):
     from fibsem.applications.autolamella.ui.window import AutoLamellaWindow as _Real
 
     # One builder now, and it makes the merged Overview tab: the fluorescence overview is
-    # a page of it rather than a tab of its own (FIB-780). Everything below still reaches
+    # a page of it rather than a tab of its own. Everything below still reaches
     # the same `FluorescenceOverviewTab`, as `self.overview_tab.fm_tab`.
     add_overview_tab = _Real.add_overview_tab
     _refresh_overview_microscope = _Real._refresh_overview_microscope
@@ -2236,10 +2236,10 @@ def _plain_microscope():
 
 def test_the_overview_tab_is_reserved_but_dead_without_a_microscope(qapp):
     """The widget needs a camera at construction -- every scale on its canvas comes from
-    one -- so the tab exists from startup and fills in on connection.
+        one -- so the tab exists from startup and fills in on connection.
 
-    "Overview", not "FM Overview": the fluorescence overview is a page of the merged tab
-    (FIB-780), and the tab bar has one entry for both.
+        "Overview", not "FM Overview": the fluorescence overview is a page of the merged tab,
+    and the tab bar has one entry for both.
     """
     host = _StubHost()
 
@@ -2700,7 +2700,7 @@ def test_an_unreadable_objective_does_not_cost_the_stage_position(
     widget.fm.objective = _Broken()
     try:
         # `_refresh_objective_info`, not `_refresh_stage_info`: the hardware read moved
-        # there when it stopped happening on every stage poll (FIB-517). This is still
+        # there when it stopped happening on every stage poll. This is still
         # the same question -- a field that cannot be read is dropped, not the line.
         widget._refresh_objective_info()
         info = widget.canvas.canvas._info_text
@@ -2714,7 +2714,7 @@ def test_an_unreadable_objective_does_not_cost_the_stage_position(
 def test_a_move_updates_the_info_bar_without_reading_the_device(
     qapp, interactive_widget
 ):
-    """The point of FIB-534: the bar is rebuilt from what the move announced.
+    """The bar is rebuilt from what the move announced.
 
     Reading it back would take the shared imaging channel again for numbers the signal
     already carried -- and could disagree with the move that prompted the update.
@@ -2754,8 +2754,7 @@ def test_the_objective_signal_is_dropped_on_close(qapp):
     Builds its own widget rather than taking the module-scoped one. A test that proves
     teardown works has to destroy what it touches, so it cannot share: closing the
     fixture left every later test in this file driving a widget subscribed to nothing,
-    and none of them failed, because none of them happened to need a live signal
-    (FIB-623).
+    and none of them failed, because none of them happened to need a live signal.
     """
     widget = _fresh_widget(qapp)
     objective = widget.fm.objective
@@ -3423,9 +3422,9 @@ def _real_lamella(name, microscope, tmp_path, x=100e-6, y=50e-6):
 
 def test_adding_declares_the_fluorescence_orientation(qapp, tmp_path):
     """Not left to be derived. On a compustage the answer would be the same; on an
-    offset mount it would not, and the wrong answer there is a lamella with a milling
-    pose 48 mm off the beam axis that nothing rejects until something tries to mill it
-    (FIB-93). Declaring it turns that into a refusal with a user to tell."""
+        offset mount it would not, and the wrong answer there is a lamella with a milling
+        pose 48 mm off the beam axis that nothing rejects until something tries to mill it.
+    Declaring it turns that into a refusal with a user to tell."""
     from fibsem.applications.autolamella.poses import FLUORESCENCE_ORIENTATION
 
     host = _wired_host(qapp, tmp_path)
@@ -3807,7 +3806,7 @@ def test_closing_an_experiment_clears_the_canvas(qapp, tmp_path):
 
 
 def test_a_rebuild_keeps_the_ticks_and_the_selected_card(qapp, tmp_path):
-    """FIB-966: the rebuild runs on every insert, and the ticks are the run selection.
+    """The rebuild runs on every insert, and the ticks are the run selection.
 
     Real list and card widgets here rather than the stubs, because the claim is about
     what they hold across the clear-and-re-add, not about what the canvas draws.
@@ -4565,7 +4564,7 @@ def test_clicking_a_marker_selects_the_lamella_everywhere(qapp, tmp_path):
 
 
 def test_the_tile_grid_panel_grows_with_its_summary(qapp, interactive_widget):
-    """FIB-510. The panel is a fixed width with a word-wrapped summary, so its height is
+    """The panel is a fixed width with a word-wrapped summary, so its height is
     however many lines that text takes -- and the text grows: dragging the grid adds a
     line saying how far it now sits from the stage. Fitted only at open time, the panel
     kept its old height and clipped the extra line top and bottom.
@@ -4594,7 +4593,7 @@ def test_the_tile_grid_panel_grows_with_its_summary(qapp, interactive_widget):
 
 
 def test_the_tile_grid_summary_is_never_clipped(qapp):
-    """FIB-510, at the level it actually breaks.
+    """Clipping, at the level it actually breaks.
 
     A word-wrapped QLabel's height depends on the width it is given, and that dependency
     does not reach the panel's own size hint -- so past a certain length the panel stops
@@ -4651,7 +4650,7 @@ def test_a_hidden_tile_grid_panel_is_not_refitted(qapp, interactive_widget):
     widget._fit_tile_grid_panel = original
 
 
-# ── one record per overview on the canvas (FIB-543) ──────────────────────
+# ── one record per overview on the canvas ──────────────────────
 
 
 @pytest.fixture
@@ -4741,7 +4740,7 @@ def test_the_live_preview_never_becomes_a_record(qapp, blank_canvas):
 
 def test_hiding_an_overview_takes_it_out_of_the_drawing(qapp, blank_canvas):
     """Hidden rather than removed: it comes back without being re-acquired. Matplotlib
-    skips a hidden artist, so this also drops it from the redraw cost (FIB-414)."""
+    skips a hidden artist, so this also drops it from the redraw cost."""
     widget = blank_canvas
     widget.set_image(_acquire(widget, "2026-08-07T09:00:00"))
     qapp.processEvents()
@@ -4881,7 +4880,7 @@ def test_the_list_does_not_grow_a_row_for_the_live_preview(qapp, blank_canvas):
     assert widget.overview_list._list.count() == 0
 
 
-# ── loading a saved overview (FIB-438) ───────────────────────────────────
+# ── loading a saved overview ───────────────────────────────────
 
 
 def _saved(widget, tmp_path, date="2026-08-07T09:00:00", name="overview-14-02-33"):
@@ -4943,7 +4942,7 @@ def test_a_loaded_overview_is_named_for_the_run_that_made_it(
 
 def test_a_loaded_overview_keeps_its_scale_and_its_grid(qapp, blank_canvas, tmp_path):
     """`stitch_tileset` carries the grid in `stage_position.name`, which the saved
-    metadata keeps (FIB-438)."""
+    metadata keeps."""
     widget = blank_canvas
     image, path = _saved(widget, tmp_path)
     image.metadata.stage_position.name = "stitched_mosaic_3x3"
@@ -4968,7 +4967,7 @@ def test_a_file_that_cannot_be_read_places_nothing(qapp, blank_canvas, tmp_path)
 def test_an_overview_with_no_geometry_is_shown_but_not_trusted(
     qapp, blank_canvas, tmp_path, monkeypatch
 ):
-    """Anything acquired before FIB-416 has no geometry, so it cannot be placed where
+    """Anything acquired by an older version has no geometry, so it cannot be placed where
     it was taken -- it lands at the canvas origin instead. The pixels are still worth
     seeing, so it is shown; being shown *silently* in the wrong place is the part that
     would mislead, so it is also said."""
@@ -5053,7 +5052,7 @@ def test_picking_no_file_places_nothing(qapp, blank_canvas, monkeypatch):
     assert widget.overviews() == []
 
 
-# ── the start options say what they currently mean (FIB-417) ─────────────
+# ── the start options say what they currently mean ─────────────
 
 
 def test_the_start_options_show_where_they_would_put_the_objective(
@@ -5210,7 +5209,7 @@ def test_loading_parameters_leaves_the_objective_start_combo_able_to_notify(qapp
 
 
 class TestTheCameraTransformReachesTheProjection:
-    """Changing the camera transform left the overlays placed by the old one (FIB-521).
+    """Changing the camera transform left the overlays placed by the old one.
 
     Found on hardware: the marker and the marked positions were wrong after a transform
     change, and nothing brought them back until something else invalidated the frame.
@@ -5292,8 +5291,8 @@ class TestTheCameraTransformReachesTheProjection:
 
     def test_the_subscription_is_torn_down_with_the_widget(self, qapp):
         """`closeEvent` claims to drop every psygnal "without exception", and once did
-        not -- `acquiring_changed` was missing from it for weeks (FIB-441). A late
-        delivery into a torn-down widget is a process abort, not an exception (FIB-329).
+        not -- `acquiring_changed` was missing from it for weeks. A late
+        delivery into a torn-down widget is a process abort, not an exception.
         """
         import inspect
 
@@ -5330,8 +5329,7 @@ def test_zz_the_shared_fixture_is_still_wired_at_the_end_of_the_file(
     weakly, so anything that closes or drops it disconnects the lot in silence. Nothing
     failed when that happened -- the tests carried on driving handlers directly, proving
     less than they read as proving. If this fails, look for a test that closed, deleted
-    or replaced the shared widget rather than building its own with `_fresh_widget`
-    (FIB-623).
+    or replaced the shared widget rather than building its own with `_fresh_widget`.
     """
     fm = overview_widget.fm
     counts = {
@@ -5368,7 +5366,7 @@ class TestTheLockReachesTheCanvasToo:
 
     So a workflow that owned the instrument could still have the stage driven out from
     under it by a double-click on this overview -- the beam widget refused that from the
-    start, and the two disagreeing is what made a window-level lock unreliable (FIB-706).
+    start, and the two disagreeing is what made a window-level lock unreliable.
     """
 
     def test_a_locked_widget_refuses_to_move(self, interactive_widget, monkeypatch):
@@ -5435,7 +5433,7 @@ def test_the_worker_announces_the_save_before_it_writes(
 
     Measured: the stitch is ~0.3 s for a 1.3 GB mosaic and the write is ~2.3 s of the
     same 2.6 s. So announcing only the stitch — which the runner does — would still
-    leave most of the silence in place (FIB-725).
+    leave most of the silence in place.
 
     Driven through the real `_acquire_worker` rather than by emitting the payload from
     the test: the whole risk here is that the widget does not send it, which a test that
@@ -5484,7 +5482,7 @@ def test_a_tileset_payload_reaches_the_real_widget(qapp, overview_widget):
 
     Every other test here drives `_apply_tile_progress` directly, which covers what the
     widget *does* with a payload and nothing about whether one arrives. The tileset
-    moved to `imaging.tiled_progress` (FIB-725), so the subscription is precisely what
+    moved to `imaging.tiled_progress`, so the subscription is precisely what
     changed — and a broken one leaves this tab's own bar dead for a whole run with no
     test noticing.
     """
@@ -5522,7 +5520,7 @@ def test_an_fm_payload_reaches_the_real_widget(qapp, overview_widget):
 def test_closing_disconnects_both_progress_signals(qapp, overview_widget):
     """Both psygnals outlive the widget, so both must be dropped on the way out.
 
-    `imaging.tiled_progress` was subscribed when the tileset moved onto it (FIB-725)
+    `imaging.tiled_progress` was subscribed when the tileset moved onto it
     and never added to the teardown list, which the list's own comment claims is
     exhaustive. Emitting into a closed tab from a beam run elsewhere in the application
     is the segfault that list exists to prevent.
@@ -5576,9 +5574,9 @@ def test_the_announcement_payload_does_not_redraw_the_tile_bar(qapp):
 
     Both used to carry counts, with different meanings and different shapes, so the bar
     changed scale at every boundary: a countdown in tenths of a second against a tally
-    in tiles (FIB-739). Fixing that in this widget left the bar driven by the
+    in tiles. Fixing that in this widget left the bar driven by the
     announcement, which is emitted *before* its tile and could only ever be one short --
-    it stopped at 3/4 for the whole run (FIB-736). The announcement now carries no
+    it stopped at 3/4 for the whole run. The announcement now carries no
     counts at all, which settles both.
     """
     router = _Router()
@@ -5630,7 +5628,7 @@ def test_the_preview_is_still_shown(qapp):
     assert shown == [preview]
 
 
-# ── a grid beyond the stage's travel (FIB-741) ───────────────────────────
+# ── a grid beyond the stage's travel ───────────────────────────
 
 
 def _runners_verdict(widget, parameters):
@@ -5788,7 +5786,7 @@ def test_a_check_that_cannot_run_does_not_hold_up_the_fm_dialog(
 def test_the_fm_canvas_flags_the_tiles_it_cannot_reach(qapp, grid_of):
     """The other caller of the shared overlay, and the one where it bites hardest: a
     compustage travels +/-999.9 um in x and only +/-377.8 um in y, so an 11x11 that
-    looks square and central runs out top and bottom (FIB-750)."""
+    looks square and central runs out top and bottom."""
     widget = grid_of(3, 3)
     assert widget.tile_grid_overlay._unreachable == set(), (
         "a 3x3 was flagged, so this proves nothing"
@@ -5804,7 +5802,7 @@ def test_the_fm_canvas_flags_the_tiles_it_cannot_reach(qapp, grid_of):
 
 def test_the_fm_grid_refresh_repaints_once(qapp, grid_of):
     """Anchor and flags go over with the grid. Each setter repaints every tile patch,
-    and this runs on every motion event of a drag (FIB-751)."""
+    and this runs on every motion event of a drag."""
     widget = grid_of(5, 5)
     overlay = widget.tile_grid_overlay
     redraws = []
@@ -5826,7 +5824,7 @@ def test_the_fm_grid_refresh_repaints_once(qapp, grid_of):
 def test_the_fm_drag_does_not_redeclare_the_working_area(qapp, grid_of):
     """`set_world_extent` asks the canvas to repaint, and a repaint is what the blitted
     grid is drawn over -- so doing it per motion event put two full canvas draws on
-    every event and undid the blitting on this tab entirely (FIB-627, FIB-752).
+    every event and undid the blitting on this tab entirely.
 
     Deferred to `drag_finished`, which arrives once. Nobody measures zoom limits against
     it mid-gesture.
@@ -5929,7 +5927,7 @@ def test_the_fm_tab_finishes_the_drag_when_the_overlay_says_so(qapp, grid_of):
     assert calls, "drag_finished is not wired to anything on this tab"
 
 
-# ── the typed contract (FIB-402) ─────────────────────────────────────────────
+# ── the typed contract ─────────────────────────────────────────────
 #
 # Nothing emits a `TiledProgress` yet. The dict tests above are what proves that path
 # has not moved; these drive the typed path directly, so the producer flip is a change
@@ -5952,7 +5950,7 @@ def test_a_typed_tile_report_moves_only_the_tile_bar(qapp):
 
 def test_a_typed_beam_report_is_ignored_entirely(qapp):
     """The two tilers write into different canvases and different bars, so the modality
-    is checked before anything else — terminal states included (FIB-725)."""
+    is checked before anything else — terminal states included."""
     from fibsem.imaging.tiling.progress import MODALITY_BEAM, TiledStatus
 
     router = _Router()
@@ -5998,7 +5996,7 @@ def test_a_typed_state_with_nothing_to_say_clears_the_label(qapp):
 
 def test_a_typed_tile_announcement_does_not_move_the_bar(qapp):
     """Emitted *before* the tile, so a count taken from it is always one short — a bar
-    driven off it stopped at 3/4 for a whole four-tile run (FIB-736)."""
+    driven off it stopped at 3/4 for a whole four-tile run."""
     from fibsem.imaging.tiling.progress import TiledStatus
 
     router = _Router()
@@ -6128,7 +6126,7 @@ def test_a_typed_preview_without_a_position_still_draws(qapp):
     assert host.canvas.channels is not None
 
 
-# ── the typed fluorescence progress contract (FIB-401) ───────────────────────
+# ── the typed fluorescence progress contract ───────────────────────
 #
 # The detector's own signal, which drives the *within-tile* bar -- a different scale from
 # the tileset progress above, and a different signal. Nothing emits a typed report yet;
@@ -6226,7 +6224,7 @@ def test_a_typed_finished_report_does_not_draw_the_detail_bar(qapp):
 
 
 def test_the_tile_grid_panel_goes_when_the_tab_does(qapp, overview_widget):
-    """FIB-1110. The panel is a top-level tool window, so hiding the widget it
+    """The panel is a top-level tool window, so hiding the widget it
     belongs to -- switching tab -- left it floating over the next tab. The button
     is unchecked with it, so the next click opens it rather than doing nothing."""
     widget = overview_widget

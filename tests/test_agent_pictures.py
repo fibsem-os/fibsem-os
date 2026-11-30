@@ -1,6 +1,5 @@
 """What the agent's waiting request would do, drawn by the session on the
-image the values were measured on, for the card and the chat page (FIB-1404,
-FIB-1411, FIB-1500)."""
+image the values were measured on, for the card and the chat page."""
 
 import io
 
@@ -81,7 +80,7 @@ def test_a_request_s_patterns_and_move_targets():
 
 
 def test_a_waiting_request_is_drawn_on_the_card_only_and_comes_down_when_decided():
-    # Patrick, 2026-10-15: the agent's previews go on the card, not the live view.
+    # The agent's previews go on the card, not the live view.
     controller = _Controller()
     card = _Card()
     previews = AgentPictures(controller.image, show_picture=card)
@@ -111,7 +110,7 @@ def test_a_new_request_replaces_the_last_one_s_picture():
 
 
 def test_a_request_filed_before_the_views_had_images_is_drawn_once_they_do():
-    """Sim session 2026-10-16: no picture came until the request was filed
+    """No picture came until the request was filed
     again; the picture was worked out once per request."""
     controller = _Controller()
     controller._images = {}
@@ -166,7 +165,7 @@ def _layer(picture, colour=None):
 
 
 def test_a_move_target_on_another_frame_is_re_projected_onto_it():
-    # FIB-1411: measured on one frame, drawn on another, the target stays on
+    # Measured on one frame, drawn on another, the target stays on
     # the sample.
     from fibsem.ai.agent.pictures import (
         _Mark,
@@ -183,7 +182,7 @@ def test_a_move_target_on_another_frame_is_re_projected_onto_it():
 
 
 def test_a_run_stage_or_run_task_request_draws_the_stages_it_would_mill():
-    # FIB-1411: run_stage and run_task were drawn nothing, though their stages
+    # Run_stage and run_task were drawn nothing, though their stages
     # carry every pattern.
     from fibsem.ai.agent.pictures import request_stages
     from fibsem.milling.base import FibsemMillingStage
@@ -227,12 +226,12 @@ def test_a_run_stage_or_run_task_request_draws_the_stages_it_would_mill():
     _, layer = _layer(previews.request_picture)
     stages = request_stages(request)
     assert len(layer.patterns) == sum(len(s.define_patterns()) for s in stages)
-    # Areas to mill: filled, see-through (FIB-1424), not dashed outlines.
+    # Areas to mill: filled, see-through, not dashed outlines.
     assert layer.fill and layer.keys == [("fill", "patterns")]
 
 
 def test_patterns_past_the_edge_of_the_field_are_drawn_again_in_red():
-    # FIB-1411: patterns at (-30, +30) µm in a 100 µm field (y spans ±33 µm)
+    # Patterns at (-30, +30) µm in a 100 µm field (y spans ±33 µm)
     # reached y ≈ 36-39 µm. The Demo milled them; a real instrument refuses.
     from fibsem.ai.agent.pictures import (
         PAST_FIELD_COLOUR,
@@ -327,7 +326,7 @@ def test_a_pattern_s_outline_from_its_numbers():
 
 
 def test_a_review_decision_s_point_is_drawn_on_the_card_on_its_own_image():
-    # FIB-1411: proposal_decide's POI was only JSON on the card. It is drawn on
+    # Proposal_decide's POI was only JSON on the card. It is drawn on
     # the proposal's reference image, under Why; not on the views.
     reference = FibsemImage.generate_blank_image(resolution=(200, 100), hfw=200e-6)
     asked = []
@@ -585,7 +584,7 @@ def _item_edit(request_id="kl12"):
 
 
 def test_an_item_edit_s_point_and_alignment_area_are_drawn_on_the_item_s_image():
-    # FIB-1424: they were drawn on the live FIB frame, which was 114 µm away
+    # They were drawn on the live FIB frame, which was 114 µm away
     # at another lamella. They are in the item's own frame: its last FIB image.
     controller = _Controller()
     item_image = FibsemImage.generate_blank_image(resolution=(200, 100), hfw=100e-6)
@@ -610,7 +609,7 @@ def test_an_item_edit_s_point_and_alignment_area_are_drawn_on_the_item_s_image()
 
 
 def test_an_item_edit_s_nested_alignment_area_is_drawn_too():
-    # Sim session 2026-10-16 F4: the server takes {"alignment_area": {...}};
+    # The server takes {"alignment_area": {...}};
     # only the dotted keys were drawn.
     item_image = FibsemImage.generate_blank_image(resolution=(200, 100), hfw=100e-6)
     request = _item_edit()
@@ -639,7 +638,7 @@ def test_an_item_s_area_without_an_image_of_the_item_says_so():
 
 
 def test_a_new_lamella_s_point_without_an_image_is_drawn_on_the_live_view():
-    """Round 10 (FIB-1492): a new lamella, before Setup, has no image of its
+    """Round 10: a new lamella, before Setup, has no image of its
     own; it was added on the live view."""
     controller = _Controller()
     card = _Card()
@@ -698,7 +697,7 @@ def test_the_card_s_picture_is_the_image_with_its_marks_drawn():
 
 
 def test_a_task_config_edit_draws_the_milling_as_it_would_be_and_as_it_is():
-    # FIB-1411: pattern edits through item_update_task_config showed nothing.
+    # Pattern edits through item_update_task_config showed nothing.
     from fibsem.workflows.site_tasks.mill import (
         MillTaskConfig,
     )
@@ -752,7 +751,7 @@ def test_a_task_config_edit_draws_the_milling_as_it_would_be_and_as_it_is():
 
 
 def test_the_legend_is_drawn_on_the_picture():
-    # Patrick, 2026-10-15: the key goes on the image.
+    # The key goes on the image.
     from fibsem.ai.agent.drawing import picture_png
     from fibsem.ai.agent.pictures import _Layer
 
@@ -769,7 +768,7 @@ def test_the_legend_is_drawn_on_the_picture():
 
 
 def test_patterns_to_mill_are_filled_and_an_area_is_only_outlined():
-    # FIB-1424 (decided): patterns as see-through solid areas, one colour;
+    # Patterns as see-through solid areas, one colour;
     # dashed outlines only for what is not milled.
     from fibsem.ai.agent.drawing import picture_png
     from fibsem.ai.agent.pictures import _Layer
@@ -800,7 +799,7 @@ def _one(tool, arguments):
 
 
 def test_a_new_lamella_is_marked_where_it_would_go():
-    # FIB-1411: item_add drew nothing.
+    # Item_add drew nothing.
     controller = _Controller()  # 200 × 100 px
     overview = FibsemImage.generate_blank_image(resolution=(400, 300), hfw=1e-3)
     asked = []
@@ -825,7 +824,7 @@ def test_a_new_lamella_is_marked_where_it_would_go():
 
 
 def test_a_pose_move_and_a_pose_set_are_marked_through_the_stage(monkeypatch):
-    # FIB-1411: item_move_to_pose and item_set_pose drew nothing.
+    # Item_move_to_pose and item_set_pose drew nothing.
     from fibsem.geometry import projection
     from fibsem.structures.settings import FibsemStagePosition
 
@@ -861,7 +860,7 @@ def test_a_pose_move_and_a_pose_set_are_marked_through_the_stage(monkeypatch):
 
 
 def test_a_mark_off_the_picture_is_not_drawn_and_its_key_says_so(monkeypatch):
-    # Sim session 2026-10-15b (F3): the pose now was keyed but off the left edge.
+    # The pose now was keyed but off the left edge.
     from fibsem.geometry import projection
     from fibsem.structures.settings import FibsemStagePosition
 
@@ -968,7 +967,7 @@ def test_past_the_field_off_the_picture_says_so():
 
 
 def test_the_agent_s_own_image_is_the_picture_with_the_values_on_it():
-    # FIB-1411: the agent names the image its evidence is in; the card shows it
+    # The agent names the image its evidence is in; the card shows it
     # under Why, the request's values drawn on it, even with none to draw.
     evidence = FibsemImage.generate_blank_image(resolution=(400, 200), hfw=100e-6)
     evidence.metadata.image_settings.beam_type = BeamType.ELECTRON
@@ -1019,7 +1018,7 @@ def test_an_image_the_agent_made_is_the_picture_as_it_is(tmp_path):
 def test_a_picture_the_agent_rendered_is_shown_as_it_is(tmp_path):
     """Evidence cited by path that is no beam image (a markers PNG the agent
     rendered on an overview) is the agent's own picture, not a frame to draw
-    the request's values on (round 11 R4)."""
+    the request's values on."""
     path = tmp_path / "markers" / "overview.png"
     path.parent.mkdir()
     Image.new("RGB", (200, 100), (128, 128, 128)).save(path)

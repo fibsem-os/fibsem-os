@@ -1,4 +1,4 @@
-"""The depth-correction factor is ζ of the parameters on screen (FIB-1234).
+"""The depth-correction factor is ζ of the parameters on screen.
 
 Applying a protocol's RI settings set the boxes with their signals blocked and
 never recomputed, so ζ stayed at the widget's own defaults: on a real run the

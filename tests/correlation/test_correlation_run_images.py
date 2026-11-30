@@ -1,5 +1,5 @@
 """A correlation run is opened on the images it records, and only a result for
-those images arms Continue (FIB-1237).
+those images arms Continue.
 
 Opening a run folder used to guess its images -- the spot-burn reference and the
 first stack in the lamella folder -- whatever the run recorded; the open then
@@ -104,7 +104,7 @@ def test_a_result_recorded_under_the_old_stem_is_current_for_its_file():
 
 
 def test_a_side_that_records_no_name_is_not_evidence_of_a_mismatch():
-    """Runs before FIB-1019 recorded no names; they must not all turn stale."""
+    """Older runs recorded no names; they must not all turn stale."""
     assert _result(_pairs()).matches_inputs(_pairs(fib="anything_ib.tif"))
     assert _result(_pairs(fib="anything_ib.tif")).matches_inputs(_pairs())
 
@@ -163,7 +163,7 @@ def test_opening_a_run_loads_the_fib_image_it_records_not_the_spot_burn_guess(
     from fibsem.ui.correlation.widgets.correlation_tab_widget import load_project
 
     _, run = _lamella(tmp_path)
-    # recorded as the old acquisition stem, as the 2026-07-29 runs are
+    # recorded as the old acquisition stem, as older runs are
     data = _pairs(fib="ref_Rough Milling_final_res_02")
     path = run / "correlation.json"
     CorrelationState(input_data=data, result=_result(data)).save(str(path))

@@ -1,6 +1,6 @@
 """The milling question and its loop: the task mills, the question decides.
 
-The loop is the task's, on the workflow thread (FIB-1236): each pass is a
+The loop is the task's, on the workflow thread: each pass is a
 ``milling`` question on the record, it mills on ``run``, and asks again with
 the pass counted and the run's error. The window shows the pass on the prompt
 bar over the editor, and a button decides it with the action and the config as
@@ -137,7 +137,7 @@ def _start(ui, qapp, config=None, milling_enabled=True, wait_for=FIRST):
 
     def target():
         try:
-            task.run()  # as the workflow runs it: for the task (FIB-1062)
+            task.run()  # as the workflow runs it: for the task
         except Exception as exc:  # noqa: BLE001 - the test inspects it
             outcome["error"] = exc
 
@@ -226,8 +226,8 @@ def test_mill_again_runs_a_second_pass(ui, qapp):
 
 
 def test_a_failed_mill_asks_again_with_the_error(ui, qapp):
-    """Supervised: the mill failed, so the prompt says so and asks again
-    (FIB-1112). Mill Again retries; Accept is the operator's call."""
+    """Supervised: the mill failed, so the prompt says so and asks again.
+    Mill Again retries; Accept is the operator's call."""
     ui._mill_failures.append(RuntimeError("could not load type"))
     task, thread, outcome = _start(ui, qapp)
 
@@ -329,7 +329,7 @@ def test_what_mills_is_what_the_editor_held(ui, qapp):
 
 def test_accept_returns_what_was_milled_not_a_later_edit(ui, qapp):
     """An edit after the last pass never ran, so the protocol must not
-    claim it (FIB-580)."""
+    claim it."""
     task, thread, outcome = _start(ui, qapp)
 
     ui.panel.prompt_bar.yes.click()
@@ -492,7 +492,7 @@ def test_flipping_to_supervised_mid_mill_asks_at_its_end(ui, qapp):
     assert len(ui._mills) == 1
 
 
-# ── who milled, and where it wrote (FIB-1062, FIB-1253) ──────────────────────
+# ── who milled, and where it wrote ──────────────────────
 
 
 def test_every_mill_is_the_task_s_and_writes_under_its_folder(ui, qapp):

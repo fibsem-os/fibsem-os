@@ -1,4 +1,4 @@
-"""An agent at Drive moves the stage and the window follows (FIB-1267).
+"""An agent at Drive moves the stage and the window follows.
 
 The move comes through the server, off the GUI thread, the way a real agent's
 does; the window's stage readout shows where it went.
@@ -32,7 +32,7 @@ STEP = 20e-6  # metres: shows on the mm readout
 @pytest.fixture(params=[True, False], ids=["experiment", "no-experiment"])
 def window(qapp, tmp_path, request):
     """With an experiment open, and without one: the readout follows the
-    microscope, not the experiment (FIB-1421)."""
+    microscope, not the experiment."""
     from fibsem.applications.autolamella.ui import window as module
 
     win = module.AutoLamellaWindow()
