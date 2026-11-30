@@ -8,7 +8,8 @@ more than ``max_pattern_on_bar`` of its milling patterns (when given) lands on
 a bar or off the image; it is scored
 on its size, how central it is in its square and how much of its lamella
 box is free of contamination and cracks, and the best ones per square are kept.
-``alignment_point`` picks a place on a fitted bar near a site to align on.
+`fibsem.alignment.area.suggest_area` picks a place on the fitted bars
+(``grid_mask``) near a site to align on.
 
 Classes are named by role (target, grid_bar, contamination, crack) through
 ``ClassIds``, so the model's class ids can change without code changes.
@@ -326,41 +327,6 @@ def pattern_offsets(mask: np.ndarray, pixel_size_m: float) -> np.ndarray:
     ys, xs = np.nonzero(mask)
     h, w = mask.shape
     return np.stack([(xs - w / 2) * pixel_size_m, (ys - h / 2) * pixel_size_m], axis=1)
-
-
-def alignment_point(
-    grid_mask: np.ndarray,
-    site: Point,
-    box_px: Tuple[float, float],
-    window_px: Tuple[float, float],
-    exclude_px: Tuple[float, float] = (0.0, 0.0),
-    min_on_bar: float = 0.5,
-    row_weight: float = 4.0,
-) -> Optional[Point]:
-    """The centre of a ``box_px`` (width, height) box at least ``min_on_bar``
-    on a fitted bar, nearest the site: inside a ``window_px`` view centred on
-    the site and clear of an ``exclude_px`` box around it (the lamella). A box
-    over a bar's edge aligns better than one wholly on the bar, which is flat.
-    Nearest counts rows ``row_weight`` times as much as columns: in a tilted
-    view the focus changes from row to row, so the area keeps close to the
-    site's row (its focus line). None when no such place exists."""
-    bw, bh = max(1, int(math.ceil(box_px[0]))), max(1, int(math.ceil(box_px[1])))
-    bars = (grid_mask > 0).astype(np.float32)
-    cover = cv2.boxFilter(
-        bars, -1, (bw, bh), normalize=True, borderType=cv2.BORDER_CONSTANT
-    )
-    h, w = bars.shape
-    ys, xs = np.mgrid[0:h, 0:w]
-    dx, dy = np.abs(xs - site.x), np.abs(ys - site.y)
-    ok = cover >= min_on_bar
-    ok &= (xs >= bw / 2) & (xs <= w - bw / 2) & (ys >= bh / 2) & (ys <= h - bh / 2)
-    ok &= (dx <= window_px[0] / 2 - bw / 2) & (dy <= window_px[1] / 2 - bh / 2)
-    ok &= (dx >= (exclude_px[0] + bw) / 2) | (dy >= (exclude_px[1] + bh) / 2)
-    if not ok.any():
-        return None
-    d2 = np.where(ok, dx**2 + (row_weight * dy) ** 2, np.inf)
-    r, c = np.unravel_index(int(np.argmin(d2)), d2.shape)
-    return Point(x=float(c), y=float(r))
 
 
 def _select(candidates: List[Candidate], per_square: int, total: int) -> None:

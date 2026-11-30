@@ -33,18 +33,18 @@ from typing import Any, ClassVar, Dict, List, Optional, Tuple, Type
 import cv2
 import numpy as np
 
+from fibsem.alignment.area import box_avoid_mask, grown, suggest_area
 from fibsem.analysis.grid_targets import (
     OVER_TOTAL,
     ClassIds,
     GridGeometry,
     TargetingConfig,
-    alignment_point,
     find_targets,
     pattern_offsets,
 )
 from fibsem.applications.autolamella.poses import add_lamella
 from fibsem.inference.runtime import default_runtime
-from fibsem.milling.patterning.utils import create_pattern_mask
+from fibsem.milling.patterning.utils import milling_footprint_mask
 from fibsem.structures.image import FibsemImage
 from fibsem.structures.params import Display, RangeLimit, param
 from fibsem.structures.settings import (
@@ -454,15 +454,14 @@ class FindLamellaSitesGridTask(GridTask):
     ) -> Optional[np.ndarray]:
         """The protocol's Rough Milling patterns as offsets from the site, drawn
         on a tile of ``shape``; None when the protocol has none."""
-        mask = None
-        for config in self._protocol_configs(ROUGH_MILLING):
-            for milling in (getattr(config, "milling", None) or {}).values():
-                for stage in milling.enabled_stages:
-                    drawn = create_pattern_mask(
-                        deepcopy(stage.pattern), shape[:2], pixel_size
-                    )
-                    mask = drawn if mask is None else mask | drawn
-        if mask is None or not mask.any():
+        stages = [
+            stage
+            for config in self._protocol_configs(ROUGH_MILLING)
+            for milling in (getattr(config, "milling", None) or {}).values()
+            for stage in milling.enabled_stages
+        ]
+        mask = milling_footprint_mask(stages, shape[:2], pixel_size)
+        if not mask.any():
             return None
         return pattern_offsets(mask, pixel_size)
 
@@ -484,21 +483,26 @@ class FindLamellaSitesGridTask(GridTask):
         px = float(tile.metadata.pixel_size.x)
         box = (default.width * fov / px, default.height * vfw / px)
         cfg = self.config
-        exclude_m = [
-            cfg.lamella_width + 2 * cfg.clearance,
-            cfg.lamella_height + 2 * cfg.clearance,
-        ]
+        grid = self._grids[site.tile]
+        at = Point(x=site.pixel[0], y=site.pixel[1])
+        # The lamella, and the protocol's whole milling footprint around it,
+        # each grown by the clearance.
+        avoid = box_avoid_mask(
+            grid.shape, at, (cfg.lamella_width / px, cfg.lamella_height / px)
+        )
         offsets = self._offsets.get(site.tile)
-        if offsets is not None:  # the milling patterns, too
-            reach = 2 * np.abs(offsets).max(axis=0)
-            exclude_m = [max(exclude_m[0], reach[0]), max(exclude_m[1], reach[1])]
-        exclude = (exclude_m[0] / px, exclude_m[1] / px)
-        point = alignment_point(
-            self._grids[site.tile],
-            Point(x=site.pixel[0], y=site.pixel[1]),
+        if offsets is not None:
+            h, w = grid.shape
+            xs = np.rint(at.x + offsets[:, 0] / px).astype(int)
+            ys = np.rint(at.y + offsets[:, 1] / px).astype(int)
+            inside = (xs >= 0) & (xs < w) & (ys >= 0) & (ys < h)
+            avoid[ys[inside], xs[inside]] = True
+        point = suggest_area(
+            grid,
+            at,
             box,
-            (fov / px, vfw / px),
-            exclude,
+            window_px=(fov / px, vfw / px),
+            avoid=grown(avoid, cfg.clearance / px),
         )
         if point is None:
             return None
