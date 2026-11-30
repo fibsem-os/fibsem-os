@@ -175,6 +175,10 @@ and a start that asks for it is refused.
   exception: an agent given that one may also write, change and remove files in it. The
   tick is per folder, off by default, and set only at the hub PC, never at a start. The
   start form says which each folder is.
+  Some folders are never a data folder: the home folder, `~/.ssh`, `~/.claude`, and
+  fibsemOS's own folder (`~/.fibsem`), which holds its tokens and settings. The data inside
+  it can be listed (`experiments`, `log`, `logs`, `knowledge`, `agent/sessions`,
+  `hub/sessions`) and is read only: **Allow Write** is refused there.
 - **Connectors**: which of the Hub's connectors the agent may use. Their tokens stay in
   the hub PC's key store and are never shown.
 - **Allow Code Execution**: the agent writes and runs its own code, always inside the sandbox. There

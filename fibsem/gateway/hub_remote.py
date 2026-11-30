@@ -6,8 +6,11 @@ Server and the Agent Server know only the operator and the agent, so the
 gateway decides, and passes on what it allows as the operator, with the Hub's
 name beside it. This PC keeps the final say:
 
-- **Reads** (GET) of what the gateway passes on: any paired Hub. Never the
-  text that connects an agent.
+- **Reads** (GET) of what the Agent page shows: any paired Hub. The agent
+  and its record, the experiment, the workflow, events, knowledge, the
+  library, and the microscope's devices and services. Never the text that
+  connects an agent, and nothing outside those: a new route is closed to a
+  Hub until it is listed here.
 - **Message, answer, Stop**: sending the agent a message (and interrupting it
   for one), answering a review item, and Stop agent. A Hub that was given
   "may start and stop apps", while remote control is on at this PC.
@@ -44,6 +47,12 @@ _RANK = {level.value: rank for rank, level in enumerate(AgentLevel)}
 _READS = ("GET", "HEAD")
 # Never read by a Hub: it holds what connects an agent to this PC.
 _NOT_READ = re.compile(r"^/app/agent/connect$")
+# What a Hub reads: the Agent page's own. Anything else is the operator's.
+_READ = re.compile(
+    r"^/(?:capabilities"
+    r"|app/(?:agent|events|experiment|workflow|knowledge|library)(?:/.*)?"
+    r"|microscope/(?:devices|services)(?:/.*)?)$"
+)
 LEVEL = ("PUT", "/app/agent/level")
 _ACTS = (
     ("POST", re.compile(r"^/app/agent/messages$"), "Messaged the agent"),
@@ -111,6 +120,13 @@ class HubRemote:
             if _NOT_READ.match(path):
                 raise HubRefused(
                     403, "at_this_pc_only", "An agent is connected at this PC only."
+                )
+            if not _READ.match(path):
+                raise HubRefused(
+                    403,
+                    "not_from_a_hub",
+                    "A Hub reads the agent, its experiment and the microscope's "
+                    "devices. This is read at the microscope PC.",
                 )
             return False
         if act_name(method, path) is None:

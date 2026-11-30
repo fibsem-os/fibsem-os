@@ -107,6 +107,46 @@ def test_a_hub_never_reads_what_connects_an_agent(made):
 
 
 @pytest.mark.parametrize(
+    "route",
+    [
+        "/capabilities",
+        "/app/agent",
+        "/app/agent/transcript/runs/s-1/3",
+        "/app/events",
+        "/app/experiment/files/notes/a.png",
+        "/app/workflow/status",
+        "/app/knowledge",
+        "/app/library/skills/a",
+        "/microscope/devices/stage/values",
+        "/microscope/services",
+    ],
+)
+def test_a_hub_reads_what_the_agent_page_shows(made, route):
+    assert made.page.get(route, headers=_as(made.reader)).status_code == 200
+    assert made.got[-1].path == route
+
+
+@pytest.mark.parametrize(
+    "route",
+    [
+        "/app/notifications",
+        "/app/log",
+        "/app/report",
+        "/app/agents",
+        "/app/something/new",
+        "/microscope",
+        "/microscope/connection",
+        "/services/stage",
+    ],
+)
+def test_a_hub_reads_nothing_else(made, route):
+    answer = made.page.get(route, headers=_as(made.hub))
+    assert answer.status_code == 403
+    assert answer.json()["detail"]["error_type"] == "not_from_a_hub"
+    assert made.got == []
+
+
+@pytest.mark.parametrize(
     "route, said",
     [
         ("/app/agent/messages", "Messaged the agent"),

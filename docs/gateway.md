@@ -461,7 +461,9 @@ code mode are the hub PC's concern, not this PC's.
 
 A paired hub can also serve this PC's Agent page to a person at the hub PC. The hub's calls
 for it come here with the hub's token, and the gateway passes on what a hub may ask as the
-operator, with the hub's name beside it: any read (never the text that connects an agent),
+operator, with the hub's name beside it: a read of what the Agent page shows (the agent and
+its record, the experiment, the workflow, events, knowledge, the library, and the microscope's
+devices and services; never the text that connects an agent, and no other route),
 and from a hub with "May start and stop apps" a message to the agent, an answer to it, Stop
 agent, and a level change. The level is lowered freely and raised only as far as **Remote
 control from a Hub** allows (Settings, This PC; `install.gateway.hub_remote`: `off`, `watch`,
