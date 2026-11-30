@@ -36,6 +36,7 @@ from fibsem.devices.beam import STANDARD_RESOLUTIONS, Beam
 from fibsem.microscope import FibsemMicroscope
 from fibsem.structures.settings import BeamType, ImageSettings, Resolution
 from fibsem.structures.system import BeamSystemSettings
+from fibsem.theme.tokens import TEXT_COLOR
 from fibsem.ui import notification_service
 from fibsem.ui.icon import ICON_READ_FROM_ACQUIRE_TAB, ICON_READ_FROM_MICROSCOPE
 from fibsem.ui.utils import beam_choices, beam_spec
@@ -52,6 +53,15 @@ logger = logging.getLogger(__name__)
 # How the field of view and dwell time are shown: as the Image tab shows them, from
 # ImageSettings' field metadata, which takes the beam's display hint and limits.
 _IMAGE = ImageSettings.params
+
+# A choice only the microscope can offer, shown without it: the file's value as plain
+# text, not a greyed-out box.
+_FIXED_VALUE_STYLE = (
+    f"QComboBox:disabled {{ background: transparent; border: none; color: {TEXT_COLOR};"
+    " padding-left: 0px; }"
+    "QComboBox::drop-down:disabled { width: 0px; border: none; }"
+    "QComboBox::down-arrow:disabled { image: none; }"
+)
 
 
 def _beam_box(name: str) -> ValueSpinBox:
@@ -171,6 +181,16 @@ class BeamDefaultsForm(QWidget):
             return beam_choices(microscope, key, beam)
 
         record = getattr(microscope.system, beam.name.lower())
+        for combo in (
+            self.preset,
+            self.voltage,
+            self.current,
+            self.detector_type,
+            self.detector_mode,
+        ):
+            combo.setEnabled(True)
+            combo.setToolTip("")
+            combo.setStyleSheet("")
         self._show_rows_for_presets(bool(microscope.beam_uses_presets(beam)))
         if self.uses_presets:
             self._set_choices(self.preset, available("preset"), record.beam.preset)
@@ -191,6 +211,32 @@ class BeamDefaultsForm(QWidget):
             self.detector_mode, available("detector_mode"), record.detector.mode
         )
         _apply_beam_limits(microscope, beam, self.hfw, self.dwell_time)
+
+    def populate_from_file(self, record: BeamSystemSettings) -> None:
+        """Without the instrument: the file's values. What the column offers (its
+        voltages, currents, presets, detectors) is the instrument's to say, so those
+        hold the file's value and stay as they are; the rest are editable."""
+        beam = record.beam
+        self._show_rows_for_presets(beam.preset is not None and beam.voltage is None)
+        offline = "What this column offers is read from the microscope when connected."
+        for combo, value in (
+            (self.preset, beam.preset),
+            (self.voltage, beam.voltage),
+            (self.current, beam.beam_current),
+            (self.detector_type, record.detector.type),
+            (self.detector_mode, record.detector.mode),
+        ):
+            self._set_choices(combo, [], value)
+            combo.setEnabled(False)
+            combo.setToolTip(offline)
+            combo.setStyleSheet(_FIXED_VALUE_STYLE)
+        self._set_choices(
+            self.resolution,
+            [_resolution_key(r) for r in STANDARD_RESOLUTIONS],
+            _resolution_key(beam.resolution) if beam.resolution else None,
+        )
+        for name, spinbox in (("hfw", self.hfw), ("dwell_time", self.dwell_time)):
+            configure_spinbox(spinbox, beam_spec(_IMAGE[name]))
 
     @staticmethod
     def _set_choices(combo: ValueComboBox, choices: list, current) -> None:
@@ -334,6 +380,9 @@ class MicroscopeDefaultsWidget(QWidget):
     def __init__(self, parent: Optional[QWidget] = None):
         super().__init__(parent)
         self.microscope: Optional[FibsemMicroscope] = None
+        # Not connected: the configuration file's settings and where it is.
+        self._file_system = None
+        self._file_path: Optional[str] = None
         # What the configuration was loaded with; the acquire tab starts from it.
         self.image_settings: Optional[ImageSettings] = None
         # The acquire tab's current settings, when the application has one to offer.
@@ -421,8 +470,12 @@ class MicroscopeDefaultsWidget(QWidget):
         image_settings: Optional[ImageSettings] = None,
     ) -> None:
         self.microscope = microscope
+        self._file_system = None
+        self._file_path = None
         self.image_settings = image_settings
         self.setEnabled(microscope is not None)
+        for button in (self.button_read_electron, self.button_read_ion):
+            button.setEnabled(microscope is not None)
         # Without the settings the configuration was loaded with there is nothing
         # to show, and saving the form's own starting values would overwrite the
         # file's `defaults.imaging` -- so the section sits out.
@@ -433,11 +486,44 @@ class MicroscopeDefaultsWidget(QWidget):
             return
         for form in (self.electron, self.ion, self.imaging):
             form.populate_choices(microscope)
+        self._show_loaded()
+
+    def set_configuration(self, settings, path: Optional[str]) -> None:
+        """Not connected: edit the defaults of the configuration file at *path*,
+        loaded as *settings* (`MicroscopeSettings`). Reading from the instrument is
+        off, and so are the values only the instrument can offer."""
+        self.microscope = None
+        self._file_system = settings.system
+        self._file_path = path
+        self.image_settings = settings.image
+        self.setEnabled(True)
+        self.imaging_panel.setEnabled(self.image_settings is not None)
+        for button in (self.button_read_electron, self.button_read_ion):
+            button.setEnabled(False)
+            button.setToolTip("Connect to read the beams' values.")
+        self.electron.populate_from_file(settings.system.electron)
+        self.ion.populate_from_file(settings.system.ion)
+        self.set_current_imaging(None)
+        self._show_loaded()
+
+    @property
+    def system(self):
+        """The settings the form edits: the connected microscope's, else the file's."""
+        if self.microscope is not None:
+            return self.microscope.system
+        return self._file_system
+
+    @property
+    def configuration_path(self) -> Optional[str]:
+        if self.microscope is not None:
+            return getattr(self.microscope, "configuration_path", None)
+        return self._file_path
+
+    def _show_loaded(self) -> None:
+        system = self.system
         self.show_system()
-        self.beams_on_at_connect.setChecked(bool(microscope.system.beams_on_at_connect))
-        self.apply_on_connect.setChecked(
-            bool(microscope.system.apply_defaults_on_connect)
-        )
+        self.beams_on_at_connect.setChecked(bool(system.beams_on_at_connect))
+        self.apply_on_connect.setChecked(bool(system.apply_defaults_on_connect))
         self._saved = self._values()
         self.changed.emit()
 
@@ -452,10 +538,11 @@ class MicroscopeDefaultsWidget(QWidget):
 
     def show_system(self) -> None:
         """The form shows what `system.electron` / `system.ion` currently hold."""
-        if self.microscope is None:
+        system = self.system
+        if system is None:
             return
-        self.electron.show_settings(self.microscope.system.electron)
-        self.ion.show_settings(self.microscope.system.ion)
+        self.electron.show_settings(system.electron)
+        self.ion.show_settings(system.ion)
         if self.image_settings is not None:
             self.imaging.show_settings(self.image_settings)
 
@@ -503,28 +590,24 @@ class MicroscopeDefaultsWidget(QWidget):
         )
 
     def write_form_into_system(self) -> None:
-        if self.microscope is None:
+        system = self.system
+        if system is None:
             return
-        self.electron.write_into(self.microscope.system.electron)
-        self.ion.write_into(self.microscope.system.ion)
-        self.microscope.system.beams_on_at_connect = (
-            self.beams_on_at_connect.isChecked()
-        )
-        self.microscope.system.apply_defaults_on_connect = (
-            self.apply_on_connect.isChecked()
-        )
+        self.electron.write_into(system.electron)
+        self.ion.write_into(system.ion)
+        system.beams_on_at_connect = self.beams_on_at_connect.isChecked()
+        system.apply_defaults_on_connect = self.apply_on_connect.isChecked()
         if self.image_settings is not None:
             self.imaging.write_into(self.image_settings)
 
     def save_to_configuration(self) -> bool:
         """Write the form into the configuration file. Returns whether it was saved."""
-        if self.microscope is None:
+        if self.system is None:
             return False
-        path = getattr(self.microscope, "configuration_path", None)
+        path = self.configuration_path
         if not path:
             notification_service.show_toast(
-                "This session was not started from a configuration file, so there is "
-                "nowhere to save the defaults.",
+                "There is no configuration file to save the defaults to.",
                 "warning",
             )
             return False
