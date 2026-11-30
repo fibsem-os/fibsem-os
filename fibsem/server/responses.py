@@ -357,6 +357,11 @@ class Health:
     program: Optional[str] = None
     version: Optional[str] = None
     api_version: Optional[str] = None
+    # A Device Server's Safety Halt (its reason), and what was stopped when contact
+    # with the App Server was last lost (`fibsem.server.device_contact`); None
+    # when neither, and absent from a server without the link.
+    halted: Optional[str] = None
+    lost_contact: Optional[str] = None
 
 
 @dataclass

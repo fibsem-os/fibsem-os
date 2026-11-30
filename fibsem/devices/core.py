@@ -675,6 +675,29 @@ def _halt_guarded(method: Callable, long: bool = False) -> Callable:
     return guarded
 
 
+@contextmanager
+def safety_action() -> Iterator[None]:
+    """Run what is inside as a safety action: its writes and commands pass a Safety
+    Halt, as those of a safety command do. For the code that stops running work
+    when a halt is set, never for ordinary work."""
+    token = _IN_SAFETY_COMMAND.set(True)
+    try:
+        yield
+    finally:
+        _IN_SAFETY_COMMAND.reset(token)
+
+
+def share_safety_halt(part: Any, halt: "SafetyHalt") -> None:
+    """Give *part* (a device or a service) *halt* as its Safety Halt, so a halt set
+    there refuses its writes and commands. It keeps its own locks."""
+    if part.resources.safety_halt is not halt:
+        part.resources.safety_halt = halt
+    # Parts that share one registry each follow the halt themselves.
+    if getattr(part, "_followed_halt", None) is not halt:
+        part._followed_halt = halt
+        halt.changed.connect(part._safety_halt_changed)
+
+
 def _plain_arguments(method: Callable) -> Callable:
     """*method*, its arguments converted with `fibsem.util.plain.plain` first."""
 
@@ -1022,6 +1045,12 @@ class _Controllable:
     remote_properties: Mapping[str, str] = MappingProxyType({})
     """Properties a remote client reads with a query, by name: the query's name."""
 
+    stop_on_lost_contact: Union[bool, float] = False
+    """On a Device Server, whether its running work is stopped when the App Server
+    that uses it has not been heard from: False carries on, True stops after the
+    server's time (``server.contact_timeout_s``), a number of seconds stops after
+    that long when it is the shorter. Stopping calls its ``stop`` or ``cancel``."""
+
     operator_only: str = ""
     """Why an agent may never set any parameter or run any command of this kind
     of device, at any level (venting is the operator's), or empty. Its values
@@ -1041,7 +1070,8 @@ class _Controllable:
         self.resources = resources if resources is not None else resources_of(parent)
         self.session = session if session is not None else session_of(parent)
         # A Safety Halt changes what can be set: tell listeners, as a metadata change.
-        self.resources.safety_halt.changed.connect(self._safety_halt_changed)
+        self._followed_halt = self.resources.safety_halt
+        self._followed_halt.changed.connect(self._safety_halt_changed)
         # The latest run of a long command on it, whoever started it.
         self.runs = Runs(self)
         self._bound: Dict[str, BoundParameter] = {}
