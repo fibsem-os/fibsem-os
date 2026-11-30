@@ -5,9 +5,9 @@ recorded on this grid, segments each with the model at ``model`` (a folder
 holding ``model.json``), finds sites with `fibsem.analysis.sites.lamella`, and
 records them on the grid's shared site list (``sites.yaml``, with an overlay
 per tile). With ``add_lamellae`` on, each kept site becomes a lamella on this
-grid, placed so the cell is in the centre of the view, with a reference crop of the tile
-around the cell (``ref_site_ib.tif`` in the lamella's folder) that the
-lamella's first task can align to.
+grid, placed so the cell is in the centre of the view, with a reference crop
+of the tile around the cell (``ref_site_ib.tif`` in the lamella's folder) that
+the lamella's first task can align to.
 
 Two checks use the experiment's protocol. With ``check_milling_patterns`` on, a
 site is refused when more than ``max_pattern_on_bar`` of the protocol's Rough
