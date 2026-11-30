@@ -183,29 +183,24 @@ def detect_centre_point(mask: np.ndarray, threshold: int = 500) -> Point:
         centre_px: the pixel coordinates of the centre point of the feature (tuple)
     """
     centre_px = Point(x=0, y=0)
-    # get mask px coordinates
     idx = np.where(mask)
 
     # only return a centre point if detection is above a threshold
     if len(idx[0]) > threshold:
-        # get the centre point of each coordinate
         y_mid = int(np.mean(idx[0]))
         x_mid = int(np.mean(idx[1]))
 
-        # centre coordinate as tuple
         centre_px = Point(x=x_mid, y=y_mid)
     return centre_px
 
 
 def detect_median_edge(mask: np.ndarray, edge: str, threshold: int = 250) -> Point:
 
-    # get mask px coordindates
     edge_mask = np.where(mask)
     edge_px = Point(0, 0)
 
     if len(edge_mask[0]) > threshold:
         try:
-            # get the centre point of each coordinate
             py = int(np.mean(edge_mask[0]))
             px = int(np.mean(edge_mask[1]))
 
@@ -241,7 +236,6 @@ def detect_absolute_edge(
     #   median: take median of points with same extremity
     #   strict: first best selection
 
-    # get individual objects
     labels = measure.label(mask)
     props = measure.regionprops(labels)
 
@@ -250,7 +244,6 @@ def detect_absolute_edge(
 
     obj = props[0]
     if _filter == "largest":
-        # get the largest object
         for prop in props:
             if prop.area > obj.area:
                 obj = prop
@@ -281,10 +274,8 @@ def detect_absolute_edge(
     # TODO: could add some fuzz to the selection too (e..g +/- 2px)
 
     if edge in ["left", "right"]:
-        # take median of points with same y value
         px = np.median(same_y, axis=0)
     else:
-        # take median of points with same x value
         px = np.median(same_x, axis=0)
 
     return Point(px[1], px[0])
@@ -302,11 +293,9 @@ def detect_lamella(
         px = detect_centre_point(lamella_mask)
 
     if isinstance(feature, LamellaLeftEdge):
-        # px = detect_corner(lamella_mask, left=True)
         px = detect_median_edge(lamella_mask, edge="left")
 
     if isinstance(feature, LamellaRightEdge):
-        # px = detect_corner(lamella_mask, left=False)
         px = detect_median_edge(lamella_mask, edge="right")
 
     if isinstance(feature, LamellaTopEdge):
@@ -421,7 +410,6 @@ def detect_features(
             logger.debug(f"Error getting pixelsize: {e}, using default value of 25nm")
             pixelsize = 25e-9
 
-    # model inference
     mask = model.inference(image, rgb=False)
     if mask.ndim == 3:
         rgb = model.postprocess(mask, model.num_classes)
@@ -429,7 +417,6 @@ def detect_features(
     else:
         rgb = decode_segmap_v2(mask)
 
-    # detect features
     features = detect_features_v2(
         img=image, mask=mask, features=features, filter=filter, point=point
     )
@@ -471,10 +458,8 @@ def take_image_and_detect_features(
     image_settings.filename = f"ml-{utils.current_timestamp(DATETIME_FILE_NANO)}"
     image_settings.save = True
 
-    # take new image
     image = acquire.acquire_image(microscope, image_settings)
 
-    # load model
     model = load_model(checkpoint=checkpoint)
 
     if isinstance(point, FibsemStagePosition):
@@ -485,7 +470,6 @@ def take_image_and_detect_features(
         point = points[0] if len(points) == 1 else None
         logger.debug(f"Reprojected point: {point}")
 
-    # detect features
     det = detect_features(
         deepcopy(image),
         model,
@@ -520,7 +504,6 @@ def plot_det(
         ax.imshow(det.rgb, alpha=0.3)
     ax.set_title(title)
 
-    # get unique feature names
     names = []
     for f in det.features:
         if f.name not in names:
@@ -537,11 +520,9 @@ def plot_det(
             label=f.name if names.count(f.name) == 1 else None,
         )
 
-        # remove from names list
         if names.count(f.name) == 1:
             names.remove(f.name)
 
-    # if len(det.features) < 5:
     if len(det.features) != 0:
         ax.legend(loc="best")
     ax.axis("off")
@@ -632,15 +613,11 @@ def move_based_on_detection(
 
 
 def mask_contours(image):
-    # Find contours
     contours = measure.find_contours(image, 0.5)
 
-    # Create a mask with the same shape as the input image
     mask = np.zeros_like(image, dtype=np.uint8)
 
-    # Mask the area inside each contour
     for i, contour in enumerate(contours):
-        # Convert the contour coordinates to integers
         contour = np.round(contour).astype(int)
 
         # Create a polygonal mask for this contour
@@ -651,13 +628,11 @@ def mask_contours(image):
         inside_contour[rr, cc] = 0
         inside_contour[contour[:, 0], contour[:, 1]] = i + 1
 
-        # mask the area inside the contour
         ymin, ymax = np.min(contour[:, 0]), np.max(contour[:, 0])
         xmin, xmax = np.min(contour[:, 1]), np.max(contour[:, 1])
 
         inside_contour[ymin:ymax, xmin:xmax] = i + 1
 
-        # Apply the mask for this contour
         mask = mask + inside_contour
 
     return mask
@@ -677,11 +652,9 @@ def detect_multi_features(
         if idx == 0:
             continue
 
-        # create a new image
         feature_mask = np.zeros_like(mask)
         feature_mask[mask == idx] = class_idx
 
-        # detect features
         feature.detect(image, feature_mask)
         features.append(deepcopy(feature))
 
