@@ -41,13 +41,11 @@ from fibsem.theme.tokens import (
     TEXT_COLOR,
     TEXT_MUTED_COLOR,
     TEXT_STRONG_COLOR,
-    WARN_COLOR,
 )
 from fibsem.ui import stylesheets
 from fibsem.ui.icon import ICON_MOVE_TO_POSITION, fibsem_icon
 from fibsem.ui.widgets.custom_widgets import TitledPanel, style_with_tooltip
 from fibsem.util.timestamps import to_datetime
-from fibsem.workflows.grid.coating import needs_registered_position
 
 logger = logging.getLogger(__name__)
 
@@ -55,7 +53,6 @@ _ROW_HEIGHT = 40
 _SLOT_LABEL_WIDTH = 64
 _ICON_BTN = 26
 ICON_CALIBRATE = "mdi:pencil-outline"
-ICON_GIS_POSITION = "mdi:spray"
 _ICON_BTN_STYLE = """
 QToolButton {
     background: transparent;
@@ -116,6 +113,13 @@ _STATUS_TEXT = {
 
 def calibration_tooltip(slot: GridSlot) -> str:
     """Everything about a slot's calibration, for hovering; the row itself stays quiet."""
+    text = _calibration_text(slot)
+    if slot.deposition_position is not None:
+        text += f"\nGIS position: {slot.deposition_position.pretty}"
+    return text
+
+
+def _calibration_text(slot: GridSlot) -> str:
     status = _STATUS_TEXT[slot_status(slot)]
     if not slot.is_calibrated:
         return (
@@ -142,14 +146,12 @@ class _SlotRow(QWidget):
 
     move_clicked = Signal(object)  # GridSlot
     grid_named = Signal(object, str)  # GridSlot, new name ("" clears it)
-    gis_clicked = Signal(object)  # GridSlot
 
     def __init__(
         self,
         slot: GridSlot,
         has_microscope: bool,
         names_editable: bool = True,
-        gis_position: bool = False,
         parent=None,
     ) -> None:
         super().__init__(parent)
@@ -196,17 +198,6 @@ class _SlotRow(QWidget):
         self.btn_move.clicked.connect(lambda: self.move_clicked.emit(self.slot))
         layout.addWidget(self.btn_move)
 
-        # Where the GIS deposits on this slot's grid, on an instrument with no
-        # fixed deposition position: GIS Deposition refuses a slot without one.
-        self.btn_gis: Optional[QToolButton] = None
-        if gis_position:
-            self.btn_gis = QToolButton()
-            self.btn_gis.setFixedSize(_ICON_BTN, _ICON_BTN)
-            self.btn_gis.setIconSize(QSize(18, 18))
-            self.btn_gis.setStyleSheet(_ICON_BTN_STYLE)
-            self.btn_gis.clicked.connect(lambda: self.gis_clicked.emit(self.slot))
-            layout.addWidget(self.btn_gis)
-
         self.refresh()
 
     def refresh(self) -> None:
@@ -244,25 +235,6 @@ class _SlotRow(QWidget):
         else:
             tip = "No microscope connected"
         self.btn_move.setToolTip(tip)
-
-        if self.btn_gis is not None:
-            registered = slot.deposition_position
-            self.btn_gis.setIcon(
-                fibsem_icon(
-                    ICON_GIS_POSITION,
-                    color=WARN_COLOR if registered is None else OK_COLOR,
-                )
-            )
-            self.btn_gis.setEnabled(self._has_microscope)
-            self.btn_gis.setToolTip(
-                f"Register {slot.name}'s GIS deposition position: where the stage "
-                "is now. Move to the height and tilt the needle needs first.\n"
-                + (
-                    "None registered: GIS Deposition refuses this slot."
-                    if registered is None
-                    else f"Registered: {registered.pretty}"
-                )
-            )
 
     def _on_name_edited(self) -> None:
         name = self.name_edit.text().strip()
@@ -406,21 +378,13 @@ class SampleHolderWidget(QWidget):
         )
 
         has_microscope = self._microscope is not None
-        handling = getattr(self._microscope, "sample_handling", None)
-        gis_position = (
-            has_microscope
-            and not getattr(handling, "holder_is_builtin", True)
-            and needs_registered_position(self._microscope)
-        )
         for slot in slots:
             row = _SlotRow(
                 slot,
                 has_microscope=has_microscope,
                 names_editable=not self._has_loader,
-                gis_position=gis_position,
             )
             row.move_clicked.connect(self._on_move_slot)
-            row.gis_clicked.connect(self._on_register_gis)
             row.grid_named.connect(self._on_grid_named)
             item = QListWidgetItem(self._list)
             item.setSizeHint(QSize(0, _ROW_HEIGHT))
@@ -495,18 +459,6 @@ class SampleHolderWidget(QWidget):
                 logger.warning(f"Failed to move to slot '{slot.name}': {e}")
             return
         self.move_to_requested.emit(position)
-
-    def _on_register_gis(self, slot: GridSlot) -> None:
-        if self._microscope is None:
-            return
-        try:
-            self._microscope.sample_handling.set_deposition_position(slot.name)
-        except Exception as e:  # noqa: BLE001 - a refusal is shown beside the slot
-            logger.warning(f"Could not register the GIS position of {slot.name}: {e}")
-            self._refuse(slot, str(e))
-            return
-        self.refresh()
-        self.holder_changed.emit(self._holder)
 
     # -- calibration -----------------------------------------------------------
 

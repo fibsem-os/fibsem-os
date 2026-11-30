@@ -54,6 +54,7 @@ from fibsem.ui.utils import install_wheel_blocker_recursive
 from fibsem.ui.widgets.custom_widgets import ValueSpinBox
 from fibsem.ui.widgets.guided_setup_dialog import StageDiagram
 from fibsem.util.timestamps import now
+from fibsem.workflows.grid.coating import needs_registered_position
 
 logger = logging.getLogger(__name__)
 
@@ -165,6 +166,11 @@ class HolderCalibrationDialog(QtWidgets.QDialog):
         )
         # The working set: captured this session, applied to the holder on Save.
         self._captured: Dict[str, FibsemStagePosition] = {}
+        # Where the GIS deposits on each slot's grid, captured as the stage is
+        # (its own height and tilt), on an instrument whose GIS has no fixed
+        # deposition position: GIS Deposition refuses a slot without one.
+        self._gis = not self._builtin and needs_registered_position(microscope)
+        self._captured_gis: Dict[str, FibsemStagePosition] = {}
         self._capacity = max(1, int(holder.capacity))
         self._holder_name = holder.name
         self._index = STEP_HOLDER
@@ -354,6 +360,10 @@ class HolderCalibrationDialog(QtWidgets.QDialog):
         grid.addWidget(_label("Captured", 11, TEXT_MUTED_COLOR), 1, 0)
         self.captured_position = _label("not yet", 12, TEXT_MUTED_COLOR)
         grid.addWidget(self.captured_position, 1, 1)
+        self.gis_label = _label("GIS position", 11, TEXT_MUTED_COLOR)
+        grid.addWidget(self.gis_label, 2, 0)
+        self.gis_position = _label("none", 12, TEXT_MUTED_COLOR)
+        grid.addWidget(self.gis_position, 2, 1)
         grid.setColumnStretch(1, 1)
         layout.addWidget(box)
 
@@ -370,8 +380,18 @@ class HolderCalibrationDialog(QtWidgets.QDialog):
             "Drive back to the captured position to confirm it"
         )
         self.button_move_to_slot.clicked.connect(self._on_move_to_slot)
+        self.button_capture_gis = QtWidgets.QPushButton("Capture GIS position")
+        self.button_capture_gis.setStyleSheet(stylesheets.SECONDARY_BUTTON_STYLESHEET)
+        self.button_capture_gis.setToolTip(
+            "Where the GIS deposits on this slot's grid: the stage as it is now, "
+            "height and tilt included. GIS Deposition refuses a slot without one."
+        )
+        self.button_capture_gis.clicked.connect(self._on_capture_gis)
         buttons.addWidget(self.button_capture)
         buttons.addWidget(self.button_move_to_slot)
+        buttons.addWidget(self.button_capture_gis)
+        for widget in (self.gis_label, self.gis_position, self.button_capture_gis):
+            widget.setVisible(self._gis)
         buttons.addStretch()
         layout.addLayout(buttons)
         layout.addStretch()
@@ -469,6 +489,14 @@ class HolderCalibrationDialog(QtWidgets.QDialog):
                     f"centre of the grid in {slot} is under the electron beam. Then "
                     "press Capture. Move to slot drives back to what was captured, to "
                     "check it."
+                    + (
+                        " Then move to where the GIS needle deposits on this grid, "
+                        "its height and tilt, and press Capture GIS position. To "
+                        "change only the GIS position, skip Capture: the saved slot "
+                        "position is kept."
+                        if self._gis
+                        else ""
+                    )
                 )
             self._refresh_slot_page()
         else:
@@ -491,7 +519,13 @@ class HolderCalibrationDialog(QtWidgets.QDialog):
     def _on_next(self) -> None:
         if self._index == STEP_HOLDER:
             self._holder_name = self.name_edit.text().strip() or self._holder_name
-        if self._index == STEP_ORIENTATION and not self._at_calibration_orientation():
+        if (
+            self._index == STEP_ORIENTATION
+            and not self._gis
+            and not self._at_calibration_orientation()
+        ):
+            # With GIS positions to capture, a pass may capture only those, at
+            # their own tilt: Capture refuses a slot position away from it.
             self._refresh_orientation_status()
             return
         if self._index == self.review_step:
@@ -553,10 +587,14 @@ class HolderCalibrationDialog(QtWidgets.QDialog):
             )
         else:
             shown = orientation or "an unknown orientation"
+            refused = (
+                "slot positions cannot be captured until it is there; GIS positions can"
+                if self._gis
+                else "Next is refused until it is there"
+            )
             self._set_status(
                 self.orientation_status,
-                f"The stage is at {shown}. Press the button to move it; Next is "
-                "refused until it is there.",
+                f"The stage is at {shown}. Press the button to move it; {refused}.",
                 WARN_COLOR,
             )
 
@@ -607,6 +645,20 @@ class HolderCalibrationDialog(QtWidgets.QDialog):
                 f"background: transparent; color: {TEXT_MUTED_COLOR}; font-size: 12px;"
             )
         self.button_move_to_slot.setEnabled(captured is not None)
+        if self._gis and slot:
+            gis = self._captured_gis.get(slot)
+            existing = self._holder.slots.get(slot)
+            saved = existing.deposition_position if existing is not None else None
+            if gis is not None:
+                text, colour = gis.pretty, TEXT_STRONG_COLOR
+            elif saved is not None:
+                text, colour = f"kept   (saved: {saved.pretty})", TEXT_MUTED_COLOR
+            else:
+                text, colour = "none: GIS Deposition will refuse this slot", WARN_COLOR
+            self.gis_position.setText(text)
+            self.gis_position.setStyleSheet(
+                f"background: transparent; color: {colour}; font-size: 12px;"
+            )
         self._set_status(self.capture_status, "", TEXT_MUTED_COLOR)
         try:
             self._on_stage_moved(self._microscope.get_stage_position())
@@ -656,6 +708,33 @@ class HolderCalibrationDialog(QtWidgets.QDialog):
         )
         self._refresh_slot_page()
 
+    def _on_capture_gis(self) -> None:
+        """The stage as it is: where the needle deposits on this slot's grid."""
+        slot = self.current_slot
+        if slot is None:
+            return
+        try:
+            live = self._microscope.get_stage_position()
+        except Exception as e:  # noqa: BLE001 - surfaced, not swallowed
+            self._set_status(self.capture_status, f"Capture failed: {e}", ERROR_COLOR)
+            return
+        captured = FibsemStagePosition(
+            name=f"{slot} GIS deposition",
+            x=live.x,
+            y=live.y,
+            z=live.z,
+            r=live.r,
+            t=live.t,
+            coordinate_system=live.coordinate_system,
+        )
+        self._captured_gis[slot] = captured
+        self._refresh_slot_page()
+        self._set_status(
+            self.capture_status,
+            f"Captured the GIS position of {slot} at {captured.pretty}.",
+            OK_COLOR,
+        )
+
     def _on_move_to_slot(self) -> None:
         slot = self.current_slot
         captured = self._captured.get(slot) if slot else None
@@ -697,6 +776,13 @@ class HolderCalibrationDialog(QtWidgets.QDialog):
         limits = (stage.position.limits if stage is not None else None) or {}
         positions = {name: self._position_for(name) for name in self.slot_names}
         for name, position in positions.items():
+            if self._gis:
+                if name in self._captured_gis:
+                    notes[name].append("GIS position captured")
+                elif getattr(self._holder.slots.get(name), "deposition_position", None):
+                    notes[name].append("kept the GIS position")
+                else:
+                    notes[name].append("no GIS position")
             if position is None:
                 notes[name].append("no position")
                 continue
@@ -772,7 +858,9 @@ class HolderCalibrationDialog(QtWidgets.QDialog):
         else:
             self._set_status(
                 self.review_summary,
-                f"{captured} of {len(names)} slots captured this session. Save writes "
+                f"{captured} of {len(names)} slots captured this session"
+                + (f", {len(self._captured_gis)} GIS positions" if self._gis else "")
+                + ". Save writes "
                 f"the holder into {os.path.basename(self._configuration_path)}.",
                 TEXT_COLOR,
             )
@@ -799,6 +887,8 @@ class HolderCalibrationDialog(QtWidgets.QDialog):
         for name, position in self._captured.items():
             holder.slots[name].position = position
             holder.slots[name].calibration = replace(record)
+        for name, position in self._captured_gis.items():
+            holder.slots[name].deposition_position = position
         # The session's holders, with this one under its (possibly new) name and
         # selected: what the configuration records, and what a later save of it
         # or an experiment's copy of it will carry.

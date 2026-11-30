@@ -1442,7 +1442,8 @@ class GridSlot:
     will move to it. A loader *magazine* slot is storage and never has a position.
 
     ``deposition_position`` is where the GIS deposits on this slot's grid, registered
-    by the operator (`SampleHandling.set_deposition_position`): the stage position,
+    by the operator in the holder calibration (or with
+    `SampleHandling.set_deposition_position`): the stage position,
     in RAW coordinates, that puts the needle at the right height and tilt. Where the
     instrument has no fixed deposition position of its own, GIS Deposition refuses a
     slot without one.

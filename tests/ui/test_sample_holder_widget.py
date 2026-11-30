@@ -239,30 +239,3 @@ def test_a_calibration_with_an_offset_shows_in_the_viewers_zone(qapp, microscope
     widget = SampleHolderWidget(microscope=microscope)
     widget.set_holder(holder)
     assert f"Calibrated {expected}" in widget._row_widget(0).toolTip()
-
-
-def test_a_gis_slot_registers_its_deposition_position(qapp):
-    """On an instrument with a GIS and no fixed deposition position, each slot
-    registers the stage position as its GIS position; GIS Deposition needs it."""
-    from tests.fixtures.demo_stage import demo_session
-
-    microscope, _ = demo_session(
-        compustage=False, config="sim-arctis-configuration.yaml"
-    )
-    microscope.coating._position = None
-    holder = microscope.sample_handling.holder
-    widget = SampleHolderWidget(microscope=microscope)
-    widget.set_holder(holder)
-    row = widget._row_widget(0)
-    assert row.btn_gis is not None
-    assert "None registered" in row.btn_gis.toolTip()
-    row.btn_gis.click()
-    assert holder.slots[row.slot.name].deposition_position is not None
-    assert "Registered" in widget._row_widget(0).btn_gis.toolTip()
-    microscope.disconnect()
-
-
-def test_no_gis_means_no_gis_button(qapp, microscope):
-    widget = SampleHolderWidget(microscope=microscope)
-    widget.set_holder(microscope.sample_handling.holder)
-    assert widget._row_widget(0).btn_gis is None

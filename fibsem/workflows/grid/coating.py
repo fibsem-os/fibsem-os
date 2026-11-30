@@ -53,9 +53,9 @@ class GisDepositionGridTaskConfig(GridTaskConfig):
 
 def no_deposition_position_message(slot_name: str) -> str:
     return (
-        f"No GIS deposition position is registered for {slot_name}. Move to where "
-        "the needle deposits on its grid and register it in the Sample Holder "
-        "panel first."
+        f"No GIS deposition position is registered for {slot_name}. Capture one "
+        "in the sample holder calibration (the pencil in the Sample Holder panel "
+        "on the Microscope tab) first."
     )
 
 
