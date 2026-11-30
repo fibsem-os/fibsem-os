@@ -30,13 +30,16 @@ from fibsem.applications.autolamella.workflows.grid_sites import (
     FindLamellaSitesGridTaskConfig,
     site_reference,
 )
+from fibsem.applications.autolamella.workflows.tasks.rough import MillRoughTaskConfig
 from fibsem.applications.autolamella.workflows.tasks.select_position import (
     SelectMillingPositionTaskConfig,
 )
 from fibsem.drivers.demo.sim import labels as sim_labels
 from fibsem.structures.image import FibsemImage
 from fibsem.structures.settings import (
+    DEFAULT_ALIGNMENT_AREA,
     BeamType,
+    FibsemRectangle,
     ImageSettings,
     OverviewAcquisitionSettings,
     Point,
@@ -286,3 +289,45 @@ def test_lamellae_at_end_is_refused_with_an_unload(tmp_path, microscope):
     )
     assert not checked.started
     assert "unloaded" in checked.reason
+
+
+@pytest.mark.slow
+@pytest.mark.hardware_sim
+def test_the_protocol_s_trenches_and_alignment_area_are_used(
+    tmp_path, microscope, sim_model
+):
+    """With Rough Milling and Setup in the protocol, every kept site's trenches
+    are clear of the bars, and alignment areas lie over a bar."""
+    exp = _experiment(tmp_path, microscope)
+    add_planned(
+        exp.task_protocol,
+        planned("Rough", config=MillRoughTaskConfig()),
+        planned(SETUP, config=SelectMillingPositionTaskConfig()),
+    )
+    runs = _run(microscope, exp, [OVERVIEW, FIND])
+    assert runs[FIND].status is TaskStatus.Completed, runs[FIND].status_message
+    sites = json.loads(
+        Path(item_outputs(exp, exp.grids[0], SITES_ROLE)[0]).read_text()
+    )["sites"]
+    kept = [s for s in sites if s["lamella"]]
+    assert kept
+    assert all(s["sub_scores"]["pattern_on_bar"] <= 0.2 for s in kept)
+    default = FibsemRectangle.from_dict(DEFAULT_ALIGNMENT_AREA)
+    placed = [lam for lam in exp.positions if lam.alignment_area != default]
+    assert placed, "no lamella had its alignment area put on a bar"
+    setup = SelectMillingPositionTaskConfig()
+    fov = setup.reference_imaging.field_of_view1
+    w, h = setup.imaging.resolution
+    for lamella in placed:
+        area = lamella.alignment_area
+        assert area.is_valid_reduced_area
+        microscope.safe_absolute_stage_movement(lamella.stage_position)
+        classes = sim_labels.of(
+            microscope, BeamType.ION, fov, (int(w / 2), int(h / 2))
+        ).classes
+        rows, cols = classes.shape
+        patch = classes[
+            int(area.top * rows) : int((area.top + area.height) * rows),
+            int(area.left * cols) : int((area.left + area.width) * cols),
+        ]
+        assert (patch == SIM_CLASSES["grid_bar"]).mean() > 0.3

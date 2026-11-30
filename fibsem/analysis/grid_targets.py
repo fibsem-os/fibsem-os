@@ -3,9 +3,12 @@
 The mask's grid-bar class is fitted with a rendered grid (rotated, then put
 in the perspective of the milling angle) to find the grid squares. Each
 blob of the target class is a candidate site; a candidate is rejected when
-its lamella box is too near the image edge or touches a fitted bar, scored
+its lamella box is too near the image edge or touches a fitted bar, or when
+more than ``max_pattern_on_bar`` of its milling patterns (when given) lands on
+a bar or off the image; it is scored
 on its size, how central it is in its square and how much of its lamella
 box is free of contamination and cracks, and the best ones per square are kept.
+``alignment_point`` picks a place on a fitted bar near a site to align on.
 
 Classes are named by role (target, grid_bar, contamination, crack) through
 ``ClassIds``, so the model's class ids can change without code changes.
@@ -31,6 +34,7 @@ TOO_SMALL = "too_small"
 TOO_LARGE = "too_large"
 NEAR_EDGE = "near_edge"
 ON_GRID_BAR = "on_grid_bar"
+PATTERN_ON_BAR = "pattern_on_bar"
 SUPERSEDED = "superseded"
 OVER_TOTAL = "over_total"
 
@@ -110,6 +114,12 @@ class TargetingConfig:
     # Sites kept per grid square, and in all; 0 keeps every accepted site.
     max_per_square: int = 1
     max_total: int = 0
+    # The milling patterns around a site, as (x, y) offsets in metres from it
+    # (x right, y down, one row per pattern pixel; `pattern_offsets`); None
+    # checks the lamella box only. A site is rejected when more than
+    # ``max_pattern_on_bar`` of them land on a fitted bar or off the image.
+    pattern_offsets_m: Optional[np.ndarray] = None
+    max_pattern_on_bar: float = 0.2
 
 
 @dataclass
@@ -298,6 +308,58 @@ def _clear_of(box: np.ndarray, class_id: Optional[int]) -> float:
     return float(1.0 - (box == class_id).mean())
 
 
+def _on_bar_fraction(
+    grid: np.ndarray, row: float, col: float, offsets_px: np.ndarray
+) -> float:
+    """The share of the pattern pixels around (row, col) on a bar or off the image."""
+    h, w = grid.shape
+    xs = np.rint(col + offsets_px[:, 0]).astype(int)
+    ys = np.rint(row + offsets_px[:, 1]).astype(int)
+    inside = (xs >= 0) & (xs < w) & (ys >= 0) & (ys < h)
+    bad = int((~inside).sum()) + int(grid[ys[inside], xs[inside]].astype(bool).sum())
+    return bad / len(offsets_px)
+
+
+def pattern_offsets(mask: np.ndarray, pixel_size_m: float) -> np.ndarray:
+    """(x, y) offsets in metres, from the image centre, of a pattern mask's
+    pixels: the patterns drawn around a site at the centre of an image."""
+    ys, xs = np.nonzero(mask)
+    h, w = mask.shape
+    return np.stack([(xs - w / 2) * pixel_size_m, (ys - h / 2) * pixel_size_m], axis=1)
+
+
+def alignment_point(
+    grid_mask: np.ndarray,
+    site: Point,
+    box_px: Tuple[float, float],
+    window_px: Tuple[float, float],
+    exclude_px: Tuple[float, float] = (0.0, 0.0),
+    min_on_bar: float = 0.5,
+) -> Optional[Point]:
+    """The centre of a ``box_px`` (width, height) box at least ``min_on_bar``
+    on a fitted bar, nearest the site: inside a ``window_px`` view centred on
+    the site and clear of an ``exclude_px`` box around it (the lamella). A box
+    over a bar's edge aligns better than one wholly on the bar, which is flat.
+    None when no such place exists."""
+    bw, bh = max(1, int(math.ceil(box_px[0]))), max(1, int(math.ceil(box_px[1])))
+    bars = (grid_mask > 0).astype(np.float32)
+    cover = cv2.boxFilter(
+        bars, -1, (bw, bh), normalize=True, borderType=cv2.BORDER_CONSTANT
+    )
+    h, w = bars.shape
+    ys, xs = np.mgrid[0:h, 0:w]
+    dx, dy = np.abs(xs - site.x), np.abs(ys - site.y)
+    ok = cover >= min_on_bar
+    ok &= (xs >= bw / 2) & (xs <= w - bw / 2) & (ys >= bh / 2) & (ys <= h - bh / 2)
+    ok &= (dx <= window_px[0] / 2 - bw / 2) & (dy <= window_px[1] / 2 - bh / 2)
+    ok &= (dx >= (exclude_px[0] + bw) / 2) | (dy >= (exclude_px[1] + bh) / 2)
+    if not ok.any():
+        return None
+    d2 = np.where(ok, dx**2 + dy**2, np.inf)
+    r, c = np.unravel_index(int(np.argmin(d2)), d2.shape)
+    return Point(x=float(c), y=float(r))
+
+
 def _select(candidates: List[Candidate], per_square: int, total: int) -> None:
     ranked = sorted((c for c in candidates if c.accepted), key=lambda c: -c.score)
     kept: Dict[Optional[int], int] = {}
@@ -345,6 +407,11 @@ def find_targets(
     box_h = (config.lamella_height_m + 2 * config.clearance_m) / pixel_size_m
     margin = config.edge_margin_m / pixel_size_m
     weights = {k: v for k, v in config.weights.items() if v > 0}
+    offsets = (
+        None
+        if config.pattern_offsets_m is None or not len(config.pattern_offsets_m)
+        else np.asarray(config.pattern_offsets_m, dtype=float) / pixel_size_m
+    )
 
     blobs = label(mask == classes.target)
     candidates: List[Candidate] = []
@@ -368,6 +435,11 @@ def find_targets(
             cand.rejection = NEAR_EDGE
         elif grid[y0:y1, x0:x1].any():
             cand.rejection = ON_GRID_BAR
+        elif offsets is not None:
+            on_bar = _on_bar_fraction(grid, r, c, offsets)
+            cand.sub_scores["pattern_on_bar"] = on_bar
+            if on_bar > config.max_pattern_on_bar:
+                cand.rejection = PATTERN_ON_BAR
         if not cand.accepted:
             continue
 
@@ -386,7 +458,7 @@ def find_targets(
             "contamination_free": _clear_of(box, classes.contamination),
             "crack_free": _clear_of(box, classes.crack),
         }
-        cand.sub_scores = {k: float(v) for k, v in subs.items()}
+        cand.sub_scores.update({k: float(v) for k, v in subs.items()})
         total_w = sum(weights.get(k, 0.0) for k in subs)
         cand.score = (
             float(sum(weights.get(k, 0.0) * v for k, v in subs.items()) / total_w)

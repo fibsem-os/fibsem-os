@@ -6,14 +6,18 @@ from fibsem.analysis.grid_targets import (
     NEAR_EDGE,
     ON_GRID_BAR,
     OVER_TOTAL,
+    PATTERN_ON_BAR,
     SUPERSEDED,
     TOO_SMALL,
     ClassIds,
     GridGeometry,
     TargetingConfig,
+    alignment_point,
     find_targets,
+    pattern_offsets,
     template_library,
 )
+from fibsem.structures.settings import Point
 
 PX = 0.5e-6
 ANGLE = 15
@@ -131,3 +135,44 @@ def test_class_ids_come_from_the_cards_roles():
     Card.roles = {"target": 5}
     with pytest.raises(KeyError, match="grid_bar"):
         ClassIds.from_card(Card())
+
+
+def _trenches(width_px, gap_px, height_px, shape=(400, 600)):
+    """Two trenches above and below a site at the centre of an image, as a
+    pattern mask."""
+    mask = np.zeros(shape, bool)
+    cy, cx = shape[0] // 2, shape[1] // 2
+    x0, x1 = cx - width_px // 2, cx + width_px // 2
+    mask[cy - gap_px - height_px : cy - gap_px, x0:x1] = True
+    mask[cy + gap_px : cy + gap_px + height_px, x0:x1] = True
+    return mask
+
+
+def test_a_site_whose_trenches_land_on_a_bar_is_rejected(lib):
+    mask, centres = _tile(lib)
+    cy, cx = centres[0]
+    _disc(mask, (cy, cx), 8)
+    small = TargetingConfig(pattern_offsets_m=pattern_offsets(_trenches(30, 10, 8), PX))
+    kept = find_targets(mask, PX, ANGLE, CLASSES, small, library=lib).accepted
+    assert len(kept) == 1 and kept[0].sub_scores["pattern_on_bar"] == 0.0
+
+    # Trenches far wider than the square reach the bars on either side.
+    wide = TargetingConfig(pattern_offsets_m=pattern_offsets(_trenches(400, 10, 8), PX))
+    result = find_targets(mask, PX, ANGLE, CLASSES, wide, library=lib)
+    assert not result.accepted
+    assert result.candidates[0].rejection == PATTERN_ON_BAR
+    assert result.candidates[0].sub_scores["pattern_on_bar"] > 0.2
+
+
+def test_the_alignment_point_is_on_a_bar_near_the_site(lib):
+    mask, centres = _tile(lib)
+    cy, cx = centres[0]
+    grid = find_targets(mask, PX, ANGLE, CLASSES, library=lib).grid_mask
+    box = (20, 10)
+    point = alignment_point(grid, Point(x=cx, y=cy), box, window_px=(400, 200))
+    assert point is not None
+    r, c = int(point.y), int(point.x)
+    patch = grid[r - box[1] // 2 : r + box[1] // 2, c - box[0] // 2 : c + box[0] // 2]
+    assert (patch > 0).mean() >= 0.5
+    # Nothing on a bar fits in a view smaller than the square.
+    assert alignment_point(grid, Point(x=cx, y=cy), box, window_px=(40, 20)) is None

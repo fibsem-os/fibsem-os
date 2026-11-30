@@ -9,6 +9,13 @@ the cell is in the centre of the view, with a reference crop of the tile
 around the cell (``ref_site_ib.tif`` in the lamella's folder) that the
 lamella's first task can align to.
 
+Two checks use the experiment's protocol. With ``check_milling_patterns`` on, a
+site is refused when more than ``max_pattern_on_bar`` of the protocol's Rough
+Milling patterns, drawn around it, land on a grid bar or off the tile. With
+``set_alignment_area`` on, each new lamella's alignment area is put on a grid
+bar near it, inside the view Setup acquires, so a run with no one confirming
+the alignment area aligns on the bar rather than on the default area.
+
 The model stays loaded across grids (the process's shared runtime) and the
 grid templates are built once per pixel size and milling angle.
 """
@@ -20,7 +27,7 @@ import logging
 import math
 import os
 from copy import deepcopy
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, ClassVar, Dict, List, Optional, Tuple, Type
 
 import cv2
@@ -31,13 +38,21 @@ from fibsem.analysis.grid_targets import (
     ClassIds,
     GridGeometry,
     TargetingConfig,
+    alignment_point,
     find_targets,
+    pattern_offsets,
 )
 from fibsem.applications.autolamella.poses import add_lamella
 from fibsem.inference.runtime import default_runtime
+from fibsem.milling.patterning.utils import create_pattern_mask
 from fibsem.structures.image import FibsemImage
 from fibsem.structures.params import Display, RangeLimit, param
-from fibsem.structures.settings import BeamType, FibsemRectangle, FibsemStagePosition
+from fibsem.structures.settings import (
+    BeamType,
+    FibsemRectangle,
+    FibsemStagePosition,
+    Point,
+)
 from fibsem.workflows.grid.base import GridTask, GridTaskConfig
 from fibsem.workflows.outputs import recorded_outputs
 
@@ -53,6 +68,8 @@ SAME_SITE_M = 10e-6
 # BGR, for cv2.
 BAR_TINT = (40, 160, 230)
 KEPT = (3, 255, 118)
+ROUGH_MILLING = "MILL_ROUGH"
+SETUP = "SELECT_MILLING_POSITION"
 
 
 @dataclass
@@ -140,6 +157,26 @@ class FindLamellaSitesGridTaskConfig(GridTaskConfig):
         doc="The grid's bar width.",
         display=Display("Bar width", scale=1e6, advanced=True),
     )
+    check_milling_patterns: bool = param(
+        True,
+        doc="Refuse a site where the protocol's Rough Milling patterns, drawn "
+        "around it, land on a grid bar or off the tile.",
+        display=Display("Check milling patterns"),
+    )
+    max_pattern_on_bar: float = param(
+        0.2,
+        limits=RangeLimit(0.0, 1.0),
+        doc="The share of the milling patterns that may land on a bar or off the "
+        "tile before a site is refused.",
+        display=Display("Pattern on bar", advanced=True),
+    )
+    set_alignment_area: bool = param(
+        True,
+        doc="Put each new lamella's alignment area on a grid bar near it, inside "
+        "the view Setup acquires. Off, or with no bar in that view: the default "
+        "alignment area.",
+        display=Display("Alignment area on a bar"),
+    )
     reference_crop: float = param(
         0.25,
         limits=RangeLimit(0.05, 1.0),
@@ -160,6 +197,7 @@ class FindLamellaSitesGridTaskConfig(GridTaskConfig):
             min_cell_diameter_m=self.min_cell_diameter,
             max_cell_diameter_m=self.max_cell_diameter,
             max_per_square=self.max_per_square,
+            max_pattern_on_bar=self.max_pattern_on_bar,
         )
 
     @property
@@ -179,6 +217,7 @@ class Site:
     square: Optional[int]
     rejection: Optional[str] = None
     lamella: Optional[str] = None
+    alignment_area: Optional[FibsemRectangle] = None
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -191,6 +230,9 @@ class Site:
             "square": self.square,
             "rejection": self.rejection,
             "lamella": self.lamella,
+            "alignment_area": None
+            if self.alignment_area is None
+            else self.alignment_area.to_dict(),
         }
 
 
@@ -277,6 +319,8 @@ class FindLamellaSitesGridTask(GridTask):
         targeting = self.config.targeting()
         sites: List[Site] = []
         self._tiles: Dict[str, FibsemImage] = {}
+        self._grids: Dict[str, np.ndarray] = {}
+        self._offsets: Dict[str, Optional[np.ndarray]] = {}
         self.log_status_message("SEGMENT", f"Finding sites in {len(tiles)} tiles")
         with default_runtime().lease(self.config.model) as model:
             classes = ClassIds.from_card(model.card)
@@ -304,6 +348,10 @@ class FindLamellaSitesGridTask(GridTask):
         base = meta.microscope_state.stage_position
         angle = self.microscope.get_current_milling_angle(base)
         seg = model.segment(tile)
+        offsets = self._pattern_offsets(tile.data.shape, px)
+        self._offsets[os.path.basename(path)] = offsets
+        if self.config.check_milling_patterns:
+            targeting = replace(targeting, pattern_offsets_m=offsets)
         result = find_targets(seg.mask, px, angle, classes, targeting)
         found = []
         for c in result.candidates:
@@ -336,6 +384,7 @@ class FindLamellaSitesGridTask(GridTask):
         )
         self.record_output(OVERLAY_ROLE, overlay)
         self._tiles[os.path.basename(path)] = tile
+        self._grids[os.path.basename(path)] = result.grid_mask
         return found
 
     def _select(self, sites: List[Site]) -> List[Site]:
@@ -384,7 +433,83 @@ class FindLamellaSitesGridTask(GridTask):
             )
             os.makedirs(lamella.path, exist_ok=True)
             reference.save(os.path.join(str(lamella.path), SITE_REFERENCE_FILENAME))
+            if self.config.set_alignment_area:
+                area = self._alignment_area(s, lamella.alignment_area)
+                if area is not None:
+                    self._edit(
+                        lambda lamella=lamella, area=area: setattr(
+                            lamella, "alignment_area", area
+                        )
+                    )
+                    s.alignment_area = area
         return added
+
+    def _protocol_configs(self, task_type: str) -> List[Any]:
+        protocol = getattr(self.experiment, "task_protocol", None)
+        configs = getattr(protocol, "task_config", None) or {}
+        return [c for c in configs.values() if c.task_type == task_type]
+
+    def _pattern_offsets(
+        self, shape: Tuple[int, ...], pixel_size: float
+    ) -> Optional[np.ndarray]:
+        """The protocol's Rough Milling patterns as offsets from the site, drawn
+        on a tile of ``shape``; None when the protocol has none."""
+        mask = None
+        for config in self._protocol_configs(ROUGH_MILLING):
+            for milling in (getattr(config, "milling", None) or {}).values():
+                for stage in milling.enabled_stages:
+                    drawn = create_pattern_mask(
+                        deepcopy(stage.pattern), shape[:2], pixel_size
+                    )
+                    mask = drawn if mask is None else mask | drawn
+        if mask is None or not mask.any():
+            return None
+        return pattern_offsets(mask, pixel_size)
+
+    def _alignment_area(
+        self, site: Site, default: FibsemRectangle
+    ) -> Optional[FibsemRectangle]:
+        """An alignment area the size of ``default`` on a grid bar near the
+        site, as a reduced area of the view Setup acquires (its first field of
+        view, centred on the site); None when Setup has no view to place it in
+        or no bar fits in it."""
+        setups = self._protocol_configs(SETUP)
+        if not setups:
+            return None
+        setup = setups[0]
+        fov = float(setup.reference_imaging.field_of_view1)
+        res_w, res_h = setup.imaging.resolution
+        vfw = fov * res_h / res_w
+        tile = self._tiles[site.tile]
+        px = float(tile.metadata.pixel_size.x)
+        box = (default.width * fov / px, default.height * vfw / px)
+        cfg = self.config
+        exclude_m = [
+            cfg.lamella_width + 2 * cfg.clearance,
+            cfg.lamella_height + 2 * cfg.clearance,
+        ]
+        offsets = self._offsets.get(site.tile)
+        if offsets is not None:  # the milling patterns, too
+            reach = 2 * np.abs(offsets).max(axis=0)
+            exclude_m = [max(exclude_m[0], reach[0]), max(exclude_m[1], reach[1])]
+        exclude = (exclude_m[0] / px, exclude_m[1] / px)
+        point = alignment_point(
+            self._grids[site.tile],
+            Point(x=site.pixel[0], y=site.pixel[1]),
+            box,
+            (fov / px, vfw / px),
+            exclude,
+        )
+        if point is None:
+            return None
+        dx, dy = (point.x - site.pixel[0]) * px, (point.y - site.pixel[1]) * px
+        area = FibsemRectangle(
+            left=0.5 + dx / fov - default.width / 2,
+            top=0.5 + dy / vfw - default.height / 2,
+            width=default.width,
+            height=default.height,
+        )
+        return area if area.is_valid_reduced_area else None
 
     def _edit(self, call: Any) -> Any:
         """``call()`` where the experiment is edited, waiting for it."""
