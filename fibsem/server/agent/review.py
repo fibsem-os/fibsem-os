@@ -34,6 +34,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 from fastapi import APIRouter, Depends, Request
 
 from fibsem.ai.agent.levels import AgentLevel
+from fibsem.imaging.marks import drawn_from
 from fibsem.server.agent.files import AgentFiles
 from fibsem.server.agent.plan import running_session
 from fibsem.server.auth import (
@@ -103,8 +104,6 @@ def _marked(
     """An ``{image, marks?}`` entry as the path shown and the agent's marks on
     it: a drawn picture shows the image it was drawn on, with the marks drawn
     there; any other image, the marks given (checked as evidence checks them)."""
-    from fibsem.imaging.marks import drawn_from
-
     if set(entry) - {"image", "marks"} or not isinstance(entry.get("image"), str):
         raise _invalid("An image with marks is {image, marks?}.")
     path = _relative(entry["image"])

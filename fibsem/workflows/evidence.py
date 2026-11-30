@@ -24,7 +24,17 @@ import re
 from datetime import datetime, timezone
 from typing import Any, Callable, Dict, List, Optional
 
-from fibsem.imaging.marks import drawn_path, image_stem, without_time
+from fibsem.imaging.marks import (
+    DRAWN_WIDTH,
+    drawn_path,
+    image_stem,
+    load_marked_image,
+    mark_colour,
+    marked_picture,
+    plane_shown,
+    png_bytes,
+    without_time,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -756,12 +766,16 @@ def _keep(root: str, picture: str, record: Dict[str, Any], uploaded: bool) -> No
 def _draw(picture: str, record: Dict[str, Any]) -> None:
     """Draw *record*'s marks on its image, saved as *picture*."""
     try:
-        from fibsem.ai.agent.drawing import evidence_png
-
-        png = evidence_png(record)
-        if png is not None:
+        plane, marks = plane_shown(record.get("marks"))
+        image, options = load_marked_image(
+            str(record["image"]), record.get("channels"), plane
+        )
+        if image is not None:
+            rgb = marked_picture(
+                image, marks, mark_colour(record.get("by")), options, DRAWN_WIDTH
+            )
             with open(picture, "wb") as f:
-                f.write(png)
+                f.write(png_bytes(rgb))
     except Exception:  # noqa: BLE001 - the record is kept whether or not it draws
         logger.debug("could not draw %s", picture, exc_info=True)
 
