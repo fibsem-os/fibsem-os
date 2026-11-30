@@ -831,6 +831,7 @@ export interface components {
          *     saved image, *limit* squares and the *points* to check against the bars;
          *     fitted in *box* and preferring *pitch_um* when given. */
         GridSquaresBody: {
+            bars?: string | null;
             box?: [
                 number,
                 number,
