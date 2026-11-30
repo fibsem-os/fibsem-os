@@ -138,8 +138,8 @@ An agent with no instrument always has a work folder of its own (`work/` in its 
 folder), which it reads and writes with the file tools and nothing else; it runs code there
 only when **Allow Code Execution** is ticked. The **+** in its message box attaches files,
 saved under `uploads/` in that folder (`POST /hub/sessions/<id>/files/upload`, the same
-kinds and 50 MB limit as an experiment takes), names one of its own files in the message,
-or lists the commands. A session from before it had a work folder is carried on without
+kinds and 50 MB limit as an experiment takes); **Select File** names one of its own files in
+the message; **Commands** lists the commands. A session from before it had a work folder is carried on without
 one, and an attached file is refused there.
 
 An agent that runs on the hub PC has a **Files** tab on its Agent page: a tree of what is in

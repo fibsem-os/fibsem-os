@@ -234,7 +234,7 @@ function PickFile({
   const shown = (files ?? []).filter((f) => f.path.toLowerCase().includes(find.trim().toLowerCase()));
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent title="A file from the agent's folder" className="w-[min(520px,calc(100vw-32px))]">
+      <DialogContent title="Select File" className="w-[min(520px,calc(100vw-32px))]">
         <div className="flex min-h-0 flex-col gap-2 p-3 text-[13px]">
           <input
             autoFocus
@@ -327,7 +327,7 @@ function Add({
                 }}
               >
                 <FileIcon size={14} className="shrink-0 text-muted-foreground" />
-                A file from the agent's folder
+                Select File
               </button>
             )}
             <button
