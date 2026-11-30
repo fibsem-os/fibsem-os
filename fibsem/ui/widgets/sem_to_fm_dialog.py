@@ -34,6 +34,7 @@ from qtpy.QtCore import Qt, Signal
 
 from fibsem import conversions
 from fibsem.fm.sem_to_fm import SITES, CalibrationRefused, SemToFmCalibration
+from fibsem.imaging.export import image_fields
 from fibsem.structures.settings import BeamType, Point
 from fibsem.structures.system import BEAMS_STAGE_DEVICE
 from fibsem.theme.tokens import (
@@ -50,9 +51,17 @@ from fibsem.theme.tokens import (
 )
 from fibsem.ui import stylesheets
 from fibsem.ui.control import control_of
+from fibsem.ui.fm.widgets.channel_settings_widget import (
+    ChannelSettingsWidget,
+)
+from fibsem.ui.fm.widgets.objective_control_widget import (
+    ObjectiveControlWidget,
+)
 from fibsem.ui.qt.threading import FunctionWorker
 from fibsem.ui.widgets.canvas.image_canvas import FibsemImageCanvas
 from fibsem.ui.widgets.canvas.overlays.point_overlay import PointOverlay
+from fibsem.ui.widgets.canvas.view_info_bar import ViewInfoBar
+from fibsem.ui.widgets.image_settings_widget import ImageSettingsWidget
 
 logger = logging.getLogger(__name__)
 
@@ -378,7 +387,6 @@ class SemToFmDialog(QtWidgets.QDialog):
     def _info_bars(column: QtWidgets.QVBoxLayout) -> Dict[str, QtWidgets.QWidget]:
         """The Microscope tab's metadata bars under a view, one per kind of image;
         the one for the image shown is visible."""
-        from fibsem.ui.widgets.canvas.view_info_bar import ViewInfoBar
 
         bars = {}
         for kind in ("SEM", "FIB", "FM"):
@@ -396,8 +404,6 @@ class SemToFmDialog(QtWidgets.QDialog):
         if not bars:
             return
         try:
-            from fibsem.imaging.export import image_fields
-
             info = image_fields(image)
         except Exception as e:  # noqa: BLE001 - metadata is a label, not a gate
             logger.debug(f"No image metadata to show: {e}")
@@ -423,7 +429,6 @@ class SemToFmDialog(QtWidgets.QDialog):
     def _build_beam_panel(self) -> QtWidgets.QWidget:
         """Field of view, dwell and resolution, as the Microscope tab sets them, and
         Acquire Image. At the beams it acquires both, SEM and FIB."""
-        from fibsem.ui.widgets.image_settings_widget import ImageSettingsWidget
 
         frame, layout = self._panel_frame("Imaging")
         self.image_settings = ImageSettingsWidget(show_advanced=False)
@@ -464,13 +469,6 @@ class SemToFmDialog(QtWidgets.QDialog):
         self.objective_widget = None
         self._channel = None
         if fm is not None:
-            from fibsem.ui.fm.widgets.channel_settings_widget import (
-                ChannelSettingsWidget,
-            )
-            from fibsem.ui.fm.widgets.objective_control_widget import (
-                ObjectiveControlWidget,
-            )
-
             try:
                 self._channel = fm.default_channel()
                 self.objective_widget = ObjectiveControlWidget(
