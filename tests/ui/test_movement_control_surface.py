@@ -221,7 +221,10 @@ def test_setting_a_milling_angle_does_not_move_the_stage(movement, monkeypatch):
         "vertical_move",
     ):
         monkeypatch.setattr(
-            movement.microscope, name, lambda *a, **k: moved.append(name), raising=False
+            movement.microscope,
+            name,
+            lambda *a, name=name, **k: moved.append(name),
+            raising=False,
         )
 
     movement.doubleSpinBox_milling_angle.setValue(29.0)

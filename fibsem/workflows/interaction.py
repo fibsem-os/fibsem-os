@@ -167,15 +167,17 @@ def wait_for(
     while True:
         try:
             return future.result(timeout=_POLL_INTERVAL_S)
-        except _FutureTimeoutError:
+        except _FutureTimeoutError as exc:
             if abort is not None and abort():
                 # Cancel before leaving: nobody will read the acknowledgement.
                 # The race where the responder completes it first is benign.
                 future.cancel()
-                raise InterruptedError(f"{description} cancelled")
+                raise InterruptedError(f"{description} cancelled") from exc
             if deadline is not None and time.monotonic() >= deadline:
                 future.cancel()
-                raise TimeoutError(f"No response to {description} within {timeout} s")
+                raise TimeoutError(
+                    f"No response to {description} within {timeout} s"
+                ) from exc
 
 
 def ask(

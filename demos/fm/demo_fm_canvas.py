@@ -60,7 +60,7 @@ def main() -> None:
 
     def reacquire():
         rng = np.random.default_rng()
-        for name, (color, data) in _channels(
+        for name, (_color, data) in _channels(
             scale=float(rng.uniform(0.6, 1.4))
         ).items():
             fm.set_channel(name, data)  # keep colour/display props, swap data

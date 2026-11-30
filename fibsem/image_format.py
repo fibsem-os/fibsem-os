@@ -82,7 +82,11 @@ def write(path: str, data: np.ndarray, description: str, levels: bool) -> None:
                 for factor in LEVELS:
                     step = factor // done
                     pages = np.stack(
-                        list(pool.map(lambda page: reduce_by(page, step), pages))
+                        list(
+                            pool.map(
+                                lambda page, step=step: reduce_by(page, step), pages
+                            )
+                        )
                     )
                     done = factor
                     tif.write(

@@ -34,7 +34,9 @@ def call_host(
             timeout=timeout,
         )
     except httpx.HTTPError as error:
-        raise GatewayRefused(503, "no_app", f"The app didn't answer: {error}")
+        raise GatewayRefused(
+            503, "no_app", f"The app didn't answer: {error}"
+        ) from error
     if r.is_success:
         return r.json()
     try:

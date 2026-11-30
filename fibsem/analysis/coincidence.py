@@ -176,7 +176,9 @@ def coincidence_offset(
     try:
         geometry = geometry_from_images(sem, fib)
     except ValueError as exc:
-        raise ValueError(f"the pair's metadata gives no coincidence geometry: {exc}")
+        raise ValueError(
+            f"the pair's metadata gives no coincidence geometry: {exc}"
+        ) from exc
     stretch = geometry.y_stretch
     sem_size, fib_size = sem.metadata.pixel_size, fib.metadata.pixel_size
     if tolerance is None:
