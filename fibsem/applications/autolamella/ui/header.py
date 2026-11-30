@@ -129,7 +129,6 @@ class ExperimentHeader(QWidget):
         layout.setContentsMargins(5, 0, 5, 0)
         layout.setSpacing(5)
 
-        # Create / Load experiment buttons
         self.btn_create_experiment = QPushButton("Create Experiment")
         self.btn_create_experiment.setToolTip("Create a new experiment")
         self.btn_create_experiment.setEnabled(False)
@@ -180,7 +179,6 @@ class ExperimentHeader(QWidget):
         # update; the chip only points there.
         self.btn_update_available.clicked.connect(on_about)
 
-        # Notification bell
         self.notification_bell = NotificationBell(self)
         toast_manager.set_notification_bell(self.notification_bell)
 

@@ -61,7 +61,6 @@ from fibsem.workflows.queue import (
     WorkItem,
 )
 
-# Built-in tasks registry
 BUILTIN_TASKS: Dict[str, Type[SiteTask]] = {
     **BUILTIN_SITE_TASKS,
     MillTrenchTaskConfig.task_type: MillTrenchTask,

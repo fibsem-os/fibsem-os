@@ -100,7 +100,6 @@ class MillUndercutTask(AutoLamellaTask):
             )
             self.microscope.move_to_milling_angle(milling_angle=undercut_milling_angle)
 
-            # detect
             self.log_status_message(
                 f"ALIGN_UNDERCUT_{nid}", f"Aligning Undercut Position {nid}..."
             )
@@ -141,7 +140,6 @@ class MillUndercutTask(AutoLamellaTask):
         # log undercut stages
         self.config.milling[UNDERCUT_KEY] = deepcopy(milling_task_config)
 
-        # take reference images
         self._acquire_set_of_reference_images(
             image_settings, filename=f"ref_{self.task_name}_undercut"
         )
@@ -160,5 +158,4 @@ class MillUndercutTask(AutoLamellaTask):
             dy=det.features[0].feature_m.y,
         )
 
-        # acquire reference images
         self._acquire_set_of_reference_images(image_settings)

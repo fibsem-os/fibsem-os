@@ -630,7 +630,6 @@ class AutoLamellaProtocolTaskConfigEditor(QWidget):
             QMessageBox.warning(self, "Cannot add the task", result["error"])
             return
 
-        # Refresh widgets
         self._initialise_widgets()
         self.task_list_widget.select(task_name)
         self.workflow_config_changed.emit(self.experiment.task_protocol.workflow_config)
@@ -645,7 +644,6 @@ class AutoLamellaProtocolTaskConfigEditor(QWidget):
         if not selected_task_name:
             return
 
-        # Show confirmation dialog
         reply = QMessageBox.question(
             self,
             "Confirm Removal",
@@ -658,7 +656,6 @@ class AutoLamellaProtocolTaskConfigEditor(QWidget):
         )
 
         if reply == QMessageBox.StandardButton.Yes:
-            # Remove from experiment
             if selected_task_name in self.experiment.task_protocol.task_config:
                 via = "remove task"
                 self._touch_protocol(selected_task_name, via)
@@ -676,7 +673,6 @@ class AutoLamellaProtocolTaskConfigEditor(QWidget):
                     self.experiment, selected_task_name, self.session.record_event
                 )
 
-                # Refresh widgets
                 self._initialise_widgets()
                 self.workflow_config_changed.emit(
                     self.experiment.task_protocol.workflow_config
@@ -710,7 +706,6 @@ class AutoLamellaProtocolTaskConfigEditor(QWidget):
             # Refresh the current task view to reflect changes
             self._on_selected_task_changed()
 
-            # Show success message
             selected_count = len(selected_task_names)
             msg = f"Successfully updated reference imaging for {selected_count} task(s) and milling FoV for {updated_count} task(s) with milling."
             if update_lamella:
@@ -812,7 +807,6 @@ class AutoLamellaProtocolTaskConfigEditor(QWidget):
         if not selected_task_name:
             return
 
-        # Check if there are any positions
         if not self.experiment.positions:
             QMessageBox.information(
                 self,
@@ -821,7 +815,6 @@ class AutoLamellaProtocolTaskConfigEditor(QWidget):
             )
             return
 
-        # Show confirmation dialog
         num_lamella = len(self.experiment.positions)
         reply = QMessageBox.question(
             self,
@@ -851,7 +844,6 @@ class AutoLamellaProtocolTaskConfigEditor(QWidget):
             )
             self._set_protocol_dirty(False)
 
-            # Show success message
             QMessageBox.information(
                 self,
                 "Sync Complete",

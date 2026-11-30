@@ -62,10 +62,8 @@ class AutoLamellaGlobalTaskEditDialog(ApplyDialog):
 
     def _create_widgets(self):
         """Create the widgets for the dialog."""
-        # Reference image parameters widget
         self.ref_image_params_widget = ReferenceImageParametersWidget(parent=self)
 
-        # Milling field of view panel
         milling_content = QWidget()
         milling_fov_layout = QGridLayout(milling_content)
         milling_fov_layout.setContentsMargins(0, 0, 0, 0)
@@ -94,7 +92,6 @@ class AutoLamellaGlobalTaskEditDialog(ApplyDialog):
             "Milling", content=milling_content, collapsible=False
         )
 
-        # Task selection panel
         self.task_checklist = TaskChecklist(
             "Apply Changes To",
             select_label="Select All Tasks",
@@ -103,12 +100,10 @@ class AutoLamellaGlobalTaskEditDialog(ApplyDialog):
         self.task_checklist.set_items(list(self.experiment.task_protocol.task_config))
         self.task_checklist.changed.connect(self._update_info_label)
 
-        # Info label
         self.label_info = QLabel()
         self.label_info.setStyleSheet("color: gray; font-style: italic;")
         self.label_info.setWordWrap(True)
 
-        # Checkbox for updating existing lamella configurations
         self.checkbox_update_existing = QCheckBox(
             "Also update existing lamella configurations"
         )
@@ -131,7 +126,6 @@ class AutoLamellaGlobalTaskEditDialog(ApplyDialog):
 
         self.button_box = self.apply_buttons("Apply to Selected Tasks")
 
-        # Connect signals for live updates
         self.ref_image_params_widget.settings_changed.connect(self._on_settings_changed)
         self.spinbox_milling_fov.valueChanged.connect(self._update_info_label)
 
@@ -142,7 +136,6 @@ class AutoLamellaGlobalTaskEditDialog(ApplyDialog):
         """Setup the dialog layout."""
         main_layout = QVBoxLayout()
 
-        # Add description
         description = QLabel(
             "Configure reference imaging parameters and milling field of view that will be applied "
             "to selected tasks in the protocol."
@@ -151,22 +144,16 @@ class AutoLamellaGlobalTaskEditDialog(ApplyDialog):
         description.setStyleSheet("font-style: italic; margin-bottom: 10px;")
         main_layout.addWidget(description)
 
-        # Add reference image parameters widget
         main_layout.addWidget(self.ref_image_params_widget)
 
-        # Add milling FoV group
         main_layout.addWidget(self.milling_fov_group)
 
-        # Add task selection group
         main_layout.addWidget(self.task_checklist)
 
-        # Add info label
         main_layout.addWidget(self.label_info)
 
-        # Add checkbox for updating existing lamella configurations
         main_layout.addWidget(self.checkbox_update_existing)
 
-        # Add stretch and buttons
         main_layout.addStretch()
         main_layout.addWidget(self.button_box)
 
@@ -210,17 +197,14 @@ class AutoLamellaGlobalTaskEditDialog(ApplyDialog):
 
     def _update_info_label(self):
         """Update the info label with the number of tasks that will be affected."""
-        # Get selected tasks
         selected_tasks = self.get_selected_tasks()
 
-        # Filter for tasks with milling
         selected_tasks_with_milling = []
         for task_name in selected_tasks:
             task_config = self.experiment.task_protocol.task_config.get(task_name)
             if task_config and task_config.milling:
                 selected_tasks_with_milling.append(task_name)
 
-        # Build info message
         info_parts = []
 
         if not selected_tasks:
@@ -250,7 +234,6 @@ class AutoLamellaGlobalTaskEditDialog(ApplyDialog):
                 "No selected tasks have milling configurations - only reference imaging will be updated."
             )
 
-        # Combine messages
         self.label_info.setText("\n".join(info_parts))
         self.label_info.setStyleSheet("color: gray; font-style: italic;")
         self.pushButton_apply.setEnabled(True)
@@ -353,7 +336,6 @@ class ApplyLamellaConfigDialog(ApplyDialog):
 
     def _create_widgets(self):
         """Create the dialog widgets."""
-        # Description
         self.label_description = QLabel(
             f"Apply task configurations from <b>{self.source_name}</b> "
             f"to other lamella. Existing milling pattern positions will be preserved."

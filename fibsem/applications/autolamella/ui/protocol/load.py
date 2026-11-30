@@ -102,7 +102,6 @@ class AutoLamellaLoadTaskProtocolWidget(QtWidgets.QDialog):
         )
         main_layout.addWidget(exp_group)
 
-        # Protocol Information
         protocol_content = QtWidgets.QWidget()
         protocol_layout = QtWidgets.QVBoxLayout(protocol_content)
         protocol_layout.setContentsMargins(0, 0, 0, 0)
@@ -145,7 +144,6 @@ class AutoLamellaLoadTaskProtocolWidget(QtWidgets.QDialog):
         )
         main_layout.addWidget(protocol_group)
 
-        # Dialog buttons (OK/Cancel)
         button_box = QtWidgets.QDialogButtonBox()
 
         self.btn_ok = QtWidgets.QPushButton("OK")
@@ -240,7 +238,6 @@ class AutoLamellaLoadTaskProtocolWidget(QtWidgets.QDialog):
             f"Protocol '{self.protocol.name}' loaded into experiment '{self.experiment.name}'"
         )
 
-        # Accept the dialog
         self.accept()
 
     def get_protocol(self) -> Optional[AutoLamellaTaskProtocol]:
@@ -274,11 +271,9 @@ def load_task_protocol_dialog(
     Returns:
         AutoLamellaTaskProtocol: The loaded protocol with protocol attached to experiment, or None if cancelled
     """
-    # Create and show the dialog
     dialog = AutoLamellaLoadTaskProtocolWidget(experiment=experiment, parent=parent)
     result = dialog.exec()
 
-    # Handle the result
     if result == QtWidgets.QDialog.DialogCode.Accepted:
         protocol = dialog.get_protocol()
         if protocol:
