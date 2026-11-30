@@ -38,15 +38,30 @@ const connected = (a: AgentState) => a.last_heard_s != null && a.last_heard_s < 
 
 const plain = "flex items-center gap-1.5 rounded border-0 bg-transparent px-2 py-1 text-[13px] text-foreground hover:bg-accent cursor-pointer disabled:cursor-default disabled:opacity-50";
 
+/** A model as people say it, from the session's Model fact
+ * ("claude-opus-5-5, effort high" reads "Claude Opus 5.5"); null when the
+ * session names none. An id that isn't Claude's is shown as it is. */
+export function modelName(fact: string | undefined): string | null {
+  const id = (fact ?? "").split(",")[0].trim().replace(/\[.*\]$/, "");
+  if (!id) return null;
+  const parts = id.split("-").filter((part) => !/^\d{8}$/.test(part));
+  if (parts[0] !== "claude" || parts.length < 2) return id;
+  const words = parts.slice(1).filter((part) => !/^\d+$/.test(part));
+  const version = parts.slice(1).filter((part) => /^\d+$/.test(part));
+  const named = words.map((word) => word[0].toUpperCase() + word.slice(1)).join(" ");
+  return ["Claude", named, version.join(".")].filter(Boolean).join(" ");
+}
+
 function AgentInfo({ agent }: { agent: AgentState }) {
   const name = agent.client?.split("/")[0] || "Agent";
   const level = agent.levels.find((l) => l.level === agent.level);
+  const model = modelName(agent.facts.find(([label]) => label === "Model")?.[1]);
   return (
     <Popup
       label="Agent"
       className="w-[min(340px,calc(100vw-48px))] p-3.5"
       trigger={(open, toggle) => (
-        // A dot while it is heard from; words only when it has gone quiet.
+        // A dot and its model while it is heard from; more only when it has gone quiet.
         <button
           className={plain}
           aria-expanded={open}
@@ -55,8 +70,11 @@ function AgentInfo({ agent }: { agent: AgentState }) {
           onClick={toggle}
         >
           <Dot colour={connected(agent) ? "var(--fibsem-ok-color)" : "var(--fibsem-gray-secondary-color)"} />
+          {model && <span className="text-muted-foreground">{model}</span>}
           {!connected(agent) && (
-            <span className="text-muted-foreground">Not heard for {heard(agent.last_heard_s)}</span>
+            <span className="text-muted-foreground">
+              {model ? "· not" : "Not"} heard for {heard(agent.last_heard_s)}
+            </span>
           )}
         </button>
       )}
