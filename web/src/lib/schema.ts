@@ -778,6 +778,7 @@ export interface components {
             linked: boolean | null;
             markers: components["schemas"]["GridMarker"][];
             reason: string | null;
+            sites: components["schemas"]["SiteMarker"][];
             unplaced: components["schemas"]["Unplaced"][];
         };
         /** @description POST .../grids/{grid_name}/note: '' clears. */
@@ -824,6 +825,32 @@ export interface components {
             task_names: string[];
             /** @default false */
             unload_at_end?: boolean;
+        };
+        GridSites: {
+            added: string[] | null;
+            /** @default false */
+            applied: boolean;
+            by_grade: {
+                [key: string]: number;
+            } | null;
+            by_status: {
+                [key: string]: number;
+            } | null;
+            grid_name: string | null;
+            path: string | null;
+            save_error: string | null;
+            saved: boolean | null;
+            sites: {
+                [key: string]: unknown;
+            }[] | null;
+            total: number | null;
+            updated: string[] | null;
+        };
+        /** @description POST .../grids/{grid_name}/sites: sites to add or update, by name. */
+        GridSitesBody: {
+            sites: {
+                [key: string]: unknown;
+            }[];
         };
         /** @description POST /app/experiment/analysis/grid_squares: the grid-bar lattice on a
          *     saved image, *limit* squares and the *points* to check against the bars;
@@ -2470,6 +2497,15 @@ export interface components {
             image: string;
             method?: string | null;
             reference: string;
+        };
+        SiteMarker: {
+            grade: string | null;
+            inside: boolean;
+            item_name: string | null;
+            name: string;
+            status: string | null;
+            x: number;
+            y: number;
         };
         SkillRow: {
             description: string;

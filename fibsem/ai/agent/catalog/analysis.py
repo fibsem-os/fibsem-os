@@ -281,7 +281,7 @@ TOOLS = (
     ToolSpec(
         name="analysis_measure_quality",
         returns="ImageMeasured",
-        description="Measures of a saved image, to weigh with how it looks: whether it is good enough for what you need is yours to say. A beam image is measured as auto brightness/contrast measures one: the fraction of pixels clipped black and white (only areas wider than a few pixels count), and the centre and spread of the bulk of its histogram on the file's range. problems and unusable are what that routine would say against its own targets, which were set on its probe images, not on your sample: a hint, where an image can serve with a problem named or fail you with none. A fluorescence channel has no such targets: its percentiles, saturated (% of pixels at the file's full value) and range_used (the 99.9th percentile as a fraction of it). focus is the mean Laplacian: only comparable between images of one scene at one magnification. For a fluorescence stack, each plane's sharpness relative to the sharpest, and which that is. Measured on plane, else a stack's max projection. Nothing is saved; nothing moves.",
+        description="Measures of a saved image. A beam image also answers checks: contrast, detail and noise, each in or out against the threshold it gives, with the fix to try, and out names those that are out. detail is the finest period the image holds above its noise floor, against need (metres: the finest detail the job needs, e.g. 1e-6 for rough coincidence at 150-200 µm) or at most 4 pixels without one. There is no overall verdict: with nothing out, the image is good enough to go on with, so don't refocus or take it again for quality; with one out, try its fix once. What the image shows is still yours to judge. A beam image is measured as auto brightness/contrast measures one: the fraction of pixels clipped black and white (only areas wider than a few pixels count), and the centre and spread of the bulk of its histogram on the file's range. problems and unusable are what that routine would say against its own targets, which were set on its probe images, not on your sample: a hint, where an image can serve with a problem named or fail you with none. A fluorescence channel has no such targets: its percentiles, saturated (% of pixels at the file's full value) and range_used (the 99.9th percentile as a fraction of it). focus is the mean Laplacian: only comparable between images of one scene at one magnification. For a fluorescence stack, each plane's sharpness relative to the sharpest, and which that is. Measured on plane, else a stack's max projection. Nothing is saved; nothing moves.",
         method="GET",
         path="/app/experiment/analysis/quality",
         level="watch",
@@ -293,8 +293,12 @@ TOOLS = (
                 "optional: a fluorescence stack's plane, 0 the first (default the max projection)",
                 int,
             ),
+            "need": arg(
+                "optional: the finest detail the job needs, metres (e.g. 1e-6), for the detail check",
+                float,
+            ),
         },
-        optional=("channel", "plane"),
+        optional=("channel", "plane", "need"),
     ),
     ToolSpec(
         name="analysis_measure_histogram",
