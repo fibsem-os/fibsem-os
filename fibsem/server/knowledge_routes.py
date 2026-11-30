@@ -34,6 +34,8 @@ from fibsem.server.responses import (
     KnowledgeRemoved,
     answer,
 )
+from fibsem.util import fast_yaml
+from fibsem.util.files import read_whole
 
 # The width of a picture knowledge_get answers, as experiment_read_file's.
 PICTURE_PX = 768
@@ -75,9 +77,8 @@ def _experiment_id(folder: Optional[str]) -> Optional[str]:
     if not folder:
         return None
     try:
-        with open(os.path.join(folder, "experiment.yaml"), encoding="utf-8") as f:
-            saved = yaml.safe_load(f)
-    except (OSError, yaml.YAMLError):
+        saved = fast_yaml.safe_load(read_whole(os.path.join(folder, "experiment.yaml")))
+    except (OSError, yaml.YAMLError, UnicodeDecodeError):
         return None
     value = saved.get("_id") if isinstance(saved, dict) else None
     return str(value) if value else None

@@ -11,6 +11,8 @@ import yaml
 
 import fibsem.util.numpy_yaml  # noqa: F401  numpy scalars dump as numbers
 from fibsem import paths, state_move
+from fibsem.util import fast_yaml
+from fibsem.util.files import read_whole
 from fibsem.util.timestamps import to_datetime
 from fibsem.workflows.saved_format import saved_app
 
@@ -639,8 +641,7 @@ def peek_experiment(experiment_yaml_path: str) -> ExperimentSummary:
         )
 
     try:
-        with open(experiment_yaml_path) as f:
-            ddict = yaml.safe_load(f) or {}
+        ddict = fast_yaml.safe_load(read_whole(experiment_yaml_path)) or {}
         # `or {}` at each level, not `.get(k, {})`: a key present but null is how
         # an experiment no session has adopted serialises, and that has to read
         # the same as the key being absent entirely.

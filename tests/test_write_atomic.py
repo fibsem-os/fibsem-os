@@ -59,11 +59,43 @@ def test_a_file_that_stays_in_use_raises_and_keeps_the_old_one(tmp_path, monkeyp
         raise PermissionError("in use")
 
     monkeypatch.setattr(files.os, "replace", busy)
-    monkeypatch.setattr(files, "REPLACE_WAIT_S", 0)
-    monkeypatch.setattr(files, "REPLACE_TRIES", 3)
+    monkeypatch.setattr(files, "REPLACE_FOR_S", 0)
 
     with pytest.raises(PermissionError):
         write_atomic(path, "new")
 
     assert path.read_text() == "old"
     assert os.listdir(tmp_path) == ["session.json"]
+
+
+def test_the_swap_waits_longer_each_time_up_to_its_limit(tmp_path, monkeypatch):
+    path = tmp_path / "experiment.yaml"
+    now, waits = [0.0], []
+
+    def sleep(seconds):
+        waits.append(seconds)
+        now[0] += seconds
+
+    def busy(src, dst):
+        raise PermissionError("in use")
+
+    monkeypatch.setattr(files.os, "replace", busy)
+    monkeypatch.setattr(files.time, "sleep", sleep)
+    monkeypatch.setattr(files.time, "monotonic", lambda: now[0])
+
+    with pytest.raises(PermissionError):
+        write_atomic(path, "name: one\n")
+
+    assert waits[:5] == [0.05, 0.1, 0.2, 0.4, 0.8]
+    assert max(waits) == files.REPLACE_WAIT_MAX_S
+    assert sum(waits) <= files.REPLACE_FOR_S < sum(waits) + files.REPLACE_WAIT_MAX_S
+
+
+def test_a_file_read_whole_is_closed_before_it_is_parsed(tmp_path):
+    path = tmp_path / "experiment.yaml"
+    write_atomic(path, "name: one\n")
+
+    assert files.read_whole(path) == "name: one\n"
+    # A reader holds nothing open, so the next save swaps in at once.
+    write_atomic(path, "name: two\n")
+    assert files.read_whole(path) == "name: two\n"

@@ -1,15 +1,23 @@
-"""Writing a file whole, or not at all."""
+"""Writing a file whole, or not at all, and reading one without holding it."""
 
+import logging
 import os
 import threading
 import time
 from pathlib import Path
 from typing import Union
 
-# Windows can't replace a file another process has open for reading. Readers
-# are quick, so the swap is tried again for up to two seconds.
-REPLACE_TRIES = 40
+logger = logging.getLogger(__name__)
+
+# Windows can't replace a file another process, or another thread, has open.
+# Readers let go quickly (`read_whole`), but a virus scanner or an indexer may
+# hold a file for seconds, so the swap is tried again, waiting a little longer
+# each time, for up to ten seconds.
+REPLACE_FOR_S = 10.0
 REPLACE_WAIT_S = 0.05
+REPLACE_WAIT_MAX_S = 1.0
+# A swap that waited longer than this is logged, with how long it waited.
+REPLACE_SLOW_S = 1.0
 
 
 def write_atomic(path: Union[str, Path], text: str, encoding: str = "utf-8") -> None:
@@ -30,17 +38,53 @@ def write_atomic(path: Union[str, Path], text: str, encoding: str = "utf-8") -> 
             f.write(text)
             f.flush()
             os.fsync(f.fileno())
-        for attempt in range(REPLACE_TRIES):
-            try:
-                os.replace(partial, path)
-                return
-            except PermissionError:
-                if attempt == REPLACE_TRIES - 1:
-                    raise
-                time.sleep(REPLACE_WAIT_S)
+        _replace(partial, path)
     except BaseException:
         try:
             os.remove(partial)
         except OSError:
             pass
         raise
+
+
+def _replace(partial: Path, path: Path) -> None:
+    started = time.monotonic()
+    wait = REPLACE_WAIT_S
+    tries = 0
+    while True:
+        tries += 1
+        try:
+            os.replace(partial, path)
+        except PermissionError:
+            waited = time.monotonic() - started
+            if waited + wait > REPLACE_FOR_S:
+                logger.error(
+                    "%s stayed in use for %.1f s (%d tries); not saved",
+                    path,
+                    waited,
+                    tries,
+                )
+                raise
+            time.sleep(wait)
+            wait = min(wait * 2, REPLACE_WAIT_MAX_S)
+            continue
+        waited = time.monotonic() - started
+        if waited > REPLACE_SLOW_S:
+            logger.warning(
+                "%s was in use for %.1f s before it could be saved (%d tries)",
+                path,
+                waited,
+                tries,
+            )
+        return
+
+
+def read_whole(path: Union[str, Path], encoding: str = "utf-8") -> str:
+    """The text of *path*, read whole and the file closed before it is parsed.
+
+    Parsing from the open file holds it for as long as the parse takes, which
+    for a large YAML file is seconds, and on Windows `write_atomic` can't
+    replace a file that is open.
+    """
+    with open(path, encoding=encoding) as f:
+        return f.read()
