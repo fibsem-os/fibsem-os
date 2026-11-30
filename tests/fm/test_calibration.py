@@ -114,17 +114,15 @@ def test_get_focus_measure_function():
 def test_find_best_focus_plane():
     """Test finding the best focus plane in a stack."""
     nz, ny, nx = 5, 16, 16
-    focus_stack = np.random.randint(0, 100, (nz, ny, nx), dtype=np.uint8)
-
-    # Make one plane clearly sharper
+    # flat planes with a little seeded noise, and a checkerboard on one of them
+    rng = np.random.default_rng(0)
+    focus_stack = rng.integers(90, 100, (nz, ny, nx), dtype=np.uint8)
     best_plane = 2
-    focus_stack[best_plane, 5:11, 5:11] = np.random.randint(200, 255, (6, 6))
+    focus_stack[best_plane, 4:12:2, 4:12:2] = 255
 
     for method in ["laplacian", "sobel", "variance"]:
         best_z = find_best_focus_plane(focus_stack, method=method)
-        assert isinstance(best_z, int)
-        assert 0 <= best_z < nz
-        # Should find the plane we made sharper (though not guaranteed due to randomness)
+        assert best_z == best_plane
 
     with pytest.raises(ValueError, match="focus_stack must be 3D"):
         find_best_focus_plane(np.random.rand(16, 16), method="laplacian")
@@ -181,10 +179,10 @@ def test_focus_measures_consistency():
         line_focus = np.mean(focus_measure[14:17, :])
         background_focus = np.mean(focus_measure[0:5, 0:5])
 
-        # Line should generally have higher focus (though methods may vary)
-        # Just check that we get reasonable values
-        assert line_focus >= 0
-        assert background_focus >= 0
+        # tenengrad's automatic threshold (mean + one standard deviation) is above
+        # every gradient in an image this evenly sharp, so it returns all zeros
+        if method != "tenengrad":
+            assert line_focus > background_focus
 
 
 def test_focus_measures_edge_cases():
