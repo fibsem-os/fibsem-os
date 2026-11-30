@@ -20,14 +20,16 @@ than about 20 nm above it only on evidence the lamella will break or is already 
 below), never because a pass was slow. How far below it to go is the
 operator's answer to "stop thicker, or try thinner?":
 
-- **Stop thicker** (the default, and whenever you can't ask): aim for a
-  reading about 20 nm under the target (180 nm for 200 nm), and accept
-  there. If a stop sign says the lamella may break before then, accept
-  anything up to about 20 nm over the target (220 nm for 200 nm): the
-  readings are not yet calibrated against an independent measurement, so
-  that still counts as on target. Above that band, stop only when the
-  lamella is breaking or lost, and say so.
-- **Try thinner**: past the aim, keep polishing while nothing says stop,
+- **Stop thicker** (the default, and whenever you can't ask), for a
+  200 nm target (scale it to another, about 20 nm either side):
+  - above 220 nm, keep polishing; stop only if the lamella is breaking or
+    lost, and say so;
+  - from 220 down to 180 nm, keep polishing, and stop at the first sign it
+    may break;
+  - under 180 nm, stop.
+  The readings are not yet calibrated against an independent measurement,
+  so 180-220 nm counts as on target.
+- **Try thinner**: under 180 nm, keep polishing while nothing says stop,
   accepting that a lamella may be lost.
 
 Either way, stop at once on a stop sign below. For every pass:
@@ -59,7 +61,7 @@ Either way, stop at once on a stop sign below. For every pass:
   FIB images 3072 px wide: on a real run, faces read on 1536 px images led
   to three passes that milled nothing.
 - Measure the band, don't trust the gap, and stop on the first of: the band
-  at the aim, about 20 nm under the target (with stop thicker); the band faint or low in contrast, even if it still looks
+  under 180 nm for a 200 nm target (with stop thicker); the band faint or low in contrast, even if it still looks
   wide (a faint band is already thin: a lamella milled through on the next
   pass when this was read as width); the band stops thinning (a pass that
   milled leaves it no thinner, within about 20 nm, than the pass before: more

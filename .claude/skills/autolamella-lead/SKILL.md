@@ -99,8 +99,8 @@ from one list.
       as a number and the range accepted.
    3. Stop thicker, or try thinner? Either way the lamella goes under the
       target unless it would break (autolamella-polishing, *The target and
-      the stop rules*). Stop thicker aims about 20 nm under it and accepts up
-      to about 20 nm over it if the lamella may break; try thinner keeps going and may lose a lamella. Default: stop thicker.
+      the stop rules*). Stop thicker stops under 180 nm (for 200 nm),
+      or from 220 nm at the first sign it may break; try thinner keeps going and may lose a lamella. Default: stop thicker.
    4. Has the grid been screened, or should you find sites first
       (screen-grids)?
    5. The placement rule, with one example site (default: screen-grids'
