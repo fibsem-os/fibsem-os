@@ -147,6 +147,25 @@ def test_a_hub_reads_nothing_else(made, route):
 
 
 @pytest.mark.parametrize(
+    "route",
+    [
+        "/app/agent/../notifications",
+        "/app/agent/%2e%2e/notifications",
+        "/app/agent/%2E%2E/notifications",
+        "/app/agent/./connect",
+        "/app/agent/%2e/connect",
+        "/app/agent//connect",
+        "/app/agent/..%5cnotifications",
+        "/app/experiment/files/../../notifications",
+    ],
+)
+def test_a_path_that_steps_out_of_what_a_hub_reads_is_refused(made, route):
+    answer = made.page.get(route, headers=_as(made.hub))
+    assert answer.status_code == 403, made.got and made.got[-1].path
+    assert made.got == []
+
+
+@pytest.mark.parametrize(
     "route, said",
     [
         ("/app/agent/messages", "Messaged the agent"),

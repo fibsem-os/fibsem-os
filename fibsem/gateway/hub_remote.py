@@ -27,6 +27,7 @@ from __future__ import annotations
 import logging
 import re
 from typing import Any, Callable, Optional
+from urllib.parse import unquote
 
 from fibsem import config
 from fibsem.ai.agent.levels import AgentLevel
@@ -64,6 +65,23 @@ _ACTS = (
     ("POST", re.compile(r"^/app/agent/review/[^/]+/answer$"), "Answered the agent"),
     ("POST", re.compile(r"^/app/agent/stop$"), "Stopped the agent"),
 )
+
+
+def _plain(path: str) -> bool:
+    """Whether *path* names one route as written: no ``.`` or ``..`` step, no
+    empty step and no backslash, however encoded. A client or server on the
+    way may resolve those, and the route reached is then not the one checked."""
+    steps = path.split("/")[1:]
+    if steps and steps[-1] == "":
+        steps = steps[:-1]
+    for step in steps:
+        for _ in range(3):
+            step, was = unquote(step), step
+            if step == was:
+                break
+        if step in ("", ".", "..") or "/" in step or "\\" in step or "%" in step:
+            return False
+    return True
 
 
 def remote_limit() -> str:
@@ -116,6 +134,10 @@ class HubRemote:
         """Whether *hub*'s call sets the level (then `may_set` decides it).
         Raises `HubRefused` for a call a Hub never makes, or may not now."""
         method = method.upper()
+        if not _plain(path):
+            raise HubRefused(
+                403, "not_from_a_hub", "A Hub asks for a route by its plain path."
+            )
         if method in _READS:
             if _NOT_READ.match(path):
                 raise HubRefused(
