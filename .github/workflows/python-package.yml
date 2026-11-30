@@ -364,10 +364,10 @@ jobs:
           | xargs python .github/scripts/check_sizes.py --flags
 
   types:
-    # pyright in its standard "basic" mode, on the server-side packages named in
-    # [tool.pyright] and only on the files a pull request changes. A report for
+    # pyright in its standard "basic" mode ([tool.pyright]), only on the library
+    # files a pull request changes. A report for
     # now: it writes what it finds to the job summary and never fails. It becomes
-    # a gate once the packages are clean.
+    # a gate package by package, as each comes clean.
     runs-on: ubuntu-latest
     if: github.event_name == 'pull_request'
     steps:
@@ -378,19 +378,18 @@ jobs:
       with:
         python-version: "3.12"
         cache: 'pip'
-    # The [agent] extra, so the imports pyright follows are installed.
-    - run: python -m pip install ".[test,agent]" pyright==1.1.414
+    # The extras, so the imports pyright follows are installed.
+    - run: python -m pip install ".[test,agent,ui]" pyright==1.1.414
     - name: Type check the files this PR changes (report only)
       run: |
         set -uo pipefail
         base=$(git merge-base origin/main HEAD)
         changed=$(git diff --name-only --diff-filter=d "$base" HEAD -- \
-          'fibsem/server/**.py' 'fibsem/gateway/**.py' 'fibsem/hub/**.py' \
-          'fibsem/ai/agent/**.py' ':!fibsem/*/ui/**')
+          'fibsem/**.py' ':!fibsem/server/ui/**')
         count=$(printf '%s' "$changed" | grep -c . || true)
-        echo "python files in scope changed against $base: $count"
+        echo "library files changed against $base: $count"
         if [ "$count" -eq 0 ]; then
-          echo "nothing in scope changed" >> "$GITHUB_STEP_SUMMARY"
+          echo "no library file changed" >> "$GITHUB_STEP_SUMMARY"
           exit 0
         fi
         printf '%s\n' "$changed" | tr '\n' '\0' | xargs -0 pyright > pyright.txt || true

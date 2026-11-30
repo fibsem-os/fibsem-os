@@ -331,9 +331,9 @@ extend-immutable-calls = [
 "fibsem/drivers/tescan/sdk.py" = ["F401"]
 
 [tool.pyright]
-# Type checking, in pyright's standard "basic" mode, on the server-side packages:
-# the code written with annotations throughout. The Qt code is left out.
-include = ["fibsem/server", "fibsem/gateway", "fibsem/hub", "fibsem/ai/agent"]
-exclude = ["fibsem/gateway/ui", "fibsem/hub/ui", "fibsem/server/ui"]
+# Type checking, in pyright's standard "basic" mode, on the whole library.
+include = ["fibsem"]
+# The web app's build output.
+exclude = ["fibsem/server/ui"]
 typeCheckingMode = "basic"
 pythonVersion = "3.10"

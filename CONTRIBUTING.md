@@ -152,13 +152,13 @@ python .github/scripts/check_sizes.py --update   # lower the baseline, never rai
 
 ## Types
 
-`fibsem/server`, `fibsem/gateway`, `fibsem/hub` and `fibsem/ai/agent` are type checked with
-pyright in its standard "basic" mode (`[tool.pyright]` in `pyproject.toml`). The `types` job
-runs it on the files a pull request changes in those packages and writes what it finds to the
-job summary. It is a report and does not fail the pull request yet. To run it yourself:
+The library is type checked with pyright in its standard "basic" mode (`[tool.pyright]` in
+`pyproject.toml`). The `types` job runs it on the library files a pull request changes and
+writes what it finds to the job summary. It is a report and does not fail the pull request
+yet. To run it yourself:
 
     pyright fibsem/gateway/server.py     # one file
-    pyright                              # all four packages
+    pyright                              # the whole library
 
 ## Tests
 
