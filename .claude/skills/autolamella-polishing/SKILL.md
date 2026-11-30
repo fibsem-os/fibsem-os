@@ -15,20 +15,20 @@ autolamella-coincidence-milling.
 ## The target and the stop rules
 
 The target is the operator's, 200 nm unless they gave another. A lamella
-above it is of little use for imaging, so reaching it is the job: stop above
-the target's band
-only on evidence the lamella will break or is already lost (the stop signs
+above it is of little use for imaging, so reaching it is the job: stop more
+than about 20 nm above it only on evidence the lamella will break or is already lost (the stop signs
 below), never because a pass was slow. How far below it to go is the
 operator's answer to "stop thicker, or try thinner?":
 
-- **Stop thicker** (the default, and whenever you can't ask): accept once
-  the band reads within about 20 nm of the target (180-220 nm for 200 nm).
-  The thickness readings are not yet calibrated against an independent
-  measurement, so a reading in that band counts as on target; above it,
-  keep polishing. A lost lamella is still to be avoided: inside the band,
-  any doubt stops.
-- **Try thinner**: once in that band, keep polishing while nothing says
-  stop, accepting that a lamella may be lost.
+- **Stop thicker** (the default, and whenever you can't ask): aim for a
+  reading about 20 nm under the target (180 nm for 200 nm), and accept
+  there. If a stop sign says the lamella may break before then, accept
+  anything up to about 20 nm over the target (220 nm for 200 nm): the
+  readings are not yet calibrated against an independent measurement, so
+  that still counts as on target. Above that band, stop only when the
+  lamella is breaking or lost, and say so.
+- **Try thinner**: past the aim, keep polishing while nothing says stop,
+  accepting that a lamella may be lost.
 
 Either way, stop at once on a stop sign below. For every pass:
 
@@ -59,7 +59,7 @@ Either way, stop at once on a stop sign below. For every pass:
   FIB images 3072 px wide: on a real run, faces read on 1536 px images led
   to three passes that milled nothing.
 - Measure the band, don't trust the gap, and stop on the first of: the band
-  within the target's band (with stop thicker); the band faint or low in contrast, even if it still looks
+  at the aim, about 20 nm under the target (with stop thicker); the band faint or low in contrast, even if it still looks
   wide (a faint band is already thin: a lamella milled through on the next
   pass when this was read as width); the band stops thinning (a pass that
   milled leaves it no thinner, within about 20 nm, than the pass before: more
