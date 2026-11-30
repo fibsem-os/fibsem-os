@@ -198,14 +198,14 @@ def test_a_cancelled_travel_does_not_move(stage_control, monkeypatch):
 def _calibration_tab_button(window):
     from qtpy.QtWidgets import QPushButton
 
-    return window.tabs.widget(2).findChild(QPushButton, "calibrate_sem_to_fm")
+    return window.tabs.widget(1).findChild(QPushButton, "calibrate_sem_to_fm")
 
 
 def test_the_calibration_tab_offers_sem_to_fm_on_an_offset_mount(qapp, tmp_path):
     microscope, _, _ = _offset_session(tmp_path, calibrated=False)
     window = MicroscopeConfigurationWindow(microscope)
 
-    assert window.tabs.tabText(2) == "Calibration"
+    assert window.tabs.tabText(1) == "Calibration"
     assert _calibration_tab_button(window) is not None
     window.close_without_asking()
 

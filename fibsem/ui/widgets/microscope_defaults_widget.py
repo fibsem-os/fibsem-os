@@ -36,6 +36,7 @@ from fibsem.devices.beam import STANDARD_RESOLUTIONS, Beam
 from fibsem.microscope import FibsemMicroscope
 from fibsem.structures.settings import BeamType, ImageSettings, Resolution
 from fibsem.structures.system import BeamSystemSettings
+from fibsem.theme.tokens import TEXT_COLOR
 from fibsem.ui import notification_service
 from fibsem.ui.icon import ICON_READ_FROM_ACQUIRE_TAB, ICON_READ_FROM_MICROSCOPE
 from fibsem.ui.utils import beam_choices, beam_spec
@@ -52,6 +53,15 @@ logger = logging.getLogger(__name__)
 # How the field of view and dwell time are shown: as the Image tab shows them, from
 # ImageSettings' field metadata, which takes the beam's display hint and limits.
 _IMAGE = ImageSettings.params
+
+# A choice only the microscope can offer, shown without it: the file's value as plain
+# text, not a greyed-out box.
+_FIXED_VALUE_STYLE = (
+    f"QComboBox:disabled {{ background: transparent; border: none; color: {TEXT_COLOR};"
+    " padding-left: 0px; }"
+    "QComboBox::drop-down:disabled { width: 0px; border: none; }"
+    "QComboBox::down-arrow:disabled { image: none; }"
+)
 
 
 def _beam_box(name: str) -> ValueSpinBox:
@@ -180,6 +190,7 @@ class BeamDefaultsForm(QWidget):
         ):
             combo.setEnabled(True)
             combo.setToolTip("")
+            combo.setStyleSheet("")
         self._show_rows_for_presets(bool(microscope.beam_uses_presets(beam)))
         if self.uses_presets:
             self._set_choices(self.preset, available("preset"), record.beam.preset)
@@ -218,6 +229,7 @@ class BeamDefaultsForm(QWidget):
             self._set_choices(combo, [], value)
             combo.setEnabled(False)
             combo.setToolTip(offline)
+            combo.setStyleSheet(_FIXED_VALUE_STYLE)
         self._set_choices(
             self.resolution,
             [_resolution_key(r) for r in STANDARD_RESOLUTIONS],

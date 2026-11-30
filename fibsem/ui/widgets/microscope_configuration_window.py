@@ -3,46 +3,47 @@
 What the connected instrument is and how it was set up, by kind of value -- the same
 kinds the configuration file is divided into:
 
-- **Instrument**: which microscope this is, the file it was started from, and which
+- **Instrument**: which microscope this is, the file it was started from, which
   subsystems are fitted (reported by the instrument, or the backend's own answer where
-  it cannot be asked -- the file does not state them).
-- **Geometry**: the columns, the stage and where each device sees the sample. Set when
-  the system is installed, by the guided setup; shown here, not edited, except an
-  offset FM's origin and pose (`fibsem.ui.widgets.fm_placement_form`), saved by the
-  window's Save and used from the next connect.
-- **Calibration**: what was measured at this instrument -- the holder's slots and the
-  fluorescence objective. Never typed in: the holder's slots come from its guided
-  calibration, opened from here.
+  it cannot be asked -- the file does not state them), and its geometry: the columns,
+  the stage and where each device sees the sample. Set when the system is installed,
+  by the guided setup; shown here, not edited, except an offset FM's origin and pose
+  (`fibsem.ui.widgets.fm_placement_form`), saved by the window's Save and used from
+  the next connect.
+- **Calibration**: what was measured at this instrument, one row each -- the Sample
+  Holder's slots, Fluorescence Microscope Travel and the fluorescence objective. Never
+  typed in: each row's button opens its guided calibration.
 - **Defaults**: what the columns and the acquire tab start at -- read off the
   instrument, edited, and saved by the window's Save. Nothing here writes to the
   instrument: the saved defaults are set at connect, if the file asks.
-- **Devices**: every device the microscope built, a plugin's too, drawn from what
-  each says about itself (`fibsem.ui.widgets.device_panel`): its parameters, changed
-  here on the instrument, its commands, and its facts.
 - **Session**: what the application remembers for this configuration between
   sessions (`fibsem.session_state`) -- the file it is kept in and everything each
   section holds. Shown, not edited: each section is changed where it is used.
+- **Devices**, in development mode only: every device the microscope built, a
+  plugin's too, drawn from what each says about itself (`fibsem.ui.widgets.device_panel`):
+  its parameters, changed here on the instrument, its commands, and its facts.
 
-Only while connected: everything here is read from the live session. The Defaults tab
-and the FM's place are all there is to save; the window says when either has unsaved
-changes.
+Colour is kept for what needs attention: a calibration not done, a device that failed
+to build, unsaved changes. Without a connection the window shows the file's Instrument
+and Defaults tabs, and Save writes the file.
 """
 
 import math
 import os
 from typing import Callable, Iterable, List, Optional, Sequence, Tuple
 
-from qtpy.QtCore import Qt
+from qtpy.QtCore import QSize, Qt
 from qtpy.QtWidgets import (
     QAbstractItemView,
     QDialog,
     QFormLayout,
+    QFrame,
+    QGridLayout,
     QHBoxLayout,
     QHeaderView,
     QLabel,
     QMessageBox,
     QPushButton,
-    QSizePolicy,
     QTableWidget,
     QTableWidgetItem,
     QTabWidget,
@@ -54,7 +55,8 @@ from fibsem.fm.structures import ChannelSettings
 from fibsem.microscope import FibsemMicroscope
 from fibsem.structures.settings import ImageSettings
 from fibsem.theme.tokens import (
-    OK_COLOR,
+    ACCENT_COLOR,
+    BORDER_COLOR,
     PANEL_COLOR,
     ROW_ALT_COLOR,
     SURFACE_COLOR,
@@ -64,7 +66,6 @@ from fibsem.theme.tokens import (
     WARN_COLOR,
 )
 from fibsem.ui import stylesheets
-from fibsem.ui.widgets.custom_widgets import TitledPanel
 from fibsem.ui.widgets.microscope_defaults_widget import MicroscopeDefaultsWidget
 from fibsem.util.durations import format_time_ago
 from fibsem.util.timestamps import format_time
@@ -96,17 +97,55 @@ def _value(text: str) -> QLabel:
     return label
 
 
-def _form(rows: Iterable[Tuple[str, str]]) -> QWidget:
+def _form(rows: Iterable[Tuple[str, object]]) -> QWidget:
+    """Name and value rows; a value is text or a widget."""
     widget = QWidget()
     form = QFormLayout(widget)
     form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.ExpandingFieldsGrow)
     form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.DontWrapRows)
-    form.setContentsMargins(8, 6, 8, 6)
-    form.setHorizontalSpacing(18)
-    for name, text in rows:
+    form.setContentsMargins(0, 0, 0, 0)
+    form.setHorizontalSpacing(24)
+    form.setVerticalSpacing(6)
+    for name, value in rows:
         label = QLabel(name)  # not wrapped: a wrapping label is the one Qt squeezes
         label.setStyleSheet(f"color: {TEXT_MUTED_COLOR}; background: transparent;")
-        form.addRow(label, _value(text))
+        label.setMinimumWidth(110)  # the forms of a tab line up
+        form.addRow(label, value if isinstance(value, QWidget) else _value(value))
+    return widget
+
+
+def _heading(text: str, first: bool = False) -> QLabel:
+    """A section's title: plain bold text, no box around the section."""
+    label = QLabel(text)
+    label.setStyleSheet(
+        f"color: {TEXT_STRONG_COLOR}; font-weight: bold; background: transparent;"
+        f" margin-top: {0 if first else 14}px; margin-bottom: 2px;"
+    )
+    return label
+
+
+def _rule() -> QFrame:
+    line = QFrame()
+    line.setFixedHeight(1)
+    line.setStyleSheet(f"background: {BORDER_COLOR}; border: none;")
+    return line
+
+
+def _column() -> QVBoxLayout:
+    column = QVBoxLayout()
+    column.setSpacing(6)
+    return column
+
+
+def _two_columns(
+    left: QVBoxLayout, right: QVBoxLayout, margins: Tuple[int, ...] = (4, 12, 4, 4)
+) -> QWidget:
+    widget = QWidget()
+    layout = QHBoxLayout(widget)
+    layout.setContentsMargins(*margins)
+    layout.setSpacing(40)
+    layout.addLayout(left, 1)
+    layout.addLayout(right, 1)
     return widget
 
 
@@ -153,14 +192,6 @@ def _table(headers: Sequence[str], rows: List[Sequence], stretch: int) -> QTable
     table.verticalHeader().setDefaultSectionSize(26)
     table.setFixedHeight(26 * len(rows) + 30)
     return table
-
-
-def _panel(title: str, content: QWidget) -> TitledPanel:
-    panel = TitledPanel(title, content=content, collapsible=False)
-    policy = panel.sizePolicy()
-    policy.setVerticalPolicy(QSizePolicy.Policy.Maximum)
-    panel.setSizePolicy(policy)
-    return panel
 
 
 def _mm(metres: Optional[float]) -> str:
@@ -294,175 +325,140 @@ def _scan_detail(microscope: FibsemMicroscope, beam: str) -> str:
     return ""
 
 
-def _identity_panels(info, path: Optional[str]) -> List[QWidget]:
+def _instrument_rows(info, path: Optional[str]) -> List[Tuple[str, str]]:
     """The instrument's name and versions, and the file it is configured by."""
-    identity = _form(
-        [
-            ("Name", info.name),
-            ("Manufacturer", f"{info.manufacturer}  ·  {info.model}"),
-            ("Serial number", str(info.serial_number)),
-            ("Address", str(info.ip_address)),
-            (
-                "Software",
-                f"{info.software_version}  (hardware {info.hardware_version})",
-            ),
-            ("fibsemOS", str(info.fibsem_version)),
-            ("Revision", str(info.fibsem_revision)),
-        ]
-    )
-    configuration = _form(
-        [
-            ("File", os.path.basename(path) if path else "Not started from a file"),
-            (
-                "Session state",
-                f"config/session/{os.path.basename(path)}" if path else NOT_STATED,
-            ),
-        ]
-    )
     return [
-        _panel("Instrument", identity),
-        _panel("Configuration file", configuration),
+        ("Name", info.name),
+        ("Manufacturer", f"{info.manufacturer}  ·  {info.model}"),
+        ("Serial number", str(info.serial_number)),
+        ("Address", str(info.ip_address)),
+        ("Software", f"{info.software_version}  (hardware {info.hardware_version})"),
+        ("fibsemOS", f"{info.fibsem_version}  ·  {info.fibsem_revision}"),
+        (
+            "Configuration",
+            os.path.basename(path) if path else "Not started from a file",
+        ),
+        (
+            "Session state",
+            f"config/session/{os.path.basename(path)}" if path else NOT_STATED,
+        ),
     ]
 
 
-def instrument_tab(microscope: FibsemMicroscope) -> QWidget:
-    info = microscope.system.info
-    path = getattr(microscope, "configuration_path", None)
-    devices = _table(
-        ["Device", "", "Reported by", "Detail"],
-        [
-            (
-                name,
-                _status(
-                    "Fitted" if fitted else "Not fitted",
-                    OK_COLOR if fitted else TEXT_MUTED_COLOR,
-                ),
-                source,
-                detail,
-            )
-            for name, fitted, source, detail in devices_rows(microscope)
-        ],
-        stretch=3,
-    )
-
-    left = QVBoxLayout()
-    for panel in _identity_panels(info, path):
-        left.addWidget(panel)
-    left.addStretch()
-    right = QVBoxLayout()
-    right.addWidget(_panel("Devices", devices))
-    right.addWidget(
-        _muted(
-            "Reported by the instrument when it can be asked; otherwise the "
-            "backend's own answer. Not stated in the configuration file."
-        )
-    )
-    right.addStretch()
-    widget = QWidget()
-    layout = QHBoxLayout(widget)
-    layout.addLayout(left, 1)
-    layout.addLayout(right, 1)
-    return widget
+def _device_value(fitted: bool, source: str, detail: str) -> QLabel:
+    if source == SOURCE_LABELS["not_built"]:
+        label = _status(f"Not built  ·  {detail}", WARN_COLOR)
+    elif fitted:
+        label = _value("  ·  ".join(p for p in ("Fitted", detail) if p))
+    else:
+        label = _status("Not fitted", TEXT_MUTED_COLOR)
+    label.setToolTip(f"Reported by: {source}")
+    return label
 
 
-def file_instrument_tab(info, path: Optional[str]) -> QWidget:
-    """The Instrument tab without a connection: what the file says."""
-    widget = QWidget()
-    layout = QVBoxLayout(widget)
-    for panel in _identity_panels(info, path):
-        layout.addWidget(panel)
-    layout.addWidget(
-        _muted(
-            "Not connected. The devices, geometry and calibration are shown once "
-            "the microscope is connected."
-        )
-    )
-    layout.addStretch()
-    return widget
-
-
-def geometry_tab(
-    microscope: FibsemMicroscope, fm_form: Optional[QWidget] = None
-) -> QWidget:
-    system = microscope.system
+def _geometry_rows(system, fib_rotation: Optional[float]) -> List[Tuple[str, str]]:
     stage = system.stage
-    columns = _table(
-        ["Column", "Tilt", "Eucentric height", "Plasma gas"],
-        [
-            (
-                "Electron",
-                _degrees(system.electron.column_tilt),
-                _mm(system.electron.eucentric_height),
-                NOT_STATED,
-            ),
-            (
-                "Ion",
-                _degrees(system.ion.column_tilt),
-                _mm(system.ion.eucentric_height),
-                system.ion.plasma_gas or NOT_STATED,
-            ),
-        ],
-        stretch=3,
+    ion = "  ·  ".join(
+        p
+        for p in (
+            f"{_degrees(system.ion.column_tilt)}  ·  eucentric "
+            f"{_mm(system.ion.eucentric_height)}",
+            system.ion.plasma_gas or "",
+        )
+        if p
     )
-    stage_form = _form(
-        [
-            ("Rotation reference", _degrees(stage.rotation_reference)),
-            (
-                "Facing the ion beam",
-                f"{_degrees(_fib_rotation(microscope))}  (derived)",
-            ),
-            (
-                "Rotation axis",
-                ("Yes" if stage.rotation else "No") + "  (reported by the stage)",
-            ),
-            ("Milling angle", _degrees(stage.milling_angle)),
-        ]
-    )
-    devices = _table(
-        ["Device", "Origin", "Range", "Acquires at"],
-        [
-            (
-                name,
-                _axes_mm(device.origin),
-                "unbounded" if device.range is None else _axes_mm(device.range, "± "),
-                ", ".join(device.available_orientations) or NOT_STATED,
-            )
-            for name, device in stage.devices.items()
-        ],
-        stretch=2,
-    )
+    rows = [
+        (
+            "Electron column",
+            f"{_degrees(system.electron.column_tilt)}  ·  eucentric "
+            f"{_mm(system.electron.eucentric_height)}",
+        ),
+        ("Ion column", ion),
+        ("Rotation reference", _degrees(stage.rotation_reference)),
+    ]
+    if fib_rotation is not None:
+        rows.append(("Facing the ion beam", f"{_degrees(fib_rotation)}  (derived)"))
+    rows += [
+        ("Rotation axis", "Yes" if stage.rotation else "No"),
+        ("Milling angle", _degrees(stage.milling_angle)),
+    ]
+    for name, device in stage.devices.items():
+        where = _axes_mm(device.origin)
+        if device.range is not None:
+            where += f",  range {_axes_mm(device.range, '± ')}"
+        if device.available_orientations:
+            where += f"  ·  at {', '.join(device.available_orientations)}"
+        rows.append((f"{name} position", where))
+    return rows
 
-    left = QVBoxLayout()
-    left.addWidget(_panel("Columns", columns))
-    left.addWidget(_panel("Stage", stage_form))
+
+def _instrument_page(
+    info,
+    system,
+    path: Optional[str],
+    microscope: Optional[FibsemMicroscope] = None,
+    fm_form: Optional[QWidget] = None,
+) -> QWidget:
+    """What the instrument is, and its geometry: from the live session, or without
+    one (*microscope* None) from the file."""
+    left = _column()
+    left.addWidget(_heading("Instrument", first=True))
+    left.addWidget(_form(_instrument_rows(info, path)))
+    if microscope is not None:
+        left.addWidget(_heading("Devices"))
+        left.addWidget(
+            _form(
+                [
+                    (name, _device_value(fitted, source, detail))
+                    for name, fitted, source, detail in devices_rows(microscope)
+                ]
+            )
+        )
     left.addStretch()
-    right = QVBoxLayout()
-    right.addWidget(_panel("Device positions", devices))
+
+    right = _column()
+    right.addWidget(_heading("Geometry", first=True))
     right.addWidget(
-        _muted("Where the stage travels for each instrument to see the sample.")
+        _form(
+            _geometry_rows(
+                system, _fib_rotation(microscope) if microscope is not None else None
+            )
+        )
     )
+    right.addWidget(_muted("Set by the guided setup when the system is installed."))
     if fm_form is not None:
-        right.addWidget(_panel("FM", fm_form))
+        right.addWidget(_heading("Fluorescence Microscope position"))
+        right.addWidget(fm_form)
         right.addWidget(
             _muted(
                 "Rotation and tilt default to the FIB pose. Applies after reconnecting."
             )
         )
-    right.addStretch()
-    grid = QHBoxLayout()
-    grid.addLayout(left, 1)
-    grid.addLayout(right, 1)
-
-    widget = QWidget()
-    layout = QVBoxLayout(widget)
-    layout.addWidget(
-        _muted(
-            "What the instrument is: set when the system is installed, by the guided "
-            "setup. Every stage move and image projection is built on these numbers."
+    if microscope is None:
+        right.addWidget(
+            _muted(
+                "Devices and calibration are shown once the microscope is connected."
+            )
         )
+    right.addStretch()
+    return _two_columns(left, right)
+
+
+def instrument_tab(
+    microscope: FibsemMicroscope, fm_form: Optional[QWidget] = None
+) -> QWidget:
+    return _instrument_page(
+        microscope.system.info,
+        microscope.system,
+        getattr(microscope, "configuration_path", None),
+        microscope,
+        fm_form,
     )
-    layout.addLayout(grid)
-    return widget
+
+
+def file_instrument_tab(settings, path: Optional[str]) -> QWidget:
+    """The Instrument tab without a connection: what the file says."""
+    return _instrument_page(settings.system.info, settings.system, path)
 
 
 def slot_rows(holder) -> List[Tuple[str, str, str, str, str]]:
@@ -493,9 +489,6 @@ def slot_rows(holder) -> List[Tuple[str, str, str, str, str]]:
     return rows
 
 
-STATE_COLOURS = {"Calibrated": OK_COLOR, "Built in": OK_COLOR}
-
-
 def sem_to_fm_rows(microscope: FibsemMicroscope) -> List[Tuple[str, str]]:
     stage = microscope.system.stage
     record = stage.device_calibration
@@ -511,103 +504,136 @@ def sem_to_fm_rows(microscope: FibsemMicroscope) -> List[Tuple[str, str]]:
     ]
 
 
+def _joined(*parts: str) -> str:
+    return "  ·  ".join(p for p in parts if p and p != NOT_STATED)
+
+
+def _calibration_row(
+    grid: QGridLayout,
+    name: str,
+    state: str,
+    attention: bool,
+    lines: Sequence[Tuple[str, bool]] = (),
+    button: Optional[QPushButton] = None,
+) -> None:
+    """One calibration: its name, its state (amber when it needs doing), a line per
+    part, and the button that opens its dialog."""
+    row = grid.rowCount() if grid.count() else 0
+    if row:
+        grid.addWidget(_rule(), row, 0, 1, 3)
+        row += 1
+    title = QLabel(name)
+    title.setStyleSheet(f"color: {TEXT_STRONG_COLOR}; background: transparent;")
+    grid.addWidget(title, row, 0, Qt.AlignmentFlag.AlignTop)
+    texts = QVBoxLayout()
+    texts.setSpacing(4)
+    texts.addWidget(_status(state, WARN_COLOR if attention else TEXT_COLOR))
+    for text, needs in lines:
+        texts.addWidget(_status(text, WARN_COLOR if needs else TEXT_MUTED_COLOR))
+    grid.addLayout(texts, row, 1)
+    if button is not None:
+        grid.addWidget(button, row, 2, Qt.AlignmentFlag.AlignTop)
+
+
+def _calibrate_button(object_name: str, slot) -> QPushButton:
+    button = QPushButton("Calibrate…")
+    button.setObjectName(object_name)
+    button.setStyleSheet(stylesheets.SECONDARY_BUTTON_STYLESHEET)
+    button.clicked.connect(slot)
+    return button
+
+
 def calibration_tab(
     microscope: FibsemMicroscope, calibrate_slots, calibrate_sem_to_fm=None
 ) -> QWidget:
-    """*calibrate_slots* opens the holder's guided calibration, or is None;
-    *calibrate_sem_to_fm* opens the SEM to FM calibration, or is None."""
+    """Every calibration this instrument has, one row each. *calibrate_slots* opens
+    the holder's guided calibration, or is None; *calibrate_sem_to_fm* opens the
+    Fluorescence Microscope Travel calibration, or is None."""
+    grid = QGridLayout()
+    grid.setHorizontalSpacing(24)
+    grid.setVerticalSpacing(10)
+    grid.setColumnMinimumWidth(0, 200)
+    grid.setColumnStretch(1, 1)
+
     holder = microscope.sample_handling.holder
     rows = slot_rows(holder)
     calibrated = sum(1 for _, state, *_ in rows if state != "Not calibrated")
-    holder_box = QWidget()
-    box = QVBoxLayout(holder_box)
-    box.setContentsMargins(0, 0, 0, 0)
-    box.addWidget(
-        _form(
-            [
-                ("Active holder", holder.name),
-                ("Pre-tilt", _degrees(holder.pre_tilt)),
-                ("Slots", f"{calibrated} of {len(rows)} calibrated"),
-            ]
-        )
+    _calibration_row(
+        grid,
+        "Sample Holder",
+        f"{calibrated} of {len(rows)} slots calibrated",
+        calibrated < len(rows),
+        [(_joined(holder.name, f"pre-tilt {_degrees(holder.pre_tilt)}"), False)]
+        + [
+            (_joined(slot, state, grid_name, where, when), state == "Not calibrated")
+            for slot, state, grid_name, where, when in rows
+        ],
+        _calibrate_button("calibrate_slots", calibrate_slots)
+        if calibrate_slots is not None
+        else None,
     )
-    box.addWidget(
-        _table(
-            ["Slot", "", "Grid", "Position", "Captured"],
+
+    if calibrate_sem_to_fm is not None:
+        record = dict(sem_to_fm_rows(microscope))
+        state = record.pop("State")
+        _calibration_row(
+            grid,
+            "Fluorescence Microscope Travel",
+            state,
+            state != "Calibrated",
             [
                 (
-                    name,
-                    _status(state, STATE_COLOURS.get(state, WARN_COLOR)),
-                    grid,
-                    where,
-                    when,
+                    _joined(
+                        f"Travel {record.get('Travel', '')}",
+                        f"{record['Sites']} sites"
+                        if record.get("Sites", NOT_STATED) != NOT_STATED
+                        else "",
+                        record.get("Measured on", ""),
+                        record.get("When", ""),
+                    ),
+                    False,
                 )
-                for name, state, grid, where, when in rows
-            ],
-            stretch=3,
+            ]
+            if record
+            else [],
+            _calibrate_button("calibrate_sem_to_fm", calibrate_sem_to_fm),
         )
-    )
 
-    left = QVBoxLayout()
-    left.addWidget(_panel("Sample holder", holder_box))
-    if calibrate_slots is not None:
-        button = QPushButton("Calibrate Slots…")
-        button.setObjectName("calibrate_slots")
-        button.setStyleSheet(stylesheets.SECONDARY_BUTTON_STYLESHEET)
-        button.clicked.connect(calibrate_slots)
-        left.addWidget(button, alignment=Qt.AlignmentFlag.AlignRight)
-    left.addStretch()
-
-    right = QVBoxLayout()
-    if calibrate_sem_to_fm is not None:
-        rows = sem_to_fm_rows(microscope)
-        right.addWidget(_panel("SEM to FM", _form(rows)))
-        button = QPushButton("Calibrate SEM to FM…")
-        button.setObjectName("calibrate_sem_to_fm")
-        button.setStyleSheet(stylesheets.SECONDARY_BUTTON_STYLESHEET)
-        button.clicked.connect(calibrate_sem_to_fm)
-        right.addWidget(button, alignment=Qt.AlignmentFlag.AlignRight)
     fm = microscope.system.fm
     if microscope.fm is not None:
-        right.addWidget(
-            _panel(
-                "Fluorescence objective",
-                _form(
-                    [
-                        (
-                            "Focus position",
-                            _mm(fm.focus_position)
-                            if fm.focus_position is not None
-                            else "Not calibrated",
-                        ),
-                        (
-                            "Travel limit",
-                            _mm(fm.limit_position)
-                            if fm.limit_position is not None
-                            else "Not calibrated",
-                        ),
-                    ]
+        focus, limit = fm.focus_position, fm.limit_position
+        _calibration_row(
+            grid,
+            "Fluorescence objective",
+            "Calibrated"
+            if focus is not None and limit is not None
+            else "Not calibrated",
+            focus is None or limit is None,
+            [
+                (
+                    f"Focus position  {_mm(focus) if focus is not None else 'not set'}",
+                    False,
                 ),
-            )
+                (
+                    f"Travel limit  {_mm(limit) if limit is not None else 'not set'}",
+                    False,
+                ),
+                ("Set with the objective controls on the Fluorescence tab.", False),
+            ],
         )
-        right.addWidget(
-            _muted(
-                "Set on the Fluorescence tab's objective controls, and saved with "
-                "Save calibration there."
-            )
-        )
-    right.addWidget(
+
+    widget = QWidget()
+    layout = QVBoxLayout(widget)
+    layout.setContentsMargins(4, 12, 4, 4)
+    layout.addLayout(grid)
+    layout.addSpacing(8)
+    layout.addWidget(
         _muted(
             "Measured at this instrument, never typed in. Saved into the "
             "configuration, and copied into every experiment."
         )
     )
-    right.addStretch()
-
-    widget = QWidget()
-    layout = QHBoxLayout(widget)
-    layout.addLayout(left, 3)
-    layout.addLayout(right, 2)
+    layout.addStretch()
     return widget
 
 
@@ -739,31 +765,32 @@ def session_tab(microscope: FibsemMicroscope) -> QWidget:
         head.addWidget(show)
 
     # Positions and grids on the left, fluorescence on the right.
-    columns = [QVBoxLayout(), QVBoxLayout()]
+    columns = [_column(), _column()]
     for i, (title, headers, rows) in enumerate(session_sections(state.sections())):
+        column = columns[0 if i < 2 else 1]
+        first = column.count() == 0
         if rows:
-            content = _table(headers, rows, stretch=len(headers) - 1)
-            title = f"{title}  ·  {len(rows)}"
+            column.addWidget(_heading(f"{title}  ·  {len(rows)}", first))
+            column.addWidget(_table(headers, rows, stretch=len(headers) - 1))
         else:
-            content = _muted("Nothing saved")
-            content.setContentsMargins(8, 6, 8, 6)
-        columns[0 if i < 2 else 1].addWidget(_panel(title, content))
-    grid = QHBoxLayout()
+            column.addWidget(_heading(title, first))
+            column.addWidget(_muted("Nothing saved"))
     for column in columns:
         column.addStretch()
-        grid.addLayout(column, 1)
+    grid = _two_columns(*columns, margins=(0, 8, 0, 0))
 
     widget = QWidget()
     layout = QVBoxLayout(widget)
+    layout.setContentsMargins(4, 12, 4, 4)
     layout.addLayout(head)
     layout.addWidget(
         _muted(
             "What the application remembers for this configuration between sessions. "
             "Each section is changed where it is used -- the saved positions panel, "
-            "the sample holder, the fluorescence tab."
+            "the Sample Holder, the fluorescence tab."
         )
     )
-    layout.addLayout(grid, 1)
+    layout.addWidget(grid, 1)
     return widget
 
 
@@ -771,7 +798,36 @@ def session_tab(microscope: FibsemMicroscope) -> QWidget:
 
 
 DEFAULTS = "Defaults"
-GEOMETRY = "Geometry"
+INSTRUMENT = "Instrument"
+CALIBRATION = "Calibration"
+
+# Tabs as a row of words over a rule, the chosen one underlined.
+TAB_STYLE = (
+    f"QTabWidget::pane {{ border: none; border-top: 1px solid {BORDER_COLOR}; }}"
+    f"QTabBar::tab {{ background: transparent; color: {TEXT_MUTED_COLOR}; border: none;"
+    " padding: 6px 2px; margin-right: 18px; }"
+    f"QTabBar::tab:selected {{ color: {TEXT_STRONG_COLOR};"
+    f" border-bottom: 2px solid {ACCENT_COLOR}; }}"
+    f"QTabBar::tab:hover {{ color: {TEXT_STRONG_COLOR}; }}"
+)
+
+
+def _padded(page: QWidget) -> QWidget:
+    """*page* with the same space above it as the other tabs."""
+    widget = QWidget()
+    layout = QVBoxLayout(widget)
+    layout.setContentsMargins(0, 12, 0, 0)
+    layout.addWidget(page)
+    return widget
+
+
+def _development_mode() -> bool:
+    try:
+        from fibsem.config import load_user_preferences
+
+        return bool(load_user_preferences().qt.dev_mode)
+    except Exception:  # preferences unreadable: the plain window
+        return False
 
 
 def devices_tab(microscope: FibsemMicroscope) -> QWidget:
@@ -799,10 +855,14 @@ class MicroscopeConfigurationWindow(QDialog):
         *,
         settings=None,
         configuration_path: Optional[str] = None,
+        development: Optional[bool] = None,
     ):
         """With no *microscope*, the window edits the configuration file at
         *configuration_path*, loaded as *settings* (`MicroscopeSettings`): its
-        instrument and its defaults, nothing that needs the instrument."""
+        instrument and its defaults, nothing that needs the instrument.
+
+        The Devices tab (every device's raw parameters and commands) is shown in
+        development mode only; *development* overrides the preference."""
         super().__init__(parent)
         self.setWindowTitle("Microscope Configuration")
         self.setModal(False)
@@ -811,24 +871,31 @@ class MicroscopeConfigurationWindow(QDialog):
         self._closing_without_asking = False
 
         info = (settings if self.offline else microscope).system.info
+        path = (
+            configuration_path
+            if self.offline
+            else getattr(microscope, "configuration_path", None)
+        )
+        self._file_name = os.path.basename(path) if path else ""
         title = QLabel("Microscope Configuration")
         title.setStyleSheet(
-            f"color: {TEXT_STRONG_COLOR}; font-size: 16px; font-weight: bold;"
+            f"color: {TEXT_STRONG_COLOR}; font-size: 15px; font-weight: bold;"
         )
-        texts = QVBoxLayout()
-        texts.addWidget(title)
-        texts.addWidget(
-            _muted(
-                f"{info.name}  ·  {info.manufacturer} {info.model}  ·  {info.ip_address}"
-            )
+        meta = (
+            [self._file_name]
+            + ([info.name] if info.name != os.path.splitext(self._file_name)[0] else [])
+            if self.offline
+            else [info.name, info.model, str(info.ip_address)]
         )
         head = QHBoxLayout()
-        head.addLayout(texts, 1)
+        head.setSpacing(12)
+        head.addWidget(title)
+        head.addWidget(_status("  ·  ".join(m for m in meta if m), TEXT_MUTED_COLOR))
+        head.addStretch(1)
         head.addWidget(
             _status("Not connected", WARN_COLOR)
             if self.offline
-            else _status("Connected", OK_COLOR),
-            alignment=Qt.AlignmentFlag.AlignTop,
+            else _status("Connected", TEXT_MUTED_COLOR)
         )
 
         self.defaults = MicroscopeDefaultsWidget()
@@ -846,26 +913,22 @@ class MicroscopeConfigurationWindow(QDialog):
             self.fm_place.changed.connect(self._show_unsaved)
 
         self.tabs = QTabWidget()
+        self.tabs.tabBar().setDrawBase(False)
+        self.tabs.setStyleSheet(TAB_STYLE)
         if self.offline:
             self.tabs.addTab(
-                file_instrument_tab(info, configuration_path), "Instrument"
+                file_instrument_tab(settings, configuration_path), INSTRUMENT
             )
-            self.tabs.addTab(self.defaults, DEFAULTS)
+            self.tabs.addTab(_padded(self.defaults), DEFAULTS)
         else:
-            self.tabs.addTab(instrument_tab(microscope), "Instrument")
-            self.tabs.addTab(geometry_tab(microscope, self.fm_place), GEOMETRY)
-            self.tabs.addTab(self._calibration_tab(), "Calibration")
-            self.tabs.addTab(self.defaults, DEFAULTS)
+            self.tabs.addTab(instrument_tab(microscope, self.fm_place), INSTRUMENT)
+            self.tabs.addTab(self._calibration_tab(), CALIBRATION)
+            self.tabs.addTab(_padded(self.defaults), DEFAULTS)
             self.tabs.addTab(session_tab(microscope), "Session")
-            self.tabs.addTab(devices_tab(microscope), "Devices")
+            if _development_mode() if development is None else development:
+                self.tabs.addTab(devices_tab(microscope), "Devices")
         self._calibration_dialog = None
 
-        path = (
-            configuration_path
-            if self.offline
-            else getattr(microscope, "configuration_path", None)
-        )
-        self._file_name = os.path.basename(path) if path else ""
         self.label_unsaved = _status("", WARN_COLOR)
         self.pushButton_save = QPushButton("Save")
         self.pushButton_save.setToolTip(
@@ -878,23 +941,32 @@ class MicroscopeConfigurationWindow(QDialog):
         foot = QHBoxLayout()
         foot.addWidget(self.label_unsaved)
         foot.addStretch()
-        for button in (
-            self.pushButton_save,
-            self.pushButton_close,
-        ):
-            foot.addWidget(button)
+        foot.addWidget(self.pushButton_close)
+        foot.addWidget(self.pushButton_save)
 
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(18, 14, 18, 14)
+        layout.setSpacing(10)
         layout.addLayout(head)
         layout.addWidget(self.tabs, 1)
         layout.addLayout(foot)
         self.setStyleSheet(f"QDialog {{ background: {SURFACE_COLOR}; }}")
-        self.resize(1040, 560)
+        self._size_to_content()
 
         self.defaults.changed.connect(self._show_unsaved)
         self.pushButton_save.clicked.connect(self.save)
         self.pushButton_close.clicked.connect(self.close)
         self._show_unsaved()
+
+    def _size_to_content(self) -> None:
+        """As big as the largest tab needs, within the screen."""
+        hint = self.sizeHint().expandedTo(QSize(900, 0))
+        screen = self.screen().availableGeometry() if self.screen() else None
+        if screen is not None:
+            hint = hint.boundedTo(
+                QSize(screen.width() * 9 // 10, screen.height() * 9 // 10)
+            )
+        self.resize(hint)
 
     # -- saving -----------------------------------------------------------------------
 
@@ -911,7 +983,7 @@ class MicroscopeConfigurationWindow(QDialog):
             name
             for name, modified in (
                 (DEFAULTS, self.defaults.is_modified()),
-                (GEOMETRY, self._fm_place_modified()),
+                (INSTRUMENT, self._fm_place_modified()),
             )
             if modified
         ]
@@ -921,7 +993,7 @@ class MicroscopeConfigurationWindow(QDialog):
         self.pushButton_save.setEnabled(unsaved)
         for widget_name, modified in (
             (DEFAULTS, self.defaults.is_modified()),
-            (GEOMETRY, self._fm_place_modified()),
+            (INSTRUMENT, self._fm_place_modified()),
         ):
             index = next(
                 (
@@ -1012,11 +1084,11 @@ class MicroscopeConfigurationWindow(QDialog):
 
     def refresh_calibration(self, *_) -> None:
         index = next(
-            i for i in range(self.tabs.count()) if self.tabs.tabText(i) == "Calibration"
+            i for i in range(self.tabs.count()) if self.tabs.tabText(i) == CALIBRATION
         )
         current = self.tabs.currentIndex()
         old = self.tabs.widget(index)
         self.tabs.removeTab(index)
-        self.tabs.insertTab(index, self._calibration_tab(), "Calibration")
+        self.tabs.insertTab(index, self._calibration_tab(), CALIBRATION)
         self.tabs.setCurrentIndex(current)
         old.deleteLater()
