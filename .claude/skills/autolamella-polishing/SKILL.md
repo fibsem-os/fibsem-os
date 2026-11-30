@@ -63,9 +63,12 @@ Either way, stop at once on a stop sign below. For every pass:
   wide (a faint band is already thin: a lamella milled through on the next
   pass when this was read as width); the band stops thinning (a pass that
   milled leaves it no thinner, within about 20 nm, than the pass before: more
-  passes only cost time and risk the faces; above the target, refocus the
-  FIB and measure again first, since a soft image under-reads the band and
-  showed false stalls on a real run, then stop there and say why); the SEM shows a crack, a break, a hole, bending
+  passes only cost time and risk the faces; above the target, first
+  refocus the FIB and measure again, since a soft image under-reads the band
+  and showed false stalls on a real run, and re-centre the pattern on the
+  measured faces or step the stalled face alone, since one face often stalls
+  at its pattern's edge while the other over-cuts; stop only if a pass placed
+  that way still leaves it no thinner, and say why); the SEM shows a crack, a break, a hole, bending
   or the face deteriorating.
 - On a correlative lamella, the faces follow the target:
   autolamella-correlative's *Polishing to a target*.
@@ -114,7 +117,9 @@ facts before the next pass. With a coincident FM, the pass also takes FM
 stacks and follows a target: autolamella-coincidence-milling's *Iterative
 Polishing with the FM* adds its settings and stop points.
 
-- **Before the first pass.** Take a FIB image and measure the band.
+- **Before the first pass.** Take a focused FIB image, measure the band and
+  centre the pattern on it: on one run the band sat 0.15-0.31 µm off the
+  proposed centre on every lamella. Check the offset on the image first.
 - **Each pass needs an SEM image.** Without a coincident FM, set
   `acquire_reflection_stack` false and `acquire_sem_image` true: stacks are
   refused there.
