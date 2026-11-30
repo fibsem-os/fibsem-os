@@ -52,7 +52,7 @@ logger = logging.getLogger(__name__)
 MOVED_TOL = 0.5e-6
 
 # How far a suggested alignment area keeps from the milling footprint, in metres.
-ALIGNMENT_CLEARANCE = 1e-6
+ALIGNMENT_CLEARANCE = 5e-6
 
 
 def suggested_alignment_area(
