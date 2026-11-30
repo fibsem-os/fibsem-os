@@ -31,6 +31,7 @@ from qtpy.QtCore import Signal
 
 from fibsem import utils
 from fibsem.structures.settings import (
+    GIS_DEPOSITION_POSITION,
     GRID_RADIUS,
     FibsemStagePosition,
     SampleHolder,
@@ -423,7 +424,7 @@ class HolderCalibrationDialog(QtWidgets.QDialog):
         if slot in self._captured_gis:
             return self._captured_gis[slot]
         existing = self._holder.slots.get(slot)
-        return getattr(existing, "deposition_position", None)
+        return existing.named_position(GIS_DEPOSITION_POSITION) if existing else None
 
     def position(self, slot: str, kind: str) -> Optional[FibsemStagePosition]:
         return (
@@ -702,7 +703,7 @@ class HolderCalibrationDialog(QtWidgets.QDialog):
             holder.slots[name].position = position
             holder.slots[name].calibration = replace(record)
         for name, position in self._captured_gis.items():
-            holder.slots[name].deposition_position = position
+            holder.slots[name].named_positions[GIS_DEPOSITION_POSITION] = position
         # The session's holders, with this one under its (possibly new) name and
         # selected: what the configuration records, and what a later save of it
         # or an experiment's copy of it will carry.

@@ -1433,6 +1433,10 @@ class SlotCalibration:
         return decode(cls, data)
 
 
+# The slot's named position GIS Deposition moves to (`GridSlot.named_positions`).
+GIS_DEPOSITION_POSITION = "gis_deposition"
+
+
 @dataclass
 class GridSlot:
     """A slot that may hold one SampleGrid.
@@ -1441,12 +1445,12 @@ class GridSlot:
     a ``calibration`` record saying so; until then ``position`` is None and nothing
     will move to it. A loader *magazine* slot is storage and never has a position.
 
-    ``deposition_position`` is where the GIS deposits on this slot's grid, registered
-    by the operator in the holder calibration (or with
-    `SampleHandling.set_deposition_position`): the stage position,
-    in RAW coordinates, that puts the needle at the right height and tilt. Where the
-    instrument has no fixed deposition position of its own, GIS Deposition refuses a
-    slot without one.
+    ``named_positions`` are other stage positions registered for this slot's grid,
+    by name, in RAW coordinates (`SampleHandling.set_slot_position`). The one in use
+    today is ``GIS_DEPOSITION`` (`GIS_DEPOSITION_POSITION`): where the GIS deposits
+    on this slot's grid, captured in the holder calibration, at the height and tilt
+    the needle needs. Where the instrument has no fixed deposition position of its
+    own, GIS Deposition refuses a slot without one.
     """
 
     name: str
@@ -1454,11 +1458,15 @@ class GridSlot:
     position: Optional[FibsemStagePosition] = None
     loaded_grid: Optional[SampleGrid] = None
     calibration: Optional[SlotCalibration] = None
-    deposition_position: Optional[FibsemStagePosition] = None
+    named_positions: Dict[str, FibsemStagePosition] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         if self.position is not None:
             self.position.name = self.name
+
+    def named_position(self, name: str) -> Optional[FibsemStagePosition]:
+        """The position registered under *name* for this slot, or None."""
+        return self.named_positions.get(name)
 
     @property
     def is_calibrated(self) -> bool:

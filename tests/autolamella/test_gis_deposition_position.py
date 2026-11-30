@@ -9,6 +9,7 @@ from fibsem.applications.autolamella.structures import (
     Experiment,
 )
 from fibsem.structures.settings import (
+    GIS_DEPOSITION_POSITION,
     FibsemStagePosition,
     GridSlot,
     SampleGrid,
@@ -32,12 +33,15 @@ def _position(x=1e-3):
     )
 
 
-def test_a_slot_keeps_its_deposition_position_through_its_file():
-    slot = GridSlot(name=SLOT, index=0, deposition_position=_position())
+def test_a_slot_keeps_its_named_positions_through_its_file():
+    slot = GridSlot(
+        name=SLOT, index=0, named_positions={GIS_DEPOSITION_POSITION: _position()}
+    )
     again = GridSlot.from_dict(slot.to_dict())
-    assert again.deposition_position.x == pytest.approx(1e-3)
+    assert again.named_position(GIS_DEPOSITION_POSITION).x == pytest.approx(1e-3)
     old = GridSlot.from_dict({"name": SLOT, "index": 0})
-    assert old.deposition_position is None
+    assert old.named_positions == {}
+    assert old.named_position(GIS_DEPOSITION_POSITION) is None
 
 
 @pytest.fixture
@@ -73,22 +77,26 @@ def experiment(tmp_path, microscope):
     return exp
 
 
+def _register(microscope):
+    slot = microscope.sample_handling.holder.slots[SLOT]
+    slot.named_positions[GIS_DEPOSITION_POSITION] = _position()
+
+
 def _request(**kw):
     return RunRequest(kind=GRIDS, task_names=(GIS,), names=(GRID,), **kw)
 
 
 def test_registering_saves_the_stage_position_with_the_holder(microscope):
     microscope.safe_absolute_stage_movement(_position(x=2e-3))
-    registered = microscope.sample_handling.set_deposition_position(SLOT)
+    registered = microscope.sample_handling.set_slot_position(SLOT)
     slot = microscope.sample_handling.holder.slots[SLOT]
-    assert slot.deposition_position is registered
+    assert slot.named_position(GIS_DEPOSITION_POSITION) is registered
     assert registered.x == pytest.approx(2e-3, abs=1e-6)
     with open(microscope.configuration_path) as f:
         saved = yaml.safe_load(f)["calibration"]
     holder = saved["holders"][saved["active_holder"]]
-    assert holder["slots"][SLOT]["deposition_position"]["x"] == pytest.approx(
-        2e-3, abs=1e-6
-    )
+    named = holder["slots"][SLOT]["named_positions"]
+    assert named[GIS_DEPOSITION_POSITION]["x"] == pytest.approx(2e-3, abs=1e-6)
 
 
 def test_a_grid_run_with_gis_refuses_a_slot_without_one(microscope, experiment):
@@ -96,7 +104,7 @@ def test_a_grid_run_with_gis_refuses_a_slot_without_one(microscope, experiment):
     assert not checked.started
     assert f"No GIS deposition position is registered for {SLOT}" in checked.reason
 
-    microscope.sample_handling.holder.slots[SLOT].deposition_position = _position()
+    _register(microscope)
     assert check_grid_run(experiment, microscope, _request()).started
 
 
@@ -107,7 +115,7 @@ def test_the_task_refuses_without_one_and_moves_there_with_one(microscope, exper
     assert run.status is TaskStatus.Failed
     assert "No GIS deposition position" in run.status_message
 
-    microscope.sample_handling.holder.slots[SLOT].deposition_position = _position()
+    _register(microscope)
     GridTaskManager(microscope, experiment).run([GIS], [grid.name])
     run = grid.task_history[-1]
     assert run.status is TaskStatus.Completed, run.status_message

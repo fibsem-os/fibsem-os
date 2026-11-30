@@ -15,7 +15,11 @@ from qtpy import QtWidgets
 import fibsem.config as cfg
 from fibsem import utils
 from fibsem.services.sample_handling import BUILTIN_SLOT_NAME, bind_sample_handling
-from fibsem.structures.settings import FibsemStagePosition, SampleHolder
+from fibsem.structures.settings import (
+    GIS_DEPOSITION_POSITION,
+    FibsemStagePosition,
+    SampleHolder,
+)
 from fibsem.ui.widgets.holder_calibration_dialog import (
     CALIBRATION_ORIENTATION,
     CENTRE,
@@ -417,9 +421,9 @@ def test_a_gis_only_pass_keeps_the_slot_positions(qapp, tmp_path):
 
     assert holder.slots["Slot-01"].position is kept
     again = _saved_holder(tmp_path, holder.name)
-    saved = again.slots["Slot-01"].deposition_position
+    saved = again.slots["Slot-01"].named_position(GIS_DEPOSITION_POSITION)
     assert abs(saved.t - gis.t) < 1e-9 and abs(saved.x - gis.x) < 1e-9
-    assert again.slots["Slot-02"].deposition_position is None
+    assert again.slots["Slot-02"].named_position(GIS_DEPOSITION_POSITION) is None
     microscope.disconnect()
 
 
