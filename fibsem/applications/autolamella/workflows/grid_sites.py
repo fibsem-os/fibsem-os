@@ -2,7 +2,7 @@
 
 A grid task. It reads the tiles an earlier FIB overview at the milling angle
 recorded on this grid, segments each with the model at ``model`` (a folder
-holding ``model.json``), finds sites with `fibsem.analysis.grid_targets`, and
+holding ``model.json``), finds sites with `fibsem.analysis.lamella_sites`, and
 records them (``lamella_sites``, with an overlay per tile). With
 ``add_lamellae`` on, each kept site becomes a lamella on this grid, placed so
 the cell is in the centre of the view, with a reference crop of the tile
@@ -34,7 +34,7 @@ import numpy as np
 
 from fibsem.alignment.area import box_avoid_mask, grown, suggest_area
 from fibsem.alignment.references import crop_reference
-from fibsem.analysis.grid_targets import (
+from fibsem.analysis.lamella_sites import (
     OVER_TOTAL,
     ClassIds,
     GridGeometry,
