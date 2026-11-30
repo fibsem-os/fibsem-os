@@ -1,7 +1,7 @@
 """The Connection tab: how the operator connects.
 
-The header chip that was to replace the tab is gone with its flag (FIB-1544), and
-so is the connection dialog: File > Connect to Microscope brings the tab forward.
+There is no header chip and no connection dialog: File > Connect to Microscope
+brings the tab forward.
 The guided-setup offer on the tab is tested with the guided setup.
 
 Preferences are redirected to a temp file throughout: `is_first_run` reads the
