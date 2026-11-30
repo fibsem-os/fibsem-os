@@ -32,6 +32,7 @@ from fibsem.applications.autolamella.structures import Experiment  # noqa: E402
 from fibsem.applications.autolamella.ui.dialogs import (
     load_experiment as mod,  # noqa: E402
 )
+from fibsem.util.system import directory_size  # noqa: E402
 
 _app = QApplication.instance() or QApplication(sys.argv)
 
@@ -49,12 +50,14 @@ def dialog():
 
 @pytest.fixture
 def experiment(tmp_path):
-    """A real experiment on disk with a known number of bytes in it."""
+    """A real experiment on disk with a known number of bytes in it: 800 kB,
+    its own records and two images."""
     exp = Experiment.create(path=tmp_path, name="AutoLamella-test")
+    each = (800_000 - directory_size(exp.path)) // 2
     lamella_dir = Path(exp.path) / "01-test-lamella"
     lamella_dir.mkdir()
-    (lamella_dir / "ref_start_eb.tif").write_bytes(b"x" * 400_000)
-    (lamella_dir / "ref_start_ib.tif").write_bytes(b"x" * 400_000)
+    (lamella_dir / "ref_start_eb.tif").write_bytes(b"x" * each)
+    (lamella_dir / "ref_start_ib.tif").write_bytes(b"x" * each)
     return exp
 
 

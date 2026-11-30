@@ -1,5 +1,6 @@
 """experiment.yaml says which application wrote it, and only that one opens it."""
 
+import json
 import os
 from pathlib import Path
 
@@ -9,7 +10,12 @@ import yaml
 from fibsem.applications.autolamella.structures import Experiment
 from fibsem.config import peek_experiment
 from fibsem.workflows.experiment import EXPERIMENT_FILENAME, load_experiment
-from fibsem.workflows.saved_format import FORMAT_VERSION, WrongApplication
+from fibsem.workflows.saved_format import (
+    FORMAT_VERSION,
+    SUMMARY_FILE,
+    WrongApplication,
+    read_summary,
+)
 
 
 @pytest.fixture
@@ -63,3 +69,21 @@ def test_an_app_nothing_here_reads_is_named(saved):
 
     with pytest.raises(KeyError, match="tomography"):
         load_experiment(saved)
+
+
+def test_a_save_writes_its_summary_and_a_listing_reads_it(saved):
+    summary = read_summary(str(saved))
+    assert summary["name"] == "exp" and summary["app"] == "autolamella"
+
+    # A listing reads the summary, not the file.
+    data = json.loads((saved.parent / SUMMARY_FILE).read_text())
+    data["name"] = "from the summary"
+    (saved.parent / SUMMARY_FILE).write_text(json.dumps(data))
+    assert peek_experiment(str(saved)).name == "from the summary"
+
+
+def test_a_summary_of_another_version_of_the_file_is_not_read(saved):
+    _rewrite(saved, name="edited")
+
+    assert read_summary(str(saved)) is None
+    assert peek_experiment(str(saved)).name == "edited"

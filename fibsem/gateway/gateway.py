@@ -38,6 +38,7 @@ from fibsem.server.discovery import (
 )
 from fibsem.tools.apps import App, apps
 from fibsem.update_check import Newer, check_newer
+from fibsem.util.files import write_atomic
 from fibsem.util.process import kill_pid, pid_alive, process_started, same_process
 
 logger = logging.getLogger(__name__)
@@ -219,12 +220,7 @@ def write_gateway_file(
     payload = {"url": url, **this_process()}
     if connect_token is not None:
         payload["connect_token"] = connect_token
-    # Written whole, then moved into place: a reader never sees it half written.
-    partial = path.with_name(path.name + ".partial")
-    with open(partial, "w") as f:
-        json.dump(payload, f, indent=2)
-    os.chmod(partial, 0o600)
-    os.replace(partial, path)
+    write_atomic(path, json.dumps(payload, indent=2), mode=0o600)
     return path
 
 
