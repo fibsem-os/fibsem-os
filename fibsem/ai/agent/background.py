@@ -24,7 +24,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
-from fibsem.ai.agent import subagents
+from fibsem.ai.agent import subagents, watch
 from fibsem.ai.agent.catalog import CATALOG
 
 log = logging.getLogger("fibsem.agent.harness")
@@ -353,8 +353,6 @@ def wait_hook(runs: Runs):
 
 def overdue():
     """The lead's wake for a background Verifier past its wait."""
-    from fibsem.ai.agent import watch
-
     return watch.Wake(watch.NOTE, OVERDUE.format(minutes=round(VERIFIER_WAIT_S / 60)))
 
 
