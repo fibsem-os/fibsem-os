@@ -206,7 +206,15 @@ def run(port: int, window: bool, connection: List[str], minimised: bool = False)
     )
     microscope = HostMicroscope(agent_host=agent_host.found)
     # The fibsem MCP at /mcp/fibsem, started on its first call.
-    mcp = GatewayMcp(_python(), f"http://127.0.0.1:{port}", is_connect=auth.is_connect)
+    mcp = GatewayMcp(
+        _python(),
+        f"http://127.0.0.1:{port}",
+        is_connect=auth.is_connect,
+        # The tokens the gateway takes: its own, and every paired computer's.
+        knows=lambda token: (
+            auth.is_operator(token) or auth.pairing.tokens.match(token) is not None
+        ),
+    )
     # Set by the quit route; *again* starts a new one.
     stopping = threading.Event()
     again = threading.Event()

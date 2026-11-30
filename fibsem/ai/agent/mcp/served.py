@@ -42,6 +42,7 @@ import hmac
 import json
 import logging
 import queue
+import secrets
 import socket
 import threading
 import time
@@ -80,15 +81,19 @@ WAIT_IDLE_S = 15 * 60.0
 
 INSTRUCTIONS = (
     "The fibsem MCP, served by the microscope PC's gateway. Nothing wakes you "
-    "between turns unless you watch: run, in the BACKGROUND and never in the "
-    "foreground, curl -sN -H 'Authorization: Bearer <your token>' "
-    "<this server's address>/watch (for example "
-    "http://localhost:8010/mcp/fibsem/watch). Each line it prints is a wake-up "
-    "(a proposal, a message from the operator, a mill ending). When it exits, "
-    "read its last line and start it again: it carries on where it stopped. "
-    "If you can't run a command in the background, call app_wait whenever you "
-    "would otherwise sit waiting: it answers the same lines."
+    "between turns unless you watch: call app_watch_link, then run the curl "
+    "command it gives, in the BACKGROUND and never in the foreground. Each "
+    "line it prints is a wake-up (a proposal, a message from the operator, a "
+    "mill ending). When it exits, read its last line and start it again: it "
+    "carries on where it stopped. If it is refused as expired, call "
+    "app_watch_link again. If you can't run a command in the background, call "
+    "app_wait whenever you would otherwise sit waiting: it answers the same "
+    "lines."
 )
+# The query value a watch link carries in place of a token, and how long a
+# code may go unused before it ends: the SDK's MCP session idle timeout.
+WATCH_CODE = "w"
+WATCH_CODE_IDLE_S = 30 * 60.0
 
 
 def _bearer(headers) -> Optional[str]:
@@ -132,6 +137,8 @@ class Callers:
         self.url = url
         self._connect = connect or self.transport
         self._sessions: "weakref.WeakKeyDictionary" = weakref.WeakKeyDictionary()
+        # Each caller's watch code (by `_key`): [code, token, last used].
+        self._codes: Dict[str, list] = {}
         self._lock = threading.Lock()
 
     def transport(self, token: str):
@@ -172,6 +179,48 @@ class Callers:
 
     def request(self, method, path, **kwargs):
         return self.current().transport.request(method, path, **kwargs)
+
+    def watch_code(self) -> str:
+        """The current caller's watch code: it opens that caller's watch, and
+        nothing else. The same code each time its caller asks, until it goes
+        unused for `WATCH_CODE_IDLE_S` (as an MCP session does)."""
+        caller = self.current()
+        now = time.monotonic()
+        with self._lock:
+            self._forget_idle(now)
+            found = self._codes.get(caller.key)
+            if found is None or found[1] != caller.token:
+                found = [secrets.token_urlsafe(24), caller.token, now]
+                self._codes[caller.key] = found
+            found[2] = now
+            return found[0]
+
+    def token_for_code(self, code: Optional[str]) -> Optional[str]:
+        """The token behind a watch *code*, or None for one unknown or ended.
+        Asking counts as using it."""
+        if not code:
+            return None
+        now = time.monotonic()
+        with self._lock:
+            self._forget_idle(now)
+            for found in self._codes.values():
+                if hmac.compare_digest(found[0], code):
+                    found[2] = now
+                    return found[1]
+        return None
+
+    def used(self, token: str) -> None:
+        """Mark *token*'s watch code used: a watch running keeps it alive."""
+        with self._lock:
+            found = self._codes.get(_key(token))
+            if found is not None:
+                found[2] = time.monotonic()
+
+    def _forget_idle(self, now: float) -> None:
+        for key in [
+            k for k, v in self._codes.items() if now - v[2] > WATCH_CODE_IDLE_S
+        ]:
+            del self._codes[key]
 
     @property
     def named_user_agent(self) -> Optional[str]:
@@ -372,6 +421,41 @@ class Waits:
         return text
 
 
+def add_watch_link_tool(mcp, callers: Callers, gateway_url: str) -> None:
+    """The ``app_watch_link`` tool: the command that runs this caller's watch,
+    with a code in place of its token, so the token never sits in a command
+    line or the conversation."""
+    from mcp.types import ToolAnnotations
+
+    def app_watch_link() -> str:
+        code = callers.watch_code()
+        path = f"{WATCH_PATH}?{WATCH_CODE}={code}"
+        return (
+            f"Run in the BACKGROUND: curl -sN '{gateway_url.rstrip('/')}{path}'\n"
+            "Use the host and port your fibsem MCP address uses, if they "
+            f"differ (the path stays {WATCH_PATH}). The code opens only your "
+            "watch, and ends once unused for 30 minutes."
+        )
+
+    mcp.add_tool(
+        mcp_server._flag_failures(app_watch_link),
+        name="app_watch_link",
+        title="Watch link",
+        description=(
+            "The curl command that runs your watch in the background: each line "
+            "it prints is something worth acting on. Its link carries a code "
+            "for your watch alone, never your token."
+        ),
+        annotations=ToolAnnotations(
+            title="Watch link",
+            read_only_hint=True,
+            destructive_hint=False,
+            idempotent_hint=True,
+            open_world_hint=False,
+        ),
+    )
+
+
 def add_wait_tool(mcp, waits: Waits) -> None:
     """The ``app_wait`` tool, for a client that can't run a watch in the
     background."""
@@ -389,7 +473,7 @@ def add_wait_tool(mcp, waits: Waits) -> None:
             "acting on: a proposal, a message from the operator, a command "
             "ending, a level change. Answers the lines a watch prints, one per "
             "line, each event once; NOTHING NEW when none came. Only for a "
-            "client that can't run the watch (<this address>/watch) in the "
+            "client that can't run the watch (app_watch_link) in the "
             "background: nothing wakes you between calls, so call it whenever "
             "you would otherwise sit waiting."
         ),
@@ -405,8 +489,13 @@ def add_wait_tool(mcp, waits: Waits) -> None:
 
 # --- Answers kept for a dropped stream ---------------------------------------
 
-# The most events one session keeps for a client to pick up again.
+# The most events one session keeps for a client to pick up again, and the
+# most bytes they may hold: an answer can carry an image of up to 20 MB.
 EVENTS_KEPT = 1000
+EVENTS_MAX_BYTES = 64 * 1024 * 1024
+# The most MCP sessions one set of options serves at once. Each keeps its own
+# answers; an idle one ends after the SDK's session idle timeout (30 min).
+MAX_SESSIONS = 64
 
 
 class SessionEvents:
@@ -418,17 +507,25 @@ class SessionEvents:
     One for each session, never shared: a replay can only ever send that
     session's own events, whatever request ids two clients happen to share."""
 
-    def __init__(self, kept: int = EVENTS_KEPT) -> None:
+    def __init__(
+        self, kept: int = EVENTS_KEPT, max_bytes: int = EVENTS_MAX_BYTES
+    ) -> None:
         self._events: OrderedDict = OrderedDict()
         self._kept = kept
+        self._max_bytes = max_bytes
+        self._bytes = 0
         self._next = 0
 
     async def store_event(self, stream_id, message):
         self._next += 1
         event_id = str(self._next)
-        self._events[event_id] = (stream_id, message)
-        while len(self._events) > self._kept:
-            self._events.popitem(last=False)
+        size = _size(message)
+        self._events[event_id] = (stream_id, message, size)
+        self._bytes += size
+        while len(self._events) > 1 and (
+            len(self._events) > self._kept or self._bytes > self._max_bytes
+        ):
+            self._bytes -= self._events.popitem(last=False)[1][2]
         return event_id
 
     async def replay_events_after(self, last_event_id, send_callback):
@@ -439,22 +536,52 @@ class SessionEvents:
             return None
         stream_id = found[0]
         after = False
-        for event_id, (stream, message) in list(self._events.items()):
+        for event_id, (stream, message, _) in list(self._events.items()):
             if after and stream == stream_id and message is not None:
                 await send_callback(EventMessage(message, event_id))
             after = after or event_id == last_event_id
         return stream_id
 
 
+def _size(message) -> int:
+    """About how many bytes *message* holds, as JSON."""
+    if message is None:
+        return 0
+    try:
+        return len(message.model_dump_json(by_alias=True, exclude_none=True))
+    except Exception:  # noqa: BLE001 - not a pydantic message: its text
+        return len(str(message))
+
+
+class SdkChanged(RuntimeError):
+    """The mcp SDK no longer has what `keep_answers` relies on."""
+
+
 def keep_answers(manager) -> None:
     """Give each session *manager* admits its own `SessionEvents`. The SDK
     takes one store for every session, whose replay could mix two clients'
-    streams of the same request id, so each transport gets its own here."""
-    admit = manager._admit_session
+    streams of the same request id, so each transport gets its own here.
+
+    This reaches into the SDK (``_admit_session``, a transport's
+    ``_event_store``), so pyproject pins mcp to the minor version tested, and
+    a change there raises `SdkChanged` here, at the first call, rather than
+    losing dropped answers without a word."""
+    admit = getattr(manager, "_admit_session", None)
+    if admit is None or not hasattr(manager, "max_sessions"):
+        raise SdkChanged(
+            "mcp's session manager has changed: the served MCP can't keep "
+            "each session's answers. Install the mcp version pyproject names."
+        )
+    manager.max_sessions = MAX_SESSIONS
 
     def admitted(*args, **kwargs):
         transport = admit(*args, **kwargs)
         if transport is not None:
+            if not hasattr(transport, "_event_store"):
+                raise SdkChanged(
+                    "mcp's transport has changed: the served MCP can't keep "
+                    "this session's answers."
+                )
             transport._event_store = SessionEvents()
         return transport
 
@@ -529,6 +656,8 @@ def build_app(
     # is no key of its own, so another caller who learns one is refused it, and
     # never reads that session's kept answers.
     owners: "OrderedDict[str, str]" = OrderedDict()
+    # Each caller's watches running now (`_key` of its token).
+    watching_now: Dict[str, int] = {}
 
     async def _run_manager(manager, *, task_status=anyio.TASK_STATUS_IGNORED):
         async with manager.run():
@@ -547,6 +676,7 @@ def build_app(
             middleware=(_binding(callers),),
         )
         add_wait_tool(mcp, waits)
+        add_watch_link_tool(mcp, callers, gateway_url)
         mcp.streamable_http_app(streamable_http_path=SERVED_PATH, host="127.0.0.1")
         keep_answers(mcp.session_manager)
         return mcp
@@ -555,6 +685,12 @@ def build_app(
         async with state["lock"]:
             found = servers.get(key)
             if found is None:
+                if len(servers) >= MAX_SERVERS:
+                    raise TooMany(
+                        f"This MCP already serves {MAX_SERVERS} sets of options: "
+                        "use one of the instrument, record and always_load "
+                        "values already in use."
+                    )
                 found = await anyio.to_thread.run_sync(_build, key)
                 await state["group"].start(_run_manager, found.session_manager)
                 servers[key] = found
@@ -600,7 +736,10 @@ def build_app(
         caller = _key(token)
         opened = headers.get("mcp-session-id")
         if opened is None:
-            if scope["method"] == "POST" and not await admitted(scope, send, token):
+            # Every request that opens no session is checked with the
+            # gateway first, whatever its method: nothing is built for an
+            # unchecked token.
+            if not await admitted(scope, send, token):
                 return
             send = _noting_owner(send, owners, caller)
         elif owners.get(opened) != caller:
@@ -611,6 +750,9 @@ def build_app(
             return
         try:
             mcp = await server_for(key)
+        except TooMany as error:
+            await _answer(send, *_json(429, "too_many", str(error)))
+            return
         except Exception as error:  # noqa: BLE001 - an instrument kind not known
             logger.warning("No served MCP for %s", key, exc_info=True)
             await _answer(
@@ -625,6 +767,27 @@ def build_app(
             return
         if not await admitted(scope, send, token):
             return
+        caller = _key(token)
+        if watching_now.get(caller, 0) >= MAX_WATCHES:
+            await _answer(
+                send,
+                *_json(
+                    429,
+                    "too_many",
+                    f"This token already has {MAX_WATCHES} watches running: "
+                    "stop one first.",
+                ),
+            )
+            return
+        watching_now[caller] = watching_now.get(caller, 0) + 1
+        try:
+            await _stream_watch(scope, receive, send, token)
+        finally:
+            watching_now[caller] -= 1
+            if watching_now[caller] <= 0:
+                del watching_now[caller]
+
+    async def _stream_watch(scope, receive, send, token):
         found = Watcher(callers.connect(token), cursors, _key(token)).start()
         await send(
             {
@@ -649,6 +812,7 @@ def build_app(
             async with anyio.create_task_group() as group:
                 group.start_soon(listen)
                 while not gone.is_set():
+                    callers.used(token)
                     line = await anyio.to_thread.run_sync(
                         found.next, 1.0, abandon_on_cancel=True
                     )
@@ -704,6 +868,24 @@ def build_app(
             )
             return
         token = _bearer(headers)
+        if token is None and path == WATCH_PATH:
+            from starlette.datastructures import QueryParams
+
+            code = QueryParams(scope.get("query_string", b"").decode("latin-1")).get(
+                WATCH_CODE
+            )
+            token = callers.token_for_code(code)
+            if code and token is None:
+                await _answer(
+                    send,
+                    *_json(
+                        401,
+                        "watch_link_ended",
+                        "This watch link has ended (unused for 30 minutes): "
+                        "call app_watch_link for a new one.",
+                    ),
+                )
+                return
         if token is None:
             await _answer(
                 send,
@@ -723,6 +905,17 @@ def build_app(
             await _answer(send, *_json(404, "not_found", f"No {scope['path']} here."))
 
     return app
+
+
+# The most sets of options (instrument, record, always_load) served at once:
+# each is its own MCP server.
+MAX_SERVERS = 16
+# The most watches one caller may have running at once.
+MAX_WATCHES = 4
+
+
+class TooMany(Exception):
+    """A limit above is reached."""
 
 
 # The most MCP sessions whose caller is remembered (`build_app`'s owners).
