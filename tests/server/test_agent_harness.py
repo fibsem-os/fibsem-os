@@ -1179,6 +1179,8 @@ MEASURES = {
     "analysis_find_grid_squares",
     "analysis_measure_coincidence_offset",
     "grid_draw_milling",
+    "model_segment_image",  # saves its mask and picture beside the image
+    "analysis_find_lamella_sites",  # saves its picture and bar mask
 }
 # Only the Run Lead decides, starts, stops, mills, edits and keeps the record.
 LEAD_ONLY = {
