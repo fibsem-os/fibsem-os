@@ -31,6 +31,7 @@ from qtpy.QtCore import Qt, Signal
 
 from fibsem import utils
 from fibsem.structures.settings import (
+    GIS_DEPOSITION_POSITION,
     GRID_RADIUS,
     FibsemStagePosition,
     SampleHolder,
@@ -647,8 +648,7 @@ class HolderCalibrationDialog(QtWidgets.QDialog):
         self.button_move_to_slot.setEnabled(captured is not None)
         if self._gis and slot:
             gis = self._captured_gis.get(slot)
-            existing = self._holder.slots.get(slot)
-            saved = existing.deposition_position if existing is not None else None
+            saved = self._saved_gis(slot)
             if gis is not None:
                 text, colour = gis.pretty, TEXT_STRONG_COLOR
             elif saved is not None:
@@ -769,6 +769,12 @@ class HolderCalibrationDialog(QtWidgets.QDialog):
         existing = self._holder.slots.get(slot)
         return existing.position if existing is not None else None
 
+    def _saved_gis(self, slot: str) -> Optional[FibsemStagePosition]:
+        existing = self._holder.slots.get(slot)
+        if existing is None:
+            return None
+        return existing.named_position(GIS_DEPOSITION_POSITION)
+
     def review_notes(self) -> Dict[str, List[str]]:
         """What the review step says about each slot: warnings, and refusals."""
         notes: Dict[str, List[str]] = {name: [] for name in self.slot_names}
@@ -779,7 +785,7 @@ class HolderCalibrationDialog(QtWidgets.QDialog):
             if self._gis:
                 if name in self._captured_gis:
                     notes[name].append("GIS position captured")
-                elif getattr(self._holder.slots.get(name), "deposition_position", None):
+                elif self._saved_gis(name) is not None:
                     notes[name].append("kept the GIS position")
                 else:
                     notes[name].append("no GIS position")
@@ -888,7 +894,7 @@ class HolderCalibrationDialog(QtWidgets.QDialog):
             holder.slots[name].position = position
             holder.slots[name].calibration = replace(record)
         for name, position in self._captured_gis.items():
-            holder.slots[name].deposition_position = position
+            holder.slots[name].named_positions[GIS_DEPOSITION_POSITION] = position
         # The session's holders, with this one under its (possibly new) name and
         # selected: what the configuration records, and what a later save of it
         # or an experiment's copy of it will carry.

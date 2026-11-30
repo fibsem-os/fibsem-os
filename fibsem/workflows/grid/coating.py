@@ -6,7 +6,7 @@ The procedures are the service's (`fibsem.services.coating.Coating`):
 * **GIS Deposition** deposits for ``seconds``. Where the instrument has a fixed
   deposition position (an Arctis) the service moves there and back itself;
   elsewhere the task moves to the deposition position registered for the grid's
-  holder slot (`GridSlot.deposition_position`), and refuses a slot without one.
+  holder slot (`GridSlot.named_positions`, ``gis_deposition``), and refuses a slot without one.
   A grid run with the task refuses to start for such a grid
   (`missing_deposition_positions`).
 * **Sputter Coating** sputters for ``seconds``. A coater that moves the stage to
@@ -23,6 +23,7 @@ from fibsem import timing
 from fibsem.devices.core import RoleUnfilled
 from fibsem.services.coating import CoatingStatus
 from fibsem.structures.params import Display, RangeLimit, param
+from fibsem.structures.settings import GIS_DEPOSITION_POSITION
 from fibsem.structures.system import BEAM_ORIENTATIONS
 from fibsem.workflows.grid.base import GridTask, GridTaskConfig
 
@@ -96,7 +97,7 @@ def missing_deposition_positions(
     return [
         slot.name
         for slot in slots
-        if slot is not None and slot.deposition_position is None
+        if slot is not None and slot.named_position(GIS_DEPOSITION_POSITION) is None
     ]
 
 
@@ -153,12 +154,14 @@ class _CoatGridTask(GridTask):
             raise RuntimeError(
                 f"Grid '{self.grid.name}' is not in a holder slot. Load it first."
             )
-        if slot.deposition_position is None:
+        if slot.named_position(GIS_DEPOSITION_POSITION) is None:
             raise RuntimeError(no_deposition_position_message(slot.name))
         self.log_status_message(
             "MOVE_TO_DEPOSITION", f"Moving to {slot.name}'s GIS deposition position"
         )
-        self.microscope.safe_absolute_stage_movement(slot.deposition_position)
+        self.microscope.safe_absolute_stage_movement(
+            slot.named_position(GIS_DEPOSITION_POSITION)
+        )
         self._check_for_abort()
 
     def move_to_grid(self, orientation: str) -> None:

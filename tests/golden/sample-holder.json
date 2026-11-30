@@ -12,7 +12,7 @@
         "pre_tilt": 35.0,
         "rotation_reference": 10.0
       },
-      "deposition_position": null,
+      "named_positions": {},
       "index": 0,
       "loaded_grid": {
         "description": "cryo",
@@ -32,7 +32,7 @@
     },
     "Slot-02": {
       "calibration": null,
-      "deposition_position": null,
+      "named_positions": {},
       "index": 1,
       "loaded_grid": null,
       "name": "Slot-02",
