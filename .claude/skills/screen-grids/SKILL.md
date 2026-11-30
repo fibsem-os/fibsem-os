@@ -190,10 +190,12 @@ trench, stress-relief, fiducial and polishing outlines from the protocol
 onto the grid's SEM overview, and answers each one's footprint box and its
 nearest neighbour's gap. Look at the drawing (its path is the evidence):
 
-- any cut on a bar, or on a crack or broken film: move the site along the
-  square so every cut sits on film (`item_set_position`, then draw again),
-  or, if no place in the square fits, drop it (`item_remove`) and take the
-  next candidate;
+- the lamella, or a large part of a trench, on a bar, a crack or broken
+  film: move the site along the square until they sit on film
+  (`item_set_position`, then draw again), or, if no place in the square
+  fits, drop it (`item_remove`) and take the next candidate. A cut needn't
+  be 100% clear: a little overlap at a cut's outer edge (the end of a
+  trench, a stress-relief cut or the fiducial clipping a bar) is fine;
 - a neighbour's cuts closer than about 15 µm: move or drop one of them;
 - the footprint's box, not the cell, decides the room: a cell in the clear
   middle can still put a trench on the bar along the tilt direction.
