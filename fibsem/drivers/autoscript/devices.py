@@ -1167,6 +1167,7 @@ def autoloader_installed(microscope: ThermoMicroscope) -> bool:
     try:
         return bool(microscope._connection.sdk.specimen.autoloader.is_installed)
     except Exception:  # noqa: BLE001 - device absent, or not ready
+        logger.debug("could not read whether an autoloader is installed", exc_info=True)
         return False
 
 
@@ -1837,6 +1838,7 @@ def gis_fitted(microscope: ThermoMicroscope) -> bool:
         gas = microscope._connection.sdk.gas
         return bool(gas.list_all_gis_ports()) or bool(gas.list_all_multichem_ports())
     except Exception:  # noqa: BLE001 - no gas API on this instrument, or not ready
+        logger.debug("could not list the gas ports", exc_info=True)
         return False
 
 
@@ -1848,6 +1850,9 @@ def sputter_coater_fitted(microscope: ThermoMicroscope) -> bool:
     try:
         return bool(microscope._connection.sdk.specimen.sputter_coater.is_installed)
     except Exception:  # noqa: BLE001 - no coater API on this instrument, or not ready
+        logger.debug(
+            "could not read whether a sputter coater is installed", exc_info=True
+        )
         return False
 
 
@@ -2159,6 +2164,9 @@ class AutoscriptFMChannel:
         try:
             return read()
         except Exception:
+            logger.debug(
+                "FM read failed; trying again with the FM's view", exc_info=True
+            )
             with self.lock, self.scope():
                 return read()
 

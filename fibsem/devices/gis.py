@@ -22,11 +22,14 @@ fitted answers ``is_installed``.
 
 from __future__ import annotations
 
+import logging
 import time
 from typing import Any, Optional
 
 from fibsem.devices.core import Device, DeviceParameter, command
 from fibsem.structures.system import InsertableDeviceState
+
+logger = logging.getLogger(__name__)
 
 GIS_RESOURCE = "gis"
 
@@ -116,6 +119,7 @@ class GasInjector(Device):
         try:
             return self.is_installed()
         except Exception:  # a missing GIS and a sick connection look the same
+            logger.debug("could not read whether the GIS is installed", exc_info=True)
             return None
 
     # -- what a backend implements -------------------------------------------------

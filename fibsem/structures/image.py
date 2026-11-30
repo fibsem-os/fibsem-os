@@ -306,6 +306,7 @@ class FibsemImage:
                     image_format.read_metadata_dict(tiff_image)
                 )
             except Exception:
+                logger.debug("could not read the image's metadata", exc_info=True)
                 metadata = None
         image = cls(data=data, metadata=metadata)
         image.filepath = str(tiff_path)
