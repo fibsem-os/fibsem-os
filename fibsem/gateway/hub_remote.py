@@ -47,7 +47,7 @@ _RANK = {level.value: rank for rank, level in enumerate(AgentLevel)}
 
 _READS = ("GET", "HEAD")
 # Never read by a Hub: it holds what connects an agent to this PC.
-_NOT_READ = re.compile(r"^/app/agent/connect$")
+_NOT_READ = re.compile(r"^/app/agent/connect/?$")
 # What a Hub reads: the Agent page's own. Anything else is the operator's.
 _READ = re.compile(
     r"^/(?:capabilities"

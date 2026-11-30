@@ -100,10 +100,11 @@ def test_a_token_nobody_paired_goes_on_as_it_came(made):
 
 
 def test_a_hub_never_reads_what_connects_an_agent(made):
-    answer = made.page.get("/app/agent/connect", headers=_as(made.hub))
-    assert answer.status_code == 403
-    assert answer.json()["detail"]["error_type"] == "at_this_pc_only"
-    assert made.got == []
+    for route in ("/app/agent/connect", "/app/agent/connect/"):
+        answer = made.page.get(route, headers=_as(made.hub))
+        assert answer.status_code == 403
+        assert answer.json()["detail"]["error_type"] == "at_this_pc_only"
+        assert made.got == []
 
 
 @pytest.mark.parametrize(
