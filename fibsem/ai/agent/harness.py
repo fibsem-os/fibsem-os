@@ -174,6 +174,12 @@ TOLD_RUN = (
     "The operator wrote to the {name} while it ran (message id={id}), and it "
     "read it: {text}"
 )
+OVERDUE_RUN = (
+    "The Verifier in the background has run over {minutes} minutes without an "
+    "answer, so milling no longer waits for it. Take it as no answer, a "
+    "disagreement: hold the item it was checking, and stop it with TaskStop "
+    "if you no longer need it"
+)
 MISSED_RUN = (
     "MESSAGE id={id} from the operator to the {name}, which ended before it "
     "read it: {text} -- answer with experiment_message_operator "
@@ -1506,6 +1512,7 @@ class Harness:
         if runs is not None:
             runs.on_delivered = self._run_read
             runs.on_unread = self._run_missed
+            runs.on_overdue = self._run_overdue
         if hasattr(self._agent, "on_own_turn"):
             self._agent.on_own_turn = self._own_turn_ended
         self._wake_on.bind(self._loop, ring)
@@ -1815,6 +1822,17 @@ class Harness:
                 watch_mod.MESSAGE,
                 MISSED_RUN.format(name=run.subagent, id=message_id, text=text),
                 [message_id],
+            ),
+        )
+
+    def _run_overdue(self, run) -> None:
+        """A background Verifier ran past its wait: milling no longer waits
+        for it, and the lead is woken to hold its item."""
+        self._put(
+            self._watcher,
+            watch_mod.Wake(
+                watch_mod.NOTE,
+                OVERDUE_RUN.format(minutes=round(background_mod.VERIFIER_WAIT_S / 60)),
             ),
         )
 

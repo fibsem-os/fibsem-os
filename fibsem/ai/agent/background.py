@@ -18,6 +18,7 @@ its run never read, because it ended first, goes to the lead instead.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -51,6 +52,25 @@ SHELL = (
 )
 NESTED = (
     "A subagent's own calls run in its turn: call {name} without run_in_background."
+)
+# A Verifier in the background is waited for before anything mills: its
+# answer may be a veto. Its verdict stays advice (the skill's rule).
+VERIFIER = "autolamella-verifier"
+MILLS = {
+    "milling_run_stage",
+    "milling_run_spot_burn",
+    "milling_run_task",
+    "milling_resume",
+    "workflow_start",
+    "workflow_start_grids",
+}
+# How long milling waits for a Verifier before it is taken as no answer.
+VERIFIER_WAIT_S = 600.0
+WAIT = (
+    "{tool} is refused while the Verifier runs in the background: its answer "
+    "may be a veto. Wait for its answer (it wakes you), then decide. If it "
+    "has run long, stop it with TaskStop and take it as no answer: a "
+    "disagreement, so hold its item."
 )
 LEASE = (
     "{tool} is refused: a subagent in the background doesn't act on the "
@@ -99,6 +119,8 @@ class Run:
     seq: Optional[int] = None
     # The operator's messages it hasn't read yet: (message id, text).
     waiting: List[tuple] = field(default_factory=list)
+    # A Verifier past `VERIFIER_WAIT_S`: milling no longer waits for it.
+    overdue: bool = False
 
 
 class Runs:
@@ -114,6 +136,9 @@ class Runs:
         # (run, message id, text).
         self.on_delivered: Optional[Callable[[Run, str, str], None]] = None
         self.on_unread: Optional[Callable[[Run, str, str], None]] = None
+        # Told of a background Verifier that ran past its wait.
+        self.on_overdue: Optional[Callable[[Run], None]] = None
+        self.verifier_wait_s = VERIFIER_WAIT_S
 
     def may_run_in_background(self, name: str) -> bool:
         if name not in self._may:
@@ -132,6 +157,13 @@ class Runs:
     def running_in_background(self) -> int:
         return sum(1 for run in self._runs.values() if run.background)
 
+    def verifying(self) -> bool:
+        """Whether a Verifier runs in the background."""
+        return any(
+            run.background and run.subagent == VERIFIER and not run.overdue
+            for run in self._runs.values()
+        )
+
     def unplaced_in_background(self) -> bool:
         """Whether a background run's task id hasn't come yet."""
         return any(run.background and not run.task_id for run in self._runs.values())
@@ -144,7 +176,25 @@ class Runs:
             run = self._runs[call_id] = Run(call_id, subagent, background)
         else:
             run.subagent, run.background = subagent or run.subagent, background
+        if background and run.subagent == VERIFIER:
+            try:
+                loop = asyncio.get_running_loop()
+            except RuntimeError:
+                loop = None
+            if loop is not None:
+                loop.call_later(self.verifier_wait_s, self.overdue, call_id)
         return run
+
+    def overdue(self, call_id: str) -> None:
+        """A background Verifier ran past its wait: milling goes on without
+        it, and the lead is told (`on_overdue`)."""
+        run = self._runs.get(call_id)
+        if run is None or run.overdue:
+            return
+        run.overdue = True
+        log.info("the Verifier ran past %.0f s in the background", self.verifier_wait_s)
+        if self.on_overdue is not None:
+            self.on_overdue(run)
 
     def shown(self, call_id: str, seq: Optional[int]) -> None:
         """The call's transcript line, which the operator's messages name."""
@@ -267,6 +317,23 @@ def lease_hook(runs: Runs):
     return hook
 
 
+def wait_hook(runs: Runs):
+    """PreToolUse on every tool: nothing mills while a Verifier runs in the
+    background, from the lead or its worker."""
+
+    async def hook(hook_input, tool_use_id, context):
+        tool = str(hook_input.get("tool_name") or "")
+        parts = tool.split("__")
+        if len(parts) != 3 or parts[1] not in FIBSEM_SERVERS or parts[2] not in MILLS:
+            return {}
+        if not runs.verifying():
+            return {}
+        log.info("refused %s while the Verifier runs in the background", tool)
+        return _deny("PreToolUse", WAIT.format(tool=parts[2]))
+
+    return hook
+
+
 def deliver_hook(runs: Runs):
     """PostToolUse on every tool: the operator's waiting messages to the run
     that made the call, after its result."""
@@ -298,6 +365,7 @@ def with_hooks(hooks: Optional[dict], runs: Optional[Runs]) -> Optional[dict]:
     hooks["PreToolUse"] = [
         HookMatcher(matcher="Agent|Task|Bash", hooks=[agent_hook(runs)]),
         HookMatcher(hooks=[lease_hook(runs)]),
+        HookMatcher(hooks=[wait_hook(runs)]),
     ] + list(hooks.get("PreToolUse", []))
     hooks["PostToolUse"] = [HookMatcher(hooks=[deliver_hook(runs)])] + list(
         hooks.get("PostToolUse", [])

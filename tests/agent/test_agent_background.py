@@ -312,3 +312,45 @@ def test_the_operators_message_to_a_running_run_skips_the_leads_queue(runs):
     gone = watch_mod._message_line({"id": "cd34", "text": "late", "run": "b9"})
     harness._put(harness._watcher, gone)
     assert harness._items.get_nowait()[1] is gone
+
+
+def test_nothing_mills_while_the_verifier_runs_in_the_background(runs):
+    hook = background.wait_hook(runs)
+    mill = "mcp__fibsem__milling_run_stage"
+    start = "mcp__fibsem__workflow_start"
+    assert _call(hook, mill, {}) == {}
+    runs.called("v1", "autolamella-verifier", True)
+    runs.started("v1", "task-v")
+    # The lead and its worker wait; looking and deciding go on.
+    assert _refused(_call(hook, mill, {}))
+    assert _refused(_call(hook, start, {}, agent_id="task-w"))
+    assert _call(hook, "mcp__fibsem__proposal_decide", {}) == {}
+    assert _call(hook, "mcp__fibsem__beam_acquire_image", {}) == {}
+    # A site finder in the background doesn't hold milling up.
+    runs.ended("v1")
+    runs.called("b1", "autolamella-site-finder", True)
+    assert _call(hook, mill, {}) == {}
+
+
+def test_milling_waits_for_the_verifier_only_so_long(runs):
+    told = []
+    runs.on_overdue = told.append
+    runs.verifier_wait_s = 0.05
+    hook = background.wait_hook(runs)
+    mill = "mcp__fibsem__milling_run_stage"
+
+    async def go():
+        runs.called("v1", "autolamella-verifier", True)
+        refused = await hook({"tool_name": mill, "tool_input": {}}, "t1", None)
+        await asyncio.sleep(0.1)
+        after = await hook({"tool_name": mill, "tool_input": {}}, "t2", None)
+        return refused, after
+
+    refused, after = asyncio.run(go())
+    assert _refused(refused)
+    assert "TaskStop" in refused["hookSpecificOutput"]["permissionDecisionReason"]
+    # Past its wait the gate lifts, and the lead is told once.
+    assert after == {}
+    assert [run.subagent for run in told] == ["autolamella-verifier"]
+    runs.overdue("v1")
+    assert len(told) == 1
