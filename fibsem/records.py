@@ -13,13 +13,10 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 
-import yaml
-
 from fibsem import paths
 from fibsem.ai.agent import manager
-from fibsem.config import recent_experiment_paths
-from fibsem.util import fast_yaml, timestamps
-from fibsem.util.files import read_whole
+from fibsem.config import peek_experiment, recent_experiment_paths
+from fibsem.util import timestamps
 from fibsem.util.process import same_process
 
 logger = logging.getLogger(__name__)
@@ -251,13 +248,8 @@ def _name_and_id(
     kept = _read.get(path)
     if kept is not None and kept[0] == stamp:
         return kept[1]
-    try:
-        saved = fast_yaml.safe_load(read_whole(path))
-    except (OSError, yaml.YAMLError, UnicodeDecodeError):
-        logger.warning("could not read %s", path, exc_info=True)
-        saved = None
-    saved = saved if isinstance(saved, dict) else {}
-    found = (saved.get("name"), str(saved["_id"]) if saved.get("_id") else None)
+    summary = peek_experiment(path)
+    found = (summary.name, summary.id) if summary.available else (None, None)
     _read[path] = (stamp, found)
     return found
 

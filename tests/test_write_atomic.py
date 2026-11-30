@@ -99,3 +99,28 @@ def test_a_file_read_whole_is_closed_before_it_is_parsed(tmp_path):
     # A reader holds nothing open, so the next save swaps in at once.
     write_atomic(path, "name: two\n")
     assert files.read_whole(path) == "name: two\n"
+
+
+def test_a_read_refused_as_the_file_is_swapped_is_tried_again(tmp_path, monkeypatch):
+    path = tmp_path / "agent-server.json"
+    write_atomic(path, "{}")
+    real_open, calls = open, []
+
+    def refused_once(*args, **kwargs):
+        calls.append(args[0])
+        if len(calls) == 1:
+            raise PermissionError("being replaced")
+        return real_open(*args, **kwargs)
+
+    monkeypatch.setattr("builtins.open", refused_once)
+    monkeypatch.setattr(files, "REPLACE_WAIT_S", 0)
+
+    assert files.read_whole(path) == "{}" and len(calls) == 2
+
+
+def test_a_mode_is_set_before_the_file_is_swapped_in(tmp_path):
+    path = tmp_path / "operator-token.json"
+    write_atomic(path, "{}", mode=0o600)
+
+    if os.name != "nt":
+        assert path.stat().st_mode & 0o777 == 0o600

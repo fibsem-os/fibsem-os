@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import json
 import logging
-import os
 from dataclasses import asdict, dataclass, field, fields, replace
 from pathlib import Path
 from typing import Any, Dict, Optional
@@ -18,6 +17,7 @@ from typing import Any, Dict, Optional
 from fibsem.ai.agent.levels import AgentLevel
 from fibsem.gateway.gateway import GatewayRefused
 from fibsem.server.discovery import DISCOVERY_DIR
+from fibsem.util.files import read_whole, write_atomic
 
 __all__ = ["DEFAULTS_FILE", "GatewayDefaults", "read_defaults", "save_defaults"]
 
@@ -108,8 +108,7 @@ def read_defaults(path: Optional[Path] = None) -> GatewayDefaults:
     """The saved defaults; none saved, or a file that doesn't read, is all unset."""
     path = path or DEFAULTS_FILE
     try:
-        with open(path) as f:
-            return GatewayDefaults.checked(json.load(f))
+        return GatewayDefaults.checked(json.loads(read_whole(path)))
     except FileNotFoundError:
         return GatewayDefaults()
     except (OSError, ValueError, TypeError, AttributeError, GatewayRefused) as e:
@@ -120,7 +119,4 @@ def read_defaults(path: Optional[Path] = None) -> GatewayDefaults:
 def save_defaults(defaults: GatewayDefaults, path: Optional[Path] = None) -> None:
     path = path or DEFAULTS_FILE
     path.parent.mkdir(parents=True, exist_ok=True)
-    partial = path.with_name(path.name + ".partial")
-    with open(partial, "w") as f:
-        json.dump(asdict(defaults), f, indent=2)
-    os.replace(partial, path)
+    write_atomic(path, json.dumps(asdict(defaults), indent=2))

@@ -5,7 +5,7 @@ import os
 import threading
 import time
 from pathlib import Path
-from typing import Union
+from typing import Optional, Union
 
 logger = logging.getLogger(__name__)
 
@@ -18,16 +18,25 @@ REPLACE_WAIT_S = 0.05
 REPLACE_WAIT_MAX_S = 1.0
 # A swap that waited longer than this is logged, with how long it waited.
 REPLACE_SLOW_S = 1.0
+# Opening a file at the moment it is swapped is refused on Windows too, so a
+# read is tried again for up to a second.
+READ_FOR_S = 1.0
 
 
-def write_atomic(path: Union[str, Path], text: str, encoding: str = "utf-8") -> None:
+def write_atomic(
+    path: Union[str, Path],
+    text: str,
+    encoding: str = "utf-8",
+    mode: Optional[int] = None,
+) -> None:
     """Write *text* to *path* so a reader, or a crash part way, never leaves
     half a file: it is written beside *path*, flushed to disk and swapped in.
     A failure raises and leaves the file that was there.
 
     A plain ``open``, not ``mkstemp``: that makes the file 0600 and the swap
     keeps the mode, which on a PC shared between operator accounts would lock
-    the next operator out.
+    the next operator out. *mode* sets one where it matters, such as 0o600
+    for a file holding a token.
     """
     path = Path(path)
     partial = path.with_name(
@@ -38,6 +47,8 @@ def write_atomic(path: Union[str, Path], text: str, encoding: str = "utf-8") -> 
             f.write(text)
             f.flush()
             os.fsync(f.fileno())
+        if mode is not None:
+            os.chmod(partial, mode)
         _replace(partial, path)
     except BaseException:
         try:
@@ -84,7 +95,17 @@ def read_whole(path: Union[str, Path], encoding: str = "utf-8") -> str:
 
     Parsing from the open file holds it for as long as the parse takes, which
     for a large YAML file is seconds, and on Windows `write_atomic` can't
-    replace a file that is open.
+    replace a file that is open. Opening it as it is swapped in is refused
+    on Windows, so that is tried again for up to `READ_FOR_S`.
     """
-    with open(path, encoding=encoding) as f:
-        return f.read()
+    started = time.monotonic()
+    wait = REPLACE_WAIT_S
+    while True:
+        try:
+            with open(path, encoding=encoding) as f:
+                return f.read()
+        except PermissionError:
+            if time.monotonic() - started + wait > READ_FOR_S:
+                raise
+            time.sleep(wait)
+            wait = min(wait * 2, REPLACE_WAIT_MAX_S)
