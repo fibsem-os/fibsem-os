@@ -96,8 +96,9 @@ class TargetingConfig:
     clearance_m: float = 0.0
     min_cell_diameter_m: float = 5e-6
     max_cell_diameter_m: float = 30e-6
-    # The lamella box must stay this many pixels inside the image.
-    edge_margin_px: int = 50
+    # The lamella box must stay this far inside the image (50 pixels on a
+    # 100 um, 1024 pixel tile).
+    edge_margin_m: float = 5e-6
     weights: Dict[str, float] = field(
         default_factory=lambda: {
             "cell_size": 1.0,
@@ -342,7 +343,7 @@ def find_targets(
     )
     box_w = (config.lamella_width_m + 2 * config.clearance_m) / pixel_size_m
     box_h = (config.lamella_height_m + 2 * config.clearance_m) / pixel_size_m
-    margin = config.edge_margin_px
+    margin = config.edge_margin_m / pixel_size_m
     weights = {k: v for k, v in config.weights.items() if v > 0}
 
     blobs = label(mask == classes.target)

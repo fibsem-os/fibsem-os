@@ -1,0 +1,200 @@
+"""The Find lamella sites grid task on the Arctis simulator.
+
+A FIB overview at the milling angle records tiles; the task reads them and adds
+a lamella per site. The model is the simulator's own labels, read at each
+tile's stage position, so the test checks the task and not a network.
+"""
+
+import contextlib
+import json
+import math
+import os
+from pathlib import Path
+
+import numpy as np
+import pytest
+import yaml
+from scipy import ndimage as ndi
+
+from fibsem import config as cfg
+from fibsem.applications.autolamella.structures import (
+    AutoLamellaTaskProtocol,
+    Experiment,
+)
+from fibsem.applications.autolamella.workflows import grid_sites
+from fibsem.applications.autolamella.workflows.grid_sites import (
+    SITE_REFERENCE_FILENAME,
+    SITES_ROLE,
+    FindLamellaSitesGridTaskConfig,
+    site_reference,
+)
+from fibsem.drivers.demo.sim import labels as sim_labels
+from fibsem.structures.image import FibsemImage
+from fibsem.structures.settings import (
+    BeamType,
+    ImageSettings,
+    OverviewAcquisitionSettings,
+    Point,
+)
+from fibsem.workflows.grid import BeamOverviewGridTaskConfig
+from fibsem.workflows.grid.manager import GridTaskManager
+from fibsem.workflows.outputs import item_outputs
+from fibsem.workflows.status import TaskStatus
+from tests.fixtures.microscopes import demo_session
+
+OVERVIEW = "FIB overview"
+FIND = "Find sites"
+HFW = 100e-6
+RES = 1024
+SIM_CLASSES = {"target": 3, "grid_bar": 2, "contamination": 7, "crack": 6}
+
+
+@pytest.fixture
+def microscope(tmp_path_factory):
+    """The Arctis simulator with its grid turned and its stage error off, so
+    the sites, and where the stage lands, are the same every run."""
+    with open(
+        os.path.join(cfg.SHIPPED_CONFIG_PATH, "sim-arctis-configuration.yaml")
+    ) as f:
+        config = yaml.safe_load(f)
+    config["sim"]["sample"]["grid_rotation"] = 12
+    config["sim"]["stage_error"]["enabled"] = False
+    path = tmp_path_factory.mktemp("sim") / "sim.yaml"
+    path.write_text(yaml.safe_dump(config))
+    microscope = demo_session(str(path))
+    yield microscope
+    microscope.disconnect()
+
+
+class _Card:
+    def class_id(self, key):
+        return SIM_CLASSES[key]
+
+
+class _Segmentation:
+    def __init__(self, mask):
+        self.mask = mask
+
+
+class _SimLabels:
+    """The simulator's labels for a tile, standing in for a model."""
+
+    card = _Card()
+
+    def __init__(self, microscope):
+        self.microscope = microscope
+
+    def segment(self, tile):
+        self.microscope.safe_absolute_stage_movement(
+            tile.metadata.microscope_state.stage_position
+        )
+        found = sim_labels.of(self.microscope, BeamType.ION, HFW, (RES, RES))
+        return _Segmentation(found.classes)
+
+
+@pytest.fixture
+def sim_model(microscope, monkeypatch):
+    class Runtime:
+        @contextlib.contextmanager
+        def lease(self, path):
+            yield _SimLabels(microscope)
+
+    monkeypatch.setattr(grid_sites, "default_runtime", lambda: Runtime())
+
+
+def _experiment(path, microscope, **find):
+    exp = Experiment(path=path, name="exp")
+    (path / "exp").mkdir()
+    exp.task_protocol = AutoLamellaTaskProtocol()
+    overview = OverviewAcquisitionSettings(
+        image_settings=ImageSettings(
+            resolution=(RES, RES), hfw=HFW, beam_type=BeamType.ION, dwell_time=1e-6
+        ),
+        nrows=1,
+        ncols=5,
+    )
+    exp.grid_protocol.add(
+        BeamOverviewGridTaskConfig(
+            task_name=OVERVIEW, orientation="MILLING", settings=overview
+        )
+    )
+    exp.grid_protocol.add(
+        FindLamellaSitesGridTaskConfig(task_name=FIND, model="sim", **find)
+    )
+    exp.sync_grids_from_inventory(microscope.sample_handling)
+    return exp
+
+
+def _run(microscope, exp, tasks):
+    GridTaskManager(microscope, exp).run(tasks, [exp.grids[0].name])
+    return {run.name: run for run in exp.grids[0].task_history}
+
+
+def _cell_offset_um(microscope, position) -> float:
+    """How far the nearest cell's centre is from the centre of the FIB view."""
+    microscope.safe_absolute_stage_movement(position)
+    classes = sim_labels.of(microscope, BeamType.ION, HFW, (RES, RES)).classes
+    cells, n = ndi.label(classes == SIM_CLASSES["target"])
+    centres = ndi.center_of_mass(cells > 0, cells, range(1, n + 1))
+    nearest = min(math.hypot(r - RES / 2, c - RES / 2) for r, c in centres)
+    return nearest * HFW / RES * 1e6
+
+
+@pytest.mark.slow
+@pytest.mark.hardware_sim
+def test_sites_become_lamellae_centred_on_their_cells(tmp_path, microscope, sim_model):
+    exp = _experiment(tmp_path, microscope)
+    runs = _run(microscope, exp, [OVERVIEW, FIND])
+    assert runs[FIND].status is TaskStatus.Completed, runs[FIND].status_message
+    grid = exp.grids[0]
+    lamellae = exp.get_lamellae_for_grid(grid)
+    assert lamellae, "the simulated grid should give at least one site"
+
+    sites = json.loads(Path(item_outputs(exp, grid, SITES_ROLE)[0]).read_text())[
+        "sites"
+    ]
+    added = {s["lamella"] for s in sites if s["lamella"]}
+    assert added == {lam.name for lam in lamellae}
+    for lamella in lamellae:
+        assert os.path.isfile(os.path.join(str(lamella.path), SITE_REFERENCE_FILENAME))
+        assert _cell_offset_um(microscope, lamella.stage_position) < 1.0
+
+    # Run again: the same sites are already lamellae, so none is added twice.
+    runs = _run(microscope, exp, [FIND])
+    assert runs[FIND].status is TaskStatus.Completed
+    assert len(exp.get_lamellae_for_grid(grid)) == len(lamellae)
+
+
+@pytest.mark.slow
+@pytest.mark.hardware_sim
+def test_record_only_adds_no_lamellae(tmp_path, microscope, sim_model):
+    exp = _experiment(tmp_path, microscope, add_lamellae=False)
+    runs = _run(microscope, exp, [OVERVIEW, FIND])
+    assert runs[FIND].status is TaskStatus.Completed
+    assert len(exp.positions) == 0
+    assert item_outputs(exp, exp.grids[0], SITES_ROLE)
+
+
+def test_no_overview_tiles_fails_with_the_reason(tmp_path, microscope, sim_model):
+    exp = _experiment(tmp_path, microscope)
+    runs = _run(microscope, exp, [FIND])
+    assert runs[FIND].status is TaskStatus.Failed
+    assert "no FIB overview tiles" in runs[FIND].status_message
+
+
+def test_the_site_reference_is_the_patch_around_the_site():
+    tile = FibsemImage.generate_blank_image(
+        resolution=(400, 200), pixel_size=Point(1e-7, 1e-7)
+    )
+    tile.data = np.arange(400 * 200, dtype=np.uint16).reshape(200, 400) % 251
+    tile.data = tile.data.astype(np.uint8)
+    crop = site_reference(tile, (100.0, 80.0), 0.25)
+    assert crop.data.shape == (100, 100)
+    assert (crop.data == tile.data[30:130, 50:150]).all()
+    area = crop.metadata.image_settings.reduced_area
+    assert (area.left, area.top, area.width, area.height) == pytest.approx(
+        (0.375, 0.25, 0.25, 0.5)
+    )
+    # Near an edge the patch shrinks to stay centred on the site.
+    near = site_reference(tile, (390.0, 100.0), 0.25)
+    assert near.data.shape == (100, 18)
