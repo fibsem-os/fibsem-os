@@ -213,9 +213,9 @@ Gather this before you decide, and give the Verifier the same:
   and a `path` (e.g. the lamella's folder), at the question: the run lends
   you the microscope only while it waits on one;
 - on the lamella's first pass only: the widest FIB image it has (Rough
-  Milling's, around 100 µm) and a new one at that field of view, for ice
-  near the lamella. Later passes reuse them unless a pass image shows new
-  debris;
+  Milling's, around 100 µm) and a new one at that field of view, for ice,
+  contamination, damage or cracking near the lamella. Later passes reuse
+  them unless a pass image shows something new;
 - `item_measure_thickness` on the post-pass image, with its warnings;
 - the pass's `ALIGNMENT` and `AUTOFOCUS` lines, the site's baseline and
   whether it is `alignment-risk`;

@@ -305,8 +305,9 @@ lamella goes on: its final images and the task's `ALIGNMENT` and
 After Rough Milling, and after any task on auto, the wide view with its
 neighbours as well. Is anything torn, missing,
 shifted, or damaged next door? After Rough Milling, look at the widest FIB
-image too: a large ice clump near the lamella, even outside the SEM frame,
-can move onto it later. Note it, with its size and distance, and polish
+image too, for ice, contamination, damage and cracking near the lamella,
+even outside the SEM frame: a large ice clump can move onto it later, and a
+crack can run into it. Note it, with what it is, its size and distance, and polish
 that lamella early or skip it (at Assist, the operator's call). On a supervised task you saw each pass, so
 this is quick; on an auto one nobody watched, so look properly.
 
