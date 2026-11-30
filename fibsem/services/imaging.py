@@ -1049,13 +1049,16 @@ def _pair_image(image: FibsemImage, path: str, contrasted: bool) -> Dict[str, An
     scale, and its measures as auto brightness/contrast takes them (clipped
     fractions, centre and spread on its range) with its focus score (the mean
     Laplacian: comparable only between images of one scene at one field of
-    view). Measures only: whether the image is fit to judge is the caller's
-    to say."""
+    view), and its quality flags (`fibsem.analysis.checks.beam_checks`:
+    each measure against its threshold, in or out, with no overall verdict).
+    What the image shows is the caller's to judge."""
+    from fibsem.analysis.checks import beam_checks, compact
 
     data = image.data
     settings = BrightnessContrastSettings()
     stats = measure(data, settings)
     pixel_size = image.metadata.pixel_size.x if image.metadata is not None else None
+    checks = beam_checks(data, pixel_size)
     return {
         "path": path,
         "resolution": [int(data.shape[1]), int(data.shape[0])],
@@ -1068,6 +1071,8 @@ def _pair_image(image: FibsemImage, path: str, contrasted: bool) -> Dict[str, An
             "spread": round(stats.spread, 3),
             "focus": round(calculate_focus_quality(data.astype(float)), 4),
         },
+        "checks": compact(checks),
+        "out": checks["out"],
     }
 
 

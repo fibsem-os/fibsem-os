@@ -528,9 +528,12 @@ def build_analysis_router(tools: ImageTools) -> APIRouter:
 
     @router.get("/experiment/analysis/quality", response_model=ImageMeasured)
     def image_quality(
-        path: str, channel: Optional[str] = None, plane: Optional[int] = None
+        path: str,
+        channel: Optional[str] = None,
+        plane: Optional[int] = None,
+        need: Optional[float] = None,
     ):
-        return _image_answer(lambda: tools.image_quality(path, channel, plane))
+        return _image_answer(lambda: tools.image_quality(path, channel, plane, need))
 
     return router
 

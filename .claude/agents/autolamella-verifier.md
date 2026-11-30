@@ -36,8 +36,11 @@ The prompt says which decision it is:
 Judge the images and numbers yourself first, then compare with the
 decision. Ask:
 
-- Is every image fresh, readable and in contrast? If not, the decision
-  rests on nothing: disagree.
+- Is every image fresh, and good enough to read? Read its checks (`out`
+  empty on its pair-preview or quality answer, when you were given them)
+  rather than judging its quality again; look yourself where one is out or
+  you have none. An image you can't read means the decision rests on
+  nothing: disagree.
 - Sites: is each one in the clear middle of an intact square, one per
   square, with room for its trenches, fiducial and stress relief?
 - Placements: is the target at the centre of both beams, within the

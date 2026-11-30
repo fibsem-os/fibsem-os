@@ -89,6 +89,9 @@ def test_a_site_check_saves_both_images_and_answers_compactly(
             "spread",
             "focus",
         }
+        # Each image's flags: in or out against a threshold, no overall verdict.
+        assert set(answer[key]["checks"]) == {"contrast", "detail", "noise"}
+        assert isinstance(answer[key]["out"], list)
         # The field of view stays on the beam.
         assert microscope.imaging.beam(beam_type).hfw.get_value() == pytest.approx(
             80e-6
@@ -102,7 +105,8 @@ def test_a_site_check_saves_both_images_and_answers_compactly(
     facts = dict(
         answer, picture={k: v for k, v in picture.items() if k != "image_b64_jpeg"}
     )
-    assert len(json.dumps(facts)) < 1200
+    # (each image's checks add three short lines)
+    assert len(json.dumps(facts)) < 1500
 
 
 def test_autocontrast_runs_only_on_the_beams_named(client, microscope):

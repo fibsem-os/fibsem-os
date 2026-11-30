@@ -120,6 +120,17 @@ or too noisy to read, fix it before deciding anything from it: refocus, run
 `line_integration` / `frame_integration` in `image_settings` for a cleaner
 frame without a long dwell. Then take it again.
 
+`beam_acquire_pair_preview` and `analysis_measure_quality` answer each beam
+image's checks: contrast, detail and noise, each in or out against its
+threshold, and `out` naming those out. With nothing out, the image is good
+enough to read: don't refocus or take it again for quality. With one out,
+try its fix once, then go on or say why not. Give `analysis_measure_quality`
+the detail the job needs as `need` (about 1e-6 m for rough coincidence at
+150-200 µm, finer to place at 50 µm or read a band). The checks start
+strict and aren't yet tuned on real images: where something is milled (the
+precise placement, a polishing pass), look at focus yourself as well. The
+checks judge only the image's quality; what it shows is yours to judge.
+
 **Check what an autofocus did.** Read the working distance before
 `beam_auto_focus` and after it. A change of more than about 0.1 mm is worth a
 fresh image and a sentence to the operator before you go on. On a coated or
