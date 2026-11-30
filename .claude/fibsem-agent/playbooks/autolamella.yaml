@@ -14,10 +14,13 @@ optional:
       after_task: >-
         Check the task's result before the lamella goes on (autolamella's
         After every task); take its next task out of the queue while you look.
-      setup_placement: Ask the Verifier about this placement before you decide.
+      setup_placement: >-
+        Ask the quick reviewer about this placement before you decide, and
+        the Verifier where autolamella-lead's The Verifier says.
       polishing_pass: Ask the Verifier about this pass before you decide.
     agents:
       - autolamella-verifier
+      - autolamella-reviewer
       - autolamella-investigator
       - autolamella-auditor
       - autolamella-site-finder

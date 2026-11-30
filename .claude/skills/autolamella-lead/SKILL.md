@@ -23,7 +23,8 @@ start fresh, read only, and answer in JSON.
 
 | Agent | Call it | What follows |
 |---|---|---|
-| `autolamella-verifier` | on the site list, on each Setup placement, and before every polishing pass | a second opinion on your decision, judged by the same rules without your reasoning (*The Verifier*) |
+| `autolamella-reviewer` | on each Setup placement, before the Verifier | a quick look at the placement's images, with no tools: agree, or what the Verifier should check (*The Verifier*) |
+| `autolamella-verifier` | on the site list, on a Setup placement where *The Verifier* says, and before every polishing pass | a second opinion on your decision, judged by the same rules without your reasoning (*The Verifier*) |
 | `autolamella-investigator` | when a task's result is bad | the cause, its evidence and a fix for you to apply (*A bad result*) |
 | `autolamella-auditor` | once, when the run is over | the session review, from the record |
 | `autolamella-site-finder` | when picking sites means looking through many squares, tiles or grids | a short list of what it saw, or candidate sites with their doubts and evidence, for you to check (screen-grids, *The site finder*) |
@@ -143,8 +144,10 @@ from one list.
    interest and the alignment area (which places the fiducial). If the
    placement moved the site from where selection drew its cuts
    (screen-grids, *The cut footprint*), draw it again on the SEM overview
-   (`grid_draw_milling`); otherwise use that drawing. Then call the Verifier with the fresh images, your values, that
-   picture and the neighbours while the alignment area's proposal is still pending: once it is decided,
+   (`grid_draw_milling`); otherwise use that drawing. Then ask about the
+   placement (*The Verifier*: the quick reviewer, then the Verifier where it
+   says) with the fresh images, your values, that picture and the neighbours
+   while the alignment area's proposal is still pending: once it is decided,
    Setup ends and nothing can be placed again. If it disagrees, place again
    and ask again.
    A site you still can't fix or agree on waits for the operator: stop its
@@ -249,8 +252,8 @@ for it.
   position question. Brief it with: the task ("place 03's lamella:
   coincidence, point of interest and alignment area, then answer its
   Setup proposals"); the limits (no milling; the stage within this site;
-  the Verifier on the placement before the alignment area's proposal is
-  decided, as *Setup* above says); the skill (autolamella, *Before a
+  the reviewer and the Verifier on the placement before the alignment
+  area's proposal is decided, as *The Verifier* says); the skill (autolamella, *Before a
   position or a POI*, and this skill's *Setup*); the site, its proposal id,
   its neighbours and its overview by path, its item notes and the plan's
   What worked; and what to return. It answers the site's proposals itself.
@@ -286,8 +289,14 @@ about its first pass (`SendMessage` to it), which halves the time. A new
 lamella gets a fresh one.
 
 - **Sites:** a site it flags is dropped or replaced before Setup.
-- **Placements:** if it disagrees, place again and ask again; still
-  disputed, the site waits for the operator (Setup, step 2).
+- **Placements:** ask the quick reviewer (`autolamella-reviewer`) first,
+  with the same images and values. Call the Verifier only when the reviewer
+  disagrees or names something to verify, on the run's first lamella, or
+  when your own coincidence offset was over 3 µm or a neighbour's cuts are
+  close; give it the reviewer's `verify` list too. If the Verifier
+  disagrees, place again and ask again; still disputed, the site waits for
+  the operator (Setup, step 2). A placement only the reviewer saw says so on
+  its review item.
 - **Polishing:** ask before every pass that would mill. A decision that
   stops thinning mills nothing and needs no Verifier. If it disagrees,
   don't push through: accept the pass already milled, set the lamella's

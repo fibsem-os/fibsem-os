@@ -224,10 +224,11 @@ def test_every_tool_is_the_workers_or_the_leads(checkout):
     # The record, the operator and the run are the lead's.
     for lead in ("plan_set_section", "experiment_message_operator", "workflow_start"):
         assert lead in subagents.LEAD_ONLY
-    # It may answer its own item's proposal, and start only the Verifier.
+    # It may answer its own item's proposal, and start only the Verifier and
+    # the quick reviewer.
     assert "mcp__fibsem__proposal_decide" in listed
     agents = [t for t in listed if t.startswith("Agent")]
-    assert agents == ["Agent(autolamella-verifier)"]
+    assert agents == ["Agent(autolamella-verifier)", "Agent(autolamella-reviewer)"]
 
 
 def test_the_worker_file_is_checked_and_an_agent_limit_is_a_tool(lab, checkout):
