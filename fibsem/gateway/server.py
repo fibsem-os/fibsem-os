@@ -37,6 +37,7 @@ from fastapi.requests import HTTPConnection
 from fastapi.responses import RedirectResponse
 
 from fibsem.ai.agent.playbooks import DEFAULT as DEFAULT_PLAYBOOK
+from fibsem.ai.agent.report import MAX_GOAL
 from fibsem.gateway import settings as gateway_settings
 from fibsem.gateway.agent import (
     SESSIONS_MAX,
@@ -58,6 +59,7 @@ from fibsem.gateway.gateway import (
 )
 from fibsem.gateway.health import ServersHealth
 from fibsem.gateway.host import HostMicroscope
+from fibsem.gateway.hub_remote import act_name
 from fibsem.gateway.passthrough import PassThrough
 from fibsem.gateway.peers import GATEWAY, START_DEVICE_SERVER, PeerAsks
 from fibsem.server.auth import _bearer_token, _matches
@@ -462,6 +464,70 @@ def build_gateway_app(
                     window=found.operator,
                 ),
             )
+
+        def hub_caller(found: Caller) -> str:
+            if found.operator:
+                raise _refused(
+                    403, "hub_only", "Only a paired Hub asks for the hub agent's slot."
+                )
+            return found.who
+
+        def _hub(act):
+            try:
+                return act()
+            except GatewayRefused as refusal:
+                raise _refused(
+                    refusal.status, refusal.error_type, str(refusal)
+                ) from None
+
+        @app.post("/gateway/agent/slot")
+        def take_slot(body: Dict[str, Any], found: Caller = Depends(switcher)):
+            """For an agent a paired Hub runs on its own PC.
+            ``{session_id, playbook, goal, level, budget_usd, replace}``: the
+            instrument's checks, the agent's token (in this answer only), the
+            level. ``{session_id, rejoin: true, token}``: the same session
+            back after its grace ran out; with no token, the same paired Hub
+            after it was restarted. Answers ``{token, lease_s, grace_s,
+            state}``."""
+            hub = hub_caller(found)
+            if body.get("rejoin"):
+                token = body.get("token")
+                return _hub(
+                    lambda: agent.hub.rejoin(
+                        hub, body.get("session_id"), str(token) if token else None
+                    )
+                )
+            budget = _budget(body)
+            goal = str(body.get("goal") or "").strip() or None
+            if goal and len(goal) > MAX_GOAL:
+                raise _refused(
+                    422, "goal_too_long", f"Keep the goal to {MAX_GOAL} characters."
+                )
+            return _hub(
+                lambda: agent.hub.take(
+                    hub,
+                    body.get("session_id"),
+                    str(body.get("playbook") or DEFAULT_PLAYBOOK),
+                    goal,
+                    str(body.get("level") or "watch"),
+                    budget_usd=budget,
+                    replace=bool(body.get("replace", False)),
+                )
+            )
+
+        @app.post("/gateway/agent/slot/renew")
+        def renew_slot(body: Dict[str, Any], found: Caller = Depends(switcher)):
+            """``{session_id}``, every ``lease_s / 3``: ``{lease_s, grace_s}``,
+            or 409 once the session no longer holds the slot."""
+            hub = hub_caller(found)
+            return _hub(lambda: agent.hub.renew(hub, str(body.get("session_id") or "")))
+
+        @app.post("/gateway/agent/slot/release")
+        def release_slot(body: Dict[str, Any], found: Caller = Depends(switcher)):
+            """``{session_id}``: its token unpaired, Watch, the slot free."""
+            hub = hub_caller(found)
+            agent.hub.release(hub, str(body.get("session_id") or ""))
+            return {"state": agent.state()}
 
     if on_quit is not None:
 
@@ -891,7 +957,12 @@ def build_gateway_app(
     app.include_router(build_pairing_router(auth))
     app.include_router(web_app_router())
     if passthrough is not None:
-        passthrough.on_answered = lambda *call: _record_library(gateway, auth, *call)
+
+        def answered(method: str, path: str, status: int, token: str) -> None:
+            _record_library(gateway, auth, method, path, status, token)
+            _record_hub_act(gateway, auth, method, path, status, token)
+
+        passthrough.on_answered = answered
         # Last: the gateway's own routes are found first.
         app.include_router(passthrough.router())
 
@@ -900,6 +971,17 @@ def build_gateway_app(
 
 _LIBRARY_KINDS = {"playbooks": "playbook", "skills": "skill", "agents": "subagent"}
 _LIBRARY_VERBS = {"PUT": "saved", "POST": "made", "DELETE": "removed"}
+
+
+def _record_hub_act(
+    gateway, auth: GatewayAuth, method: str, path: str, status: int, token: str
+) -> None:
+    """What a paired Hub did to this PC's agent from its own Agent page (a
+    message, an answer, Stop agent, the level) goes in History, with its name."""
+    hub = auth.hub(token)
+    name = act_name(method, path) if hub is not None else None
+    if name is not None and 200 <= status < 300:
+        gateway.record_access(hub.name, "hub", name)
 
 
 def _record_library(

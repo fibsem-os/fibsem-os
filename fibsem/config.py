@@ -333,6 +333,14 @@ class GatewayPreferences:
     # Agents on this PC find it by gateway.json, whatever the port; a second
     # computer's SSH forward names it.
     port: int = 8010
+    # How long an agent a paired Hub runs keeps the slot and its level after
+    # the Hub's last renewal (fibsem.gateway.hub_agent); then Watch.
+    hub_agent_grace_s: float = 120.0
+    # What a paired Hub may do to this PC's agent from its own Agent page
+    # (fibsem.gateway.hub_remote): "off" for reads only; else it may message,
+    # answer and stop the agent, and raise its level as far as this one
+    # ("watch", "assist" or "drive"). Lowering is never limited.
+    hub_remote: str = "drive"
 
 
 @dataclass
@@ -464,8 +472,11 @@ class UserPreferences:
             sections[name].update(d.get(name) or {})
         app_server.update(sections["install"].pop("app_server", None) or {})
         notifications = sections["install"].pop("notifications", None) or {}
+        gateway = sections["install"].pop("gateway", None) or {}
+        sections["install"].pop("hub", None)  # once here; now in hub.yaml
         install = _sub_from_dict(InstallPreferences, sections["install"])
         install.app_server = _sub_from_dict(AppServerPreferences, app_server)
+        install.gateway = _sub_from_dict(GatewayPreferences, gateway)
         install.notifications = _sub_from_dict(NotificationPreferences, notifications)
         return cls(
             shared=_sub_from_dict(SharedPreferences, sections["shared"]),

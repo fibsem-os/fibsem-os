@@ -73,6 +73,11 @@ never replaces an agent in use (the gateway's running agent, or one the app hear
 the last two minutes): the ask waits on the card instead. Every Allow and Deny, by the
 operator or by the setting, goes on the History.
 
+An allowed agent (Claude Code on a laptop, say) holds the slot while it stays paired and the
+app has heard from it in the last two minutes. When it stops holding it, the gateway sets
+the level to Watch, as it does for a hub's agent. If it comes back, it carries on at Watch
+until the operator raises the level.
+
 An App Server run alone, with no gateway (tests, live evals, scripts), pairs nothing: its
 agent token is the one its launcher sets in `FIBSEM_SERVER_TOKEN`, sent by the client the
 same way.
@@ -401,12 +406,45 @@ same from a terminal.
 
 ## Pairing a hub
 
+A hub is a separate program on another PC, [`agent-hub`](hub.md). The gateway is the door
+to this microscope PC: a hub reaches it only after it is paired here.
+
 Pair a hub with a 4-digit code from `fibsem-gateway pair --hub --may-switch`, or pick
 **Hub** under **Pairing → Pair a computer…** on the page. With **May start and stop apps** a
 hub can also connect and disconnect the microscope. Without that grant a hub can only read
 the gateway. Untick **May start and stop apps** on the page to take it back, or unpair the
 hub. A hub can never force a stop past a running workflow; only the operator at the PC
 can.
+
+### An agent the hub runs
+
+A hub with **May start and stop apps** can run an agent on its own PC for this instrument. It
+asks the gateway for the instrument's one agent slot (`POST /gateway/agent/slot` with the
+session, playbook, goal and level). The gateway runs the instrument's checks: the level, an
+App Server or Agent Server to act through, and no other agent holding the slot. It then makes
+the agent's token as it does for its own agent (kept only hashed), sets the level, and gives
+the token to the hub in that answer, once. The agent's calls come back through the hub's SSH
+tunnel to the gateway, so the Agent page here shows it as it shows the gateway's own agent,
+under the name "playbook via hub". End on the page ends it.
+
+The hub renews the slot every 10 s (`/gateway/agent/slot/renew`). If it goes quiet for 2 minutes
+(`install.gateway.hub_agent_grace_s` in the preferences), the gateway sets Watch, unpairs the
+token and frees the slot. The same session can come back with the token it was given, at the
+level it last ran at. A hub that was restarted no longer has that token: the same paired hub
+gets the slot back for the same session without it, and a new token. It doesn't come back if the level was changed here since, if the agent
+was stopped here, or if another agent took the slot. A different session never gets the old
+level. A restarted gateway ends a hub's slot it doesn't know. The API key and the playbook's
+code mode are the hub PC's concern, not this PC's.
+
+A paired hub can also serve this PC's Agent page to a person at the hub PC. The hub's calls
+for it come here with the hub's token, and the gateway passes on what a hub may ask as the
+operator, with the hub's name beside it: any read (never the text that connects an agent),
+and from a hub with "May start and stop apps" a message to the agent, an answer to it, Stop
+agent, and a level change. The level is lowered freely and raised only as far as **Remote
+control from a Hub** allows (Settings, This PC; `install.gateway.hub_remote`: `off`, `watch`,
+`assist` or `drive`, set only at this PC). `off` leaves a hub its reads. Everything else a
+hub asks of the app is refused, 403 `not_from_a_hub`. Each thing a hub does is in History
+with its name.
 
 ## At the scope
 

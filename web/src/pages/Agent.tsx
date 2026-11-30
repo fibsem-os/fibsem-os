@@ -42,7 +42,7 @@ import type {
 } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { ConnectCard, RequestCard, SuggestionCard, useGatewayAsk } from "./agent/Cards";
-import { carriesFiles, splitAttached, useAttachments } from "./agent/attach";
+import { type AgentFolder, carriesFiles, splitAttached, useAttachments } from "./agent/attach";
 import { SentFiles } from "./agent/Attachments";
 import { useAct } from "./agent/act";
 import { COMMANDS, compose, Composer } from "./agent/Composer";
@@ -188,9 +188,12 @@ function Message({ row, unread }: { row: RecentRow; unread?: [string, string, bo
   return (
     <div data-row={row.at || undefined} className="my-2 flex gap-2 rounded-md py-1 pl-2.5">
       <Time when={row.when} />
-      <div className="min-w-0 flex-1 break-words text-[15px]">
+      <div className="min-w-0 flex-1 break-words">
         <div className="text-[12px] font-semibold text-[#c4b5fd]">{row.kind === "note" ? "Agent · note" : "Agent"}</div>
-        <Markdown text={row.text} />
+        {/* Softer than headings and a line short enough to read in one sweep. */}
+        <div className="max-w-[72ch] text-[14px] leading-[1.6] text-[var(--fibsem-text-color)]">
+          <Markdown text={row.text} />
+        </div>
         {row.evidence && <EvidenceImage id={row.evidence.evidence_id} />}
       </div>
     </div>
@@ -561,8 +564,10 @@ function RunCard({
   const clock = useClock(live || runs);
   const state = runState(call, answer, runs, clock);
   const shown = tab || open;
+  const follow = useFollowNewest(tab, stepKey(call.session_id, call.seq), lines.length);
   return (
     <div
+      ref={follow.ref}
       className={cn(
         "flex flex-col gap-1 text-[13px]",
         tab ? "" : "col-span-2 my-1 max-w-[640px] rounded-md border bg-card px-3 py-2",
@@ -660,9 +665,74 @@ function RunCard({
       {shown && lines.length > 0 && (
         <Lines lines={lines} live={live && runs} className={cn(tab ? "mt-2" : "pl-5")} {...shared} />
       )}
+      {follow.newer && (
+        <div className="sticky bottom-2 flex h-0 justify-center overflow-visible">
+          <button
+            className="flex -translate-y-full cursor-pointer items-center gap-1.5 rounded-md border border-input bg-popover px-3 py-1.5 text-[12px] text-foreground shadow-[0_4px_14px_rgba(0,0,0,0.4)] hover:bg-accent"
+            onClick={follow.toNewest}
+          >
+            <ArrowDown size={14} />
+            Newer messages
+          </button>
+        </div>
+      )}
       {tab && runs && <RunMessage call={call} name={agentName(call.subagent ?? "")} />}
     </div>
   );
+}
+
+/** In the Subagents tab, as in the chat: the run opens at its newest line and
+ * stays there as lines come in, unless the reader has scrolled up, when a
+ * "Newer messages" button takes them back down. The tab's panel scrolls. */
+function useFollowNewest(on: boolean, run: string, count: number) {
+  const ref = useRef<HTMLDivElement>(null);
+  const pinned = useRef(true);
+  const [newer, setNewer] = useState(false);
+  const panel = () => (ref.current?.closest('[role="tabpanel"]') as HTMLElement | null) ?? null;
+  const toBottom = (smooth = false) => {
+    const el = panel();
+    if (el) el.scrollTo({ top: el.scrollHeight, behavior: smooth ? "smooth" : "auto" });
+  };
+  // A run opened starts at its newest line.
+  useLayoutEffect(() => {
+    if (!on) return;
+    pinned.current = true;
+    setNewer(false);
+    toBottom();
+  }, [on, run]);
+  useEffect(() => {
+    const el = panel();
+    if (!on || !el) return;
+    const onScroll = () => {
+      pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+      if (pinned.current) setNewer(false);
+    };
+    el.addEventListener("scroll", onScroll, { passive: true });
+    // Pictures land after the lines are drawn: keep the newest in view.
+    const watcher = new ResizeObserver(() => pinned.current && toBottom());
+    if (ref.current) watcher.observe(ref.current);
+    return () => {
+      el.removeEventListener("scroll", onScroll);
+      watcher.disconnect();
+    };
+  }, [on, run]);
+  const seen = useRef(count);
+  useLayoutEffect(() => {
+    if (!on || count === seen.current) return;
+    const grew = count > seen.current;
+    seen.current = count;
+    if (pinned.current) toBottom();
+    else if (grew) setNewer(true);
+  }, [on, count]);
+  return {
+    ref,
+    newer: on && newer,
+    toNewest: () => {
+      pinned.current = true;
+      setNewer(false);
+      toBottom(true);
+    },
+  };
 }
 
 type RunGroup = "state" | "kind" | "none";
@@ -1321,7 +1391,19 @@ function paletteEntries(p: {
   return out;
 }
 
-export function AgentPage() {
+/** *extraTabs* go at the end of the side column: what the page's host adds
+ * (the Hub's Files, for an agent on the hub PC). */
+export function AgentPage({
+  extraTabs,
+  noInstrument = false,
+  folder,
+}: {
+  extraTabs?: ColumnTab[];
+  /** An agent with no instrument: no level to set. */
+  noInstrument?: boolean;
+  /** The agent's own folder, when the page's host serves it. */
+  folder?: AgentFolder;
+} = {}) {
   const client = useQueryClient();
   const agent = useQuery({
     queryKey: ["app/agent"],
@@ -1410,7 +1492,7 @@ export function AgentPage() {
   const lines = transcript.data?.entries ?? [];
   // A row that arrives while the reader is scrolled up shows the way down to it.
   const [newer, setNewer] = useState(false);
-  const attach = useAttachments();
+  const attach = useAttachments(folder?.uploadTo);
   // Files dragged over the chat: enter and leave fire for each child, so count them.
   const drags = useRef(0);
   const [dragging, setDragging] = useState(false);
@@ -1573,6 +1655,7 @@ export function AgentPage() {
     ) : undefined,
     render: () => <SideChat rows={asides} agent={a} />,
   });
+  tabs.push(...(extraTabs ?? []));
   if (idx.calls.length) {
     const call = idx.calls.find((c) => stepKey(c.session_id, c.seq) === shownRun);
     const answer = call && idx.answered.get(shownRun!);
@@ -1671,7 +1754,7 @@ export function AgentPage() {
         e.preventDefault();
         drags.current = 0;
         setDragging(false);
-        if (a.experiment) attach.add(e.dataTransfer.files);
+        if (a.experiment || folder) attach.add(e.dataTransfer.files);
       }}
     >
       <div className="flex items-center justify-end gap-3 pt-2.5">
@@ -1820,11 +1903,13 @@ export function AgentPage() {
         </section>
         {dragging && (
           <div className="pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center gap-1.5 rounded-lg border-2 border-dashed border-primary bg-primary/5 text-center">
-            {a.experiment ? (
+            {a.experiment || folder ? (
               <>
                 <div className="text-[15px]">Drop to attach</div>
                 <div className="text-[13px] text-muted-foreground">
-                  Saved in the experiment folder, under notes/, where the agent reads them
+                  {folder
+                    ? "Saved in the agent's own folder, under uploads/, where it reads them"
+                    : "Saved in the experiment folder, under notes/, where the agent reads them"}
                 </div>
               </>
             ) : (
@@ -1897,10 +1982,10 @@ export function AgentPage() {
         <div
           className={cn(
             "rounded-md",
-            dragging && a.experiment && "outline-2 outline-offset-2 outline-primary outline-dashed",
+            dragging && (a.experiment || folder) && "outline-2 outline-offset-2 outline-primary outline-dashed",
           )}
         >
-          <Composer agent={a} attach={attach} onSent={() => (pinned.current = true)} />
+          <Composer agent={a} attach={attach} level={!noInstrument} folder={folder} onSent={() => (pinned.current = true)} />
         </div>
       </div>
     </div>

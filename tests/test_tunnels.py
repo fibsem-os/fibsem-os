@@ -4,7 +4,15 @@ from types import SimpleNamespace
 
 import pytest
 
-from fibsem.util.tunnels import TunnelDown, Tunnels, command
+from fibsem.util.tunnels import (
+    RETRY_MAX_S,
+    RETRY_S,
+    STABLE_S,
+    TunnelDown,
+    Tunnels,
+    command,
+    retry_after,
+)
 
 
 class FakeSsh:
@@ -109,3 +117,84 @@ def test_a_port_the_ssh_configuration_also_forwards_says_what_to_do(ssh):
     ssh.fails = "bind [127.0.0.1]:8010: Address already in use"
     with pytest.raises(TunnelDown, match="host name with no forwards"):
         ssh.tunnels.ensure("scope", "user@scope-1", 8010)
+
+
+def _tries(ssh, seconds, step=1.0):
+    """Ask for the tunnel every *step* for *seconds*: how many times ssh ran."""
+    before = len(ssh.started)
+    until = ssh.now + seconds
+    while ssh.now < until:
+        try:
+            ssh.tunnels.ensure("Scope 1", "lab@scope-1", 8010)
+        except TunnelDown:
+            pass
+        ssh.now += step
+    return len(ssh.started) - before
+
+
+def test_a_tunnel_that_keeps_failing_is_tried_less_and_less_often(ssh):
+    ssh.fails = "ssh: connect to host scope-1 port 22: Connection refused"
+    assert [retry_after(n) for n in (1, 2, 3, 4)] == [15.0, 30.0, 60.0, 120.0]
+    assert retry_after(50) == RETRY_MAX_S
+    # Asked every second for an hour: a handful of tries, not one per 15 s.
+    tries = _tries(ssh, 3600)
+    assert 9 <= tries <= 12
+    # Once it has backed off all the way: one try per `RETRY_MAX_S`.
+    assert _tries(ssh, 3 * RETRY_MAX_S) == 3
+    # While it waits, the answer is still why it is down.
+    with pytest.raises(TunnelDown) as down:
+        ssh.tunnels.ensure("Scope 1", "lab@scope-1", 8010)
+    assert "Connection refused" in str(down.value)
+
+
+def test_a_tunnel_that_opens_starts_again_from_the_short_wait(ssh):
+    ssh.fails = "ssh: connect to host scope-1 port 22: Connection refused"
+    _tries(ssh, 600)
+    ssh.fails = None
+    ssh.now += RETRY_MAX_S
+    tunnel = ssh.tunnels.ensure("Scope 1", "lab@scope-1", 8010)
+    assert tunnel.open
+    # It worked for a while, then dropped: opened again at once.
+    ssh.now += STABLE_S + 1
+    ssh.started[-1].code = 255
+    count = len(ssh.started)
+    assert ssh.tunnels.ensure("Scope 1", "lab@scope-1", 8010).open
+    assert len(ssh.started) == count + 1
+    assert ssh.tunnels.get("Scope 1").failures == 0
+
+
+def test_a_tunnel_that_keeps_dropping_soon_after_opening_waits_longer_each_time(ssh):
+    ask = lambda: ssh.tunnels.ensure("Scope 1", "lab@scope-1", 8010)  # noqa: E731
+    ask()
+    # The first drop: opened again at once.
+    ssh.now += 5
+    ssh.started[-1].code = 255
+    assert ask().open and len(ssh.started) == 2
+    # It drops again soon after: now it waits, 30 s then 1 min.
+    ssh.now += 5
+    ssh.started[-1].code = 255
+    with pytest.raises(TunnelDown) as down:
+        ask()
+    assert "keeps dropping" in str(down.value) and len(ssh.started) == 2
+    ssh.now += RETRY_S
+    with pytest.raises(TunnelDown):
+        ask()
+    ssh.now += RETRY_S
+    assert ask().open and len(ssh.started) == 3
+    ssh.now += 5
+    ssh.started[-1].code = 255
+    with pytest.raises(TunnelDown):
+        ask()
+    ssh.now += 59
+    with pytest.raises(TunnelDown):
+        ask()
+    ssh.now += 1
+    assert ask().open
+
+
+def test_closing_a_tunnel_forgets_its_failures(ssh):
+    ssh.fails = "ssh: connect to host scope-1 port 22: Connection refused"
+    _tries(ssh, 600)
+    ssh.tunnels.close("Scope 1")
+    ssh.fails = None
+    assert ssh.tunnels.ensure("Scope 1", "lab@scope-1", 8010).open

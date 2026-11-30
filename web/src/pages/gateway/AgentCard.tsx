@@ -4,7 +4,7 @@ import { type ReactNode, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardTitle, Facts } from "@/components/ui/card";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
-import { api, ApiError } from "@/lib/api";
+import { ApiError, api as direct, useApi, useReached } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 export interface Session {
@@ -22,6 +22,8 @@ export interface Session {
   output?: string | null;
   // Started by the gateway, not by hand.
   gateway?: boolean;
+  // Who started it, when the gateway was told.
+  who?: string | null;
   // The level last set while it ran (Stop agent as Watch), else its start level.
   last_level?: string | null;
   // The budget it last ran with, else its start budget.
@@ -43,6 +45,8 @@ export interface Running extends Session {
   via?: string;
   budget_usd?: number | null;
   restarts: { at: number; kind: "app" | "crash" }[];
+  // The Hub running it on its own PC, for an agent the gateway didn't start.
+  hub?: string;
 }
 
 // An agent the gateway didn't start, connected to the app.
@@ -67,14 +71,19 @@ export interface AgentState {
 
 export interface Slot {
   holder?: string;
-  came_in?: "start" | "resume" | "allow";
+  came_in?: "start" | "resume" | "allow" | "hub";
   since?: string;
   level?: string | null;
   state?: "running" | "waiting" | "ended";
   why?: string;
 }
 
-const CAME_IN = { start: "started here", resume: "resumed here", allow: "allowed" };
+const CAME_IN = {
+  start: "started here",
+  resume: "resumed here",
+  allow: "allowed",
+  hub: "run from the hub",
+};
 
 /** Who holds this instrument's agent slot, while someone does. */
 function Holder({ slot }: { slot?: Slot }) {
@@ -96,6 +105,8 @@ export interface Playbook {
   name: string;
   hash?: string;
   error?: string;
+  // "none" for a playbook with no instrument, which no instrument's agent runs.
+  instrument?: string | null;
 }
 
 export interface Configuration {
@@ -146,7 +157,7 @@ export function Field({
   wide,
   children,
 }: {
-  label: string;
+  label: ReactNode;
   wide?: boolean;
   children: ReactNode;
 }) {
@@ -164,6 +175,7 @@ export function Field({
 }
 
 export function ConfigurationFacts({ name }: { name: string }) {
+  const api = useApi();
   const config = useQuery({
     queryKey: ["gateway/agent/playbooks", name],
     queryFn: () =>
@@ -273,19 +285,26 @@ function Start({
   appRunning,
   appStarting,
   defaults,
+  onStarted,
 }: {
   state: AgentState;
   appRunning: boolean;
   appStarting?: boolean;
   defaults?: AgentDefaults;
+  onStarted?: () => void;
 }) {
+  const api = useApi();
+  const { pc, places, more, settings } = useReached();
+  const [place, setPlace] = useState(places?.[0]?.key ?? "");
+  const chosenPlace = places?.find((p) => p.key === place);
+  const elsewhere = chosenPlace?.start;
   const client = useQueryClient();
   const playbooks = useQuery({
     queryKey: ["gateway/agent/playbooks"],
     queryFn: () => api<Playbook[]>("/gateway/agent/playbooks"),
     staleTime: 30_000,
   });
-  const usable = (playbooks.data ?? []).filter((p) => !p.error);
+  const usable = (playbooks.data ?? []).filter((p) => !p.error && p.instrument !== "none");
   const [playbook, setPlaybook] = useState("");
   // Picked here, or else the default, the playbook's level, or Watch.
   const [picked, setPicked] = useState<string | null>(null);
@@ -319,18 +338,30 @@ function Start({
     (playbookBudget != null ? String(playbookBudget) : "");
   const sentBudget = budget?.trim() || savedBudget;
   const start = useMutation({
-    mutationFn: (replace: boolean) =>
-      api<AgentState>("/gateway/agent/start", {
+    mutationFn: (replace: boolean) => {
+      const init = {
         method: "POST",
         body: JSON.stringify({
           playbook: chosen,
           goal: goal.trim(),
           level,
           ...(sentBudget ? { budget_usd: sentBudget } : {}),
+          ...(elsewhere && settings ? { settings } : {}),
           replace,
+          ...(elsewhere ? chosenPlace?.sent : {}),
         }),
-      }),
-    onSuccess: (answer) => client.setQueryData(["gateway/agent"], answer),
+      };
+      // Started somewhere else (on the hub PC): the gateway's own state
+      // is read again, since the answer isn't one.
+      return elsewhere
+        ? direct<unknown>(elsewhere, init).then(() => null)
+        : api<AgentState>("/gateway/agent/start", init);
+    },
+    onSuccess: (answer) => {
+      if (answer) client.setQueryData(["gateway/agent"], answer);
+      else client.invalidateQueries({ queryKey: ["gateway/agent"] });
+      onStarted?.();
+    },
   });
   const paired =
     start.error instanceof ApiError && start.error.errorType === "agent_paired";
@@ -338,13 +369,28 @@ function Start({
   return (
     <>
       {state.connected && <ConnectedAgent connected={state.connected} />}
-      {!state.api_key && (
+      {!state.api_key && !elsewhere && (
         <p className="m-0 text-[13px] text-[var(--fibsem-semantic-warning-color)]">
-          No API key on this PC, so the agent can't start. Run fibsem-cli key
-          set ANTHROPIC_API_KEY on this PC.
+          No API key on {pc}, so the agent can't start. Run fibsem-cli key
+          set ANTHROPIC_API_KEY on {pc}.
         </p>
       )}
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+        {places && places.length > 1 && (
+          <Field label="Run on">
+            <select
+              value={place}
+              onChange={(event) => setPlace(event.target.value)}
+              className={FIELD}
+            >
+              {places.map((p) => (
+                <option key={p.key} value={p.key}>
+                  {p.label}
+                </option>
+              ))}
+            </select>
+          </Field>
+        )}
         <Field label="Playbook">
           <select
             value={chosen}
@@ -396,6 +442,7 @@ function Start({
           />
         </Field>
       </div>
+      {elsewhere && more}
       {playbooks.error && (
         <p className="m-0 text-[13px] text-destructive">
           {(playbooks.error as Error).message}
@@ -450,16 +497,20 @@ function Start({
               <span className="text-xs text-muted-foreground">
                 The agent waits for the app, and starts once it answers.
               </span>
+            ) : elsewhere ? (
+              <span className="text-xs text-muted-foreground">
+                Uses ANTHROPIC_API_KEY on this hub PC.
+              </span>
             ) : !state.api_key ? null : (
               <span className="text-xs text-muted-foreground">
-                Uses ANTHROPIC_API_KEY on this PC.
+                Uses ANTHROPIC_API_KEY on {pc}.
               </span>
             )}
             <Button
               variant="primary"
               disabled={
                 start.isPending ||
-                !state.api_key ||
+                (!state.api_key && !elsewhere) ||
                 !chosen
               }
               onClick={() => start.mutate(false)}
@@ -483,12 +534,15 @@ function Start({
 /** The running agent in one line, with the app's Agent page for the rest:
  * what it is doing, and its questions, live there. */
 function Run({ running, noApp }: { running: Running; noApp?: boolean }) {
+  const api = useApi();
+  const { prefix } = useReached();
   const client = useQueryClient();
   // The app's own Agent page, signed in as the operator; absent while it is away.
   const page = useQuery({
     queryKey: ["gateway/app/agent-page"],
     queryFn: () => api<{ url: string }>("/gateway/app/agent-page"),
-    enabled: running.state === "running",
+    // Only where the page is the gateway's own: through the hub there is none.
+    enabled: running.state === "running" && !prefix,
     retry: false,
   });
   const [confirm, setConfirm] = useState(false);
@@ -503,6 +557,7 @@ function Run({ running, noApp }: { running: Running; noApp?: boolean }) {
   });
   const spent = running.spent_usd != null ? dollars(running.spent_usd) : "$0";
   const about = [
+    running.hub && `from ${running.hub}`,
     running.playbook ?? "no playbook",
     running.level && title(running.level),
     running.budget_usd != null
@@ -675,6 +730,7 @@ export function AgentCard({
   appStarting?: boolean;
   defaults?: AgentDefaults;
 }) {
+  const api = useApi();
   const agent = useQuery({
     queryKey: ["gateway/agent"],
     queryFn: () => api<AgentState>("/gateway/agent"),
@@ -737,16 +793,62 @@ export function AgentCard({
   );
 }
 
+/** The start form by itself, for a page that picks the instrument first
+ * (the Hub's New agent): the same form the card shows, once the instrument's
+ * gateway has said no agent holds it. */
+export function StartForm({
+  appRunning,
+  onStarted,
+}: {
+  appRunning: boolean;
+  onStarted?: () => void;
+}) {
+  const api = useApi();
+  const agent = useQuery({
+    queryKey: ["gateway/agent"],
+    queryFn: () => api<AgentState>("/gateway/agent"),
+    refetchInterval: 2000,
+  });
+  if (agent.error)
+    return (
+      <p className="m-0 text-[13px] text-destructive">
+        {(agent.error as Error).message}
+      </p>
+    );
+  if (!agent.data)
+    return <p className="m-0 text-[13px] text-muted-foreground">Reading…</p>;
+  if (agent.data.running)
+    return (
+      <>
+        <p className="m-0 text-[13px] text-[var(--fibsem-semantic-warning-color)]">
+          This instrument already has an agent. End it first.
+        </p>
+        <Holder slot={agent.data.slot} />
+      </>
+    );
+  return (
+    <Start state={agent.data} appRunning={appRunning} onStarted={onStarted} />
+  );
+}
+
 /** Level and Budget for carrying an ended session on, then Resume. */
 export function ResumeForm({
   session,
   ready,
   onDone,
+  path = "/gateway/agent/resume",
+  noLevel,
 }: {
   session: Session;
   ready: string | null;
   onDone: () => void;
+  /** For a session with no instrument: no level is set for it. */
+  noLevel?: boolean;
+  /** Where the resume is asked: the gateway's own, or on the Hub's page the
+   * Hub's route for a session that ran on the hub PC. */
+  path?: string;
 }) {
+  const api = useApi();
   const client = useQueryClient();
   const [level, setLevel] = useState(session.last_level ?? "watch");
   // Typed here, or else the session's last budget, or the playbook's own.
@@ -759,7 +861,7 @@ export function ResumeForm({
       api<Configuration>(
         `/gateway/agent/playbooks/${encodeURIComponent(session.playbook ?? "")}`,
       ),
-    enabled: !!session.playbook,
+    enabled: !!session.playbook && !noLevel,
     staleTime: 30_000,
   });
   const playbookBudget = config.data?.max_budget_usd ?? null;
@@ -767,17 +869,19 @@ export function ResumeForm({
     budget ?? (playbookBudget != null ? String(playbookBudget) : "");
   const resume = useMutation({
     mutationFn: (replace: boolean) =>
-      api<AgentState>("/gateway/agent/resume", {
+      api<AgentState>(path, {
         method: "POST",
         body: JSON.stringify({
           session_id: session.session_id,
-          level,
+          ...(noLevel ? {} : { level }),
           ...(budget?.trim() ? { budget_usd: budget.trim() } : {}),
           replace,
         }),
       }),
     onSuccess: (answer) => {
-      client.setQueryData(["gateway/agent"], answer);
+      if (path === "/gateway/agent/resume") client.setQueryData(["gateway/agent"], answer);
+      client.invalidateQueries({ queryKey: ["hub/sessions"] });
+      client.invalidateQueries({ queryKey: ["hub/free-agents"] });
       onDone();
     },
   });
@@ -787,19 +891,21 @@ export function ResumeForm({
   return (
     <div className="flex flex-col gap-2.5 pt-2 sm:col-span-3">
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-        <Field label="Level">
-          <select
-            value={level}
-            onChange={(event) => setLevel(event.target.value)}
-            className={FIELD}
-          >
-            {LEVELS.map((l) => (
-              <option key={l} value={l}>
-                {title(l)}
-              </option>
-            ))}
-          </select>
-        </Field>
+        {!noLevel && (
+          <Field label="Level">
+            <select
+              value={level}
+              onChange={(event) => setLevel(event.target.value)}
+              className={FIELD}
+            >
+              {LEVELS.map((l) => (
+                <option key={l} value={l}>
+                  {title(l)}
+                </option>
+              ))}
+            </select>
+          </Field>
+        )}
         <Field label="Budget ($)">
           <input
             value={shownBudget}
@@ -807,7 +913,7 @@ export function ResumeForm({
             // Left empty, it goes back to the playbook's budget.
             onBlur={() => !budget?.trim() && setBudget(null)}
             inputMode="decimal"
-            placeholder="No limit"
+            placeholder={noLevel ? "The playbook's" : "No limit"}
             className={FIELD}
           />
         </Field>

@@ -1,5 +1,6 @@
 // The App Server, as this browser reaches it. The token keys are the ones the
 // old /chat page used, so a browser it paired stays paired.
+import { createContext, type ReactNode, useCallback, useContext } from "react";
 
 const OPERATOR_KEY = "fibsem-operator-token";
 const PAIRED_KEY = "fibsem-paired-token";
@@ -15,6 +16,19 @@ export class ApiError extends Error {
 }
 
 let token: string | null = null;
+
+// Where every call goes: this server, or on the Hub's page one instrument's
+// gateway through the Hub ("/hub/instruments/<name>"), for a whole page of
+// that instrument's (its Agent page) served by the Hub.
+let base = "";
+
+/** Send every call of this page through *prefix*. Set before the page renders. */
+export function setApiBase(prefix: string) {
+  base = prefix;
+}
+
+/** *path* as this page reaches it, for a fetch made outside `api`. */
+export const apiPath = (path: string) => base + path;
 
 /** fetch, with no answer at all (the server down, the network gone) an ApiError
  * that says so, status 0, rather than the browser's "Failed to fetch". */
@@ -106,13 +120,13 @@ export const BUSY_MESSAGE = "The microscope is busy. Readings resume when it is 
 const isInstrumentRead = (path: string, init: RequestInit) =>
   (init.method ?? "GET") === "GET" && /^\/microscope(\/|$|\?)/.test(path);
 
-async function call(path: string, init: RequestInit): Promise<Response> {
+async function call(path: string, init: RequestInit, at: string = base): Promise<Response> {
   const read = isInstrumentRead(path, init);
   const headers: Record<string, string> = { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
   if (read) headers["X-Fibsem-Read-Wait"] = String(READ_WAIT_S);
   const timeout = read && !init.signal ? AbortSignal.timeout(READ_TIMEOUT_MS) : undefined;
   try {
-    const response = await reach(path, { ...init, headers, signal: init.signal ?? timeout });
+    const response = await reach(at + path, { ...init, headers, signal: init.signal ?? timeout });
     if (response.status === 401) forgetToken();
     return response;
   } catch (error) {
@@ -124,6 +138,19 @@ async function call(path: string, init: RequestInit): Promise<Response> {
 /** A call with this browser's token. A 401 forgets the token, so the app asks to pair again. */
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   return answer<T>(await call(path, init));
+}
+
+/** The same call, of the server that serves this page itself, wherever
+ * `setApiBase` sends the page's other calls. */
+export async function ownApi<T>(path: string, init: RequestInit = {}): Promise<T> {
+  return answer<T>(await call(path, init, ""));
+}
+
+/** A file route's bytes, of the server that serves this page itself. */
+export async function ownFile(path: string): Promise<Blob> {
+  const response = await call(path, {}, "");
+  if (!response.ok) await answer(response);
+  return response.blob();
 }
 
 /** An instrument read, with how old its value is: null when read just now,
@@ -141,7 +168,7 @@ export async function reading<T>(path: string): Promise<Reading<T>> {
 
 /** An image route's bytes as an object URL, for an <img> that can't send the token. */
 export async function imageUrl(path: string): Promise<string> {
-  const response = await reach(path, { headers: { Authorization: `Bearer ${token}` } });
+  const response = await reach(base + path, { headers: { Authorization: `Bearer ${token}` } });
   if (response.status === 401) forgetToken();
   if (!response.ok) throw new ApiError(response.status, response.statusText);
   return URL.createObjectURL(await response.blob());
@@ -150,7 +177,7 @@ export async function imageUrl(path: string): Promise<string> {
 /** POSTs *body* to a route that answers a file, and saves it under the name the
  * server gives (Content-Disposition), else *fallback*. */
 export async function download(path: string, body: unknown, fallback: string): Promise<void> {
-  const response = await reach(path, {
+  const response = await reach(base + path, {
     method: "POST",
     headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
     body: JSON.stringify(body),
@@ -202,4 +229,34 @@ export function browserName(): string {
             ? "Linux"
             : "";
   return os ? `${browser} on ${os}` : browser;
+}
+
+/** Which server a card's calls reach: the one that serves the page, or, on the
+ * hub's page, one instrument's gateway through the hub (*prefix*). *pc* is how
+ * the card names the PC its agent runs on. */
+export interface Reached {
+  prefix: string;
+  pc: string;
+  /** Where an agent for this instrument can run, when there is a choice
+   * (the Hub's page). A place with *start* is started at that route, as it
+   * is, with *sent* added to what the form sends; one without, at the
+   * gateway's own start. */
+  places?: { key: string; label: string; start?: string; sent?: Record<string, unknown> }[];
+  /** For a start at a place with *start*: more fields for its form, and what
+   * they add to what is asked ("settings"). */
+  more?: ReactNode;
+  settings?: Record<string, unknown>;
+}
+
+const ReachedContext = createContext<Reached>({ prefix: "", pc: "this PC" });
+export const ReachedProvider = ReachedContext.Provider;
+export const useReached = () => useContext(ReachedContext);
+
+/** `api`, for the server this part of the page reaches. */
+export function useApi(): typeof api {
+  const { prefix } = useReached();
+  return useCallback(
+    (path: string, init?: RequestInit) => api(prefix + path, init),
+    [prefix],
+  ) as typeof api;
 }

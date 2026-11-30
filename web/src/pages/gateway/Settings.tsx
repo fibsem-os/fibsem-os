@@ -114,7 +114,18 @@ function CopyCommand({ command }: { command: string }) {
  * PC, Set or Replace (pasted once, never shown again) and Remove. */
 /** One key: its state and Set/Replace/Remove. *inline* is the short form
  * that sits beside a connector's token name in its editor. */
-export function KeyRow({ s, inline = false }: { s: Secret; inline?: boolean }) {
+export function KeyRow({
+  s,
+  inline = false,
+  path = "/gateway/secrets",
+  page = "the gateway's own page",
+}: {
+  s: Secret;
+  inline?: boolean;
+  /** Where this PC's keys are read and set: the Hub has its own. */
+  path?: string;
+  page?: string;
+}) {
   const client = useQueryClient();
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState("");
@@ -123,11 +134,11 @@ export function KeyRow({ s, inline = false }: { s: Secret; inline?: boolean }) {
     setEditing(false);
     setValue("");
     setConfirm(false);
-    client.invalidateQueries({ queryKey: ["gateway/secrets"] });
+    client.invalidateQueries({ queryKey: [path.slice(1)] });
   };
   const save = useMutation({
     mutationFn: () =>
-      api<Secret>(`/gateway/secrets/${encodeURIComponent(s.name)}`, {
+      api<Secret>(`${path}/${encodeURIComponent(s.name)}`, {
         method: "PUT",
         body: JSON.stringify({ value }),
       }),
@@ -135,7 +146,7 @@ export function KeyRow({ s, inline = false }: { s: Secret; inline?: boolean }) {
   });
   const remove = useMutation({
     mutationFn: () =>
-      api<Secret>(`/gateway/secrets/${encodeURIComponent(s.name)}`, {
+      api<Secret>(`${path}/${encodeURIComponent(s.name)}`, {
         method: "DELETE",
       }),
     onSuccess: done,
@@ -235,8 +246,7 @@ export function KeyRow({ s, inline = false }: { s: Secret; inline?: boolean }) {
                 }
               >
                 <p className="m-0 text-[13px]">
-                  Keys are set only at this PC: on the gateway's own page there,
-                  or with <span className="font-mono text-xs">{command}</span>.
+                  Keys are set only at this PC: on {page} there, or with <span className="font-mono text-xs">{command}</span>.
                 </p>
               </HoverCard>
             </>
@@ -556,6 +566,9 @@ interface ThisPc {
   allow_local_agents: boolean;
   port: number;
   update_check: boolean;
+  /** What a paired Hub may do to this PC's agent: off, or the highest level
+   * it may raise the agent to. */
+  hub_remote: "off" | "watch" | "assist" | "drive";
   /** Whether this caller is the operator at this PC. */
   at_this_pc: boolean;
 }
@@ -651,6 +664,30 @@ function ThisPcCard() {
           </div>
         </div>
       )}
+      <Row label="Remote control from a Hub">
+        <span className="flex items-center gap-2">
+          <select
+            value={d.hub_remote}
+            disabled={!d.at_this_pc || save.isPending}
+            onChange={(event) =>
+              save.mutate({ hub_remote: event.target.value as ThisPc["hub_remote"] })
+            }
+            aria-label="Remote control from a Hub"
+            title="What a person at a paired Hub may do to this PC's agent from the Hub's Agent page. They can always read it, and lower the level when remote control is on."
+            className={cn(FIELD, "w-auto")}
+          >
+            <option value="off">Off: read only</option>
+            <option value="watch">Message, answer and Stop</option>
+            <option value="assist">Also raise the level to Assist</option>
+            <option value="drive">Also raise the level to Drive</option>
+          </select>
+          {!d.at_this_pc && (
+            <span className="text-xs text-muted-foreground">
+              Set at this PC only
+            </span>
+          )}
+        </span>
+      </Row>
       <Row label="Gateway port">
         <span className="flex items-center gap-2">
           <input
