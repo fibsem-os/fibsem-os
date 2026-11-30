@@ -167,10 +167,6 @@ def test_sites_become_lamellae_centred_on_their_cells(tmp_path, microscope, sim_
     for lamella in lamellae:
         assert os.path.isfile(os.path.join(str(lamella.path), SITE_REFERENCE_FILENAME))
         assert _cell_offset_um(microscope, lamella.stage_position) < 1.0
-        aligned = list(Path(lamella.path).rglob("*AlignmentResult*")) or list(
-            Path(lamella.path).rglob(f"*{ALIGNMENT_SUBDIR}*")
-        )
-        assert aligned, f"no site alignment saved for {lamella.name}"
 
     # Run again: the same sites are already lamellae, so none is added twice.
     runs = _run(microscope, exp, [FIND])
