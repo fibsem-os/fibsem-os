@@ -407,7 +407,7 @@ you mean*):
   proposal (fibsem-microscope, *Just before a mill*).
 - `grid_draw_milling`: the items' patterns on the grid's SEM overview, where
   the bars show and the FIB view at the milling angle hides them. Use it to
-  check a fiducial or trench is clear of a bar and the gap between
+  check a trench is clear of a bar (a fiducial on a bar is fine) and the gap between
   neighbours' cuts (`nearest`, `closest`) before the first mill; its outlines
   can sit a few µm off (its `caveats`). It is the layout from above, never
   the placement: say so when you show it, and show the FIB drawing

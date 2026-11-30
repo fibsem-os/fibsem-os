@@ -101,7 +101,7 @@ When you pick sites (cells, squares):
   into a crack after it, even after 60 s (4 of 4 such sites on one run):
   drop those sites at selection, before the GIS.
 - Where in the square, best first: (1) the clear middle, more than about
-  10 µm from any bar, with room for the trenches, fiducial and stress relief;
+  10 µm from any bar, with room for the trenches and stress relief;
   (2) within 10 µm of a bar, only if the square has no cell in the middle, and
   ranked below every square that has; (3) on a bar: never mill it.
 - `analysis_find_grid_squares` helps with the bars and square centres:
@@ -228,7 +228,10 @@ nearest neighbour's gap. Look at the drawing (its path is the evidence):
   trench, a stress-relief cut or the fiducial clipping a bar) is fine;
 - a neighbour's cuts closer than about 15 µm: move or drop one of them;
 - the footprint's box, not the cell, decides the room: a cell in the clear
-  middle can still put a trench on the bar along the tilt direction.
+  middle can still put a trench on the bar along the tilt direction;
+- the fiducial is best on a bar where the alignment area allows it: it sits
+  on solid material and leaves the film near the lamella alone. On film is
+  fine too.
 
 Its projection has caveats (it says so): it is a check of the layout from
 above, not a placement, and Setup still judges the placement on the FIB
