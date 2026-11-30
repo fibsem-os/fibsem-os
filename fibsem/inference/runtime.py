@@ -82,6 +82,11 @@ class LoadedModel:
         start = time.monotonic()
         with self.lock:
             logits = predict_logits(self.backend, self.handle, self.card, data)
+        if logits.shape[0] != len(self.card.classes):
+            raise ValueError(
+                f"{self.card.label} gives {logits.shape[0]} output channels but its "
+                f"card lists {len(self.card.classes)} classes"
+            )
         mask = _class_ids(self.card)[np.argmax(logits, axis=0)]
         probs = None
         if probabilities:
@@ -147,6 +152,9 @@ class Runtime:
         self.device = device
         self._models: Dict[str, LoadedModel] = {}
         self._lock = threading.Lock()
+        # One lock per model being loaded, so loading one (seconds) never
+        # holds up a caller of another.
+        self._loading: Dict[str, threading.Lock] = {}
         self._timer: Optional[threading.Timer] = None
 
     @contextlib.contextmanager
@@ -186,18 +194,23 @@ class Runtime:
     def _acquire(self, path: str) -> LoadedModel:
         key = _key(path)
         with self._lock:
-            model = self._models.get(key)
-            if model is None:
+            loading = self._loading.setdefault(key, threading.Lock())
+        with loading:
+            with self._lock:
+                model = self._models.get(key)
+                if model is not None:
+                    return self._lease(model)
+            loaded = _load(path, self.device)
+            with self._lock:
                 self._make_room()
-                card = load_card(path)
-                backend = get_backend(card.backend)
-                handle = backend.load(card, device=self.device)
-                model = LoadedModel(card, backend, handle, file_sha256(card.model_path))
-                self._models[key] = model
-                logger.info("Loaded %s (%s)", card.label, card.model_path)
-            model.leases += 1
-            model.last_used = time.monotonic()
-            return model
+                self._models[key] = loaded
+                logger.info("Loaded %s (%s)", loaded.card.label, loaded.card.model_path)
+                return self._lease(loaded)
+
+    def _lease(self, model: LoadedModel) -> LoadedModel:
+        model.leases += 1
+        model.last_used = time.monotonic()
+        return model
 
     def _release(self, model: LoadedModel) -> None:
         with self._lock:
@@ -243,6 +256,13 @@ class Runtime:
             idle = [m.last_used for m in self._models.values() if m.leases == 0]
             if idle:
                 self._schedule_sweep(max(0.0, self.idle_s - (now - min(idle))))
+
+
+def _load(path: str, device: str) -> LoadedModel:
+    card = load_card(path)
+    backend = get_backend(card.backend)
+    handle = backend.load(card, device=device)
+    return LoadedModel(card, backend, handle, file_sha256(card.model_path))
 
 
 def _key(path: str) -> str:

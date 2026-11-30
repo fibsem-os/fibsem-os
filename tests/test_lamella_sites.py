@@ -8,6 +8,7 @@ from fibsem.analysis.sites.lamella import (
     ON_GRID_BAR,
     OVER_TOTAL,
     PATTERN_ON_BAR,
+    POOR_GRID_FIT,
     SUPERSEDED,
     TOO_SMALL,
     ClassIds,
@@ -59,6 +60,18 @@ def test_the_fit_finds_the_grids_rotation(lib):
     result = find_targets(mask, PX, ANGLE, CLASSES, library=lib)
     assert result.fit_rotation_deg == 23
     assert result.fit_dice > 0.97
+
+
+def test_a_tile_the_grid_fits_poorly_keeps_no_site(lib):
+    mask, centres = _tile(lib)
+    for centre in centres:
+        _disc(mask, centre, 10)
+    good = find_targets(mask, PX, ANGLE, CLASSES, library=lib)
+    assert good.accepted
+    strict = TargetingConfig(min_fit_dice=good.fit_dice + 0.01)
+    poor = find_targets(mask, PX, ANGLE, CLASSES, strict, library=lib)
+    assert not poor.accepted
+    assert {c.rejection for c in poor.candidates if c.rejection} >= {POOR_GRID_FIT}
 
 
 def test_one_site_per_square_the_best_one(lib):

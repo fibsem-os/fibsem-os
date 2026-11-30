@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import cv2
 import numpy as np
@@ -42,6 +42,9 @@ ON_GRID_BAR = "on_grid_bar"
 PATTERN_ON_BAR = "pattern_on_bar"
 SUPERSEDED = "superseded"
 OVER_TOTAL = "over_total"
+# The fitted grid overlaps the model's bars too little to trust (no bars in the
+# tile, or another mesh): the tile's sites are dropped.
+POOR_GRID_FIT = "poor_grid_fit"
 
 # The sites picture: its longer side at most this, and its colours (BGR).
 OVERLAY_SIDE = 1024
@@ -107,6 +110,9 @@ class TargetingConfig:
     # ``max_pattern_on_bar`` of them land on a fitted bar or off the image.
     pattern_offsets_m: Optional[np.ndarray] = None
     max_pattern_on_bar: float = 0.2
+    # The least Dice overlap between the fitted grid and the mask's bars for
+    # the tile's sites to count; under it every site is POOR_GRID_FIT.
+    min_fit_dice: float = 0.6
 
 
 @dataclass
@@ -193,6 +199,31 @@ def _select(candidates: List[Candidate], per_square: int, total: int) -> None:
         else:
             kept[c.square] = kept.get(c.square, 0) + 1
             n += 1
+
+
+def _result(
+    candidates: List[Candidate],
+    grid: np.ndarray,
+    bars: np.ndarray,
+    squares: np.ndarray,
+    rotation: float,
+    config: TargetingConfig,
+) -> TargetingResult:
+    """The tile's result: every site dropped when the grid fits its bars too
+    poorly, and the best kept per square and in all."""
+    fit_dice = _dice(grid.astype(bool), bars)
+    if fit_dice < config.min_fit_dice:
+        for c in candidates:
+            if c.rejection is None:
+                c.rejection = POOR_GRID_FIT
+    _select(candidates, config.max_per_square, config.max_total)
+    return TargetingResult(
+        candidates=candidates,
+        grid_mask=grid,
+        squares=squares,
+        fit_dice=fit_dice,
+        fit_rotation_deg=rotation,
+    )
 
 
 def find_targets(
@@ -287,22 +318,20 @@ def find_targets(
             else 1.0
         )
 
-    _select(candidates, config.max_per_square, config.max_total)
-    return TargetingResult(
-        candidates=candidates,
-        grid_mask=grid,
-        squares=squares,
-        fit_dice=_dice(grid.astype(bool), bars),
-        fit_rotation_deg=rotation,
-    )
+    return _result(candidates, grid, bars, squares, rotation, config)
 
 
 def sites_overlay(
-    image: np.ndarray, result: TargetingResult, config: TargetingConfig, px: float
+    image: np.ndarray,
+    result: TargetingResult,
+    config: TargetingConfig,
+    px: float,
+    labels: Optional[Sequence[Optional[str]]] = None,
 ) -> np.ndarray:
     """The tile (BGR, for cv2) in grey with the fitted bars tinted, kept sites boxed in green
     and refused ones (other than fragments too small to be cells)
-    crossed in red."""
+    crossed in red. A kept site is labelled with its score, or with its entry
+    in *labels* (one per candidate, such as the lamella made from it)."""
     grey = image.astype(np.float32)
     lo, hi = np.percentile(grey, (1, 99))
     grey = np.clip((grey - lo) / max(hi - lo, 1e-6) * 255, 0, 255).astype(np.uint8)
@@ -311,15 +340,16 @@ def sites_overlay(
     rgb[bars] = (0.6 * rgb[bars] + 0.4 * np.array(BAR_TINT)).astype(np.uint8)
     bw, bh = config.lamella_width_m / px, config.lamella_height_m / px
     scale = max(1, int(round(max(image.shape) / OVERLAY_SIDE)))
-    for c in result.candidates:
+    for i, c in enumerate(result.candidates):
         x, y = int(c.pixel.x), int(c.pixel.y)
+        label = labels[i] if labels is not None and i < len(labels) else None
         if c.accepted:
             p0 = (int(x - bw / 2), int(y - bh / 2))
             p1 = (int(x + bw / 2), int(y + bh / 2))
             cv2.rectangle(rgb, p0, p1, KEPT, 2 * scale)
             cv2.putText(
                 rgb,
-                f"{c.score:.2f}",
+                label or f"{c.score:.2f}",
                 (p1[0] + 4, p0[1]),
                 cv2.FONT_HERSHEY_SIMPLEX,
                 0.5 * scale,

@@ -98,6 +98,23 @@ def test_an_unknown_model_or_image_is_refused_with_the_reason(setup):
         tools.segment_image("grid/none.tif", "bright")
 
 
+def test_a_model_outside_the_models_folder_is_refused(setup, tmp_path):
+    tools, _, _ = setup
+    _write_model(tmp_path / "elsewhere")
+    with pytest.raises(ImageRefused, match="outside the models folder"):
+        tools.segment_image("grid/tile.tif", str(tmp_path / "elsewhere"))
+
+
+def test_a_card_whose_class_count_is_not_the_model_s_is_refused(setup):
+    tools, models, _ = setup
+    folder = models / "bright"
+    card = json.loads((folder / CARD_FILENAME).read_text())
+    card["classes"].append({"id": 9, "name": "extra"})
+    (folder / CARD_FILENAME).write_text(json.dumps(card))
+    with pytest.raises(ImageRefused, match="2 output channels.*3 classes"):
+        tools.segment_image("grid/tile.tif", "bright")
+
+
 def test_unloading_frees_one_model_or_every_idle_one(setup):
     tools, _, _ = setup
     tools.segment_image("grid/tile.tif", "bright")

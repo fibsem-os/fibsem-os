@@ -155,9 +155,9 @@ class SelectMillingPositionTaskConfig(AutoLamellaTaskConfig):
         True,
         doc="When the lamella was added by Find lamella sites, move the stage "
         "to centre the site again by aligning to the crop of the overview "
-        "tile saved with it, before anything else is imaged. A doubtful "
-        "match fails the task for this lamella rather than mill the wrong "
-        "place.",
+        "tile saved with it, before anything else is imaged. A weak match, or "
+        "one that would move the stage more than 10 um, fails the task for "
+        "this lamella rather than mill the wrong place.",
         display=Display("Align To Site"),
     )
     suggest_alignment_area: bool = param(

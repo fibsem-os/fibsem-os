@@ -9,6 +9,7 @@ way round. The mask and its picture are saved beside the image, in its
 
 from __future__ import annotations
 
+import os
 from typing import Callable, Optional
 
 import cv2
@@ -98,15 +99,13 @@ class ModelTools:
     def segment_image(self, path: str, model: str) -> ImageSegmented:
         target, image = self._beam_image(path)
         try:
-            model_path = library.resolve(model, self._folder())
-            result = self.runtime.segment(model_path, image)
+            result = self.runtime.segment(self._resolve(model), image)
         except (CardError, BackendUnavailable, KeyError) as exc:
             raise ImageRefused("invalid", str(exc)) from None
         except ValueError as exc:
             # a model of another task, or an image the backend can't take
             raise ImageRefused("invalid", str(exc)) from None
         card = result.card
-        assert card.task == SEMANTIC_SEGMENTATION
         mask = result.mask.astype(np.uint8)
         total = float(mask.size)
         classes, colours = [], {}
@@ -193,7 +192,11 @@ class ModelTools:
             )
         config = TargetingConfig(max_per_square=max(0, int(max_per_square)))
         try:
-            with self.runtime.lease(library.resolve(model, self._folder())) as leased:
+            with self.runtime.lease(self._resolve(model)) as leased:
+                if leased.card.task != SEMANTIC_SEGMENTATION:
+                    raise ValueError(
+                        f"{leased.card.label} is a {leased.card.task} model"
+                    )
                 classes = ClassIds.from_card(leased.card)
                 seg = leased.segment(image)
             result = find_targets(seg.mask, float(pixel), float(angle), classes, config)
@@ -225,7 +228,8 @@ class ModelTools:
             sites_overlay(image.data, result, config, float(pixel)), cv2.COLOR_BGR2RGB
         )
         plot = save_drawn(rgb, picture, source=target)
-        cv2.imwrite(bars, (result.grid_mask > 0).astype(np.uint8) * 255)
+        if not cv2.imwrite(bars, (result.grid_mask > 0).astype(np.uint8) * 255):
+            raise ImageRefused("invalid", f"the bar mask could not be saved at {bars}")
         return ImageSites(
             image=path,
             model=seg.provenance(),
@@ -241,6 +245,23 @@ class ModelTools:
             plot=plot,
             warnings=list(seg.warnings),
         )
+
+    def _resolve(self, model: str) -> str:
+        """The folder of *model*, a name or a path, which must be inside the
+        models folder: callers here can't load a file from elsewhere on the PC."""
+        folder = self._folder()
+        found = library.resolve(model, folder)
+        root = os.path.realpath(folder)
+        try:
+            inside = os.path.commonpath([os.path.realpath(found), root]) == root
+        except ValueError:  # another drive
+            inside = False
+        if not inside:
+            raise CardError(
+                f"{model} is outside the models folder {folder}; models load from "
+                "there only."
+            )
+        return found
 
     def _beam_image(self, path: str):
         """(file, image) of the saved 2D beam image *path*, or the refusal."""
