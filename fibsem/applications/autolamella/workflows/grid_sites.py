@@ -3,9 +3,9 @@
 A grid task. It reads the tiles an earlier FIB overview at the milling angle
 recorded on this grid, segments each with the model at ``model`` (a folder
 holding ``model.json``), finds sites with `fibsem.analysis.sites.lamella`, and
-records them (``lamella_sites``, with an overlay per tile). With
-``add_lamellae`` on, each kept site becomes a lamella on this grid, placed so
-the cell is in the centre of the view, with a reference crop of the tile
+records them on the grid's shared site list (``sites.yaml``, with an overlay
+per tile). With ``add_lamellae`` on, each kept site becomes a lamella on this
+grid, placed so the cell is in the centre of the view, with a reference crop of the tile
 around the cell (``ref_site_ib.tif`` in the lamella's folder) that the
 lamella's first task can align to.
 
@@ -22,7 +22,6 @@ grid templates are built once per pixel size and milling angle.
 
 from __future__ import annotations
 
-import json
 import logging
 import math
 import os
@@ -54,6 +53,7 @@ from fibsem.structures.settings import (
     Point,
 )
 from fibsem.workflows.grid.base import GridTask, GridTaskConfig
+from fibsem.workflows.grid.sites import get_sites, set_sites
 from fibsem.workflows.outputs import recorded_outputs
 
 logger = logging.getLogger(__name__)
@@ -68,6 +68,10 @@ SITE_REFERENCE_FILENAME = "ref_site_ib.tif"
 # Two sites closer than this are one cell seen in two overlapping tiles, and a
 # site this close to a lamella already on the grid is that lamella.
 SAME_SITE_M = 10e-6
+# Who the grid's site list says found these sites, and the scores that grade them.
+SITES_SOURCE = "auto-targeting"
+HIGH_SCORE = 0.7
+MEDIUM_SCORE = 0.4
 # BGR, for cv2.
 BAR_TINT = (40, 160, 230)
 KEPT = (3, 255, 118)
@@ -293,6 +297,7 @@ class FindLamellaSitesGridTask(GridTask):
         targeting = self.config.targeting()
         sites: List[Site] = []
         self._tiles: Dict[str, FibsemImage] = {}
+        self._tile_paths = {os.path.basename(p): p for p in tiles}
         self._grids: Dict[str, np.ndarray] = {}
         self._offsets: Dict[str, Optional[np.ndarray]] = {}
         self.log_status_message("SEGMENT", f"Finding sites in {len(tiles)} tiles")
@@ -498,15 +503,79 @@ class FindLamellaSitesGridTask(GridTask):
         return call() if executor is None else executor(call).result()
 
     def _write(self, sites: List[Site]) -> None:
-        path = os.path.join(str(self.output_dir), "lamella_sites.json")
-        with open(path, "w", encoding="utf-8") as f:
-            json.dump(
-                {"model": self.config.model, "sites": [s.to_dict() for s in sites]},
-                f,
-                indent=1,
+        """Every candidate onto the grid's shared site list (``sites.yaml``,
+        `fibsem.workflows.grid.sites`), rejected ones too. A site within
+        SAME_SITE_M of one this task wrote before keeps that one's name, so a
+        rerun updates its sites instead of adding them again."""
+        root = str(self.experiment.path)
+        before = get_sites(self.experiment, self.grid)["sites"]
+        mine = [
+            (b["name"], b.get("stage_position") or {})
+            for b in before
+            if b.get("source") == SITES_SOURCE
+        ]
+        numbers = [int(n[1:]) for n, _ in mine if n.startswith("F") and n[1:].isdigit()]
+        next_number = max(numbers, default=0) + 1
+        entries = []
+        taken = set()
+        for site in sorted(sites, key=lambda x: -x.score):
+            name = next(
+                (
+                    n
+                    for n, p in mine
+                    if n not in taken
+                    and "x" in p
+                    and math.hypot(
+                        p["x"] - site.stage_position.x, p["y"] - site.stage_position.y
+                    )
+                    < SAME_SITE_M
+                ),
+                None,
             )
-            f.write("\n")
-        self.record_output(SITES_ROLE, path)
+            if name is None:
+                name, next_number = f"F{next_number}", next_number + 1
+            taken.add(name)
+            entries.append(self._site_entry(name, site, root))
+        answer = set_sites(self.experiment, self.grid, entries, source=SITES_SOURCE)
+        self.record_output(SITES_ROLE, answer["path"])
+
+    def _site_entry(self, name: str, site: Site, root: str) -> Dict[str, Any]:
+        position = site.stage_position
+        if site.rejection is not None:
+            status, grade = "dropped", "none"
+        else:
+            status = "kept" if site.lamella else "waiting"
+            grade = (
+                "high"
+                if site.score >= HIGH_SCORE
+                else "medium"
+                if site.score >= MEDIUM_SCORE
+                else "low"
+            )
+        reference = None
+        if site.lamella:
+            lamella = self.experiment.get_lamella_by_name(site.lamella)
+            path = os.path.join(str(lamella.path), SITE_REFERENCE_FILENAME)
+            reference = os.path.relpath(path, root)
+        return {
+            "name": name,
+            "source": SITES_SOURCE,
+            "grade": grade,
+            "score": min(1.0, max(0.0, float(site.score))),
+            "sub_scores": {k: float(v) for k, v in site.sub_scores.items()},
+            "overview": os.path.relpath(self._tile_paths[site.tile], root),
+            "pixel": [float(v) for v in site.pixel],
+            "stage_position": {
+                k: getattr(position, k)
+                for k in ("x", "y", "z", "r", "t")
+                if getattr(position, k) is not None
+            },
+            "square": None if site.square is None else str(site.square),
+            "status": status,
+            "rejection": site.rejection,
+            "reference": reference,
+            "item_name": site.lamella,
+        }
 
 
 def _distance(a: FibsemStagePosition, b: FibsemStagePosition) -> float:
