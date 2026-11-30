@@ -258,9 +258,12 @@ def test_the_sandbox_lets_a_folder_given_to_write_be_written(tmp_path):
     assert files["allowWrite"] == [str(out.resolve())]
     assert str(out.resolve()) not in files["denyWrite"]
     assert str(data.resolve()) in files["denyWrite"]
-    # Only a folder it may write is a working folder: the CLI describes
-    # every working folder to the agent as writable.
-    assert made["permissions"]["additionalDirectories"] == [str(out.resolve())]
+    # Both are working folders, or the CLI's file tools read neither; the
+    # one given only to read is denied to Edit and to the sandbox.
+    assert made["permissions"]["additionalDirectories"] == [
+        str(data.resolve()),
+        str(out.resolve()),
+    ]
     deny = made["permissions"]["deny"]
     assert f"Edit({code_mode._rule(data.resolve())})" in deny
     assert f"Edit({code_mode._rule(out.resolve())})" not in deny
@@ -294,8 +297,9 @@ def test_the_sandbox_gets_the_folder_read_only_and_only_the_sites(tmp_path):
     assert str(data.resolve()) in sandbox["filesystem"]["denyWrite"]
     rule = code_mode._rule(data.resolve())
     assert f"Edit({rule})" in made["permissions"]["deny"]
-    # Read by its rule, never a working folder (which would read as writable).
-    assert "additionalDirectories" not in made["permissions"]
+    # A working folder, or the CLI's file tools refuse to read it; never
+    # written all the same.
+    assert made["permissions"]["additionalDirectories"] == [str(data.resolve())]
     allowed = code_mode.allowed_tools(work, True, given)
     assert f"Read({rule})" in allowed and f"Edit({rule})" not in allowed
     # With nothing given, no network at all, as before.
