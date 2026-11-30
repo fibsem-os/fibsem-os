@@ -23,14 +23,21 @@ from fibsem.structures.settings import FibsemRectangle, Point
 
 
 def texture_mask(
-    image: np.ndarray, window_px: int = 9, percentile: float = 50.0
+    image: np.ndarray,
+    window_px: int = 31,
+    blur_px: float = 3.0,
+    percentile: float = 50.0,
 ) -> np.ndarray:
     """Where *image* has structure to align on: its local contrast (standard
-    deviation over a ``window_px`` square) above the image's own
-    ``percentile``. Flat film, holes and empty background fall below it."""
+    deviation over a ``window_px`` square, after a ``blur_px`` Gaussian blur
+    that takes out pixel noise) above the image's own ``percentile``. Bars,
+    cell edges and debris rise above it; flat film, holes and empty
+    background fall below it. The defaults suit a 1536 px wide view."""
     data = np.asarray(image, dtype=np.float32)
     if data.ndim != 2:
         raise ValueError(f"expected a 2D image, got shape {data.shape}")
+    if blur_px > 0:
+        data = cv2.GaussianBlur(data, (0, 0), blur_px)
     k = (max(1, int(window_px)), max(1, int(window_px)))
     mean = cv2.boxFilter(data, -1, k, borderType=cv2.BORDER_REFLECT)
     mean_sq = cv2.boxFilter(data * data, -1, k, borderType=cv2.BORDER_REFLECT)

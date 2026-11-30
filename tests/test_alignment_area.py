@@ -26,8 +26,8 @@ def _textured(shape=(200, 300), textured=(slice(None), slice(200, 300)), seed=0)
 
 def test_texture_mask_finds_the_structured_part_of_an_image():
     mask = texture_mask(_textured())
-    assert mask[:, 210:290].mean() > 0.9
-    assert mask[:, 10:190].mean() < 0.05
+    assert mask[:, 220:290].mean() > 0.9
+    assert mask[:, 10:170].mean() < 0.05  # the window reaches 15 px
 
 
 def test_the_area_is_on_texture_near_the_point_s_row():
@@ -37,7 +37,7 @@ def test_the_area_is_on_texture_near_the_point_s_row():
     # The nearest place half on the textured part: over its edge.
     r, c = int(point.y), int(point.x)
     assert feature[r - 15 : r + 15, c - 20 : c + 20].mean() >= 0.5
-    assert 180 <= point.x <= 205
+    assert 165 <= point.x <= 205
     assert abs(point.y - 100) <= 1  # on the point's row
     assert area_at(point, (40, 30), feature.shape).is_valid_reduced_area
 
