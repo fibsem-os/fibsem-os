@@ -8,8 +8,10 @@ from typing import Any, ClassVar, Dict, Tuple, Type
 import numpy as np
 
 from fibsem import constants
+from fibsem.alignment import AlignmentSubsystem
 from fibsem.applications.autolamella.poses import sync_fluorescence_pose
 from fibsem.applications.autolamella.structures import AutoLamellaTaskConfig
+from fibsem.applications.autolamella.workflows.grid_sites import SITE_REFERENCE_FILENAME
 from fibsem.applications.autolamella.workflows.tasks.base import AutoLamellaTask
 from fibsem.applications.autolamella.workflows.tasks.fiducial import (
     sync_fiducial_to_alignment_area,
@@ -94,6 +96,15 @@ class SelectMillingPositionTaskConfig(AutoLamellaTaskConfig):
         "default) leaves the fluorescence pose as it was.",
         display=Display("Sync Fluorescence Pose"),
     )
+    align_to_site: bool = param(
+        True,
+        doc="When the lamella was added by Find lamella sites, move the stage "
+        "to centre the site again by aligning to the crop of the overview "
+        "tile saved with it, before anything else is imaged. A doubtful "
+        "match fails the task for this lamella rather than mill the wrong "
+        "place.",
+        display=Display("Align To Site"),
+    )
     sync_fiducial_position: bool = param(
         True,
         doc="Start the fiducial at the centre of the alignment area "
@@ -141,6 +152,8 @@ class SelectMillingPositionTask(AutoLamellaTask):
 
         # move to lamella milling position
         self._move_to_pose()
+        if self.config.align_to_site:
+            self._align_to_site()
 
         self.log_status_message("SELECT_POSITION", "Selecting Position...")
         milling_angle = self.config.milling_angle
@@ -254,6 +267,24 @@ class SelectMillingPositionTask(AutoLamellaTask):
         # default leaves the pose alone, as the task always has.
         if self.config.sync_fluorescence_pose:
             sync_fluorescence_pose(self.microscope, self.lamella, force=True)
+
+    def _align_to_site(self) -> None:
+        """Centre the site again on the crop of the overview tile it was found
+        in, moving the stage, when the lamella has one (a lamella added by
+        Find lamella sites). The stage misses by a few micrometres on the
+        first visit, and a coat laid since the overview changes how the site
+        looks only a little."""
+        if not os.path.exists(os.path.join(str(self.path), SITE_REFERENCE_FILENAME)):
+            return
+        result = self._align_reference_image(
+            SITE_REFERENCE_FILENAME, subsystem=AlignmentSubsystem.STAGE
+        )
+        check = result.check() if result is not None else None
+        if check is not None and check["verdict"] == "doubtful":
+            raise RuntimeError(
+                f"{self.lamella.name}: the site could not be found again on the "
+                f"crop it was chosen on ({'; '.join(check['reasons'])})."
+            )
 
     def _select_poi(self) -> None:
         """Ask for the point of interest on the FIB image the reference

@@ -611,11 +611,15 @@ class BaseTask(ABC):
         return nearest_resolution(ALIGNMENT_REFERENCE_RESOLUTION, choices)
 
     def _align_reference_image(
-        self, filename: str, required: bool = False
+        self,
+        filename: str,
+        required: bool = False,
+        subsystem: "alignment.AlignmentSubsystem" = alignment.AlignmentSubsystem.BEAM_SHIFT,
     ) -> Optional["AlignmentResult"]:
         """Align to a reference image in the item's folder, saving the run under
         the task's output folder. Returns what the alignment measured. A missing
-        reference is skipped and recorded, or fails the task when *required*."""
+        reference is skipped and recorded, or fails the task when *required*.
+        ``subsystem`` is what corrects the shift: the beam, or the stage."""
         self.log_status_message("ALIGN_REFERENCE_IMAGE", "Aligning Reference Images...")
         full_filename = os.path.join(str(self.path), filename)
         if not os.path.exists(full_filename):
@@ -644,6 +648,7 @@ class BaseTask(ABC):
             ref_image=FibsemImage.load(full_filename),
             use_autocontrast=True,
             steps=MAX_ALIGNMENT_ATTEMPTS,
+            subsystem=subsystem,
             stop_event=self._stop_event,
             run_name=f"{self.item.name} - {self.task_name}",
             path=os.path.join(self.output_dir, alignment.ALIGNMENT_SUBDIR),

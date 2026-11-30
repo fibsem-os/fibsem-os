@@ -9,6 +9,7 @@ import contextlib
 import json
 import math
 import os
+import time
 from pathlib import Path
 
 import numpy as np
@@ -17,6 +18,7 @@ import yaml
 from scipy import ndimage as ndi
 
 from fibsem import config as cfg
+from fibsem.alignment import ALIGNMENT_SUBDIR
 from fibsem.applications.autolamella.structures import (
     AutoLamellaTaskProtocol,
     Experiment,
@@ -28,6 +30,9 @@ from fibsem.applications.autolamella.workflows.grid_sites import (
     FindLamellaSitesGridTaskConfig,
     site_reference,
 )
+from fibsem.applications.autolamella.workflows.tasks.select_position import (
+    SelectMillingPositionTaskConfig,
+)
 from fibsem.drivers.demo.sim import labels as sim_labels
 from fibsem.structures.image import FibsemImage
 from fibsem.structures.settings import (
@@ -38,9 +43,13 @@ from fibsem.structures.settings import (
 )
 from fibsem.workflows.grid import BeamOverviewGridTaskConfig
 from fibsem.workflows.grid.manager import GridTaskManager
+from fibsem.workflows.grid.runs import check_grid_run
 from fibsem.workflows.outputs import item_outputs
+from fibsem.workflows.runner import GRIDS, RunRequest
+from fibsem.workflows.session import AppSession
 from fibsem.workflows.status import TaskStatus
 from tests.fixtures.microscopes import demo_session
+from tests.protocols import add_planned, planned
 
 OVERVIEW = "FIB overview"
 FIND = "Find sites"
@@ -158,6 +167,10 @@ def test_sites_become_lamellae_centred_on_their_cells(tmp_path, microscope, sim_
     for lamella in lamellae:
         assert os.path.isfile(os.path.join(str(lamella.path), SITE_REFERENCE_FILENAME))
         assert _cell_offset_um(microscope, lamella.stage_position) < 1.0
+        aligned = list(Path(lamella.path).rglob("*AlignmentResult*")) or list(
+            Path(lamella.path).rglob(f"*{ALIGNMENT_SUBDIR}*")
+        )
+        assert aligned, f"no site alignment saved for {lamella.name}"
 
     # Run again: the same sites are already lamellae, so none is added twice.
     runs = _run(microscope, exp, [FIND])
@@ -198,3 +211,82 @@ def test_the_site_reference_is_the_patch_around_the_site():
     # Near an edge the patch shrinks to stay centred on the site.
     near = site_reference(tile, (390.0, 100.0), 0.25)
     assert near.data.shape == (100, 18)
+
+
+SETUP = "Setup"
+
+
+@pytest.mark.slow
+@pytest.mark.hardware_sim
+def test_the_grid_run_starts_the_lamella_workflow_on_the_new_sites(
+    tmp_path, microscope, sim_model
+):
+    """Overview, sites, then the lamella workflow by itself: Select position
+    aligns each lamella to its site crop, with no one asked."""
+    exp = _experiment(tmp_path, microscope)
+    add_planned(
+        exp.task_protocol,
+        planned(
+            SETUP,
+            config=SelectMillingPositionTaskConfig(
+                milling_angle=15,
+                use_autofocus=False,
+                select_poi=False,
+                confirm_position=False,
+                confirm_tilt=False,
+                confirm_alignment_area=False,
+            ),
+        ),
+    )
+    session = AppSession()
+    session.microscope = microscope
+    session.experiment = exp
+    started = session.runner.start(
+        exp,
+        RunRequest(
+            kind=GRIDS,
+            task_names=(OVERVIEW, FIND),
+            names=(exp.grids[0].name,),
+            options={"lamellae_at_end": True},
+        ),
+    )
+    assert started.started, started.reason
+    deadline = time.monotonic() + 600
+    while time.monotonic() < deadline:
+        session.runner.join(5)
+        lamellae = exp.positions
+        if (
+            lamellae
+            and all(
+                any(run.name == SETUP for run in lam.task_history) for lam in lamellae
+            )
+            and not session.runner.is_running
+        ):
+            break
+    lamellae = list(exp.positions)
+    assert lamellae
+    for lamella in lamellae:
+        setup = [run for run in lamella.task_history if run.name == SETUP]
+        assert setup and setup[-1].status is TaskStatus.Completed, (
+            setup[-1].status_message if setup else "Setup never ran"
+        )
+        assert _cell_offset_um(microscope, lamella.stage_position) < 1.0
+        aligned = list(Path(lamella.path).rglob("*AlignmentResult*")) or list(
+            Path(lamella.path).rglob(f"*{ALIGNMENT_SUBDIR}*")
+        )
+        assert aligned, f"no site alignment saved for {lamella.name}"
+
+
+def test_lamellae_at_end_is_refused_with_an_unload(tmp_path, microscope):
+    exp = _experiment(tmp_path, microscope)
+    checked = check_grid_run(
+        exp,
+        microscope,
+        RunRequest(
+            kind=GRIDS,
+            task_names=(OVERVIEW,),
+            options={"lamellae_at_end": True, "unload_at_end": True},
+        ),
+    )
+    assert not checked.started
+    assert "unloaded" in checked.reason

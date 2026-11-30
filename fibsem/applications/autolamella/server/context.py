@@ -1990,11 +1990,12 @@ class AutoLamellaAppContext(AppContext):
         screen_all: bool = False,
         unload_at_end: bool = False,
         report_at_end: bool = False,
+        lamellae_at_end: bool = False,
         timeout: float = 15.0,
     ) -> Dict[str, Any]:
         """Start a grid run as the Grids view's Run (or Screen all grids) would,
         with the confirmation's end-of-run options: unload the last grid, write
-        the report.
+        the report, start the lamella workflow.
 
         Started like :meth:`start_workflow`; shares its run slot, so it is refused while any workflow — lamella or grid —
         is running. The agent at Drive stands in for the preflight dialog's
@@ -2009,6 +2010,7 @@ class AutoLamellaAppContext(AppContext):
                     "inventory_first": bool(screen_all),
                     "unload_at_end": bool(unload_at_end),
                     "report_at_end": bool(report_at_end),
+                    "lamellae_at_end": bool(lamellae_at_end),
                 },
             ),
             timeout,

@@ -296,6 +296,8 @@ class GridRunBody(GridPlanBody):
 
     unload_at_end: Flag = False
     report_at_end: Flag = False
+    # Start the lamella workflow when the grid run completes.
+    lamellae_at_end: Flag = False
 
 
 @dataclass

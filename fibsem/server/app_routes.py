@@ -1179,6 +1179,7 @@ def build_app_control_router(context: "AppContext") -> APIRouter:
             screen_all,
             unload_at_end=body.unload_at_end,
             report_at_end=body.report_at_end,
+            lamellae_at_end=body.lamellae_at_end,
         )
 
     @router.post("/experiment/protocol/supervision", response_model=TaskEdit)

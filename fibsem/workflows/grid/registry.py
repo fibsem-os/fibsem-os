@@ -5,9 +5,6 @@ from __future__ import annotations
 from copy import deepcopy
 from typing import TYPE_CHECKING, Any, Dict, Type
 
-from fibsem.applications.autolamella.workflows.grid_sites import (
-    FindLamellaSitesGridTask,
-)
 from fibsem.plugins.loader import PluginRegistry, subclass_of
 from fibsem.workflows.grid.base import (
     GridTask,
@@ -32,7 +29,6 @@ BUILTIN_GRID_TASKS: Dict[str, Type[GridTask]] = {
     for cls in (
         BeamOverviewGridTask,
         FluorescenceOverviewGridTask,
-        FindLamellaSitesGridTask,
         GisCoatGridTask,
         SputterCoatGridTask,
     )

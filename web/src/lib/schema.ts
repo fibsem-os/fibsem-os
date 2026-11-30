@@ -818,6 +818,8 @@ export interface components {
         GridRunBody: {
             grid_names?: string[] | null;
             /** @default false */
+            lamellae_at_end?: boolean;
+            /** @default false */
             report_at_end?: boolean;
             /** @default false */
             screen_all?: boolean;
