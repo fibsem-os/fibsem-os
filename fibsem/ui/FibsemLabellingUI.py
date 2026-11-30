@@ -765,7 +765,7 @@ class FibsemLabellingUI(QtWidgets.QDialog):
         try:
             self.save_image()
         except Exception:
-            logger.debug("could not save the image on close", exc_info=True)
+            logger.warning("could not save the image on close", exc_info=True)
             pass
         event.accept()
 

@@ -204,7 +204,7 @@ def _site_markers(experiment, grid, project, width, height) -> List[Dict[str, An
     try:
         sites = get_sites(experiment, grid)["sites"]
     except Exception:  # noqa: BLE001 - a broken sites file must not hide the items
-        logger.debug("could not read the grid's sites", exc_info=True)
+        logger.warning("could not read the grid's sites", exc_info=True)
         return []
     placed: List[Dict[str, Any]] = []
     for site in sites:

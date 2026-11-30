@@ -149,7 +149,7 @@ class MillingTaskViewerWidget(QWidget):
                 # the wiring below, and patterns quietly stop following the live image.
                 iw.viewer_update_signal.connect(self._on_viewer_image_updated)
             except Exception:
-                logger.debug("could not follow the live image", exc_info=True)
+                logger.warning("could not follow the live image", exc_info=True)
                 pass
         self._init_canvas_overlay()
         self._register_right_click_callback()

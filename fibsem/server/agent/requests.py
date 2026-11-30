@@ -1014,7 +1014,7 @@ class RequestStore:
             try:
                 listener(request)
             except Exception:  # noqa: BLE001 - a listener never costs the request
-                logger.debug("a request listener failed", exc_info=True)
+                logger.warning("a request listener failed", exc_info=True)
                 pass
 
 
