@@ -50,6 +50,8 @@ Either way, stop at once on a stop sign below. For every pass:
   the proposed position: on one run the band sat 0.15-0.31 µm above the
   pattern's proposed centre on every lamella. Measure it on a focused FIB
   image and check the offset on the image before you move the pattern.
+  Not on a correlative lamella: there the pattern stays on the target, and
+  autolamella-correlative's *Polishing to a target* places the faces.
 - Preview every step's patterns on a fresh ion image first
   (`milling_preview_patterns`), and look at where they land.
 - Polish in passes at least 1 µm deep, each placed from a fresh ion image
@@ -71,8 +73,8 @@ Either way, stop at once on a stop sign below. For every pass:
   milled leaves it no thinner, within about 20 nm, than the pass before: more
   passes only cost time and risk the faces; above the target, first
   refocus the FIB and measure again, since a soft image under-reads the band
-  and showed false stalls on a real run, and re-centre the pattern on the
-  measured faces or step the stalled face alone, since one face often stalls
+  and showed false stalls on a real run, and (except on a correlative lamella) re-centre the
+  pattern on the measured faces or step the stalled face alone, since one face often stalls
   at its pattern's edge while the other over-cuts; stop only if a pass placed
   that way still leaves it no thinner, and say why); the SEM shows a crack, a break, a hole, bending
   or the face deteriorating.
