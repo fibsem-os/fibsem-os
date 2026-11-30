@@ -67,8 +67,10 @@ def test_the_instrument_tab_shows_the_geometry(qapp, microscope):
 
     assert f"{microscope.system.ion.column_tilt:g}°" in text
     assert f"{microscope.system.ion.eucentric_height * 1e3:.2f} mm" in text
-    fm_origin = microscope.system.stage.devices["FM"].origin.x
-    assert f"{fm_origin * 1e3:.2f} mm" in text  # the plain position, not an offset
+    assert "FIBSEM position" in text
+    # an offset FM's position is measured: it is on the Calibration tab
+    assert "FM position" not in text
+    assert window.tabs.widget(1).isAncestorOf(window.fm_place)
 
 
 def test_the_instrument_tab_shows_the_declared_fib_pose_rotation(qapp, microscope):
@@ -406,14 +408,16 @@ def test_the_fm_place_shows_the_configured_origin(qapp, site, toasts):
     assert window.fm_place.values()[1] is None  # FIB's pose: nothing to save
 
 
-def test_an_fm_place_edit_is_unsaved_on_the_instrument_tab(qapp, site, toasts):
+def test_an_fm_place_edit_is_unsaved_on_the_calibration_tab(qapp, site, toasts):
     window = MicroscopeConfigurationWindow(site)
 
     window.fm_place.origin_x.setValue(48.7852)
 
     assert window.has_unsaved_changes()
-    assert window.label_unsaved.text() == "Unsaved changes  ·  Instrument  ·  site.yaml"
-    assert window.tabs.tabText(0) == "Instrument •"
+    assert (
+        window.label_unsaved.text() == "Unsaved changes  ·  Calibration  ·  site.yaml"
+    )
+    assert window.tabs.tabText(1) == "Calibration •"
 
 
 def test_save_writes_the_fm_origin_and_pose(qapp, site, toasts):

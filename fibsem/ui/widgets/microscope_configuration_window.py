@@ -7,12 +7,12 @@ kinds the configuration file is divided into:
   subsystems are fitted (reported by the instrument, or the backend's own answer where
   it cannot be asked -- the file does not state them), and its geometry: the columns,
   the stage and where each device sees the sample. Set when the system is installed,
-  by the guided setup; shown here, not edited, except an offset FM's origin and pose
-  (`fibsem.ui.widgets.fm_placement_form`), saved by the window's Save and used from
-  the next connect.
-- **Calibration**: what was measured at this instrument, one row each -- the Sample
-  Holder's slots, Fluorescence Microscope Travel and the fluorescence objective. Never
-  typed in: each row's button opens its guided calibration.
+  by the guided setup; shown here, not edited.
+- **Calibration**: what was measured at this instrument, one section each -- the
+  Sample Holder's slots, and the Fluorescence Microscope's travel, an offset FM's
+  position and its objective. Each row's button opens its guided calibration; an offset
+  FM's origin and pose (`fibsem.ui.widgets.fm_placement_form`) are edited in place,
+  saved by the window's Save and used from the next connect.
 - **Defaults**: what the columns and the acquire tab start at -- read off the
   instrument, edited, and saved by the window's Save. Nothing here writes to the
   instrument: the saved defaults are set at connect, if the file asks.
@@ -357,7 +357,9 @@ def _device_value(fitted: bool, source: str, detail: str) -> QLabel:
     return label
 
 
-def _geometry_rows(system, fib_rotation: Optional[float]) -> List[Tuple[str, str]]:
+def _geometry_rows(
+    system, fib_rotation: Optional[float], skip: Sequence[str] = ()
+) -> List[Tuple[str, str]]:
     stage = system.stage
     ion = "  ·  ".join(
         p
@@ -384,6 +386,8 @@ def _geometry_rows(system, fib_rotation: Optional[float]) -> List[Tuple[str, str
         ("Milling angle", _degrees(stage.milling_angle)),
     ]
     for name, device in stage.devices.items():
+        if name in skip:
+            continue
         where = _axes_mm(device.origin)
         if device.range is not None:
             where += f",  range {_axes_mm(device.range, '± ')}"
@@ -398,10 +402,11 @@ def _instrument_page(
     system,
     path: Optional[str],
     microscope: Optional[FibsemMicroscope] = None,
-    fm_form: Optional[QWidget] = None,
+    calibrated_devices: Sequence[str] = (),
 ) -> QWidget:
     """What the instrument is, and its geometry: from the live session, or without
-    one (*microscope* None) from the file."""
+    one (*microscope* None) from the file. The positions of *calibrated_devices* are
+    measured, so they are on the Calibration tab instead."""
     left = _column()
     left.addWidget(_heading("Instrument", first=True))
     left.addWidget(_form(_instrument_rows(info, path)))
@@ -422,19 +427,13 @@ def _instrument_page(
     right.addWidget(
         _form(
             _geometry_rows(
-                system, _fib_rotation(microscope) if microscope is not None else None
+                system,
+                _fib_rotation(microscope) if microscope is not None else None,
+                calibrated_devices,
             )
         )
     )
     right.addWidget(_muted("Set by the guided setup when the system is installed."))
-    if fm_form is not None:
-        right.addWidget(_heading("Fluorescence Microscope position"))
-        right.addWidget(fm_form)
-        right.addWidget(
-            _muted(
-                "Rotation and tilt default to the FIB pose. Applies after reconnecting."
-            )
-        )
     if microscope is None:
         right.addWidget(
             _muted(
@@ -445,15 +444,13 @@ def _instrument_page(
     return _two_columns(left, right)
 
 
-def instrument_tab(
-    microscope: FibsemMicroscope, fm_form: Optional[QWidget] = None
-) -> QWidget:
+def instrument_tab(microscope: FibsemMicroscope) -> QWidget:
     return _instrument_page(
         microscope.system.info,
         microscope.system,
         getattr(microscope, "configuration_path", None),
         microscope,
-        fm_form,
+        ("FM",) if microscope.stage_movement.travels_to_fm() else (),
     )
 
 
@@ -516,24 +513,42 @@ def _calibration_row(
     attention: bool,
     lines: Sequence[Tuple[str, bool]] = (),
     button: Optional[QPushButton] = None,
+    extra: Optional[QWidget] = None,
+    part: str = "",
 ) -> None:
     """One calibration: its name, its state (amber when it needs doing), a line per
-    part, and the button that opens its dialog."""
+    detail, and the button that opens its dialog. With *part*, a sub-section under
+    the section *name* starts, or under the one above when *name* is empty."""
     row = grid.rowCount() if grid.count() else 0
-    if row:
+    if row and name:
         grid.addWidget(_rule(), row, 0, 1, 3)
         row += 1
-    title = QLabel(name)
-    title.setStyleSheet(f"color: {TEXT_STRONG_COLOR}; background: transparent;")
-    grid.addWidget(title, row, 0, Qt.AlignmentFlag.AlignTop)
+    if name:
+        title = QLabel(name)
+        title.setStyleSheet(f"color: {TEXT_STRONG_COLOR}; background: transparent;")
+        grid.addWidget(title, row, 0, Qt.AlignmentFlag.AlignTop)
     texts = QVBoxLayout()
     texts.setSpacing(4)
-    texts.addWidget(_status(state, WARN_COLOR if attention else TEXT_COLOR))
+    if part:
+        heading = QLabel(part)
+        heading.setStyleSheet(
+            f"color: {TEXT_STRONG_COLOR}; font-weight: bold; background: transparent;"
+            f" margin-top: {0 if name else 6}px;"
+        )
+        texts.addWidget(heading)
+    if state:
+        texts.addWidget(_status(state, WARN_COLOR if attention else TEXT_COLOR))
     for text, needs in lines:
-        texts.addWidget(_status(text, WARN_COLOR if needs else TEXT_MUTED_COLOR))
+        line = _status(text, WARN_COLOR if needs else TEXT_MUTED_COLOR)
+        line.setWordWrap(True)
+        texts.addWidget(line)
+    if extra is not None:
+        texts.addWidget(extra)
     grid.addLayout(texts, row, 1)
     if button is not None:
-        grid.addWidget(button, row, 2, Qt.AlignmentFlag.AlignTop)
+        grid.addWidget(
+            button, row, 2, Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignRight
+        )
 
 
 def _calibrate_button(object_name: str, slot) -> QPushButton:
@@ -545,11 +560,15 @@ def _calibrate_button(object_name: str, slot) -> QPushButton:
 
 
 def calibration_tab(
-    microscope: FibsemMicroscope, calibrate_slots, calibrate_sem_to_fm=None
+    microscope: FibsemMicroscope,
+    calibrate_slots,
+    calibrate_sem_to_fm=None,
+    fm_form: Optional[QWidget] = None,
 ) -> QWidget:
     """Every calibration this instrument has, one row each. *calibrate_slots* opens
     the holder's guided calibration, or is None; *calibrate_sem_to_fm* opens the
-    Fluorescence Microscope Travel calibration, or is None."""
+    Fluorescence Microscope Travel calibration, or is None; *fm_form* edits an
+    offset FM's measured origin and pose, or is None."""
     grid = QGridLayout()
     grid.setHorizontalSpacing(24)
     grid.setVerticalSpacing(10)
@@ -574,54 +593,72 @@ def calibration_tab(
         else None,
     )
 
+    # The fluorescence microscope: one section, a part for each thing measured.
+    parts = []
     if calibrate_sem_to_fm is not None:
         record = dict(sem_to_fm_rows(microscope))
         state = record.pop("State")
-        _calibration_row(
-            grid,
-            "Fluorescence Microscope Travel",
-            state,
-            state != "Calibrated",
-            [
-                (
-                    _joined(
-                        f"Travel {record.get('Travel', '')}",
-                        f"{record['Sites']} sites"
-                        if record.get("Sites", NOT_STATED) != NOT_STATED
-                        else "",
-                        record.get("Measured on", ""),
-                        record.get("When", ""),
-                    ),
-                    False,
-                )
-            ]
-            if record
-            else [],
-            _calibrate_button("calibrate_sem_to_fm", calibrate_sem_to_fm),
+        details = _joined(
+            f"Travel {record.get('Travel', '')}" if record.get("Travel") else "",
+            f"{record['Sites']} sites"
+            if record.get("Sites", NOT_STATED) != NOT_STATED
+            else "",
+            record.get("Measured on", ""),
+            record.get("When", ""),
         )
-
+        parts.append(
+            dict(
+                part="Travel",
+                state=state,
+                attention=state != "Calibrated",
+                lines=[(details, False)] if details else [],
+                button=_calibrate_button("calibrate_sem_to_fm", calibrate_sem_to_fm),
+            )
+        )
+    if fm_form is not None:
+        fm_form.setMaximumWidth(340)
+        parts.append(
+            dict(
+                part="Position",
+                state="",
+                attention=False,
+                lines=[
+                    (
+                        "Rotation and tilt default to the FIB pose. Applies after "
+                        "reconnecting.",
+                        False,
+                    )
+                ],
+                extra=fm_form,
+            )
+        )
     fm = microscope.system.fm
     if microscope.fm is not None:
         focus, limit = fm.focus_position, fm.limit_position
-        _calibration_row(
-            grid,
-            "Fluorescence objective",
-            "Calibrated"
-            if focus is not None and limit is not None
-            else "Not calibrated",
-            focus is None or limit is None,
-            [
-                (
-                    f"Focus position  {_mm(focus) if focus is not None else 'not set'}",
-                    False,
-                ),
-                (
-                    f"Travel limit  {_mm(limit) if limit is not None else 'not set'}",
-                    False,
-                ),
-                ("Set with the objective controls on the Fluorescence tab.", False),
-            ],
+        parts.append(
+            dict(
+                part="Objective",
+                state="Calibrated"
+                if focus is not None and limit is not None
+                else "Not calibrated",
+                attention=focus is None or limit is None,
+                lines=[
+                    (
+                        "Focus position  "
+                        + (_mm(focus) if focus is not None else "not set"),
+                        False,
+                    ),
+                    (
+                        "Travel limit  "
+                        + (_mm(limit) if limit is not None else "not set"),
+                        False,
+                    ),
+                    ("Set with the objective controls on the Fluorescence tab.", False),
+                ],
+            )
         )
+    for i, part in enumerate(parts):
+        _calibration_row(grid, "Fluorescence Microscope" if i == 0 else "", **part)
 
     widget = QWidget()
     layout = QVBoxLayout(widget)
@@ -920,7 +957,7 @@ class MicroscopeConfigurationWindow(QDialog):
             )
             self.tabs.addTab(_padded(self.defaults), DEFAULTS)
         else:
-            self.tabs.addTab(instrument_tab(microscope, self.fm_place), INSTRUMENT)
+            self.tabs.addTab(instrument_tab(microscope), INSTRUMENT)
             self.tabs.addTab(self._calibration_tab(), CALIBRATION)
             self.tabs.addTab(_padded(self.defaults), DEFAULTS)
             self.tabs.addTab(session_tab(microscope), "Session")
@@ -982,7 +1019,7 @@ class MicroscopeConfigurationWindow(QDialog):
             name
             for name, modified in (
                 (DEFAULTS, self.defaults.is_modified()),
-                (INSTRUMENT, self._fm_place_modified()),
+                (CALIBRATION, self._fm_place_modified()),
             )
             if modified
         ]
@@ -992,7 +1029,7 @@ class MicroscopeConfigurationWindow(QDialog):
         self.pushButton_save.setEnabled(unsaved)
         for widget_name, modified in (
             (DEFAULTS, self.defaults.is_modified()),
-            (INSTRUMENT, self._fm_place_modified()),
+            (CALIBRATION, self._fm_place_modified()),
         ):
             index = next(
                 (
@@ -1053,6 +1090,7 @@ class MicroscopeConfigurationWindow(QDialog):
             self.calibrate_sem_to_fm
             if self.microscope.stage_movement.travels_to_fm()
             else None,
+            self.fm_place,
         )
 
     def calibrate_sem_to_fm(self) -> None:
