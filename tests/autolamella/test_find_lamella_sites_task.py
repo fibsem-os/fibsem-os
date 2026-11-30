@@ -165,6 +165,7 @@ def test_sites_become_lamellae_centred_on_their_cells(tmp_path, microscope, sim_
     assert item_outputs(exp, grid, SITES_ROLE)
     sites = get_sites(exp, grid)["sites"]
     assert all(s["source"] == "auto-targeting" for s in sites)
+    assert sorted(s["name"] for s in sites)[0] == "site-01"
     added = {s["item_name"] for s in sites if s.get("item_name")}
     assert all(s["status"] == "kept" for s in sites if s.get("item_name"))
     assert added == {lam.name for lam in lamellae}

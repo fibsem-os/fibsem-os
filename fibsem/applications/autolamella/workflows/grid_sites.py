@@ -70,6 +70,8 @@ SITE_REFERENCE_FILENAME = "ref_site_ib.tif"
 SAME_SITE_M = 10e-6
 # Who the grid's site list says found these sites, and the scores that grade them.
 SITES_SOURCE = "auto-targeting"
+# A new site's name: site-01, site-02, ...
+SITE_NAME = "site-{:02d}"
 HIGH_SCORE = 0.7
 MEDIUM_SCORE = 0.4
 # BGR, for cv2.
@@ -514,8 +516,8 @@ class FindLamellaSitesGridTask(GridTask):
             for b in before
             if b.get("source") == SITES_SOURCE
         ]
-        numbers = [int(n[1:]) for n, _ in mine if n.startswith("F") and n[1:].isdigit()]
-        next_number = max(numbers, default=0) + 1
+        others = {b["name"] for b in before if b.get("source") != SITES_SOURCE}
+        next_number = 1
         entries = []
         taken = set()
         for site in sorted(sites, key=lambda x: -x.score):
@@ -532,8 +534,12 @@ class FindLamellaSitesGridTask(GridTask):
                 ),
                 None,
             )
-            if name is None:
-                name, next_number = f"F{next_number}", next_number + 1
+            while name is None:
+                candidate = SITE_NAME.format(next_number)
+                next_number += 1
+                used = taken | others | {n for n, _ in mine}
+                if candidate not in used:
+                    name = candidate
             taken.add(name)
             entries.append(self._site_entry(name, site, root))
         answer = set_sites(self.experiment, self.grid, entries, source=SITES_SOURCE)
