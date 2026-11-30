@@ -140,8 +140,15 @@ def test_a_token_the_gateway_doesnt_take_starts_nothing():
     assert seen == []
 
 
-def test_a_watch_link_is_passed_on_for_the_mcp_to_check():
+def test_a_watch_link_starts_nothing_and_is_passed_on_once_running():
     client, _, process, seen = _gateway()
+
+    before = client.get("/mcp/fibsem/watch?w=some-code")
+    assert before.status_code == 401
+    assert before.json()["detail"]["error_type"] == "watch_link_ended"
+    assert process.started == 0
+
+    process.started = 1
     child_secrets.keep(PID, "the-secret")
     try:
         answer = client.get("/mcp/fibsem/watch?w=some-code")
@@ -149,5 +156,4 @@ def test_a_watch_link_is_passed_on_for_the_mcp_to_check():
         child_secrets.forget(PID)
 
     assert answer.status_code == 200
-    assert process.started == 1
     assert seen[0].url.params["w"] == "some-code"

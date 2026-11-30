@@ -563,7 +563,7 @@ def keep_answers(manager) -> None:
     streams of the same request id, so each transport gets its own here.
 
     This reaches into the SDK (``_admit_session``, a transport's
-    ``_event_store``), so pyproject pins mcp to the minor version tested, and
+    ``_event_store``), so pyproject asks for at least the version tested, and
     a change there raises `SdkChanged` here, at the first call, rather than
     losing dropped answers without a word."""
     admit = getattr(manager, "_admit_session", None)
@@ -631,6 +631,90 @@ async def _answer(send, status: int, body: bytes, media: str = "application/json
     await send({"type": "http.response.body", "body": body})
 
 
+async def _stream_watch(scope, receive, send, token, callers, cursors) -> None:
+    """Stream *token*'s watch lines until the caller goes away or it ends."""
+    import anyio
+
+    found = Watcher(callers.connect(token), cursors, _key(token)).start()
+    await send(
+        {
+            "type": "http.response.start",
+            "status": 200,
+            "headers": [
+                (b"content-type", b"text/plain; charset=utf-8"),
+                (b"cache-control", b"no-store"),
+            ],
+        }
+    )
+    gone = anyio.Event()
+
+    async def listen():
+        while True:
+            message = await receive()
+            if message["type"] == "http.disconnect":
+                gone.set()
+                return
+
+    try:
+        async with anyio.create_task_group() as group:
+            group.start_soon(listen)
+            while not gone.is_set():
+                callers.used(token)
+                line = await anyio.to_thread.run_sync(
+                    found.next, 1.0, abandon_on_cancel=True
+                )
+                if line is None:
+                    continue
+                if line is _ENDED:
+                    break
+                await send(
+                    {
+                        "type": "http.response.body",
+                        "body": (str(line) + "\n").encode("utf-8"),
+                        "more_body": True,
+                    }
+                )
+            group.cancel_scope.cancel()
+        await send({"type": "http.response.body", "body": b""})
+    except OSError:
+        pass  # the caller went away mid-line
+    finally:
+        found.stop()
+
+
+async def _counted_watch(scope, receive, send, token, callers, cursors, watching_now):
+    """*token*'s watch, refused 429 past `MAX_WATCHES` running at once."""
+    caller = _key(token)
+    if watching_now.get(caller, 0) >= MAX_WATCHES:
+        await _answer(
+            send,
+            *_json(
+                429,
+                "too_many",
+                f"This token already has {MAX_WATCHES} watches running: "
+                "stop one first.",
+            ),
+        )
+        return
+    watching_now[caller] = watching_now.get(caller, 0) + 1
+    try:
+        await _stream_watch(scope, receive, send, token, callers, cursors)
+    finally:
+        watching_now[caller] -= 1
+        if watching_now[caller] <= 0:
+            del watching_now[caller]
+
+
+async def _run_manager(manager, *, task_status=None):
+    """Run a session *manager* until its task group is cancelled."""
+    import anyio
+
+    async with manager.run():
+        if task_status is not None:
+            task_status.started()
+        await anyio.sleep_forever()
+
+
 def build_app(
     gateway_url: str,
     secret: Optional[str] = None,
@@ -658,11 +742,6 @@ def build_app(
     owners: "OrderedDict[str, str]" = OrderedDict()
     # Each caller's watches running now (`_key` of its token).
     watching_now: Dict[str, int] = {}
-
-    async def _run_manager(manager, *, task_status=anyio.TASK_STATUS_IGNORED):
-        async with manager.run():
-            task_status.started()
-            await anyio.sleep_forever()
 
     def _build(key):
         instrument, record, always = key
@@ -767,72 +846,9 @@ def build_app(
             return
         if not await admitted(scope, send, token):
             return
-        caller = _key(token)
-        if watching_now.get(caller, 0) >= MAX_WATCHES:
-            await _answer(
-                send,
-                *_json(
-                    429,
-                    "too_many",
-                    f"This token already has {MAX_WATCHES} watches running: "
-                    "stop one first.",
-                ),
-            )
-            return
-        watching_now[caller] = watching_now.get(caller, 0) + 1
-        try:
-            await _stream_watch(scope, receive, send, token)
-        finally:
-            watching_now[caller] -= 1
-            if watching_now[caller] <= 0:
-                del watching_now[caller]
-
-    async def _stream_watch(scope, receive, send, token):
-        found = Watcher(callers.connect(token), cursors, _key(token)).start()
-        await send(
-            {
-                "type": "http.response.start",
-                "status": 200,
-                "headers": [
-                    (b"content-type", b"text/plain; charset=utf-8"),
-                    (b"cache-control", b"no-store"),
-                ],
-            }
+        await _counted_watch(
+            scope, receive, send, token, callers, cursors, watching_now
         )
-        gone = anyio.Event()
-
-        async def listen():
-            while True:
-                message = await receive()
-                if message["type"] == "http.disconnect":
-                    gone.set()
-                    return
-
-        try:
-            async with anyio.create_task_group() as group:
-                group.start_soon(listen)
-                while not gone.is_set():
-                    callers.used(token)
-                    line = await anyio.to_thread.run_sync(
-                        found.next, 1.0, abandon_on_cancel=True
-                    )
-                    if line is None:
-                        continue
-                    if line is _ENDED:
-                        break
-                    await send(
-                        {
-                            "type": "http.response.body",
-                            "body": (str(line) + "\n").encode("utf-8"),
-                            "more_body": True,
-                        }
-                    )
-                group.cancel_scope.cancel()
-            await send({"type": "http.response.body", "body": b""})
-        except OSError:
-            pass  # the caller went away mid-line
-        finally:
-            found.stop()
 
     async def app(scope, receive, send):
         if scope["type"] == "lifespan":

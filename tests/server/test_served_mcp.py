@@ -641,3 +641,10 @@ def test_a_changed_sdk_is_said_at_once():
     assert manager.max_sessions == served.MAX_SESSIONS
     with pytest.raises(served.SdkChanged):
         manager._admit_session(None)
+
+
+def test_a_served_mcp_server_refuses_every_local_file(monkeypatch):
+    monkeypatch.setattr(mcp_server, "SERVED", True)
+
+    with pytest.raises(mcp_server.NoLocalFiles):
+        mcp_server._workdir()

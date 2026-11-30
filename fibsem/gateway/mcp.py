@@ -139,8 +139,21 @@ class GatewayMcp:
         if token and self._knows(token):
             return None
         if not token and request.url.path.endswith("/watch"):
+            # A code lives only in the running MCP that made it: with none
+            # running, no code is good, and nothing is started for one.
             if request.query_params.get("w"):
-                return None
+                if self.url() is not None:
+                    return None
+                return JSONResponse(
+                    {
+                        "detail": {
+                            "error_type": "watch_link_ended",
+                            "message": "This watch link has ended: call "
+                            "app_watch_link for a new one.",
+                        }
+                    },
+                    status_code=401,
+                )
         return JSONResponse(
             {
                 "detail": {
