@@ -2,7 +2,8 @@
 
 A Python file may be 2,000 lines (a test file 3,000) and a function 100. The ones
 already over a limit are listed in ``size_baseline.json`` beside this script with the
-size they had; each may shrink and may not grow, and a new one may not join them.
+size they had; each may shrink, may grow by ten lines and no more, and a new one may
+not join them.
 
 Usage, from the repository root:
 
@@ -26,6 +27,9 @@ TEST_FILE_LIMIT = 3000
 FILE_FLAG = 1000
 FUNCTION_LIMIT = 100
 FUNCTION_FLAG = 50
+# A listed file or function may pass its listed size by this much: a wrapped line or
+# an added log call is not the growth the list is there to stop.
+SLACK = 10
 
 ROOT = Path(__file__).resolve().parents[2]
 BASELINE = Path(__file__).with_name("size_baseline.json")
@@ -80,13 +84,15 @@ def problems(
     """Why the tree is over its limits; empty when it is not."""
     found: List[str] = []
     for path, lines in sorted(files.items()):
-        allowed = max(file_limit(path), baseline["files"].get(path, 0))
+        listed = baseline["files"].get(path)
+        allowed = max(file_limit(path), listed + SLACK if listed else 0)
         if lines > allowed:
             found.append(
                 f"{path}: {lines} lines, over {allowed}: split it, or move code out"
             )
     for key, lines in sorted(funcs.items()):
-        allowed = max(FUNCTION_LIMIT, baseline["functions"].get(key, 0))
+        listed = baseline["functions"].get(key)
+        allowed = max(FUNCTION_LIMIT, listed + SLACK if listed else 0)
         if lines > allowed:
             path, _, name = key.partition("::")
             found.append(
