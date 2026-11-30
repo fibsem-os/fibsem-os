@@ -377,10 +377,13 @@ def settings(
         # was given to read is never written.
         "deny": [f"Edit({claude})"] + [f"Edit({_rule(folder)})" for folder in read],
     }
-    if write:
-        # A working folder beside its own. Never a folder given only to
-        # read: the CLI describes every working folder as writable.
-        permissions["additionalDirectories"] = [str(folder) for folder in write]
+    if read or write:
+        # Working folders beside its own: the CLI's file tools read nothing
+        # outside them, whatever a Read rule allows. The CLI describes every
+        # working folder as writable, so a folder given only to read is also
+        # denied to Edit above and to the sandbox below, and the prompt says
+        # so.
+        permissions["additionalDirectories"] = [str(folder) for folder in read + write]
     if not code:
         return {"permissions": permissions}
     return {
