@@ -12,12 +12,12 @@ import os
 from typing import Any, Callable, Dict, List, Optional
 
 import numpy as np
-import yaml
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse
 from PIL import Image
 
 from fibsem import knowledge
+from fibsem.config import peek_experiment
 from fibsem.server import files
 from fibsem.server.auth import (
     is_operator_token,
@@ -74,13 +74,7 @@ def _experiment_id(folder: Optional[str]) -> Optional[str]:
     """The open experiment's own id, from its experiment.yaml, if it reads."""
     if not folder:
         return None
-    try:
-        with open(os.path.join(folder, "experiment.yaml"), encoding="utf-8") as f:
-            saved = yaml.safe_load(f)
-    except (OSError, yaml.YAMLError):
-        return None
-    value = saved.get("_id") if isinstance(saved, dict) else None
-    return str(value) if value else None
+    return peek_experiment(os.path.join(folder, "experiment.yaml")).id
 
 
 def entry_source(request: Request, experiment: Optional[str], item: Optional[str]):

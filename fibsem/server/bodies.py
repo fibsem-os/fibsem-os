@@ -568,6 +568,15 @@ class GridNoteBody:
 
 
 @dataclass
+class GridSitesBody:
+    """POST .../grids/{grid_name}/sites: sites to add or update, by name."""
+
+    __pydantic_config__ = STRICT
+
+    sites: List[Dict[str, Any]]
+
+
+@dataclass
 class GridItemsBody:
     """POST .../grids/{grid_name}/items: the lamellae to record as on it."""
 

@@ -409,6 +409,9 @@ class GatewayAgent:
                     "status": found.status,
                     "status_reason": found.reason,
                     "last_active": found.last_active_at,
+                    "runs": records.session_runs(
+                        record.get("runs"), managed.get("ended")
+                    ),
                     "experiment": (
                         asdict(found.experiment) if found.experiment else None
                     ),

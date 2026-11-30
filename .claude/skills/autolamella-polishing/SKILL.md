@@ -14,44 +14,69 @@ autolamella-coincidence-milling.
 
 ## The target and the stop rules
 
-The target is a ceiling: done means the band is under the
-operator's target, 200 nm unless they gave another. How far below it to go
-is the operator's answer to "stop thicker, or try thinner?":
+The target is the operator's, 200 nm unless they gave another. A lamella
+above it is of little use for imaging, so reaching it is the job: stop more
+than about 20 nm above it only on evidence the lamella will break or is already lost (the stop signs
+below), never because a pass was slow. How far below it to go is the
+operator's answer to "stop thicker, or try thinner?":
 
-- **Stop thicker** (the default, and whenever you can't ask): accept at the
-  first pass that measures under the target. A lost lamella is to be
-  avoided.
-- **Try thinner**: once under the target, keep polishing while nothing says
-  stop, accepting that a lamella may be lost.
+- **Stop thicker** (the default, and whenever you can't ask), for a
+  200 nm target (scale it to another, about 20 nm either side):
+  - above 220 nm, keep polishing; stop only if the lamella is breaking or
+    lost, and say so;
+  - from 220 down to 180 nm, keep polishing, and stop at the first sign it
+    may break;
+  - under 180 nm, stop.
+  The readings are not yet calibrated against an independent measurement,
+  so 180-220 nm counts as on target.
+- **Try thinner**: under 180 nm, keep polishing while nothing says stop,
+  accepting that a lamella may be lost.
 
-Either way, stop at once on a stop sign below. For every pass:
+Either way, stop at once on a stop sign below.
 
-- Start gently and step down. Begin with a wide gap and narrow it a step at
-  a time, lowering the current as it narrows; never jump to the final gap.
-  Drop to 30 pA once the slab is under about 500 nm. On the
-  Arctis the band ran at 0.53-0.73× the gap, so expect the target near a
-  250-300 nm gap there; other instruments differ, so measure, don't assume.
-- Preview every step's patterns on a fresh ion image first
-  (`milling_preview_patterns`), and look at where they land.
+**For every pass:**
+
+- Measure the band first, then start by how thick it is. Well above the
+  target (over about 600 nm), the first pass may go straight to a gap that
+  leaves about 500 nm, at the higher current: a thick slab has room, and
+  small steps there only cost time. From about 500 nm, step down gently:
+  narrow the gap a step at a time, lowering the current as it narrows, and
+  drop to 30 pA. Never jump to the final gap. What worked on one Arctis
+  run, with the FIB in focus, in 4-5 passes: gaps 1.00 and 0.75 µm at
+  100 pA, then 0.60 and about 0.50 µm at 30 pA, then one-face steps of
+  0.03-0.08 µm on the face that stalled. The band ran at the gap less
+  0.19-0.39 µm, varying by lamella, so step from the measured faces. An
+  earlier Arctis run read the band at 0.53-0.73× the gap, and other
+  instruments differ: measure, don't assume.
+- Centre the pattern on the measured band before the first pass, not on
+  the proposed position: on one run the band sat 0.15-0.31 µm above the
+  pattern's proposed centre on every lamella. Measure it on a focused FIB
+  image and check the offset on the image before you move the pattern.
+  Not on a correlative lamella: there the pattern stays on the target, and
+  autolamella-correlative's *Polishing to a target* places the faces.
+- Before every step, fibsem-microscope's *Just before a mill*.
 - Polish in passes at least 1 µm deep, each placed from a fresh ion image
   (the field of view is in *Fields of view*). 0.4 µm passes at 10 pA removed
   nothing seven times out of seven.
-- Align before every step. In the Polishing task, the task aligns before
-  each pass: set its `alignment.full_frame_below` (80 pA, say) so the
-  low-current passes align on the full frame, and don't re-align by hand as
-  well. By hand (`milling_run_stage`), re-align to the reference yourself
-  before every step (fibsem-microscope, *Align to the image you placed on*).
+- In the Polishing task, the task aligns before each pass: set its
+  `alignment.full_frame_below` (80 pA, say) so the low-current passes align
+  on the full frame. By hand (`milling_run_stage`), you align
+  (fibsem-microscope, *Just before a mill*).
 - After every step, a FIB image and an SEM image, both saved as files, not
   previews, so the operator can review them later. Read the faces only on
   FIB images 3072 px wide: on a real run, faces read on 1536 px images led
   to three passes that milled nothing.
 - Measure the band, don't trust the gap, and stop on the first of: the band
-  under the target (with stop thicker); the band faint or low in contrast, even if it still looks
+  under 180 nm for a 200 nm target (with stop thicker); the band faint or low in contrast, even if it still looks
   wide (a faint band is already thin: a lamella milled through on the next
   pass when this was read as width); the band stops thinning (a pass that
   milled leaves it no thinner, within about 20 nm, than the pass before: more
-  passes only cost time and risk the faces, so stop there, above the target
-  if need be, and say why); the SEM shows a crack, a break, a hole, bending
+  passes only cost time and risk the faces; above the target, first
+  refocus the FIB and measure again, since a soft image under-reads the band
+  and showed false stalls on a real run, and (except on a correlative lamella) re-centre the
+  pattern on the measured faces or step the stalled face alone, since one face often stalls
+  at its pattern's edge while the other over-cuts; stop only if a pass placed
+  that way still leaves it no thinner, and say why); the SEM shows a crack, a break, a hole, bending
   or the face deteriorating.
 - On a correlative lamella, the faces follow the target:
   autolamella-correlative's *Polishing to a target*.
@@ -100,7 +125,8 @@ facts before the next pass. With a coincident FM, the pass also takes FM
 stacks and follows a target: autolamella-coincidence-milling's *Iterative
 Polishing with the FM* adds its settings and stop points.
 
-- **Before the first pass.** Take a FIB image and measure the band.
+- **Before the first pass.** Take a FIB image and measure the band (and
+  centre on it: *For every pass* above).
 - **Each pass needs an SEM image.** Without a coincident FM, set
   `acquire_reflection_stack` false and `acquire_sem_image` true: stacks are
   refused there.

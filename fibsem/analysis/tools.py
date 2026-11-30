@@ -461,13 +461,18 @@ class ImageTools:
         return answer
 
     def image_quality(
-        self, path: str, channel: Optional[str] = None, plane: Optional[int] = None
+        self,
+        path: str,
+        channel: Optional[str] = None,
+        plane: Optional[int] = None,
+        need: Optional[float] = None,
     ) -> ImageMeasured:
-        """A saved image's clipping, histogram, focus and, for a stack, each
+        """A saved image's clipping, histogram, focus, a beam image's quality
+        flags against the detail *need* (metres) and, for a stack, each
         plane's sharpness (`fibsem.analysis.measure.image_quality`)."""
         return self._measured(
             path,
-            lambda image: measure.image_quality(image, channel, plane),
+            lambda image: measure.image_quality(image, channel, plane, need),
             name="quality",
         )
 

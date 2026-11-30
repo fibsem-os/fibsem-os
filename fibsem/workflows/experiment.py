@@ -38,7 +38,12 @@ from fibsem.workflows.proposals import (
     proposals_to_dict,
     record,
 )
-from fibsem.workflows.saved_format import FORMAT_VERSION, check_app, saved_app
+from fibsem.workflows.saved_format import (
+    FORMAT_VERSION,
+    check_app,
+    saved_app,
+    write_summary,
+)
 from fibsem.workflows.status import INTERRUPTED, TaskStatus, take_back_finish
 
 if TYPE_CHECKING:
@@ -248,6 +253,10 @@ class BaseExperiment:
         except Exception as e:
             self.save_error = f"{type(e).__name__}: {e}"
             raise
+        try:
+            write_summary(path, data)
+        except Exception as e:  # noqa: BLE001 - listings read the file instead
+            logger.warning(f"The summary of {self.name} was not written: {e}")
         self.save_error = None
         self.read_format = FORMAT_VERSION
         if save_protocol:

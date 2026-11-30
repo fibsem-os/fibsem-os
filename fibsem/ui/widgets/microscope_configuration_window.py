@@ -1094,7 +1094,7 @@ class MicroscopeConfigurationWindow(QDialog):
         )
 
     def calibrate_sem_to_fm(self) -> None:
-        """Open the SEM to FM calibration; this tab follows when it saves."""
+        """Open the Fluorescence Microscope Travel calibration; this tab follows when it saves."""
         from fibsem.ui.widgets.sem_to_fm_dialog import SemToFmDialog
 
         dialog = SemToFmDialog(

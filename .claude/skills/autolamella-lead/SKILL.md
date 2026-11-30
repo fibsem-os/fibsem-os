@@ -23,7 +23,8 @@ start fresh, read only, and answer in JSON.
 
 | Agent | Call it | What follows |
 |---|---|---|
-| `autolamella-verifier` | on the site list, on each Setup placement, and before every polishing pass | a second opinion on your decision, judged by the same rules without your reasoning (*The Verifier*) |
+| `autolamella-reviewer` | on each Setup placement, before the Verifier | a quick look at the placement's images, with no tools: agree, or what the Verifier should check (*The Verifier*) |
+| `autolamella-verifier` | on the site list, on a Setup placement where *The Verifier* says, and before every polishing pass | a second opinion on your decision, judged by the same rules without your reasoning (*The Verifier*) |
 | `autolamella-investigator` | when a task's result is bad | the cause, its evidence and a fix for you to apply (*A bad result*) |
 | `autolamella-auditor` | once, when the run is over | the session review, from the record |
 | `autolamella-site-finder` | when picking sites means looking through many squares, tiles or grids | a short list of what it saw, or candidate sites with their doubts and evidence, for you to check (screen-grids, *The site finder*) |
@@ -63,7 +64,8 @@ context and the next session find it:
   SEM overview drawing (`grid_draw_milling`) only when it shows a bar or a
   neighbour too close.
   A site's first images are its wide SEM and FIB pair (100-150 µm, its
-  square, bars and neighbours in view; screen-grids), then the 50 µm pair.
+  square, bars and neighbours in view; screen-grids); its 50 µm pair comes
+  with its Setup placement.
   Check each item's images are of that site before you add it.
   Each site, its Setup placement, its target and its polishing is a scored
   item of its own, and each grid's site list one more (autolamella,
@@ -103,13 +105,16 @@ from one list.
       cell, a structure, a label).
    2. How many lamellae (target, maximum), how wide, the target thickness
       as a number and the range accepted.
-   3. Stop thicker, or try thinner? Stop thicker accepts at the first pass
-      under the target; try thinner keeps going and may lose a lamella.
-      Default: stop thicker.
+   3. Stop thicker, or try thinner? Either way the lamella goes under the
+      target unless it would break (autolamella-polishing, *The target and
+      the stop rules*). Stop thicker stops under 180 nm (for 200 nm),
+      or from 220 nm at the first sign it may break; try thinner keeps going and may lose a lamella. Default: stop thicker.
    4. Has the grid been screened, or should you find sites first
       (screen-grids)?
    5. The placement rule, with one example site (default: screen-grids'
-      *Finding sites*, one lamella per square).
+      *Finding sites*, one lamella per square), and which grades may fill
+      the count (screen-grids, *Grade every square*; default: high, then
+      medium, low only if still short, never on a bar).
    6. What spare time is for: rework, re-imaging, more sites up to the
       maximum, or stop.
    7. When they are back, and what is worth a message.
@@ -120,11 +125,16 @@ from one list.
    auto are yours; say so, and that the Verifier checks them. Say too that
    a hardware error stops the run until they're back (fibsem-microscope, *A
    hardware error is the operator's*).
-1. **Sites.** Pick them by screen-grids' *Finding sites*, and check each
-   one there before you keep it, or hand each grid to a worker
-   (*Workers*). Call the Verifier with the
+1. **Sites.** Grade each grid's squares first (screen-grids, *Grade every
+   square*: the site finder can do the looking), then visit them in grade
+   order and check each by *Finding sites* before you keep it, or hand each
+   grid to a worker (*Workers*), which keeps the list itself. The graded
+   list is the grid's site list (`grid_set_sites`; a count line per grid
+   in the plan); take a dropped site's replacement from it
+   (`grid_get_sites`, status waiting). Call the Verifier with the
    marked overview, the intake's rules and the list; drop or replace each
-   site it flags, and ask it again about the replacements. Then write the
+   site it flags. Replacements get no second call: their Setup placement is
+   checked in full, and their review item says they weren't second-checked. Then write the
    sites in the plan's Steps, add the list to the review list with the
    marked overview as its picture (score `site-coverage`), and one scored
    item per site (`site-selection`; autolamella, *Scored results*).
@@ -139,11 +149,13 @@ from one list.
    earlier reset. If the beams aren't coincident, fix it there: refocus, then
    the coincidence loop. If that doesn't work, let Setup finish on this site
    and run it again (`workflow_requeue`) to fix it there. Place the point of
-   interest and the alignment area (which places the fiducial), draw the
-   site and its neighbours on the SEM overview (`grid_draw_milling`: the
-   fiducial and trenches clear of bars, the gap to the nearest neighbour's
-   cuts), then call the Verifier with the fresh images, your values, that
-   picture and the neighbours while the alignment area's proposal is still pending: once it is decided,
+   interest and the alignment area (which places the fiducial). If the
+   placement moved the site from where selection drew its cuts
+   (screen-grids, *The cut footprint*), draw it again on the SEM overview
+   (`grid_draw_milling`); otherwise use that drawing. Then ask about the
+   placement (*The Verifier*: the quick reviewer, then the Verifier where it
+   says) with the fresh images, your values, that picture and the neighbours
+   while the alignment area's proposal is still pending: once it is decided,
    Setup ends and nothing can be placed again. If it disagrees, place again
    and ask again.
    A site you still can't fix or agree on waits for the operator: stop its
@@ -163,7 +175,9 @@ from one list.
    baseline in its item notes. A poor one: move the area to a feature-richer
    patch and test again; still poor, mark the site `alignment-risk`.
 4. **The first lamella** goes through every task supervised. Polish it with
-   finer steps than the protocol's, measuring after each, and write what it
+   finer steps than the protocol's once it is under about 500 nm (above
+   that, autolamella-polishing lets the first pass go further), measuring after
+   each, and write what it
    showed in the plan's What worked, under Polishing: the band against the
    gap, what faint looked like, the smallest gap and current that left the
    band intact, the fields of view it used, the stop rules. Switch the other tasks to auto only by
@@ -206,11 +220,13 @@ Gather this before you decide, and give the Verifier the same:
   file name you built. Take any the task didn't with `beam_acquire_image`
   and a `path` (e.g. the lamella's folder), at the question: the run lends
   you the microscope only while it waits on one;
-- the widest FIB image the lamella has (Rough Milling's, around 100 µm)
-  and the latest at that field of view, for ice near the lamella;
+- on the lamella's first pass only: the widest FIB image it has (Rough
+  Milling's, around 100 µm) and a new one at that field of view, for ice,
+  contamination, damage or cracking near the lamella. Later passes reuse
+  them unless a pass image shows something new;
 - `item_measure_thickness` on the post-pass image, with its warnings;
-- the pass's `ALIGNMENT` line, the site's baseline and whether it is
-  `alignment-risk`, the working distance against the session's;
+- the pass's `ALIGNMENT` and `AUTOFOCUS` lines, the site's baseline and
+  whether it is `alignment-risk`;
 - What worked's next step and stop rules.
 
 Apply a `centre_offset` only when you have checked it on the image and the
@@ -226,24 +242,27 @@ thinning stay the workflow's; a worker only redoes one of their results by
 hand. One worker at a time: it drives the microscope and your turn waits
 for it.
 
-- **Sites**, one worker per grid: it picks the candidates from the grid's
-  saved overviews and checks each on the microscope, in one job, so what it
-  saw in the overview is still in its context when it looks closer. Brief
+- **Sites**, one worker per grid: it grades the grid's squares from its
+  saved overviews and visits them in grade order on the microscope, in one
+  job, so what it saw in the overview is still in its context when it looks
+  closer. Brief
   it with: the task ("find up to 8 sites on grid 2 by the placement rule:
   pick candidates from the overview, then check each on the microscope");
   the limits (no milling; the stage within this grid); the skill
   (screen-grids, *Finding sites*); the grid, its overview by path, the
-  intake's rule, example and number of sites; and what to return: for each
-  candidate, keep or drop, why, its position, its coincident height and an
-  image of it, and the overview marked with the kept ones. The site finder
-  is not needed then. You make the list from its answer and ask the
-  Verifier about it, as the run's step 1 says.
+  intake's rule, example, fill rule and number of sites; and what to
+  return: the counts by grade and status (it keeps the grid's site list
+  itself, with `grid_set_sites`, as it goes), and for each site it kept,
+  its coincident height and an image of it, and the overview marked with
+  the grades and the kept ones. The site finder is not needed then. Read
+  the list (`grid_get_sites`) and ask the Verifier about it, as the run's
+  step 1 says.
 - **Setup**, one worker per site, when the site's Setup asks its first
   position question. Brief it with: the task ("place 03's lamella:
   coincidence, point of interest and alignment area, then answer its
   Setup proposals"); the limits (no milling; the stage within this site;
-  the Verifier on the placement before the alignment area's proposal is
-  decided, as *Setup* above says); the skill (autolamella, *Before a
+  the reviewer and the Verifier on the placement before the alignment
+  area's proposal is decided, as *The Verifier* says); the skill (autolamella, *Before a
   position or a POI*, and this skill's *Setup*); the site, its proposal id,
   its neighbours and its overview by path, its item notes and the plan's
   What worked; and what to return. It answers the site's proposals itself.
@@ -261,7 +280,8 @@ workers' jobs too, and a coincidence-milling polish gives the Polishing worker m
 in its brief: autolamella-correlative's and autolamella-coincidence-milling's
 *Workers*.
 
-When it answers, look at its first one or two evidence images yourself,
+When it answers, look at its evidence images yourself only where the
+Verifier was not asked, or where it or the worker flagged something;
 then add the review item (its images, the result, the Verifier's answer as a
 fact) and update the plan. A result you disagree with: continue the same
 worker with `SendMessage` and what to change, or hold the item in the
@@ -278,8 +298,14 @@ about its first pass (`SendMessage` to it), which halves the time. A new
 lamella gets a fresh one.
 
 - **Sites:** a site it flags is dropped or replaced before Setup.
-- **Placements:** if it disagrees, place again and ask again; still
-  disputed, the site waits for the operator (Setup, step 2).
+- **Placements:** ask the quick reviewer (`autolamella-reviewer`) first,
+  with the same images and values. Call the Verifier only when the reviewer
+  disagrees or names something to verify, on the run's first lamella, or
+  when your own coincidence offset was over 3 µm or a neighbour's cuts are
+  close; give it the reviewer's `verify` list too. If the Verifier
+  disagrees, place again and ask again; still disputed, the site waits for
+  the operator (Setup, step 2). A placement only the reviewer saw says so on
+  its review item.
 - **Polishing:** ask before every pass that would mill. A decision that
   stops thinning mills nothing and needs no Verifier. If it disagrees,
   don't push through: accept the pass already milled, set the lamella's
