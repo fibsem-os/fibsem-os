@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
@@ -56,14 +57,10 @@ NESTED = (
 # A Verifier in the background is waited for before anything mills: its
 # answer may be a veto. Its verdict stays advice (the skill's rule).
 VERIFIER = "autolamella-verifier"
-MILLS = {
-    "milling_run_stage",
-    "milling_run_spot_burn",
-    "milling_run_task",
-    "milling_resume",
-    "workflow_start",
-    "workflow_start_grids",
-}
+MILLS = {spec.name for spec in CATALOG if spec.mills}
+# A background run whose end never came (a missed notification) is let go
+# after this long, so it doesn't hold a place for the rest of the session.
+RUN_GONE_S = 3600.0
 # How long milling waits for a Verifier before it is taken as no answer.
 VERIFIER_WAIT_S = 600.0
 WAIT = (
@@ -138,6 +135,7 @@ class Run:
     waiting: List[tuple] = field(default_factory=list)
     # A Verifier past `VERIFIER_WAIT_S`: milling no longer waits for it.
     overdue: bool = False
+    since: float = field(default_factory=time.monotonic)
 
 
 class Runs:
@@ -156,6 +154,7 @@ class Runs:
         # Told of a background Verifier that ran past its wait.
         self.on_overdue: Optional[Callable[[Run], None]] = None
         self.verifier_wait_s = VERIFIER_WAIT_S
+        self.run_gone_s = RUN_GONE_S
 
     def may_run_in_background(self, name: str) -> bool:
         if name not in self._may:
@@ -172,7 +171,18 @@ class Runs:
         return self._may[name]
 
     def running_in_background(self) -> int:
+        self.let_go()
         return sum(1 for run in self._runs.values() if run.background)
+
+    def let_go(self) -> None:
+        """Forget the background runs past `RUN_GONE_S`: their end never came."""
+        now = time.monotonic()
+        for call_id, run in list(self._runs.items()):
+            if run.background and now - run.since > self.run_gone_s:
+                log.warning(
+                    "let go of %s: no end in %.0f s", run.subagent, self.run_gone_s
+                )
+                self.ended(call_id)
 
     def verifying(self) -> bool:
         """Whether a Verifier runs in the background."""

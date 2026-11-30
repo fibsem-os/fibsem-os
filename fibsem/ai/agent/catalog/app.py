@@ -962,6 +962,7 @@ TOOLS: Tuple[ToolSpec, ...] = (
     ),
     ToolSpec(
         name="workflow_start",
+        mills=True,
         returns="RunStarted",
         description="Start a workflow — the Run button, remotely. Names the tasks to run (from the protocol) and optionally the items; omitted items means all of them. Refused while a workflow is already running.",
         method="POST",
@@ -1028,6 +1029,7 @@ TOOLS: Tuple[ToolSpec, ...] = (
     ),
     ToolSpec(
         name="workflow_start_grids",
+        mills=True,
         returns="RunStarted",
         description="Start a grid run — the Grids view's Run button, remotely; with screen_all, its Screen all grids button (inventory, then every present grid). Refused while any workflow, lamella or grid, is running. Call workflow_plan_grids first and show the plan.",
         method="POST",

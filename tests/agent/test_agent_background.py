@@ -3,6 +3,7 @@ operator's messages to a running one, and the CLI's messages between turns."""
 
 import asyncio
 import shutil
+import time
 from pathlib import Path
 
 import pytest
@@ -354,3 +355,23 @@ def test_milling_waits_for_the_verifier_only_so_long(runs):
     assert [run.subagent for run in told] == ["autolamella-verifier"]
     runs.overdue("v1")
     assert len(told) == 1
+
+
+def test_a_run_whose_end_never_came_is_let_go(runs):
+    runs.called("b1", "autolamella-site-finder", True)
+    runs.called("b2", "autolamella-auditor", True)
+    assert runs.running_in_background() == 2
+    runs.run_gone_s = 0.0
+    time.sleep(0.01)
+    assert runs.running_in_background() == 0
+    assert runs.get("b1") is None
+
+
+def test_what_mills_comes_from_the_catalog():
+    from fibsem.ai.agent.catalog import CATALOG
+
+    mills = {spec.name for spec in CATALOG if spec.mills}
+    assert background.MILLS == mills
+    runs_mill = {s.name for s in CATALOG if s.name.startswith("milling_run_")}
+    assert runs_mill | {"workflow_start", "device_call_command"} <= mills
+    assert not {"milling_stop", "milling_pause", "proposal_decide"} & mills
