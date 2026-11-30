@@ -195,7 +195,7 @@ def _stage(name):
 
 
 class TestHowATaskEnds:
-    """Before FIB-797 both `except` blocks logged and fell through to a `finally` that
+    """Both `except` blocks logged and fell through to a `finally` that
     emitted `finished` regardless, so a mill the user cancelled and a mill that crashed
     both told the UI they had finished. The status bar rendered "Done" either way and the
     exception text reached only the logfile."""

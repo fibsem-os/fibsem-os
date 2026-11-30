@@ -1088,7 +1088,7 @@ def test_a_move_drag_survives_the_grid_being_cleared_underneath_it(qapp):
 
 
 class TestADoubleClickIsAStageMoveNotATileEdit:
-    """FIB-520, found on hardware.
+    """Found on hardware.
 
     Double-clicking the canvas moves the stage. Inside the grid that same gesture also
     toggled the tile under the cursor, so a deliberate move silently edited what the

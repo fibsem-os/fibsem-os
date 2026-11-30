@@ -1,6 +1,5 @@
 """What the agent's waiting request would do, drawn by the session on the
-image the values were measured on, for the card and the chat page (FIB-1404,
-FIB-1411)."""
+image the values were measured on, for the card and the chat page."""
 
 import io
 
@@ -769,7 +768,7 @@ def test_the_legend_is_drawn_on_the_picture():
 
 
 def test_patterns_to_mill_are_filled_and_an_area_is_only_outlined():
-    # FIB-1424 (decided): patterns as see-through solid areas, one colour;
+    # Patterns as see-through solid areas, one colour;
     # dashed outlines only for what is not milled.
     from fibsem.ai.agent.drawing import picture_png
     from fibsem.ai.agent.pictures import _Layer

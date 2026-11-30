@@ -1,4 +1,4 @@
-"""ScriptRunner: what may run, how it runs, and what the user is told (FIB-338/340).
+"""ScriptRunner: what may run, how it runs, and what the user is told.
 
 Driven with no menu and no dialog around it -- the runner is the one path both
 surfaces go through, so this is where the running rules are pinned down.

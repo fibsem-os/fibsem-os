@@ -5,7 +5,7 @@ actually at risk when the schema changes. These fixtures are the real output of 
 Thermo instruments and of three generations of this code -- see
 `tests/fixtures/metadata/README.md` for their provenance and what was scrubbed.
 
-This is the guard for FIB-481, which replaces the embedded `SystemSettings` with a
+This is the guard for the change that replaces the embedded `SystemSettings` with a
 compact geometry record. Every value asserted here is one the reprojection path reads.
 """
 
@@ -71,7 +71,7 @@ def test_instrument_identity_survives_the_load(
 def test_reprojection_geometry_is_readable(name: str) -> None:
     """The five angles `_inverse_y_corrected_stage_movement` needs.
 
-    Since FIB-481 these come from `hardware_geometry`, recovered from the pre-v6
+    These come from `hardware_geometry`, recovered from the pre-v6
     `system` blob these fixtures carry. Asserted as `is not None` rather than by value:
     the Arctis records 0 for three of them, correctly -- a compustage tilts the sample
     directly instead of using a pre-tilted shuttle. Anything inferring "not recorded"
@@ -187,7 +187,7 @@ def test_a_partial_legacy_blob_recovers_the_same_geometry_either_way(
     chains instead: a migration written through the constructor would have broken
     loudly on exactly the old files it exists to load.
 
-    The readers now default rather than raise -- FIB-834 needed that before any key
+    The readers now default rather than raise -- that was needed before any key
     could be removed from a shipped file -- which took the loud failure away and left
     a quiet one. It was real: a blob with no `ion:` block recovered a FIB column tilt
     of 52 degrees through the geometry record and 0 through `SystemSettings`, because

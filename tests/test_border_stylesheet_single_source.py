@@ -66,7 +66,7 @@ def test_every_state_the_code_sets_has_a_rule_to_paint_it():
 
     That is not hypothetical: `agent` was set on the coincidence frame while only
     the main window's copy of the sheet declared it, so those runs showed nothing.
-    FIB-679 removed the duplication; this stops the same gap reappearing from the
+    The duplication is gone; this stops the same gap reappearing from the
     other direction, where a new state is set in code and never given a colour.
 
     Only quoted literals are matched -- `run_border.set_state(initial_state)` and the

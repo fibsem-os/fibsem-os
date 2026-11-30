@@ -1,6 +1,6 @@
 """A point overlay finishes its own bookkeeping before it announces anything.
 
-FIB-958 was one instance of a general trap: emit a signal, and a synchronously
+This was one instance of a general trap: emit a signal, and a synchronously
 connected listener may rebuild the overlay (set_points) before control comes back.
 Anything the emitting method still does with indices or artists afterwards then
 runs against the rebuilt lists. remove_point was fixed there; these pin the two

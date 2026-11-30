@@ -6,7 +6,7 @@ under them keeps whatever microscope it was constructed with unless something
 tells it otherwise -- and reconnecting is exactly when that matters, because the
 new microscope may have a fluorescence detector where the previous one had none.
 
-Reported as FIB-525: connect to a non-FM system, disconnect, reconnect to an
+Reported: connect to a non-FM system, disconnect, reconnect to an
 FM-enabled one, and the channel editor's excitation/emission dropdowns stay
 empty for the life of the process.
 

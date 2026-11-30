@@ -66,7 +66,7 @@ def test_opening_reference_acquisition_is_half_the_closing_one():
 class _NoMoveConfig(MillFiducialTaskConfig):
     """A task whose _run does not open with a stage move.
 
-    MillCoincidentTaskConfig used to be the in-tree example; since FIB-910 it moves
+    MillCoincidentTaskConfig used to be the in-tree example; it now moves
     onto the milling pose like every other mill, so the exception is spelled out
     here instead.
     """

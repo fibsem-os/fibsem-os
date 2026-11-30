@@ -198,7 +198,7 @@ def test_placement_offset_comes_from_the_first_run_that_measured_it_well():
 
     now = 1_000_000.0
     runs = [
-        ("this lamella, run a", _run("a", result(None, 0.3, now))),  # pre-FIB-979
+        ("this lamella, run a", _run("a", result(None, 0.3, now))),  # an older run
         ("this lamella, run b", _run("b", result([-18.3, -11.4], 5.0, now))),  # poor
         ("02-other, run c", _run("c", result([-0.4, -8.8], 0.5, now - 2 * 86400))),
         ("03-other, run d", _run("d", result([9.0, 9.0], 0.2, now))),

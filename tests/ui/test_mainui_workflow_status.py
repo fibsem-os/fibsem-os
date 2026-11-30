@@ -147,7 +147,7 @@ def test_a_status_event_refreshes_the_waiting_indicators(main_ui):
 #
 # Both tests below fail on that line, and neither needs hardware: the handler is called
 # directly, exactly as the queued connection would call it. It is the status bar's
-# since FIB-1188, which decodes the microscope's reports itself.
+# now, which decodes the microscope's reports itself.
 
 
 def test_a_burning_report_renders_without_taking_the_app_down(main_ui):

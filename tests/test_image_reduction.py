@@ -337,7 +337,7 @@ if __name__ == "__main__":
 class TestPreviewMosaic:
     """The decimated mosaic both tiled runners fill in as a run goes.
 
-    Written twice until FIB-699, with the same stride rule, the same `downsample` call
+    Once written twice, with the same stride rule, the same `downsample` call
     and the same paste — the only real difference being the channel axis. Tested here
     rather than through either runner: this is where the arithmetic lives, and neither
     runner's tests can be run by CI.

@@ -785,7 +785,7 @@ def test_a_cleared_view_has_no_chip(controller):
 
 
 def test_the_chip_passes_clicks_through_to_the_image(controller):
-    """A chip over the image must not eat a double-click-to-move (the FIB-650 trap)."""
+    """A chip over the image must not eat a double-click-to-move."""
     controller.set_image(BeamType.ELECTRON, _beam_image())
     controller.stage_move_started()
     badge = controller.widget.sem_canvas._live_badge

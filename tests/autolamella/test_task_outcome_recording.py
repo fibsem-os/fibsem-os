@@ -2,7 +2,7 @@
 
 ``task_state`` is a single object the next task's ``pre_task`` overwrites, so an
 outcome that never reaches ``task_history`` is gone from the experiment as soon as
-that lamella starts its next task. Before FIB-490 only ``post_task`` appended, and
+that lamella starts its next task. Before, only ``post_task`` appended, and
 ``run()`` re-raises before reaching it -- so failures and cancellations were absent
 from the history entirely, leaving the logfile as the only record they happened.
 """

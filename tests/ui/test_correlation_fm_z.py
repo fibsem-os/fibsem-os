@@ -165,7 +165,7 @@ def test_a_fib_point_never_warns_about_the_fm_projection(tab, toasts):
 @pytest.mark.parametrize(
     "recorded_nz,recorded_step",
     [
-        (81, _Z_STEP * 20 / 80),  # saved after FIB-1238: the grid's own step
+        (81, _Z_STEP * 20 / 80),  # newer: the grid's own step
         (81, _Z_STEP * _NZ / 81),  # saved before it: new_nz / old_nz
     ],
 )

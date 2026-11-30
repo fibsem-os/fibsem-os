@@ -4,7 +4,7 @@ In planes mode the canvas holds one MIP-derived clim across planes, and did so b
 turning `autocontrast` off. The panel read `autocontrast` for its Auto pill, so it
 opened showing Auto off with the slider live; a drag wrote `clim` without marking
 the channel `manual`, and the next z change wrote the held clim back over it. The
-FIB-959 test set `manual` by hand and so never went through the panel.
+earlier test set `manual` by hand and so never went through the panel.
 
 These drive the panel's own controls and the z-slider only.
 

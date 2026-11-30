@@ -384,7 +384,7 @@ def test_screen_all_grids_from_the_window_runs_on_the_named_grids(
 
 
 def test_the_quote_is_for_the_grids_the_scan_found(qapp, unscanned, experiment):
-    """FIB-1134's estimate is asked at the review, with the grids the scan found
+    """The estimate is asked at the review, with the grids the scan found
     and the exchanges they need, not the grids known before it."""
     from datetime import datetime
 

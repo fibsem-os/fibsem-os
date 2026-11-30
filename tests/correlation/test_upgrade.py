@@ -1,7 +1,7 @@
 """Old correlation files read through the one upgrader, and the format written now.
 
 ``fixtures/correlation_file_pins.json`` holds every older shape of a correlation
-file -- the version 1 container, legacy result files before and after FIB-264, and
+file -- the version 1 container, legacy result files before and after the unified file, and
 legacy coordinates files -- with what fibsem loaded from each before the format was
 consolidated (commit 08ea60c11). Each must load to the same structures today, by
 the same loaders: ``load_correlation_file`` for any file, and the type-specific

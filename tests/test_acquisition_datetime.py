@@ -180,7 +180,7 @@ def test_two_images_taken_together_read_the_same_whatever_their_zone():
 
 
 def _as_displayed_before(value) -> str:
-    """What the export bar showed before FIB-1190: a POSIX time in the viewer's zone,
+    """What the export bar used to show: a POSIX time in the viewer's zone,
     a string as it was recorded."""
     if isinstance(value, float):
         return datetime.fromtimestamp(value).strftime("%Y-%m-%d %H:%M")

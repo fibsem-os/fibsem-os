@@ -180,7 +180,7 @@ def test_overview_acquisition_settings_from_dict_legacy():
 def test_a_file_written_before_the_split_still_loads_its_mode():
     """The shape this replaced put the mode *inside* `autofocus_settings`.
 
-    Every protocol and overview-parameters file written before FIB-646 looks like this,
+    Every protocol and overview-parameters file from before the mode was a field looks like this,
     and the mode is the only thing in them worth keeping -- so losing it silently would
     turn a saved EACH_TILE run into a run that never focuses, which produces a plausible
     mosaic rather than an error.
@@ -530,7 +530,7 @@ def test_fibsem_image_load_sets_filepath(tmp_path):
 
 def test_only_system_info_carries_the_software_versions():
     """SystemInfo owns what software is running; the experiment reference carries
-    identity only. They both did until FIB-448, with no rule about which won if
+    identity only. They both once did, with no rule about which won if
     they disagreed -- and they could, being built at different moments."""
     from fibsem.structures.system import FibsemExperimentRef, SystemInfo
 

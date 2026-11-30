@@ -327,7 +327,7 @@ def test_every_declared_question_has_a_widget_to_answer_it_on():
 
 
 def test_the_run_lends_control_while_the_question_stands(window, qapp):
-    """FIB-1270, supervised: the run is in control, and while its question
+    """Supervised: the run is in control, and while its question
     stands whoever answers may act on the microscope first -- a server command
     here. After the decision, control is the run's again."""
     from fastapi.testclient import TestClient

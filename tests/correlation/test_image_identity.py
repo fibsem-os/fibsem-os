@@ -253,7 +253,7 @@ def test_a_plain_tiff_is_still_named(qapp):
 
     ``FibsemImage.load`` sets ``metadata = None`` for a TIFF written by other
     software but sets ``filepath`` regardless, so the widget knows exactly which
-    file it holds -- and used to record ``null`` for it (FIB-316's chains stop
+    file it holds -- and used to record ``null`` for it (the None checks stop
     the crash; they cannot produce a name).
     """
     image = FibsemImage.generate_blank_image(resolution=(64, 48), hfw=100e-6)

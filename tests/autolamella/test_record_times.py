@@ -50,7 +50,7 @@ def viewer_zone(request, monkeypatch):
 
 
 def _shown(stamp: float, fmt: str = "%Y-%m-%d %H:%M:%S") -> str:
-    """What the float showed before FIB-1197."""
+    """What the float used to show."""
     return datetime.fromtimestamp(stamp).strftime(fmt)
 
 
@@ -193,7 +193,7 @@ def test_an_older_correlation_result_keeps_its_time(viewer_zone):
 
 @pytest.mark.parametrize(
     "written",
-    ["2026-09-02T11:20:00", "2026-09-02T11:20:00+10:00"],  # before FIB-1190, since
+    ["2026-09-02T11:20:00", "2026-09-02T11:20:00+10:00"],  # before, since
 )
 def test_a_slot_calibration_reads_its_time_as_written(written):
     record = SlotCalibration.from_dict(

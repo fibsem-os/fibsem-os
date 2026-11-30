@@ -1,4 +1,4 @@
-"""How the FM camera is mounted is the camera device's to say (FIB-1164's FM side).
+"""How the FM camera is mounted is the camera device's to say.
 
 A fixed flip between the sensor and the stage is a fact about the mount. The camera
 device reports it, so an FM on its own computer brings it, and the FM API applies it

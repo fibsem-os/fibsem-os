@@ -104,7 +104,7 @@ def test_a_result_recorded_under_the_old_stem_is_current_for_its_file():
 
 
 def test_a_side_that_records_no_name_is_not_evidence_of_a_mismatch():
-    """Runs before FIB-1019 recorded no names; they must not all turn stale."""
+    """Older runs recorded no names; they must not all turn stale."""
     assert _result(_pairs()).matches_inputs(_pairs(fib="anything_ib.tif"))
     assert _result(_pairs(fib="anything_ib.tif")).matches_inputs(_pairs())
 

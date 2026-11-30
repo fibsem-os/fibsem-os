@@ -921,7 +921,7 @@ def test_fm_header_shows_image_name(qapp):
 
 
 def test_fib_header_shows_image_name(qapp):
-    """The file it was loaded from, extension and all — see FIB-509 for why the
+    """The file it was loaded from, extension and all — the
     acquisition metadata's name is not it."""
     from types import SimpleNamespace
 
@@ -1492,7 +1492,7 @@ def test_menu_load_correlation_accepts_a_legacy_result_file(
     qapp, tmp_path, monkeypatch
 ):
     """The single Load action dispatches on shape, so selecting the
-    legacy result file — the exact FIB-263 misclick — now just loads it."""
+    legacy result file — an easy misclick — now just loads it."""
     from qtpy.QtWidgets import QFileDialog, QMessageBox
 
     w = _widget(qapp)
@@ -2273,7 +2273,7 @@ def test_loading_a_current_result_stays_live(qapp):
 
 
 def test_load_result_can_keep_the_coordinates_already_loaded(qapp):
-    """The destructive half of FIB-295: the result's embedded snapshot used to
+    """The destructive half: the result's embedded snapshot used to
     overwrite the lists unconditionally, so reopening a project silently
     discarded every edit made after the last run."""
     w = _widget(qapp)
@@ -2431,7 +2431,7 @@ def test_load_project_falls_back_to_legacy_when_no_consolidated_file(qapp, tmp_p
 
 
 def test_load_correlation_reads_a_legacy_data_file(qapp, tmp_path):
-    """A pre-FIB-264 correlation_data.json still loads via the unified entry."""
+    """An older correlation_data.json still loads via the unified entry."""
     p = tmp_path / "correlation_data.json"
     _input(fib=(7.0, 8.0)).save(str(p))
 
@@ -2637,7 +2637,7 @@ def test_stored_fm_pixel_size_z_round_trips():
     assert d.to_dict()["stored_fm_pixel_size_z"] == 500e-9
     assert CorrelationInputData.from_dict(d.to_dict()).stored_fm_pixel_size_z == 500e-9
     legacy = d.to_dict()
-    del legacy["stored_fm_pixel_size_z"]  # a file written before FIB-299
+    del legacy["stored_fm_pixel_size_z"]  # an older file
     assert CorrelationInputData.from_dict(legacy).stored_fm_pixel_size_z is None
 
 

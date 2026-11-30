@@ -323,7 +323,7 @@ def test_both_tabs_report_a_move_the_same_way(
 ):
     """Same surface, same shape of message, on both tabs.
 
-    These two drifted apart once already -- that drift *is* FIB-765, one tab reporting
+    These two drifted apart once already -- that drift was a bug, one tab reporting
     and the other silent -- and the first version of this fix drifted them again by
     putting the beam tab's message on the progress bar and the fluorescence tab's on the
     status label. Same event, two surfaces.

@@ -470,7 +470,7 @@ class TestTheControlWidgetWiring:
         assert not [n for n in ast.walk(node) if isinstance(n, ast.Return)]
 
     def test_the_hardware_controls_ask_whether_the_user_may_drive(self):
-        """The bug FIB-513 closes. The objective panel gated on `is_acquisition_active`
+        """The objective panel gated on `is_acquisition_active`
         -- this widget's own work -- so another tab's tileset left the position spinbox
         live while `FMTiledAcquisitionRunner` was stepping the objective per z-level.
 

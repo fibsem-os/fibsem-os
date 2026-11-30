@@ -7,7 +7,7 @@ of frozen GUI at 100 lamella against 0.84 s for the one write that was needed.
 The window's handler is the one kept, because it also redraws the rows, the
 cards and the name list; the widget's did nothing the window did not.
 
-Both halves are pinned here, and the second is the one with history. FIB-564 was the
+Both halves are pinned here, and the second is the one with history. The first was the
 opposite failure -- a defect set from a list whose host never wired persistence, so it
 lived in memory and was gone on reload. Deleting a save is exactly the shape of change
 that reintroduces it, so "somebody still saves" is asserted as hard as "only once".
@@ -94,7 +94,7 @@ class TestTheWidgetNoLongerSavesItself:
 
 
 class TestTheWindowStillSaves:
-    """The FIB-564 half. Removing a save must not remove *the* save."""
+    """The other half. Removing a save must not remove *the* save."""
 
     def test_the_window_wires_defect_changed_to_a_handler_that_saves(self):
         from fibsem.applications.autolamella.ui.window import AutoLamellaWindow
@@ -111,7 +111,7 @@ class TestTheWindowStillSaves:
         )
 
     def test_exactly_one_handler_is_wired_to_that_signal(self):
-        """The property FIB-682 is about, across both files at once.
+        """The property, across both files at once.
 
         Counted by parsing rather than by substring: the widget and the window both
         contain other `defect_changed.connect(...)` calls for their other lists (the

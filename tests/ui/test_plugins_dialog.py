@@ -3,7 +3,7 @@
 Built from synthetic groups rather than whatever happens to be installed: the
 rows worth testing are the ones a normal environment does not have -- a plugin
 that failed to load, one a built-in shadowed, and a script-loaded task that
-nothing produces until FIB-339 lands.
+nothing produces yet.
 """
 
 import pytest

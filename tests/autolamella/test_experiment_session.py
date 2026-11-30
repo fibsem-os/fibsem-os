@@ -202,7 +202,7 @@ def test_registering_again_records_the_later_session(
 def test_registering_persists_it(microscope: FibsemMicroscope, tmp_path: Path) -> None:
     """The value of this record is that it is *in experiment.yaml*.
 
-    Leaving it to whatever saves next is how FIB-490 lost every failed task, so
+    Leaving it to whatever saves next is how every failed task was once lost, so
     registration writes it itself.
     """
     experiment = _experiment(tmp_path)

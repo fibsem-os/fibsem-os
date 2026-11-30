@@ -5,7 +5,7 @@ CI asks for `.[test]`. So a module-level import of one of those from code on a n
 path does not degrade gracefully -- it raises at *collection* time, which reads as a
 pile of unrelated tests failing rather than as one bad import.
 
-That has happened: FIB-390 hoisted a deferred `matplotlib_scalebar` import into a
+That has happened: an extraction hoisted a deferred `matplotlib_scalebar` import into a
 module header during an extraction and broke every CI job on every Python version.
 The guard written in response lived in `test_tiling_package.py` and was parametrised
 over the tiling package alone, so it protected the module that had just been fixed and

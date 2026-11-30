@@ -157,10 +157,10 @@ class TestTheBeamNoticesATheft:
     def test_an_unguarded_fm_read_during_the_frame_is_reported(
         self, microscope, settings, monkeypatch, caplog
     ):
-        """The failure FIB-517 was, reproduced without hardware.
+        """The shared-channel failure, reproduced without hardware.
 
         The FM read is unscoped -- `set_active_channel` and walk away -- which is what
-        every property getter did before FIB-517, and what the getters FIB-544 covers
+        every property getter used to do, and what some getters
         still do. It lands mid-frame, where on hardware `grab_frame` would then read the
         FM's buffer and hand it back labelled as an ion image.
         """

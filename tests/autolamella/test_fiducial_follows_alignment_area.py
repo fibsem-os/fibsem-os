@@ -33,7 +33,7 @@ from tests.protocols import planned, task_protocol
 
 SETUP, FIDUCIAL, ROUGH = "Setup", "Mill Fiducial", "Rough Milling"
 
-# 01-alive-dory's area on the FIB-1035 test run, away from an off-centre POI
+# 01-alive-dory's area on a test run, away from an off-centre POI
 AREA = FibsemRectangle(left=0.66, top=0.22, width=0.28, height=0.25)
 POI = Point(x=27.5e-6, y=-9.6e-6)
 
@@ -138,7 +138,7 @@ def test_the_switch_and_a_small_area_keep_the_configured_position(microscope, tm
 def test_setup_again_after_the_fiducial_saves_and_reloads(
     microscope, tmp_path, monkeypatch, numpy_area
 ):
-    """The FIB-1326 sequence, through the task manager on the Demo
+    """The sequence, through the task manager on the Demo
     microscope: Setup, Mill Fiducial (which re-records the alignment area
     from the milled pattern's bounding box, numpy min/max), then Setup again
     with the sync on and the area accepted unchanged; the experiment then

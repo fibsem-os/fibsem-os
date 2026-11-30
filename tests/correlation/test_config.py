@@ -76,7 +76,7 @@ def test_nested_blocks_independently_tolerate_absence():
 
 
 def test_retired_interpolation_key_is_ignored():
-    """The field was dropped in FIB-319 (persisted, never read). A protocol saved
+    """The field was dropped (persisted, never read). A protocol saved
     while it existed must still load — silently, not by raising."""
     cfg = CorrelationConfig.from_dict(
         {

@@ -1,4 +1,4 @@
-"""Bench check of ThermoFisher's Real Time Monitor (RTM), for FIB-1174.
+"""Bench check of ThermoFisher's Real Time Monitor (RTM).
 
 Mills six short jobs with RTM on, one per question (see CASES), prints what each
 returned, and saves the arrays. It mills at the current stage position: move to a

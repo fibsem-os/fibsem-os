@@ -21,7 +21,7 @@ returned the wrong sign there. The correctness criterion is round-trip identity,
 those tests assert the round-trip rather than agreement with the old formula, and one
 test pins the old formula's wrong answer so the defect cannot creep back.
 
-*Deliberately changed (2), FIB-766* -- the inverse is also fed movements the forward
+*Deliberately changed (2)* -- the inverse is also fed movements the forward
 cannot produce. A click slides the sample along its own surface, but two saved
 positions can differ in height and a coincidence correction is chamber-vertical. The
 old form read stage `dy` and discarded `dz`, so it was exact on the forward's line
@@ -56,7 +56,7 @@ from tests.fixtures.microscopes import demo_microscope
 # -128 is the compustage FIB orientation for pretilt 0 (fib_column_tilt - pretilt - 180
 # = 52 - 0 - 180). Without it `is_fib_orientation` was False in all 36 combinations, so
 # the compustage sign flip and the pretilt-sign override it drives went untested
-# despite compustage being parametrised. Added with FIB-481.
+# despite compustage being parametrised.
 STAGE_TILTS_DEG = [-128, -50, -23, 0, 15, 35, 52]
 PRETILTS_DEG = [0, 35, 45]
 ROTATIONS_DEG = [0, 180]
@@ -226,7 +226,7 @@ def _sync_image_metadata(image, microscope, position, *, is_compustage: bool) ->
     depend on whatever the ambient default configuration happens to advertise, which
     differs between machines and CI.
 
-    Since FIB-481 that is a recorded field rather than a `system.sim` entry standing in
+    That is now a recorded field rather than a `system.sim` entry standing in
     for one, so this sets what the projection actually reads.
     """
     image.metadata.system_info = microscope.system.info
@@ -427,7 +427,7 @@ class TestTheInverseCarriesHeight:
         chamber. The sample's own pretilt says how the stage axes relate to the
         surface, which this question does not ask.
 
-        Recorded because FIB-766 rejected `dy*cos(t) - dz*sin(t)` as a candidate on the
+        Recorded because a review rejected `dy*cos(t) - dz*sin(t)` as a candidate on the
         grounds that it disagreed with the old answer for in-plane movements. It does --
         the term it was missing is the view tilt, and with that the disagreement is
         confined to exactly the off-plane movements the old form got wrong.

@@ -2,7 +2,7 @@
 
 The Thermo stage's absolute move (`AutoscriptStage._move_absolute`) blanks the axes
 the stage movement service's `blocked_axes` says the microscope will refuse. The objective half used to be compustage-gated, because it dropped z and
-r, and r is a real rotation axis on an offset mount. FIB-640 measured the inserted
+r, and r is a real rotation axis on an offset mount. A bench check measured the inserted
 objective blocking z and t, and that pair was settled (2026-10-05), so the half now
 applies on every mount and names z and t (`ObjectiveLens.blocked_axes`).
 

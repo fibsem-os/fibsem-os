@@ -323,7 +323,7 @@ class TestNothingDrivesTheObjectiveOverSomethingElse:
     """One question -- is anything driving the objective -- asked by every way in.
 
         Three parties can be: another acquisition (and only the microscope can
-        answer it -- FIB-513), a focus adjustment, or a threaded insert/retract.
+        answer it), a focus adjustment, or a threaded insert/retract.
     Each of the five entry points used to ask a different question, or none.
     """
 
@@ -389,7 +389,7 @@ class TestNothingDrivesTheObjectiveOverSomethingElse:
 
     def test_a_live_stream_does_not_block_the_wheel(self, fm, widget):
         """Deliberately not busy. Focusing while watching the stream is what this panel
-        is for, and is the whole point of FIB-625."""
+        is for, and is the whole point."""
         fm.start_acquisition(channel_settings=None)
         try:
             assert widget._objective_busy_reason() is None

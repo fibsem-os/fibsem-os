@@ -1,6 +1,6 @@
 """Can this device see the sample from here -- one question, both mountings.
 
-`get_device_imaging_state` is the conjunction FIB-839 measured, promoted to a method
+`get_device_imaging_state` is the measured conjunction, promoted to a method
 on `FibsemMicroscope` -- the top-level system, which owns the stage and so owns the
 question. It returns a state rather than a bool because the reason is the useful
 part: each failing value names the remedy, and callers act on the value by policy

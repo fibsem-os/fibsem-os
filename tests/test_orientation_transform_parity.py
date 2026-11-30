@@ -27,9 +27,9 @@ Two halves, because the behaviour has two independent parts:
   ``(0, 0)``, so on a simulator the transform degenerates to plain negation and a
   refactor could drop the offset term entirely without any of the table noticing.
 
-Do not fold FIB-655 in here
+Do not fold the compucentric fix in here
 ---------------------------
-``_get_compucentric_rotation_offset`` is itself under review -- FIB-655 found the two
+``_get_compucentric_rotation_offset`` is itself under review -- the two
 compucentric implementations in the tree disagree by 55 um. This file pins *current*
 behaviour on purpose. Changing the offset and re-baselining these expectations in the
 same PR would leave nothing checking the refactor.
@@ -90,7 +90,7 @@ COMPUSTAGE_BEHAVIOUR = {
 # The FM rows used to pin consequences of `orientations["FM"]` being a verbatim copy
 # of the FIB one off a compustage -- FM -> FIB handed back the caller's own position
 # because the source *classified as FIB*, and the other FM sources took the FIB
-# branches the same way. The change this file said "FIB-830 is where they change"
+# branches the same way. The change this file said "where they change"
 # about has arrived: the copy is deleted, FM is not an orientation on this mounting
 # at all, and a source position "at the FM orientation" cannot even be built --
 # `get_orientation("FM")` refuses by name. The FM *target* rows still refuse, in
@@ -357,7 +357,7 @@ def test_the_correction_applies_to_half_turns_however_they_are_written(
     stage.rotation_reference = reference_deg
     microscope.stage_movement.update_orientations()
     # The FIB rotation is written straight onto the orientation table rather than
-    # configured, because since FIB-834 there is no configuration that produces these
+    # configured, because there is no configuration that produces these
     # pairs -- the derivation only ever yields a half turn. That is the point: what is
     # under test is `get_target_position` reading an orientation table, and the table is
     # the seam a future orientation at some other angle would arrive through.

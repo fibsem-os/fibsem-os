@@ -465,7 +465,7 @@ def test_setup_connections_wires_the_whole_widget():
     these is set at a different point in a ``setup_connections``, so a method truncated
     anywhere shows up here.
 
-    Spans both halves since FIB-783 split them -- the instructions label and the
+    Spans both halves since they were split -- the instructions label and the
     orientation text come from ``StageControlWidget.setup_connections``, the saved
     positions from the container's. That is deliberate: this is the tab's wiring guard,
     and a tab is only wired when both are."""

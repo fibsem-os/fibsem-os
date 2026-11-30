@@ -10,8 +10,6 @@ orientation is byte-identical to the FIB one, so it never comes back.
 So the device is its own axis, alongside orientation. This file pins the first half of
 it: the devices are configuration rather than three constants inlined in
 `move_to_microscope`, and `is_at_device` can ask the question that had no asker.
-
-See FIB-830.
 """
 
 import os

@@ -76,7 +76,7 @@ def upgrade(config: Dict[str, Any]) -> Dict[str, Any]:
         for key in CALIBRATION_KEYS:
             if key in stage:
                 calibration.setdefault(key, stage.pop(key))
-        stage.pop("rotation_180", None)  # derived since FIB-834
+        stage.pop("rotation_180", None)  # derived now
     for name in ("electron", "ion"):
         entry = entries.get(name)
         if entry is None:

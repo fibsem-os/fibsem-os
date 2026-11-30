@@ -459,7 +459,7 @@ def test_fluorescence_image_metadata_from_dict():
     channel = metadata.channels[0]
     assert channel.name == "DAPI"
     assert channel.excitation_wavelength == 365.0
-    # saved before FIB-1439, as a wavelength
+    # an older file, as a wavelength
     assert channel.emission_filter == EmissionFilter.band("447 nm", 447.0)
     assert channel.objective_magnification == 63.0
     assert channel.objective_numerical_aperture == 1.4

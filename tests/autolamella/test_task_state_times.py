@@ -38,7 +38,7 @@ def viewer_zone(request, monkeypatch):
 
 
 def _shown(stamp: float) -> str:
-    """What the task card showed before FIB-1197."""
+    """What the task card used to show."""
     return datetime.fromtimestamp(stamp).strftime(TIME_DISPLAY_AMPM_SHORT)
 
 

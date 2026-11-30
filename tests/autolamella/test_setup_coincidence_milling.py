@@ -1,5 +1,5 @@
 """SetupCoincidenceMillingTask: the per-site setup step for a queued coincidence
-mill. Headless here -- the viewer hand-off is FIB-911 -- so what is
+mill. Headless here -- the viewer hand-off is not covered -- so what is
 under test is the microscope choreography and the record it leaves.
 """
 

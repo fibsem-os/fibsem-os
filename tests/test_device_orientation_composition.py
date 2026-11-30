@@ -8,8 +8,6 @@ The thing worth reading this file for is the **order**. The two legs do not comm
 and only one arrangement round-trips -- see
 `test_the_orientation_leg_is_bracketed_by_the_device_legs`, which is where the wrong
 one was caught.
-
-See FIB-830.
 """
 
 import itertools

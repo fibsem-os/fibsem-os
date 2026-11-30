@@ -362,7 +362,7 @@ class TestTheTwoCaps:
     def test_the_budget_holds_the_complained_about_mosaic_whole(
         self, widget, microscope
     ):
-        """The case behind FIB-658: a 5x5 of 1024 px tiles is 5120 px, and the point of
+        """The case behind the budget: a 5x5 of 1024 px tiles is 5120 px, and the point of
         the budget is that it is held at its acquired resolution rather than reduced."""
         assert widget._store_cap(np.uint8) >= 5 * 1024, (
             f"a 5x5 of 1024 px tiles would be reduced at a "
@@ -376,7 +376,7 @@ class TestTheTwoCaps:
 
         It was written as "greater than the shared default", on the argument that the
         overview should raise its own rather than the default the fluorescence canvas
-        also takes. That argument was overtaken: FIB-658 was fixed twice in parallel, and
+        also takes. That argument was overtaken: it was fixed twice in parallel, and
         the other fix (#423) raised the shared default to 2048 deliberately, for FM's
         own much larger images. So the overview passing its own is now a statement of
         intent rather than a difference, and the property below is what it is for.
@@ -2043,7 +2043,7 @@ class TestThePlannedTileset:
 
         Freezing at the pose the widget last saw is exactly right, because that is the
         pose the dialog described. If it is stale the run is wrong, but it is wrong in
-        the way the user was shown -- see FIB-669 for the staleness itself.
+        the way the user was shown for the staleness itself.
         """
         captured = {}
 
@@ -2435,7 +2435,7 @@ class TestADraggedGridIsLiftedToTheStage:
     def test_the_run_is_centred_on_the_stage_the_press_found(
         self, widget, at_a_known_height, monkeypatch, tmp_path
     ):
-        """The run-side half of FIB-669. `stage.position.changed` is emitted by a
+        """The run-side half. `stage.position.changed` is emitted by a
         read or move of the stage device, so a move nobody read after never reached the cache --
         and the runner drives to each tile absolutely, z included. `acquire` reads the
         stage rather than trusting what it was last told.
@@ -3404,7 +3404,7 @@ class TestTheViewChips:
         assert "next acquisition" in marked.toolTip()
 
     def test_the_chips_are_above_the_canvas_not_on_it(self, widget, microscope):
-        """The whole of FIB-649 in one assertion: nothing the selector does can occlude
+        """In one assertion: nothing the selector does can occlude
         data or collide with the canvas's own chrome if it is not on the canvas."""
         widget.set_image(self._image(microscope, "SEM", BeamType.ELECTRON))
         widget.show()

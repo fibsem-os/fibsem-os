@@ -162,7 +162,7 @@ class TestTheContract:
         That raises out of `__enter__`, so the caller's block never runs and the
         `finally` never runs either. Counting the scope before the channel was actually
         taken left the depth permanently too high -- every later scope then looked
-        nested, nothing ever restored the view again, and FIB-517 was back for the rest
+        nested, nothing ever restored the view again, and the shared-channel fault was back for the rest
         of the session with nothing on screen to say so.
         """
         fm = _FM(view=1)

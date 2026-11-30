@@ -1,4 +1,4 @@
-"""Data-integrity regressions in the correlation flow (FIB-315..318).
+"""Data-integrity regressions in the correlation flow.
 
 Each of these let wrong data reach the experiment or the disk silently:
 

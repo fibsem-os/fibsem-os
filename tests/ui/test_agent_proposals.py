@@ -303,7 +303,7 @@ def test_decide_refuses_what_is_not_pending_or_is_running(ui, qapp):
 
 
 def test_decide_refuses_a_missing_or_stale_run_and_a_second_decision(ui, qapp):
-    """FIB-1003 through the route: a missing task_id and a decision on a
+    """Through the route: a missing task_id and a decision on a
     proposal already decided are 422; a run that has been replaced is 409.
     None writes."""
     lamella = ui.experiment.positions[0]

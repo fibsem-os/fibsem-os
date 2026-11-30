@@ -62,7 +62,7 @@ def _fail_to_connect(monkeypatch, error: Exception) -> None:
 
     Patched rather than driven by pointing at a real ThermoFisher configuration: that
     would pass or fail depending on whether the developer's machine has AutoScript,
-    which is the environment dependence FIB-779 is about. The failure being simulated
+    which is the environment dependence to avoid. The failure being simulated
     is precisely `setup_session` raising, so patching it is the whole of the fixture.
     """
 

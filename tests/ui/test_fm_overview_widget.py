@@ -474,7 +474,7 @@ def test_a_state_this_bar_cannot_render_moves_nothing(qapp):
 
     `FINISHED` describes the acquisition ending rather than progress within it, so it is
     dropped rather than drawn as a bar with nothing in it. The free-form task names that
-    used to arrive here are gone -- step 1 of FIB-401 deleted the workflow emits -- so a
+    used to arrive here are gone -- the workflow emits were deleted -- so a
     closed enum is now the whole vocabulary and there is no "unknown task" left to test.
     """
     router = _Router()
@@ -2714,7 +2714,7 @@ def test_an_unreadable_objective_does_not_cost_the_stage_position(
 def test_a_move_updates_the_info_bar_without_reading_the_device(
     qapp, interactive_widget
 ):
-    """The point of FIB-534: the bar is rebuilt from what the move announced.
+    """The bar is rebuilt from what the move announced.
 
     Reading it back would take the shared imaging channel again for numbers the signal
     already carried -- and could disagree with the move that prompted the update.
@@ -4593,7 +4593,7 @@ def test_the_tile_grid_panel_grows_with_its_summary(qapp, interactive_widget):
 
 
 def test_the_tile_grid_summary_is_never_clipped(qapp):
-    """FIB-510, at the level it actually breaks.
+    """Clipping, at the level it actually breaks.
 
     A word-wrapped QLabel's height depends on the width it is given, and that dependency
     does not reach the panel's own size hint -- so past a certain length the panel stops
@@ -4967,7 +4967,7 @@ def test_a_file_that_cannot_be_read_places_nothing(qapp, blank_canvas, tmp_path)
 def test_an_overview_with_no_geometry_is_shown_but_not_trusted(
     qapp, blank_canvas, tmp_path, monkeypatch
 ):
-    """Anything acquired before FIB-416 has no geometry, so it cannot be placed where
+    """Anything acquired by an older version has no geometry, so it cannot be placed where
     it was taken -- it lands at the canvas origin instead. The pixels are still worth
     seeing, so it is shown; being shown *silently* in the wrong place is the part that
     would mislead, so it is also said."""

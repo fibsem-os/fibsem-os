@@ -39,7 +39,7 @@ OUTCOME_S = 2.0
 # How long a fluorescence acquisition's line outlives its last report. Only
 # `acquire_image` says FINISHED; the autofocus sweep and the device's own z-stack
 # stop without a word, and their line would otherwise stay for the session (the
-# FIB-374 failure). Every routine reports at least once per plane or step, well
+# stuck-line failure). Every routine reports at least once per plane or step, well
 # inside this.
 FM_STALE_S = 3.0
 

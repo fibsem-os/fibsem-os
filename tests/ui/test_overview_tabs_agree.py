@@ -167,7 +167,7 @@ def test_the_fluorescence_tab_sizes_nothing_with_frame_length():
     **The beam tab is deliberately not checked.** It still has three, all in the gridbar
     lattice, and its own comment says they are wrong in the same way -- a square lattice
     on the sample is not square in a tilted view, so at the milling pose the horizontal
-    bars sit about four times too far apart. That is the rest of FIB-615, left on
+    bars sit about four times too far apart. That is left on
     purpose. Asserting it here would be asserting something known to be false, and the
     test would have to be deleted to make the tree green rather than fixed.
     """

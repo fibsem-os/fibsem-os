@@ -261,7 +261,7 @@ def test_a_grid_step_is_priced_by_its_task_and_a_load_by_the_loader(experiment):
 
 
 def test_the_estimate_is_not_shorter_than_the_arctis_bench_run():
-    """FIB-893, 2026-10-02: an exchange took about 3 minutes, a 3 x 3 SEM overview
+    """Measured: an exchange took about 3 minutes, a 3 x 3 SEM overview
     at 500 um about 3 and a 3 x 6 FIB overview at 200 um about 4, both at
     1536 x 1024. The estimate errs long; this says it still does once the
     constants are refit."""

@@ -118,7 +118,7 @@ def _old_format_time_remaining(seconds, pad=False):
 
 @pytest.mark.parametrize("seconds", SECONDS)
 def test_precise_and_rounded_read_as_the_formatters_they_replaced(seconds):
-    """utils.format_duration and utils.format_time_remaining, removed in FIB-1251."""
+    """utils.format_duration and utils.format_time_remaining, since removed."""
     assert durations.format_duration_precise(seconds) == _old_format_duration(seconds)
     for pad in (False, True):
         assert durations.format_duration_rounded(

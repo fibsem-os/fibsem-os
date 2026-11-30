@@ -85,7 +85,7 @@ def test_the_positioning_fields_keep_their_names(manager: TaskManager):
     They are no longer the task x lamella matrix indices this originally asserted:
     those were replaced by a position in the live queue, because the queue can be
     added to and reordered mid-run and a matrix coordinate then has no answer. That
-    is FIB-472, not a vocabulary change — the point this test makes is unaffected.
+    is a separate problem, not a vocabulary change — the point this test makes is unaffected.
     """
     import dataclasses
 

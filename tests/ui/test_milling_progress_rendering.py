@@ -190,7 +190,7 @@ def milling_widget(qapp):
 
 @pytest.fixture
 def main_window(qapp):
-    """The main windows' status bar, which decodes the reports itself since FIB-1188:
+    """The main windows' status bar, which decodes the reports itself:
     the real one, not a host borrowing its method."""
     bar = FibsemStatusBar()
     yield bar

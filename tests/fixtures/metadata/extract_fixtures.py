@@ -44,7 +44,7 @@ SOURCES: List[Tuple[str, str]] = [
 
 # Replaced wherever they appear. The values are placeholders of the same *shape* as
 # what they replace -- a Windows path stays a Windows path -- because the shape is
-# itself under test (an embedded absolute path is the point of FIB-483).
+# itself under test (an embedded absolute path is the point).
 SCRUB: Dict[str, Any] = {
     "image.path": "D:\\SharedData\\user\\test-experiment\\01-test-lamella",
     "user.name": "user",

@@ -5,7 +5,7 @@ quietly undo later: that a stage outcome and a task outcome are different things
 the offset lives in one place, and that a plugin's empty string is not a request for a
 blank label.
 
-``milling_progress_signal`` had **no** test coverage of any kind before FIB-797.
+``milling_progress_signal`` had **no** test coverage of any kind before this file.
 
 `from_payload` is covered here too. Every in-tree producer now emits a typed report,
 so it decodes nothing of ours -- it is kept as the totality guard at a queued-Qt-slot
@@ -103,7 +103,7 @@ class TestDisplayMessage:
 
     def test_an_empty_message_falls_back_to_the_default(self):
         """Falsy, not `is not None`. A plugin returning `""` is a bug, not a request for
-        a blank label -- FIB-401 hit this exactly, where an empty channel rendered
+        a blank label -- it happened, where an empty channel rendered
         "Acquiring  (1/1)..."."""
         report = MillingProgress(MillingProgressStatus.STAGE_UPDATE, message="")
         assert (

@@ -148,7 +148,7 @@ def test_no_canvas_carries_it(movement):
 
 def _stage_readout(widget) -> list:
     """The stage bar's fields, as (label, value) -- the readout is there, not in the
-    canvas text, since FIB-1186 shows it once under the chamber cell."""
+    canvas text, which is shown once under the chamber cell."""
     bar = widget._view_controller().widget.stage_bar
     bar.resize(2000, bar.height())
     return [(f.label, f.value) for f in visible_fields(bar)]

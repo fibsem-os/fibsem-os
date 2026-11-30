@@ -699,7 +699,7 @@ def test_loading_a_copy_creates_nothing_at_the_original_path(tmp_path):
     directories under the original experiment, at a path the caller never named.
 
     The two tests above rmtree the source, so between them they only cover the
-    case where the original is already gone. This is the case FIB-367's own
+    case where the original is already gone. This is the case the function's own
     docstring calls the dangerous one: the original still exists locally.
     """
     import shutil

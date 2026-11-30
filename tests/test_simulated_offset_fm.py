@@ -11,7 +11,7 @@ works. It also pins the things that are *known broken* on an offset mount, so th
 fixing them is noticed rather than silently absorbed. Those tests are marked below;
 each one failing is the good outcome, not a regression.
 
-See FIB-830 for the device axis that fixes them.
+A device axis fixes them.
 """
 
 import os
@@ -76,7 +76,7 @@ def test_the_offset_fm_looks_along_the_ion_column():
 
     Not a derivation -- the FM was *designed* to share the ion column's line of sight
     on TFS, so this is a coupling to a per-site editable value that happens to be
-    right here. Pinned because FIB-335 changes where it comes from, not what it is.
+    right here. Pinned because later work changes where it comes from, not what it is.
     """
     microscope = _microscope(IFLM_CONFIG)
 
@@ -85,7 +85,7 @@ def test_the_offset_fm_looks_along_the_ion_column():
 
 # ── what is known broken on an offset mount ──────────────────────────
 #
-# Each of these passes *because* the offset support is incomplete. When FIB-830 lands
+# Each of these passes *because* the offset support is incomplete. When offset support is complete
 # they should start failing, and that failure is how it gets noticed. Do not "fix"
 # them by loosening the assertion.
 
@@ -108,11 +108,11 @@ def test_there_is_no_fm_orientation_on_an_offset_mount():
     assert microscope.get_stage_orientation(fib_pose) == "FIB"
 
 
-# ── fixed by FIB-831: the lamella poses convert across the traverse ───
+# ── fixed: the lamella poses convert across the traverse ───
 
 
 def test_marking_from_the_fluorescence_view_derives_a_milling_pose():
-    """Refused until FIB-831: a target found at the FM now gets a milling pose under
+    """Once refused: a target found at the FM now gets a milling pose under
     the beams, the traverse undone."""
     microscope = _microscope(IFLM_CONFIG)
     at_the_fm = microscope.to_device(_at(microscope, "FIB"), "FM")

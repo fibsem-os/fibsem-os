@@ -69,7 +69,7 @@ def test_row_redraws_when_the_defect_changes_elsewhere(row, lamella):
 
 
 def test_the_row_does_not_subscribe_to_task_state(row, lamella):
-    """FIB-565 subscribed it; that is reverted, and the reason is worth keeping.
+    """It once subscribed; that is reverted, and the reason is worth keeping.
 
     `task_state.name`/`.status` are written by the workflow on the FunctionWorker
     thread. @ensure_main_thread made the callback land on the GUI thread, which is
@@ -190,9 +190,9 @@ def _connect_chains(source: str):
     ],
 )
 def test_no_widget_holds_a_live_task_state_subscription(module, widget):
-    """Neither may subscribe to task_state. Inverted from FIB-565.
+    """Neither may subscribe to task_state.
 
-    FIB-565 required the opposite -- subscribe, but marshal. That was the wrong
+    An earlier fix required the opposite -- subscribe, but marshal. That was the wrong
     conclusion, and it took a day to show it. Marshalling fixes *which thread* touches
     the widget and says nothing about *whether the widget still exists*: the callback
     arrives later, by which point the list may have been cleared and Qt may have
@@ -204,12 +204,12 @@ def test_no_widget_holds_a_live_task_state_subscription(module, widget):
     thumbnail write, left a 0-byte file that aborted every subsequent load.
 
     `LamellaRow`'s connections are deleted; the card's are commented out
-    pending FIB-604, which has to give the refresh a trigger that fires after the write
+    pending a change that gives the refresh a trigger that fires after the write
     before they can go for good. Either way there is nothing live for the parser to
     find, which is what this asserts.
 
     Resolved through `importlib` rather than a hardcoded path: these files moved package
-    twice in one day (FIB-558/559), and a path-based read would have broken silently
+    twice in one day, and a path-based read would have broken silently
     rather than failed loudly.
     """
     import importlib

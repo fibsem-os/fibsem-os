@@ -82,7 +82,7 @@ def _pose(microscope, *, compustage, pretilt_deg, rotation_deg, tilt_deg):
 
 # A compustage cannot rotate, so only the reference rotation is a reachable pose for it
 # -- the same restriction `tests/fm/test_reprojection.py` applies, and for the same
-# reason (FIB-500 documents why the unreachable poses still matter).
+# reason: the unreachable poses still matter.
 POSES = [
     pytest.param(True, 0, 0, tilt, id=f"compustage-t{tilt}")
     for tilt in (0, -30, -128, -180)

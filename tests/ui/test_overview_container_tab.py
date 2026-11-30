@@ -8,7 +8,7 @@ merge could plausibly have broken, none of which a stub would exercise:
   each switch pays a rebuild and the view you were on is lost.
 * **Availability is per modality, not per tab.** A system with no camera has a perfectly
   usable Overview tab; it is one chip on it that cannot be reached.
-* **The lock still has two inputs.** FIB-706 stops one overview driving the stage while
+* **The lock still has two inputs.** The lock stops one overview driving the stage while
   the other acquires, and both are still able to acquire from under a single tab.
 
 Run directly:
@@ -78,7 +78,7 @@ def _teardown(tab):
 def test_switching_modality_does_not_tear_the_other_side_down(qapp):
     """The whole reason the view state survives a switch. If the hidden page were
     dropped, every switch would rebuild a widget and lose the view it was left on --
-    which is the thing FIB-780 asked for and the thing a stack gets for free."""
+    which is the thing asked for and the thing a stack gets for free."""
     tab = _built(qapp, _fm_microscope())
     assert tab.beam_tab.overview is not None
     assert tab.fm_tab.overview is not None
@@ -186,7 +186,7 @@ def test_an_unknown_modality_is_refused(qapp):
 
 
 def test_acquiring_is_true_while_either_side_runs(qapp):
-    """FIB-706 unchanged by the merge: both pages stay alive, so both can still be
+    """Unchanged by the merge: both pages stay alive, so both can still be
     mid-tileset, and the answer the window locks on has to cover both.
 
     Re-derived from the tabs rather than forwarded, so a bool arriving from the side that

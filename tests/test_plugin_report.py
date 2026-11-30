@@ -6,7 +6,7 @@ and stable rather than merely non-empty.
 
 These build :class:`Extension` rows directly instead of installing plugins.
 That is deliberate: it covers the rows this environment cannot produce (a
-script-loaded task, which nothing loads until FIB-339 lands) and the pathological
+script-loaded task, which nothing loads yet) and the pathological
 widths that would otherwise need a package named to order. The other half of the
 contract -- that real entry points actually produce these rows -- lives in
 tests/test_plugin_entry_points.py against an installed fixture.

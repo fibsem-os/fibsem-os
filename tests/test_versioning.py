@@ -451,7 +451,7 @@ def test_metadata_construction_forks_once(monkeypatch):
     calls it once per image. Without the cache on _describe that is a subprocess each
     time, which is the regression this test exists to prevent.
 
-    Until FIB-448 the motivating case was FibsemExperimentRef, which carried its own
+    The motivating case was FibsemExperimentRef, which carried its own
     copy of the revision and was built per acquired image. That duplicate is gone;
     SystemInfo owns the field now, and the invariant is unchanged.
     """

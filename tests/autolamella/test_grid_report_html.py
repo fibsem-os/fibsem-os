@@ -228,7 +228,7 @@ class TestTimes:
     def test_a_task_time_reads_on_the_instruments_clock_from_any_zone(
         self, viewer_zone
     ):
-        """A task's time is aware since FIB-1197: one loaded from an older float
+        """A task's time is aware: one loaded from an older float
         carries this machine's offset, one written at the instrument carries its
         own. Both land on the clock the cover names."""
         loaded = from_posix(self.STAMP)

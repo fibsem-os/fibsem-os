@@ -9,8 +9,6 @@ device legs bracket the orientation leg. But it computes a target, it does not o
 the moves, and `safe_absolute_stage_movement` rotates the stage *where it stands* --
 the right order leaving the beams and the wrong one coming back. This file is the
 refusal that closes that.
-
-See FIB-841.
 """
 
 import os

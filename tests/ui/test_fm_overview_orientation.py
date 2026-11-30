@@ -321,7 +321,7 @@ class TestTheBanner:
         """ "Move to FM" means the device, on every mounting.
 
         It used to follow `default_orientation` -- half of the device/orientation
-        mix-up FIB-832 records: the button travels, and on an offset mount what it
+        mix-up: the button travels, and on an offset mount what it
         does is a traverse, not a re-pose, so an orientation name would be wrong
         exactly where the distinction matters."""
         _pose(widget, "NONE")

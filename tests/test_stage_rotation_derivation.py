@@ -35,7 +35,7 @@ def _stage(**overrides) -> StageSystemSettings:
     return StageSystemSettings(**fields)
 
 
-# The values the eight shipped files stated before FIB-834 removed the key,
+# The values the eight shipped files stated before the key was removed,
 # transcribed from the files as they were. Every row has to survive the derivation,
 # because every row is a stage somebody runs.
 #
@@ -144,7 +144,7 @@ def test_a_stage_that_does_not_rotate_has_no_opposite():
 
 
 def test_a_stored_value_is_ignored_rather_than_honoured():
-    """A configuration written before FIB-834 still loads, and its number is dropped.
+    """A configuration written with the key still loads, and its number is dropped.
 
     Honouring it would preserve the one thing removing the field was meant to stop --
     a stated opposite that disagrees with the reference beside it. This file says the

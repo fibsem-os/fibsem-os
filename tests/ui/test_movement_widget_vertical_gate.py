@@ -91,7 +91,7 @@ def test_the_sem_view_is_passed_through_as_the_beam_type(toasts):
     m = RecordingMicroscope()
     dispatch(make_widget(m), BeamType.ELECTRON, vertical=True)
 
-    # dx is still discarded on this path -- see FIB-773
+    # dx is still discarded on this path
     assert m.calls == [("vertical_move", 0, 2e-6, BeamType.ELECTRON)]
     assert toasts == []
 

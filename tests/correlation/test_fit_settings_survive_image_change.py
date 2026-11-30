@@ -153,7 +153,7 @@ def test_the_config_still_seeds_the_channels_on_first_load(widget):
 
 def test_the_users_choice_beats_the_config_on_a_later_image(widget):
     """Once the user has chosen, the config is history — it seeds, it does not
-    keep asserting itself. This is the actual FIB-636 defect."""
+    keep asserting itself. This is the defect pinned here."""
     widget.set_correlation_config(
         CorrelationConfig(
             fit=FitSettings(fm_fiducial_channel="mCherry", fm_poi_channel="GFP")

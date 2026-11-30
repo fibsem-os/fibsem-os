@@ -325,8 +325,7 @@ def test_how_each_run_ended():
     assert pd.isna(steps["running"]["duration"])
 
 
-# The milling run's id and config name, and the names a file recorded before
-# FIB-1356 has for them.
+# The milling run's id and config name, and the names an older file has for them.
 MILLING_RUN_NAMES = [("milling_run_id", "milling_task_name"), ("task_id", "task_name")]
 
 

@@ -227,7 +227,7 @@ def test_mill_coincident_requires_objective_position(
     """MillCoincidentTask raises a clear ValueError (not AttributeError) when the
     lamella's coincidence setup has no recorded objective position.
 
-    Since FIB-910 the objective height lives on the Setup Coincidence Milling
+    The objective height lives on the Setup Coincidence Milling
     record rather than the fluorescence pose; a lamella whose setup never ran is
     refused before anything moves."""
     from fibsem.applications.autolamella.workflows.tasks.setup_coincidence_milling import (

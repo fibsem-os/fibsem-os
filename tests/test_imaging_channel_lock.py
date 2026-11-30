@@ -6,8 +6,8 @@ whoever sets it last owns it. `grab_frame` reads the active view's buffer, which
 channel in between -- and returns it silently, because the metadata is built from the
 requested `ImageSettings` rather than from what actually came back.
 
-That is FIB-517's failure mode on the beam side: an FM property getter fired from a
-GUI-thread stage poll while a workflow task acquired on a worker. FIB-517 fixed the FM
+That is the shared-channel fault on the beam side: an FM property getter fired from a
+GUI-thread stage poll while a workflow task acquired on a worker. The FM
 half, so a getter now hands the channel back, but anything that holds the channel for the
 length of its own operation -- a deliberate FM acquisition, a live stream -- can still
 land inside this window.
@@ -19,7 +19,7 @@ selected inside it, so both classes are read. What is pinned is the discipline -
 the pair is locked, it is locked together, and the locked region stays narrow.
 
 The race itself is now observable on the simulator, which models the shared channel on
-both sides since FIB-518; `tests/fm/test_simulated_shared_channel.py` runs it. That does
+both sides; `tests/fm/test_simulated_shared_channel.py` runs it. That does
 not replace this file, which is about the class that cannot be built here.
 """
 
