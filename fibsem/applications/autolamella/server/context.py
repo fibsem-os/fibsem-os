@@ -810,7 +810,7 @@ class AutoLamellaAppContext(AppContext):
                     item_names=elsewhere,
                 )
         try:
-            overview = fp.load_overview(target)
+            overview = fp.load_saved_image(target)
             surface = fp.Surface.of(overview)
         except Exception as exc:  # noqa: BLE001 - a file that can't be drawn on
             return refused("invalid", f"{path or target}: {exc}")
@@ -859,7 +859,7 @@ class AutoLamellaAppContext(AppContext):
                         lamella.name,
                         fp.stage_kind(stage, name),
                         stage.name,
-                        frame.to_overview(outline, overview),
+                        frame.to_image(outline, overview),
                     )
                     for name, stage in stages
                     for outline in fp.stage_outlines(stage)
