@@ -56,7 +56,6 @@ def stage_position_to_odemis_dict(position: FibsemStagePosition) -> dict:
     pdict["rz"] = pdict.pop("r")
     pdict["rx"] = pdict.pop("t")
 
-    # if any values are None, remove them
     pdict = {k: v for k, v in pdict.items() if v is not None}
 
     return pdict
@@ -103,26 +102,21 @@ def detector_settings_from_odemis_dict(md: dict) -> FibsemDetectorSettings:
 
 
 def odemis_md_to_microscope_state(md) -> MicroscopeState:
-    # stage position
     stage_md = md["Stage"]["position"][0]
     stage_position = FibsemStagePosition.from_odemis_dict(stage_md)
 
-    # electron beam
     ebs = BeamSettings.from_odemis_dict(
         channel="electron",
         md=md["Electron-Beam"],
         wd=md["Electron-Focus"]["position"][0]["z"],
     )
 
-    # ion beam
     ibs = BeamSettings.from_odemis_dict(
         channel="ion", md=md["Ion-Beam"], wd=md["Ion-Focus"]["position"][0]["z"]
     )
 
-    # electron detector
     eds = FibsemDetectorSettings.from_odemis_dict(md["Electron-Detector"])
 
-    # ion detector
     ids = FibsemDetectorSettings.from_odemis_dict(md["Ion-Detector"])
 
     ms = MicroscopeState(
@@ -140,7 +134,6 @@ def from_odemis_image(image: model.DataArray, path: str = None) -> FibsemImage:
     md = image.metadata
     ms = MicroscopeState.from_odemis_dict(md[model.MD_EXTRA_SETTINGS])
 
-    # image settings
     pixel_size = Point.from_list(md[model.MD_PIXEL_SIZE])
 
     d2b = {"SEM": BeamType.ELECTRON, "FIB": BeamType.ION}
@@ -172,7 +165,6 @@ def from_odemis_image(image: model.DataArray, path: str = None) -> FibsemImage:
         microscope_state=ms,
     )
 
-    # get the data
     da = image.getData() if isinstance(image, model.DataArrayShadow) else image
 
     return FibsemImage(data=da, metadata=image_md)
@@ -310,7 +302,6 @@ class OdemisThermoMicroscope(FibsemMicroscope):
             f"Microscope client connected to model {info.model} with serial number {info.serial_number} and software version {info.software_version}."
         )
 
-        # internal parameters
         self.milling_channel: BeamType = BeamType.ION
 
         self.user = FibsemUser.from_environment()

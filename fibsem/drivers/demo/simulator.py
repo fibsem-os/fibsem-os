@@ -447,11 +447,9 @@ class DemoSimulator:
         """``acquire_image``'s frame, through the beam's acquire command."""
         # Determine which beam type and settings to use (image_settings takes precedence)
         if image_settings is not None:
-            # Use provided image settings
             effective_beam_type = image_settings.beam_type
             effective_image_settings = image_settings
         elif beam_type is not None:
-            # Use current settings for the specified beam type
             effective_beam_type = beam_type
             effective_image_settings = self.microscope.get_imaging_settings(
                 beam_type=effective_beam_type
@@ -467,7 +465,6 @@ class DemoSimulator:
             "hfw", effective_image_settings.hfw, effective_beam_type
         )
 
-        # get state for image metadata
         microscope_state = self.microscope.get_microscope_state(
             beam_type=effective_beam_type
         )
@@ -586,11 +583,9 @@ class DemoSimulator:
             )
             self._warn_if_channel_moved(effective_beam_type, "acquire_image")
 
-        # add additional metadata
         image.metadata.image_settings = copy.deepcopy(effective_image_settings)
         image.metadata.microscope_state = microscope_state
 
-        # crop the image data if reduced area is set
         if effective_image_settings.reduced_area is not None:
             rect = effective_image_settings.reduced_area
             width = int(rect.width * image.data.shape[1])
@@ -621,7 +616,6 @@ class DemoSimulator:
             np.ndarray: The generated image data.
         """
         try:
-            # get the next filename from the imaging system
             image_iterator = self.imaging_system.image_iterators.get(beam_type, None)
             if image_iterator is None:
                 raise ValueError(
@@ -630,20 +624,17 @@ class DemoSimulator:
 
             filename = next(image_iterator)
 
-            # check if file still exists
             if not os.path.exists(filename):
                 logger.warning(
                     f"Image file not found: {filename}, falling back to random noise"
                 )
                 return np.random.randint(0, 256, output_shape, dtype=dtype)
 
-            # load and process the image
             logger.debug(
                 f"Generating image from {filename} for beam type {beam_type.name}"
             )
             img = FibsemImage.load(filename)
 
-            # resize the image data to the specified resolution
             image_data = resize(
                 img.data,
                 output_shape=output_shape,
@@ -696,11 +687,9 @@ class DemoSimulator:
                 f"SEM data path {sem_data_path} or FIB data path {fib_data_path} does not exist."
             )
 
-        # find all .tif files in the directories
         self._sem_filenames = sorted(glob.glob(os.path.join(sem_data_path, "*.tif*")))
         self._fib_filenames = sorted(glob.glob(os.path.join(fib_data_path, "*.tif*")))
 
-        # validate that files were found
         if len(self._sem_filenames) == 0:
             raise ValueError(f"No .tif files found in SEM data path: {sem_data_path}")
         if len(self._fib_filenames) == 0:
@@ -774,7 +763,6 @@ class DemoSimulator:
                 estimated_time = dwell_time * resolution[0] * resolution[1]
                 sim_sleep(estimated_time)
 
-                # emit the acquired image
                 emit(image)
 
         except Exception as e:

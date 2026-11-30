@@ -518,17 +518,13 @@ class ThermoMicroscope(FibsemMicroscope):
         if not THERMO_API_AVAILABLE:
             raise Exception(autoscript_unavailable_message())
 
-        # create microscope client
         self._connection = self._new_connection()
 
-        # initialise system settings
         self.system: SystemSettings = system_settings
 
-        # user, experiment metadata
         self.user = FibsemUser.from_environment()
         self.experiment = FibsemExperimentRef()
 
-        # logging
         logger.debug(
             {
                 "msg": "create_microscope_client",

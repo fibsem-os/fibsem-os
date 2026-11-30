@@ -381,7 +381,6 @@ class TescanBeam(Beam):
         dwell_time_ns = settings.dwell_time * constants.SI_TO_NANO
         image_width, image_height = settings.resolution
 
-        # Only apply settings if image_settings was provided
         if image_settings is not None:
             hfw = microscope.get_field_of_view(beam_type=beam_type)
             if not np.isclose(hfw, settings.hfw, atol=1e-6):
@@ -499,7 +498,6 @@ class TescanBeam(Beam):
         """Activate a preset, preserving rotation/FOV/shift when
         ``preserve_settings_on_preset_change`` is set."""
         beam_type = self.beam_type
-        # Check if preset is available
         with self._lock:
             available = beam.Preset.IsAvailable(preset_name)
         if not available:
@@ -508,7 +506,6 @@ class TescanBeam(Beam):
 
         preserve_settings = self.preserve_settings_on_preset_change
 
-        # Save current settings if they should be preserved
         image_rotation = None
         view_field = None
         image_shift_x = None
@@ -526,17 +523,14 @@ class TescanBeam(Beam):
             )
 
         try:
-            # Activate preset
             with self._lock:
                 beam.Preset.Activate(preset_name)
             logger.info(f"Preset {preset_name} activated for {beam_type}.")
 
-            # Wait for preset to fully apply
             self.connection.wait_for_beam_ready(
                 beam, beam_type, operation="preset activation"
             )
 
-            # Update internal state
             self._cache.preset = preset_name
 
         except Exception as e:
@@ -546,7 +540,6 @@ class TescanBeam(Beam):
             raise  # Re-raise to ensure finally block runs and then propagate error
 
         finally:
-            # Restore settings if requested
             if preserve_settings:
                 try:
                     with self._lock:
