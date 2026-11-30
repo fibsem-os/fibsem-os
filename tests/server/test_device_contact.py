@@ -325,12 +325,13 @@ def linked():
 
 def test_a_halt_on_the_microscope_reaches_the_device_server_at_once(linked):
     halt, server = linked
+    assert _until(lambda: server.contact._last is not None)
 
-    halt.set("door open")
+    halt.set("door open")  # told before this returns
 
-    assert _until(lambda: server.contact.halted is not None, 1.5)
+    assert server.contact.halted == "door open (on the App Server)"
     halt.clear()
-    assert _until(lambda: server.contact.halted is None, 1.5)
+    assert server.contact.halted is None
 
 
 def test_a_halt_on_the_device_server_halts_the_microscope(linked):
