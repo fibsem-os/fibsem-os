@@ -84,7 +84,6 @@ class FibsemMillingStagesWidget(QWidget):
         detail_layout.setContentsMargins(0, 0, 0, 0)
         detail_layout.setSpacing(4)
 
-        # Milling settings
         self._milling_widget = FibsemMillingSettingsWidget(
             microscope=self.microscope,
             settings=FibsemMillingSettings(),
@@ -94,7 +93,6 @@ class FibsemMillingStagesWidget(QWidget):
         self._milling_panel._btn_collapse.setChecked(False)
         detail_layout.addWidget(self._milling_panel)
 
-        # Pattern settings
         self._pattern_widget = FibsemPatternSettingsWidget(
             microscope=self.microscope,
             pattern=get_pattern("Rectangle"),
@@ -104,7 +102,6 @@ class FibsemMillingStagesWidget(QWidget):
         self._pattern_panel._btn_collapse.setChecked(False)
         detail_layout.addWidget(self._pattern_panel)
 
-        # Strategy settings
         self._strategy_widget = FibsemStrategySettingsWidget(
             strategy=get_strategy_config("Standard"),
             microscope=self.microscope,

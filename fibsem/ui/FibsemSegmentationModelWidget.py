@@ -87,7 +87,6 @@ class FibsemSegmentationModelWidget(QtWidgets.QDialog):
 
     def setup_connections(self):
 
-        # model
         self.pushButton_load_model.clicked.connect(self.load_model)
         self.lineEdit_checkpoint.setText(CHECKPOINT_PATH)
         self.comboBox_model_type.addItems(AVAILABLE_MODELS)

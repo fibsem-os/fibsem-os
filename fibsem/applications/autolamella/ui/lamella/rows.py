@@ -733,13 +733,11 @@ class LamellaNameListWidget(QWidget):
         header_layout.addWidget(self.btn_add)
         outer.addWidget(header)
 
-        # List
         self._list = QListWidget()
         self._list.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self._list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         outer.addWidget(self._list)
 
-        # Wire signals
         self._list.itemSelectionChanged.connect(
             lambda: self.lamella_selected.emit(self.selected_lamella)
         )

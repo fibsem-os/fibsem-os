@@ -783,11 +783,9 @@ class AutoscriptBeam(Beam):
             while True:
                 if stop.is_set():
                     break
-                # fast continuous acquisition
                 self._live_fast(stop)
                 if stop.is_set():
                     break
-                # acquire an image with the current beam settings
                 self.live_frame.emit(self.acquire())
         except Exception as e:
             logger.error(f"Error in acquisition worker: {e}")
@@ -1351,7 +1349,6 @@ class AutoscriptManipulator(Manipulator):
         else:
             raise ValueError(f"Unknown beam type: {beam_type}")
 
-        # explicitly set the coordinate system
         self._needle.set_default_coordinate_system(ManipulatorCoordinateSystem.STAGE)
         self._move_relative(
             FibsemManipulatorPosition(
@@ -1364,10 +1361,8 @@ class AutoscriptManipulator(Manipulator):
     ) -> FibsemManipulatorPosition:
         saved_position = self.saved_position(name)
 
-        # calculate corrected manipulator movement
         yz_move = self._z_corrected(offset.z, self._stage_tilt())
 
-        # adjust for offset
         saved_position.x += offset.x
         saved_position.y += yz_move.y + offset.y
         saved_position.z += yz_move.z  # RAW, up = negative, STAGE: down = negative
@@ -2047,7 +2042,7 @@ IFLM_CONFIGURATION = {
 }
 
 # 2.74822695035461e-08
-DEFAULT_CONFIGURATION = ARCTIS_CONFIGURATION  # Default to ARCTIS configuration
+DEFAULT_CONFIGURATION = ARCTIS_CONFIGURATION
 
 HFW = 150e-6  # Horizontal field width for ARCTIS (diagonal)
 IFLM_HFW = 500e-6  # Horizontal field width for iFlm

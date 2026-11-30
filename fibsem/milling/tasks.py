@@ -242,7 +242,6 @@ class FibsemMillingTaskConfig(Configurable):
         if not stages:
             raise ValueError("No milling stages provided to create task config.")
 
-        # Use the first stage's properties as defaults
         first_stage = stages[0]
         return FibsemMillingTaskConfig(
             name=name,
@@ -412,14 +411,11 @@ class FibsemMillingTask:
                 beam_type=self.config.channel
             )
 
-            # configure acquisition filepaths
             self._configure_path()
 
-            # acquire a reference image for alignment
             if self.config.alignment.enabled:
                 self._acquire_reference_image()
 
-            # acquire an image before starting the task
             if self.config.acquisition.enabled:
                 self._acquire_milling_task_images(stage_name=self.name, tag="pre-task")
 
@@ -448,7 +444,6 @@ class FibsemMillingTask:
             self._record_run(started_at)
             # put the beam back as the first setup_milling found it, even when cancelled
             self.microscope.finish_milling()
-            # restore initial beam shift
             if self.initial_beam_shift is not None:
                 self.microscope.set_beam_shift(
                     self.initial_beam_shift, beam_type=self.config.channel
@@ -521,7 +516,6 @@ class FibsemMillingTask:
                 record.update(_current_used(self.microscope))
         record.update(status=COMPLETED, ended_at=now_iso())
 
-        # optionally acquire images after milling
         if self.config.acquisition.enabled:
             self._acquire_milling_task_images(
                 stage_name=f"{self.name}-{stage.name}", tag="finished"
@@ -547,10 +541,6 @@ class FibsemMillingTask:
             stage_name=stage.name,
         )
 
-        # if self.config.acquisition.enabled:
-        # self._acquire_milling_task_images(stage_name=stage.name, tag="start")
-
-        # Set up the stage with the task configuration
         stage.reference_image = self.reference_image
         stage.reference_image_full_frame = self.reference_image_full_frame
         stage.output_dir = self.output_dir

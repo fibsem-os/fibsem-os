@@ -24,7 +24,6 @@ def _make_test_image(width: int = 512, height: int = 384) -> np.ndarray:
     y, x = np.mgrid[:height, :width]
     # gradient + circular pattern
     img = ((np.sin(x / 30.0) * np.cos(y / 30.0) + 1) * 60 + 40).astype(np.uint8)
-    # add some noise
     rng = np.random.default_rng(42)
     img = np.clip(
         img.astype(np.int16) + rng.integers(-10, 10, img.shape), 0, 255

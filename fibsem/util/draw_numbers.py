@@ -24,21 +24,17 @@ def draw_character(
     if not char.isalnum() or len(char) != 1:
         raise ValueError("Character must be a single alphanumeric character (A-Z, 0-9)")
 
-    # If no image_shape specified, use the character size
     if image_shape is None:
         image_shape = size
 
     img_height, img_width = image_shape
     char_height, char_width = size
 
-    # Create the full image
     img = np.zeros((img_height, img_width), dtype=np.uint8)
 
-    # Calculate offset to center the character
     offset_y = (img_height - char_height) // 2
     offset_x = (img_width - char_width) // 2
 
-    # Create a temporary image for the character
     char_img = np.zeros((char_height, char_width), dtype=np.uint8)
 
     # Define all character patterns as coordinate lists
@@ -285,21 +281,17 @@ def draw_character(
     if char not in patterns:
         raise ValueError(f"Character '{char}' is not supported")
 
-    # Draw the pattern on the character image
     for line_segments in patterns[char]:
         if len(line_segments) >= 2:
             for i in range(len(line_segments) - 1):
                 x1, y1 = line_segments[i]
                 x2, y2 = line_segments[i + 1]
 
-                # Convert normalized coordinates to pixel coordinates
                 px1, py1 = int(x1 * char_width), int(y1 * char_height)
                 px2, py2 = int(x2 * char_width), int(y2 * char_height)
 
-                # Draw line on character image
                 draw_line(char_img, px1, py1, px2, py2, thickness)
 
-    # Place the character in the center of the main image
     end_y = min(offset_y + char_height, img_height)
     end_x = min(offset_x + char_width, img_width)
     char_end_y = end_y - offset_y
@@ -418,14 +410,12 @@ def draw_multi_digit_number(
 
     total_width = len(digits) * digit_width + (len(digits) - 1) * spacing
 
-    # If no image_shape specified, use the exact size needed
     if image_shape is None:
         image_shape = (height, total_width)
 
     img_height, img_width = image_shape
     result = np.zeros((img_height, img_width), dtype=np.uint8)
 
-    # Calculate offset to center the number sequence
     offset_y = (img_height - height) // 2
     offset_x = (img_width - total_width) // 2
 
@@ -436,7 +426,6 @@ def draw_multi_digit_number(
         start_row = offset_y
         end_row = start_row + height
 
-        # Ensure we don't go out of bounds
         if (
             start_col >= 0
             and end_col <= img_width
@@ -467,7 +456,6 @@ def draw_text(
     Returns:
         np.ndarray: Binary array with the text drawn
     """
-    # Convert to uppercase and filter valid characters
     text = text.upper()
     valid_chars = [char for char in text if char.isalnum()]
 
@@ -477,19 +465,16 @@ def draw_text(
     height, char_width = size
     total_width = len(valid_chars) * char_width + (len(valid_chars) - 1) * spacing
 
-    # If no image_shape specified, use the exact size needed
     if image_shape is None:
         image_shape = (height, total_width)
 
     img_height, img_width = image_shape
     result = np.zeros((img_height, img_width), dtype=np.uint8)
 
-    # Calculate offset to center the text sequence
     offset_y = (img_height - height) // 2
     offset_x = (img_width - total_width) // 2
 
     for i, char in enumerate(valid_chars):
-        # Draw any alphanumeric character
         char_img = draw_character(char, size, thickness)
 
         start_col = offset_x + i * (char_width + spacing)
@@ -497,7 +482,6 @@ def draw_text(
         start_row = offset_y
         end_row = start_row + height
 
-        # Ensure we don't go out of bounds
         if (
             start_col >= 0
             and end_col <= img_width
@@ -511,7 +495,6 @@ def draw_text(
 
 # Example usage and test function
 def test_draw_numbers():
-    """Test the number drawing functions."""
     import matplotlib.pyplot as plt
 
     # Test single digits
@@ -566,7 +549,6 @@ def test_draw_numbers():
 
 
 def test_draw_letters():
-    """Test the letter drawing functions."""
     import matplotlib.pyplot as plt
 
     # Test all letters A-Z

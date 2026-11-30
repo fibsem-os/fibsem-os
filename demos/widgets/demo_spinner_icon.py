@@ -112,7 +112,6 @@ class SpinnerDemo(QWidget):
 
         root.addLayout(grid)
 
-        # Controls
         btn_row = QHBoxLayout()
         self.btn_toggle = QPushButton("Start all")
         self.btn_toggle.setFixedWidth(120)

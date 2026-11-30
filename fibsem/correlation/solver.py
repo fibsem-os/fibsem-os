@@ -295,7 +295,6 @@ def correlate(
     """
     assert markers_3d.shape[1] == 3, "Markers 3D do not have 3 dimensions"
 
-    # coordinate arrays
     mark_3d = markers_3d.T  # fm markers (3D)
     mark_2d = markers_2d[:, :2].T  # fib markers (2D)
     poi_3d = poi_3d.T  # points of interest (3D)
@@ -318,18 +317,15 @@ def correlate(
     else:
         transf_cube = transf
 
-    # reproject_points of interest
     reprojected_poi_2d = None
     if len(poi_3d) > 0:
         reprojected_poi_2d = transf.project(poi_3d.T).T
 
-    # transform markers
     reprojected_coordinates_3d = transf.project(mark_3d.T).T
 
     # calculate translation if rotation center is not at (0,0,0)
     modified_translation = transf_cube.translation_about(rotation_center)
 
-    # center of mass of 3D markers
     cm_3D_markers = mark_3d.mean(axis=-1).tolist()
 
     # delta calc,real

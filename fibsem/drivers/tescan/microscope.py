@@ -75,15 +75,12 @@ class TescanMicroscope(FibsemMicroscope):
                 "The TESCAN Automation API is not available. Please see the user guide for installation instructions."
             )
 
-        # initialise system settings
         self.system: SystemSettings = system_settings
         self.milling_channel: BeamType = BeamType.ION
 
-        # user, experiment metadata
         self.user = FibsemUser.from_environment()
         self.experiment = FibsemExperimentRef()
 
-        # logging
         logger.debug(
             {
                 "msg": "create_microscope_client",
@@ -145,7 +142,6 @@ class TescanMicroscope(FibsemMicroscope):
             f"Microscope client connected to model {info.model} with serial number {info.serial_number} and software version {info.software_version}."
         )
 
-        # reset beam shifts
         if reset_beam_shift:
             self.reset_beam_shifts()
 

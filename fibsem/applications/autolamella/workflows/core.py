@@ -53,7 +53,6 @@ def align_feature_coincident(
     # bookkeeping
     features = [feature]
 
-    # update status
     log_status_message(lamella, "ALIGN_FEATURE_COINCIDENT")
     update_status_ui(
         run, f"{lamella.info} Aligning Feature Coincident ({feature.name})..."
@@ -67,7 +66,6 @@ def align_feature_coincident(
     eb_image, ib_image = acquire.take_reference_images(microscope, image_settings)
     set_images_ui(run, eb_image, ib_image)
 
-    # detect
     det = detect(
         image_settings=image_settings,
         checkpoint=checkpoint,

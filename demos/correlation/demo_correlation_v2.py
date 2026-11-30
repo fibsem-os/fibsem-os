@@ -54,7 +54,6 @@ def main():
     if len(sys.argv) != 2:
         sys.exit(__doc__)
     folder = sys.argv[1]
-    # Load images
     fib_image = FibsemImage.load(os.path.join(folder, DEV_FIB_IMAGE))
     fm_image = FluorescenceImage.load(os.path.join(folder, DEV_FM_IMAGE))
 
@@ -62,7 +61,6 @@ def main():
     print(f"FIB pixel size:   {fib_image.metadata.pixel_size.x:.3e} m")
     print(f"FM  image shape:  {fm_image.data.shape}")
 
-    # Parse coordinates
     all_coords = load_coordinates(os.path.join(folder, DEV_CSV))
     fib = [c for c in all_coords if c.point_type == PointType.FIB]
     fm = [c for c in all_coords if c.point_type == PointType.FM]
@@ -88,7 +86,6 @@ def main():
         f"\nimage_props will be: fib_shape={data.fib_image_shape}, pixel_size_um={data.fib_image_pixel_size * 1e6:.4f}, fm_shape={data.fm_image_shape}"
     )
 
-    # Run correlation
     print("\nRunning correlation...")
     result = run_correlation_from_data(data)
 

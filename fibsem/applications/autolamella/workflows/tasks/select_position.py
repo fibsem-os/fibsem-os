@@ -139,7 +139,6 @@ class SelectMillingPositionTask(AutoLamellaTask):
         # bookkeeping
         self.image_settings: ImageSettings = self.config.imaging
 
-        # move to lamella milling position
         self._move_to_pose()
 
         self.log_status_message("SELECT_POSITION", "Selecting Position...")
@@ -233,14 +232,12 @@ class SelectMillingPositionTask(AutoLamellaTask):
         self._validate_alignment_area(enabled=self.config.confirm_alignment_area)
         self.sync_fiducial_milling_task_position()
 
-        # acquire alignment reference image
         self._acquire_alignment_reference_image(
             image_settings=self.image_settings,
             reduced_area=self.lamella.alignment_area,
             field_of_view=self.config.reference_imaging.field_of_view1,
         )
 
-        # reference images
         self._acquire_set_of_reference_images(self.image_settings)
 
         # store milling pose and angle

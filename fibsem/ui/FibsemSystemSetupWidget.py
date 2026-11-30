@@ -367,12 +367,10 @@ class FibsemSystemSetupWidget(QtWidgets.QWidget):
 
     def setup_connections(self):
 
-        # connection
         self.pushButton_connect_to_microscope.clicked.connect(
             self.connect_to_microscope
         )
 
-        # configuration
         self.comboBox_configuration.addItems(cfg.USER_CONFIGURATIONS.keys())
         self.comboBox_configuration.setCurrentText(cfg.DEFAULT_CONFIGURATION_NAME)
         self.comboBox_configuration.currentTextChanged.connect(
@@ -432,7 +430,6 @@ class FibsemSystemSetupWidget(QtWidgets.QWidget):
             )
             return None
 
-        # load the configuration
         try:
             self.settings = utils.load_microscope_configuration(configuration_path)
         except Exception as e:

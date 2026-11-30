@@ -38,7 +38,6 @@ def main() -> None:
     # --- main window ---
     win = QWidget()
     win.setWindowTitle("MillingStageListWidget — test")
-    # win.setMinimumWidth(800)
     win.setStyleSheet("background: #2b2d31; color: #d1d2d4;")
 
     root = QVBoxLayout(win)

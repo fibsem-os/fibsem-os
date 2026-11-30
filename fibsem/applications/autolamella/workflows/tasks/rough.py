@@ -76,13 +76,11 @@ class MillRoughTask(AutoLamellaTask):
         # bookkeeping
         self.image_settings = self.config.imaging
 
-        # move to lamella milling position
         self._move_to_pose()
 
         # beam_shift alignment
         self._align_reference_image(ALIGNMENT_REFERENCE_IMAGE_FILENAME)
 
-        # take reference images
         self._acquire_reference_image(
             self.image_settings,
             field_of_view=self.config.milling[MILL_ROUGH_KEY].field_of_view,
@@ -104,7 +102,6 @@ class MillRoughTask(AutoLamellaTask):
             milling_task_config.stages[0].pattern.point
         )
 
-        # acquire alignment reference image
         if self.config.reacquire_alignment_reference:
             self._acquire_alignment_reference_image(
                 image_settings=self.image_settings,
@@ -112,7 +109,6 @@ class MillRoughTask(AutoLamellaTask):
                 field_of_view=milling_task_config.field_of_view,
             )
 
-        # reference images
         self._acquire_set_of_reference_images(self.image_settings)
 
     def sync_polishing_milling_task_position(self, rough_milling_point: Point) -> None:
@@ -145,7 +141,6 @@ class MillRoughTask(AutoLamellaTask):
             )
             for polishing_stage in polishing_milling_task_config.stages:
                 polishing_stage.pattern.point = deepcopy(rough_milling_point)
-            # update lamella task config
             self.lamella.task_config[polishing_task_name].milling[
                 MILL_POLISHING_KEY
             ] = deepcopy(polishing_milling_task_config)

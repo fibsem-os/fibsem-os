@@ -32,21 +32,18 @@ class ZParametersWidget(QWidget):
 
     def initUI(self):
 
-        # Z minimum
         self.label_zmin = QLabel(_SPECS["zmin"].label, self)
         self.doubleSpinBox_zmin = ValueSpinBox(parent=self)
         configure_spinbox(self.doubleSpinBox_zmin, _SPECS["zmin"])
         self.doubleSpinBox_zmin.setValue(self._shown("zmin"))
         self.doubleSpinBox_zmin.setKeyboardTracking(False)
 
-        # Z maximum
         self.label_zmax = QLabel(_SPECS["zmax"].label, self)
         self.doubleSpinBox_zmax = ValueSpinBox(parent=self)
         configure_spinbox(self.doubleSpinBox_zmax, _SPECS["zmax"])
         self.doubleSpinBox_zmax.setValue(self._shown("zmax"))
         self.doubleSpinBox_zmax.setKeyboardTracking(False)
 
-        # Z step
         self.label_zstep = QLabel(_SPECS["zstep"].label, self)
         self.doubleSpinBox_zstep = ValueSpinBox(parent=self)
         configure_spinbox(self.doubleSpinBox_zstep, _SPECS["zstep"])
@@ -58,7 +55,6 @@ class ZParametersWidget(QWidget):
         self.label_num_planes_value = QLabel(self._calculate_num_planes(), self)
         self.label_num_planes_value.setStyleSheet(f"QLabel {{ color: {NEUTRAL_650}; }}")
 
-        # Acquisition order
         order = _SPECS["order"]
         self.label_order = QLabel(order.label, self)
         self.combo_order = ValueComboBox(
@@ -69,7 +65,6 @@ class ZParametersWidget(QWidget):
         )
         self.combo_order.setToolTip(order.doc)
 
-        # Create the layout
         layout = QGridLayout()
         layout.addWidget(self.label_zmin, 0, 0)
         layout.addWidget(self.doubleSpinBox_zmin, 0, 1)
@@ -81,10 +76,9 @@ class ZParametersWidget(QWidget):
         layout.addWidget(self.label_num_planes_value, 3, 1)
         layout.addWidget(self.label_order, 4, 0)
         layout.addWidget(self.combo_order, 4, 1)
-        layout.setContentsMargins(0, 0, 0, 0)  # Remove margins around the grid layout
+        layout.setContentsMargins(0, 0, 0, 0)
         self.setLayout(layout)
 
-        # connect signals
         self.doubleSpinBox_zmin.valueChanged.connect(self._on_zmin_changed)
         self.doubleSpinBox_zmax.valueChanged.connect(self._on_zmax_changed)
         self.doubleSpinBox_zstep.valueChanged.connect(self._on_zstep_changed)
@@ -139,7 +133,6 @@ class ZParametersWidget(QWidget):
         self.z_parameters.zmin = value / _SPECS["zmin"].scale
         self._update_num_planes_display()
 
-        # Ensure zmin <= zmax
         if self.z_parameters.zmin > self.z_parameters.zmax:
             self.doubleSpinBox_zmax.setValue(value)
         self.settings_changed.emit(self.z_parameters)
@@ -149,7 +142,6 @@ class ZParametersWidget(QWidget):
         self.z_parameters.zmax = value / _SPECS["zmax"].scale
         self._update_num_planes_display()
 
-        # Ensure zmax >= zmin
         if self.z_parameters.zmax < self.z_parameters.zmin:
             self.doubleSpinBox_zmin.setValue(value)
         self.settings_changed.emit(self.z_parameters)

@@ -116,7 +116,6 @@ class BasePattern(Tagged, Configurable, ABC, Generic[TFibsemPatternSettings]):
 
     @property
     def volume(self) -> float:
-        # calculate the total volume of the milling pattern (sum of all shapes)
         return sum([shape.volume for shape in self.define()])
 
     def summary(self) -> str:

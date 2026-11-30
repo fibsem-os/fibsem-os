@@ -91,7 +91,6 @@ class ArrayPattern(BasePattern[Union[FibsemRectangleSettings, FibsemCircleSettin
         passes = int(passes)
         cross_section = self.cross_section
 
-        # create a 2D array of points
         points: List[Point] = []
         for i in range(n_columns):
             for j in range(n_rows):
@@ -101,7 +100,6 @@ class ArrayPattern(BasePattern[Union[FibsemRectangleSettings, FibsemCircleSettin
                         point.y + (j - (n_rows - 1) / 2) * pitch_vertical,
                     )
                 )
-        # create patterns
         self.shapes = []
         for pt in points:
             if self.use_circle:

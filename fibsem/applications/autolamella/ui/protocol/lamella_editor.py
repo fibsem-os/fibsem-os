@@ -743,7 +743,6 @@ class AutoLamellaProtocolEditorWidget(QWidget):
         sem_filename = self.combobox_sem_filenames.currentData() or ""
         self.combobox_fib_filenames.setToolTip(fib_filename)
 
-        # load the fib reference image
         reference_image_path = os.path.join(p.path, fib_filename)
         if os.path.exists(reference_image_path) and os.path.isfile(
             reference_image_path
@@ -752,14 +751,12 @@ class AutoLamellaProtocolEditorWidget(QWidget):
         else:
             self.image = FibsemImage.generate_blank_image(hfw=100e-6, random=False)
 
-        # load the sem reference image
         sem_image = None
         if self.show_sem_image and sem_filename:
             sem_image_path = os.path.join(p.path, sem_filename)
             if os.path.exists(sem_image_path) and os.path.isfile(sem_image_path):
                 sem_image = FibsemImage.load(sem_image_path)
 
-        # load the fluorescence image
         self.fm_image = None
         fm_image_path = os.path.join(p.path, fm_filename) if fm_filename else None
         if fm_image_path and os.path.exists(fm_image_path):
@@ -1400,7 +1397,6 @@ class AutoLamellaProtocolEditorWidget(QWidget):
             update_base_protocol=update_base_protocol,
         )
 
-        # Show success message
         task_list = ", ".join(f"'{t}'" for t in selected_tasks)
         names_str = ", ".join(selected_lamella_names)
         msg = (

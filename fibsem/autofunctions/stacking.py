@@ -36,29 +36,22 @@ def block_based_focus_selection(
     nz, ny, nx = focus_stack.shape
     focus_func = get_focus_measure_function(method)
 
-    # Initialize z-plane selection map
     z_selection = np.zeros((ny, nx), dtype=np.int32)
 
-    # Process image in blocks
     for y_start in range(0, ny, block_size):
         for x_start in range(0, nx, block_size):
-            # Define block boundaries
             y_end = min(y_start + block_size, ny)
             x_end = min(x_start + block_size, nx)
 
-            # Calculate average focus measure for each z-plane in this block
             block_focus_scores = []
 
             for z in range(nz):
                 block_data = focus_stack[z, y_start:y_end, x_start:x_end]
                 focus_measure = focus_func(block_data)
-                # Use mean focus measure for the block
                 block_focus_scores.append(np.mean(focus_measure))
 
-            # Select z-plane with highest average focus for this block
             best_z = np.argmax(block_focus_scores)
 
-            # Assign the same z-plane to all pixels in this block
             z_selection[y_start:y_end, x_start:x_end] = best_z
 
     return z_selection
@@ -124,14 +117,12 @@ def pixel_based_focus_selection(
     nz, ny, nx = focus_stack.shape
     focus_func = get_focus_measure_function(method)
 
-    # Calculate focus measure for each z-plane
     focus_measures = np.zeros((nz, ny, nx), dtype=np.float32)
 
     for z_idx in range(nz):
         z_plane = focus_stack[z_idx, :, :]
         focus_measures[z_idx] = focus_func(z_plane)
 
-    # Find the z-plane with maximum focus measure at each pixel
     best_z_indices = np.argmax(focus_measures, axis=0)  # Shape: (Y, X)
 
     return best_z_indices.astype(np.int32)
@@ -212,7 +203,6 @@ def create_block_based_focus_stack(
         stacked_image = ndimage.gaussian_filter(
             stacked_image.astype(np.float32), sigma=sigma
         )
-        # Convert back to original dtype
         stacked_image = stacked_image.astype(image_stack.dtype)
 
     return stacked_image

@@ -88,7 +88,6 @@ class TescanConnection:
         beam = self.beam(beam_type)
 
         with self.lock:
-            # check the beam is on
             status = beam.Beam.GetStatus()
             if status != beam.Beam.Status.BeamOn:
                 beam.Beam.On()

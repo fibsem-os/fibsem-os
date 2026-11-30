@@ -82,7 +82,6 @@ class ImageSettingsWidget(QWidget):
         self._setup_ui()
         self._connect_signals()
         self.update_from_settings(self._settings)
-        # Initial visibility update
         self._update_drift_correction_visibility()
         self._update_advanced_visibility()
         self._update_save_controls_visibility()
@@ -118,7 +117,6 @@ class ImageSettingsWidget(QWidget):
         align_form(layout)
         outer_layout.addWidget(grid_widget)
 
-        # Resolution
         self.resolution_label = QLabel(_SPECS["resolution"].label)
         self.resolution_combo = QComboBox()
         # What every beam declares until `use_beam` names one.
@@ -130,7 +128,6 @@ class ImageSettingsWidget(QWidget):
         layout.addWidget(self.resolution_label, 0, 0)
         layout.addWidget(self.resolution_combo, 0, 1)
 
-        # Dwell time
         self.dwell_label = QLabel(_SPECS["dwell_time"].label)
         self.dwell_time_spinbox = QDoubleSpinBox()
         install_wheel_blocker(self.dwell_time_spinbox)
@@ -138,7 +135,6 @@ class ImageSettingsWidget(QWidget):
         layout.addWidget(self.dwell_label, 1, 0)
         layout.addWidget(self.dwell_time_spinbox, 1, 1)
 
-        # Field of View
         self.hfw_label = QLabel(_SPECS["hfw"].label)
         self.hfw_spinbox = QDoubleSpinBox()
         install_wheel_blocker(self.hfw_spinbox)
@@ -146,7 +142,6 @@ class ImageSettingsWidget(QWidget):
         layout.addWidget(self.hfw_label, 2, 0)
         layout.addWidget(self.hfw_spinbox, 2, 1)
 
-        # Line Integration
         self.line_integration_label = QLabel(_SPECS["line_integration"].label)
         self.line_integration_spinbox = QSpinBox()
         install_wheel_blocker(self.line_integration_spinbox)
@@ -154,7 +149,6 @@ class ImageSettingsWidget(QWidget):
         layout.addWidget(self.line_integration_label, 3, 0)
         layout.addWidget(self.line_integration_spinbox, 3, 1)
 
-        # Scan Interlacing
         self.scan_interlacing_label = QLabel(_SPECS["scan_interlacing"].label)
         self.scan_interlacing_spinbox = QSpinBox()
         install_wheel_blocker(self.scan_interlacing_spinbox)
@@ -162,7 +156,6 @@ class ImageSettingsWidget(QWidget):
         layout.addWidget(self.scan_interlacing_label, 4, 0)
         layout.addWidget(self.scan_interlacing_spinbox, 4, 1)
 
-        # Frame Integration
         self.frame_integration_label = QLabel(_SPECS["frame_integration"].label)
         self.frame_integration_spinbox = QSpinBox()
         install_wheel_blocker(self.frame_integration_spinbox)
@@ -172,25 +165,21 @@ class ImageSettingsWidget(QWidget):
         layout.addWidget(self.frame_integration_label, 5, 0)
         layout.addWidget(self.frame_integration_spinbox, 5, 1)
 
-        # Drift Correction
         self.drift_correction_label = QLabel("Drift Correction")
         self.drift_correction_check = QCheckBox()
         layout.addWidget(self.drift_correction_label, 6, 0)
         layout.addWidget(self.drift_correction_check, 6, 1)
 
-        # Auto Contrast
         self.autocontrast_label = QLabel("Auto Contrast")
         self.autocontrast_check = QCheckBox()
         layout.addWidget(self.autocontrast_label, 7, 0)
         layout.addWidget(self.autocontrast_check, 7, 1)
 
-        # Save Image
         self.save_image_label = QLabel("Save Image")
         self.save_image_check = QCheckBox()
         layout.addWidget(self.save_image_label, 8, 0)
         layout.addWidget(self.save_image_check, 8, 1)
 
-        # Path
         self.path_label = QLabel("Path")
         self.path_edit = QDirectoryLineEdit()
         self.path_edit.button_browse.setStyleSheet(
@@ -199,7 +188,6 @@ class ImageSettingsWidget(QWidget):
         layout.addWidget(self.path_label, 9, 0)
         layout.addWidget(self.path_edit, 9, 1)
 
-        # Filename
         self.filename_label = QLabel("Filename")
         self.filename_edit = QLineEdit()
         layout.addWidget(self.filename_label, 10, 0)
@@ -489,7 +477,6 @@ class ImageSettingsWidget(QWidget):
         self.path_edit.lineEdit.blockSignals(False)
         self.filename_edit.blockSignals(False)
 
-        # Unblock signals
         self.resolution_combo.blockSignals(False)
         self.dwell_time_spinbox.blockSignals(False)
         self.hfw_spinbox.blockSignals(False)
@@ -500,7 +487,6 @@ class ImageSettingsWidget(QWidget):
         self.drift_correction_check.blockSignals(False)
         self.save_image_check.blockSignals(False)
 
-        # Update visibility based on settings
         self._update_advanced_visibility()
         self._update_save_visibility()
         self._update_save_controls_visibility()

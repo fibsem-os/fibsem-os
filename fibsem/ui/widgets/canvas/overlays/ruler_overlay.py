@@ -49,7 +49,6 @@ class RulerOverlay(CanvasOverlay):
         self._p2: Optional[List[float]] = None
         self._visible: bool = False
 
-        # artists
         self._line = None  # Line2D segment
         self._dots = None  # Line2D endpoint markers
         self._label = None  # Annotation (distance)

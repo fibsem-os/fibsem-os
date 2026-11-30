@@ -79,7 +79,6 @@ class AutoScriptConnection:
                 "No stage installed. Please check the microscope configuration."
             )
 
-        # set default coordinate system
         self.vendor_stage.set_default_coordinate_system(
             self.default_stage_coordinate_system
         )

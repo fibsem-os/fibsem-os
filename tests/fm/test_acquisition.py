@@ -57,7 +57,6 @@ def test_acquire_channels(demo_microscope):
     """Test acquire_channels with multiple channels using demo microscope."""
     microscope = demo_microscope
 
-    # Create multiple test channels
     channels = [
         ChannelSettings(
             name="DAPI",
@@ -75,13 +74,10 @@ def test_acquire_channels(demo_microscope):
         ),
     ]
 
-    # Call function
     result = acquire_channels(microscope=microscope.fm, channel_settings=channels)
 
-    # Verify result
     assert isinstance(result, FluorescenceImage)
 
-    # Check metadata
     assert len(result.metadata.channels) == 2
     assert result.metadata.channels[0].name == "DAPI"
     assert result.metadata.channels[0].excitation_wavelength == 365
@@ -102,7 +98,6 @@ def test_acquire_channels(demo_microscope):
     # Check image data has correct number of channels
     assert result.data.shape[0] == 2  # Should have 2 channels (CZYX format)
 
-    # Check that acquisition date is set
     assert result.metadata.acquisition_datetime is not None
 
 
@@ -110,7 +105,6 @@ def test_acquire_z_stack(demo_microscope):
     """Test acquire_z_stack with Z-stack parameters using demo microscope."""
     microscope = demo_microscope
 
-    # Create test channel
     channel = ChannelSettings(
         name="DAPI",
         excitation_wavelength=365,
@@ -119,18 +113,14 @@ def test_acquire_z_stack(demo_microscope):
         exposure_time=0.1,
     )
 
-    # Create Z-stack parameters
     z_params = ZParameters(zmin=-0.005, zmax=0.005, zstep=0.001)
 
-    # Call function
     result = acquire_z_stack(
         microscope=microscope.fm, channel_settings=channel, zparams=z_params
     )
 
-    # Verify result
     assert isinstance(result, FluorescenceImage)
 
-    # Check metadata
     assert len(result.metadata.channels) == 1
     assert result.metadata.channels[0].name == "DAPI"
     assert result.metadata.channels[0].excitation_wavelength == 365
@@ -140,7 +130,6 @@ def test_acquire_z_stack(demo_microscope):
     assert result.metadata.channels[0].power == 0.1
     assert result.metadata.channels[0].exposure_time == 0.1
 
-    # Check Z-stack parameters are preserved
     assert result.metadata.z_positions is not None
     expected_nz = len(z_params.generate_positions(microscope.fm.objective.position))
 
@@ -151,7 +140,6 @@ def test_acquire_z_stack(demo_microscope):
         result.data.shape[1] == expected_nz
     )  # Z dimension should match expected slices (CZYX format)
 
-    # Check that acquisition date is set
     assert result.metadata.acquisition_datetime is not None
 
 
@@ -422,7 +410,6 @@ def test_acquire_image(fm_microscope):
     """Test acquire_image function using demo microscope."""
     microscope = fm_microscope
 
-    # Create test channel
     channel = ChannelSettings(
         name="GFP",
         excitation_wavelength=450,
@@ -431,13 +418,10 @@ def test_acquire_image(fm_microscope):
         exposure_time=0.3,
     )
 
-    # Call function without Z-stack
     result = acquire_image(microscope=microscope.fm, channel_settings=channel)
 
-    # Verify result
     assert isinstance(result, FluorescenceImage)
 
-    # Check metadata
     assert len(result.metadata.channels) == 1
     assert result.metadata.channels[0].name == "GFP"
     assert result.metadata.channels[0].excitation_wavelength == 450
@@ -455,7 +439,6 @@ def test_acquire_image(fm_microscope):
     assert result.data.shape[0] == 1  # Single channel (TCZYX format)
     assert result.data.shape[1] == 1
 
-    # Check that acquisition date is set
     assert result.metadata.acquisition_datetime is not None
 
 
@@ -556,7 +539,6 @@ def test_acquire_fm_tiled_overview(fm_microscope):
         overview_parameters=overview_params,
     ).run_and_stitch()
 
-    # Verify result
     assert isinstance(result, FluorescenceImage)
 
     # Check dimensions: should be (nc_channel=1, nz=1, ny, nx)
@@ -564,11 +546,9 @@ def test_acquire_fm_tiled_overview(fm_microscope):
     assert result.data.shape[0] == 1  # 1 channel
     assert result.data.shape[1] == 1  # 1 z-plane
 
-    # Check metadata
     assert len(result.metadata.channels) == 1
     assert result.metadata.channels[0].name == "DAPI"
 
-    # Create multiple test channels
     channel_settings = [
         ChannelSettings(
             name="DAPI",
@@ -591,14 +571,12 @@ def test_acquire_fm_tiled_overview(fm_microscope):
         rows=3, cols=3, overlap=0.1, use_zstack=False, autofocus_mode=AutoFocusMode.NONE
     )
 
-    # Call function with multiple channels
     result = _stitched(
         microscope=microscope,
         channel_settings=channel_settings,  # List of channels
         overview_parameters=overview_params_multi,
     )
 
-    # Verify result
     assert isinstance(result, FluorescenceImage)
 
     # Check dimensions: should be (nc_channel=1, nz=1, ny, nx)
@@ -606,7 +584,6 @@ def test_acquire_fm_tiled_overview(fm_microscope):
     assert result.data.shape[0] == 2  # 2 channels
     assert result.data.shape[1] == 1  # 1 z-plane
 
-    # Check metadata
     assert len(result.metadata.channels) == 2
     assert result.metadata.channels[0].name == "DAPI"
     assert result.metadata.channels[1].name == "GFP"
@@ -620,7 +597,6 @@ def test_acquire_fm_tiled_overview(fm_microscope):
         zparams=z_params,
     )
 
-    # Verify result
     assert isinstance(result, FluorescenceImage)
 
     # Check dimensions: should be (nc_channel=1, nz=1, ny, nx)
@@ -628,7 +604,6 @@ def test_acquire_fm_tiled_overview(fm_microscope):
     assert result.data.shape[0] == 2  # 2 channels
     assert result.data.shape[1] == 1  # 1 z-plane
 
-    # Check metadata
     assert len(result.metadata.channels) == 2
     assert result.metadata.channels[0].name == "DAPI"
     assert result.metadata.channels[1].name == "GFP"

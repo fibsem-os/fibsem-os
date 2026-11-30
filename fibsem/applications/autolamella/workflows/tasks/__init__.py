@@ -20,10 +20,6 @@ from fibsem.applications.autolamella.workflows.tasks.manager import (
     TaskManager,
     run_task,
 )
-
-# Built-in task classes
-# Built-in task config classes
-# Helper functions and exceptions
 from fibsem.applications.autolamella.workflows.tasks.tasks import (
     AcquireFluorescenceImageConfig,
     AcquireFluorescenceImageTask,
@@ -61,7 +57,6 @@ from fibsem.workflows.queue import (
     WorkItem,
 )
 
-# Built-in tasks registry
 BUILTIN_TASKS: Dict[str, Type[SiteTask]] = {
     **BUILTIN_SITE_TASKS,
     MillTrenchTaskConfig.task_type: MillTrenchTask,
