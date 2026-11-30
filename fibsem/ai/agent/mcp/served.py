@@ -525,6 +525,10 @@ def build_app(
     waits = Waits(callers, cursors)
     servers: Dict[tuple, object] = {}
     state: dict = {"group": None, "lock": None}
+    # Which caller opened each MCP session (`_key` of its token): a session id
+    # is no key of its own, so another caller who learns one is refused it, and
+    # never reads that session's kept answers.
+    owners: "OrderedDict[str, str]" = OrderedDict()
 
     async def _run_manager(manager, *, task_status=anyio.TASK_STATUS_IGNORED):
         async with manager.run():
@@ -593,9 +597,18 @@ def build_app(
             await _answer(send, *_json(400, "invalid", str(error)))
             return
         headers = Headers(scope=scope)
-        if scope["method"] == "POST" and "mcp-session-id" not in headers:
-            if not await admitted(scope, send, token):
+        caller = _key(token)
+        opened = headers.get("mcp-session-id")
+        if opened is None:
+            if scope["method"] == "POST" and not await admitted(scope, send, token):
                 return
+            send = _noting_owner(send, owners, caller)
+        elif owners.get(opened) != caller:
+            await _answer(
+                send,
+                *_json(404, "not_found", "No such session for this token."),
+            )
+            return
         try:
             mcp = await server_for(key)
         except Exception as error:  # noqa: BLE001 - an instrument kind not known
@@ -710,6 +723,25 @@ def build_app(
             await _answer(send, *_json(404, "not_found", f"No {scope['path']} here."))
 
     return app
+
+
+# The most MCP sessions whose caller is remembered (`build_app`'s owners).
+MAX_OWNERS = 4096
+
+
+def _noting_owner(send, owners: "OrderedDict[str, str]", caller: str):
+    """*send*, noting *caller* as the owner of the session its answer opens."""
+
+    async def noted(message):
+        if message["type"] == "http.response.start":
+            for name, value in message.get("headers", ()):
+                if name.lower() == b"mcp-session-id":
+                    owners[value.decode("latin-1")] = caller
+                    while len(owners) > MAX_OWNERS:
+                        owners.popitem(last=False)
+        await send(message)
+
+    return noted
 
 
 def _free_socket(bind: str) -> socket.socket:

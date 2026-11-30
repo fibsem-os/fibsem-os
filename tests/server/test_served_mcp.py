@@ -433,6 +433,55 @@ def test_an_answer_whose_stream_dropped_is_picked_up_again(served_mcp):
     assert answer is not None and "result" in answer
 
 
+def test_a_session_answers_only_the_caller_who_opened_it(served_mcp):
+    headers = {
+        **HEADERS,
+        "Authorization": f"Bearer {AGENT}",
+        "MCP-Protocol-Version": "2025-11-25",
+    }
+    opened = httpx.post(
+        served_mcp.url,
+        headers=headers,
+        json={
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "initialize",
+            "params": {
+                "protocolVersion": "2025-11-25",
+                "capabilities": {},
+                "clientInfo": {"name": "test", "version": "1"},
+            },
+        },
+    )
+    session_id = opened.headers["mcp-session-id"]
+    other = {**headers, "Authorization": "Bearer another-paired-token"}
+
+    for method in ("GET", "POST", "DELETE"):
+        taken = httpx.request(
+            method,
+            served_mcp.url,
+            headers={**other, "Mcp-Session-Id": session_id, "Last-Event-ID": "0"},
+            json={"jsonrpc": "2.0", "method": "notifications/initialized"}
+            if method == "POST"
+            else None,
+        )
+        assert taken.status_code == 404, method
+
+    unknown = httpx.post(
+        served_mcp.url,
+        headers={**headers, "Mcp-Session-Id": "not-a-session"},
+        json={"jsonrpc": "2.0", "method": "notifications/initialized"},
+    )
+    assert unknown.status_code == 404
+
+    own = httpx.post(
+        served_mcp.url,
+        headers={**headers, "Mcp-Session-Id": session_id},
+        json={"jsonrpc": "2.0", "method": "notifications/initialized"},
+    )
+    assert own.status_code == 202
+
+
 def test_a_changing_call_with_no_answer_says_it_may_have_run():
     from fibsem.client.transport import ServerUnreachable
 
