@@ -294,9 +294,8 @@ def _scan_detail(microscope: FibsemMicroscope, beam: str) -> str:
     return ""
 
 
-def instrument_tab(microscope: FibsemMicroscope) -> QWidget:
-    info = microscope.system.info
-    path = getattr(microscope, "configuration_path", None)
+def _identity_panels(info, path: Optional[str]) -> List[QWidget]:
+    """The instrument's name and versions, and the file it is configured by."""
     identity = _form(
         [
             ("Name", info.name),
@@ -320,6 +319,15 @@ def instrument_tab(microscope: FibsemMicroscope) -> QWidget:
             ),
         ]
     )
+    return [
+        _panel("Instrument", identity),
+        _panel("Configuration file", configuration),
+    ]
+
+
+def instrument_tab(microscope: FibsemMicroscope) -> QWidget:
+    info = microscope.system.info
+    path = getattr(microscope, "configuration_path", None)
     devices = _table(
         ["Device", "", "Reported by", "Detail"],
         [
@@ -338,8 +346,8 @@ def instrument_tab(microscope: FibsemMicroscope) -> QWidget:
     )
 
     left = QVBoxLayout()
-    left.addWidget(_panel("Instrument", identity))
-    left.addWidget(_panel("Configuration file", configuration))
+    for panel in _identity_panels(info, path):
+        left.addWidget(panel)
     left.addStretch()
     right = QVBoxLayout()
     right.addWidget(_panel("Devices", devices))
@@ -354,6 +362,22 @@ def instrument_tab(microscope: FibsemMicroscope) -> QWidget:
     layout = QHBoxLayout(widget)
     layout.addLayout(left, 1)
     layout.addLayout(right, 1)
+    return widget
+
+
+def file_instrument_tab(info, path: Optional[str]) -> QWidget:
+    """The Instrument tab without a connection: what the file says."""
+    widget = QWidget()
+    layout = QVBoxLayout(widget)
+    for panel in _identity_panels(info, path):
+        layout.addWidget(panel)
+    layout.addWidget(
+        _muted(
+            "Not connected. The devices, geometry and calibration are shown once "
+            "the microscope is connected."
+        )
+    )
+    layout.addStretch()
     return widget
 
 
@@ -768,18 +792,25 @@ class MicroscopeConfigurationWindow(QDialog):
 
     def __init__(
         self,
-        microscope: FibsemMicroscope,
+        microscope: Optional[FibsemMicroscope],
         parent: Optional[QWidget] = None,
         image_settings: Optional[ImageSettings] = None,
         current_imaging: Optional[Callable[[], ImageSettings]] = None,
+        *,
+        settings=None,
+        configuration_path: Optional[str] = None,
     ):
+        """With no *microscope*, the window edits the configuration file at
+        *configuration_path*, loaded as *settings* (`MicroscopeSettings`): its
+        instrument and its defaults, nothing that needs the instrument."""
         super().__init__(parent)
         self.setWindowTitle("Microscope Configuration")
         self.setModal(False)
         self.microscope = microscope
+        self.offline = microscope is None
         self._closing_without_asking = False
 
-        info = microscope.system.info
+        info = (settings if self.offline else microscope).system.info
         title = QLabel("Microscope Configuration")
         title.setStyleSheet(
             f"color: {TEXT_STRONG_COLOR}; font-size: 16px; font-weight: bold;"
@@ -794,30 +825,46 @@ class MicroscopeConfigurationWindow(QDialog):
         head = QHBoxLayout()
         head.addLayout(texts, 1)
         head.addWidget(
-            _status("Connected", OK_COLOR), alignment=Qt.AlignmentFlag.AlignTop
+            _status("Not connected", WARN_COLOR)
+            if self.offline
+            else _status("Connected", OK_COLOR),
+            alignment=Qt.AlignmentFlag.AlignTop,
         )
 
         self.defaults = MicroscopeDefaultsWidget()
-        self.defaults.set_microscope(microscope, image_settings=image_settings)
-        self.defaults.set_current_imaging(current_imaging)
+        if self.offline:
+            self.defaults.set_configuration(settings, configuration_path)
+        else:
+            self.defaults.set_microscope(microscope, image_settings=image_settings)
+            self.defaults.set_current_imaging(current_imaging)
 
         self.fm_place = None
-        if microscope.stage_movement.travels_to_fm():
+        if not self.offline and microscope.stage_movement.travels_to_fm():
             from fibsem.ui.widgets.fm_placement_form import FMPlacementForm
 
             self.fm_place = FMPlacementForm(microscope)
             self.fm_place.changed.connect(self._show_unsaved)
 
         self.tabs = QTabWidget()
-        self.tabs.addTab(instrument_tab(microscope), "Instrument")
-        self.tabs.addTab(geometry_tab(microscope, self.fm_place), GEOMETRY)
-        self.tabs.addTab(self._calibration_tab(), "Calibration")
-        self.tabs.addTab(self.defaults, DEFAULTS)
-        self.tabs.addTab(session_tab(microscope), "Session")
-        self.tabs.addTab(devices_tab(microscope), "Devices")
+        if self.offline:
+            self.tabs.addTab(
+                file_instrument_tab(info, configuration_path), "Instrument"
+            )
+            self.tabs.addTab(self.defaults, DEFAULTS)
+        else:
+            self.tabs.addTab(instrument_tab(microscope), "Instrument")
+            self.tabs.addTab(geometry_tab(microscope, self.fm_place), GEOMETRY)
+            self.tabs.addTab(self._calibration_tab(), "Calibration")
+            self.tabs.addTab(self.defaults, DEFAULTS)
+            self.tabs.addTab(session_tab(microscope), "Session")
+            self.tabs.addTab(devices_tab(microscope), "Devices")
         self._calibration_dialog = None
 
-        path = getattr(microscope, "configuration_path", None)
+        path = (
+            configuration_path
+            if self.offline
+            else getattr(microscope, "configuration_path", None)
+        )
         self._file_name = os.path.basename(path) if path else ""
         self.label_unsaved = _status("", WARN_COLOR)
         self.pushButton_save = QPushButton("Save")
@@ -877,10 +924,15 @@ class MicroscopeConfigurationWindow(QDialog):
             (GEOMETRY, self._fm_place_modified()),
         ):
             index = next(
-                i
-                for i in range(self.tabs.count())
-                if self.tabs.tabText(i).rstrip(" •") == widget_name
+                (
+                    i
+                    for i in range(self.tabs.count())
+                    if self.tabs.tabText(i).rstrip(" •") == widget_name
+                ),
+                None,
             )
+            if index is None:
+                continue
             self.tabs.setTabText(index, f"{widget_name} •" if modified else widget_name)
 
     def save(self) -> bool:
