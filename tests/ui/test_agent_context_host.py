@@ -54,7 +54,7 @@ def test_a_fresh_window_satisfies_the_host_contract(ui):
 
 
 def test_display_images_are_the_sessions_latest_images(ui):
-    """FIB-1451: the session holds the latest image of each beam; the server
+    """The session holds the latest image of each beam; the server
     reads them there, once a microscope connects and the window shows them."""
     import numpy as np
 
@@ -174,7 +174,7 @@ def test_run_summary_survives_the_run_end_toast(ui, toasts):
 
 
 def test_with_the_summary_off_only_the_toast_shows(ui, toasts, tmp_path):
-    # FIB-1376: "Show summary after completion" off leaves the toast, whose
+    # "Show summary after completion" off leaves the toast, whose
     # link opens the summary on demand.
     import pandas as pd
 

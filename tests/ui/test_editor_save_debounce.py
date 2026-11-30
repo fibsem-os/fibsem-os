@@ -2,7 +2,7 @@
 
 `Experiment.save()` serialises the whole experiment -- 0.84 s at 100 lamella, on the GUI
 thread -- and every committed field in the lamella protocol editor called it. Editing a
-task means several fields in a row, and each one paid the full price (FIB-683).
+task means several fields in a row, and each one paid the full price.
 
 The write is now debounced. Deliberately *only* the write: the handlers apply the edit to
 the lamella immediately, as they always did, so a flush at any later point serialises the

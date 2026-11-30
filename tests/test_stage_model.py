@@ -1,4 +1,4 @@
-"""The 3D stage model agrees with today's projection and vertical move (FIB-1101).
+"""The 3D stage model agrees with today's projection and vertical move.
 
 `fibsem.geometry.frames` is plain geometry: the stage tilting about x, the shuttle and
 its pre-tilt turning with r on top of the translation axes, and views fixed in the

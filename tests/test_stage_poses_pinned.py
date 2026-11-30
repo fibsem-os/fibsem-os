@@ -1,4 +1,4 @@
-"""Today's stage poses and every reader of `rotation_180`, pinned per stage type (FIB-1101).
+"""Today's stage poses and every reader of `rotation_180`, pinned per stage type.
 
 FIB-1101 moves the poses onto the stage device: the stage declares SEM, FIB and FM, the
 compustage branch leaves `_update_orientations`, classification becomes "nearest
@@ -386,7 +386,7 @@ PINNED: Dict[str, Dict[str, Any]] = {
         "mirrored MILLING": (False, False),
         "coincidence warns MILLING": False,
         "surface slope FM": 0.0,
-        # Both beams see the back of the grid at FM (FIB-1101).
+        # Both beams see the back of the grid at FM.
         "mirrored FM": (True, True),
         "coincidence warns FM": False,
         "complete_fm_pose.r": 0.0,

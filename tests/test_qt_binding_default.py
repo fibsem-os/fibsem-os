@@ -1,4 +1,4 @@
-"""fibsem picks PySide6 for qtpy unless QT_API names a binding (FIB-1565)."""
+"""fibsem picks PySide6 for qtpy unless QT_API names a binding."""
 
 import sys
 from types import SimpleNamespace

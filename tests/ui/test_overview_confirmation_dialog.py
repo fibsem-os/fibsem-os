@@ -303,7 +303,7 @@ class TestTheRunsCost:
     def test_the_destination_is_marked_as_a_path(self, dialog):
         """`PathValue` is what makes `detail_block` elide from the left and put the whole
         thing in a tooltip: the tail answers "am I writing where I meant to", and the
-        leading directories are the same on every line (FIB-660)."""
+        leading directories are the same on every line."""
         from fibsem.ui.widgets.preflight import PathValue
 
         rows = _rows(dialog(settings=_settings(image={"path": "/experiments/demo"})))
@@ -316,7 +316,7 @@ class TestAGridTheStageCannotReach:
     `raise_if_outside_stage_limits` already rejects these grids -- but from
     `_compute_grid`, on the worker, after the dialog has been accepted, a directory has
     been made and the stage has started moving. Here it is said while the grid can still
-    be moved or the offending tiles turned off (FIB-741).
+    be moved or the offending tiles turned off.
 
     Which tiles are unreachable is worked out by the tab, which holds the projection;
     what is checked here is what the dialog does when it is told.
@@ -370,7 +370,7 @@ class TestAGridTheStageCannotReach:
 
 
 class TestTheDurationFormatters:
-    """One shape, one implementation (FIB-701, FIB-1191)."""
+    """One shape, one implementation."""
 
     def test_padding_is_what_stops_a_column_jittering(self):
         from fibsem.util.durations import format_duration_rounded

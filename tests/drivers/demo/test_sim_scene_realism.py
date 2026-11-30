@@ -1,4 +1,4 @@
-"""Scene realism: contamination, beam shift and scan rotation (FIB-874).
+"""Scene realism: contamination, beam shift and scan rotation.
 
 Each layer exists because it exercises something in the measurement or the
 app: contamination is the aperiodic content that breaks a mesh-pitch
@@ -456,7 +456,7 @@ def test_beyond_the_grid_is_rim_then_holder():
 def test_milled_patterns_persist_in_the_world(microscope):
     """A rectangle milled at the milling pose is a trench from then on: it
     sits where the pattern was drawn in the FIB view, it moves with the
-    stage, and the SEM sees it too (FIB-877)."""
+    stage, and the SEM sees it too."""
     from fibsem.structures.settings import FibsemRectangleSettings
 
     _scene(
@@ -610,7 +610,7 @@ def test_the_fib_sees_cells_as_outlined_not_inverted(microscope):
 
 @pytest.mark.slow
 def test_spot_burns_leave_marks_in_every_view(microscope):
-    """A spot burn is a milled region like any other (FIB-954): the base
+    """A spot burn is a milled region like any other: the base
     run_spot_burn parks the beam and unblanks it, and the simulator cuts a
     small pit with a bright rim where the beam was. It sits where the point
     was placed in the FIB view, and the SEM and the FM reflection channel see

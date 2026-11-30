@@ -1,4 +1,4 @@
-"""The live preview averages what it reduces, instead of sampling it (FIB-629).
+"""The live preview averages what it reduces, instead of sampling it.
 
 `_paint_preview` decimated each tile by striding -- `data[:, ::stride, ::stride]` --
 which is the reduction FIB-589 removed from the canvas path, left in place on the

@@ -1,4 +1,4 @@
-"""The objective displays follow the signal instead of the device (FIB-576).
+"""The objective displays follow the signal instead of the device.
 
 FIB-534 added `ObjectiveLens.position_changed` and moved one consumer -- the overview
 info bar -- onto it. Two were left, deliberately, so the signal could run on a
@@ -135,7 +135,7 @@ class TestTeardown:
     def test_closing_drops_the_subscription(self, fm):
         """This is the widget's only psygnal, and the reason it needed a `closeEvent` at
         all. The signal belongs to the microscope and outlives the widget; an emit into
-        one Qt has already torn down is a segfault, not an exception (FIB-550)."""
+        one Qt has already torn down is a segfault, not an exception."""
         w = ObjectiveControlWidget(fm)
         assert len(fm.objective.position_changed) == 1
 
@@ -204,7 +204,7 @@ class TestTheLabelStillExistsBeforeTheFirstMove:
 
         controller.update_info(microscope)  # a stage update, carrying no objective
 
-        # On the FM bar now (FIB-1186), and no longer in the canvas's info text.
+        # On the FM bar now, and no longer in the canvas's info text.
         shown = {f.label: f.value for f in visible_fields(controller.widget.fm_bar)}
         assert shown.get("OBJ") == "200.0 µm"
         info = dict(controller._states[controller._widget.fm_canvas].info)

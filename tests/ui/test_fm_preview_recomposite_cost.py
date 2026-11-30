@@ -1,4 +1,4 @@
-"""One composite per preview update, and held planes reduced once (FIB-589 follow-up).
+"""One composite per preview update, and held planes reduced once.
 
 Found by measurement after the FM overview preview went sluggish on hardware. Two things
 multiply, and neither is visible from reading either site on its own:
@@ -10,7 +10,7 @@ multiply, and neither is visible from reading either site on its own:
   per channel.
 
 Together that is C x (C + held x C) reductions per update. It cost nothing while the
-reduction was a strided view; box-averaging made each one real (FIB-589), and the live
+reduction was a strided view; box-averaging made each one real, and the live
 preview runs it once a tile for the length of a run. Measured with one 10x10 overview
 also placed: 148 ms an update against 37 ms batched, and ~0 with the held planes cached.
 

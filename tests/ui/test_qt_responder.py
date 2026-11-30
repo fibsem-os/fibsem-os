@@ -107,7 +107,7 @@ def test_the_widget_update_runs_on_the_gui_thread(ui, qapp):
 
 def test_a_gui_side_failure_reraises_on_the_workflow_thread(ui, qapp):
     # Under the old signal this exception escaped a queued slot, which PyQt5
-    # turns into a process abort (FIB-329) — the pytest process would be gone.
+    # turns into a process abort — the pytest process would be gone.
     # Now it is this instruction's failure, on the thread that asked.
     def broken(image):
         raise RuntimeError("display fell over")

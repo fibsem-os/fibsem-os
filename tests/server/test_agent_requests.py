@@ -1,4 +1,4 @@
-"""The agent's requests (FIB-1283): at Assist the agent asks, the operator approves
+"""The agent's requests: at Assist the agent asks, the operator approves
 in the app, and the approved actions run through the App Server's own routes."""
 
 import gc
@@ -156,7 +156,7 @@ def test_a_malformed_request_is_refused(client, action, reason, error_type):
 
 
 def test_a_request_cites_its_evidence(client, context, tmp_path):
-    # FIB-1411: what the agent judged from, shown under Why; its beam image is
+    # What the agent judged from, shown under Why; its beam image is
     # what the actions' values are drawn on.
     folder = tmp_path / "exp" / "requests-exp"
     folder.mkdir(parents=True, exist_ok=True)
@@ -187,7 +187,7 @@ def test_a_request_cites_its_evidence(client, context, tmp_path):
 @pytest.mark.parametrize(
     "tool, arguments, unknown, missing",
     [
-        # FIB-1425: both were filed, and read "None" on the card.
+        # Both were filed, and read "None" on the card.
         (
             "item_move_to_pose",
             {"item_name": "01", "pose_name": "MILLING"},
@@ -378,7 +378,7 @@ def test_assist_asks_to_stop_as_it_asks_for_the_rest(
         assert asks in _detail(refused)["message"]
     filed = _file(client, STOP_MILL)
     assert filed.status_code == 202, filed.text
-    # Something to stop (FIB-1398).
+    # Something to stop.
     monkeypatch.setattr(microscope.milling, "_running", True)
     store = app.state.requests
     store.approve(filed.json()["request_id"])
@@ -390,7 +390,7 @@ def test_a_request_whose_mill_was_stopped_says_so(
     client, app, context, microscope, monkeypatch
 ):
     """A mill stopped part way answers ``cancelled``, not a failure: the request
-    is applied, and its result and end say the run was cut short (FIB-1398)."""
+    is applied, and its result and end say the run was cut short."""
     monkeypatch.setattr(microscope.milling, "run", lambda stop_event=None: "cancelled")
     run = {
         "tool": "service_call_command",
@@ -410,7 +410,7 @@ def test_a_failed_run_s_action_carries_the_route_s_status(
     client, app, context, microscope, monkeypatch
 ):
     """A run refused as it ran (422 for a ValueError) is recorded with that
-    status, not a blanket 500 (FIB-1491)."""
+    status, not a blanket 500."""
 
     def refuse(stop_event=None):
         raise ValueError("the objective is retracted")
@@ -601,7 +601,7 @@ def test_each_action_is_described_by_the_server_with_old_and_new(client, context
 
 
 def test_a_config_edit_reads_as_its_form_names_it_in_display_units(client, context):
-    """FIB-1403: the setting under its milling stage, old -> new in the form's
+    """The setting under its milling stage, old -> new in the form's
     units, and the same as a table; never the dotted path."""
     item = context._session.experiment.positions[0]
     protocol = AutoLamellaTaskProtocol.load(_PROTOCOL)
@@ -780,7 +780,7 @@ def test_an_unknown_tool_in_the_describer_falls_back_to_its_name():
 
 
 def test_no_acting_tool_reads_as_its_name_or_as_json():
-    """FIB-1412: every tool the agent can put in a request has a plain line:
+    """Every tool the agent can put in a request has a plain line:
     the subject as the header, never the tool's name, and no JSON."""
     from fibsem.ai.agent.catalog.describe import describe_action
 
@@ -797,7 +797,7 @@ def test_no_acting_tool_reads_as_its_name_or_as_json():
 
 
 def test_no_acting_tool_reads_none_with_its_required_arguments():
-    """FIB-1425: filing needs every required argument, so a line never shows a
+    """Filing needs every required argument, so a line never shows a
     value left out as "None"."""
     from fibsem.ai.agent.catalog.describe import describe_action
 
@@ -1051,7 +1051,7 @@ def test_what_the_agent_may_never_touch_is_refused_at_filing(
 ):
     """The operator is never asked about an action that cannot run: a blocked
     command or write is refused when it is filed, as it is when called. The
-    record names the refused call, not the request route (FIB-1421)."""
+    record names the refused call, not the request route."""
     recorded = []
 
     def record(kind, payload):
@@ -1132,9 +1132,9 @@ def test_the_sidecar_shows_an_approved_image_as_an_image(client, app):
 def test_a_waiting_request_is_described_again_with_the_values_now(
     client, app, context, microscope
 ):
-    """FIB-1412: the old value is read when the operator looks, not only when
+    """The old value is read when the operator looks, not only when
     the request was filed. An edit against a version keeps the line it was
-    filed with: it applies only to what it was read against (FIB-1491)."""
+    filed with: it applies only to what it was read against."""
     from fibsem.structures.settings import BeamType
 
     item = context._session.experiment.positions[0]
@@ -1169,7 +1169,7 @@ def test_a_waiting_request_is_described_again_with_the_values_now(
 
 
 def test_an_image_s_settings_read_in_display_units_now_and_new():
-    """FIB-1428: no raw SI in the details; the beam's settings now beside what
+    """No raw SI in the details; the beam's settings now beside what
     the image sets them to. A setting left out stays as it is, so has no row."""
     from fibsem.ai.agent.catalog.describe import describe_action
 
@@ -1544,7 +1544,7 @@ def test_a_stop_s_reason_inside_kwargs_says_where_it_goes(client, auth):
 
 
 def test_a_spot_burn_and_an_overview_read_as_what_they_do_and_how_long():
-    """Round 10 (FIB-1492): "Spot burn · Run: settings coordinates x 0.5, ...",
+    """Round 10: "Spot burn · Run: settings coordinates x 0.5, ...",
     and overviews with no time where mills say "about N min"."""
     from fibsem.ai.agent.catalog.describe import describe_action
 
@@ -1630,7 +1630,7 @@ def test_an_empty_old_value_reads_none():
 
 
 def test_applying_a_correlation_says_how_good_its_fit_is(monkeypatch):
-    """Round 10 (FIB-1492): a bad fit's verdict was only in the agent's
+    """Round 10: a bad fit's verdict was only in the agent's
     reason."""
     from types import SimpleNamespace
 

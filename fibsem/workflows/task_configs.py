@@ -1,5 +1,5 @@
 """A task config's version and the version-guarded patch every app's agent
-edits go through (FIB-864): reads serve the version, writes echo it, and a
+edits go through: reads serve the version, writes echo it, and a
 mismatch is refused as stale. The editors' write of a task config, and the
 save after it, are here too."""
 

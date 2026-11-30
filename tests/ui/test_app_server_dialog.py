@@ -1,4 +1,4 @@
-"""Tools → App Server (FIB-1035): the server's page, and the text that points
+"""Tools → App Server: the server's page, and the text that points
 an agent at it."""
 
 import os
@@ -144,7 +144,7 @@ def test_turning_both_on_serves_the_microscope_from_the_start(qapp):
 
 
 def test_a_double_click_restarts_once_or_not_at_all(qapp):
-    """FIB-1409: each toggle restarted the server; only the settled state applies."""
+    """Each toggle restarted the server; only the settled state applies."""
     session = _Session(enabled=True)
     dialog = session.dialog()
     box = dialog._chk_microscope
@@ -234,7 +234,7 @@ def test_the_agent_text_says_what_to_do_when_fibsem_is_registered(tmp_path):
 
 def test_a_worktree_on_pythonpath_goes_to_the_sidecar_too(tmp_path):
     """Registered bare, the sidecar imports the environment's fibsem, not the
-    worktree the app runs (FIB-1429)."""
+    worktree the app runs."""
     path = tmp_path / "env" / "bin" / "fibsem-mcp"
     worktree = str(tmp_path / "worktree")
     text = agent_setup_text(path, platform="darwin", pythonpath=worktree)

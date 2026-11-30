@@ -1,4 +1,4 @@
-"""Stopping one task without ending the run (FIB-499).
+"""Stopping one task without ending the run.
 
 Both stops unwind the task the same way and both end as Cancelled — it is a user
 abort either way. What differs is scope, which lives on the manager: `is_stopped`

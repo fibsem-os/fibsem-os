@@ -100,7 +100,7 @@ def test_an_image_built_rather_than_acquired_records_none():
 )
 def test_a_thermofisher_image_reads_as_the_instruments_clock_time(name):
     """AutoScript's string in microscope_state.timestamp: the instrument PC's clock,
-    zone unknown. `acquisition_date` raised on these before (FIB-487)."""
+    zone unknown. `acquisition_date` raised on these before."""
     metadata = _fixture(name)
     assert metadata.acquisition_datetime is None
     when = metadata.acquisition_date

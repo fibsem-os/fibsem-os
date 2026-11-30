@@ -1,4 +1,4 @@
-"""The coordinate list is a view of the point store (FIB-973).
+"""The coordinate list is a view of the point store.
 
 The list used to own its points and its selection. It now renders what a
 ``PointStore`` holds, so a change made to the store by anything else

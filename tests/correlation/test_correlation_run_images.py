@@ -1,5 +1,5 @@
 """A correlation run is opened on the images it records, and only a result for
-those images arms Continue (FIB-1237).
+those images arms Continue.
 
 Opening a run folder used to guess its images -- the spot-burn reference and the
 first stack in the lamella folder -- whatever the run recorded; the open then

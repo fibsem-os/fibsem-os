@@ -1,4 +1,4 @@
-"""Pins `get_target_position` before it is refactored (FIB-829).
+"""Pins `get_target_position` before it is refactored.
 
 `get_target_position` converts a stage position from one named orientation to another.
 It is six hand-written branches over ``(from, to)``, and the plan is to replace that
@@ -120,7 +120,7 @@ def _microscope(compustage: bool):
     the shipped configurations.
 
     `stage.rotation` is what separates the two mountings. It is the capability the FIB
-    rotation is derived from (FIB-834), so setting it is setting the geometry -- there
+    rotation is derived from, so setting it is setting the geometry -- there
     is no second number to keep in step, and no way to write the pair that the stage
     could not physically be.
     """

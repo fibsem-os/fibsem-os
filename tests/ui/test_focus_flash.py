@@ -1,5 +1,5 @@
-"""Shift+scroll on the FM canvas says where the objective is going (FIB-635),
-and the gesture reaches the canvas at all on a macOS mouse (FIB-552).
+"""Shift+scroll on the FM canvas says where the objective is going,
+and the gesture reaches the canvas at all on a macOS mouse.
 
 The beam canvases have flashed the working distance on this gesture since the quad view
 shipped. The FM -- the canvas you focus by while watching the stream -- showed nothing,
@@ -85,7 +85,7 @@ def _wheel(
 
 
 class TestTheGestureSurvivesAHorizontalDelta:
-    """FIB-552. Not reproducible on this machine's platform alone -- the event is
+    """Not reproducible on this machine's platform alone -- the event is
     synthesised in the shape macOS delivers, which is the only part that differs."""
 
     def test_a_horizontal_shift_wheel_reaches_the_canvas(self, canvas):

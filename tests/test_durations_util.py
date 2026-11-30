@@ -1,4 +1,4 @@
-"""fibsem.util.durations: five shapes of duration, one per purpose (FIB-1191)."""
+"""fibsem.util.durations: five shapes of duration, one per purpose."""
 
 import pytest
 
@@ -89,7 +89,7 @@ def test_a_missing_value_is_blank(shape, missing):
     assert shape(missing) == ""
 
 
-# -- the formatters these replaced (FIB-1191): same output ------------------------
+# -- the formatters these replaced: same output ------------------------
 
 
 def _old_format_duration(seconds):

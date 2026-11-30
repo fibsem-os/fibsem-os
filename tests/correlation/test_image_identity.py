@@ -1,4 +1,4 @@
-"""Correlation must name an image by the file it loaded (FIB-509).
+"""Correlation must name an image by the file it loaded.
 
 Six places asked "which file is this?" by reading the acquisition *request* --
 ``image_settings.filename`` for FIB, ``metadata.filename`` for FM. That is the
@@ -69,7 +69,7 @@ def _fm_image(filepath=FM_PATH, requested_name="fm_stack_as_acquired"):
 def test_a_runs_image_names_survive_being_read_and_written_again():
     """A run records the images its fiducials were picked in. Reading that run
     and writing it back must not erase them: the images are not in the file, so
-    a re-save has no live image to ask (FIB-1019).
+    a re-save has no live image to ask.
 
     This is not hypothetical -- the widget arms its auto-save on load, so
     opening a saved run and touching anything rewrote the file.
@@ -302,7 +302,7 @@ def test_a_projection_and_a_focus_stack_keep_it_too(qapp):
 
 
 def test_no_image_and_no_file_stay_none(qapp):
-    """``to_dict`` is on the only persistence path, so neither may raise (FIB-316)."""
+    """``to_dict`` is on the only persistence path, so neither may raise."""
     assert CorrelationInputData().fib_image_filename is None
     assert CorrelationInputData().fm_image_filename is None
     assert (

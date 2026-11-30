@@ -1,4 +1,4 @@
-"""Setting the beam channel and grabbing the frame must be one locked step (FIB-542).
+"""Setting the beam channel and grabbing the frame must be one locked step.
 
 The FM and the beams are one connection with one active view and one active device, so
 whoever sets it last owns it. `grab_frame` reads the active view's buffer, which means a
@@ -204,7 +204,7 @@ def test_the_autofunctions_hold_the_reduced_area_too(thermo):
 
 
 def test_the_chamber_camera_puts_the_view_back(thermo):
-    """FIB-545. Not a race -- a channel taken and abandoned.
+    """Not a race -- a channel taken and abandoned.
 
     The chamber camera points the connection at view 4 / device 3. Before this it
     never pointed it back, so a glance at the chamber stranded whatever had the
@@ -266,7 +266,7 @@ def test_the_locked_region_stays_narrow(thermo):
         )
 
 
-# The detector property pairs (FIB-544). Setting the channel and then reaching for
+# The detector property pairs. Setting the channel and then reaching for
 # `connection.detector.…`, which resolves against the active device, has to be one
 # locked step: a channel taken in between reads, or writes, the other column's
 # detector. `get_detector_settings` is four of these, and `get_microscope_state` reads

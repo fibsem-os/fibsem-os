@@ -1,4 +1,4 @@
-"""The other operations that take the shared imaging channel (FIB-569, FIB-545).
+"""The other operations that take the shared imaging channel.
 
 FIB-542 locked the beam's set-and-grab. Sweeping `ThermoMicroscope` for the same shape
 found two more places where the action is documented as operating on the *active view*
@@ -123,7 +123,7 @@ class TestTheAutofunctionsHoldTheChannel:
 
 
 class TestTheChamberCameraGivesTheChannelBack:
-    """FIB-545. Different failure: not a race, a channel taken and abandoned."""
+    """Different failure: not a race, a channel taken and abandoned."""
 
     def test_it_takes_the_channel(self, microscope, monkeypatch):
         """The premise -- if it did not take the channel there would be nothing to give

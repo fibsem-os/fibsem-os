@@ -1,7 +1,7 @@
-"""A contrast range the user set by hand survives a z-slice change (FIB-959).
+"""A contrast range the user set by hand survives a z-slice change.
 
 `FMCanvasWidget._apply_z_mode` runs on every z-slider move. Its MIP / single-plane
-branch already honoured `layer.manual` (FIB-743); the z-scrub branch did not, and
+branch already honoured `layer.manual`; the z-scrub branch did not, and
 unconditionally wrote the MIP-derived auto clim back. The correlation FM display
 defaults to planes rather than MIP, so every scrub there reverted a manual contrast
 edit. Gamma is not touched by `_apply_z_mode`, which is why the reset looked

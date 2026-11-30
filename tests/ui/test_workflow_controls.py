@@ -1,4 +1,4 @@
-"""AutoLamella's workflow buttons as one component (FIB-1188): what each state shows,
+"""AutoLamella's workflow buttons as one component: what each state shows,
 and that each button says it was pressed -- what that does is the window's."""
 
 import os

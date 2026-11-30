@@ -123,7 +123,7 @@ def test_decide_on_the_main_thread_is_a_direct_call(qapp, tmp_path):
 
 
 def test_an_error_on_the_main_thread_is_raised_in_the_worker(qapp, tmp_path):
-    """FIB-1352: a save that fails inside the main-thread call used to raise
+    """A save that fails inside the main-thread call used to raise
     in a Qt slot, which aborts the process, with the worker still waiting.
     It is the worker's error now, and the experiment says it is unsaved."""
     exp = _experiment(tmp_path)

@@ -1,4 +1,4 @@
-"""The transform prior from a previous run (FIB-956): the fitted rotation and
+"""The transform prior from a previous run: the fitted rotation and
 scale of an earlier correlation, this lamella's first, the geometry only as
 the fallback; the translation is never taken from it."""
 
@@ -97,7 +97,7 @@ def test_a_raw_slice_fit_is_brought_to_isotropic_units():
 
 
 def test_a_raw_slice_fit_uses_the_anisotropy_of_the_stack_it_was_fitted_on():
-    """FIB-1240: a prior fitted on raw slices of a 4x finer stack has a depth
+    """A prior fitted on raw slices of a 4x finer stack has a depth
     column per fine slice; dividing by the current stack's anisotropy left it
     4x off."""
     e = ARCTIS
@@ -171,7 +171,7 @@ def test_experiment_runs_puts_this_lamella_first_newest_first(tmp_path):
     assert ordered == ["01-a, run r2", "01-a, run r1", "02-b, run r3"]
 
 
-# ── the placement offset (FIB-979) ──────────────────────────────────────
+# ── the placement offset ──────────────────────────────────────
 
 
 def test_placement_offset_round_trips_through_the_result_file():

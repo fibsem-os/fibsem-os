@@ -1,6 +1,6 @@
 """Fit settings must survive a new FM volume.
 
-FIB-636: interpolating the z-stack reverted all five fit controls to the config's
+Interpolating the z-stack reverted all five fit controls to the config's
 values. `set_fm_image` rebuilds the channel combos — which clears them — and then
 re-applied the whole config to repair the damage, overwriting the user's choices
 along the way. The method combos were never rebuilt, so they were collateral.

@@ -3,7 +3,7 @@
 Double-clicking either overview drives the stage. The beam tab said nothing at all --
 no status, no toast, no cursor change -- so a double-click that started a multi-second
 move was indistinguishable from one that did nothing. And because `_may_move` refusals
-*do* toast, silence was the state where something was actually happening (FIB-765).
+*do* toast, silence was the state where something was actually happening.
 
 Neither tab reported a *failure*. `_move_worker` caught the exception and logged it, so
 a stage that never arrived looked exactly like one that did: on the fluorescence tab the

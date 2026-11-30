@@ -1,8 +1,8 @@
-"""The simulator models the imaging channel the FM and the beams share (FIB-518).
+"""The simulator models the imaging channel the FM and the beams share.
 
 On a TFS system the FM and the beams are one connection with one active view and one
 active device -- whoever writes last owns the microscope. Every bug in that class
-(FIB-517, FIB-542, FIB-544, FIB-545) had to be found on hardware, because the simulator
+ had to be found on hardware, because the simulator
 modelled the beam half only: `imaging_system.active_view` existed, but the simulated FM
 never contended for it, so no test could show a beam operation losing the channel. One
 of those bugs stopped a running workflow task.

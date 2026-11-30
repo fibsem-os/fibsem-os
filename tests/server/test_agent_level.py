@@ -1,6 +1,6 @@
-"""The agent level (FIB-1035): Off refuses the agent everything, Watch reads and
+"""The agent level: Off refuses the agent everything, Watch reads and
 notes, Drive acts on the session and, with the devices service on, on the
-microscope (FIB-1267). The dashboard's token ignores the level."""
+microscope. The dashboard's token ignores the level."""
 
 import json
 
@@ -68,7 +68,7 @@ def client(tmp_path, microscope, auth):
 
 @pytest.fixture
 def milling_now(monkeypatch, microscope):
-    """A mill in progress, so a stop has something to stop (FIB-1398)."""
+    """A mill in progress, so a stop has something to stop."""
     monkeypatch.setattr(microscope.milling, "_running", True)
 
 
@@ -311,7 +311,7 @@ def test_a_stop_with_nothing_milling_is_refused_and_not_recorded(
     client, auth, microscope
 ):
     """A stop that stops nothing says so, rather than answering ok and putting a
-    stop on the record (FIB-1398)."""
+    stop on the record."""
     auth.set_level(AgentLevel.DRIVE)
     recorded = []
     microscope.session.record_signal.connect(
@@ -393,7 +393,7 @@ def test_stop_agent_drops_to_watch_and_says_so(client, auth):
 
 
 def test_a_direct_call_is_described_and_recorded(client, auth, microscope):
-    """FIB-1426: the agent's call reads as a request's card says it, on the Now
+    """The agent's call reads as a request's card says it, on the Now
     line (control) and on the record (``agent_called``), with its level; an
     unnamed one (plain HTTP) by its route."""
     auth.set_level(AgentLevel.DRIVE)

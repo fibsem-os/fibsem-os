@@ -1,4 +1,4 @@
-"""Tests for the on-disk correlation history view (FIB-299).
+"""Tests for the on-disk correlation history view.
 
 ``LamellaCorrelation.discover`` reconstructs a lamella's runs from the timestamped
 ``Correlation/<ts>/correlation.json`` folders the app already writes; ``latest``

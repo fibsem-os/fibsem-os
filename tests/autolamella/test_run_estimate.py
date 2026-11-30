@@ -1,4 +1,4 @@
-"""Run-level assembly of the per-task estimates (FIB-666).
+"""Run-level assembly of the per-task estimates.
 
 The per-task numbers are tested in test_task_duration_estimates.py; these are about
 what the run does with them -- ordering, holds, and which rows are flagged -- over

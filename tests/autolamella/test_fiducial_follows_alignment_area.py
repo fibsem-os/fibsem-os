@@ -1,5 +1,5 @@
-"""Setup starts the fiducial at the centre of the alignment area it chose
-(FIB-1296), so a lamella whose point of interest is off-centre does not get a
+"""Setup starts the fiducial at the centre of the alignment area it chose,
+so a lamella whose point of interest is off-centre does not get a
 fiducial on its trenches. A fiducial that does not fit in the area keeps its
 configured position, and the switch turns the sync off."""
 
@@ -229,7 +229,7 @@ def _save_alignment_reference(microscope, lamella, hfw=100e-6):
 
 
 def test_an_area_edit_after_setup_moves_the_fiducial(microscope, tmp_path):
-    """FIB-1430: the fiducial follows the area to its new centre, in the full
+    """The fiducial follows the area to its new centre, in the full
     frame the area is a fraction of."""
     lamella = _lamella(tmp_path, microscope, AREA)
     _save_alignment_reference(microscope, lamella)

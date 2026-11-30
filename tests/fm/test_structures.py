@@ -533,7 +533,7 @@ def test_fluorescence_image_save_creates_the_directory(tmp_path):
     AcquireFluorescenceTask writes its z-stack into the lamella directory
     without acquiring a beam image first -- so this is the only thing that
     creates it. acquire_image swallows save failures, so a missing directory
-    would have lost the stack silently rather than raising. See FIB-420.
+    would have lost the stack silently rather than raising.
     """
     channel = FluorescenceChannelMetadata(
         name="GFP",

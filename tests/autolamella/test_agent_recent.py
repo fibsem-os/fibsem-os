@@ -1,4 +1,4 @@
-"""The agent card's Recent list (FIB-1414): what the agent did lately, one line
+"""The agent card's Recent list: what the agent did lately, one line
 each with how it ended, read from the session's record, oldest first."""
 
 from fibsem.acting import AGENT, OPERATOR, TASK
@@ -36,7 +36,7 @@ def _ended(recent):
 
 
 def _called(action, status=200, level="drive", **extra):
-    """The server's record of a direct call (FIB-1426)."""
+    """The server's record of a direct call."""
     return _record(
         "agent_called",
         dict(action=action, status=status, ok=status < 400, level=level, **extra),
@@ -296,7 +296,7 @@ def test_a_failed_request_says_why():
 
 
 def test_the_operator_s_message_and_the_agent_s_reply_are_rows():
-    # FIB-1423: the operator writes from the card; the agent answers with a note.
+    # The operator writes from the card; the agent answers with a note.
     recent = RecentActions()
     recent.add(_record("agent_level_set", {"level": "drive"}, actor=OPERATOR))
     recent.add(

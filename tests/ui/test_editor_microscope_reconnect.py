@@ -157,7 +157,7 @@ def test_the_fluorescence_subtree_keeps_no_reference_to_the_old_microscope(
     anyone remembering to add it.
 
     Scoped to the fluorescence subtree because the milling subtree has the same
-    fault and is fixed separately (FIB-530); widening this to the whole editor is
+    fault and is fixed separately; widening this to the whole editor is
     part of that change.
     """
     old = _microscope_without_fm()

@@ -160,8 +160,7 @@ def test_the_traverse_re_poses_instead_of_refusing():
     This used to raise "Cannot move to FM from SEM or MILLING orientation" -- a
     refusal on the ordinary path, since a real workflow acquires the beam-side
     overview at SEM and then moves to the FM. `move_to_device` plans the route the
-    message told the user to take by hand: re-pose to FIB at the beams, then travel
-    (FIB-832).
+    message told the user to take by hand: re-pose to FIB at the beams, then travel.
     """
     microscope = _microscope(IFLM_CONFIG)
 

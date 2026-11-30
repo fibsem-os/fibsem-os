@@ -313,7 +313,7 @@ def test_discovery_rejects_stale_or_malformed(tmp_path):
 
 
 def test_discovery_finds_the_current_name_then_the_legacy_one(tmp_path, monkeypatch):
-    # The App Server rename (FIB-1035): the server writes app-server.json, and a
+    # The App Server rename: the server writes app-server.json, and a
     # client still finds a server that wrote agent-server.json, for one release.
     from fibsem.server import discovery
 
@@ -342,7 +342,7 @@ def test_discovery_finds_the_current_name_then_the_legacy_one(tmp_path, monkeypa
 
 
 def test_every_tool_an_agent_asks_for_says_its_action():
-    """An approval shows what each action does, written by the server (FIB-1283):
+    """An approval shows what each action does, written by the server:
     a tool above Watch says its own line, or calls a service command that says
     one. device_call_command and service_call_command say the command's."""
     from fibsem.services.core import command_line

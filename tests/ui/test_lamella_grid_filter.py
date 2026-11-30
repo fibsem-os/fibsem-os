@@ -1,4 +1,4 @@
-"""Select lamellae by grid on the Workflow tab (FIB-667).
+"""Select lamellae by grid on the Workflow tab.
 
 A filter icon in the list's header carries a menu that narrows the list to one
 grid's lamellae; Select All and the run selection then mean the rows on show.

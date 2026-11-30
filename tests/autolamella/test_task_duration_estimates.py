@@ -1,4 +1,4 @@
-"""Per-task forward duration estimates (FIB-666).
+"""Per-task forward duration estimates.
 
 Each task config reports its own expected wall-clock, so a new task type ships its
 estimate with itself instead of being added to a central table that falls behind.

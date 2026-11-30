@@ -1,4 +1,4 @@
-"""An image laid over the canvas through its own transform (FIB-1030).
+"""An image laid over the canvas through its own transform.
 
 The pixels are never resampled: an ``AxesImage`` on the unit square is mapped onto the
 footprint and then through the body's map, so what these tests hold is that map --

@@ -1,4 +1,4 @@
-"""Milling monitors on a mill step (FIB-1481): fake monitors on the scripted
+"""Milling monitors on a mill step: fake monitors on the scripted
 service from test_milling_run, whose clock moves on at each wait."""
 
 import logging

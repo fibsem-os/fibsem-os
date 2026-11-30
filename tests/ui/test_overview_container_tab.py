@@ -1,4 +1,4 @@
-"""The merged Overview tab: one tab, two modalities, both alive at once (FIB-780).
+"""The merged Overview tab: one tab, two modalities, both alive at once.
 
 Built against a real simulator rather than a stub host. What is worth checking here is
 not that a stack raises the page you clicked -- Qt does that -- but the three things the

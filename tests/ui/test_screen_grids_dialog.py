@@ -1,4 +1,4 @@
-"""Screen all grids' dialog: scan the magazine, name the grids, then run (FIB-1138).
+"""Screen all grids' dialog: scan the magazine, name the grids, then run.
 
 On the Arctis simulator started unscanned it opens at "not scanned"; names typed
 during the scan are held and applied only at Screen; a slot whose description is

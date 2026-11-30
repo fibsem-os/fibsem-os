@@ -1,4 +1,4 @@
-"""The stage device declares its poses (FIB-1101).
+"""The stage device declares its poses.
 
 `tests/test_stage_poses_pinned.py` holds the values on every shipped stage type, through
 the microscope. This file holds the pieces: the two declarations, which driver declares

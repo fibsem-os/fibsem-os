@@ -1,4 +1,4 @@
-"""The App Server's /services routes (FIB-1280): the microscope's services, served by
+"""The App Server's /services routes: the microscope's services, served by
 the device routes, behind the same token, scopes and control.
 """
 
@@ -237,7 +237,7 @@ def test_a_stop_needs_drive_and_is_never_refused_for_control(
     read_client, microscope, monkeypatch
 ):
     stop = "/microscope/services/milling/commands/stop"
-    # Something to stop (FIB-1398).
+    # Something to stop.
     monkeypatch.setattr(microscope.milling, "_running", True)
     why = {"reason": "the mill is off target"}
     assert read_client.post(stop, json=why).status_code == 403
@@ -314,7 +314,7 @@ def test_an_agent_runs_auto_brightness_contrast(armed_client, microscope):
 
 def test_every_service_command_and_query_hint_resolves(microscope):
     """The routes decode arguments from these hints; one that names a type imported
-    only for type checking would leave its arguments as raw JSON (FIB-1354)."""
+    only for type checking would leave its arguments as raw JSON."""
     import typing
 
     for service in microscope.services.values():
@@ -482,7 +482,7 @@ def _projected_move(beam_type):
 
 def test_an_enum_is_sent_by_name_or_value(read_client):
     """``list_services`` shows ``<BeamType.ELECTRON: 1>``, so an agent sends the
-    name (FIB-1355)."""
+    name."""
     path = "/microscope/services/stage_movement/queries/project_stable_move"
     by_value = read_client.post(path, json=_projected_move(1))
     by_name = read_client.post(path, json=_projected_move("ELECTRON"))

@@ -57,7 +57,7 @@ def _demo_microscope():
 def test_a_simulated_stage_move_takes_time(monkeypatch):
     """The simulator models how long an acquisition takes and modelled a stage move as
     instantaneous, which put anything the UI says *during* a move out of reach: the
-    message went up and came down inside one event loop iteration (FIB-765).
+    message went up and came down inside one event loop iteration.
 
     Asserted through `sim_sleep` rather than a wall clock, so the test neither sleeps
     nor becomes flaky on a loaded machine.

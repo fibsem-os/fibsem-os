@@ -55,7 +55,7 @@ def _control(form, field_name):
     """The Control adapter the shared builder produced for *field_name*.
 
     The form used to hold a ParameterWidget per field; it now holds a row whose
-    `control` carries the widget and its read/write adapters (FIB-526).
+    `control` carries the widget and its read/write adapters.
     """
     return next(row.control for row in form._rows if row.field == field_name)
 
@@ -292,7 +292,7 @@ def test_every_widget_type_the_form_builds_is_connectable(qapp, form_cls):
     assert unconnectable == []
 
 
-# --- the vocabulary the task form could not read before (FIB-526) -------------
+# --- the vocabulary the task form could not read before -------------
 
 
 @dataclass

@@ -3,7 +3,7 @@
 Failing to connect is an ordinary outcome on this tab -- the vendor API may not be
 installed, the instrument may be off, the address may belong to another bay. What it
 must never be is fatal: this runs as a Qt slot, and PyQt5 turns an unhandled exception
-in a slot into ``qFatal``, which aborts the whole application (FIB-329).
+in a slot into ``qFatal``, which aborts the whole application.
 """
 
 import pytest

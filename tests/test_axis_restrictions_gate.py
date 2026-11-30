@@ -139,7 +139,7 @@ def _pose(microscope, orientation: str, z: float) -> FibsemStagePosition:
 
 
 def test_leaving_the_fluorescence_pose_with_the_objective_out_is_not_restricted():
-    """The reported bug (FIB-640). Measured: z and t are both available at t = -180
+    """The reported bug. Measured: z and t are both available at t = -180
     once the objective is retracted, so the move out carries its z and lands on the
     first press. Asking the stage's current pose here is what dropped it."""
     microscope = _microscope(ARCTIS_CONFIG)

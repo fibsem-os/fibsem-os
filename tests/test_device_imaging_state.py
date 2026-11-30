@@ -73,7 +73,7 @@ def test_the_failing_term_names_the_remedy_on_a_compustage():
 def test_wrong_on_both_axes_brackets_the_repose_first():
     """Offset at the beams in SEM: not at the FM, and SEM is not a pose the objective
     images from. The remedy order is re-pose THEN travel, so the rotation happens at
-    the beams and never under the objective (FIB-841)."""
+    the beams and never under the objective."""
     microscope = _microscope()
     microscope.move_to_orientation("SEM")
 

@@ -16,7 +16,7 @@ tab here is real.
 
 This fixture deliberately sets no border state first, so a handler that reads
 one before the window has set it fails the first status these tests deliver to a
-fresh window (an AttributeError in a queued slot is a process abort, FIB-329).
+fresh window (an AttributeError in a queued slot is a process abort).
 """
 
 import os

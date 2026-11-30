@@ -1,4 +1,4 @@
-"""A Device Server needs a token on every route and stream (FIB-1264): this
+"""A Device Server needs a token on every route and stream: this
 install's, which a client on the same computer reads, or one paired by command.
 """
 

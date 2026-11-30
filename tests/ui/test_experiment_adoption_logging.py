@@ -1,4 +1,4 @@
-"""Where the app points its logging when it takes on an experiment (FIB-421).
+"""Where the app points its logging when it takes on an experiment.
 
 `Experiment.load` and `Experiment.create` no longer configure logging -- reading
 an experiment must not reach into the calling process's global logging, and the

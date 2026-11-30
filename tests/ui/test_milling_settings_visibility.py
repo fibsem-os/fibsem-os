@@ -2,7 +2,7 @@
 
 The form used to choose by a manufacturer tag on each field, a proxy for a question
 only the driver can answer, and on a JEOL instrument it once hid every tagged field
-at once (FIB-975). The service now answers it: `supported_settings` lists the fields
+at once. The service now answers it: `supported_settings` lists the fields
 the driver's setup reads, with their choices.
 """
 

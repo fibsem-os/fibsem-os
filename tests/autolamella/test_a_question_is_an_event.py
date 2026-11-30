@@ -1,4 +1,4 @@
-"""A question a task asks mid-run is said on the record (FIB-1050).
+"""A question a task asks mid-run is said on the record.
 
 ``ask`` raises no prompt, so nothing in the event stream told a watcher the
 run had stopped to be told something. The manager's hold on the question

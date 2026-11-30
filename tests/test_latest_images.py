@@ -1,4 +1,4 @@
-"""The latest image of each beam, kept on the session (FIB-1451)."""
+"""The latest image of each beam, kept on the session."""
 
 from fibsem.imaging.latest import LatestImages
 from fibsem.structures.image import FibsemImage

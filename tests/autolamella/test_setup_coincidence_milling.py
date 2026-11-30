@@ -1,5 +1,5 @@
 """SetupCoincidenceMillingTask: the per-site setup step for a queued coincidence
-mill (FIB-909). Headless here -- the viewer hand-off is FIB-911 -- so what is
+mill. Headless here -- the viewer hand-off is FIB-911 -- so what is
 under test is the microscope choreography and the record it leaves.
 """
 
@@ -209,7 +209,7 @@ def test_requires_a_milling_pose(microscope, tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# attention: a person's judgement is the output, so never Automated (FIB-1080)
+# attention: a person's judgement is the output, so never Automated
 # ---------------------------------------------------------------------------
 
 
@@ -287,8 +287,8 @@ def test_a_setup_the_workflow_does_not_list_is_not_refused(microscope, tmp_path)
 def test_the_setup_reference_is_lamella_state_not_the_run_s(
     microscope, tmp_path, monkeypatch
 ):
-    """Mill Coincident reads it from the lamella's folder (FIB-1258), so it is
-    written there even when the run saves in its own folder (FIB-1275)."""
+    """Mill Coincident reads it from the lamella's folder, so it is
+    written there even when the run saves in its own folder."""
     from fibsem.applications.autolamella.workflows.tasks.base import AutoLamellaTask
 
     lamella = _lamella(microscope, tmp_path)

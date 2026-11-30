@@ -67,8 +67,8 @@ def test_a_cancelled_task_is_recorded_as_cancelled_not_failed(
 def test_a_stopped_task_records_who_stopped_it_and_why(
     microscope: FibsemMicroscope, tmp_path: Path
 ) -> None:
-    """The stop's own words reach the record, where History shows them
-    (FIB-1517): not "Cancelled by user." when the agent stopped it."""
+    """The stop's own words reach the record, where History shows them:
+    not "Cancelled by user." when the agent stopped it."""
     from fibsem.workflows.runner import stop_message
 
     task = _make_task(microscope, tmp_path)
@@ -170,7 +170,7 @@ class _Stoppable:
 def test_a_stop_during_the_closing_reference_images_lets_the_task_finish(
     microscope: FibsemMicroscope, tmp_path: Path
 ) -> None:
-    """FIB-1523: a Rough Milling that milled every stage, stopped while it took
+    """A Rough Milling that milled every stage, stopped while it took
     its final reference images, was recorded Cancelled."""
     manager = _Stoppable()
     lamella = Lamella(path=tmp_path / "lam", number=0, petname="test")

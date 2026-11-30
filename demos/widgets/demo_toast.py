@@ -1,4 +1,4 @@
-"""Manual test script for toast notifications (FIB-100)."""
+"""Manual test script for toast notifications."""
 
 import sys
 

@@ -157,7 +157,7 @@ def test_an_items_history_comes_through_the_tabs_filter(client, host):
 
 def test_the_sidecars_history_tool_sends_its_filter(client, host):
     """A read's arguments go as its query: the filter reaches the route
-    (FIB-1517, where the tool answered every run whatever it asked)."""
+    (where the tool answered every run whatever it asked)."""
     pytest.importorskip("mcp")
     from fibsem.ai.agent.mcp.server import build_mcp_server
     from fibsem.workflows.status import TaskState, TaskStatus
@@ -267,7 +267,7 @@ def test_an_item_s_output_image_takes_a_saved_image_by_its_path(client, host):
 
 
 def test_every_listed_output_is_served_and_only_completed_runs_count(client, host):
-    # FIB-1330: start images are listed by get_task_outputs, so they are
+    # Start images are listed by get_task_outputs, so they are
     # served too; a cancelled run is listed with its status, not as completed.
     import numpy as np
     import tifffile
@@ -325,7 +325,7 @@ def test_task_history_is_in_time_order(client, host):
 
 
 def test_sidecar_returns_a_saved_output_as_image_content(client, host):
-    """The Observer's saved-image gap (FIB-848): the JPEG route reaches the
+    """The Observer's saved-image gap: the JPEG route reaches the
     agent as MCP image content, with the basename's spaces encoded."""
     pytest.importorskip("mcp")
     import numpy as np
@@ -724,7 +724,7 @@ def test_agent_notes_land_on_the_record(microscope, host, event_buffer):
         empty = client.post("/app/experiment/notes", headers=AUTH, json={"text": "   "})
         assert empty.status_code == 422
 
-        # Its message to the operator, or its answer to theirs (FIB-1423).
+        # Its message to the operator, or its answer to theirs.
         told = client.post(
             "/app/experiment/messages",
             headers=AUTH,
@@ -775,14 +775,14 @@ def test_agent_notes_land_on_the_record(microscope, host, event_buffer):
 
 
 def test_agent_notes_need_only_the_read_scope(client):
-    # A watching agent notes what it sees (FIB-1035); a note changes nothing.
+    # A watching agent notes what it sees; a note changes nothing.
     resp = client.post("/app/experiment/notes", headers=AUTH, json={"text": "x"})
     assert resp.status_code == 200
     resp = client.post("/app/experiment/messages", headers=AUTH, json={"text": "x"})
     assert resp.status_code == 200
 
 
-# --- grids: the screening read model (FIB-876) -------------------------------
+# --- grids: the screening read model -------------------------------
 
 
 @pytest.fixture
@@ -2395,7 +2395,7 @@ def test_sidecar_reads_experiment_files_as_tools_and_resources(
 
 
 def test_thickness_reads_a_saved_fib_image_over_http_and_mcp(client, host):
-    """FIB-1434: the band measured off a saved FIB image in the experiment,
+    """The band measured off a saved FIB image in the experiment,
     around the item's POI, by the route and by the Watch tool, with the
     result's plot."""
     pytest.importorskip("mcp")

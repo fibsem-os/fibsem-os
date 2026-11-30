@@ -105,7 +105,7 @@ def test_there_is_only_one_autofocus_settings_now():
     mode, sharing a name with the real sweep config in `autofunctions.autofocus`.
     `AutoFocusMode` had already been through the identical mistake -- two enums of one
     name, so `NONE is NONE` was False across the two import paths with no type error to
-    catch it -- so this asserts the duplicate stayed dead (FIB-646).
+    catch it -- so this asserts the duplicate stayed dead.
     """
     import fibsem.structures.settings as structures
     from fibsem.autofunctions.autofocus import AutoFocusSettings as Canonical
@@ -122,7 +122,7 @@ def test_overview_acquisition_settings_defaults():
     assert s.ncols == 3
     # 10%, matching `OverviewParameters` on the fluorescence side. The two defaulted
     # differently for one setting with one meaning, so a run configured on one tab and
-    # read on the other started from a different grid (FIB-696).
+    # read on the other started from a different grid.
     assert s.overlap == 0.1
     assert s.focus_stack_settings.enabled is False
     assert s.focus_stack_settings.n_steps == 3
@@ -542,7 +542,7 @@ def test_only_system_info_carries_the_software_versions():
         assert key not in ref, f"the experiment reference should not duplicate {key}"
 
     # Identity, at both rates: which experiment (set once at registration) and where
-    # in it (set per task, FIB-466). Nothing about the software or the instrument.
+    # in it (set per task). Nothing about the software or the instrument.
     assert set(ref) == {
         "id",
         "name",
@@ -574,7 +574,7 @@ def test_metadata_from_dict_accepts_pre_change_files():
     }
     # Keys this build no longer reads must not stop the file loading. The versions
     # are still in the file; a reader wanting them looks at system.info, or at the
-    # raw dict for a file old enough to lack one. See FIB-448.
+    # raw dict for a file old enough to lack one.
     experiment = FibsemExperimentRef.from_dict(legacy_experiment)
     assert experiment.id == "exp-1"
     assert experiment.date.timestamp() == 1700000000.0
@@ -625,7 +625,7 @@ def test_experiment_date_is_creation_time_not_import_time(monkeypatch):
 
 
 def test_a_microscope_state_is_stamped_when_built_not_at_import(monkeypatch):
-    """FIB-487: a plain dataclass default froze this at module-import time, so two
+    """A plain dataclass default froze this at module-import time, so two
     states built apart claimed the same moment.
 
     A clock that advances on every read, rather than sleeping between two real
@@ -660,7 +660,7 @@ def test_a_chamber_state_reads_any_vendor_name():
 def test_geometry_holds_plain_numbers_not_numpy_scalars():
     """Point, FibsemRectangle and the stage and manipulator positions take
     numpy scalars and keep plain Python numbers, which the YAML writers can
-    represent (FIB-1326). A float stays a float, an integer an int."""
+    represent. A float stays a float, an integer an int."""
     import numpy as np
 
     from fibsem.structures.settings import (

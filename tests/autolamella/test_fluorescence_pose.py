@@ -69,7 +69,7 @@ def _acquire_task(
 ) -> AcquireFluorescenceImageTask:
     return AcquireFluorescenceImageTask(
         microscope=microscope,
-        # one channel: the task refuses to run without any (FIB-1067)
+        # one channel: the task refuses to run without any
         config=AcquireFluorescenceImageConfig(
             channel_settings=[ChannelSettings(name="GFP")]
         ),
@@ -166,7 +166,7 @@ def test_the_autofocus_saves_under_the_task_s_folder_and_records_where(
     fm_microscope: FibsemMicroscope, tmp_path: Path, monkeypatch
 ) -> None:
     """The sweep saves its result itself, so its ``fm_autofocus`` event says where
-    and the History tab can open it (FIB-1257). The task used to save it
+    and the History tab can open it. The task used to save it
     afterwards, outside the record."""
     from fibsem.autofunctions.autofocus import (
         AutoFocusSettings,
@@ -189,7 +189,7 @@ def test_the_autofocus_saves_under_the_task_s_folder_and_records_where(
     fm_microscope.session.record_signal.connect(
         lambda kind, payload: events.append(payload) if kind == "fm_autofocus" else None
     )
-    # the sim's frames score flat, which finds no focus (FIB-1519)
+    # the sim's frames score flat, which finds no focus
     monkeypatch.setattr("fibsem.fm.calibration.has_peak", lambda scores: True)
 
     result = task._run_autofocus()
@@ -206,7 +206,7 @@ def test_the_autofocus_saves_under_the_task_s_folder_and_records_where(
 def test_the_z_stack_is_saved_in_the_run_s_folder(
     fm_microscope: FibsemMicroscope, tmp_path: Path
 ) -> None:
-    """The run's own folder, not the lamella's (FIB-1275): a re-run keeps the
+    """The run's own folder, not the lamella's: a re-run keeps the
     earlier stack beside its other images."""
     lamella = _make_lamella(tmp_path, CONFIGURED_OBJECTIVE)
     lamella.path.mkdir(parents=True, exist_ok=True)

@@ -355,7 +355,7 @@ def test_decide_refuses_a_missing_or_stale_run_and_a_second_decision(ui, qapp):
 
 
 # ---------------------------------------------------------------------------
-# A decision names the proposal (FIB-1025)
+# A decision names the proposal
 # ---------------------------------------------------------------------------
 
 

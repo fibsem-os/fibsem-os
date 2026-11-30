@@ -497,7 +497,7 @@ def test_the_record_lines_say_which_grids_and_what_changes():
 
 
 def test_a_load_the_inventory_doesn_t_hold_is_refused_unless_a_scan_comes_first():
-    """Round 10 (FIB-1493): the operator is never asked to approve a load that
+    """Round 10: the operator is never asked to approve a load that
     can only fail, unless an inventory scan before it may find the grid."""
     from fibsem.ai.agent.catalog.describe import describe_actions
 

@@ -236,7 +236,7 @@ def test_open_folder_is_enabled_only_for_something_with_a_file(dialog):
 
 
 def test_open_folder_is_absent_when_nothing_has_a_file(qapp):
-    """Which is every environment until the scripts folder lands (FIB-339).
+    """Which is every environment until the scripts folder lands.
 
     A button that can never be enabled reads as broken, not as inapplicable.
     """

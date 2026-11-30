@@ -1,4 +1,4 @@
-"""Edits to a lamella's plan, on the experiment's record (FIB-1034).
+"""Edits to a lamella's plan, on the experiment's record.
 
 The real main window and editors on Demo, with the app's own ``EventRecorder``
 (the operator for anything unmarked, as in the app). Each edit is driven through

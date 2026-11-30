@@ -2,13 +2,13 @@
 
 One click-to-move emits four progress messages inside ~45 ms. As toasts they stack
 into a wall of popups saying nothing the moving stage does not already show. They go
-to the status bar's activity slot instead (FIB-1188), through the view controller's
+to the status bar's activity slot instead, through the view controller's
 `activity` -- *not* to the instructions label on the Movement tab, because five of
 the six paths that start a stage move start it from somewhere else, and a message on
 a hidden tab is one nobody reads. Nor to the canvases' info text, where they were
 until the views got their chips: it covered the image being watched.
 
-Toasts show unconditionally (FIB-781), so this is what keeps a single click from
+Toasts show unconditionally, so this is what keeps a single click from
 producing four popups.
 """
 
@@ -339,7 +339,7 @@ def test_the_status_is_written_on_the_gui_thread(movement):
     assert set(threads) == {"MainThread"}, threads
 
 
-# --- the status chips through a real move (FIB-1188) --------------------------------
+# --- the status chips through a real move --------------------------------
 
 
 def _prefs(monkeypatch, sem: bool, fib: bool):

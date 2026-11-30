@@ -237,7 +237,7 @@ def test_an_offset_mount_cannot_tell_a_fluorescence_position_by_its_pose():
 
 
 def test_a_position_at_an_offset_fm_is_the_fluorescence_pose():
-    """It used to be refused (FIB-93). A target found in fluorescence now gets a
+    """It used to be refused. A target found in fluorescence now gets a
     milling pose under the beams."""
     microscope = _iflm()
     at_the_fm = microscope.to_device(_at(microscope, "FIB"), "FM")
@@ -394,7 +394,7 @@ def test_a_lamella_with_no_fluorescence_pose_is_not_given_one():
 
 
 def test_the_fluorescence_pose_follows_on_an_offset_mount():
-    """It used to be left behind with a warning (FIB-93): the moved lamella's
+    """It used to be left behind with a warning: the moved lamella's
     fluorescence pose follows it to the FM, keeping its pose there."""
     microscope = _iflm()
     lamella = _lamella(microscope)

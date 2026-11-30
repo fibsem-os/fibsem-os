@@ -1,5 +1,4 @@
-"""A run folder is created when a correlation is recorded, not when one is opened
-(FIB-320).
+"""A run folder is created when a correlation is recorded, not when one is opened.
 
 ``Correlation/<timestamp>/`` used to be minted before the window appeared, and
 the initial seed auto-saved into it immediately — so cancelling still left a

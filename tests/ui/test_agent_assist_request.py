@@ -1,4 +1,4 @@
-"""Assist end to end (FIB-1283): the agent asks over HTTP, the operator approves
+"""Assist end to end: the agent asks over HTTP, the operator approves
 on the GUI thread, and the approved start runs through the same marshalled path
 as the Run button. Three threads, like production: the agent's HTTP from the
 test thread, the GUI spinning, and the request's own worker."""

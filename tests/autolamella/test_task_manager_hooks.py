@@ -219,7 +219,7 @@ def test_cancelled_run_keeps_its_own_message(experiment, recorder):
 
 
 # ---------------------------------------------------------------------------
-# workflow_failed: exactly one end event on every path (FIB-1327)
+# workflow_failed: exactly one end event on every path
 # ---------------------------------------------------------------------------
 
 
@@ -277,7 +277,7 @@ def test_an_error_after_the_end_event_adds_no_second_end(
 
 
 # ---------------------------------------------------------------------------
-# a run that dies in its set-up (FIB-1353)
+# a run that dies in its set-up
 # ---------------------------------------------------------------------------
 
 
@@ -303,7 +303,7 @@ def test_a_save_that_fails_in_set_up_ends_the_run_with_workflow_failed(
 
 
 def test_an_unsaved_experiment_starts_no_task(experiment, recorder, monkeypatch):
-    """FIB-1352: a run does not start work on an experiment whose last save
+    """A run does not start work on an experiment whose last save
     failed until a save works. No file yet, so registering does not save."""
     hook_manager, fired = recorder
     experiment.save_error = "PermissionError: earlier"

@@ -1,4 +1,4 @@
-"""Run and Add-to-queue refuse a lamella whose grid is off the stage (FIB-71).
+"""Run and Add-to-queue refuse a lamella whose grid is off the stage.
 
 The window reads the inventory, names the lamellae and the grid, and starts
 nothing; there is no override. Once the grid is loaded the same click goes on

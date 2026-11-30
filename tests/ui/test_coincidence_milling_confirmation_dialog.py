@@ -1,4 +1,4 @@
-"""Headless tests for the coincidence milling confirmation dialog (FIB-430).
+"""Headless tests for the coincidence milling confirmation dialog.
 
 This is the last gate before an irreversible, sample-destroying action, so the tests
 are mostly about it telling the truth: the mode it reports must be the mode that will

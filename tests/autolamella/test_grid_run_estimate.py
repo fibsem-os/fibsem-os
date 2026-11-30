@@ -1,4 +1,4 @@
-"""How long a grid run will take (FIB-1134).
+"""How long a grid run will take.
 
 The per-task figures on the grid task configs, the exchange the loader declares, and
 the run-level assembly the confirmation, the timeline and Add to queue quote. As in

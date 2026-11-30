@@ -1,4 +1,4 @@
-"""Clearing a selection has to clear every part of it (FIB-577, FIB-578).
+"""Clearing a selection has to clear every part of it.
 
 Two bugs from the same shape: a widget that holds selection state in more places than
 the checkboxes the user can see, and a clear path that only reached some of them.
@@ -60,7 +60,7 @@ def _workflow_list(tasks, checked: bool) -> WorkflowTaskList:
     return widget
 
 
-# ── FIB-577: the header follows the rows ─────────────────────────────────────
+# ── The header follows the rows ─────────────────────────────────────
 
 
 def test_clearing_the_lamella_selection_unticks_the_header(qapp, lamellae):
@@ -124,7 +124,7 @@ def test_the_header_checkbox_still_drives_the_rows(qapp, lamellae, checked):
     assert seen, "the header path must still emit selection_changed"
 
 
-# ── FIB-578: the card container forgets what was selected ────────────────────
+# ── The card container forgets what was selected ────────────────────
 
 
 def test_first_click_after_a_rebuild_selects_rather_than_deselects(qapp, lamellae):

@@ -268,7 +268,7 @@ def _swap_view_frame(ui, hfw):
 
 
 def test_the_poi_marker_follows_the_view_to_another_frame(window, qapp):
-    """FIB-1410: the view takes a frame at another field of view while the
+    """The view takes a frame at another field of view while the
     point waits. The marker moves to the same point on it, and Continue
     decides the point the operator saw, not a pixel read on the wrong frame."""
     from fibsem import conversions

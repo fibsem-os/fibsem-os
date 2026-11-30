@@ -1,5 +1,5 @@
-"""A task's start and end are aware datetimes, written as ISO 8601 with their offset
-(FIB-1197), and an older experiment's POSIX floats still load and show the same times.
+"""A task's start and end are aware datetimes, written as ISO 8601 with their offset,
+and an older experiment's POSIX floats still load and show the same times.
 """
 
 import time

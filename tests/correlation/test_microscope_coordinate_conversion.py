@@ -1,6 +1,6 @@
 """The correlation module converts image px → microscope px exactly once.
 
-FIB-362: the conversion was written out four times in the correlation
+The conversion was written out four times in the correlation
 module alone — twice in the correlation run (once in a helper nothing called), once
 inside `_reproject_poi_via_transform`, and once in
 `apply_refractive_index_correction`, where it produces `px_m`, the number
@@ -185,7 +185,7 @@ def _post_result(shape, px=None) -> CorrelationResult:
 @pytest.mark.parametrize("shape", _SHAPES)
 def test_the_post_correction_uses_the_shared_conversion(shape):
     """`px_m` here is the number Continue commits, so this caller drifting is
-    the one that reaches the microscope (FIB-321)."""
+    the one that reaches the microscope."""
     result = _post_result(shape)
 
     result.apply_refractive_index_correction(1.5)

@@ -1,4 +1,4 @@
-"""The workflow border QSS is written in exactly one module (FIB-679).
+"""The workflow border QSS is written in exactly one module.
 
 Two widgets draw this border -- the AutoLamella main window and the coincidence
 viewer -- and the rules used to be spelled out once per widget. That is how the

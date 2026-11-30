@@ -1,4 +1,4 @@
-"""An offset FM's declared pose (FIB-1556): the FM entry's ``pose`` is the "FM"
+"""An offset FM's declared pose: the FM entry's ``pose`` is the "FM"
 orientation, the travel turns to it at the beams, the FM images in it, and the
 camera's tilt follows from it. Without one nothing changes: the FM images in the FIB
 pose. On the iFLM simulator."""

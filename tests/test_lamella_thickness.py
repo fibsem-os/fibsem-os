@@ -1,4 +1,4 @@
-"""The lamella band measurement (FIB-1434) on synthetic FIB images.
+"""The lamella band measurement on synthetic FIB images.
 
 The numbers are the 2026-10-15 Arctis polish's: a 235 nm band, 193-251 nm, a
 ~0.6 degree rotation, at 15 um and at 30 um (39 nm per pixel) fields of view.

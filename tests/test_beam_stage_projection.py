@@ -446,7 +446,7 @@ class TestSurfaceForeshortening:
     test written before this one. Stepping stage y with no z is a move *through* the
     tilted surface rather than along it, and inflated every span by `1 / cos(pre_tilt)`:
     exactly 1.000 at 0 degrees, 1.221 at 35. It reached an instrument before anything
-    caught it (FIB-657).
+    caught it.
 
     The two views where the beam looks straight down the surface normal are what make
     it obvious: a grid there must render as a circle, and did not.

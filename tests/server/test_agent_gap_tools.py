@@ -673,7 +673,7 @@ def test_the_operator_reads_each_new_action_plainly(tool, arguments, change):
 
 
 def test_a_grid_run_line_gives_its_time_and_overview_size():
-    """The grid run's card says what the confirmation does (FIB-1504)."""
+    """The grid run's card says what the confirmation does."""
     from fibsem.ai.agent.catalog.app import _workflow_start_grids
     from fibsem.util import wording
 

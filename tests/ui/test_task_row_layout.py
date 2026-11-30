@@ -142,7 +142,7 @@ def test_a_square_image_is_limited_by_height_not_width(app, tmp_path):
     assert w < TARGET_WIDTH
 
 
-# --- captions (FIB-1189) -----------------------------------------------------------
+# --- captions -----------------------------------------------------------
 
 
 def _sem_file(tmp_path) -> str:

@@ -1,4 +1,4 @@
-"""The Tescan stage device converts between fibsem's stage frame and Tescan's (FIB-1114).
+"""The Tescan stage device converts between fibsem's stage frame and Tescan's.
 
 ``TescanStage.position`` is in fibsem's frame, and every ``Stage.MoveTo`` is in
 Tescan's. What the app sends for each move and click is pinned in

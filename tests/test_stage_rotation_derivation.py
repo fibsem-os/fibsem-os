@@ -1,4 +1,4 @@
-"""`stage.rotation_180` is derived, not configured (FIB-834).
+"""`stage.rotation_180` is derived, not configured.
 
 It was a field in every shipped configuration, and in every one of them it held
 `(rotation_reference + 180) % 360` -- except on the two compustages, which set it

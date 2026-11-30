@@ -199,7 +199,7 @@ def test_shadowed_row_is_listed_with_its_reason():
 def test_script_row_shows_its_path_and_keeps_the_class():
     """The path takes the origin column, so the class moves to the line below.
 
-    Nothing produces script rows until the scripts folder lands (FIB-339); this
+    Nothing produces script rows until the scripts folder lands; this
     is what it has to emit for the listing to be complete.
     """
     text = render_report(

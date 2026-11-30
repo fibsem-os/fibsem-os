@@ -1,4 +1,4 @@
-"""The image viewer: a saved image on the real canvas, at full resolution (FIB-1189).
+"""The image viewer: a saved image on the real canvas, at full resolution.
 
 It replaces a dialog that shrank every image to 1024 px before you could zoom. These
 tests read real files from disk, through the same off-thread load the app uses.

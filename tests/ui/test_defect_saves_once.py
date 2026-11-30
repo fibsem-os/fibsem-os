@@ -3,8 +3,8 @@
 The Experiment tab's `lamella_list.defect_changed` had two handlers and both called
 `experiment.save()` -- one on the widget, one on the window that embeds it. Marking a
 lamella defective therefore serialised the whole experiment twice, back to back: 1.7 s
-of frozen GUI at 100 lamella against 0.84 s for the one write that was needed
-(FIB-682). The window's handler is the one kept, because it also redraws the rows, the
+of frozen GUI at 100 lamella against 0.84 s for the one write that was needed.
+The window's handler is the one kept, because it also redraws the rows, the
 cards and the name list; the widget's did nothing the window did not.
 
 Both halves are pinned here, and the second is the one with history. FIB-564 was the

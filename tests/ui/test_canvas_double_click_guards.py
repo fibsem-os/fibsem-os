@@ -248,7 +248,7 @@ def test_the_no_image_guard_never_fires(qapp, toasts):
 
 
 def test_the_guard_finds_the_real_milling_widget_on_a_real_host(qapp):
-    """FIB-855. The guard above passes against any host that happens to carry
+    """The guard above passes against any host that happens to carry
     ``milling_widget`` -- including one the test itself gave the attribute to. This one
     builds the host the operator actually mills from and asks whether the guard can
     find anything at all.

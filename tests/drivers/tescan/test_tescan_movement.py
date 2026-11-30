@@ -1,7 +1,7 @@
 """Tescan's own coincidence move from the SEM view.
 
-Every other Tescan move runs the shared maths through TescanStage's frame conversion
-(FIB-1114); this one is kept as Tescan's because it is the one verified on hardware
+Every other Tescan move runs the shared maths through TescanStage's frame conversion;
+this one is kept as Tescan's because it is the one verified on hardware
 (2026-08-26: the coincident move from the SEM leaves the FIB image untouched). It slides
 the sample along the FIB line of sight, computed in Tescan's own frame: y rides the
 tilt module, z is chamber-vertical with +z down. See
@@ -94,7 +94,7 @@ def stage_at(
 
 def test_tescan_declares_the_sem_view_as_supported():
     """The movement widget's vertical gate and the alignment STAGE_VERTICAL path both
-    ask supports_vertical_move; declaring the view is what lights them up (FIB-785)."""
+    ask supports_vertical_move; declaring the view is what lights them up."""
     m = make_microscope()
 
     assert m.supports_vertical_move(BeamType.ELECTRON)

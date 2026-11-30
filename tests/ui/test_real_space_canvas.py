@@ -122,7 +122,7 @@ def test_y_runs_down_before_any_image_is_placed():
     accident while an empty one drew the whole scene **vertically mirrored**: a marker
     at +100 um appeared where -100 um belongs, and the scene flipped the right way up
     the moment the first tile arrived. Nothing showed it while an empty canvas drew
-    nothing, so it surfaced only once the overlays did (FIB-616) -- first as shape
+    nothing, so it surfaced only once the overlays did -- first as shape
     labels sitting under their shapes instead of over them.
     """
     assert _renders_y_downward(_canvas())
@@ -164,7 +164,7 @@ def test_a_non_square_image_keeps_its_aspect():
 
 
 def test_placement_is_absolute_not_relative_to_the_previous_image():
-    """Positions are absolute, so nothing accumulates drift as tiles arrive (FIB-399)."""
+    """Positions are absolute, so nothing accumulates drift as tiles arrive."""
     c = _canvas()
     step = 9.999e-6  # deliberately not a whole number of canvas pixels
     for i in range(10):
@@ -360,7 +360,7 @@ def test_auto_fit_can_be_turned_off_to_keep_the_users_zoom():
 # Auto-fit is right until the framing becomes a choice. Zoom into a feature and the
 # next thing placed used to throw the view away and refit to everything -- worst at
 # the end of a run, which removes the preview and places the stitch under another key,
-# so the canvas held still for the whole acquisition and then lurched twice (FIB-648).
+# so the canvas held still for the whole acquisition and then lurched twice.
 
 
 def _pan(canvas, dx_px=40, dy_px=0):
@@ -936,7 +936,7 @@ def test_a_resize_does_not_undo_a_users_zoom():
 # Unused in production at this point, and exercised only here. What it buys is the thing
 # a fixed cap cannot: the reduction factor stops being set by how large the image is and
 # starts being set by how much of it is on screen, so zooming in recovers detail instead
-# of magnifying stored pixels (FIB-658).
+# of magnifying stored pixels.
 
 
 class Source:
@@ -1177,8 +1177,8 @@ def test_a_hidden_image_is_not_fetched_for():
 
 
 def test_a_source_that_raises_leaves_the_canvas_alone():
-    """This runs off a timer, and PyQt5 aborts the process on an exception out of a slot
-    (FIB-329). One bad source must cost its own image and nothing else."""
+    """This runs off a timer, and PyQt5 aborts the process on an exception out of a slot.
+    One bad source must cost its own image and nothing else."""
     c, src = _with_source()
 
     def angry(region, max_px):

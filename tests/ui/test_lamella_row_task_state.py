@@ -23,7 +23,7 @@ touches one lamella at a time, and `refresh_all` is O(rows) of GUI-thread work f
 ~2.4 ms per update at 70 lamellae, against ~0.05 ms targeted.
 
 `defect` and `description` stay. They are written by GUI widgets on the GUI thread, and
-nothing else refreshes this list when one changes (FIB-564).
+nothing else refreshes this list when one changes.
 """
 
 import ast
@@ -121,7 +121,7 @@ class TestItDoesNotSubscribeAcrossThreads:
 
 class TestWhatItStillFollows:
     def test_it_still_follows_defect_and_description(self, widget, tmp_path):
-        """GUI-thread writes, and nothing else refreshes the list for them (FIB-564)."""
+        """GUI-thread writes, and nothing else refreshes the list for them."""
         lam = lamella(tmp_path, 1)
 
         widget.set_lamella([lam])

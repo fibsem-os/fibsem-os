@@ -1,5 +1,5 @@
 """A grid renamed in the Sample view renames the experiment's record through
-`rename_grid`, the Grids tab's and the App Server's rename (FIB-1446)."""
+`rename_grid`, the Grids tab's and the App Server's rename."""
 
 import os
 from types import SimpleNamespace

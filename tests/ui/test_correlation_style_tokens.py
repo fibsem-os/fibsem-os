@@ -1,5 +1,5 @@
 """The correlation widgets style themselves from the text roles in
-``fibsem.theme.tokens``, not from inline literals (FIB-978).
+``fibsem.theme.tokens``, not from inline literals.
 
 Before this guard the six widget files carried 71 ``setStyleSheet`` calls with
 33 labels at 11 px, 17 at 12 px, and five different greys for "muted". A role

@@ -92,7 +92,7 @@ def microscope():
     A plain Demo session is not a compustage, and the limits box, the holder slots, the
     grid boundary and the MILLING orientation all behave differently or do not draw at
     all without one -- eight tests, whose assertions read as unrelated ("overlay shapes",
-    "view orientations") and are not (FIB-734).
+    "view orientations") and are not.
 
     `sim-arctis-configuration.yaml` is the same configuration `test_overview_tab_host.py`
     and `test_beam_stage_projection.py` use, so the three agree on what an Arctis is.
@@ -200,9 +200,9 @@ class TestTheInversion:
 
     The overview itself is one image, not one per tile. That was a deliberate reversal:
     placing tiles individually put each where the stage actually reached, which the
-    stitch buffer cannot express (FIB-399) -- but the buffer is what gets saved, so the
+    stitch buffer cannot express -- but the buffer is what gets saved, so the
     accuracy never survived a reload, and an artist per tile cost about 2 ms of redraw
-    for every tile ever acquired (FIB-627).
+    for every tile ever acquired.
     """
 
     def test_the_mosaic_is_placed_where_the_run_was_centred(self, widget, microscope):
@@ -225,7 +225,7 @@ class TestTheInversion:
     ):
         """A real stage does not arrive exactly where it was asked to, and the stitch
         buffer cannot express that -- it copies each tile to an integer pixel offset,
-        so the error against the true position accumulates across the grid (FIB-399).
+        so the error against the true position accumulates across the grid.
 
         Placing from the tile's own recorded position is what removes that. Here a tile
         records a position half a field away from its neighbour's nominal grid slot; the
@@ -313,11 +313,11 @@ class TestTheInversion:
     ):
         """The half of the guard that is load-bearing rather than defensive.
 
-        Once the canvas has a scale and an origin, a missing *position* is caught
-        downstream anyway -- the frame refuses it. A missing *pixel size* is not:
-        `add_image` raises `ValueError` from inside the placement, which on a progress
-        callback means an exception escaping a Qt slot, and PyQt5 qFatals on that
-        (FIB-329). Refusing here turns it into one skipped tile.
+                Once the canvas has a scale and an origin, a missing *position* is caught
+                downstream anyway -- the frame refuses it. A missing *pixel size* is not:
+                `add_image` raises `ValueError` from inside the placement, which on a progress
+                callback means an exception escaping a Qt slot, and PyQt5 qFatals on that.
+        Refusing here turns it into one skipped tile.
         """
         base = microscope.get_stage_position()
         widget.place_image(_tile(microscope, _at(base)))  # establishes scale and origin
@@ -342,7 +342,7 @@ class TestTheTwoCaps:
     They are also measured in different units, which is the part most likely to be
     "tidied" back together: what is held is bounded in **bytes**, because bytes are what
     it costs, and what is drawn is bounded in **pixels**, because a frame's cost is the
-    pixels matplotlib resamples (FIB-658).
+    pixels matplotlib resamples.
     """
 
     def test_the_store_bound_is_bytes_and_scales_with_the_detector(self, widget):
@@ -568,7 +568,7 @@ class TestItDoesNotReadHardwareOnUiEvents:
     `FibsemMinimapWidget` polled `get_microscope_state()` on every experiment load and
     went through `project_stable_move` -- and so `get_scan_rotation` -- on every
     click-to-move. On a TFS system both take the shared imaging channel, from the GUI
-    thread (FIB-544, FIB-600).
+    thread.
     """
 
     def test_drawing_and_picking_read_nothing(self, widget, microscope, monkeypatch):
@@ -1408,7 +1408,7 @@ class TestOverlaysAreDrawnInTheView:
 
     The gridbar lattice has the identical bug and is deliberately not fixed here: it
     still takes one pitch for both axes. Its *centre* is covered below, which was a
-    different fault. See FIB-615.
+    different fault.
 
     Every assertion here is against `frame.to_canvas`, the mapping that puts a *marker*
     on the canvas. That is the point: an overlay and a marker describing the same piece
@@ -1825,7 +1825,7 @@ class TestTheTileMaskSurvivesTheSettingsWidget:
     `get_settings()` builds a *new* `OverviewAcquisitionSettings` on every call, and it
     is called on every overlay refresh -- so a mask set anywhere else would be dropped
     almost immediately unless the widget holds it. The control that sets it is the tile
-    grid on the canvas (FIB-617); this is the plumbing it lands on.
+    grid on the canvas; this is the plumbing it lands on.
     """
 
     @staticmethod
@@ -1843,7 +1843,7 @@ class TestTheTileMaskSurvivesTheSettingsWidget:
         event, refreshing the overlay twice against a size asked for once.
 
         The fluorescence tab always blocked the mask, and adopting this widget is what
-        brought its test to bear (FIB-696). Guarded here too, because the beam tab is
+        brought its test to bear. Guarded here too, because the beam tab is
         where the widget lives and where the next edit to it will be made.
         """
         from fibsem.ui.widgets.overview_grid_settings_widget import (
@@ -2095,8 +2095,7 @@ def pretilted():
     and every term that makes a dragged grid's height interesting is proportional to
     `sin(shuttle_pre_tilt + column_tilt)`. Measured: the z a drag implies is *identically
     zero* on that fixture at SEM, FIB and MILLING alike, despite stage tilts of 0, -128
-    and -23 degrees. So the Arctis cannot see any of it, and two defects hid there
-    (FIB-1007).
+    and -23 degrees. So the Arctis cannot see any of it, and two defects hid there.
     """
     scope, _ = utils.setup_session(manufacturer="Demo")
     assert not scope._fm_is_a_pose(), "the default config became a compustage"
@@ -2107,10 +2106,10 @@ def pretilted():
 @pytest.fixture
 def pretilted_widget(pretilted):
     """On the ion beam, because at the pose this simulator opens in (t = 0) the
-    electron view cannot see a height: a chamber-vertical move projects to zero there
-    (FIB-766), so nothing drawn can be displaced by one. Pose-dependent, not a property
-    of the beam. The ion view here is also close to grazing, which is what a milling
-    view is, and is where a wrong height does the most damage.
+        electron view cannot see a height: a chamber-vertical move projects to zero there,
+    so nothing drawn can be displaced by one. Pose-dependent, not a property
+        of the beam. The ion view here is also close to grazing, which is what a milling
+        view is, and is where a wrong height does the most damage.
     """
     before = pretilted.get_stage_position()
     # Flat, and said so rather than inherited from wherever the simulator opens: the
@@ -2148,7 +2147,7 @@ class TestADraggedGridIsLiftedToTheStage:
     own surface plane -- the one through the view's origin, fixed by the first image
     placed. A run sent there drives the stage back to the height that image was taken
     at. Reported from an instrument: coincidence set at 32.37 mm, overview and lamellae
-    at 31.88 (FIB-1007, GH #943).
+    at 31.88 (GH #943).
 
     So the place is kept as the map gives it, and `target` adds the one thing the map
     cannot know, on every read: how far the stage is off that plane. x, y and the slope
@@ -2215,7 +2214,7 @@ class TestADraggedGridIsLiftedToTheStage:
         the anchor's z instead of against its plane planned 8.5 mm where the surface was
         at 0.5, with the tiles landing 19,000 canvas pixels from the grid; seen in the
         application as an overview acquired beside its own overlay, worse the further
-        the grid was dragged (FIB-1007).
+        the grid was dragged.
         """
         self._anchor_up_the_slope(pretilted_widget, pretilted)
 
@@ -2555,7 +2554,7 @@ class TestADraggedGridIsLiftedToTheStage:
 
         The simulator opens at exactly (0, 0, 0), which makes the anchor and the stage
         identical and every offset here zero, so nothing in this file would notice an
-        offset subtracted in the wrong direction (FIB-1007).
+        offset subtracted in the wrong direction.
         """
         origin = pretilted_widget._origins[pretilted_widget.current_view]
         pretilted.move_stage_relative(FibsemStagePosition(x=2.0e-3, y=2.0e-3, z=0.0))
@@ -2594,7 +2593,7 @@ class TestADraggedGridIsLiftedToTheStage:
         Both halves of that, hence the parametrisation. A tilt made in the application
         announces itself and only the frozen drag is wrong; a tilt made in the vendor
         software announces nothing, so the cache is wrong too and only the live read in
-        `acquire` catches it (FIB-669). The reported pose is the launch pose either way,
+        `acquire` catches it. The reported pose is the launch pose either way,
         which is why the report alone cannot tell them apart.
         """
         launch = np.deg2rad(-17.8)
@@ -2665,7 +2664,7 @@ class TestThePlanHoldsStillWhileTheRunWalksTheGrid:
     the planned tileset is anchored at `_target or _stage_position`. Every preview frame
     placed an image, and placing one refreshed every context overlay on the way out --
     so the plan was re-anchored once per tile and walked the grid alongside the
-    acquisition (FIB-647).
+    acquisition.
 
     Fixed at the level the issue asked for rather than by special-casing `_running`:
     an image is *drawn in* the frame, it does not decide it, so a placement refreshes
@@ -2890,7 +2889,7 @@ class TestThePlanHoldsStillWhileTheRunWalksTheGrid:
 
 
 class TestARunDoesNotReFrameTheCanvas:
-    """The framing you pressed Acquire with is the framing you keep (FIB-648).
+    """The framing you pressed Acquire with is the framing you keep.
 
     `auto_fit` refits whenever the placed extent changes, and a run changes it at the
     two moments you are most likely to be looking: the first overview appears, and the
@@ -3285,12 +3284,12 @@ class TestTheViewChips:
     after the beams, so pairing the two read as a tautology one way ("SEM · Electron")
     and a contradiction the other ("SEM · Ion").
 
-    On a strip *above* the canvas rather than painted on it (FIB-649). The set is beams
+    On a strip *above* the canvas rather than painted on it. The set is beams
     x orientations and grows through a session, so it never fitted a corner: eight chips
     measure 709 px, which is wider than the canvas at any window worth having, and they
     ran off the right edge and under the toolbar buttons. A growing set inside a fixed
     region has no offset that rescues it -- which is also how they came to be drawn
-    inside the canvas status zone's rectangle (FIB-651).
+    inside the canvas status zone's rectangle.
     """
 
     @staticmethod
@@ -3468,11 +3467,11 @@ class TestTheCursorReadoutUsesTheCanvasStatusZone:
     """The pointer readout goes through the canvas, not a label of this tab's own.
 
     It used to be hand-placed under the view chips, in "the one free corner" -- which
-    stopped being free when the canvas grew a status zone there (FIB-639). Measured
+    stopped being free when the canvas grew a status zone there. Measured
     before the fix: the status label at (4, 4, 104x22) and a chip at (8, 8, 73x20), the
     chip drawn inside it. Nothing showed it, because nothing on this tab ever set a
     hint, a readout or a flash -- so the collision was waiting for the first one that
-    did (FIB-651).
+    did.
     """
 
     def test_the_readout_goes_to_the_canvas(self, widget):
@@ -3493,10 +3492,10 @@ class TestTheCursorReadoutUsesTheCanvasStatusZone:
 
     def test_the_readout_does_not_repaint_the_figure(self, widget, monkeypatch):
         """It fires on every motion event, and a figure repaint on this canvas costs
-        every placed image -- measured at ~1.7 ms each and unbounded, 61.7 ms at 36
-        (FIB-650). Still worth pinning now that the chrome around it is all widgets:
-        what this catches is the readout being moved back onto an axes artist, which is
-        what both of the labels it replaced started life as."""
+                every placed image -- measured at ~1.7 ms each and unbounded, 61.7 ms at 36.
+        Still worth pinning now that the chrome around it is all widgets:
+                what this catches is the readout being moved back onto an axes artist, which is
+                what both of the labels it replaced started life as."""
         draws = []
         monkeypatch.setattr(widget.canvas, "draw_idle", lambda: draws.append(1))
 
@@ -3678,10 +3677,10 @@ class TestARunIsConfirmedFirst:
         """One read per run, taken before the dialog is built.
 
         `acquire` reads the stage on purpose: the run centre is driven to absolutely and
-        the cache is only refreshed by whoever polls (FIB-1007, FIB-669). What must not
+        the cache is only refreshed by whoever polls. What must not
         happen is the *dialog* reading, because it reports several things derived from
         the pose and doing that per row would be a set-then-read on the shared imaging
-        channel, on the click that starts a run (FIB-544, FIB-600).
+        channel, on the click that starts a run.
 
         Counted rather than forbidden, and counted at the moment the dialog is shown --
         which is after it has been constructed, so anything it read on the way up would
@@ -3722,7 +3721,7 @@ class TestARunIsConfirmedFirst:
 
 
 class TestAGridTheStageCannotReach:
-    """Refused while it can still be fixed, rather than after Start (FIB-741).
+    """Refused while it can still be fixed, rather than after Start.
 
     `raise_if_outside_stage_limits` already rejects these grids, but from `_compute_grid`
     -- on the worker, after the dialog has been accepted, a directory has been made and
@@ -3873,7 +3872,7 @@ class TestTheGridSaysWhereItCannotGo:
 
     It already draws the travel envelope, so a grid dragged past it is visibly outside
     and nothing said so. The tiles that cannot be reached are flagged as they are
-    dragged, in the warning colour the flagged-lamella markers use (FIB-750).
+    dragged, in the warning colour the flagged-lamella markers use.
     """
 
     def _beyond_the_travel(self, widget, microscope):
@@ -3939,7 +3938,7 @@ class TestTheGridSaysWhereItCannotGo:
     def test_a_drag_repaints_the_canvas_once(self, widget, microscope):
         """A repaint re-renders every placed image, not just the tiles -- measured at
         169 ms per motion event with six overviews on the canvas. Doing it twice per
-        event was pure waste (FIB-751)."""
+        event was pure waste."""
         redraws = []
         overlay = widget.tile_grid_overlay
         original = overlay._redraw
@@ -4051,7 +4050,7 @@ class TestTheAcquisitionButtons:
 class TestAnOverviewDoesNotPaintOverTheOneBeneathIt:
     """A mosaic is mostly zeros until it is finished, and those zeros are not black --
     they are nothing. Placed opaquely they hid whatever was underneath, so a second
-    overview blanked the first wherever it had not reached yet (FIB-630).
+    overview blanked the first wherever it had not reached yet.
 
     The fluorescence canvas solved the same problem with `to_rgba`, where alpha is
     signal strength. That is right for signal over black and wrong here: matplotlib
@@ -4319,7 +4318,7 @@ class TestContrastActsOnEveryOverview:
 
     So the widget owns it, the way the fluorescence tab owns its layers popover, and it
     acts canvas-wide: a mosaic should render uniformly, and per-image contrast would
-    emphasise the seams rather than hide them (FIB-415).
+    emphasise the seams rather than hide them.
     """
 
     def _place(self, widget, microscope, key=None, rows=None):
@@ -4509,7 +4508,7 @@ class TestAnOverviewIsDrawnFromWhatIsHeld:
     the user's curve are applied to whatever part is being drawn, when it is drawn. Two
     things follow that a finished RGBA cannot give: zooming in shows detail the picture
     would already have thrown away, and a contrast step costs a screenful rather than a
-    mosaic (FIB-658).
+    mosaic.
     """
 
     def _held(self, widget, microscope, side, store_px=None):
@@ -4641,12 +4640,11 @@ def at_sem(microscope):
 class TestAViewWithNothingInItSaysSo:
     """Re-posing the stage moves the displayed view to wherever the next run would land.
 
-    That is the design (FIB-620), and it is what a planner wants -- but if nothing was
+    That is the design, and it is what a planner wants -- but if nothing was
     acquired *there*, the canvas empties while every record is still held. A canvas that
     goes blank moments after a stage move reads as a fault, and was reported as one: the
     beam had to be "re-selected" to get the picture back. The beam was never involved.
-    Changing it changes the view, and changing the view back is what restored the image
-    (FIB-659).
+    Changing it changes the view, and changing the view back is what restored the image.
     """
 
     def _acquired(self, widget, microscope):
@@ -4761,7 +4759,7 @@ class TestTheOverlaysCanBeTurnedOff:
     A canvas that always draws the travel envelope, the holder's grids, the slot marks
     and a gridbar lattice is one you read around rather than read. The controls hold the
     answer -- `_refresh_context_overlays` asks them rather than being told what changed,
-    so a toggle and a stage move take the same path and cannot disagree (FIB-572).
+    so a toggle and a stage move take the same path and cannot disagree.
     """
 
     @staticmethod
@@ -4862,7 +4860,7 @@ class TestTheOverlaySwitchesAreOnTheCanvas:
 
     What is drawn *over* the picture is a looking-at-it question; the column is for
     setting up the next run. In the column the switches also landed at the bottom of a
-    scroll, which is the least reachable place on the tab (FIB-572).
+    scroll, which is the least reachable place on the tab.
     """
 
     def test_the_button_opens_and_closes_the_popover(self, widget):
@@ -4951,7 +4949,7 @@ class TestTheTileGridHasItsOwnButton:
     It is the one overlay you *edit* -- drag it, resize it, click tiles out of it -- so
     it carries colour, fill and a re-centre beside its visibility, which is more than a
     checkbox row holds. Same panel class as the fluorescence tab, so the two tabs cannot
-    drift apart on the one overlay they both draw (FIB-572).
+    drift apart on the one overlay they both draw.
     """
 
     def test_the_panel_drives_the_overlay(self, widget):
@@ -4967,11 +4965,11 @@ class TestTheTileGridHasItsOwnButton:
     def test_re_centring_clears_a_dragged_target(self, widget):
         """The panel's re-centre is the way back after dragging the grid off the stage.
 
-        Through the button rather than by emitting `centre_requested`, because the button
-        is the half that was broken: the panel builds it disabled and this tab never
-        enabled it, so the signal this test used to emit was one nothing could send
-        (FIB-1007). A click on a disabled button emits nothing, so the drag would have
-        stood.
+                Through the button rather than by emitting `centre_requested`, because the button
+                is the half that was broken: the panel builds it disabled and this tab never
+                enabled it, so the signal this test used to emit was one nothing could send.
+        A click on a disabled button emits nothing, so the drag would have
+                stood.
         """
         assert not widget.tile_grid_panel.button_centre.isEnabled(), (
             "the button started out enabled, so this proves nothing"
@@ -5022,7 +5020,7 @@ class TestSayingWhenARunStarts:
     A host that hears the signal and then *asks* the widget must get a consistent
     answer, and that is the whole trap here: `acquire()` calls `_set_running(True)`
     before it builds the worker, so a worker-only `is_acquiring` said no while a run was
-    starting -- which is exactly when the signal fires (FIB-706).
+    starting -- which is exactly when the signal fires.
     """
 
     def test_the_signal_reports_the_new_state(self, widget):
@@ -5113,7 +5111,7 @@ class TestItOnlyDrawsItsOwnRuns:
         self, widget, microscope
     ):
         """This widget places the mosaic on its own canvas and counts the tiles into its
-        own record, so the other modality's run is not its to draw (FIB-725)."""
+        own record, so the other modality's run is not its to draw."""
         from fibsem.imaging.tiling.progress import MODALITY_FLUORESCENCE, TiledStatus
 
         widget._tiles_acquired = 0
@@ -5217,7 +5215,7 @@ def test_grid_boundaries_and_slots_come_on_with_a_calibrated_holder(qapp):
 class TestWhichOverviewAClickIsOn:
     """A record remembers which item of the experiment its image was taken for,
     and the widget can say which record a canvas point lands on -- so a lamella
-    marked on a grid's overview can be given that grid (FIB-71)."""
+    marked on a grid's overview can be given that grid."""
 
     def _grid_image(self, microscope, position, item_id, item_name, hfw=100e-6):
         image = _tile(microscope, position, hfw=hfw)
@@ -5266,7 +5264,7 @@ class TestWhichOverviewAClickIsOn:
 
 
 def test_the_tile_grid_panel_goes_when_the_tab_does(qapp, widget):
-    """FIB-1110. The panel is a top-level tool window, so hiding the widget it
+    """The panel is a top-level tool window, so hiding the widget it
     belongs to -- switching tab -- left it floating over the next tab. The button
     is unchecked with it, so the next click opens it rather than doing nothing."""
     widget.show()
@@ -5283,7 +5281,7 @@ def test_the_tile_grid_panel_goes_when_the_tab_does(qapp, widget):
 
 
 def test_positions_written_to_the_session_are_drawn(widget):
-    """A host (or the App Server) writes the session, not the widget (FIB-1449)."""
+    """A host (or the App Server) writes the session, not the widget."""
     stage = widget.session.stage_position
     assert stage is not None
     marked = FibsemStagePosition(

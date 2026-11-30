@@ -1,4 +1,4 @@
-"""Every call into the workflow UI helpers must match its signature (FIB-454).
+"""Every call into the workflow UI helpers must match its signature.
 
 `MillCoincidentTask` passed `coincidence_milling=True` to `ask_user`, which has never had
 that parameter. It raised `TypeError` at the hand-off to the operator — after moving the

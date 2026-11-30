@@ -1,4 +1,4 @@
-"""Contract tests for the FluorescenceMicroscope base classes (FIB-288).
+"""Contract tests for the FluorescenceMicroscope base classes.
 
 The base classes double as the simulator and as the contract every driver
 implements (and, later, the wire contract for remote control). These tests
@@ -71,7 +71,7 @@ class TestTheImagingChannelIsPartOfTheContract:
     A no-op on a system whose FM has a connection of its own, and overridden by the two
     that share one with the beams: Thermo's (`ThermoFisherFluorescenceMicroscope`)
     and, so the sharing can be tested without hardware, the Demo's
-    (`DemoFluorescenceMicroscope`, FIB-518).
+    (`DemoFluorescenceMicroscope`).
     """
 
     def test_both_forms_exist_and_are_harmless(self, fm):

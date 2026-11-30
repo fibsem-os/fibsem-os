@@ -4,7 +4,7 @@ The old `move_to_microscope` refused what it could have done -- "Cannot move to 
 from SEM or MILLING orientation. Please switch to FIB orientation first." was an
 instruction to the user to perform, by hand, exactly the sequence the software
 composes everywhere else. The replacement owns the safe order: retract the
-objective, re-pose at the beams, travel out. The rotation guard (FIB-841) stays
+objective, re-pose at the beams, travel out. The rotation guard stays
 underneath as the last-line assert -- several tests here would trip it if the legs
 were ever composed in the wrong order.
 

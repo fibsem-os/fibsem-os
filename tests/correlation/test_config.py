@@ -1,4 +1,4 @@
-"""Tests for CorrelationConfig (persistence phase 1, FIB-298).
+"""Tests for CorrelationConfig (persistence phase 1).
 
 Pure dataclasses, no Qt. Covers round-trip and — the load-bearing part —
 back-compat: a config dict missing keys (or a whole nested block, or the whole
@@ -28,7 +28,7 @@ def test_defaults_match_the_current_hardcoded_behaviour():
     assert cfg.fit.fm_fiducial_method == "None"
     assert cfg.fit.fm_poi_method == "Gaussian"
     assert (cfg.fit.reflection_cutout, cfg.fit.fluorescence_cutout) == (2, 5)
-    # The one RI default set, which the RI widget starts from too (FIB-1234):
+    # The one RI default set, which the RI widget starts from too:
     # Perez et al.'s Arctis configuration, NA 0.75 into n 1.35.
     assert (
         cfg.ri.tilt_deg,
@@ -89,7 +89,7 @@ def test_retired_interpolation_key_is_ignored():
 
 
 def test_auto_rerun_is_off_by_default_and_round_trips():
-    """FIB-1020: the preference lives in the experiment's correlation config,
+    """The preference lives in the experiment's correlation config,
     not the session. The dialog is rebuilt per lamella, so a session-only tick
     would have to be redone for every lamella and would reach nobody."""
     from fibsem.correlation.config import CorrelationConfig
@@ -107,7 +107,7 @@ def test_auto_rerun_is_off_by_default_and_round_trips():
 
 
 def test_auto_interpolate_is_off_by_default_and_round_trips():
-    """FIB-1023: the same reasoning as auto_rerun — per experiment, not per
+    """The same reasoning as auto_rerun — per experiment, not per
     dialog, since the correlation dialog is rebuilt for every lamella."""
     from fibsem.correlation.config import CorrelationConfig
 

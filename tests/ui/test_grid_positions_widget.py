@@ -1,4 +1,4 @@
-"""Grids · Positions: lamellae marked on a grid's stored overviews (FIB-71).
+"""Grids · Positions: lamellae marked on a grid's stored overviews.
 
 The screening hand-off. The grid's overviews come off disk and are placed from
 their own metadata; the lamellae marked here carry the grid's id whether or not

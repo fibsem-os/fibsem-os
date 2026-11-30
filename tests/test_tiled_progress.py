@@ -1,4 +1,4 @@
-"""The typed contract carried by ``imaging.tiled_progress`` (FIB-402).
+"""The typed contract carried by ``imaging.tiled_progress``.
 
 Nothing emits or reads a ``TiledProgress`` yet -- the producers still build dicts and the
 consumers still read them. What is worth pinning before either moves is the shape itself,
@@ -92,7 +92,7 @@ class TestTheStatusVocabulary:
         """Two reports per tile, and only one of them is a progress report.
 
         Saying it twice with one name is what made a bar change scale at every tile
-        boundary (FIB-739): a consumer choosing between them got the tile in flight
+        boundary: a consumer choosing between them got the tile in flight
         half the time and the tally the other half.
         """
         assert TiledStatus.TILE_STARTED is not TiledStatus.TILE_COLLECTED

@@ -1,4 +1,4 @@
-"""The overview tab, from a stage the FM cannot work at (FIB-436).
+"""The overview tab, from a stage the FM cannot work at.
 
 An overview acquired at the wrong orientation is not merely unhelpful: the canvas frame
 is built from the origin's rotation and tilt, so the tiles would be placed against a
@@ -37,7 +37,7 @@ def widget(qapp):
     # Everything except the pose has to be ready to run, or a test that varies only the
     # orientation is really testing whichever other guard `acquire` reaches first. The
     # objective is the one that bites: `build_microscope` leaves it retracted, and an
-    # overview refuses on that before it looks at the stage (FIB-417).
+    # overview refuses on that before it looks at the stage.
     built.fm.objective.insert()
     return built
 
@@ -400,7 +400,7 @@ class TestTheMoveAction:
 
 
 class TestTheInfoBarDoesNotPollHardware:
-    """A stage poll must not read the objective (FIB-517).
+    """A stage poll must not read the objective.
 
     The canvas info bar shows the objective position, and it used to read it inside
     `_refresh_stage_info` — which runs on every `stage.position.changed`. On a real

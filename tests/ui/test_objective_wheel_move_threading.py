@@ -1,4 +1,4 @@
-"""The wheel move runs off the GUI thread, and coalesces (FIB-625).
+"""The wheel move runs off the GUI thread, and coalesces.
 
 `_execute_wheel_move` is a `qdebounced` wrapper, and `qdebounced` fires on a QTimer in
 the GUI thread -- so the blocking `move_absolute` inside it stopped every repaint for
@@ -322,9 +322,9 @@ class TestItDoesNotRaceTheOtherObjectiveActions:
 class TestNothingDrivesTheObjectiveOverSomethingElse:
     """One question -- is anything driving the objective -- asked by every way in.
 
-    Three parties can be: another acquisition (FIB-515, and only the microscope can
-    answer it -- FIB-513), a focus adjustment (FIB-625), or a threaded insert/retract
-    (FIB-628). Each of the five entry points used to ask a different question, or none.
+        Three parties can be: another acquisition (and only the microscope can
+        answer it -- FIB-513), a focus adjustment, or a threaded insert/retract.
+    Each of the five entry points used to ask a different question, or none.
     """
 
     @pytest.fixture
@@ -337,7 +337,7 @@ class TestNothingDrivesTheObjectiveOverSomethingElse:
     def test_an_insert_or_retract_blocks_the_wheel(self, fm, widget, monkeypatch):
         """The direction that was always open: insert and retract have always been
         threaded, so a scroll during a retraction went straight through -- and retract
-        is the collision-relevant motion (FIB-628)."""
+        is the collision-relevant motion."""
         moves = []
         monkeypatch.setattr(
             type(fm.objective), "move_absolute", lambda self, p: moves.append(p)
@@ -371,7 +371,7 @@ class TestNothingDrivesTheObjectiveOverSomethingElse:
 
     def test_an_acquisition_blocks_the_wheel(self, fm, widget, monkeypatch):
         """`is_interactive` is the microscope's answer. Asking whether *this widget* was
-        busy is what let another tab's tileset through (FIB-513)."""
+        busy is what let another tab's tileset through."""
         moves = []
         monkeypatch.setattr(
             type(fm.objective), "move_absolute", lambda self, p: moves.append(p)
@@ -397,7 +397,7 @@ class TestNothingDrivesTheObjectiveOverSomethingElse:
             fm.stop_acquisition()
 
     def test_the_spinbox_stands_down_too(self, fm, widget, monkeypatch):
-        """The last unguarded way in (FIB-515)."""
+        """The last unguarded way in."""
         moves = []
         monkeypatch.setattr(
             type(fm.objective), "move_absolute", lambda self, p: moves.append(p)
@@ -436,7 +436,7 @@ class TestNothingDrivesTheObjectiveOverSomethingElse:
 class TestTeardown:
     def test_cleanup_cuts_a_move_in_flight_loose(self, fm, widget, monkeypatch):
         """The slots touch widgets, and an emit into one Qt has destroyed on the C++
-        side is a segfault rather than an exception (FIB-550). The move itself is left
+        side is a segfault rather than an exception. The move itself is left
         to finish -- waiting for it is the blocking this change removes."""
         started = threading.Event()
         release = threading.Event()

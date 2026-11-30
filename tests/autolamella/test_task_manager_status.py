@@ -279,7 +279,7 @@ def _recorded_hooks():
 
 def test_a_skip_names_the_requirement_and_the_end_says_nothing_ran(tmp_path):
     """The sim test's run: Undercut skipped for a Trench that never completed.
-    The skip names Trench, and the run's end says nothing ran (FIB-1357)."""
+    The skip names Trench, and the run's end says nothing ran."""
     experiment = make_experiment(
         tmp_path, requirements={"Undercut": ["Trench"]}, lamella_names=["L1"]
     )
@@ -358,7 +358,7 @@ def _one_lamella_manager(tmp_path):
 
 
 def test_an_old_success_does_not_satisfy_a_requirement_whose_rerun_failed(tmp_path):
-    """FIB-1006: the latest run of a requirement is the answer."""
+    """The latest run of a requirement is the answer."""
     m, lamella = _one_lamella_manager(tmp_path)
     m.queue.build_from_matrix(["Undercut"], ["L1"])
     lamella.task_history.append(TaskState(name="Trench", status=Status.Completed))

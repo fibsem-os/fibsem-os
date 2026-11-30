@@ -1,6 +1,6 @@
 """The experiment's, grid's, overlay's, proposal's and decision's times, the session's
 and the experiment reference's are aware datetimes, written as ISO 8601 with their
-offset (FIB-1197); what older files hold, a POSIX float, loads and shows the same.
+offset; what older files hold, a POSIX float, loads and shows the same.
 """
 
 import time

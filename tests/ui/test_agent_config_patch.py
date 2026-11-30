@@ -435,7 +435,7 @@ def test_a_poi_patch_moves_the_attached_patterns_with_it(ui, qapp):
 
 def test_an_area_patch_moves_the_fiducial_not_milled_yet(ui, qapp):
     """Setup puts the fiducial at the area's centre; an area edited after it
-    left the fiducial at the old centre (FIB-1430)."""
+    left the fiducial at the old centre."""
     from fibsem import acquire
     from fibsem.applications.autolamella.protocol.constants import FIDUCIAL_KEY
     from fibsem.applications.autolamella.workflows.tasks.fiducial import (

@@ -1,7 +1,7 @@
-"""Finding experiments on disk, and narrowing them to a question (FIB-457).
+"""Finding experiments on disk, and narrowing them to a question.
 
 "What did this microscope do this week?" needs something to group by -- the
-session record (FIB-451) -- and a way to find the experiments. This is the
+session record -- and a way to find the experiments. This is the
 second half.
 
 There is no global registry: the default root is inside the installed package,

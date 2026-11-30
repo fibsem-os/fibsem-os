@@ -32,7 +32,7 @@ def _microscope(config_path: str = IFLM_CONFIG):
 
 
 def _parked_at_the_fm():
-    """An offset system at the FM. It starts from FIB, as the FM traverse once required (FIB-832)."""
+    """An offset system at the FM. It starts from FIB, as the FM traverse once required."""
     microscope = _microscope()
     microscope.move_to_orientation("FIB")
     microscope.move_to_device("FM")
@@ -47,7 +47,7 @@ def test_rotating_at_the_fm_is_refused():
     """MILLING is the case that matters: it is a half turn from where the FM sits.
 
     Measured on the offset simulator -- FM at r = 180, MILLING at r = 0 -- so this is
-    not an exotic request, it is the pose FM-MILLING wants (FIB-833).
+    not an exotic request, it is the pose FM-MILLING wants.
     """
     microscope = _parked_at_the_fm()
 
@@ -120,7 +120,7 @@ def test_the_pose_it_is_already_in_is_not_a_rotation():
 def test_a_tilt_alone_is_not_refused():
     """A tilt pivots about an axis through the sample; it does not swing it.
 
-    Where the objective does restrict tilt, the microscope refuses it itself -- FIB-640
+    Where the objective does restrict tilt, the microscope refuses it itself
     measured z and t. This guard does not duplicate that, and must not, or it would be
     stricter than the hazard.
     """

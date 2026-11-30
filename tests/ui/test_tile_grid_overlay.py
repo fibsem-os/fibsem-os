@@ -91,7 +91,7 @@ def _click(overlay, x, y):
 
     Ends by letting the deferred toggle out. A release no longer emits `tile_toggled`
     directly -- it waits out the double-click interval first, because a double-click
-    here is a stage move rather than a tile edit (FIB-520). Firing the timer by hand
+    here is a stage move rather than a tile edit. Firing the timer by hand
     rather than waiting on it keeps these tests about *which* tile and *what value*,
     and instant; the deferral itself is pinned separately below.
     """
@@ -471,7 +471,7 @@ def test_clearing_the_grid_clears_the_flags(qapp):
     assert overlay._unreachable == set()
 
 
-# ── one repaint per refresh (FIB-751) ────────────────────────────────────
+# ── one repaint per refresh ────────────────────────────────────
 
 
 def test_setting_the_anchor_with_the_grid_repaints_once(qapp):
@@ -502,7 +502,7 @@ def test_the_anchor_still_has_two_meanings(qapp):
     assert overlay._anchor_point is None, "None must go back to following the content"
 
 
-# ── blitting a drag (FIB-752) ────────────────────────────────────────────
+# ── blitting a drag ────────────────────────────────────────────
 
 
 class _BlittingCanvas(_FakeCanvas):
@@ -953,7 +953,7 @@ def test_a_drag_survives_the_grid_being_cleared_underneath_it(qapp):
     """`_refresh_tile_grid` clears the grid when the camera geometry cannot be read,
     which can happen between two motion events of a drag. The row and column counts
     are derived from the tiles, so an empty grid raised on `max()` -- and an exception
-    escaping a handler can take the app down (FIB-329)."""
+    escaping a handler can take the app down."""
     overlay, _ = build(3, 3, overlap=OVERLAP)
     right, _ = _edges(overlay)
     overlay._on_press(_event(overlay, right, overlay._rect.cy))
@@ -1293,7 +1293,7 @@ def test_the_swept_value_is_fixed_at_press_not_re_read_per_tile(qapp):
 def test_a_shift_click_that_never_travels_is_an_ordinary_toggle(qapp):
     """Below the drag threshold the modifier changes nothing. The press has to reach the
     release still looking like a click, so it keeps the deferral that stops a
-    double-click editing the tile it moves the stage to (FIB-520)."""
+    double-click editing the tile it moves the stage to."""
     overlay, tiles = build(3, 3)
     painted = []
     overlay.tile_toggled.connect(lambda r, c, e: painted.append((r, c, e)))
@@ -1495,7 +1495,7 @@ def test_a_fixed_grid_offers_no_resize_cursor(qapp):
     assert overlay._canvas.cursor is None
 
 
-# ── standing aside for a marked position (FIB-767) ───────────────────────────
+# ── standing aside for a marked position ───────────────────────────
 #
 # A press anywhere inside the bounding box used to be claimed and turned into a tile
 # toggle, and claiming suppresses the canvas's click signal -- so a marked position

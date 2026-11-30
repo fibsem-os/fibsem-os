@@ -278,7 +278,7 @@ def test_the_editors_values_refuse_an_unknown_task(tmp_path):
 
 
 def test_the_running_task_s_config_is_refused_at_filing_and_at_apply(tmp_path):
-    """Only the running task's own config waits (FIB-1505): a request to edit
+    """Only the running task's own config waits: a request to edit
     it is refused when it is filed, not after the operator approves it."""
     from types import SimpleNamespace
 

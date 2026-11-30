@@ -1,4 +1,4 @@
-"""Tests for the view-parameterised stage projection (FIB-133).
+"""Tests for the view-parameterised stage projection.
 
 `_y_corrected_stage_movement` used to hardcode a two-branch choice between the
 electron and ion columns. It is now a thin wrapper over
@@ -270,10 +270,10 @@ class TestRefactorParity:
     def test_forward_parity_compustage(self, microscope, tilt_deg, beam_type):
         """A compustage as built: no pre-tilt, no rotation.
 
-        The pre-refactor formula mirrored the image only at the FIB pose; the
-        projection now mirrors wherever the view sees the back of the grid
-        (FIB-1101). The two agree at every pose a view images at; the one tilt here
-        where they part is the FIB view at -50, past edge-on, which no pose uses.
+                The pre-refactor formula mirrored the image only at the FIB pose; the
+                projection now mirrors wherever the view sees the back of the grid.
+        The two agree at every pose a view images at; the one tilt here
+                where they part is the FIB view at -50, past edge-on, which no pose uses.
         """
         _configure(
             microscope,
@@ -309,7 +309,7 @@ class TestRefactorParity:
         it, the current inverse and the pre-fix formula agree to ~1e-20 at every pose.
 
         Off that domain they deliberately disagree, and the old answer is the wrong
-        one -- FIB-766, pinned in `TestTheInverseCarriesHeight`. This test used to use
+        one, pinned in `TestTheInverseCarriesHeight`. This test used to use
         a hardcoded `(12e-6, -3e-6)`, which is off-plane, so it was asserting the
         discarded-height behaviour without meaning to.
         """
@@ -338,7 +338,7 @@ class TestRefactorParity:
 
 
 class TestTheInverseCarriesHeight:
-    """FIB-766. The deliberate off-plane change, on the pre-tilted shuttle path.
+    """The deliberate off-plane change, on the pre-tilted shuttle path.
 
     The old form recovered a movement from stage `dy` alone -- `dy / cos(pretilt)`
     whenever the cosine dominated, `-dz / sin(pretilt)` otherwise -- so it read one
@@ -1076,7 +1076,7 @@ class TestFmConsumersUseTheFmProjection:
             microscope, pretilt_deg=0, rotation_deg=0, tilt_deg=-180, compustage=True
         )
         microscope.fm = DemoFluorescenceMicroscope(parent=microscope)
-        # A fresh objective is retracted, and a run refuses that (FIB-417) before it
+        # A fresh objective is retracted, and a run refuses that before it
         # projects anything. This test is about which projection tiles are placed with,
         # so it needs a run that gets as far as placing them.
         microscope.fm.objective.insert()

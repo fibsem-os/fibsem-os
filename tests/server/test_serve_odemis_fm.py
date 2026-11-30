@@ -1,4 +1,4 @@
-"""Serving a METEOR's FM from the computer that runs odemis (FIB-1095).
+"""Serving a METEOR's FM from the computer that runs odemis.
 
 No odemis installation required: odemis is replaced by the stub modules in
 tests/fm/_odemis_stubs.py, which return components by role as odemis does.

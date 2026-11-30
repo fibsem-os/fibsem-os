@@ -1,4 +1,4 @@
-"""The fit verdict (FIB-956), calibrated on ten saved runs: eight METEOR runs
+"""The fit verdict, calibrated on ten saved runs: eight METEOR runs
 from one session that are the good population, and two Arctis runs known to
 be bad. The fixture carries the pairs, the POI, the pixel sizes and a prior
 taken from another run's isotropic fit; names are system and lamella number

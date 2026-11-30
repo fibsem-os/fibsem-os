@@ -1,4 +1,4 @@
-"""Tests for retracting the FM objective when a fluorescence task finishes (FIB-376).
+"""Tests for retracting the FM objective when a fluorescence task finishes.
 
 The objective is inserted by the fluorescence tasks and, before this, was only
 retracted once at the very end of a whole workflow run — so it stayed inserted

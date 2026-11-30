@@ -1,4 +1,4 @@
-"""The grid screening report on the page (FIB-1057): the overviews as drawn, and
+"""The grid screening report on the page: the overviews as drawn, and
 the HTML page they are embedded in. Printing it to a PDF is `pdf_export`'s,
 tested in `test_pdf_export.py`; here it is a stand-in.
 """
@@ -207,8 +207,7 @@ class TestPrinting:
 
 class TestTimes:
     """A task's POSIX time reads on the instrument's clock once the experiment has
-    recorded its zone, and on this computer's until then; the cover says which
-    (FIB-1196)."""
+    recorded its zone, and on this computer's until then; the cover says which."""
 
     STAMP = 1789355531.0  # 2026-09-14 03:12:11 UTC
     MDT = timezone(timedelta(hours=-6), "MDT")

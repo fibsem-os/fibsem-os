@@ -1,4 +1,4 @@
-"""A contrast edit made in the layers panel survives a z-slice change (FIB-1173).
+"""A contrast edit made in the layers panel survives a z-slice change.
 
 In planes mode the canvas holds one MIP-derived clim across planes, and did so by
 turning `autocontrast` off. The panel read `autocontrast` for its Auto pill, so it

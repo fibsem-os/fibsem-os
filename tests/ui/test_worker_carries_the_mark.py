@@ -1,4 +1,4 @@
-"""A GUI worker runs with the context it was started from (FIB-1062).
+"""A GUI worker runs with the context it was started from.
 
 ``fibsem.acting`` marks who is acting as a context variable, and a new thread
 starts without one. ``FunctionWorker`` -- every ``thread_worker`` site, the

@@ -49,7 +49,7 @@ def test_start_serves_read_only_with_the_app_router(host, microscope):
     body = _get(host, "/capabilities").json()
     assert body["routers"]["app"] is True
     assert body["level"] == "watch"
-    assert body["level"] == "watch"  # every launch starts watching (FIB-1035)
+    assert body["level"] == "watch"  # every launch starts watching
     # idempotent: a second start is a no-op, not a second server
     assert host.start() is True
 

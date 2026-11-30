@@ -1,4 +1,4 @@
-"""The objective announces its moves, so displays stop polling for them (FIB-534).
+"""The objective announces its moves, so displays stop polling for them.
 
 Around twenty call sites outside the drivers read `fm.objective.position` or `.state`.
 On a TFS system every one of those takes the shared imaging channel, so a label that
@@ -149,8 +149,7 @@ class TestThePayload:
         Patched through `monkeypatch`, not by assigning to the class: `state` lives on
         `ObjectiveLens` itself, so a hand-rolled set-then-`del` removes the real property
         rather than an override and leaves every later reader with an AttributeError --
-        which surfaces as a *process abort* rather than a failure once a Qt slot reads it
-        (FIB-329).
+        which surfaces as a *process abort* rather than a failure once a Qt slot reads it.
         """
 
         def raises(self):

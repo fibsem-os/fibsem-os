@@ -1,4 +1,4 @@
-"""vertical_move must be vertical (FIB-773).
+"""vertical_move must be vertical.
 
 The premise of the operation: a chamber-vertical move is invisible to the
 SEM view, which is what lets it correct the FIB view without disturbing the

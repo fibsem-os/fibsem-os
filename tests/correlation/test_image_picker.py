@@ -1,4 +1,4 @@
-"""Tests for the Images tab's one-row image picker (FIB-302).
+"""Tests for the Images tab's one-row image picker.
 
 The picker replaced a combo + path line-edit showing the same file twice. Its
 contract is small but load-bearing:

@@ -1,7 +1,7 @@
 """Acquisition does not modify the pixels it returns.
 
 `ImageSettings` used to carry an `autogamma` flag that applied gamma correction to the
-array after acquisition. It went (FIB-505): unlike `autocontrast`, which configures the
+array after acquisition. It went: unlike `autocontrast`, which configures the
 detector *before* the image exists, gamma is a display correction applied afterwards,
 and baking it into stored data is destructive and unrecoverable. The canvas applies it
 at display time instead, where it is adjustable.

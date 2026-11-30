@@ -1,4 +1,4 @@
-"""The FM and the beams share one connection, so an FM read must hand it back (FIB-517).
+"""The FM and the beams share one connection, so an FM read must hand it back.
 
 Setting the FM's channel points the shared connection at the FM. A property getter that
 did it and walked away left the microscope there -- and since the FM overview's info bar

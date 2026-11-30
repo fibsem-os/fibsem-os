@@ -62,7 +62,7 @@ def test_instrument_identity_survives_the_load(
     metadata = FibsemImageMetadata.from_dict(load(name))
 
     assert metadata.system_info.model == model
-    # The serial is the key any per-instrument aggregation joins on (FIB-445), so it
+    # The serial is the key any per-instrument aggregation joins on, so it
     # has to survive even though the fixture's value is scrubbed to a placeholder.
     assert metadata.system_info.serial_number == "0000000"
 
@@ -123,8 +123,8 @@ def test_real_hardware_records_an_empty_sim_dict() -> None:
 def test_experiment_reference_spans_three_eras() -> None:
     """The fixtures cover every shape `FibsemExperimentRef` has had.
 
-    v3 has no `name` and its `id` holds the experiment *name* (FIB-446); v4 added
-    `name`; v5 dropped the duplicated version fields (FIB-448). All three must load,
+    v3 has no `name` and its `id` holds the experiment *name*; v4 added
+    `name`; v5 dropped the duplicated version fields. All three must load,
     and the v3 case must not be silently backfilled -- a reader has to be able to tell
     that its `id` is a name rather than being handed one that claims to be an ID.
     """
@@ -185,7 +185,7 @@ def test_a_partial_legacy_blob_recovers_the_same_geometry_either_way(
     bracket-indexed, so a blob missing any block raised `KeyError`, and that was the
     stated reason `legacy_geometry` reads the raw dict with `.get()`
     chains instead: a migration written through the constructor would have broken
-    loudly on exactly the old files it exists to load. See FIB-481.
+    loudly on exactly the old files it exists to load.
 
     The readers now default rather than raise -- FIB-834 needed that before any key
     could be removed from a shipped file -- which took the loud failure away and left
@@ -256,7 +256,7 @@ def test_a_removed_system_info_field_does_not_break_the_load() -> None:
     """`demo_simulator_v5.json` carries `system.info.application_version`, which this
     build no longer declares. `SystemInfo.from_dict` builds field by field, so an
     unknown key is ignored rather than raising -- that is what made removing the field
-    safe for files already on disk (FIB-448)."""
+    safe for files already on disk."""
     raw = load("demo_simulator_v5.json")
     assert "application_version" in raw["system"]["info"]
 

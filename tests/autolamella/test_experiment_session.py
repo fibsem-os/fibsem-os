@@ -1,4 +1,4 @@
-"""An experiment should record which session worked on it (FIB-451).
+"""An experiment should record which session worked on it.
 
 `Experiment` recorded what it contains and nothing about what made it, so "was
 this before or after the upgrade", "which instrument was this on" and "which
@@ -41,7 +41,7 @@ def _stored(experiment: Experiment) -> dict:
 def _experiment(tmp_path: Path, metadata=None) -> Experiment:
     exp = Experiment(path=tmp_path, name="test-experiment", metadata=metadata)
     exp.task_protocol = AutoLamellaTaskProtocol()
-    # Constructing an Experiment deliberately does not write to disk (FIB-420).
+    # Constructing an Experiment deliberately does not write to disk.
     os.makedirs(exp.path, exist_ok=True)
     return exp
 
@@ -187,7 +187,7 @@ def test_registering_again_records_the_later_session(
     microscope: FibsemMicroscope, tmp_path: Path
 ) -> None:
     """The chosen semantics: the latest session, not the first. Version drift is
-    not lost by overwriting -- every image carries its own SystemInfo (FIB-445 D1)."""
+    not lost by overwriting -- every image carries its own SystemInfo."""
     experiment = _experiment(tmp_path)
     experiment.register_metadata(microscope)
     first = experiment.session.system.software_version
@@ -220,7 +220,7 @@ def test_registering_does_not_conjure_a_file(
     microscope: FibsemMicroscope, tmp_path: Path
 ) -> None:
     """An Experiment may legitimately exist without one -- constructing one does
-    not touch the disk (FIB-420), and much of the suite drives TaskManager that
+    not touch the disk, and much of the suite drives TaskManager that
     way. Registering is not the moment to decide it should have a directory.
     """
     experiment = _experiment(tmp_path)
@@ -259,7 +259,7 @@ def test_an_experiment_written_before_this_loads_with_none(tmp_path: Path) -> No
 
 
 # ---------------------------------------------------------------------------
-# The instrument's zone (FIB-1196)
+# The instrument's zone
 # ---------------------------------------------------------------------------
 
 

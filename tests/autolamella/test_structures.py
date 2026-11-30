@@ -423,7 +423,7 @@ def test_task_protocol_estimated_time_per_task():
 
 
 def test_task_protocol_carries_correlation_config():
-    """FIB-298: the protocol holds an experiment-global CorrelationConfig as a
+    """The protocol holds an experiment-global CorrelationConfig as a
     peer field, round-trips it, and a legacy protocol without the key defaults."""
     from fibsem.correlation.config import CorrelationConfig
 
@@ -505,7 +505,7 @@ def test_task_state_from_dict_ignores_unknown_keys():
     assert not hasattr(state, "metrics")
 
 
-# ── Lamella paths follow a moved experiment (FIB-367) ────────────────────────
+# ── Lamella paths follow a moved experiment ────────────────────────
 
 
 def _experiment_on_disk(root: Path, with_milling: bool = False) -> Experiment:
@@ -565,7 +565,7 @@ def test_load_does_not_touch_the_calling_process_logging(tmp_path):
     every root handler. Calling it from load() meant any process that read an
     experiment lost its own logging configuration and had its output redirected
     into that experiment's logfile -- including the load dialog, which calls
-    load() on every single click to preview a recent entry. See FIB-421.
+    load() on every single click to preview a recent entry.
     """
     import logging
 
@@ -687,7 +687,7 @@ def test_an_applied_config_saves_its_milling_images_to_its_own_lamella(tmp_path)
         assert all(path == Path(lamella.path) for path in paths), lamella.name
 
 
-# ── Reading an experiment does not write to disk (FIB-420) ───────────────────
+# ── Reading an experiment does not write to disk ───────────────────
 
 
 def test_loading_a_copy_creates_nothing_at_the_original_path(tmp_path):

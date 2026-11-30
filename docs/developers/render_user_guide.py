@@ -1425,7 +1425,7 @@ def render_fluorescence(h: Harness) -> None:
     h.pump(400)
     h.shot("channels", target=fmc.acquisitionSettingsWidget.channels_panel, crop=True)
 
-    # Acquire Image takes every channel in the list on one plane (FIB-943),
+    # Acquire Image takes every channel in the list on one plane,
     # so one press gives the four-channel image the viewer composes
     import glob
 

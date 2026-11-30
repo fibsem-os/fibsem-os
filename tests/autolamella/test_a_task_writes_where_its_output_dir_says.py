@@ -1,4 +1,4 @@
-"""A task writes where its output folder says (FIB-1253).
+"""A task writes where its output folder says.
 
 ``AutoLamellaTask.output_dir`` is the one place a task decides where its
 reference images, alignment runs, autofocus runs and milling are saved. Pointed
@@ -6,8 +6,8 @@ somewhere other than the lamella's folder, they all follow it: real Setup and
 Rough Milling runs on Demo, through the session's runner.
 
 Not asserted: where the alignment reference lands. Tasks share it by name in
-the lamella's folder; it is lamella state, overwritten as the lamella moves on
-(FIB-1258). The output folder is the lamella's, so the two agree; a layout
+the lamella's folder; it is lamella state, overwritten as the lamella moves on.
+The output folder is the lamella's, so the two agree; a layout
 that split them would have to save that file to the lamella's folder.
 
 The alignment and autofocus wrappers also return what they measured, instead of
@@ -100,7 +100,7 @@ def test_everything_a_task_writes_follows_the_output_folder(
 
 
 def test_the_output_folder_is_the_run_s_own(microscope, experiment):
-    """``<lamella>/<task name>/<YYYYMMDD-HHMMSS>/`` (FIB-1275): each task object
+    """``<lamella>/<task name>/<YYYYMMDD-HHMMSS>/``: each task object
     is one run, with its own folder, so a re-run overwrites nothing."""
     from pathlib import Path
 
@@ -153,7 +153,7 @@ def test_the_wrappers_return_what_they_measured(microscope, experiment):
 
 def test_a_missing_reference_is_recorded_as_a_skipped_alignment(microscope, experiment):
     """The alignment the task asked for did not happen; the record says so
-    beside the ones that did, instead of only a log line (FIB-1255)."""
+    beside the ones that did, instead of only a log line."""
     lamella = experiment.positions[0]
     task = MillRoughTask(microscope, lamella.task_config[ROUGH], lamella)
     recorded = []

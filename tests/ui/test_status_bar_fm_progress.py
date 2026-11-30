@@ -1,4 +1,4 @@
-"""A fluorescence acquisition's progress in the status bar's line (FIB-397, FIB-1188).
+"""A fluorescence acquisition's progress in the status bar's line.
 
 It reported only into the Fluorescence tab, so a fluorescence task left the main
 window's status bar idle and the app looking hung. The signal lives on the optional

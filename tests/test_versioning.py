@@ -94,7 +94,7 @@ def _git(repo, *args):
     not (REPO_ROOT / ".git").exists(),
     reason="not running from a source checkout",
 )
-# FIB-1029: on Windows CI runners a git call can take longer than
+# On Windows CI runners a git call can take longer than
 # _GIT_TIMEOUT_SECONDS, so the lookup correctly returns None and this fails. The
 # real-checkout path is still covered on the Linux and macOS jobs.
 @pytest.mark.skipif(
@@ -360,7 +360,7 @@ def test_describe_measures_from_release_tags_only(monkeypatch, tmp_path):
 def test_uncommitted_changes_do_not_change_the_revision(monkeypatch, tmp_path):
     """The revision is the commit. Checking the working tree for changes
     (--dirty) could outlast the timeout on a slow Windows machine and lose the
-    revision entirely (FIB-1029), so a changed file is not marked."""
+    revision entirely, so a changed file is not marked."""
     repo = tmp_path / "repo"
     repo.mkdir()
     _git(repo, "init", "--quiet")

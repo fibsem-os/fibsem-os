@@ -1,5 +1,5 @@
 """The operator's stop goes on the session's record, saying what was stopped and
-from where (FIB-1397): without it a stopped run leaves only ``task_cancelled``,
+from where: without it a stopped run leaves only ``task_cancelled``,
 which does not say who stopped it.
 
 Uses the shared offscreen ``qapp`` fixture from tests/conftest.py.

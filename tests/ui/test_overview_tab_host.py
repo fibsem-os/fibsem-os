@@ -52,7 +52,7 @@ def microscope():
     `microscope.fm` is None -- and then `build_lamella_poses` returns no fluorescence
     pose, which `Lamella.fluorescence_pose`'s setter rejects, and the fluorescence tab
     builds no widget at all. That took out 19 of the 27 tests here, invisibly: CI
-    installs `.[test]` rather than `.[ui]`, so the whole file skips there (FIB-734).
+    installs `.[test]` rather than `.[ui]`, so the whole file skips there.
 
     `sim-arctis-configuration.yaml` is the same one `test_beam_stage_projection.py`
     uses for its compustage half, so the two agree on what an Arctis is.
@@ -150,7 +150,7 @@ class TestItMarksTheBeamSidePose:
         pose, which is exactly what a mutation proved before this was rewritten.
 
         The tilt is not cosmetic: it is the base pose the projection works from, and on
-        an offset mount the two poses do not share x/y either (FIB-93). Getting this
+        an offset mount the two poses do not share x/y either. Getting this
         wrong is invisible on this simulator and wrong on a real instrument.
         """
         lamella = _lamella(tab, microscope, dx=120e-6)
@@ -203,7 +203,7 @@ class TestDefects:
 
     def test_setting_a_defect_is_saved_and_redrawn(self, tab, microscope):
         """The row writes `lamella.defect` and emits; nothing was listening, so the
-        change lived in memory and was gone on reload (FIB-564). Redrawn as well as
+        change lived in memory and was gone on reload. Redrawn as well as
         saved, because the marker's colour is one of the things it decides."""
         lamella = _lamella(tab, microscope)
         tab.refresh_positions()
@@ -394,7 +394,7 @@ class TestTheFlagOff:
 def fm_tab(microscope, tmp_path):
     """The fluorescence tab against the same stub window, so the two can be compared.
 
-    Added with the pose hook (FIB-709): once both tabs answer `_pose_of`, the question
+    Added with the pose hook: once both tabs answer `_pose_of`, the question
     "does this tab mark its own pose" is one test shape, and asking it of only one of
     them is how the mistake it guards against would reach the other.
     """
@@ -474,7 +474,7 @@ class TestBothTabsAnswerIsAcquiring:
 
     The window has to know before it lets anything drive the stage: a click-to-move on
     one overview while the other is mid-tileset does not fail loudly, it stamps tiles
-    with poses the runner only planned (FIB-706). Only the beam tab used to answer.
+    with poses the runner only planned. Only the beam tab used to answer.
     """
 
     def test_neither_is_acquiring_when_idle(self, tab, fm_tab):
@@ -499,7 +499,7 @@ class TestOneOverviewDoesNotDriveTheStageWhileTheOtherAcquires:
 
     A click-to-move on one overview during the other's tileset drives the stage away,
     and the run carries on placing tiles at the poses it planned -- so the mosaic comes
-    out looking entirely plausible and is wrong (FIB-706).
+    out looking entirely plausible and is wrong.
     """
 
     def test_a_fluorescence_run_locks_the_beam_tab(self, locked_pair, monkeypatch):
@@ -611,7 +611,7 @@ class TestALamellaMarkedOnAGridOverviewBelongsToThatGrid:
 
 class TestItMarksOnlyWhatIsOnTheStage:
     """This canvas is the stage. A lamella whose grid is in the magazine is not
-    on it, so its marker is withheld until the grid is loaded (FIB-71). An
+    on it, so its marker is withheld until the grid is loaded. An
     unlinked lamella is drawn as ever; the list still names them all."""
 
     def test_a_lamella_on_a_grid_in_the_magazine_is_not_marked(self, tab, microscope):
@@ -646,7 +646,7 @@ class TestItMarksOnlyWhatIsOnTheStage:
 class TestTheGridBarPlacementIsKeptOnTheGrid:
     """Dragged bars are a fact about a grid, and a fact about a grid belongs in its
     record: placed once, they are where they were left when the experiment is
-    opened again, and they go with the grid (FIB-1030)."""
+    opened again, and they go with the grid."""
 
     @staticmethod
     def _load_a_grid(tab, microscope):
@@ -804,7 +804,7 @@ class TestTheGridBarPlacementIsKeptOnTheGrid:
 class TestAnAlignedImageIsKeptOnTheGrid:
     """A fluorescence image aligned over a grid's overview is a fact about that grid:
     its file is copied into the grid's folder, its placement recorded, and both come
-    back when the experiment is opened again (FIB-1030)."""
+    back when the experiment is opened again."""
 
     @staticmethod
     def _load_a_grid(tab, microscope):

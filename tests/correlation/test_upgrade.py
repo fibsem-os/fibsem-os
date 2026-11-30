@@ -187,7 +187,7 @@ def test_every_old_file_loads_as_it_did(tmp_path, case, loader):
     if isinstance(loaded, CorrelationState):
         assert loaded.version == CORRELATION_FILE_VERSION
         if loaded.result is not None and loaded.result.input_data is not None:
-            # the points are a copy of the snapshot, never shared with it (FIB-295)
+            # the points are a copy of the snapshot, never shared with it
             shared = _parts(loaded.input_data) & _parts(loaded.result.input_data)
             assert not shared
     assert _without_version(snapshot(loaded)) == _without_version(expected["loaded"])

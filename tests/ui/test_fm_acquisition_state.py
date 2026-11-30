@@ -1,4 +1,4 @@
-"""Three questions about the FM, asked in one place (FIB-441, FIB-513).
+"""Three questions about the FM, asked in one place.
 
     is_streaming    the live view is on
     is_acquiring    anything is running: the stream, or a claimed operation
@@ -49,7 +49,7 @@ def widget(qapp):
 
     widget = FMOverviewWidget(OverviewSession(build_microscope(), FLUORESCENCE))
     # `build_microscope` leaves the objective retracted, which `acquire` refuses
-    # (FIB-417) before it ever reaches the busy flag this file is about. Without
+    # before it ever reaches the busy flag this file is about. Without
     # this, the tests that assert the flag is *given back* would pass on a run that
     # never took it.
     widget.fm.objective.insert()
@@ -425,7 +425,7 @@ class TestTheControlWidgetWiring:
     )
     def test_every_worker_runs_through_the_imaging_service(self, name, command):
         """The service marks the FM busy for the whole run and clears it however
-        the run ends, so the operator and the agent share one guard (FIB-1447)."""
+        the run ends, so the operator and the agent share one guard."""
         calls = self._calls(self._functions()[name])
         assert command in calls
         assert "set_acquiring" not in calls

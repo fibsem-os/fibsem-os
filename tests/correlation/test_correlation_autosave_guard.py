@@ -1,4 +1,4 @@
-"""Opening a run folder must not write to it (FIB-977).
+"""Opening a run folder must not write to it.
 
 The auto-save used to fire on the first ``data_changed`` -- which an image
 load emits, before any coordinates exist -- and on a folder that already held
@@ -72,7 +72,7 @@ def test_opening_a_saved_run_keeps_its_picks_on_disk_and_shows_them(widget, tmp_
     assert len(widget.data.fib_coordinates) == 8
     assert len(widget.data.fm_coordinates) == 8
     # an open writes nothing at all: re-saving it recorded the names of
-    # whatever images happened to be loaded (FIB-1237)
+    # whatever images happened to be loaded
     with open(path, "rb") as fh:
         assert fh.read() == before
 

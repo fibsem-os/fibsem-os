@@ -1,6 +1,6 @@
 """The RI widget's default correction factor must come from the lookup table.
 
-FIB-593: the widget declared `_DEFAULT_FACTOR = 1.47` beside a lookup table that
+The widget declared `_DEFAULT_FACTOR = 1.47` beside a lookup table that
 returned 1.595 for the widget's own default parameters. Two sources of truth for
 one number, with nothing holding them together, so the reset button handed back a
 factor that described none of the settings displayed above it.

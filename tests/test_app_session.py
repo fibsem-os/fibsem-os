@@ -361,7 +361,7 @@ def test_who_can_answer_is_what_is_attached_and_the_agent_at_drive(fake_hosting)
     assert session.deciders() == (), "no server, nobody to hear it"
 
 
-# ── the agent, as the operator meets it (FIB-1461) ────────────────────────────
+# ── the agent, as the operator meets it ────────────────────────────
 
 
 class _Auth:
@@ -535,7 +535,7 @@ def test_an_operator_stop_is_recorded_by_the_runner(session, microscope):
     session.runner.stop(actor="operator", via="Stop")
     session.runner.stop_task(actor="operator", via="Stop Task", task="Trench (01)")
     session.runner.stop()  # unnamed: the agent's stop records itself
-    # the operator's Stop buttons ask no reason (FIB-1495)
+    # the operator's Stop buttons ask no reason
     why = {"reason": "Stopped by the operator"}
     run = {
         "what": "Stop the run",

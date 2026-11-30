@@ -2,13 +2,13 @@
 
 Each of these let wrong data reach the experiment or the disk silently:
 
-* FIB-315 — the result's provenance snapshot aliased the live coordinates, so
+* The result's provenance snapshot aliased the live coordinates, so
   ``matches_inputs`` could never report stale;
-* FIB-316 — an image without metadata took the auto-save down for the whole
+* An image without metadata took the auto-save down for the whole
   session, silently;
-* FIB-317 — swapping the image left the result armed, committing a POI scaled by
+* Swapping the image left the result armed, committing a POI scaled by
   the previous image;
-* FIB-318 — adopting new coordinates kept (and re-saved) the previous result.
+* Adopting new coordinates kept (and re-saved) the previous result.
 """
 
 import os
@@ -65,7 +65,7 @@ def _widget():
 
 
 # ---------------------------------------------------------------------------
-# FIB-315 — the snapshot must not alias the live coordinates
+# The snapshot must not alias the live coordinates
 # ---------------------------------------------------------------------------
 
 
@@ -97,7 +97,7 @@ def test_adopting_a_results_inputs_copies_them(qapp):
 
 
 # ---------------------------------------------------------------------------
-# FIB-316 — an image without metadata must not kill the auto-save
+# An image without metadata must not kill the auto-save
 # ---------------------------------------------------------------------------
 
 
@@ -117,7 +117,7 @@ def test_serialisation_survives_an_image_without_metadata():
 def test_autosave_failure_is_reported_not_swallowed(qapp, tmp_path, monkeypatch):
     w = _widget()
     w.set_project_dir(str(tmp_path))
-    w.set_data(CorrelationInputData())  # a load arms the auto-save (FIB-977)
+    w.set_data(CorrelationInputData())  # a load arms the auto-save
 
     def _boom(self, filename):
         raise OSError("disk on fire")
@@ -135,7 +135,7 @@ def test_autosave_failure_is_reported_not_swallowed(qapp, tmp_path, monkeypatch)
 
 
 # ---------------------------------------------------------------------------
-# FIB-317 — a different image means different coordinates
+# A different image means different coordinates
 # ---------------------------------------------------------------------------
 
 
@@ -264,7 +264,7 @@ def _load_fm_via_picker(w, monkeypatch, answer):
 
 
 def test_changing_the_fm_image_keeps_the_fib_fiducials(qapp, monkeypatch):
-    """FIB-1332: the FIB image did not change, so its fiducials (seeded spot
+    """The FIB image did not change, so its fiducials (seeded spot
     burns included) still mark what they did. Only the FM points and the result
     go."""
     from qtpy.QtWidgets import QMessageBox
@@ -350,7 +350,7 @@ def test_image_combo_is_guarded_against_the_mouse_wheel(qapp):
 
 
 # ---------------------------------------------------------------------------
-# FIB-318 — new coordinates must not keep the old result
+# New coordinates must not keep the old result
 # ---------------------------------------------------------------------------
 
 

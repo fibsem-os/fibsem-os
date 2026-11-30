@@ -1,4 +1,4 @@
-"""``vertical_move`` is parameterised by the view the offset was measured in (FIB-785).
+"""``vertical_move`` is parameterised by the view the offset was measured in.
 
 One method, not two: ``beam_type`` names the view, ION (the FIB) being the default
 and the historical behaviour. ``supports_vertical_move`` is the capability query

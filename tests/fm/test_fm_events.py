@@ -1,4 +1,4 @@
-"""Fluorescence acquisitions on the experiment's record (FIB-1033).
+"""Fluorescence acquisitions on the experiment's record.
 
 Each test runs the real acquisition code on the simulated FM (this package's
 conftest switches to the Arctis simulator configuration), with a real
@@ -120,7 +120,7 @@ def _af_settings():
 def test_fm_autofocus_records_where_it_moved_the_objective(
     microscope, tmp_path, monkeypatch
 ):
-    # The sim's frames can score flat, which records no focus (FIB-1519).
+    # The sim's frames can score flat, which records no focus.
     monkeypatch.setattr("fibsem.fm.calibration.has_peak", lambda scores: True)
     recorder = EventRecorder(microscope, experiment_path=tmp_path)
     try:
@@ -139,7 +139,7 @@ def test_fm_autofocus_records_where_it_moved_the_objective(
     assert payload["position"] == pytest.approx(result.working_distance)
     assert payload["initial_position"] == pytest.approx(result.initial_working_distance)
     assert payload["passes"] == payload["completed_passes"] == 2
-    # when it started, for its duration, and where it saved, for its figure (FIB-1257)
+    # when it started, for its duration, and where it saved, for its figure
     assert payload["started_at"] < event["t"]
     assert payload["path"] == str(tmp_path / "autofunctions" / "af")
     assert os.path.isfile(os.path.join(payload["path"], "plot.png"))
@@ -217,8 +217,8 @@ def test_the_objective_records_its_insert_and_retract_not_every_move(
 
 
 def test_report_v2_reads_each_acquisition_once(microscope, tmp_path):
-    """A z-stack and a stitched overview, read back as report v2's fm table
-    (FIB-1036): one row each, with what was acquired and for how long."""
+    """A z-stack and a stitched overview, read back as report v2's fm table:
+    one row each, with what was acquired and for how long."""
     from fibsem.applications.autolamella.tools.event_tables import read_event_tables
     from fibsem.fm.acquisition import OverviewDestination, acquire_fm_tiled_overview
 

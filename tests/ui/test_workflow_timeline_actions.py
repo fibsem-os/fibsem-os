@@ -1,4 +1,4 @@
-"""Headless tests for the timeline's queue-actions menu (FIB-476).
+"""Headless tests for the timeline's queue-actions menu.
 
 Every row gets the same menu; what varies is which entries are enabled. A row
 with no menu would teach nothing about why it has no menu, so the rule is shown
@@ -72,7 +72,7 @@ def test_the_last_pending_row_cannot_move_down(widget):
 
 
 def test_the_running_row_offers_only_stop_task(widget):
-    """It cannot be moved or removed — but it can be abandoned (FIB-499). The
+    """It cannot be moved or removed — but it can be abandoned. The
     greyed entries are still what explain the rest of the rule."""
     assert actions(widget, 1) == {
         "move_up": False,
@@ -346,7 +346,7 @@ def test_a_row_that_started_running_says_so_rather_than_nothing(queue):
 
 
 def test_run_again_twice_queues_the_pair_once(queue, experiment):
-    """FIB-1453: the timeline's Run again checks what the App Server's requeue does."""
+    """The timeline's Run again checks what the App Server's requeue does."""
     done = queue.next()
     queue.mark_done(done, Status.Completed)
     window, on_queue_action = _window(queue, experiment)

@@ -79,7 +79,7 @@ def test_every_saved_image_is_found_on_disk(recorded):
     ]
     assert {e.beam for e in saved} == {"ELECTRON", "ION"}
     # Found under the lamella's directory -- in its run's own folder
-    # (<task>/<YYYYMMDD-HHMMSS>/, FIB-1275), or the lamella's own for its shared
+    # (<task>/<YYYYMMDD-HHMMSS>/), or the lamella's own for its shared
     # state -- with the beam suffix the save adds.
     assert all(
         LAMELLA in [parent.name for parent in e.image_path.parents] for e in saved
@@ -835,7 +835,7 @@ def test_beam_shifts_alignment_focus_and_coincidence_are_alignment_rows(tmp_path
 
 
 def test_an_operation_that_did_not_run_to_an_end_says_so(tmp_path):
-    """Skipped with why, cancelled, failed with the error (FIB-1255). A skip
+    """Skipped with why, cancelled, failed with the error. A skip
     the task recorded has no image, so no beam to name."""
     _write_events(
         tmp_path,

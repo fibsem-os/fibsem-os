@@ -1,4 +1,4 @@
-"""Cost primitives behind the forward duration estimates (FIB-666).
+"""Cost primitives behind the forward duration estimates.
 
 The constants themselves are measurements and will move as more instruments are
 sampled; these tests pin the *shape* of each primitive — what it counts, what it
@@ -162,7 +162,7 @@ def test_milling_cost_sums_the_stages():
 
 def test_milling_cost_ignores_disabled_stages():
     """A stage switched off is not milled, so it is not quoted -- the same rule the
-    task config's own estimate had to be corrected to follow (FIB-687)."""
+    task config's own estimate had to be corrected to follow."""
     enabled, disabled = _stage(), _stage(current=7.6e-9)
     disabled.enabled = False
     assert timing.milling_cost([enabled, disabled]) == pytest.approx(
