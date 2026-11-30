@@ -640,13 +640,16 @@ def grid_run_summary(
     return widgets
 
 
-def run_ending(unload_at_end: bool, report_at_end: bool) -> List[str]:
+def run_ending(
+    unload_at_end: bool, report_at_end: bool, lamellae_at_end: bool = False
+) -> List[str]:
     """How a grid run ends, as the confirmation says it."""
     return [
         said
         for said, on in (
             ("unload the last grid", unload_at_end),
             ("write the grid screening report", report_at_end),
+            ("start the lamella workflow", lamellae_at_end),
         )
         if on
     ]
@@ -670,6 +673,7 @@ class GridRunPreflightDialog(QDialog):
         attendance: Optional[RunAttendance] = None,
         unload_at_end: bool = False,
         report_at_end: bool = False,
+        lamellae_at_end: bool = False,
         parent: Optional[QWidget] = None,
     ) -> None:
         """``first_run``: grids in the plan that have never run, whose names
@@ -703,7 +707,9 @@ class GridRunPreflightDialog(QDialog):
             attendance=attendance,
             beams_off=beams_off,
             first_run=first_run,
-            ending=None if adding else run_ending(unload_at_end, report_at_end),
+            ending=None
+            if adding
+            else run_ending(unload_at_end, report_at_end, lamellae_at_end),
         ):
             layout.addWidget(widget)
 

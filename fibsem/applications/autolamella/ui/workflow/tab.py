@@ -324,6 +324,7 @@ class WorkflowTab(QWidget):
         return {
             "unload_at_end": view.unload_at_end(),
             "report_at_end": view.report_at_end(),
+            "lamellae_at_end": view.lamellae_at_end(),
         }
 
     def _beams_off(self) -> list:
@@ -350,6 +351,7 @@ class WorkflowTab(QWidget):
         grid_names,
         unload_at_end: bool = False,
         report_at_end: bool = False,
+        lamellae_at_end: bool = False,
     ) -> None:
         ui = self._session
         started = ui.runner.start(
@@ -361,6 +363,7 @@ class WorkflowTab(QWidget):
                 options={
                     "unload_at_end": unload_at_end,
                     "report_at_end": report_at_end,
+                    "lamellae_at_end": lamellae_at_end,
                 },
             ),
         )

@@ -5,6 +5,10 @@ from __future__ import annotations
 
 from typing import Any, List, Tuple, Union
 
+from fibsem.workflows.grid.coating import (
+    missing_deposition_positions,
+    no_deposition_position_message,
+)
 from fibsem.workflows.grid.manager import GridTaskManager, plan_grid_run
 from fibsem.workflows.runner import (
     QueueEdit,
@@ -16,7 +20,9 @@ from fibsem.workflows.runner import (
 )
 
 # What a grid request may carry beyond its tasks and grids.
-GRID_OPTIONS = ("inventory_first", "unload_at_end", "report_at_end")
+# ``lamellae_at_end`` starts the lamella workflow when the grid run completes,
+# over the lamellae on its grids that are on the stage then.
+GRID_OPTIONS = ("inventory_first", "unload_at_end", "report_at_end", "lamellae_at_end")
 
 
 def check_grid_run(experiment: Any, microscope: Any, request: RunRequest) -> RunStart:
@@ -29,6 +35,11 @@ def check_grid_run(experiment: Any, microscope: Any, request: RunRequest) -> Run
     unknown_options = [o for o in request.options if o not in GRID_OPTIONS]
     if unknown_options:
         return refused(f"unknown options: {unknown_options!r}")
+    if request.option("lamellae_at_end") and request.option("unload_at_end"):
+        return refused(
+            "the lamella workflow cannot start after the grid run if its last "
+            "grid is unloaded; choose one"
+        )
     task_names = list(request.task_names)
     known_tasks = list(experiment.grid_protocol.ordered_task_names)
     unknown = [t for t in task_names if t not in known_tasks]
@@ -56,6 +67,13 @@ def check_grid_run(experiment: Any, microscope: Any, request: RunRequest) -> Run
             )
     if not screen_all and not names:
         return refused("no grids", grid_names=known_grids)
+    unregistered = missing_deposition_positions(
+        experiment, microscope, task_names, None if screen_all else names
+    )
+    if unregistered:
+        return refused(
+            " ".join(no_deposition_position_message(s) for s in unregistered)
+        )
     details: dict = {"screen_all": screen_all}
     if not screen_all:
         details["plan"] = [

@@ -3,20 +3,36 @@
 import logging
 import os
 from dataclasses import dataclass
-from typing import Any, ClassVar, Dict, Tuple, Type
+from typing import Any, ClassVar, Dict, Optional, Tuple, Type
 
 import numpy as np
 
 from fibsem import constants
+from fibsem.alignment import AlignmentSubsystem
+from fibsem.alignment.area import (
+    area_at,
+    box_avoid_mask,
+    grown,
+    suggest_area,
+    texture_mask,
+)
 from fibsem.applications.autolamella.poses import sync_fluorescence_pose
 from fibsem.applications.autolamella.structures import AutoLamellaTaskConfig
+from fibsem.applications.autolamella.workflows.grid_sites import (
+    ROUGH_MILLING,
+    SITE_REFERENCE_FILENAME,
+)
 from fibsem.applications.autolamella.workflows.tasks.base import AutoLamellaTask
 from fibsem.applications.autolamella.workflows.tasks.fiducial import (
     sync_fiducial_to_alignment_area,
 )
+from fibsem.milling.patterning.utils import milling_footprint_mask
+from fibsem.structures.image import FibsemImage
 from fibsem.structures.params import Display, param
 from fibsem.structures.settings import (
+    DEFAULT_ALIGNMENT_AREA,
     BeamType,
+    FibsemRectangle,
     FibsemStagePosition,
     ImageSettings,
     Point,
@@ -34,6 +50,44 @@ logger = logging.getLogger(__name__)
 # How far the confirmed position may be from the one imaged before the view
 # is imaged again, in metres.
 MOVED_TOL = 0.5e-6
+
+# How far a suggested alignment area keeps from the milling footprint, in metres.
+ALIGNMENT_CLEARANCE = 5e-6
+
+
+def suggested_alignment_area(
+    image: FibsemImage,
+    lamella: Any,
+    size: FibsemRectangle,
+    clearance: float = ALIGNMENT_CLEARANCE,
+) -> Optional[FibsemRectangle]:
+    """An alignment area the size of *size* on *image* (the FIB view it is a
+    reduced area of), with no model: on the image's own texture, clear of the
+    lamella's Rough Milling footprint by *clearance*, and nearest the point of
+    interest's row. None when no place fits."""
+    data = np.asarray(image.data)
+    if data.ndim != 2:
+        return None
+    h, w = data.shape
+    px = float(image.metadata.pixel_size.x)
+    poi = lamella.poi
+    # The milling frame is metres from the image centre, y up.
+    at = Point(x=w / 2 + poi.x / px, y=h / 2 - poi.y / px)
+    box = (size.width * w, size.height * h)
+    stages = [
+        stage
+        for config in lamella.task_config.values()
+        if config.task_type == ROUGH_MILLING
+        for milling in (getattr(config, "milling", None) or {}).values()
+        for stage in milling.enabled_stages
+    ]
+    avoid = milling_footprint_mask(stages, (h, w), px)
+    if not avoid.any():  # no milling to keep clear of: the point itself
+        avoid = box_avoid_mask((h, w), at, box)
+    point = suggest_area(
+        texture_mask(data), at, box, avoid=grown(avoid, clearance / px)
+    )
+    return None if point is None else area_at(point, box, (h, w))
 
 
 @dataclass
@@ -94,6 +148,24 @@ class SelectMillingPositionTaskConfig(AutoLamellaTaskConfig):
         "default) leaves the fluorescence pose as it was.",
         display=Display("Sync Fluorescence Pose"),
     )
+    align_to_site: bool = param(
+        True,
+        doc="When the lamella was added by Find lamella sites, move the stage "
+        "to centre the site again by aligning to the crop of the overview "
+        "tile saved with it, before anything else is imaged. A doubtful "
+        "match fails the task for this lamella rather than mill the wrong "
+        "place.",
+        display=Display("Align To Site"),
+    )
+    suggest_alignment_area: bool = param(
+        False,
+        doc="When the lamella still has the default alignment area, move it "
+        "to a place on the FIB image with structure to align on, clear of "
+        "the lamella's Rough Milling patterns and near its row, before it is "
+        "checked. No model is needed. An area placed already (by Find lamella "
+        "sites, or by hand) is kept.",
+        display=Display("Suggest Alignment Area"),
+    )
     sync_fiducial_position: bool = param(
         True,
         doc="Start the fiducial at the centre of the alignment area "
@@ -140,6 +212,8 @@ class SelectMillingPositionTask(AutoLamellaTask):
         self.image_settings: ImageSettings = self.config.imaging
 
         self._move_to_pose()
+        if self.config.align_to_site:
+            self._align_to_site()
 
         self.log_status_message("SELECT_POSITION", "Selecting Position...")
         milling_angle = self.config.milling_angle
@@ -227,6 +301,7 @@ class SelectMillingPositionTask(AutoLamellaTask):
             )
 
         self._select_poi()
+        self._suggest_alignment_area()
 
         # validate alignment area
         self._validate_alignment_area(enabled=self.config.confirm_alignment_area)
@@ -252,6 +327,36 @@ class SelectMillingPositionTask(AutoLamellaTask):
         if self.config.sync_fluorescence_pose:
             sync_fluorescence_pose(self.microscope, self.lamella, force=True)
 
+    def _align_to_site(self) -> None:
+        """Centre the site again on the crop of the overview tile it was found
+        in, moving the stage, when the lamella has one (a lamella added by
+        Find lamella sites). The stage misses by a few micrometres on the
+        first visit, and a coat laid since the overview changes how the site
+        looks only a little."""
+        if not os.path.exists(os.path.join(str(self.path), SITE_REFERENCE_FILENAME)):
+            return
+        result = self._align_reference_image(
+            SITE_REFERENCE_FILENAME, subsystem=AlignmentSubsystem.STAGE
+        )
+        if result is None:
+            return
+        # Stop on a weak score only: a step under the minimum response did not
+        # find the site. The validation methods disagreeing by a few pixels is
+        # common on a good match, so it is logged and the run goes on.
+        weak = result.weak_steps
+        if weak:
+            raise RuntimeError(
+                f"{self.lamella.name}: the site could not be found again on the "
+                f"crop it was chosen on (step {', '.join(map(str, weak))} scored "
+                "under the minimum response)."
+            )
+        check = result.check()
+        if check["verdict"] == "doubtful":
+            logger.warning(
+                f"{self.lamella.name}: aligned to the site, but "
+                f"{'; '.join(check['reasons'])}."
+            )
+
     def _select_poi(self) -> None:
         """Ask for the point of interest on the FIB image the reference
         acquisition above displayed: a marker on the FIB view, where the
@@ -268,6 +373,31 @@ class SelectMillingPositionTask(AutoLamellaTask):
             f"{self.lamella.name}. Press Continue when done.",
             enabled=self.config.select_poi,
         )
+
+    def _suggest_alignment_area(self) -> None:
+        """Place the alignment area on the last FIB image when the lamella
+        still has the default one and the config asks for it."""
+        if not self.config.suggest_alignment_area:
+            return
+        default = FibsemRectangle.from_dict(DEFAULT_ALIGNMENT_AREA)
+        current = self.lamella.alignment_area
+        if current.to_dict() != default.to_dict():
+            logger.info(
+                f"{self.lamella.name}: keeping the alignment area placed already."
+            )
+            return
+        image = self._last_fib_image
+        if image is None:
+            return
+        area = suggested_alignment_area(image, self.lamella, default)
+        if area is None:
+            logger.warning(
+                f"{self.lamella.name}: no place on the FIB image fits an "
+                "alignment area clear of the milling; keeping the default."
+            )
+            return
+        self.lamella.alignment_area = area
+        logger.info(f"{self.lamella.name}: suggested the alignment area {area}.")
 
     def sync_fiducial_milling_task_position(self) -> None:
         """Move the fiducial to the centre of the alignment area, on the FIB

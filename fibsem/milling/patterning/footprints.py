@@ -1,7 +1,9 @@
-"""Milling patterns drawn on an overview of the grid: each pattern's outline,
-defined in the FIB image frame at the milling pose, carried onto the
-overview through the stage position under each corner, and the gaps between
-neighbouring items' outlines on the sample surface.
+"""Milling patterns carried onto another image: each pattern's outline,
+defined in the FIB image frame at the milling pose, carried onto any saved
+image that records its stage geometry (a grid overview, an SEM or FIB image at
+another pose, an FM image) through the stage position under each corner, as
+outlines or a filled mask; and the gaps between neighbouring items' outlines on
+the sample surface.
 
 The conversions are the existing ones: a FIB-frame point to a stage position
 through `fibsem.geometry.projection.plane_point_to_stage` (how a click on a
@@ -18,6 +20,7 @@ import math
 from dataclasses import dataclass, replace
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
+import cv2
 import numpy as np
 
 from fibsem.fm.preview import is_fluorescence_image
@@ -149,22 +152,32 @@ class FibFrame:
         projection = BeamStageProjection(geometry, BeamType.ION, scan_rotation)
         return cls(projection, position, "milling pose")
 
-    def to_overview(self, outline: np.ndarray, overview) -> np.ndarray:
-        """*outline* (`shape_outline`'s frame) as source pixels of *overview*:
-        each corner's stage position on the plane through the frame's centre,
-        then where that falls on the overview."""
+    def to_image(self, outline: np.ndarray, image) -> np.ndarray:
+        """*outline* (`shape_outline`'s frame) as source pixels of *image*, any
+        saved image with stage geometry: each corner's stage position on the
+        plane through the frame's centre, then where that falls on *image*."""
         pixels = []
         for x, y in outline:
             # The plane runs +y down, as the image's rows do.
             stage = plane_point_to_stage(self.projection, self.base, x, -y)
-            pixel = stage_to_pixel(overview, stage)
+            pixel = stage_to_pixel(image, stage)
             if pixel is None:
-                raise ValueError("The overview has no stage geometry to draw on.")
+                raise ValueError("The image has no stage geometry to draw on.")
             pixels.append(pixel)
         return np.asarray(pixels, dtype=float)
 
+    def mask_on(self, outlines: Sequence[np.ndarray], image) -> np.ndarray:
+        """*outlines* filled on *image*: a mask of its shape, True where the
+        milling lands, for asking what it covers in that view."""
+        height, width = np.asarray(image.data).shape[-2:]
+        mask = np.zeros((height, width), dtype=np.uint8)
+        for outline in outlines:
+            pixels = np.rint(self.to_image(outline, image)).astype(np.int32)
+            cv2.fillPoly(mask, [pixels.reshape(-1, 1, 2)], 1)
+        return mask.astype(bool)
 
-def load_overview(path: str):
+
+def load_saved_image(path: str):
     """The saved image at *path*: a fluorescence stack or a beam image."""
 
     if is_fluorescence_image(path):
