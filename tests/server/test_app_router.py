@@ -238,7 +238,7 @@ def test_output_images_serve_jpeg_and_refuse_unknown_names(client, host):
 
 def test_an_item_s_output_image_takes_a_saved_image_by_its_path(client, host):
     """A drawn picture in a task's run folder, by its path from the item's
-    folder or from the experiment's: the lead gave the second in the 24 Nov
+    folder or from the experiment's: the lead gave the second in a
     rehearsal and got a bare 404 from the route."""
     from urllib.parse import quote
 
@@ -2440,7 +2440,7 @@ def test_thickness_reads_a_saved_fib_image_over_http_and_mcp(client, host):
     assert narrow["window_from"] == "given"
 
     # Any FIB image in the experiment, not only a recorded output: the
-    # agent's own check image (2026-10-19 run: refused mid-task).
+    # agent's own check image (refused mid-task).
     own = os.path.join(lamella.path, "polish-checks", "check_01_ib.tif")
     os.makedirs(os.path.dirname(own))
     image.metadata.image_settings.beam_type = BeamType.ION

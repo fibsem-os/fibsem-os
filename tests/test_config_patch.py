@@ -196,7 +196,7 @@ def test_a_none_field_written_with_a_bar_takes_its_type():
 
 def test_a_float_field_holding_a_whole_number_takes_a_float():
     """A Point made with ints, as a saved file can hold it, still patches as the
-    float its fields are declared (sim session 2026-10-19 F3)."""
+    float its fields are declared."""
     from fibsem.structures.settings import Point
 
     point = Point(0, 0)

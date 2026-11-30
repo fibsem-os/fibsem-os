@@ -218,7 +218,7 @@ def test_the_now_line_says_which_mill_how_far_and_how_long_is_left(qapp):
     report(remaining_time=5.0, estimated_time=60.0)
     assert activity.now == "Milling 'trench' · stage 2 of 6 · about 5s left"
     # The next stage starting has no countdown yet: the last one's is over
-    # (sim session 2026-10-19: "about 0s left" while it prepared).
+    # ("about 0s left" while it prepared).
     report(MillingProgressStatus.STAGE_STARTED, current_stage=2, total_stages=6)
     assert activity.now == "Milling 'trench' · stage 3 of 6 · preparing"
     report(remaining_time=40.0, estimated_time=60.0)

@@ -197,7 +197,7 @@ def test_catalog_names_unique_and_levels_valid():
     names = [t.name for t in CATALOG]
     assert len(names) == len(set(names))
     assert set(t.level for t in CATALOG) <= {"watch", "assist", "drive"}
-    # A stop needs Drive (decided 2026-10-14), so at Assist it goes in a
+    # A stop needs Drive, so at Assist it goes in a
     # request; the agent's own mill it stops at any level, which the note says.
     by_name = {t.name: t for t in CATALOG}
     assert by_name["milling_stop"].level == "drive"

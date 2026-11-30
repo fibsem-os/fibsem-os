@@ -181,7 +181,7 @@ class DeviceServerProcess:
             self._stopped_here = False
             # A new secret at each start, as the App Server gets (step 6):
             # handed and kept, not yet checked by the Device Server, whose
-            # app calls come straight through the tunnel (C1, 25 Nov).
+            # app calls come straight through the tunnel.
             secret = child_secrets.make()
             try:
                 with open(self._log, "w") as out:

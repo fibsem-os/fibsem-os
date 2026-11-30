@@ -195,7 +195,7 @@ def test_start_up_does_not_wait_for_the_server(monkeypatch):
     assert names == {t.name for t in mcp_server.CATALOG}
     data, err = mcp_server._call(client, "GET", "/app/workflow/status")
     assert data is None and err == "fibsem-mcp: no server found."
-    # An error the agent can't take for a result (sim session 2026-10-19).
+    # An error the agent can't take for a result.
     assert isinstance(err, mcp_server._Failure)
     assert connects == [True]
 

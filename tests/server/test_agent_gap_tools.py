@@ -705,7 +705,7 @@ def test_a_grid_run_line_gives_its_time_and_overview_size():
 
 
 def test_a_masked_overview_line_counts_the_tiles_it_takes():
-    """15 of 25 tiles, not a plain 5 × 5 (round 11 R3)."""
+    """15 of 25 tiles, not a plain 5 × 5."""
     from fibsem.ai.agent.catalog.imaging import _beam_acquire_overview
     from fibsem.util import wording
 

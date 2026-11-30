@@ -295,7 +295,7 @@ def test_every_step_is_on_the_record_with_who_acted(client, app, context):
     assert proposal.kind == "actions"
     assert str(proposal.asked_by) == "agent:agent"
     assert proposal.provenance["reason"] == "checking the trenches"
-    # With the card's words, for the app's Recent list (sim session 2026-10-16 F7).
+    # With the card's words, for the app's Recent list.
     (action,) = [dict(a) for a in proposal.values["actions"]]
     assert action.pop("change").startswith("Move 1 µm in x, from x ")
     assert action == {**NUDGE, "what": "Stage"}
@@ -361,7 +361,7 @@ def test_a_request_made_at_assist_is_not_run_after_the_level_drops(client, app, 
 def test_assist_asks_to_stop_as_it_asks_for_the_rest(
     client, app, microscope, monkeypatch
 ):
-    """A stop that is not the agent's own needs Drive (decided 2026-10-14): at
+    """A stop that is not the agent's own needs Drive: at
     Assist it is a request like any action, and runs once approved."""
     why = {"reason": "the mill is off target"}
     for path, body in (
@@ -373,7 +373,7 @@ def test_assist_asks_to_stop_as_it_asks_for_the_rest(
         refused = client.post(path, headers=AGENT, json=body)
         assert refused.status_code == 403, path
         assert _detail(refused)["error_type"] == "ask_first"
-        # the operator decides at Assist: the agent suggests (round 10 F13)
+        # the operator decides at Assist: the agent suggests
         asks = "proposal_suggest" if path.endswith("decide") else "request_create"
         assert asks in _detail(refused)["message"]
     filed = _file(client, STOP_MILL)
@@ -470,7 +470,7 @@ def test_a_level_change_or_stop_agent_cancels_the_waiting_request(
     assert store.pending() is None
     decision = _proposal(context, filed["request_id"]).current
     assert decision.outcome.name == "Withdrawn"
-    # the operator's doing, not the workflow's (round 10 R9)
+    # the operator's doing, not the workflow's
     assert decision.actor.kind == "operator"
     assert decision.reason == (
         "the operator stopped the agent"
@@ -590,7 +590,7 @@ def test_each_action_is_described_by_the_server_with_old_and_new(client, context
     }
     filed = _file(client, NUDGE, edit, SUPERVISE).json()
     lines = [(a["what"], a["change"]) for a in filed["actions"]]
-    # The nudge says from where on the axis (sim session 2026-10-16).
+    # The nudge says from where on the axis.
     assert lines[0][1].startswith("Move 1 µm in x, from x ")
     lines[0] = ("Stage", "Move 1 µm in x")
     assert lines == [
@@ -682,7 +682,7 @@ def test_a_mill_reads_as_its_patterns_and_its_run_as_how_long():
 
 
 def test_a_mill_past_the_field_says_so_on_its_line():
-    """Sim session 2026-10-16: the warning lived only in the picture's legend."""
+    """The warning lived only in the picture's legend."""
     from fibsem.ai.agent.catalog.describe import describe_action
     from fibsem.structures.settings import (
         FibsemMillingSettings,
@@ -1241,7 +1241,7 @@ def test_no_details_table_has_blank_headers():
 
 
 def test_fluorescence_channel_settings_read_in_the_fm_panel_s_units():
-    """Sim session 2026-10-16 F5: "power 0.05, exposure time 0.1"."""
+    """It read "power 0.05, exposure time 0.1"."""
     from fibsem.ai.agent.catalog.describe import describe_action
 
     channel = {
@@ -1262,7 +1262,7 @@ def test_fluorescence_channel_settings_read_in_the_fm_panel_s_units():
 
 
 def test_a_filed_request_and_a_beam_switched_off_read_as_words():
-    """Sim session 2026-10-16: "Request create · Run", "Electron · Set on to off"."""
+    """It read "Request create · Run", "Electron · Set on to off"."""
     from fibsem.ai.agent.catalog.describe import describe_action
 
     filed = describe_action(
@@ -1283,7 +1283,7 @@ def test_a_filed_request_and_a_beam_switched_off_read_as_words():
 
 
 def test_a_protocol_s_re_alignment_reads_as_the_milling_panel_says_it():
-    """Sim session 2026-10-16: "Interval enabled off → on / Interval 30 → 60"."""
+    """It read "Interval enabled off → on / Interval 30 → 60"."""
     from fibsem.structures.settings import MillingAlignment
     from fibsem.util.wording import describe_patch
 
@@ -1296,7 +1296,7 @@ def test_a_protocol_s_re_alignment_reads_as_the_milling_panel_says_it():
 
 
 def test_a_lamella_added_on_an_overview_names_the_overview_not_its_file():
-    """Sim session 2026-10-16: "Add on overview-04-58-45.tif of Grid-01, at 60%
+    """It read "Add on overview-04-58-45.tif of Grid-01, at 60%
     across, 62% down"."""
     from fibsem.ai.agent.catalog.describe import describe_action
 
@@ -1311,7 +1311,7 @@ def test_a_lamella_added_on_an_overview_names_the_overview_not_its_file():
 
 def test_a_config_edit_that_would_fail_is_refused_at_filing(client, app, context):
     """Checked as it would apply, on nothing: the operator never approves an edit
-    that can only fail after (sim session 2026-10-19 F2)."""
+    that can only fail after."""
     item = context._session.experiment.positions[0]
     protocol = AutoLamellaTaskProtocol.load(_PROTOCOL)
     context._session.experiment.task_protocol = protocol
@@ -1350,8 +1350,7 @@ def test_a_config_edit_that_would_fail_is_refused_at_filing(client, app, context
 
 def test_a_new_lamella_s_point_of_interest_takes_a_float(client, app, context):
     """Before Setup a lamella's point of interest is (0, 0): a patch of a
-    fraction of a micrometre is a number, not "an integer" (sim session
-    2026-10-19 F3)."""
+    fraction of a micrometre is a number, not "an integer"."""
     from fibsem.applications.autolamella.config_edits import item_fields_version
 
     item = context._session.experiment.positions[0]
@@ -1495,7 +1494,7 @@ def test_a_finished_request_never_moves_again(client, app):
 
 
 def test_a_request_can_t_decide_a_proposal(client, app):
-    """At Assist the operator decides; the agent suggests (round 10 F13)."""
+    """At Assist the operator decides; the agent suggests."""
     decide = {
         "tool": "proposal_decide",
         "arguments": {"item_id": "x", "task_name": "t", "proposal_id": "p"},

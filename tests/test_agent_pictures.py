@@ -81,7 +81,7 @@ def test_a_request_s_patterns_and_move_targets():
 
 
 def test_a_waiting_request_is_drawn_on_the_card_only_and_comes_down_when_decided():
-    # Decided 2026-10-15: the agent's previews go on the card, not the live view.
+    # The agent's previews go on the card, not the live view.
     controller = _Controller()
     card = _Card()
     previews = AgentPictures(controller.image, show_picture=card)
@@ -111,7 +111,7 @@ def test_a_new_request_replaces_the_last_one_s_picture():
 
 
 def test_a_request_filed_before_the_views_had_images_is_drawn_once_they_do():
-    """Sim session 2026-10-16: no picture came until the request was filed
+    """No picture came until the request was filed
     again; the picture was worked out once per request."""
     controller = _Controller()
     controller._images = {}
@@ -610,7 +610,7 @@ def test_an_item_edit_s_point_and_alignment_area_are_drawn_on_the_item_s_image()
 
 
 def test_an_item_edit_s_nested_alignment_area_is_drawn_too():
-    # Sim session 2026-10-16 F4: the server takes {"alignment_area": {...}};
+    # The server takes {"alignment_area": {...}};
     # only the dotted keys were drawn.
     item_image = FibsemImage.generate_blank_image(resolution=(200, 100), hfw=100e-6)
     request = _item_edit()
@@ -752,7 +752,7 @@ def test_a_task_config_edit_draws_the_milling_as_it_would_be_and_as_it_is():
 
 
 def test_the_legend_is_drawn_on_the_picture():
-    # Decided 2026-10-15: the key goes on the image.
+    # The key goes on the image.
     from fibsem.ai.agent.drawing import picture_png
     from fibsem.ai.agent.pictures import _Layer
 
@@ -861,7 +861,7 @@ def test_a_pose_move_and_a_pose_set_are_marked_through_the_stage(monkeypatch):
 
 
 def test_a_mark_off_the_picture_is_not_drawn_and_its_key_says_so(monkeypatch):
-    # Sim session 2026-10-15b (F3): the pose now was keyed but off the left edge.
+    # The pose now was keyed but off the left edge.
     from fibsem.geometry import projection
     from fibsem.structures.settings import FibsemStagePosition
 
@@ -1019,7 +1019,7 @@ def test_an_image_the_agent_made_is_the_picture_as_it_is(tmp_path):
 def test_a_picture_the_agent_rendered_is_shown_as_it_is(tmp_path):
     """Evidence cited by path that is no beam image (a markers PNG the agent
     rendered on an overview) is the agent's own picture, not a frame to draw
-    the request's values on (round 11 R4)."""
+    the request's values on."""
     path = tmp_path / "markers" / "overview.png"
     path.parent.mkdir()
     Image.new("RGB", (200, 100), (128, 128, 128)).save(path)

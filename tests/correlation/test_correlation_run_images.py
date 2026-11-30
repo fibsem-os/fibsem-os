@@ -163,7 +163,7 @@ def test_opening_a_run_loads_the_fib_image_it_records_not_the_spot_burn_guess(
     from fibsem.ui.correlation.widgets.correlation_tab_widget import load_project
 
     _, run = _lamella(tmp_path)
-    # recorded as the old acquisition stem, as the 2026-07-29 runs are
+    # recorded as the old acquisition stem, as older runs are
     data = _pairs(fib="ref_Rough Milling_final_res_02")
     path = run / "correlation.json"
     CorrelationState(input_data=data, result=_result(data)).save(str(path))

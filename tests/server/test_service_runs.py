@@ -182,7 +182,7 @@ def test_service_wait_for_run_waits_for_a_task_s_mill(client, microscope):
 
 def test_a_run_that_ends_while_someone_waits_says_so():
     """The waiter has the end, so the watcher need not wake an agent for it
-    again (2026-10-19 run: a COMMAND ENDED after every waited overview)."""
+    again (a COMMAND ENDED after every waited overview)."""
     from types import SimpleNamespace
 
     from fibsem.devices.runs import Runs

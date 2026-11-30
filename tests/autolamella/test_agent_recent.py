@@ -209,7 +209,7 @@ def test_the_agent_s_own_decision_reads_as_done():
 
 
 def test_a_request_row_reads_as_its_card_did():
-    """Sim session 2026-10-16 F7: "Set hfw to 0.0003" where the card said the
+    """It read "Set hfw to 0.0003" where the card said the
     field of view in µm, old -> new."""
     recent = RecentActions()
     actions = [
@@ -232,7 +232,7 @@ def test_a_long_line_is_kept_whole_for_the_card_to_wrap():
 
 
 def test_a_refusal_gives_its_reason_not_an_exception_s_name():
-    """Sim session 2026-10-16: "refused: StageLimitError", "refused: not at
+    """It read "refused: StageLimitError", "refused: not at
     drive"."""
     recent = RecentActions()
     recent.add(
@@ -273,7 +273,7 @@ def test_a_request_the_agent_took_back_reads_withdrawn():
         if withdrawn:
             payload["withdrawn"] = True
         recent.add(_record("request_cancelled", payload))
-    # A cancel says who ended it (sim session 2026-10-19).
+    # A cancel says who ended it.
     assert [(row.outcome, row.why) for row in recent.rows] == [
         ("withdrawn", ""),
         ("cancelled", "the operator stopped the agent"),

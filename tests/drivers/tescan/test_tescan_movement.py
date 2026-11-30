@@ -132,7 +132,7 @@ def test_coincident_from_sem_explicit_values_flat():
 
 
 def test_coincident_from_sem_logged_milling_pose_regression():
-    """Pinned at the 2026-07-22 session's milling pose (stage tilt 20 deg).
+    """Pinned at a real session's milling pose (stage tilt 20 deg).
 
     tan(t) + cot(55) == 1/cos(t) exactly at t = 2*55 - 90 = 20 deg, so the y and
     z commands come out equal at this pose -- not a typo.
