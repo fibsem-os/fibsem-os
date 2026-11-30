@@ -221,10 +221,10 @@ def test_the_agent_gets_the_facts_and_one_picture(client, microscope):
     import asyncio
 
     pytest.importorskip("mcp")
-    from fibsem.ai.agent.mcp.sidecar import build_sidecar
+    from fibsem.ai.agent.mcp.server import build_mcp_server
 
     _fast(microscope)
-    sidecar = build_sidecar(client, client.get("/capabilities").json())
+    sidecar = build_mcp_server(client, client.get("/capabilities").json())
     result = asyncio.run(
         sidecar.call_tool("beam_acquire_pair_preview", {"hfw": 50e-6, "path": "site"})
     )

@@ -326,9 +326,9 @@ def test_the_sidecars_mark_the_playbooks_tools_and_show_config_lists_them(
 
 def test_the_sidecar_marks_the_tools_it_is_told_to_have_loaded_first():
     pytest.importorskip("mcp")
-    from fibsem.ai.agent.mcp.sidecar import ALWAYS_LOAD, build_sidecar
+    from fibsem.ai.agent.mcp.server import ALWAYS_LOAD, build_mcp_server
 
-    sidecar = build_sidecar(None, None, always_load={"app_get_status", "no_such"})
+    sidecar = build_mcp_server(None, None, always_load={"app_get_status", "no_such"})
     listed = asyncio.run(sidecar.list_tools())
     marked = [
         t.name
@@ -341,14 +341,14 @@ def test_the_sidecar_marks_the_tools_it_is_told_to_have_loaded_first():
 def test_each_shipped_playbooks_tools_are_on_its_instrument(lab, checkout):
     # A tool its instrument kind hides would be marked for nothing.
     pytest.importorskip("mcp")
-    from fibsem.ai.agent.mcp.sidecar import build_sidecar
+    from fibsem.ai.agent.mcp.server import build_mcp_server
 
     offered = {}
     for name in playbooks.available(checkout):
         playbook = playbooks.load(name, checkout)
         kind = playbook.instrument
         if kind not in offered:
-            listed = asyncio.run(build_sidecar(None, None, kind).list_tools())
+            listed = asyncio.run(build_mcp_server(None, None, kind).list_tools())
             offered[kind] = {t.name for t in listed}
         assert set(playbook.tools) <= offered[kind], name
 

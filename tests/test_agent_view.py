@@ -146,7 +146,7 @@ def experiment(tmp_path, microscope):
 
 
 def _without_previews(answer):
-    from fibsem.ai.agent.mcp.sidecar import _pop_previews
+    from fibsem.ai.agent.mcp.server import _pop_previews
 
     _pop_previews(answer)
     return answer

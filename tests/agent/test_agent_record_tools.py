@@ -11,9 +11,9 @@ pytest.importorskip("mcp")
 def _offered(record, capabilities=None):
     import asyncio
 
-    from fibsem.ai.agent.mcp.sidecar import build_sidecar
+    from fibsem.ai.agent.mcp.server import build_mcp_server
 
-    server = build_sidecar(object(), capabilities, record=record)
+    server = build_mcp_server(object(), capabilities, record=record)
     return {tool.name for tool in asyncio.run(server.list_tools())}
 
 
@@ -39,7 +39,7 @@ def test_a_host_serving_a_data_folder_adds_the_image_and_file_tools():
 def test_an_instrument_agent_on_the_gateways_agent_host_keeps_every_tool():
     """The gateway passes its calls to the agent host while the app is off:
     the app's tools stay offered, for when the app answers."""
-    from fibsem.ai.agent.mcp.sidecar import _matched
+    from fibsem.ai.agent.mcp.server import _matched
 
     host = {"host": "agent", "routers": {"app": False}}
     assert _matched(host, None) is None
