@@ -147,6 +147,17 @@ class Grids(Protocol):
         self, grid_name: str, note: str, evidence: Optional[str] = None
     ) -> Dict[str, Any]: ...
 
+    def set_grid_sites(
+        self, grid_name: str, sites: List[Dict[str, Any]]
+    ) -> Dict[str, Any]: ...
+
+    def grid_sites(
+        self,
+        grid_name: str,
+        status: Optional[List[str]] = None,
+        grade: Optional[List[str]] = None,
+    ) -> Dict[str, Any]: ...
+
     def remove_grid(self, grid_name: str) -> Dict[str, Any]: ...
 
     def assign_items_to_grid(
