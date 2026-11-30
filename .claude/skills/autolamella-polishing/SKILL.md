@@ -28,11 +28,13 @@ Either way, stop at once on a stop sign below. For every pass:
 
 - Measure the band first, then start by how thick it is. Well above the
   target (over about 600 nm), the first pass may go straight to a gap that
-  leaves about 500 nm, at the higher current (on the Arctis about a
-  700-950 nm gap, by the ratio below): a thick slab has room, and
-  small steps there only cost time. From about 500 nm, step down gently:
-  narrow the gap a step at a time, lowering the current as it narrows, and
-  drop to 30 pA. Never jump to the final gap. On the
+  leaves about 500 nm, at the higher current (on the Arctis in Nov 2026 the
+  band ran at the gap less 0.19-0.39 µm, so about a 0.7-0.9 µm gap): a
+  thick slab has room, and small steps there only cost time. From about
+  500 nm, step down gently: narrow the gap a step at a time, lowering the
+  current as it narrows, and drop to 30 pA. Never jump to the final gap.
+  With the FIB in focus, 4-5 passes were enough there: 2 at 100 pA, 2-3 at
+  30 pA, then a one-face step. On the
   Arctis the band ran at 0.53-0.73× the gap, so expect the target near a
   250-300 nm gap there; other instruments differ, so measure, don't assume.
 - Preview every step's patterns on a fresh ion image first
