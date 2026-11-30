@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 from skimage.measure import label, regionprops
 
-from fibsem.analysis.lamella_sites import GridGeometry, template_library
+from fibsem.analysis.sites.lamella import GridGeometry, template_library
 from fibsem.structures.image import FibsemImage
 from fibsem.structures.settings import FibsemStagePosition, MicroscopeState, Point
 from fibsem.tools.find_lamella_sites import main

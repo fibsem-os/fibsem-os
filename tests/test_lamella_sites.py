@@ -3,7 +3,7 @@ import pytest
 from skimage.measure import label, regionprops
 
 from fibsem.alignment.area import suggest_area
-from fibsem.analysis.lamella_sites import (
+from fibsem.analysis.sites.lamella import (
     NEAR_EDGE,
     ON_GRID_BAR,
     OVER_TOTAL,

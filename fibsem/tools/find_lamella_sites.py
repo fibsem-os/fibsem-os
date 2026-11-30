@@ -28,7 +28,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 import cv2
 import numpy as np
 
-from fibsem.analysis.lamella_sites import (
+from fibsem.analysis.sites.lamella import (
     TOO_SMALL,
     ClassIds,
     TargetingConfig,
