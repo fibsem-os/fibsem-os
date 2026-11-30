@@ -601,12 +601,18 @@ class WorkflowRunner:
         """A grid run with ``lamellae_at_end`` that completed starts the
         lamella workflow over the lamellae on its grids that are on the stage
         now (the sites a grid task added), where the experiment is edited."""
-        follow = follow_on_request(
-            manager.experiment, self._session.microscope, request, self.last_outcome
-        )
+        if request.kind != GRIDS or not request.option("lamellae_at_end"):
+            return
+        experiment = getattr(manager, "experiment", None)
+        try:
+            follow = follow_on_request(
+                experiment, self._session.microscope, request, self.last_outcome
+            )
+        except Exception:
+            logger.exception("Could not plan the lamella workflow after the grid run")
+            return
         if follow is None:
             return
-        experiment = manager.experiment
 
         def start() -> None:
             started = self.start(experiment, follow)
