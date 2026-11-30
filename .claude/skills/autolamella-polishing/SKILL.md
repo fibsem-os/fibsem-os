@@ -35,9 +35,9 @@ Either way, stop at once on a stop sign below. For every pass:
   Nov 2026, with the FIB in focus, in 4-5 passes: gaps 1.00 and 0.75 µm at
   100 pA, then 0.60 and about 0.50 µm at 30 pA, then one-face steps of
   0.03-0.08 µm on the face that stalled. The band ran at the gap less
-  0.19-0.39 µm, varying by lamella, so step from the measured faces. On the
-  Arctis the band ran at 0.53-0.73× the gap, so expect the target near a
-  250-300 nm gap there; other instruments differ, so measure, don't assume.
+  0.19-0.39 µm, varying by lamella, so step from the measured faces. An
+  earlier Arctis run read the band at 0.53-0.73× the gap, and other
+  instruments differ: measure, don't assume.
 - Preview every step's patterns on a fresh ion image first
   (`milling_preview_patterns`), and look at where they land.
 - Polish in passes at least 1 µm deep, each placed from a fresh ion image
