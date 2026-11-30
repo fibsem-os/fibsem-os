@@ -335,12 +335,15 @@ def alignment_point(
     window_px: Tuple[float, float],
     exclude_px: Tuple[float, float] = (0.0, 0.0),
     min_on_bar: float = 0.5,
+    row_weight: float = 4.0,
 ) -> Optional[Point]:
     """The centre of a ``box_px`` (width, height) box at least ``min_on_bar``
     on a fitted bar, nearest the site: inside a ``window_px`` view centred on
     the site and clear of an ``exclude_px`` box around it (the lamella). A box
     over a bar's edge aligns better than one wholly on the bar, which is flat.
-    None when no such place exists."""
+    Nearest counts rows ``row_weight`` times as much as columns: in a tilted
+    view the focus changes from row to row, so the area keeps close to the
+    site's row (its focus line). None when no such place exists."""
     bw, bh = max(1, int(math.ceil(box_px[0]))), max(1, int(math.ceil(box_px[1])))
     bars = (grid_mask > 0).astype(np.float32)
     cover = cv2.boxFilter(
@@ -355,7 +358,7 @@ def alignment_point(
     ok &= (dx >= (exclude_px[0] + bw) / 2) | (dy >= (exclude_px[1] + bh) / 2)
     if not ok.any():
         return None
-    d2 = np.where(ok, dx**2 + dy**2, np.inf)
+    d2 = np.where(ok, dx**2 + (row_weight * dy) ** 2, np.inf)
     r, c = np.unravel_index(int(np.argmin(d2)), d2.shape)
     return Point(x=float(c), y=float(r))
 

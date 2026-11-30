@@ -279,11 +279,23 @@ class SelectMillingPositionTask(AutoLamellaTask):
         result = self._align_reference_image(
             SITE_REFERENCE_FILENAME, subsystem=AlignmentSubsystem.STAGE
         )
-        check = result.check() if result is not None else None
-        if check is not None and check["verdict"] == "doubtful":
+        if result is None:
+            return
+        # Stop on a weak score only: a step under the minimum response did not
+        # find the site. The validation methods disagreeing by a few pixels is
+        # common on a good match, so it is logged and the run goes on.
+        weak = [i + 1 for i, step in enumerate(result.results) if not step.success]
+        if weak:
             raise RuntimeError(
                 f"{self.lamella.name}: the site could not be found again on the "
-                f"crop it was chosen on ({'; '.join(check['reasons'])})."
+                f"crop it was chosen on (step {', '.join(map(str, weak))} scored "
+                "under the minimum response)."
+            )
+        check = result.check()
+        if check["verdict"] == "doubtful":
+            logger.warning(
+                f"{self.lamella.name}: aligned to the site, but "
+                f"{'; '.join(check['reasons'])}."
             )
 
     def _select_poi(self) -> None:
