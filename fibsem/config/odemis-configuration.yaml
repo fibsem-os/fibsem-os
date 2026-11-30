@@ -28,7 +28,7 @@ hardware:                                                   # what the instrumen
       # from the beams (odemis simulator, 2026-10-26). The FM's own driver is odemis's, so
       # no `driver` key. `origin` is odemis's CALIB dx, dy for the stage
       # (`odemis-cli --list-prop stage-bare`): the values below are the meteor sims',
-      # so replace them with this site's. Travel to the FM is refused until the SEM to FM
+      # so replace them with this site's. Travel to the FM is refused until Fluorescence Microscope Travel
       # calibration is saved.
       - name: fm
         type: fm

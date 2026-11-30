@@ -1,4 +1,4 @@
-"""SEM to FM calibration for an offset FM (METEOR, iFLM): where the stage travels
+"""Fluorescence Microscope Travel calibration for an offset FM (METEOR, iFLM): where the stage travels
 between the beams and the objective, measured against the centre of slot 1.
 
 Two parts, in the order the move that matters makes them: SEM to FIB is a half
@@ -95,7 +95,7 @@ def _position_dict(position: FibsemStagePosition) -> Dict[str, float]:
 
 
 class SemToFmCalibration:
-    """The SEM to FM calibration's steps, run against one microscope.
+    """The Fluorescence Microscope Travel calibration's steps, run against one microscope.
 
     Nothing is written until `save`: the rotation centre applied in step 1 is the
     session's, and Cancel puts it back (`restore`).
@@ -269,6 +269,53 @@ class SemToFmCalibration:
         finally:
             stage.device_calibration = saved
 
+    def plan(self, move: str) -> List[str]:
+        """What *move* ("turn", "travel" or "back") would do, one line per step with
+        where it ends, without moving: for the operator to read before saying yes.
+        Empty when the move would be refused; the move itself then says why."""
+        movement = self.movement
+        try:
+            if move == "turn":
+                self._require_at_beams()
+                target = movement.target_position(
+                    self.microscope.get_stage_position(),
+                    "FIB",
+                    target_device=BEAMS_STAGE_DEVICE,
+                )
+                return [
+                    "Turn to the FIB orientation at the beams, to "
+                    f"x = {target.x * 1e3:.3f} mm, y = {target.y * 1e3:.3f} mm, "
+                    f"z = {target.z * 1e3:.3f} mm, r = {np.degrees(target.r):.1f}°, "
+                    f"t = {np.degrees(target.t):.1f}°"
+                ]
+            if move == "travel":
+                with movement.calibrating():
+                    steps = movement.plan_move_to_device("FM")
+            elif move == "back":
+                site = self.sites[-1] if self.sites else None
+                if site is None or site.fm is None:
+                    return []
+                stage = self.microscope.system.stage
+                saved = stage.device_calibration
+                stage.device_calibration = DeviceCalibration(
+                    fibsem=site.beams, fm=site.fm
+                )
+                try:
+                    steps = movement.plan_move_to_device(
+                        BEAMS_STAGE_DEVICE, orientation=self.fm_orientation()
+                    )
+                finally:
+                    stage.device_calibration = saved
+            else:
+                raise ValueError(f"No move called {move!r}.")
+        except CalibrationRefused:
+            return []
+        except ValueError as e:
+            if "No move called" in str(e):
+                raise
+            return []
+        return [step["text"] for step in steps]
+
     def record_residual(
         self, dx: float, dy: float, beam_type: BeamType = BeamType.ELECTRON
     ) -> Tuple[float, float]:
@@ -370,7 +417,7 @@ class SemToFmCalibration:
         stage.device_calibration = calibration
         self._correction_before = tuple(stage.rotation_centre_correction)
         logger.info(
-            f"Saved the SEM to FM calibration: travel {calibration.translation()}"
+            f"Saved the Fluorescence Microscope Travel calibration: travel {calibration.translation()}"
             + ("." if calibration.checked else ", from one site, not cross-checked.")
         )
         return calibration
@@ -382,7 +429,7 @@ class SemToFmCalibration:
         )
 
     def check(self) -> Tuple[FibsemStagePosition, FibsemStagePosition]:
-        """SEM to FM to SEM, by the saved calibration: where the stage started and
+        """Beams to FM and back, by the saved calibration: where the stage started and
         where it came back to, for the residual to be read from the image."""
         start = self.microscope.get_stage_position()
         self.movement.move_to_device("FM")
