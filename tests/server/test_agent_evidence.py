@@ -107,7 +107,9 @@ def test_an_upload_is_saved_into_the_experiment(client, context):
     record = resp.json()
     root = os.path.realpath(exp.path)
     # The id is the picture's path: a drawn picture in the experiment.
-    assert record["image"] == os.path.join(root, record["evidence_id"])
+    assert record["image"] == os.path.normpath(
+        os.path.join(root, record["evidence_id"])
+    )
     assert record["evidence_id"].startswith("drawn/upload-")
     assert not os.path.exists(evidence.folder(root))
     assert record["uploaded"] is True
