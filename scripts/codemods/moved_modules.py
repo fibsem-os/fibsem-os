@@ -63,6 +63,21 @@ def rewrite(text: str) -> str:
     return text
 
 
+def _still_names(text: str) -> bool:
+    """Whether *text* still names a moved module, by its dotted name or in a
+    ``from`` import of its old package, wrapped or not."""
+    for old in MOVES:
+        package, _, name = old.rpartition(".")
+        if re.search(rf"\b{re.escape(old)}\b", text) or re.search(
+            rf"^\s*from {re.escape(package)} import "
+            rf"(?:\([^)]*\b{name}\b|[^\n(]*\b{name}\b)",
+            text,
+            re.M,
+        ):
+            return True
+    return False
+
+
 def _files(roots):
     for root in roots:
         if root.is_file():
@@ -94,7 +109,7 @@ def main(argv) -> int:
         if new != text:
             path.write_text(new, encoding="utf-8")
             print(path)
-        if any(re.search(rf"\b{re.escape(old)}\b", new) for old in MOVES):
+        if _still_names(new):
             left.append(path)
     for path in left:
         print(f"still names a moved module: {path}", file=sys.stderr)
