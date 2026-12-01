@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 import yaml
 
+from fibsem.ai.agent import sources
 from fibsem.ai.evals.__main__ import main
 from fibsem.ai.evals.core import report, runner, visual
 from fibsem.ai.evals.core.cases import load_case
@@ -272,6 +273,20 @@ def test_a_run_records_what_it_ran_with(home, case, tmp_path, monkeypatch):
     out = tmp_path / "out"
     assert "Ran with:" in visual.compare_table([out])
     assert "(MIXED)" not in visual.compare_table([out])
+
+
+def test_the_skills_hash_reads_only_the_agent_folders(tmp_path):
+    claude = tmp_path / ".claude"
+    (claude / "skills" / "a").mkdir(parents=True)
+    (claude / "skills" / "a" / "SKILL.md").write_text("a skill")
+    before = runner._digest(claude, sources.AGENT_FOLDERS)
+    (claude / "worktrees" / "w").mkdir(parents=True)
+    (claude / "worktrees" / "w" / "big.bin").write_bytes(b"x" * 1024)
+    (claude / "settings.local.json").write_text("{}")
+    assert runner._digest(claude, sources.AGENT_FOLDERS) == before
+    (claude / "agents").mkdir()
+    (claude / "agents" / "b.md").write_text("an agent")
+    assert runner._digest(claude, sources.AGENT_FOLDERS) != before
 
 
 def test_running_a_folder_again_keeps_finished_runs(home, case, tmp_path, monkeypatch):

@@ -46,5 +46,6 @@ __all__ = [
 
 
 def segment(path: str, image, **kwargs) -> SegmentationResult:
-    """Segment ``image`` with the model at ``path``, on the shared runtime."""
+    """Segment ``image`` with the model ``path`` names (a path, or a model's
+    name in the models folder), on the shared runtime."""
     return default_runtime().segment(path, image, **kwargs)

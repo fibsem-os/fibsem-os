@@ -745,10 +745,7 @@ class ProposalTap:
                 pass
 
     def _proposals(self, item_id: str, task_name: str):
-        """(item, proposals) the signal names; an empty item id is the
-        experiment's own, with no item."""
-        if not item_id:
-            return None, list(self._experiment.proposals)
+        """(item, proposals) the signal names."""
         item = self._experiment.get_item_by_id(item_id)
         return item, item.proposals_from(task_name)
 

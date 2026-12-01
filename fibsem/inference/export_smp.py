@@ -14,8 +14,8 @@ the exported folder then runs with onnxruntime alone::
 under ``state_dict`` or ``model``. The architecture is not in a state dict, so
 it is named here: ``--arch`` and ``--encoder`` as `smp.create_model` takes them,
 and any other constructor argument as ``--model-arg key=value`` (such as
-``decoder_attention_type=scse``). Each ``--class name[=role]`` is one output
-channel, in order.
+``decoder_attention_type=scse``). Each ``--class name[=role][:#rrggbb]`` is one
+output channel, in order, with the colour it is drawn in if you give one.
 
 Preprocessing must match training, in one of two ways:
 
@@ -52,10 +52,12 @@ from fibsem.inference.backends import predict_logits
 from fibsem.inference.card import (
     NORMALISATIONS,
     SEMANTIC_SEGMENTATION,
+    CardError,
     InputSpec,
     ModelCard,
     ModelClass,
     Plan,
+    parse_class_spec,
     save_card,
 )
 from fibsem.inference.export_nnunet import _read_image
@@ -72,15 +74,16 @@ def _value(text: str) -> Any:
 
 
 def parse_classes(specs: Sequence[str]) -> Tuple[ModelClass, ...]:
-    """``name[=role]`` per output channel, in order."""
+    """``name[=role][:#rrggbb]`` per output channel, in order."""
     if not specs:
         raise SystemExit("name each output channel with --class name[=role]")
     classes = []
     for i, spec in enumerate(specs):
-        name, _, role = spec.partition("=")
-        if not name:
-            raise SystemExit(f"--class {spec!r} has no name")
-        classes.append(ModelClass(id=i, name=name, role=role or None))
+        try:
+            name, role, color = parse_class_spec(spec)
+        except CardError as e:
+            raise SystemExit(f"--class {e}") from None
+        classes.append(ModelClass(id=i, name=name, role=role, color=color))
     names = [c.name for c in classes]
     if len(set(names)) != len(names):
         raise SystemExit(f"class names repeat: {names}")
@@ -275,8 +278,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         dest="classes",
         action="append",
         default=[],
-        metavar="NAME[=ROLE]",
-        help="one per output channel, in order",
+        metavar="NAME[=ROLE][:#RRGGBB]",
+        help="one per output channel, in order; the colour it is drawn in is optional",
     )
     ap.add_argument("--model-arg", action="append", default=[], metavar="KEY=VALUE")
     ap.add_argument("--channels", type=int, default=1)

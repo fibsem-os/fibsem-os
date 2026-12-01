@@ -26,6 +26,8 @@ from typing import Any, Iterable, List, Optional, Tuple
 SHIPPED = Path(__file__).resolve().parent / "shipped"
 CLAUDE = ".claude"
 SKILL_FILE = "SKILL.md"
+# The folders under .claude that hold what an agent reads.
+AGENT_FOLDERS = ("skills", "agents", "fibsem-agent")
 # The entry point group a plugin names its agent folder in: a path, or a
 # function that answers one, to a folder holding ``.claude/``.
 PLUGIN_GROUP = "fibsem.agent"
@@ -177,7 +179,7 @@ def ship(source: Path, target: Path) -> None:
     """Copy a checkout's skills (not `DEVELOPER_SKILLS`), subagents and
     playbooks to *target*'s ``.claude``: what the wheel ships (setup.py's
     build step)."""
-    for kind in ("skills", "agents", "fibsem-agent"):
+    for kind in AGENT_FOLDERS:
         found = source / CLAUDE / kind
         left_out = DEVELOPER_SKILLS if kind == "skills" else ()
         if found.is_dir():

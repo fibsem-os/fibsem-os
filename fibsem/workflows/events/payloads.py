@@ -86,8 +86,8 @@ class SuggestionDeclined(Payload):
 
 @dataclass(frozen=True)
 class ProposalDecided(Payload):
-    """A proposal was decided: a run's question, a suggestion, or the agent's
-    request for actions (``kind`` "actions")."""
+    """A proposal was decided: a run's question, or a suggestion. Older
+    records also hold the agent's requests (``kind`` "actions")."""
 
     closed: ClassVar[bool] = False
 
