@@ -175,6 +175,102 @@ def test_a_data_folder_is_one_folder_on_this_pc(lab):
     assert refused.value.error_type == "unknown_field"
 
 
+@pytest.fixture
+def home(lab, monkeypatch):
+    """A home folder with keys, and fibsemOS's own folder with its data."""
+    from pathlib import Path
+
+    home = lab.tmp / "home"
+    for folder in (
+        ".ssh",
+        ".claude/skills",
+        ".fibsem/hub/sessions/s-1/work",
+        ".fibsem/agent/sessions",
+        ".fibsem/remote",
+        ".fibsem/config",
+        ".fibsem/experiments/one",
+        ".fibsem/log",
+        "data/.fibsem",
+    ):
+        (home / folder).mkdir(parents=True)
+    monkeypatch.setattr(Path, "home", lambda: home)
+    monkeypatch.delenv("FIBSEM_HOME", raising=False)
+    return home
+
+
+@pytest.mark.parametrize(
+    "folder",
+    [
+        ".ssh",
+        ".claude",
+        ".claude/skills",
+        ".fibsem",
+        ".fibsem/hub",
+        ".fibsem/agent",
+        ".fibsem/remote",
+        ".fibsem/config",
+    ],
+)
+def test_keys_tokens_and_settings_are_never_a_data_folder(lab, home, folder):
+    with pytest.raises(GatewayRefused) as refused:
+        agent_settings.save(lab.hub, {"data_folders": [str(home / folder)]})
+    assert refused.value.error_type == "bad_folder"
+
+
+def test_a_link_to_such_a_folder_is_refused_as_the_folder_is(lab, home):
+    (home / "data" / "keys").symlink_to(home / ".ssh")
+    with pytest.raises(GatewayRefused):
+        agent_settings.save(lab.hub, {"data_folders": [str(home / "data" / "keys")]})
+
+
+@pytest.mark.parametrize(
+    "folder",
+    [
+        ".fibsem/experiments",
+        ".fibsem/experiments/one",
+        ".fibsem/log",
+        ".fibsem/agent/sessions",
+        ".fibsem/hub/sessions/s-1",
+    ],
+)
+def test_fibsemos_own_data_is_read_and_never_written(lab, home, folder):
+    listed = str(home / folder)
+    assert agent_settings.save(lab.hub, {"data_folders": [listed]})["data_folders"] == [
+        listed
+    ]
+    with pytest.raises(GatewayRefused) as refused:
+        agent_settings.save(lab.hub, {"writable_folders": [listed]})
+    assert refused.value.error_type == "read_only_folder"
+    assert agent_settings.read(lab.hub)["writable_folders"] == []
+
+
+def test_a_folder_elsewhere_by_the_same_name_is_a_data_folder(lab, home):
+    listed = str(home / "data" / ".fibsem")
+    shown = agent_settings.save(
+        lab.hub, {"data_folders": [listed], "writable_folders": [listed]}
+    )
+    assert shown["writable_folders"] == [listed]
+
+
+def test_the_state_root_is_guarded_wherever_it_is(lab, home, monkeypatch):
+    root = lab.tmp / "state"
+    (root / "knowledge").mkdir(parents=True)
+    monkeypatch.setenv("FIBSEM_HOME", str(root))
+    for folder in (root, lab.tmp):
+        with pytest.raises(GatewayRefused):
+            agent_settings.save(lab.hub, {"data_folders": [str(folder)]})
+    agent_settings.save(lab.hub, {"data_folders": [str(root / "knowledge")]})
+
+
+def test_a_folder_listed_before_it_was_refused_is_no_longer_given(lab, home):
+    lab.hub.set_settings(
+        data_folders=[str(home / ".fibsem"), str(lab.data)],
+        writable_folders=[str(home / ".fibsem")],
+    )
+    shown = agent_settings.read(lab.hub)
+    assert shown["data_folders"] == [str(lab.data)] and shown["writable_folders"] == []
+
+
 def test_a_connector_that_is_not_usable_and_a_pc_with_no_sandbox_are_refused(
     lab, monkeypatch
 ):
