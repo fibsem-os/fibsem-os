@@ -26,6 +26,7 @@ MOVES = {
     "fibsem.workflows.evidence": "fibsem.imaging.evidence",
     "fibsem.workflows.saved_format": "fibsem.codec.saved_format",
     "fibsem.server.agent.files": "fibsem.ai.agent.files",
+    "fibsem.server.agent.process": "fibsem.gateway.agent_process",
 }
 SUFFIXES = {".py", ".md", ".json", ".txt", ".toml", ".yml", ".yaml"}
 SKIP_DIRS = {".git", "external", "node_modules", "build", "dist", ".venv", "venv"}

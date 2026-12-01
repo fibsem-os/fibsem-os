@@ -20,7 +20,7 @@ the level within this PC's limit) is passed on as the operator with the Hub's
 name beside it; anything else of a Hub's is refused here, 403.
 
 While no App Server runs, calls go to the Agent Server the gateway runs
-(`fibsem.server.agent.process`), which serves the agent's own routes: its
+(`fibsem.gateway.agent_process`), which serves the agent's own routes: its
 events, session, plan, transcript, messages, level and Stop. A route only the
 app serves (the microscope's, a workflow's) is answered 503 ``no_app`` then,
 as with nothing running, not the host's 404.
