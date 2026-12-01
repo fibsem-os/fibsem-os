@@ -49,7 +49,12 @@ from fibsem.workflows.events.recording import (
     milling_run_of,
     read_events,
 )
-from fibsem.workflows.proposals import DETECTION, PLACEMENT, POINT_OF_INTEREST, STATE
+from fibsem.workflows.proposals import (
+    DETECTION,
+    POINT_OF_INTEREST,
+    SITE_PLACEMENT,
+    STATE,
+)
 
 RUN_COLUMNS = [
     "item",
@@ -463,7 +468,7 @@ def _set_change(row: Dict[str, Any], payload: Dict[str, Any]) -> None:
     moved, unit = _moved(row["kind"], proposed, decided)
     if not decided:  # confirmed as it stood, or decided nothing
         changed = False
-    elif moved is not None and row["kind"] != PLACEMENT:
+    elif moved is not None and row["kind"] != SITE_PLACEMENT:
         changed = moved > 0
     else:
         changed = bool(changed_values(proposed, decided))
@@ -474,7 +479,7 @@ def _moved(kind: Any, proposed: Dict[str, Any], decided: Dict[str, Any]):
     """How far a decision moved a point of interest (m, a placement's too), a stage position
     (x, y and z, m) or detected features (the furthest one, px). (None, None)
     for any other kind, or when there is nothing to compare."""
-    if kind in (POINT_OF_INTEREST, PLACEMENT):
+    if kind in (POINT_OF_INTEREST, SITE_PLACEMENT):
         distance = _distance(proposed.get("poi"), decided.get("poi"), ("x", "y"))
         return (distance, "m") if distance is not None else (None, None)
     if kind == STATE:

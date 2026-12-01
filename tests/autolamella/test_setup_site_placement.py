@@ -1,5 +1,5 @@
 """Setup asks for the point of interest and the alignment area together when
-it asks for both: one ``placement`` question on one FIB image, whose decision
+it asks for both: one ``site_placement`` question on one FIB image, whose decision
 writes the point through and applies the area. An area left over the milling
 at the new point is asked once more, moved clear; an overlap after that is
 kept with a warning.
@@ -23,8 +23,8 @@ from fibsem.structures.settings import FibsemRectangle, Point
 from fibsem.workflows.attention import Attention
 from fibsem.workflows.proposals import (
     ALIGNMENT_AREA,
-    PLACEMENT,
     POINT_OF_INTEREST,
+    SITE_PLACEMENT,
     STATE,
     Decision,
     DecisionOutcome,
@@ -82,7 +82,7 @@ def _supervised(microscope, tmp_path):
 def test_both_asked_together_and_written_in_one_decision(microscope, tmp_path):
     exp, lamella, running = _supervised(microscope, tmp_path)
     rough_point = _rough_point(lamella)
-    question = _asked(lamella, PLACEMENT, running=running)
+    question = _asked(lamella, SITE_PLACEMENT, running=running)
     assert set(question.values) == {"poi", "alignment_area"}
     assert "point of interest and the alignment area" in question.provenance["message"]
 
@@ -110,10 +110,10 @@ def test_an_area_left_over_the_milling_is_asked_once_more_then_kept(
         SelectMillingPositionTask, "_area_clear_of_milling", lambda self: clear
     )
     exp, lamella, running = _supervised(microscope, tmp_path)
-    first = _asked(lamella, PLACEMENT, running=running)
+    first = _asked(lamella, SITE_PLACEMENT, running=running)
     _decide(exp, lamella, first, poi=Point(3e-6, 0.0), alignment_area=FAR)
 
-    again = _asked(lamella, PLACEMENT, count=2, running=running)
+    again = _asked(lamella, SITE_PLACEMENT, count=2, running=running)
     assert again.values["alignment_area"] == clear, "moved clear of the milling"
     assert "lay over the milling" in again.provenance["message"]
     with caplog.at_level("WARNING"):
@@ -133,7 +133,7 @@ def test_automated_the_placement_is_recorded_unasked(microscope, tmp_path):
     _run(_task(microscope, exp))
 
     recorded = lamella.proposals_from(SETUP)
-    assert [p.kind for p in recorded] == [STATE, STATE, PLACEMENT]
+    assert [p.kind for p in recorded] == [STATE, STATE, SITE_PLACEMENT]
     assert all(p.current.outcome is DecisionOutcome.Unreviewed for p in recorded)
     assert lamella.has_completed_task(SETUP)
 
@@ -141,7 +141,7 @@ def test_automated_the_placement_is_recorded_unasked(microscope, tmp_path):
 @pytest.mark.parametrize(
     "poi, area, asked",
     [
-        (True, True, PLACEMENT),
+        (True, True, SITE_PLACEMENT),
         (True, False, POINT_OF_INTEREST),
         (False, True, ALIGNMENT_AREA),
     ],
@@ -152,7 +152,7 @@ def test_one_switch_on_asks_that_one_alone(poi, area, asked):
     )
     kinds = SelectMillingPositionTask.asks_for(config)
     assert asked in kinds
-    others = {PLACEMENT, POINT_OF_INTEREST, ALIGNMENT_AREA} - {asked}
+    others = {SITE_PLACEMENT, POINT_OF_INTEREST, ALIGNMENT_AREA} - {asked}
     assert not others & set(kinds)
 
 

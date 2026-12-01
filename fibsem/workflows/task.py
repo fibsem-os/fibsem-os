@@ -57,8 +57,8 @@ from fibsem.workflows.proposals import (
     ACTION_SKIP,
     ALIGNMENT_AREA,
     MILLING,
-    PLACEMENT,
     PROPOSAL_KINDS,
+    SITE_PLACEMENT,
     Decision,
     DecisionOutcome,
     Proposal,
@@ -572,7 +572,7 @@ class BaseTask(ABC):
         if isinstance(area, FibsemRectangle):
             self.item.alignment_area = area
 
-    def _ask_placement(
+    def _ask_site_placement(
         self,
         *,
         image: str = "",
@@ -580,7 +580,7 @@ class BaseTask(ABC):
         suggest: Optional[Callable[[], Optional[FibsemRectangle]]] = None,
     ) -> None:
         """Ask for the point of interest and the alignment area together, on
-        one FIB image (``placement``): the marker and the rectangle shown at
+        one FIB image (``site_placement``): the marker and the rectangle shown at
         once, dragged, then Continue.
 
         The decided point is written to the item as a point of interest is (its
@@ -601,7 +601,7 @@ class BaseTask(ABC):
         for attempt in (1, 2):
             asked_poi = Point(item.poi.x, item.poi.y)
             decision = self.ask(
-                PLACEMENT,
+                SITE_PLACEMENT,
                 {
                     "poi": Point(item.poi.x, item.poi.y),
                     "alignment_area": deepcopy(item.alignment_area),

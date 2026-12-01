@@ -127,7 +127,7 @@ def test_a_run_s_tasks_steps_and_milling_are_read(microscope, experiment):
     assert list(decisions["kind"]) == [
         "state",
         "state",
-        "placement",
+        "site_placement",
         "milling",
         "milling",
     ]

@@ -18,8 +18,8 @@ from fibsem.workflows.proposals import (
     ALIGNMENT_AREA,
     DETECTION,
     MILLING,
-    PLACEMENT,
     POINT_OF_INTEREST,
+    SITE_PLACEMENT,
     SPOT_BURN,
     Decision,
     DecisionOutcome,
@@ -266,7 +266,7 @@ class ProposalPresenter:
             if front:
                 self._panel.front_tab(self._panel.det_widget)
             message = "Confirm Feature Detection. Press Continue to proceed."
-        elif proposal.kind == PLACEMENT:
+        elif proposal.kind == SITE_PLACEMENT:
             # The marker and the rectangle on the one FIB view, at once.
             if self._panel.image_widget is not None:
                 self._panel.image_widget.toggle_alignment_area(
@@ -329,7 +329,7 @@ class ProposalPresenter:
 
     def _sync_poi_proposal(self, *_args) -> None:
         shown = self._widget_proposal
-        if shown is not None and shown[2].kind in (POINT_OF_INTEREST, PLACEMENT):
+        if shown is not None and shown[2].kind in (POINT_OF_INTEREST, SITE_PLACEMENT):
             self.poi_marker.sync()
 
     def clear_widget_proposal(self, item_id: str, task_name: str) -> None:
@@ -348,7 +348,7 @@ class ProposalPresenter:
             self._panel.image_widget.clear_alignment_area()
         elif kind == POINT_OF_INTEREST:
             self.poi_marker.remove()
-        elif kind == PLACEMENT:
+        elif kind == SITE_PLACEMENT:
             if self._panel.image_widget is not None:
                 self._panel.image_widget.clear_alignment_area()
             self.poi_marker.remove()
@@ -366,7 +366,7 @@ class ProposalPresenter:
         if proposal.kind == POINT_OF_INTEREST and self.poi_marker.shown:
             poi = self.poi_marker.read()
             return {"poi": poi} if poi is not None else {}
-        if proposal.kind == PLACEMENT:
+        if proposal.kind == SITE_PLACEMENT:
             # Both or neither: a placement is confirmed whole, or as it stands.
             area = (
                 self._panel.image_widget.get_alignment_area()

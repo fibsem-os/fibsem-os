@@ -37,8 +37,8 @@ from fibsem.structures.settings import BeamType, FibsemRectangle, FibsemStagePos
 from fibsem.workflows.attention import Attention
 from fibsem.workflows.proposals import (
     ALIGNMENT_AREA,
-    PLACEMENT,
     POINT_OF_INTEREST,
+    SITE_PLACEMENT,
     STATE,
     DecisionOutcome,
 )
@@ -208,7 +208,7 @@ def test_the_tilt_and_the_position_are_confirmed_on_the_prompt_bar(window, qapp)
     )
     pose = position.current.values["stage_position"]
     assert isinstance(pose, FibsemStagePosition), "filled in by the task"
-    placement = lamella.proposal(SETUP, PLACEMENT)
+    placement = lamella.proposal(SETUP, SITE_PLACEMENT)
     assert placement.asking and ui.run_relay.hold.kind is HoldKind.proposal
     assert placement.provenance["reference_image"].endswith("_post_tilt_ib.tif")
     assert isinstance(placement.values["alignment_area"], FibsemRectangle)
@@ -230,7 +230,7 @@ def test_the_tilt_and_the_position_are_confirmed_on_the_prompt_bar(window, qapp)
     # an area the moved point left over the milling is asked once more
 
     def placements():
-        return [p for p in lamella.proposals_from(SETUP) if p.kind == PLACEMENT]
+        return [p for p in lamella.proposals_from(SETUP) if p.kind == SITE_PLACEMENT]
 
     _pump(qapp, lambda: placements()[-1].asking or not thread.is_alive())
     if placements()[-1].asking:
@@ -238,10 +238,10 @@ def test_the_tilt_and_the_position_are_confirmed_on_the_prompt_bar(window, qapp)
     assert _pump(qapp, lambda: not thread.is_alive()), "the task went on"
     assert "error" not in seen, seen
     assert not controller.overlay_points(BeamType.ION, "poi"), "marker down"
-    last = [p for p in lamella.proposals_from(SETUP) if p.kind == PLACEMENT][-1]
+    last = [p for p in lamella.proposals_from(SETUP) if p.kind == SITE_PLACEMENT][-1]
     assert lamella.alignment_area == last.current.values["alignment_area"]
     kinds = [p.kind for p in lamella.proposals_from(SETUP)]
-    assert kinds[:3] == [STATE, STATE, PLACEMENT]
+    assert kinds[:3] == [STATE, STATE, SITE_PLACEMENT]
     assert POINT_OF_INTEREST not in kinds and ALIGNMENT_AREA not in kinds
     assert lamella.task_state.status is TaskStatus.Completed, "nothing waits"
     assert task.task_manager._defer_reason(lamella, ROUGH) is None

@@ -40,8 +40,8 @@ from fibsem.structures.settings import (
 from fibsem.workflows.proposals import (
     ALIGNMENT_AREA,
     DETECTION,
-    PLACEMENT,
     POINT_OF_INTEREST,
+    SITE_PLACEMENT,
     STATE,
     DecisionOutcome,
 )
@@ -220,8 +220,8 @@ class SelectMillingPositionTask(AutoLamellaTask):
     # before it is made (both ``state``, each with a switch of its own); the
     # coincidence walk asks a detection when it is on; the point of interest
     # and the alignment area are placed once the position is confirmed, together
-    # when both are asked (``placement``), before the reference is taken in it.
-    asks = (STATE, DETECTION, PLACEMENT, POINT_OF_INTEREST, ALIGNMENT_AREA)
+    # when both are asked (``site_placement``), before the reference is taken in it.
+    asks = (STATE, DETECTION, SITE_PLACEMENT, POINT_OF_INTEREST, ALIGNMENT_AREA)
 
     @classmethod
     def asks_for(cls, config) -> Tuple[str, ...]:
@@ -231,7 +231,7 @@ class SelectMillingPositionTask(AutoLamellaTask):
             STATE: getattr(config, "confirm_position", True)
             or getattr(config, "confirm_tilt", True),
             DETECTION: getattr(config, "auto_milling_alignment", False),
-            PLACEMENT: poi and area,
+            SITE_PLACEMENT: poi and area,
             POINT_OF_INTEREST: poi and not area,
             ALIGNMENT_AREA: area and not poi,
         }
@@ -339,7 +339,7 @@ class SelectMillingPositionTask(AutoLamellaTask):
         if self.config.select_poi and self.config.confirm_alignment_area:
             # Both on one image, answered at once.
             self._suggest_alignment_area()
-            self._ask_placement(
+            self._ask_site_placement(
                 overlaps=self._area_over_milling, suggest=self._area_clear_of_milling
             )
         else:

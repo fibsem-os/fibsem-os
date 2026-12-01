@@ -20,7 +20,7 @@ from fibsem.server import AuthConfig
 from fibsem.server.hosting import AppServerHost
 from fibsem.structures.settings import BeamType
 from fibsem.workflows.attention import Attention
-from fibsem.workflows.proposals import PLACEMENT
+from fibsem.workflows.proposals import SITE_PLACEMENT
 from fibsem.workflows.session import AppSession
 from tests.autolamella.test_select_position_asks import (  # noqa: F401
     SETUP,
@@ -124,5 +124,5 @@ def test_the_agent_answers_a_supervised_run_with_no_window(agent):
     )
     # The point of interest and the alignment area are one of the questions,
     # asked while Setup ran, and nothing is left open after it.
-    assert PLACEMENT in {p.kind for p in asked}
+    assert SITE_PLACEMENT in {p.kind for p in asked}
     assert not [p for p in lamella.proposals_from(SETUP) if p.pending]

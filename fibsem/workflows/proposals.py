@@ -80,7 +80,7 @@ POINT_OF_INTEREST = "point_of_interest"
 # item's placement, where it is milled and where it is aligned from, answered
 # at once. The point is written to the item as a ``point_of_interest`` is; the
 # area is the task's to apply, as an ``alignment_area`` is.
-PLACEMENT = "placement"
+SITE_PLACEMENT = "site_placement"
 # What an agent at Assist asks to do: its tool calls, run in order once the
 # operator approves. About the experiment, not an item; the value
 # is the calls with the operator's lines for each, written nowhere.
@@ -217,7 +217,9 @@ register_proposal_kind(
     ProposalKind(name=POINT_OF_INTEREST, values=("poi",), label="Point of interest")
 )
 register_proposal_kind(
-    ProposalKind(name=PLACEMENT, values=("poi", "alignment_area"), label="Placement")
+    ProposalKind(
+        name=SITE_PLACEMENT, values=("poi", "alignment_area"), label="Site placement"
+    )
 )
 register_proposal_kind(
     ProposalKind(name=ACTIONS, values=("actions",), label="Agent request")

@@ -180,7 +180,7 @@ from fibsem.workflows.history_rows import (
     HistoryShow,
     HistoryStatus,
 )
-from fibsem.workflows.proposals import ALIGNMENT_AREA, PLACEMENT
+from fibsem.workflows.proposals import ALIGNMENT_AREA, SITE_PLACEMENT
 
 if TYPE_CHECKING:
     from fibsem.inference.tools import ModelTools
@@ -1212,7 +1212,10 @@ def _placement_asked(context, item_id: str, task_name: str, proposal_id: str):
         if item is None or not task_name.startswith("Setup"):
             return None
         for proposal in item.current_proposals(task_name):
-            if proposal.kind not in (ALIGNMENT_AREA, PLACEMENT) or not proposal.pending:
+            if (
+                proposal.kind not in (ALIGNMENT_AREA, SITE_PLACEMENT)
+                or not proposal.pending
+            ):
                 continue
             if proposal_id and proposal.id != proposal_id:
                 continue

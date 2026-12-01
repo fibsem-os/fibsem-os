@@ -29,8 +29,8 @@ from fibsem.structures.settings import Point
 from fibsem.workflows.attention import Attention
 from fibsem.workflows.proposals import (
     MILLING,
-    PLACEMENT,
     POINT_OF_INTEREST,
+    SITE_PLACEMENT,
     STATE,
     Decision,
     DecisionOutcome,
@@ -107,7 +107,7 @@ def _points(lamella) -> list:
     return [
         p
         for p in lamella.proposals_from(SETUP)
-        if p.kind in (POINT_OF_INTEREST, PLACEMENT)
+        if p.kind in (POINT_OF_INTEREST, SITE_PLACEMENT)
     ]
 
 
@@ -193,7 +193,7 @@ def test_automated_the_point_is_recorded_unasked_and_nothing_waits(
     assert [p.kind for p in recorded] == [
         STATE,
         STATE,
-        PLACEMENT,
+        SITE_PLACEMENT,
     ], "the proposals nobody was asked"
     assert all(p.current.outcome is DecisionOutcome.Unreviewed for p in recorded)
     assert exp.pending_proposals() == []

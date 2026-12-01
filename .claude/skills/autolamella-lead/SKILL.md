@@ -152,7 +152,7 @@ from one list.
    the coincidence loop. If that doesn't work, let Setup finish on this site
    and run it again (`workflow_requeue`) to fix it there. Place the point of
    interest and the alignment area (which places the fiducial), one
-   `placement` decision when Setup asks for both. If the
+   `site_placement` decision when Setup asks for both. If the
    placement moved the site from where selection drew its cuts
    (screen-grids, *The cut footprint*), draw it again on the SEM overview
    (`grid_draw_milling`); otherwise use that drawing. Then ask about the
