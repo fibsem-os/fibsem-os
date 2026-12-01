@@ -363,6 +363,44 @@ jobs:
         git diff --name-only --diff-filter=d "$base" HEAD -- '*.py' \
           | xargs python .github/scripts/check_sizes.py --flags
 
+  types:
+    # pyright in its standard "basic" mode ([tool.pyright]), only on the library
+    # files a pull request changes. A report for
+    # now: it writes what it finds to the job summary and never fails. It becomes
+    # a gate package by package, as each comes clean.
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
+    steps:
+    - uses: actions/checkout@v7
+      with:
+        fetch-depth: 0
+    - uses: actions/setup-python@v7
+      with:
+        python-version: "3.12"
+        cache: 'pip'
+    # The extras, so the imports pyright follows are installed.
+    - run: python -m pip install ".[test,agent,ui]" pyright==1.1.414
+    - name: Type check the files this PR changes (report only)
+      run: |
+        set -uo pipefail
+        base=$(git merge-base origin/main HEAD)
+        changed=$(git diff --name-only --diff-filter=d "$base" HEAD -- \
+          'fibsem/**.py' ':!fibsem/server/ui/**')
+        count=$(printf '%s' "$changed" | grep -c . || true)
+        echo "library files changed against $base: $count"
+        if [ "$count" -eq 0 ]; then
+          echo "no library file changed" >> "$GITHUB_STEP_SUMMARY"
+          exit 0
+        fi
+        printf '%s\n' "$changed" | tr '\n' '\0' | xargs -0 pyright > pyright.txt || true
+        tail -n 1 pyright.txt
+        {
+          echo "### pyright on $count changed files (report only)"
+          echo '```'
+          tail -n 200 pyright.txt
+          echo '```'
+        } >> "$GITHUB_STEP_SUMMARY"
+
   web:
     # The web app's build output is committed so a wheel install serves /ui/
     # without Bun. This rebuilds it and fails when the commit and the source
