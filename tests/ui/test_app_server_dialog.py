@@ -12,7 +12,7 @@ import pytest
 pytest.importorskip("qtpy.QtWidgets")
 
 from fibsem.ai.agent.levels import AgentLevel  # noqa: E402
-from fibsem.server.agent.setup import agent_setup_text, sidecar_path  # noqa: E402
+from fibsem.server.agent.setup import agent_setup_text, mcp_server_path  # noqa: E402
 from fibsem.server.auth import AuthConfig  # noqa: E402
 from fibsem.ui.agent.app_server_dialog import (  # noqa: E402
     AppServerDialog,
@@ -232,8 +232,8 @@ def test_the_agent_text_says_what_to_do_when_fibsem_is_registered(tmp_path):
     assert "claude mcp remove -s user fibsem" in text
 
 
-def test_a_worktree_on_pythonpath_goes_to_the_sidecar_too(tmp_path):
-    """Registered bare, the sidecar imports the environment's fibsem, not the
+def test_a_worktree_on_pythonpath_goes_to_the_mcp_server_too(tmp_path):
+    """Registered bare, the MCP server imports the environment's fibsem, not the
     worktree the app runs."""
     path = tmp_path / "env" / "bin" / "fibsem-mcp"
     worktree = str(tmp_path / "worktree")
@@ -262,13 +262,13 @@ def test_the_running_checkout_is_named_only_when_it_came_from_pythonpath():
 
 
 @pytest.mark.skipif(os.name == "nt", reason="the POSIX layout")
-def test_the_sidecar_is_found_beside_the_interpreter(tmp_path):
+def test_the_mcp_server_is_found_beside_the_interpreter(tmp_path):
     bin_dir = tmp_path / "env" / "bin"
     bin_dir.mkdir(parents=True)
     python = bin_dir / "python"
-    assert sidecar_path(str(python)) is None
+    assert mcp_server_path(str(python)) is None
     (bin_dir / "fibsem-mcp").write_text("#!/bin/sh\n")
-    assert sidecar_path(str(python)) == bin_dir / "fibsem-mcp"
+    assert mcp_server_path(str(python)) == bin_dir / "fibsem-mcp"
 
 
 def test_no_agent_where_it_is_not_released(qapp, monkeypatch):

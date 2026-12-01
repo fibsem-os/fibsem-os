@@ -8,7 +8,7 @@ from typing import Any, ClassVar, Dict, Optional, Tuple, Type
 import numpy as np
 
 from fibsem import constants
-from fibsem.alignment import AlignmentSubsystem
+from fibsem.alignment import AlignmentSubsystem, ShiftOverLimit
 from fibsem.alignment.area import (
     area_at,
     box_avoid_mask,
@@ -53,6 +53,9 @@ MOVED_TOL = 0.5e-6
 
 # How far a suggested alignment area keeps from the milling footprint, in metres.
 ALIGNMENT_CLEARANCE = 5e-6
+# The most aligning to a site may move the stage in all: the first visit misses
+# by a few micrometres, so more than this is the match finding something else.
+ALIGN_TO_SITE_MAX_SHIFT = 10e-6
 
 
 def suggested_alignment_area(
@@ -152,9 +155,9 @@ class SelectMillingPositionTaskConfig(AutoLamellaTaskConfig):
         True,
         doc="When the lamella was added by Find lamella sites, move the stage "
         "to centre the site again by aligning to the crop of the overview "
-        "tile saved with it, before anything else is imaged. A doubtful "
-        "match fails the task for this lamella rather than mill the wrong "
-        "place.",
+        "tile saved with it, before anything else is imaged. A weak match, or "
+        "one that would move the stage more than 10 um, fails the task for "
+        "this lamella rather than mill the wrong place.",
         display=Display("Align To Site"),
     )
     suggest_alignment_area: bool = param(
@@ -331,12 +334,22 @@ class SelectMillingPositionTask(AutoLamellaTask):
         in, moving the stage, when the lamella has one (a lamella added by
         Find lamella sites). The stage misses by a few micrometres on the
         first visit, and a coat laid since the overview changes how the site
-        looks only a little."""
+        looks only a little. The steps together move the stage at most
+        ALIGN_TO_SITE_MAX_SHIFT; a larger shift is a wrong match, and fails the
+        lamella with nothing moved for it."""
         if not os.path.exists(os.path.join(str(self.path), SITE_REFERENCE_FILENAME)):
             return
-        result = self._align_reference_image(
-            SITE_REFERENCE_FILENAME, subsystem=AlignmentSubsystem.STAGE
-        )
+        try:
+            result = self._align_reference_image(
+                SITE_REFERENCE_FILENAME,
+                subsystem=AlignmentSubsystem.STAGE,
+                max_shift_m=ALIGN_TO_SITE_MAX_SHIFT,
+            )
+        except ShiftOverLimit as e:
+            raise RuntimeError(
+                f"{self.lamella.name}: the site was not found near where it should "
+                f"be ({e})."
+            ) from None
         if result is None:
             return
         # Stop on a weak score only: a step under the minimum response did not

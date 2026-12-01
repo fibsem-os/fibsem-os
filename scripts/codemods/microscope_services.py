@@ -31,9 +31,6 @@ SKIP_DIRS = {".git", "external", "node_modules", "build", "dist", ".venv", "venv
 SKIP_FILES = {
     "fibsem/microscope.py",
     "scripts/codemods/microscope_services.py",
-    # driver code whose vendor calls the tests pin: it keeps the forwards' path
-    "fibsem/drivers/autoscript/devices.py",
-    "fibsem/drivers/tescan/devices.py",
     "tests/test_microscope_contract.py",
     "tests/test_beam_resolution_choices.py",
     "tests/test_imaging_service.py",

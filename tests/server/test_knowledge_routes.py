@@ -314,9 +314,11 @@ def test_knowledge_get_answers_its_images_as_pictures(server):
             "images": ["figure.png"],
         },
     ).json()["entry"]
-    sidecar = build_mcp_server(client, client.get("/capabilities").json())
+    mcp_server = build_mcp_server(client, client.get("/capabilities").json())
     result = asyncio.run(
-        sidecar.call_tool("knowledge_get", {"section": "instrument", "id": entry["id"]})
+        mcp_server.call_tool(
+            "knowledge_get", {"section": "instrument", "id": entry["id"]}
+        )
     )
     if isinstance(result, tuple):
         result = result[0]

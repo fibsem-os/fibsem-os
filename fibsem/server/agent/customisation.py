@@ -28,7 +28,7 @@ CATEGORIES: Dict[str, Tuple[str, ...]] = {
     ),
     "Imaging": ("beam", "fm", "correlation"),
     "Milling": ("milling", "alignment", "coating"),
-    "Analysis": ("analysis",),
+    "Analysis": ("analysis", "model"),
     "Experiment & protocol": ("app", "experiment", "protocol"),
     "Items & grids": ("item", "grid"),
     "Workflow & approvals": ("workflow", "proposal", "request"),

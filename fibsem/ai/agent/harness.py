@@ -1,6 +1,6 @@
 """``fibsem-agent``: the fibsem agent, with nobody at a terminal.
 
-The Claude Agent SDK runs one long session with the ``fibsem-mcp`` sidecar as
+The Claude Agent SDK runs one long session with the ``fibsem-mcp`` MCP server as
 its only MCP server, and the harness runs ``fibsem-mcp watch`` itself: each
 batch of the watcher's lines is the agent's next turn. The App Server still
 decides what the agent may do, and the harness never sets the level. Needs the
@@ -90,7 +90,7 @@ BASE_SKILL = "fibsem-agent"
 
 SERVER = "fibsem"
 # With an agent host (--host), the agent's record tools on the host: its plan,
-# notes and messages (`catalog.RECORD_TOOLS`), from a second sidecar.
+# notes and messages (`catalog.RECORD_TOOLS`), from a second MCP server.
 RECORD_SERVER = "fibsem_record"
 # What the Agent page says the instrument's own server is.
 SERVER_ABOUT = "This instrument's App Server"
@@ -116,7 +116,7 @@ ALLOWED_TOOLS = (
     + [HANDOFF_TOOL]
 )
 # The only built-in tools the agent has: reading its skills, finding the
-# sidecar's tools when the CLI defers them, calling a specialist, writing to
+# MCP server's tools when the CLI defers them, calling a specialist, writing to
 # one while it runs or carrying one on (one checker over an item's later
 # passes), and stopping one in the background (`background`).
 BUILT_IN_TOOLS = ["Skill", "ToolSearch", "Agent", "SendMessage", "TaskStop"]
@@ -246,7 +246,7 @@ def harness_prompt(
     """What the harness tells the agent about itself; with a work folder (code
     mode, or files only), about it too; and about the lab's extra MCP servers
     (*extras*, else read), if any. *servers*, the session's MCP servers, are
-    named in place of the fibsem sidecar's when they are others."""
+    named in place of the fibsem MCP server's when they are others."""
     words = words or texts()
     fibsem = not servers or SERVER in servers
     tools = NO_CODE if work is None else code_mode.prompt(work, code, fibsem, grants)
@@ -260,7 +260,7 @@ def harness_prompt(
 
 def _name_servers(tools: str, servers: Optional[List[str]]) -> str:
     """*tools*, the prompt's tool line, naming *servers* where it names the
-    fibsem sidecar, when the session's servers are others (an agent host)."""
+    fibsem MCP server, when the session's servers are others (an agent host)."""
     if not servers or servers == [SERVER]:
         return tools
     named = ", ".join(f"mcp__{name}__*" for name in servers)
@@ -492,7 +492,7 @@ URGENT = frozenset(
 )
 
 # Said first in the turn after one cut short. A call cut short is not undone:
-# the sidecar finishes its request and the App Server the action, but the
+# the MCP server finishes its request and the App Server the action, but the
 # agent never sees the answer.
 INTERRUPTED = (
     "Your last turn was cut short by a line below. A call you were waiting on "
@@ -3400,8 +3400,8 @@ def mcp_names(
     extras: Dict[str, extra_mcp.Server],
     host: bool = False,
 ) -> List[str]:
-    """The MCP servers *playbook* names (``mcp``): ``fibsem``, the sidecar,
-    and any of the lab's (*extras*). Without a playbook, the sidecar alone.
+    """The MCP servers *playbook* names (``mcp``): ``fibsem``, the MCP server,
+    and any of the lab's (*extras*). Without a playbook, the MCP server alone.
     A lab server that isn't there is left off, with a warning. Raises
     `SetupRefused`, without an
     agent *host*, for a playbook without ``fibsem``: the agent's wake-ups and
@@ -3454,10 +3454,10 @@ def granted_tools(
     loaded: Loaded, extras, host: bool = False, fibsem: bool = True
 ) -> List[str]:
     """The tools allowed without asking: the fibsem tools (with *fibsem*, the
-    sidecar among the session's servers), the harness's, the subagents', the
+    MCP server among the session's servers), the harness's, the subagents', the
     lab servers' and, with an agent host, the record tools."""
-    sidecar = f"mcp__{SERVER}__*"
-    own = [t for t in ALLOWED_TOOLS if fibsem or t != sidecar]
+    mcp_server = f"mcp__{SERVER}__*"
+    own = [t for t in ALLOWED_TOOLS if fibsem or t != mcp_server]
     granted = own + subagent_tools(loaded.agents) + extra_mcp.allowed(extras)
     if host:
         granted = granted + [f"mcp__{RECORD_SERVER}__*"]
@@ -3517,7 +3517,7 @@ def _with_level_gate(hooks: Optional[dict], extras, url, token) -> Optional[dict
     return hooks
 
 
-def sidecar_command() -> List[str]:
+def mcp_server_command() -> List[str]:
     """``fibsem-mcp`` of this environment, by absolute path. Failing that,
     ``python -I -m``, which keeps the current folder off the path, so another
     checkout there cannot shadow the installed fibsem."""
@@ -3529,7 +3529,7 @@ def sidecar_command() -> List[str]:
 
 
 def always_loaded(playbook: Optional[playbooks.Playbook]) -> List[str]:
-    """The sidecar's arguments for the playbook's ``tools``: none without."""
+    """The MCP server's arguments for the playbook's ``tools``: none without."""
     if playbook is None or not playbook.tools:
         return []
     return ["--always-load", ",".join(playbook.tools)]
@@ -3562,11 +3562,11 @@ def build_options(
     runs: Optional[background_mod.Runs] = None,
 ):
     """The SDK session: the MCP servers the *playbook* names (``mcp``; the
-    sidecar alone without one), among them the lab's (*extras*, else read;
+    MCP server alone without one), among them the lab's (*extras*, else read;
     `extra_mcp`) and no other of the lab's, the *loaded* skills and
     subagents (`session_names`) and nothing else of the user's Claude Code
-    config. With an agent *host*, its own sidecar offers the record tools
-    there, and the instrument's sidecar offers the rest. Settings left None are the base playbook's. With ``work``, code
+    config. With an agent *host*, its own MCP server offers the record tools
+    there, and the instrument's MCP server offers the rest. Settings left None are the base playbook's. With ``work``, code
     mode: the code tools, sandboxed, in ``work`` (``code_mode.prepare`` has
     copied the skills there); without ``code``, the file tools only. The
     *playbook* the session starts on puts its rules in the prompt, and its
@@ -3585,16 +3585,16 @@ def build_options(
     compact = (
         words or texts(playbook.instrument if playbook is not None else None)
     ).handoff_compact
-    command = sidecar_command()
+    command = mcp_server_command()
     # The playbook's tools, which the CLI loads from the first turn; each
-    # sidecar marks those it offers.
+    # MCP server marks those it offers.
     always = always_loaded(playbook)
     server = {
         "type": "stdio",
         "command": command[0],
         "args": command[1:] + (["--no-record"] if host else []) + always,
     }
-    # In the CLI's environment, which the sidecar inherits: the server entry
+    # In the CLI's environment, which the MCP server inherits: the server entry
     # goes on the CLI's command line, where anyone can list it.
     env = dict(CLI_ENV)
     if runs is None:
@@ -3606,11 +3606,11 @@ def build_options(
         env[SERVER_URL_ENV] = url
     if token:
         env[SERVER_TOKEN_ENV] = token
-    # The sidecar offers this instrument kind's tools only.
+    # The MCP server offers this instrument kind's tools only.
     kind = playbook.instrument if playbook is not None else None
     if kind:
         env[INSTRUMENT_ENV] = kind
-    # The playbook's servers, in its order: the sidecar and the lab's it
+    # The playbook's servers, in its order: the MCP server and the lab's it
     # names. The lab's others are off.
     names = mcp_names(playbook, extras, host is not None)
     extras = used_servers(extras, names)

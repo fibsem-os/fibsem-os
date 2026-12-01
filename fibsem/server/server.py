@@ -373,7 +373,7 @@ def _record_refusal(request: Request, exc: StarletteHTTPException) -> None:
             evidence=call.evidence if call is not None else None,
         )
         if call is not None and call.action and not detail.get("call"):
-            # The call as the card says it, when the sidecar named it.
+            # The call as the card says it, when the MCP server named it.
             payload["line"] = call.action
         logger.info(
             f"agent refused: {payload['what']} ({payload['route']}): "
@@ -412,7 +412,7 @@ class _AgentActs:
     of the request's context, so the mark reaches whatever the handler calls.
 
     An acting call is also the agent's call (`fibsem.ai.agent.calls`), named by
-    the sidecar's headers, and once answered is recorded as ``agent_called``:
+    the MCP server's headers, and once answered is recorded as ``agent_called``:
     what it did in the operator's words, how it ended, and at which
     level. Not a read, an approved request's call (the request's own events say
     those), a refusal for the agent's permissions (``agent_refused``), a long
@@ -683,7 +683,7 @@ def build_server(
             # The kind of each instrument served now, the microscope's first
             # (``fibsem``), as a playbook's ``instrument:`` names it.
             "instruments": served.kinds,
-            # The code the server runs, so a sidecar can tell it imports
+            # The code the server runs, so an MCP server can tell it imports
             # other code (a worktree on the app's PYTHONPATH).
             "fibsem": {"version": __version__, "path": fibsem_folder()},
             # The gateway on this PC, for the operator's link to its page.

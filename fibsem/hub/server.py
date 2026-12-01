@@ -12,7 +12,7 @@ from __future__ import annotations
 import logging
 import re
 from pathlib import Path
-from typing import Any, Callable, Dict, Optional
+from typing import Any, Callable, Dict, Optional, cast
 from urllib.parse import quote
 
 from fastapi import Depends, FastAPI, HTTPException, Request
@@ -36,7 +36,7 @@ from fibsem.hub.relay import AgentPageRelay
 from fibsem.hub.simulator import NAME as SIMULATOR
 from fibsem.hub.simulator import Simulator
 from fibsem.server.agent.library import build_library_router
-from fibsem.server.auth import _bearer_token, _matches
+from fibsem.server.auth import AuthConfig, _bearer_token, _matches
 from fibsem.server.bodies import refuse_invalid_requests
 from fibsem.server.operator_token import load_operator_token
 from fibsem.server.pairing import OPERATOR, PairedTokens, Pairing
@@ -684,6 +684,7 @@ def build_hub_app(
         ``shown`` is False when the Hub runs without one."""
         return {"shown": bool(on_show and on_show())}
 
-    app.include_router(build_pairing_router(auth))
+    # GatewayAuth has what the pairing routes read from an AuthConfig.
+    app.include_router(build_pairing_router(cast(AuthConfig, auth)))
     app.include_router(web_app_router())
     return app

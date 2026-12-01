@@ -10,7 +10,7 @@ later connections don't ask. **Deny** refuses it, and the next ask waits a
 minute.
 
 One ask at a time: every program asking with the connect token joins it (an
-agent's sidecar and its ``fibsem-mcp watch`` are one card), and all of them get
+agent's MCP server and its ``fibsem-mcp watch`` are one card), and all of them get
 the token an Allow mints.
 
 With **Always allow agents logged in to this PC** on

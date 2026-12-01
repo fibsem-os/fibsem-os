@@ -850,6 +850,40 @@ class MillingOverviewBody:
 
 
 @dataclass
+class SegmentImageBody:
+    """POST /app/experiment/models/segment: a saved image and the model to
+    run on it, by its card's name or a path."""
+
+    __pydantic_config__ = STRICT
+
+    path: str
+    model: str
+
+
+@dataclass
+class FindSitesBody:
+    """POST /app/experiment/models/sites: lamella sites on one saved FIB image
+    with a model whose classes have the roles target and grid_bar."""
+
+    __pydantic_config__ = STRICT
+
+    path: str
+    model: str
+    milling_angle_deg: Optional[float] = None
+    max_per_square: int = 1
+
+
+@dataclass
+class UnloadModelsBody:
+    """POST /app/models/unload: one model by name, label or path; none frees
+    every model not in use."""
+
+    __pydantic_config__ = STRICT
+
+    model: Optional[str] = None
+
+
+@dataclass
 class PixelsBody:
     """POST /app/experiment/images/pixels: stage positions ({x, y, z, r, t,
     coordinate_system}) as points on a saved image."""

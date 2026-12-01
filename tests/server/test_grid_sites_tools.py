@@ -12,8 +12,8 @@ def test_the_agent_keeps_and_reads_a_grid_s_sites(driving):  # noqa: F811
             "grid_set_sites",
             grid_name="G1",
             sites=[
-                {"name": "S1", "grade": "high", "square": "r2c3"},
-                {"name": "S2", "grade": "low"},
+                {"name": "S1", "metadata": {"grade": "high", "square": "r2c3"}},
+                {"name": "S2", "metadata": {"grade": "low"}},
             ],
         )
     )
@@ -23,19 +23,23 @@ def test_the_agent_keeps_and_reads_a_grid_s_sites(driving):  # noqa: F811
             driving,
             "grid_set_sites",
             grid_name="G1",
-            sites=[{"name": "S2", "status": "dropped", "reason": "crack"}],
+            sites=[{"name": "S2", "status": {"state": "dropped", "reason": "crack"}}],
         )
     )
-    # a GET's arguments go as its query, as the sidecar sends them
+    # a GET's arguments go as its query, as the MCP server sends them
     read = _ok(
-        driving.get("/app/experiment/grids/G1/sites", params={"status": "waiting"})
+        driving.get("/app/experiment/grids/G1/sites", params={"state": "waiting"})
     )
     assert [s["name"] for s in read["sites"]] == ["S1"]
-    assert read["sites"][0]["source"] == "agent"
-    assert read["by_status"] == {"waiting": 1, "dropped": 1}
+    assert read["sites"][0]["status"]["actor"] == "agent"
+    assert read["sites"][0]["metadata"] == {"grade": "high", "square": "r2c3"}
+    assert read["by_state"] == {"waiting": 1, "dropped": 1}
 
     wrong = _call(
-        driving, "grid_set_sites", grid_name="G1", sites=[{"name": "S3", "status": "x"}]
+        driving,
+        "grid_set_sites",
+        grid_name="G1",
+        sites=[{"name": "S3", "status": {"state": "x"}}],
     )
     assert wrong.status_code == 422, wrong.text
     missing = _call(driving, "grid_get_sites", grid_name="G9")

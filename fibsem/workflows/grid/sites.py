@@ -1,63 +1,58 @@
 """A grid's candidate sites for lamellae: ``grids/<name>/sites.yaml`` in the
 experiment, beside the grid's other outputs.
 
-One list per grid, every candidate in it, rejected ones too, so the file says
-why a cell wasn't taken. Whoever finds sites writes it: the agent picking by
-eye, a site-finding task, the operator. Each site says who by its ``source``.
+One list per grid, every candidate in it, dropped ones too, so the file says
+why a site wasn't taken. Whoever finds sites writes it: the agent picking by
+eye, a site-finding task, the operator.
+
+A `SiteCandidate` is what every finder shares: its name, where it is, its
+status (the state, who set it, a score and why) and the item made from it. What one
+finder alone uses (a grade, sub-scores, the overview pixel it was read at) is
+in its ``metadata``, which nothing here reads.
+
 A site is kept by name: writing it again updates the fields given and keeps
-the rest, and nothing is ever deleted; a site that is no longer wanted is
-``status: dropped``.
+the rest, and nothing is ever deleted; a site no longer wanted is dropped.
 
 The App Server's ``grid_set_sites`` / ``grid_get_sites`` and an app task both
-go through :func:`set_sites` and :func:`get_sites`, so they share one writer
-and one lock.
+go through :func:`set_sites`, so they share one writer and one lock.
 """
 
 from __future__ import annotations
 
+import copy
 import threading
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Optional
+from typing import (
+    Any,
+    Dict,
+    Iterable,
+    List,
+    Optional,
+    Union,
+)
 
 import yaml
+from pydantic import ValidationError
 
+from fibsem.codec import decode, encode
+from fibsem.structures.sites import STATES, CandidateStatus, SiteCandidate
 from fibsem.util.files import write_atomic
 
 __all__ = [
-    "FIELDS",
-    "STATUSES",
+    "STATES",
+    "SiteCandidate",
+    "CandidateStatus",
     "get_sites",
+    "read_sites",
     "set_sites",
     "sites_path",
 ]
 
 FILENAME = "sites.yaml"
 
-# waiting: not visited yet; visited: looked at up close, not decided;
-# kept: taken (a lamella, see item_name); dropped: not taken (see rejection, reason)
-STATUSES = ("waiting", "visited", "kept", "dropped")
-
-# name -> what it holds. All but name are optional.
-FIELDS: Dict[str, str] = {
-    "name": "the site's name, unique on the grid (S1, F3, ...)",
-    "source": "who found it: agent, auto-targeting, operator, or a task's name",
-    "grade": "the finder's grade, in its own words (a skill or task says which)",
-    "score": "0-1, from a scorer",
-    "sub_scores": "{name: value}, the scores behind score",
-    "overview": "the image it was read on, a path in the experiment",
-    "pixel": "[x, y] on that image, source pixels",
-    "stage_position": "{x, y, z, r, t}: m and radians",
-    "square": "the grid square, as the finder names it (r1c2, an index)",
-    "reason": "why it was graded so, in words",
-    "status": "waiting, visited, kept or dropped",
-    "rejection": "why it was dropped, as a code: on_grid_bar, near_edge, pattern_on_bar, ...",
-    "reference": "a crop around the site to align back to, a path in the experiment",
-    "item_name": "the experiment item made from it",
-    "note": "anything else",
-}
-
 _LOCK = threading.Lock()
+_POSITION_KEYS = ("x", "y", "z", "r", "t", "coordinate_system")
 
 
 def sites_path(experiment, grid) -> Path:
@@ -65,174 +60,239 @@ def sites_path(experiment, grid) -> Path:
     return Path(experiment.grid_path(grid)) / FILENAME
 
 
-def _read(path: Path) -> List[Dict[str, Any]]:
+def _with_position(data: Dict[str, Any]) -> Dict[str, Any]:
+    """*data* with its stage position's absent axes as unknown: a site's
+    position may give only x and y, which a stage position must say."""
+    position = data.get("stage_position")
+    if isinstance(position, dict):
+        if position.get("x") is None or position.get("y") is None:
+            raise ValueError(
+                f"Site {data.get('name')}: stage_position needs at least x and y."
+            )
+        data["stage_position"] = {
+            **{k: None for k in _POSITION_KEYS},
+            **{k: v for k, v in position.items() if v is not None},
+        }
+    return data
+
+
+def _tidy(value: Any) -> Any:
+    """Plain data without its empty fields, as the file keeps it."""
+    if isinstance(value, dict):
+        kept = {k: _tidy(v) for k, v in value.items()}
+        return {k: v for k, v in kept.items() if v not in (None, "", {}, [])}
+    if isinstance(value, list):
+        return [_tidy(v) for v in value]
+    return value
+
+
+_SITE_KEYS = {"name", "stage_position", "status", "item_name", "metadata"}
+_FLAT_STATUS = {
+    "status": "state",
+    "source": "actor",
+    "score": "score",
+    "reason": "reason",
+}
+
+
+def _upgrade(data: Dict[str, Any]) -> Dict[str, Any]:
+    """A site written flat (status a word, source/score/reason beside it, the
+    finder's fields at the top) in this shape."""
+    if not isinstance(data.get("status"), str) and not set(data) - _SITE_KEYS:
+        return data
+    status = {}
+    for old, new in _FLAT_STATUS.items():
+        if data.get(old) is not None:
+            status[new] = data.pop(old)
+    if "rejection" in data and not status.get("reason"):
+        status["reason"] = data.pop("rejection")
+    if "updated" in data:
+        status["updated_at"] = data.pop("updated")
+    metadata = dict(data.pop("metadata", None) or {})
+    for key in sorted(set(data) - _SITE_KEYS):
+        metadata[key] = data.pop(key)
+    return {**data, "status": status, "metadata": metadata}
+
+
+def _read(path: Path) -> List[SiteCandidate]:
     if not path.exists():
         return []
     data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
-    sites = data.get("sites") if isinstance(data, dict) else None
-    return [dict(s) for s in sites or [] if isinstance(s, dict) and s.get("name")]
+    found = data.get("sites") if isinstance(data, dict) else None
+    sites = []
+    for raw in found or []:
+        if isinstance(raw, dict) and raw.get("name"):
+            sites.append(decode(SiteCandidate, _with_position(_upgrade(dict(raw)))))
+    return sites
 
 
-def _write(path: Path, grid_name: str, sites: List[Dict[str, Any]]) -> None:
+def _write(path: Path, grid_name: str, sites: List[SiteCandidate]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     text = yaml.safe_dump(
-        {"grid": grid_name, "sites": sites}, sort_keys=False, allow_unicode=True
+        {"grid": grid_name, "sites": [_tidy(encode(s)) for s in sites]},
+        sort_keys=False,
+        allow_unicode=True,
     )
     write_atomic(path, text)
 
 
-def _number(value: Any, what: str) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise ValueError(f"{what} is a number, not {value!r}.")
-    return float(value)
-
-
-def _clean(site: Dict[str, Any]) -> Dict[str, Any]:
-    """One site's fields checked and made plain; ValueError says what is wrong."""
-    if not isinstance(site, dict):
-        raise ValueError(f"A site is a mapping of fields, not {site!r}.")
-    name = str(site.get("name") or "").strip()
-    if not name:
-        raise ValueError("Every site needs a name.")
-    unknown = sorted(set(site) - set(FIELDS))
-    if unknown:
-        raise ValueError(
-            f"Site {name}: unknown field(s) {', '.join(unknown)}; "
-            f"the fields are {', '.join(FIELDS)}."
-        )
-    out: Dict[str, Any] = {}
-    for key, value in site.items():
-        if value is None:
-            out[key] = None  # clears the field
-            continue
-        if key == "status":
-            value = str(value).lower()
-            if value not in STATUSES:
-                raise ValueError(
-                    f"Site {name}: status is one of {', '.join(STATUSES)}."
-                )
-        elif key == "score":
-            value = _number(value, f"Site {name}: score")
-            if not 0.0 <= value <= 1.0:
-                raise ValueError(f"Site {name}: score is from 0 to 1.")
-        elif key == "sub_scores":
-            if not isinstance(value, dict):
-                raise ValueError(f"Site {name}: sub_scores is {{name: value}}.")
-            value = {
-                str(k): _number(v, f"Site {name}: sub_scores.{k}")
-                for k, v in value.items()
-            }
-        elif key == "pixel":
-            if not isinstance(value, (list, tuple)) or len(value) != 2:
-                raise ValueError(f"Site {name}: pixel is [x, y].")
-            value = [_number(v, f"Site {name}: pixel") for v in value]
-        elif key == "stage_position":
-            if not isinstance(value, dict):
-                raise ValueError(f"Site {name}: stage_position is {{x, y, z, r, t}}.")
-            value = {
-                k: _number(v, f"Site {name}: stage_position.{k}")
-                for k, v in value.items()
-                if k in ("x", "y", "z", "r", "t") and v is not None
-            }
-            if not {"x", "y"} <= set(value):
-                raise ValueError(f"Site {name}: stage_position needs at least x and y.")
+def _merged(kept: Optional[SiteCandidate], given: Dict[str, Any]) -> Dict[str, Any]:
+    """*given*'s fields over *kept*'s. ``status`` and ``metadata`` merge key
+    by key; ``None`` clears a field, or a key of those two."""
+    out = encode(kept) if kept is not None else {"name": given.get("name")}
+    for key, value in given.items():
+        if key in ("status", "metadata") and isinstance(value, dict):
+            inner = dict(out.get(key) or {})
+            for k, v in value.items():
+                if v is None:
+                    inner.pop(k, None)
+                else:
+                    inner[k] = v
+            out[key] = inner
+        elif value is None:
+            out.pop(key, None)
         else:
-            value = str(value)
-        out[key] = value
-    out["name"] = name
+            out[key] = value
     return out
 
 
+def _site(
+    kept: Optional[SiteCandidate],
+    given: Union[SiteCandidate, Dict[str, Any]],
+    actor: Optional[str],
+) -> SiteCandidate:
+    """*given* read onto *kept*: a `SiteCandidate` replaces it, a mapping updates the
+    fields it names. ValueError says what is wrong."""
+    if isinstance(given, SiteCandidate):
+        site = copy.deepcopy(given)
+        status_given = True
+    else:
+        if not isinstance(given, dict):
+            raise ValueError(f"A site is a mapping of fields, not {given!r}.")
+        name = str(given.get("name") or "").strip()
+        if not name:
+            raise ValueError("Every site needs a name.")
+        given = {**given, "name": name}
+        status = given.get("status")
+        status_given = "status" in given
+        if isinstance(status, dict) and actor and "actor" not in status:
+            given["status"] = {**status, "actor": actor}
+        try:
+            site = decode(
+                SiteCandidate, _with_position(_merged(kept, given)), strict=True
+            )
+        except ValidationError as exc:
+            raise ValueError(f"Site {name}: {_say(exc)}") from None
+    if kept is None or status_given:
+        if not site.status.actor and actor:
+            site.status.actor = actor
+        if kept is None or site.status != kept.status:
+            site.status.updated_at = datetime.now(timezone.utc).replace(microsecond=0)
+    return site
+
+
+def _name_of(given: Any) -> str:
+    if isinstance(given, SiteCandidate):
+        return given.name
+    return str(given.get("name") or "").strip() if isinstance(given, dict) else ""
+
+
+def _say(exc: ValidationError) -> str:
+    return "; ".join(
+        f"{'.'.join(str(p) for p in e['loc']) or 'site'}: {e['msg']}"
+        for e in exc.errors()
+    )
+
+
 def set_sites(
-    experiment, grid, sites: Iterable[Dict[str, Any]], source: Optional[str] = None
+    experiment,
+    grid,
+    sites: Iterable[Union[SiteCandidate, Dict[str, Any]]],
+    source: Optional[str] = None,
 ) -> Dict[str, Any]:
-    """Add or update *sites* on *grid*'s list, by name; the fields a site
-    gives replace those it had (``None`` clears one), the rest stay. Nothing
-    is deleted. A new site without a status is ``waiting``; *source* fills a
-    site's ``source`` where it gives none. Every site is checked before any is
-    written (ValueError). Answers the names added and updated, the counts by
-    status and grade, and the file's path."""
-    cleaned = [_clean(s) for s in sites]
-    names = [s["name"] for s in cleaned]
-    doubled = sorted({n for n in names if names.count(n) > 1})
+    """Add or update *sites* on *grid*'s list, by name. A `SiteCandidate` replaces
+    the one of its name; a mapping gives the fields to change (``status``
+    and ``metadata`` key by key, ``None`` clears). Nothing is deleted. A new
+    site is ``waiting``; *source* is the status's actor where it names none.
+    Every site is checked before any is written (ValueError). Answers the
+    names added and updated, the counts by state, and the file's path."""
+    sites = list(sites)
+    names = [_name_of(s) for s in sites]
+    doubled = sorted({n for n in names if n and names.count(n) > 1})
     if doubled:
         raise ValueError(f"Site name(s) given twice: {', '.join(doubled)}.")
     path = sites_path(experiment, grid)
-    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
     added: List[str] = []
     updated: List[str] = []
     with _LOCK:
-        current = _read(path)
-        by_name = {s["name"]: s for s in current}
-        for site in cleaned:
-            kept = by_name.get(site["name"])
-            if kept is None:
-                kept = {"name": site["name"]}
-                if source and "source" not in site:
-                    kept["source"] = source
-                kept["status"] = "waiting"
-                current.append(kept)
-                by_name[site["name"]] = kept
-                added.append(site["name"])
+        result = _read(path)
+        by_name = {s.name: i for i, s in enumerate(result)}
+        changed = []
+        for given, name in zip(sites, names):
+            index = by_name.get(name)
+            changed.append(
+                (index, _site(None if index is None else result[index], given, source))
+            )
+        for index, site in changed:  # every site checked before any is kept
+            if index is None:
+                by_name[site.name] = len(result)
+                result.append(site)
+                added.append(site.name)
             else:
-                updated.append(site["name"])
-            for key, value in site.items():
-                if value is None:
-                    kept.pop(key, None)
-                else:
-                    kept[key] = value
-            kept["updated"] = now
-        _write(path, grid.name, current)
+                result[index] = site
+                updated.append(site.name)
+        _write(path, grid.name, result)
     return {
         "grid_name": grid.name,
         "path": str(path),
         "added": added,
         "updated": updated,
-        **_counts(current),
+        **_counts(result),
     }
 
 
-def _counts(sites: List[Dict[str, Any]]) -> Dict[str, Any]:
-    by_status: Dict[str, int] = {}
-    by_grade: Dict[str, int] = {}
+def _counts(sites: List[SiteCandidate]) -> Dict[str, Any]:
+    by_state: Dict[str, int] = {}
     for s in sites:
-        status = s.get("status") or "waiting"
-        by_status[status] = by_status.get(status, 0) + 1
-        if s.get("grade"):
-            by_grade[s["grade"]] = by_grade.get(s["grade"], 0) + 1
-    return {"total": len(sites), "by_status": by_status, "by_grade": by_grade}
+        by_state[s.status.state] = by_state.get(s.status.state, 0) + 1
+    return {"total": len(sites), "by_state": by_state}
 
 
-def _rank(site: Dict[str, Any]):
-    # scored sites first, best score first; the rest as the finder wrote them
-    score = site.get("score")
-    return -score if isinstance(score, (int, float)) else 1.0
+def _rank(site: SiteCandidate) -> float:
+    # scored sites first, best first; the rest as the finder wrote them
+    score = site.status.score
+    return -score if score is not None else 1.0
+
+
+def _chosen(
+    sites: List[SiteCandidate], states: Optional[Iterable[str]]
+) -> List[SiteCandidate]:
+    wanted = {str(s).lower() for s in states} if states else None
+    chosen = [s for s in sites if wanted is None or s.status.state in wanted]
+    chosen.sort(key=_rank)  # stable: ties keep file order
+    return chosen
+
+
+def read_sites(
+    experiment, grid, states: Optional[Iterable[str]] = None
+) -> List[SiteCandidate]:
+    """*grid*'s sites, scored ones best first, then the rest in the order
+    they were added; only those in *states* when given."""
+    with _LOCK:
+        everything = _read(sites_path(experiment, grid))
+    return _chosen(everything, states)
 
 
 def get_sites(
-    experiment,
-    grid,
-    status: Optional[Iterable[str]] = None,
-    grade: Optional[Iterable[str]] = None,
+    experiment, grid, states: Optional[Iterable[str]] = None
 ) -> Dict[str, Any]:
-    """*grid*'s sites, scored ones best first, then the rest in the order
-    they were added, only those with a *status* or *grade* given, with the counts
-    of the whole list."""
+    """:func:`read_sites` as plain data, with the counts of the whole list."""
     path = sites_path(experiment, grid)
     with _LOCK:
         everything = _read(path)
-    statuses = {str(s).lower() for s in status} if status else None
-    grades = {str(g).lower() for g in grade} if grade else None
-    chosen = [
-        s
-        for s in everything
-        if (statuses is None or (s.get("status") or "waiting") in statuses)
-        and (grades is None or str(s.get("grade") or "").lower() in grades)
-    ]
-    chosen.sort(key=_rank)  # stable: ties keep file order
     return {
         "grid_name": grid.name,
         "path": str(path),
-        "sites": chosen,
+        "sites": [_tidy(encode(s)) for s in _chosen(everything, states)],
         **_counts(everything),
     }

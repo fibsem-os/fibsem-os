@@ -70,7 +70,7 @@ class ToolSpec:
     params: Dict[str, Union[str, Arg]] = field(default_factory=dict)
     # The params that may be left out; the rest are required. With params, the
     # tool's arguments: a request is checked against them at filing, and the
-    # sidecar's tools take them (`arguments`).
+    # MCP server's tools take them (`arguments`).
     optional: Tuple[str, ...] = ()
     # Which router serves it: "microscope" unless the App Server's devices
     # service is off; "app" only when the server was built with an
@@ -88,9 +88,11 @@ class ToolSpec:
     needs: Tuple[str, ...] = ()
     # Commands or changes the microscope, so takes control of it.
     hardware: bool = False
-    # May mill: waits while a veto subagent runs in the background (`background`).
-    # The generic device and service commands count, since one may.
-    mills: bool = False
+    # Changes the sample for good (mills, burns, deposits, coats, or starts a
+    # workflow that does): waits while a veto subagent runs in the background
+    # (`background`). The generic device and service commands count, since one
+    # may. Moves and images can be undone and don't.
+    irreversible: bool = False
     # Changes what the run decides from (a site kept or dropped): a Watch
     # tool a subagent in the background still may not call (`background`).
     run_record: bool = False
@@ -114,10 +116,10 @@ class ToolSpec:
     # The class its route answers, by its name in `fibsem.server.responses`
     # (`answer_class` writes it as the app's); "" for an image.
     returns: str = ""
-    # The name the sidecar answers its route's ``result`` under; "" answers
+    # The name the MCP server answers its route's ``result`` under; "" answers
     # the route's whole answer.
     result_key: str = ""
-    # The answer the agent gets, from the sidecar's answer (after result_key)
+    # The answer the agent gets, from the MCP server's answer (after result_key)
     # and the tool's arguments, where it is not that answer as it stands: a
     # listing cut to its names until the agent asks for one in full. Raises
     # ValueError for arguments it cannot answer.
@@ -135,7 +137,7 @@ class ToolSpec:
 
     @property
     def signature(self) -> inspect.Signature:
-        """The tool's arguments as a Python signature, from which the sidecar's
+        """The tool's arguments as a Python signature, from which the MCP server's
         MCP server derives the tool's input schema."""
         parameters = []
         for name, argument in self.arguments.items():
@@ -210,7 +212,7 @@ class ToolSpec:
     def takes_evidence(self) -> bool:
         """Takes the optional ``evidence`` (`EVIDENCE_PARAM`): any tool that
         acts or adds to the record, but review_add, whose images carry their
-        own marks. The sidecar keeps it and the call cites it."""
+        own marks. The MCP server keeps it and the call cites it."""
         return not self.read_only and self.name != "review_add"
 
     @property
@@ -303,6 +305,7 @@ GROUP_TITLES: Dict[str, str] = {
     "alignment": "Alignment",
     "correlation": "Correlation",
     "analysis": "Analysis",
+    "model": "Model",
     "app": "App",
     "experiment": "Experiment",
     "protocol": "Protocol",
@@ -334,6 +337,8 @@ _WRITES_AT_WATCH = frozenset(
         "correlation_refine_point",  # saves its fit figure beside the image
         "experiment_render_markers",  # saves its picture beside the image
         "analysis_draw_image",  # saves its picture beside the image
+        "model_segment_image",  # saves its mask and picture beside the image
+        "analysis_find_lamella_sites",  # saves its picture and bar mask beside the image
         "analysis_draw_pair",  # saves its picture beside the first image
         "analysis_measure_coincidence_offset",  # saves its picture beside the SEM image
         "item_draw_milling",  # saves its picture beside the image

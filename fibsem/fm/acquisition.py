@@ -289,11 +289,11 @@ def acquire_image(
     if microscope.parent is None:
         raise ValueError("Microscope parent is not set. Cannot start acquisition.")
 
-    state = microscope.parent.get_device_imaging_state("FM")
+    movement = microscope.parent.stage_movement
+    state = movement.device_imaging_state("FM")
     if not state.allows_acquisition:
         raise ValueError(
-            "Cannot start acquisition. "
-            + microscope.parent.explain_imaging_state("FM", state)
+            "Cannot start acquisition. " + movement.explain_imaging_state("FM", state)
         )
 
     if zparams is not None:

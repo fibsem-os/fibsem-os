@@ -78,6 +78,16 @@ WORKFLOW_STALLED = _kind(
     "workflow_stalled", WORKFLOW, "A run gave up waiting on a decision."
 )
 WORKFLOW_FAILED = _kind("workflow_failed", WORKFLOW, "A run died; carries error.")
+FOLLOW_ON_STARTED = _kind(
+    "follow_on_started",
+    WORKFLOW,
+    "A grid run that asked for it started the item workflow: its items and tasks.",
+)
+FOLLOW_ON_REFUSED = _kind(
+    "follow_on_refused",
+    WORKFLOW,
+    "A grid run asked to start the item workflow and it did not start; carries why.",
+)
 EXPERIMENT_COMPLETED = _kind(
     "experiment_completed", WORKFLOW, "Every task in the experiment is done."
 )

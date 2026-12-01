@@ -42,7 +42,7 @@ RUN_RECORDS = frozenset(spec.name for spec in CATALOG if spec.run_record)
 WATCH_TOOLS = (
     frozenset(spec.name for spec in CATALOG if spec.level == "watch") - RUN_RECORDS
 )
-# The servers whose tools are fibsem's own: the instrument's sidecar and,
+# The servers whose tools are fibsem's own: the instrument's MCP server and,
 # with an agent host, the record's (`harness.SERVER`, `harness.RECORD_SERVER`).
 FIBSEM_SERVERS = ("fibsem", "fibsem_record")
 
@@ -62,9 +62,9 @@ NESTED = (
     "A subagent's own calls run in its turn: call {name} without run_in_background."
 )
 # A subagent whose file says it vetoes (``checks: veto``) is waited for
-# before anything mills while it runs in the background. Its verdict stays
-# advice (the skill's rule).
-MILLS = {spec.name for spec in CATALOG if spec.mills}
+# before anything irreversible while it runs in the background. Its verdict
+# stays advice (the skill's rule).
+IRREVERSIBLE = {spec.name for spec in CATALOG if spec.irreversible}
 # A background run whose end never came (a missed notification) is let go
 # after this long, so it doesn't hold a place for the rest of the session.
 RUN_GONE_S = 3600.0
@@ -367,13 +367,17 @@ def lease_hook(runs: Runs):
 
 
 def wait_hook(runs: Runs):
-    """PreToolUse on every tool: nothing mills while a veto runs in the
+    """PreToolUse on every tool: nothing irreversible while a veto runs in the
     background, from the lead or its worker."""
 
     async def hook(hook_input, tool_use_id, context):
         tool = str(hook_input.get("tool_name") or "")
         parts = tool.split("__")
-        if len(parts) != 3 or parts[1] not in FIBSEM_SERVERS or parts[2] not in MILLS:
+        if (
+            len(parts) != 3
+            or parts[1] not in FIBSEM_SERVERS
+            or parts[2] not in IRREVERSIBLE
+        ):
             return {}
         veto = runs.vetoing()
         if veto is None:

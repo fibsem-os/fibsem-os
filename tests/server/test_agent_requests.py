@@ -1102,7 +1102,7 @@ def test_the_agent_withdraws_its_waiting_request_with_a_reason(client, app, cont
     assert missing.status_code == 404
 
 
-def test_the_sidecar_shows_an_approved_image_as_an_image(client, app):
+def test_the_mcp_server_shows_an_approved_image_as_an_image(client, app):
     """get_request answers an applied image action's preview as an image the
     agent can look at, not ~200k characters of base64 in the JSON."""
     pytest.importorskip("mcp")
@@ -1117,8 +1117,10 @@ def test_the_sidecar_shows_an_approved_image_as_an_image(client, app):
     assert store.wait(request_id, timeout=10).status == "applied"
 
     client.headers.update(AGENT)
-    sidecar = build_mcp_server(client, client.get("/capabilities").json())
-    result = asyncio.run(sidecar.call_tool("request_get", {"request_id": request_id}))
+    mcp_server = build_mcp_server(client, client.get("/capabilities").json())
+    result = asyncio.run(
+        mcp_server.call_tool("request_get", {"request_id": request_id})
+    )
     if isinstance(result, tuple):
         result = result[0]
     contents = list(getattr(result, "content", result))

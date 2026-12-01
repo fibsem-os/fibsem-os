@@ -41,7 +41,7 @@ An agent only wakes on a line, so a run that goes quiet for ``--quiet-after``
 minutes gets one ``QUIET`` line to look at it; the next one waits for
 something else to be said first.
 
-It finds the server the way the sidecar does (``--url``/``--token``, the
+It finds the server the way the MCP server does (``--url``/``--token``, the
 environment, the discovery file) and follows a restarted server the same way,
 on the same transport (`fibsem.client.transport`). It works wherever
 fibsem is installed, without the [mcp] extra.

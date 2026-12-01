@@ -115,7 +115,7 @@ from fibsem.workflows.grid.naming import (
     record_inventoried_grids,
     rename_and_save_grid,
 )
-from fibsem.workflows.grid.sites import get_sites, set_sites
+from fibsem.workflows.grid.sites import get_sites, read_sites, set_sites
 from fibsem.workflows.outputs import (
     all_item_outputs,
     files_by_run,
@@ -202,28 +202,27 @@ def _site_markers(experiment, grid, project, width, height) -> List[Dict[str, An
     left out. Best first."""
 
     try:
-        sites = get_sites(experiment, grid)["sites"]
+        sites = read_sites(experiment, grid)
     except Exception:  # noqa: BLE001 - a broken sites file must not hide the items
         logger.warning("could not read the grid's sites", exc_info=True)
         return []
     placed: List[Dict[str, Any]] = []
     for site in sites:
-        position = site.get("stage_position")
-        if not position:
+        if site.stage_position is None:
             continue
         try:
-            point = project(FibsemStagePosition(**position))
+            point = project(site.stage_position)
         except Exception:  # noqa: BLE001 - one site must not hide the rest
             continue
         placed.append(
             {
-                "name": site["name"],
+                "name": site.name,
                 "x": float(point.x),
                 "y": float(point.y),
                 "inside": bool(0 <= point.x < width and 0 <= point.y < height),
-                "grade": site.get("grade"),
-                "status": site.get("status"),
-                "item_name": site.get("item_name"),
+                "state": site.status.state,
+                "score": site.status.score,
+                "item_name": site.item_name,
             }
         )
     return placed
@@ -1389,8 +1388,8 @@ class AutoLamellaAppContext(AppContext):
     ) -> Dict[str, Any]:
         """Add or update candidate sites on a grid's list (``sites.yaml`` in
         its folder), by name, as :func:`fibsem.workflows.grid.sites.set_sites`
-        does: the fields given replace those kept, nothing is deleted. The
-        agent's sites say ``source: agent`` unless they name another."""
+        does: the fields given replace those kept, nothing is deleted. A
+        status the agent sets names it as the actor unless it names another."""
         experiment, grid, refusal = self._grid_record(grid_name)
         if refusal:
             return refusal
@@ -1403,15 +1402,14 @@ class AutoLamellaAppContext(AppContext):
     def grid_sites(
         self,
         grid_name: str,
-        status: Optional[List[str]] = None,
-        grade: Optional[List[str]] = None,
+        states: Optional[List[str]] = None,
     ) -> Dict[str, Any]:
-        """A grid's candidate sites, best first, filtered by status or grade."""
+        """A grid's candidate sites, best first, only those in *states* when given."""
         experiment, grid, refusal = self._grid_record(grid_name)
         if refusal:
             return refusal
         try:
-            return get_sites(experiment, grid, status=status, grade=grade)
+            return get_sites(experiment, grid, states=states)
         except Exception as exc:  # noqa: BLE001 - a broken file is a data fact
             return refused("invalid", f"Could not read {grid_name}'s sites: {exc}")
 

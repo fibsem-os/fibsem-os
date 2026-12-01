@@ -49,18 +49,18 @@ or the shipped ``.claude/fibsem-agent/playbooks/``, the lab's winning. Skills,
 optional skills, subagents, hooks, reminders and rules add up along ``extends``, the parent's
 first; ``session`` settings and ``instrument`` too, the child's winning.
 ``mcp`` adds up the same way: the MCP servers the agent uses, by name, each
-``fibsem`` (the sidecar, built in) or a server in the lab's ``mcp.yaml``
+``fibsem`` (the MCP server, built in) or a server in the lab's ``mcp.yaml``
 (`extra_mcp`). The shipped base names ``fibsem``, under every playbook of
 its instrument kind; a playbook for another kind names its own, and one with
 no instrument (``instrument: none``) names no ``fibsem``.
 
 ``tools`` names fibsem tools (`catalog.CATALOG`) whose schemas the CLI
 loads from the first turn, where it otherwise defers every MCP tool until
-the agent finds it with ToolSearch: the sidecar marks them
+the agent finds it with ToolSearch: the MCP server marks them
 ``anthropic/alwaysLoad``. They add up along ``extends``, under the base's
 for a playbook of its instrument kind, like skills. Each costs context from
 the first turn, so the list stays short. Only the playbook a session starts
-on counts: the sidecar lists its tools once.
+on counts: the MCP server lists its tools once.
 
 ``wakes`` names the watcher's lines that wake the agent, by group
 (`wake_lines.GROUPS`): the nearest playbook that names them wins, and one

@@ -1162,9 +1162,11 @@ class FluorescenceMicroscope:
         parent = self.parent
         if parent is None:
             return None
-        if live and getattr(parent, "stage", None) is not None:
+        if getattr(parent, "stage", None) is None:
+            return None
+        if live:
             return deepcopy(parent.stage.position.cached)
-        return parent.get_stage_position()
+        return deepcopy(parent.stage.position.get_value())
 
     def start_acquisition(
         self, channel_settings: Optional[ChannelSettings] = None

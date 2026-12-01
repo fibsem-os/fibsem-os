@@ -219,7 +219,7 @@ class Deadline:
 class ReportedSession(SessionReport):
     """The session as the server holds it."""
 
-    # The MCP client its sidecar named.
+    # The MCP client its MCP server named.
     client: Optional[str] = None
     # When the server first heard of it, ISO 8601 with its offset.
     started: Optional[str] = None
