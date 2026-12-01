@@ -11,6 +11,7 @@ from typing import Any, Dict, Optional, Tuple
 import numpy as np
 
 from fibsem.inference.card import ModelCard
+from fibsem.theme.plots import DARK, plot_theme
 
 # Class colours (RGB) in id order, the background role left undrawn.
 PALETTE = (
@@ -48,16 +49,47 @@ def overlay(image: np.ndarray, mask: np.ndarray, colours) -> np.ndarray:
     return rgb.astype(np.uint8)
 
 
-def plot(
-    image: np.ndarray, mask: np.ndarray, card: ModelCard, ax: Optional[Any] = None
-):
-    """The mask over the image on *ax* (a new figure when None), with a legend
-    of the class names. Returns the figure."""
-    import matplotlib.pyplot as plt
-    from matplotlib.patches import Patch
+def _scalebar_length(width_m: float) -> float:
+    """A round length (1, 2 or 5 times a power of ten) near a fifth of the width."""
+    target = width_m / 5
+    power = 10 ** np.floor(np.log10(target))
+    return max((m * power for m in (1, 2, 5) if m * power <= target), default=power)
 
+
+def _length_text(metres: float) -> str:
+    for unit, scale in (("mm", 1e-3), ("µm", 1e-6), ("nm", 1e-9)):
+        if metres >= scale:
+            return f"{metres / scale:g} {unit}"
+    return f"{metres:g} m"
+
+
+def plot(
+    image: np.ndarray,
+    mask: np.ndarray,
+    card: ModelCard,
+    ax: Optional[Any] = None,
+    pixel_size_m: Optional[float] = None,
+):
+    """The mask over the image on *ax* (a new figure in fibsem's dark plot
+    theme when None), with a legend of the class names and, with
+    *pixel_size_m*, a scale bar. Returns the figure."""
     if ax is None:
-        _, ax = plt.subplots(figsize=(8, 8 * mask.shape[0] / mask.shape[1]))
+        import matplotlib.pyplot as plt
+
+        with plot_theme(DARK):
+            fig, ax = plt.subplots(
+                figsize=(8, 8 * mask.shape[0] / mask.shape[1]), layout="constrained"
+            )
+            _draw(ax, image, mask, card, pixel_size_m)
+        return fig
+    _draw(ax, image, mask, card, pixel_size_m)
+    return ax.figure
+
+
+def _draw(ax, image, mask, card, pixel_size_m) -> None:
+    from matplotlib.patches import Patch
+    from mpl_toolkits.axes_grid1.anchored_artists import AnchoredSizeBar
+
     drawn = colours(card)
     ax.imshow(overlay(image, mask, drawn))
     ax.set_axis_off()
@@ -71,5 +103,18 @@ def plot(
         for class_id, rgb in drawn.items()
     ]
     if handles:
-        ax.legend(handles=handles, loc="lower right", framealpha=0.8)
-    return ax.figure
+        ax.legend(handles=handles, loc="upper right", framealpha=0.8)
+    if pixel_size_m:
+        length = _scalebar_length(mask.shape[1] * pixel_size_m)
+        bar = AnchoredSizeBar(
+            ax.transData,
+            length / pixel_size_m,
+            _length_text(length),
+            "lower right",
+            pad=0.6,
+            color="white",
+            frameon=True,
+            size_vertical=max(2, mask.shape[0] // 150),
+        )
+        bar.patch.set(facecolor="black", alpha=0.5, edgecolor="none")
+        ax.add_artist(bar)

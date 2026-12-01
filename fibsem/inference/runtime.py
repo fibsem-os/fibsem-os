@@ -43,15 +43,19 @@ class SegmentationResult:
     seconds: float
     probabilities: Optional[np.ndarray] = None
     warnings: List[str] = field(default_factory=list)
-    # The image that was segmented, for plot.
+    # The image that was segmented and its pixel size, for plot.
     image: Optional[np.ndarray] = field(default=None, repr=False)
+    pixel_size_m: Optional[float] = None
 
     def plot(self, ax: Any = None):
-        """The mask over the image, with a legend of the class names.
-        Returns the matplotlib figure; *ax* draws into an existing one."""
+        """The mask over the image, with a legend of the class names and a
+        scale bar when the pixel size is known. Returns the matplotlib
+        figure; *ax* draws into an existing one."""
         if self.image is None:
             raise ValueError("this result holds no image to draw the mask over")
-        return drawing.plot(self.image, self.mask, self.card, ax=ax)
+        return drawing.plot(
+            self.image, self.mask, self.card, ax=ax, pixel_size_m=self.pixel_size_m
+        )
 
     def mask_for(self, key: str) -> np.ndarray:
         """Boolean mask of the class whose role or name is ``key``."""
@@ -110,6 +114,7 @@ class LoadedModel:
             probabilities=probs,
             warnings=warnings,
             image=data,
+            pixel_size_m=pixel_size_m,
         )
 
 
