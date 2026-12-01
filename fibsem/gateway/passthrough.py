@@ -42,10 +42,10 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 from starlette.background import BackgroundTask
 
+from fibsem.api import discovery
 from fibsem.gateway import child_secrets
 from fibsem.gateway.hub_remote import HEADER as HUB_HEADER
 from fibsem.gateway.hub_remote import HubRefused, HubRemote
-from fibsem.server import discovery
 from fibsem.server.gateway_secret import HEADER, is_stop
 
 logger = logging.getLogger(__name__)

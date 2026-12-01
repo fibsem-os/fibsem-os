@@ -7,9 +7,9 @@ import httpx
 import pytest
 
 import fibsem.config as fibsem_cfg
+from fibsem.api.operator_token import load_operator_token
 from fibsem.client.remote_microscope import RemoteMicroscope
 from fibsem.server import microscope_server
-from fibsem.server.operator_token import load_operator_token
 from tests.fixtures.headless import confine_host, run_in_background, serving
 
 

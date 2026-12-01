@@ -1,7 +1,7 @@
 """The agent's call the server is answering, in the words an operator reads.
 
 The MCP server names the tool it is running and its arguments on each acting call
-(`TOOL_HEADER`, `ARGUMENTS_HEADER`); an approved request names its action. The
+(`fibsem.api.headers`); an approved request names its action. The
 server describes it as a request's card would ("Stage · Move 2 µm in x") for the
 Now line, which shows what holds control of the microscope, and for the record's
 ``agent_called``, from which the card's Recent list reads the agent's direct
@@ -18,18 +18,11 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from typing import Any, Dict, Iterator, Mapping, Optional
-from urllib.parse import quote, unquote
+from urllib.parse import unquote
+
+from fibsem.api.headers import ARGUMENTS_HEADER, EVIDENCE_HEADER, TOOL_HEADER
 
 logger = logging.getLogger(__name__)
-
-TOOL_HEADER = "X-Agent-Tool"
-ARGUMENTS_HEADER = "X-Agent-Arguments"
-# The evidence the call rests on, by id (`fibsem.imaging.evidence`).
-EVIDENCE_HEADER = "X-Agent-Evidence"
-
-# The arguments are sent only while they fit a header comfortably: a list of
-# patterns is left out, and the line says what the tool alone says.
-ARGUMENTS_LIMIT = 4096
 
 
 @dataclass
@@ -120,21 +113,3 @@ def from_headers(headers: Mapping[str, str]) -> AgentCall:
         action=describe(tool, arguments),
         evidence=evidence or None,
     )
-
-
-def headers_for(
-    tool: str, arguments: Mapping[str, Any], evidence: Optional[str] = None
-) -> Dict[str, str]:
-    """The headers that name *tool*, its *arguments* and the *evidence* it
-    cites to the server."""
-    headers = {TOOL_HEADER: tool}
-    if evidence:
-        # A picture's path, quoted: a header carries no other characters.
-        headers[EVIDENCE_HEADER] = quote(str(evidence), safe="/")
-    try:
-        encoded = json.dumps(dict(arguments), ensure_ascii=True, default=str)
-    except (TypeError, ValueError):
-        return headers
-    if len(encoded) <= ARGUMENTS_LIMIT:
-        headers[ARGUMENTS_HEADER] = encoded
-    return headers

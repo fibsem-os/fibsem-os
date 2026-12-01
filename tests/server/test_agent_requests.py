@@ -11,9 +11,9 @@ from psygnal.containers import EventedDict
 
 import fibsem.applications.autolamella
 from fibsem.acting import WORKFLOW, current_actor
-from fibsem.ai.agent.calls import EVIDENCE_HEADER
 from fibsem.ai.agent.catalog import CATALOG
 from fibsem.ai.agent.levels import AgentLevel
+from fibsem.api.headers import EVIDENCE_HEADER
 from fibsem.applications.autolamella.server import AutoLamellaAppContext
 from fibsem.applications.autolamella.structures import (
     AutoLamellaTaskProtocol,

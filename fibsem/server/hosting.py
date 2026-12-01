@@ -202,7 +202,7 @@ class AppServerHost:
     def new_operator_token(self) -> Optional[str]:
         """Replace the operator token, on disk and on the running server: the
         old one stops working at once. None while the server isn't running."""
-        from fibsem.server.operator_token import new_operator_token
+        from fibsem.api.operator_token import new_operator_token
 
         if self.auth is None:
             return None
@@ -250,7 +250,7 @@ class AppServerHost:
     def connect_url(self) -> str:
         """Where an agent connects to this session: this PC's gateway, which
         pairs it and passes its calls here."""
-        from fibsem.server.discovery import gateway_url
+        from fibsem.api.discovery import gateway_url
 
         return gateway_url()
 
@@ -268,14 +268,14 @@ class AppServerHost:
         import uvicorn
 
         from fibsem.ai.agent.levels import AgentLevel
-        from fibsem.server import AuthConfig, build_server
-        from fibsem.server.devices import WS_PROTOCOL
-        from fibsem.server.discovery import (
+        from fibsem.api.discovery import (
             DISCOVERY_FILE_ENV,
             SERVER_TOKEN_ENV,
             read_discovery_file,
             write_discovery_file,
         )
+        from fibsem.server import AuthConfig, build_server
+        from fibsem.server.devices import WS_PROTOCOL
         from fibsem.server.uvicorn_server import Server
 
         if self.running:
@@ -320,7 +320,7 @@ class AppServerHost:
             )
         self.auth = session.agent_auth
         if self.auth.operator_token is None:
-            from fibsem.server.operator_token import load_operator_token
+            from fibsem.api.operator_token import load_operator_token
 
             self.auth.operator_token = load_operator_token(self._operator_token_path)
         if self.auth.pairing is None:
@@ -425,7 +425,7 @@ class AppServerHost:
     def _remove_discovery(self) -> None:
         if not self._wrote_discovery:
             return
-        from fibsem.server.discovery import remove_discovery_file
+        from fibsem.api.discovery import remove_discovery_file
 
         remove_discovery_file(self._discovery_path)
         self._wrote_discovery = False

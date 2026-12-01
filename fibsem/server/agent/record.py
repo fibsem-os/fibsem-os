@@ -85,7 +85,7 @@ def cited_evidence(
     source: Any, request: Optional[Request] = None
 ) -> Optional[Dict[str, Any]]:
     """The record of the evidence the agent's call cites
-    (`calls.EVIDENCE_HEADER`); None when it cites none. The App Server names
+    (`fibsem.api.headers.EVIDENCE_HEADER`); None when it cites none. The App Server names
     the call for every route; a server that doesn't (the agent host) passes
     the *request*, whose headers name it."""
     call = current_call()

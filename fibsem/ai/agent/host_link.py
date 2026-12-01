@@ -15,10 +15,10 @@ from typing import Callable, Optional
 import httpx
 
 from fibsem import __version__
+from fibsem.api import discovery
 from fibsem.client.pairing import agent_token, ask_to_connect, forget_agent_token
 from fibsem.client.transport import HOST_TOKEN_ENV
 from fibsem.keystore import get_secret
-from fibsem.server import discovery
 
 # What --host shows when no host runs on this PC yet (--show-config only).
 ON_THIS_PC = "the Agent Server on this PC"

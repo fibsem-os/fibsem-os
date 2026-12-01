@@ -39,6 +39,7 @@ from fibsem import __version__
 from fibsem.acting import AGENT, OPERATOR, acting, current_actor
 from fibsem.ai.agent import blocklist
 from fibsem.ai.agent.calls import calling, current_call, from_headers
+from fibsem.api.discovery import API_VERSION, fibsem_folder, health_answer
 from fibsem.control import HOLD_COMMANDS, STOP_COMMANDS, MicroscopeBusy
 from fibsem.devices.wire import type_path
 from fibsem.instrument import Instrument
@@ -79,7 +80,6 @@ from fibsem.server.devices import (
     stream_events,
     stream_live,
 )
-from fibsem.server.discovery import API_VERSION, fibsem_folder, health_answer
 from fibsem.server.gateway_secret import GatewayOnly
 from fibsem.server.kept_reads import KeptReads, read_wait, with_age
 from fibsem.server.knowledge_routes import build_knowledge_router
@@ -553,7 +553,7 @@ class _AgentActs:
 
 def _gateway_url() -> Optional[str]:
     """The running gateway's address on this PC, or None."""
-    from fibsem.server.discovery import read_gateway_file
+    from fibsem.api.discovery import read_gateway_file
 
     found = read_gateway_file()
     return found["url"] if found else None

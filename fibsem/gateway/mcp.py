@@ -30,10 +30,10 @@ from typing import Callable, Optional
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 
+from fibsem.api import discovery
 from fibsem.gateway import child_secrets
 from fibsem.gateway.agent_process import AgentHostProcess
 from fibsem.gateway.passthrough import PassThrough
-from fibsem.server import discovery
 
 logger = logging.getLogger(__name__)
 

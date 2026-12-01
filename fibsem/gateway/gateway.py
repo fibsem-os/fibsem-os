@@ -26,9 +26,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple, cast
 
 import fibsem
-from fibsem.gateway import child_secrets
-from fibsem.gateway.health import HealthWatch, ServersHealth
-from fibsem.server.discovery import (
+from fibsem.api.discovery import (
     DISCOVERY_DIR,
     GATEWAY_FILE,
     GATEWAY_PORT,
@@ -36,6 +34,8 @@ from fibsem.server.discovery import (
     read_gateway_file,
     this_process,
 )
+from fibsem.gateway import child_secrets
+from fibsem.gateway.health import HealthWatch, ServersHealth
 from fibsem.tools.apps import App, apps
 from fibsem.update_check import Newer, check_newer
 from fibsem.util.files import write_atomic

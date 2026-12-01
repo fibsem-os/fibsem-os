@@ -43,13 +43,13 @@ from fibsem.ai.agent.manager import (
     sessions_dir,
 )
 from fibsem.ai.agent.report import MAX_GOAL
+from fibsem.api.discovery import read_discovery_file
 from fibsem.gateway import slot as slot_mod
 from fibsem.gateway.gateway import RUNNING, Gateway, GatewayRefused
 from fibsem.gateway.health import STARTING
 from fibsem.gateway.host import call_host
 from fibsem.gateway.hub_agent import HubAgents
 from fibsem.keystore import stored_secret
-from fibsem.server.discovery import read_discovery_file
 from fibsem.server.pairing import AGENT, PairedTokens
 from fibsem.util import timestamps
 

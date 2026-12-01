@@ -16,9 +16,9 @@ import time
 import webbrowser
 from typing import Any, Callable, Optional
 
+from fibsem.api.operator_token import read_operator_token
 from fibsem.gateway.gateway import read_gateway_file
 from fibsem.gateway.main import call, start_gateway
-from fibsem.server.operator_token import read_operator_token
 from fibsem.tools.apps import GATEWAY
 from fibsem.unreleased import refuse
 

@@ -37,8 +37,8 @@ from fibsem.ai.evals import tasks
 from fibsem.ai.evals.core.cases import Case, input_paths
 from fibsem.ai.evals.core.scoring import score_case
 from fibsem.ai.evals.sim import live_runs as live
+from fibsem.api import discovery
 from fibsem.drivers.demo.simulator import SIM_RECORD_ENV
-from fibsem.server import discovery
 from fibsem.util.process import end
 
 log = logging.getLogger(__name__)

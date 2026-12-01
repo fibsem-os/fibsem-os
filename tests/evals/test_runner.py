@@ -18,7 +18,7 @@ from fibsem.ai.evals.core.runner import (
     run_cases,
     task_text,
 )
-from fibsem.server import discovery
+from fibsem.api import discovery
 
 FAKES = str(Path(__file__).with_name("fakes.py"))
 

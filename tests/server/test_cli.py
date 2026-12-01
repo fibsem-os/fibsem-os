@@ -272,7 +272,7 @@ def test_the_operator_token_never_the_agents(monkeypatch, tmp_path):
 
 
 def test_reading_the_operator_token_never_makes_one(tmp_path):
-    from fibsem.server.operator_token import load_operator_token, read_operator_token
+    from fibsem.api.operator_token import load_operator_token, read_operator_token
 
     path = tmp_path / "operator-token.json"
     assert read_operator_token(path) is None

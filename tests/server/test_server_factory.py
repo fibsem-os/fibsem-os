@@ -7,8 +7,8 @@ from fastapi.testclient import TestClient
 
 import fibsem
 from fibsem.ai.agent.levels import AgentLevel
+from fibsem.api.discovery import API_VERSION
 from fibsem.server import AuthConfig, build_server
-from fibsem.server.discovery import API_VERSION
 
 TOKEN = "test-token"
 AUTH = {"Authorization": f"Bearer {TOKEN}"}
@@ -89,7 +89,7 @@ def test_capabilities_reports_the_level_and_routers(read_client):
     assert "manufacturer" not in body  # the microscope's own: GET /microscope
     # the code it runs, for an MCP server to compare its own with
     import fibsem
-    from fibsem.server.discovery import fibsem_folder
+    from fibsem.api.discovery import fibsem_folder
 
     assert body["fibsem"] == {"version": fibsem.__version__, "path": fibsem_folder()}
 

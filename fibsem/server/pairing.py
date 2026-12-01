@@ -26,7 +26,7 @@ from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Tuple
 
-from fibsem.server.discovery import DISCOVERY_DIR
+from fibsem.api.discovery import DISCOVERY_DIR
 
 logger = logging.getLogger(__name__)
 

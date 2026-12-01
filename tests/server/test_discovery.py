@@ -6,14 +6,14 @@ import sys
 
 import pytest
 
-from fibsem.server import discovery
+from fibsem.api import discovery
 
 
 def test_a_client_beside_a_second_host_reads_that_hosts_file(tmp_path):
     # An eval run's agent is told its own server's file, not this PC's.
     found = tmp_path / "app-server.json"
     code = (
-        "from fibsem.server import discovery as d; "
+        "from fibsem.api import discovery as d; "
         "print(d.DISCOVERY_FILE == d.LEGACY_DISCOVERY_FILE, d.DISCOVERY_FILE)"
     )
     env = {**os.environ, discovery.DISCOVERY_FILE_ENV: str(found)}

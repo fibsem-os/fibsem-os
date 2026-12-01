@@ -123,13 +123,13 @@ fibsem/segmentation/model.py 1
 fibsem/segmentation/onnx_model.py 1
 fibsem/segmentation/utils.py 1
 fibsem/server/devices.py 7
-fibsem/server/discovery.py 3
+fibsem/api/discovery.py 3
 fibsem/server/exports.py 8
 fibsem/server/files.py 13
 fibsem/server/headless.py 1
 fibsem/server/hosting.py 13
 fibsem/server/image_payloads.py 10
-fibsem/server/images.py 6
+fibsem/api/images.py 6
 fibsem/server/planes.py 5
 fibsem/server/server.py 2
 fibsem/services/alignment.py 7

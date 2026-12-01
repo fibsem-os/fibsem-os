@@ -18,9 +18,9 @@ from fastapi.testclient import TestClient
 from PIL import Image
 
 from fibsem.ai.agent import watch as watch_mod
-from fibsem.ai.agent.calls import EVIDENCE_HEADER
 from fibsem.ai.agent.harness import _reachable
 from fibsem.ai.agent.levels import AgentLevel
+from fibsem.api.headers import EVIDENCE_HEADER
 from fibsem.client.transport import Transport
 from fibsem.imaging.marks import without_time
 from fibsem.server.agent.host import EVENTS_FILENAME, InstrumentLink, build_agent_host
@@ -421,8 +421,8 @@ def _free_port() -> int:
 @pytest.fixture
 def on_its_own(tmp_path, monkeypatch):
     """fibsem-agent-host's main with no tokens set, its files in *tmp_path*."""
+    from fibsem.api import discovery
     from fibsem.client import pairing as client_pairing
-    from fibsem.server import discovery
     from fibsem.server.agent import host as host_mod
 
     monkeypatch.setenv("FIBSEM_HOME", str(tmp_path / "home"))

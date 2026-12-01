@@ -27,6 +27,9 @@ MOVES = {
     "fibsem.workflows.saved_format": "fibsem.codec.saved_format",
     "fibsem.server.agent.files": "fibsem.ai.agent.files",
     "fibsem.server.agent.process": "fibsem.gateway.agent_process",
+    "fibsem.server.discovery": "fibsem.api.discovery",
+    "fibsem.server.images": "fibsem.api.images",
+    "fibsem.server.operator_token": "fibsem.api.operator_token",
 }
 SUFFIXES = {".py", ".md", ".json", ".txt", ".toml", ".yml", ".yaml"}
 SKIP_DIRS = {".git", "external", "node_modules", "build", "dist", ".venv", "venv"}
@@ -56,11 +59,14 @@ def _split_from(match: re.Match) -> str:
     )
 
 
-def rewrite(text: str) -> str:
+def rewrite(text: str, paths: bool = True) -> str:
+    """*text* with the moved modules' new names, and their new paths unless
+    *paths* is false."""
     text = FROM_LINE.sub(_split_from, text)
     for old, new in MOVES.items():
         text = re.sub(rf"\b{re.escape(old)}\b", new, text)
-        text = text.replace(_path(old), _path(new))
+        if paths:
+            text = text.replace(_path(old), _path(new))
     return text
 
 
@@ -106,7 +112,8 @@ def main(argv) -> int:
             text = path.read_text(encoding="utf-8")
         except (UnicodeDecodeError, OSError):
             continue
-        new = rewrite(text)
+        # The layering guard lists the old files by path: the shims left there.
+        new = rewrite(text, paths=name != "tests/test_layering.py")
         if new != text:
             path.write_text(new, encoding="utf-8")
             print(path)

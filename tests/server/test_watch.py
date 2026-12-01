@@ -15,6 +15,7 @@ from psygnal.containers import EventedDict
 from fibsem.ai.agent import watch as watch_mod
 from fibsem.ai.agent.levels import AgentLevel
 from fibsem.ai.agent.wake_lines import fibsem as fibsem_lines
+from fibsem.api.discovery import write_discovery_file
 from fibsem.applications.autolamella.server import AutoLamellaAppContext
 from fibsem.applications.autolamella.structures import (
     AutoLamellaTaskProtocol,
@@ -23,7 +24,6 @@ from fibsem.applications.autolamella.structures import (
 from fibsem.client.pairing import keep_agent_token
 from fibsem.client.transport import Transport
 from fibsem.server import AuthConfig, build_server
-from fibsem.server.discovery import write_discovery_file
 from fibsem.structures.settings import MicroscopeState
 from fibsem.workflows.events import EventBuffer
 from tests.run_state import stub_session
@@ -38,9 +38,9 @@ def discovery(tmp_path, monkeypatch):
     monkeypatch.delenv("FIBSEM_SERVER_URL", raising=False)
     monkeypatch.delenv("FIBSEM_SERVER_TOKEN", raising=False)
     path = tmp_path / "app-server.json"
-    monkeypatch.setattr("fibsem.server.discovery.DISCOVERY_FILE", path)
+    monkeypatch.setattr("fibsem.api.discovery.DISCOVERY_FILE", path)
     monkeypatch.setattr(
-        "fibsem.server.discovery.LEGACY_DISCOVERY_FILE", tmp_path / "legacy.json"
+        "fibsem.api.discovery.LEGACY_DISCOVERY_FILE", tmp_path / "legacy.json"
     )
     return path
 

@@ -131,7 +131,7 @@ def _crops(
 
 
 def _image_answer(answer: Dict[str, Any]) -> Dict[str, Any]:
-    """An image answer (`fibsem.server.images.image_answer`, or a file read's)
+    """An image answer (`fibsem.api.images.image_answer`, or a file read's)
     with each fact once: no nulls in the summary, the preview without what the
     summary says, what every crop shares once in ``crop_preview``. The bar's
     words (``info``) are the summary's again."""

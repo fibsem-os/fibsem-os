@@ -20,6 +20,7 @@ from fastapi.responses import FileResponse, RedirectResponse
 from starlette.requests import HTTPConnection
 
 from fibsem import __version__, keystore
+from fibsem.api.operator_token import load_operator_token
 from fibsem.gateway import settings as gateway_settings
 from fibsem.gateway.gateway import GatewayRefused
 from fibsem.gateway.passthrough import PASSED, ROOT_PASSED
@@ -38,7 +39,6 @@ from fibsem.hub.simulator import Simulator
 from fibsem.server.agent.library import build_library_router
 from fibsem.server.auth import AuthConfig, _bearer_token, _matches
 from fibsem.server.bodies import refuse_invalid_requests
-from fibsem.server.operator_token import load_operator_token
 from fibsem.server.pairing import OPERATOR, PairedTokens, Pairing
 from fibsem.server.pairing_routes import build_pairing_router
 from fibsem.server.web_app import web_app_router

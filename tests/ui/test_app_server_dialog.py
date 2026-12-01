@@ -252,7 +252,7 @@ def test_a_worktree_on_pythonpath_goes_to_the_mcp_server_too(tmp_path):
 def test_the_running_checkout_is_named_only_when_it_came_from_pythonpath():
     from pathlib import Path
 
-    from fibsem.server.discovery import dev_checkout, fibsem_folder
+    from fibsem.api.discovery import dev_checkout, fibsem_folder
 
     checkout = str(Path(fibsem_folder()).parent)
     assert dev_checkout({"PYTHONPATH": ""}) is None

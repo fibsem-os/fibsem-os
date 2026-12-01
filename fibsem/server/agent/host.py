@@ -63,10 +63,13 @@ from fibsem.ai.agent.session import (
 )
 from fibsem.analysis.root import FileRefusal
 from fibsem.analysis.tools import ImageTools
+from fibsem.api import discovery
+from fibsem.api.discovery import API_VERSION, fibsem_folder, health_answer
+from fibsem.api.operator_token import load_operator_token
 from fibsem.client.transport import HOST_TOKEN_ENV
 from fibsem.imaging.evidence import EVIDENCE
 from fibsem.keystore import get_secret
-from fibsem.server import discovery, gateway_secret
+from fibsem.server import gateway_secret
 from fibsem.server.agent.handoff import build_agent_handoff_router
 from fibsem.server.agent.library import build_library_router
 from fibsem.server.agent.notes import latest_notes
@@ -88,9 +91,7 @@ from fibsem.server.auth import (
 from fibsem.server.bodies import (
     refuse_invalid_requests,
 )
-from fibsem.server.discovery import API_VERSION, fibsem_folder, health_answer
 from fibsem.server.gateway_secret import GatewayOnly
-from fibsem.server.operator_token import load_operator_token
 from fibsem.server.pairing import PAIRED_FILE, ROLES, PairedTokens, Pairing
 from fibsem.server.responses import Refusal
 from fibsem.workflows.actions import ACTION, NOTE, note_record

@@ -8,8 +8,8 @@ import time
 from pathlib import Path
 from typing import Callable, List
 
+from fibsem.api.discovery import SERVER_TOKEN_ENV
 from fibsem.server import hosting
-from fibsem.server.discovery import SERVER_TOKEN_ENV
 from tests.waiting import free_port
 
 AGENT_TOKEN = "headless-test-agent"

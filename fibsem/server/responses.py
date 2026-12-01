@@ -785,7 +785,7 @@ class SiteMarker:
 class GridMarkers:
     grid_name: Optional[str] = None
     filename: Optional[str] = None
-    # the overview's scale block (`fibsem.server.images.image_metadata`)
+    # the overview's scale block (`fibsem.api.images.image_metadata`)
     image: Optional[Dict[str, Any]] = None
     convention: Optional[str] = None
     markers: List[GridMarker] = field(default_factory=list)

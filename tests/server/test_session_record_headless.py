@@ -10,9 +10,9 @@ import pytest
 
 import fibsem.config as fibsem_cfg
 from fibsem.ai.agent import files as agent_files
+from fibsem.api.operator_token import load_operator_token
 from fibsem.applications.autolamella import config as cfg
 from fibsem.applications.autolamella import launch
-from fibsem.server.operator_token import load_operator_token
 from fibsem.workflows.events.recording import EVENTS_FILENAME, read_events
 from tests.fixtures.headless import (
     AGENT_TOKEN,

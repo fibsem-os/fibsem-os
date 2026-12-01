@@ -14,12 +14,12 @@ from fibsem.ai.agent.catalog import (
     NOT_TOOLS,
     route_call,
 )
-from fibsem.server import AuthConfig, build_server
-from fibsem.server.discovery import (
+from fibsem.api.discovery import (
     read_discovery_file,
     remove_discovery_file,
     write_discovery_file,
 )
+from fibsem.server import AuthConfig, build_server
 
 
 @pytest.fixture(scope="module")
@@ -315,7 +315,7 @@ def test_discovery_rejects_stale_or_malformed(tmp_path):
 def test_discovery_finds_the_current_name_then_the_legacy_one(tmp_path, monkeypatch):
     # The App Server rename: the server writes app-server.json, and a
     # client still finds a server that wrote agent-server.json, for one release.
-    from fibsem.server import discovery
+    from fibsem.api import discovery
 
     current = tmp_path / "app-server.json"
     legacy = tmp_path / "agent-server.json"

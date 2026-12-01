@@ -25,6 +25,11 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Sequence
 
 from fibsem import diagnostics
+from fibsem.api.discovery import (
+    gateway_port,
+    read_discovery_file,
+)
+from fibsem.api.operator_token import read_operator_token
 from fibsem.gateway.agent import GatewayAgent
 from fibsem.gateway.agent_process import AgentHostProcess
 from fibsem.gateway.defaults import read_defaults
@@ -45,11 +50,6 @@ from fibsem.gateway.hub_remote import HubRemote
 from fibsem.gateway.mcp import GatewayMcp
 from fibsem.gateway.peers import PeerAsks
 from fibsem.server.device_auth import DEVICE_PAIRED_FILE
-from fibsem.server.discovery import (
-    gateway_port,
-    read_discovery_file,
-)
-from fibsem.server.operator_token import read_operator_token
 from fibsem.server.pairing import PairedTokens
 from fibsem.unreleased import refuse
 

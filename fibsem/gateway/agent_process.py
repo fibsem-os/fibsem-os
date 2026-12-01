@@ -19,12 +19,12 @@ import time
 from pathlib import Path
 from typing import Callable, Optional
 
-from fibsem.gateway import child_secrets
-from fibsem.server.discovery import (
+from fibsem.api.discovery import (
     DISCOVERY_DIR,
     HOST_DISCOVERY_FILE,
     read_discovery_file,
 )
+from fibsem.gateway import child_secrets
 
 logger = logging.getLogger(__name__)
 

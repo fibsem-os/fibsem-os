@@ -123,7 +123,7 @@ def test_the_port_comes_from_the_preferences_and_the_flag_wins(monkeypatch):
     from types import SimpleNamespace
 
     from fibsem import config
-    from fibsem.server import discovery
+    from fibsem.api import discovery
 
     prefs = config.UserPreferences()
     prefs.install.gateway.port = 8020
@@ -170,8 +170,8 @@ def test_while_a_gateway_runs_an_agent_call_must_come_through_it(monkeypatch, tm
     from fastapi.testclient import TestClient
 
     from fibsem.ai.agent.levels import AgentLevel
+    from fibsem.api.discovery import write_discovery_file
     from fibsem.server import auth
-    from fibsem.server.discovery import write_discovery_file
     from fibsem.server.pairing import AGENT
 
     config = auth.AuthConfig(token="own", operator_token="operator")

@@ -11,18 +11,19 @@ import httpx
 import pytest
 
 from fibsem.acting import OPERATOR
-from fibsem.ai.agent.calls import EVIDENCE_HEADER
 from fibsem.ai.agent.levels import AgentLevel
 from fibsem.ai.agent.session import MESSAGE_LIMIT
-from fibsem.applications.autolamella.server.context import (
-    AutoLamellaAppContext,
-)
-from fibsem.server import AuthConfig, files, operator_token
-from fibsem.server.hosting import AppServerHost
-from fibsem.server.operator_token import (
+from fibsem.api import operator_token
+from fibsem.api.headers import EVIDENCE_HEADER
+from fibsem.api.operator_token import (
     load_operator_token,
     new_operator_token,
 )
+from fibsem.applications.autolamella.server.context import (
+    AutoLamellaAppContext,
+)
+from fibsem.server import AuthConfig, files
+from fibsem.server.hosting import AppServerHost
 from fibsem.workflows.actions import ACTION, NOTE
 from fibsem.workflows.session import AppSession
 from tests.autolamella.test_select_position_asks import (  # noqa: F401

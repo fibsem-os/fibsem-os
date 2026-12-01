@@ -21,7 +21,7 @@ level, Stop agent, approve or reject its request. It also reaches the
 agent's routes as the operator: what it does is the operator's on the record
 and in control. The blocklist still applies. The level never gates it,
 and the agent's token never reaches the operator's routes. One per install, kept on
-disk (`fibsem.server.operator_token`), never in the discovery file. A computer
+disk (`fibsem.api.operator_token`), never in the discovery file. A computer
 paired as the operator (`fibsem.server.pairing`) holds an operator token too; one
 paired as an agent holds an agent token, gated by the level like the App
 Server's own. The discovery file's **connect token** only asks to connect
@@ -46,8 +46,8 @@ from starlette.requests import HTTPConnection
 from fibsem.acting import ActorKind, current_actor
 from fibsem.ai.agent.calls import current_call
 from fibsem.ai.agent.levels import AgentLevel
+from fibsem.api.discovery import read_gateway_file
 from fibsem.control import MicroscopeBusy
-from fibsem.server.discovery import read_gateway_file
 from fibsem.server.gateway_secret import HEADER
 from fibsem.server.leases import LEASE_HEADER
 from fibsem.server.pairing import AGENT, OPERATOR, PairedComputer, Pairing
