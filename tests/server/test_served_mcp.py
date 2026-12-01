@@ -126,6 +126,23 @@ def test_a_session_s_connection_closes_with_it():
     assert wait_for(lambda: transport.closed)
 
 
+class _Answered:
+    """A connection that counts the answers it has had: a watch has read
+    the stream's tail once its first request has an answer."""
+
+    def __init__(self, transport):
+        self._transport = transport
+        self.answers = 0
+
+    def request(self, method, path, **kwargs):
+        answer = self._transport.request(method, path, **kwargs)
+        self.answers += 1
+        return answer
+
+    def close(self):
+        self._transport.close()
+
+
 def _lines(watcher, count, wait_s=10.0):
     got = []
     deadline = time.monotonic() + wait_s
@@ -142,9 +159,11 @@ def test_a_watch_says_the_lines_and_the_next_carries_on_after_them(app_server):
     cursors = {}
     key = served._key(AGENT)
 
-    first = served.Watcher(_transport(url, AGENT), cursors, key, poll_s=0.3).start()
-    assert wait_for(lambda: key in cursors or first._thread.is_alive())
-    time.sleep(0.5)  # seeded at the tail
+    connection = _Answered(_transport(url, AGENT))
+    first = served.Watcher(connection, cursors, key, poll_s=0.3).start()
+    # Seeded at the tail only once its first read is answered: an event
+    # before that is the past, not news.
+    assert wait_for(lambda: connection.answers >= 1)
     buffer.append("request_decided", {"request_id": "ab12", "outcome": "approved"})
     assert [str(line) for line in _lines(first, 1)] == ["REQUEST ab12 approved"]
     assert wait_for(lambda: key in cursors)
