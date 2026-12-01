@@ -195,9 +195,11 @@ def _segmentation(microscope, tile: FibsemImage) -> None:
         fig = Figure(figsize=(12, 6.6), layout="constrained")
         axs = fig.subplots(1, 2)
         axs[0].imshow(_scaled(_grey(tile.data), px))
-        axs[0].set_title("A FIB tile at the milling angle", color=theme.text_strong)
+        axs[0].set_title(
+            "A FIB tile at the milling angle", color=theme.text_strong, fontsize=15
+        )
         axs[1].imshow(_scaled(painted, px))
-        axs[1].set_title("The model's classes", color=theme.text_strong)
+        axs[1].set_title("The model's classes", color=theme.text_strong, fontsize=15)
         for ax in axs:
             ax.axis("off")
         fig.legend(
@@ -207,7 +209,7 @@ def _segmentation(microscope, tile: FibsemImage) -> None:
             ],
             loc="outside lower center",
             ncols=len(CLASS_LABELS),
-            fontsize=11,
+            fontsize=14,
             frameon=False,
         )
         _save(fig, "segmentation")
@@ -250,16 +252,16 @@ def _tile_sites(ax, theme, tile: str, sites, exp: Experiment, grid) -> None:
                 y - h / 2,
                 f"{site.item_name}\n{site.name}",
                 color=theme.good,
-                fontsize=10,
+                fontsize=13,
                 va="top",
                 ha="left" if right else "right",
                 bbox=theme.label_box(),
             )
         elif site.status.reason != TOO_SMALL:
             dropped += 1
-            ax.plot(x, y, "x", color=theme.bad, markersize=11, markeredgewidth=2.5)
+            ax.plot(x, y, "x", color=theme.bad, markersize=13, markeredgewidth=3)
     ax.set_title(
-        f"{kept} kept, {dropped} dropped", color=theme.text_strong, fontsize=12
+        f"{kept} kept, {dropped} dropped", color=theme.text_strong, fontsize=15
     )
     ax.axis("off")
 
@@ -300,7 +302,7 @@ def _sites(exp: Experiment, grid, tiles) -> None:
             ],
             loc="outside lower center",
             ncols=3,
-            fontsize=10,
+            fontsize=13,
             frameon=False,
         )
         _save(fig, "sites")
@@ -316,7 +318,7 @@ def _references(exp: Experiment, grid) -> None:
                 os.path.join(str(lamella.path), SITE_REFERENCE_FILENAME)
             )
             ax.imshow(_scaled(_grey(crop.data), float(crop.metadata.pixel_size.x)))
-            ax.set_title(lamella.name, color=theme.text_strong, fontsize=12)
+            ax.set_title(lamella.name, color=theme.text_strong, fontsize=15)
             ax.axis("off")
         _save(fig, "references")
 
