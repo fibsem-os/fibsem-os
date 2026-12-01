@@ -31,7 +31,7 @@ import threading
 import time
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, cast
 from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -957,7 +957,8 @@ class RequestStore:
         # On success _deciding stays set until the caller moves the request
         # on: in between, a withdraw or a cancel must see it as decided.
         try:
-            decided = experiment.decide(
+            # A filed request always has its experiment (`file`).
+            decided = cast(Any, experiment).decide(
                 None,
                 "",
                 Decision(

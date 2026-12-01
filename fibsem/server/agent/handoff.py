@@ -11,7 +11,7 @@ like the transcript.
 
 import re
 from pathlib import Path
-from typing import Callable, Optional
+from typing import Callable, Optional, cast
 
 from fastapi import APIRouter, Depends, Request
 
@@ -68,7 +68,8 @@ def build_agent_handoff_router(
             raise refusal_error(
                 422, "invalid", f"text is the note, 1 to {MAX_TEXT} characters."
             )
-        folder = _files(request).folder(body.session_id)
+        # The running session has an id, so it has a folder.
+        folder = cast(Path, _files(request).folder(body.session_id))
         folder.mkdir(parents=True, exist_ok=True)
         path = path_for(folder, body.session_id)
         with open(path, "a", encoding="utf-8") as file:

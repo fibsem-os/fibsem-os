@@ -17,7 +17,7 @@ import os
 import secrets
 import sys
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Dict, Optional
+from typing import TYPE_CHECKING, Any, Dict, Mapping, Optional
 
 import fibsem
 from fibsem import paths
@@ -178,7 +178,7 @@ def check_api(capabilities: dict, who: str) -> None:
         raise ApiMismatch(why)
 
 
-def dev_checkout(environ: Optional[dict] = None) -> Optional[str]:
+def dev_checkout(environ: Optional[Mapping[str, str]] = None) -> Optional[str]:
     """The checkout holding the running ``fibsem`` when it came from
     ``PYTHONPATH`` (a development worktree), else None: an MCP server started
     without it imports the environment's installed ``fibsem`` instead."""
