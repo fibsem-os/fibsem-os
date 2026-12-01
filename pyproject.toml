@@ -174,7 +174,6 @@ namespaces = true
 [tool.setuptools.package-data]
 "*" = ["*.yaml"]
 "fibsem.server" = ["ui/*.html", "ui/assets/*"]
-"fibsem.ai.agent.mcp" = ["views/*.html"]
 "fibsem.correlation" = ["data/zeta_lut.npz"]
 
 [tool.pytest.ini_options]
