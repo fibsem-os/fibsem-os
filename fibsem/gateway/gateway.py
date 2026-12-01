@@ -268,6 +268,50 @@ def _without_config(flags: List[str]) -> List[str]:
     return kept
 
 
+def _on_demo(flags: List[str]) -> bool:
+    """Whether *flags* name the Demo microscope (``--manufacturer Demo``)."""
+    from fibsem.drivers.registry import normalize_name
+
+    named = None
+    for at, flag in enumerate(flags):
+        if flag == "--manufacturer" and at + 1 < len(flags):
+            named = flags[at + 1]
+        elif flag.startswith("--manufacturer="):
+            named = flag.split("=", 1)[1]
+    return named is not None and normalize_name(named) == normalize_name("Demo")
+
+
+def _beyond_demo(path: str) -> Optional[str]:
+    """Why the configuration at *path*, connected with ``--manufacturer
+    Demo``, would still reach a device that isn't the Demo's: a remote entry,
+    or an entry on another driver. None when everything it builds is Demo."""
+    from fibsem.drivers.registry import normalize_name
+    from fibsem.instrument import DeviceInstrument, configured_kind
+    from fibsem.server.devices import read_server_settings
+    from fibsem.structures.system import read_device_entries
+
+    demo = normalize_name("Demo")
+    try:
+        settings = read_server_settings(path)
+        entries = read_device_entries(settings)
+    except (OSError, ValueError):
+        # Connecting reports a file it can't read, and reaches nothing.
+        return None
+    # A devices-only file is built by its own drivers; --manufacturer is not read.
+    own = None
+    if configured_kind(settings) == DeviceInstrument.kind:
+        own = (settings.get("info") or {}).get("manufacturer")
+    for entry in entries.values():
+        if entry.enabled is False:
+            continue
+        if entry.is_remote:
+            return f"'{entry.name}' is on a Device Server on another PC"
+        driver = entry.driver or own
+        if driver and normalize_name(driver) != demo:
+            return f"'{entry.name}' uses the {driver} driver"
+    return None
+
+
 def _check_experiment(experiment: Optional[str], create: bool) -> None:
     """Refuse an experiment folder the app could not open or make."""
     if create and not experiment:
@@ -779,6 +823,16 @@ class Gateway:
             )
         # The gateway's own flags stand beside the chosen file and outrank it,
         # so a simulator's --manufacturer Demo keeps any configuration on Demo.
+        # A device the flag doesn't reach makes the file refused.
+        if _on_demo(self._connection):
+            why = _beyond_demo(str(found["path"]))
+            if why is not None:
+                raise GatewayRefused(
+                    422,
+                    "not_simulated",
+                    f"{found['name']} can't be used here: this gateway runs only "
+                    f"the Demo microscope, and {why}.",
+                )
         return [*_without_config(self._connection), "--config", str(found["path"])]
 
     def _take(self, who, via, mode, app, experiment, window=None):

@@ -4,6 +4,7 @@ microscope, listed as an instrument, that the Hub starts and stops."""
 import json
 
 import pytest
+import yaml
 from fastapi.testclient import TestClient
 
 from fibsem.gateway.gateway import Gateway, GatewayRefused
@@ -225,3 +226,85 @@ def test_a_configuration_picked_for_the_simulator_keeps_the_demo_driver(tmp_path
         "/cfg/hydra.yaml",
     ]
     assert gateway._start_connection(None, None) == ["--manufacturer", "Demo"]
+
+
+@pytest.mark.parametrize(
+    "devices, refused",
+    [
+        ([{"name": "fm", "type": "fm", "remote": "meteor-pc:8765"}], True),
+        (
+            [
+                {
+                    "name": "fm",
+                    "type": "fm",
+                    "driver": "remote",
+                    "address": "a",
+                    "port": 1,
+                }
+            ],
+            True,
+        ),
+        ([{"name": "ion", "type": "beam", "driver": "Thermo"}], True),
+        (
+            [
+                {
+                    "name": "fm",
+                    "type": "fm",
+                    "remote": "meteor-pc:8765",
+                    "enabled": False,
+                }
+            ],
+            False,
+        ),
+        ([{"name": "fm", "type": "fm", "driver": "Demo"}], False),
+        ([], False),
+    ],
+)
+def test_the_simulator_refuses_a_configuration_that_reaches_other_devices(
+    tmp_path, devices, refused
+):
+    path = tmp_path / "lab.yaml"
+    path.write_text(
+        yaml.safe_dump(
+            {
+                "version": 2,
+                "info": {"name": "lab", "manufacturer": "Thermo"},
+                "hardware": {"devices": devices},
+            }
+        )
+    )
+    gateway = Gateway(
+        connection=list(CONNECTION),
+        home=tmp_path,
+        configurations=lambda: [{"name": "lab", "path": str(path), "default": True}],
+    )
+    if not refused:
+        assert gateway._start_connection(True, "lab")[-1] == str(path)
+        return
+    with pytest.raises(GatewayRefused) as error:
+        gateway._start_connection(True, "lab")
+    assert error.value.error_type == "not_simulated"
+
+
+def test_a_devices_only_configuration_on_another_driver_is_refused(tmp_path):
+    path = tmp_path / "fm.yaml"
+    path.write_text(
+        yaml.safe_dump(
+            {
+                "version": 2,
+                "info": {
+                    "name": "fm",
+                    "instrument": "devices",
+                    "manufacturer": "Odemis",
+                },
+                "hardware": {"devices": [{"name": "fm", "type": "fm"}]},
+            }
+        )
+    )
+    gateway = Gateway(
+        connection=list(CONNECTION),
+        home=tmp_path,
+        configurations=lambda: [{"name": "fm", "path": str(path), "default": True}],
+    )
+    with pytest.raises(GatewayRefused, match="Odemis"):
+        gateway._start_connection(True, "fm")
