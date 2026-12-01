@@ -990,7 +990,7 @@ class RequestStore:
                 return False
             request.cancel_reason = why
             self._move_locked(request, status)
-        cancelled = {"request_id": request.id, "why": why}
+        cancelled: Dict[str, Any] = {"request_id": request.id, "why": why}
         if actor is not None:
             cancelled["by"] = str(actor)
             # The agent taking it back, not the operator ending it.
