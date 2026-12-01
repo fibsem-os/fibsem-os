@@ -471,7 +471,7 @@ def header_at(fake: FakeTescan, beam_type: BeamType, pixel_size: float = 1e-7) -
 # The driver has never read the stage's limits, so every axis is unlimited.
 _NO_STAGE_LIMITS = "the driver does not read the stage's limits"
 # The instrument cannot report these: they are the last image's, so None until one.
-_LAST_IMAGE = "read from the last image, so None until an image is taken"
+_LAST_IMAGE = "read from the last image header: the API has no stigmator read"
 _NO_PRESET = "None until a preset is set: the instrument cannot say which is active"
 
 # Rules in tests/test_device_rules.py this driver breaks, by test name, and why.
@@ -481,7 +481,7 @@ KNOWN_GAPS: Dict[str, str] = {
     **{
         f"test_a_parameter_the_beam_has_reads_a_value[{beam}-{name}]": _LAST_IMAGE
         for beam in ("BeamType.ELECTRON", "BeamType.ION")
-        for name in ("dwell_time", "resolution", "stigmation")
+        for name in ("stigmation",)
     },
     **{
         f"test_a_parameter_the_beam_has_reads_a_value[{beam}-preset]": _NO_PRESET

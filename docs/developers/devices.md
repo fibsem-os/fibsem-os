@@ -918,9 +918,8 @@ A beam:
   Repeating one changes nothing, so there are no toggles
   (`test_switches_are_two_commands_not_a_toggle`).
 
-The gaps today: the Tescan driver does not read the stage's limits, and its dwell
-time, resolution and stigmation read `None` until an image is taken, and its preset
-until one is set. The JEOL SEM's `on` reads the gun valve but writes the high
+The gaps today: the Tescan driver does not read the stage's limits, its stigmation
+reads `None` until an image is taken, and its preset until one is set. The JEOL SEM's `on` reads the gun valve but writes the high
 tension, and its detector type reads back as the one the view layout puts in. The
 ThermoFisher and Odemis drivers have no whole-microscope fake yet, so the Demo stands
 in for them.
