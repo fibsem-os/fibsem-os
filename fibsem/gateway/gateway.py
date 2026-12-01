@@ -23,7 +23,7 @@ import threading
 import time
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple, cast
 
 import fibsem
 from fibsem.gateway import child_secrets
@@ -94,7 +94,7 @@ class GatewayRefused(Exception):
 class OtherHost:
     """An App Server the gateway didn't start."""
 
-    pid: int
+    pid: Optional[int]
     url: str
 
 
@@ -204,7 +204,7 @@ class History:
     more: bool = False
 
 
-def close_file(pid: int, home: Path = DISCOVERY_DIR) -> Path:
+def close_file(pid: Optional[int], home: Path = DISCOVERY_DIR) -> Path:
     """The file that asks the window with *pid* to close
     (`fibsem.tools.desktop_launch.watch_for_close`)."""
     return home / f"gateway-close-{pid}"
@@ -424,7 +424,7 @@ class Gateway:
         # Run before the app stops, once the stop is sure (the agent's end).
         self.before_stop: List[Callable[[], None]] = []
         # Called on the watcher's thread after each poll.
-        self.watchers: List[Callable[[], None]] = []
+        self.watchers: List[Callable[[], Any]] = []
         # The Device Servers for `GatewayState.device_servers`, set by the run.
         self.device_servers: Callable[[], List[Dict[str, Any]]] = list
         self.device_servers_file: Callable[[], Optional[str]] = lambda: None
@@ -588,8 +588,16 @@ class Gateway:
                 was = self._state.app, self._state.experiment, self._state.window
                 self._stop_current(force)
                 self._record(RUNNING, OFF, who, via, "stopped", *was)
+            # _app refused a missing name above.
             self._start(
-                app, chosen, window, experiment, last, connection, create, flags
+                cast(str, app),
+                chosen,
+                window,
+                experiment,
+                last,
+                connection,
+                create,
+                flags,
             )
             self._record(OFF, RUNNING, who, via, "started", app, experiment, window)
             with self._lock:
@@ -833,7 +841,7 @@ class Gateway:
                 *args,
                 *(connection or ["--no-connect"] if app.connects_microscope else []),
             ]
-        flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+        creation = getattr(subprocess, "CREATE_NO_WINDOW", 0)
         with open(log, "w") as out:
             proc = subprocess.Popen(
                 command,
@@ -841,7 +849,7 @@ class Gateway:
                 stderr=subprocess.STDOUT,
                 stdin=subprocess.DEVNULL,
                 env=env,
-                creationflags=flags,
+                creationflags=creation,
             )
         child_secrets.keep(proc.pid, secret)
         logger.info("Gateway started %s (window: %s, pid %d)", key, window, proc.pid)

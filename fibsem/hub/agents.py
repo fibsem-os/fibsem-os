@@ -45,7 +45,7 @@ import time
 import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple, cast
 
 from fibsem.ai.agent import playbooks, sources
 from fibsem.ai.agent.manager import (
@@ -66,7 +66,7 @@ from fibsem.gateway.gateway import GatewayRefused
 from fibsem.hub.agent_servers import AT as AGENT_SERVERS_AT
 from fibsem.hub.agent_servers import AgentServers
 from fibsem.hub.history import AGENT, HubHistory
-from fibsem.hub.hub import TOKENS_DIR, Hub, crosses_in_clear
+from fibsem.hub.hub import TOKENS_DIR, Hub, Instrument, crosses_in_clear
 from fibsem.keystore import stored_secret
 from fibsem.util import timestamps
 
@@ -468,7 +468,7 @@ class HubAgents:
                 folder = find_folder(session_id, self._root) or (
                     self._root / folder_name(session_id, time.time())
                 )
-                token = self.servers.open(session_id, folder)
+                token = cast(AgentServers, self.servers).open(session_id, folder)
                 lease = 0.0
                 reach = ["--host", self._address(session_id)]
             else:
@@ -478,7 +478,8 @@ class HubAgents:
                     name, session_id, playbook, goal, level, budget_usd, replace
                 )
                 lease = _lease(answer)
-                reach = ["--url", self._hub.reach(instrument)]
+                # _may_run answered the instrument, name not being None.
+                reach = ["--url", self._hub.reach(cast(Instrument, instrument))]
             now = self._clock()
             about = {
                 "started": timestamps.now().isoformat(),
@@ -526,7 +527,7 @@ class HubAgents:
             except (AgentRunning, OSError) as error:
                 del self._held[key]
                 if name is None:
-                    self.servers.close(session_id)
+                    cast(AgentServers, self.servers).close(session_id)
                 else:
                     self._release(name, session_id)
                 raise GatewayRefused(409, "agent_not_started", str(error)) from None

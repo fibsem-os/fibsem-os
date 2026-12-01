@@ -372,7 +372,7 @@ def add_entry(
     path: Optional[Path],
     device: str,
     address: str,
-    port: int,
+    port: Any,
     tunnel: Optional[str] = None,
 ) -> None:
     """Point *device* at the Device Server at *address*:*port* in the
@@ -634,7 +634,7 @@ class DeviceServers:
     # -- the page's edits ------------------------------------------------------
 
     def add(
-        self, device: str, address: str, port: int, tunnel: Optional[str] = None
+        self, device: str, address: str, port: Any, tunnel: Optional[str] = None
     ) -> Optional[Path]:
         """`add_entry` in the configuration the app connects with, then asked
         again at once (in the background)."""
