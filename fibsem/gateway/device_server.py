@@ -262,7 +262,7 @@ class DeviceServerProcess:
             config=str(self._config),
             url=url,
             python=python,
-            pid=proc.pid if running else None,
+            pid=proc.pid if proc is not None and running else None,
             since=self._since if running else None,
             log=str(self._log) if self._log else None,
         )

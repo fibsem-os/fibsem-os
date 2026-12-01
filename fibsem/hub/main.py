@@ -24,7 +24,7 @@ import urllib.error
 import urllib.request
 import webbrowser
 from pathlib import Path
-from typing import Any, Callable, Optional, Sequence
+from typing import Any, Callable, Dict, Optional, Sequence
 
 from fibsem import diagnostics
 from fibsem.config import USER_PREFERENCES_PATH
@@ -157,7 +157,8 @@ def run(port: int, window: bool = True, minimised: bool = False) -> int:
             log_level="warning",
         )
     )
-    server.install_signal_handlers = lambda: None
+    # uvicorn declares it a method; replaced so a thread can run the server.
+    server.install_signal_handlers = lambda: None  # pyright: ignore[reportAttributeAccessIssue]
     thread = threading.Thread(target=server.run, name="hub-http", daemon=True)
     thread.start()
     RUNNING_FILE.parent.mkdir(parents=True, exist_ok=True)
@@ -245,6 +246,7 @@ def _run_window(hub, auth, port, agents, stopping, minimised, shown) -> bool:
 def start_hub(args: Sequence[str] = ()) -> None:
     """Run the Hub apart from this process, with its window, as
     `fibsem.gateway.main.start_gateway` runs a gateway."""
+    flags: Dict[str, Any]
     if sys.platform == "win32":
         python = pythonw()
         flags = {
@@ -271,9 +273,9 @@ WINDOW_WAIT_S = 15.0
 
 def open_hub(
     open_page: Callable[[str], Any] = webbrowser.open,
-    ask: Callable[..., Any] = None,
+    ask: Optional[Callable[..., Any]] = None,
     start: Callable[[], None] = start_hub,
-    found: Callable[[], Optional[dict]] = None,
+    found: Optional[Callable[[], Optional[dict]]] = None,
     clock: Callable[[], float] = time.monotonic,
     sleep: Callable[[float], None] = time.sleep,
 ) -> int:
