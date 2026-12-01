@@ -1,0 +1,84 @@
+"""The models installed on this PC: one folder, each model in a subfolder of
+its own with its card (``model.json``) beside its weights.
+
+This is a folder read, not a registry: a model is installed by copying its
+folder in, and removed by deleting it. A caller names a model by its card's
+name (``name`` or ``name@version``) or by any path `load_card` takes.
+"""
+
+from __future__ import annotations
+
+import os
+from typing import Any, Dict, List, Optional
+
+from fibsem import paths
+from fibsem.inference.card import CARD_FILENAME, CardError, ModelCard, load_card
+
+MODELS_FOLDER_NAME = "models"
+
+
+def default_folder() -> str:
+    """``models`` under this install's state folder (``~/.fibsem/models``)."""
+    return os.path.join(str(paths.state_root()), MODELS_FOLDER_NAME)
+
+
+def models_folder(preferred: Optional[str] = None) -> str:
+    """*preferred* (a preference, possibly empty) or the default folder."""
+    return os.path.abspath(os.path.expanduser(preferred or default_folder()))
+
+
+def card_answer(card: ModelCard) -> Dict[str, Any]:
+    """What a model is, for a person or an agent choosing one."""
+    return {
+        "name": card.name,
+        "version": card.version,
+        "label": card.label,
+        "description": card.description,
+        "task": card.task,
+        "backend": card.backend,
+        "path": card.folder,
+        "classes": [{"id": c.id, "name": c.name, "role": c.role} for c in card.classes],
+        "beams": list(card.input.beams),
+        "pixel_size_m": (
+            None if card.input.pixel_size_m is None else list(card.input.pixel_size_m)
+        ),
+    }
+
+
+def scan(folder: str) -> Dict[str, Any]:
+    """Every model in *folder*'s subfolders, and each card that can't be read
+    with its reason. A missing folder holds no models."""
+    models: List[ModelCard] = []
+    refused: List[Dict[str, str]] = []
+    names = sorted(os.listdir(folder)) if os.path.isdir(folder) else []
+    for name in names:
+        sub = os.path.join(folder, name)
+        if not os.path.isfile(os.path.join(sub, CARD_FILENAME)):
+            continue
+        try:
+            models.append(load_card(sub))
+        except CardError as e:
+            refused.append({"path": sub, "reason": str(e)})
+    return {"folder": folder, "models": models, "refused": refused}
+
+
+def resolve(model: str, folder: str) -> str:
+    """The path of the model *model* names: a path to a model folder, card or
+    weights file, else the card name (``name``, or ``name@version`` when the
+    folder holds more than one version) of a model in *folder*. Raises
+    CardError saying what is installed when nothing matches."""
+    given = os.path.abspath(os.path.expanduser(model))
+    if os.path.exists(given) and (os.sep in model or "/" in model):
+        return given
+    cards = scan(folder)["models"]
+    exact = [c for c in cards if c.label == model]
+    if exact:
+        return exact[0].folder
+    named = [c for c in cards if c.name == model]
+    if len(named) == 1:
+        return named[0].folder
+    if named:
+        versions = ", ".join(sorted(c.label for c in named))
+        raise CardError(f"{model} has more than one version here; name one: {versions}")
+    known = ", ".join(sorted(c.label for c in cards)) or "none"
+    raise CardError(f"no model {model!r} in {folder} (installed: {known})")

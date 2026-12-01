@@ -32,6 +32,7 @@ from fibsem.ai.agent.catalog import (
     knowledge,
     microscope,
     milling,
+    models,
 )
 from fibsem.ai.agent.catalog.spec import EVIDENCE_PARAM, GROUP_TITLES, ToolSpec
 
@@ -83,6 +84,7 @@ CATALOG: Tuple[ToolSpec, ...] = (
     + items.TOOLS
     + app.TOOLS
     + analysis.TOOLS
+    + models.TOOLS
     + knowledge.TOOLS
 )
 

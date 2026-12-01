@@ -38,8 +38,10 @@ from fibsem.analysis.sites.lamella import (
     ClassIds,
     GridGeometry,
     TargetingConfig,
+    TargetingResult,
     find_targets,
     pattern_offsets,
+    sites_overlay,
 )
 from fibsem.applications.autolamella.poses import add_lamella
 from fibsem.inference.runtime import default_runtime
@@ -74,9 +76,6 @@ SITES_SOURCE = "auto-targeting"
 SITE_NAME = "site-{:02d}"
 HIGH_SCORE = 0.7
 MEDIUM_SCORE = 0.4
-# BGR, for cv2.
-BAR_TINT = (40, 160, 230)
-KEPT = (3, 255, 118)
 ROUGH_MILLING = "MILL_ROUGH"
 SETUP = "SELECT_MILLING_POSITION"
 
@@ -192,6 +191,14 @@ class FindLamellaSitesGridTaskConfig(GridTaskConfig):
         doc="The site reference crop's side, as a fraction of the tile's width.",
         display=Display("Reference crop", advanced=True),
     )
+    min_grid_fit: float = param(
+        0.6,
+        limits=RangeLimit(0.0, 1.0),
+        doc="The least overlap (Dice) between the fitted grid and the model's "
+        "bars for a tile's sites to count. A tile under it (no bars, or another "
+        "mesh) has its sites dropped as poor_grid_fit.",
+        display=Display("Least grid fit", advanced=True),
+    )
 
     def targeting(self) -> TargetingConfig:
         return TargetingConfig(
@@ -207,6 +214,7 @@ class FindLamellaSitesGridTaskConfig(GridTaskConfig):
             max_cell_diameter_m=self.max_cell_diameter,
             max_per_square=self.max_per_square,
             max_pattern_on_bar=self.max_pattern_on_bar,
+            min_fit_dice=self.min_grid_fit,
         )
 
     @property
@@ -245,34 +253,6 @@ class Site:
         }
 
 
-def _overlay(
-    tile: np.ndarray, grid: np.ndarray, kept: List[Site], box_px: Tuple[float, float]
-) -> np.ndarray:
-    grey = tile.astype(np.float32)
-    lo, hi = np.percentile(grey, (1, 99))
-    grey = np.clip((grey - lo) / max(hi - lo, 1e-6) * 255, 0, 255).astype(np.uint8)
-    rgb = cv2.cvtColor(grey, cv2.COLOR_GRAY2BGR)
-    bars = grid > 0
-    rgb[bars] = (0.6 * rgb[bars] + 0.4 * np.array(BAR_TINT)).astype(np.uint8)
-    bw, bh = box_px
-    for s in kept:
-        x, y = s.pixel
-        p0, p1 = (int(x - bw / 2), int(y - bh / 2)), (int(x + bw / 2), int(y + bh / 2))
-        cv2.rectangle(rgb, p0, p1, KEPT, 2)
-        label = s.lamella or f"{s.score:.2f}"
-        cv2.putText(
-            rgb,
-            label,
-            (p1[0] + 4, p0[1] + 10),
-            cv2.FONT_HERSHEY_SIMPLEX,
-            0.5,
-            KEPT,
-            1,
-            cv2.LINE_AA,
-        )
-    return rgb
-
-
 class FindLamellaSitesGridTask(GridTask):
     config_cls: ClassVar[Type[GridTaskConfig]] = FindLamellaSitesGridTaskConfig
     config: FindLamellaSitesGridTaskConfig
@@ -298,19 +278,36 @@ class FindLamellaSitesGridTask(GridTask):
         tiles = self.tile_paths()
         targeting = self.config.targeting()
         sites: List[Site] = []
-        self._tiles: Dict[str, FibsemImage] = {}
         self._tile_paths = {os.path.basename(p): p for p in tiles}
-        self._grids: Dict[str, np.ndarray] = {}
+        self._results: Dict[str, TargetingResult] = {}
+        self._px: Dict[str, float] = {}
         self._offsets: Dict[str, Optional[np.ndarray]] = {}
+        self._warnings: List[str] = []
         self.log_status_message("SEGMENT", f"Finding sites in {len(tiles)} tiles")
         with default_runtime().lease(self.config.model) as model:
             classes = ClassIds.from_card(model.card)
+            self._model = f"{model.card.label} (sha256 {model.sha256[:12]})"
             for path in tiles:
                 self._check_for_abort()
                 sites += self._sites_in(path, model, classes, targeting)
         kept = self._select(sites)
-        added = self._add(kept) if self.config.add_lamellae else 0
+        # The record first: every site goes on the list before any lamella is
+        # made, and the kept ones are marked with their lamella after.
         self._write(sites)
+        warned = "; ".join(sorted(set(self._warnings)))
+        if warned:
+            logger.warning("Find lamella sites: %s", warned)
+        if warned and self.config.add_lamellae:
+            self._draw(sites, targeting)
+            raise RuntimeError(
+                f"The model was run outside what it was trained on ({warned}). "
+                "The sites are recorded on the grid's site list; no lamellae were "
+                "added."
+            )
+        added = self._add(kept) if self.config.add_lamellae else 0
+        if self.config.add_lamellae:
+            self._write(sites)
+        self._draw(sites, targeting)
         what = f", {added} lamellae added" if self.config.add_lamellae else ""
         self.completion_note = f"{len(kept)} sites in {len(tiles)} tiles{what}"
 
@@ -329,6 +326,7 @@ class FindLamellaSitesGridTask(GridTask):
         base = meta.microscope_state.stage_position
         angle = self.microscope.stage_movement.current_milling_angle(base)
         seg = model.segment(tile)
+        self._warnings += seg.warnings
         offsets = self._pattern_offsets(tile.data.shape, px)
         self._offsets[os.path.basename(path)] = offsets
         if self.config.check_milling_patterns:
@@ -351,25 +349,34 @@ class FindLamellaSitesGridTask(GridTask):
                     rejection=c.rejection,
                 )
             )
-        box = (targeting.lamella_width_m / px, targeting.lamella_height_m / px)
+        if result.fit_dice < targeting.min_fit_dice:
+            logger.warning(
+                "%s: the grid fits the model's bars poorly (Dice %.2f); its sites "
+                "are dropped",
+                os.path.basename(path),
+                result.fit_dice,
+            )
         stem = os.path.splitext(os.path.basename(path))[0]
-        overlay = os.path.join(str(self.output_dir), f"{stem}_sites.png")
-        cv2.imwrite(
-            overlay,
-            _overlay(
-                tile.data,
-                result.grid_mask,
-                [s for s in found if s.rejection is None],
-                box,
-            ),
-        )
-        self.record_output(OVERLAY_ROLE, overlay)
         bars = os.path.join(str(self.output_dir), f"{stem}_bars.png")
-        cv2.imwrite(bars, (result.grid_mask > 0).astype(np.uint8) * 255)
+        _save_png(bars, (result.grid_mask > 0).astype(np.uint8) * 255)
         self.record_output(BARS_ROLE, bars)
-        self._tiles[os.path.basename(path)] = tile
-        self._grids[os.path.basename(path)] = result.grid_mask
+        self._results[os.path.basename(path)] = result
+        self._px[os.path.basename(path)] = px
         return found
+
+    def _draw(self, sites: List[Site], targeting: TargetingConfig) -> None:
+        """Each tile's picture: its sites over it, a kept one labelled with its
+        lamella once it has one. Tiles are read again from disk."""
+        for name, result in self._results.items():
+            labels = [s.lamella for s in sites if s.tile == name]
+            tile = FibsemImage.load(self._tile_paths[name])
+            picture = sites_overlay(
+                tile.data, result, targeting, self._px[name], labels=labels
+            )
+            stem = os.path.splitext(name)[0]
+            overlay = os.path.join(str(self.output_dir), f"{stem}_sites.png")
+            _save_png(overlay, picture)
+            self.record_output(OVERLAY_ROLE, overlay)
 
     def _select(self, sites: List[Site]) -> List[Site]:
         """Best first: drop a site seen again in an overlapping tile, then keep
@@ -394,12 +401,17 @@ class FindLamellaSitesGridTask(GridTask):
         if not hasattr(experiment, "get_lamellae_for_grid"):
             raise RuntimeError("This experiment cannot hold lamellae.")
         existing = [
-            lam.stage_position for lam in experiment.get_lamellae_for_grid(self.grid)
+            (lam.name, lam.stage_position)
+            for lam in experiment.get_lamellae_for_grid(self.grid)
         ]
         added = 0
         for s in kept:
-            if any(_distance(s.stage_position, p) < SAME_SITE_M for p in existing):
-                s.rejection = "already_a_lamella"
+            same = [
+                n for n, p in existing if _distance(s.stage_position, p) < SAME_SITE_M
+            ]
+            if same:
+                # Found again (a rerun): the site stays that lamella's.
+                s.lamella = same[0]
                 continue
             lamella = self._edit(
                 lambda s=s: add_lamella(
@@ -410,10 +422,12 @@ class FindLamellaSitesGridTask(GridTask):
                 )
             )
             s.lamella = lamella.name
-            existing.append(s.stage_position)
+            existing.append((lamella.name, s.stage_position))
             added += 1
             reference = crop_reference(
-                self._tiles[s.tile], s.pixel, self.config.reference_crop
+                FibsemImage.load(self._tile_paths[s.tile]),
+                s.pixel,
+                self.config.reference_crop,
             )
             os.makedirs(lamella.path, exist_ok=True)
             reference.save(os.path.join(str(lamella.path), SITE_REFERENCE_FILENAME))
@@ -463,11 +477,10 @@ class FindLamellaSitesGridTask(GridTask):
         fov = float(setup.reference_imaging.field_of_view1)
         res_w, res_h = setup.imaging.resolution
         vfw = fov * res_h / res_w
-        tile = self._tiles[site.tile]
-        px = float(tile.metadata.pixel_size.x)
+        px = self._px[site.tile]
         box = (default.width * fov / px, default.height * vfw / px)
         cfg = self.config
-        grid = self._grids[site.tile]
+        grid = self._results[site.tile].grid_mask
         at = Point(x=site.pixel[0], y=site.pixel[1])
         # The lamella, and the protocol's whole milling footprint around it,
         # each grown by the clearance.
@@ -516,6 +529,11 @@ class FindLamellaSitesGridTask(GridTask):
             for b in before
             if b.get("source") == SITES_SOURCE
         ]
+        made = {
+            b["name"]
+            for b in before
+            if b.get("source") == SITES_SOURCE and b.get("item_name")
+        }
         others = {b["name"] for b in before if b.get("source") != SITES_SOURCE}
         next_number = 1
         entries = []
@@ -541,7 +559,13 @@ class FindLamellaSitesGridTask(GridTask):
                 if candidate not in used:
                     name = candidate
             taken.add(name)
-            entries.append(self._site_entry(name, site, root))
+            entry = self._site_entry(name, site, root)
+            if name in made and not site.lamella:
+                # A site that already has its lamella keeps it, and its status,
+                # whatever this run makes of it.
+                for key in ("status", "grade", "rejection", "reference", "item_name"):
+                    entry.pop(key)
+            entries.append(entry)
         answer = set_sites(self.experiment, self.grid, entries, source=SITES_SOURCE)
         self.record_output(SITES_ROLE, answer["path"])
 
@@ -562,7 +586,8 @@ class FindLamellaSitesGridTask(GridTask):
         if site.lamella:
             lamella = self.experiment.get_lamella_by_name(site.lamella)
             path = os.path.join(str(lamella.path), SITE_REFERENCE_FILENAME)
-            reference = os.path.relpath(path, root)
+            if os.path.isfile(path):
+                reference = os.path.relpath(path, root)
         return {
             "name": name,
             "source": SITES_SOURCE,
@@ -581,7 +606,13 @@ class FindLamellaSitesGridTask(GridTask):
             "rejection": site.rejection,
             "reference": reference,
             "item_name": site.lamella,
+            "note": f"found with {self._model}",
         }
+
+
+def _save_png(path: str, picture: np.ndarray) -> None:
+    if not cv2.imwrite(path, picture):
+        raise RuntimeError(f"Could not save {path}")
 
 
 def _distance(a: FibsemStagePosition, b: FibsemStagePosition) -> float:

@@ -260,6 +260,10 @@ class SharedPreferences:
     user: str = ""
     project: str = ""
     organisation: str = ""
+    # Where installed models are read from (`fibsem.inference.library`): one
+    # subfolder per model, its model.json beside its weights. Empty: models
+    # under the state folder.
+    models_folder: str = ""
 
 
 @dataclass
