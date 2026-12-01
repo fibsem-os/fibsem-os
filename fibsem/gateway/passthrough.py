@@ -35,7 +35,7 @@ from __future__ import annotations
 
 import json
 import logging
-from typing import Callable, Iterable, Optional, Tuple
+from typing import Callable, Iterable, Optional, Tuple, cast
 
 import httpx
 from fastapi import APIRouter, Request
@@ -278,10 +278,12 @@ class PassThrough:
             if self._hub_remote is not None and bearer.lower().startswith("bearer ")
             else None
         )
+        # A Hub was found only by asking the remote, so the remote is there.
+        remote = cast(HubRemote, self._hub_remote)
         sets_level = False
         if hub is not None:
             try:
-                sets_level = self._hub_remote.check(hub, request.method, path)
+                sets_level = remote.check(hub, request.method, path)
             except HubRefused as refusal:
                 return _hub_refused(refusal)
         url, to_host = self._url()
@@ -311,7 +313,7 @@ class PassThrough:
         content = request.stream()
         if hub is not None:
             # Passed on as the operator, with the Hub's name beside it.
-            operator = self._hub_remote.operator_token()
+            operator = remote.operator_token()
             headers = [(k, v) for k, v in headers if k.lower() != "authorization"]
             headers.append(("authorization", f"Bearer {operator}"))
             headers.append((HUB_HEADER, hub.name))
@@ -322,9 +324,7 @@ class PassThrough:
                 except (ValueError, AttributeError):
                     level = None
                 try:
-                    self._hub_remote.may_set(
-                        level, await self._level_now(url, operator, secret)
-                    )
+                    remote.may_set(level, await self._level_now(url, operator, secret))
                 except HubRefused as refusal:
                     return _hub_refused(refusal)
         sent = client.build_request(

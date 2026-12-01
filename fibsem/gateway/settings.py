@@ -25,7 +25,7 @@ from __future__ import annotations
 import os
 import shutil
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Mapping, Optional
 
 import yaml
 
@@ -68,7 +68,7 @@ def _connectors() -> Dict[str, extra_mcp.Server]:
         return {}
 
 
-def key_rows(environ: Optional[Dict[str, str]] = None) -> List[dict]:
+def key_rows(environ: Optional[Mapping[str, str]] = None) -> List[dict]:
     """Each key fibsemOS reads, then each connector's token: whether it is
     set and where from, and where a connector's token may go. Never a key."""
     environ = os.environ if environ is None else environ
