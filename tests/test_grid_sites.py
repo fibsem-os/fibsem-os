@@ -75,10 +75,15 @@ def test_sites_read_back_best_first_and_filtered(grid_and_experiment):
             },
         ],
     )
+    # scored best first, the unscored one after, as written
     names = [s["name"] for s in get_sites(experiment, grid)["sites"]]
     assert names == ["F2", "F3", "F1", "F4"]
     waiting = get_sites(experiment, grid, status=["waiting"])
     assert [s["name"] for s in waiting["sites"]] == ["F2", "F3", "F1"]
+    # a grade is the finder's own word, filtered without case
+    assert [
+        s["name"] for s in get_sites(experiment, grid, grade=["MEDIUM"])["sites"]
+    ] == ["F3", "F1"]
     # the counts are the whole list's
     assert waiting["total"] == 4 and waiting["by_status"]["dropped"] == 1
     assert get_sites(experiment, grid, grade=["high"])["sites"][0]["sub_scores"] == {
@@ -90,7 +95,6 @@ def test_sites_read_back_best_first_and_filtered(grid_and_experiment):
     "site, says",
     [
         ({"grade": "high"}, "name"),
-        ({"name": "S1", "grade": "superb"}, "grade"),
         ({"name": "S1", "status": "gone"}, "status"),
         ({"name": "S1", "score": 2}, "0 to 1"),
         ({"name": "S1", "pixel": [1]}, "pixel"),
