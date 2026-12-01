@@ -7,7 +7,9 @@ Each entry in `MOVES` is a module that moved, old name to new. Dotted names
 ``from fibsem.old import mod`` are rewritten; a ``from`` line naming several
 modules is split so each comes from its own package. Repo paths in the size
 baseline, the local-imports list and docs follow too; the changelog keeps
-the names each release had. Run `ruff check --fix`
+the names each release had. Generated files (``web/src/lib/schema.ts``) are
+regenerated, not rewritten. A file that still names a moved module afterwards
+is listed, and the run exits 1. Run `ruff check --fix`
 and `ruff format` on the changed files after it. It is idempotent, so a branch
 made before a move can run it after merging main.
 """
@@ -28,7 +30,9 @@ MOVES = {
 SUFFIXES = {".py", ".md", ".json", ".txt", ".toml", ".yml", ".yaml"}
 SKIP_DIRS = {".git", "external", "node_modules", "build", "dist", ".venv", "venv"}
 SHIMS = {"/".join(old.split(".")) + ".py" for old in MOVES}
-FROM_LINE = re.compile(r"^(\s*)from ([\w.]+) import ([\w, ]+)$", re.M)
+FROM_LINE = re.compile(
+    r"^(\s*)from ([\w.]+) import (?:\(([\w, \n]+?),?\s*\)|([\w, ]+))$", re.M
+)
 
 
 def _path(module: str) -> str:
@@ -36,8 +40,8 @@ def _path(module: str) -> str:
 
 
 def _split_from(match: re.Match) -> str:
-    indent, package, names = match.groups()
-    names = [name.strip() for name in names.split(",") if name.strip()]
+    indent, package, wrapped, plain = match.groups()
+    names = [name.strip() for name in (wrapped or plain).split(",") if name.strip()]
     by_package = {}
     for name in names:
         moved = MOVES.get(f"{package}.{name.split(' as ')[0].strip()}")
@@ -73,6 +77,7 @@ def main(argv) -> int:
     repo = Path(__file__).resolve().parents[2]
     roots = [Path(arg) for arg in argv] or [repo]
     this = Path(__file__).resolve()
+    left = []
     for path in _files(roots):
         name = (
             path.resolve().relative_to(repo).as_posix()
@@ -89,7 +94,11 @@ def main(argv) -> int:
         if new != text:
             path.write_text(new, encoding="utf-8")
             print(path)
-    return 0
+        if any(re.search(rf"\b{re.escape(old)}\b", new) for old in MOVES):
+            left.append(path)
+    for path in left:
+        print(f"still names a moved module: {path}", file=sys.stderr)
+    return 1 if left else 0
 
 
 if __name__ == "__main__":
