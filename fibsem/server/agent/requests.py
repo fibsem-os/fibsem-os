@@ -17,12 +17,15 @@ One request is pending at a time; a batch covers "several things at once".
 There is no expiry at Assist -- silence means no -- but a request may carry one,
 with what expiry does, for Drive's countdown.
 
-Each request is an ``actions`` proposal on the experiment, so it is saved with
-who approved or rejected it and why; this store keeps what only this session
-knows (applying, each action's result).
+Each request is on the experiment's event record: filed (``request_raised``,
+its actions and why), approved or rejected and by whom (``request_decided``),
+cancelled (``request_cancelled``), each action's result and its end. It is the
+agent's, not a workflow's, so it is not a proposal; this store keeps what only
+this session knows (applying, each action's result).
 """
 
 import asyncio
+import contextlib
 import json
 import logging
 import re
@@ -31,7 +34,7 @@ import threading
 import time
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Any, Callable, Dict, List, Optional, cast
+from typing import Any, Callable, Dict, List, Optional
 from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -58,7 +61,12 @@ from fibsem.imaging.evidence import load as load_evidence
 from fibsem.server.auth import AuthConfig, lending_drive, refusal_error, require_level
 from fibsem.server.bodies import AgentRequestBody, WithdrawBody
 from fibsem.workflows.actions import ACTION, action_record
-from fibsem.workflows.proposals import ACTIONS, Decision, DecisionOutcome, Proposal
+from fibsem.workflows.events.kinds import (
+    REQUEST_CANCELLED,
+    REQUEST_DECIDED,
+    REQUEST_FINISHED,
+    REQUEST_RAISED,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -162,7 +170,7 @@ class AgentRequest:
     # the beam image of it the card draws the actions' values on.
     evidence: Optional[Dict[str, Any]] = None
     image: Optional[str] = None
-    # The experiment its proposal is on.
+    # The experiment it is recorded on.
     experiment: Any = field(default=None, repr=False)
     # Set when the level changes or the operator stops the agent mid-batch: the
     # actions not yet run are not run.
@@ -459,34 +467,27 @@ class RequestStore:
             self._requests[request.id] = request
             self._trim_locked()
         request.experiment = experiment
-        provenance = {"reason": request.reason}
+        raised: Dict[str, Any] = {
+            "request_id": request.id,
+            # With the card's own words, so a line about it later (the app's
+            # Recent list) reads as the card did.
+            "actions": [
+                {
+                    "tool": a.tool,
+                    "arguments": a.arguments,
+                    "what": a.what,
+                    "change": a.change,
+                }
+                for a in resolved
+            ],
+            "reason": request.reason,
+            "asked_by": str(self._agent()),
+        }
         if cited:
-            provenance["evidence"] = cited["evidence_id"]
+            raised["evidence"] = cited["evidence_id"]
         if request.image:
-            provenance["reference_image"] = request.image
-        experiment.ask_proposal(
-            None,
-            "",
-            Proposal(
-                kind=ACTIONS,
-                id=request.id,
-                # With the card's own words, so a line about it later (the
-                # app's Recent list) reads as the card did.
-                values={
-                    "actions": [
-                        {
-                            "tool": a.tool,
-                            "arguments": a.arguments,
-                            "what": a.what,
-                            "change": a.change,
-                        }
-                        for a in resolved
-                    ]
-                },
-                provenance=provenance,
-                asked_by=self._agent(),
-            ),
-        )
+            raised["image"] = request.image
+        self._emit(REQUEST_RAISED, raised)
         self._changed(request)
         return request
 
@@ -625,7 +626,7 @@ class RequestStore:
                 "request_cancelled",
                 "The agent is no longer at Assist, so its request was cancelled.",
             )
-        self._decide(request, DecisionOutcome.Confirmed, by)
+        self._decide(request, "approved", by)
         with self._lock:
             # A cancel while it was being decided: _apply runs none of it.
             if request._abort is not None:
@@ -647,7 +648,7 @@ class RequestStore:
             request = self._pending_or_refuse(request_id)
             request._deciding = True
         request.reject_reason = str(reason or "").strip()
-        self._decide(request, DecisionOutcome.Rejected, by, request.reject_reason)
+        self._decide(request, "rejected", by, request.reject_reason)
         with self._lock:
             self._move_locked(request, REJECTED)
         self._changed(request)
@@ -755,7 +756,7 @@ class RequestStore:
             with self._lock:
                 self._move_locked(request, status)
             self._emit(
-                "request_finished",
+                REQUEST_FINISHED,
                 {
                     "request_id": request.id,
                     "status": status.value,
@@ -944,11 +945,12 @@ class RequestStore:
     def _decide(
         self,
         request: AgentRequest,
-        outcome: DecisionOutcome,
+        outcome: str,
         by: str,
         reason: str = "",
     ) -> None:
-        """The operator's (or expiry's) decision on the request's proposal."""
+        """The operator's (or expiry's) decision on the request, "approved" or
+        "rejected", on the record."""
         experiment = request.experiment
         if by == "operator" and experiment is not None:
             actor = experiment.actor()
@@ -956,29 +958,16 @@ class RequestStore:
             actor = Actor.parse(by) if ":" in by else Actor.task(by)
         # On success _deciding stays set until the caller moves the request
         # on: in between, a withdraw or a cancel must see it as decided.
+        decided = {"request_id": request.id, "outcome": outcome, "by": str(actor)}
+        if reason:
+            decided["reason"] = reason
         try:
-            # A filed request always has its experiment (`file`).
-            decided = cast(Any, experiment).decide(
-                None,
-                "",
-                Decision(
-                    outcome=outcome,
-                    actor=actor,
-                    reason=reason,
-                    via="request",
-                    proposal_id=request.id,
-                ),
-            )
+            with acting(actor.kind):
+                self._emit(REQUEST_DECIDED, decided)
         except BaseException:
             with self._lock:
                 request._deciding = False
             raise
-        if not decided.applied:
-            with self._lock:
-                request._deciding = False
-            raise RequestRefused(
-                409, decided.error_type or "not_pending", decided.reason
-            )
         with self._lock:
             request.decided_by = str(actor)
             request.decided_at = time.time()
@@ -990,7 +979,7 @@ class RequestStore:
         why: str,
         actor: Optional[Actor] = None,
     ) -> bool:
-        """End a request nobody decided, its proposal withdrawn with ``why``.
+        """End a request nobody decided, with ``why`` on the record.
         False when it was decided first: one being decided is marked to
         stop before its first action instead."""
         with self._lock:
@@ -1001,8 +990,13 @@ class RequestStore:
                 return False
             request.cancel_reason = why
             self._move_locked(request, status)
-        if request.experiment is not None:
-            request.experiment.withdraw_experiment_proposal(request.id, why, actor)
+        cancelled: Dict[str, Any] = {"request_id": request.id, "why": why}
+        if actor is not None:
+            cancelled["by"] = str(actor)
+            # The agent taking it back, not the operator ending it.
+            cancelled["withdrawn"] = str(actor).startswith("agent:")
+        with acting(actor.kind) if actor is not None else contextlib.nullcontext():
+            self._emit(REQUEST_CANCELLED, cancelled)
         self._changed(request)
         return True
 

@@ -20,7 +20,17 @@ import logging
 import os
 import tempfile
 from dataclasses import asdict
-from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Tuple
+from typing import (
+    TYPE_CHECKING,
+    Any,
+    Callable,
+    Dict,
+    List,
+    Optional,
+    Tuple,
+    Union,
+    cast,
+)
 from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
@@ -182,8 +192,21 @@ from fibsem.workflows.history_rows import (
 )
 
 if TYPE_CHECKING:
+    from fibsem.api.parts import (
+        Grids,
+        Items,
+        Lamellae,
+        MillingStages,
+        Poses,
+        Replay,
+    )
     from fibsem.inference.tools import ModelTools
     from fibsem.server.app_context import AppContext
+
+    class _WithParts(AppContext, Items, Poses, Grids, MillingStages, Lamellae, Replay):
+        """A context as the routes of the optional parts call it: a part's
+        routes are served only by a context that has the part."""
+
 
 __all__ = [
     "build_app_config_router",
@@ -344,10 +367,15 @@ def _app_type(context: "AppContext", base: type) -> type:
 
 
 # A route that answers an image, for /openapi.json.
-_JPEG = {200: {"content": {"image/jpeg": {}}, "description": "A JPEG image."}}
+# What a route may answer besides its model, as FastAPI takes it.
+_Responses = Dict[Union[int, str], Dict[str, Any]]
+
+_JPEG: _Responses = {
+    200: {"content": {"image/jpeg": {}}, "description": "A JPEG image."}
+}
 # A file read raw (``raw=true``) answers the file as it is.
-_RAW_FILE = {200: {"content": {"application/octet-stream": {}}}}
-_PLANES = {
+_RAW_FILE: _Responses = {200: {"content": {"application/octet-stream": {}}}}
+_PLANES: _Responses = {
     200: {
         "content": {"application/octet-stream": {}},
         "description": "The planes' values; the X-Planes header says their shape.",
@@ -355,7 +383,7 @@ _PLANES = {
 }
 
 # An export answers the file it makes, to download.
-_EXPORT = {
+_EXPORT: _Responses = {
     200: {
         "content": {exports.MEDIA_TYPES[ext]: {} for ext in exports.MEDIA_TYPES},
         "description": "The exported file.",
@@ -415,9 +443,10 @@ def build_analysis_router(tools: ImageTools) -> APIRouter:
         # "x,y,width,height".
         px = None if x is None or y is None else [x, y]
         fraction = None if fx is None or fy is None else [fx, fy]
+        region: Any = crop
         if crop is not None and "," in crop:
-            crop = _numbers(crop)
-        return _image_answer(lambda: tools.pixel_to_stage(path, px, fraction, crop))
+            region = _numbers(crop)
+        return _image_answer(lambda: tools.pixel_to_stage(path, px, fraction, region))
 
     @router.post("/experiment/images/pixels", response_model=SavedImagePixels)
     def image_pixels(body: PixelsBody):
@@ -476,7 +505,7 @@ def build_analysis_router(tools: ImageTools) -> APIRouter:
                 "Pass sem_point and fib_point, or pairs: [{sem: [x, y], "
                 "fib: [x, y], label?}, ...], not both."
             )
-        options = {
+        options: Dict[str, Any] = {
             name: crop if isinstance(crop, str) else list(crop)
             for name, crop in (("sem_crop", body.sem_crop), ("fib_crop", body.fib_crop))
             if crop is not None
@@ -737,6 +766,7 @@ def build_models_router(models: "ModelTools") -> APIRouter:
 
 
 def build_app_router(context: "AppContext") -> APIRouter:
+    context = cast("_WithParts", context)
     router = _router()
     router.include_router(build_analysis_router(context.images))
     router.include_router(build_models_router(context.models))
@@ -1193,7 +1223,10 @@ def build_app_router(context: "AppContext") -> APIRouter:
         # The run before the live buffer, from the experiment's events file:
         # what a page opened in the morning needs to show the night.
         answer = context.event_history(before=before, limit=limit)
-        return _with_text(answer) if text else answer
+        # A refusal (no experiment) has no events to describe.
+        if text and not isinstance(answer, Refusal):
+            return _with_text(answer)
+        return answer
 
     return _served(router, context)
 
@@ -1224,12 +1257,18 @@ def _second_look_asked(context, looks, body: DecideBody, proposal_id: str):
     return None
 
 
+def _applied(result: Any) -> bool:
+    """Whether a decision was applied; a refusal was not, and is answered as it is."""
+    return not isinstance(result, Refusal) and bool(result.get("applied"))
+
+
 def build_app_control_router(context: "AppContext") -> APIRouter:
     """Routes that act on the session rather than observe it.
 
     Mounted (by build_server) at Drive: the operator raises the level from the
     Agent chip.
     """
+    context = cast("_WithParts", context)
     router = _router()
 
     @router.post("/workflow/decide", response_model=Decided)
@@ -1268,7 +1307,7 @@ def build_app_control_router(context: "AppContext") -> APIRouter:
             patch=body.patch,
             **({"evidence": cited["evidence_id"]} if cited else {}),
         )
-        if wanted is not None and result.get("applied"):
+        if wanted is not None and _applied(result):
             # The playbook wants a second look before this; a decision made
             # without one goes on the review list for the operator.
             flag_unchecked_decision(
@@ -1385,6 +1424,7 @@ def build_app_stop_router(context: "AppContext") -> APIRouter:
 def build_app_config_router(context: "AppContext") -> APIRouter:
     """Routes that edit configuration (protocols, item configs, schedules,
     run options). Mounted at Drive, like the control router."""
+    context = cast("_WithParts", context)
     router = _router()
     item_edit = ItemEdit[_app_type(context, ItemDetail)]
 

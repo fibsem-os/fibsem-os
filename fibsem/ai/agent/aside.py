@@ -17,6 +17,8 @@ import logging
 import re
 from typing import Any, Callable, Deque, Dict, List, Optional
 
+from fibsem.ai.agent import progress
+
 log = logging.getLogger(__name__)
 
 PREFIX = "/btw"
@@ -40,6 +42,12 @@ _STATUS = re.compile(r"^\s*/status(?:\s+|$)(.*)$", re.IGNORECASE | re.DOTALL)
 STATUS = (
     "Where do things stand? In a few lines: what you are doing now, what is "
     "done, what is next, and anything you are waiting on or worried about."
+)
+# Said after `STATUS` to the model only: the table of the work done and left
+# (`fibsem.ai.agent.progress`) follows its answer, made from the record.
+STATUS_TABLE = (
+    " A table of each task's items done and left is added below your answer "
+    "from the experiment record, so give no per-task counts yourself."
 )
 
 # ``/note``: a note the operator keeps on the session's record. It is not to
@@ -99,6 +107,11 @@ def note_of(text: Any) -> Optional[str]:
     return found.group(1).strip() or None
 
 
+def is_status(question: Any) -> bool:
+    """Whether *question* (`question_of`'s answer) is the operator's ``/status``."""
+    return str(question or "").startswith(STATUS)
+
+
 def question_of(text: Any) -> Optional[str]:
     """The side question in *text*, a message starting ``/btw `` (any case),
     or None for an ordinary message. ``/btw`` alone asks nothing. ``/status``
@@ -136,12 +149,15 @@ async def ask(
     return answer if isinstance(answer, str) and answer.strip() else None
 
 
-def message_text(answer: str) -> str:
-    """*answer* as the operator's message: marked, and cut to fit."""
+def message_text(answer: str, table: Optional[str] = None) -> str:
+    """*answer* as the operator's message: marked, and cut to fit, with
+    *table* (the ``/status`` one) kept whole below it."""
     answer = answer.strip()
-    if len(answer) > ANSWER_LIMIT:
-        answer = answer[: ANSWER_LIMIT - 1] + "…"
-    return LEAD + answer
+    tail = f"\n\n{table}" if table else ""
+    room = max(ANSWER_LIMIT - len(tail), 200)
+    if len(answer) > room:
+        answer = answer[: room - 1] + "…"
+    return LEAD + answer + tail
 
 
 class Asides:
@@ -199,12 +215,21 @@ class Asides:
 
             await asyncio.to_thread(report_read, client, [message_id])
         log.info("Side question %s: %s", message_id, question)
+        status = is_status(question)
+        # The /status table is read while the model answers: it comes from
+        # the record, so it is there even when the answer is not.
+        table = (
+            asyncio.ensure_future(asyncio.to_thread(self._table, client))
+            if status and client is not None
+            else None
+        )
         ask_it = getattr(self._agent, "side_question", None)
+        asked = FRAME + question + (STATUS_TABLE if status else "")
         try:
             if ask_it is None:
                 raise Unavailable("this agent takes no side questions")
             said = await asyncio.wait_for(
-                ask_it(FRAME + question, self.history[-HISTORY:], self._timeout_s),
+                ask_it(asked, self.history[-HISTORY:], self._timeout_s),
                 self._timeout_s + 5.0,
             )
         except asyncio.TimeoutError:
@@ -226,18 +251,31 @@ class Asides:
             )
         else:
             text = NO_ANSWER
+        made = await table if table is not None else None
         log.info("Side answer %s: %s", message_id, " ".join(text.split()))
-        await self._post(message_id, text)
-        return text
+        await self._post(message_id, text, made)
+        return f"{text}\n\n{made}" if made else text
 
-    async def _post(self, message_id: str, answer: str) -> bool:
-        """*answer* on the record, as the agent's message replying to
-        *message_id*; False when no App Server took it."""
+    @staticmethod
+    def _table(client) -> Optional[str]:
+        """The ``/status`` table from the App Server *client*; None for none,
+        or when it could not be made."""
+        try:
+            return progress.table(progress.read(client))
+        except Exception:  # noqa: BLE001 - the answer goes without it
+            log.warning("The /status table could not be made.", exc_info=True)
+            return None
+
+    async def _post(
+        self, message_id: str, answer: str, table: Optional[str] = None
+    ) -> bool:
+        """*answer* (and *table* below it) on the record, as the agent's
+        message replying to *message_id*; False when no App Server took it."""
         client = self._client()
         if client is None:
             log.warning("Side answer %s: no App Server to send it to.", message_id)
             return False
-        body = {"text": message_text(answer), "reply_to": message_id}
+        body = {"text": message_text(answer, table), "reply_to": message_id}
 
         def post() -> bool:
             try:

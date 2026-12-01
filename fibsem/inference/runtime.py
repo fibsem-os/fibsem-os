@@ -18,6 +18,7 @@ from typing import Any, Dict, Iterator, List, Optional, Tuple
 
 import numpy as np
 
+from fibsem.inference import drawing, library
 from fibsem.inference.backends import Backend, get_backend, predict_logits
 from fibsem.inference.card import (
     SEMANTIC_SEGMENTATION,
@@ -42,6 +43,19 @@ class SegmentationResult:
     seconds: float
     probabilities: Optional[np.ndarray] = None
     warnings: List[str] = field(default_factory=list)
+    # The image that was segmented and its pixel size, for plot.
+    image: Optional[np.ndarray] = field(default=None, repr=False)
+    pixel_size_m: Optional[float] = None
+
+    def plot(self, ax: Any = None):
+        """The mask over the image, with a legend of the class names and a
+        scale bar when the pixel size is known. Returns the matplotlib
+        figure; *ax* draws into an existing one."""
+        if self.image is None:
+            raise ValueError("this result holds no image to draw the mask over")
+        return drawing.plot(
+            self.image, self.mask, self.card, ax=ax, pixel_size_m=self.pixel_size_m
+        )
 
     def mask_for(self, key: str) -> np.ndarray:
         """Boolean mask of the class whose role or name is ``key``."""
@@ -99,6 +113,8 @@ class LoadedModel:
             seconds=time.monotonic() - start,
             probabilities=probs,
             warnings=warnings,
+            image=data,
+            pixel_size_m=pixel_size_m,
         )
 
 
@@ -159,7 +175,9 @@ class Runtime:
 
     @contextlib.contextmanager
     def lease(self, path: str) -> Iterator[LoadedModel]:
-        """Hold the model at ``path`` (a model file, its folder or its card) loaded."""
+        """Hold a model loaded: ``path`` is a model file, its folder or its
+        card, or a model's name in the models folder (its subfolder, or its
+        card's name or name@version)."""
         model = self._acquire(path)
         try:
             yield model
@@ -184,7 +202,7 @@ class Runtime:
 
     def unload(self, path: Optional[str] = None) -> List[str]:
         """Unload one idle model, or every idle model. Returns what was unloaded."""
-        key = _key(path) if path else None
+        key = _key(library.locate(path)) if path else None
         with self._lock:
             keys = [
                 k for k, m in self._models.items() if m.leases == 0 and key in (None, k)
@@ -192,6 +210,7 @@ class Runtime:
             return [self._drop(k) for k in keys]
 
     def _acquire(self, path: str) -> LoadedModel:
+        path = library.locate(path)
         key = _key(path)
         with self._lock:
             loading = self._loading.setdefault(key, threading.Lock())

@@ -73,7 +73,7 @@ def test_the_named_operator_decides(experiment):
     assert experiment.actor().name == "Ada"
 
 
-def test_a_plain_experiment_keeps_what_was_asked_about_it(tmp_path):
+def test_a_plain_experiment_keeps_what_older_versions_asked_about_it(tmp_path):
     from fibsem.acting import Actor
     from fibsem.structures.settings import FibsemStagePosition
     from fibsem.workflows.experiment import FibsemExperiment, load_experiment
@@ -81,13 +81,12 @@ def test_a_plain_experiment_keeps_what_was_asked_about_it(tmp_path):
 
     experiment = FibsemExperiment.create(tmp_path, "session-1")
     assert experiment.items() == []
-    asked = experiment.record_proposal(
-        Proposal(
-            kind=STATE,
-            values={"stage_position": FibsemStagePosition(x=1e-6)},
-            asked_by=Actor.parse("agent:claude"),
-        )
+    asked = Proposal(
+        kind=STATE,
+        values={"stage_position": FibsemStagePosition(x=1e-6)},
+        asked_by=Actor.parse("agent:claude"),
     )
+    experiment.proposals.append(asked)
     experiment.save()
 
     raw = yaml.safe_load(Path(experiment.path, EXPERIMENT_FILENAME).read_text())

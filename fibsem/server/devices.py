@@ -174,7 +174,7 @@ from fibsem.drivers.registry import REMOTE_SERVICES, service_builders
 from fibsem.fm.microscope import FluorescenceMicroscope
 from fibsem.instrument import DeviceInstrument
 from fibsem.schema import arguments_schema
-from fibsem.server.auth import refusal_error, require_operator
+from fibsem.server.auth import AuthConfig, refusal_error, require_operator
 from fibsem.server.bodies import refuse_invalid_requests
 from fibsem.server.device_auth import DeviceAuth
 from fibsem.server.device_contact import (
@@ -184,6 +184,7 @@ from fibsem.server.device_contact import (
     contact_timeout,
 )
 from fibsem.server.kept_reads import KeptReads, read_wait, with_age
+from fibsem.server.pairing import Pairing
 from fibsem.server.pairing_routes import build_pairing_router
 from fibsem.server.uvicorn_server import Server
 from fibsem.structures.image import FibsemImage
@@ -1038,7 +1039,8 @@ def build_device_app(
     app.state.auth = auth
     app.state.contact = contact
     token = Depends(require_operator())
-    app.include_router(build_pairing_router(auth))
+    # DeviceAuth has what the pairing routes read from an AuthConfig.
+    app.include_router(build_pairing_router(cast(AuthConfig, auth)))
     app.include_router(build_contact_router(contact), dependencies=[token])
 
     @app.get("/health", dependencies=[token], response_model=Health)
@@ -1440,7 +1442,8 @@ def main(
         print(f"Made this Device Server's token, kept in {token_file}.")
     auth = DeviceAuth.from_disk(token_file)
     if args.pair:
-        code = auth.pairing.open()
+        # from_disk always gives a pairing.
+        code = cast(Pairing, auth.pairing).open()
         print(
             f"Pairing code: {code} (5 minutes, works once). On the other computer "
             f"run: fibsem-cli pair-device <this computer's address>:{port} {code}",
