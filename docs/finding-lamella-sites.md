@@ -49,11 +49,11 @@ Each `--class name[=role]` is one output channel, in order. Run
 `python -m fibsem.inference.export_smp --help` for the preprocessing options. They must
 match how the model was trained.
 
-### Fill in the card
+### Fill in the card (optional)
 
-The export can't know which images the model was trained on, so add that to
+The export can't know which images the model was trained on. You can add that to
 `model.json`: a `description`, and under `input` the beams and the pixel-size range
-(metres) it was trained on:
+(metres) it was trained on. Both are optional; we recommend them.
 
 ```json
 "description": "Cells and grid bars on FIB overviews at the milling angle",
@@ -65,9 +65,9 @@ The export can't know which images the model was trained on, so add that to
 }
 ```
 
-A tile from another beam, or with a pixel size outside the range, gives a warning. When
-Find Lamella Sites gets a warning, it records the sites but adds no lamellae, and the
-task fails saying why.
+With them set, a tile from another beam, or with a pixel size outside the range, gives
+a warning. Find Lamella Sites then records the sites but adds no lamellae, and the task
+fails saying why. Left out, nothing is checked.
 
 ### Roles
 
@@ -146,15 +146,3 @@ python -m fibsem.tools.find_lamella_sites OUT ~/tiles/ \
 ```
 
 It writes `OUT/sites.json` and a picture per tile.
-
-## From the agent
-
-| Tool | What it does |
-|---|---|
-| `model_list` | the installed models, their classes and roles, and which are loaded |
-| `model_segment_image` | segments a saved image, and saves the mask and a picture beside it |
-| `analysis_find_lamella_sites` | finds sites on one saved FIB image, as the task does on each tile |
-| `model_unload` | frees memory |
-
-The agent names a model by its card name (`grid-cells`, or `grid-cells@2026.12.01` when
-more than one version is installed). It can load models only from the models folder.
