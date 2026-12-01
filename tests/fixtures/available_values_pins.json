@@ -283,7 +283,8 @@
  "tescan ION plasma_gas": [],
  "tescan ION preset": [
   "30 keV; 1 nA",
-  "30 keV; 100 pA"
+  "30 keV; 100 pA",
+  "30 keV; 2nA"
  ],
  "tescan ION scan_direction": [
   "ZigZag",
