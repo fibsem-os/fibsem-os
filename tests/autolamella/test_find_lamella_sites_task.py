@@ -46,7 +46,7 @@ from fibsem.structures.settings import (
 from fibsem.workflows.grid import BeamOverviewGridTaskConfig
 from fibsem.workflows.grid.manager import GridTaskManager
 from fibsem.workflows.grid.runs import check_grid_run
-from fibsem.workflows.grid.sites import get_sites
+from fibsem.workflows.grid.sites import read_sites
 from fibsem.workflows.outputs import item_outputs
 from fibsem.workflows.runner import GRIDS, RunRequest
 from fibsem.workflows.session import AppSession
@@ -168,11 +168,12 @@ def test_sites_become_lamellae_centred_on_their_cells(tmp_path, microscope, sim_
     assert lamellae, "the simulated grid should give at least one site"
 
     assert item_outputs(exp, grid, SITES_ROLE)
-    sites = get_sites(exp, grid)["sites"]
-    assert all(s["source"] == "auto-targeting" for s in sites)
-    assert sorted(s["name"] for s in sites)[0] == "site-01"
-    added = {s["item_name"] for s in sites if s.get("item_name")}
-    assert all(s["status"] == "kept" for s in sites if s.get("item_name"))
+    sites = read_sites(exp, grid)
+    assert all(s.status.actor == "auto-targeting" for s in sites)
+    assert all(s.metadata["finder"] == "auto-targeting" for s in sites)
+    assert sorted(s.name for s in sites)[0] == "site-01"
+    added = {s.item_name for s in sites if s.item_name}
+    assert all(s.status.state == "kept" for s in sites if s.item_name)
     assert added == {lam.name for lam in lamellae}
     for lamella in lamellae:
         assert os.path.isfile(os.path.join(str(lamella.path), SITE_REFERENCE_FILENAME))
@@ -183,12 +184,13 @@ def test_sites_become_lamellae_centred_on_their_cells(tmp_path, microscope, sim_
     runs = _run(microscope, exp, [FIND])
     assert runs[FIND].status is TaskStatus.Completed
     assert len(exp.get_lamellae_for_grid(grid)) == len(lamellae)
-    again = get_sites(exp, grid)["sites"]
-    kept = {s["name"]: s["item_name"] for s in sites if s.get("item_name")}
-    assert {s["name"]: s.get("item_name") for s in again if s["name"] in kept} == kept
-    assert all(s["status"] == "kept" for s in again if s["name"] in kept)
+    again = read_sites(exp, grid)
+    kept = {s.name: s.item_name for s in sites if s.item_name}
+    assert {s.name: s.item_name for s in again if s.name in kept} == kept
+    assert all(s.status.state == "kept" for s in again if s.name in kept)
     assert all(
-        s["note"] == "found with sim-labels@1 (sha256 000000000000)" for s in again
+        s.metadata["note"] == "found with sim-labels@1 (sha256 000000000000)"
+        for s in again
     )
 
 
@@ -213,8 +215,8 @@ def test_a_model_out_of_its_range_records_sites_but_adds_no_lamellae(
     assert runs[FIND].status is TaskStatus.Failed
     assert "outside the range" in runs[FIND].status_message
     assert len(exp.positions) == 0
-    sites = get_sites(exp, exp.grids[0])["sites"]
-    assert sites and not any(s.get("item_name") for s in sites)
+    sites = read_sites(exp, exp.grids[0])
+    assert sites and not any(s.item_name for s in sites)
 
 
 def test_no_overview_tiles_fails_with_the_reason(tmp_path, microscope, sim_model):
@@ -336,10 +338,10 @@ def test_the_protocol_s_trenches_and_alignment_area_are_used(
     )
     runs = _run(microscope, exp, [OVERVIEW, FIND])
     assert runs[FIND].status is TaskStatus.Completed, runs[FIND].status_message
-    sites = get_sites(exp, exp.grids[0])["sites"]
-    kept = [s for s in sites if s.get("item_name")]
+    sites = read_sites(exp, exp.grids[0])
+    kept = [s for s in sites if s.item_name]
     assert kept
-    assert all(s["sub_scores"]["pattern_on_bar"] <= 0.2 for s in kept)
+    assert all(s.metadata["sub_scores"]["pattern_on_bar"] <= 0.2 for s in kept)
     default = FibsemRectangle.from_dict(DEFAULT_ALIGNMENT_AREA)
     placed = [lam for lam in exp.positions if lam.alignment_area != default]
     assert placed, "no lamella had its alignment area put on a bar"
