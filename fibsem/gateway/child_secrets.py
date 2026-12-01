@@ -56,7 +56,8 @@ def for_server(found: Optional[dict]) -> Optional[str]:
     if not found:
         return None
     with _lock:
-        handed = _kept.get(found.get("pid"))
+        # A file with no pid finds nothing kept.
+        handed = _kept.get(found.get("pid"))  # pyright: ignore[reportArgumentType]
     return handed or found.get("gateway_secret")
 
 
