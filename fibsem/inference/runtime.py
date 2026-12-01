@@ -18,7 +18,7 @@ from typing import Any, Dict, Iterator, List, Optional, Tuple
 
 import numpy as np
 
-from fibsem.inference import library
+from fibsem.inference import drawing, library
 from fibsem.inference.backends import Backend, get_backend, predict_logits
 from fibsem.inference.card import (
     SEMANTIC_SEGMENTATION,
@@ -49,11 +49,9 @@ class SegmentationResult:
     def plot(self, ax: Any = None):
         """The mask over the image, with a legend of the class names.
         Returns the matplotlib figure; *ax* draws into an existing one."""
-        from fibsem.inference.drawing import plot
-
         if self.image is None:
             raise ValueError("this result holds no image to draw the mask over")
-        return plot(self.image, self.mask, self.card, ax=ax)
+        return drawing.plot(self.image, self.mask, self.card, ax=ax)
 
     def mask_for(self, key: str) -> np.ndarray:
         """Boolean mask of the class whose role or name is ``key``."""

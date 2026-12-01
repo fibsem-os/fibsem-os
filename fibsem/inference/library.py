@@ -13,6 +13,7 @@ import os
 from typing import Any, Dict, List, Optional
 
 from fibsem import paths
+from fibsem.config import load_user_preferences
 from fibsem.inference.card import CARD_FILENAME, CardError, ModelCard, load_card
 
 MODELS_FOLDER_NAME = "models"
@@ -99,7 +100,5 @@ def locate(model: str, folder: Optional[str] = None) -> str:
     if _is_path(model):
         return os.path.abspath(os.path.expanduser(model))
     if folder is None:
-        from fibsem.config import load_user_preferences
-
         folder = models_folder(load_user_preferences().shared.models_folder)
     return resolve(model, folder)

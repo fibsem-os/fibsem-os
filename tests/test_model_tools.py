@@ -87,11 +87,9 @@ def test_the_runtime_takes_a_name_from_the_preferences_models_folder(
 ):
     from types import SimpleNamespace
 
-    import fibsem.config
-
     _, models, _ = setup
     prefs = SimpleNamespace(shared=SimpleNamespace(models_folder=str(models)))
-    monkeypatch.setattr(fibsem.config, "load_user_preferences", lambda: prefs)
+    monkeypatch.setattr(library, "load_user_preferences", lambda: prefs)
     assert library.locate("bright") == str(models / "bright")
     runtime = Runtime(idle_s=5)
     with runtime.lease("bright") as model:
