@@ -155,7 +155,8 @@ def fields_info(
         scalebar = {
             "length": length,
             "label": _format_length(length),
-            "fraction": length / (pixel_size * width),
+            # A length means there is a pixel size.
+            "fraction": length / (pixel_size * width),  # pyright: ignore[reportOptionalOperand]
         }
     return {
         "kind": info.kind,

@@ -31,7 +31,7 @@ IDLE_S = 30.0
 class Lease:
     id: str
     entry: InControl
-    release: Callable[[], None]
+    release: Callable[[], object]
     last: float = field(default_factory=time.monotonic)
     lending: Optional[AbstractContextManager] = None
 

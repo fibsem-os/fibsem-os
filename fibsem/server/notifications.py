@@ -24,7 +24,7 @@ from fibsem.server.auth import refusal_error, require_operator
 from fibsem.server.responses import NotificationSettings, NotificationTest, answer
 
 # Each setting's type by name; a string under postponed annotations.
-_FIELDS = {
+_FIELDS: Dict[str, Any] = {
     f.name: getattr(f.type, "__name__", f.type)
     for f in dataclasses.fields(NotificationPreferences)
 }

@@ -9,7 +9,7 @@ as its session tag and the microscope's as its instrument tag, never a path.
 
 import base64
 import os
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, cast
 
 import numpy as np
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -64,7 +64,8 @@ def request_instrument(request: Request) -> Optional[str]:
     served = getattr(request.app.state, "served", None)
     microscope = served.current if served is not None else None
     try:
-        name = microscope.system.info.name
+        # No microscope is the AttributeError caught here, and below.
+        name = microscope.system.info.name  # pyright: ignore[reportOptionalMemberAccess]
     except AttributeError:
         return None
     return name if isinstance(name, str) and name not in ("", "Unknown") else None
@@ -81,7 +82,7 @@ def entry_source(request: Request, experiment: Optional[str], item: Optional[str
     """Where an entry comes from: ids and names, never a path."""
     microscope = getattr(getattr(request.app.state, "served", None), "current", None)
     try:
-        serial = microscope.system.info.serial_number
+        serial = microscope.system.info.serial_number  # pyright: ignore[reportOptionalMemberAccess]
     except AttributeError:
         serial = None
     agent = request.app.state.auth.agent_session or {}
@@ -202,7 +203,8 @@ def build_knowledge_router(
             ) from refusal
         try:
             entry = knowledge.write(
-                section,
+                # `write` refuses a missing section.
+                cast(str, section),
                 title,
                 text,
                 by,

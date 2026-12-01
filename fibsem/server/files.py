@@ -15,7 +15,7 @@ import base64
 import os
 import re
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple, cast
 
 import numpy as np
 from pypdf import PdfReader
@@ -95,7 +95,8 @@ def list_folder(root: Optional[str], path: str = "") -> Dict[str, Any]:
         raise FileRefusal(
             422, "invalid", f"{path} is a file: read it, or list its folder."
         )
-    real_root = os.path.realpath(root)
+    # `resolve` refused no folder, here and below.
+    real_root = os.path.realpath(cast(str, root))
     names = sorted(os.listdir(target), key=_by_name)
     paths = [os.path.join(target, name) for name in names]
     paths = [p for p in paths if os.path.isdir(p)] + [
@@ -240,7 +241,8 @@ def _region(
     source pixels, or *fraction* as fractions of the image, 0 to 1."""
     if (box is None) == (fraction is None):
         raise FileRefusal(422, "invalid", "Give one region: box or fraction, not both.")
-    values = list(box if box is not None else fraction)
+    # One of the two is given, so no box is a fraction.
+    values = list(box if box is not None else cast(Sequence[float], fraction))
     if len(values) != 4:
         raise FileRefusal(422, "invalid", "A region is x, y, width, height.")
     full_h, full_w = int(shape[0]), int(shape[1])
@@ -468,7 +470,7 @@ def read(
         raise FileRefusal(
             422, "invalid", f"Only an image crops or shows a plane; {path} is not one."
         )
-    entry = _entry(os.path.realpath(root), target)
+    entry = _entry(os.path.realpath(cast(str, root)), target)
     if file_kind == "text" and target.lower().endswith(PDF_SUFFIX):
         text = pdf_text(target, path)
         return {
@@ -541,7 +543,8 @@ def raw_file(root: Optional[str], path: str) -> Tuple[str, str]:
         raise FileRefusal(
             422, "invalid", f"{path} is a folder: fetch its files one at a time."
         )
-    relative = os.path.relpath(target, os.path.realpath(root)).replace(os.sep, "/")
+    real_root = os.path.realpath(cast(str, root))
+    relative = os.path.relpath(target, real_root).replace(os.sep, "/")
     return target, relative
 
 
@@ -570,7 +573,7 @@ class Upload:
         name = upload_name(name)
         if root is None:
             resolve(root, "")
-        root = os.path.realpath(root)
+        root = os.path.realpath(cast(str, root))
         target = os.path.realpath(os.path.join(root, folder or UPLOAD_DIR))
         if os.path.commonpath([root, target]) != root:
             raise FileRefusal(
