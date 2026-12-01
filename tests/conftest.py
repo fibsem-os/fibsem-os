@@ -21,6 +21,11 @@ os.environ.setdefault("FIBSEM_SIM_NO_DELAY", "1")
 if "FIBSEM_HOME" not in os.environ:
     os.environ["FIBSEM_HOME"] = tempfile.mkdtemp(prefix="fibsem-home-")
     os.makedirs(os.path.join(os.environ["FIBSEM_HOME"], "config"))
+# The agent's sessions too, which otherwise stay in ~/.fibsem.
+os.environ.setdefault(
+    "FIBSEM_AGENT_SESSIONS",
+    os.path.join(os.environ["FIBSEM_HOME"], "agent", "sessions"),
+)
 
 # The Demo microscope on the default configuration, one per test module. A file
 # that needs another declares its own (tests/fixtures/microscopes.py).
