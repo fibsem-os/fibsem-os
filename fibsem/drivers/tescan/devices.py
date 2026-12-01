@@ -383,8 +383,7 @@ class TescanBeam(Beam):
 
         if image_settings is not None:
             if not np.isclose(self.hfw.get_value(), settings.hfw, atol=1e-6):
-                self.hfw.write_through(settings.hfw)
-                self.hfw.get_value()  # the field the instrument took, into the cache
+                self.hfw.value = settings.hfw
 
         image_roi = settings.reduced_area
         detector = self._detector

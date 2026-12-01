@@ -206,7 +206,7 @@ class AutoscriptStage(Stage):
 
         # restore working distance to adjust for microscope compensation
         if not self.compustage and wd is not None:
-            sem.working_distance.write_through(wd)
+            sem.working_distance.value = wd
 
         logger.debug({"msg": "move_stage_absolute", "position": position.to_dict()})
 
@@ -729,8 +729,7 @@ class AutoscriptBeam(Beam):
             else:
                 reduced_area = None
                 self.full_frame()
-            self.hfw.write_through(settings.hfw)
-            self.hfw.get_value()  # the field the instrument took, into the cache
+            self.hfw.value = settings.hfw
             logger.debug(f"acquiring new {name} image.")
             frame_settings = thermo.GrabFrameSettings(
                 resolution=str(Resolution(*settings.resolution)),
