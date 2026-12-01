@@ -79,7 +79,7 @@ function Scores({
   kinds: ScoreKind[];
   onClose: () => void;
 }) {
-  // The kinds the app scores, in the run's order: their names, and which is per grid.
+  // The kinds the playbook scores, in the run's order: their names, and which is per grid.
   const KINDS = kinds.map((k) => k.name);
   const kindName = (name: string) => kinds.find((k) => k.name === name)?.label ?? name;
   const perGrid = (name?: string) => !!kinds.find((k) => k.name === name)?.per_grid;

@@ -40,6 +40,8 @@
       before_milling: Confirm the current and depth.
     rules:
       - Stop at the operator's thickness target, 200 nm by default.
+    scores: {...}                    # what its runs are scored on (`review_rules`)
+    second_look: [{task: setup, kind: alignment_area}]   # decisions that want one
     plan: [Brief, Playbook, Rules, Steps, Progress, What worked, Summary]   # plan.md's headings
 
 A playbook is ``<name>.yaml`` in the lab's ``~/.fibsem/knowledge/playbooks/``
@@ -88,7 +90,7 @@ from typing import Any, Callable, Dict, List, Optional
 
 import yaml
 
-from fibsem.ai.agent import instruments, reminders, sources, wake_lines
+from fibsem.ai.agent import instruments, reminders, review_rules, sources, wake_lines
 from fibsem.ai.agent.catalog import CATALOG
 
 PLAYBOOK_DIR = Path(sources.CLAUDE) / "fibsem-agent" / "playbooks"
@@ -108,6 +110,8 @@ FIELDS = (
     "hooks",
     "reminders",
     "rules",
+    "scores",
+    "second_look",
     "plan",
 )
 # plan.md's headings when a playbook names none (fibsem.server.agent.plan).
@@ -253,6 +257,10 @@ class Playbook:
     # to use beside the built-in ones (`reminders.HOOK_OPTIONS`).
     defined: Dict[str, reminders.HookOption] = field(default_factory=dict)
     rules: List[str] = field(default_factory=list)
+    # What the review list scores its runs on, and the decisions that want a
+    # second look (`review_rules`).
+    scores: List[review_rules.ScoreKind] = field(default_factory=list)
+    second_look: List[review_rules.SecondLook] = field(default_factory=list)
     # The subagents its work calls (`subagents`), by name.
     agents: List[str] = field(default_factory=list)
     # plan.md's headings, the nearest playbook's that names them.
@@ -572,6 +580,11 @@ def _read(
     optional = _optional(data.get("optional"), path, defined)
     hooks = _reminders(data.get("reminders"), path, defined)
     rules = _names(data.get("rules"), "rules", path)
+    try:
+        scores = review_rules.scores(data.get("scores"))
+        looks = review_rules.second_looks(data.get("second_look"))
+    except review_rules.RuleError as error:
+        raise PlaybookError(f"{path}: {error}") from None
     agents = _names(data.get("agents"), "agents", path)
     plan = _names(data.get("plan"), "plan", path)
     session = _session(data.get("session"), path, efforts)
@@ -606,6 +619,8 @@ def _read(
         hooks=(parent.hooks if parent else []) + hooks,
         defined=defined,
         rules=_merge(parent.rules if parent else [], rules),
+        scores=review_rules.merged(parent.scores if parent else [], scores),
+        second_look=(parent.second_look if parent else []) + looks,
         agents=_merge(parent.agents if parent else [], agents),
         plan=plan or (parent.plan if parent else list(PLAN)),
         session=(parent.session if parent else SessionSettings()).merged(session),

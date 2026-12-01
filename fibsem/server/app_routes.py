@@ -33,7 +33,7 @@ from fibsem.analysis.tools import ImageRefused, ImageTools
 from fibsem.server import exports, files, planes
 from fibsem.server.agent.record import build_record_router, cited_evidence
 from fibsem.server.agent.record import described as _with_text
-from fibsem.server.agent.unchecked import flag_unchecked_decision
+from fibsem.server.agent.unchecked import flag_unchecked_decision, second_looks
 from fibsem.server.auth import (
     refusal_error,
     require_operator,
@@ -1162,16 +1162,20 @@ def build_app_router(context: "AppContext") -> APIRouter:
 _log = logging.getLogger(__name__)
 
 
-def _second_look_asked(context, item_id: str, task_name: str, proposal_id: str):
-    """(item name, when it was asked) for a pending question its task wants a
-    second look on (`Proposal.second_look`); None for any other."""
+def _second_look_asked(context, looks, body: DecideBody, proposal_id: str):
+    """(item name, when it was asked) for a pending question one of *looks*
+    (the session playbook's ``second_look``) wants a second look on; None for
+    any other."""
+    item_id, task_name = body.item_id, body.task_name
     try:
         experiment = context._experiment
         item = experiment.get_item_by_id(item_id) if experiment else None
-        if item is None:
+        if item is None or not looks:
             return None
         for proposal in item.current_proposals(task_name):
-            if not proposal.second_look or not proposal.pending:
+            if not proposal.pending:
+                continue
+            if not any(look.wants(task_name, proposal.kind) for look in looks):
                 continue
             if proposal_id and proposal.id != proposal_id:
                 continue
@@ -1208,11 +1212,10 @@ def build_app_control_router(context: "AppContext") -> APIRouter:
         if body.outcome == "Rejected" and not body.reason.strip():
             raise _missing_field("A reject needs a reason; it is recorded on the item.")
         cited = cited_evidence(context)
-        wanted = (
-            _second_look_asked(context, body.item_id, body.task_name, proposal_id)
-            if current_call() is not None
-            else None
-        )
+        # Only the agent's decision: the operator's wants no second look.
+        agents = current_call() is not None
+        looks = second_looks(request.app.state.auth) if agents else []
+        wanted = _second_look_asked(context, looks, body, proposal_id)
         result = context.decide(
             body.item_id,
             body.task_name,
@@ -1227,7 +1230,7 @@ def build_app_control_router(context: "AppContext") -> APIRouter:
             **({"evidence": cited["evidence_id"]} if cited else {}),
         )
         if wanted is not None and result.get("applied"):
-            # The task wants a second look before this; a decision made
+            # The playbook wants a second look before this; a decision made
             # without one goes on the review list for the operator.
             flag_unchecked_decision(
                 request,

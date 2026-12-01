@@ -64,7 +64,6 @@ from fibsem.applications.autolamella.run_edits import (
     grid_edit_refusal,
     lamella_edit_refusal,
 )
-from fibsem.applications.autolamella.server.scores import SCORE_KINDS
 from fibsem.applications.autolamella.structures import (
     AutoLamellaTaskProtocol,
     LamellaDefaultConfig,
@@ -307,9 +306,6 @@ class AutoLamellaAppContext(AppContext):
         TaskOutputs: LamellaOutputs,
         ProtocolView: LamellaProtocol,
     }
-
-    def score_kinds(self):
-        return SCORE_KINDS
 
     def summary_row(self, experiment, item) -> LamellaRow:
         row = super().summary_row(experiment, item)

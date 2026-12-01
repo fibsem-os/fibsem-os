@@ -266,7 +266,7 @@ export interface ReviewItem {
   marks: Record<string, Marks>;
   facts: { label: string; value: string }[];
   options: string[];
-  /** The kind of result it scores (one of the app's `ScoreKind`s), when it is a scored item: Accept is a pass, Reject a fail. */
+  /** The kind of result it scores (one of the session playbook's `scores`), when it is a scored item: Accept is a pass, Reject a fail. */
   score?: string;
   /** The lamella and task run it is about, as the server resolved them from the names the agent gave. */
   item_id?: string;
@@ -279,7 +279,7 @@ export interface ReviewItem {
   closed?: { reason: string; at: string } | null;
 }
 
-/** A kind of result the app scores its runs on, in the run's order. */
+/** A kind of result the session's playbook scores its runs on, in the run's order. */
 export interface ScoreKind {
   name: string;
   /** Its short name on the review page. */
@@ -296,7 +296,7 @@ export interface ScoreKind {
 export interface ReviewList {
   session_id: string | null;
   items: ReviewItem[];
-  /** The kinds the app scores; none for an app (or a host) that scores nothing. */
+  /** The kinds the session's playbook scores; none for one that scores nothing. */
   kinds?: ScoreKind[];
   counts: {
     waiting: number;

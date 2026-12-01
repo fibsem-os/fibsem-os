@@ -201,7 +201,6 @@ class BaseTask(ABC):
         message: str = "",
         decided: Optional[Callable[[], Dict[str, Any]]] = None,
         enabled: bool = True,
-        second_look: bool = False,
     ) -> Decision:
         """Ask a proposal of ``values`` of ``kind`` and wait for the decision,
         on the record.
@@ -240,9 +239,6 @@ class BaseTask(ABC):
         (``confirm_position``, say), for a task that asks the same kind more
         than once: off, this one is recorded and not asked, as a kind
         ``asks_for`` leaves out is.
-
-        ``second_look``: the question wants a second look before an agent
-        decides it (`Proposal.second_look`).
         """
         declared = type(self).asks
         if kind not in declared:
@@ -270,7 +266,6 @@ class BaseTask(ABC):
                 "message": message,
                 **(provenance or {}),
             },
-            second_look=second_look,
         )
         reason = self.unasked_reason(kind, enabled=enabled)
         if reason:
@@ -546,7 +541,7 @@ class BaseTask(ABC):
         return ""
 
     def _validate_alignment_area(
-        self, *, image: str = "", enabled: bool = True, second_look: bool = False
+        self, *, image: str = "", enabled: bool = True
     ) -> None:
         """Check the alignment area with the operator before the alignment
         reference is taken in it.
@@ -555,8 +550,7 @@ class BaseTask(ABC):
         image unless the caller names the frame -- decided by dragging the
         rectangle on the Microscope tab's FIB view, then Continue; the decided
         area is what the task acquires with. A rejection (an agent's) fails
-        the task. ``enabled`` is the task's own switch; ``second_look`` as
-        `ask`'s.
+        the task. ``enabled`` is the task's own switch.
         """
         self.log_status_message(
             "VALIDATE_ALIGNMENT_AREA", "Validating Alignment Image..."
@@ -568,7 +562,6 @@ class BaseTask(ABC):
             message="Check the alignment area: the reference for later "
             "alignments is taken in it. Drag it to correct it.",
             enabled=enabled,
-            second_look=second_look,
         )
         if decision.outcome is DecisionOutcome.Rejected:
             raise RuntimeError(

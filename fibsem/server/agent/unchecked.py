@@ -1,8 +1,8 @@
 """A decision that asks for a second look, made by the agent with none,
 flagged on the review list.
 
-A task marks the questions that want one (`Proposal.second_look`), and the
-skills say which subagent to ask. Nothing refuses a decision made without
+The session's playbook names the questions that want one (``second_look``,
+`fibsem.ai.agent.review_rules`), and the skills say which subagent to ask. Nothing refuses a decision made without
 it: the flag is how the operator finds one. A second look counts when the
 session's transcript shows a call to a subagent whose file says it is one
 (``checks: second-look``, `fibsem.ai.agent.subagents.CHECKS`) that started
@@ -19,6 +19,7 @@ from fastapi import Request
 from fibsem.server.agent.files import AgentFiles
 from fibsem.server.agent.plan import running_session
 from fibsem.server.agent.review import OPTIONS, store_of
+from fibsem.server.agent.session import running_playbook
 from fibsem.server.agent.transcript import read_runs
 from fibsem.util.timestamps import to_datetime
 
@@ -26,6 +27,12 @@ logger = logging.getLogger(__name__)
 
 SECOND_LOOK = "second-look"
 TITLE = "Decided without a second look"
+
+
+def second_looks(auth) -> list:
+    """The running session's playbook's second looks; none with no session."""
+    playbook = running_playbook(auth.agent_session) if running_session(auth) else None
+    return list(playbook.second_look) if playbook is not None else []
 
 
 def _files(request: Request, experiment_path: Callable[[], Optional[str]]):
@@ -82,7 +89,7 @@ def flag_unchecked_decision(
                 "level": "check",
                 "title": TITLE,
                 "text": (
-                    f"{item_name}'s question in {task_name} asks for a second "
+                    f"{item_name}'s question in {task_name} wants a second "
                     "look, and was decided with no call to one after it was "
                     "asked. Look at the decision before the run goes on."
                 ),

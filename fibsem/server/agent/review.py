@@ -10,11 +10,11 @@ picture; the answer reaches the agent as the operator's message
 (`fibsem.server.agent.operator`). The agent may close an item it no longer
 needs answered. Nothing is enforced: a wait is the agent's own promise.
 
-An item may be a scored result (``score``: one of the kinds the app scores,
-`ScoreKind`, with ``item_name`` the item it scores, or ``about`` the grid for a
-kind scored per grid): the operator's Accept is a pass and Reject a fail, with
-the note saying why. The run's scores are counted from these. An app with no
-kinds (or the agent host, with no app) takes no scored items.
+An item may be a scored result (``score``: one of the kinds the session's
+playbook scores, `review_rules.ScoreKind`, with ``item_name`` the item it
+scores, or ``about`` the grid for a kind scored per grid): the operator's
+Accept is a pass and Reject a fail, with the note saying why. The run's scores
+are counted from these. A playbook with no kinds takes no scored items.
 
 An item's pictures may carry the agent's marks (``images`` entries of
 ``{image, marks}``); a picture the draw tools drew shows the image it was
@@ -29,7 +29,6 @@ import logging
 import os
 import re
 import threading
-from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
@@ -37,9 +36,11 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 from fastapi import APIRouter, Depends, Request
 
 from fibsem.ai.agent.levels import AgentLevel
+from fibsem.ai.agent.review_rules import ScoreKind
 from fibsem.imaging.marks import drawn_from
 from fibsem.server.agent.files import AgentFiles
 from fibsem.server.agent.plan import running_session
+from fibsem.server.agent.session import running_playbook
 from fibsem.server.auth import (
     AuthConfig,
     is_operator_token,
@@ -66,44 +67,6 @@ MAX_OPTIONS = 4
 MAX_IMAGES = 4
 MAX_FACTS = 4
 MAX_NOTE = 4000
-
-
-@dataclass(frozen=True)
-class ScoreKind:
-    """One kind of result an app's run is scored on (`AppContext.score_kinds`).
-    Accept is a pass, Reject a fail."""
-
-    # As the agent names it in ``score``.
-    name: str
-    # Its short name on the review page.
-    label: str
-    # What one item of it scores, as the agent is told ("lamella", "site picked").
-    item: str
-    # What a fail asks the operator to mark, so the right answer is kept with it.
-    on_fail: str
-    # Scored per grid, named in ``about``; else per item, named in ``item_name``.
-    per_grid: bool = False
-    # Its item's ``about`` names the item's grid, so the review page groups
-    # the run's items by grid.
-    grid_in_about: bool = False
-    # Due for each item new in the session (a pick: an item with no run from
-    # before the session).
-    new_items: bool = False
-    # Due for each item whose run of one of these task types finished or
-    # failed in the session; the latest is the run an item names by default.
-    task_types: Tuple[str, ...] = ()
-    # The names older review files gave it.
-    old_names: Tuple[str, ...] = ()
-
-    def view(self) -> Dict[str, Any]:
-        """As the review page reads it."""
-        return {
-            "name": self.name,
-            "label": self.label,
-            "on_fail": self.on_fail,
-            "per_grid": self.per_grid,
-            "grid_in_about": self.grid_in_about,
-        }
 
 
 def _renamed(kinds: Sequence[ScoreKind]) -> Dict[str, str]:
@@ -574,12 +537,12 @@ def open_item(store: ReviewStore, session_id: Optional[str], item_id: str):
 def _score_kind(
     kinds: Sequence[ScoreKind], score: str, body: ReviewAddBody, item_name: str
 ) -> ScoreKind:
-    """The kind an item scores, refused (422) when the app scores no such
+    """The kind an item scores, refused (422) when the playbook scores no such
     kind, or the item doesn't name what it scores."""
     known = {k.name: k for k in kinds}
     kind = known.get(score)
     if kind is None and not known:
-        raise _invalid("This app scores nothing: leave score out.")
+        raise _invalid("Your playbook scores nothing: leave score out.")
     if kind is None:
         raise _invalid(f"score is one of {list(known)}.")
     if kind.per_grid:
@@ -601,14 +564,16 @@ def _score_kind(
 def build_agent_review_router(
     experiment_path: Callable[[], Optional[str]],
     emit: Optional[Callable[..., None]] = None,
-    reached: Optional[Callable[[Any], Dict[str, List[Dict[str, Any]]]]] = None,
+    reached: Optional[Callable[..., Dict[str, List[Dict[str, Any]]]]] = None,
     resolve: Optional[Callable[[str, str, Sequence[str]], Dict[str, Any]]] = None,
-    kinds: Callable[[], Sequence[ScoreKind]] = tuple,
+    kinds: Optional[Callable[[], Sequence[ScoreKind]]] = None,
 ) -> APIRouter:
     """``/app/agent/review``: the agent adds and closes items, both read
     them; the operator's answer is on the operator's router. *kinds* are what
-    the app scores; *reached* reads, per kind, the items due a score since a
-    time; *resolve* ties the names an item gives to the experiment's ids."""
+    the runs are scored on, else the running session's playbook's; *reached*
+    reads, per kind, the items due a score since a time (``reached(since,
+    kinds)``); *resolve* ties the names an item gives to the experiment's
+    ids."""
     router = APIRouter(
         prefix="/app/agent", dependencies=[Depends(require_level(AgentLevel.WATCH))]
     )
@@ -636,21 +601,20 @@ def build_agent_review_router(
             )
         return found
 
-    def _reached(since: Any) -> Dict[str, List[Dict[str, Any]]]:
-        if reached is None:
+    def _reached(since: Any, known) -> Dict[str, List[Dict[str, Any]]]:
+        if reached is None or not known:
             return {}
         try:
-            return reached(since)
+            return reached(since, known)
         except Exception:  # noqa: BLE001 - the counts never cost the list
             logger.debug("could not read which items were scored", exc_info=True)
             return {}
 
-    def _kinds() -> Sequence[ScoreKind]:
-        try:
+    def _kinds(request: Request) -> Sequence[ScoreKind]:
+        if kinds is not None:
             return tuple(kinds())
-        except Exception:  # noqa: BLE001 - the kinds never cost the list
-            logger.debug("could not read the app's score kinds", exc_info=True)
-            return ()
+        playbook = running_playbook(request.app.state.auth.agent_session)
+        return tuple(playbook.scores) if playbook is not None else ()
 
     def _resolve(
         item_name: str, task_name: str, kind: Optional[ScoreKind]
@@ -678,8 +642,8 @@ def build_agent_review_router(
             items = store.current(session.get("session_id"))
             shown = [store.view(i) for i in items]
             since = _since(session, items)
-            known = _kinds()
-            counts = store.counts(_reached(since), known)
+            known = _kinds(request)
+            counts = store.counts(_reached(since, known), known)
             session_id = store.session_id
         if show != "all":
             shown = [i for i in shown if i["state"] == show]
@@ -702,7 +666,7 @@ def build_agent_review_router(
         score = body.score.strip()
         item_name = _line(body.item_name, "item_name", MAX_ABOUT)
         task_name = _line(body.task_name, "task_name", MAX_ABOUT)
-        kind = _score_kind(_kinds(), score, body, item_name) if score else None
+        kind = _score_kind(_kinds(request), score, body, item_name) if score else None
         found = _resolve(item_name, task_name, kind)
         about = _line(body.about, "about", MAX_ABOUT) or found.get("item_name") or ""
         images, marks = _images(body.images, experiment_path())

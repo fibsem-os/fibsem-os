@@ -87,23 +87,27 @@ def test_no_session_flags_nothing(tmp_path):
     assert _flag(request) is None
 
 
-def test_only_a_pending_question_its_task_marked_wants_a_second_look():
+def test_only_a_pending_question_the_playbook_names_wants_a_second_look():
+    from fibsem.ai.agent.review_rules import SecondLook
     from fibsem.server.app_routes import _second_look_asked
     from fibsem.workflows.proposals import Proposal
 
-    area = Proposal(kind="alignment_area", second_look=True, created_at=ASKED)
+    area = Proposal(kind="alignment_area", created_at=ASKED)
     poi = Proposal(kind="point_of_interest", created_at=ASKED)
     item = SimpleNamespace(
         name="Lamella-03", current_proposals=lambda task: [poi, area]
     )
     experiment = SimpleNamespace(get_item_by_id=lambda item_id: item)
     context = SimpleNamespace(_experiment=experiment)
+    looks = [SecondLook("setup", "alignment_area")]
 
-    assert _second_look_asked(context, "i", "Any Task", area.id) == (
-        "Lamella-03",
-        ASKED,
-    )
-    assert _second_look_asked(context, "i", "Any Task", "") == ("Lamella-03", ASKED)
-    assert _second_look_asked(context, "i", "Any Task", poi.id) is None
-    # Only while the task waits on it: the saved record keeps no mark.
-    assert "second_look" not in area.to_dict()
+    def asked(task, proposal_id, wanted=looks):
+        body = SimpleNamespace(item_id="i", task_name=task)
+        return _second_look_asked(context, wanted, body, proposal_id)
+
+    assert asked("Setup Lamella Position", area.id) == ("Lamella-03", ASKED)
+    assert asked("Setup Lamella Position", "") == ("Lamella-03", ASKED)
+    assert asked("Setup Lamella Position", poi.id) is None
+    assert asked("Rough Milling", area.id) is None
+    # A playbook that names none wants none.
+    assert asked("Setup Lamella Position", area.id, []) is None

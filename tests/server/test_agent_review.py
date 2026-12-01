@@ -9,8 +9,8 @@ import tifffile
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from fibsem.ai.agent import playbooks, sources
 from fibsem.ai.agent.levels import AgentLevel
-from fibsem.applications.autolamella.server.scores import SCORE_KINDS
 from fibsem.server import AuthConfig
 from fibsem.server.agent.files import session_folder
 from fibsem.server.agent.operator import build_operator_router
@@ -24,6 +24,8 @@ from fibsem.server.agent.review import (
 )
 from fibsem.server.agent.session import build_agent_session_router
 
+# The kinds the shipped AutoLamella playbook scores.
+SCORE_KINDS = playbooks.load("autolamella", sources.find_root()).scores
 OPERATOR = "operator-token-for-tests"
 
 
@@ -80,7 +82,7 @@ def server(tmp_path):
         build_agent_review_router(
             lambda: str(experiment),
             emit,
-            reached=lambda since: fake.since.append(since) or fake.reached,
+            reached=lambda since, kinds: fake.since.append(since) or fake.reached,
             resolve=lambda item, task, task_types: resolve_review_item(
                 fake.experiment, item, task, task_types
             ),
@@ -646,7 +648,7 @@ def test_the_kinds_scored_are_the_apps(server, tmp_path):
         "per_grid": True,
         "grid_in_about": False,
     }
-    # An app that scores nothing (or the host, with no app) takes no score.
+    # A session whose playbook scores nothing takes no score.
     app = FastAPI()
     app.state.auth = AuthConfig.generate(level=AgentLevel.WATCH)
     app.include_router(build_agent_session_router(lambda kind, data: None))
@@ -657,3 +659,7 @@ def test_the_kinds_scored_are_the_apps(server, tmp_path):
     assert refused.status_code == 422
     assert "scores nothing" in refused.text
     assert plain.get("/app/agent/review").json()["kinds"] == []
+    # The kinds are the running session's playbook's.
+    app.state.auth.agent_session["playbook"] = {"name": "autolamella"}
+    listed = plain.get("/app/agent/review").json()["kinds"]
+    assert [k["name"] for k in listed] == [k.name for k in SCORE_KINDS]

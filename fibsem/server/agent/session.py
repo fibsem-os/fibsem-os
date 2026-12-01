@@ -21,6 +21,7 @@ Which of the operator's messages the agent has read goes on the record too
 starts, ``fibsem-mcp watch`` as it prints them for any other agent.
 """
 
+import functools
 import logging
 import re
 from datetime import datetime
@@ -106,6 +107,24 @@ def report(auth: AuthConfig, body: Dict[str, Any]) -> tuple:
         kinds.append(SESSION_ENDED)
     auth.agent_session = session
     return session, kinds
+
+
+@functools.lru_cache(maxsize=8)
+def _loaded(name: str, running: Optional[str]) -> Optional[playbooks.Playbook]:
+    try:
+        return playbooks.load(name, sources.find_root())
+    except playbooks.PlaybookError:
+        return None
+
+
+def running_playbook(session: Optional[Dict[str, Any]]) -> Optional[playbooks.Playbook]:
+    """The running session's playbook as its file is, read once per copy the
+    session runs (its hash); None with no session, or a file that doesn't
+    load."""
+    about = (session or {}).get("playbook_about") or {}
+    named = (session or {}).get("playbook") or {}
+    name = about.get("name") or named.get("name")
+    return _loaded(name, about.get("hash") or named.get("hash")) if name else None
 
 
 def playbook_file(session: Optional[Dict[str, Any]]) -> Dict[str, Any]:

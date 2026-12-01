@@ -2,6 +2,8 @@
 session loads, the shipped base playbook's defaults, and the words for its
 instrument kind."""
 
+import re
+
 import pytest
 
 from fibsem.ai.agent import harness as harness_mod
@@ -329,6 +331,45 @@ def test_a_playbooks_hook_is_checked_when_it_loads(tmp_path, lab, hook, why):
     )
     with pytest.raises(playbooks.PlaybookError, match="built-in"):
         playbooks.load("clash", root)
+
+
+def test_a_playbook_names_its_scores_and_second_looks(lab, checkout):
+    """What the review list scores and which decisions want a second look are
+    the agent's rules, so a playbook says them; one that extends it may
+    change a kind by name."""
+    shipped = playbooks.load("autolamella", checkout)
+    polishing = {k.name: k for k in shipped.scores}["polishing"]
+    assert polishing.task_types == ("MILL_POLISHING", "MILL_COINCIDENT")
+    assert [(look.task, look.kind) for look in shipped.second_look] == [
+        ("setup", "alignment_area")
+    ]
+    assert shipped.second_look[0].wants("Setup Lamella Position", "alignment_area")
+    assert not shipped.second_look[0].wants("Rough Milling", "alignment_area")
+    (lab / "mine.yaml").write_text(
+        "extends: autolamella\nscores:\n  polishing: "
+        "{label: Thin, item: lamella, on_fail: Why.}\n"
+    )
+    mine = {k.name: k for k in playbooks.load("mine", checkout).scores}
+    assert list(mine) == [k.name for k in shipped.scores]
+    assert mine["polishing"].label == "Thin" and not mine["polishing"].task_types
+    assert not playbooks.load(playbooks.DEFAULT, checkout).scores
+
+
+@pytest.mark.parametrize(
+    "text, why",
+    [
+        ("scores: {polishing: {label: L, item: lamella}}", "needs its on_fail"),
+        ("scores: {Polish: {label: L, item: x, on_fail: y}}", "lower case"),
+        ("scores: {p: {label: L, item: x, on_fail: y, gate: 1}}", "unknown gate"),
+        ("second_look: [{task: setup, kind: placement}]", "kind 'placement'"),
+        ("second_look: [{task: '(', kind: alignment_area}]", "second_look task"),
+        ("second_look: [setup]", "is {task, kind}"),
+    ],
+)
+def test_a_playbooks_review_rules_are_checked_when_it_loads(lab, checkout, text, why):
+    (lab / "bad.yaml").write_text(text + "\n")
+    with pytest.raises(playbooks.PlaybookError, match=re.escape(why)):
+        playbooks.load("bad", checkout)
 
 
 def test_an_autolamella_session_can_move_on_to_correlative_lamellae(lab, checkout):
