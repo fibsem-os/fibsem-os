@@ -7,11 +7,12 @@ Each entry in `MOVES` is a module that moved, old name to new. Dotted names
 ``from fibsem.old import mod`` are rewritten; a ``from`` line naming several
 modules is split so each comes from its own package. Repo paths in the size
 baseline, the local-imports list and docs follow too; the changelog keeps
-the names each release had. Generated files (``web/src/lib/schema.ts``) are
-regenerated, not rewritten. A file that still names a moved module afterwards
-is listed, and the run exits 1. Run `ruff check --fix`
-and `ruff format` on the changed files after it. It is idempotent, so a branch
-made before a move can run it after merging main.
+the names each release had, and the shims' own test keeps the old names.
+Generated files (``web/src/lib/schema.ts``) are regenerated, not rewritten.
+A file that still names a moved module afterwards is listed, and the run
+exits 1. Run `ruff check --fix` and `ruff format` on the changed files after
+it. It is idempotent, so a branch made before a move can run it after
+merging main.
 """
 
 from __future__ import annotations
@@ -41,6 +42,7 @@ MOVES = {
 }
 SUFFIXES = {".py", ".md", ".json", ".txt", ".toml", ".yml", ".yaml"}
 SKIP_DIRS = {".git", "external", "node_modules", "build", "dist", ".venv", "venv"}
+KEEP = {"CHANGES.md", "tests/test_moved_modules.py"}
 SHIMS = {"/".join(old.split(".")) + ".py" for old in MOVES} | {
     "/".join(old.split(".")) + "/__init__.py" for old in MOVES
 }
@@ -133,7 +135,9 @@ def main(argv) -> int:
             if path.resolve().is_relative_to(repo)
             else ""
         )
-        if path.resolve() == this or name in SHIMS or name == "CHANGES.md":
+        # The changelog keeps each release's names; the shims and their test
+        # name the old modules on purpose.
+        if path.resolve() == this or name in SHIMS or name in KEEP:
             continue
         try:
             text = path.read_text(encoding="utf-8")
