@@ -3,7 +3,6 @@ operator's messages to a running one, and the CLI's messages between turns."""
 
 import asyncio
 import shutil
-import time
 from pathlib import Path
 
 import pytest
@@ -361,17 +360,27 @@ def test_a_run_whose_end_never_came_is_let_go(runs):
     runs.called("b1", "autolamella-site-finder", True)
     runs.called("b2", "autolamella-auditor", True)
     assert runs.running_in_background() == 2
-    runs.run_gone_s = 0.0
-    time.sleep(0.01)
+    # Below zero, so it holds even where the clock hasn't ticked (Windows).
+    runs.run_gone_s = -1.0
     assert runs.running_in_background() == 0
     assert runs.get("b1") is None
 
 
-def test_what_mills_comes_from_the_catalog():
+def test_what_cant_be_undone_comes_from_the_catalog():
     from fibsem.ai.agent.catalog import CATALOG
 
-    mills = {spec.name for spec in CATALOG if spec.mills}
-    assert background.MILLS == mills
+    irreversible = {spec.name for spec in CATALOG if spec.irreversible}
+    assert background.IRREVERSIBLE == irreversible
     runs_mill = {s.name for s in CATALOG if s.name.startswith("milling_run_")}
-    assert runs_mill | {"workflow_start", "device_call_command"} <= mills
-    assert not {"milling_stop", "milling_pause", "proposal_decide"} & mills
+    assert (
+        runs_mill
+        | {
+            "workflow_start",
+            "device_call_command",
+            "coating_deposit",
+            "coating_sputter",
+        }
+        <= irreversible
+    )
+    undone = {"milling_stop", "milling_pause", "proposal_decide", "stage_move_absolute"}
+    assert not undone & irreversible
