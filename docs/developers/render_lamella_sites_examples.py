@@ -137,8 +137,10 @@ def _experiment(folder: Path, microscope) -> Experiment:
 
 
 def _save(fig, name: str) -> None:
+    # The docs site copies every page's pictures into one folder, so the names
+    # carry the page's.
     fig.tight_layout()
-    fig.savefig(OUT / f"{name}.png", dpi=72, facecolor="white")
+    fig.savefig(OUT / f"lamella-sites-{name}.png", dpi=72, facecolor="white")
     plt.close(fig)
     print("wrote", name)
 

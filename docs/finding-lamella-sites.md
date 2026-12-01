@@ -116,20 +116,20 @@ The pictures below are from a run on the simulator, with the simulator's own lab
 standing in for the model ([render_lamella_sites_examples.py](developers/render_lamella_sites_examples.py)
 makes them).
 
-![A FIB tile and the model's classes](img/lamella-sites/segmentation.png)
+![A FIB tile and the model's classes](img/lamella-sites/lamella-sites-segmentation.png)
 
 All sites go on the grid's site list (`sites.yaml`) as `site-01`, `site-02` and so on,
 dropped ones too with the reason. Each tile also gets a picture with kept sites boxed in
 green and refused ones crossed in red. The fitted grid bars are tinted.
 
-![Each tile's sites, kept ones boxed and labelled with their lamella](img/lamella-sites/sites.png)
+![Each tile's sites, kept ones boxed and labelled with their lamella](img/lamella-sites/lamella-sites-sites.png)
 
 With **Add lamellae** on, each kept site becomes a lamella on the grid, centred on the
 cell. It also gets a crop of the tile around the site, so the lamella's first Setup can
 align back to it (**Align To Site**, on by default). Running the task again adds no
 lamella twice, and sites that already have a lamella keep it.
 
-![The crop saved with each new lamella](img/lamella-sites/references.png)
+![The crop saved with each new lamella](img/lamella-sites/lamella-sites-references.png)
 
 The settings you are most likely to change:
 
