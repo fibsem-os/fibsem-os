@@ -267,6 +267,18 @@ def test_a_run_that_failed_is_sent():
     assert _headlines(slack) == ["The run stopped with an error"]
 
 
+def test_a_lamella_run_that_did_not_follow_the_grid_run_is_sent():
+    session, slack = FakeSession(), FakeSlack()
+    alerts = _alerts(session, slack)
+    session.event_buffer.append(
+        "follow_on_refused", {"reason": "2 grid task(s) failed in the grid run"}
+    )
+    alerts.tick()
+    assert _headlines(slack) == [
+        "The lamella workflow did not start after the grid run"
+    ]
+
+
 @pytest.mark.parametrize(
     "settings, token",
     [

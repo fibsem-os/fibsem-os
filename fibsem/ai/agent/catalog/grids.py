@@ -176,7 +176,7 @@ TOOLS: Tuple[ToolSpec, ...] = (
     ToolSpec(
         name="grid_get_markers",
         returns="GridMarkers",
-        description="Where the experiment's items fall on one overview (one grid_get lists, or any saved image in the experiment), in source-image pixels with each item's status, the grid's site list (grid_set_sites) under sites with each site's grade and status, plus the image's scale block (size, pixel size, field width, stage position). Computed server-side; never re-derive stage geometry. Items that cannot be placed are listed with the reason.",
+        description="Where the experiment's items fall on one overview (one grid_get lists, or any saved image in the experiment), in source-image pixels with each item's status, the grid's site list (grid_set_sites) under sites with each site's state and score, plus the image's scale block (size, pixel size, field width, stage position). Computed server-side; never re-derive stage geometry. Items that cannot be placed are listed with the reason.",
         method="GET",
         path="/app/experiment/grids/{grid_name}/outputs/{filename}/markers",
         level="watch",
@@ -288,18 +288,18 @@ TOOLS: Tuple[ToolSpec, ...] = (
         returns="GridSites",
         description=(
             "Keep candidate sites on a grid's site list (sites.yaml in its folder), "
-            "the one list of every site considered: graded, visited, kept or "
-            "dropped and why. By name: a new name adds a site (status waiting), a "
-            "known one updates only the fields you give (null clears one); nothing "
-            "is deleted, so a site no longer wanted is status dropped with a "
-            "rejection or reason. Fields, all but name optional: name, source "
-            "(default agent), grade (free text: your skill says which grades), score (0-1), "
-            "sub_scores, overview (image path), pixel [x, y], stage_position "
-            "{x, y, z, r, t}, square, reason, status (waiting, visited, kept, "
-            "dropped), rejection (a code such as on_grid_bar), reference (a crop "
-            "path to align back to), item_name (the lamella made from it), note. "
-            "Answers the names added and updated and the counts by status and "
-            "grade. grid_get_sites reads it back; grid_get_markers places it."
+            "the one list of every site considered, kept or dropped and why. By "
+            "name: a new name adds a site (state waiting), a known one updates only "
+            "the fields you give (null clears one; status and metadata key by key); "
+            "nothing is deleted, so a site no longer wanted is state dropped with "
+            "a reason. Fields, all but name optional: name; stage_position {x, y, "
+            "z, r, t}; status {state (waiting, visited, kept, dropped), actor "
+            "(default agent), score (0-1, ranks the list), reason (words, or a "
+            "code such as on_grid_bar)}; item_name (the lamella made from it); "
+            "metadata (your own fields, kept as given: your skill says which, "
+            "e.g. grade, square, overview, pixel). Answers the names added and "
+            "updated and the counts by state. grid_get_sites reads it back; "
+            "grid_get_markers places it."
         ),
         method="POST",
         path="/app/experiment/grids/{grid_name}/sites",
@@ -317,9 +317,9 @@ TOOLS: Tuple[ToolSpec, ...] = (
         returns="GridSites",
         description=(
             "A grid's site list (grid_set_sites): sites with a score best first, "
-            "then the rest in the order added. Filter by status or grade, e.g. "
-            "status 'waiting' and grade 'high' for the next site to visit. Always answers the "
-            "counts of the whole list by status and grade."
+            "then the rest in the order added. Filter by state, e.g. 'waiting' "
+            "for the best site left to visit. Always answers the counts of the "
+            "whole list by state."
         ),
         method="GET",
         path="/app/experiment/grids/{grid_name}/sites",
@@ -328,10 +328,9 @@ TOOLS: Tuple[ToolSpec, ...] = (
         part=GRIDS,
         params={
             "grid_name": "the grid name, from grid_list",
-            "status": "optional: statuses to keep, comma-separated (waiting, visited, kept, dropped)",
-            "grade": "optional: grades to keep, comma-separated (as the list writes them)",
+            "state": "optional: states to keep, comma-separated (waiting, visited, kept, dropped)",
         },
-        optional=("status", "grade"),
+        optional=("state",),
     ),
     ToolSpec(
         name="grid_remove",

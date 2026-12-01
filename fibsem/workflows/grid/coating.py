@@ -10,8 +10,11 @@ The procedures are the service's (`fibsem.services.coating.Coating`):
   A grid run with the task refuses to start for such a grid
   (`missing_deposition_positions`).
 * **Sputter Coating** sputters for ``seconds``. A coater that moves the stage to
-  each grid itself is given this grid's number on the shuttle; a coater that
-  coats whatever is under it is used after moving to the grid.
+  each grid itself is given this grid's number (`SputterCoater.grid_number`); a
+  coater that coats whatever is under it is used after moving to the grid. The
+  coater's run is one call to the instrument that nothing can interrupt, so Stop
+  and a Safety Halt are checked just before it starts; once it starts, the coat
+  runs its full time.
 """
 
 from __future__ import annotations
@@ -208,11 +211,17 @@ class SputterCoatingGridTask(_CoatGridTask):
                 raise RuntimeError(
                     f"Grid '{self.grid.name}' is not in a holder slot. Load it first."
                 )
-            grids = [slot.index + 1]  # the coater numbers the shuttle's grids from 1
+            grids = [coater.grid_number(slot.index)]
         else:
             self.move_to_grid(self.config.orientation)
+        # The coater's run is one call to the instrument that can't be
+        # interrupted, so a Stop is checked last thing before it starts (a
+        # Safety Halt refuses the run itself).
+        self._check_for_abort()
         self.log_status_message(
-            "SPUTTER", f"Sputtering {self.grid.name} for {self.config.seconds:g} s"
+            "SPUTTER",
+            f"Sputtering {self.grid.name} for {self.config.seconds:g} s "
+            "(a coat can't be stopped once it starts)",
         )
         status = coating.sputter(
             self.config.seconds, current=self.config.current or None, grids=grids

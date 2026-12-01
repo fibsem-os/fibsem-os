@@ -201,6 +201,21 @@ export interface components {
             long: boolean;
             since: number;
         };
+        /** @description Where a site stands and who said so: the same shape as an item's
+         *     `fibsem.workflows.quality.QualityRecord`, with a candidate's states. */
+        CandidateStatus: {
+            /** @default  */
+            actor: string;
+            /** @default  */
+            reason: string;
+            score: number | null;
+            /**
+             * @default waiting
+             * @enum {string}
+             */
+            state: "waiting" | "visited" | "kept" | "dropped";
+            updated_at: string | null;
+        };
         Change: {
             new: unknown;
             old: unknown;
@@ -707,6 +722,15 @@ export interface components {
             text: string | null;
             truncated: boolean | null;
         };
+        /** @description POST /app/experiment/models/sites: lamella sites on one saved FIB image
+         *     with a model whose classes have the roles target and grid_bar. */
+        FindSitesBody: {
+            /** @default 1 */
+            max_per_square?: number;
+            milling_angle_deg?: number | null;
+            model: string;
+            path: string;
+        };
         /** @description What the instrument answered is fitted, at connect. */
         Fitted: {
             /** @default false */
@@ -832,19 +856,14 @@ export interface components {
             added: string[] | null;
             /** @default false */
             applied: boolean;
-            by_grade: {
-                [key: string]: number;
-            } | null;
-            by_status: {
+            by_state: {
                 [key: string]: number;
             } | null;
             grid_name: string | null;
             path: string | null;
             save_error: string | null;
             saved: boolean | null;
-            sites: {
-                [key: string]: unknown;
-            }[] | null;
+            sites: components["schemas"]["SiteCandidate"][] | null;
             total: number | null;
             updated: string[] | null;
         };
@@ -1059,6 +1078,21 @@ export interface components {
             preview_pixelsize: number | null;
             width: number;
         };
+        ImageSegmented: {
+            classes: {
+                [key: string]: unknown;
+            }[];
+            image: string;
+            mask: string;
+            model: {
+                [key: string]: unknown;
+            };
+            path: string;
+            plot: {
+                [key: string]: string;
+            } | null;
+            warnings: string[];
+        };
         /** @description A data class representing the settings for an image acquisition.
          *
          *     Attributes:
@@ -1131,6 +1165,26 @@ export interface components {
             shift: {
                 [key: string]: unknown;
             };
+        };
+        ImageSites: {
+            accepted: number;
+            bars: string;
+            fit: {
+                [key: string]: number;
+            };
+            image: string;
+            milling_angle_deg: number;
+            model: {
+                [key: string]: unknown;
+            };
+            path: string;
+            plot: {
+                [key: string]: string;
+            } | null;
+            sites: {
+                [key: string]: unknown;
+            }[];
+            warnings: string[];
         };
         /** @description Who is in control, doing what, since when (epoch seconds). */
         InControl: {
@@ -1587,6 +1641,20 @@ export interface components {
             item_names?: string | string[] | null;
             path?: string | null;
             task_names?: string | string[] | null;
+        };
+        ModelList: {
+            folder: string;
+            loaded: string[];
+            models: {
+                [key: string]: unknown;
+            }[];
+            refused: {
+                [key: string]: string;
+            }[];
+        };
+        ModelsUnloaded: {
+            loaded: string[];
+            unloaded: string[];
         };
         /** @description A new name. */
         NameBody: {
@@ -2492,6 +2560,12 @@ export interface components {
             scheduled_at?: string | null;
             task_name: string;
         };
+        /** @description POST /app/experiment/models/segment: a saved image and the model to
+         *     run on it, by its card's name or a path. */
+        SegmentImageBody: {
+            model: string;
+            path: string;
+        };
         /** @description POST /app/experiment/analysis/shift: two saved beam images; *compare*
          *     measures by every method too. */
         ShiftBody: {
@@ -2501,12 +2575,30 @@ export interface components {
             method?: string | null;
             reference: string;
         };
+        /** @description One candidate site on a grid. */
+        SiteCandidate: {
+            item_name: string | null;
+            metadata: {
+                [key: string]: unknown;
+            };
+            name: string;
+            stage_position: {
+                coordinate_system: string | null;
+                name: string | null;
+                r: number | null;
+                t: number | null;
+                x: number | null;
+                y: number | null;
+                z: number | null;
+            } | null;
+            status: components["schemas"]["CandidateStatus"];
+        };
         SiteMarker: {
-            grade: string | null;
             inside: boolean;
             item_name: string | null;
             name: string;
-            status: string | null;
+            score: number | null;
+            state: string | null;
             x: number;
             y: number;
         };
@@ -2786,6 +2878,11 @@ export interface components {
         TranscriptBody: {
             entries?: unknown[];
             session_id: string;
+        };
+        /** @description POST /app/models/unload: one model by name, label or path; none frees
+         *     every model not in use. */
+        UnloadModelsBody: {
+            model?: string | null;
         };
         Unplaced: {
             item_name: string;

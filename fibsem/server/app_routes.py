@@ -48,6 +48,7 @@ from fibsem.server.bodies import (
     DrawBody,
     DrawOptions,
     ExperimentPathBody,
+    FindSitesBody,
     GridItemsBody,
     GridNoteBody,
     GridPlanBody,
@@ -81,6 +82,7 @@ from fibsem.server.bodies import (
     RunPlanBody,
     SaveProtocolBody,
     ScheduleBody,
+    SegmentImageBody,
     ShiftBody,
     SpectrumBody,
     StageOrderBody,
@@ -90,6 +92,7 @@ from fibsem.server.bodies import (
     SupervisionBody,
     TaskOrderBody,
     ThicknessBody,
+    UnloadModelsBody,
     WorkflowOptionsBody,
 )
 from fibsem.server.parts import (
@@ -124,7 +127,9 @@ from fibsem.server.responses import (
     ImageExportForm,
     ImageMeasured,
     ImagePairDrawn,
+    ImageSegmented,
     ImageShift,
+    ImageSites,
     ItemDetail,
     ItemEdit,
     ItemHistory,
@@ -134,6 +139,8 @@ from fibsem.server.responses import (
     LogRead,
     MarkersDrawn,
     MillingOnOverview,
+    ModelList,
+    ModelsUnloaded,
     OptionsSet,
     OverviewStagePosition,
     Proposals,
@@ -176,6 +183,7 @@ from fibsem.workflows.history_rows import (
 from fibsem.workflows.proposals import ALIGNMENT_AREA
 
 if TYPE_CHECKING:
+    from fibsem.inference.tools import ModelTools
     from fibsem.server.app_context import AppContext
 
 __all__ = [
@@ -693,9 +701,46 @@ def build_files_router(
     return router
 
 
+def build_models_router(models: "ModelTools") -> APIRouter:
+    """The model tools' routes (`fibsem.inference.tools`): the installed
+    models, a saved image segmented with one, and unloading. Watch: the
+    segmentation saves its mask and picture beside the image."""
+    router = APIRouter(route_class=_AsSentRoute)
+
+    @router.get("/models", response_model=ModelList)
+    def list_models():
+        return _typed(models.list_models())
+
+    @router.post("/experiment/models/segment", response_model=ImageSegmented)
+    def segment_image(body: SegmentImageBody):
+        # A POST because the mask and its picture are saved beside the image.
+        path = _required_text(body, "path", "a saved image inside the experiment")
+        model = _required_text(body, "model", "a model's name or path")
+        return _image_answer(lambda: models.segment_image(path, model))
+
+    @router.post("/experiment/models/sites", response_model=ImageSites)
+    def find_lamella_sites(body: FindSitesBody):
+        path = _required_text(body, "path", "a saved FIB image inside the experiment")
+        model = _required_text(body, "model", "a model's name or path")
+        if body.max_per_square < 0:
+            raise _missing_field("max_per_square is 0 (keep all) or more.")
+        return _image_answer(
+            lambda: models.find_lamella_sites(
+                path, model, body.milling_angle_deg, body.max_per_square
+            )
+        )
+
+    @router.post("/models/unload", response_model=ModelsUnloaded)
+    def unload_models(body: UnloadModelsBody):
+        return _image_answer(lambda: models.unload(body.model or None))
+
+    return router
+
+
 def build_app_router(context: "AppContext") -> APIRouter:
     router = _router()
     router.include_router(build_analysis_router(context.images))
+    router.include_router(build_models_router(context.models))
 
     @router.get("/workflow/status", response_model=AppStatus)
     def app_status():
@@ -881,8 +926,7 @@ def build_app_router(context: "AppContext") -> APIRouter:
     def grid_markers(grid_name: str, filename: str):
         return context.grid_markers(grid_name, filename)
 
-    # The grid's candidate sites: a working record like the plan, kept at
-    # Watch, so here with the reads.
+    # The grid's candidate sites: a working record kept at Watch, with the reads.
     @router.post(
         "/experiment/grids/{grid_name}/sites", response_model=GridSites, tags=[GRIDS]
     )
@@ -894,20 +938,15 @@ def build_app_router(context: "AppContext") -> APIRouter:
     @router.get(
         "/experiment/grids/{grid_name}/sites", response_model=GridSites, tags=[GRIDS]
     )
-    def grid_sites(
-        grid_name: str, status: Optional[str] = None, grade: Optional[str] = None
-    ):
+    def grid_sites(grid_name: str, state: Optional[str] = None):
         # comma-separated, as the tool passes them
         def split(text):
             return [t.strip() for t in text.split(",") if t.strip()] if text else None
 
-        return _answer_or_refusal(
-            context.grid_sites(grid_name, status=split(status), grade=split(grade))
-        )
+        return _answer_or_refusal(context.grid_sites(grid_name, states=split(state)))
 
-    # {filename:path}, as the tool says: a saved image's path in the
-    # experiment has slashes. After the routes above, which end in a word
-    # this one would otherwise take as part of the path.
+    # {filename:path}: a saved image's path has slashes. After the routes above,
+    # whose last word this one would otherwise take as part of the path.
     @router.get(
         "/experiment/grids/{grid_name}/outputs/{filename:path}",
         response_class=Response,

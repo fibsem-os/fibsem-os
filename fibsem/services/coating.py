@@ -228,7 +228,9 @@ class Coating(Service):
         grids: Optional[Sequence[int]] = None,
     ) -> CoatingStatus:
         """Sputter for *seconds*, at *current* (amperes) when given, on the
-        numbered *grids* where the coater moves to each itself."""
+        numbered *grids* where the coater moves to each itself. The coater's run
+        is one call to the instrument: `stop` does not end it, and a coat runs
+        its full time once started."""
         seconds = float(seconds)
         coater = self.sputter_coater
         self.session.record(
@@ -253,7 +255,7 @@ class Coating(Service):
     @command
     def stop(self) -> None:
         """End the deposition in progress as cancelled: the valve closes, the needle
-        retracts and the stage moves back."""
+        retracts and the stage moves back. A sputter coat can't be stopped."""
         self._stop_requested.set()
 
     # -- the run's parts ----------------------------------------------------------

@@ -110,6 +110,7 @@ def _every_field_changed() -> UserPreferences:
     prefs.shared.user = "user"
     prefs.shared.project = "project"
     prefs.shared.organisation = "organisation"
+    prefs.shared.models_folder = "/data/models"
 
     prefs.qt.sound_enabled = True
     prefs.qt.border_enabled = False

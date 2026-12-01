@@ -104,6 +104,17 @@ class AlertRules:
             self._ready.append(self._run_alert(kind, p, record))
         elif news and kind == event_kinds.WORKFLOW_COMPLETED:
             self._ready.append(self._run_alert(kind, p, record))
+        elif news and kind == event_kinds.FOLLOW_ON_REFUSED:
+            self._ready.append(
+                Alert(
+                    f"{kind}|{record.get('seq')}|{record.get('t')}",
+                    FAILED,
+                    "The lamella workflow did not start after the grid run",
+                    [str(p.get("reason") or "")],
+                    p.get("experiment_name") or self._experiment_name(),
+                    EXPERIMENT_PAGE,
+                )
+            )
 
     def _row_alert(self, row: Any, key: str) -> Optional[Alert]:
         evidence = (row.evidence or {}).get("evidence_id")

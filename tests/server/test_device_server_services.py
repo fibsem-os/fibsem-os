@@ -1,6 +1,7 @@
 """A Device Server serves the services its devices' drivers build over them, with
 the same routes as a device, and a client uses them as its own."""
 
+import time
 from typing import Any, Mapping, Optional
 
 import pytest
@@ -9,7 +10,13 @@ import yaml
 import fibsem.config as cfg
 from fibsem import utils
 from fibsem.devices.beam import Beam
-from fibsem.devices.core import Role, SafetyHalted, command, query
+from fibsem.devices.core import (
+    CommandUnavailable,
+    Role,
+    SafetyHalted,
+    command,
+    query,
+)
 from fibsem.devices.entries import build_device_entries, resolve_device_entries
 from fibsem.drivers.demo.microscope import DemoMicroscope
 from fibsem.drivers.registry import REMOTE_SERVICES, ServiceBuilder
@@ -318,5 +325,16 @@ def test_a_safety_command_the_server_lists_still_runs(halted):
 def test_they_run_again_once_the_halt_is_cleared(halted):
     microscope, beam, service = halted
     microscope.resources.safety_halt.clear()
-    assert microscope.services["line_scan"].scan(lines=2) == 2
-    beam.turn_off()
+
+    # The Device Server hears of it a moment later, from the link's own thread.
+    def soon(call):
+        deadline = time.monotonic() + 5
+        while True:
+            try:
+                return call()
+            except (SafetyHalted, CommandUnavailable):
+                assert time.monotonic() < deadline, "the halt never lifted there"
+                time.sleep(0.05)
+
+    assert soon(lambda: microscope.services["line_scan"].scan(lines=2)) == 2
+    soon(beam.turn_off)
