@@ -2112,7 +2112,7 @@ export interface components {
             rows: components["schemas"]["RecentRow"][];
         };
         /** @description A note, a message or evidence put on the record; for a message, its
-         *     ``id``; for evidence, its record (`fibsem.workflows.evidence.save`). */
+         *     ``id``; for evidence, its record (`fibsem.imaging.evidence.save`). */
         Recorded: {
             by: string | null;
             channels: string[] | null;
