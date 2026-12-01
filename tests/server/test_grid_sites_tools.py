@@ -35,7 +35,7 @@ def test_the_agent_keeps_and_reads_a_grid_s_sites(driving):  # noqa: F811
     assert read["by_status"] == {"waiting": 1, "dropped": 1}
 
     wrong = _call(
-        driving, "grid_set_sites", grid_name="G1", sites=[{"name": "S3", "grade": "x"}]
+        driving, "grid_set_sites", grid_name="G1", sites=[{"name": "S3", "status": "x"}]
     )
     assert wrong.status_code == 422, wrong.text
     missing = _call(driving, "grid_get_sites", grid_name="G9")

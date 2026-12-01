@@ -6,8 +6,11 @@ Server and the Agent Server know only the operator and the agent, so the
 gateway decides, and passes on what it allows as the operator, with the Hub's
 name beside it. This PC keeps the final say:
 
-- **Reads** (GET) of what the gateway passes on: any paired Hub. Never the
-  text that connects an agent.
+- **Reads** (GET) of what the Agent page shows: any paired Hub. The agent
+  and its record, the experiment, the workflow, events, knowledge, the
+  library, and the microscope's devices and services. Never the text that
+  connects an agent, and nothing outside those: a new route is closed to a
+  Hub until it is listed here.
 - **Message, answer, Stop**: sending the agent a message (and interrupting it
   for one), answering a review item, and Stop agent. A Hub that was given
   "may start and stop apps", while remote control is on at this PC.
@@ -24,6 +27,7 @@ from __future__ import annotations
 import logging
 import re
 from typing import Any, Callable, Optional
+from urllib.parse import unquote
 
 from fibsem import config
 from fibsem.ai.agent.levels import AgentLevel
@@ -43,7 +47,13 @@ _RANK = {level.value: rank for rank, level in enumerate(AgentLevel)}
 
 _READS = ("GET", "HEAD")
 # Never read by a Hub: it holds what connects an agent to this PC.
-_NOT_READ = re.compile(r"^/app/agent/connect$")
+_NOT_READ = re.compile(r"^/app/agent/connect/?$")
+# What a Hub reads: the Agent page's own. Anything else is the operator's.
+_READ = re.compile(
+    r"^/(?:capabilities"
+    r"|app/(?:agent|events|experiment|workflow|knowledge|library)(?:/.*)?"
+    r"|microscope/(?:devices|services)(?:/.*)?)$"
+)
 LEVEL = ("PUT", "/app/agent/level")
 _ACTS = (
     ("POST", re.compile(r"^/app/agent/messages$"), "Messaged the agent"),
@@ -55,6 +65,23 @@ _ACTS = (
     ("POST", re.compile(r"^/app/agent/review/[^/]+/answer$"), "Answered the agent"),
     ("POST", re.compile(r"^/app/agent/stop$"), "Stopped the agent"),
 )
+
+
+def _plain(path: str) -> bool:
+    """Whether *path* names one route as written: no ``.`` or ``..`` step, no
+    empty step and no backslash, however encoded. A client or server on the
+    way may resolve those, and the route reached is then not the one checked."""
+    steps = path.split("/")[1:]
+    if steps and steps[-1] == "":
+        steps = steps[:-1]
+    for step in steps:
+        for _ in range(3):
+            step, was = unquote(step), step
+            if step == was:
+                break
+        if step in ("", ".", "..") or "/" in step or "\\" in step or "%" in step:
+            return False
+    return True
 
 
 def remote_limit() -> str:
@@ -107,10 +134,21 @@ class HubRemote:
         """Whether *hub*'s call sets the level (then `may_set` decides it).
         Raises `HubRefused` for a call a Hub never makes, or may not now."""
         method = method.upper()
+        if not _plain(path):
+            raise HubRefused(
+                403, "not_from_a_hub", "A Hub asks for a route by its plain path."
+            )
         if method in _READS:
             if _NOT_READ.match(path):
                 raise HubRefused(
                     403, "at_this_pc_only", "An agent is connected at this PC only."
+                )
+            if not _READ.match(path):
+                raise HubRefused(
+                    403,
+                    "not_from_a_hub",
+                    "A Hub reads the agent, its experiment and the microscope's "
+                    "devices. This is read at the microscope PC.",
                 )
             return False
         if act_name(method, path) is None:

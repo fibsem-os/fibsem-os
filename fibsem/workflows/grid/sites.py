@@ -15,8 +15,6 @@ and one lock.
 
 from __future__ import annotations
 
-import os
-import tempfile
 import threading
 from datetime import datetime, timezone
 from pathlib import Path
@@ -24,9 +22,10 @@ from typing import Any, Dict, Iterable, List, Optional
 
 import yaml
 
+from fibsem.util.files import write_atomic
+
 __all__ = [
     "FIELDS",
-    "GRADES",
     "STATUSES",
     "get_sites",
     "set_sites",
@@ -35,8 +34,6 @@ __all__ = [
 
 FILENAME = "sites.yaml"
 
-# best first, as get_sites orders them
-GRADES = ("high", "medium", "low", "none")
 # waiting: not visited yet; visited: looked at up close, not decided;
 # kept: taken (a lamella, see item_name); dropped: not taken (see rejection, reason)
 STATUSES = ("waiting", "visited", "kept", "dropped")
@@ -45,7 +42,7 @@ STATUSES = ("waiting", "visited", "kept", "dropped")
 FIELDS: Dict[str, str] = {
     "name": "the site's name, unique on the grid (S1, F3, ...)",
     "source": "who found it: agent, auto-targeting, operator, or a task's name",
-    "grade": "high, medium, low or none",
+    "grade": "the finder's grade, in its own words (a skill or task says which)",
     "score": "0-1, from a scorer",
     "sub_scores": "{name: value}, the scores behind score",
     "overview": "the image it was read on, a path in the experiment",
@@ -81,15 +78,7 @@ def _write(path: Path, grid_name: str, sites: List[Dict[str, Any]]) -> None:
     text = yaml.safe_dump(
         {"grid": grid_name, "sites": sites}, sort_keys=False, allow_unicode=True
     )
-    fd, tmp = tempfile.mkstemp(dir=str(path.parent), prefix=".sites-", suffix=".yaml")
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
-            f.write(text)
-        os.replace(tmp, path)
-    except BaseException:
-        if os.path.exists(tmp):
-            os.unlink(tmp)
-        raise
+    write_atomic(path, text)
 
 
 def _number(value: Any, what: str) -> float:
@@ -116,11 +105,7 @@ def _clean(site: Dict[str, Any]) -> Dict[str, Any]:
         if value is None:
             out[key] = None  # clears the field
             continue
-        if key == "grade":
-            value = str(value).lower()
-            if value not in GRADES:
-                raise ValueError(f"Site {name}: grade is one of {', '.join(GRADES)}.")
-        elif key == "status":
+        if key == "status":
             value = str(value).lower()
             if value not in STATUSES:
                 raise ValueError(
@@ -219,10 +204,9 @@ def _counts(sites: List[Dict[str, Any]]) -> Dict[str, Any]:
 
 
 def _rank(site: Dict[str, Any]):
-    grade = site.get("grade")
-    order = GRADES.index(grade) if grade in GRADES else len(GRADES)
+    # scored sites first, best score first; the rest as the finder wrote them
     score = site.get("score")
-    return (order, -(score if isinstance(score, (int, float)) else -1.0))
+    return -score if isinstance(score, (int, float)) else 1.0
 
 
 def get_sites(
@@ -231,8 +215,8 @@ def get_sites(
     status: Optional[Iterable[str]] = None,
     grade: Optional[Iterable[str]] = None,
 ) -> Dict[str, Any]:
-    """*grid*'s sites, best first (by grade, then score, then the order they
-    were added), only those with a *status* or *grade* given, with the counts
+    """*grid*'s sites, scored ones best first, then the rest in the order
+    they were added, only those with a *status* or *grade* given, with the counts
     of the whole list."""
     path = sites_path(experiment, grid)
     with _LOCK:
@@ -243,7 +227,7 @@ def get_sites(
         s
         for s in everything
         if (statuses is None or (s.get("status") or "waiting") in statuses)
-        and (grades is None or s.get("grade") in grades)
+        and (grades is None or str(s.get("grade") or "").lower() in grades)
     ]
     chosen.sort(key=_rank)  # stable: ties keep file order
     return {

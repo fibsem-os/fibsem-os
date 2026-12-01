@@ -26,7 +26,7 @@ import time
 import uuid
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple, cast
 
 from fibsem import records
 from fibsem.ai.agent.levels import AGENT_LISTENING_S, AgentLevel
@@ -463,8 +463,8 @@ class GatewayAgent:
         if hub is not None:
             return hub
         connected = self._connected()
-        seconds = connected and connected.get("last_heard_s")
-        if seconds is not None and seconds < AGENT_LISTENING_S:
+        seconds = connected.get("last_heard_s") if connected else None
+        if connected and seconds is not None and seconds < AGENT_LISTENING_S:
             return connected["name"]
         return None
 
@@ -559,7 +559,7 @@ class GatewayAgent:
         with self._lock:
             folder = self._manager.folder(session_id)
             record = read_json(folder / RECORD) if folder else {}
-            if not record:
+            if folder is None or not record:
                 raise GatewayRefused(
                     404, "no_session", f"No session {session_id} on this PC."
                 )
@@ -569,7 +569,9 @@ class GatewayAgent:
             started = read_json(folder / MANAGED).get("about") or {}
             playbook = _playbook(record)[0] or started.get("playbook")
             mode = record.get("mode")
-            level, url = self._ready(level, playbook, replace, mode)
+            level, found_url = self._ready(level, playbook, replace, mode)
+            # Without wait, _ready answers a url or refuses.
+            url = cast(str, found_url)
             env = self._pair()
             try:
                 self._level(url, level)

@@ -16,6 +16,7 @@ import functools
 import gzip
 import inspect
 import json
+import logging
 import os
 import tempfile
 from dataclasses import asdict
@@ -32,6 +33,7 @@ from fibsem.analysis.tools import ImageRefused, ImageTools
 from fibsem.server import exports, files, planes
 from fibsem.server.agent.record import build_record_router, cited_evidence
 from fibsem.server.agent.record import described as _with_text
+from fibsem.server.agent.unchecked import flag_unchecked_placement
 from fibsem.server.auth import (
     refusal_error,
     require_operator,
@@ -171,6 +173,7 @@ from fibsem.workflows.history_rows import (
     HistoryShow,
     HistoryStatus,
 )
+from fibsem.workflows.proposals import ALIGNMENT_AREA
 
 if TYPE_CHECKING:
     from fibsem.server.app_context import AppContext
@@ -1157,6 +1160,28 @@ def build_app_router(context: "AppContext") -> APIRouter:
     return _served(router, context)
 
 
+_log = logging.getLogger(__name__)
+
+
+def _placement_asked(context, item_id: str, task_name: str, proposal_id: str):
+    """(item name, when it was asked) for a pending Setup alignment area,
+    the decision that ends a placement; None for any other proposal."""
+    try:
+        experiment = context._experiment
+        item = experiment.get_item_by_id(item_id) if experiment else None
+        if item is None or not task_name.startswith("Setup"):
+            return None
+        for proposal in item.current_proposals(task_name):
+            if proposal.kind != ALIGNMENT_AREA or not proposal.pending:
+                continue
+            if proposal_id and proposal.id != proposal_id:
+                continue
+            return item.name, proposal.created_at
+    except Exception:  # noqa: BLE001 - only a flag rests on it
+        _log.debug("could not read the proposal being decided", exc_info=True)
+    return None
+
+
 def build_app_control_router(context: "AppContext") -> APIRouter:
     """Routes that act on the session rather than observe it.
 
@@ -1166,7 +1191,7 @@ def build_app_control_router(context: "AppContext") -> APIRouter:
     router = _router()
 
     @router.post("/workflow/decide", response_model=Decided)
-    def decide(body: DecideBody):
+    def decide(body: DecideBody, request: Request):
         # The same function the operator's decision goes through, on the main thread, blocking
         # until applied. Item by id, never by name: names change.
         # What the decision is on: the proposal's own id, or -- from a caller
@@ -1184,6 +1209,11 @@ def build_app_control_router(context: "AppContext") -> APIRouter:
         if body.outcome == "Rejected" and not body.reason.strip():
             raise _missing_field("A reject needs a reason; it is recorded on the item.")
         cited = cited_evidence(context)
+        placement = (
+            _placement_asked(context, body.item_id, body.task_name, proposal_id)
+            if current_call() is not None
+            else None
+        )
         result = context.decide(
             body.item_id,
             body.task_name,
@@ -1197,6 +1227,16 @@ def build_app_control_router(context: "AppContext") -> APIRouter:
             patch=body.patch,
             **({"evidence": cited["evidence_id"]} if cited else {}),
         )
+        if placement is not None and result.get("applied"):
+            # The skills ask for a second look before this; a decision
+            # made without one goes on the review list for the operator.
+            flag_unchecked_placement(
+                request,
+                lambda: context.experiment_path,
+                placement[0],
+                body.task_name,
+                placement[1],
+            )
         return _answer_or_refusal(result)
 
     @router.post("/workflow/start", response_model=RunStarted)

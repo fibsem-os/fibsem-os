@@ -33,8 +33,15 @@ log = logging.getLogger("fibsem.agent.harness")
 MAX_RUNNING = 2
 # The tools that start a subagent (`harness.SUBAGENT_TOOLS`).
 AGENT_TOOLS = ("Agent", "Task")
-# The fibsem tools that never act on the microscope: the Watch level's.
-WATCH_TOOLS = frozenset(spec.name for spec in CATALOG if spec.level == "watch")
+# Watch tools a subagent in the background still may not call: they change
+# what the run decides from (a site kept or dropped), the lead's or its
+# blocking subagent's to say.
+RUN_RECORDS = frozenset({"grid_set_sites"})
+# The fibsem tools that never act on the microscope: the Watch level's, less
+# those.
+WATCH_TOOLS = (
+    frozenset(spec.name for spec in CATALOG if spec.level == "watch") - RUN_RECORDS
+)
 # The servers whose tools are fibsem's own: the instrument's MCP server and,
 # with an agent host, the record's (`harness.SERVER`, `harness.RECORD_SERVER`).
 FIBSEM_SERVERS = ("fibsem", "fibsem_record")
@@ -88,8 +95,8 @@ MISSED_RUN = (
 )
 LEASE = (
     "{tool} is refused: a subagent in the background doesn't act on the "
-    "microscope, which is the lead's or its blocking subagent's. Say what you "
-    "would do in your answer instead."
+    "microscope or change the run's site lists, which are the lead's or its "
+    "blocking subagent's. Say what you would do in your answer instead."
 )
 DELIVERED = "The operator wrote to you while you work (message id={id}): {text}"
 

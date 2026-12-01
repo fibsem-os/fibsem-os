@@ -168,7 +168,7 @@ class HubAgents:
     def take(
         self,
         hub: str,
-        session_id: str,
+        session_id: Any,
         playbook: str,
         goal: Optional[str],
         level: str,
@@ -198,7 +198,7 @@ class HubAgents:
                 why=f"started by {hub} (hub)",
             )
 
-    def rejoin(self, hub: str, session_id: str, token: Optional[str]) -> Dict[str, Any]:
+    def rejoin(self, hub: str, session_id: Any, token: Optional[str]) -> Dict[str, Any]:
         """The same session back after its grace ran out: a new token, and
         its last level, unless something on the PC changed since. It is
         proved by the token it was given, or, with no token (a Hub that was
