@@ -1,6 +1,7 @@
 """An agent on the hub PC: asking an instrument's gateway for its slot,
 keeping it, joining again after the connection was away, and the endings."""
 
+import time
 from types import SimpleNamespace
 
 import pytest
@@ -396,3 +397,130 @@ def test_the_hubs_key_is_set_only_with_the_installs_own_token(tmp_path, monkeypa
     )
     assert other.status_code == 404
     assert client.delete(route, headers=here).json()["set"] is False
+
+
+def _second_instrument(made):
+    made.hub.add("Scope 2", url="https://scope-2:8010")
+    made.hub.pair("Scope 2", "123456")
+    return made.agents.start("Scope 2", "fibsem-agent", None, "watch", "pat")
+
+
+def _renewals(made, name):
+    host = "scope-1" if name == "Scope 1" else "scope-2"
+    return [route for url, route in made.asked if host in url and "renew" in route]
+
+
+@pytest.fixture
+def two(made):
+    """Two instruments with an agent each; Scope 1's gateway can be held so
+    that it doesn't answer until let go."""
+    import threading
+
+    made.asked, made.hold, made.reached = [], threading.Event(), threading.Event()
+    made.hold.set()
+    send = made.slot.send
+
+    def slow(url, method, route, token, body, timeout):
+        made.asked.append((url, route))
+        if "scope-1" in url and not made.hold.is_set():
+            made.reached.set()
+            made.hold.wait(10)
+        return send(url, method, route, token, body, timeout)
+
+    made.hub._send = slow
+    _start(made)
+    _second_instrument(made)
+    yield made
+    made.hold.set()
+    made.agents.stop()
+
+
+def test_a_gateway_that_does_not_answer_never_holds_another_instruments_renewal(two):
+    two.hold.clear()
+    two.now[0] += 11
+    two.agents.poll(wait=False)
+    assert two.reached.wait(5)
+    # Scope 1's renewal still waits on its gateway; Scope 2 is renewed.
+    two.agents.poll(wait=False)
+    deadline = time.monotonic() + 5
+    while not _renewals(two, "Scope 2") and time.monotonic() < deadline:
+        time.sleep(0.01)
+    assert len(_renewals(two, "Scope 2")) == 1
+    # One round of an instrument at a time: nothing piles up behind the wait.
+    two.agents.poll(wait=False)
+    assert len(_renewals(two, "Scope 1")) == 1
+    two.hold.set()
+    two.agents.poll()
+    assert _one(two.agents)["state"] == "running"
+
+
+def test_the_agents_are_listed_while_a_gateway_answers_a_start(two):
+    import threading
+
+    two.agents.end(_one(two.agents)["session_id"], "pat")
+    two.hold.clear()
+    two.reached.clear()
+    started = []
+    starting = threading.Thread(target=lambda: started.append(_start(two)))
+    starting.start()
+    assert two.reached.wait(5)
+    listed = []
+    listing = threading.Thread(target=lambda: listed.append(two.agents.state()))
+    listing.start()
+    listing.join(2)
+    assert listed, "the list waited on Scope 1's gateway"
+    # The same instrument is not started twice meanwhile.
+    with pytest.raises(GatewayRefused) as refused:
+        _start(two)
+    assert refused.value.error_type == "agent_running"
+    two.hold.set()
+    starting.join(5)
+    assert started and started[0]["state"] == "running"
+
+
+def test_a_start_the_gateway_refuses_leaves_the_instrument_free(made):
+    made.slot.refuse["slot"] = "busy"
+    with pytest.raises(GatewayRefused):
+        _start(made)
+    made.slot.refuse.clear()
+    assert _start(made)["state"] == "running"
+
+
+def test_a_keeping_that_fails_is_logged_once_and_when_it_is_over(made, caplog):
+    _start(made)
+    fails = [True]
+    agent = made.manager.agent
+
+    def broken(name):
+        if fails[0]:
+            raise RuntimeError("the record can't be read")
+        return agent(name)
+
+    made.manager.agent = broken
+    with caplog.at_level("INFO", logger="fibsem.hub.agents"):
+        for _ in range(3):
+            made.agents.poll()
+        said = [r for r in caplog.records if "fails" in r.getMessage()]
+        assert len(said) == 1 and said[0].levelname == "WARNING"
+        assert "the record can't be read" in said[0].getMessage()
+        fails[0] = False
+        made.agents.poll()
+        assert any("works again" in r.getMessage() for r in caplog.records)
+    assert _one(made.agents)["state"] == "running"
+
+
+def test_the_ended_agents_with_no_instrument_shown_are_capped(made):
+    from fibsem.hub.agents import ENDED_MAX, _Held
+
+    _start(made)
+    made.agents.end(_one(made.agents)["session_id"], "pat")
+    for n in range(ENDED_MAX + 5):
+        key = f"s-{n:03d}"
+        made.agents._held[key] = _Held(key, None, 0.0, 0.0, 0.0, {"started": key})
+        made.agents._finish(key, "it ended")
+    rows = made.agents.state()["agents"]
+    plain = [row["session_id"] for row in rows if row["instrument"] is None]
+    assert len(plain) == ENDED_MAX
+    assert "s-000" not in plain and f"s-{ENDED_MAX + 4:03d}" in plain
+    # An instrument's last agent is always shown.
+    assert _one(made.agents)["state"] == "ended"
