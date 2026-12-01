@@ -401,6 +401,16 @@ function SubHeading({
   );
 }
 
+/** Whether the app connects with the gateway's own flags alone: they name a
+ * configuration file, or they name something and no file is saved to pick. */
+function ownFlagsOnly(state: GatewayState): boolean {
+  const flags = state.connection;
+  return (
+    flags.some((f) => f === "--config" || f.startsWith("--config=")) ||
+    (flags.length > 0 && state.configurations.length === 0)
+  );
+}
+
 /** Before the app starts: which configuration it connects as it starts. */
 function MicroscopeStart({
   state,
@@ -416,15 +426,22 @@ function MicroscopeStart({
     state.configurations[0]?.name ??
     "";
   const configuration = choice.configuration || fallback;
-  if (state.connection.length > 0)
+  if (ownFlagsOnly(state))
     return (
       <p className="m-0 text-[13px] text-muted-foreground">
         The app connects as it starts, with this gateway's flags:{" "}
         {state.connection.join(" ")}.
       </p>
     );
+  const flagged = state.connection.length > 0;
   return (
     <>
+      {flagged && (
+        <p className="m-0 text-[13px] text-muted-foreground">
+          The app connects as it starts, with this gateway's flags (
+          {state.connection.join(" ")}) over the configuration you pick.
+        </p>
+      )}
       <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
         <label className="flex w-full max-w-[320px] flex-col gap-1 text-xs text-muted-foreground">
           Configuration
@@ -442,18 +459,20 @@ function MicroscopeStart({
             ))}
           </select>
         </label>
-        <label className="flex items-center gap-2 pb-1.5 text-[13px]">
-          <input
-            type="checkbox"
-            checked={choice.connect}
-            onChange={(event) =>
-              setChoice({ ...choice, connect: event.target.checked })
-            }
-          />
-          Connect when the app starts
-        </label>
+        {!flagged && (
+          <label className="flex items-center gap-2 pb-1.5 text-[13px]">
+            <input
+              type="checkbox"
+              checked={choice.connect}
+              onChange={(event) =>
+                setChoice({ ...choice, connect: event.target.checked })
+              }
+            />
+            Connect when the app starts
+          </label>
+        )}
       </div>
-      {!choice.connect && (
+      {!flagged && !choice.connect && (
         <p className="m-0 text-xs text-muted-foreground">
           The app starts with no microscope: connect one once it is up.
         </p>
@@ -774,11 +793,12 @@ export function AppCard({
         state.configurations.find((c) => c.name === own?.configuration)?.name ?? "",
     });
   }, [app, own, state.configurations]);
-  // The gateway's own flags stand when it has some; else the page's choice.
+  // The gateway's own flags stand alone when they name a file; else they go
+  // with the page's choice.
   const microscope: Record<string, unknown> =
-    state.connection.length > 0 || !connects
+    ownFlagsOnly(state) || !connects
       ? {}
-      : choice.connect
+      : choice.connect || state.connection.length > 0
         ? {
             connect: true,
             ...(choice.configuration

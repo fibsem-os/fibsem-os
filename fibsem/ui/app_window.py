@@ -170,7 +170,7 @@ class AppWindow(QMainWindow):
 
         # The Qt side of the workflow's Responder seam: workflow code is handed
         # this one-method object, never the window itself.
-        self.ui_responder = QtResponder(panel)
+        self.ui_responder = QtResponder(panel, proposals=self.proposals)
         self.session.responder = self.ui_responder
         # The operator decides the run's proposals here, for the session's life.
         self.session.attach_decider(OPERATOR)

@@ -31,7 +31,7 @@ from fibsem.imaging.latest import LatestImages
 from fibsem.imaging.overview_session import OverviewSession
 from fibsem.instrument import CONNECTED_MESSAGE, DeviceInstrument, configured_kind
 
-# All five, so the old name fibsem.workflows.session still offers them until 0.8.
+# All five, so the module's old name (in workflows) still offers them until 0.8.
 from fibsem.workflows.changed import (  # noqa: F401
     CONFIG,
     EXPERIMENT,

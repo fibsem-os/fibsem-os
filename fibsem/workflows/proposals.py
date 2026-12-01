@@ -76,6 +76,11 @@ SPOT_BURN = "spot_burn"
 # Confirming writes it to the item, which says what follows it
 # (``poi_sync_plan``): a lamella's milling patterns, a volume position's slice.
 POINT_OF_INTEREST = "point_of_interest"
+# The point of interest and the alignment area together, on one FIB image: an
+# item's placement, where it is milled and where it is aligned from, answered
+# at once. The point is written to the item as a ``point_of_interest`` is; the
+# area is the task's to apply, as an ``alignment_area`` is.
+SITE_PLACEMENT = "site_placement"
 
 # What a pass may be decided as. Each has one meaning whenever it is asked:
 # ``run`` runs the value as decided and asks again; ``edit`` takes
@@ -206,6 +211,11 @@ register_proposal_kind(
 )
 register_proposal_kind(
     ProposalKind(name=POINT_OF_INTEREST, values=("poi",), label="Point of interest")
+)
+register_proposal_kind(
+    ProposalKind(
+        name=SITE_PLACEMENT, values=("poi", "alignment_area"), label="Site placement"
+    )
 )
 
 

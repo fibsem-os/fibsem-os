@@ -33,7 +33,7 @@ import re
 from dataclasses import asdict, is_dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple, cast
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 
@@ -179,7 +179,9 @@ def with_progress(answer: Dict[str, Any], app_context: Any) -> Dict[str, Any]:
         summary, history = app_context.experiment_summary(), app_context.task_history()
         if not (is_dataclass(summary) and is_dataclass(history)):
             return answer
-        items, runs = asdict(summary).get("items"), asdict(history).get("items")
+        # Both are instances: the check above also passes a dataclass's class.
+        shown, ran = cast(Any, summary), cast(Any, history)
+        items, runs = asdict(shown).get("items"), asdict(ran).get("items")
         if not items:  # no experiment: a refusal, which lists none
             return answer
         counts = Counts(items, runs or [])

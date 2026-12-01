@@ -1224,17 +1224,20 @@ def build_mcp_server(
         data, err = _route("app_get_display_images")
         if err:
             return err
-        # The previews travel as MCP images so the agent sees them directly;
-        # everything else (availability, timestamps) rides along as JSON.
-        content = []
+        # Every preview travels as an MCP image, never as base64 in the text.
+        # A device's latest image is most often the one SEM or FIB already
+        # shows: it is sent once, and its entry names the beam it repeats.
+        shown = {}
         for key in ("sem", "fib"):
             entry = data.get(key)
             if isinstance(entry, dict) and "image_b64_jpeg" in entry:
-                jpeg = base64.b64decode(entry.pop("image_b64_jpeg"))
                 entry["beam"] = key
-                content.append(Image(data=jpeg, format="jpeg"))
-        content.insert(0, json.dumps(data))
-        return content
+                shown[entry["image_b64_jpeg"]] = key
+        for entry in (data.get("devices") or {}).values():
+            if isinstance(entry, dict) and entry.get("image_b64_jpeg") in shown:
+                entry["same_as"] = shown[entry.pop("image_b64_jpeg")]
+        images = [Image(data=jpeg, format="jpeg") for jpeg in _pop_previews(data)]
+        return [json.dumps(data), *images]
 
     def proposal_list():
         data, err = _route("proposal_list")

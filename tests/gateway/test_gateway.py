@@ -175,14 +175,29 @@ def test_the_state_lists_the_saved_configurations(tmp_path, fakes):
 
 @pytest.mark.parametrize(
     "configuration, flags",
-    [(None, "--config /cfg/arctis.yaml"), ("hydra", "--config /cfg/hydra.yaml")],
+    [
+        (None, "--manufacturer Demo --config /cfg/arctis.yaml"),
+        ("hydra", "--manufacturer Demo --config /cfg/hydra.yaml"),
+    ],
 )
 def test_a_start_can_connect_a_saved_configuration(
     tmp_path, fakes, configuration, flags
 ):
+    # The gateway's own flags stay: a Demo gateway keeps the Demo driver.
     gateway = _gateway(tmp_path, fakes, connection=["--manufacturer", "Demo"])
     _headless(gateway, last=True, connect=True, configuration=configuration)
     assert f"serving --last {flags}\n" in _log(gateway.stop("operator", "page"))
+
+
+@pytest.mark.parametrize(
+    "own", [["--config", "/cfg/old.yaml"], ["--config=/cfg/old.yaml"]]
+)
+def test_a_chosen_configuration_replaces_the_gateways_own(tmp_path, fakes, own):
+    connection = [*own, "--manufacturer", "Demo"]
+    gateway = _gateway(tmp_path, fakes, connection=connection)
+    _headless(gateway, last=True, connect=True, configuration="hydra")
+    log = _log(gateway.stop("operator", "page"))
+    assert "serving --last --manufacturer Demo --config /cfg/hydra.yaml\n" in log
 
 
 def test_a_start_can_leave_the_microscope_unconnected(tmp_path, fakes):

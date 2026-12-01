@@ -1239,7 +1239,8 @@ def configured_devices(
         resolved, None, shared=shared, cleanups=cleanups
     ).items():
         if isinstance(device, FluorescenceMicroscope):
-            built.update(device.devices)
+            # Every FM a driver builds is given its devices.
+            built.update(cast(Dict[str, Device], device.devices))
         else:
             built[name] = device
     return built, cleanups

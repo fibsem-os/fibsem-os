@@ -28,9 +28,9 @@ from fibsem.applications.autolamella.workflows.tasks.select_position import (
 from fibsem.structures.attention import Attention
 from fibsem.structures.settings import Point
 from fibsem.workflows.proposals import (
-    ALIGNMENT_AREA,
     MILLING,
     POINT_OF_INTEREST,
+    SITE_PLACEMENT,
     STATE,
     Decision,
     DecisionOutcome,
@@ -102,9 +102,13 @@ def _run(task: SelectMillingPositionTask) -> None:
 
 
 def _points(lamella) -> list:
-    """Setup's point-of-interest proposals, leaving out the position
-    confirmations and alignment area it also records."""
-    return [p for p in lamella.proposals_from(SETUP) if p.kind == POINT_OF_INTEREST]
+    """Setup's point-of-interest proposals (alone, or with the alignment area
+    as a placement), leaving out the position confirmations."""
+    return [
+        p
+        for p in lamella.proposals_from(SETUP)
+        if p.kind in (POINT_OF_INTEREST, SITE_PLACEMENT)
+    ]
 
 
 def _rough_point(lamella):
@@ -164,7 +168,7 @@ def test_supervised_the_point_asked_is_the_one_already_set(microscope, tmp_path)
 
     (point,) = _points(lamella)
     assert point.current.outcome is DecisionOutcome.Confirmed, "asked and answered"
-    assert point.values == {"poi": Point(4e-6, -2e-6)}, "what was already set"
+    assert point.values["poi"] == Point(4e-6, -2e-6), "what was already set"
     assert point.values["poi"] is not lamella.poi, "a copy, not the live point"
     assert lamella.poi == Point(4e-6, -2e-6), "not undone by the step checking it"
     assert lamella.has_completed_task(SETUP)
@@ -189,8 +193,7 @@ def test_automated_the_point_is_recorded_unasked_and_nothing_waits(
     assert [p.kind for p in recorded] == [
         STATE,
         STATE,
-        POINT_OF_INTEREST,
-        ALIGNMENT_AREA,
+        SITE_PLACEMENT,
     ], "the proposals nobody was asked"
     assert all(p.current.outcome is DecisionOutcome.Unreviewed for p in recorded)
     assert exp.pending_proposals() == []
