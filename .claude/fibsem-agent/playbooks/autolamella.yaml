@@ -41,8 +41,31 @@ optional:
         Look at the pass figure and its facts before the next pass: the band,
         both faces, the target against the control, and the SEM. Stop and ask
         on any of autolamella-polishing's Iterative Polishing stop points.
-# AutoLamella's own hooks, on for this playbook and those that extend it.
-hooks: [setup_placement, polishing_pass, after_polish_pass]
+# AutoLamella's own hooks, for this playbook and those that extend it: when
+# its reminders below fire, by its tasks' names in the protocol.
+hooks:
+  # Deciding or suggesting one of Setup's proposals: its position, point of
+  # interest or alignment area.
+  setup_placement:
+    label: Placing a lamella at Setup
+    event: before
+    tools: proposal_decide|proposal_suggest
+    arguments: {task_name: setup|select.*position}
+    instrument: fibsem
+  # Deciding or suggesting a pass of the Polishing task's mill.
+  polishing_pass:
+    label: Deciding a polishing pass
+    event: before
+    tools: proposal_decide|proposal_suggest
+    arguments: {task_name: polish}
+    instrument: fibsem
+  # An Iterative Polishing pass has ended: only its facts carry "Pass data".
+  after_polish_pass:
+    label: After a polishing pass
+    event: after
+    tools: service_wait_for_run
+    answer_has: Pass data
+    instrument: fibsem
 reminders:
   workflow_start: Read the knowledge base's entries for this sample and this playbook.
   site: Check the site against the operator's placement rule.
@@ -56,3 +79,39 @@ reminders:
     saved now, aligned to it, the current and depth against the protocol.
 rules:
   - Stop at the operator's thickness target, 200 nm by default.
+# What the review list scores an AutoLamella run on: a grid's site list, and
+# each lamella's placement, target and polishing. A run of a kind's task
+# types makes a lamella due a score.
+scores:
+  site-selection:
+    label: Site
+    item: site picked
+    on_fail: Say why in the note, and mark a better square if there is one.
+    grid_in_about: true
+    new_items: true
+    old_names: [sites]
+  site-coverage:
+    label: Coverage
+    item: grid
+    on_fail: Mark the good squares it missed.
+    per_grid: true
+  site-setup:
+    label: Setup
+    item: lamella
+    on_fail: Mark where the lamella should go.
+    task_types: [SELECT_MILLING_POSITION]
+  target:
+    label: Target
+    item: lamella
+    on_fail: Mark the right target.
+  polishing:
+    label: Polishing
+    item: lamella
+    on_fail: "Say why in the note: too thick, too thin, damaged."
+    # Polishing, with or without the FM between passes.
+    task_types: [MILL_POLISHING, MILL_COINCIDENT]
+# The decisions that want a second look before the agent makes them: Setup's
+# alignment area, which ends a placement. One made with no call to a
+# subagent whose file says it is one goes on the review list.
+second_look:
+  - {task: setup, kind: alignment_area}

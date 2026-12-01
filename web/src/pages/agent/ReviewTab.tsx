@@ -10,7 +10,7 @@ import { api } from "@/lib/api";
 import { useFileRead } from "@/lib/files";
 import * as fmt from "@/lib/format";
 import { type Mark, listMarks, toMarks } from "@/lib/marks";
-import type { ReviewItem, ReviewList } from "@/lib/types";
+import type { ReviewItem, ReviewList, ScoreKind } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 type Show = "all" | "to_score" | ReviewItem["state"];
@@ -25,23 +25,6 @@ const SHOWS: { show: Show; name: string }[] = [
 
 const toScore = (i: ReviewItem) => !!i.score && !i.answer && !i.closed;
 const shows = (i: ReviewItem, show: Show) => show === "all" || (show === "to_score" ? toScore(i) : i.state === show);
-
-// What a fail asks the operator to mark, so the right answer is kept with it.
-const MARK_ON_FAIL: Record<NonNullable<ReviewItem["score"]>, string> = {
-  "site-selection": "Say why in the note, and mark a better square if there is one.",
-  "site-coverage": "Mark the good squares it missed.",
-  "site-setup": "Mark where the lamella should go.",
-  target: "Mark the right target.",
-  polishing: "Say why in the note: too thick, too thin, damaged.",
-};
-
-const KINDS: NonNullable<ReviewItem["score"]>[] = [
-  "site-selection",
-  "site-coverage",
-  "site-setup",
-  "target",
-  "polishing",
-];
 
 // A grid's or lamella's name as the server compares it ("Lamella 01" is "lamella-01").
 const same = (name?: string) => (name ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -64,14 +47,6 @@ function Folded({ text }: { text: string }) {
     </div>
   );
 }
-
-const KIND_NAME: Record<string, string> = {
-  "site-selection": "Site",
-  "site-coverage": "Coverage",
-  "site-setup": "Setup",
-  target: "Target",
-  polishing: "Polishing",
-};
 
 type Result = "pass" | "fail" | "open" | "missing" | "closed" | "redo" | "none";
 const RESULT_WORD: Record<Result, string> = {
@@ -96,12 +71,19 @@ type ShowScores = "all" | "fail" | "open";
 function Scores({
   items,
   counts,
+  kinds,
   onClose,
 }: {
   items: ReviewItem[];
   counts: NonNullable<ReviewList["counts"]["scores"]>;
+  kinds: ScoreKind[];
   onClose: () => void;
 }) {
+  // The kinds the playbook scores, in the run's order: their names, and which is per grid.
+  const KINDS = kinds.map((k) => k.name);
+  const kindName = (name: string) => kinds.find((k) => k.name === name)?.label ?? name;
+  const perGrid = (name?: string) => !!kinds.find((k) => k.name === name)?.per_grid;
+  const gridInAbout = (name?: string) => !!kinds.find((k) => k.name === name)?.grid_in_about;
   const [group, setGroup] = useState<Group>("item");
   const [show, setShow] = useState<ShowScores>("all");
   const oldest = [...items].reverse();
@@ -121,15 +103,15 @@ function Scores({
     if (!i.closed) return "open";
     return firstAnswer.has(key(i)) || anyOpen.has(key(i)) ? "none" : "closed";
   };
-  // Each lamella's grid: the about of its site-selection item.
+  // Each item's grid: the about of its item of a kind that names the grid there.
   const gridOf = new Map<string, string>();
-  for (const i of oldest) if (i.score === "site-selection" && i.about) gridOf.set(same(nameOf(i)), i.about);
+  for (const i of oldest) if (gridInAbout(i.score) && i.about) gridOf.set(same(nameOf(i)), i.about);
   const lines: Line[] = oldest.map((i) => ({
     id: i.id,
     item: i,
     kind: i.score ?? "",
-    name: i.score === "site-coverage" ? "" : nameOf(i),
-    grid: i.score === "site-coverage" ? i.about : (gridOf.get(same(nameOf(i))) ?? ""),
+    name: perGrid(i.score) ? "" : nameOf(i),
+    grid: perGrid(i.score) ? i.about : (gridOf.get(same(nameOf(i))) ?? ""),
     result: resultOf(i),
   }));
   for (const kind of KINDS)
@@ -144,15 +126,15 @@ function Scores({
   );
   // Groups in the order first met: grid, then lamella; or kind, in the run's order.
   if (group === "type") {
-    const rank = (k: string) => (k ? KINDS.indexOf(k as (typeof KINDS)[number]) : KINDS.length);
+    const rank = (k: string) => (k && KINDS.includes(k) ? KINDS.indexOf(k) : KINDS.length);
     shown.sort((a, b) => rank(a.kind) - rank(b.kind));
   }
   const sections = new Map<string, { title: string; sub: Map<string, Line[]> }>();
   for (const l of shown) {
     const [top, sub] =
       group === "item"
-        ? [l.grid || "No grid named", l.name || (l.kind === "site-coverage" ? "Grid" : "Other")]
-        : [l.kind ? (KIND_NAME[l.kind] ?? l.kind) : "Not scored", ""];
+        ? [l.grid || "No grid named", l.name || (perGrid(l.kind) ? "Grid" : "Other")]
+        : [l.kind ? kindName(l.kind) : "Not scored", ""];
     if (!sections.has(top)) sections.set(top, { title: top, sub: new Map() });
     const s = sections.get(top)!.sub;
     if (!s.has(sub)) s.set(sub, []);
@@ -303,7 +285,7 @@ function Scores({
                             group === "item" ? "w-[72px]" : "w-[110px]",
                           )}
                         >
-                          {group === "item" ? (KIND_NAME[l.kind] ?? "") : l.name || l.grid}
+                          {group === "item" ? (l.kind ? kindName(l.kind) : "") : l.name || l.grid}
                         </span>
                         <span className="min-w-0 flex-1 truncate">{l.item?.title ?? "No item filed"}</span>
                         <span
@@ -453,6 +435,8 @@ function Answer({
   onDone: () => void;
 }) {
   const client = useQueryClient();
+  // What a fail asks the operator to mark, as the app says for the kind scored.
+  const onFail = useReview().data?.kinds?.find((k) => k.name === item.score)?.on_fail;
   const [choice, setChoice] = useState<string | null>(null);
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -534,7 +518,7 @@ function Answer({
           </div>
           {item.score && (
             <p className="m-0 text-[12px] text-muted-foreground">
-              {choice === "Reject" ? MARK_ON_FAIL[item.score] : "Accept is a pass, Reject a fail."}
+              {choice === "Reject" && onFail ? onFail : "Accept is a pass, Reject a fail."}
             </p>
           )}
           <textarea
@@ -678,7 +662,12 @@ export function ReviewTab({ open }: { open?: { id: string } | null }) {
       ))}
       {opened && <Viewer item={opened} onClose={() => setOpenId(null)} />}
       {scores && !opened && (
-        <Scores items={items} counts={review.data?.counts.scores ?? {}} onClose={() => setScores(false)} />
+        <Scores
+          items={items}
+          counts={review.data?.counts.scores ?? {}}
+          kinds={review.data?.kinds ?? []}
+          onClose={() => setScores(false)}
+        />
       )}
     </div>
   );

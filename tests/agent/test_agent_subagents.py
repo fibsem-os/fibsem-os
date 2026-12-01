@@ -78,6 +78,10 @@ def test_a_subagent_is_checked(lab, checkout):
         subagents.check(_subagent("x", extra="effort: huge\n"), harness_mod.EFFORTS)
     with pytest.raises(subagents.SubagentError, match="unknown setting"):
         subagents.check(_subagent("x", extra="permissionMode: bypass\n"))
+    with pytest.raises(subagents.SubagentError, match="no check gate"):
+        subagents.check(_subagent("x", extra="checks: veto, gate\n"))
+    data = subagents.check(_subagent("x", extra="checks: veto, second-look\n"))
+    assert subagents.checks_of(data) == ["veto", "second-look"]
     with pytest.raises(subagents.SubagentError, match="front matter"):
         subagents.check("Just text.")
     (lab / "broken.md").write_text(_subagent("broken", tools="Nope"), encoding="utf-8")
@@ -96,7 +100,9 @@ def test_front_matter_reads_windows_line_endings():
 
 
 def test_a_subagents_file_round_trips_through_its_settings():
-    text = _subagent("x", tools=f"{TOOL}, Read", extra="model: opus\n")
+    text = _subagent(
+        "x", tools=f"{TOOL}, Read", extra="model: opus\nchecks: second-look\n"
+    )
     data, body = subagents.front_matter(text)
     assert subagents.render(data, body) == text.replace("\n\nLook", "\n\nLook", 1)
 

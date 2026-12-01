@@ -37,7 +37,7 @@ def check_grid_run(experiment: Any, microscope: Any, request: RunRequest) -> Run
         return refused(f"unknown options: {unknown_options!r}")
     if request.option("lamellae_at_end") and request.option("unload_at_end"):
         return refused(
-            "the lamella workflow cannot start after the grid run if its last "
+            "the item workflow cannot start after the grid run if its last "
             "grid is unloaded; choose one"
         )
     task_names = list(request.task_names)

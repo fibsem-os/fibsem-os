@@ -104,7 +104,7 @@ from fibsem.workflows.attention import Attention
 from fibsem.workflows.config_patch import PatchError, apply_patch, check_patch
 from fibsem.workflows.events import to_plain
 from fibsem.workflows.grid.edits import (
-    assign_lamellae_to_grid,
+    assign_items_to_grid,
     keep_grid_note,
     remove_grid_record,
 )
@@ -1460,7 +1460,7 @@ class AutoLamellaAppContext(AppContext):
             lamellae.append(lamella)
 
         def assign():
-            moved = assign_lamellae_to_grid(experiment, grid, lamellae)
+            moved = assign_items_to_grid(experiment, grid, lamellae)
             self._grids_changed()
             return moved
 

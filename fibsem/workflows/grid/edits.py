@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Optional
 
-__all__ = ["assign_lamellae_to_grid", "keep_grid_note", "remove_grid_record"]
+__all__ = ["assign_items_to_grid", "keep_grid_note", "remove_grid_record"]
 
 
 def keep_grid_note(
@@ -21,20 +21,20 @@ def keep_grid_note(
 
 
 def remove_grid_record(experiment, grid) -> List[str]:
-    """Stop tracking *grid*: its files stay, and its lamellae stay with no
-    grid. Saved. The names of the lamellae it leaves without one."""
-    orphaned = [p.name for p in experiment.get_lamellae_for_grid(grid)]
+    """Stop tracking *grid*: its files stay, and its items stay with no
+    grid. Saved. The names of the items it leaves without one."""
+    orphaned = [item.name for item in experiment.items_on_grid(grid)]
     experiment.remove_grid(grid.name)
     experiment.save()
     return orphaned
 
 
-def assign_lamellae_to_grid(experiment, grid, lamellae) -> List[str]:
-    """Record *lamellae* as on *grid*, the grid record every grid view and a
+def assign_items_to_grid(experiment, grid, items) -> List[str]:
+    """Record *items* as on *grid*, the grid record every grid view and a
     run's on-the-stage check read. Saved. The names of those that were not on
     it before."""
-    moved = [p.name for p in lamellae if p.grid_id != grid.id]
-    for lamella in lamellae:
-        lamella.grid_id = grid.id
+    moved = [p.name for p in items if p.grid_id != grid.id]
+    for item in items:
+        item.grid_id = grid.id
     experiment.save()
     return moved

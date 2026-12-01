@@ -78,7 +78,7 @@ def agent_setup_text(
         )
     entry = json.dumps(config)
     return (
-        "Connect to my AutoLamella App Server (same machine).\n"
+        "Connect to my App Server (same machine).\n"
         "1. Register the fibsem MCP server for all my projects:\n"
         f'   claude mcp add -s user {env}fibsem -- "{path}"\n'
         "   If fibsem is already registered, remove it first: "

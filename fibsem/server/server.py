@@ -1,4 +1,4 @@
-"""The App Server: the fibsem server, embedded in the AutoLamella app.
+"""The App Server: the fibsem server, embedded in an app.
 
 ``build_server`` constructs the FastAPI app around a ``FibsemMicroscope``, or
 around an app's session, whose microscope each route reads when it is called
@@ -568,7 +568,7 @@ def build_server(
     under ``/microscope/devices``; the state routes still need a microscope.
 
     ``auth`` defaults to a generated token at Watch.
-    ``app_context`` is the application's view (AutoLamellaAppContext in practice);
+    ``app_context`` is the application's view (its ``AppContext`` subclass);
     passing one mounts the ``/app`` routes and flips ``routers.app`` in /capabilities.
 
     ``serve_microscope`` is the App Server's microscope setting:

@@ -82,8 +82,8 @@ def test_a_hardware_error_is_a_server_error_never_a_refusal():
     )
 
 
-def test_the_polish_pass_reminder_fires_only_on_an_ended_iterative_pass():
-    after = HOOK_OPTIONS["after_polish_pass"]
+def test_the_polish_pass_reminder_fires_only_on_an_ended_iterative_pass(checkout):
+    after = playbooks.load("autolamella", checkout).defined["after_polish_pass"]
     ended = {"stages": [{"strategy": {"facts": {"Pass data": "pass.json"}}}]}
     assert after.applies(call("service_wait_for_run", tool_response=ended), SERVER)
     assert not after.applies(
@@ -223,7 +223,11 @@ def test_the_lists_print_playbooks_and_hook_options(home, capsys):
 
     assert harness_mod.main(["--list-hooks", "--json"]) == 0
     rows = json.loads(capsys.readouterr().out)
-    assert [row["when"] for row in rows] == list(HOOK_OPTIONS)
+    built_in = [row["when"] for row in rows if not row["playbook"]]
+    assert built_in == list(HOOK_OPTIONS)
+    # Then each playbook's own, said once by the one that defines it.
+    own = {row["when"]: row["playbook"] for row in rows if row["playbook"]}
+    assert own["setup_placement"] == "autolamella"
 
 
 def test_the_session_carries_the_starting_playbooks_rules_and_reminders(checkout):

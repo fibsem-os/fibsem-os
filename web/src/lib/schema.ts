@@ -674,7 +674,9 @@ export interface components {
             data: {
                 [key: string]: unknown;
             } | null;
-            hooks: string[] | null;
+            hooks: {
+                [key: string]: string;
+            }[] | null;
             instrument: string | null;
             /** @default false */
             lab: boolean;

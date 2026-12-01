@@ -5,6 +5,7 @@ tools: mcp__fibsem__proposal_list, mcp__fibsem__experiment_add_note, mcp__fibsem
 model: opus
 effort: high
 skills: fibsem-agent, autolamella, autolamella-polishing, autolamella-lead, screen-grids
+checks: veto, second-look
 ---
 
 You are the Verifier in an AutoLamella run. The operator has left, and the
