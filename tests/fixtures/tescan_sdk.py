@@ -19,7 +19,7 @@ No ``tescanautomation`` install is needed.
 
 import copy
 import types
-from typing import List, Optional, Sequence
+from typing import Dict, List, Optional, Sequence
 
 import numpy as np
 
@@ -466,3 +466,26 @@ def header_at(fake: FakeTescan, beam_type: BeamType, pixel_size: float = 1e-7) -
             "Detector0Offset": 50.0,
         },
     }
+
+
+# The driver has never read the stage's limits, so every axis is unlimited.
+_NO_STAGE_LIMITS = "the driver does not read the stage's limits"
+# The instrument cannot report these: they are the last image's, so None until one.
+_LAST_IMAGE = "read from the last image, so None until an image is taken"
+_NO_PRESET = "None until a preset is set: the instrument cannot say which is active"
+
+# Rules in tests/test_device_rules.py this driver breaks, by test name, and why.
+KNOWN_GAPS: Dict[str, str] = {
+    "test_the_stage_has_limits_and_is_inside_them": _NO_STAGE_LIMITS,
+    "test_a_move_outside_the_limits_is_refused_and_moves_nothing": _NO_STAGE_LIMITS,
+    **{
+        f"test_a_parameter_the_beam_has_reads_a_value[{beam}-{name}]": _LAST_IMAGE
+        for beam in ("BeamType.ELECTRON", "BeamType.ION")
+        for name in ("dwell_time", "resolution", "stigmation")
+    },
+    **{
+        f"test_a_parameter_the_beam_has_reads_a_value[{beam}-preset]": _NO_PRESET
+        for beam in ("BeamType.ELECTRON", "BeamType.ION")
+    },
+    "test_a_reading_is_one_the_parameter_allows[BeamType.ION-preset]": _NO_PRESET,
+}

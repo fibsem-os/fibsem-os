@@ -44,6 +44,7 @@ FAKE_DRIVERS: Dict[str, FakeDriver] = {
     "Tescan": FakeDriver(
         os.path.join(cfg.SHIPPED_CONFIG_PATH, "tescan-configuration.yaml"),
         tescan_sdk.install,
+        known_gaps=tescan_sdk.KNOWN_GAPS,
     ),
     "JEOL": FakeDriver(
         os.path.join(cfg.SHIPPED_CONFIG_PATH, "jeol-configuration.yaml"),

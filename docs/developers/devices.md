@@ -880,6 +880,51 @@ A driver for a whole microscope also names its `FibsemMicroscope` subclass in
 `microscope_class`. [Supporting a microscope](extending.md#supporting-a-microscope)
 covers that.
 
+### What a stage and a beam promise
+
+Code above the devices (services, workflows, the agent) relies on these, whatever
+the instrument. `tests/test_device_rules.py` checks each one against every driver
+with a fake SDK (`tests/fixtures/fake_drivers.py`), so a driver joins by adding its
+fake there. A driver that breaks a rule lists it in its fake's `known_gaps`, with
+the reason; the test then runs as a strict xfail, and fails once the gap is fixed.
+
+The stage:
+
+- Every axis has finite limits read from the instrument, and the stage reads inside
+  them (`test_the_stage_has_limits_and_is_inside_them`).
+- `move_absolute` and `move_relative` return where the stage is after the move, read
+  back from the instrument, never the target
+  (`test_a_move_returns_where_the_stage_reads`). The move has finished when they
+  return (`test_a_move_arrives`).
+- An axis left `None` does not move (`test_axes_left_none_stay_put`).
+- A target outside the limits raises `StageLimitError` and nothing moves
+  (`test_a_move_outside_the_limits_is_refused_and_moves_nothing`).
+- `position.changed` fires once for a move, and an axis's `changed` only when that
+  axis moved (`test_a_move_says_so_once`).
+
+A beam:
+
+- A parameter is bound only where the instrument has it, so a bound parameter never
+  reads `None` (`test_a_parameter_the_beam_has_reads_a_value`).
+- What a settable parameter reads is inside its limits, and one of its choices where
+  it lists them (`test_a_reading_is_one_the_parameter_allows`).
+- A value written with `set_value` reads back, within the step the instrument sets
+  it to (`test_a_written_value_reads_back`). A driver whose instrument rounds a
+  value lists the step in its fake's `tolerances`.
+- A write to one beam leaves the other alone
+  (`test_a_write_to_one_beam_leaves_the_other_alone`).
+- A read-only parameter refuses a write (`test_a_read_only_parameter_refuses_a_write`).
+- Each state has its own command: `turn_on` and `turn_off`, `blank` and `unblank`.
+  Repeating one changes nothing, so there are no toggles
+  (`test_switches_are_two_commands_not_a_toggle`).
+
+The gaps today: the Tescan driver does not read the stage's limits, and its dwell
+time, resolution and stigmation read `None` until an image is taken, and its preset
+until one is set. The JEOL SEM's `on` reads the gun valve but writes the high
+tension, and its detector type reads back as the one the view layout puts in. The
+ThermoFisher and Odemis drivers have no whole-microscope fake yet, so the Demo stands
+in for them.
+
 ## Devices on another computer
 
 A device server makes devices on one computer available to the microscope on
