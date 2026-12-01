@@ -553,7 +553,7 @@ class _AgentActs:
 
 def _gateway_url() -> Optional[str]:
     """The running gateway's address on this PC, or None."""
-    from fibsem.gateway.gateway import read_gateway_file
+    from fibsem.server.discovery import read_gateway_file
 
     found = read_gateway_file()
     return found["url"] if found else None
