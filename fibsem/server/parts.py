@@ -154,8 +154,7 @@ class Grids(Protocol):
     def grid_sites(
         self,
         grid_name: str,
-        status: Optional[List[str]] = None,
-        grade: Optional[List[str]] = None,
+        states: Optional[List[str]] = None,
     ) -> Dict[str, Any]: ...
 
     def remove_grid(self, grid_name: str) -> Dict[str, Any]: ...

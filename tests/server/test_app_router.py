@@ -549,6 +549,14 @@ def test_event_history_reads_the_record_before_the_live_buffer(
     assert [e["seq"] for e in earlier["events"]] == [1]
 
 
+def test_the_history_in_words_is_refused_with_no_experiment(client, host):
+    host.experiment = None
+    for query in ("", "?text=true"):
+        refused = client.get(f"/app/events/history{query}", headers=AUTH)
+        assert refused.status_code == 409, refused.text
+        assert refused.json()["detail"]["error_type"] == "no_experiment"
+
+
 def test_events_after_an_id_reach_back_past_a_restart(client, host, event_buffer):
     import json
     from pathlib import Path

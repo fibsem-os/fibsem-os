@@ -85,10 +85,11 @@ the full contract; `examples/app_scripts/` contains three working examples.
 
 ## Plugins
 
-fibsemOS loads seven entry-point groups: `fibsem.milling.patterns`,
+fibsemOS loads eight entry-point groups: `fibsem.milling.patterns`,
 `fibsem.milling.strategies`, `fibsem.milling.monitors`, `fibsem.autolamella.tasks`,
-`fibsem.grid.tasks`, `fibsem.drivers` and `fibsem.agent`. A plugin is a Python package that
-declares one or more of these in its `pyproject.toml` and is installed into
+`fibsem.grid.tasks`, `fibsem.drivers`, `fibsem.agent` and `fibsem.inference.backends`
+([Model inference](../model-inference.md#another-backend)). A plugin is a Python package
+that declares one or more of these in its `pyproject.toml` and is installed into
 the same environment as fibsemOS. No registration calls or files in the
 fibsem tree are needed; the application discovers it on the next start.
 

@@ -97,10 +97,13 @@ def _detail(response):
     return response.json()["detail"]
 
 
-def _proposal(context, request_id):
-    """The request as the experiment records it: an ``actions`` proposal."""
-    experiment = context._session.experiment
-    return next(p for p in experiment.proposals if p.id == request_id)
+def _recorded(context, kind, request_id):
+    """(payload, actor) of the request's *kind* event on the experiment's record."""
+    return next(
+        (payload, actor)
+        for recorded, payload, actor in context.recorded
+        if recorded == kind and payload.get("request_id") == request_id
+    )
 
 
 def test_only_assist_files_requests(client, auth):
@@ -180,8 +183,8 @@ def test_a_request_cites_its_evidence(client, context, tmp_path):
     assert filed.status_code == 202, filed.text
     assert filed.json()["evidence"]["evidence_id"] == kept["evidence_id"]
     assert filed.json()["image"] == os.path.realpath(folder / "ref_trench.tif")
-    proposal = _proposal(context, filed.json()["request_id"])
-    assert proposal.provenance["evidence"] == kept["evidence_id"]
+    raised, _ = _recorded(context, "request_raised", filed.json()["request_id"])
+    assert raised["evidence"] == kept["evidence_id"]
 
 
 @pytest.mark.parametrize(
@@ -282,25 +285,30 @@ def test_every_step_is_on_the_record_with_who_acted(client, app, context):
         for kind, payload, actor in context.recorded
         if kind == "request_finished" or payload.get("request_id")
     ]
-    assert steps == [("action", "agent"), ("request_finished", "agent")]
-    step = context.recorded[0][1]
+    assert steps == [
+        ("request_raised", "agent"),
+        ("request_decided", "operator"),
+        ("action", "agent"),
+        ("request_finished", "agent"),
+    ]
+    step = _recorded(context, "action", filed["request_id"])[0]
     assert step["what"].startswith("Stage · Move 1 µm in x")
     assert (step["request_id"], step["index"], step["ok"]) == (
         filed["request_id"],
         0,
         True,
     )
-    # Asked and decided on the experiment's record, as its proposal.
-    proposal = _proposal(context, filed["request_id"])
-    assert proposal.kind == "actions"
-    assert str(proposal.asked_by) == "agent:agent"
-    assert proposal.provenance["reason"] == "checking the trenches"
+    # Asked and decided on the experiment's record.
+    raised, _ = _recorded(context, "request_raised", filed["request_id"])
+    assert raised["asked_by"] == "agent:agent"
+    assert raised["reason"] == "checking the trenches"
     # With the card's words, for the app's Recent list.
-    (action,) = [dict(a) for a in proposal.values["actions"]]
+    (action,) = [dict(a) for a in raised["actions"]]
     assert action.pop("change").startswith("Move 1 µm in x, from x ")
     assert action == {**NUDGE, "what": "Stage"}
-    assert proposal.current.outcome.name == "Confirmed"
-    assert proposal.current.actor.kind == "operator"
+    decided, _ = _recorded(context, "request_decided", filed["request_id"])
+    assert decided["outcome"] == "approved"
+    assert decided["by"].startswith("operator:")
 
 
 def test_a_refused_action_stops_the_batch_with_the_routes_error(client, app):
@@ -468,11 +476,11 @@ def test_a_level_change_or_stop_agent_cancels_the_waiting_request(
     store = app.state.requests
     assert store.get(filed["request_id"]).status == "cancelled"
     assert store.pending() is None
-    decision = _proposal(context, filed["request_id"]).current
-    assert decision.outcome.name == "Withdrawn"
+    cancelled, _ = _recorded(context, "request_cancelled", filed["request_id"])
     # the operator's doing, not the workflow's
-    assert decision.actor.kind == "operator"
-    assert decision.reason == (
+    assert cancelled["by"].startswith("operator:")
+    assert not cancelled["withdrawn"]
+    assert cancelled["why"] == (
         "the operator stopped the agent"
         if stop_agent
         else "the agent level changed to Drive"
@@ -1083,9 +1091,9 @@ def test_the_agent_withdraws_its_waiting_request_with_a_reason(client, app, cont
     why = "withdrawn by the agent: the operator moved it"
     assert withdrawn.json()["status"] == "cancelled"
     assert withdrawn.json()["cancel_reason"] == why
-    decision = _proposal(context, filed["request_id"]).current
-    assert (decision.outcome.name, decision.reason) == ("Withdrawn", why)
-    assert decision.actor.kind == "agent"
+    cancelled, _ = _recorded(context, "request_cancelled", filed["request_id"])
+    assert cancelled["why"] == why
+    assert cancelled["by"].startswith("agent:") and cancelled["withdrawn"]
     # A new one can be filed; a decided one can't be withdrawn.
     again = _file(client, NUDGE).json()
     app.state.requests.reject(again["request_id"])
@@ -1372,16 +1380,16 @@ def test_a_new_lamella_s_point_of_interest_takes_a_float(client, app, context):
     assert item.poi.x == -3e-6
 
 
-def _deciding_then(context, monkeypatch, meanwhile):
+def _deciding_then(store, monkeypatch, meanwhile):
     """Run *meanwhile* while the operator's decision is being recorded."""
-    experiment = context._session.experiment
-    decide = experiment.decide
+    emit = store._emit_fn
 
-    def slow_decide(*args, **kwargs):
-        meanwhile()
-        return decide(*args, **kwargs)
+    def slow_emit(kind, payload):
+        if kind == "request_decided":
+            meanwhile()
+        return emit(kind, payload)
 
-    monkeypatch.setattr(experiment, "decide", slow_decide)
+    monkeypatch.setattr(store, "_emit_fn", slow_emit)
 
 
 def test_a_request_being_approved_can_t_be_withdrawn(
@@ -1397,12 +1405,13 @@ def test_a_request_being_approved_can_t_be_withdrawn(
             store.withdraw(filed["request_id"], "changed my mind")
         refused.append(caught.value.detail["error_type"])
 
-    _deciding_then(context, monkeypatch, withdraw)
+    _deciding_then(store, monkeypatch, withdraw)
     request = store.approve(filed["request_id"])
     assert request._done.wait(5)
     assert refused == ["not_pending"]
     assert (request.status, request.cancel_reason) == ("applied", "")
-    assert _proposal(context, filed["request_id"]).current.outcome.name == "Confirmed"
+    decided, _ = _recorded(context, "request_decided", filed["request_id"])
+    assert decided["outcome"] == "approved"
 
 
 def test_a_cancel_while_approving_runs_none_of_it(
@@ -1411,7 +1420,7 @@ def test_a_cancel_while_approving_runs_none_of_it(
     filed = _file(client, NUDGE).json()
     store = app.state.requests
     before = microscope.stage.position.get_value()
-    _deciding_then(context, monkeypatch, lambda: store.cancel("Stop agent"))
+    _deciding_then(store, monkeypatch, lambda: store.cancel("Stop agent"))
     request = store.approve(filed["request_id"])
     assert request._done.wait(5)
     assert (request.status, request.cancel_reason) == ("cancelled", "Stop agent")
