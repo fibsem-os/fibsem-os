@@ -1004,12 +1004,58 @@ served under `/microscope/services` with its other services, behind the same lev
 and lock. No code for them is needed on the microscope PC. A name the microscope
 already has (`milling`, say) is left out with a warning.
 
+### Safety Halt and lost contact between the two computers
+
 A Safety Halt on the App Server refuses new writes and commands to a remote device
 and to a service taken from a Device Server, before anything is sent; reads, stops
 and the commands the server lists as safety commands still go. A remote device keeps
-its own locks, so it never waits for the microscope's. The halt does not reach the
-Device Server itself: a command already running there carries on, and a program that
-calls the Device Server directly is not refused.
+its own locks, so it never waits for the microscope's.
+
+The two computers also keep their halts in step. Every device and service of a
+Device Server shares one Safety Halt, and the App Server calls its `POST /contact`
+every two seconds:
+
+- **A halt on the App Server halts the Device Server.** It is sent at once, from the
+  link's own thread, so setting it never waits for a Device Server; one that is
+  answering has it within a moment. The Device Server then refuses writes and
+  commands from anyone, a program calling it directly included, and calls `stop`,
+  `cancel` and `stop_live` on every part that has one. It lifts there a moment after
+  the App Server's halt is cleared. The Device Server keeps the halt for the computer
+  that sent it, known by the token it paired with: another paired computer saying it
+  is not halted lifts nothing, and a halt whose computer never calls again stands
+  until the Device Server is restarted. The reason shown on the Device Server says
+  so: clear it on the App Server, or restart the Device Server if that computer is
+  not coming back.
+- **A halt set on the Device Server halts the instrument.** A service there sets it
+  (`self.safety_halt.set(reason, clear_command)`); the App Server sees it within two
+  seconds and halts with the reason and the Device Server's address, which halts its
+  other Device Servers too. It is cleared where it was set, by its clear command, and
+  the App Server's copy lifts with it.
+- **Both halted.** Each side keeps its own halt first and remembers the other's.
+  Whose a halt is goes by who set it, not by its words. When one side's own halt is
+  cleared while the other is still halted, the other's is applied at once, with no
+  call in between, so neither computer runs while the other is halted.
+- **After a dropped connection** the next call compares both sides, so a halt is
+  never missed because a message was.
+
+The same calls tell the Device Server that the App Server is there. A device or
+service says what happens to its running work when they stop:
+
+<!-- not run -->
+```python
+class Approach(Service):
+    stop_on_lost_contact = True     # stop after the server's time; 5.0 for five seconds
+```
+
+`False`, the default, carries on. The server's time is 60 seconds, or
+`server: {contact_timeout_s: 120}` in the Device Server's file; a part can name a
+shorter time, never a longer one. Losing contact sets no halt, and nothing is stopped
+on a Device Server no App Server has called. `/health` says what happened in `halted`
+and `lost_contact`.
+
+This is software, and only as good as each part's own `stop`. It is not an interlock.
+An App Server connected to a Device Server too old to have `/contact` says so in its
+log and works as before.
 
 Keep to the rule: a service on a device PC uses that PC's devices and nothing else.
 Work that also needs the microscope's devices, or decides when something may move,

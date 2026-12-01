@@ -150,6 +150,12 @@ from fibsem.server import operator_token
 from fibsem.server.auth import refusal_error, require_operator
 from fibsem.server.bodies import refuse_invalid_requests
 from fibsem.server.device_auth import DeviceAuth
+from fibsem.server.device_contact import (
+    CONTACT_TIMEOUT_S,
+    Contact,
+    build_contact_router,
+    contact_timeout,
+)
 from fibsem.server.images import (
     IMAGES_MEDIA_TYPE,
     TIFF_MEDIA_TYPE,
@@ -1009,18 +1015,27 @@ def build_device_app(
     devices: Iterable[Device],
     auth: Optional[DeviceAuth] = None,
     services: Iterable[Any] = (),
+    contact_timeout: float = CONTACT_TIMEOUT_S,
 ) -> FastAPI:
     """The server's routes over these devices, looked up by ``device.name``,
     behind *auth*: this install's token and paired computers by default.
-    *services* (`driver_services`) are served the same way under ``/services``."""
+    *services* (`driver_services`) are served the same way under ``/services``.
+    They all share one Safety Halt, linked with the App Server's at ``/contact``
+    (`fibsem.server.device_contact`); *contact_timeout* is how long without the
+    App Server before work marked for it is stopped."""
     by_name: Dict[str, Device] = {device.name: device for device in devices}
     service_by_name: Dict[str, Any] = {service.name: service for service in services}
+    contact = Contact(
+        [*by_name.values(), *service_by_name.values()], contact_timeout
+    ).start()
     auth = auth if auth is not None else DeviceAuth.from_disk()
     app = FastAPI(title="fibsem devices")
     refuse_invalid_requests(app)
     app.state.auth = auth
+    app.state.contact = contact
     token = Depends(require_operator())
     app.include_router(build_pairing_router(auth))
+    app.include_router(build_contact_router(contact), dependencies=[token])
 
     @app.get("/health", dependencies=[token], response_model=Health)
     def health() -> Response:
@@ -1033,6 +1048,8 @@ def build_device_app(
                 program=PROGRAM,
                 version=fibsem.__version__,
                 api_version=DEVICE_API_VERSION,
+                halted=contact.halted,
+                lost_contact=contact.lost,
             )
         )
 
@@ -1070,9 +1087,10 @@ class DeviceServer:
         port: int = 0,
         auth: Optional[DeviceAuth] = None,
         services: Iterable[Any] = (),
+        contact_timeout: float = CONTACT_TIMEOUT_S,
     ):
         config = uvicorn.Config(
-            build_device_app(devices, auth, services),
+            build_device_app(devices, auth, services, contact_timeout),
             host=host,
             port=port,
             log_level="warning",
@@ -1080,6 +1098,7 @@ class DeviceServer:
             ws=WS_PROTOCOL,
         )
         self.app = config.app
+        self.contact: Contact = self.app.state.contact
         self._server = Server(config)
         self._thread: Optional[threading.Thread] = None
 
@@ -1098,6 +1117,7 @@ class DeviceServer:
         return self
 
     def stop(self) -> None:
+        self.contact.close()
         self._server.should_exit = True
         if self._thread is not None:
             self._thread.join(timeout=5)
@@ -1427,13 +1447,10 @@ def main(
         f"{sorted(devices)} on http://{host}:{port}"
         + (f", with the services {sorted(services)}" if services else "")
     )
+    timeout = contact_timeout(settings)
     try:
-        _serve(
-            build_device_app(devices.values(), auth, services.values()),
-            host,
-            port,
-            stop,
-        )
+        app = build_device_app(devices.values(), auth, services.values(), timeout)
+        _serve(app, host, port, stop)
     finally:
         switch_off_fms(devices.values())
         disconnect_devices(built, cleanups)
