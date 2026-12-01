@@ -13,8 +13,8 @@ you ask. If they leave the run to you, read autolamella-lead.
 
 - **When in doubt, hold and ask.** The operator is there, and a workflow's
   proposals have no timeout, so nothing is lost by waiting.
-- **Placements are theirs.** A Setup position, a `point_of_interest` and a
-  `detection` are held for them (autolamella, *The trust ladder*): report
+- **Placements are theirs.** A Setup position, a `point_of_interest` or
+  `site_placement`, and a `detection` are held for them (autolamella, *The trust ladder*): report
   each, show where it is, and wait. If they say "you place the rest", the
   rest are yours, by autolamella's *Before a position or a POI*; note the
   delegation. Show each site with a fresh pair from `beam_acquire_pair_preview`,

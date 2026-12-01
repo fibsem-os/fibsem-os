@@ -26,6 +26,7 @@ from fibsem.workflows.interaction import (
     SetImages,
     SetMillingConfig,
     ShowDetection,
+    ShowMillingPreview,
     ShowRequest,
 )
 
@@ -42,15 +43,18 @@ class QtResponder(QObject):
 
     _submitted = Signal(object, object)  # (ShowRequest, Future)
 
-    def __init__(self, panel: "MicroscopePanel"):
+    def __init__(self, panel: "MicroscopePanel", proposals=None):
         super().__init__()
         self._panel = panel
+        # Draws what goes beside a question (the milling a placement moves).
+        self._proposals = proposals
         self._handlers: Dict[Type[ShowRequest], Callable] = {
             SetImages: self._set_images,
             SetMillingConfig: self._set_milling_config,
             ClearMillingConfig: self._clear_milling_config,
             ClearSpotBurn: self._clear_spot_burn,
             ShowDetection: self._show_detection,
+            ShowMillingPreview: self._show_milling_preview,
             SetFluorescenceChannels: self._set_fluorescence_channels,
         }
         self._submitted.connect(self._dispatch)
@@ -128,6 +132,11 @@ class QtResponder(QObject):
         widget.update_from_settings(request.config)
         widget.setEnabled(True)
         self._panel.front_tab(widget)
+
+    def _show_milling_preview(self, request: ShowMillingPreview) -> None:
+        """Draw the milling that follows the point beside the question."""
+        if self._proposals is not None:
+            self._proposals.show_milling_preview(request.groups)
 
     def _clear_milling_config(self, request: ClearMillingConfig) -> None:
         """Clear the milling editor."""

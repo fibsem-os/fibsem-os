@@ -79,8 +79,7 @@ def test_setups_settings_turn_its_questions_off():
     assert with_all.present == (
         "the position",
         "detection",
-        "the point of interest",
-        "the alignment area",
+        "the point of interest and the alignment area",
     )
     fewer = attendance(SelectMillingPositionTask, off, Attention.supervised)
     assert fewer.present == ("the position", "the alignment area")
@@ -133,8 +132,7 @@ def test_the_protocol_names_the_type_and_the_attention():
     assert setup.attention is Attention.supervised
     assert setup.present == (
         "the position",
-        "the point of interest",
-        "the alignment area",
+        "the point of interest and the alignment area",
     )
     rough = attendance_for(protocol, ROUGH)
     assert rough.attention is Attention.automated
