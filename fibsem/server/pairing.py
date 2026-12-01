@@ -24,7 +24,7 @@ import threading
 import time
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
-from typing import Callable, Dict, List, Optional, Tuple
+from typing import Callable, Dict, List, Optional, Tuple, cast
 
 from fibsem.server.discovery import DISCOVERY_DIR
 
@@ -371,7 +371,9 @@ class Pairing:
                     "the new code.",
                 )
             if not hmac.compare_digest(
-                str(code).strip().encode("utf-8"), self._code.encode("utf-8")
+                str(code).strip().encode("utf-8"),
+                # Live just above, so there is a code.
+                cast(str, self._code).encode("utf-8"),
             ):
                 self._tries += 1
                 if self._tries < MAX_TRIES:

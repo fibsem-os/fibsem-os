@@ -27,10 +27,12 @@ import numpy as np
 
 from fibsem.inference.card import (
     SEMANTIC_SEGMENTATION,
+    CardError,
     InputSpec,
     ModelCard,
     ModelClass,
     Plan,
+    parse_class_spec,
     save_card,
 )
 from fibsem.inference.runtime import Runtime
@@ -67,7 +69,12 @@ def load_predictor(
 
 
 def card_for(
-    predictor: Any, name: str, version: str, roles: Dict[str, str], results: str
+    predictor: Any,
+    name: str,
+    version: str,
+    roles: Dict[str, str],
+    results: str,
+    colors: Optional[Dict[str, str]] = None,
 ) -> ModelCard:
     cm = predictor.configuration_manager
     if len(cm.patch_size) != 2:
@@ -84,13 +91,14 @@ def card_for(
         raise SystemExit(
             "region-based labels do not export; each label must be one class id"
         )
-    unknown = set(roles) - set(labels)
+    colors = colors or {}
+    unknown = (set(roles) | set(colors)) - set(labels)
     if unknown:
         raise SystemExit(
             f"--role names classes the model does not have: {sorted(unknown)}"
         )
     classes = tuple(
-        ModelClass(id=int(i), name=n, role=roles.get(n))
+        ModelClass(id=int(i), name=n, role=roles.get(n), color=colors.get(n))
         for n, i in sorted(labels.items(), key=lambda kv: kv[1])
     )
     return ModelCard(
@@ -194,13 +202,28 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         "--fold", default=None, help="fold to export (default: the first found)"
     )
     ap.add_argument("--checkpoint", default="checkpoint_final.pth")
-    ap.add_argument("--role", action="append", default=[], metavar="CLASS=ROLE")
+    ap.add_argument(
+        "--role",
+        action="append",
+        default=[],
+        metavar="CLASS[=ROLE][:#RRGGBB]",
+        help="a class's role, and the colour it is drawn in (optional)",
+    )
     ap.add_argument("--check", nargs="*", default=[], metavar="IMAGE")
     args = ap.parse_args(argv)
 
-    roles = dict(r.split("=", 1) for r in args.role)
+    roles, colors = {}, {}
+    for spec in args.role:
+        try:
+            cls, role, color = parse_class_spec(spec)
+        except CardError as e:
+            raise SystemExit(f"--role {e}") from None
+        if role:
+            roles[cls] = role
+        if color:
+            colors[cls] = color
     predictor = load_predictor(args.results, args.fold, args.checkpoint)
-    card = card_for(predictor, args.name, args.version, roles, args.results)
+    card = card_for(predictor, args.name, args.version, roles, args.results, colors)
     path = export(predictor, card, args.out)
     print(f"wrote {path}")
     if args.check:

@@ -76,10 +76,6 @@ SPOT_BURN = "spot_burn"
 # Confirming writes it to the item, which says what follows it
 # (``poi_sync_plan``): a lamella's milling patterns, a volume position's slice.
 POINT_OF_INTEREST = "point_of_interest"
-# What an agent at Assist asks to do: its tool calls, run in order once the
-# operator approves. About the experiment, not an item; the value
-# is the calls with the operator's lines for each, written nowhere.
-ACTIONS = "actions"
 
 # What a pass may be decided as. Each has one meaning whenever it is asked:
 # ``run`` runs the value as decided and asks again; ``edit`` takes
@@ -210,9 +206,6 @@ register_proposal_kind(
 )
 register_proposal_kind(
     ProposalKind(name=POINT_OF_INTEREST, values=("poi",), label="Point of interest")
-)
-register_proposal_kind(
-    ProposalKind(name=ACTIONS, values=("actions",), label="Agent request")
 )
 
 

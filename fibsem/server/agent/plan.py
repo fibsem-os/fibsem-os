@@ -30,6 +30,7 @@ the transcript, not in the experiment (`agent_files`).
 import logging
 import os
 import re
+from dataclasses import asdict, is_dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
@@ -37,6 +38,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 from fastapi import APIRouter, Depends, HTTPException, Request
 
 from fibsem.ai.agent.levels import AgentLevel
+from fibsem.ai.agent.progress import Counts
 from fibsem.ai.agent.report import MAX_CHECKLIST, MAX_ITEM
 from fibsem.server.agent.files import AgentFiles
 from fibsem.server.auth import (
@@ -67,6 +69,8 @@ MAX_NAME = 60
 _SECTION = re.compile(r"^## +(.+?)\s*$")
 _GROUP = re.compile(r"^### +(.+?)\s*$")
 _BOX = re.compile(r"^\s*[-*] +\[( |x|X)\] +(.+?)\s*$")
+# A Steps box's task in the record, written at its end: "(task: Polishing)".
+_TASK = re.compile(r"\(task:\s*([^()]+?)\s*\)\s*$", re.IGNORECASE)
 _BULLET = re.compile(r"^\s*[-*] +(.+?)\s*$")
 _SAMPLE = re.compile(r"^\s*\**sample\**\s*:\s*\**\s*(.+?)\s*$", re.IGNORECASE)
 _SESSION = re.compile(r"^[A-Za-z0-9_-]{1,100}$")
@@ -146,7 +150,8 @@ def render(sections: Dict[str, str]) -> str:
 
 
 def steps(text: str) -> List[Dict[str, Any]]:
-    """The Steps' boxes: {group, text, done}, group the ``###`` above, "" for none."""
+    """The Steps' boxes: {group, text, done}, group the ``###`` above, "" for
+    none, and task, the record's task a box ending "(task: Name)" names."""
     found, group = [], ""
     for line in text.splitlines():
         heading = _GROUP.match(line)
@@ -155,10 +160,35 @@ def steps(text: str) -> List[Dict[str, Any]]:
             continue
         box = _BOX.match(line)
         if box:
-            found.append(
-                {"group": group, "text": box.group(2), "done": box.group(1) != " "}
-            )
+            step = {"group": group, "text": box.group(2), "done": box.group(1) != " "}
+            task = _TASK.search(box.group(2))
+            if task:
+                step["task"] = task.group(1)
+            found.append(step)
     return found
+
+
+def with_progress(answer: Dict[str, Any], app_context: Any) -> Dict[str, Any]:
+    """*answer* (a plan read) with each box that names a task given that
+    task's items done and left in the experiment record, as ``progress``;
+    unchanged with no experiment or no such box. Best effort."""
+    marked = [s for s in answer.get("steps") or [] if s.get("task")]
+    if not marked or app_context is None:
+        return answer
+    try:
+        summary, history = app_context.experiment_summary(), app_context.task_history()
+        if not (is_dataclass(summary) and is_dataclass(history)):
+            return answer
+        items, runs = asdict(summary).get("items"), asdict(history).get("items")
+        if not items:  # no experiment: a refusal, which lists none
+            return answer
+        counts = Counts(items, runs or [])
+    except Exception:  # noqa: BLE001 - the plan reads without its counts
+        logger.debug("could not count the plan's tasks", exc_info=True)
+        return answer
+    for step in marked:
+        step["progress"] = counts.of(step["task"])
+    return answer
 
 
 def check(
@@ -557,7 +587,10 @@ def build_agent_plan_router(
         playbook = session.get("playbook")
         name = playbook.get("name") if isinstance(playbook, dict) else None
         # the playbook the session runs, for what an example is kept under
-        return {**store.answer(), "playbook": name or None}
+        answer = with_progress(
+            store.answer(), getattr(request.app.state, "app_context", None)
+        )
+        return {**answer, "playbook": name or None}
 
     def _sections(request: Request) -> Dict[str, str]:
         return dict(_store(request).current(_session_id(request.app.state.auth)))
