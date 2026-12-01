@@ -96,14 +96,15 @@ On a machine with `nnunetv2` and `torch`:
 ```sh
 python -m fibsem.inference.export_nnunet RESULTS_FOLDER ~/.fibsem/models/grid-cells \
     --name grid-cells --version 2026.12.01 \
-    --role cell=target --role grid_bar=grid_bar --role contamination=contamination \
+    --role cell=target:#03ff76 --role grid_bar=grid_bar --role contamination=contamination \
     --check tile1.png tile2.png
 ```
 
 - `RESULTS_FOLDER` holds `plans.json`, `dataset.json` and `fold_*`. `--fold` picks a
   fold (the first one found by default), and `--checkpoint` a checkpoint
   (`checkpoint_final.pth` by default).
-- Each `--role CLASS=ROLE` gives one class from `dataset.json` a role.
+- Each `--role CLASS=ROLE` gives one class from `dataset.json` a role. Add `:#rrggbb`
+  to give it a colour too, as in `cell=target:#03ff76` or `grid_bar:#e6a028`.
 - `--check` runs nnU-Net and the export on the images you give, prints each class's
   Dice and exits non-zero if any falls under 0.99. A few pixels can differ where two
   classes nearly tie, because nnU-Net sums in float16.
@@ -121,7 +122,8 @@ python -m fibsem.inference.export_smp WEIGHTS.pth ~/.fibsem/models/grid-cells \
     --name grid-cells --version 2026.12.01 --check tile1.png
 ```
 
-Each `--class name[=role]` is one output channel, in order. Preprocessing must match
+Each `--class name[=role][:#rrggbb]` is one output channel, in order, with an optional
+colour. Preprocessing must match
 training, either in the card (`--normalise`, `--resize-long-side`, `--window`) or baked
 into the ONNX file with `--preprocess FILE.py:FUNCTION`, a torch function run before the
 network. `--help` lists every option.

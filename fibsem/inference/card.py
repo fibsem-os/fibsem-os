@@ -134,6 +134,18 @@ class ModelCard:
         return out
 
 
+def parse_class_spec(spec: str) -> Tuple[str, Optional[str], Optional[str]]:
+    """``name[=role][:#rrggbb]``, as the exporters take a class on the command
+    line, as (name, role, colour)."""
+    head, sep, color = spec.partition(":")
+    if sep and not _COLOR.fullmatch(color):
+        raise CardError(f"{spec!r}: the colour after ':' must be #rrggbb")
+    name, _, role = head.partition("=")
+    if not name:
+        raise CardError(f"{spec!r} has no class name")
+    return name, role or None, color.lower() if sep else None
+
+
 def _require(d: Dict[str, Any], key: str, where: str) -> Any:
     if key not in d:
         raise CardError(f"{where}: missing '{key}'")
