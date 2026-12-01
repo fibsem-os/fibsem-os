@@ -3,7 +3,6 @@ operator's messages to a running one, and the CLI's messages between turns."""
 
 import asyncio
 import shutil
-import time
 from pathlib import Path
 
 import pytest
@@ -361,8 +360,9 @@ def test_a_run_whose_end_never_came_is_let_go(runs):
     runs.called("b1", "autolamella-site-finder", True)
     runs.called("b2", "autolamella-auditor", True)
     assert runs.running_in_background() == 2
-    runs.run_gone_s = 0.0
-    time.sleep(0.01)
+    # Every run past its time: a sleep can't promise one, on a clock that
+    # ticks every 16 ms (Windows).
+    runs.run_gone_s = -1.0
     assert runs.running_in_background() == 0
     assert runs.get("b1") is None
 
