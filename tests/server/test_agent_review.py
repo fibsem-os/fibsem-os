@@ -602,7 +602,7 @@ def test_an_items_pictures_carry_the_agents_marks(server):
 
 def test_an_item_saved_with_an_evidence_id_shows_its_marked_picture_first(server):
     agent, operator, _, experiment, _ = server
-    from fibsem.workflows import evidence
+    from fibsem.imaging import evidence
 
     tifffile.imwrite(
         experiment / "lamella-01" / "after.tif", np.zeros((8, 12), np.uint8)

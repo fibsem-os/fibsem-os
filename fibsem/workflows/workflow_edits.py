@@ -12,7 +12,7 @@ import logging
 from datetime import datetime
 from typing import Any, Callable, Dict, List, Optional
 
-from fibsem.workflows.attention import Attention
+from fibsem.structures.attention import Attention
 
 logger = logging.getLogger(__name__)
 

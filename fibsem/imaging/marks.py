@@ -1,5 +1,5 @@
 """Marks on an image, drawn with matplotlib off any GUI thread: the one marks
-vocabulary (`fibsem.workflows.evidence`) as evidence, the draw tools and the
+vocabulary (`fibsem.imaging.evidence`) as evidence, the draw tools and the
 request card show it. Points (a cross or a ring crosshair), areas, circles and
 lines (an arrow, or measured as the ruler measures) and outlines, each with its label
 placed by `fibsem.imaging.labels`; the agent's in its purple, the operator's

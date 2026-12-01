@@ -20,13 +20,13 @@ from fibsem.applications.autolamella.workflows.tasks.undercut import (
     MillUndercutTask,
     MillUndercutTaskConfig,
 )
+from fibsem.structures.attention import Attention
 from fibsem.workflows.attendance import (
     KIND_LABELS,
     attendance,
     attendance_for,
     run_attendance,
 )
-from fibsem.workflows.attention import Attention
 from fibsem.workflows.site_tasks.reference_image import (
     AcquireReferenceImageConfig,
     AcquireReferenceImageTask,

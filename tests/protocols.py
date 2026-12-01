@@ -7,7 +7,7 @@ from fibsem.applications.autolamella.structures import (
     AutoLamellaTaskConfig,
     AutoLamellaTaskProtocol,
 )
-from fibsem.workflows.attention import Attention
+from fibsem.structures.attention import Attention
 from fibsem.workflows.site_tasks.reference_image import (
     AcquireReferenceImageConfig,
 )

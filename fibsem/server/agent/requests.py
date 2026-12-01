@@ -47,6 +47,8 @@ from fibsem.ai.agent.catalog.describe import (
 from fibsem.ai.agent.levels import AgentLevel
 from fibsem.codec import encode
 from fibsem.devices.wire import command_body
+from fibsem.imaging.evidence import EvidenceRefused, frame_path
+from fibsem.imaging.evidence import load as load_evidence
 from fibsem.server.auth import AuthConfig, lending_drive, refusal_error, require_level
 from fibsem.server.bodies import AgentRequestBody, WithdrawBody
 from fibsem.server.responses import (
@@ -56,8 +58,6 @@ from fibsem.server.responses import (
     answer,
 )
 from fibsem.workflows.actions import ACTION, action_record
-from fibsem.workflows.evidence import EvidenceRefused, frame_path
-from fibsem.workflows.evidence import load as load_evidence
 from fibsem.workflows.proposals import ACTIONS, Decision, DecisionOutcome, Proposal
 
 logger = logging.getLogger(__name__)
@@ -158,7 +158,7 @@ class AgentRequest:
     cancel_reason: str = ""
     # One per action run: tool, status_code, ok, and the route's answer.
     results: List[Dict[str, Any]] = field(default_factory=list)
-    # What the agent judged from (`fibsem.workflows.evidence`, its record), and
+    # What the agent judged from (`fibsem.imaging.evidence`, its record), and
     # the beam image of it the card draws the actions' values on.
     evidence: Optional[Dict[str, Any]] = None
     image: Optional[str] = None

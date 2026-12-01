@@ -32,10 +32,10 @@ from typing import ClassVar, Optional, Type
 from fibsem import timing
 from fibsem.applications.autolamella.structures import AutoLamellaTaskConfig
 from fibsem.applications.autolamella.workflows.tasks.base import AutoLamellaTask
+from fibsem.structures.attention import Attention
 from fibsem.structures.params import Display, RangeLimit, param
 from fibsem.structures.settings import FibsemRectangle, Point
 from fibsem.structures.system import InsertableDeviceState
-from fibsem.workflows.attention import Attention
 
 logger = logging.getLogger(__name__)
 

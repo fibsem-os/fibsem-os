@@ -25,8 +25,8 @@ from fibsem.applications.autolamella.structures import (
 )
 from fibsem.applications.autolamella.ui.window import AutoLamellaWindow  # noqa: E402
 from fibsem.server import AuthConfig, build_server  # noqa: E402
+from fibsem.structures.attention import Attention
 from fibsem.structures.settings import MicroscopeState  # noqa: E402
-from fibsem.workflows.attention import Attention
 from fibsem.workflows.runner import ITEMS
 from tests.fixtures.connecting import connect_and_wait  # noqa: E402
 from tests.fixtures.main_window import close_window  # noqa: E402

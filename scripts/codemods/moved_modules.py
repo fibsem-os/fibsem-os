@@ -1,0 +1,95 @@
+"""Point imports of moved fibsem modules at their new names.
+
+    python scripts/codemods/moved_modules.py [PATH ...]   # default: the repo
+
+Each entry in `MOVES` is a module that moved, old name to new. Dotted names
+(``fibsem.old.mod``, in imports, ``mock.patch`` strings and docs) and
+``from fibsem.old import mod`` are rewritten; a ``from`` line naming several
+modules is split so each comes from its own package. Repo paths in the size
+baseline, the local-imports list and docs follow too; the changelog keeps
+the names each release had. Run `ruff check --fix`
+and `ruff format` on the changed files after it. It is idempotent, so a branch
+made before a move can run it after merging main.
+"""
+
+from __future__ import annotations
+
+import re
+import sys
+from pathlib import Path
+
+MOVES = {
+    "fibsem.workflows.attention": "fibsem.structures.attention",
+    "fibsem.workflows.config_patch": "fibsem.structures.config_patch",
+    "fibsem.workflows.evidence": "fibsem.imaging.evidence",
+    "fibsem.workflows.saved_format": "fibsem.codec.saved_format",
+}
+SUFFIXES = {".py", ".md", ".json", ".txt", ".toml", ".yml", ".yaml"}
+SKIP_DIRS = {".git", "external", "node_modules", "build", "dist", ".venv", "venv"}
+SHIMS = {"/".join(old.split(".")) + ".py" for old in MOVES}
+FROM_LINE = re.compile(r"^(\s*)from ([\w.]+) import ([\w, ]+)$", re.M)
+
+
+def _path(module: str) -> str:
+    return "/".join(module.split(".")) + ".py"
+
+
+def _split_from(match: re.Match) -> str:
+    indent, package, names = match.groups()
+    names = [name.strip() for name in names.split(",") if name.strip()]
+    by_package = {}
+    for name in names:
+        moved = MOVES.get(f"{package}.{name}")
+        target = moved.rpartition(".")[0] if moved else package
+        by_package.setdefault(target, []).append(name)
+    if list(by_package) == [package]:
+        return match.group(0)
+    return "\n".join(
+        f"{indent}from {target} import {', '.join(group)}"
+        for target, group in by_package.items()
+    )
+
+
+def rewrite(text: str) -> str:
+    text = FROM_LINE.sub(_split_from, text)
+    for old, new in MOVES.items():
+        text = re.sub(rf"\b{re.escape(old)}\b", new, text)
+        text = text.replace(_path(old), _path(new))
+    return text
+
+
+def _files(roots):
+    for root in roots:
+        if root.is_file():
+            yield root
+            continue
+        for path in root.rglob("*"):
+            if path.suffix in SUFFIXES and not SKIP_DIRS & set(path.parts):
+                yield path
+
+
+def main(argv) -> int:
+    repo = Path(__file__).resolve().parents[2]
+    roots = [Path(arg) for arg in argv] or [repo]
+    this = Path(__file__).resolve()
+    for path in _files(roots):
+        name = (
+            path.resolve().relative_to(repo).as_posix()
+            if path.resolve().is_relative_to(repo)
+            else ""
+        )
+        if path.resolve() == this or name in SHIMS or name == "CHANGES.md":
+            continue
+        try:
+            text = path.read_text(encoding="utf-8")
+        except (UnicodeDecodeError, OSError):
+            continue
+        new = rewrite(text)
+        if new != text:
+            path.write_text(new, encoding="utf-8")
+            print(path)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

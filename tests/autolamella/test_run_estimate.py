@@ -20,8 +20,8 @@ from fibsem.applications.autolamella.workflows.tasks.fiducial import (
 from fibsem.applications.autolamella.workflows.tasks.select_position import (
     SelectMillingPositionTaskConfig,
 )
+from fibsem.structures.attention import Attention
 from fibsem.workflows.attendance import run_attendance
-from fibsem.workflows.attention import Attention
 from fibsem.workflows.estimate import estimate_run
 from fibsem.workflows.runner import ITEMS, RunRequest, item_task_pairs
 from tests.protocols import planned, task_protocol

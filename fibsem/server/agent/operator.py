@@ -30,6 +30,7 @@ from fibsem.ai.agent.recent import MAX_SIZE as RECENT_MAX
 from fibsem.ai.agent.recent import SIZE as RECENT_SIZE
 from fibsem.ai.agent.session import MESSAGE_LIMIT, AgentControl
 from fibsem.codec import encode
+from fibsem.imaging import evidence
 from fibsem.imaging.marks import plane_shown
 from fibsem.server import files
 from fibsem.server.agent import plan as agent_plan
@@ -62,7 +63,7 @@ from fibsem.server.responses import (
     Waiting,
     answer,
 )
-from fibsem.workflows import evidence, examples
+from fibsem.workflows import examples
 
 logger = logging.getLogger(__name__)
 

@@ -11,8 +11,8 @@ from fibsem.applications.volume.experiment import VolumeExperiment
 from fibsem.applications.volume.server import VolumeAppContext
 from fibsem.applications.volume.tasks import VolumeFIBMillingTaskConfig
 from fibsem.server import AuthConfig, build_server
+from fibsem.structures.attention import Attention
 from fibsem.structures.settings import FibsemStagePosition, Point
-from fibsem.workflows.attention import Attention
 from fibsem.workflows.events import EventBuffer
 from fibsem.workflows.session import AppSession
 

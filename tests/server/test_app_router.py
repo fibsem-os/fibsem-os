@@ -591,7 +591,7 @@ def test_task_schedule_verb_sets_clears_and_refuses(microscope, host, event_buff
     from fibsem.applications.autolamella.workflows.tasks.rough import (
         MillRoughTaskConfig,
     )
-    from fibsem.workflows.attention import Attention
+    from fibsem.structures.attention import Attention
 
     # A real workflow entry to schedule.
     protocol = host.experiment.task_protocol

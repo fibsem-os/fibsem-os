@@ -17,8 +17,8 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from fibsem import knowledge
 from fibsem.geometry.saved_images import image_pixel_size
+from fibsem.imaging.evidence import BAD, GOOD, KINDS, marked_on
 from fibsem.imaging.marks import MARK_COLOURS, draw, png_bytes
-from fibsem.workflows.evidence import BAD, GOOD, KINDS, marked_on
 
 # A kept example's own copy of its image at full resolution, up to this size.
 MAX_SOURCE = 64 * 1024 * 1024

@@ -30,6 +30,7 @@ from fibsem.applications.volume.ui.volume_milling import (
     VolumePreview,
     volume_form_fits,
 )
+from fibsem.structures.attention import Attention
 from fibsem.ui import notification_service, stylesheets
 from fibsem.ui.edit_recording import PendingEdits
 from fibsem.ui.widgets.workflow.add_task_dialog import AddTaskDialog
@@ -37,7 +38,6 @@ from fibsem.ui.widgets.workflow.task_config_editor import TaskConfigEditor
 from fibsem.ui.widgets.workflow.task_editor_dialog import TaskEditorDialog
 from fibsem.ui.widgets.workflow.task_list import WorkflowTaskList
 from fibsem.workflows import workflow_edits
-from fibsem.workflows.attention import Attention
 from fibsem.workflows.task_config import TaskPlan
 
 if TYPE_CHECKING:

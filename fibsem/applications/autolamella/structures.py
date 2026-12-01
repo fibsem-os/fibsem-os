@@ -33,6 +33,7 @@ from fibsem.applications.autolamella.workflows.grid_sites import (
     FindLamellaSitesGridTask,
 )
 from fibsem.codec import decode, encode, saved
+from fibsem.codec.saved_format import check_app
 from fibsem.codec.upgrades import pre_task_protocol
 from fibsem.codec.upgrades import protocol as upgrade
 from fibsem.correlation.config import CorrelationConfig
@@ -58,7 +59,6 @@ from fibsem.workflows.proposals import (
     Proposal,
 )
 from fibsem.workflows.quality import QualityRecord, Verdict
-from fibsem.workflows.saved_format import check_app
 from fibsem.workflows.site_task import SiteTaskConfig
 from fibsem.workflows.status import INTERRUPTED, TaskState
 from fibsem.workflows.task_config import (

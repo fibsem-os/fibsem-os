@@ -1156,7 +1156,7 @@ def _grid():
 
 def _built_records():
     from fibsem.acting import Actor
-    from fibsem.workflows.attention import Attention
+    from fibsem.structures.attention import Attention
     from fibsem.workflows.history_rows import HistoryFilter
     from fibsem.workflows.quality import QualityRecord, Verdict
     from fibsem.workflows.status import TaskState, TaskStatus

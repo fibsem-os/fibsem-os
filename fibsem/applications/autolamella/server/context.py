@@ -95,13 +95,13 @@ from fibsem.server.responses import (
     refused,
     stale_config,
 )
+from fibsem.structures.attention import Attention
+from fibsem.structures.config_patch import PatchError, apply_patch, check_patch
 from fibsem.structures.image import FibsemImage
 from fibsem.structures.settings import FibsemStagePosition
 from fibsem.util.records import content_hash
 from fibsem.util.wording import describe_patch
 from fibsem.workflows.actions import NOTE
-from fibsem.workflows.attention import Attention
-from fibsem.workflows.config_patch import PatchError, apply_patch, check_patch
 from fibsem.workflows.events import to_plain
 from fibsem.workflows.grid.edits import (
     assign_items_to_grid,

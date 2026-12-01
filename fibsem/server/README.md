@@ -140,7 +140,7 @@ The `/app` routes sort by what they act on:
 - `/app/experiment`: the open experiment. `GET /app/experiment` summarises it;
   under it are `recent`, `protocol` (with `supervision`), `items/{item}` (with
   its `task_config` and `outputs`), `grids/{grid}`, `images`, `notes`,
-  `evidence` and `task_history`. Evidence (`fibsem/workflows/evidence.py`) is
+  `evidence` and `task_history`. Evidence (`fibsem/imaging/evidence.py`) is
   kept as a drawn picture (`drawn/<name>-<time>.png` with its note); a call
   cites it by that path in the `X-Agent-Evidence` header.
 - `/app/workflow`: the workflow. `status`, `queue`, `summary`, `start`,

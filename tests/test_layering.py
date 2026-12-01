@@ -245,7 +245,6 @@ ALLOWED = {
 
 # Upward imports that exist today, each with the planned change that removes
 # it. Remove an entry with the import; a stale entry fails.
-_CORE_LEVEL_WORKFLOWS = "core-level modules move out of workflows"
 _SESSIONS_FOLDER = "the agent's files module moves to the agent"
 _AGENT_HOST = "the agent host's launcher moves to the gateway"
 _API = "fibsem.api holds what both ends of the wire share"
@@ -253,13 +252,6 @@ _ACCESS = "the access rules and agent views move into the server"
 _APP_SESSION = "AppSession moves to fibsem.applications"
 _WHICH_SERVER = "design note: which server answers what"
 KNOWN = {
-    ("fibsem/analysis/tools.py", "fibsem.workflows.evidence"): _CORE_LEVEL_WORKFLOWS,
-    (
-        "fibsem/codec/upgrades/protocol.py",
-        "fibsem.workflows.attention",
-    ): _CORE_LEVEL_WORKFLOWS,
-    ("fibsem/config.py", "fibsem.workflows.saved_format"): _CORE_LEVEL_WORKFLOWS,
-    ("fibsem/milling/tasks.py", "fibsem.workflows.config_patch"): _CORE_LEVEL_WORKFLOWS,
     ("fibsem/ai/agent/session.py", "fibsem.server.agent.files"): _SESSIONS_FOLDER,
     ("fibsem/server/app_context.py", "fibsem.server.agent.files"): _SESSIONS_FOLDER,
     ("fibsem/server/agent/process.py", "fibsem.gateway.child_secrets"): _AGENT_HOST,

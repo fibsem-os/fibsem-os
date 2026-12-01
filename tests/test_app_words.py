@@ -50,9 +50,6 @@ ALLOWED: Dict[Tuple[str, str], str] = {
     ("workflows/runner.py", "fibsem.applications.autolamella.workflows.runs:RUNS"): (
         REGISTRY
     ),
-    ("workflows/saved_format.py", "autolamella"): (
-        "the app every experiment written before the app tag was"
-    ),
     ("workflows/runner.py", "lamellae_at_end"): WIRE,
     ("workflows/grid/runs.py", "lamellae_at_end"): WIRE,
 }

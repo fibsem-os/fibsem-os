@@ -470,7 +470,7 @@ def test_evidence_names_its_image_for_the_files_panel(server):
 
     from PIL import Image
 
-    from fibsem.workflows import evidence
+    from fibsem.imaging import evidence
 
     root = str(server.session.experiment.path)
     buffer = io.BytesIO()
@@ -1197,7 +1197,7 @@ def test_evidence_is_read_by_its_picture_s_path_as_the_page_encodes_it(server):
     import numpy as np
     import tifffile
 
-    from fibsem.workflows import evidence
+    from fibsem.imaging import evidence
 
     root = str(server.session.experiment.path)
     os.makedirs(os.path.join(root, "Mill Fiducial"), exist_ok=True)

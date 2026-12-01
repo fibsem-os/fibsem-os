@@ -18,6 +18,10 @@ from fibsem.acting import OPERATOR, WORKFLOW, Actor, current_actor, signer
 from fibsem.analysis.tools import ImageRefused, ImageTools
 from fibsem.codec import decode, encode
 from fibsem.config import get_recent_experiments, load_user_preferences
+from fibsem.imaging.evidence import (
+    EVIDENCE,
+    frame_path,
+)
 from fibsem.inference.library import models_folder
 from fibsem.inference.tools import ModelTools
 from fibsem.instrument import needs_microscope
@@ -66,10 +70,6 @@ from fibsem.workflows.events.recording import (
     read_events_after_in,
     read_events_before,
     read_new_events,
-)
-from fibsem.workflows.evidence import (
-    EVIDENCE,
-    frame_path,
 )
 from fibsem.workflows.experiment import EXPERIMENT_FILENAME
 from fibsem.workflows.experiment import find_item as find_experiment_item

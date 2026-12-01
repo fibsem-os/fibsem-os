@@ -2682,9 +2682,9 @@ def render_correlation(h: Harness) -> None:
         EmissionFilter,
         ZParameters,
     )
+    from fibsem.structures.attention import Attention
     from fibsem.structures.settings import BeamType, ImageSettings, Point
     from fibsem.ui.correlation.widgets import correlation_tab_widget as ctw
-    from fibsem.workflows.attention import Attention
     from fibsem.workflows.site_tasks.spot_burn import (
         SpotBurnFiducialTaskConfig,
     )

@@ -15,6 +15,7 @@ from qtpy.QtCore import QEventLoop, QObject, Qt, QTimer
 from qtpy.QtWidgets import QMessageBox, QWidget
 
 from fibsem.acting import AGENT, OPERATOR
+from fibsem.structures.attention import Attention
 from fibsem.ui import notification_service
 from fibsem.ui.widgets.run_border import RunBorder, run_border_state
 from fibsem.ui.widgets.status_bar import FibsemStatusBar
@@ -23,7 +24,6 @@ from fibsem.ui.widgets.workflow_summary_dialog import (
     WorkflowSummaryDialog,
     run_counts_text,
 )
-from fibsem.workflows.attention import Attention
 from fibsem.workflows.runner import FAILED, GRIDS, RunRequest
 from fibsem.workflows.site_task import get_task_supervision
 from fibsem.workflows.status import TaskStatus

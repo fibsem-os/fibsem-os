@@ -63,6 +63,7 @@ from fibsem.ai.agent.session import (
 from fibsem.analysis.root import FileRefusal
 from fibsem.analysis.tools import ImageTools
 from fibsem.client.transport import HOST_TOKEN_ENV
+from fibsem.imaging.evidence import EVIDENCE
 from fibsem.keystore import get_secret
 from fibsem.server import discovery, gateway_secret
 from fibsem.server.agent.files import FOLDER, AgentFiles
@@ -96,7 +97,6 @@ from fibsem.workflows.actions import ACTION, NOTE, note_record
 from fibsem.workflows.events import EventBuffer, split_event_id
 from fibsem.workflows.events import kinds as event_kinds
 from fibsem.workflows.events.recording import EventFileWriter, read_events_after
-from fibsem.workflows.evidence import EVIDENCE
 
 logger = logging.getLogger(__name__)
 

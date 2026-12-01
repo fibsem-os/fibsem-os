@@ -26,9 +26,9 @@ from fibsem.applications.autolamella.structures import (
     AutoLamellaTaskProtocol,
     Experiment,
 )
+from fibsem.imaging import evidence
 from fibsem.server import AuthConfig, build_server
 from fibsem.structures.settings import MicroscopeState
-from fibsem.workflows import evidence
 from fibsem.workflows.actions import ACTION, NOTE
 from fibsem.workflows.proposals import (
     Decision,
@@ -321,7 +321,7 @@ def test_a_reference_image_is_cited_as_proposal_list_gives_it(client, context):
 
 def test_only_a_beam_image_is_a_frame_to_draw_on():
     """A picture the agent rendered (PNG) is shown as it is, like an upload."""
-    from fibsem.workflows.evidence import frame_path
+    from fibsem.imaging.evidence import frame_path
 
     assert frame_path({"image": "/exp/overview.tif"}) == "/exp/overview.tif"
     assert frame_path({"image": "/exp/markers/overview.png"}) is None

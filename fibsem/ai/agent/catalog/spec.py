@@ -228,7 +228,7 @@ class ToolSpec:
 
 
 # Marks on an image, as evidence and the draw tools take them
-# (fibsem.workflows.evidence._marks).
+# (fibsem.imaging.evidence._marks).
 MARKS_PARAM = (
     "{points: [{x, y, shape?, label?}], areas: [{x, y, width, height, label?}], "
     "circles: [{x, y, radius, label?}], lines: [{x1, y1, x2, y2, arrow?, measure?, "
@@ -274,7 +274,7 @@ STACK_PARAMS = {
 }
 
 # The optional argument every acting tool takes (`ToolSpec.takes_evidence`):
-# what the agent judged from, kept in the experiment (fibsem.workflows.evidence).
+# what the agent judged from, kept in the experiment (fibsem.imaging.evidence).
 EVIDENCE_PARAM = (
     "optional: the image you judged from, kept in the experiment and shown to "
     "the operator as this call's picture; say what you saw in it in your reason. "

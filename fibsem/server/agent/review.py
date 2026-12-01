@@ -37,6 +37,7 @@ from fastapi import APIRouter, Depends, Request
 
 from fibsem.ai.agent.levels import AgentLevel
 from fibsem.ai.agent.review_rules import ScoreKind
+from fibsem.imaging import evidence
 from fibsem.imaging.marks import drawn_from
 from fibsem.server.agent.files import AgentFiles
 from fibsem.server.agent.plan import running_session
@@ -49,7 +50,6 @@ from fibsem.server.auth import (
 )
 from fibsem.server.bodies import ReviewAddBody, ReviewCloseBody
 from fibsem.util.timestamps import to_datetime
-from fibsem.workflows import evidence
 from fibsem.workflows.experiment import find_item as find_experiment_item
 
 logger = logging.getLogger(__name__)

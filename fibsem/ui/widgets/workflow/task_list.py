@@ -16,6 +16,7 @@ from qtpy.QtWidgets import (
 )
 
 from fibsem.constants import DATETIME_DISPLAY_AMPM
+from fibsem.structures.attention import Attention
 from fibsem.theme import tokens
 from fibsem.theme.tokens import (
     NEUTRAL_700,
@@ -41,7 +42,6 @@ from fibsem.workflows.attendance import (
     Attendance,
     attendance_for,
 )
-from fibsem.workflows.attention import Attention
 from fibsem.workflows.task_config import RunPlan, TaskPlan, TaskProtocol
 
 # The dependency column: present, but never competing with the name it belongs to.

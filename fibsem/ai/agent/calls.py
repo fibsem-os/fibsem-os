@@ -24,7 +24,7 @@ logger = logging.getLogger(__name__)
 
 TOOL_HEADER = "X-Agent-Tool"
 ARGUMENTS_HEADER = "X-Agent-Arguments"
-# The evidence the call rests on, by id (`fibsem.workflows.evidence`).
+# The evidence the call rests on, by id (`fibsem.imaging.evidence`).
 EVIDENCE_HEADER = "X-Agent-Evidence"
 
 # The arguments are sent only while they fit a header comfortably: a list of

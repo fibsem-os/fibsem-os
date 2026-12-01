@@ -11,7 +11,7 @@ from fibsem.applications.autolamella.structures import (
     Experiment,
 )
 from fibsem.server.responses import Refusal
-from fibsem.workflows.attention import Attention
+from fibsem.structures.attention import Attention
 from fibsem.workflows.session import AppSession
 from fibsem.workflows.task_config import SCHEDULE_DAYS_AHEAD
 from fibsem.workflows.workflow_edits import (

@@ -18,8 +18,8 @@ from fibsem.applications.autolamella.server.context import (
 )
 from fibsem.server import AuthConfig
 from fibsem.server.hosting import AppServerHost
+from fibsem.structures.attention import Attention
 from fibsem.structures.settings import BeamType
-from fibsem.workflows.attention import Attention
 from fibsem.workflows.proposals import POINT_OF_INTEREST
 from fibsem.workflows.session import AppSession
 from tests.autolamella.test_select_position_asks import (  # noqa: F401

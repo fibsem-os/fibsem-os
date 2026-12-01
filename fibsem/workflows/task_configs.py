@@ -8,8 +8,8 @@ import logging
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from fibsem.acting import AGENT, Actor, acting
+from fibsem.structures.config_patch import PatchError, apply_patch
 from fibsem.util.records import content_hash
-from fibsem.workflows.config_patch import PatchError, apply_patch
 from fibsem.workflows.edit_recording import PendingEdits, serialise
 from fibsem.workflows.events import to_plain
 from fibsem.workflows.experiment import find_item
