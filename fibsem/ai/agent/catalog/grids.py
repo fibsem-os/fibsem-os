@@ -293,7 +293,7 @@ TOOLS: Tuple[ToolSpec, ...] = (
             "known one updates only the fields you give (null clears one); nothing "
             "is deleted, so a site no longer wanted is status dropped with a "
             "rejection or reason. Fields, all but name optional: name, source "
-            "(default agent), grade (high, medium, low, none), score (0-1), "
+            "(default agent), grade (free text: your skill says which grades), score (0-1), "
             "sub_scores, overview (image path), pixel [x, y], stage_position "
             "{x, y, z, r, t}, square, reason, status (waiting, visited, kept, "
             "dropped), rejection (a code such as on_grid_bar), reference (a crop "
@@ -316,9 +316,9 @@ TOOLS: Tuple[ToolSpec, ...] = (
         name="grid_get_sites",
         returns="GridSites",
         description=(
-            "A grid's site list (grid_set_sites), best first: by grade, then "
-            "score, then the order added. Filter by status or grade, e.g. "
-            "status 'waiting' for the next site to visit. Always answers the "
+            "A grid's site list (grid_set_sites): sites with a score best first, "
+            "then the rest in the order added. Filter by status or grade, e.g. "
+            "status 'waiting' and grade 'high' for the next site to visit. Always answers the "
             "counts of the whole list by status and grade."
         ),
         method="GET",
@@ -329,7 +329,7 @@ TOOLS: Tuple[ToolSpec, ...] = (
         params={
             "grid_name": "the grid name, from grid_list",
             "status": "optional: statuses to keep, comma-separated (waiting, visited, kept, dropped)",
-            "grade": "optional: grades to keep, comma-separated (high, medium, low, none)",
+            "grade": "optional: grades to keep, comma-separated (as the list writes them)",
         },
         optional=("status", "grade"),
     ),

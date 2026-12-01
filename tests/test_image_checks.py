@@ -77,3 +77,10 @@ def test_the_compact_form_says_each_check_in_one_line():
         lines["detail"].startswith("out: ")
         and "fix: beam_auto_focus" in lines["detail"]
     )
+
+
+def test_a_check_it_cannot_measure_is_unknown_not_a_pass():
+    flat = np.full((256, 256), 30000, dtype=np.uint16)
+    answer = checks.beam_checks(flat, pixel_size=100e-9)
+    assert answer["unknown"], answer
+    assert not set(answer["unknown"]) & set(answer["out"])

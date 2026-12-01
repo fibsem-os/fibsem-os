@@ -307,7 +307,8 @@ lamella gets a fresh one.
   close; give it the reviewer's `verify` list too. If the Verifier
   disagrees, place again and ask again; still disputed, the site waits for
   the operator (Setup, step 2). A placement only the reviewer saw says so on
-  its review item.
+  its review item. An alignment area decided with neither call goes on the
+  review list by itself, as "Placement decided without a check".
 - **Polishing:** ask before every pass that would mill. A decision that
   stops thinning mills nothing and needs no Verifier. If it disagrees,
   don't push through: accept the pass already milled, set the lamella's

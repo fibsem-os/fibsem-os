@@ -2,7 +2,7 @@
 name: autolamella-reviewer
 description: AutoLamella quick check for the Run Lead or a worker on a Setup placement, before the full Verifier. Reads only the images and the decision it is given, with no microscope or record tools, and answers in seconds - agree, at most three issues, and what the Verifier should check. The Verifier runs only when it flags something. Changes nothing.
 tools: Read
-model: sonnet
+model: opus
 effort: low
 skills: autolamella
 ---

@@ -1073,6 +1073,7 @@ def _pair_image(image: FibsemImage, path: str, contrasted: bool) -> Dict[str, An
         },
         "checks": compact(checks),
         "out": checks["out"],
+        "unknown": checks["unknown"],
     }
 
 
