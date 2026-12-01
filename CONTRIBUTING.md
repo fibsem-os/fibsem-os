@@ -154,8 +154,10 @@ python .github/scripts/check_sizes.py --update   # lower the baseline, never rai
 
 The library is type checked with pyright in its standard "basic" mode (`[tool.pyright]` in
 `pyproject.toml`). The `types` job runs it on the library files a pull request changes and
-writes what it finds to the job summary. It is a report and does not fail the pull request
-yet. To run it yourself:
+writes what it finds to the job summary. That part is a report and does not fail the pull
+request. The gateway and the Hub (`fibsem/gateway`, `fibsem/hub`, outside their Qt windows)
+are clean, and there the job is a gate: any finding in them fails the pull request. To run it
+yourself:
 
     pyright fibsem/gateway/server.py     # one file
     pyright                              # the whole library
