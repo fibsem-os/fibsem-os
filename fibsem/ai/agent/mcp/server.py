@@ -51,7 +51,7 @@ from fibsem.ai.agent.catalog import (
     tools_for_capabilities,
 )
 from fibsem.ai.agent.catalog.spec import lenient
-from fibsem.ai.agent.mcp import agent_view
+from fibsem.ai.agent.mcp import agent_view, views
 from fibsem.client import tools
 from fibsem.client.transport import ServerUnreachable, Transport
 from fibsem.extras import missing_extra_message
@@ -1412,9 +1412,19 @@ def build_mcp_server(
                     idempotent_hint=spec.idempotent,
                     open_world_hint=False,
                 ),
-                meta={ALWAYS_LOAD: True} if name in always_load else None,
+                meta=_tool_meta(name, always_load),
             )
+    views.add_view(mcp, offered)
     return mcp
+
+
+def _tool_meta(name, always_load) -> Optional[dict]:
+    """A tool's ``_meta``: Claude Code's always-load flag, and the view an
+    MCP Apps host draws its answer in (`views`)."""
+    meta = dict(views.tool_meta(name) or {})
+    if name in always_load:
+        meta[ALWAYS_LOAD] = True
+    return meta or None
 
 
 # Where experiment_fetch_file keeps what it fetches, under the agent's working

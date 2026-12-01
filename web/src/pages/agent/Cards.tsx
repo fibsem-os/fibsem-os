@@ -40,7 +40,7 @@ function Details({ details }: { details: NonNullable<RequestAction["details"]> }
 }
 
 /** Reject…, Decline… or Deny… asks why first, then sends it with the refusal. */
-function Decide({
+export function Decide({
   approve,
   refuse,
   refuseWord,
