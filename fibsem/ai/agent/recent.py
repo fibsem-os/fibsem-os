@@ -28,13 +28,14 @@ file: after an app restart, which empties the buffer, and for Show earlier.
 from __future__ import annotations
 
 from collections import OrderedDict
-from dataclasses import dataclass, replace
+from dataclasses import replace
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Set, Tuple
 
 from fibsem.acting import AGENT, OPERATOR
 from fibsem.ai.agent import aside
 from fibsem.api.catalog.describe import describe_action, describe_done
+from fibsem.api.responses import ACTION, MESSAGE, NOTE, YOU, RecentRow
 from fibsem.util import wording
 from fibsem.workflows.actions import is_message
 from fibsem.workflows.events.kinds import LIVE_KINDS
@@ -49,8 +50,6 @@ MAX_SIZE = 2000
 # How a row ended, as the card colours it.
 WAITING, RUNNING, OK, ERROR, MUTED = "waiting", "running", "ok", "error", "muted"
 
-# What a row is: the operator's message, the agent's message or note, or an action.
-YOU, MESSAGE, NOTE, ACTION = "you", "message", "note", "action"
 
 # The levels the agent acts at, as rows name them.
 ASSIST, DRIVE = "assist", "drive"
@@ -93,42 +92,6 @@ _CALL_REFUSED = {
     "microscope_busy": "busy",
     "microscope_off": "not served",
 }
-
-
-@dataclass
-class RecentRow:
-    """One thing the agent did: when (HH:MM), what, and how it ended."""
-
-    when: str
-    text: str
-    outcome: str
-    tone: str
-    # The level it was done at, "assist" or "drive"; "" when not known.
-    level: str = ""
-    # The evidence it cites (its record), or None.
-    evidence: Optional[Dict[str, Any]] = None
-    # Why it failed, or was refused, declined or rejected; "" otherwise.
-    why: str = ""
-    # YOU, MESSAGE or NOTE for the conversation, else ACTION.
-    kind: str = ACTION
-    # When, as the record has it (ISO with its offset): the web page places
-    # the agent's transcript between the rows by it. An operator's message
-    # the agent read later is placed where it read it.
-    at: str = ""
-    # An operator's message: its id, and when the agent read it ("" not yet).
-    message_id: str = ""
-    read: str = ""
-    # A side question (the operator's ``/btw`` message, marked ``aside``) or
-    # the agent's answer to one: the page shows these in its side chat, not
-    # in the conversation.
-    aside: bool = False
-    # The agent's message that waits for the operator's answer: it has
-    # stopped until they reply.
-    waits: bool = False
-
-    @property
-    def conversation(self) -> bool:
-        return self.kind != ACTION
 
 
 def _stream_of(record: Dict[str, Any]) -> str:

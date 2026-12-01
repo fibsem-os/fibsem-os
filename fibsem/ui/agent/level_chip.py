@@ -27,7 +27,7 @@ from typing import Any, Callable, Dict, Optional
 from qtpy.QtCore import QPoint, Qt, QTimer, Signal
 from qtpy.QtWidgets import QApplication, QFrame, QPushButton, QVBoxLayout, QWidget
 
-from fibsem.ai.agent.levels import AgentLevel, chip_request_text
+from fibsem.server.access.levels import AgentLevel, chip_request_text
 from fibsem.theme.tokens import BORDER_COLOR
 from fibsem.ui.agent.card import (
     AgentCard,

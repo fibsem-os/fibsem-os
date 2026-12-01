@@ -37,8 +37,6 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from fibsem import __version__
 from fibsem.acting import AGENT, OPERATOR, acting, current_actor
-from fibsem.ai.agent import blocklist
-from fibsem.ai.agent.calls import calling, current_call, from_headers
 from fibsem.api.discovery import API_VERSION, fibsem_folder, health_answer
 from fibsem.api.parts import served_parts
 from fibsem.api.responses import (
@@ -56,6 +54,8 @@ from fibsem.control import HOLD_COMMANDS, STOP_COMMANDS, MicroscopeBusy
 from fibsem.devices.wire import type_path
 from fibsem.instrument import Instrument
 from fibsem.microscope import FibsemMicroscope
+from fibsem.server.access import blocklist
+from fibsem.server.access.calls import calling, current_call, from_headers
 from fibsem.server.agent.operator import build_operator_router
 from fibsem.server.agent.requests import turned_away
 from fibsem.server.agent.routes import mount_agent_routes
@@ -152,7 +152,7 @@ _drive = require_level(AgentLevel.DRIVE)
 def _refuse(
     app_context: Optional["AppContext"],
 ) -> Callable[[Any, str, str, Mapping[str, Any]], Optional[str]]:
-    """The App Server's blocklist (`fibsem.ai.agent.blocklist`): what the agent may
+    """The App Server's blocklist (`fibsem.server.access.blocklist`): what the agent may
     never touch, and a path it may only give inside the open experiment, to a
     command or a query."""
 
@@ -423,7 +423,7 @@ class _AgentActs:
     a sync function, which FastAPI runs in a worker thread -- runs with a copy
     of the request's context, so the mark reaches whatever the handler calls.
 
-    An acting call is also the agent's call (`fibsem.ai.agent.calls`), named by
+    An acting call is also the agent's call (`fibsem.server.access.calls`), named by
     the MCP server's headers, and once answered is recorded as ``agent_called``:
     what it did in the operator's words, how it ended, and at which
     level. Not a read, an approved request's call (the request's own events say

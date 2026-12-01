@@ -13,7 +13,6 @@ import uvicorn
 from psygnal.containers import EventedDict
 
 from fibsem.ai.agent import watch as watch_mod
-from fibsem.ai.agent.levels import AgentLevel
 from fibsem.ai.agent.wake_lines import fibsem as fibsem_lines
 from fibsem.api.discovery import write_discovery_file
 from fibsem.applications.autolamella.server import AutoLamellaAppContext
@@ -24,6 +23,7 @@ from fibsem.applications.autolamella.structures import (
 from fibsem.client.pairing import keep_agent_token
 from fibsem.client.transport import Transport
 from fibsem.server import AuthConfig, build_server
+from fibsem.server.access.levels import AgentLevel
 from fibsem.structures.settings import MicroscopeState
 from fibsem.workflows.events import EventBuffer
 from tests.run_state import stub_session

@@ -30,12 +30,12 @@ from typing import Any, Callable, Dict, Optional, cast
 from fastapi import APIRouter, Depends, HTTPException, Request
 
 from fibsem.ai.agent import playbooks, sources
-from fibsem.ai.agent.levels import AgentLevel
-from fibsem.ai.agent.report import SessionReport, plain
 from fibsem.ai.agent.session import budget_low
+from fibsem.api.report import SessionReport, plain
 from fibsem.api.responses import AgentPlaybookFile, AgentSession
 from fibsem.codec import decode
 from fibsem.instrument_id import instrument_id
+from fibsem.server.access.levels import AgentLevel
 from fibsem.server.auth import (
     AuthConfig,
     refusal_error,

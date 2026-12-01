@@ -5,7 +5,7 @@ what the agent may never touch. Read-only."""
 from pathlib import Path
 from typing import Dict, Iterable, List, Optional, Tuple
 
-from fibsem.ai.agent import blocklist, harness, sources
+from fibsem.ai.agent import harness, sources
 from fibsem.api.catalog import CATALOG, GROUP_TITLES, ToolSpec
 from fibsem.api.responses import (
     AgentCustomisation,
@@ -13,6 +13,7 @@ from fibsem.api.responses import (
     SkillRow,
     ToolRow,
 )
+from fibsem.server.access import blocklist
 
 # The dialog's filter: the catalog's groups (a tool name's first word) in fewer
 # categories.

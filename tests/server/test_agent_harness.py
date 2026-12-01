@@ -27,7 +27,6 @@ from fibsem.ai.agent import instruments, playbooks, subagents, usage, wake_polic
 from fibsem.ai.agent import manager as sessions
 from fibsem.ai.agent import watch as watch_mod
 from fibsem.ai.agent.harness import Harness, TurnEnd, Wakes, kickoff
-from fibsem.ai.agent.levels import AgentLevel
 from fibsem.ai.agent.session import AgentControl
 from fibsem.ai.agent.wake_lines import fibsem as fibsem_lines
 from fibsem.api.catalog import CATALOG
@@ -35,6 +34,7 @@ from fibsem.applications.autolamella.server.context import (
     AutoLamellaAppContext,
 )
 from fibsem.server import AuthConfig
+from fibsem.server.access.levels import AgentLevel
 from fibsem.server.hosting import AppServerHost
 from fibsem.structures.attention import Attention
 from fibsem.workflows.events import split_event_id
@@ -1781,7 +1781,7 @@ def test_a_report_that_does_not_read_still_names_the_session(caplog):
         def request(self, method, path, json=None, timeout=None):
             self.bodies.append(json)
 
-    from fibsem.ai.agent.report import MAX_GOAL
+    from fibsem.api.report import MAX_GOAL
 
     agent = ScriptedAgent()
     agent.session_id = "s-long-goal"

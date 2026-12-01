@@ -43,8 +43,8 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse
 
 from fibsem.ai.agent.files import PICTURES, AgentFiles
-from fibsem.ai.agent.levels import AgentLevel
 from fibsem.ai.agent.subagents import CHECKS
+from fibsem.server.access.levels import AgentLevel
 from fibsem.server.agent import time_use
 from fibsem.server.auth import AuthConfig, refusal_error, require_level
 from fibsem.server.bodies import TranscriptBody

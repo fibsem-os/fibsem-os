@@ -80,7 +80,7 @@ def test_capabilities_reports_the_app_router(client):
 
 def test_a_refusal_names_the_app_the_operator_works_in(client):
     """The agent is told where the operator acts: the app's own name."""
-    from fibsem.ai.agent.levels import AgentLevel
+    from fibsem.server.access.levels import AgentLevel
 
     client.app.state.auth.set_level(AgentLevel.ASSIST)
     asked = client.post("/app/workflow/stop", headers=AUTH, json={"reason": "x"})

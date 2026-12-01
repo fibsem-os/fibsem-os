@@ -12,11 +12,11 @@ import time
 import httpx
 import pytest
 
-from fibsem.ai.agent.levels import AgentLevel
 from fibsem.applications.autolamella.server.context import (
     AutoLamellaAppContext,
 )
 from fibsem.server import AuthConfig
+from fibsem.server.access.levels import AgentLevel
 from fibsem.server.hosting import AppServerHost
 from fibsem.structures.attention import Attention
 from fibsem.structures.settings import BeamType

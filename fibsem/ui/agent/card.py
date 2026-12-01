@@ -30,7 +30,7 @@ from qtpy.QtWidgets import (
     QWidgetAction,
 )
 
-from fibsem.ai.agent.levels import AgentLevel
+from fibsem.server.access.levels import AgentLevel
 from fibsem.theme.tokens import (
     ACCENT_COLOR,
     BORDER_COLOR,

@@ -20,9 +20,9 @@ pytest.importorskip("qtpy.QtWidgets")
 from fastapi.testclient import TestClient
 from qtpy.QtCore import QCoreApplication, QEvent
 
-from fibsem.ai.agent.levels import AgentLevel
 from fibsem.applications.autolamella.structures import Experiment
 from fibsem.server import AuthConfig, build_server
+from fibsem.server.access.levels import AgentLevel
 from tests.fixtures.connecting import connect_and_wait
 
 AGENT = {"Authorization": "Bearer agent"}

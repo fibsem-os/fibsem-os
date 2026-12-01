@@ -321,7 +321,7 @@ class Playbook:
 
     def about(self) -> dict:
         """The playbook as it was loaded, for the Agent page
-        (`fibsem.ai.agent.report.PlaybookAbout`): what the session runs,
+        (`fibsem.api.report.PlaybookAbout`): what the session runs,
         whatever its file says now."""
 
         def reminders_of(hooks: List[reminders.Hook]) -> List[dict]:

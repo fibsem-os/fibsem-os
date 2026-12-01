@@ -267,7 +267,6 @@ class AppServerHost:
     def _start(self) -> bool:
         import uvicorn
 
-        from fibsem.ai.agent.levels import AgentLevel
         from fibsem.api.discovery import (
             DISCOVERY_FILE_ENV,
             SERVER_TOKEN_ENV,
@@ -275,6 +274,7 @@ class AppServerHost:
             write_discovery_file,
         )
         from fibsem.server import AuthConfig, build_server
+        from fibsem.server.access.levels import AgentLevel
         from fibsem.server.devices import WS_PROTOCOL
         from fibsem.server.uvicorn_server import Server
 

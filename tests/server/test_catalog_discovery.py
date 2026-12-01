@@ -402,7 +402,7 @@ def test_each_tool_s_level_is_its_route_s_gate(app, level):
     # calls). Drive tools are only ever called below Drive, so nothing runs.
     from fastapi.testclient import TestClient
 
-    from fibsem.ai.agent.levels import AgentLevel
+    from fibsem.server.access.levels import AgentLevel
 
     rank = {"watch": 0, "assist": 1, "drive": 2}
     auth = app.state.auth

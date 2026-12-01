@@ -13,13 +13,13 @@ from fibsem.acting import (
     WORKFLOW,
     current_actor,
 )
-from fibsem.ai.agent.levels import AgentLevel
 from fibsem.applications.autolamella.server import AutoLamellaAppContext
 from fibsem.applications.autolamella.structures import (
     AutoLamellaTaskProtocol,
     Experiment,
 )
 from fibsem.server import AuthConfig, build_server
+from fibsem.server.access.levels import AgentLevel
 from fibsem.structures.settings import MicroscopeState
 from tests.run_state import stub_session
 

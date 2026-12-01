@@ -11,7 +11,6 @@ from psygnal.containers import EventedDict
 
 import fibsem.applications.autolamella
 from fibsem.acting import WORKFLOW, current_actor
-from fibsem.ai.agent.levels import AgentLevel
 from fibsem.api.catalog import CATALOG
 from fibsem.api.headers import EVIDENCE_HEADER
 from fibsem.applications.autolamella.server import AutoLamellaAppContext
@@ -20,6 +19,7 @@ from fibsem.applications.autolamella.structures import (
     Experiment,
 )
 from fibsem.server import AuthConfig, build_server
+from fibsem.server.access.levels import AgentLevel
 from fibsem.server.agent.requests import RequestRefused, route_call
 from fibsem.server.app_context import AppContext
 from fibsem.structures.settings import MicroscopeState
@@ -1655,7 +1655,7 @@ def test_applying_a_correlation_says_how_good_its_fit_is(monkeypatch):
 def test_an_action_line_keeps_every_line_of_its_change():
     """The record's one line for a config edit names every stage it changes,
     not only the first."""
-    from fibsem.ai.agent.calls import join_line
+    from fibsem.server.access.calls import join_line
 
     change = "Polish 01 · gap 300 nm → 250 nm\nPolish 02 · gap 300 nm → 250 nm"
     assert join_line("02-nice-dassie · Polishing", change) == (

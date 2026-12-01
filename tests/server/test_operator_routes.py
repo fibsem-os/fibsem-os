@@ -11,7 +11,6 @@ import httpx
 import pytest
 
 from fibsem.acting import OPERATOR
-from fibsem.ai.agent.levels import AgentLevel
 from fibsem.ai.agent.session import MESSAGE_LIMIT
 from fibsem.api import operator_token
 from fibsem.api.headers import EVIDENCE_HEADER
@@ -23,6 +22,7 @@ from fibsem.applications.autolamella.server.context import (
     AutoLamellaAppContext,
 )
 from fibsem.server import AuthConfig, files
+from fibsem.server.access.levels import AgentLevel
 from fibsem.server.hosting import AppServerHost
 from fibsem.workflows.actions import ACTION, NOTE
 from fibsem.workflows.session import AppSession

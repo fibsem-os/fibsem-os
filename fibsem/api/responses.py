@@ -11,9 +11,6 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Dict, Generic, List, Optional, TypeVar
 
-from fibsem.ai.agent.library import Item as LibraryItem
-from fibsem.ai.agent.recent import RecentRow
-from fibsem.ai.agent.report import ReportedSession
 from fibsem.analysis.answers import (  # noqa: F401 - route models, by name too
     ImageDrawn,
     ImageMeasured,
@@ -25,6 +22,7 @@ from fibsem.analysis.answers import (  # noqa: F401 - route models, by name too
     SavedImagePosition,
     Thickness,
 )
+from fibsem.api.report import ReportedSession
 from fibsem.codec import encode, saved
 from fibsem.config import NotificationPreferences
 from fibsem.control import InControl
@@ -1161,11 +1159,23 @@ class KnowledgeRemoved:
 
 
 @dataclass
+class Item:
+    """One playbook, skill or subagent in the list."""
+
+    name: str
+    description: Optional[str] = None
+    # The lab has its own; it is the one used.
+    lab: bool = False
+    # fibsemOS ships one by that name.
+    shipped: bool = False
+
+
+@dataclass
 class LibraryIndex:
     """The playbooks, skills or subagents (*kind*): the shipped and the lab's own."""
 
     kind: str
-    items: List[LibraryItem] = field(default_factory=list)
+    items: List[Item] = field(default_factory=list)
 
 
 @dataclass
@@ -1571,6 +1581,46 @@ class AgentCustomisation:
 class ConnectText:
     # None when the MCP server isn't installed
     text: Optional[str]
+
+
+# What a row is: the operator's message, the agent's message or note, or an action.
+YOU, MESSAGE, NOTE, ACTION = "you", "message", "note", "action"
+
+
+@dataclass
+class RecentRow:
+    """One thing the agent did: when (HH:MM), what, and how it ended."""
+
+    when: str
+    text: str
+    outcome: str
+    tone: str
+    # The level it was done at, "assist" or "drive"; "" when not known.
+    level: str = ""
+    # The evidence it cites (its record), or None.
+    evidence: Optional[Dict[str, Any]] = None
+    # Why it failed, or was refused, declined or rejected; "" otherwise.
+    why: str = ""
+    # YOU, MESSAGE or NOTE for the conversation, else ACTION.
+    kind: str = ACTION
+    # When, as the record has it (ISO with its offset): the web page places
+    # the agent's transcript between the rows by it. An operator's message
+    # the agent read later is placed where it read it.
+    at: str = ""
+    # An operator's message: its id, and when the agent read it ("" not yet).
+    message_id: str = ""
+    read: str = ""
+    # A side question (the operator's ``/btw`` message, marked ``aside``) or
+    # the agent's answer to one: the page shows these in its side chat, not
+    # in the conversation.
+    aside: bool = False
+    # The agent's message that waits for the operator's answer: it has
+    # stopped until they reply.
+    waits: bool = False
+
+    @property
+    def conversation(self) -> bool:
+        return self.kind != ACTION
 
 
 @dataclass

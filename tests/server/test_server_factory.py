@@ -6,9 +6,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 import fibsem
-from fibsem.ai.agent.levels import AgentLevel
 from fibsem.api.discovery import API_VERSION
 from fibsem.server import AuthConfig, build_server
+from fibsem.server.access.levels import AgentLevel
 
 TOKEN = "test-token"
 AUTH = {"Authorization": f"Bearer {TOKEN}"}

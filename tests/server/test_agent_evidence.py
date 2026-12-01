@@ -14,8 +14,6 @@ from fastapi.testclient import TestClient
 from PIL import Image
 from psygnal.containers import EventedDict
 
-from fibsem.ai.agent.calls import from_headers
-from fibsem.ai.agent.levels import AgentLevel
 from fibsem.api.catalog import CATALOG
 from fibsem.api.headers import EVIDENCE_HEADER, headers_for
 from fibsem.applications.autolamella.server import AutoLamellaAppContext
@@ -25,6 +23,8 @@ from fibsem.applications.autolamella.structures import (
 )
 from fibsem.imaging import evidence
 from fibsem.server import AuthConfig, build_server
+from fibsem.server.access.calls import from_headers
+from fibsem.server.access.levels import AgentLevel
 from fibsem.structures.settings import MicroscopeState
 from fibsem.workflows.actions import ACTION, NOTE
 from fibsem.workflows.proposals import (

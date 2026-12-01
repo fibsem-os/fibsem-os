@@ -4,7 +4,7 @@
 (`fibsem.server.leases`). The MCP server names the tool it is running, its
 arguments and the evidence it rests on (`TOOL_HEADER`, `ARGUMENTS_HEADER`,
 `EVIDENCE_HEADER`), which the server reads back as the agent's call
-(`fibsem.ai.agent.calls`).
+(`fibsem.server.access.calls`).
 """
 
 from __future__ import annotations

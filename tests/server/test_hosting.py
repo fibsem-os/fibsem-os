@@ -172,7 +172,7 @@ def test_a_restart_keeps_the_token_and_the_level(microscope, tmp_path):
     """A microscope toggle restarts the server; the
     agent's token, the level the operator set and the analysis services (a
     loaded model) survive it, for the app session only."""
-    from fibsem.ai.agent.levels import AgentLevel
+    from fibsem.server.access.levels import AgentLevel
 
     session = _session(microscope)
     first = _host(

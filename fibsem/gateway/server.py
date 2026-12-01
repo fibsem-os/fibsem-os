@@ -37,9 +37,9 @@ from fastapi.requests import HTTPConnection
 from fastapi.responses import RedirectResponse
 
 from fibsem.ai.agent.playbooks import DEFAULT as DEFAULT_PLAYBOOK
-from fibsem.ai.agent.report import MAX_GOAL
 from fibsem.api.discovery import health_answer
 from fibsem.api.operator_token import load_operator_token
+from fibsem.api.report import MAX_GOAL
 from fibsem.gateway import settings as gateway_settings
 from fibsem.gateway.agent import (
     SESSIONS_MAX,

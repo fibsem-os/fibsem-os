@@ -28,7 +28,6 @@ from fastapi.encoders import jsonable_encoder
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.routing import APIRoute
 
-from fibsem.ai.agent.calls import current_call
 from fibsem.analysis.tools import ImageRefused, ImageTools
 from fibsem.api.parts import (
     GRIDS,
@@ -108,6 +107,7 @@ from fibsem.api.responses import (
     refused,
 )
 from fibsem.server import exports, files, planes
+from fibsem.server.access.calls import current_call
 from fibsem.server.agent.record import build_record_router, cited_evidence
 from fibsem.server.agent.record import described as _with_text
 from fibsem.server.agent.unchecked import flag_unchecked_decision, second_looks

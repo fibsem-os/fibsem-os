@@ -11,7 +11,7 @@ import pytest
 
 pytest.importorskip("qtpy.QtWidgets")
 
-from fibsem.ai.agent.levels import AgentLevel  # noqa: E402
+from fibsem.server.access.levels import AgentLevel  # noqa: E402
 from fibsem.server.agent.setup import agent_setup_text, mcp_server_path  # noqa: E402
 from fibsem.server.auth import AuthConfig  # noqa: E402
 from fibsem.ui.agent.app_server_dialog import (  # noqa: E402

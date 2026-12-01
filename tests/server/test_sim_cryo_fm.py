@@ -11,10 +11,10 @@ from fastapi.testclient import TestClient
 
 import fibsem.config as cfg
 from fibsem.ai.agent import instruments, playbooks
-from fibsem.ai.agent.levels import AgentLevel
 from fibsem.api.catalog import tools_for_capabilities
 from fibsem.instrument import DeviceInstrument
 from fibsem.server import AuthConfig, build_server
+from fibsem.server.access.levels import AgentLevel
 from fibsem.workflows.session import AppSession
 
 ROOT = Path(__file__).resolve().parents[2]

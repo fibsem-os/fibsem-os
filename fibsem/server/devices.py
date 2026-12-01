@@ -107,7 +107,6 @@ from fastapi.responses import Response
 import fibsem
 from fibsem import config as fcfg
 from fibsem import diagnostics
-from fibsem.ai.agent.calls import current_call
 from fibsem.api import operator_token
 from fibsem.api.images import (
     IMAGES_MEDIA_TYPE,
@@ -174,6 +173,7 @@ from fibsem.drivers.registry import REMOTE_SERVICES, service_builders
 from fibsem.fm.microscope import FluorescenceMicroscope
 from fibsem.instrument import DeviceInstrument
 from fibsem.schema import arguments_schema
+from fibsem.server.access.calls import current_call
 from fibsem.server.auth import refusal_error, require_operator
 from fibsem.server.bodies import refuse_invalid_requests
 from fibsem.server.device_auth import DeviceAuth

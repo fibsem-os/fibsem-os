@@ -11,8 +11,8 @@ import pytest
 
 pytest.importorskip("qtpy.QtWidgets")
 
-from fibsem.ai.agent.levels import AgentLevel  # noqa: E402
 from fibsem.codec import encode  # noqa: E402
+from fibsem.server.access.levels import AgentLevel  # noqa: E402
 from fibsem.ui.agent.card import AgentCard  # noqa: E402
 from fibsem.ui.agent.level_chip import AgentLevelChip, last_heard_text  # noqa: E402
 

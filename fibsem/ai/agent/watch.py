@@ -54,9 +54,9 @@ from urllib.parse import quote
 
 from fibsem.ai.agent import aside, wake_lines
 from fibsem.ai.agent.aside import ASIDE
-from fibsem.ai.agent.levels import AgentLevel
 from fibsem.ai.agent.wake_lines import item_of
 from fibsem.client.transport import Transport
+from fibsem.server.access.levels import AgentLevel
 from fibsem.workflows.actions import ACTION, is_message
 from fibsem.workflows.actions import OPERATOR_STOP as STOPPED_NO_REASON
 from fibsem.workflows.events import event_id

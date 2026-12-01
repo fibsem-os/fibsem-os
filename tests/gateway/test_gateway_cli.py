@@ -169,9 +169,9 @@ def test_while_a_gateway_runs_an_agent_call_must_come_through_it(monkeypatch, tm
     from fastapi import Depends, FastAPI
     from fastapi.testclient import TestClient
 
-    from fibsem.ai.agent.levels import AgentLevel
     from fibsem.api.discovery import write_discovery_file
     from fibsem.server import auth
+    from fibsem.server.access.levels import AgentLevel
     from fibsem.server.pairing import AGENT
 
     config = auth.AuthConfig(token="own", operator_token="operator")

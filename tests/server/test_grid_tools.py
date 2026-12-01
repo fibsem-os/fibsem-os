@@ -13,10 +13,10 @@ import time
 import pytest
 from fastapi.testclient import TestClient
 
-from fibsem.ai.agent.levels import AgentLevel
 from fibsem.api.catalog import CATALOG, route_call
 from fibsem.api.catalog.describe import describe_action
 from fibsem.server import AuthConfig, build_server
+from fibsem.server.access.levels import AgentLevel
 from tests.fixtures.demo_stage import demo_grid_loader, demo_session
 from tests.run_state import stub_session
 from tests.server.test_agent_requests import RecordingContext

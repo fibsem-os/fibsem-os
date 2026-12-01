@@ -168,6 +168,10 @@ def _domain_files():
 
 
 def _is_server(module: str) -> bool:
+    # The access rules (the agent's level) import without FastAPI: the windows
+    # read them.
+    if module == "fibsem.server.access" or module.startswith("fibsem.server.access."):
+        return False
     return module == "fibsem.server" or module.startswith("fibsem.server.")
 
 
@@ -256,27 +260,15 @@ ALLOWED = {
 # Upward imports that exist today, each with the planned change that removes
 # it. Remove an entry with the import; a stale entry fails. An entry is per
 # file and module, so it also lets that file import more from that module.
-_ACCESS = "the access rules move into the server"
-_AGENT_ANSWERS = "the agent's answer types move to fibsem.api"
 _APP_SESSION = "AppSession moves to fibsem.applications"
 _PC_RECORDS = "the list of this PC's sessions moves to the gateway"
 _WHICH_SERVER = "design note: which server answers what"
 KNOWN = {
     ("fibsem/server/app_context.py", "fibsem.ai.agent.files"): _WHICH_SERVER,
-    ("fibsem/server/app_routes.py", "fibsem.ai.agent.calls"): _ACCESS,
-    ("fibsem/server/auth.py", "fibsem.ai.agent.calls"): _ACCESS,
-    ("fibsem/server/auth.py", "fibsem.ai.agent.levels"): _ACCESS,
-    ("fibsem/server/devices.py", "fibsem.ai.agent.calls"): _ACCESS,
-    ("fibsem/server/hosting.py", "fibsem.ai.agent.levels"): _ACCESS,
-    ("fibsem/api/responses.py", "fibsem.ai.agent.library"): _AGENT_ANSWERS,
-    ("fibsem/api/responses.py", "fibsem.ai.agent.recent"): _AGENT_ANSWERS,
-    ("fibsem/api/responses.py", "fibsem.ai.agent.report"): _AGENT_ANSWERS,
-    ("fibsem/server/server.py", "fibsem.ai.agent.blocklist"): _ACCESS,
-    ("fibsem/server/server.py", "fibsem.ai.agent.calls"): _ACCESS,
     ("fibsem/records.py", "fibsem.ai.agent.manager"): _PC_RECORDS,
     ("fibsem/tools/bug_report.py", "fibsem.ai.agent.manager"): _WHICH_SERVER,
     ("fibsem/server/headless.py", "fibsem.server.agent.setup"): _APP_SESSION,
-    ("fibsem/workflows/session.py", "fibsem.ai.agent.levels"): _APP_SESSION,
+    ("fibsem/workflows/session.py", "fibsem.server.access.levels"): _APP_SESSION,
     ("fibsem/workflows/session.py", "fibsem.ai.agent.session"): _APP_SESSION,
     ("fibsem/workflows/session.py", "fibsem.alerts"): _APP_SESSION,
     ("fibsem/workflows/session.py", "fibsem.server.hosting"): _APP_SESSION,
@@ -387,7 +379,8 @@ def test_every_known_upward_import_is_still_there():
         ("fibsem.workflows.runner", "workflows"),
         ("fibsem.server.auth", "server"),
         ("fibsem.server.agent.routes", "agent server"),
-        ("fibsem.ai.agent.levels", "agent"),
+        ("fibsem.ai.agent.harness", "agent"),
+        ("fibsem.server.access.levels", "server"),
         ("fibsem.ai.evals.core.runner", "top"),
         ("fibsem.gateway.server", "gateway"),
         ("fibsem.gateway.ui.window", "top"),
@@ -404,7 +397,9 @@ def test_the_levels_import_without_fastapi():
     import sys
 
     code = (
-        "import sys; import fibsem.ai.agent.levels; "
+        "import sys; import fibsem.server.access.levels; "
         "sys.exit(1 if 'fastapi' in sys.modules else 0)"
     )
-    assert subprocess.run([sys.executable, "-c", code]).returncode == 0
+    assert (
+        subprocess.run([sys.executable, "-c", code], cwd=FIBSEM.parent).returncode == 0
+    )

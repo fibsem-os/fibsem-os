@@ -10,11 +10,11 @@ from fastapi.testclient import TestClient
 from PIL import Image
 
 from fibsem import knowledge
-from fibsem.ai.agent.levels import AgentLevel
 from fibsem.applications.autolamella.server import AutoLamellaAppContext
 from fibsem.applications.autolamella.structures import Experiment
 from fibsem.client import tools
 from fibsem.server import AuthConfig, build_server
+from fibsem.server.access.levels import AgentLevel
 from tests.run_state import stub_session
 
 AGENT, OPERATOR = "agent-token", "operator-token"

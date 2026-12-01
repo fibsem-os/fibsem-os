@@ -19,10 +19,10 @@ from PIL import Image
 
 from fibsem.ai.agent import watch as watch_mod
 from fibsem.ai.agent.harness import _reachable
-from fibsem.ai.agent.levels import AgentLevel
 from fibsem.api.headers import EVIDENCE_HEADER
 from fibsem.client.transport import Transport
 from fibsem.imaging.marks import without_time
+from fibsem.server.access.levels import AgentLevel
 from fibsem.server.agent.host import EVENTS_FILENAME, InstrumentLink, build_agent_host
 from fibsem.server.auth import AuthConfig
 

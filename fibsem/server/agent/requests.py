@@ -37,8 +37,6 @@ from urllib.parse import quote
 from fastapi import APIRouter, Depends, HTTPException, Request
 
 from fibsem.acting import AGENT, Actor, acting
-from fibsem.ai.agent.calls import AgentCall, calling, current_call, join_line
-from fibsem.ai.agent.levels import AgentLevel
 from fibsem.api.catalog import CATALOG, ToolSpec, route_call
 from fibsem.api.catalog.describe import (
     Describer,
@@ -55,6 +53,8 @@ from fibsem.codec import encode
 from fibsem.devices.wire import command_body
 from fibsem.imaging.evidence import EvidenceRefused, frame_path
 from fibsem.imaging.evidence import load as load_evidence
+from fibsem.server.access.calls import AgentCall, calling, current_call, join_line
+from fibsem.server.access.levels import AgentLevel
 from fibsem.server.auth import AuthConfig, lending_drive, refusal_error, require_level
 from fibsem.server.bodies import AgentRequestBody, WithdrawBody
 from fibsem.workflows.actions import ACTION, action_record

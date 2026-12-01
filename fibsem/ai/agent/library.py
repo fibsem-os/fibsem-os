@@ -18,6 +18,7 @@ from typing import Any, Dict, List, Optional
 import yaml
 
 from fibsem.ai.agent import playbooks, reminders, sources, subagents
+from fibsem.api.responses import Item
 
 KINDS = ("playbooks", "skills", "agents")
 LAB = "lab"
@@ -34,18 +35,6 @@ class LibraryError(ValueError):
         super().__init__(message)
         self.error_type = error_type
         self.message = message
-
-
-@dataclass
-class Item:
-    """One playbook, skill or subagent in the list."""
-
-    name: str
-    description: Optional[str] = None
-    # The lab has its own; it is the one used.
-    lab: bool = False
-    # fibsemOS ships one by that name.
-    shipped: bool = False
 
 
 @dataclass

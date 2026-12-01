@@ -18,13 +18,6 @@ from typing import Any, Dict, Optional, Tuple, cast
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
 from fibsem import knowledge
-from fibsem.ai.agent.levels import (
-    LEVEL_NAMES,
-    LEVEL_TIPS,
-    LEVEL_WORDS,
-    AgentLevel,
-    chip_text,
-)
 from fibsem.ai.agent.recent import MAX_SIZE as RECENT_MAX
 from fibsem.ai.agent.recent import SIZE as RECENT_SIZE
 from fibsem.ai.agent.session import MESSAGE_LIMIT, AgentControl
@@ -55,6 +48,13 @@ from fibsem.codec import encode
 from fibsem.imaging import evidence
 from fibsem.imaging.marks import plane_shown
 from fibsem.server import files
+from fibsem.server.access.levels import (
+    LEVEL_NAMES,
+    LEVEL_TIPS,
+    LEVEL_WORDS,
+    AgentLevel,
+    chip_text,
+)
 from fibsem.server.agent import plan as agent_plan
 from fibsem.server.agent import review as agent_review
 from fibsem.server.agent.customisation import customisation

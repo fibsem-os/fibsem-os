@@ -18,9 +18,9 @@ from typing import Any, Callable, Dict, List, Optional, Protocol, Tuple, Type
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.routing import APIRoute
 
-from fibsem.ai.agent.calls import current_call, from_headers
 from fibsem.api.responses import Events, Recorded, Refusal, TaggedNotes
 from fibsem.imaging import evidence
+from fibsem.server.access.calls import current_call, from_headers
 from fibsem.server.agent.notes import MAX_EACH, NotesRefused
 from fibsem.server.auth import refusal_error
 from fibsem.server.bodies import EvidenceBody, NoteBody, OperatorMessageBody

@@ -44,10 +44,10 @@ from fastapi import HTTPException, Request
 from starlette.requests import HTTPConnection
 
 from fibsem.acting import ActorKind, current_actor
-from fibsem.ai.agent.calls import current_call
-from fibsem.ai.agent.levels import AgentLevel
 from fibsem.api.discovery import read_gateway_file
 from fibsem.control import MicroscopeBusy
+from fibsem.server.access.calls import current_call
+from fibsem.server.access.levels import AgentLevel
 from fibsem.server.gateway_secret import HEADER
 from fibsem.server.leases import LEASE_HEADER
 from fibsem.server.pairing import AGENT, OPERATOR, PairedComputer, Pairing

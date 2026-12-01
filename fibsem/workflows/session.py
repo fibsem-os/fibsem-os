@@ -208,7 +208,7 @@ class AppSession:
         while the App Server serves it at Drive and it is listening (heard in
         the last ``AGENT_LISTENING_S``). Empty means nobody: a supervised
         proposal still waits, for someone to come back."""
-        from fibsem.ai.agent.levels import AGENT_LISTENING_S, AgentLevel
+        from fibsem.server.access.levels import AGENT_LISTENING_S, AgentLevel
 
         who = list(dict.fromkeys(self._deciders))
         host = self.app_server

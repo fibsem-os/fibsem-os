@@ -19,8 +19,8 @@ from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Tuple
 from fibsem.acting import AGENT, OPERATOR
 from fibsem.ai.agent import aside
 from fibsem.ai.agent.files import record_files
-from fibsem.ai.agent.levels import AgentLevel, if_allowed
 from fibsem.imaging.evidence import EVIDENCE
+from fibsem.server.access.levels import AgentLevel, if_allowed
 from fibsem.workflows.actions import ACTION, NOTE, action_record, note_record
 from fibsem.workflows.proposals import DecisionResult
 

@@ -984,7 +984,7 @@ def test_a_start_waiting_for_its_app_ends_when_the_gateway_quits(made, tmp_path)
 
 
 def test_start_refuses_a_goal_too_long_to_report(made):
-    from fibsem.ai.agent.report import MAX_GOAL
+    from fibsem.api.report import MAX_GOAL
 
     agent, _, app = made()
     with pytest.raises(GatewayRefused) as refused:

@@ -29,9 +29,9 @@ def app_server():
     """A real App Server with AutoLamella's context, on a port: its url and
     the context, whose event buffer the tests add to."""
     os.environ["FIBSEM_SIM_NO_DELAY"] = "1"
-    from fibsem.ai.agent.levels import AgentLevel
     from fibsem.applications.autolamella.server.context import AutoLamellaAppContext
     from fibsem.server import AuthConfig, build_server
+    from fibsem.server.access.levels import AgentLevel
     from fibsem.workflows.session import AppSession
 
     session = AppSession()
