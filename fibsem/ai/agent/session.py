@@ -826,7 +826,7 @@ class AgentControl:
         return session_facts(self.reported_session())
 
     def client(self) -> Optional[str]:
-        """The MCP client the agent's sidecar named, or None."""
+        """The MCP client the agent's MCP server named, or None."""
         host = self._session.app_server
         if host is None:
             return None

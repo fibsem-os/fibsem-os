@@ -7,7 +7,7 @@ page.
 
 The token is kept per server, written ``0600``: an operator's in
 ``~/.fibsem/remote/<host>_<port>.json`` (`RemoteMicroscope` reads it), an
-agent's in ``~/.fibsem/agent/`` (the sidecar reads it, through `resolve`), so
+agent's in ``~/.fibsem/agent/`` (the MCP server reads it, through `resolve`), so
 an agent never picks up the operator's. The url defaults to the SSH tunnel's
 end, ``http://localhost:8010``: the microscope PC's gateway, which pairs.
 """
@@ -89,7 +89,7 @@ def keep_agent_token(url: str, token: str) -> None:
 
 def _client_name(user_agent: str) -> str:
     """The client as it names itself, from a User-Agent: the MCP client the
-    sidecar serves ("claude-code 2.1.3"), else the program ("fibsem-client")."""
+    MCP server serves ("claude-code 2.1.3"), else the program ("fibsem-client")."""
     products = user_agent.split()
     product = products[1] if len(products) > 1 else (products or ["an agent"])[0]
     return product.replace("/", " ")

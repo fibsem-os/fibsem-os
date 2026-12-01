@@ -169,9 +169,9 @@ def test_service_wait_for_run_waits_for_a_task_s_mill(client, microscope):
     from fibsem.ai.agent.mcp.server import build_mcp_server
 
     task = run_milling_task(microscope, _config("Rough"))
-    sidecar = build_mcp_server(client, client.get("/capabilities").json())
+    mcp_server = build_mcp_server(client, client.get("/capabilities").json())
     result = asyncio.run(
-        sidecar.call_tool("service_wait_for_run", {"service": "milling", "wait": 5})
+        mcp_server.call_tool("service_wait_for_run", {"service": "milling", "wait": 5})
     )
     contents = result[0] if isinstance(result, tuple) else result
     contents = getattr(contents, "content", contents)

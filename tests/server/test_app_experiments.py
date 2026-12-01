@@ -317,7 +317,7 @@ def test_a_past_experiment_is_read_by_its_path_and_every_read_recorded(
     assert escape.status_code == 403
 
 
-def test_the_sidecar_fetches_a_file_into_the_working_folder(
+def test_the_mcp_server_fetches_a_file_into_the_working_folder(
     driver, host, reads, tmp_path, monkeypatch
 ):
     pytest.importorskip("mcp")
@@ -330,10 +330,10 @@ def test_the_sidecar_fetches_a_file_into_the_working_folder(
     client, recorded = reads
     work = tmp_path / "work"
     monkeypatch.setenv("FIBSEM_AGENT_WORKDIR", str(work))
-    sidecar = build_mcp_server(client, client.get("/capabilities").json())
+    mcp_server = build_mcp_server(client, client.get("/capabilities").json())
 
     def fetch(arguments):
-        result = asyncio.run(sidecar.call_tool("experiment_fetch_file", arguments))
+        result = asyncio.run(mcp_server.call_tool("experiment_fetch_file", arguments))
         if isinstance(result, tuple):
             result = result[0]
         return json.loads(list(getattr(result, "content", result))[0].text)

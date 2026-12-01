@@ -87,7 +87,7 @@ def test_capabilities_reports_the_level_and_routers(read_client):
     assert body["level"] == "watch"
     assert body["app_name"] == "fibsemOS"  # no app hosted: the operator's window
     assert "manufacturer" not in body  # the microscope's own: GET /microscope
-    # the code it runs, for a sidecar to compare its own with
+    # the code it runs, for an MCP server to compare its own with
     import fibsem
     from fibsem.server.discovery import fibsem_folder
 

@@ -222,7 +222,7 @@ def test_the_operator_reads_what_it_will_do():
 
 
 def test_the_agent_gets_the_facts_and_one_picture(client, microscope):
-    """Through the MCP sidecar: one image content, the side-by-side picture,
+    """Through the MCP server: one image content, the side-by-side picture,
     and the facts as text with the picture's place among the images."""
     import asyncio
 
@@ -230,9 +230,11 @@ def test_the_agent_gets_the_facts_and_one_picture(client, microscope):
     from fibsem.ai.agent.mcp.server import build_mcp_server
 
     _fast(microscope)
-    sidecar = build_mcp_server(client, client.get("/capabilities").json())
+    mcp_server = build_mcp_server(client, client.get("/capabilities").json())
     result = asyncio.run(
-        sidecar.call_tool("beam_acquire_pair_preview", {"hfw": 50e-6, "path": "site"})
+        mcp_server.call_tool(
+            "beam_acquire_pair_preview", {"hfw": 50e-6, "path": "site"}
+        )
     )
     if isinstance(result, tuple):
         result = result[0]

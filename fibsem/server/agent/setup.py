@@ -1,5 +1,5 @@
 """The setup an agent runs to connect to this App Server: the ``fibsem-mcp``
-sidecar beside this Python, and the text that registers and checks it. The
+MCP server beside this Python, and the text that registers and checks it. The
 Connect an agent dialog and the operator's ``GET /app/agent/connect`` give the
 same text.
 
@@ -15,10 +15,10 @@ from typing import Optional
 
 from fibsem.server.discovery import dev_checkout
 
-__all__ = ["agent_setup_text", "setup_text", "sidecar_path"]
+__all__ = ["agent_setup_text", "setup_text", "mcp_server_path"]
 
 
-def sidecar_path(executable: Optional[str] = None) -> Optional[Path]:
+def mcp_server_path(executable: Optional[str] = None) -> Optional[Path]:
     """The ``fibsem-mcp`` script beside this Python, or None if it isn't installed.
 
     Found from the interpreter rather than PATH, which a GUI app may not have:
@@ -54,13 +54,13 @@ def agent_setup_text(
     platform: Optional[str] = None,
     pythonpath: Optional[str] = None,
 ) -> str:
-    """Setup the agent runs itself: register the sidecar, check it, report the level.
+    """Setup the agent runs itself: register the MCP server, check it, report the level.
 
     ``-s user`` registers it for every project; without it ``claude mcp add``
     covers only the current directory's. Claude Desktop can't edit its own
     config, so its line is for the person, and says to merge, not replace.
     ``pythonpath`` is the checkout the app runs from when it came from
-    ``PYTHONPATH`` (:func:`~fibsem.server.discovery.dev_checkout`): the sidecar
+    ``PYTHONPATH`` (:func:`~fibsem.server.discovery.dev_checkout`): the MCP server
     gets it too, or it imports the environment's own ``fibsem``.
     """
     platform = platform or sys.platform
@@ -102,8 +102,8 @@ def agent_setup_text(
 
 
 def setup_text(url: Optional[str] = None) -> Optional[str]:
-    """The text for this install's sidecar, or None if it isn't installed."""
-    path = sidecar_path()
+    """The text for this install's MCP server, or None if it isn't installed."""
+    path = mcp_server_path()
     if path is None:
         return None
     return agent_setup_text(path, url, pythonpath=dev_checkout())

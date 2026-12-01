@@ -42,7 +42,7 @@ RUN_RECORDS = frozenset({"grid_set_sites"})
 WATCH_TOOLS = (
     frozenset(spec.name for spec in CATALOG if spec.level == "watch") - RUN_RECORDS
 )
-# The servers whose tools are fibsem's own: the instrument's sidecar and,
+# The servers whose tools are fibsem's own: the instrument's MCP server and,
 # with an agent host, the record's (`harness.SERVER`, `harness.RECORD_SERVER`).
 FIBSEM_SERVERS = ("fibsem", "fibsem_record")
 

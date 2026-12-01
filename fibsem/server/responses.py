@@ -1558,7 +1558,7 @@ class AgentCustomisation:
 
 @dataclass
 class ConnectText:
-    # None when the sidecar isn't installed
+    # None when the MCP server isn't installed
     text: Optional[str]
 
 

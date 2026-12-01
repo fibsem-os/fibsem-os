@@ -155,7 +155,7 @@ def test_an_items_history_comes_through_the_tabs_filter(client, host):
     assert unknown.status_code == 422
 
 
-def test_the_sidecars_history_tool_sends_its_filter(client, host):
+def test_the_mcp_servers_history_tool_sends_its_filter(client, host):
     """A read's arguments go as its query: the filter reaches the route
     (where the tool answered every run whatever it asked)."""
     pytest.importorskip("mcp")
@@ -170,11 +170,11 @@ def test_the_sidecars_history_tool_sends_its_filter(client, host):
         TaskState(name="Rough", task_id="b", status=TaskStatus.Failed)
     )
     client.headers["Authorization"] = f"Bearer {TOKEN}"
-    sidecar = build_mcp_server(client, client.get("/capabilities").json())
+    mcp_server = build_mcp_server(client, client.get("/capabilities").json())
 
     def history(**filters):
         result = asyncio.run(
-            sidecar.call_tool(
+            mcp_server.call_tool(
                 "item_get_history", {"item_name": lamella.name, **filters}
             )
         )
@@ -324,7 +324,7 @@ def test_task_history_is_in_time_order(client, host):
     assert [i["task_name"] for i in items] == ["Rough Milling", "Polishing"]
 
 
-def test_sidecar_returns_a_saved_output_as_image_content(client, host):
+def test_mcp_server_returns_a_saved_output_as_image_content(client, host):
     """The Observer's saved-image gap: the JPEG route reaches the
     agent as MCP image content, with the basename's spaces encoded."""
     pytest.importorskip("mcp")
@@ -346,11 +346,11 @@ def test_sidecar_returns_a_saved_output_as_image_content(client, host):
     )
 
     client.headers["Authorization"] = f"Bearer {TOKEN}"
-    sidecar = build_mcp_server(client, client.get("/capabilities").json())
+    mcp_server = build_mcp_server(client, client.get("/capabilities").json())
 
     def call(filename):
         result = asyncio.run(
-            sidecar.call_tool(
+            mcp_server.call_tool(
                 "item_get_output_image",
                 {"item_name": lamella.name, "filename": filename},
             )
@@ -411,15 +411,15 @@ def test_summaries_and_protocol_over_http(client):
     assert summary.status_code == 404  # no run yet
 
 
-def test_sidecar_grows_the_app_tools_from_capabilities(client):
+def test_mcp_server_grows_the_app_tools_from_capabilities(client):
     pytest.importorskip("mcp")
     from fibsem.ai.agent.catalog import CATALOG
     from fibsem.ai.agent.mcp.server import build_mcp_server
 
     client.headers["Authorization"] = f"Bearer {TOKEN}"
     capabilities = client.get("/capabilities").json()
-    sidecar = build_mcp_server(client, capabilities)
-    listed = asyncio.run(sidecar.list_tools())
+    mcp_server = build_mcp_server(client, capabilities)
+    listed = asyncio.run(mcp_server.list_tools())
     names = {t.name for t in getattr(listed, "tools", listed)}
     # Every app tool registers whatever the level; the server's 403 is the
     # gate, so the read-only server still lists proposal_decide.
@@ -430,7 +430,7 @@ def test_sidecar_grows_the_app_tools_from_capabilities(client):
         if t.name == "proposal_decide"
     )
 
-    result = asyncio.run(sidecar.call_tool("app_get_status", {}))
+    result = asyncio.run(mcp_server.call_tool("app_get_status", {}))
     if isinstance(result, tuple):
         result = result[0]
     contents = list(getattr(result, "content", result))
@@ -448,10 +448,10 @@ def test_tools_answer_their_route_s_json(client, host):
     from fibsem.ai.agent.mcp.server import build_mcp_server
 
     client.headers["Authorization"] = f"Bearer {TOKEN}"
-    sidecar = build_mcp_server(client, client.get("/capabilities").json())
+    mcp_server = build_mcp_server(client, client.get("/capabilities").json())
 
     def answer(tool, **arguments):
-        result = asyncio.run(sidecar.call_tool(tool, arguments))
+        result = asyncio.run(mcp_server.call_tool(tool, arguments))
         if isinstance(result, tuple):
             result = result[0]
         return json.loads(list(getattr(result, "content", result))[0].text)
@@ -883,16 +883,18 @@ def test_grid_overview_serves_jpeg_and_refuses_unlisted_names(
     assert no_grid.json()["detail"]["grid_names"] == ["grid-aspen"]
 
 
-def test_sidecar_returns_a_grid_overview_as_image_content(client, grid_with_overview):
+def test_mcp_server_returns_a_grid_overview_as_image_content(
+    client, grid_with_overview
+):
     pytest.importorskip("mcp")
     from fibsem.ai.agent.mcp.server import build_mcp_server
 
     client.headers["Authorization"] = f"Bearer {TOKEN}"
-    sidecar = build_mcp_server(client, client.get("/capabilities").json())
+    mcp_server = build_mcp_server(client, client.get("/capabilities").json())
 
     def call(filename):
         result = asyncio.run(
-            sidecar.call_tool(
+            mcp_server.call_tool(
                 "grid_get_output_image",
                 {"grid_name": "grid-aspen", "filename": filename},
             )
@@ -1025,7 +1027,7 @@ def test_grid_markers_place_items_in_source_pixels(client, host, grid_with_overv
 
 
 def test_grid_markers_take_a_saved_image_by_its_path(client, host, grid_with_overview):
-    """A path with folders, encoded as the sidecar sends it (%2F), reaches the
+    """A path with folders, encoded as the MCP server sends it (%2F), reaches the
     route rather than a bare 404."""
     from urllib.parse import quote
 
@@ -2290,20 +2292,20 @@ def test_overview_cells_name_its_tiles_and_crop_by_name(
 def test_the_agent_reads_image_answers_with_experiment_relative_paths(
     client, host, grid_with_overview
 ):
-    """Through the sidecar an image tool names its file relative to the open
+    """Through the MCP server an image tool names its file relative to the open
     experiment, once, and a crop of cells says what its crops share once
     (`agent_view`); the route still answers the whole path."""
     pytest.importorskip("mcp")
     from fibsem.ai.agent.mcp.server import build_mcp_server
 
     client.headers["Authorization"] = f"Bearer {TOKEN}"
-    sidecar = build_mcp_server(client, client.get("/capabilities").json())
+    mcp_server = build_mcp_server(client, client.get("/capabilities").json())
     overview = host.experiment.grid_path(grid_with_overview) / "overview_sem"
     relative = os.path.relpath(overview / "overview.tif", host.experiment.path)
     relative = relative.replace(os.sep, "/")
 
     def answer(tool, arguments):
-        result = asyncio.run(sidecar.call_tool(tool, arguments))
+        result = asyncio.run(mcp_server.call_tool(tool, arguments))
         if isinstance(result, tuple):
             result = result[0]
         contents = list(getattr(result, "content", result))
@@ -2357,7 +2359,7 @@ def test_experiment_files_need_an_open_experiment(client, host):
         assert refused.json()["detail"]["error_type"] == "no_experiment"
 
 
-def test_sidecar_reads_experiment_files_as_tools_and_resources(
+def test_mcp_server_reads_experiment_files_as_tools_and_resources(
     client, host, grid_with_overview
 ):
     pytest.importorskip("mcp")
@@ -2365,10 +2367,10 @@ def test_sidecar_reads_experiment_files_as_tools_and_resources(
 
     (Path(host.experiment.path) / "notes.md").write_bytes(b"# notes\n")
     client.headers["Authorization"] = f"Bearer {TOKEN}"
-    sidecar = build_mcp_server(client, client.get("/capabilities").json())
+    mcp_server = build_mcp_server(client, client.get("/capabilities").json())
 
     result = asyncio.run(
-        sidecar.call_tool(
+        mcp_server.call_tool(
             "analysis_crop_image", {"path": OVERVIEW, "box": [0, 0, 16, 16]}
         )
     )
@@ -2382,19 +2384,19 @@ def test_sidecar_reads_experiment_files_as_tools_and_resources(
     assert answer["preview"]["image_index"] == 0
 
     # resources/list: the experiment's top level only, not every file below it.
-    listed = {str(r.uri) for r in asyncio.run(sidecar.list_resources())}
+    listed = {str(r.uri) for r in asyncio.run(mcp_server.list_resources())}
     assert {"experiment://grids", "experiment://notes.md"} <= listed
     assert not any(OVERVIEW in uri for uri in listed)
-    templates = asyncio.run(sidecar.list_resource_templates())
+    templates = asyncio.run(mcp_server.list_resource_templates())
     assert [t.uri_template for t in templates] == ["experiment://{+path}"]
 
-    text = list(asyncio.run(sidecar.read_resource("experiment://notes.md")))
+    text = list(asyncio.run(mcp_server.read_resource("experiment://notes.md")))
     assert json.loads(text[0].content)["text"] == "# notes\n"
-    read = list(asyncio.run(sidecar.read_resource(f"experiment://{OVERVIEW}")))
+    read = list(asyncio.run(mcp_server.read_resource(f"experiment://{OVERVIEW}")))
     assert [c.mime_type for c in read] == ["application/json", "image/jpeg"]
     assert read[1].content[:2] == b"\xff\xd8"
     assert json.loads(read[0].content)["summary"]["beam_type"] == "ELECTRON"
-    folder = list(asyncio.run(sidecar.read_resource("experiment://grids")))
+    folder = list(asyncio.run(mcp_server.read_resource("experiment://grids")))
     assert [e["name"] for e in json.loads(folder[0].content)["entries"]] == [
         "grid-aspen"
     ]
@@ -2472,9 +2474,9 @@ def test_thickness_reads_a_saved_fib_image_over_http_and_mcp(client, host):
     assert bad.status_code == 422
 
     client.headers["Authorization"] = f"Bearer {TOKEN}"
-    sidecar = build_mcp_server(client, client.get("/capabilities").json())
+    mcp_server = build_mcp_server(client, client.get("/capabilities").json())
     result = asyncio.run(
-        sidecar.call_tool(
+        mcp_server.call_tool(
             "item_measure_thickness", {"item_name": lamella.name, "path": image_path}
         )
     )

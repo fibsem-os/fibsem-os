@@ -1,6 +1,6 @@
 """The tool catalog: the single source of truth for what agents can do.
 
-The sidecar (``fibsem-mcp``) builds its MCP tool list from this module, and a
+The MCP server (``fibsem-mcp``) builds its MCP tool list from this module, and a
 contract test asserts every entry maps onto a real route on the server app —
 so the two surfaces cannot drift apart. Importable everywhere: what a tool needs
 from the rest of fibsem it imports when called.
@@ -10,7 +10,7 @@ imaging, item tools in items, ...), with its route call (``call``) and the line
 its action says in an agent's request (``line``); `describe` says a request's
 actions from them.
 
-Levels mirror the server's enforcement (fibsem/server/auth.py). The sidecar
+Levels mirror the server's enforcement (fibsem/server/auth.py). The MCP server
 registers every tool the server's mounted routers serve, whatever the agent's
 level: the level changes mid-session, and an MCP client may never
 re-read its tool list, so the server's 403 is the gate and each description
@@ -49,14 +49,14 @@ __all__ = [
     "tools_for_capabilities",
 ]
 
-# Where fibsem-agent tells the sidecar its playbook's instrument kind, so the
-# sidecar offers the tools on that kind's devices (`Devices`).
+# Where fibsem-agent tells the MCP server its playbook's instrument kind, so the
+# MCP server offers the tools on that kind's devices (`Devices`).
 INSTRUMENT_ENV = "FIBSEM_AGENT_INSTRUMENT"
 
 # The agent's own record: its plan, its notes and messages to the
 # operator, and its session's goal. With an agent host
 # (`fibsem.server.agent.host`) these go to the host, not the instrument's
-# server: fibsem-agent runs one sidecar on the host with these alone, and
+# server: fibsem-agent runs one MCP server on the host with these alone, and
 # the instrument's without them.
 RECORD_TOOLS = frozenset(
     (
@@ -129,7 +129,7 @@ NOT_TOOLS: Dict[str, str] = {
     "POST /app/report": "The operator's Report an Issue from the web page (operator token only): a bundle for them to save and email.",
     "POST /app/experiment/upload": "The operator adding a file from the web page (operator token only); the agent reads it with experiment_read_file.",
     "GET /app/experiment/planes/{path}": "Raw pixel planes the web viewer draws; the agent reads images as pictures with experiment_read_file.",
-    "POST /app/experiment/evidence": "Every acting tool's evidence argument: the sidecar keeps it here first, then the call cites it.",
+    "POST /app/experiment/evidence": "Every acting tool's evidence argument: the MCP server keeps it here first, then the call cites it.",
     "GET /app/events/history": "The web Events page's read of the run before the live buffer; an agent reads a finished run from its experiment folder.",
     "GET /app/experiment/export/image/options": "The web image export's form; an export is a file for a person, the agent reads images through experiment_read_file.",
     "POST /app/experiment/export/image": "An image exported for a person to download; the agent reads images through experiment_read_file.",
@@ -239,7 +239,7 @@ def tools_for_capabilities(
 
 
 # --- From a tool call to its route call ---
-# The sidecar makes each tool's call this way, and an approved request makes the
+# The MCP server makes each tool's call this way, and an approved request makes the
 # same call, so a request takes the arguments the tool does.
 
 _PATH_PARAM = re.compile(r"{(\w+)}")
