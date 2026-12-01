@@ -12,7 +12,7 @@ import os
 import uuid
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, Tuple, Union, cast
 
 from fibsem.acting import OPERATOR, WORKFLOW, Actor, current_actor, signer
 from fibsem.analysis.tools import ImageRefused, ImageTools
@@ -128,7 +128,7 @@ def decision_answer(result) -> Any:
     return refused(error_type, result.reason)
 
 
-def find_item(experiment, item_name: str):
+def find_item(experiment, item_name: str) -> Tuple[Any, Optional[Refusal]]:
     """The item named *item_name*, and None; or None and the refusal every
     route answers an unknown item with, naming the items there are."""
     if experiment is None:
@@ -136,6 +136,8 @@ def find_item(experiment, item_name: str):
     item, why = find_experiment_item(experiment, item_name)
     if item is not None:
         return item, None
+    # No item comes with why not.
+    why = cast(Dict[str, Any], why)
     return None, refused("not_found", why["error"], item_names=why["item_names"])
 
 
@@ -434,7 +436,7 @@ class AppContext:
             last_completed_at=last.completed_at if last is not None else None,
         )
 
-    def experiment_summary(self) -> ExperimentSummary:
+    def experiment_summary(self) -> Union[ExperimentSummary, Refusal]:
         experiment = self._experiment
         if experiment is None:
             return no_experiment()
@@ -442,7 +444,7 @@ class AppContext:
             items=[self.summary_row(experiment, p) for p in _positions(experiment)],
         )
 
-    def task_history(self) -> TaskHistory:
+    def task_history(self) -> Union[TaskHistory, Refusal]:
         """Every run of every item, in the order they started."""
         experiment = self._experiment
         if experiment is None:
@@ -464,7 +466,7 @@ class AppContext:
             return refusal
         return read(self._experiment, item)
 
-    def item_detail(self, item_name: str) -> ItemDetail:
+    def item_detail(self, item_name: str) -> Union[ItemDetail, Refusal]:
         """The durable facts about one item, as a curated snapshot: every
         field is wire contract. Files are task_outputs; history task_history."""
         return self.item_read(item_name, self.detail_of, self.answer_type(ItemDetail))
@@ -485,7 +487,7 @@ class AppContext:
         """The item document's version: patches echo it."""
         raise NotImplementedError
 
-    def task_outputs(self, item_name: str) -> TaskOutputs:
+    def task_outputs(self, item_name: str) -> Union[TaskOutputs, Refusal]:
         """The files an item's tasks produced, existence-checked, per run in
         run order: which task produced which image."""
         return self.item_read(item_name, self.outputs_of, self.answer_type(TaskOutputs))
@@ -501,7 +503,7 @@ class AppContext:
             tasks=files_by_run(experiment.item_path(item), history),
         )
 
-    def item_stack(self, item_name: str, role: str) -> ItemStack:
+    def item_stack(self, item_name: str, role: str) -> Union[ItemStack, Refusal]:
         """The images an item's runs recorded under *role*, in iteration
         order: a volume position's slices, scrubbed as one stack."""
 
@@ -522,7 +524,7 @@ class AppContext:
 
     def item_history(
         self, item_name: str, flt: Optional[Dict[str, Any]] = None
-    ) -> Dict[str, Any]:
+    ) -> Union[Dict[str, Any], Refusal]:
         """The item's History, as the Qt tab builds it: one record per task run
         (and per session's operations outside a task), with its shown images
         and operations, through the tab's filter. ``tasks`` names every task
@@ -543,7 +545,8 @@ class AppContext:
             folder=str(experiment.item_path(item)),
         )
         shown = HistoryFilter.from_dict(
-            {key: value for key, value in flt.items() if value not in (None, "")}
+            # The route always gives a filter.
+            {key: value for key, value in flt.items() if value not in (None, "")}  # pyright: ignore[reportOptionalMemberAccess]
         )
         return {
             "item_name": item.name,
@@ -562,7 +565,7 @@ class AppContext:
         root = experiment.item_path(item)
         return lambda run, fallback: recorded_outputs(root, [run], *run.outputs)
 
-    def run_summary(self) -> Dict[str, Any]:
+    def run_summary(self) -> Union[Dict[str, Any], Refusal]:
         """The most recent run's outcome table, if a run has happened."""
         manager = self._manager
         if manager is not None:
@@ -580,7 +583,7 @@ class AppContext:
         task_id: Optional[str] = None,
         level: Optional[str] = None,
         lines: int = 200,
-    ) -> Dict[str, Any]:
+    ) -> Union[Dict[str, Any], Refusal]:
         """The session's log in a time window: ``since``/``until``, or the run
         ``task_id`` (from its start to its end, a few seconds either side), or
         the tail when neither is given. See ``log_tail`` for what is served."""
@@ -628,7 +631,7 @@ class AppContext:
 
     # --- instrument-adjacent (cached only, never a hardware call) --------------
 
-    def display_images(self) -> DisplayImages:
+    def display_images(self) -> Union[DisplayImages, Refusal]:
         """The SEM/FIB images the GUI is displaying right now, and the FM's
         latest frame, as previews.
 
@@ -699,7 +702,8 @@ class AppContext:
 
     def _events_after(self, after: str) -> Dict[str, Any]:
         """`events` after an id from an earlier stream."""
-        answer = self._event_buffer.events_since(0)
+        # Called only with a buffer (`events`).
+        answer = cast(Any, self._event_buffer).events_since(0)
         held = answer["events"]
         first = (held[0].get("session"), held[0].get("seq")) if held else None
         earlier: List[Dict[str, Any]] = []
@@ -729,7 +733,7 @@ class AppContext:
 
     def event_history(
         self, before: Optional[int] = None, limit: int = 500
-    ) -> Dict[str, Any]:
+    ) -> Union[Dict[str, Any], Refusal]:
         """The experiment's recorded events from before the live buffer, newest
         page first: everything ``events`` no longer holds, read from the
         experiment's events file, without the live progress records.
@@ -863,7 +867,7 @@ class AppContext:
         """``call()`` where the session edits the experiment."""
         return self._session.run_edit(call).result(timeout=timeout)
 
-    def proposals(self) -> Dict[str, Any]:
+    def proposals(self) -> Union[Dict[str, Any], Refusal]:
         """Every pending proposal, derived from the experiment, with the
         reference image its values sit on as an agent-sized preview."""
         experiment = self._experiment
@@ -908,7 +912,7 @@ class AppContext:
         action: str = "",
         patch: Optional[Dict[str, Any]] = None,
         evidence: str = "",
-    ) -> Dict[str, Any]:
+    ) -> Union[Dict[str, Any], Refusal]:
         """Decide a pending proposal, exactly as the operator's answer is: the same
         Experiment.decide, on the main thread, blocking until applied. A call
         with the operator token is recorded as the operator named on the
@@ -985,7 +989,7 @@ class AppContext:
         action: str = "",
         evidence: Optional[Dict[str, Any]] = None,
         actor: str = "",
-    ) -> Dict[str, Any]:
+    ) -> Union[Dict[str, Any], Refusal]:
         """Suggest a decision on a pending proposal, for the operator to
         approve or decline in the window. Nothing is decided. Checked as the
         decision would be, so one that could not be approved is refused now."""
@@ -1030,7 +1034,7 @@ class AppContext:
         text: str,
         item_name: Optional[str] = None,
         evidence: Optional[str] = None,
-    ) -> Dict[str, Any]:
+    ) -> Union[Dict[str, Any], Refusal]:
         """Put an agent observation on the record, citing the *evidence* (its
         id) it rests on.
 
@@ -1048,7 +1052,7 @@ class AppContext:
         reply_to: Optional[str] = None,
         evidence: Optional[str] = None,
         waits: bool = False,
-    ) -> Dict[str, Any]:
+    ) -> Union[Dict[str, Any], Refusal]:
         """Put the agent's message to the operator on the record: something they
         should read now, or its answer to their message (``reply_to``, the
         message's id). ``waits``: the agent has stopped until the operator
@@ -1069,7 +1073,7 @@ class AppContext:
 
     def _note(
         self, text: str, item_name: Optional[str], **fields: Any
-    ) -> Dict[str, Any]:
+    ) -> Union[Dict[str, Any], Refusal]:
         text = str(text).strip()
         if not text:
             return refused("missing_field", "A note needs its text.")
@@ -1104,7 +1108,7 @@ class AppContext:
 
     def add_evidence(
         self, item_name: Optional[str], save: Callable[[], Dict[str, Any]]
-    ) -> Dict[str, Any]:
+    ) -> Union[Dict[str, Any], Refusal]:
         """Keep the agent's evidence (*save* keeps it in the experiment and
         answers its record) and put it on the record under the item it names.
         What cites it names its id."""
@@ -1171,7 +1175,7 @@ class AppContext:
 
     def stop_task(
         self, item_name: str, task_name: str, reason: str = ""
-    ) -> Dict[str, Any]:
+    ) -> Union[Dict[str, Any], Refusal]:
         """Stop the task now running and carry on with the rest of the queue,
         as the timeline's Stop Task does. *item_name* and *task_name* name the
         task meant: a stop that lands after it finished is refused rather than
@@ -1196,7 +1200,9 @@ class AppContext:
         self._runner.stop_task(message=stop_message(current_actor(), reason))
         return {"stopped": True, "item_name": item_name, "task_name": task_name}
 
-    def _start_run(self, request: RunRequest, timeout: float) -> Dict[str, Any]:
+    def _start_run(
+        self, request: RunRequest, timeout: float
+    ) -> Union[Dict[str, Any], Refusal]:
         """Start ``request`` through the session's runner, where the
         experiment is edited, as every start goes."""
         runner = self._runner
@@ -1213,7 +1219,7 @@ class AppContext:
         task_names: List[str],
         item_names: Optional[List[str]] = None,
         timeout: float = 15.0,
-    ) -> Dict[str, Any]:
+    ) -> Union[Dict[str, Any], Refusal]:
         """Start a workflow as the Run button would — the batch-review opener.
 
         Started where the experiment is edited (the GUI thread, with a window,
@@ -1241,7 +1247,7 @@ class AppContext:
 
     def requeue_task(
         self, item_name: str, task_name: str, front: bool = False
-    ) -> Dict[str, Any]:
+    ) -> Union[Dict[str, Any], Refusal]:
         """Queue ``task_name`` for ``item_name`` (again) — the batch-review verb.
 
         The queue exists only while a workflow runs, so a re-run is queued into
@@ -1267,7 +1273,9 @@ class AppContext:
             "queue_version": edit.version,
         }
 
-    def edit_queue(self, item_name: str, task_name: str, action: str) -> Dict[str, Any]:
+    def edit_queue(
+        self, item_name: str, task_name: str, action: str
+    ) -> Union[Dict[str, Any], Refusal]:
         """Remove or move a waiting (item, task) pair in the running workflow's
         queue, as the timeline's menu does.
 
@@ -1337,7 +1345,7 @@ class AppContext:
         folders = self._protocol_folders()
         return list_protocols(folders, self._default_protocol_path()) if folders else []
 
-    def protocol(self) -> Dict[str, Any]:
+    def protocol(self) -> Union[Dict[str, Any], Refusal]:
         """The workflow: each task's plan entry, in order."""
         experiment = self._experiment
         protocol = getattr(experiment, "task_protocol", None) if experiment else None
@@ -1359,7 +1367,8 @@ class AppContext:
         if name is None:
             path = self._default_protocol_path()
             if path is None:
-                return self.protocol_type.default(), None
+                # An app with no protocol type is refused before here (`_no_files`).
+                return cast(Any, self.protocol_type).default(), None
         else:
             path = next(
                 (p["path"] for p in self._listed_protocols() if p["name"] == name),
@@ -1372,7 +1381,7 @@ class AppContext:
                 protocol_names=[p["name"] for p in self._listed_protocols()],
             )
         try:
-            return self.protocol_type.load(path), None
+            return cast(Any, self.protocol_type).load(path), None
         except Exception as exc:  # noqa: BLE001 - a broken file is a data fact
             return None, refused(
                 "invalid", f"Could not load the protocol {path}: {exc}"
@@ -1388,7 +1397,7 @@ class AppContext:
         protocol: Optional[str] = None,
         description: Optional[str] = None,
         sample: Optional[str] = None,
-    ) -> Dict[str, Any]:
+    ) -> Union[Dict[str, Any], Refusal]:
         """Create an experiment at *name*, a folder path under the experiments
         folder (made as needed), and open it, with *protocol* from the protocol
         folder (the default protocol when omitted). An existing folder is
@@ -1426,7 +1435,7 @@ class AppContext:
         self._adopt(experiment)
         return {"applied": True, "experiment": encode(self.experiment_summary())}
 
-    def load_experiment(self, path: str) -> Dict[str, Any]:
+    def load_experiment(self, path: str) -> Union[Dict[str, Any], Refusal]:
         """Open a recent experiment (``path`` as the recent list gives it) or
         one under the experiments folder (its folder or experiment.yaml,
         relative to that folder or absolute), as the Load dialog does. One the
@@ -1459,7 +1468,7 @@ class AppContext:
         record_recent(experiment)
         return {"applied": True, "experiment": encode(self.experiment_summary())}
 
-    def load_protocol(self, protocol: str) -> Dict[str, Any]:
+    def load_protocol(self, protocol: str) -> Union[Dict[str, Any], Refusal]:
         """Load a protocol from the protocol folder into the open experiment, as
         the Load Protocol dialog does: it replaces the experiment's protocol and
         is saved beside it."""
@@ -1475,7 +1484,9 @@ class AppContext:
         self._agent_call(lambda: adopt_protocol(self._session, task_protocol))
         return {"applied": True, "protocol": self.protocol()}
 
-    def save_protocol_as(self, name: str, overwrite: bool = False) -> Dict[str, Any]:
+    def save_protocol_as(
+        self, name: str, overwrite: bool = False
+    ) -> Union[Dict[str, Any], Refusal]:
         """Save the experiment's protocol to the protocol folder as *name*, as
         Export Protocol does, so a later experiment can be created with it or
         load it. Refused when the file exists, unless *overwrite*."""
@@ -1487,7 +1498,8 @@ class AppContext:
         if protocol is None:
             return no_experiment()
         try:
-            path = protocol_file_for(self._protocol_folder(), name)
+            # An app with protocol files has a folder for them.
+            path = protocol_file_for(cast(str, self._protocol_folder()), name)
         except ValueError as exc:
             return refused("invalid", str(exc))
         if os.path.exists(path) and not overwrite:
@@ -1505,7 +1517,7 @@ class AppContext:
     # --- the protocol: its tasks, their order, requirements, schedule and
     # supervision, and each task's settings. Saved with the protocol at once.
 
-    def protocol_task_config(self, task_name: str) -> Dict[str, Any]:
+    def protocol_task_config(self, task_name: str) -> Union[Dict[str, Any], Refusal]:
         """One task's protocol-level defaults document — what new items copy."""
         experiment = self._experiment
         protocol = getattr(experiment, "task_protocol", None) if experiment else None
@@ -1573,7 +1585,9 @@ class AppContext:
 
         return self._agent_call(edit, timeout)
 
-    def set_supervision(self, task_name: str, supervise: bool) -> Dict[str, Any]:
+    def set_supervision(
+        self, task_name: str, supervise: bool
+    ) -> Union[Dict[str, Any], Refusal]:
         """Set whether ``task_name`` asks for supervision
         (``workflow_edits.set_supervision``), as the window's chips do."""
         experiment = self._experiment
@@ -1585,7 +1599,7 @@ class AppContext:
 
     def set_task_schedule(
         self, task_name: str, scheduled_at: Optional[str]
-    ) -> Dict[str, Any]:
+    ) -> Union[Dict[str, Any], Refusal]:
         """Set (or clear) when ``task_name`` may start, in the live workflow,
         as the Workflow tab's Edit Task does
         (``RunPlan.set_schedule``): up to two days ahead.
@@ -1616,7 +1630,7 @@ class AppContext:
             )
         )
 
-    def _workflow_edit(self, what: str):
+    def _workflow_edit(self, what: str) -> Tuple[Any, Any, Optional[Refusal]]:
         """The experiment and its workflow config for an edit, or a refusal."""
         experiment = self._experiment
         protocol = getattr(experiment, "task_protocol", None) if experiment else None
@@ -1661,7 +1675,7 @@ class AppContext:
             return False
         return True
 
-    def set_workflow_options(self, **options: Any) -> Dict[str, Any]:
+    def set_workflow_options(self, **options: Any) -> Union[Dict[str, Any], Refusal]:
         """Set the workflow's run options, as its options panel does, and like
         the operator's it persists with the protocol. Any of:
 
@@ -1680,13 +1694,16 @@ class AppContext:
         if getattr(protocol, "options", None) is None:
             return no_experiment()
         for name, value in options.items():
-            setattr(protocol.options, name, value)
+            # Options were found on it, so there is a protocol.
+            setattr(cast(Any, protocol).options, name, value)
         saved = self._save_protocol(experiment)
         for name, value in options.items():
             self.record_event("workflow_changed", {"field": name, "value": value})
         return {"applied": True, "saved": saved, **options}
 
-    def add_task(self, task_type: str, task_name: str) -> Dict[str, Any]:
+    def add_task(
+        self, task_type: str, task_name: str
+    ) -> Union[Dict[str, Any], Refusal]:
         """Add a task of a type the protocol registers
         (``experiment.add_task``), as the protocol editor's Add Task does: its
         default settings, at the end of the workflow."""
@@ -1711,7 +1728,7 @@ class AppContext:
             "task_names": experiment.task_protocol.workflow_config.workflow,
         }
 
-    def remove_task(self, task_name: str) -> Dict[str, Any]:
+    def remove_task(self, task_name: str) -> Union[Dict[str, Any], Refusal]:
         """Remove a task from the protocol and the workflow
         (``experiment.remove_task``), as the protocol editor's Remove does.
         Task history stays: it is the record of what ran."""
@@ -1730,7 +1747,7 @@ class AppContext:
         )
         return {**result, "task_names": config.workflow}
 
-    def reorder_tasks(self, order: List[str]) -> Dict[str, Any]:
+    def reorder_tasks(self, order: List[str]) -> Union[Dict[str, Any], Refusal]:
         """Put the workflow's tasks in *order*, as dragging them on the Workflow
         tab does: every task, each once. Refused when a task would come before
         a task it requires."""
@@ -1750,7 +1767,7 @@ class AppContext:
         task_name: str,
         requires: Optional[List[str]] = None,
         required: Optional[bool] = None,
-    ) -> Dict[str, Any]:
+    ) -> Union[Dict[str, Any], Refusal]:
         """Set what a workflow task requires (the tasks an item must have
         completed first) and whether it is required or optional, as the
         Workflow tab's Edit Task does. Refused when a requirement is not an
