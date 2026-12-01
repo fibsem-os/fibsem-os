@@ -1228,7 +1228,7 @@ class DeviceEntry:
 STAGE_POSITION_KEYS = ("origin", "available_orientations", "range", "pose")
 
 
-def read_device_entries(settings: dict) -> Dict[str, DeviceEntry]:
+def read_device_entries(settings: Mapping[str, Any]) -> Dict[str, DeviceEntry]:
     """Every device a configuration dict names, by name, in file order.
 
     Reads the list (`hardware.devices:`); a file in an older shape is upgraded first

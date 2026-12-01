@@ -1036,19 +1036,19 @@ class OdemisFM(FM):
             return
         settings = ChannelSettings.from_dict(channel)
         filters = self.filter_set
-        filters.excitation_wavelength.write_through(settings.excitation_wavelength)
+        filters.excitation_wavelength.value = settings.excitation_wavelength
         emission = settings.emission_filter
         if _is_fluorescence(emission):
             filters.select_fluorescence()
         else:
-            filters.emission_filter.write_through(
-                matching_emission_filter(emission, filters.emission_filter.choices)
+            filters.emission_filter.value = matching_emission_filter(
+                emission, filters.emission_filter.choices
             )
-        self.light_source.power.write_through(settings.power)
+        self.light_source.power.value = settings.power
         camera = self.camera
-        camera.exposure_time.write_through(settings.exposure_time)
+        camera.exposure_time.value = settings.exposure_time
         if settings.gain is not None and "gain" in camera.parameters:
-            camera.gain.write_through(settings.gain)
+            camera.gain.value = settings.gain
 
     def _acquire_channel(self, channel: Optional[Dict[str, Any]]) -> np.ndarray:
         self._apply_channel(channel)

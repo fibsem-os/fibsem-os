@@ -245,7 +245,15 @@ export interface AgentPlan {
   sections: { name: string; text: string }[];
   sample: string | null;
   /** The Steps' boxes; group is the ### line above, "" for none. */
-  steps: { group: string; text: string; done: boolean }[];
+  steps: {
+    group: string;
+    text: string;
+    done: boolean;
+    // the record's task the box names, "(task: Name)" at its end
+    task?: string;
+    // that task's items done and left in the experiment record
+    progress?: { done: number; left: number };
+  }[];
   done: number;
   updated: string | null;
   updated_by: "agent" | "operator" | null;

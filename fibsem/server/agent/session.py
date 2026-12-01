@@ -25,7 +25,7 @@ import functools
 import logging
 import re
 from datetime import datetime
-from typing import Any, Callable, Dict, Optional
+from typing import Any, Callable, Dict, Optional, cast
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 
@@ -97,6 +97,8 @@ def report(auth: AuthConfig, body: Dict[str, Any]) -> tuple:
         session = {key: value for key, value in session.items() if value is not None}
         kinds.append(SESSION_STARTED)
     else:
+        # Not a start: there is a session before this report.
+        previous = cast(Dict[str, Any], previous)
         session = {**previous, **fields}
         if "goal" in fields and fields["goal"] != previous.get("goal"):
             kinds.append(SESSION_GOAL)

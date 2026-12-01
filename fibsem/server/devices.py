@@ -86,6 +86,7 @@ from typing import (
     Sequence,
     Tuple,
     Union,
+    cast,
 )
 
 import numpy as np
@@ -147,7 +148,7 @@ from fibsem.fm.microscope import FluorescenceMicroscope
 from fibsem.instrument import DeviceInstrument
 from fibsem.schema import arguments_schema
 from fibsem.server import operator_token
-from fibsem.server.auth import refusal_error, require_operator
+from fibsem.server.auth import AuthConfig, refusal_error, require_operator
 from fibsem.server.bodies import refuse_invalid_requests
 from fibsem.server.device_auth import DeviceAuth
 from fibsem.server.device_contact import (
@@ -168,6 +169,7 @@ from fibsem.server.images import (
 )
 from fibsem.server.kept_reads import KeptReads, read_wait, with_age
 from fibsem.server.operator_token import read_device_token
+from fibsem.server.pairing import Pairing
 from fibsem.server.pairing_routes import build_pairing_router
 from fibsem.server.responses import (
     CommandDescription,
@@ -221,7 +223,7 @@ ERROR_STATUS = {
 }
 
 
-def refusal(error: Exception, what: str) -> HTTPException:
+def refusal(error: BaseException, what: str) -> HTTPException:
     """The answer to an expected error (one of ``ERROR_STATUS``), in the shape every
     App Server refusal has: ``error_type`` and ``message``, with ``parameter`` for
     an argument that did not decode and ``status: cancelled`` for a stop.
@@ -242,7 +244,7 @@ def refusal(error: Exception, what: str) -> HTTPException:
     return refusal_error(status, **detail)
 
 
-def unexpected(error: Exception, what: str) -> HTTPException:
+def unexpected(error: BaseException, what: str) -> HTTPException:
     """The answer to any other error: 500, in the same shape as a refusal, so a
     client reads every failure one way. The traceback goes to the server's log,
     not the answer."""
@@ -250,7 +252,7 @@ def unexpected(error: Exception, what: str) -> HTTPException:
     return refusal_error(500, type(error).__name__, str(error))
 
 
-def answer_for_error(error: Exception, what: str) -> HTTPException:
+def answer_for_error(error: BaseException, what: str) -> HTTPException:
     """The answer to any error: a refusal for an expected one, else unexpected."""
     if isinstance(error, tuple(ERROR_STATUS)):
         return refusal(error, what)
@@ -684,7 +686,8 @@ def build_device_router(
         why = refuse(d, kind, name, kwargs) if refuse is not None else None
         if why is None:
             return
-        if refuse(d, kind, name, {}) is None:
+        # A reason came from `refuse`, so there is one.
+        if cast(Refuse, refuse)(d, kind, name, {}) is None:
             # Refused for its arguments (a path outside the experiment), not itself.
             raise not_allowed(f"{d.name}.{name} refused: {why}.")
         raise not_allowed(never_allowed(d, kind, name, why))
@@ -967,7 +970,9 @@ def build_device_router(
             if found.exception is not None:
                 what = f"{noun} {device}.{found.command}"
                 refused = answer_for_error(found.exception, what)
-                ended.error, ended.status_code = refused.detail, refused.status_code
+                # A refusal's detail is its error_type and message.
+                detail = cast(Dict[str, Any], refused.detail)
+                ended.error, ended.status_code = detail, refused.status_code
             answers[device] = (found.run_id, ended)
             return ended
 
@@ -1034,7 +1039,8 @@ def build_device_app(
     app.state.auth = auth
     app.state.contact = contact
     token = Depends(require_operator())
-    app.include_router(build_pairing_router(auth))
+    # DeviceAuth has what the pairing routes read from an AuthConfig.
+    app.include_router(build_pairing_router(cast(AuthConfig, auth)))
     app.include_router(build_contact_router(contact), dependencies=[token])
 
     @app.get("/health", dependencies=[token], response_model=Health)
@@ -1098,7 +1104,8 @@ class DeviceServer:
             ws=WS_PROTOCOL,
         )
         self.app = config.app
-        self.contact: Contact = self.app.state.contact
+        # The app built just above, which keeps its contact on its state.
+        self.contact: Contact = cast(Any, self.app).state.contact
         self._server = Server(config)
         self._thread: Optional[threading.Thread] = None
 
@@ -1435,7 +1442,8 @@ def main(
         print(f"Made this Device Server's token, kept in {token_file}.")
     auth = DeviceAuth.from_disk(token_file)
     if args.pair:
-        code = auth.pairing.open()
+        # from_disk always gives a pairing.
+        code = cast(Pairing, auth.pairing).open()
         print(
             f"Pairing code: {code} (5 minutes, works once). On the other computer "
             f"run: fibsem-cli pair-device <this computer's address>:{port} {code}",

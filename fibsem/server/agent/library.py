@@ -5,7 +5,7 @@ shipped one makes the lab's copy) and removing are the operator's only. The
 agent never edits them.
 """
 
-from typing import Any, Optional, Sequence
+from typing import Any, Optional, Sequence, cast
 
 from fastapi import APIRouter, Depends
 
@@ -58,7 +58,8 @@ def build_library_router(
             text = body.text
             if body.data is not None:
                 text = library.dump(kind, body.data)
-            return answer(library.save(kind, name, text))
+            # No text and no data: `save` refuses it.
+            return answer(library.save(kind, name, cast(str, text)))
         except library.LibraryError as error:
             raise _refused(error) from error
 

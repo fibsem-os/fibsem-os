@@ -81,10 +81,6 @@ POINT_OF_INTEREST = "point_of_interest"
 # at once. The point is written to the item as a ``point_of_interest`` is; the
 # area is the task's to apply, as an ``alignment_area`` is.
 SITE_PLACEMENT = "site_placement"
-# What an agent at Assist asks to do: its tool calls, run in order once the
-# operator approves. About the experiment, not an item; the value
-# is the calls with the operator's lines for each, written nowhere.
-ACTIONS = "actions"
 
 # What a pass may be decided as. Each has one meaning whenever it is asked:
 # ``run`` runs the value as decided and asks again; ``edit`` takes
@@ -220,9 +216,6 @@ register_proposal_kind(
     ProposalKind(
         name=SITE_PLACEMENT, values=("poi", "alignment_area"), label="Site placement"
     )
-)
-register_proposal_kind(
-    ProposalKind(name=ACTIONS, values=("actions",), label="Agent request")
 )
 
 

@@ -28,7 +28,7 @@ import fibsem.config as cfg
 from fibsem import utils
 from fibsem.drivers.tescan.devices import TescanBeam
 from fibsem.microscope import UNCHECKED_WRITE
-from fibsem.structures.settings import BeamType, Point
+from fibsem.structures.settings import BeamType, ImageSettings, Point
 from tests.fixtures.demoted_messages import as_logged_now
 from tests.fixtures.tescan_sdk import connect
 
@@ -297,6 +297,18 @@ def test_hfw_limits_are_the_columns(monkeypatch):
     for beam_type, high in ((E, 2580.0e-6), (I, 450.0e-6)):
         limits = microscope.beams[beam_type].hfw.limits
         assert (limits.min, limits.max) == (1.0e-6, high)
+
+
+def test_an_acquire_before_any_image_uses_the_default_settings(monkeypatch):
+    # resolution and dwell time are per scan, so before an image they read the
+    # defaults, and a first acquire with no settings has them
+    microscope, _ = connect(monkeypatch, _system())
+    beam = microscope.beams[E]
+    default = ImageSettings()
+    assert beam.dwell_time.get_value() == default.dwell_time
+    assert tuple(beam.resolution.get_value()) == tuple(default.resolution)
+    image = beam.acquire()
+    assert image.data.shape == tuple(reversed(default.resolution))
 
 
 def test_connect_sets_the_default_detectors_through_the_devices(monkeypatch):

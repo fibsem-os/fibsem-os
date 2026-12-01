@@ -205,4 +205,5 @@ def run_window(
     if start is None and end is None:
         return None
     start = start if start is not None else end
-    return start - RUN_MARGIN, end + RUN_MARGIN if end is not None else None
+    # One of the two is set, so the start is.
+    return start - RUN_MARGIN, end + RUN_MARGIN if end is not None else None  # pyright: ignore[reportOptionalOperand]

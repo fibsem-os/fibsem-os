@@ -166,7 +166,7 @@ AGENT_CONTEXT_RESET_ASKED = _kind(
 AGENT_SAMPLE_SET = _kind("agent_sample_set", OTHER, "The agent set the sample.")
 
 # --- requests (the agent's actions held for the operator) ----------------------------
-REQUEST_RAISED = _kind("request_raised", REQUESTS, "A request.", legacy=True)
+REQUEST_RAISED = _kind("request_raised", REQUESTS, "The agent asked to act.")
 REQUEST_DECIDED = _kind("request_decided", REQUESTS, "A request was approved or not.")
 REQUEST_APPLIED = _kind("request_applied", REQUESTS, "One of a request's actions ran.")
 REQUEST_FINISHED = _kind("request_finished", REQUESTS, "A request finished.")

@@ -2555,17 +2555,15 @@ class AutoscriptFM(FM):
             return
         settings = ChannelSettings.from_dict(channel)
         filters = self.filter_set
-        filters.excitation_wavelength.write_through(settings.excitation_wavelength)
-        filters.emission_filter.write_through(
-            matching_emission_filter(
-                settings.emission_filter, filters.emission_filter.choices
-            )
+        filters.excitation_wavelength.value = settings.excitation_wavelength
+        filters.emission_filter.value = matching_emission_filter(
+            settings.emission_filter, filters.emission_filter.choices
         )
-        self.light_source.power.write_through(settings.power)
+        self.light_source.power.value = settings.power
         camera = self.camera
-        camera.exposure_time.write_through(settings.exposure_time)
+        camera.exposure_time.value = settings.exposure_time
         if settings.gain is not None:
-            camera.gain.write_through(settings.gain)
+            camera.gain.value = settings.gain
 
     def _frame(self, channel: Optional[Dict[str, Any]]) -> np.ndarray:
         self._apply_channel(channel)

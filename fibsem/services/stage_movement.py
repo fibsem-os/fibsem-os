@@ -1049,7 +1049,7 @@ class StageMovement(Service):
         if param is None:
             logger.debug(f"No {beam_type.name} working distance to set.")
             return
-        param.write_through(wd)
+        param.value = wd
 
     def _position(self) -> FibsemStagePosition:
         """The stage position, read the way the microscope reads it, so

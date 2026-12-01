@@ -903,6 +903,7 @@ class Imaging(Service):
             finally:
                 for param_name, value in saved.items():
                     try:
+                        # what the beam read before: put back as it was, unchecked
                         getattr(beam, param_name).write_through(value)
                     except Exception:
                         logger.exception(f"Failed to restore the beam {param_name}")

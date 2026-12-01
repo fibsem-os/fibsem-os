@@ -67,7 +67,7 @@ class TescanBeam(Beam):
     What the Tescan API refuses is still written, so the caller gets its message, but
     reads as not settable: the current on both columns, the ion column's voltage
     (set by preset), and the resolution, dwell time and stigmation, which are read
-    from the last image.
+    from the last image (resolution and dwell time read the defaults before one).
 
     Not here, because the Tescan API does not have them: the ion column's working
     distance and ``detector_mode`` (the microscope's wrappers return None for
@@ -92,7 +92,12 @@ class TescanBeam(Beam):
         # The detector the column images with, set by write_detector_type.
         self._detector: Any = None
         # The beam settings the last image reported, for what the API cannot read.
+        # Resolution and dwell time are arguments to each scan, not instrument
+        # state, so until the first image they read as what an image would use.
+        default = ImageSettings()
         self._cache = BeamSettings(beam_type)
+        self._cache.resolution = default.resolution
+        self._cache.dwell_time = default.dwell_time
 
     @property
     def _lock(self):

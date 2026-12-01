@@ -11,7 +11,7 @@ the ones it changes, the rest are the dialog's defaults. A refusal is a
 import os
 import tempfile
 from dataclasses import asdict
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple, cast
 
 from fibsem.server.files import FileRefusal, resolve
 
@@ -192,7 +192,10 @@ def animation_frames(root: str, item_name: str, steps) -> Dict[str, Any]:
                 "title": frame.title,
                 "beams": [k for k in ("SEM", "FIB") if frame.pick(k)]
                 + (["FM"] if frame.fluorescence_paths else []),
-                "paths": [_relative(root, image.path) for image in frame.images],
+                # A frame's images were read from files, so each has its path.
+                "paths": [
+                    _relative(root, cast(str, image.path)) for image in frame.images
+                ],
                 "fluorescence": [_relative(root, p) for p in frame.fluorescence_paths],
             }
             for i, frame in enumerate(frames)

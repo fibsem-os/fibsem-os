@@ -364,10 +364,10 @@ jobs:
           | xargs python .github/scripts/check_sizes.py --flags
 
   types:
-    # pyright in its standard "basic" mode ([tool.pyright]), only on the library
-    # files a pull request changes. A report for
-    # now: it writes what it finds to the job summary and never fails. It becomes
-    # a gate package by package, as each comes clean.
+    # pyright in its standard "basic" mode ([tool.pyright]). On the library files
+    # a pull request changes it is a report: it writes what it finds to the job
+    # summary and never fails. On the packages that have come clean it is a gate,
+    # and those join the gate step below one by one.
     runs-on: ubuntu-latest
     if: github.event_name == 'pull_request'
     steps:
@@ -400,6 +400,14 @@ jobs:
           tail -n 200 pyright.txt
           echo '```'
         } >> "$GITHUB_STEP_SUMMARY"
+    # The whole of each clean package, whatever the PR changed: a change
+    # elsewhere can break their types. Their Qt windows are not in it.
+    - name: Type check the clean packages (gate)
+      run: |
+        set -euo pipefail
+        git ls-files 'fibsem/gateway/**.py' 'fibsem/hub/**.py' \
+          ':!fibsem/gateway/ui/**' ':!fibsem/hub/ui/**' \
+          | tr '\n' '\0' | xargs -0 pyright
 
   web:
     # The web app's build output is committed so a wheel install serves /ui/

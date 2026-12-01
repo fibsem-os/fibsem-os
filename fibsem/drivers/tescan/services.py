@@ -208,7 +208,7 @@ class TescanMilling(Milling):
         connection.prepare_beam(settings.milling_channel)
         self._clear()
         microscope.milling_channel = settings.milling_channel
-        self.ion.preset.write_through(own.preset)
+        self.ion.preset.value = own.preset
         layer_settings = sdk.IEtching(
             syncWriteField=False,
             writeFieldSize=settings.hfw,

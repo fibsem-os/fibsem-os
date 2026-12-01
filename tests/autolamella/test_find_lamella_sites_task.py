@@ -6,6 +6,7 @@ tile's stage position, so the test checks the task and not a network.
 """
 
 import contextlib
+import logging
 import math
 import os
 import time
@@ -206,17 +207,16 @@ def test_record_only_adds_no_lamellae(tmp_path, microscope, sim_model):
 
 @pytest.mark.slow
 @pytest.mark.hardware_sim
-def test_a_model_out_of_its_range_records_sites_but_adds_no_lamellae(
-    tmp_path, microscope, sim_model, monkeypatch
+def test_a_model_out_of_its_range_warns_and_still_adds_lamellae(
+    tmp_path, microscope, sim_model, monkeypatch, caplog
 ):
     monkeypatch.setattr(_SimLabels, "warnings", ("pixel size is outside the range",))
     exp = _experiment(tmp_path, microscope)
-    runs = _run(microscope, exp, [OVERVIEW, FIND])
-    assert runs[FIND].status is TaskStatus.Failed
-    assert "outside the range" in runs[FIND].status_message
-    assert len(exp.positions) == 0
-    sites = read_sites(exp, exp.grids[0])
-    assert sites and not any(s.item_name for s in sites)
+    with caplog.at_level(logging.WARNING, logger=grid_sites.__name__):
+        runs = _run(microscope, exp, [OVERVIEW, FIND])
+    assert runs[FIND].status is TaskStatus.Completed, runs[FIND].status_message
+    assert "outside the range" in caplog.text
+    assert exp.get_lamellae_for_grid(exp.grids[0])
 
 
 def test_no_overview_tiles_fails_with_the_reason(tmp_path, microscope, sim_model):

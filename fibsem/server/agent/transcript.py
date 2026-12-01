@@ -37,7 +37,7 @@ import re
 import threading
 import time
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple, Union
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple, Union, cast
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse
@@ -395,7 +395,8 @@ def build_agent_transcript_router(
             raise _invalid(f"entries is a list of at most {MAX_ENTRIES}.")
         now = time.time()
         entries = [_entry(item, now) for item in raw]
-        folder = _files(request).folder(session_id)
+        # A checked session id has a folder.
+        folder = cast(Path, _files(request).folder(session_id))
         folder.mkdir(parents=True, exist_ok=True)
         for entry in entries:
             if "_image" in entry:

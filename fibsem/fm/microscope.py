@@ -238,7 +238,7 @@ class ObjectiveLens:
         if position is None:
             self._device.clear_focus_position()
             return
-        _param(self._device, "focus_position").write_through(position)
+        _param(self._device, "focus_position").value = position
 
     def save_focus_position(self) -> float:
         """Save where the objective is now as its focus position: the device's
@@ -272,7 +272,7 @@ class ObjectiveLens:
 
     @limit_position.setter
     def limit_position(self, position: float) -> None:
-        _param(self._device, "limit_position").write_through(position)
+        _param(self._device, "limit_position").value = position
 
     @property
     def limits(self) -> Tuple[float, float]:
@@ -340,7 +340,7 @@ class Camera:
 
     @exposure_time.setter
     def exposure_time(self, value: float) -> None:
-        _param(self._device, "exposure_time").write_through(value)
+        _param(self._device, "exposure_time").value = value
 
     @property
     def binning(self) -> int:
@@ -348,7 +348,7 @@ class Camera:
 
     @binning.setter
     def binning(self, value: int) -> None:
-        _param(self._device, "binning").write_through(value)
+        _param(self._device, "binning").value = value
 
     @property
     def available_binnings(self) -> Tuple[int, ...]:
@@ -372,7 +372,7 @@ class Camera:
                 logger.warning("Camera has no gain control; ignoring gain settings.")
                 self._gain_warning_logged = True
             return
-        _param(self._device, "gain").write_through(value)
+        _param(self._device, "gain").value = value
 
     @property
     def gain_native_scale(self) -> Optional[Tuple[float, Optional[str]]]:
@@ -384,7 +384,7 @@ class Camera:
 
     @offset.setter
     def offset(self, value: float) -> None:
-        _param(self._device, "offset").write_through(value)
+        _param(self._device, "offset").value = value
 
     @property
     def pixel_size(self) -> Tuple[float, float]:
@@ -431,7 +431,7 @@ class LightSource:
 
     @power.setter
     def power(self, value: float) -> None:
-        _param(self._device, "power").write_through(value)
+        _param(self._device, "power").value = value
 
     @property
     def power_limits(self) -> Tuple[float, float]:
@@ -470,7 +470,7 @@ class FilterSet:
 
     @excitation_wavelength.setter
     def excitation_wavelength(self, value: float) -> None:
-        _param(self._device, "excitation_wavelength").write_through(value)
+        _param(self._device, "excitation_wavelength").value = value
 
     @property
     def emission_filter(self) -> EmissionFilter:
@@ -479,7 +479,7 @@ class FilterSet:
     @emission_filter.setter
     def emission_filter(self, value: EmissionFilter) -> None:
         found = matching_emission_filter(value, self.available_emission_filters)
-        _param(self._device, "emission_filter").write_through(found)
+        _param(self._device, "emission_filter").value = found
 
 
 class AcquisitionRefused(RuntimeError):
@@ -944,7 +944,7 @@ class FluorescenceMicroscope:
     def _transform(self, transform: CameraImageTransform) -> None:
         from fibsem.devices.fm import mount_transform_name
 
-        self._display_transform_param().write_through(mount_transform_name(transform))
+        self._display_transform_param().value = mount_transform_name(transform)
 
     def _display_transform_param(self) -> Any:
         return self.devices["camera"].parameters["display_transform"]

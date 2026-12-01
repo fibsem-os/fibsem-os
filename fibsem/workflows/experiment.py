@@ -36,7 +36,6 @@ from fibsem.workflows.proposals import (
     Proposal,
     proposals_from_dict,
     proposals_to_dict,
-    record,
 )
 from fibsem.workflows.saved_format import (
     FORMAT_VERSION,
@@ -133,8 +132,9 @@ class BaseExperiment:
         # Why the last save failed, or None when the file holds what memory
         # does. Not written: it describes the file, not the experiment.
         self.save_error: Optional[str] = None
-        # What was asked about the experiment rather than one of its items,
-        # oldest first, each saying who asked it.
+        # What older versions asked about the experiment rather than one of
+        # its items (the agent's requests, now on the event record), kept as
+        # they were read so a save doesn't drop them.
         self.proposals: List[Proposal] = []
 
     # -- items -----------------------------------------------------------------
@@ -180,12 +180,6 @@ class BaseExperiment:
     def turns_beams_off(self) -> bool:
         """Whether a run over this experiment turns the beams off as it ends."""
         return False
-
-    def record_proposal(self, proposal: Proposal) -> Proposal:
-        """Put ``proposal``, about the experiment itself, on the record. It
-        says who asked it (``asked_by``)."""
-        with EXPERIMENT_WRITE_LOCK:
-            return record(self.proposals, proposal)
 
     # -- saved form --------------------------------------------------------------
 

@@ -379,13 +379,13 @@ class Beam(Device):
     @command(available=lambda beam: "on" in beam.parameters)
     def turn_on(self) -> bool:
         """Switch the beam on. Answers whether it is on."""
-        self.on.write_through(True)
+        self.on.value = True
         return bool(self.on.get_value())
 
     @command(available=lambda beam: "on" in beam.parameters)
     def turn_off(self) -> bool:
         """Switch the beam off. Answers whether it is on."""
-        self.on.write_through(False)
+        self.on.value = False
         return bool(self.on.get_value())
 
     @command(available=lambda beam: "blanked" in beam.parameters)
@@ -424,7 +424,7 @@ class Beam(Device):
             x=x.clamp(target.x) if x is not None else target.x,
             y=y.clamp(target.y) if y is not None else target.y,
         )
-        shift.write_through(target)
+        shift.value = target
 
     # The scan area. Each command changes scanning_mode; a backend implements
     # _spot, _reduced_area and _full_frame, and a beam that can't set the scan area

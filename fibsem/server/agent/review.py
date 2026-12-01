@@ -31,7 +31,7 @@ import re
 import threading
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple, cast
 
 from fastapi import APIRouter, Depends, Request
 
@@ -168,7 +168,9 @@ def _old_evidence(item: Dict[str, Any], root: Optional[str]) -> Dict[str, Any]:
     marks = evidence.marked_on(found)[1] if found.get("source") else found.get("marks")
     if not image or (found.get("uploaded") and not found.get("source")):
         return item
-    path = os.path.relpath(image, os.path.realpath(root)).replace(os.sep, "/")
+    # Evidence was found, so there is a folder.
+    folder = cast(str, root)
+    path = os.path.relpath(image, os.path.realpath(folder)).replace(os.sep, "/")
     if path.startswith(".."):
         return item
     item["images"] = [path] + [p for p in item.get("images", []) if p != path]
@@ -288,33 +290,36 @@ class ReviewStore:
     def find(self, item_id: Any) -> Optional[Dict[str, Any]]:
         return next((i for i in self.items if i["id"] == item_id), None)
 
-    def add(self, session_id: str, item: Dict[str, Any]) -> Dict[str, Any]:
+    def add(self, session_id: Optional[str], item: Dict[str, Any]) -> Dict[str, Any]:
         with self.lock:
             self._current(session_id)
             item = {"id": f"r{len(self.items) + 1}", "at": now(), **item}
             self._write({"op": "add", **item})
-            return self.find(item["id"])
+            # Just written, so it is there (as below).
+            return cast(Dict[str, Any], self.find(item["id"]))
 
     def answer(
-        self, session_id: str, item_id: str, answer: Dict[str, Any]
+        self, session_id: Optional[str], item_id: str, answer: Dict[str, Any]
     ) -> Dict[str, Any]:
         with self.lock:
             answerable_item(self, session_id, item_id)
             self._write({"op": "answer", "id": item_id, "answer": answer})
-            return self.find(item_id)
+            return cast(Dict[str, Any], self.find(item_id))
 
-    def told(self, session_id: str, item_id: str, message_id: str) -> None:
+    def told(self, session_id: Optional[str], item_id: str, message_id: str) -> None:
         """The message that told the agent of the answer to *item_id*."""
         with self.lock:
             self._current(session_id)
             self._write({"op": "told", "id": item_id, "message_id": message_id})
 
-    def close(self, session_id: str, item_id: str, reason: str) -> Dict[str, Any]:
+    def close(
+        self, session_id: Optional[str], item_id: str, reason: str
+    ) -> Dict[str, Any]:
         with self.lock:
             open_item(self, session_id, item_id)
             closed = {"reason": reason, "at": now()}
             self._write({"op": "close", "id": item_id, "closed": closed})
-            return self.find(item_id)
+            return cast(Dict[str, Any], self.find(item_id))
 
     def view(self, item: Dict[str, Any]) -> Dict[str, Any]:
         if item.get("evidence"):
@@ -403,6 +408,8 @@ def resolve_review_item(
         raise refusal_error(409, "no_experiment", "No experiment is loaded.")
     item, why = find_experiment_item(experiment, item_name)
     if item is None:
+        # No item comes with why not.
+        why = cast(Dict[str, Any], why)
         raise refusal_error(
             404, "not_found", why["error"], item_names=why["item_names"]
         )

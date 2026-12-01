@@ -459,11 +459,18 @@ def test_the_api_cases_cover_acquisitions_and_live_view(api):
     assert len(api) > 150
 
 
+def _refused_as_before(result):
+    """The camera refuses an exposure it can't take with this ValueError, before
+    the SDK raised one."""
+    return "EXC ValueError" if result == "EXC ParameterOutOfRange" else result
+
+
 def test_the_api_returns_the_same(api):
     differ = [
         (case["key"], case["old"]["result"], case["new"][0])
         for case in api
-        if not _held(case) and case["old"]["result"] != case["new"][0]
+        if not _held(case)
+        and case["old"]["result"] != _refused_as_before(case["new"][0])
     ]
     assert differ == []
 
