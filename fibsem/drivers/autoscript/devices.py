@@ -190,9 +190,8 @@ class AutoscriptStage(Stage):
         from fibsem.drivers.autoscript.microscope import MoveSettings
 
         # get current working distance, to be restored later
-        electron = self.parent.beams.get(BeamType.ELECTRON)
-        wd_param = electron.parameters.get("working_distance") if electron else None
-        wd = None if wd_param is None else wd_param.get_value()
+        sem = self.parent.beams.get(BeamType.ELECTRON)
+        wd = None if sem is None else sem.working_distance.value
 
         # leaving alone the axes the microscope would refuse (the objective inserted,
         # or entering the FM pose)
@@ -206,8 +205,8 @@ class AutoscriptStage(Stage):
         )
 
         # restore working distance to adjust for microscope compensation
-        if not self.compustage and wd_param is not None:
-            wd_param.write_through(wd)
+        if not self.compustage and wd is not None:
+            sem.working_distance.write_through(wd)
 
         logger.debug({"msg": "move_stage_absolute", "position": position.to_dict()})
 
