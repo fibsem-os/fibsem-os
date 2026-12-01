@@ -38,7 +38,7 @@ from fibsem.structures.settings import (
     MicroscopeState,
     Point,
 )
-from fibsem.workflows.grid.sites import SiteCandidate
+from fibsem.structures.sites import SiteCandidate
 from fibsem.workflows.outputs import RunFiles, StackSlice
 from fibsem.workflows.progress_line import ProgressLine
 

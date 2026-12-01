@@ -21,26 +21,22 @@ from __future__ import annotations
 
 import copy
 import threading
-from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import (
-    Annotated,
     Any,
     Dict,
     Iterable,
     List,
-    Literal,
     Optional,
     Union,
-    get_args,
 )
 
 import yaml
-from pydantic import Field, ValidationError
+from pydantic import ValidationError
 
-from fibsem.codec import Timestamp, decode, encode
-from fibsem.structures.settings import FibsemStagePosition
+from fibsem.codec import decode, encode
+from fibsem.structures.sites import STATES, CandidateStatus, SiteCandidate
 from fibsem.util.files import write_atomic
 
 __all__ = [
@@ -54,41 +50,6 @@ __all__ = [
 ]
 
 FILENAME = "sites.yaml"
-
-# waiting: not visited yet; visited: looked at up close, not decided;
-# kept: taken (an item, see item_name); dropped: not taken (see the reason)
-SiteState = Literal["waiting", "visited", "kept", "dropped"]
-STATES = get_args(SiteState)
-
-
-@dataclass
-class CandidateStatus:
-    """Where a site stands and who said so: the same shape as an item's
-    `fibsem.workflows.quality.QualityRecord`, with a candidate's states."""
-
-    state: SiteState = "waiting"
-    # who set the state: agent, operator, or a task's name
-    actor: str = ""
-    # 0-1, best 1, to rank the list
-    score: Optional[Annotated[float, Field(ge=0.0, le=1.0)]] = None
-    # why, in words, or a code (on_grid_bar, pattern_on_bar, crack, ...)
-    reason: str = ""
-    updated_at: Timestamp = None
-
-
-@dataclass
-class SiteCandidate:
-    """One candidate site on a grid."""
-
-    # unique on the grid (S1, site-03, ...)
-    name: str
-    stage_position: Optional[FibsemStagePosition] = None
-    status: CandidateStatus = field(default_factory=CandidateStatus)
-    # the item made from it
-    item_name: Optional[str] = None
-    # the finder's own fields, kept as given
-    metadata: Dict[str, Any] = field(default_factory=dict)
-
 
 _LOCK = threading.Lock()
 _POSITION_KEYS = ("x", "y", "z", "r", "t", "coordinate_system")
