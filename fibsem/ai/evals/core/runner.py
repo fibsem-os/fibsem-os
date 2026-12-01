@@ -27,7 +27,7 @@ import uuid
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Callable, Dict, Iterable, List, Optional
+from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence
 
 import yaml
 
@@ -541,12 +541,15 @@ def _kept(folder: Path) -> bool:
     return False
 
 
-def _digest(root: Path) -> Optional[str]:
-    """A short hash of every file under *root*, None when it is missing."""
+def _digest(root: Path, only: Sequence[str] = ()) -> Optional[str]:
+    """A short hash of every file under *root* (under its *only* folders,
+    when given), None when it is missing."""
     if not root.is_dir():
         return None
+    tops = [root / name for name in only] if only else [root]
+    files = (p for top in tops if top.is_dir() for p in top.rglob("*"))
     sha = hashlib.sha256()
-    for path in sorted(p for p in root.rglob("*") if p.is_file()):
+    for path in sorted(p for p in files if p.is_file()):
         sha.update(path.relative_to(root).as_posix().encode())
         sha.update(path.read_bytes())
     return sha.hexdigest()[:12]
@@ -561,7 +564,8 @@ def code_version(knowledge: Path) -> Dict[str, Any]:
     if root is None:
         return found
     claude = root / sources.CLAUDE
-    found["skills"] = _digest(claude)
+    # Only what the agent reads: a checkout's .claude also holds worktrees.
+    found["skills"] = _digest(claude, sources.AGENT_FOLDERS)
     found["knowledge"] = _digest(knowledge)
 
     def git(*args) -> Optional[str]:

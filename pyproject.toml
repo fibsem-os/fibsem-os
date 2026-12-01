@@ -66,6 +66,8 @@ Homepage = "https://github.com/fibsem-os/fibsem-os"
 "Bug Tracker" = "https://github.com/fibsem-os/fibsem-os/issues"
 
 [project.optional-dependencies]
+# Running exported models (fibsem.inference): the ONNX backend only, no torch.
+inference = ["onnxruntime"]
 ml = [
     "torch>=2.0.0",
     "segmentation-models-pytorch>=0.3.2",

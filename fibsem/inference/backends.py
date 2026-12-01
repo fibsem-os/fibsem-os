@@ -50,7 +50,7 @@ class OnnxBackend(Backend):
             import onnxruntime
         except ImportError as e:
             raise BackendUnavailable(
-                "onnxruntime is not installed (pip install fibsem[ml])"
+                "onnxruntime is not installed (pip install fibsem[inference])"
             ) from e
         providers = ["CPUExecutionProvider"]
         if device == "cuda":
