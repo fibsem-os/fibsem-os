@@ -459,3 +459,55 @@ def test_a_session_and_its_experiment_name_each_other_and_nothing_is_copied(
     files.folder("s2")
     assert sorted(s for s, _ in files.sessions(str(experiment))) == ["s1", "s2"]
     assert not (experiment / "agent").exists()
+
+
+def test_a_box_naming_a_task_reads_with_the_records_count_of_it(server):
+    from fibsem.server.responses import (
+        ExperimentSummary,
+        HistoryRow,
+        SummaryRow,
+        TaskHistory,
+        no_experiment,
+    )
+
+    agent, _, _, _, _ = server
+
+    def row(item, failed=False):
+        return SummaryRow("grid-1", item, item, is_failure=failed)
+
+    def run(item, task, status):
+        return HistoryRow(item, item, task, "t", "Task", status, "")
+
+    class Context:
+        summary = ExperimentSummary(
+            items=[row("01"), row("02"), row("03"), row("04", failed=True)]
+        )
+
+        def experiment_summary(self):
+            return self.summary
+
+        def task_history(self):
+            return TaskHistory(
+                items=[
+                    run("01", "Polishing", "Completed"),
+                    run("02", "Polishing", "Failed"),
+                    run("03", "Polishing", "Skipped"),
+                ]
+            )
+
+    context = Context()
+    agent.app.state.app_context = context
+    section(
+        agent,
+        "Steps",
+        "- [ ] Polish 4 lamellae (task: Polishing)\n- [ ] Final images",
+    )
+    polish, final = agent.get("/app/agent/plan").json()["steps"]
+    # Done 01; 02 left; 03 skipped and 04 failed are neither.
+    assert polish["task"] == "Polishing"
+    assert polish["progress"] == {"done": 1, "left": 1}
+    assert "task" not in final and "progress" not in final
+    # With no experiment the box reads without a count.
+    context.summary = no_experiment()
+    (polish, _) = agent.get("/app/agent/plan").json()["steps"]
+    assert "progress" not in polish

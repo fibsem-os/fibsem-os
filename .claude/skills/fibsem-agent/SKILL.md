@@ -410,8 +410,11 @@ one section at a time with `plan_set_section`:
 - **Steps**: `- [ ]` boxes, grouped under `### ` lines (a phase, a grid).
   One box per phase of work, with its count in the text ("Rough mill 4
   lamellae"), not one box per lamella: the record counts each lamella's
-  tasks, and the operator's `/status` shows them. Tick it when the whole
-  phase is done. Sites are the exception: one box each, as the task skill says.
+  tasks, and the operator's `/status` shows them. When a box is one of the
+  workflow's tasks, end it with that task's name as the protocol has it,
+  `(task: Rough Milling)`: the Agent page then shows the record's count
+  beside it ("2 of 4"). Tick it when the whole phase is done. Sites are the
+  exception: one box each, as the task skill says.
 - **Progress**: one line per block of work, newest last ("Screening done,
   6 sites approved", "Lamellae 01 to 03 rough milled"). Short, so it stays
   cheap to read again: results and their pictures go on the review list.

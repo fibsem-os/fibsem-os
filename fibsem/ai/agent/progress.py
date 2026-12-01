@@ -98,6 +98,30 @@ def _plan_line(plan: Any) -> Optional[str]:
     return f"Plan steps: {done} of {len(steps)} done."
 
 
+class Counts:
+    """Each task's items done and settled, from the experiment summary's
+    *items* and the task *history* (rows as their routes answer them)."""
+
+    def __init__(self, items: List[Dict[str, Any]], history: List[Dict[str, Any]]):
+        self.names = {r.get("item_name") for r in items}
+        self.failed = {r.get("item_name") for r in items if r.get("is_failure")}
+        self.done: Dict[str, set] = {}
+        self.settled: Dict[str, set] = {}
+        for row in history:
+            if row.get("item_name") not in self.names:
+                continue
+            task, status = row.get("task_name"), row.get("task_status")
+            if status == _DONE:
+                self.done.setdefault(task, set()).add(row["item_name"])
+            if status in (_DONE, _NOT_NEEDED):
+                self.settled.setdefault(task, set()).add(row["item_name"])
+
+    def of(self, task: str) -> Dict[str, int]:
+        """*task*'s items done and left (still in the run, not settled)."""
+        left = self.names - self.failed - self.settled.get(task, set())
+        return {"done": len(self.done.get(task, ())), "left": len(left)}
+
+
 def table(reads: Dict[str, Any]) -> Optional[str]:
     """The ``/status`` table as Markdown, from *reads* (`read`'s answer): a
     row per task with the items done and left, then a line each for the
@@ -111,28 +135,15 @@ def table(reads: Dict[str, Any]) -> Optional[str]:
     history = _rows(reads.get("history"))
     blocks: List[str] = []
     if items:
-        names = {r.get("item_name") for r in items}
-        failed = {r.get("item_name") for r in items if r.get("is_failure")}
-        done: Dict[str, set] = {}
-        settled: Dict[str, set] = {}
-        for row in history:
-            if row.get("item_name") not in names:
-                continue
-            task, status = row.get("task_name"), row.get("task_status")
-            if status == _DONE:
-                done.setdefault(task, set()).add(row["item_name"])
-            if status in (_DONE, _NOT_NEEDED):
-                settled.setdefault(task, set()).add(row["item_name"])
+        counts = Counts(items, history)
+        names, failed = counts.names, counts.failed
+        done = counts.done
         planned = _protocol_tasks(reads.get("protocol"))
         tasks = planned + _other_tasks(planned, history)
         if tasks:
             rows = ["| Task | Done | Left |", "|---|---|---|"]
             for task in tasks[:MOST_ROWS]:
-                left = (
-                    str(len(names - failed - settled.get(task, set())))
-                    if task in planned
-                    else "–"
-                )
+                left = str(counts.of(task)["left"]) if task in planned else "–"
                 rows.append(f"| {_cell(task)} | {len(done.get(task, ()))} | {left} |")
             if len(tasks) > MOST_ROWS:
                 rows.append(f"| {len(tasks) - MOST_ROWS} more tasks | | |")

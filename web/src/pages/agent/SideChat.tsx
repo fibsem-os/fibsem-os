@@ -90,7 +90,6 @@ export function SideChat({ rows, agent }: { rows: RecentRow[]; agent: AgentState
             }}
           />
           <div className="flex items-center gap-2 px-2 pt-1 pb-2">
-            <span className="min-w-0 truncate pl-1 text-[12px] text-muted-foreground">The agent doesn't see this</span>
             <div className="flex-1" />
             <Button variant="primary" disabled={busy || !draft.trim()} onClick={() => void send()}>
               Ask
