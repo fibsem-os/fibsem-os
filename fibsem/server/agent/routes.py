@@ -69,19 +69,23 @@ def mount_agent_routes(
     )
     app.include_router(build_agent_plan_router(experiment_path, emit))
 
-    # Its review list: finished work, checks and waits for the operator.
-    def positions():
+    # Its review list: finished work, checks and waits for the operator,
+    # scored on what the app scores.
+    def items():
+        from fibsem.server.app_context import _positions
+
         experiment = app_context._experiment
-        return list(getattr(experiment, "positions", None) or [])
+        return _positions(experiment) if experiment is not None else []
 
     app.include_router(
         build_agent_review_router(
             experiment_path,
             emit,
-            reached=lambda since: reached_in(positions(), since),
-            resolve=lambda item, task, score: resolve_review_item(
-                app_context._experiment, item, task, score
+            reached=lambda since: reached_in(items(), app_context.score_kinds(), since),
+            resolve=lambda item, task, task_types: resolve_review_item(
+                app_context._experiment, item, task, task_types
             ),
+            kinds=app_context.score_kinds,
         )
     )
     # What fibsem-agent printed, and the agent's handoff notes.

@@ -36,7 +36,7 @@ AGENT_TOOLS = ("Agent", "Task")
 # Watch tools a subagent in the background still may not call: they change
 # what the run decides from (a site kept or dropped), the lead's or its
 # blocking subagent's to say.
-RUN_RECORDS = frozenset({"grid_set_sites"})
+RUN_RECORDS = frozenset(spec.name for spec in CATALOG if spec.run_record)
 # The fibsem tools that never act on the microscope: the Watch level's, less
 # those.
 WATCH_TOOLS = (
@@ -61,23 +61,23 @@ SHELL = (
 NESTED = (
     "A subagent's own calls run in its turn: call {name} without run_in_background."
 )
-# A Verifier in the background is waited for before anything mills: its
-# answer may be a veto. Its verdict stays advice (the skill's rule).
-VERIFIER = "autolamella-verifier"
+# A subagent whose file says it vetoes (``checks: veto``) is waited for
+# before anything mills while it runs in the background. Its verdict stays
+# advice (the skill's rule).
 MILLS = {spec.name for spec in CATALOG if spec.mills}
 # A background run whose end never came (a missed notification) is let go
 # after this long, so it doesn't hold a place for the rest of the session.
 RUN_GONE_S = 3600.0
-# How long milling waits for a Verifier before it is taken as no answer.
-VERIFIER_WAIT_S = 600.0
+# How long milling waits for a veto's answer before it is taken as none.
+VETO_WAIT_S = 600.0
 WAIT = (
-    "{tool} is refused while the Verifier runs in the background: its answer "
+    "{tool} is refused while {name} runs in the background: its answer "
     "may be a veto. Wait for its answer (it wakes you), then decide. If it "
     "has run long, stop it with TaskStop and take it as no answer: a "
     "disagreement, so hold its item."
 )
 OVERDUE = (
-    "The Verifier in the background has run over {minutes} minutes without an "
+    "{name} in the background has run over {minutes} minutes without an "
     "answer, so milling no longer waits for it. Take it as no answer, a "
     "disagreement: hold the item it was checking, and stop it with TaskStop "
     "if you no longer need it"
@@ -140,7 +140,7 @@ class Run:
     seq: Optional[int] = None
     # The operator's messages it hasn't read yet: (message id, text).
     waiting: List[tuple] = field(default_factory=list)
-    # A Verifier past `VERIFIER_WAIT_S`: milling no longer waits for it.
+    # A veto past `VETO_WAIT_S`: milling no longer waits for it.
     overdue: bool = False
     since: float = field(default_factory=time.monotonic)
 
@@ -154,28 +154,43 @@ class Runs:
         self.folder = folder
         self._runs: Dict[str, Run] = {}
         self._may: Dict[str, bool] = {}
+        self._checks: Dict[str, List[str]] = {}
         # Told of a message delivered to a run, and of one it never read:
         # (run, message id, text).
         self.on_delivered: Optional[Callable[[Run, str, str], None]] = None
         self.on_unread: Optional[Callable[[Run, str, str], None]] = None
-        # Told of a background Verifier that ran past its wait.
+        # Told of a background veto that ran past its wait.
         self.on_overdue: Optional[Callable[[Run], None]] = None
-        self.verifier_wait_s = VERIFIER_WAIT_S
+        self.veto_wait_s = VETO_WAIT_S
         self.run_gone_s = RUN_GONE_S
+
+    def _text(self, name: str) -> str:
+        """Subagent *name*'s file as the session started with it; empty when
+        there is none."""
+        if self.folder is None or not name:
+            return ""
+        try:
+            path = self.folder / ".claude" / "agents" / f"{name}.md"
+            return path.read_text(encoding="utf-8")
+        except OSError:
+            return ""
 
     def may_run_in_background(self, name: str) -> bool:
         if name not in self._may:
-            path = (
-                self.folder / ".claude" / "agents" / f"{name}.md"
-                if self.folder is not None
-                else None
-            )
-            try:
-                text = path.read_text(encoding="utf-8") if path else ""
-            except OSError:
-                text = ""
+            text = self._text(name)
             self._may[name] = bool(text) and may_run(text)
         return self._may[name]
+
+    def checks(self, name: str) -> List[str]:
+        """What subagent *name*'s answer is to the run (`subagents.CHECKS`),
+        as its file says."""
+        if name not in self._checks:
+            data, _ = subagents.front_matter(self._text(name))
+            self._checks[name] = subagents.checks_of(data)
+        return self._checks[name]
+
+    def vetoes(self, name: str) -> bool:
+        return "veto" in self.checks(name)
 
     def running_in_background(self) -> int:
         self.let_go()
@@ -191,12 +206,12 @@ class Runs:
                 )
                 self.ended(call_id)
 
-    def verifying(self) -> bool:
-        """Whether a Verifier runs in the background."""
-        return any(
-            run.background and run.subagent == VERIFIER and not run.overdue
-            for run in self._runs.values()
-        )
+    def vetoing(self) -> Optional[Run]:
+        """A veto running in the background, still waited for; None."""
+        for run in self._runs.values():
+            if run.background and not run.overdue and self.vetoes(run.subagent):
+                return run
+        return None
 
     def unplaced_in_background(self) -> bool:
         """Whether a background run's task id hasn't come yet."""
@@ -210,23 +225,23 @@ class Runs:
             run = self._runs[call_id] = Run(call_id, subagent, background)
         else:
             run.subagent, run.background = subagent or run.subagent, background
-        if background and run.subagent == VERIFIER:
+        if background and self.vetoes(run.subagent):
             try:
                 loop = asyncio.get_running_loop()
             except RuntimeError:
                 loop = None
             if loop is not None:
-                loop.call_later(self.verifier_wait_s, self.overdue, call_id)
+                loop.call_later(self.veto_wait_s, self.overdue, call_id)
         return run
 
     def overdue(self, call_id: str) -> None:
-        """A background Verifier ran past its wait: milling goes on without
-        it, and the lead is told (`on_overdue`)."""
+        """A background veto ran past its wait: milling goes on without it,
+        and the lead is told (`on_overdue`)."""
         run = self._runs.get(call_id)
         if run is None or run.overdue:
             return
         run.overdue = True
-        log.info("the Verifier ran past %.0f s in the background", self.verifier_wait_s)
+        log.info("%s ran past %.0f s in the background", run.subagent, self.veto_wait_s)
         if self.on_overdue is not None:
             self.on_overdue(run)
 
@@ -352,7 +367,7 @@ def lease_hook(runs: Runs):
 
 
 def wait_hook(runs: Runs):
-    """PreToolUse on every tool: nothing mills while a Verifier runs in the
+    """PreToolUse on every tool: nothing mills while a veto runs in the
     background, from the lead or its worker."""
 
     async def hook(hook_input, tool_use_id, context):
@@ -360,17 +375,19 @@ def wait_hook(runs: Runs):
         parts = tool.split("__")
         if len(parts) != 3 or parts[1] not in FIBSEM_SERVERS or parts[2] not in MILLS:
             return {}
-        if not runs.verifying():
+        veto = runs.vetoing()
+        if veto is None:
             return {}
-        log.info("refused %s while the Verifier runs in the background", tool)
-        return _deny("PreToolUse", WAIT.format(tool=parts[2]))
+        log.info("refused %s while %s runs in the background", tool, veto.subagent)
+        return _deny("PreToolUse", WAIT.format(tool=parts[2], name=veto.subagent))
 
     return hook
 
 
-def overdue():
-    """The lead's wake for a background Verifier past its wait."""
-    return watch.Wake(watch.NOTE, OVERDUE.format(minutes=round(VERIFIER_WAIT_S / 60)))
+def overdue(run: Run, wait_s: float = VETO_WAIT_S):
+    """The lead's wake for a background veto (*run*) past its wait."""
+    minutes = round(wait_s / 60)
+    return watch.Wake(watch.NOTE, OVERDUE.format(name=run.subagent, minutes=minutes))
 
 
 def deliver_hook(runs: Runs):

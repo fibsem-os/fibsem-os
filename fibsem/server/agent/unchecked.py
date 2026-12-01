@@ -1,13 +1,13 @@
-"""A Setup placement the agent decided with no second look, flagged on the
-review list.
+"""A decision that asks for a second look, made by the agent with none,
+flagged on the review list.
 
-The skills ask for the quick reviewer, and the Verifier where they say, on
-a placement before its alignment area is decided. Nothing refuses a
-decision made without them: the flag is how the operator finds one. A
-check counts when the session's transcript shows an ``autolamella-reviewer``
-or ``autolamella-verifier`` call that started after the alignment area was
-asked (Setup places one site at a time, so a check started then is this
-site's).
+A task marks the questions that want one (`Proposal.second_look`), and the
+skills say which subagent to ask. Nothing refuses a decision made without
+it: the flag is how the operator finds one. A second look counts when the
+session's transcript shows a call to a subagent whose file says it is one
+(``checks: second-look``, `fibsem.ai.agent.subagents.CHECKS`) that started
+after the question was asked (a task asks one item's question at a time, so
+a look started then is this one's).
 """
 
 import logging
@@ -24,8 +24,8 @@ from fibsem.util.timestamps import to_datetime
 
 logger = logging.getLogger(__name__)
 
-CHECKERS = ("autolamella-reviewer", "autolamella-verifier")
-TITLE = "Placement decided without a check"
+SECOND_LOOK = "second-look"
+TITLE = "Decided without a second look"
 
 
 def _files(request: Request, experiment_path: Callable[[], Optional[str]]):
@@ -42,10 +42,12 @@ def _aware(value) -> Optional[datetime]:
 
 
 def checked_since(folders, session_id: str, since: datetime) -> bool:
-    """Whether *session_id* called a checker at or after *since*."""
+    """Whether *session_id* called a second look at or after *since*."""
     since = since.astimezone()
     for entry in read_runs(folders):
-        if entry.get("kind") != "step" or entry.get("subagent") not in CHECKERS:
+        if entry.get("kind") != "step" or not entry.get("subagent"):
+            continue
+        if SECOND_LOOK not in (entry.get("checks") or ()):
             continue
         if entry.get("session_id") not in (None, session_id):
             continue
@@ -55,7 +57,7 @@ def checked_since(folders, session_id: str, since: datetime) -> bool:
     return False
 
 
-def flag_unchecked_placement(
+def flag_unchecked_decision(
     request: Request,
     experiment_path: Callable[[], Optional[str]],
     item_name: str,
@@ -63,8 +65,8 @@ def flag_unchecked_placement(
     asked_at,
 ) -> Optional[dict]:
     """Put a ``check`` item on the running session's review list when no
-    checker ran since the placement was asked (*asked_at*). The item added,
-    or None. Never raises: a flag must not cost the decision."""
+    second look ran since the question was asked (*asked_at*). The item
+    added, or None. Never raises: a flag must not cost the decision."""
     try:
         session_id = running_session(request.app.state.auth)
         since = _aware(asked_at)
@@ -80,9 +82,9 @@ def flag_unchecked_placement(
                 "level": "check",
                 "title": TITLE,
                 "text": (
-                    f"{item_name}'s alignment area was decided in {task_name} "
-                    "with no quick reviewer or Verifier call after it was "
-                    "asked. Look at the placement before it is milled."
+                    f"{item_name}'s question in {task_name} asks for a second "
+                    "look, and was decided with no call to one after it was "
+                    "asked. Look at the decision before the run goes on."
                 ),
                 "about": item_name,
                 "item_name": item_name,
@@ -94,5 +96,5 @@ def flag_unchecked_placement(
             },
         )
     except Exception:  # noqa: BLE001 - the flag never costs the decision
-        logger.warning("could not check the placement's second look", exc_info=True)
+        logger.warning("could not check the decision's second look", exc_info=True)
         return None

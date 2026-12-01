@@ -788,6 +788,10 @@ class Proposal:
     asked_by: Optional[SavedActor] = None
     # The latest suggestion on it, while pending; a new one replaces it.
     suggestion: Optional[Suggestion] = None
+    # Whether the task wants a second look before an agent decides it: a
+    # decision with none goes on the agent's review list
+    # (`fibsem.server.agent.unchecked`). The skills say who looks.
+    second_look: bool = False
 
     def asked_by_task(self, task_name: str) -> bool:
         """Whether *task_name* asked this: what a task's view of an item reads."""

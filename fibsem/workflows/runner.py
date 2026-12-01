@@ -226,15 +226,16 @@ APP_RUNS: Dict[str, AppRuns] = {}
 def follow_on_request(
     experiment: Any, microscope: Any, request: RunRequest, outcome: Any
 ) -> Optional[RunRequest]:
-    """The lamella run a completed grid run with ``lamellae_at_end`` starts:
-    the experiment's lamella workflow over the lamellae on the run's grids
-    that are on the stage. None when there is nothing to start."""
+    """The item run a completed grid run with ``lamellae_at_end`` starts: the
+    experiment's workflow over the items on the run's grids that are on the
+    stage (`BaseExperiment.items_on_grid`). None when there is nothing to
+    start."""
     if request.kind != GRIDS or not request.option("lamellae_at_end"):
         return None
     if outcome is None or outcome.ended != COMPLETED:
         return None
-    lamellae_for = getattr(experiment, "get_lamellae_for_grid", None)
-    if lamellae_for is None:
+    items_on = getattr(experiment, "items_on_grid", None)
+    if items_on is None:
         return None
     try:
         loaded = {g.name for g in microscope.sample_handling.loaded_grids}
@@ -243,10 +244,10 @@ def follow_on_request(
         return None
     ran = set(request.names) if request.names is not None else None
     names = tuple(
-        lamella.name
+        item.name
         for grid in experiment.grids
         if grid.name in loaded and (ran is None or grid.name in ran)
-        for lamella in lamellae_for(grid)
+        for item in items_on(grid)
     )
     tasks = tuple(experiment.task_protocol.workflow_config.workflow)
     if not names or not tasks:
@@ -599,8 +600,8 @@ class WorkflowRunner:
 
     def _start_follow_on(self, manager: Any, request: RunRequest) -> None:
         """A grid run with ``lamellae_at_end`` that completed starts the
-        lamella workflow over the lamellae on its grids that are on the stage
-        now (the sites a grid task added), where the experiment is edited."""
+        item workflow over the items on its grids that are on the stage now
+        (the sites a grid task added), where the experiment is edited."""
         if request.kind != GRIDS or not request.option("lamellae_at_end"):
             return
         experiment = getattr(manager, "experiment", None)
@@ -609,7 +610,7 @@ class WorkflowRunner:
                 experiment, self._session.microscope, request, self.last_outcome
             )
         except Exception:
-            logger.exception("Could not plan the lamella workflow after the grid run")
+            logger.exception("Could not plan the item workflow after the grid run")
             return
         if follow is None:
             return
@@ -618,14 +619,14 @@ class WorkflowRunner:
             started = self.start(experiment, follow)
             if not started.started:
                 logger.warning(
-                    f"The lamella workflow did not start after the grid run: "
+                    f"The item workflow did not start after the grid run: "
                     f"{started.reason}"
                 )
 
         try:
             self._session.run_edit(start)
         except Exception:
-            logger.exception("Could not start the lamella workflow after the grid run")
+            logger.exception("Could not start the item workflow after the grid run")
 
     def check(self, experiment: Any, request: RunRequest) -> RunStart:
         """Whether ``request`` could run, by its rules, without starting it:

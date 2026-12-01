@@ -285,6 +285,7 @@ TOOLS: Tuple[ToolSpec, ...] = (
     ),
     ToolSpec(
         name="grid_set_sites",
+        run_record=True,
         returns="GridSites",
         description=(
             "Keep candidate sites on a grid's site list (sites.yaml in its folder), "

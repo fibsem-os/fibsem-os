@@ -336,7 +336,7 @@ def test_nothing_mills_while_the_verifier_runs_in_the_background(runs):
 def test_milling_waits_for_the_verifier_only_so_long(runs):
     told = []
     runs.on_overdue = told.append
-    runs.verifier_wait_s = 0.05
+    runs.veto_wait_s = 0.05
     hook = background.wait_hook(runs)
     mill = "mcp__fibsem__milling_run_stage"
 
@@ -375,3 +375,26 @@ def test_what_mills_comes_from_the_catalog():
     runs_mill = {s.name for s in CATALOG if s.name.startswith("milling_run_")}
     assert runs_mill | {"workflow_start", "device_call_command"} <= mills
     assert not {"milling_stop", "milling_pause", "proposal_decide"} & mills
+    # What a background subagent may not change is its tool's to say.
+    assert background.RUN_RECORDS == {"grid_set_sites"}
+
+
+def test_what_holds_milling_is_the_subagent_file_s_veto_not_its_name(runs, tmp_path):
+    agents = tmp_path / ".claude" / "agents"
+    text = (agents / "autolamella-verifier.md").read_text(encoding="utf-8")
+    assert runs.checks("autolamella-verifier") == ["veto", "second-look"]
+    (agents / "lab-checker.md").write_text(
+        text.replace("name: autolamella-verifier", "name: lab-checker"),
+        encoding="utf-8",
+    )
+    hook = background.wait_hook(runs)
+    mill = "mcp__fibsem__milling_run_stage"
+    runs.called("v1", "lab-checker", True)
+    refused = _call(hook, mill, {})
+    assert _refused(refused)
+    assert "lab-checker" in refused["hookSpecificOutput"]["permissionDecisionReason"]
+    runs.ended("v1")
+    # The reviewer is a second look, not a veto.
+    assert runs.checks("autolamella-reviewer") == ["second-look"]
+    runs.called("r1", "autolamella-reviewer", True)
+    assert _call(hook, mill, {}) == {}

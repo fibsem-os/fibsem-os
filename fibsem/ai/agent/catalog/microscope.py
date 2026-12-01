@@ -442,9 +442,9 @@ TOOLS: Tuple[ToolSpec, ...] = (
                 "optional: 2 to 4 answers to choose from (default Accept, Reject), for a wait that asks a question",
                 List[str],
             ),
-            "score": "optional: the result this item scores, when your skill asks for one: site-selection (each site picked, one item per site), site-setup (each lamella's Setup placement), target or polishing, each with item_name = the site or lamella (required); site-coverage (a grid's picks, whether good squares were missed, about = the grid). The operator's Accept is a pass and Reject a fail; no options",
-            "item_name": "optional: the lamella it is about, exactly as the experiment names it; the server adds its id (refused 404, with item_names, for a name the experiment hasn't). Required for a target or polishing score; about defaults to it",
-            "task_name": "optional: with item_name, the task run it is about ('Polishing'); a polishing score takes the latest polishing run when left out (refused 404, with task_names, for one the item hasn't run)",
+            "score": "optional: the kind of result this item scores, when your skill asks for one: one of the kinds review_list answers (the app's), with item_name = the item it scores (required), or about = the grid for a kind scored per grid; refused when the app scores nothing. The operator's Accept is a pass and Reject a fail; no options",
+            "item_name": "optional: the experiment item it is about, exactly as the experiment names it; the server adds its id (refused 404, with item_names, for a name the experiment hasn't). Required for a score not per grid; about defaults to it",
+            "task_name": "optional: with item_name, the task run it is about ('Polishing'); a score of a kind scored on a task takes the item's latest run of it when left out (refused 404, with task_names, for one the item hasn't run)",
         },
         optional=(
             "level",
@@ -460,7 +460,7 @@ TOOLS: Tuple[ToolSpec, ...] = (
     ),
     ToolSpec(
         name="review_list",
-        description="Your review list, or a slice of it: show waiting (what you hold for the operator), to_check, answered, closed or done; about filters by what it is about. Each item has its state and the operator's answer when given. Read a slice, not the whole list: the answers already reached you as messages. Answers the items and the counts.",
+        description="Your review list, or a slice of it: show waiting (what you hold for the operator), to_check, answered, closed or done; about filters by what it is about. Each item has its state and the operator's answer when given. Read a slice, not the whole list: the answers already reached you as messages. Answers the items, the counts and the kinds of result the app scores (the score review_add takes).",
         method="GET",
         path="/app/agent/review",
         level="watch",

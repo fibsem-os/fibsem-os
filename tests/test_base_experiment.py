@@ -97,3 +97,33 @@ def test_a_plain_experiment_keeps_what_was_asked_about_it(tmp_path):
     (proposal,) = again.proposals
     assert proposal.id == asked.id and str(proposal.asked_by) == "agent:claude"
     assert proposal.values["stage_position"].x == pytest.approx(1e-6)
+
+
+def test_an_items_grid_is_read_from_its_grid_id(experiment):
+    """Any experiment's items on a grid, whatever the items are, so a grid run's
+    follow-on and a grid's removal need no app's own lookup."""
+    from fibsem.workflows.runner import (
+        COMPLETED,
+        GRIDS,
+        ITEMS,
+        RunRequest,
+        follow_on_request,
+    )
+
+    grid = SimpleNamespace(id="g1", name="G1")
+    experiment.positions[0].grid_id = "g1"
+    experiment.positions[1].grid_id = None
+    assert [item.name for item in experiment.items_on_grid(grid)] == ["P1"]
+
+    experiment.grids = [grid]
+    experiment.task_protocol = SimpleNamespace(
+        workflow_config=SimpleNamespace(workflow=["Slice"])
+    )
+    microscope = SimpleNamespace(sample_handling=SimpleNamespace(loaded_grids=[grid]))
+    request = RunRequest(
+        kind=GRIDS, task_names=("Overview",), options={"lamellae_at_end": True}
+    )
+    follow = follow_on_request(
+        experiment, microscope, request, SimpleNamespace(ended=COMPLETED)
+    )
+    assert follow == RunRequest(kind=ITEMS, task_names=("Slice",), names=("P1",))

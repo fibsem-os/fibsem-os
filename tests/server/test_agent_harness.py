@@ -1907,9 +1907,13 @@ def test_a_subagent_s_lines_are_kept_under_the_call_that_started_it():
         UserMessage,
     )
 
+    from fibsem.ai.agent import background as background_mod
     from fibsem.ai.agent.harness import SdkAgent, _show
 
-    agent = SdkAgent(harness_mod.build_options(harness_mod.find_checkout()))
+    checkout = harness_mod.find_checkout()
+    agent = SdkAgent(harness_mod.build_options(checkout))
+    # The session's own copies of the subagents, which say what each is.
+    agent.background = background_mod.Runs(checkout)
     asked = {
         "subagent_type": "autolamella-verifier",
         "description": "Check lamella 02's polishing pass",
@@ -1942,6 +1946,8 @@ def test_a_subagent_s_lines_are_kept_under_the_call_that_started_it():
     call, said, read, read_done, done = agent.transcript
     assert (call["verb"], call["text"]) == ("Asked", asked["description"])
     assert call["subagent"] == "autolamella-verifier" and "run" not in call
+    # What its file says it is, for the server's second-look check.
+    assert call["checks"] == ["veto", "second-look"]
     # Its brief, lines and all, for the operator to read on the card.
     assert call["brief"] == asked["prompt"]
     for line in (said, read, read_done):

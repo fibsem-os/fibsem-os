@@ -250,33 +250,85 @@ def test_a_reminder_on_another_kinds_tools_is_refused(tmp_path, lab):
     ]
 
 
-def test_an_apps_hook_is_on_only_where_a_playbook_switches_it_on(tmp_path, lab):
+POLISHING_PASS = (
+    "hooks:\n"
+    "  polishing_pass:\n"
+    "    label: Deciding a polishing pass\n"
+    "    event: before\n"
+    "    tools: proposal_decide|proposal_suggest\n"
+    "    arguments: {task_name: polish}\n"
+)
+
+
+def test_an_apps_hook_is_defined_by_its_playbook(tmp_path, lab):
     root = tmp_path / "checkout"
     shipped = root / ".claude" / "fibsem-agent"
     (shipped / "playbooks").mkdir(parents=True)
     (shipped / "playbooks" / "fibsem-agent.yaml").write_text("instrument: fibsem\n")
     (shipped / "instruments" / "fibsem").mkdir(parents=True)
     (shipped / "instruments" / "fibsem" / "prompt.md").write_text("words")
+    # Nothing built in knows an app's tasks.
     (lab / "fib-work.yaml").write_text("reminders: {polishing_pass: Measure.}\n")
-    with pytest.raises(playbooks.PlaybookError, match="hooks"):
+    with pytest.raises(playbooks.PlaybookError, match="no hook option"):
         playbooks.load("fib-work", root)
 
     (lab / "lamellae.yaml").write_text(
-        "hooks: [polishing_pass]\nreminders: {polishing_pass: Measure.}\n"
+        POLISHING_PASS + "reminders: {polishing_pass: Measure.}\n"
     )
-    assert playbooks.load("lamellae", root).switched_on == ["polishing_pass"]
-    # One that extends it has the hook on too, for an optional skill's reminders.
+    lamellae = playbooks.load("lamellae", root)
+    assert list(lamellae.defined) == ["polishing_pass"]
+    assert lamellae.defined["polishing_pass"].input_matches == (
+        ("task_name", "polish"),
+    )
+    # One that extends it has the hook too, for an optional skill's reminders.
     (lab / "my-lamellae.yaml").write_text(
         "extends: lamellae\noptional:\n"
         "  - {skill: fibsem-agent, when: always, reminders: {polishing_pass: Look.}}\n"
     )
     (root / ".claude" / "skills" / "fibsem-agent").mkdir(parents=True)
     (root / ".claude" / "skills" / "fibsem-agent" / "SKILL.md").write_text("---\n---\n")
-    assert playbooks.load("my-lamellae", root).switched_on == ["polishing_pass"]
+    assert list(playbooks.load("my-lamellae", root).defined) == ["polishing_pass"]
 
-    (lab / "typo.yaml").write_text("hooks: [polish]\n")
-    with pytest.raises(playbooks.PlaybookError, match="no hook polish"):
-        playbooks.load("typo", root)
+    # The old list form names hooks that are no longer built in.
+    (lab / "old.yaml").write_text("hooks: [polishing_pass]\n")
+    with pytest.raises(playbooks.PlaybookError, match="no longer built in"):
+        playbooks.load("old", root)
+
+
+@pytest.mark.parametrize(
+    "hook, why",
+    [
+        ("{label: L, event: before, tools: no_such_tool}", "matches no fibsem tool"),
+        ("{label: L, event: during, tools: proposal_decide}", "event is one of"),
+        ("{event: before, tools: proposal_decide}", "needs a label"),
+        ("{label: L, event: before, tools: 'proposal_(decide'}", "isn't a pattern"),
+        (
+            "{label: L, event: before, tools: proposal_decide, answer_has: x}",
+            "event: after",
+        ),
+        (
+            "{label: L, event: before, tools: proposal_decide, gate: true}",
+            "unknown field",
+        ),
+    ],
+)
+def test_a_playbooks_hook_is_checked_when_it_loads(tmp_path, lab, hook, why):
+    """A hook that could never fire, or could do more than remind, is refused
+    at load rather than left silently off."""
+    root = tmp_path / "checkout"
+    shipped = root / ".claude" / "fibsem-agent"
+    (shipped / "playbooks").mkdir(parents=True)
+    (shipped / "playbooks" / "fibsem-agent.yaml").write_text("instrument: fibsem\n")
+    (shipped / "instruments" / "fibsem").mkdir(parents=True)
+    (shipped / "instruments" / "fibsem" / "prompt.md").write_text("words")
+    (lab / "bad.yaml").write_text(f"hooks:\n  mine: {hook}\n")
+    with pytest.raises(playbooks.PlaybookError, match=why):
+        playbooks.load("bad", root)
+    (lab / "clash.yaml").write_text(
+        "hooks:\n  before_milling: {label: L, event: before, tools: proposal_decide}\n"
+    )
+    with pytest.raises(playbooks.PlaybookError, match="built-in"):
+        playbooks.load("clash", root)
 
 
 def test_an_autolamella_session_can_move_on_to_correlative_lamellae(lab, checkout):

@@ -19,7 +19,8 @@ it; that call's line carries ``subagent``, the subagent's name, and its ``done``
 keeps the subagent's answer, with ``verdict`` (agree or concern) and
 ``attention`` (true when someone should look) when it gave them. The call's
 line also carries ``call``, its id, which the operator's message to the run
-names, and ``background`` when the lead carried on while it ran.
+names, ``background`` when the lead carried on while it ran, and ``checks``,
+what the subagent's file says its answer is (``veto``, ``second-look``).
 
 A session resumed in a new ``fibsem-agent`` numbers its lines from 1 again, in
 the same file. Read back, each later run's numbers follow on from the run
@@ -42,6 +43,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse
 
 from fibsem.ai.agent.levels import AgentLevel
+from fibsem.ai.agent.subagents import CHECKS
 from fibsem.server.agent import time_use
 from fibsem.server.agent.files import PICTURES, AgentFiles
 from fibsem.server.auth import AuthConfig, refusal_error, require_level
@@ -89,7 +91,7 @@ def _entry(raw: Any, now: float) -> Dict[str, Any]:
     """One posted entry, checked, stamped with the server's time."""
     if not isinstance(raw, dict):
         raise _invalid(
-            "an entry is {kind, text, verb?, tool?, step?, run?, subagent?, brief?, call?, background?, verdict?, attention?, took_s?, model_s?, age_s?}."
+            "an entry is {kind, text, verb?, tool?, step?, run?, subagent?, brief?, call?, background?, checks?, verdict?, attention?, took_s?, model_s?, age_s?}."
         )
     kind = raw.get("kind")
     if kind not in KINDS:
@@ -155,6 +157,14 @@ def _entry(raw: Any, now: float) -> Dict[str, Any]:
         if not isinstance(subagent, str) or len(subagent) > 60:
             raise _invalid("subagent is the subagent's name, at most 60 characters.")
         entry["subagent"] = subagent
+    # checks: what the subagent's answer is to the run, as its file says.
+    checks = raw.get("checks")
+    if checks is not None:
+        if not isinstance(checks, list) or not all(
+            isinstance(c, str) and c in CHECKS for c in checks
+        ):
+            raise _invalid(f"checks is a list of {list(CHECKS)}.")
+        entry["checks"] = list(checks)
     # brief: what an Agent call asked its subagent, for the run's card.
     brief = raw.get("brief")
     if brief is not None:

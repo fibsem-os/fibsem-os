@@ -302,8 +302,11 @@ class SelectMillingPositionTask(AutoLamellaTask):
         self._select_poi()
         self._suggest_alignment_area()
 
-        # validate alignment area
-        self._validate_alignment_area(enabled=self.config.confirm_alignment_area)
+        # validate alignment area: the decision that ends a placement, so an
+        # agent's wants a second look
+        self._validate_alignment_area(
+            enabled=self.config.confirm_alignment_area, second_look=True
+        )
         self.sync_fiducial_milling_task_position()
 
         self._acquire_alignment_reference_image(

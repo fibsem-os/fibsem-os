@@ -130,9 +130,9 @@ def test_an_optional_skills_reminders_are_on_only_while_it_is_loaded(lab, checko
     assert named.state()["playbook"]["name"] == "autolamella"
 
 
-def test_setup_and_polishing_reminders_fire_on_their_own_tasks():
-    setup = reminder_mod.HOOK_OPTIONS["setup_placement"]
-    polishing = reminder_mod.HOOK_OPTIONS["polishing_pass"]
+def test_setup_and_polishing_reminders_fire_on_their_own_tasks(checkout):
+    defined = playbooks.load("autolamella", checkout).defined
+    setup, polishing = defined["setup_placement"], defined["polishing_pass"]
     assert setup.applies(call("proposal_decide", task_name="Setup Lamella"), SERVER)
     assert setup.applies(
         call("proposal_suggest", task_name="Select Milling Position"), SERVER
@@ -147,7 +147,7 @@ def test_setup_and_polishing_reminders_fire_on_their_own_tasks():
 
 def test_a_reminder_is_said_only_when_on_and_its_call_matches(lab, checkout):
     reminders = playbooks.Reminders()
-    hook = reminders.callback("setup_placement", SERVER)
+    hook = reminders.callback("PreToolUse", SERVER)
     decide = call("proposal_decide", task_name="Setup Lamella")
     assert asyncio.run(hook(decide, "t1", {})) == {}
     reminders.set(playbooks.load("autolamella", checkout), "the operator")

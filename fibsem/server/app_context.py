@@ -12,7 +12,7 @@ import os
 import uuid
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, Sequence
 
 from fibsem.acting import OPERATOR, WORKFLOW, Actor, current_actor, signer
 from fibsem.analysis.tools import ImageRefused, ImageTools
@@ -22,6 +22,7 @@ from fibsem.instrument import needs_microscope
 from fibsem.server import log_tail
 from fibsem.server.agent.files import record_files, session_record_file
 from fibsem.server.agent.notes import latest_notes
+from fibsem.server.agent.review import ScoreKind
 from fibsem.server.files import FileRefusal
 from fibsem.server.image_payloads import image_info, image_payload
 from fibsem.server.responses import (
@@ -402,6 +403,11 @@ class AppContext:
     def answer_type(self, base: type) -> type:
         """The class this app answers for *base*."""
         return self.answer_types.get(base, base)
+
+    def score_kinds(self) -> Sequence[ScoreKind]:
+        """What the agent's review list scores this app's runs on; an app
+        with none takes no scored items."""
+        return ()
 
     def summary_row(self, experiment, item) -> SummaryRow:
         """*item*'s row of the experiment summary; an app adds its facts."""

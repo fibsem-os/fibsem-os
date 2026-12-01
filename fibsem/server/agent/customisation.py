@@ -30,7 +30,7 @@ CATEGORIES: Dict[str, Tuple[str, ...]] = {
     "Milling": ("milling", "alignment", "coating"),
     "Analysis": ("analysis",),
     "Experiment & protocol": ("app", "experiment", "protocol"),
-    "Lamellae & grids": ("item", "grid"),
+    "Items & grids": ("item", "grid"),
     "Workflow & approvals": ("workflow", "proposal", "request"),
     "Knowledge": ("knowledge",),
 }

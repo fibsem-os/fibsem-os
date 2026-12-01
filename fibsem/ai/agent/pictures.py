@@ -853,7 +853,7 @@ class AgentPictures:
                 image = self._item_image(item)
                 if not _has_pixel_size(image) or getattr(image.data, "ndim", 0) != 2:
                     if poi is None:
-                        missing.append(item or "the lamella")
+                        missing.append(item or "the item")
                         continue
                     # A new lamella has no image of its own yet: its point on
                     # the live FIB view, where it was added.
@@ -862,7 +862,7 @@ class AgentPictures:
                         BeamType.ION,
                         "point of interest",
                         [(None, lambda frame, p=poi: _offset_pixel(frame, p))],
-                        title=f"{item or 'the lamella'}, on the live view",
+                        title=f"{item or 'the item'}, on the live view",
                     )
                     continue
                 if poi is not None:
@@ -962,13 +962,13 @@ class AgentPictures:
                 )
                 pixel = _overview_pixel(image, overview)
                 if pixel is not None:
-                    add(ITEM_MARK, BeamType.ELECTRON, "new lamella", [(image, pixel)])
+                    add(ITEM_MARK, BeamType.ELECTRON, "new item", [(image, pixel)])
             elif isinstance(position, dict):
                 stage = _stage_position(position)
                 if stage is not None:
-                    add(ITEM_MARK, BeamType.ION, "new lamella", [(None, at(stage))])
+                    add(ITEM_MARK, BeamType.ION, "new item", [(None, at(stage))])
             else:
-                add(ITEM_MARK, BeamType.ION, "new lamella", [(None, centre)])
+                add(ITEM_MARK, BeamType.ION, "new item", [(None, centre)])
         elif tool == "item_move_to_pose":
             pose = arguments.get("pose")
             stage = self._item_pose(item, pose)

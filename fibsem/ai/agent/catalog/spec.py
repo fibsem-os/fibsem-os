@@ -88,9 +88,12 @@ class ToolSpec:
     needs: Tuple[str, ...] = ()
     # Commands or changes the microscope, so takes control of it.
     hardware: bool = False
-    # May mill: waits while a Verifier runs in the background (`background`).
+    # May mill: waits while a veto subagent runs in the background (`background`).
     # The generic device and service commands count, since one may.
     mills: bool = False
+    # Changes what the run decides from (a site kept or dropped): a Watch
+    # tool a subagent in the background still may not call (`background`).
+    run_record: bool = False
     # The level note, where the level alone does not say it (request_create).
     note: str = ""
     # What a call of it says in an agent's request, as the operator approves it

@@ -10,9 +10,11 @@ picture; the answer reaches the agent as the operator's message
 (`fibsem.server.agent.operator`). The agent may close an item it no longer
 needs answered. Nothing is enforced: a wait is the agent's own promise.
 
-An item may be a scored result (``score``: site-selection, site-setup, target or polishing, with
-``item_name`` the site or lamella it scores, one item each): the operator's Accept is a pass and Reject a
-fail, with the note saying why. The run's scores are counted from these.
+An item may be a scored result (``score``: one of the kinds the app scores,
+`ScoreKind`, with ``item_name`` the item it scores, or ``about`` the grid for a
+kind scored per grid): the operator's Accept is a pass and Reject a fail, with
+the note saying why. The run's scores are counted from these. An app with no
+kinds (or the agent host, with no app) takes no scored items.
 
 An item's pictures may carry the agent's marks (``images`` entries of
 ``{image, marks}``); a picture the draw tools drew shows the image it was
@@ -27,9 +29,10 @@ import logging
 import os
 import re
 import threading
+from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 from fastapi import APIRouter, Depends, Request
 
@@ -55,13 +58,6 @@ ANSWERED = "agent_review_answered"
 CLOSED = "agent_review_closed"
 LEVELS = ("done", "check", "wait")
 OPTIONS = ("Accept", "Reject")
-# What a scored item scores: a grid's site list, a lamella's target, a
-# lamella's polishing. Accept is a pass, Reject a fail.
-SCORES = ("site-selection", "site-coverage", "site-setup", "target", "polishing")
-# Scored per grid, named in about; the rest per site or lamella, in item_name.
-GRID_SCORES = ("site-coverage",)
-# Kinds as older review files named them.
-OLD_SCORES = {"sites": "site-selection"}
 MAX_TITLE = 120
 MAX_TEXT = 2000
 MAX_ABOUT = 60
@@ -70,6 +66,48 @@ MAX_OPTIONS = 4
 MAX_IMAGES = 4
 MAX_FACTS = 4
 MAX_NOTE = 4000
+
+
+@dataclass(frozen=True)
+class ScoreKind:
+    """One kind of result an app's run is scored on (`AppContext.score_kinds`).
+    Accept is a pass, Reject a fail."""
+
+    # As the agent names it in ``score``.
+    name: str
+    # Its short name on the review page.
+    label: str
+    # What one item of it scores, as the agent is told ("lamella", "site picked").
+    item: str
+    # What a fail asks the operator to mark, so the right answer is kept with it.
+    on_fail: str
+    # Scored per grid, named in ``about``; else per item, named in ``item_name``.
+    per_grid: bool = False
+    # Its item's ``about`` names the item's grid, so the review page groups
+    # the run's items by grid.
+    grid_in_about: bool = False
+    # Due for each item new in the session (a pick: an item with no run from
+    # before the session).
+    new_items: bool = False
+    # Due for each item whose run of one of these task types finished or
+    # failed in the session; the latest is the run an item names by default.
+    task_types: Tuple[str, ...] = ()
+    # The names older review files gave it.
+    old_names: Tuple[str, ...] = ()
+
+    def view(self) -> Dict[str, Any]:
+        """As the review page reads it."""
+        return {
+            "name": self.name,
+            "label": self.label,
+            "on_fail": self.on_fail,
+            "per_grid": self.per_grid,
+            "grid_in_about": self.grid_in_about,
+        }
+
+
+def _renamed(kinds: Sequence[ScoreKind]) -> Dict[str, str]:
+    return {old: kind.name for kind in kinds for old in kind.old_names}
 
 
 def _invalid(message: str) -> Exception:
@@ -321,13 +359,17 @@ class ReviewStore:
         item = {k: v for k, v in item.items() if k != "evidence"}
         return {"marks": {}, **item, "state": state(item)}
 
-    def counts(self, reached: Optional[Dict[str, List[str]]] = None) -> Dict[str, Any]:
+    def counts(
+        self,
+        reached: Optional[Dict[str, List[Dict[str, Any]]]] = None,
+        kinds: Sequence[ScoreKind] = (),
+    ) -> Dict[str, Any]:
         found: Dict[str, Any] = {
             "waiting": 0,
             "to_check": 0,
             "rejected": 0,
             "all": len(self.items),
-            "scores": scores(self.items, reached),
+            "scores": scores(self.items, reached, _renamed(kinds)),
         }
         for item in self.items:
             said = state(item)
@@ -338,16 +380,6 @@ class ReviewStore:
                 found["rejected"] += 1
         return found
 
-
-# The tasks after which a lamella's polishing is scored: polishing, with or
-# without the FM between passes.
-POLISHING_TASKS = ("MILL_POLISHING", "MILL_COINCIDENT")
-# Per kind scored on a task run, the tasks that run it: a lamella's site-setup
-# is Setup's (the milling position chosen), its polishing the polishing's.
-SCORED_TASKS = {
-    "site-setup": ("SELECT_MILLING_POSITION",),
-    "polishing": POLISHING_TASKS,
-}
 
 # What ties an item to the experiment, filled in by the server from the
 # names the agent gave.
@@ -361,43 +393,47 @@ def _instant(value: Any) -> Optional[datetime]:
     return found.astimezone() if found is not None else None
 
 
-def reached_in(positions, since: Any = None) -> Dict[str, List[Dict[str, Any]]]:
-    """Per kind scored, the lamellae of *positions* the run took through that
-    step since *since* (the session's start). site-selection: each site picked, a
-    position with no run before the session (one with runs from earlier was
-    an earlier session's pick). site-setup and polishing: their task
-    (`SCORED_TASKS`) finished or failed in the session. Targets aren't read
-    from the record, so only an item filed for them counts."""
+def reached_in(
+    items, kinds: Sequence[ScoreKind], since: Any = None
+) -> Dict[str, List[Dict[str, Any]]]:
+    """Per kind of *kinds* read from the record, the *items* the run took
+    through that step since *since* (the session's start): for a kind of new
+    items, each item with no run before the session (one with runs from
+    earlier was an earlier session's); for a kind of task types, each item
+    whose run of one finished or failed in the session. A kind of neither
+    isn't read from the record, so only an item filed for it counts."""
     start = _instant(since)
-    found: Dict[str, List[Dict[str, Any]]] = {"site-selection": []}
-    found.update({kind: [] for kind in SCORED_TASKS})
-    for position in positions:
-        named = {"item_id": getattr(position, "id", None), "item_name": position.name}
-        runs = list(getattr(position, "task_history", None) or [])
+    found: Dict[str, List[Dict[str, Any]]] = {
+        kind.name: [] for kind in kinds if kind.new_items or kind.task_types
+    }
+    for item in items:
+        named = {"item_id": getattr(item, "id", None), "item_name": item.name}
+        runs = list(getattr(item, "task_history", None) or [])
         began = [_instant(getattr(r, "start_timestamp", None)) for r in runs]
-        if start is None or all(b is not None and b >= start for b in began):
-            found["site-selection"].append(named)
-        for kind, tasks in SCORED_TASKS.items():
+        new = start is None or all(b is not None and b >= start for b in began)
+        for kind in kinds:
+            if kind.new_items and new:
+                found[kind.name].append(named)
             for run, at in zip(runs, began):
                 status = getattr(getattr(run, "status", None), "name", "")
-                if run.task_type not in tasks:
+                if run.task_type not in kind.task_types:
                     continue
                 if status not in ("Completed", "Failed"):
                     continue
                 if start is not None and (at is None or at < start):
                     continue
-                found[kind].append(named)
+                found[kind.name].append(named)
                 break
     return found
 
 
 def resolve_review_item(
-    experiment, item_name: str, task_name: str, score: str = ""
+    experiment, item_name: str, task_name: str, task_types: Sequence[str] = ()
 ) -> Dict[str, Any]:
     """The item named *item_name* and its run named *task_name* in
     *experiment*, as their ids and names: refused (404 not_found, naming the
-    ones there are) when the experiment hasn't them. With no task named, a
-    site-setup or polishing score takes the item's latest run of its task."""
+    ones there are) when the experiment hasn't them. With no task named, the
+    item's latest run of one of *task_types* (the scored kind's), if any."""
     if not item_name:
         raise _invalid("task_name goes with the item_name it is a task of.")
     if experiment is None:
@@ -418,9 +454,8 @@ def resolve_review_item(
                 task_names=sorted({r.name for r in runs}),
             )
         run = named[-1]
-    elif score in SCORED_TASKS:
-        tasks = SCORED_TASKS[score]
-        run = next((r for r in reversed(runs) if r.task_type in tasks), None)
+    elif task_types:
+        run = next((r for r in reversed(runs) if r.task_type in task_types), None)
     else:
         run = None
     return {
@@ -432,13 +467,13 @@ def resolve_review_item(
 
 
 def same(name: str) -> str:
-    """A grid's or lamella's name as compared: letters and digits, lower case
+    """A grid's or item's name as compared: letters and digits, lower case
     ("Lamella 01" and "lamella-01" are one)."""
     return re.sub(r"[^a-z0-9]", "", (name or "").lower())
 
 
 def _key(item: Dict[str, Any]) -> str:
-    """What a scored item scores: its lamella's id, else (an older item, or a
+    """What a scored item scores: its experiment item's id, else (an older item, or a
     grid) its about as compared."""
     return item.get("item_id") or same(item.get("about", ""))
 
@@ -446,17 +481,19 @@ def _key(item: Dict[str, Any]) -> str:
 def scores(
     items: List[Dict[str, Any]],
     reached: Optional[Dict[str, List[Dict[str, Any]]]] = None,
+    renamed: Optional[Dict[str, str]] = None,
 ) -> Dict[str, Dict[str, Any]]:
     """Per kind scored: passed, failed and still open, one score per grid or
-    lamella. Its first answered item is the score; a later item for the same
+    item. Its first answered item is the score; a later item for the same
     one (a redo after a Reject) is counted as after_help, not again. A name in
-    *reached* (per kind, the grids or lamellae the run took through that step)
+    *reached* (per kind, the grids or items the run took through that step)
     with no item is missing, and counts as a fail. One whose items were all
-    closed by the agent unanswered is closed, and a fail too."""
+    closed by the agent unanswered is closed, and a fail too. *renamed* maps
+    a kind's older names to its name."""
     groups: Dict[tuple, List[Dict[str, Any]]] = {}
     for item in items:
         if item.get("score"):
-            kind = OLD_SCORES.get(item["score"], item["score"])
+            kind = (renamed or {}).get(item["score"], item["score"])
             groups.setdefault((kind, _key(item)), []).append(item)
     found: Dict[str, Dict[str, Any]] = {}
 
@@ -538,10 +575,13 @@ def build_agent_review_router(
     experiment_path: Callable[[], Optional[str]],
     emit: Optional[Callable[..., None]] = None,
     reached: Optional[Callable[[Any], Dict[str, List[Dict[str, Any]]]]] = None,
-    resolve: Optional[Callable[[str, str, str], Dict[str, Any]]] = None,
+    resolve: Optional[Callable[[str, str, Sequence[str]], Dict[str, Any]]] = None,
+    kinds: Callable[[], Sequence[ScoreKind]] = tuple,
 ) -> APIRouter:
     """``/app/agent/review``: the agent adds and closes items, both read
-    them; the operator's answer is on the operator's router."""
+    them; the operator's answer is on the operator's router. *kinds* are what
+    the app scores; *reached* reads, per kind, the items due a score since a
+    time; *resolve* ties the names an item gives to the experiment's ids."""
     router = APIRouter(
         prefix="/app/agent", dependencies=[Depends(require_level(AgentLevel.WATCH))]
     )
@@ -575,17 +615,26 @@ def build_agent_review_router(
         try:
             return reached(since)
         except Exception:  # noqa: BLE001 - the counts never cost the list
-            logger.debug("could not read which lamellae were scored", exc_info=True)
+            logger.debug("could not read which items were scored", exc_info=True)
             return {}
 
-    def _resolve(item_name: str, task_name: str, score: str) -> Dict[str, Any]:
+    def _kinds() -> Sequence[ScoreKind]:
+        try:
+            return tuple(kinds())
+        except Exception:  # noqa: BLE001 - the kinds never cost the list
+            logger.debug("could not read the app's score kinds", exc_info=True)
+            return ()
+
+    def _resolve(
+        item_name: str, task_name: str, kind: Optional[ScoreKind]
+    ) -> Dict[str, Any]:
         """The item and task named, with their ids, as the experiment has
         them: refused, naming the ones there are, when it hasn't."""
         if not item_name and not task_name:
             return {}
         if resolve is None:
             return {"item_name": item_name or None, "task_name": task_name or None}
-        return resolve(item_name, task_name, score)
+        return resolve(item_name, task_name, kind.task_types if kind else ())
 
     def _since(session: Dict[str, Any], items: List[Dict[str, Any]]) -> Any:
         """When the session's work began: its start, or its first item if
@@ -602,13 +651,19 @@ def build_agent_review_router(
             items = store.current(session.get("session_id"))
             shown = [store.view(i) for i in items]
             since = _since(session, items)
-            counts = store.counts(_reached(since))
+            known = _kinds()
+            counts = store.counts(_reached(since), known)
             session_id = store.session_id
         if show != "all":
             shown = [i for i in shown if i["state"] == show]
         if about:
             shown = [i for i in shown if about.lower() in i.get("about", "").lower()]
-        return {"session_id": session_id, "items": shown, "counts": counts}
+        return {
+            "session_id": session_id,
+            "items": shown,
+            "counts": counts,
+            "kinds": [kind.view() for kind in known],
+        }
 
     @router.post("/review")
     def add_review(request: Request, body: ReviewAddBody):
@@ -620,27 +675,31 @@ def build_agent_review_router(
         score = body.score.strip()
         item_name = _line(body.item_name, "item_name", MAX_ABOUT)
         task_name = _line(body.task_name, "task_name", MAX_ABOUT)
+        kind = None
         if score:
-            if score not in SCORES:
-                raise _invalid(f"score is one of {list(SCORES)}.")
-            if score in GRID_SCORES:
+            known = {k.name: k for k in _kinds()}
+            kind = known.get(score)
+            if kind is None and not known:
+                raise _invalid("This app scores nothing: leave score out.")
+            if kind is None:
+                raise _invalid(f"score is one of {list(known)}.")
+            if kind.per_grid:
                 if not body.about.strip():
                     raise _invalid(
                         f"A {score} score names its grid in about ('Grid 1')."
                     )
             elif not item_name:
-                what = "site" if score == "site-selection" else "lamella"
                 raise _invalid(
-                    f"A {score} score names its {what} in item_name, as the "
-                    "experiment names it: one item per "
-                    + ("site picked." if score == "site-selection" else "lamella.")
+                    f"A {score} score names its {kind.item.split()[0]} in "
+                    "item_name, as the experiment names it: one item per "
+                    f"{kind.item}."
                 )
             if body.options:
                 raise _invalid(
                     "A scored item is answered Accept (pass) or Reject (fail): "
                     "leave options out."
                 )
-        found = _resolve(item_name, task_name, score)
+        found = _resolve(item_name, task_name, kind)
         about = _line(body.about, "about", MAX_ABOUT) or found.get("item_name") or ""
         images, marks = _images(body.images, experiment_path())
         item = {

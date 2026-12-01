@@ -1,5 +1,6 @@
-"""A Setup placement decided with no quick reviewer or Verifier call goes
-on the review list (`fibsem.server.agent.unchecked`)."""
+"""A decision its task wants a second look on, made with no call to a
+subagent whose file says it is one, goes on the review list
+(`fibsem.server.agent.unchecked`)."""
 
 import json
 from datetime import datetime, timedelta, timezone
@@ -7,9 +8,12 @@ from types import SimpleNamespace
 
 from fibsem.server.agent.files import AgentFiles
 from fibsem.server.agent.review import store_of
-from fibsem.server.agent.unchecked import TITLE, flag_unchecked_placement
+from fibsem.server.agent.unchecked import TITLE, flag_unchecked_decision
 
 SESSION = "S1"
+# What each subagent's file says its answer is, as the harness copies it onto
+# the Agent call's line. The names are any lab's.
+LOOKS = ["second-look"]
 ASKED = datetime(2026, 11, 30, 8, 0, tzinfo=timezone.utc)
 
 
@@ -17,10 +21,12 @@ def _request(tmp_path, steps):
     folder = tmp_path / "sessions" / SESSION / "agent"
     folder.mkdir(parents=True)
     with open(folder / f"transcript-{SESSION}.jsonl", "w") as out:
-        for seq, (subagent, at) in enumerate(steps, start=1):
+        for seq, (subagent, at, *checks) in enumerate(steps, start=1):
             line = {"t": at.isoformat(), "kind": "step", "text": "x", "seq": seq}
             if subagent:
                 line["subagent"] = subagent
+            if checks:
+                line["checks"] = checks[0]
             out.write(json.dumps(line) + "\n")
     files = AgentFiles(
         lambda: None, folder=lambda sid: tmp_path / "sessions" / sid / "agent"
@@ -33,16 +39,22 @@ def _request(tmp_path, steps):
 
 
 def _flag(request):
-    return flag_unchecked_placement(
+    return flag_unchecked_decision(
         request, lambda: None, "Lamella-03", "Setup Lamella Position", ASKED
     )
 
 
-def test_a_placement_with_no_check_is_flagged(tmp_path):
-    # a Verifier call, but before this placement was asked: another site's
+def test_a_decision_with_no_second_look_is_flagged(tmp_path):
     request = _request(
         tmp_path,
-        [("autolamella-verifier", ASKED - timedelta(minutes=5)), (None, ASKED)],
+        [
+            # a second look, but before this question was asked: another site's
+            ("a-checker", ASKED - timedelta(minutes=5), LOOKS),
+            (None, ASKED),
+            # a subagent after it, but not a second look
+            ("a-finder", ASKED + timedelta(minutes=1)),
+            ("a-veto", ASKED + timedelta(minutes=1), ["veto"]),
+        ],
     )
     added = _flag(request)
     assert added is not None and added["title"] == TITLE
@@ -51,20 +63,18 @@ def test_a_placement_with_no_check_is_flagged(tmp_path):
     assert [i["title"] for i in store.current(SESSION)] == [TITLE]
 
 
-def test_a_placement_the_reviewer_saw_is_not_flagged(tmp_path):
+def test_a_decision_a_second_look_saw_is_not_flagged_whatever_its_name(tmp_path):
     request = _request(
-        tmp_path, [("autolamella-reviewer", ASKED + timedelta(minutes=1))]
+        tmp_path, [("renamed-reviewer", ASKED + timedelta(minutes=1), LOOKS)]
     )
     assert _flag(request) is None
 
 
 def test_a_naive_asked_time_is_read_as_this_machine_s(tmp_path):
-    request = _request(
-        tmp_path, [("autolamella-verifier", ASKED + timedelta(minutes=1))]
-    )
+    request = _request(tmp_path, [("a-checker", ASKED + timedelta(minutes=1), LOOKS)])
     naive = ASKED.astimezone().replace(tzinfo=None)
     assert (
-        flag_unchecked_placement(
+        flag_unchecked_decision(
             request, lambda: None, "L", "Setup Lamella Position", naive
         )
         is None
@@ -77,24 +87,24 @@ def test_no_session_flags_nothing(tmp_path):
     assert _flag(request) is None
 
 
-def test_only_a_pending_setup_alignment_area_is_a_placement():
-    from fibsem.server.app_routes import _placement_asked
+def test_only_a_pending_question_its_task_marked_wants_a_second_look():
+    from fibsem.server.app_routes import _second_look_asked
+    from fibsem.workflows.proposals import Proposal
 
-    area = SimpleNamespace(
-        kind="alignment_area", pending=True, id="p1", created_at=ASKED
-    )
-    poi = SimpleNamespace(
-        kind="point_of_interest", pending=True, id="p2", created_at=ASKED
-    )
+    area = Proposal(kind="alignment_area", second_look=True, created_at=ASKED)
+    poi = Proposal(kind="point_of_interest", created_at=ASKED)
     item = SimpleNamespace(
         name="Lamella-03", current_proposals=lambda task: [poi, area]
     )
     experiment = SimpleNamespace(get_item_by_id=lambda item_id: item)
     context = SimpleNamespace(_experiment=experiment)
 
-    assert _placement_asked(context, "i", "Setup Lamella Position", "p1") == (
+    assert _second_look_asked(context, "i", "Any Task", area.id) == (
         "Lamella-03",
         ASKED,
     )
-    assert _placement_asked(context, "i", "Setup Lamella Position", "p2") is None
-    assert _placement_asked(context, "i", "Rough Milling", "p1") is None
+    assert _second_look_asked(context, "i", "Any Task", "") == ("Lamella-03", ASKED)
+    assert _second_look_asked(context, "i", "Any Task", poi.id) is None
+    # The mark is kept with the question.
+    assert Proposal.from_dict(area.to_dict()).second_look
+    assert not Proposal.from_dict(poi.to_dict()).second_look

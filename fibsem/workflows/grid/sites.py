@@ -53,7 +53,7 @@ FIELDS: Dict[str, str] = {
     "status": "waiting, visited, kept or dropped",
     "rejection": "why it was dropped, as a code: on_grid_bar, near_edge, pattern_on_bar, ...",
     "reference": "a crop around the site to align back to, a path in the experiment",
-    "item_name": "the lamella made from it",
+    "item_name": "the experiment item made from it",
     "note": "anything else",
 }
 
