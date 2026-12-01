@@ -689,6 +689,7 @@ class FakeJeol:
 # suite writes: a 12-bit contrast and brightness DAC, the objective lens DAC and OL
 # voltage for the working distance, 18.6 nm SEM shift steps, whole-degree rotation.
 STEP_TOLERANCES: Dict[str, float] = {
+    "hfw": 1e-3,  # set as a magnification, in whole steps
     "detector_contrast": 1e-3,
     "detector_brightness": 1e-3,
     "working_distance": 1e-3,
@@ -712,6 +713,11 @@ KNOWN_GAPS: Dict[str, str] = {
     "test_every_choice_can_be_set[BeamType.ELECTRON-detector_type]": _SEM_LAYOUT,
     "test_beam_wrappers_match_their_key[BeamType.ELECTRON-get_detector_type-"
     "set_detector_type-detector_type]": _SEM_LAYOUT,
+    # tests/test_device_rules.py
+    "test_a_written_value_reads_back[BeamType.ELECTRON-on]": _SEM_ON,
+    "test_a_written_value_reads_back[BeamType.ELECTRON-detector_type]": _SEM_LAYOUT,
+    "test_switches_are_two_commands_not_a_toggle[on-turn_on-turn_off-"
+    "BeamType.ELECTRON]": _SEM_ON,
 }
 
 
