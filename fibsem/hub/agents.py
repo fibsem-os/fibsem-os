@@ -476,32 +476,15 @@ class HubAgents:
         instrument = self._may_run(name) if name is not None else None
         slot: Optional[Tuple[str, Any]] = None
         if name is not None:
-            with self._lock:
-                self._free(name)
-                self._starting.add(name)
-            try:
-                slot = self._take(
-                    name, session_id, playbook, goal, level, budget_usd, replace
-                )
-            except BaseException:
-                with self._lock:
-                    self._starting.discard(name)
-                raise
+            slot = self._take(
+                name, session_id, playbook, goal, level, budget_usd, replace
+            )
         with self._lock:
             # Held from the asking until the agent is kept, with no gap.
             self._starting.discard(name)
             if name is None:
-                key, playbook = session_id, PLAYBOOK
-                if key in self._held:
-                    raise GatewayRefused(
-                        409, "agent_running", "That session's agent already runs."
-                    )
-                self._may_run_plain()
-                folder = find_folder(session_id, self._root) or (
-                    self._root / folder_name(session_id, time.time())
-                )
-                token = cast(AgentServers, self.servers).open(session_id, folder)
-                lease = 0.0
+                key, playbook, lease = session_id, PLAYBOOK, 0.0
+                token = self._open_plain(session_id)
                 reach = ["--host", self._address(session_id)]
             else:
                 key = name
@@ -621,6 +604,19 @@ class HubAgents:
                 "limit in the Hub's Settings.",
             )
 
+    def _open_plain(self, session_id: str) -> str:
+        """The token of the Agent Server opened for a session with no
+        instrument, when one more may run here."""
+        if session_id in self._held:
+            raise GatewayRefused(
+                409, "agent_running", "That session's agent already runs."
+            )
+        self._may_run_plain()
+        folder = find_folder(session_id, self._root) or (
+            self._root / folder_name(session_id, time.time())
+        )
+        return cast(AgentServers, self.servers).open(session_id, folder)
+
     def _free(self, name: str) -> None:
         if name in self._starting:
             raise GatewayRefused(
@@ -646,26 +642,36 @@ class HubAgents:
         replace: bool,
     ):
         """Ask *name*'s gateway for its slot: the agent's token and the
-        gateway's answer."""
-        answer = self._hub.ask(
-            name,
-            "POST",
-            SLOT,
-            {
-                "session_id": session_id,
-                "playbook": playbook,
-                "goal": goal or None,
-                "level": level,
-                "budget_usd": budget_usd,
-                "replace": replace,
-            },
-        )
-        token = answer.get("token") if isinstance(answer, dict) else None
-        if not isinstance(token, str) or not token:
-            self._release(name, session_id)
-            raise GatewayRefused(
-                502, "no_token", f"{name}'s gateway gave the slot and no token."
+        gateway's answer. No lock is held while it answers; *name* is marked
+        as starting meanwhile, and stays so for the caller when the slot was
+        given."""
+        with self._lock:
+            self._free(name)
+            self._starting.add(name)
+        try:
+            answer = self._hub.ask(
+                name,
+                "POST",
+                SLOT,
+                {
+                    "session_id": session_id,
+                    "playbook": playbook,
+                    "goal": goal or None,
+                    "level": level,
+                    "budget_usd": budget_usd,
+                    "replace": replace,
+                },
             )
+            token = answer.get("token") if isinstance(answer, dict) else None
+            if not isinstance(token, str) or not token:
+                self._release(name, session_id)
+                raise GatewayRefused(
+                    502, "no_token", f"{name}'s gateway gave the slot and no token."
+                )
+        except BaseException:
+            with self._lock:
+                self._starting.discard(name)
+            raise
         return token, answer
 
     def resume(
