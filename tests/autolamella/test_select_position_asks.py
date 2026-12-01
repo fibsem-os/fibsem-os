@@ -32,7 +32,7 @@ from fibsem.workflows.attention import Attention
 from fibsem.workflows.proposals import (
     ALIGNMENT_AREA,
     DETECTION,
-    POINT_OF_INTEREST,
+    PLACEMENT,
     STATE,
     DecisionOutcome,
 )
@@ -116,10 +116,8 @@ def test_the_flags_take_the_position_question_out_of_the_declaration():
     assert on.confirm_position and on.confirm_tilt, "on by default: today's prompts"
     assert on.confirm_alignment_area, "on by default too"
     assert on.select_poi, "and the point of interest"
-    assert SelectMillingPositionTask.asks_for(on) == (
-        STATE,
-        POINT_OF_INTEREST,
-        ALIGNMENT_AREA,
+    assert SelectMillingPositionTask.asks_for(on) == (STATE, PLACEMENT), (
+        "the point and the area together"
     )
     one = SelectMillingPositionTaskConfig(
         task_name=SETUP, confirm_position=False, select_poi=False
@@ -161,13 +159,12 @@ def test_headless_both_confirmations_go_on_the_record_unreviewed(microscope, tmp
 
     _task(microscope, exp).run()
 
-    tilt, position, point, area = lamella.proposals_from(SETUP)
-    assert [p.kind for p in (tilt, position, point, area)] == [
+    tilt, position, point = lamella.proposals_from(SETUP)
+    assert [p.kind for p in (tilt, position, point)] == [
         STATE,
         STATE,
-        POINT_OF_INTEREST,
-        ALIGNMENT_AREA,
-    ], "the tilt, the position, the point, then the alignment area"
+        PLACEMENT,
+    ], "the tilt, the position, then the point and the alignment area"
     assert (
         tilt.current.outcome is DecisionOutcome.Unreviewed
         and position.current.outcome is DecisionOutcome.Unreviewed
@@ -301,7 +298,7 @@ def test_headless_the_alignment_area_goes_on_the_record_unreviewed(
 
     _task(microscope, exp).run()
 
-    area = lamella.proposal(SETUP, ALIGNMENT_AREA)
+    area = lamella.proposal(SETUP, PLACEMENT)
     assert area is not None and area.current.outcome is DecisionOutcome.Unreviewed
     assert area.values["alignment_area"] == proposed
     assert area.current.values["alignment_area"] == proposed, "used as proposed"
@@ -348,10 +345,9 @@ def test_without_a_window_the_alignment_area_and_the_point_wait(
     with answering(exp) as answered:
         _task(microscope, exp).run()
 
-    area = lamella.proposal(SETUP, ALIGNMENT_AREA)
-    assert area in answered and area.current.outcome is not DecisionOutcome.Unreviewed
-    point = lamella.proposal(SETUP, POINT_OF_INTEREST)
+    placement = lamella.proposal(SETUP, PLACEMENT)
     assert (
-        point in answered and point.current.outcome is not DecisionOutcome.Unreviewed
+        placement in answered
+        and placement.current.outcome is not DecisionOutcome.Unreviewed
     ), "asked during the task"
     assert lamella.latest_run_completed(SETUP), "nothing waits after it ends"

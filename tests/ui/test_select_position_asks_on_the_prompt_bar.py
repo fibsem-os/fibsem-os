@@ -37,6 +37,7 @@ from fibsem.structures.settings import BeamType, FibsemRectangle, FibsemStagePos
 from fibsem.workflows.attention import Attention
 from fibsem.workflows.proposals import (
     ALIGNMENT_AREA,
+    PLACEMENT,
     POINT_OF_INTEREST,
     STATE,
     DecisionOutcome,
@@ -199,50 +200,49 @@ def test_the_tilt_and_the_position_are_confirmed_on_the_prompt_bar(window, qapp)
 
     ui.panel.prompt_bar.yes.click()
 
-    # 3. the point of interest, as the marker on the FIB view
-    assert _pump(qapp, lambda: _prompt_says(ui, "Move the marker")), (
+    # 3. the point of interest and the alignment area together: the marker
+    # and the rectangle on the FIB view at once, one Continue
+    assert _pump(qapp, lambda: _prompt_says(ui, "point of interest and the")), (
         ui.panel.prompt_bar.message.text(),
         seen,
     )
     pose = position.current.values["stage_position"]
     assert isinstance(pose, FibsemStagePosition), "filled in by the task"
-    point = lamella.proposal(SETUP, POINT_OF_INTEREST)
-    assert point.asking and ui.run_relay.hold.kind is HoldKind.proposal
+    placement = lamella.proposal(SETUP, PLACEMENT)
+    assert placement.asking and ui.run_relay.hold.kind is HoldKind.proposal
+    assert placement.provenance["reference_image"].endswith("_post_tilt_ib.tif")
+    assert isinstance(placement.values["alignment_area"], FibsemRectangle)
     controller = window.view_controller
     marker = controller.overlay_points(BeamType.ION, "poi")
     assert marker, "the marker is up"
+    assert ui.panel.image_widget.get_alignment_area() is not None, "and the area"
     col, row = marker[0]
     controller.set_points(BeamType.ION, "poi", [(col + 40, row)])
 
     ui.panel.prompt_bar.yes.click()
 
-    # 4. the alignment area, as the rectangle on the FIB view
-    assert _pump(qapp, lambda: _prompt_says(ui, "alignment area")), (
-        ui.panel.prompt_bar.message.text(),
-        seen,
-    )
-    assert point.current.outcome is DecisionOutcome.Confirmed
-    moved = point.current.values["poi"]
+    assert _pump(qapp, lambda: not placement.asking), "decided"
+    assert placement.current.outcome is DecisionOutcome.Confirmed
+    moved = placement.current.values["poi"]
     assert moved.x > 0 and lamella.poi == moved, "the dragged point, written"
-    assert not controller.overlay_points(BeamType.ION, "poi"), "marker down"
-    area = lamella.proposal(SETUP, ALIGNMENT_AREA)
-    assert area.asking
-    assert area.provenance["reference_image"].endswith("_post_tilt_ib.tif")
-    assert isinstance(area.values["alignment_area"], FibsemRectangle)
+    decided_area = placement.current.values["alignment_area"]
+    assert isinstance(decided_area, FibsemRectangle)
+    # an area the moved point left over the milling is asked once more
 
-    ui.panel.prompt_bar.yes.click()
+    def placements():
+        return [p for p in lamella.proposals_from(SETUP) if p.kind == PLACEMENT]
 
+    _pump(qapp, lambda: placements()[-1].asking or not thread.is_alive())
+    if placements()[-1].asking:
+        ui.panel.prompt_bar.yes.click()
     assert _pump(qapp, lambda: not thread.is_alive()), "the task went on"
     assert "error" not in seen, seen
-    assert area.current.outcome is DecisionOutcome.Confirmed
-    assert area.current.values["alignment_area"] == area.values["alignment_area"]
-    assert lamella.alignment_area == area.values["alignment_area"]
-    assert [p.kind for p in lamella.proposals_from(SETUP)] == [
-        STATE,
-        STATE,
-        POINT_OF_INTEREST,
-        ALIGNMENT_AREA,
-    ]
+    assert not controller.overlay_points(BeamType.ION, "poi"), "marker down"
+    last = [p for p in lamella.proposals_from(SETUP) if p.kind == PLACEMENT][-1]
+    assert lamella.alignment_area == last.current.values["alignment_area"]
+    kinds = [p.kind for p in lamella.proposals_from(SETUP)]
+    assert kinds[:3] == [STATE, STATE, PLACEMENT]
+    assert POINT_OF_INTEREST not in kinds and ALIGNMENT_AREA not in kinds
     assert lamella.task_state.status is TaskStatus.Completed, "nothing waits"
     assert task.task_manager._defer_reason(lamella, ROUGH) is None
 

@@ -17,11 +17,12 @@ from fibsem.workflows.proposals import (
     ALIGNMENT_AREA,
     DETECTION,
     LOOP_KINDS,
+    PLACEMENT,
     POINT_OF_INTEREST,
 )
 
 # The kinds a task asks whose value is edited on a widget of its own.
-WIDGET_KINDS = (DETECTION, ALIGNMENT_AREA, POINT_OF_INTEREST)
+WIDGET_KINDS = (DETECTION, ALIGNMENT_AREA, POINT_OF_INTEREST, PLACEMENT)
 
 
 class AttentionRouter(QObject):

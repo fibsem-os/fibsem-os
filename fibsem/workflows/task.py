@@ -39,7 +39,7 @@ from fibsem.milling.tasks import (
     run_milling_task,
 )
 from fibsem.structures.image import FibsemImage
-from fibsem.structures.settings import BeamType, FibsemRectangle, ImageSettings
+from fibsem.structures.settings import BeamType, FibsemRectangle, ImageSettings, Point
 from fibsem.util.timestamps import now, now_iso
 from fibsem.workflows.interaction import (
     INSTRUCTION_TIMEOUT_S,
@@ -57,6 +57,7 @@ from fibsem.workflows.proposals import (
     ACTION_SKIP,
     ALIGNMENT_AREA,
     MILLING,
+    PLACEMENT,
     PROPOSAL_KINDS,
     Decision,
     DecisionOutcome,
@@ -570,6 +571,76 @@ class BaseTask(ABC):
         area = decision.values.get("alignment_area")
         if isinstance(area, FibsemRectangle):
             self.item.alignment_area = area
+
+    def _ask_placement(
+        self,
+        *,
+        image: str = "",
+        overlaps: Optional[Callable[[], bool]] = None,
+        suggest: Optional[Callable[[], Optional[FibsemRectangle]]] = None,
+    ) -> None:
+        """Ask for the point of interest and the alignment area together, on
+        one FIB image (``placement``): the marker and the rectangle shown at
+        once, dragged, then Continue.
+
+        The decided point is written to the item as a point of interest is (its
+        patterns follow it); the decided area is applied here. When the point
+        was moved and ``overlaps()`` says the area now lies over the milling
+        there, it is asked once more with ``suggest()``'s area in its place; an
+        overlap after that is kept with a warning, since an area over the
+        milling can be meant (a full-frame alignment). A rejection fails the
+        task.
+        """
+        item = self.item
+        image = image or self._last_fib_image_file()
+        message = (
+            f"Place the point of interest and the alignment area for {item.name}: "
+            "the point is milled around, the reference for later alignments is "
+            "taken in the area. Drag either to correct it."
+        )
+        for attempt in (1, 2):
+            asked_poi = Point(item.poi.x, item.poi.y)
+            decision = self.ask(
+                PLACEMENT,
+                {
+                    "poi": Point(item.poi.x, item.poi.y),
+                    "alignment_area": deepcopy(item.alignment_area),
+                },
+                image=image,
+                message=message,
+            )
+            if decision.outcome is DecisionOutcome.Rejected:
+                raise RuntimeError(
+                    f"{self.task_name} was rejected: "
+                    f"{decision.reason or 'no reason given'}"
+                )
+            area = decision.values.get("alignment_area")
+            if isinstance(area, FibsemRectangle):
+                item.alignment_area = area
+            # Only a point someone moved can leave the area over the milling
+            # unseen; an area placed there with the point where it was is meant.
+            moved = item.poi.x != asked_poi.x or item.poi.y != asked_poi.y
+            if (attempt == 1 and not moved) or overlaps is None or not overlaps():
+                return
+            if attempt == 2:
+                break
+            better = suggest() if suggest is not None else None
+            if better is None:
+                break
+            item.alignment_area = better
+            message = (
+                f"The alignment area for {item.name} lay over the milling at the "
+                "new point of interest, so it has been moved clear of it. Check "
+                "both again."
+            )
+        logger.warning(
+            f"{item.name}: the alignment area lies over the milling at the point "
+            "of interest; kept as decided."
+        )
+        self.log_status_message(
+            "ALIGNMENT_AREA_OVER_MILLING",
+            "The alignment area lies over the milling; kept as decided.",
+        )
 
     def _acquire_alignment_reference_image(
         self,

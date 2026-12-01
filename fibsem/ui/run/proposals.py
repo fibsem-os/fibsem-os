@@ -18,6 +18,7 @@ from fibsem.workflows.proposals import (
     ALIGNMENT_AREA,
     DETECTION,
     MILLING,
+    PLACEMENT,
     POINT_OF_INTEREST,
     SPOT_BURN,
     Decision,
@@ -265,6 +266,20 @@ class ProposalPresenter:
             if front:
                 self._panel.front_tab(self._panel.det_widget)
             message = "Confirm Feature Detection. Press Continue to proceed."
+        elif proposal.kind == PLACEMENT:
+            # The marker and the rectangle on the one FIB view, at once.
+            if self._panel.image_widget is not None:
+                self._panel.image_widget.toggle_alignment_area(
+                    proposal.values.get("alignment_area")
+                )
+            if self.poi_marker.show(
+                proposal.values.get("poi"),
+                fallback=self._reference_image(item_id, proposal),
+            ):
+                self._follow_poi_frames()
+            if front:
+                self._panel.show_experiment_tab()
+            message = f"{message} Press Continue when done.".strip()
         elif proposal.kind == ALIGNMENT_AREA and self._panel.image_widget is not None:
             if front:
                 self._panel.show_experiment_tab()
@@ -314,7 +329,7 @@ class ProposalPresenter:
 
     def _sync_poi_proposal(self, *_args) -> None:
         shown = self._widget_proposal
-        if shown is not None and shown[2].kind == POINT_OF_INTEREST:
+        if shown is not None and shown[2].kind in (POINT_OF_INTEREST, PLACEMENT):
             self.poi_marker.sync()
 
     def clear_widget_proposal(self, item_id: str, task_name: str) -> None:
@@ -333,6 +348,10 @@ class ProposalPresenter:
             self._panel.image_widget.clear_alignment_area()
         elif kind == POINT_OF_INTEREST:
             self.poi_marker.remove()
+        elif kind == PLACEMENT:
+            if self._panel.image_widget is not None:
+                self._panel.image_widget.clear_alignment_area()
+            self.poi_marker.remove()
         self._panel.prompt_bar.clear()
         self._relay.status.emit(WorkflowStatusEvent(message=""))
 
@@ -347,6 +366,22 @@ class ProposalPresenter:
         if proposal.kind == POINT_OF_INTEREST and self.poi_marker.shown:
             poi = self.poi_marker.read()
             return {"poi": poi} if poi is not None else {}
+        if proposal.kind == PLACEMENT:
+            # Both or neither: a placement is confirmed whole, or as it stands.
+            area = (
+                self._panel.image_widget.get_alignment_area()
+                if self._panel.image_widget is not None
+                else None
+            )
+            poi = self.poi_marker.read() if self.poi_marker.shown else None
+            if area is None and poi is None:
+                return {}
+            return {
+                "poi": poi if poi is not None else proposal.values.get("poi"),
+                "alignment_area": deepcopy(area)
+                if area is not None
+                else proposal.values.get("alignment_area"),
+            }
         return {}
 
     def _decide_widget_proposal(self) -> None:

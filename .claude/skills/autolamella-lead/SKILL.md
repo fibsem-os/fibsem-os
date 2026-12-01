@@ -151,13 +151,14 @@ from one list.
    earlier reset. If the beams aren't coincident, fix it there: refocus, then
    the coincidence loop. If that doesn't work, let Setup finish on this site
    and run it again (`workflow_requeue`) to fix it there. Place the point of
-   interest and the alignment area (which places the fiducial). If the
+   interest and the alignment area (which places the fiducial), one
+   `placement` decision when Setup asks for both. If the
    placement moved the site from where selection drew its cuts
    (screen-grids, *The cut footprint*), draw it again on the SEM overview
    (`grid_draw_milling`); otherwise use that drawing. Then ask about the
    placement (*The Verifier*: the quick reviewer, then the Verifier where it
    says) with the fresh images, your values, that picture and the neighbours
-   while the alignment area's proposal is still pending: once it is decided,
+   while the placement's (or alignment area's) proposal is still pending: once it is decided,
    Setup ends and nothing can be placed again. If it disagrees, place again
    and ask again.
    A site you still can't fix or agree on waits for the operator: stop its
@@ -307,7 +308,7 @@ lamella gets a fresh one.
   close; give it the reviewer's `verify` list too. If the Verifier
   disagrees, place again and ask again; still disputed, the site waits for
   the operator (Setup, step 2). A placement only the reviewer saw says so on
-  its review item. An alignment area decided with neither call goes on the
+  its review item. A placement or alignment area decided with neither call goes on the
   review list by itself, as "Placement decided without a check".
 - **Polishing:** ask before every pass that would mill. A decision that
   stops thinning mills nothing and needs no Verifier. If it disagrees,

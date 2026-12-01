@@ -93,8 +93,8 @@ The rules that are never optional, at any level:
    are there). Decide it with `proposal_decide`: `item_id`, `task_name`,
    `proposal_id`, the outcome, and — on Confirmed — every value the kind
    carries, as proposed or adjusted. Rejected needs a reason, and what it
-   does depends on the kind: a `detection`, an `alignment_area`, or a
-   `milling` or `spot_burn` pass fails the task; a `state` at a tilt means
+   does depends on the kind: a `detection`, an `alignment_area`, a
+   `placement`, or a `milling` or `spot_burn` pass fails the task; a `state` at a tilt means
    *don't* tilt and the task carries on; any other `state` and a
    `point_of_interest` are recorded and the task carries on as if
    confirmed. When unsure, hold and escalate rather than reject. Nothing
@@ -155,6 +155,17 @@ rest"), confirm with the point you judge right; it is written through and the pa
 that follow it move with it. Rejecting it changes nothing: the point stays
 as it was and the task carries on.
 
+**A `placement` proposal** — Setup's point of interest and alignment area
+together, on one FIB image, when it asks for both: `values.poi` as a
+`point_of_interest` and `values.alignment_area` as an `alignment_area`
+above. Confirm both, as proposed or adjusted, in one `proposal_decide`
+(both or neither); judge each as its own kind says. The point is written
+through and the patterns follow it; the area is where the reference is
+taken. If the area then lies over the milling at the new point, Setup asks
+once more with an area moved clear of it; an overlap after that is kept,
+with a warning, so put it over the milling only when you mean it. It is held
+for the operator wherever a `point_of_interest` is.
+
 **A `detection` proposal** — feature positions (rule
 5): `values.features` are the model's points in source-image pixels
 (origin top-left), each with a name. Held for the operator when
@@ -185,8 +196,8 @@ the ladder applies.
 **Before a position or a POI: check focus, contrast and coincidence.**
 Setup's position proposal ("Double click the image to move to the milling
 position… Press Continue", a `state` proposal) fixes where the lamella is
-milled, and the `point_of_interest` proposal after it fixes the point the
-mills follow. Both beams have to be looking at the same target, in focus and
+milled, and the `point_of_interest` (or `placement`) proposal after it
+fixes the point the mills follow. Both beams have to be looking at the same target, in focus and
 readable. This is not optional: skipping it because the mills are FIB only
 is wrong, because the SEM is how you check the lamella later, in polishing
 above all, and it has to show the same place at a small field of view.
@@ -222,7 +233,8 @@ Checking only the beam you moved in is not enough. A FIB stable move onto a
 cell once left the SEM centred on a different one, 30 µm away. Moving the
 stage after the position proposal invalidates the image the point is
 proposed on, so do the check at the position proposal; at the
-`point_of_interest` proposal, put the point on the target in its image.
+`point_of_interest` or `placement` proposal, put the point on the target in
+its image.
 
 Unknown kind → escalate. Do not guess its values.
 
@@ -263,7 +275,7 @@ see and that it's theirs with `experiment_message_operator`.
 - **Repeats, handle**: once a class has been confirmed, decide its repeats
   the same way without asking.
 - **Interactive types never ladder** while the operator is there: the
-  `point_of_interest` and `detection` proposals, and any placement-flavoured
+  `point_of_interest`, `placement` and `detection` proposals, and any placement-flavoured
   `state` proposal stay with the operator unless they explicitly delegate
   ("you place the rest"). In a lead run they are yours, checked by the
   Verifier.

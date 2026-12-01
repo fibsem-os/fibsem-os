@@ -40,6 +40,7 @@ from fibsem.structures.settings import (
 from fibsem.workflows.proposals import (
     ALIGNMENT_AREA,
     DETECTION,
+    PLACEMENT,
     POINT_OF_INTEREST,
     STATE,
     DecisionOutcome,
@@ -58,16 +59,13 @@ ALIGNMENT_CLEARANCE = 5e-6
 ALIGN_TO_SITE_MAX_SHIFT = 10e-6
 
 
-def suggested_alignment_area(
-    image: FibsemImage,
-    lamella: Any,
-    size: FibsemRectangle,
-    clearance: float = ALIGNMENT_CLEARANCE,
-) -> Optional[FibsemRectangle]:
-    """An alignment area the size of *size* on *image* (the FIB view it is a
-    reduced area of), with no model: on the image's own texture, clear of the
-    lamella's Rough Milling footprint by *clearance*, and nearest the point of
-    interest's row. None when no place fits."""
+def _milling_mask(
+    image: FibsemImage, lamella: Any, size: FibsemRectangle
+) -> Optional[Tuple[np.ndarray, Point, Tuple[float, float], float]]:
+    """Where the lamella's Rough Milling lies on *image* (a mask the image's
+    size, or the lamella's own box where nothing is milled), its point of
+    interest and a *size* box in pixels, and the pixel size; None for an
+    image that isn't one plane."""
     data = np.asarray(image.data)
     if data.ndim != 2:
         return None
@@ -87,10 +85,43 @@ def suggested_alignment_area(
     avoid = milling_footprint_mask(stages, (h, w), px)
     if not avoid.any():  # no milling to keep clear of: the point itself
         avoid = box_avoid_mask((h, w), at, box)
+    return avoid, at, box, px
+
+
+def suggested_alignment_area(
+    image: FibsemImage,
+    lamella: Any,
+    size: FibsemRectangle,
+    clearance: float = ALIGNMENT_CLEARANCE,
+) -> Optional[FibsemRectangle]:
+    """An alignment area the size of *size* on *image* (the FIB view it is a
+    reduced area of), with no model: on the image's own texture, clear of the
+    lamella's Rough Milling footprint by *clearance*, and nearest the point of
+    interest's row. None when no place fits."""
+    found = _milling_mask(image, lamella, size)
+    if found is None:
+        return None
+    avoid, at, box, px = found
+    data = np.asarray(image.data)
     point = suggest_area(
         texture_mask(data), at, box, avoid=grown(avoid, clearance / px)
     )
-    return None if point is None else area_at(point, box, (h, w))
+    return None if point is None else area_at(point, box, data.shape)
+
+
+def alignment_area_over_milling(image: FibsemImage, lamella: Any) -> bool:
+    """Whether the lamella's alignment area covers any of its Rough Milling
+    footprint on *image*, at its point of interest as it stands."""
+    area = lamella.alignment_area
+    found = _milling_mask(image, lamella, area)
+    if found is None:
+        return False
+    avoid = found[0]
+    h, w = avoid.shape
+    x0, y0 = int(area.left * w), int(area.top * h)
+    x1 = int(np.ceil((area.left + area.width) * w))
+    y1 = int(np.ceil((area.top + area.height) * h))
+    return bool(avoid[max(0, y0) : max(0, y1), max(0, x0) : max(0, x1)].any())
 
 
 @dataclass
@@ -188,18 +219,21 @@ class SelectMillingPositionTask(AutoLamellaTask):
     # confirmed before the point is picked, and the tilt to the milling angle
     # before it is made (both ``state``, each with a switch of its own); the
     # coincidence walk asks a detection when it is on; the point of interest
-    # is placed once the position is confirmed; the alignment area is checked
-    # before the reference is taken in it.
-    asks = (STATE, DETECTION, POINT_OF_INTEREST, ALIGNMENT_AREA)
+    # and the alignment area are placed once the position is confirmed, together
+    # when both are asked (``placement``), before the reference is taken in it.
+    asks = (STATE, DETECTION, PLACEMENT, POINT_OF_INTEREST, ALIGNMENT_AREA)
 
     @classmethod
     def asks_for(cls, config) -> Tuple[str, ...]:
+        poi = getattr(config, "select_poi", True)
+        area = getattr(config, "confirm_alignment_area", True)
         asked = {
             STATE: getattr(config, "confirm_position", True)
             or getattr(config, "confirm_tilt", True),
             DETECTION: getattr(config, "auto_milling_alignment", False),
-            POINT_OF_INTEREST: getattr(config, "select_poi", True),
-            ALIGNMENT_AREA: getattr(config, "confirm_alignment_area", True),
+            PLACEMENT: poi and area,
+            POINT_OF_INTEREST: poi and not area,
+            ALIGNMENT_AREA: area and not poi,
         }
         return tuple(k for k in cls.asks if asked.get(k, True))
 
@@ -302,11 +336,16 @@ class SelectMillingPositionTask(AutoLamellaTask):
                 field_of_view=self.config.reference_imaging.field_of_view1,
             )
 
-        self._select_poi()
-        self._suggest_alignment_area()
-
-        # validate alignment area
-        self._validate_alignment_area(enabled=self.config.confirm_alignment_area)
+        if self.config.select_poi and self.config.confirm_alignment_area:
+            # Both on one image, answered at once.
+            self._suggest_alignment_area()
+            self._ask_placement(
+                overlaps=self._area_over_milling, suggest=self._area_clear_of_milling
+            )
+        else:
+            self._select_poi()
+            self._suggest_alignment_area()
+            self._validate_alignment_area(enabled=self.config.confirm_alignment_area)
         self.sync_fiducial_milling_task_position()
 
         self._acquire_alignment_reference_image(
@@ -410,6 +449,19 @@ class SelectMillingPositionTask(AutoLamellaTask):
             return
         self.lamella.alignment_area = area
         logger.info(f"{self.lamella.name}: suggested the alignment area {area}.")
+
+    def _area_over_milling(self) -> bool:
+        image = self._last_fib_image
+        return image is not None and alignment_area_over_milling(image, self.lamella)
+
+    def _area_clear_of_milling(self) -> Optional[FibsemRectangle]:
+        """An alignment area clear of the milling at the point as it stands,
+        the default's size, for asking the placement again."""
+        image = self._last_fib_image
+        if image is None:
+            return None
+        default = FibsemRectangle.from_dict(DEFAULT_ALIGNMENT_AREA)
+        return suggested_alignment_area(image, self.lamella, default)
 
     def sync_fiducial_milling_task_position(self) -> None:
         """Move the fiducial to the centre of the alignment area, on the FIB

@@ -17,6 +17,7 @@ from fibsem.workflows.proposals import (
     ALIGNMENT_AREA,
     DETECTION,
     MILLING,
+    PLACEMENT,
     POINT_OF_INTEREST,
     SPOT_BURN,
     STATE,
@@ -35,6 +36,7 @@ KIND_LABELS = {
     STATE: "the position",
     ALIGNMENT_AREA: "the alignment area",
     POINT_OF_INTEREST: "the point of interest",
+    PLACEMENT: "the point of interest and the alignment area",
     MILLING: "milling",
     SPOT_BURN: "the spot burn",
 }

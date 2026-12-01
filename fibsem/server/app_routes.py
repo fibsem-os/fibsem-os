@@ -180,7 +180,7 @@ from fibsem.workflows.history_rows import (
     HistoryShow,
     HistoryStatus,
 )
-from fibsem.workflows.proposals import ALIGNMENT_AREA
+from fibsem.workflows.proposals import ALIGNMENT_AREA, PLACEMENT
 
 if TYPE_CHECKING:
     from fibsem.inference.tools import ModelTools
@@ -1203,15 +1203,16 @@ _log = logging.getLogger(__name__)
 
 
 def _placement_asked(context, item_id: str, task_name: str, proposal_id: str):
-    """(item name, when it was asked) for a pending Setup alignment area,
-    the decision that ends a placement; None for any other proposal."""
+    """(item name, when it was asked) for a pending Setup alignment area or
+    placement, the decision that ends a placement; None for any other
+    proposal."""
     try:
         experiment = context._experiment
         item = experiment.get_item_by_id(item_id) if experiment else None
         if item is None or not task_name.startswith("Setup"):
             return None
         for proposal in item.current_proposals(task_name):
-            if proposal.kind != ALIGNMENT_AREA or not proposal.pending:
+            if proposal.kind not in (ALIGNMENT_AREA, PLACEMENT) or not proposal.pending:
                 continue
             if proposal_id and proposal.id != proposal_id:
                 continue
