@@ -9,7 +9,8 @@ operating the application is at [fibsemos.org/docs](https://www.fibsemos.org/doc
 | [Contributing](../../CONTRIBUTING.md) | Pull request size, the Python version floor, formatting, tests, and network rules. |
 | [Devices](devices.md) | Why the microscope API changed, and the device API: `microscope.devices`, parameters, commands, events, roles, services such as `microscope.milling`, configuring devices under `hardware.devices`, adding a device type or driver, and where each removed `get`/`set` key went. |
 | [Extending fibsemOS](extending.md) | Scripts, plugins (patterns, strategies, tasks), workflow tasks, and microscope backends. |
-| [Finding lamella sites with a model](../finding-lamella-sites.md) | Exporting a segmentation model (nnU-Net or smp) to ONNX, installing it, and finding lamella sites on a grid with it, from the app or the command line. |
+| [Model inference](../model-inference.md) | Model folders and cards, exporting a segmentation model (nnU-Net, smp or other) to ONNX, running it from Python and the app, and adding a backend. |
+| [Finding lamella sites with a model](../finding-lamella-sites.md) | The roles a model needs, and finding lamella sites on a grid with it, from the app or the command line. |
 | [Scripting experiments](../../SCRIPTING.md) | Reading and modifying experiment data from Python, in a notebook or from the application. |
 | [The simulator](../simulator.md) | What the Demo microscope images, the scene configuration keys, and how the figures are generated. |
 | [The screenshot harness](screenshot-harness.md) | How the user guide's screenshots are rendered from the application, and how to add a page. |

@@ -162,6 +162,16 @@ yourself:
     pyright fibsem/gateway/server.py     # one file
     pyright                              # the whole library
 
+## Coverage
+
+The `coverage` job runs the tests once more on a pull request and writes to its job summary
+which of the lines the pull request adds or changes the tests ran. It is a report and never
+fails. The tests marked slow and the Qt windows are not in it. To see the same for your branch:
+
+    pip install pytest-cov diff-cover
+    pytest tests/server --cov=fibsem --cov-report=xml
+    diff-cover coverage.xml --compare-branch origin/main
+
 ## Tests
 
 **Run the files your change affects, not the whole suite.** The full suite takes several

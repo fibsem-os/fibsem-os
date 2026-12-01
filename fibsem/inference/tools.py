@@ -34,35 +34,10 @@ from fibsem.inference.answers import (
 )
 from fibsem.inference.backends import BackendUnavailable
 from fibsem.inference.card import SEMANTIC_SEGMENTATION, CardError
+from fibsem.inference.drawing import colours, overlay
 from fibsem.inference.runtime import Runtime, default_runtime
 from fibsem.structures.image import FibsemImage
 from fibsem.structures.settings import BeamType, FibsemStagePosition
-
-# Class colours (RGB) in id order, the background role left undrawn.
-PALETTE = (
-    (230, 160, 40),
-    (3, 255, 118),
-    (80, 160, 255),
-    (255, 80, 200),
-    (255, 230, 60),
-    (160, 100, 255),
-    (0, 220, 220),
-    (255, 120, 80),
-)
-OVERLAY_ALPHA = 0.45
-
-
-def overlay(image: np.ndarray, mask: np.ndarray, colours) -> np.ndarray:
-    """*mask*'s classes in *colours* ({class id: rgb}) over the grey *image*,
-    stretched between its 1st and 99th percentiles."""
-    data = np.asarray(image, dtype=np.float32)
-    lo, hi = np.percentile(data, (1, 99))
-    grey = np.clip((data - lo) / max(hi - lo, 1e-6), 0, 1)
-    rgb = np.repeat((grey * 255)[..., None], 3, axis=2)
-    for class_id, colour in colours.items():
-        on = mask == class_id
-        rgb[on] = (1 - OVERLAY_ALPHA) * rgb[on] + OVERLAY_ALPHA * np.array(colour)
-    return rgb.astype(np.uint8)
 
 
 class ModelTools:
@@ -108,8 +83,8 @@ class ModelTools:
         card = result.card
         mask = result.mask.astype(np.uint8)
         total = float(mask.size)
-        classes, colours = [], {}
-        for i, c in enumerate(sorted(card.classes, key=lambda c: c.id)):
+        classes = []
+        for c in sorted(card.classes, key=lambda c: c.id):
             pixels = int((mask == c.id).sum())
             classes.append(
                 {
@@ -120,11 +95,11 @@ class ModelTools:
                     "fraction": round(pixels / total, 4),
                 }
             )
-            if c.role != "background" and c.name != "background":
-                colours[c.id] = PALETTE[i % len(PALETTE)]
         picture = drawn_path(target, f"{image_stem(target)}-{card.name}")
         mask_path = picture[: -len(".png")] + "-mask.png"
-        plot = save_drawn(overlay(image.data, mask, colours), picture, source=target)
+        plot = save_drawn(
+            overlay(image.data, mask, colours(card)), picture, source=target
+        )
         if not cv2.imwrite(mask_path, mask):
             raise ImageRefused("invalid", f"the mask could not be saved at {mask_path}")
         return ImageSegmented(
