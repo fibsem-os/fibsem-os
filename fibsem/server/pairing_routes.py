@@ -47,7 +47,8 @@ def _loopback(request: Request) -> bool:
     """Whether the request came from this PC's loopback address: the peer's,
     never what the body says."""
     try:
-        return ip_address(request.client.host).is_loopback
+        # No peer is the AttributeError caught below.
+        return ip_address(request.client.host).is_loopback  # pyright: ignore[reportOptionalMemberAccess]
     except (AttributeError, ValueError):
         return False
 

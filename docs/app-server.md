@@ -49,7 +49,9 @@ observer with a doorbell, not a second driver.
    straight away. That stops the turn, not the run, and leaves the level
    as it is; the Stop button is still the brake. Type `/` in the message
    box for the commands: `/now`, `/btw` and `/status` (a side question asking
-   where things stand), `/note` (a note on the session's record that wakes
+   where things stand, answered with a short table below it of each task's
+   items done and left, the item count, what runs now and the plan's steps
+   done, counted from the experiment record rather than by the agent), `/note` (a note on the session's record that wakes
    the agent for nothing; it sees it with its next turn) and
    `/level off|watch|assist|drive`. Start a
    message with `/btw` to ask a quick side question ("/btw what does the 0.72
@@ -112,10 +114,10 @@ cites some.
 One request waits at a time. Changing the level or pressing Stop agent
 cancels a waiting request, and stops an approved one before its next action.
 
-Each request is saved in the experiment's record (`experiment.yaml`) as an
-`actions` proposal, with who approved or rejected it and why. A request still
-waiting when the app closes reads as withdrawn the next time the experiment
-is opened.
+Each request is saved in the experiment's event record (`events.jsonl`): what
+the agent asked and why, who approved or rejected it and why, or why it was
+cancelled, and each action's result. A request still waiting when the app
+closes is never run, and the record shows it was not decided.
 
 ## What the agent can see (Watch and above)
 

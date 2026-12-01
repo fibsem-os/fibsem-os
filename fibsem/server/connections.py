@@ -29,7 +29,7 @@ import secrets
 import threading
 import time
 from dataclasses import dataclass
-from typing import Callable, List, Optional
+from typing import Callable, List, Optional, cast
 
 from fibsem.codec import encode
 from fibsem.server.pairing import AGENT, PairedComputer, PairedTokens
@@ -178,7 +178,8 @@ class Connections:
                     user=_clean(user, "unknown"),
                     asked_at=time.time(),
                 )
-            ask_id = self._ask.id
+            # Made just above when there was none.
+            ask_id = cast(ConnectAsk, self._ask).id
             always = self.always_allow and loopback and busy is None
         if always:
             replaced = self.tokens.agent()
@@ -188,7 +189,11 @@ class Connections:
                 computer = None
             for callback in list(self._allowed_always) if computer else []:
                 try:
-                    callback(computer, replaced.name if replaced else None)
+                    # The loop runs only with a computer.
+                    callback(
+                        cast(PairedComputer, computer),
+                        replaced.name if replaced else None,
+                    )
                 except Exception:  # noqa: BLE001 - a listener never blocks an ask
                     logger.exception("Connections listener failed")
             with self._changed_cond:
@@ -215,7 +220,8 @@ class Connections:
             return {
                 "state": "allowed",
                 "token": allowed.token,
-                "name": allowed.computer.name,
+                # An allowed ask always names its computer.
+                "name": cast(PairedComputer, allowed.computer).name,
             }
         if denied is not None and now < denied.until:
             message = "The operator denied this agent."

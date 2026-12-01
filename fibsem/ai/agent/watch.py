@@ -713,7 +713,7 @@ def _alignment_line(event, data):
 
 def _request_decided_line(p: typed.ProposalDecided):
     """The operator approved or rejected the agent's request, or it was
-    withdrawn: its proposal's decision."""
+    withdrawn, as older records hold it: its ``actions`` proposal's decision."""
     head = f"REQUEST {p.proposal_id}"
     reason = " ".join(str(p.reason or "").split())
     outcome = p.outcome
