@@ -405,8 +405,8 @@ jobs:
     - name: Type check the clean packages (gate)
       run: |
         set -euo pipefail
-        git ls-files 'fibsem/gateway/**.py' 'fibsem/hub/**.py' \
-          ':!fibsem/gateway/ui/**' ':!fibsem/hub/ui/**' \
+        git ls-files 'fibsem/gateway/**.py' 'fibsem/hub/**.py' 'fibsem/server/**.py' \
+          ':!fibsem/gateway/ui/**' ':!fibsem/hub/ui/**' ':!fibsem/server/ui/**' \
           | tr '\n' '\0' | xargs -0 pyright
 
   coverage:

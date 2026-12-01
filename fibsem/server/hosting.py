@@ -355,11 +355,11 @@ class AppServerHost:
             log_level="warning",
             ws=WS_PROTOCOL,  # for /microscope/events
         )
-        self._server = Server(config)
+        server = self._server = Server(config)
         # Signal handlers belong to the main thread, which belongs to Qt.
-        self._server.install_signal_handlers = lambda: None  # type: ignore[method-assign]
+        server.install_signal_handlers = lambda: None  # type: ignore[method-assign]
 
-        def run_server(server=self._server):
+        def run_server() -> None:
             # uvicorn sys.exit()s on startup failure (e.g. port in use); a bare
             # SystemExit escaping a thread is noise at best and, under a test
             # suite's thread-exception hooks, a failure. Contain and log.
