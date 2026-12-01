@@ -211,3 +211,14 @@ def test_a_clip_card_keeps_its_clip_and_refuses_a_bad_one(tmp_path):
     data["input"]["clip_std"] = 0
     with pytest.raises(CardError):
         card_from_dict(data, str(folder))
+
+
+def test_a_result_plots_its_mask_with_the_class_names(tmp_path):
+    import matplotlib
+
+    matplotlib.use("Agg")
+    _write_model(tmp_path / "m")
+    result = Runtime().segment(str(tmp_path / "m"), _square())
+    fig = result.plot()
+    labels = [t.get_text() for t in fig.axes[0].get_legend().get_texts()]
+    assert labels == ["cell (target)"]

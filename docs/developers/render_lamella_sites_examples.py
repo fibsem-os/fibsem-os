@@ -46,7 +46,7 @@ from fibsem.applications.autolamella.workflows.grid_sites import (
 )
 from fibsem.drivers.demo.sim import labels as sim_labels
 from fibsem.imaging.drawing import draw_scalebar
-from fibsem.inference.tools import PALETTE
+from fibsem.inference.drawing import PALETTE
 from fibsem.structures.image import FibsemImage
 from fibsem.structures.settings import (
     BeamType,

@@ -1,0 +1,75 @@
+"""Drawing a segmentation: one colour per class, over the grey image.
+
+The same colours everywhere a mask is shown (the saved pictures, ``plot``), so
+a class looks the same in each.
+"""
+
+from __future__ import annotations
+
+from typing import Any, Dict, Optional, Tuple
+
+import numpy as np
+
+from fibsem.inference.card import ModelCard
+
+# Class colours (RGB) in id order, the background role left undrawn.
+PALETTE = (
+    (230, 160, 40),
+    (3, 255, 118),
+    (80, 160, 255),
+    (255, 80, 200),
+    (255, 230, 60),
+    (160, 100, 255),
+    (0, 220, 220),
+    (255, 120, 80),
+)
+OVERLAY_ALPHA = 0.45
+
+
+def colours(card: ModelCard) -> Dict[int, Tuple[int, int, int]]:
+    """{class id: rgb} for each class but the background."""
+    out = {}
+    for i, c in enumerate(sorted(card.classes, key=lambda c: c.id)):
+        if c.role != "background" and c.name != "background":
+            out[c.id] = PALETTE[i % len(PALETTE)]
+    return out
+
+
+def overlay(image: np.ndarray, mask: np.ndarray, colours) -> np.ndarray:
+    """*mask*'s classes in *colours* ({class id: rgb}) over the grey *image*,
+    stretched between its 1st and 99th percentiles."""
+    data = np.asarray(image, dtype=np.float32)
+    lo, hi = np.percentile(data, (1, 99))
+    grey = np.clip((data - lo) / max(hi - lo, 1e-6), 0, 1)
+    rgb = np.repeat((grey * 255)[..., None], 3, axis=2)
+    for class_id, colour in colours.items():
+        on = mask == class_id
+        rgb[on] = (1 - OVERLAY_ALPHA) * rgb[on] + OVERLAY_ALPHA * np.array(colour)
+    return rgb.astype(np.uint8)
+
+
+def plot(
+    image: np.ndarray, mask: np.ndarray, card: ModelCard, ax: Optional[Any] = None
+):
+    """The mask over the image on *ax* (a new figure when None), with a legend
+    of the class names. Returns the figure."""
+    import matplotlib.pyplot as plt
+    from matplotlib.patches import Patch
+
+    if ax is None:
+        _, ax = plt.subplots(figsize=(8, 8 * mask.shape[0] / mask.shape[1]))
+    drawn = colours(card)
+    ax.imshow(overlay(image, mask, drawn))
+    ax.set_axis_off()
+    ax.set_title(card.label)
+    names = {
+        c.id: c.name if c.role in (None, c.name) else f"{c.name} ({c.role})"
+        for c in card.classes
+    }
+    handles = [
+        Patch(color=np.array(rgb) / 255, label=names[class_id])
+        for class_id, rgb in drawn.items()
+    ]
+    if handles:
+        ax.legend(handles=handles, loc="lower right", framealpha=0.8)
+    return ax.figure

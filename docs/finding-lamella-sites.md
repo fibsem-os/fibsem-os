@@ -29,7 +29,7 @@ sites.
 1. **FIB overview at the milling angle.** Add a **Beam overview** grid task with the ion
    beam and orientation `MILLING`. Its tiles are what the model reads.
 2. **Find Lamella Sites.** Add the grid task after it, and set **Model** to the model's
-   folder, for example `~/.fibsem/models/grid-cells`.
+   folder name in the models folder, for example `grid-cells`, or a full path.
 
 For each tile, the task:
 

@@ -2,8 +2,9 @@
 its own with its card (``model.json``) beside its weights.
 
 This is a folder read, not a registry: a model is installed by copying its
-folder in, and removed by deleting it. A caller names a model by its card's
-name (``name`` or ``name@version``) or by any path `load_card` takes.
+folder in, and removed by deleting it. A caller names a model by its subfolder
+(``grid-cells``), its card's name (``name`` or ``name@version``) or any path
+`load_card` takes.
 """
 
 from __future__ import annotations
@@ -62,14 +63,22 @@ def scan(folder: str) -> Dict[str, Any]:
     return {"folder": folder, "models": models, "refused": refused}
 
 
+def _is_path(model: str) -> bool:
+    return os.sep in model or "/" in model or model.startswith("~")
+
+
 def resolve(model: str, folder: str) -> str:
     """The path of the model *model* names: a path to a model folder, card or
-    weights file, else the card name (``name``, or ``name@version`` when the
-    folder holds more than one version) of a model in *folder*. Raises
-    CardError saying what is installed when nothing matches."""
+    weights file; else the name of a subfolder of *folder* holding a card;
+    else the card name (``name``, or ``name@version`` when the folder holds
+    more than one version) of a model in *folder*. Raises CardError saying
+    what is installed when nothing matches."""
     given = os.path.abspath(os.path.expanduser(model))
-    if os.path.exists(given) and (os.sep in model or "/" in model):
+    if os.path.exists(given) and _is_path(model):
         return given
+    sub = os.path.join(folder, model)
+    if not _is_path(model) and os.path.isfile(os.path.join(sub, CARD_FILENAME)):
+        return os.path.abspath(sub)
     cards = scan(folder)["models"]
     exact = [c for c in cards if c.label == model]
     if exact:
@@ -82,3 +91,15 @@ def resolve(model: str, folder: str) -> str:
         raise CardError(f"{model} has more than one version here; name one: {versions}")
     known = ", ".join(sorted(c.label for c in cards)) or "none"
     raise CardError(f"no model {model!r} in {folder} (installed: {known})")
+
+
+def locate(model: str, folder: Optional[str] = None) -> str:
+    """`resolve` against *folder*, or against the models folder the
+    preferences name when none is given. A path is taken as it is."""
+    if _is_path(model):
+        return os.path.abspath(os.path.expanduser(model))
+    if folder is None:
+        from fibsem.config import load_user_preferences
+
+        folder = models_folder(load_user_preferences().shared.models_folder)
+    return resolve(model, folder)

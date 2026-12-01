@@ -30,8 +30,9 @@ To use another folder, set `models_folder` in the shared preferences. Installing
 means copying its folder in, and removing it means deleting the folder. There is no
 registry.
 
-A caller names a model by a path to its folder, card or weights, or by the card's name
-(`grid-cells`, or `grid-cells@2026.12.01` when two versions are installed).
+A caller names a model by its folder's name in the models folder (`grid-cells`), by the
+card's name (`name`, or `name@version` when two versions are installed), or by a path
+to its folder, card or weights.
 
 ## The card
 
@@ -134,8 +135,9 @@ Export to ONNX with your framework, with one input `(N, C, H, W)` float32 and on
 ```python
 from fibsem import inference
 
-result = inference.segment("~/.fibsem/models/grid-cells", image)
+result = inference.segment("grid-cells", image)
 cells = result.mask_for("target")      # boolean mask of the target class
+result.plot()                          # the mask over the image, with the class names
 print(result.warnings)                 # beam or pixel size outside the card's range
 print(result.provenance())             # name, version, sha256, seconds, warnings
 ```
@@ -150,7 +152,7 @@ the whole run:
 
 ```python
 runtime = inference.default_runtime()
-with runtime.lease("~/.fibsem/models/grid-cells") as model:
+with runtime.lease("grid-cells") as model:
     for tile in tiles:
         result = model.segment(tile)
 ```

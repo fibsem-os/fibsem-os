@@ -91,8 +91,9 @@ class FindLamellaSitesGridTaskConfig(GridTaskConfig):
 
     model: str = param(
         "",
-        doc="The segmentation model: a folder holding model.json, whose classes "
-        "include the roles target and grid_bar.",
+        doc="The segmentation model: its folder's name in the models folder "
+        "(such as grid-cells), or a path to a folder holding model.json. Its "
+        "classes include the roles target and grid_bar.",
         display=Display("Model"),
     )
     overview_task: str = param(

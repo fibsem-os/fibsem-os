@@ -63,11 +63,40 @@ def test_a_model_is_named_by_its_card_or_its_path(setup, tmp_path):
     assert library.resolve("bright@1", folder) == str(models / "bright")
     assert library.resolve(str(models / "bright"), folder) == str(models / "bright")
     _version(_write_model(models / "bright-2"), "2")
+    # Its folder's name says which one; the card's name alone can't.
+    assert library.resolve("bright", folder) == str(models / "bright")
+    (models / "bright").rename(models / "bright-1")
     with pytest.raises(CardError, match="more than one version.*bright@1, bright@2"):
         library.resolve("bright", folder)
     assert library.resolve("bright@2", folder) == str(models / "bright-2")
     with pytest.raises(CardError, match=r"no model 'dim'.*installed: bright@1"):
         library.resolve("dim", folder)
+
+
+def test_a_model_is_named_by_its_folder(setup):
+    _, models, _ = setup
+    _version(_write_model(models / "grid-cells"), "2026.12.01")
+    folder = str(models)
+    assert library.resolve("grid-cells", folder) == str(models / "grid-cells")
+    with pytest.raises(CardError, match="no model 'notes'"):
+        library.resolve("notes", folder)  # a subfolder with no card
+
+
+def test_the_runtime_takes_a_name_from_the_preferences_models_folder(
+    setup, monkeypatch
+):
+    from types import SimpleNamespace
+
+    import fibsem.config
+
+    _, models, _ = setup
+    prefs = SimpleNamespace(shared=SimpleNamespace(models_folder=str(models)))
+    monkeypatch.setattr(fibsem.config, "load_user_preferences", lambda: prefs)
+    assert library.locate("bright") == str(models / "bright")
+    runtime = Runtime(idle_s=5)
+    with runtime.lease("bright") as model:
+        assert model.card.folder == str(models / "bright")
+    assert runtime.unload("bright") == ["bright@1"]
 
 
 def test_the_default_folder_is_under_the_state_folder():
