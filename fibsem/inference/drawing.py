@@ -28,12 +28,18 @@ OVERLAY_ALPHA = 0.45
 
 
 def colours(card: ModelCard) -> Dict[int, Tuple[int, int, int]]:
-    """{class id: rgb} for each class but the background."""
+    """{class id: rgb} for each class but the background: the card's colour
+    for the class, else the palette's."""
     out = {}
     for i, c in enumerate(sorted(card.classes, key=lambda c: c.id)):
         if c.role != "background" and c.name != "background":
-            out[c.id] = PALETTE[i % len(PALETTE)]
+            out[c.id] = _rgb(c.color) if c.color else PALETTE[i % len(PALETTE)]
     return out
+
+
+def _rgb(hex_colour: str) -> Tuple[int, int, int]:
+    h = hex_colour.lstrip("#")
+    return (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16))
 
 
 def overlay(image: np.ndarray, mask: np.ndarray, colours) -> np.ndarray:

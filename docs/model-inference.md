@@ -51,7 +51,7 @@ one by hand for a model you export yourself.
   "classes": [
     {"id": 0, "name": "background", "role": "background"},
     {"id": 1, "name": "grid_bar", "role": "grid_bar"},
-    {"id": 2, "name": "cell", "role": "target"}
+    {"id": 2, "name": "cell", "role": "target", "color": "#03ff76"}
   ],
   "input": {
     "channels": 1,
@@ -68,7 +68,7 @@ one by hand for a model you export yourself.
 | `name`, `version` | how callers name the model, and which version of it they used |
 | `task` | `semantic_segmentation` |
 | `backend` | what runs `file`: `onnx`, or a plugin's backend |
-| `classes` | one per output channel, in id order. `role` is the word callers ask for, such as `target` or `grid_bar`. A class without a role is still segmented. |
+| `classes` | one per output channel, in id order. `role` is the word callers ask for, such as `target` or `grid_bar`. A class without a role is still segmented. `color` (`#rrggbb`, optional) is how the class is drawn; without one it takes a colour from the palette. |
 | `input.channels` | the image is repeated to fill this many channels |
 | `input.normalise` | `zscore` (default), `clip_zscore` (clipped to the mean ± `clip_std` standard deviations first), `unit` (divided by the dtype's full scale) or `none` |
 | `input.beams`, `input.pixel_size_m` | optional; what the model was trained on |

@@ -39,7 +39,10 @@ def card_answer(card: ModelCard) -> Dict[str, Any]:
         "task": card.task,
         "backend": card.backend,
         "path": card.folder,
-        "classes": [{"id": c.id, "name": c.name, "role": c.role} for c in card.classes],
+        "classes": [
+            {"id": c.id, "name": c.name, "role": c.role, "color": c.color}
+            for c in card.classes
+        ],
         "beams": list(card.input.beams),
         "pixel_size_m": (
             None if card.input.pixel_size_m is None else list(card.input.pixel_size_m)

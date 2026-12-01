@@ -222,3 +222,27 @@ def test_a_result_plots_its_mask_with_the_class_names(tmp_path):
     fig = result.plot()
     labels = [t.get_text() for t in fig.axes[0].get_legend().get_texts()]
     assert labels == ["cell (target)"]
+
+
+def test_a_class_s_colour_comes_from_its_card(tmp_path):
+    from fibsem.inference.drawing import colours
+
+    card = card_from_dict(
+        {
+            "name": "m",
+            "version": "1",
+            "task": "semantic_segmentation",
+            "file": "model.onnx",
+            "classes": [
+                {"id": 0, "name": "background"},
+                {"id": 1, "name": "cell", "color": "#FF0080"},
+                {"id": 2, "name": "bar"},
+            ],
+        }
+    )
+    assert colours(card) == {1: (255, 0, 128), 2: (80, 160, 255)}
+    assert card.to_dict()["classes"][1]["color"] == "#ff0080"
+    with pytest.raises(CardError, match="not #rrggbb"):
+        card_from_dict(
+            {**card.to_dict(), "classes": [{"id": 0, "name": "x", "color": "red"}]}
+        )
