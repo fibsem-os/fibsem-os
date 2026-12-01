@@ -1,5 +1,5 @@
 """The Agent Server as a child process (`fibsem.server.agent.host`), started by
-the gateway on the microscope PC, and by the hub the same way. On the microscope PC it lets the agent work with no app: it talks, plans
+the gateway on the microscope PC. On the microscope PC it lets the agent work with no app: it talks, plans
 and keeps its review list while the app is off, and reaches the microscope once
 the app answers.
 
