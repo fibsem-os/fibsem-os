@@ -31,8 +31,9 @@ means copying its folder in, and removing it means deleting the folder. There is
 registry.
 
 A caller names a model by its folder's name in the models folder (`grid-cells`), by the
-card's name (`name`, or `name@version` when two versions are installed), or by a path
-to its folder, card or weights.
+card's name and version (`grid-cells@2026.12.01`), or by a path to its folder, card or
+weights. The card's name alone means its newest installed version. Install each version
+in its own folder.
 
 ## The card
 

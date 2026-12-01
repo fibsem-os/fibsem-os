@@ -66,8 +66,9 @@ def test_a_model_is_named_by_its_card_or_its_path(setup, tmp_path):
     # Its folder's name says which one; the card's name alone can't.
     assert library.resolve("bright", folder) == str(models / "bright")
     (models / "bright").rename(models / "bright-1")
-    with pytest.raises(CardError, match="more than one version.*bright@1, bright@2"):
-        library.resolve("bright", folder)
+    assert library.resolve("bright", folder) == str(models / "bright-2")  # newest
+    _version(_write_model(models / "bright-10"), "10")
+    assert library.resolve("bright", folder) == str(models / "bright-10")
     assert library.resolve("bright@2", folder) == str(models / "bright-2")
     with pytest.raises(CardError, match=r"no model 'dim'.*installed: bright@1"):
         library.resolve("dim", folder)

@@ -3,14 +3,16 @@ its own with its card (``model.json``) beside its weights.
 
 This is a folder read, not a registry: a model is installed by copying its
 folder in, and removed by deleting it. A caller names a model by its subfolder
-(``grid-cells``), its card's name (``name`` or ``name@version``) or any path
+(``grid-cells``), its card's name (``name@version``, or ``name`` for the
+newest version) or any path
 `load_card` takes.
 """
 
 from __future__ import annotations
 
 import os
-from typing import Any, Dict, List, Optional
+import re
+from typing import Any, Dict, List, Optional, Tuple
 
 from fibsem import paths
 from fibsem.config import load_user_preferences
@@ -67,6 +69,13 @@ def scan(folder: str) -> Dict[str, Any]:
     return {"folder": folder, "models": models, "refused": refused}
 
 
+def _version_key(version: str) -> Tuple[Tuple[int, Any], ...]:
+    """Versions compared part by part, numbers as numbers: 2026.12.01 is
+    newer than 2026.9.30, and 10 newer than 9."""
+    parts = re.findall(r"\d+|[^\d.\-_]+", version)
+    return tuple((0, int(p)) if p.isdigit() else (1, p) for p in parts)
+
+
 def _is_path(model: str) -> bool:
     return os.sep in model or "/" in model or model.startswith("~")
 
@@ -74,8 +83,8 @@ def _is_path(model: str) -> bool:
 def resolve(model: str, folder: str) -> str:
     """The path of the model *model* names: a path to a model folder, card or
     weights file; else the name of a subfolder of *folder* holding a card;
-    else the card name (``name``, or ``name@version`` when the folder holds
-    more than one version) of a model in *folder*. Raises CardError saying
+    else the card name of a model in *folder*: ``name@version``, or ``name``
+    for its newest version. Raises CardError saying
     what is installed when nothing matches."""
     given = os.path.abspath(os.path.expanduser(model))
     if os.path.exists(given) and _is_path(model):
@@ -88,11 +97,8 @@ def resolve(model: str, folder: str) -> str:
     if exact:
         return exact[0].folder
     named = [c for c in cards if c.name == model]
-    if len(named) == 1:
-        return named[0].folder
     if named:
-        versions = ", ".join(sorted(c.label for c in named))
-        raise CardError(f"{model} has more than one version here; name one: {versions}")
+        return max(named, key=lambda c: _version_key(c.version)).folder
     known = ", ".join(sorted(c.label for c in cards)) or "none"
     raise CardError(f"no model {model!r} in {folder} (installed: {known})")
 
