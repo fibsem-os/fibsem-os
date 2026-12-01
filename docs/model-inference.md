@@ -11,11 +11,10 @@ is the first caller.
 ## Install
 
 ```sh
-pip install "fibsem[ml]"
+pip install "fibsem[inference]"
 ```
 
-The ONNX backend needs `onnxruntime`, which comes with the `ml` extra. Models run on
-the CPU.
+This adds `onnxruntime` for the ONNX backend, and no torch. Models run on the CPU.
 
 ## A model is a folder
 
