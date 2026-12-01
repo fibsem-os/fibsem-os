@@ -13,7 +13,7 @@ import base64
 import logging
 import os
 from dataclasses import asdict
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Dict, Optional, Tuple, cast
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
@@ -191,7 +191,9 @@ def build_operator_router(agent: AgentControl) -> APIRouter:
         # plane its marks are on.
         plane, marks = plane_shown(record.get("marks"))
         try:
-            relative = os.path.relpath(image, os.path.realpath(root))
+            # No image or no folder is the TypeError answered just below.
+            folder, shown = cast(str, root), cast(str, image)
+            relative = os.path.relpath(shown, os.path.realpath(folder))
             read = files.read(root, relative, channels=record.get("channels"), z=plane)
         except (TypeError, ValueError, files.FileRefusal) as exc:
             raise refusal_error(
@@ -205,7 +207,7 @@ def build_operator_router(agent: AgentControl) -> APIRouter:
                 record.get("by") or evidence.AGENT,
                 record.get("channels"),
                 plane,
-                _markable(root, record.get("source") or image),
+                _markable(folder, record.get("source") or image),
                 evidence.marked_on(record)[1] if record.get("source") else None,
                 record.get("answers"),
                 record.get("verdict"),

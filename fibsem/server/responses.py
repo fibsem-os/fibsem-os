@@ -1649,7 +1649,8 @@ class LevelSet:
 
 @dataclass
 class AgentStopped:
-    stopped: bool
+    # What the agent was doing on the microscope that the Stop ended, if anything.
+    stopped: Optional[str]
     level: Optional[str]
 
 

@@ -49,7 +49,7 @@ import webbrowser
 from dataclasses import dataclass
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple, cast
 
 import httpx
 from fastapi import APIRouter, Depends, FastAPI
@@ -422,7 +422,8 @@ class AgentHost:
     def _stop_instrument(self) -> Tuple[Optional[str], Optional[str]]:
         """(what it stopped, None) once the instrument has its Stop, or
         (None, why not)."""
-        link = self.instrument
+        # Called only with an instrument (`stop_agent`).
+        link = cast("InstrumentLink", self.instrument)
         try:
             with link.client(10.0) as client:
                 response = client.post(link.stop_path)
@@ -561,7 +562,9 @@ def build_agent_host(
     app.include_router(build_agent_handoff_router(lambda: None))
     # The operator's side, what the Agent page does: the App Server's own
     # routes, over the host as a session (`_HostSession`).
-    app.include_router(build_operator_router(AgentControl(_HostSession(host))))
+    app.include_router(
+        build_operator_router(AgentControl(cast(Any, _HostSession(host))))
+    )
     # The playbooks, skills and subagents (the Knowledge window, and the
     # gateway's Customise), with no app: the App Server's own routes.
     app.include_router(build_library_router())

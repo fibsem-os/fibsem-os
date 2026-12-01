@@ -100,7 +100,8 @@ def _tool(step: Dict[str, Any]) -> str:
         return "compaction"
     if verb == "Called":
         return (step.get("text") or "").split(" ", 1)[0] or "other"
-    return {"Read": "Skill", "Ran": "Bash", "Searched": "Grep"}.get(verb, "other")
+    by_verb: Dict[Any, str] = {"Read": "Skill", "Ran": "Bash", "Searched": "Grep"}
+    return by_verb.get(verb, "other")
 
 
 def _union(intervals: Iterable[Interval]) -> float:
@@ -127,7 +128,7 @@ def _seconds(interval: Interval) -> float:
 
 def _split(steps: List[Dict[str, Any]]) -> Dict[str, float]:
     """Seconds by category of *steps* (each with its ``span``)."""
-    found = dict.fromkeys(CATEGORIES, 0.0)
+    found: Dict[str, float] = dict.fromkeys(CATEGORIES, 0.0)
     for step in steps:
         found[category(step["name"])] += _seconds(step["span"])
     return found
@@ -165,11 +166,11 @@ def summarise(
     for line in entries:
         if line["kind"] != "step" or not isinstance(line.get("seq"), int):
             continue
-        answer = answers.get(line["seq"])
-        took = answer.get("took_s") if answer else None
+        ended = answers.get(line["seq"])
+        took = ended.get("took_s") if ended else None
         if took is None:
             # Still running, or ended unanswered: up to the window's end.
-            finish = end if answer is None else answer["_at"]
+            finish = end if ended is None else ended["_at"]
         else:
             finish = line["_at"] + timedelta(seconds=float(took))
         span = _clip((line["_at"], max(finish, line["_at"])), window)
