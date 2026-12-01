@@ -367,11 +367,21 @@ def test_a_run_whose_end_never_came_is_let_go(runs):
     assert runs.get("b1") is None
 
 
-def test_what_mills_comes_from_the_catalog():
+def test_what_cant_be_undone_comes_from_the_catalog():
     from fibsem.ai.agent.catalog import CATALOG
 
-    mills = {spec.name for spec in CATALOG if spec.mills}
-    assert background.MILLS == mills
+    irreversible = {spec.name for spec in CATALOG if spec.irreversible}
+    assert background.IRREVERSIBLE == irreversible
     runs_mill = {s.name for s in CATALOG if s.name.startswith("milling_run_")}
-    assert runs_mill | {"workflow_start", "device_call_command"} <= mills
-    assert not {"milling_stop", "milling_pause", "proposal_decide"} & mills
+    assert (
+        runs_mill
+        | {
+            "workflow_start",
+            "device_call_command",
+            "coating_deposit",
+            "coating_sputter",
+        }
+        <= irreversible
+    )
+    undone = {"milling_stop", "milling_pause", "proposal_decide", "stage_move_absolute"}
+    assert not undone & irreversible
