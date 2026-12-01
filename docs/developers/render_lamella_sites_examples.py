@@ -15,6 +15,7 @@ import os
 import sys
 import tempfile
 from pathlib import Path
+from typing import Tuple
 
 # render the code this file lives with, not an installed copy elsewhere
 ROOT = Path(__file__).resolve().parents[2]
@@ -24,30 +25,35 @@ import matplotlib
 
 matplotlib.use("Agg")
 import cv2
-import matplotlib.pyplot as plt
 import numpy as np
 import yaml
+from matplotlib.figure import Figure
+from matplotlib.lines import Line2D
+from matplotlib.patches import Patch, Rectangle
 
 import fibsem.config as cfg
 from fibsem import utils
+from fibsem.analysis.sites.lamella import TOO_SMALL
 from fibsem.applications.autolamella.structures import (
     AutoLamellaTaskProtocol,
     Experiment,
 )
 from fibsem.applications.autolamella.workflows import grid_sites
 from fibsem.applications.autolamella.workflows.grid_sites import (
-    OVERLAY_ROLE,
+    BARS_ROLE,
     SITE_REFERENCE_FILENAME,
     FindLamellaSitesGridTaskConfig,
 )
 from fibsem.drivers.demo.sim import labels as sim_labels
-from fibsem.inference.tools import PALETTE, overlay
+from fibsem.imaging.drawing import draw_scalebar
+from fibsem.inference.tools import PALETTE
 from fibsem.structures.image import FibsemImage
 from fibsem.structures.settings import (
     BeamType,
     ImageSettings,
     OverviewAcquisitionSettings,
 )
+from fibsem.theme.plots import DARK, plot_theme
 from fibsem.workflows.grid import BeamOverviewGridTaskConfig
 from fibsem.workflows.grid.manager import GridTaskManager
 from fibsem.workflows.grid.sites import read_sites
@@ -61,6 +67,13 @@ OVERVIEW = "FIB overview"
 FIND = "Find sites"
 # The simulator's class ids, by the role a model's card would give them.
 SIM_CLASSES = {"target": 3, "grid_bar": 2, "contamination": 7, "crack": 6}
+CLASS_LABELS = {
+    "target": "cell (target)",
+    "grid_bar": "grid bar",
+    "contamination": "contamination",
+    "crack": "crack",
+}
+DPI = 110
 
 
 class _Card:
@@ -139,50 +152,173 @@ def _experiment(folder: Path, microscope) -> Experiment:
 def _save(fig, name: str) -> None:
     # The docs site copies every page's pictures into one folder, so the names
     # carry the page's.
-    fig.tight_layout()
-    fig.savefig(OUT / f"lamella-sites-{name}.png", dpi=72, facecolor="white")
-    plt.close(fig)
+    fig.savefig(OUT / f"lamella-sites-{name}.png", dpi=DPI)
     print("wrote", name)
+
+
+def _grey(data: np.ndarray) -> np.ndarray:
+    """The tile as float RGB 0-255, stretched between its 1st and 99th
+    percentiles."""
+    lo, hi = np.percentile(data, (1, 99))
+    grey = np.clip((data - lo) / max(hi - lo, 1e-6) * 255, 0, 255)
+    return np.repeat(grey[..., None], 3, axis=2).astype(np.float32)
+
+
+def _scaled(rgb: np.ndarray, px: float) -> np.ndarray:
+    """*rgb* as 8-bit, with a scale bar drawn last so nothing tints it, sized
+    to the image (a 1024 pixel tile, or a crop of one)."""
+    k = rgb.shape[1] / 1024
+    return draw_scalebar(
+        rgb.astype(np.uint8),
+        px,
+        font_scale=max(0.4, 1.0 * k),
+        bar_height=max(3, int(10 * k)),
+        margin=max(6, int(24 * k)),
+    )
+
+
+def _colour(class_id: int) -> Tuple[float, float, float]:
+    """A class's colour, as the model tools draw it."""
+    ids = sorted(SIM_CLASSES.values())
+    return tuple(v / 255 for v in PALETTE[ids.index(class_id) % len(PALETTE)])
 
 
 def _segmentation(microscope, tile: FibsemImage) -> None:
     """One tile, and the fake model's classes over it."""
+    px = float(tile.metadata.pixel_size.x)
     mask = FakeModel(microscope).segment(tile).mask
-    colours = {
-        class_id: PALETTE[i] for i, class_id in enumerate(sorted(SIM_CLASSES.values()))
-    }
-    fig, axs = plt.subplots(1, 2, figsize=(12, 6))
-    axs[0].imshow(tile.data, cmap="gray")
-    axs[0].set_title("FIB tile at the milling angle", fontsize=11)
-    axs[1].imshow(overlay(tile.data, mask, colours))
-    axs[1].set_title("The model's classes (cells, bars, contamination)", fontsize=11)
-    for ax in axs:
-        ax.axis("off")
-    _save(fig, "segmentation")
+    painted = _grey(tile.data)
+    for class_id in SIM_CLASSES.values():
+        on = mask == class_id
+        painted[on] = 0.55 * painted[on] + 0.45 * np.array(_colour(class_id)) * 255
+    with plot_theme(DARK) as theme:
+        fig = Figure(figsize=(12, 6.6), layout="constrained")
+        axs = fig.subplots(1, 2)
+        axs[0].imshow(_scaled(_grey(tile.data), px))
+        axs[0].set_title("A FIB tile at the milling angle", color=theme.text_strong)
+        axs[1].imshow(_scaled(painted, px))
+        axs[1].set_title("The model's classes", color=theme.text_strong)
+        for ax in axs:
+            ax.axis("off")
+        fig.legend(
+            handles=[
+                Patch(color=_colour(SIM_CLASSES[role]), label=label)
+                for role, label in CLASS_LABELS.items()
+            ],
+            loc="outside lower center",
+            ncols=len(CLASS_LABELS),
+            fontsize=11,
+            frameon=False,
+        )
+        _save(fig, "segmentation")
 
 
-def _sites(pictures) -> None:
-    """Each tile's picture from the task, side by side."""
-    fig, axs = plt.subplots(1, len(pictures), figsize=(6 * len(pictures), 6))
-    for ax, path in zip(np.atleast_1d(axs), pictures):
-        ax.imshow(cv2.cvtColor(cv2.imread(path), cv2.COLOR_BGR2RGB))
-        ax.set_title(os.path.basename(path), fontsize=11)
-        ax.axis("off")
-    _save(fig, "sites")
+def _tile_sites(ax, theme, tile: str, sites, exp: Experiment, grid) -> None:
+    """One tile with the task's fitted bars, kept sites boxed and named, and
+    dropped ones crossed (fragments too small to be cells left out)."""
+    image = FibsemImage.load(tile)
+    px = float(image.metadata.pixel_size.x)
+    rgb = _grey(image.data)
+    stem = os.path.splitext(os.path.basename(tile))[0]
+    bars_path = next(
+        p for p in item_outputs(exp, grid, BARS_ROLE) if f"{stem}_bars" in p
+    )
+    bars = cv2.imread(bars_path, cv2.IMREAD_GRAYSCALE) > 0
+    bar = np.array(_colour(SIM_CLASSES["grid_bar"])) * 255
+    rgb[bars] = 0.65 * rgb[bars] + 0.35 * bar
+    ax.imshow(_scaled(rgb, px))
+    config = FindLamellaSitesGridTaskConfig()
+    w, h = config.lamella_width / px, config.lamella_height / px
+    kept = dropped = 0
+    for site in sites:
+        x, y = site.metadata["pixel"]
+        if site.item_name:
+            kept += 1
+            ax.add_patch(
+                Rectangle(
+                    (x - w / 2, y - h / 2),
+                    w,
+                    h,
+                    fill=False,
+                    edgecolor=theme.good,
+                    linewidth=2.5,
+                )
+            )
+            right = x < image.data.shape[1] * 0.7
+            ax.text(
+                x + w / 2 + 12 if right else x - w / 2 - 12,
+                y - h / 2,
+                f"{site.item_name}\n{site.name}",
+                color=theme.good,
+                fontsize=10,
+                va="top",
+                ha="left" if right else "right",
+                bbox=theme.label_box(),
+            )
+        elif site.status.reason != TOO_SMALL:
+            dropped += 1
+            ax.plot(x, y, "x", color=theme.bad, markersize=11, markeredgewidth=2.5)
+    ax.set_title(
+        f"{kept} kept, {dropped} dropped", color=theme.text_strong, fontsize=12
+    )
+    ax.axis("off")
+
+
+def _sites(exp: Experiment, grid, tiles) -> None:
+    """The two tiles with the most kept sites, as the task found them."""
+    sites = read_sites(exp, grid)
+
+    def on(tile):
+        name = os.path.basename(tile)
+        return [s for s in sites if os.path.basename(s.metadata["overview"]) == name]
+
+    best = sorted(tiles, key=lambda t: -sum(1 for s in on(t) if s.item_name))[:2]
+    with plot_theme(DARK) as theme:
+        fig = Figure(figsize=(12, 6.8), layout="constrained")
+        for ax, tile in zip(fig.subplots(1, len(best)), sorted(best)):
+            _tile_sites(ax, theme, tile, on(tile), exp, grid)
+        fig.legend(
+            handles=[
+                Patch(color=_colour(SIM_CLASSES["grid_bar"]), label="fitted grid bars"),
+                Line2D(
+                    [],
+                    [],
+                    color=theme.good,
+                    linewidth=2.5,
+                    label="kept: the lamella box, and the lamella made from it",
+                ),
+                Line2D(
+                    [],
+                    [],
+                    color=theme.bad,
+                    marker="x",
+                    linestyle="none",
+                    markersize=10,
+                    markeredgewidth=2.5,
+                    label="dropped: on a bar, near the edge, too large",
+                ),
+            ],
+            loc="outside lower center",
+            ncols=3,
+            fontsize=10,
+            frameon=False,
+        )
+        _save(fig, "sites")
 
 
 def _references(exp: Experiment, grid) -> None:
     """The crop saved with each new lamella, that Setup aligns back to."""
     lamellae = exp.get_lamellae_for_grid(grid)[:4]
-    fig, axs = plt.subplots(1, len(lamellae), figsize=(3 * len(lamellae), 3.4))
-    for ax, lamella in zip(np.atleast_1d(axs), lamellae):
-        crop = FibsemImage.load(
-            os.path.join(str(lamella.path), SITE_REFERENCE_FILENAME)
-        )
-        ax.imshow(crop.data, cmap="gray")
-        ax.set_title(lamella.name, fontsize=11)
-        ax.axis("off")
-    _save(fig, "references")
+    with plot_theme(DARK) as theme:
+        fig = Figure(figsize=(3.2 * len(lamellae), 3.6), layout="constrained")
+        for ax, lamella in zip(np.atleast_1d(fig.subplots(1, len(lamellae))), lamellae):
+            crop = FibsemImage.load(
+                os.path.join(str(lamella.path), SITE_REFERENCE_FILENAME)
+            )
+            ax.imshow(_scaled(_grey(crop.data), float(crop.metadata.pixel_size.x)))
+            ax.set_title(lamella.name, color=theme.text_strong, fontsize=12)
+            ax.axis("off")
+        _save(fig, "references")
 
 
 def main() -> None:
@@ -209,7 +345,7 @@ def main() -> None:
             if p.endswith((".tif", ".tiff"))
         )
         _segmentation(microscope, FibsemImage.load(tiles[len(tiles) // 2]))
-        _sites(sorted(item_outputs(exp, grid, OVERLAY_ROLE)))
+        _sites(exp, grid, tiles)
         _references(exp, grid)
         kept = [s for s in read_sites(exp, grid) if s.item_name]
         print(f"{len(kept)} lamellae from {len(tiles)} tiles")

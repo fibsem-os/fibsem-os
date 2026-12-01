@@ -122,12 +122,18 @@ All sites go on the grid's site list (`sites.yaml`) as `site-01`, `site-02` and 
 dropped ones too with the reason. Each tile also gets a picture with kept sites boxed in
 green and refused ones crossed in red. The fitted grid bars are tinted.
 
-![Each tile's sites, kept ones boxed and labelled with their lamella](img/lamella-sites/lamella-sites-sites.png)
+Two of the run's tiles. Each kept site is boxed at the lamella's size and named with the
+lamella made from it and its site name. Most cells are dropped because they sit on a bar
+or are cut off by the tile's edge:
+
+![Two tiles' sites, kept ones boxed and named](img/lamella-sites/lamella-sites-sites.png)
 
 With **Add lamellae** on, each kept site becomes a lamella on the grid, centred on the
 cell. It also gets a crop of the tile around the site, so the lamella's first Setup can
 align back to it (**Align To Site**, on by default). Running the task again adds no
 lamella twice, and sites that already have a lamella keep it.
+
+The crop saved with each new lamella, which its Setup aligns back to:
 
 ![The crop saved with each new lamella](img/lamella-sites/lamella-sites-references.png)
 
