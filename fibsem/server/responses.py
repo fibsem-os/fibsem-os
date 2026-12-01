@@ -44,6 +44,7 @@ from fibsem.structures.settings import (
     MicroscopeState,
     Point,
 )
+from fibsem.structures.sites import SiteCandidate
 from fibsem.workflows.outputs import RunFiles, StackSlice
 from fibsem.workflows.progress_line import ProgressLine
 
@@ -363,6 +364,11 @@ class Health:
     program: Optional[str] = None
     version: Optional[str] = None
     api_version: Optional[str] = None
+    # A Device Server's Safety Halt (its reason), and what was stopped when contact
+    # with the App Server was last lost (`fibsem.server.device_contact`); None
+    # when neither, and absent from a server without the link.
+    halted: Optional[str] = None
+    lost_contact: Optional[str] = None
 
 
 @dataclass
@@ -770,8 +776,8 @@ class SiteMarker:
     x: float
     y: float
     inside: bool
-    grade: Optional[str] = None
-    status: Optional[str] = None
+    state: Optional[str] = None
+    score: Optional[float] = None
     item_name: Optional[str] = None
 
 
@@ -1331,10 +1337,9 @@ class GridSites(Edit):
     added: Optional[List[str]] = None
     updated: Optional[List[str]] = None
     # get: the sites, best first
-    sites: Optional[List[Dict[str, Any]]] = None
+    sites: Optional[List[SiteCandidate]] = None
     total: Optional[int] = None
-    by_status: Optional[Dict[str, int]] = None
-    by_grade: Optional[Dict[str, int]] = None
+    by_state: Optional[Dict[str, int]] = None
 
 
 @dataclass

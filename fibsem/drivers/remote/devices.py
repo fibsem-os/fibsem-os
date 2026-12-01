@@ -88,6 +88,7 @@ from fibsem.devices.core import (
     Device,
     ParameterMetadata,
     command,
+    share_safety_halt,
 )
 from fibsem.devices.entries import REMOTE_DRIVER
 from fibsem.devices.fm import FM, Camera, FilterSet, LightSource, Objective
@@ -107,6 +108,7 @@ from fibsem.drivers.registry import (
     get_driver,
     normalize_name,
 )
+from fibsem.drivers.remote.link import link_halt
 from fibsem.structures.image import FibsemImage, FibsemImageMetadata
 from fibsem.structures.params import Limits, RangeLimit
 from fibsem.structures.settings import (
@@ -1080,10 +1082,8 @@ def _share_halt(device: Device, microscope: Any) -> None:
     writes and commands too. It keeps its own locks: a device on another computer
     never waits for the microscope's."""
     halt = getattr(getattr(microscope, "resources", None), "safety_halt", None)
-    if halt is None or halt is device.resources.safety_halt:
-        return
-    device.resources.safety_halt = halt
-    halt.changed.connect(device._safety_halt_changed)
+    if halt is not None:
+        share_safety_halt(device, halt)
 
 
 def build_remote_fm(
@@ -1127,6 +1127,7 @@ def build_remote_fm(
             f"could not connect to the FM at {address}:{port}: {error}"
         ) from error
     context.on_disconnect(fm.client.close)
+    _link_halt(context, fm.client, f"{address}:{port}")
     apply_calibration = getattr(microscope, "_apply_fluorescence_calibration", None)
     if apply_calibration is not None:
         fm.client.reconnected.connect(apply_calibration)
@@ -1191,10 +1192,19 @@ def _server(
             # one client per server, shared by its devices: closed at disconnect
             context.on_disconnect(client.close)
             _take_services(context, client, f"{address}:{port}")
+            _link_halt(context, client, f"{address}:{port}")
     server = servers[key]
     if isinstance(server, Exception):
         raise server
     return server
+
+
+def _link_halt(context: "BuildContext", client: DeviceClient, where: str) -> None:
+    """Keep the microscope's Safety Halt and that of the Device Server behind
+    *client* in step for as long as it is connected (`link_halt`)."""
+    link = link_halt(client, context.microscope, where)
+    if link is not None:
+        context.on_disconnect(link.close)
 
 
 def _take_services(context: "BuildContext", client: DeviceClient, where: str) -> None:

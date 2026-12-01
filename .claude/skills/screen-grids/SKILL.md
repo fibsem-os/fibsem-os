@@ -147,28 +147,29 @@ A square you couldn't read is unassessed, not none. List the squares with
 `analysis_find_grid_squares` where its fit holds (check its overlay);
 where it doesn't, grade the regions you can read and say the list is not
 the whole grid. Keep the list with `grid_set_sites`, the grid's site
-list in the experiment (every site considered, by name: S1, S2, ..., best
-first, with these four grades as written here): for
-each, its grade, square, `overview` and `pixel`, stage position
-(`analysis_map_pixel_to_stage`), a short reason, and its status (waiting,
-visited, kept, dropped). The plan keeps only a count line per grid
-("grid-02: 14 graded, 5 kept, 2 dropped"). Draw the grades on the overview
-(`analysis_draw_image`, one labelled mark per site) and put that picture on
-the review list as the grid's grade map. A site-finding task may have
-written the list already (`source: auto-targeting`): read it with
-`grid_get_sites` and grade on from there rather than starting again.
+list in the experiment (every site considered, by name: S1, S2, ...): for
+each, its stage position (`analysis_map_pixel_to_stage`), its status (state
+waiting, visited, kept or dropped; a score that ranks it, 0.9 for high, 0.6
+for medium, 0.3 for low; a short reason), and in `metadata` its grade as
+written here, square, `overview` and `pixel`. The plan keeps only a count
+line per grid ("grid-02: 14 graded, 5 kept, 2 dropped"). Draw the grades on
+the overview (`analysis_draw_image`, one labelled mark per site) and put
+that picture on the review list as the grid's grade map. A site-finding task
+may have written the list already (its sites carry its own scores and
+`finder: auto-targeting` in metadata): read it with `grid_get_sites` and
+grade on from there rather than starting again.
 
 Then visit in grade order, high first, doing both checks below at each,
 until the run's count is reached; take medium and low only as the intake's
 fill rule allows. A visit can change a grade, since thin film or ice may
-only show up close: change it in the list and take the next. When a site is
-dropped, at the visit, the cut footprint or Setup, set its status dropped
-with the reason (and a `rejection` code where one fits: on_grid_bar,
+only show up close: change its grade and score in the list and take the
+next. When a site is dropped, at the visit, the cut footprint or Setup, set
+its state dropped with the reason (a code where one fits: on_grid_bar,
 pattern_on_bar, crack, broken_film), and take the next one
-(`grid_get_sites` with status waiting and the best grade left) rather than
-searching again. A kept
-site gets its `item_name` once it is an item. `grid_get_markers` places the
-list's sites on an overview with their grades and status.
+(`grid_get_sites` with state waiting: the best left comes first) rather
+than searching again. A kept site gets its `item_name` once it is an item.
+`grid_get_markers` places the list's sites on an overview with their state
+and score.
 
 **The site finder.** When picking means looking through many squares or tiles,
 or several grids, the `autolamella-site-finder` agent (when it is in your Agent

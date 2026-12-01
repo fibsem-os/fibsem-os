@@ -133,7 +133,7 @@ from one list.
    grid to a worker (*Workers*), which keeps the list itself. The graded
    list is the grid's site list (`grid_set_sites`; a count line per grid
    in the plan); take a dropped site's replacement from it
-   (`grid_get_sites`, status waiting). Call the Verifier with the
+   (`grid_get_sites`, state waiting). Call the Verifier with the
    marked overview, the intake's rules and the list; drop or replace each
    site it flags. Replacements get no second call: their Setup placement is
    checked in full, and their review item says they weren't second-checked. Then write the
@@ -253,7 +253,7 @@ for it.
   the limits (no milling; the stage within this grid); the skill
   (screen-grids, *Finding sites*); the grid, its overview by path, the
   intake's rule, example, fill rule and number of sites; and what to
-  return: the counts by grade and status (it keeps the grid's site list
+  return: the counts by grade and state (it keeps the grid's site list
   itself, with `grid_set_sites`, as it goes), and for each site it kept,
   its coincident height and an image of it, and the overview marked with
   the grades and the kept ones. The site finder is not needed then. Read
