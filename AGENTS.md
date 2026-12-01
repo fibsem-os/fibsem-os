@@ -47,9 +47,9 @@ it does.
 ## Which layer code goes in
 
 The packages are layered, lowest first: the core, `fibsem.workflows`, `fibsem.api` (what
-both ends of the wire share), the server core and the client side by side, the agent
-(`fibsem.ai`), the Agent Server (`fibsem.server.agent`), the gateway and the Hub, then
-sessions, alerts, apps, windows and launchers. Code imports only its own layer or lower,
+both ends of the wire share; still to be made), the server core and the client side by
+side, the agent (`fibsem.ai`), the Agent Server (`fibsem.server.agent`), the gateway, the
+Hub, then sessions, alerts, apps, windows and launchers. Code imports only its own layer or lower,
 and the server and the client import each other only through `fibsem.api`.
 `tests/test_layering.py` checks this, with each import that breaks it today listed in
 `KNOWN` next to the change that removes it; never add to that list.
