@@ -60,6 +60,8 @@ class Camera(Device):
         float,
         unit="s",
         limits=RangeLimit(1e-3, 10.0),
+        # an exposure the camera can't take is refused: a shorter one is another image
+        out_of_range="refuse",
         display=Display("Exposure Time", scale=1e3, step=1.0, decimals=1),
     )
     binning = DeviceParameter(int, choices=(1, 2, 4, 8), display=Display("Binning"))
@@ -222,6 +224,7 @@ class Objective(Device):
         self._clear_focus_position()
 
     def _clear_focus_position(self) -> None:
+        # None is "no focus saved": a state of fibsem's, not a value to check
         self.focus_position.write_through(None)
 
     @command

@@ -125,6 +125,14 @@ def test_milling_makes_the_same_odemis_calls(odemis_cls, call):
     result = ran["result"]
     # a voltage write reads the current choices again (they follow the voltage)
     calls = [c for c in ran["calls"] if c[0] != "beam_current_info"]
+    # a current write reads the current back: the instrument sets the nearest it has
+    calls = [
+        c
+        for i, c in enumerate(calls)
+        if not (
+            c[0] == "get_beam_current" and i and calls[i - 1][0] == "set_beam_current"
+        )
+    ]
     old = OLD_CALLS[call.__name__]
     assert result == old["result"]
     if call is not _draw:

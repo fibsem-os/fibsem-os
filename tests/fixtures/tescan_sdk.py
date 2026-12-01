@@ -342,7 +342,7 @@ class FakeTescan(Node):
         self.Stage = FakeStage(self)
         self.SEM = FakeColumn(self, "SEM", ["SE", "E-T", "BSE"])
         self.FIB = FakeColumn(
-            self, "FIB", ["SE", "SI"], ["30 keV; 1 nA", "30 keV; 100 pA"]
+            self, "FIB", ["SE", "SI"], ["30 keV; 1 nA", "30 keV; 100 pA", "30 keV; 2nA"]
         )
         self.DrawBeam = FakeDrawBeam(self)
         # The microscope's connection lock, once connected: every call made without
