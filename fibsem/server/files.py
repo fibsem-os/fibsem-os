@@ -15,13 +15,13 @@ import base64
 import os
 import re
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional, Sequence, Tuple, cast
+from typing import Any, Dict, List, Optional, Sequence, Tuple, Union, cast
 
 import numpy as np
 from pypdf import PdfReader
 
 from fibsem.analysis.root import FileRefusal, resolve
-from fibsem.api.responses import refused
+from fibsem.api.responses import Refusal, refused
 
 TEXT_SUFFIXES = (".yaml", ".yml", ".json", ".jsonl", ".log", ".md", ".csv", ".txt")
 # Read as the text on its pages (pypdf); figures and scanned pages carry none.
@@ -203,7 +203,7 @@ def _beam_image(path: str, max_px: Optional[int]) -> Tuple[Any, Tuple[int, ...]]
 
 def jpeg_preview(
     path: str, filename: str, max_width: int = 768, cells: bool = False
-) -> Dict[str, Any]:
+) -> Union[Dict[str, Any], Refusal]:
     """One saved image as downscaled JPEG bytes with its metadata block, or the
     reason it is not: the outputs routes' answer, served as image/jpeg. With
     *cells*, the image's cells drawn on it and listed in its metadata."""
