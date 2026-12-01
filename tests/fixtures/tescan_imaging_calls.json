@@ -141,11 +141,6 @@
     {}
    ],
    [
-    "SEM.Optics.GetViewfield",
-    [],
-    {}
-   ],
-   [
     "SEM.Scan.AcquireImage",
     [],
     {
@@ -418,11 +413,6 @@
     [
      0.08
     ],
-    {}
-   ],
-   [
-    "SEM.Optics.GetViewfield",
-    [],
     {}
    ],
    [
@@ -713,11 +703,6 @@
     [
      0.08
     ],
-    {}
-   ],
-   [
-    "SEM.Optics.GetViewfield",
-    [],
     {}
    ],
    [
@@ -1029,11 +1014,6 @@
     {}
    ],
    [
-    "FIB.Optics.GetViewfield",
-    [],
-    {}
-   ],
-   [
     "FIB.Scan.AcquireImage",
     [],
     {
@@ -1306,11 +1286,6 @@
     [
      0.08
     ],
-    {}
-   ],
-   [
-    "FIB.Optics.GetViewfield",
-    [],
     {}
    ],
    [
@@ -1601,11 +1576,6 @@
     [
      0.08
     ],
-    {}
-   ],
-   [
-    "FIB.Optics.GetViewfield",
-    [],
     {}
    ],
    [
@@ -2007,11 +1977,6 @@
     {}
    ],
    [
-    "SEM.Optics.GetViewfield",
-    [],
-    {}
-   ],
-   [
     "SEM.Scan.AcquireImage",
     [],
     {
@@ -2062,11 +2027,6 @@
     [
      0.08
     ],
-    {}
-   ],
-   [
-    "FIB.Optics.GetViewfield",
-    [],
     {}
    ],
    [

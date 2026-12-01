@@ -9,7 +9,7 @@ built as connect builds them (the old methods' are in ``autoscript_old_calls.jso
 recorded over this fake before they were deleted); and ``facts``, what the new API
 makes of the commands.
 
-``get_microscope_state`` and ``_stamp_instrument`` are recorded rather than
+``get_state`` and ``_stamp_instrument`` are recorded rather than
 run: both sides call the same ones, and what they read is the microscope's, not the
 imaging method's.
 """
@@ -104,14 +104,14 @@ def make():
         microscope._connection.sdk, "imaging", FakeImaging("connection.imaging")
     )
 
-    def get_microscope_state(beam_type=None):
+    def get_state(beam_type=None):
         LOG.append(["state", beam_type.name if beam_type else None])
         return MicroscopeState(timestamp=0.0)
 
     def set_additional_metadata(image):
         LOG.append(["metadata", list(image.data.shape)])
 
-    microscope.get_microscope_state = get_microscope_state
+    microscope.get_state = get_state
     microscope._stamp_instrument = set_additional_metadata
     microscope._build_beams()
     for beam in microscope.beams.values():  # where the last image was saved

@@ -220,7 +220,7 @@ def test_a_default_that_is_not_stated_is_not_pushed(microscope):
     sparse = BeamSettings(beam_type=BeamType.ELECTRON, voltage=before.voltage)
     assert sparse.hfw is None and sparse.resolution is None
 
-    microscope.set_beam_settings(sparse)
+    microscope._set_beam_settings(sparse)
 
     after = microscope.get_beam_settings(BeamType.ELECTRON)
     assert after.hfw == before.hfw
@@ -240,7 +240,7 @@ def test_voltage_is_set_before_current(microscope, monkeypatch):
             lambda *a, _n=name, _f=original, **k: (calls.append(_n), _f(*a, **k))[1],
         )
 
-    microscope.set_beam_settings(microscope.get_beam_settings(BeamType.ION))
+    microscope._set_beam_settings(microscope.get_beam_settings(BeamType.ION))
 
     assert calls == ["set_beam_voltage", "set_beam_current"]
 
