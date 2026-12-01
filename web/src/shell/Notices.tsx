@@ -155,7 +155,8 @@ export function Notices({ page, go }: { page: Page; go: Go }) {
       }
   });
 
-  if (!shown.length) return null;
+  // Kept on the page when empty: a screen reader reads a toast only when it
+  // lands in a live region that was already there.
   return (
     <div
       aria-live="polite"

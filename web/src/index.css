@@ -12,14 +12,15 @@
   --popover: var(--fibsem-surface-color);
   --muted-foreground: var(--fibsem-text-muted-color);
   --border: var(--fibsem-border-color);
-  --input: var(--fibsem-gray-primary-color);
+  --input: var(--fibsem-field-border-color);
   --primary: var(--fibsem-primary-color);
   --primary-hover: var(--fibsem-primary-color-hover);
   --primary-foreground: var(--fibsem-gray-white-color);
   --accent: var(--fibsem-row-alt-color);
   --link: var(--fibsem-accent-color);
-  --destructive: var(--fibsem-error-color);
-  --ring: var(--fibsem-primary-color);
+  --destructive: var(--fibsem-error-text-color);
+  /* The accent, not the button blue: the button blue is under 3:1 on the surfaces. */
+  --ring: var(--fibsem-accent-color);
 }
 
 @theme inline {
@@ -99,5 +100,18 @@ body {
   }
   50% {
     background-color: color-mix(in srgb, var(--fibsem-purple-color) 35%, transparent);
+  }
+}
+
+/* For people who turn motion down: no pulsing chip, no smooth scrolling, and
+   spinners that hold still. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
   }
 }

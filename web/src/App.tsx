@@ -24,7 +24,18 @@ import { TopLine } from "@/shell/TopLine";
 import { forgotten, getToken, loadToken, onTokenChange, setApiBase } from "@/lib/api";
 import { useEventLoop } from "@/lib/events";
 import { useAgentReleased, useVolume } from "@/lib/experiment";
-import { usePage, useSettingsPath } from "@/lib/route";
+import { type Page, usePage, useSettingsPath } from "@/lib/route";
+
+// Each page's heading, for a screen reader: the rail shows the same names.
+const TITLES: Record<Page, string> = {
+  microscope: "Microscope",
+  experiment: "Experiment",
+  lamellae: "Lamellae",
+  grids: "Grids",
+  positions: "Positions",
+  agent: "Agent",
+  events: "Events",
+};
 
 function Shell() {
   const [asked, go] = usePage();
@@ -44,7 +55,8 @@ function Shell() {
       <Rail page={page} go={go} openSettings={() => setSettings(true)} />
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <TopLine go={go} />
-        <div className="min-h-0 flex-1 overflow-auto">
+        <main className="min-h-0 flex-1 overflow-auto">
+          <h1 className="sr-only">{TITLES[page]}</h1>
           {page === "microscope" && <MicroscopePage />}
           {page === "experiment" && <ExperimentPage />}
           {page === "lamellae" && <LamellaePage />}
@@ -52,7 +64,7 @@ function Shell() {
           {page === "positions" && <PositionsPage />}
           {page === "agent" && agent && <AgentPage />}
           {page === "events" && <EventsPage />}
-        </div>
+        </main>
       </div>
       {agent && <Notices page={page} go={go} />}
       <Settings open={settings} onOpenChange={setSettings} />

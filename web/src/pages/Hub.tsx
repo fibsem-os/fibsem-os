@@ -503,7 +503,7 @@ function AgentPageLink({ instrument }: { instrument: Instrument }) {
     <p className="m-0 text-xs text-muted-foreground">
       <a
         href={agentPagePath(instrument.name)}
-        className="text-primary underline underline-offset-2"
+        className="text-link underline underline-offset-2"
         title="The agent's chat, plan and review list, read through this Hub. No pairing with the microscope PC is needed."
       >
         Open the Agent page
@@ -722,6 +722,8 @@ function NewInstrument({
             }
           >
             <input
+              // Named here: the hint's button is the first control inside this label.
+              aria-label="SSH address"
               value={address}
               onChange={(event) => {
                 setAddress(event.target.value);

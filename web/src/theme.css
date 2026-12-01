@@ -11,7 +11,9 @@
   --fibsem-disabled-bg-color: #2d313b;
   --fibsem-disabled-text-color: #6b6b6b;
   --fibsem-error-color: #d04040;
+  --fibsem-error-text-color: #f07070;
   --fibsem-fib-beam-muted-colour: #c49a58;
+  --fibsem-field-border-color: #757d87;
   --fibsem-gray-background-color: #262930;
   --fibsem-gray-canvas-color: #000000;
   --fibsem-gray-console-color: #121212;
@@ -58,7 +60,7 @@
   --fibsem-stage-limits-colour: #ffca28;
   --fibsem-surface-color: #262930;
   --fibsem-text-color: #d6d6d6;
-  --fibsem-text-muted-color: #868e93;
+  --fibsem-text-muted-color: #959ca1;
   --fibsem-text-strong-color: #f0f1f2;
   --fibsem-waiting-color: #ff9800;
   --fibsem-warn-color: #e0a030;

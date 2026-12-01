@@ -413,7 +413,7 @@ export function MicroscopePage() {
 
   return (
     <div className="mx-auto flex w-full max-w-[1400px] flex-wrap gap-5 p-5">
-      <main className="flex min-w-0 flex-[999_1_640px] flex-col gap-5">
+      <div className="flex min-w-0 flex-[999_1_640px] flex-col gap-5">
         <LastAcquired fibsem={fibsem} />
         {caps.data && !caps.data.routers.microscope && (
           <Card>
@@ -434,7 +434,7 @@ export function MicroscopePage() {
             />
           ))}
         </div>
-      </main>
+      </div>
       <aside className="flex min-w-0 flex-[1_1_300px] flex-col gap-5 lg:max-w-[400px]">
         <ConnectionCard />
         {fibsem && info.data && <MicroscopePanel info={info.data} />}
