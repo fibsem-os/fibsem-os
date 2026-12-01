@@ -46,8 +46,11 @@ class _Controller:
     def set_overlay(self, beam, spec):
         self.overlays[(beam, spec.id)] = spec
 
-    def arm_overlay(self, beam, overlay_id, label=None, icon=None):
+    def arm_overlay(self, beam, overlay_id, label=None, icon=None, alongside=()):
         self.armed = (beam, overlay_id)
+
+    def image(self, beam):
+        return None  # nothing drawn: the marker goes on the frame it is given
 
 
 def _image(shape=(64, 64), pixel_size=1e-8):

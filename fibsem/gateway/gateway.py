@@ -254,6 +254,20 @@ def _setting_flags(app: App, settings: Optional[Dict[str, Any]]) -> List[str]:
     return flags
 
 
+def _without_config(flags: List[str]) -> List[str]:
+    """*flags* with any ``--config <file>`` (or ``--config=<file>``) left out."""
+    kept: List[str] = []
+    skip = False
+    for flag in flags:
+        if skip:
+            skip = False
+        elif flag == "--config":
+            skip = True
+        elif not flag.startswith("--config="):
+            kept.append(flag)
+    return kept
+
+
 def _check_experiment(experiment: Optional[str], create: bool) -> None:
     """Refuse an experiment folder the app could not open or make."""
     if create and not experiment:
@@ -763,7 +777,21 @@ class Gateway:
                 "unknown_configuration",
                 f"No configuration {configuration or 'is the default'} on this PC.",
             )
-        return ["--config", str(found["path"])]
+        # The gateway's own flags stand beside the chosen file and outrank it,
+        # so a simulator's --manufacturer Demo keeps any configuration on Demo.
+        # A device the flag doesn't reach makes the file refused.
+        from fibsem.gateway.demo_only import beyond_demo, on_demo
+
+        if on_demo(self._connection):
+            why = beyond_demo(str(found["path"]))
+            if why is not None:
+                raise GatewayRefused(
+                    422,
+                    "not_simulated",
+                    f"{found['name']} can't be used here: this gateway runs only "
+                    f"the Demo microscope, and {why}.",
+                )
+        return [*_without_config(self._connection), "--config", str(found["path"])]
 
     def _take(self, who, via, mode, app, experiment, window=None):
         gateway = self

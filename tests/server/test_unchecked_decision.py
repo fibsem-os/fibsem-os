@@ -111,3 +111,26 @@ def test_only_a_pending_question_the_playbook_names_wants_a_second_look():
     assert asked("Rough Milling", area.id) is None
     # A playbook that names none wants none.
     assert asked("Setup Lamella Position", area.id, []) is None
+
+
+def test_a_site_placement_wants_a_second_look_under_the_shipped_playbook(
+    tmp_path, monkeypatch
+):
+    from fibsem.ai.agent import harness, playbooks
+    from fibsem.server.app_routes import _second_look_asked
+    from fibsem.workflows.proposals import SITE_PLACEMENT, Proposal
+
+    placement = Proposal(kind=SITE_PLACEMENT, created_at=ASKED)
+    item = SimpleNamespace(
+        name="Lamella-03", current_proposals=lambda task: [placement]
+    )
+    experiment = SimpleNamespace(get_item_by_id=lambda item_id: item)
+    context = SimpleNamespace(_experiment=experiment)
+    monkeypatch.setenv("FIBSEM_HOME", str(tmp_path / "home"))
+    looks = playbooks.load("autolamella", harness.find_checkout()).second_look
+    body = SimpleNamespace(item_id="i", task_name="Setup Lamella Position")
+
+    assert _second_look_asked(context, looks, body, placement.id) == (
+        "Lamella-03",
+        ASKED,
+    )

@@ -270,7 +270,11 @@ class FibsemCanvasBase(FigureCanvasQTAgg):
         # the canvas suppresses its semantic click signals; see the design doc's
         # active-overlay model. _mode_overlay/_mode_label back the toolbar toggle.
         self._active_overlay = None
+        # Overlays that share input with the active one: a point inside a
+        # rectangle, both edited at once.
+        self._companion_overlays: tuple = ()
         self._mode_overlay = None
+        self._mode_companions: tuple = ()
         self._mode_label: str = ""
 
         self._pixel_size: Optional[float] = None
@@ -1110,6 +1114,13 @@ class FibsemCanvasBase(FigureCanvasQTAgg):
             self.exit_overlay_mode(overlay)  # no-op unless it owns the mode
             if overlay is self._active_overlay:  # active without a toolbar mode
                 self._active_overlay = None
+                self._companion_overlays = ()
+            self._companion_overlays = tuple(
+                o for o in self._companion_overlays if o is not overlay
+            )
+            self._mode_companions = tuple(
+                o for o in self._mode_companions if o is not overlay
+            )
             try:
                 overlay.detach()
             except Exception:
@@ -1119,7 +1130,7 @@ class FibsemCanvasBase(FigureCanvasQTAgg):
 
     # ── active-overlay input gating ───────────────────────────────────────
 
-    def set_active_overlay(self, overlay) -> None:
+    def set_active_overlay(self, overlay, companions=()) -> None:
         """Make *overlay* the sole input handler on this canvas (None = Move).
 
         While set, the canvas suppresses its semantic click signals
@@ -1127,16 +1138,27 @@ class FibsemCanvasBase(FigureCanvasQTAgg):
         so stage movement and the milling menu stand down and other interactive
         overlays stand down; pan / zoom / scroll stay live. This is the low-level
         primitive — :meth:`enter_overlay_mode` wraps it with the toolbar toggle.
+        *companions* take input beside it (none without an active overlay).
         """
         self._active_overlay = overlay
+        self._companion_overlays = tuple(companions) if overlay is not None else ()
         self.draw_idle()
 
     def _overlay_input_allowed(self, overlay) -> bool:
-        """True if *overlay* may handle input now (nothing active, or it's active)."""
-        return self._active_overlay is None or self._active_overlay is overlay
+        """True if *overlay* may handle input now: nothing active, or it is the
+        active overlay or one of its companions."""
+        return (
+            self._active_overlay is None
+            or self._active_overlay is overlay
+            or overlay in self._companion_overlays
+        )
 
     def enter_overlay_mode(
-        self, overlay, label: str, icon: str = "mdi:cursor-default-click"
+        self,
+        overlay,
+        label: str,
+        icon: str = "mdi:cursor-default-click",
+        companions=(),
     ) -> None:
         """Activate *overlay* and show the contextual toolbar toggle (checked).
 
@@ -1145,13 +1167,14 @@ class FibsemCanvasBase(FigureCanvasQTAgg):
         when the workflow step ends.
         """
         self._mode_overlay = overlay
+        self._mode_companions = tuple(companions)
         self._mode_label = label
         self.btn_mode.setIcon(fibsem_icon(icon, color=NEUTRAL_450))
         self.btn_mode.setToolTip(f"{label} active — click to enable Move")
         self.btn_mode.setChecked(True)
         self.btn_mode.show()
         self._reposition_overlay_buttons()
-        self.set_active_overlay(overlay)
+        self.set_active_overlay(overlay, self._mode_companions)
 
     def exit_overlay_mode(self, overlay=None) -> None:
         """Deactivate the overlay mode and hide the toolbar toggle (idempotent).
@@ -1163,6 +1186,7 @@ class FibsemCanvasBase(FigureCanvasQTAgg):
         if overlay is not None and overlay is not self._mode_overlay:
             return
         self._mode_overlay = None
+        self._mode_companions = ()
         self.btn_mode.setChecked(False)
         self.btn_mode.hide()
         self._reposition_overlay_buttons()
@@ -1176,7 +1200,7 @@ class FibsemCanvasBase(FigureCanvasQTAgg):
             self.btn_mode.setToolTip(
                 f"{self._mode_label} active — click to enable Move"
             )
-            self.set_active_overlay(self._mode_overlay)
+            self.set_active_overlay(self._mode_overlay, self._mode_companions)
         else:
             self.btn_mode.setToolTip(f"Click to resume {self._mode_label}")
             self.set_active_overlay(None)

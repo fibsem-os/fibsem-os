@@ -128,6 +128,7 @@ class CanvasState:
     armed_overlay: Optional[str] = None  # id that owns edit input (None = view/move)
     armed_label: str = ""  # toolbar-mode label for the armed overlay
     armed_icon: str = ""  # toolbar-mode icon for the armed overlay
+    armed_with: Tuple[str, ...] = ()  # ids that take input beside the armed one
 
 
 @dataclass

@@ -341,7 +341,8 @@ def test_a_playbook_names_its_scores_and_second_looks(lab, checkout):
     polishing = {k.name: k for k in shipped.scores}["polishing"]
     assert polishing.task_types == ("MILL_POLISHING", "MILL_COINCIDENT")
     assert [(look.task, look.kind) for look in shipped.second_look] == [
-        ("setup", "alignment_area")
+        ("setup", "alignment_area"),
+        ("setup", "site_placement"),
     ]
     assert shipped.second_look[0].wants("Setup Lamella Position", "alignment_area")
     assert not shipped.second_look[0].wants("Rough Milling", "alignment_area")

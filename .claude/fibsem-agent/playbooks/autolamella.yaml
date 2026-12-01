@@ -111,7 +111,9 @@ scores:
     # Polishing, with or without the FM between passes.
     task_types: [MILL_POLISHING, MILL_COINCIDENT]
 # The decisions that want a second look before the agent makes them: Setup's
-# alignment area, which ends a placement. One made with no call to a
+# alignment area, or its site placement (the point of interest and the area
+# together), which ends a placement. One made with no call to a
 # subagent whose file says it is one goes on the review list.
 second_look:
   - {task: setup, kind: alignment_area}
+  - {task: setup, kind: site_placement}
