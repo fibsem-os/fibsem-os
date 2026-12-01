@@ -128,8 +128,9 @@ The prompt says which.
   high, medium and low ones all listed; none are grouped by reason in
   `rejected`. Draw the grades on the overview and cite it as `grade_map`.
   Give each candidate the fields of the grid's site list (`grid_set_sites`:
-  name, grade, square, overview, pixel, stage_position, reason), so the Run
-  Lead can keep them as they are. If the grid already has a list
+  name, stage_position, status with its score and reason, and metadata with
+  its grade, square, overview and pixel), so the Run Lead can keep them as
+  they are. If the grid already has a list
   (`grid_get_sites`, from a site-finding task or an earlier look), grade on
   from it and keep its names.
 

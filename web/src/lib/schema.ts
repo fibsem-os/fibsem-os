@@ -201,6 +201,21 @@ export interface components {
             long: boolean;
             since: number;
         };
+        /** @description Where a site stands and who said so: the same shape as an item's
+         *     `fibsem.workflows.quality.QualityRecord`, with a candidate's states. */
+        CandidateStatus: {
+            /** @default  */
+            actor: string;
+            /** @default  */
+            reason: string;
+            score: number | null;
+            /**
+             * @default waiting
+             * @enum {string}
+             */
+            state: "waiting" | "visited" | "kept" | "dropped";
+            updated_at: string | null;
+        };
         Change: {
             new: unknown;
             old: unknown;
@@ -832,19 +847,14 @@ export interface components {
             added: string[] | null;
             /** @default false */
             applied: boolean;
-            by_grade: {
-                [key: string]: number;
-            } | null;
-            by_status: {
+            by_state: {
                 [key: string]: number;
             } | null;
             grid_name: string | null;
             path: string | null;
             save_error: string | null;
             saved: boolean | null;
-            sites: {
-                [key: string]: unknown;
-            }[] | null;
+            sites: components["schemas"]["SiteCandidate"][] | null;
             total: number | null;
             updated: string[] | null;
         };
@@ -2501,12 +2511,30 @@ export interface components {
             method?: string | null;
             reference: string;
         };
+        /** @description One candidate site on a grid. */
+        SiteCandidate: {
+            item_name: string | null;
+            metadata: {
+                [key: string]: unknown;
+            };
+            name: string;
+            stage_position: {
+                coordinate_system: string | null;
+                name: string | null;
+                r: number | null;
+                t: number | null;
+                x: number | null;
+                y: number | null;
+                z: number | null;
+            } | null;
+            status: components["schemas"]["CandidateStatus"];
+        };
         SiteMarker: {
-            grade: string | null;
             inside: boolean;
             item_name: string | null;
             name: string;
-            status: string | null;
+            score: number | null;
+            state: string | null;
             x: number;
             y: number;
         };

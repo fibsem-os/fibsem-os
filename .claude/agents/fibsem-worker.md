@@ -45,7 +45,7 @@ the parts, so the lead can brief you again.
 - **The grid's site list** (`grid_set_sites`), on the brief's grid: as
   you grade, visit, keep or drop its sites (screen-grids, *Grade every
   square*), so the list is current while you work. A Setup worker sets its
-  own site dropped, with why, when the placement drops it. Never another
+  own site's state dropped, with why, when the placement drops it. Never another
   grid's list.
 - **The proposal your job is for**: the one on the brief's item for its
   task (its Setup placement, its Polishing), which you answer with

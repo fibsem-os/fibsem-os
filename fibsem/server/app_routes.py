@@ -894,16 +894,12 @@ def build_app_router(context: "AppContext") -> APIRouter:
     @router.get(
         "/experiment/grids/{grid_name}/sites", response_model=GridSites, tags=[GRIDS]
     )
-    def grid_sites(
-        grid_name: str, status: Optional[str] = None, grade: Optional[str] = None
-    ):
+    def grid_sites(grid_name: str, state: Optional[str] = None):
         # comma-separated, as the tool passes them
         def split(text):
             return [t.strip() for t in text.split(",") if t.strip()] if text else None
 
-        return _answer_or_refusal(
-            context.grid_sites(grid_name, status=split(status), grade=split(grade))
-        )
+        return _answer_or_refusal(context.grid_sites(grid_name, states=split(state)))
 
     # {filename:path}, as the tool says: a saved image's path in the
     # experiment has slashes. After the routes above, which end in a word

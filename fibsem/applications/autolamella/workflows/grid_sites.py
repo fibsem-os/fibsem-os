@@ -53,7 +53,12 @@ from fibsem.structures.settings import (
     Point,
 )
 from fibsem.workflows.grid.base import GridTask, GridTaskConfig
-from fibsem.workflows.grid.sites import get_sites, set_sites
+from fibsem.workflows.grid.sites import (
+    CandidateStatus,
+    SiteCandidate,
+    read_sites,
+    set_sites,
+)
 from fibsem.workflows.outputs import recorded_outputs
 
 logger = logging.getLogger(__name__)
@@ -68,12 +73,12 @@ SITE_REFERENCE_FILENAME = "ref_site_ib.tif"
 # Two sites closer than this are one cell seen in two overlapping tiles, and a
 # site this close to a lamella already on the grid is that lamella.
 SAME_SITE_M = 10e-6
-# Who the grid's site list says found these sites, and the scores that grade them.
+# Who the grid's site list says found these sites.
 SITES_SOURCE = "auto-targeting"
 # A new site's name: site-01, site-02, ...
 SITE_NAME = "site-{:02d}"
-HIGH_SCORE = 0.7
-MEDIUM_SCORE = 0.4
+# the metadata key that marks a site as this task's, whoever set its status since
+FINDER_KEY = "finder"
 # BGR, for cv2.
 BAR_TINT = (40, 160, 230)
 KEPT = (3, 255, 118)
@@ -216,37 +221,23 @@ class FindLamellaSitesGridTaskConfig(GridTaskConfig):
 
 
 @dataclass
-class Site:
+class _Found:
+    """A site while this task works on it: the tile and pixel it was found
+    at, read back to crop its reference and place its alignment area. It goes
+    onto the grid's list as a `SiteCandidate` (``_site_entry``)."""
+
     tile: str
     pixel: Tuple[float, float]
-    point_m: Tuple[float, float]
     stage_position: FibsemStagePosition
     score: float
     sub_scores: Dict[str, float]
     square: Optional[int]
     rejection: Optional[str] = None
     lamella: Optional[str] = None
-    alignment_area: Optional[FibsemRectangle] = None
-
-    def to_dict(self) -> Dict[str, Any]:
-        return {
-            "tile": self.tile,
-            "pixel": [round(v, 1) for v in self.pixel],
-            "point_m": list(self.point_m),
-            "stage_position": self.stage_position.to_dict(),
-            "score": round(self.score, 4),
-            "sub_scores": {k: round(v, 4) for k, v in self.sub_scores.items()},
-            "square": self.square,
-            "rejection": self.rejection,
-            "lamella": self.lamella,
-            "alignment_area": None
-            if self.alignment_area is None
-            else self.alignment_area.to_dict(),
-        }
 
 
 def _overlay(
-    tile: np.ndarray, grid: np.ndarray, kept: List[Site], box_px: Tuple[float, float]
+    tile: np.ndarray, grid: np.ndarray, kept: List[_Found], box_px: Tuple[float, float]
 ) -> np.ndarray:
     grey = tile.astype(np.float32)
     lo, hi = np.percentile(grey, (1, 99))
@@ -297,7 +288,7 @@ class FindLamellaSitesGridTask(GridTask):
             raise RuntimeError("No segmentation model is set for Find lamella sites.")
         tiles = self.tile_paths()
         targeting = self.config.targeting()
-        sites: List[Site] = []
+        sites: List[_Found] = []
         self._tiles: Dict[str, FibsemImage] = {}
         self._tile_paths = {os.path.basename(p): p for p in tiles}
         self._grids: Dict[str, np.ndarray] = {}
@@ -316,7 +307,7 @@ class FindLamellaSitesGridTask(GridTask):
 
     def _sites_in(
         self, path: str, model: Any, classes: ClassIds, targeting: TargetingConfig
-    ) -> List[Site]:
+    ) -> List[_Found]:
         tile = FibsemImage.load(path)
         meta = tile.metadata
         if meta is None or meta.pixel_size is None or meta.microscope_state is None:
@@ -340,10 +331,9 @@ class FindLamellaSitesGridTask(GridTask):
                 dx=c.point.x, dy=c.point.y, beam_type=BeamType.ION, base_position=base
             )
             found.append(
-                Site(
+                _Found(
                     tile=os.path.basename(path),
                     pixel=(c.pixel.x, c.pixel.y),
-                    point_m=(c.point.x, c.point.y),
                     stage_position=position,
                     score=c.score,
                     sub_scores=dict(c.sub_scores),
@@ -371,10 +361,10 @@ class FindLamellaSitesGridTask(GridTask):
         self._grids[os.path.basename(path)] = result.grid_mask
         return found
 
-    def _select(self, sites: List[Site]) -> List[Site]:
+    def _select(self, sites: List[_Found]) -> List[_Found]:
         """Best first: drop a site seen again in an overlapping tile, then keep
         up to ``max_total``."""
-        kept: List[Site] = []
+        kept: List[_Found] = []
         for s in sorted(
             (s for s in sites if s.rejection is None), key=lambda s: -s.score
         ):
@@ -389,7 +379,7 @@ class FindLamellaSitesGridTask(GridTask):
                 kept.append(s)
         return kept
 
-    def _add(self, kept: List[Site]) -> int:
+    def _add(self, kept: List[_Found]) -> int:
         experiment = self.experiment
         if not hasattr(experiment, "get_lamellae_for_grid"):
             raise RuntimeError("This experiment cannot hold lamellae.")
@@ -425,7 +415,6 @@ class FindLamellaSitesGridTask(GridTask):
                             lamella, "alignment_area", area
                         )
                     )
-                    s.alignment_area = area
         return added
 
     def _protocol_configs(self, task_type: str) -> List[Any]:
@@ -450,7 +439,7 @@ class FindLamellaSitesGridTask(GridTask):
         return pattern_offsets(mask, pixel_size)
 
     def _alignment_area(
-        self, site: Site, default: FibsemRectangle
+        self, site: _Found, default: FibsemRectangle
     ) -> Optional[FibsemRectangle]:
         """An alignment area the size of ``default`` on a grid bar near the
         site, as a reduced area of the view Setup acquires (its first field of
@@ -504,84 +493,73 @@ class FindLamellaSitesGridTask(GridTask):
         executor = getattr(self.experiment, "edit_executor", None)
         return call() if executor is None else executor(call).result()
 
-    def _write(self, sites: List[Site]) -> None:
+    def _write(self, sites: List[_Found]) -> None:
         """Every candidate onto the grid's shared site list (``sites.yaml``,
         `fibsem.workflows.grid.sites`), rejected ones too. A site within
         SAME_SITE_M of one this task wrote before keeps that one's name, so a
         rerun updates its sites instead of adding them again."""
         root = str(self.experiment.path)
-        before = get_sites(self.experiment, self.grid)["sites"]
+        before = read_sites(self.experiment, self.grid)
         mine = [
-            (b["name"], b.get("stage_position") or {})
+            b
             for b in before
-            if b.get("source") == SITES_SOURCE
+            if b.metadata.get(FINDER_KEY) == SITES_SOURCE
+            and b.stage_position is not None
         ]
-        others = {b["name"] for b in before if b.get("source") != SITES_SOURCE}
+        used = {b.name for b in before}
         next_number = 1
         entries = []
         taken = set()
         for site in sorted(sites, key=lambda x: -x.score):
             name = next(
                 (
-                    n
-                    for n, p in mine
-                    if n not in taken
-                    and "x" in p
-                    and math.hypot(
-                        p["x"] - site.stage_position.x, p["y"] - site.stage_position.y
-                    )
-                    < SAME_SITE_M
+                    b.name
+                    for b in mine
+                    if b.name not in taken
+                    and _distance(b.stage_position, site.stage_position) < SAME_SITE_M
                 ),
                 None,
             )
             while name is None:
                 candidate = SITE_NAME.format(next_number)
                 next_number += 1
-                used = taken | others | {n for n, _ in mine}
-                if candidate not in used:
+                if candidate not in used | taken:
                     name = candidate
             taken.add(name)
             entries.append(self._site_entry(name, site, root))
         answer = set_sites(self.experiment, self.grid, entries, source=SITES_SOURCE)
         self.record_output(SITES_ROLE, answer["path"])
 
-    def _site_entry(self, name: str, site: Site, root: str) -> Dict[str, Any]:
-        position = site.stage_position
+    def _site_entry(self, name: str, site: _Found, root: str) -> SiteCandidate:
         if site.rejection is not None:
-            status, grade = "dropped", "none"
+            state = "dropped"
         else:
-            status = "kept" if site.lamella else "waiting"
-            grade = (
-                "high"
-                if site.score >= HIGH_SCORE
-                else "medium"
-                if site.score >= MEDIUM_SCORE
-                else "low"
-            )
+            state = "kept" if site.lamella else "waiting"
         reference = None
         if site.lamella:
             lamella = self.experiment.get_lamella_by_name(site.lamella)
             path = os.path.join(str(lamella.path), SITE_REFERENCE_FILENAME)
             reference = os.path.relpath(path, root)
-        return {
-            "name": name,
-            "source": SITES_SOURCE,
-            "grade": grade,
-            "score": min(1.0, max(0.0, float(site.score))),
+        metadata = {
+            FINDER_KEY: SITES_SOURCE,
             "sub_scores": {k: float(v) for k, v in site.sub_scores.items()},
             "overview": os.path.relpath(self._tile_paths[site.tile], root),
             "pixel": [float(v) for v in site.pixel],
-            "stage_position": {
-                k: getattr(position, k)
-                for k in ("x", "y", "z", "r", "t")
-                if getattr(position, k) is not None
-            },
-            "square": None if site.square is None else str(site.square),
-            "status": status,
-            "rejection": site.rejection,
+            "square": site.square,
             "reference": reference,
-            "item_name": site.lamella,
         }
+        return SiteCandidate(
+            name=name,
+            stage_position=replace(site.stage_position, name=None),
+            status=CandidateStatus(
+                state=state,
+                actor=SITES_SOURCE,
+                score=min(1.0, max(0.0, float(site.score))),
+                reason=site.rejection or "",
+            ),
+            item_name=site.lamella,
+            metadata={k: v for k, v in metadata.items() if v is not None},
+        )
 
 
 def _distance(a: FibsemStagePosition, b: FibsemStagePosition) -> float:
