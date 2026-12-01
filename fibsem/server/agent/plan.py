@@ -30,6 +30,7 @@ the transcript, not in the experiment (`agent_files`).
 import logging
 import os
 import re
+from dataclasses import asdict, is_dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
@@ -37,6 +38,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 from fastapi import APIRouter, Depends, HTTPException, Request
 
 from fibsem.ai.agent.levels import AgentLevel
+from fibsem.ai.agent.progress import Counts
 from fibsem.ai.agent.report import MAX_CHECKLIST, MAX_ITEM
 from fibsem.server.agent.files import AgentFiles
 from fibsem.server.auth import (
@@ -174,10 +176,6 @@ def with_progress(answer: Dict[str, Any], app_context: Any) -> Dict[str, Any]:
     if not marked or app_context is None:
         return answer
     try:
-        from dataclasses import asdict, is_dataclass
-
-        from fibsem.ai.agent.progress import Counts
-
         summary, history = app_context.experiment_summary(), app_context.task_history()
         if not (is_dataclass(summary) and is_dataclass(history)):
             return answer

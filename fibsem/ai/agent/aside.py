@@ -17,6 +17,8 @@ import logging
 import re
 from typing import Any, Callable, Deque, Dict, List, Optional
 
+from fibsem.ai.agent import progress
+
 log = logging.getLogger(__name__)
 
 PREFIX = "/btw"
@@ -258,8 +260,6 @@ class Asides:
     def _table(client) -> Optional[str]:
         """The ``/status`` table from the App Server *client*; None for none,
         or when it could not be made."""
-        from fibsem.ai.agent import progress
-
         try:
             return progress.table(progress.read(client))
         except Exception:  # noqa: BLE001 - the answer goes without it
