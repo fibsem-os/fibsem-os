@@ -1,7 +1,9 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Check, ChevronDown, ChevronRight, Circle, Minus } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
+import { Plan, PlanAction, PlanContent, PlanHeader, PlanTitle, PlanTrigger } from "@/components/ai-elements/plan";
 import { Button } from "@/components/ui/button";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { api } from "@/lib/api";
 import type { AgentPlan, ReportedSession, TranscriptLine } from "@/lib/types";
@@ -129,7 +131,8 @@ function groups(steps: AgentPlan["steps"]): Group[] {
 }
 
 /** The plan's steps by group: a finished group folds to one line, the first
- * unfinished one is open, the rest open on a click. */
+ * unfinished one is open, the rest open on a click. The whole plan folds to
+ * its title. */
 function PlanSteps({ plan, onOpen }: { plan: AgentPlan; onOpen: () => void }) {
   const [toggled, setToggled] = useState<Record<string, boolean>>({});
   const found = groups(plan.steps);
@@ -137,69 +140,79 @@ function PlanSteps({ plan, onOpen }: { plan: AgentPlan; onOpen: () => void }) {
   const next = current?.steps.find((s) => !s.done);
   const title = plan.steps.length ? `Plan · ${plan.done} of ${plan.steps.length}` : "Plan";
   return (
-    <Section
-      title={
-        <button
-          className="flex w-full cursor-pointer items-baseline justify-between border-0 bg-transparent p-0 text-left text-[12px] font-semibold text-muted-foreground hover:text-foreground"
-          onClick={onOpen}
-          title="Open plan.md"
-        >
-          <span>{title}</span>
-          <span className="font-normal underline underline-offset-2">Open plan</span>
-        </button>
-      }
-    >
-      {found.length ? (
-        <div className="flex flex-col gap-1.5">
-          {found.map((group) => {
-            const finished = group.done === group.steps.length;
-            const list = (
-              <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
-                {group.steps.map((step, i) => (
-                  <Tick key={i} state={step.done ? "done" : "open"}>
-                    {step.text.replace(TASK_TAG, "")}
-                    {taskCount(step) && <span className="text-[12px] text-muted-foreground"> · {taskCount(step)}</span>}
-                    {step === next && <span className="text-[12px] text-muted-foreground"> · next</span>}
-                  </Tick>
-                ))}
-              </ul>
-            );
-            // Boxes above any ### line stand on their own.
-            if (!group.name) return <div key="">{list}</div>;
-            const open = toggled[group.name] ?? group === current;
-            return (
-              <div key={group.name}>
-                <button
-                  className={cn(
-                    "flex w-full cursor-pointer items-center gap-2 border-0 bg-transparent p-0 text-left text-[13px]",
-                    finished || !open ? "text-muted-foreground" : "font-medium text-foreground",
-                  )}
-                  aria-expanded={open}
-                  onClick={() => setToggled({ ...toggled, [group.name]: !open })}
+    <Plan className="border-b border-border/60 pb-3.5 last:border-b-0 last:pb-0">
+      <PlanHeader>
+        <PlanTitle className="min-w-0 flex-1">
+          <button
+            className="flex w-full cursor-pointer items-baseline justify-between border-0 bg-transparent p-0 text-left text-[12px] font-semibold text-muted-foreground hover:text-foreground"
+            onClick={onOpen}
+            title="Open plan.md"
+          >
+            <span>{title}</span>
+            <span className="font-normal underline underline-offset-2">Open plan</span>
+          </button>
+        </PlanTitle>
+        <PlanAction>
+          <PlanTrigger />
+        </PlanAction>
+      </PlanHeader>
+      <PlanContent>
+        {found.length ? (
+          <div className="flex flex-col gap-1.5">
+            {found.map((group) => {
+              const finished = group.done === group.steps.length;
+              const list = (
+                <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
+                  {group.steps.map((step, i) => (
+                    <Tick key={i} state={step.done ? "done" : "open"}>
+                      {step.text.replace(TASK_TAG, "")}
+                      {taskCount(step) && (
+                        <span className="text-[12px] text-muted-foreground"> · {taskCount(step)}</span>
+                      )}
+                      {step === next && <span className="text-[12px] text-muted-foreground"> · next</span>}
+                    </Tick>
+                  ))}
+                </ul>
+              );
+              // Boxes above any ### line stand on their own.
+              if (!group.name) return <div key="">{list}</div>;
+              const open = toggled[group.name] ?? group === current;
+              return (
+                <Collapsible
+                  key={group.name}
+                  open={open}
+                  onOpenChange={(now) => setToggled({ ...toggled, [group.name]: now })}
                 >
-                  <span className="shrink-0">
-                    {finished && !open ? (
-                      <Check size={12} />
-                    ) : open ? (
-                      <ChevronDown size={12} />
-                    ) : (
-                      <ChevronRight size={12} />
+                  <CollapsibleTrigger
+                    className={cn(
+                      "flex w-full cursor-pointer items-center gap-2 border-0 bg-transparent p-0 text-left text-[13px]",
+                      finished || !open ? "text-muted-foreground" : "font-medium text-foreground",
                     )}
-                  </span>
-                  <span className="min-w-0 flex-1 break-words">{group.name}</span>
-                  <span className="shrink-0 text-[12px] font-normal text-muted-foreground">
-                    {group.done} of {group.steps.length}
-                  </span>
-                </button>
-                {open && <div className="mt-1.5 ml-5">{list}</div>}
-              </div>
-            );
-          })}
-        </div>
-      ) : (
-        <p className="m-0 text-muted-foreground">No steps yet</p>
-      )}
-    </Section>
+                  >
+                    <span className="shrink-0">
+                      {finished && !open ? (
+                        <Check size={12} />
+                      ) : open ? (
+                        <ChevronDown size={12} />
+                      ) : (
+                        <ChevronRight size={12} />
+                      )}
+                    </span>
+                    <span className="min-w-0 flex-1 break-words">{group.name}</span>
+                    <span className="shrink-0 text-[12px] font-normal text-muted-foreground">
+                      {group.done} of {group.steps.length}
+                    </span>
+                  </CollapsibleTrigger>
+                  <CollapsibleContent className="mt-1.5 ml-5">{list}</CollapsibleContent>
+                </Collapsible>
+              );
+            })}
+          </div>
+        ) : (
+          <p className="m-0 text-muted-foreground">No steps yet</p>
+        )}
+      </PlanContent>
+    </Plan>
   );
 }
 

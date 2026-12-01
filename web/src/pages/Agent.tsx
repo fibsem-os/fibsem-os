@@ -24,6 +24,7 @@ import {
   SquareSlash,
 } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Tool, ToolContent, ToolHeader, ToolInput, ToolStatus, type ToolState } from "@/components/ai-elements/tool";
 import { Popup } from "@/components/ui/popup";
 import { api, imageUrl } from "@/lib/api";
 import { ago } from "@/lib/format";
@@ -387,6 +388,19 @@ type Shared = {
   onOpen?: (call: TranscriptLine) => void;
 };
 
+/** A step's call, "tool {json}", as the tool's name and its arguments. */
+function callInput(call: string): { name: string; input: unknown } {
+  const space = call.indexOf(" ");
+  if (space < 0) return { name: call, input: {} };
+  const rest = call.slice(space + 1);
+  try {
+    return { name: call.slice(0, space), input: JSON.parse(rest) };
+  } catch {
+    // Clipped arguments: shown as they came.
+    return { name: call.slice(0, space), input: rest };
+  }
+}
+
 /** The lines of a Working block, or of a subagent's run: its words, and a row
  * per step. An Agent call shows as its run (`RunCard`). */
 function Lines({
@@ -424,25 +438,28 @@ function Lines({
         const runs = l.kind === "step" && !answer && running(l);
         const duration = took(answer?.took_s);
         const said = l.kind === "step" ? say(l.verb ?? "Called", l.text) : null;
+        const state: ToolState | null =
+          reason != null ? "output-error" : runs ? "input-available" : answer ? "output-available" : null;
+        const open = shownCall === i;
         return (
-          <div key={i} className="contents">
+          <Tool
+            key={i}
+            className="contents"
+            open={open}
+            onOpenChange={(now) => setShownCall(now ? i : null)}
+          >
             <span
               className={cn("flex items-center gap-1", reason != null ? "text-destructive" : "text-muted-foreground")}
             >
               {l.kind === "failed" ? "Failed" : calls ? l.verb : runs ? "Running" : said?.verb ?? l.verb}
-              {runs && <Loader size={11} className="shrink-0 animate-spin" aria-label="running" />}
+              {state && <ToolStatus state={state} />}
             </span>
             <span className="min-w-0 break-words">
               {said && calls && <span className="font-mono text-[12px]">{l.text}</span>}
-              {said && !calls && (
-                <button
-                  className="cursor-pointer border-0 bg-transparent p-0 text-left text-foreground"
-                  title={said.call ? "Show the call" : undefined}
-                  onClick={() => setShownCall(shownCall === i ? null : i)}
-                >
-                  {runs && now ? now : said.words}
-                </button>
+              {said && !calls && said.call && (
+                <ToolHeader title={open ? "Hide the call" : "Show the call"}>{runs && now ? now : said.words}</ToolHeader>
               )}
+              {said && !calls && !said.call && <span className="text-foreground">{runs && now ? now : said.words}</span>}
               {runs && (
                 <span className="text-muted-foreground">
                   {" · "}
@@ -451,9 +468,6 @@ function Lines({
                 </span>
               )}
               {duration && reason == null && <span className="text-muted-foreground"> · {duration}</span>}
-              {said?.call && !calls && shownCall === i && (
-                <span className="block font-mono text-[12px] text-muted-foreground">{said.call}</span>
-              )}
               {reason != null && (
                 <span className="text-muted-foreground">
                   {l.kind === "step" ? " · failed: " : ""}
@@ -461,13 +475,18 @@ function Lines({
                 </span>
               )}
             </span>
+            {said?.call && !calls && (
+              <ToolContent className="col-start-2">
+                <ToolInput {...callInput(said.call)} />
+              </ToolContent>
+            )}
             {l.kind === "step" &&
               pictures.get(stepKey(l.session_id, l.seq))?.map((p) => (
                 <span key={p.seq} className="col-start-2">
                   <StepPicture line={p} title={said ? `${said.verb} ${said.words}` : undefined} />
                 </span>
               ))}
-          </div>
+          </Tool>
         );
       })}
     </div>

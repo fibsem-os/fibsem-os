@@ -2,7 +2,13 @@ import { Check, ChevronDown, ChevronRight, X } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api } from "@/lib/api";
-import { Button } from "@/components/ui/button";
+import {
+  Confirmation,
+  ConfirmationAccepted,
+  ConfirmationAction,
+  ConfirmationActions,
+  ConfirmationRequest,
+} from "@/components/ai-elements/confirmation";
 import type { AgentRequest, AgentState, ConnectAsk, RequestAction, Suggestion } from "@/lib/types";
 import { useAct } from "./act";
 import { CardPicture, EvidenceImage } from "./Pictures";
@@ -57,7 +63,7 @@ function Decide({
   const [reason, setReason] = useState("");
   if (asking)
     return (
-      <div className="flex flex-wrap items-center gap-2">
+      <ConfirmationActions>
         <input
           autoFocus
           aria-label="Tell the agent why (optional)"
@@ -66,21 +72,21 @@ function Decide({
           onChange={(e) => setReason(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && refuse(reason)}
         />
-        <Button onClick={() => setAsking(false)}>Back</Button>
-        <Button variant="primary" disabled={busy} onClick={() => refuse(reason)}>
+        <ConfirmationAction onClick={() => setAsking(false)}>Back</ConfirmationAction>
+        <ConfirmationAction variant="primary" disabled={busy} onClick={() => refuse(reason)}>
           {refuseWord}
-        </Button>
-      </div>
+        </ConfirmationAction>
+      </ConfirmationActions>
     );
   return (
-    <div className="flex flex-wrap gap-2">
-      <Button variant="primary" disabled={busy} onClick={approve}>
+    <ConfirmationActions>
+      <ConfirmationAction variant="primary" disabled={busy} onClick={approve}>
         {approveWord}
-      </Button>
-      <Button disabled={busy} onClick={() => setAsking(true)}>
+      </ConfirmationAction>
+      <ConfirmationAction disabled={busy} onClick={() => setAsking(true)}>
         {refuseWord}…
-      </Button>
-    </div>
+      </ConfirmationAction>
+    </ConfirmationActions>
   );
 }
 
@@ -121,7 +127,12 @@ export function RequestCard({ request, agent }: { request: AgentRequest; agent: 
   const [folded, setFolded] = useState(false);
   const summary = request.actions.map((a) => a.what || a.tool).join(", ");
   return (
-    <article aria-label="Waiting on you" className={card}>
+    <Confirmation
+      aria-label="Waiting on you"
+      className={card}
+      state={applying ? "approval-responded" : "approval-requested"}
+      approval={{ id: request.request_id, approved: applying || undefined }}
+    >
       <Header text="Agent asks" summary={summary} folded={folded} fold={() => setFolded(!folded)} />
       {!folded && (
         <>
@@ -174,11 +185,12 @@ export function RequestCard({ request, agent }: { request: AgentRequest; agent: 
           )}
         </>
       )}
-      {applying ? (
+      <ConfirmationAccepted>
         <div className="text-[13px] text-muted-foreground">
           Approved by you. Running {Math.min(results.length + 1, n)} of {n}…
         </div>
-      ) : (
+      </ConfirmationAccepted>
+      <ConfirmationRequest>
         <Decide
           busy={busy}
           refuseWord="Reject"
@@ -190,9 +202,9 @@ export function RequestCard({ request, agent }: { request: AgentRequest; agent: 
             })
           }
         />
-      )}
+      </ConfirmationRequest>
       {error && <div className="text-[13px] text-destructive">{error}</div>}
-    </article>
+    </Confirmation>
   );
 }
 
@@ -203,7 +215,12 @@ export function SuggestionCard({ suggestion, agent }: { suggestion: Suggestion; 
   const picture = agent.pictures.suggestion;
   const [folded, setFolded] = useState(false);
   return (
-    <article aria-label="Waiting on you" className={card}>
+    <Confirmation
+      aria-label="Waiting on you"
+      className={card}
+      state="approval-requested"
+      approval={{ id: suggestion.proposal_id }}
+    >
       <Header text="Agent suggests" summary={suggestion.decision} folded={folded} fold={() => setFolded(!folded)} />
       {!folded && (
         <>
@@ -233,7 +250,7 @@ export function SuggestionCard({ suggestion, agent }: { suggestion: Suggestion; 
         }
       />
       {error && <div className="text-[13px] text-destructive">{error}</div>}
-    </article>
+    </Confirmation>
   );
 }
 
@@ -261,7 +278,7 @@ export function ConnectCard({ ask, decide = "/gateway/connections" }: { ask: Con
     ["Runs as", ask.user],
   ];
   return (
-    <article aria-label="Waiting on you" className={card}>
+    <Confirmation aria-label="Waiting on you" className={card} state="approval-requested" approval={{ id: ask.id }}>
       <span className={title}>Agent wants to connect</span>
       <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[13px]">
         {rows.map(([heading, value]) => (
@@ -290,6 +307,6 @@ export function ConnectCard({ ask, decide = "/gateway/connections" }: { ask: Con
         }
       />
       {error && <div className="text-[13px] text-destructive">{error}</div>}
-    </article>
+    </Confirmation>
   );
 }
