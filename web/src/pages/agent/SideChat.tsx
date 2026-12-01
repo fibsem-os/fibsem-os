@@ -53,7 +53,11 @@ export function SideChat({ rows, agent }: { rows: RecentRow[]; agent: AgentState
               {row.text.replace(QUESTION, "")}
             </div>
           ) : (
-            <div key={`${row.at}|${row.text.slice(0, 40)}`} className="break-words">
+            // The main chat's softer reading style for the agent's words.
+            <div
+              key={`${row.at}|${row.text.slice(0, 40)}`}
+              className="break-words leading-[1.6] text-[var(--fibsem-text-color)]"
+            >
               <Markdown text={row.text.replace(ANSWER, "")} />
             </div>
           ),
@@ -68,13 +72,14 @@ export function SideChat({ rows, agent }: { rows: RecentRow[]; agent: AgentState
       {/* Pinned to the bottom of the tab, over its bottom padding too, so
           the answers scroll out of sight behind it, not under it. */}
       <div className="sticky -bottom-4 -mx-6 mt-3 flex flex-col gap-1 border-t border-border bg-background px-6 pt-2.5 pb-4">
-        <div className="flex items-end gap-2">
+        {/* The main message box's shape: one bordered box, the button inside. */}
+        <div className="flex flex-col rounded-md border border-input bg-card focus-within:border-primary">
           <textarea
             aria-label="Side question"
             rows={2}
             maxLength={LIMIT}
             placeholder="Ask on the side…"
-            className="min-w-0 flex-1 resize-none rounded-md border border-input bg-card px-2.5 py-1.5 text-[13px] text-foreground outline-none focus:border-primary"
+            className="max-h-[120px] min-h-[44px] resize-none border-0 bg-transparent px-3 py-2 font-[inherit] text-[13px] text-foreground outline-none [field-sizing:content]"
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => {
@@ -84,9 +89,13 @@ export function SideChat({ rows, agent }: { rows: RecentRow[]; agent: AgentState
               }
             }}
           />
-          <Button variant="primary" disabled={busy || !draft.trim()} onClick={() => void send()}>
-            Ask
-          </Button>
+          <div className="flex items-center gap-2 px-2 pt-1 pb-2">
+            <span className="min-w-0 truncate pl-1 text-[12px] text-muted-foreground">The agent doesn't see this</span>
+            <div className="flex-1" />
+            <Button variant="primary" disabled={busy || !draft.trim()} onClick={() => void send()}>
+              Ask
+            </Button>
+          </div>
         </div>
         {error && <span className="text-[12px] text-destructive">{error}</span>}
       </div>
