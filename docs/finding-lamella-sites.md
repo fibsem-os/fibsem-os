@@ -66,8 +66,8 @@ The export can't know which images the model was trained on. You can add that to
 ```
 
 With them set, a tile from another beam, or with a pixel size outside the range, gives
-a warning. Find Lamella Sites then records the sites but adds no lamellae, and the task
-fails saying why. Left out, nothing is checked.
+a warning: Find Lamella Sites logs it and shows it with the task's result, and still adds
+the sites. Left out, nothing is checked.
 
 ### Roles
 
