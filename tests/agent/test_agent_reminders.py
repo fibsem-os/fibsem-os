@@ -36,6 +36,7 @@ def checkout():
 def home(tmp_path, monkeypatch):
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
     monkeypatch.delenv("FIBSEM_HOME", raising=False)
+    monkeypatch.delenv("FIBSEM_AGENT_SESSIONS", raising=False)
     return tmp_path
 
 
