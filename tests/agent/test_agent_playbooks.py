@@ -300,7 +300,7 @@ def test_the_tools_loaded_from_the_start_add_up_and_name_fibsem_tools(lab, check
         playbooks.load("bad-tool", checkout)
 
 
-def test_the_sidecars_mark_the_playbooks_tools_and_show_config_lists_them(
+def test_the_mcp_servers_mark_the_playbooks_tools_and_show_config_lists_them(
     lab, checkout
 ):
     pytest.importorskip("claude_agent_sdk")
@@ -324,12 +324,12 @@ def test_the_sidecars_mark_the_playbooks_tools_and_show_config_lists_them(
     assert "Loaded:   server_get_capabilities" in harness_mod._config_text(config)
 
 
-def test_the_sidecar_marks_the_tools_it_is_told_to_have_loaded_first():
+def test_the_mcp_server_marks_the_tools_it_is_told_to_have_loaded_first():
     pytest.importorskip("mcp")
     from fibsem.ai.agent.mcp.server import ALWAYS_LOAD, build_mcp_server
 
-    sidecar = build_mcp_server(None, None, always_load={"app_get_status", "no_such"})
-    listed = asyncio.run(sidecar.list_tools())
+    mcp_server = build_mcp_server(None, None, always_load={"app_get_status", "no_such"})
+    listed = asyncio.run(mcp_server.list_tools())
     marked = [
         t.name
         for t in listed
@@ -368,7 +368,7 @@ def test_a_server_the_playbook_names_is_left_off_when_not_set_up_and_fibsem_is_n
     playbook = playbooks.load("with-notebook", checkout)
     assert harness_mod.mcp_names(playbook, {}) == [SERVER]
     assert harness_mod.mcp_names(playbook, _notebook()) == [SERVER, "notebook"]
-    # Without a playbook, the sidecar alone, as before.
+    # Without a playbook, the MCP server alone, as before.
     assert harness_mod.mcp_names(None, {}) == [SERVER]
     playbook.mcp = ["notebook"]
     with pytest.raises(harness_mod.SetupRefused, match="has no fibsem"):
@@ -470,7 +470,7 @@ def test_an_instrument_with_servers_of_its_own_runs_through_a_host(lab, checkout
     assert SERVER not in options.mcp_servers
     assert harness_mod.RECORD_SERVER in options.mcp_servers
     # The harness's tool line names its own servers' tools, not the fibsem
-    # sidecar's; the rest of the prompt is the instrument kind's own words.
+    # MCP server's; the rest of the prompt is the instrument kind's own words.
     prompt = options.system_prompt["append"]
     assert (
         "Your tools are the mcp__scope__*, mcp__analysis__*, "

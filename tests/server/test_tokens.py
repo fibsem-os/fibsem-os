@@ -78,11 +78,11 @@ def test_the_discovery_file_carries_only_the_connect_token(tmp_path, auth):
     assert AGENT not in text and OPERATOR not in text
 
 
-def test_the_sidecar_names_the_agent_and_other_clients_keep_it(client, auth):
+def test_the_mcp_server_names_the_agent_and_other_clients_keep_it(client, auth):
     assert auth.agent_client is None
-    sidecar_ua = "fibsem-mcp/0.6.0 claude-code/2.1.3"
+    mcp_server_ua = "fibsem-mcp/0.6.0 claude-code/2.1.3"
     client.get(
-        "/app/workflow/status", headers={**_bearer(AGENT), "User-Agent": sidecar_ua}
+        "/app/workflow/status", headers={**_bearer(AGENT), "User-Agent": mcp_server_ua}
     )
     assert auth.agent_client == "claude-code/2.1.3"
     # fibsem-mcp watch and curl are the same agent's other hands.

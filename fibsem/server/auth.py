@@ -102,8 +102,8 @@ class AuthConfig:
     # long-poll alone touches the server every half-minute, so staleness here
     # means nobody is on the other end.
     last_seen_monotonic: Optional[float] = None
-    # The MCP client behind the sidecar, as the sidecar names it in its
-    # User-Agent ("claude-code/2.1.3"); None until a sidecar request names one.
+    # The MCP client behind the MCP server, as the MCP server names it in its
+    # User-Agent ("claude-code/2.1.3"); None until an MCP server request names one.
     # Self-reported, so a label for the operator, not an identity: every client
     # shares the one token.
     agent_client: Optional[str] = None
@@ -131,7 +131,7 @@ class AuthConfig:
         """Record that the token holder just made a request. Any thread —
         a float rebind is atomic, and readers only ever want 'roughly now'.
 
-        A request from the sidecar also records which client it serves.
+        A request from the MCP server also records which client it serves.
         Anything else (``fibsem-mcp watch``, curl) keeps the name already
         known: those are the same agent's other hands."""
         self.last_seen_monotonic = time.monotonic()
@@ -234,9 +234,9 @@ class AuthConfig:
 
 
 def client_from_user_agent(user_agent: Optional[str]) -> Optional[str]:
-    """The client the sidecar serves, from its User-Agent, or None.
+    """The client the MCP server serves, from its User-Agent, or None.
 
-    The sidecar sends ``fibsem-mcp/<version> <client>/<version>``, the client
+    The MCP server sends ``fibsem-mcp/<version> <client>/<version>``, the client
     taken from the MCP initialize request's clientInfo; the product after its
     own is the client."""
     if not user_agent:

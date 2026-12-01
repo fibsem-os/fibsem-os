@@ -80,7 +80,7 @@ def build_operator_router(agent: AgentControl) -> APIRouter:
     @router.get("", response_model=AgentView)
     def get_agent():
         """The agent as the chip shows it: level, stopped, last heard, the
-        client its sidecar named, and the request waiting, if any."""
+        client its MCP server named, and the request waiting, if any."""
         auth = agent.host.auth if agent.host is not None else None
         request = agent.current()
         suggestion = agent.suggestion()
@@ -132,8 +132,8 @@ def build_operator_router(agent: AgentControl) -> APIRouter:
     @router.get("/connect", response_model=ConnectText)
     def connect():
         """The text the card's "Connect an agent…" copies: pasted into an agent
-        on this machine, it registers the sidecar and checks the connection.
-        None when the sidecar isn't installed."""
+        on this machine, it registers the MCP server and checks the connection.
+        None when the MCP server isn't installed."""
         host = agent.host
         # where an agent connects: the gateway's, for the App Server
         url = getattr(host, "connect_url", host.url) if host is not None else None

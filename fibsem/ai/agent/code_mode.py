@@ -58,7 +58,7 @@ only. There is no shell and no web: you can't run code. Where a skill shows \
 curl, python or a script, use the matching mcp__fibsem__ tool, or say what \
 you can't do.{fetch_read}
 """
-# What the fibsem sidecar adds: its experiment's files and record. Left out
+# What the fibsem MCP server adds: its experiment's files and record. Left out
 # when the session has no fibsem server (an agent host's own servers).
 FETCH = "experiment_fetch_file saves a file under fetched/ for your code. "
 FETCH_READ = " experiment_fetch_file saves a file under fetched/ for you to Read."
@@ -203,7 +203,7 @@ def prompt(
     given: Optional[Grants] = None,
 ) -> str:
     """What the agent is told about its folder: code mode's or files-only;
-    with *fibsem*, about the sidecar's experiment files and record too; and
+    with *fibsem*, about the MCP server's experiment files and record too; and
     what the start *given* it beyond the folder."""
     tools = CODE_PROMPT if code else FILES_PROMPT
     text = tools.format(
@@ -407,9 +407,9 @@ def settings_json(
 
 
 def env(work: Path) -> dict:
-    """What the CLI and the sidecar need to know about ``work``."""
+    """What the CLI and the MCP server need to know about ``work``."""
     return {
-        # The sidecar's experiment_fetch_file saves under work/fetched.
+        # The MCP server's experiment_fetch_file saves under work/fetched.
         "FIBSEM_AGENT_WORKDIR": str(work),
         # matplotlib can't write its default under home.
         "MPLCONFIGDIR": str(work / ".cache" / "matplotlib"),

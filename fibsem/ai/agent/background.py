@@ -35,7 +35,7 @@ MAX_RUNNING = 2
 AGENT_TOOLS = ("Agent", "Task")
 # The fibsem tools that never act on the microscope: the Watch level's.
 WATCH_TOOLS = frozenset(spec.name for spec in CATALOG if spec.level == "watch")
-# The servers whose tools are fibsem's own: the instrument's sidecar and,
+# The servers whose tools are fibsem's own: the instrument's MCP server and,
 # with an agent host, the record's (`harness.SERVER`, `harness.RECORD_SERVER`).
 FIBSEM_SERVERS = ("fibsem", "fibsem_record")
 

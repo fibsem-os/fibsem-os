@@ -578,7 +578,7 @@ async def _until_closed(websocket: WebSocket) -> None:
         return
 
 
-# How long ``GET .../run`` may wait for a run to end: under the sidecar's 120 s
+# How long ``GET .../run`` may wait for a run to end: under the MCP server's 120 s
 # timeout, so a wait answers before the call gives up.
 RUN_WAIT_CAP_S = 60.0
 

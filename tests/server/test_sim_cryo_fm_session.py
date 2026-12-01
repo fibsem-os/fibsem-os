@@ -29,17 +29,17 @@ CRYO_FM = "cryo-fm"
 class Agent:
     """The stand-in model: calls a tool by name and reads its answer."""
 
-    def __init__(self, sidecar):
-        self.sidecar = sidecar
+    def __init__(self, mcp_server):
+        self.mcp_server = mcp_server
 
     def tools(self) -> set:
-        listed = asyncio.run(self.sidecar.list_tools())
+        listed = asyncio.run(self.mcp_server.list_tools())
         return {t.name for t in getattr(listed, "tools", listed)}
 
     def call(self, name: str, **arguments):
         """(the answer's JSON, the images it carries)."""
         try:
-            result = asyncio.run(self.sidecar.call_tool(name, arguments))
+            result = asyncio.run(self.mcp_server.call_tool(name, arguments))
         except Exception as exc:  # a refusal reaches the model as an error result
             return {"error": str(exc)}, []
         if isinstance(result, tuple):
