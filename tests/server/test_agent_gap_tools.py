@@ -465,7 +465,9 @@ STAGE_POSITION = "/app/experiment/images/stage_position"
 def _saved_image(driving, arctis, name="sem.tif"):  # noqa: F811
     from fibsem.structures.settings import BeamType, ImageSettings
 
-    image = arctis.acquire_image(ImageSettings(beam_type=BeamType.ELECTRON, hfw=150e-6))
+    image = arctis.imaging.acquire(
+        image_settings=ImageSettings(beam_type=BeamType.ELECTRON, hfw=150e-6)
+    )
     path = os.path.join(str(driving.host.experiment.path), name)
     image.save(path)
     return path
@@ -506,7 +508,7 @@ def test_the_microscope_state_goes_back_to_a_saved_one(driving, arctis):  # noqa
     saved = _ok(driving.get("/microscope/state"))["microscope_state"]
     _ok(_call(driving, "stage_move_relative", dx=20e-6))
     _ok(_call(driving, "microscope_set_state", microscope_state=saved))
-    now = arctis.get_stage_position()
+    now = arctis.stage.position.get_value()
     assert now.x == pytest.approx(saved["stage_position"]["x"], abs=1e-9)
 
 
@@ -528,13 +530,13 @@ def test_the_agent_inserts_the_objective_at_a_tilt(driving, arctis):  # noqa: F8
     from fibsem.structures.system import InsertableDeviceState
 
     arctis.fm.objective.retract()
-    stage = arctis.get_stage_position()
+    stage = arctis.stage.position.get_value()
     stage.t = 0.1
-    arctis.move_stage_absolute(stage)
+    arctis.stage.move_absolute(stage)
 
     _ok(_call(driving, "fm_insert_objective", tilt=0.0))
 
-    assert arctis.get_stage_position().t == pytest.approx(0.0)
+    assert arctis.stage.position.get_value().t == pytest.approx(0.0)
     assert arctis.fm.objective.state is InsertableDeviceState.INSERTED
     _ok(_call(driving, "fm_retract_objective"))
     assert arctis.fm.objective.state is InsertableDeviceState.RETRACTED
@@ -549,13 +551,13 @@ def test_the_agent_saves_and_returns_to_a_position(driving, arctis):  # noqa: F8
     assert named["result"] == saved
     unknown = _call(driving, "stage_get_saved_positions", names=["warm"])
     assert unknown.status_code in (409, 422)
-    stage = arctis.get_stage_position()
+    stage = arctis.stage.position.get_value()
     stage.x += 50e-6
-    arctis.move_stage_absolute(stage)
+    arctis.stage.move_absolute(stage)
 
     _ok(_call(driving, "stage_move_to_saved_position", name="cryo"))
 
-    assert arctis.get_stage_position().x == pytest.approx(saved[0]["x"], abs=1e-9)
+    assert arctis.stage.position.get_value().x == pytest.approx(saved[0]["x"], abs=1e-9)
     _ok(_call(driving, "stage_remove_saved_position", name="cryo"))
     assert _ok(_call(driving, "stage_get_saved_positions"))["result"] == []
     missing = _call(driving, "stage_move_to_saved_position", name="cryo")

@@ -67,7 +67,7 @@ def test_a_remote_device_cache_follows_a_change_made_on_the_microscope(
         assert client.connected
         seen = []
         hfw.changed.connect(seen.append)
-        microscope.set_field_of_view(175e-6, BeamType.ELECTRON)
+        microscope.electron.hfw.value = 175e-6
         assert wait_for(lambda: seen == [pytest.approx(175e-6)])
         assert hfw.cached == pytest.approx(175e-6)
     finally:
@@ -85,7 +85,7 @@ def test_the_client_signals_device_changes_and_service_signals(port, microscope)
         client.services["sample_handling"].signalled.connect(
             lambda name, value: signalled.append((name, value))
         )
-        microscope.set_field_of_view(185e-6, BeamType.ELECTRON)
+        microscope.electron.hfw.value = 185e-6
         assert wait_for(lambda: ("hfw", pytest.approx(185e-6)) in changed)
         holder = microscope.sample_handling.holder
         microscope.sample_handling.holder_changed.emit(holder)

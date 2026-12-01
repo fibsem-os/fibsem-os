@@ -21,6 +21,9 @@ import pytest
 from tests.drivers.autoscript import recording_env
 from tests.fixtures.demoted_messages import as_logged_now
 
+# These pin the old forwarding methods, which warn until they go.
+pytestmark = pytest.mark.filterwarnings("ignore::fibsem.microscope.MovedWarning")
+
 SCRIPT = Path(__file__).parents[2] / "fixtures" / "autoscript_milling_parity.py"
 OLD_CALLS = Path(__file__).parents[2] / "fixtures" / "autoscript_milling_calls.json"
 

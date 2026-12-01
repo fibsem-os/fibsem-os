@@ -1422,9 +1422,20 @@ def build_mcp_server(
 FETCHED = "fetched"
 
 
+class NoLocalFiles(RuntimeError):
+    """A served MCP server (`SERVED`) never reads or writes this PC's files
+    for its caller, whose files are on its own computer."""
+
+
 def _workdir() -> str:
     """The agent's working folder: FIBSEM_AGENT_WORKDIR, else where the MCP server
-    runs."""
+    runs. Every tool that reads or writes a local file goes through here, so a
+    served MCP server refuses them all in one place (`NoLocalFiles`)."""
+    if SERVED:
+        raise NoLocalFiles(
+            "refused: the gateway's MCP never reads or writes files on the "
+            "microscope PC for its caller."
+        )
     return os.path.realpath(os.environ.get("FIBSEM_AGENT_WORKDIR") or os.getcwd())
 
 

@@ -359,11 +359,11 @@ def main():
     )
     microscope.system.sim["coincidence_projection"] = True
     microscope._connection.setup_sample_scene()
-    sem_orientation = microscope.get_orientation("SEM")
-    pose = microscope.get_stage_position()
+    sem_orientation = microscope.stage_movement.orientation("SEM")
+    pose = microscope.stage.position.get_value()
     pose.t = np.deg2rad(12.0)
-    microscope.move_stage_absolute(pose)
-    pose = microscope.get_stage_position()
+    microscope.stage.move_absolute(pose)
+    pose = microscope.stage.position.get_value()
     rng = np.random.default_rng(1)
 
     def scene(**kwargs):
@@ -448,7 +448,7 @@ def main():
         )
     )
     fm_scene = SampleScene(seed=5, fiducial=True)
-    fm_scene.anchor(arctis.get_stage_position())
+    fm_scene.anchor(arctis.stage.position.get_value())
     fm = arctis.fm
     camera = fm.camera
     fm_projection = FMStageProjection.from_microscope(arctis)
@@ -471,7 +471,7 @@ def main():
     composite = np.zeros((camera.resolution[1], camera.resolution[0], 3))
     for label, emission, excitation, colour in channels:
         frame = fm_scene.render_fm(
-            arctis.get_stage_position(),
+            arctis.stage.position.get_value(),
             camera.resolution,
             fm_projection,
             weights=fm_channel_weights(emission, excitation),
@@ -489,7 +489,7 @@ def main():
     save("fluorescence", panels, ncols=3)
 
     # 5b. one world, three views: the beams and the FM at one stage position
-    at = arctis.get_stage_position()
+    at = arctis.stage.position.get_value()
     fm_hfw = camera.resolution[0] * camera.pixel_size[0]
     triplet = []
     for label, beam in (("SEM", BeamType.ELECTRON), ("FIB", BeamType.ION)):

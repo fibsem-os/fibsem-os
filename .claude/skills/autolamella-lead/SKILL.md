@@ -36,7 +36,7 @@ their answer (fibsem-agent, *Subagents in the background*): the Verifier on
 the site list while you screen the next grid, on a Setup placement while you
 place another site, the site finder on one grid while you work on another,
 the auditor at the end. Before anything that would mill on an item, wait for
-that item's Verifier (while one runs in the background, milling and starting
+that item's Verifier (while one runs in the background, milling, coating and starting
 the workflow are refused, for up to 10 minutes: after that it counts as no
 answer, so hold its item): the Verifier on a polishing pass, and the one a worker
 asks, is called and waited for. Put everything it needs in the prompt, since it sees nothing of
@@ -307,7 +307,8 @@ lamella gets a fresh one.
   close; give it the reviewer's `verify` list too. If the Verifier
   disagrees, place again and ask again; still disputed, the site waits for
   the operator (Setup, step 2). A placement only the reviewer saw says so on
-  its review item.
+  its review item. An alignment area decided with neither call goes on the
+  review list by itself, as "Placement decided without a check".
 - **Polishing:** ask before every pass that would mill. A decision that
   stops thinning mills nothing and needs no Verifier. If it disagrees,
   don't push through: accept the pass already milled, set the lamella's

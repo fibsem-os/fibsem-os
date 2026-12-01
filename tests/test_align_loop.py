@@ -96,11 +96,11 @@ def microscope(monkeypatch):
         noise_fraction=0.0,
         charging=0.0,
     )
-    scene.anchor(microscope.get_stage_position())
+    scene.anchor(microscope.stage.position.get_value())
     microscope._connection.sample_scene = scene
-    pose = microscope.get_stage_position()
+    pose = microscope.stage.position.get_value()
     pose.t = np.deg2rad(12.0)
-    microscope.move_stage_absolute(pose)
+    microscope.stage.move_absolute(pose)
     yield microscope
     microscope.disconnect()
 
@@ -152,7 +152,7 @@ def test_coarse_pass_rescues_errors_beyond_the_fine_window(microscope, offset):
     refuses with no move."""
     microscope._connection.sample_scene.coincidence_offset = offset
     microscope._connection.sample_scene.reference_position = None
-    microscope._connection.sample_scene.anchor(microscope.get_stage_position())
+    microscope._connection.sample_scene.anchor(microscope.stage.position.get_value())
 
     result = ensure_coincident(microscope, tolerance=1e-6)
 
@@ -171,7 +171,7 @@ def test_error_beyond_the_coarse_window_does_not_claim_success(microscope, offse
     well off-axis - so the lock is refused rather than acted on."""
     microscope._connection.sample_scene.coincidence_offset = offset
     microscope._connection.sample_scene.reference_position = None
-    microscope._connection.sample_scene.anchor(microscope.get_stage_position())
+    microscope._connection.sample_scene.anchor(microscope.stage.position.get_value())
 
     result = ensure_coincident(microscope, tolerance=1e-6)
 
@@ -243,7 +243,7 @@ def test_the_loop_converges_with_ice_plates_as_drawn(microscope, monkeypatch):
     assert any(f.kind == "ice" for f in scene.features)
     scene.coincidence_offset = 40e-6
     scene.reference_position = None
-    scene.anchor(microscope.get_stage_position())
+    scene.anchor(microscope.stage.position.get_value())
 
     result = ensure_coincident(microscope, tolerance=1e-6)
 
@@ -253,7 +253,7 @@ def test_the_loop_converges_with_ice_plates_as_drawn(microscope, monkeypatch):
 def test_coarse_measurements_do_not_count_as_moves(microscope):
     microscope._connection.sample_scene.coincidence_offset = 40e-6
     microscope._connection.sample_scene.reference_position = None
-    microscope._connection.sample_scene.anchor(microscope.get_stage_position())
+    microscope._connection.sample_scene.anchor(microscope.stage.position.get_value())
 
     result = ensure_coincident(microscope, tolerance=1e-6)
 
@@ -276,7 +276,7 @@ def _anchor_in_view(microscope, beam_type) -> tuple:
     projection = BeamStageProjection.from_microscope(microscope, beam_type)
     return projection.to_plane(
         microscope._connection.sample_scene.reference_position,
-        microscope.get_stage_position(),
+        microscope.stage.position.get_value(),
     )
 
 
@@ -304,12 +304,12 @@ def test_converges_at_the_fib_orientation(microscope, reference):
     surface face-on) the projections carry the flip; the loop converges
     exactly. Validated here only - the guard is a logged warning, not a
     refusal, until hardware confirms it."""
-    fib = microscope.get_orientation("FIB")
-    pose = microscope.get_stage_position()
+    fib = microscope.stage_movement.orientation("FIB")
+    pose = microscope.stage.position.get_value()
     pose.r, pose.t = fib.r, fib.t
-    microscope.move_stage_absolute(pose)
+    microscope.stage.move_absolute(pose)
     microscope._connection.sample_scene.reference_position = None
-    microscope._connection.sample_scene.anchor(microscope.get_stage_position())
+    microscope._connection.sample_scene.anchor(microscope.stage.position.get_value())
 
     result = ensure_coincident(microscope, tolerance=1e-6, reference=reference)
 

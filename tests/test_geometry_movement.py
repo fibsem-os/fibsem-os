@@ -60,13 +60,13 @@ def microscope(request):
     }
     scope.stage_device.position.refresh_metadata()
     scope.sent = []
-    move_stage_relative = scope.move_stage_relative
+    move_stage_relative = scope.stage.move_relative
 
     def recording(position):
         scope.sent.append(position)
         return move_stage_relative(position)
 
-    scope.move_stage_relative = recording
+    scope.stage.move_relative = recording
     return scope
 
 
@@ -81,8 +81,8 @@ def _pose(microscope, tilt_deg, rotation_deg, scan_rotation):
     )
     microscope.stage_device.sim_position = position
     for beam_type in (BeamType.ELECTRON, BeamType.ION):
-        microscope.set_scan_rotation(scan_rotation, beam_type)
-    return microscope.get_stage_position()
+        microscope.beams[beam_type].scan_rotation.value = scan_rotation
+    return microscope.stage.position.get_value()
 
 
 @pytest.mark.parametrize("tilt_deg, rotation_deg, scan_rotation", POSES)
@@ -101,7 +101,7 @@ def test_stable_move_sends_the_pure_delta(
         stage_tilt=pose.t,
     )
 
-    microscope.stable_move(12e-6, -7e-6, beam_type)
+    microscope.stage_movement.stable_move(12e-6, -7e-6, beam_type)
 
     assert microscope.sent == [expected]
 
@@ -112,9 +112,11 @@ def test_project_stable_move_lands_where_stable_move_goes(
     microscope, beam_type, tilt_deg, rotation_deg, scan_rotation
 ):
     pose = _pose(microscope, tilt_deg, rotation_deg, scan_rotation)
-    projected = microscope.project_stable_move(12e-6, -7e-6, beam_type, pose)
+    projected = microscope.stage_movement.project_stable_move(
+        12e-6, -7e-6, beam_type, pose
+    )
 
-    microscope.stable_move(12e-6, -7e-6, beam_type)
+    microscope.stage_movement.stable_move(12e-6, -7e-6, beam_type)
 
     assert projected == apply_delta(pose, microscope.sent[0])
     assert microscope.sent[0].x != 0.0  # it did move
@@ -136,7 +138,7 @@ def test_vertical_move_from_fib_sends_the_pure_delta(
         relaxation=relaxation,
     )
 
-    microscope.vertical_move(
+    microscope.stage_movement.vertical_move(
         dy=5e-6, dx=3e-6, beam_type=BeamType.ION, relaxation=relaxation
     )
 
@@ -151,12 +153,14 @@ def test_vertical_move_from_sem_is_a_stable_move_then_a_fib_correction(
     and its absence (elsewhere), and both scan-rotation signs, are reached."""
     pose = _pose(microscope, tilt_deg, rotation_deg, scan_rotation)
 
-    microscope.vertical_move(dy=5e-6, dx=3e-6, beam_type=BeamType.ELECTRON)
+    microscope.stage_movement.vertical_move(
+        dy=5e-6, dx=3e-6, beam_type=BeamType.ELECTRON
+    )
 
     stable, vertical = microscope.sent
     milling_angle = None
-    if microscope.get_stage_orientation(pose) in ("SEM", "MILLING"):
-        milling_angle = microscope.get_current_milling_angle(pose)
+    if microscope.stage_movement.stage_orientation(pose) in ("SEM", "MILLING"):
+        milling_angle = microscope.stage_movement.current_milling_angle(pose)
     dy = fib_offset_after_sem_move(
         stage_dy=stable.y, ion_scan_rotation=scan_rotation, milling_angle=milling_angle
     )
@@ -211,7 +215,7 @@ class TestTheBackViewMirror:
         def unread(*args, **kwargs):
             raise AssertionError("the live move asked the orientation table")
 
-        monkeypatch.setattr(microscope, "get_stage_orientation", unread)
+        monkeypatch.setattr(microscope.stage_movement, "stage_orientation", unread)
         microscope.stage_movement._view_stage_delta(0.0, 10e-6, view_tilt=0.0)
 
 
@@ -229,17 +233,17 @@ def test_vertical_move_asks_the_stage_device_where_the_sample_is_turned_over(
     """Not the stage type: a stage that says it is turned over at 0 gets the
     reversed move there, and one that never is gets the plain move at -128."""
     _pose(microscope, 0, 0, 0.0)
-    microscope.vertical_move(dy=1e-6)
+    microscope.stage_movement.vertical_move(dy=1e-6)
     plain = microscope.sent[-1]
 
     microscope.stage_device.turned_over = lambda tilt: True
-    microscope.vertical_move(dy=1e-6)
+    microscope.stage_movement.vertical_move(dy=1e-6)
     reversed_ = microscope.sent[-1]
     assert (reversed_.y, reversed_.z) == pytest.approx((-plain.y, -plain.z))
 
     microscope.stage_device.turned_over = lambda tilt: False
     _pose(microscope, -128, 0, 0.0)
-    microscope.vertical_move(dy=1e-6)
+    microscope.stage_movement.vertical_move(dy=1e-6)
     tilted = microscope.sent[-1]
     t = np.deg2rad(-128)
     chamber_vertical = tilted.y * np.sin(t) + tilted.z * np.cos(t)
@@ -312,7 +316,7 @@ class TestStableMoveRestoresTheWorkingDistanceOfALinkedStage:
         microscope = _session(compustage)
         restored = _working_distance_writes(microscope)
 
-        microscope.stable_move(10e-6, 5e-6, BeamType.ELECTRON)
+        microscope.stage_movement.stable_move(10e-6, 5e-6, BeamType.ELECTRON)
 
         linked = microscope.stage.parameters.get("linked")
         assert (linked.get_value() if linked else None) is not compustage
@@ -325,7 +329,9 @@ class TestStableMoveRestoresTheWorkingDistanceOfALinkedStage:
         microscope.stage_device.sim_linked = False
         restored = _working_distance_writes(microscope)
 
-        microscope.stable_move(10e-6, 5e-6, BeamType.ELECTRON, static_wd=True)
+        microscope.stage_movement.stable_move(
+            10e-6, 5e-6, BeamType.ELECTRON, static_wd=True
+        )
 
         assert restored == []
 
@@ -333,14 +339,14 @@ class TestStableMoveRestoresTheWorkingDistanceOfALinkedStage:
 class TestSafeMovementRotatesOnlyAStageThatRotates:
     def _rotations(self, microscope, target):
         """The moves that only rotate: the safe sequence's compucentric step."""
-        sent = _record(microscope, "move_stage_absolute")
-        microscope.safe_absolute_stage_movement(target)
+        sent = _record(microscope.stage, "move_absolute")
+        microscope.stage_movement.safe_absolute_stage_movement(target)
         return [p for (p,) in sent if p.r is not None and p.x is None and p.t is None]
 
     @pytest.mark.parametrize("compustage", [False, True])
     def test_as_before_on_each_mount(self, compustage):
         microscope = _session(compustage)
-        target = deepcopy(microscope.get_stage_position())
+        target = deepcopy(microscope.stage.position.get_value())
         target.x = (target.x or 0.0) + 1e-5
 
         rotations = self._rotations(microscope, target)
@@ -351,6 +357,6 @@ class TestSafeMovementRotatesOnlyAStageThatRotates:
     def test_the_capability_decides_not_the_flag(self):
         microscope = _session(compustage=False)
         microscope.system.stage.rotation = False
-        target = deepcopy(microscope.get_stage_position())
+        target = deepcopy(microscope.stage.position.get_value())
 
         assert self._rotations(microscope, target) == []

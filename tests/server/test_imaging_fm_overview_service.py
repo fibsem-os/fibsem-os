@@ -45,7 +45,7 @@ def microscope(tmp_path_factory):
         yaml.safe_dump(config, f, sort_keys=False)
     microscope, _ = utils.setup_session(manufacturer="Demo", config_path=str(path))
     assert microscope.fm is not None
-    microscope.move_to_orientation("FM")
+    microscope.stage_movement.move_to_orientation("FM")
     if microscope.fm.objective.state is not InsertableDeviceState.INSERTED:
         microscope.fm.objective.insert()
     return microscope
@@ -89,7 +89,7 @@ def test_the_command_is_listed_as_long(client):
 def test_an_overview_runs_on_and_saves_inside_the_experiment(
     client, microscope, experiment
 ):
-    start = microscope.get_stage_position()
+    start = microscope.stage.position.get_value()
     objective = microscope.fm.objective.position
     folder = experiment / "overviews"
     resp = client.post(
@@ -116,7 +116,7 @@ def test_an_overview_runs_on_and_saves_inside_the_experiment(
         os.path.isfile(p) and p.startswith(str(folder)) for p in result["tile_paths"]
     )
     # The stage and objective come back to where they started, and the FM is free.
-    end = microscope.get_stage_position()
+    end = microscope.stage.position.get_value()
     assert abs(end.x - start.x) < 1e-9 and abs(end.y - start.y) < 1e-9
     assert microscope.fm.objective.position == pytest.approx(objective)
     assert not microscope.fm.is_acquiring
@@ -226,7 +226,7 @@ def test_the_estimate_is_the_runs_length(client):
 def test_the_estimate_names_the_tiles_out_of_reach(client, microscope):
     """The Arctis stage travels well under a grid's width from its centre, so a
     long row of camera fields runs off both ends; the middle stays in reach."""
-    start = microscope.get_stage_position()
+    start = microscope.stage.position.get_value()
     resp = client.post(
         f"{IMAGING}/queries/fm_estimate_overview",
         json={
@@ -240,7 +240,7 @@ def test_the_estimate_names_the_tiles_out_of_reach(client, microscope):
     unreachable = resp.json()["result"]["unreachable"]
     assert [0, 0] in unreachable and [0, 50] in unreachable
     assert [0, 25] not in unreachable
-    end = microscope.get_stage_position()
+    end = microscope.stage.position.get_value()
     assert abs(end.x - start.x) < 1e-12 and abs(end.y - start.y) < 1e-12
     # A small grid is all in reach.
     resp = client.post(
@@ -270,7 +270,7 @@ def test_an_overview_is_centred_where_asked_and_announces_its_mosaic(
         return runner(**kwargs)
 
     monkeypatch.setattr(acquisition, "FMTiledAcquisitionRunner", recording)
-    centre = microscope.get_stage_position()
+    centre = microscope.stage.position.get_value()
 
     def record(*args):
         seen.append(args)

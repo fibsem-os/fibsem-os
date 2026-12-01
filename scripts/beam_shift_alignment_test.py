@@ -25,7 +25,7 @@ def run_beam_shift_alignment_test(
         f"Running test alignment with scan rotation: {scan_rotation} degrees, HFW: {hfw}, Beam Type: {beam_type.name}"
     )
 
-    microscope.set_scan_rotation(np.radians(scan_rotation), beam_type=beam_type)
+    microscope.beams[beam_type].scan_rotation.value = np.radians(scan_rotation)
     microscope.reset_beam_shifts()
 
     settings.image.hfw = hfw
@@ -33,7 +33,7 @@ def run_beam_shift_alignment_test(
     settings.image.reduced_area = FibsemRectangle(0.25, 0.25, 0.5, 0.5)
     image1 = acquire.acquire_image(microscope=microscope, settings=settings.image)
 
-    microscope.beam_shift(dx=10e-6, dy=5e-6, beam_type=beam_type)
+    microscope.beams[beam_type].shift_by(10e-6, 5e-6)
     image2 = acquire.acquire_image(microscope=microscope, settings=settings.image)
 
     alignment.multi_step_alignment_v2(

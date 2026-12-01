@@ -35,12 +35,12 @@ def scene(microscope):
 
 
 def _move_to(microscope, orientation, dx=0.0, dy=0.0):
-    position = microscope.get_target_position(
-        microscope.get_stage_position(), orientation
+    position = microscope.stage_movement.target_position(
+        microscope.stage.position.get_value(), orientation
     )
     position.x += dx
     position.y += dy
-    microscope.move_stage_absolute(position)
+    microscope.stage.move_absolute(position)
     return microscope._connection.scene_stage_position()
 
 
@@ -73,9 +73,9 @@ def test_mark_milled_in_sem_orientation_is_centred_in_the_fm(microscope, scene):
     _mill_at_crosshair(microscope, scene, BeamType.ELECTRON, size=5e-6)
 
     movement = microscope.stage_movement
-    microscope.move_stage_absolute(
+    microscope.stage.move_absolute(
         movement.target_position(
-            microscope.get_stage_position(), "FIB", target_device="FM"
+            microscope.stage.position.get_value(), "FIB", target_device="FM"
         )
     )
 

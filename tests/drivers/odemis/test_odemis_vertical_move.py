@@ -28,6 +28,10 @@ from fibsem.microscope import FibsemMicroscope
 from fibsem.services.stage_movement import StageMovement
 from fibsem.structures.settings import BeamType, FibsemStagePosition
 
+# The vertical move under test is the microscope's, which has moved to the stage
+# movement service and warns until it goes.
+pytestmark = pytest.mark.filterwarnings("ignore::fibsem.microscope.MovedWarning")
+
 ODEMIS_CONFIG_PATH = os.path.join(cfg.SHIPPED_CONFIG_PATH, "odemis-configuration.yaml")
 
 
@@ -52,6 +56,22 @@ class _StubbedStageMovement(StageMovement):
     def stable_move(self, dx, dy, beam_type, static_wd=False):
         return self.parent.stable_move(dx, dy, beam_type, static_wd)
 
+    # the stage, stubbed on the microscope: it has none
+    def _position(self):
+        return self.parent._position
+
+    def _move_stage(self, position, relative=False):
+        assert relative
+        self.parent._moves.append(position)
+        self.parent._position = self.parent._position + position
+        return self.parent._position
+
+    def stage_orientation(self, position=None):
+        return "SEM"
+
+    def current_milling_angle(self, position=None):
+        return 18.0
+
 
 def make_microscope(cls, tilt_deg: float = 18.0):
     """Create a microscope without __init__, with a stubbed, recording stage."""
@@ -72,14 +92,11 @@ def make_microscope(cls, tilt_deg: float = 18.0):
         move_stage_relative(FibsemStagePosition(x=dx, y=dy, z=dy / 2))
         return microscope._position
 
-    microscope.get_stage_position = lambda: microscope._position
     microscope.move_stage_relative = move_stage_relative
     microscope.stable_move = stable_move
     microscope.get_working_distance = lambda beam_type: 4e-3
     microscope.set_working_distance = lambda wd, beam_type: None
     microscope.get_scan_rotation = lambda beam_type: 0.0
-    microscope.get_stage_orientation = lambda: "SEM"
-    microscope.get_current_milling_angle = lambda: 18.0
     movement = _StubbedStageMovement(parent=microscope)
     movement._roles["stage"] = _UprightStage()
     microscope.stage_movement = movement

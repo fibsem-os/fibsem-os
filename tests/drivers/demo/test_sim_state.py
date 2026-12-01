@@ -36,16 +36,18 @@ def _session(path, **sample):
 
 def _mill(microscope, gap=2e-6):
     for sign in (1, -1):
-        microscope.draw_pattern(
-            FibsemRectangleSettings(
-                width=10e-6,
-                height=4e-6,
-                depth=5e-6,
-                centre_x=0.0,
-                centre_y=sign * (gap / 2 + 2e-6),
-            )
+        microscope.milling.draw(
+            [
+                FibsemRectangleSettings(
+                    width=10e-6,
+                    height=4e-6,
+                    depth=5e-6,
+                    centre_x=0.0,
+                    centre_y=sign * (gap / 2 + 2e-6),
+                )
+            ]
         )
-    microscope.run_milling()
+    microscope.milling.run()
 
 
 def _image(microscope, beam_type=BeamType.ELECTRON) -> np.ndarray:
@@ -56,7 +58,7 @@ def _image(microscope, beam_type=BeamType.ELECTRON) -> np.ndarray:
         save=False,
         beam_type=beam_type,
     )
-    return microscope.acquire_image(image_settings=settings).data.astype(np.float32)
+    return microscope.imaging.acquire(image_settings=settings).data.astype(np.float32)
 
 
 def test_a_new_session_finds_the_sample_as_the_last_one_left_it(tmp_path):
@@ -123,9 +125,9 @@ def test_spot_burns_and_imaging_wear_come_back(tmp_path):
     first = _session(path, imaging_damage=1.0)
     try:
         scene = first._connection.sample_scene
-        first.set_beam_current(7.6e-9, BeamType.ION)
+        first.ion.current.value = 7.6e-9
         for _ in range(4):
-            first.acquire_image(
+            first.imaging.acquire(
                 image_settings=ImageSettings(
                     resolution=(768, 512),
                     hfw=20e-6,
@@ -198,7 +200,7 @@ def _holder_session(path):
     }
     microscope._connection.setup_sample_scene()
     _calibrate(microscope, [(-1.5e-3, "Grid-A"), (1.5e-3, "Grid-B")])
-    microscope.move_stage_absolute(_slot_position(microscope, -1.5e-3))
+    microscope.stage.move_absolute(_slot_position(microscope, -1.5e-3))
     return microscope
 
 

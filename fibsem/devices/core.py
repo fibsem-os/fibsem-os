@@ -1523,6 +1523,9 @@ def _coerce(type_: type, value: Any, label: str) -> Any:
         return float(value)
     if type_ is int and isinstance(value, int):
         return value
+    # a resolution read from YAML or JSON arrives as a list
+    if type_ is tuple and isinstance(value, list):
+        return tuple(value)
     if isinstance(value, type_):
         return value
     raise TypeError(f"{label} takes {type_.__name__}, not {type(value).__name__}")

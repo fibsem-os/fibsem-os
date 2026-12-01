@@ -142,7 +142,7 @@ class TestRun:
             experiment,
         )
         centre = task.grid_centre()
-        fm = microscope.get_orientation("FM")
+        fm = microscope.stage_movement.orientation("FM")
         assert centre.t == pytest.approx(fm.t)
 
     def test_refuses_without_an_fm(self, experiment, tmp_path):
@@ -182,7 +182,7 @@ class TestProgressEndsTheRun:
         config = experiment.grid_protocol.task_config["overview_fm"]
         # Where the task would have put the stage: the runner refuses to image
         # anywhere but the FM pose, which would report Failed, not Cancelled.
-        microscope.move_to_device("FM")
+        microscope.stage_movement.move_to_device("FM")
         directory = experiment.grid_path(grid) / "overview_fm"
         directory.mkdir(parents=True, exist_ok=True)
         with pytest.raises(OperationCancelledError):

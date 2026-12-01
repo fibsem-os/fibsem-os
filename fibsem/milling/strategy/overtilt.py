@@ -79,7 +79,7 @@ class OvertiltTrenchMillingStrategy(MillingStrategy[OvertiltTrenchMillingConfig]
         if not isinstance(stage.pattern, TrenchPattern):
             raise ValueError("Pattern must be TrenchPattern for overtilt milling")
 
-        initial_position = microscope.get_stage_position()
+        initial_position = microscope.stage.position.get_value()
         overtilt_in_radians = np.deg2rad(self.config.overtilt)
 
         # route the reference image + alignment output to the stage's run folder,
@@ -116,13 +116,13 @@ class OvertiltTrenchMillingStrategy(MillingStrategy[OvertiltTrenchMillingConfig]
             # through the loop must not leave the stage overtilted, patterns loaded
             # and the beam at milling current.
             try:
-                microscope.finish_milling()
+                microscope.milling.finish()
             except Exception as e:
                 logger.error(
                     f"Failed to restore imaging conditions after {self.fullname}: {e}",
                     exc_info=True,
                 )
-            microscope.move_stage_absolute(initial_position)
+            microscope.stage.move_absolute(initial_position)
 
     def _mill_overtilted_patterns(
         self,
@@ -140,7 +140,7 @@ class OvertiltTrenchMillingStrategy(MillingStrategy[OvertiltTrenchMillingConfig]
                 t = -overtilt_in_radians
             else:
                 t = +overtilt_in_radians
-            microscope.move_stage_relative(FibsemStagePosition(t=t))
+            microscope.stage.move_relative(FibsemStagePosition(t=t))
 
             image_settings = ImageSettings.fromFibsemImage(ref_image)
             image_settings.filename = f"{stage.name}_overtilt_alignment_target_{i}"
@@ -161,12 +161,12 @@ class OvertiltTrenchMillingStrategy(MillingStrategy[OvertiltTrenchMillingConfig]
                 microscope=microscope, milling_stage=stage, stop_event=stop_event
             )
 
-            microscope.draw_pattern(pattern=pattern)
+            microscope.milling.draw(patterns=[pattern])
 
             raise_if_cancelled(stop_event)  # last chance before the beam starts
-            microscope.run_milling(stop_event=stop_event)
+            microscope.milling.run(stop_event=stop_event)
 
             # finish milling (clear patterns, put the beam back)
-            microscope.finish_milling()
+            microscope.milling.finish()
 
-            microscope.move_stage_absolute(initial_position)
+            microscope.stage.move_absolute(initial_position)

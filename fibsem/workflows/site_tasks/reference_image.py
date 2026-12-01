@@ -50,9 +50,11 @@ class AcquireReferenceImageTask(SiteTask):
         # the decision -- so a move made first is the delta.
         self.ask(
             STATE,
-            {"stage_position": self.microscope.get_stage_position()},
+            {"stage_position": self.microscope.stage.position.get_value()},
             message=msg,
-            decided=lambda: {"stage_position": self.microscope.get_stage_position()},
+            decided=lambda: {
+                "stage_position": self.microscope.stage.position.get_value()
+            },
         )
 
         image_settings = self.config.imaging

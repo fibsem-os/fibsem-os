@@ -42,17 +42,34 @@ def _pump(ms: int = 50) -> None:
 class FakeParameter:
     settable = True
 
-    def __init__(self, name, choices=None):
+    def __init__(self, name, choices=None, read=None, write=None):
         self.spec = getattr(Beam, name)
         self.choices = choices
         self.metadata = ParameterMetadata(choices=choices)
+        self._read = read
+        self._write = write
+
+    def get_value(self):
+        return self._read()
+
+    def set_value(self, value):
+        self._write(value)
+        return value
+
+    value = property(get_value, set_value)
 
 
 class FakeBeam:
     def __init__(self, parameters):
         self.parameters = {
-            name: FakeParameter(name, choices) for name, choices in parameters.items()
+            name: FakeParameter(name, *spec) for name, spec in parameters.items()
         }
+
+    def __getattr__(self, name):
+        try:
+            return self.__dict__["parameters"][name]
+        except KeyError:
+            raise AttributeError(name) from None
 
 
 class FakeTescan:
@@ -62,9 +79,19 @@ class FakeTescan:
     manufacturer = "Tescan"
 
     def __init__(self, presets, current_preset, fail_activation=False):
+        current = ([1e-9], lambda: 1e-9)
+        voltage = (None, lambda: 30000.0)
         self.beams = {
-            BeamType.ELECTRON: FakeBeam({"current": [1e-9], "working_distance": None}),
-            BeamType.ION: FakeBeam({"current": [1e-9], "preset": list(presets)}),
+            BeamType.ELECTRON: FakeBeam(
+                {"current": current, "voltage": voltage, "working_distance": (None,)}
+            ),
+            BeamType.ION: FakeBeam(
+                {
+                    "current": current,
+                    "voltage": voltage,
+                    "preset": (list(presets), self._preset, self._activate),
+                }
+            ),
         }
         self.presets = presets
         self.current_preset = current_preset
@@ -72,16 +99,10 @@ class FakeTescan:
         self.activated = []
         self.activation_threads = []
 
-    def get_beam_current(self, beam_type):
-        return 1e-9
-
-    def get_beam_voltage(self, beam_type):
-        return 30000.0
-
-    def get_preset(self, beam_type):
+    def _preset(self):
         return self.current_preset
 
-    def set_preset(self, preset, beam_type):
+    def _activate(self, preset):
         self.activation_threads.append(threading.current_thread())
         if self.fail_activation:
             raise RuntimeError("PresetNotFound (5)")

@@ -102,10 +102,10 @@ def test_there_is_no_fm_orientation_on_an_offset_mount():
     microscope = _microscope(IFLM_CONFIG)
 
     with pytest.raises(ValueError, match="not supported"):
-        microscope.get_orientation("FM")
+        microscope.stage_movement.orientation("FM")
 
-    fib_pose = microscope.get_orientation("FIB")
-    assert microscope.get_stage_orientation(fib_pose) == "FIB"
+    fib_pose = microscope.stage_movement.orientation("FIB")
+    assert microscope.stage_movement.stage_orientation(fib_pose) == "FIB"
 
 
 # ── fixed: the lamella poses convert across the traverse ───
@@ -115,12 +115,12 @@ def test_marking_from_the_fluorescence_view_derives_a_milling_pose():
     """Once refused: a target found at the FM now gets a milling pose under
     the beams, the traverse undone."""
     microscope = _microscope(IFLM_CONFIG)
-    at_the_fm = microscope.to_device(_at(microscope, "FIB"), "FM")
+    at_the_fm = microscope.stage_movement.to_device(_at(microscope, "FIB"), "FM")
 
     milling = _to_milling(microscope, at_the_fm)
 
-    assert microscope.is_at_device("FIBSEM", milling)
-    assert microscope.get_stage_orientation(milling) == "MILLING"
+    assert microscope.stage_movement.is_at_device("FIBSEM", milling)
+    assert microscope.stage_movement.stage_orientation(milling) == "MILLING"
 
 
 def test_marking_from_the_beam_side_yields_a_fluorescence_pose():
@@ -129,12 +129,12 @@ def test_marking_from_the_beam_side_yields_a_fluorescence_pose():
     fluorescence = _to_fluorescence(microscope, _at(microscope, "MILLING"))
 
     assert fluorescence is not None
-    assert microscope.is_at_device("FM", fluorescence)
+    assert microscope.stage_movement.is_at_device("FM", fluorescence)
 
 
 def _at(microscope, orientation):
     """A position in a named orientation, off centre and with every axis set."""
-    pose = microscope.get_orientation(orientation)
+    pose = microscope.stage_movement.orientation(orientation)
     return FibsemStagePosition(x=100e-6, y=50e-6, z=0.0, r=pose.r, t=pose.t)
 
 
@@ -147,9 +147,9 @@ def test_the_acquisition_guard_can_answer_now():
 
     microscope = _microscope(IFLM_CONFIG)
 
-    microscope.move_to_orientation("SEM")
+    microscope.stage_movement.move_to_orientation("SEM")
     assert (
-        microscope.get_device_imaging_state("FM")
+        microscope.stage_movement.device_imaging_state("FM")
         is DeviceImagingState.NEEDS_REPOSE_THEN_TRAVEL
     )
 
@@ -164,11 +164,11 @@ def test_the_traverse_re_poses_instead_of_refusing():
     """
     microscope = _microscope(IFLM_CONFIG)
 
-    microscope.move_to_orientation("SEM")
-    microscope.move_to_device("FM")
+    microscope.stage_movement.move_to_orientation("SEM")
+    microscope.stage_movement.move_to_device("FM")
 
     assert microscope.stage_movement.current_device() == "FM"
-    assert microscope.get_stage_orientation() == "FIB"
+    assert microscope.stage_movement.stage_orientation() == "FIB"
     assert microscope.fm.objective.state is InsertableDeviceState.INSERTED
 
 
@@ -196,15 +196,15 @@ def test_a_fluorescence_pose_is_reached_with_the_objective_out_for_the_traverse(
     chamber in one absolute move, re-posing at the far end."""
     microscope = _microscope(IFLM_CONFIG)
     milling = _at(microscope, "MILLING")
-    fluorescence = microscope.to_device(_at(microscope, "FIB"), "FM")
-    microscope.safe_absolute_stage_movement(milling)
+    fluorescence = microscope.stage_movement.to_device(_at(microscope, "FIB"), "FM")
+    microscope.stage_movement.safe_absolute_stage_movement(milling)
     microscope.fm.objective.insert()
     seen = _objective_at_moves(microscope)
 
-    microscope.safe_absolute_stage_movement(fluorescence)
+    microscope.stage_movement.safe_absolute_stage_movement(fluorescence)
 
     assert microscope.stage_movement.current_device() == "FM"
-    assert microscope.get_stage_orientation() == "FIB"
+    assert microscope.stage_movement.stage_orientation() == "FIB"
     assert microscope.fm.objective.state is InsertableDeviceState.INSERTED
     # Every leg driven from the beams, the re-pose and the traverse, with it out.
     assert seen
@@ -219,15 +219,15 @@ def test_a_milling_pose_is_reached_from_the_fm_with_the_objective_out():
     """The way back: a task leaving the FM pose with the objective inserted."""
     microscope = _microscope(IFLM_CONFIG)
     milling = _at(microscope, "MILLING")
-    microscope.safe_absolute_stage_movement(_at(microscope, "FIB"))
-    microscope.move_to_device("FM")
+    microscope.stage_movement.safe_absolute_stage_movement(_at(microscope, "FIB"))
+    microscope.stage_movement.move_to_device("FM")
     assert microscope.fm.objective.state is InsertableDeviceState.INSERTED
     seen = _objective_at_moves(microscope)
 
-    microscope.safe_absolute_stage_movement(milling)
+    microscope.stage_movement.safe_absolute_stage_movement(milling)
 
     assert microscope.stage_movement.current_device() == "FIBSEM"
-    assert microscope.get_stage_orientation() == "MILLING"
+    assert microscope.stage_movement.stage_orientation() == "MILLING"
     assert seen
     assert all(state is not InsertableDeviceState.INSERTED for state, _ in seen)
 
@@ -238,8 +238,8 @@ def test_a_holder_slot_is_reached_from_the_fm_with_the_objective_out():
     microscope = _microscope(IFLM_CONFIG)
     slot = microscope.sample_handling.holder.slots["Slot-01"]
     slot.position = _at(microscope, "SEM")
-    microscope.safe_absolute_stage_movement(_at(microscope, "FIB"))
-    microscope.move_to_device("FM")
+    microscope.stage_movement.safe_absolute_stage_movement(_at(microscope, "FIB"))
+    microscope.stage_movement.move_to_device("FM")
     seen = _objective_at_moves(microscope)
 
     microscope.sample_handling.move_to_slot("Slot-01")

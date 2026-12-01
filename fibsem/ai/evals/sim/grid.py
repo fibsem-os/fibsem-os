@@ -202,7 +202,7 @@ def _demo_microscope():
 def _face_on(microscope) -> None:
     """Tilt the stage so the SEM looks straight down on the grid."""
     best = (-1.0, 0.0)
-    position = microscope.get_stage_position()
+    position = microscope.stage.position.get_value()
     position.r = 0.0
     for degrees in range(0, 61):
         position.t = math.radians(degrees)
@@ -211,7 +211,7 @@ def _face_on(microscope) -> None:
         )
         best = max(best, (surface_foreshortening(projection, position), degrees))
     position.t = math.radians(best[1])
-    microscope.move_stage_absolute(position)
+    microscope.stage.move_absolute(position)
 
 
 @dataclass
@@ -244,9 +244,9 @@ def render_overview(
         if beam == "SEM":
             _face_on(microscope)
         else:
-            microscope.move_to_milling_angle(milling_angle)
+            microscope.stage_movement.move_to_milling_angle(milling_angle)
         scene = SampleScene(**scene_options(seed, overrides, hfw))
-        position = microscope.get_stage_position()
+        position = microscope.stage.position.get_value()
         scene.anchor(position)
         microscope._connection.sample_scene = scene
         settings = ImageSettings(
@@ -256,15 +256,15 @@ def render_overview(
             save=False,
             beam_type=beam_type,
         )
-        image = microscope.acquire_image(image_settings=settings)
+        image = microscope.imaging.acquire(image_settings=settings)
         # the same mapping the render drew with, inverted: view_to_world is
         # affine in the view offset
         projection = BeamStageProjection.from_microscope(
             microscope, beam_type=beam_type
         )
-        shift = microscope.get_beam_shift(beam_type)
+        shift = microscope.beams[beam_type].shift.value
         try:
-            current = float(microscope.get_beam_current(beam_type))
+            current = float(microscope.beams[beam_type].current.value)
         except Exception:
             current = None
         position = microscope._connection.scene_stage_position()

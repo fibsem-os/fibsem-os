@@ -147,23 +147,23 @@ def mill_series(
     microscope = _demo_microscope()
     rng = np.random.default_rng([int(seed), 912])
     try:
-        microscope.move_to_milling_angle(milling_angle)
+        microscope.stage_movement.move_to_milling_angle(milling_angle)
         scene = SampleScene(**scene_options(seed, overrides))
         scene.features.append(_site_cell(rng))
-        scene.anchor(microscope.get_stage_position())
+        scene.anchor(microscope.stage.position.get_value())
         microscope._connection.sample_scene = scene
         folder.mkdir(parents=True, exist_ok=True)
         passes = []
         previous = None
         for n, gap in enumerate(schedule, start=1):
             for pattern in _patterns(gap, previous):
-                microscope.draw_pattern(pattern)
-            microscope.run_milling()
+                microscope.milling.draw([pattern])
+            microscope.milling.run()
             previous = gap
             name = f"P{n:02d}"
             entry: Dict[str, Any] = {"name": name}
             for beam, beam_type in (("sem", BeamType.ELECTRON), ("fib", BeamType.ION)):
-                image = microscope.acquire_image(
+                image = microscope.imaging.acquire(
                     image_settings=ImageSettings(
                         resolution=resolution,
                         hfw=hfw[beam],

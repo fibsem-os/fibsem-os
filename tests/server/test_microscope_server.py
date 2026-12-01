@@ -50,7 +50,7 @@ def test_it_serves_the_microscope_with_no_app_or_agent(discovery, capsys):
             assert client.get("/microscope").is_success
         remote = RemoteMicroscope.connect(found["url"], token)
         try:
-            assert remote.get_stage_position() is not None
+            assert remote.stage.position.get_value() is not None
             assert set(remote.services) >= {"imaging", "milling"}
         finally:
             remote.disconnect()

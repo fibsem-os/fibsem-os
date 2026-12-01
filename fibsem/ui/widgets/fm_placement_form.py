@@ -29,7 +29,7 @@ class FMPlacementForm(QWidget):
         super().__init__(parent)
         self.microscope = microscope
         device = microscope.system.stage.devices["FM"]
-        fib = microscope.get_orientation("FIB")
+        fib = microscope.stage_movement.orientation("FIB")
 
         self.origin_x = ValueSpinBox("mm", -100.0, 100.0, 0.01, 4)
         self.origin_y = ValueSpinBox("mm", -100.0, 100.0, 0.01, 4)
@@ -88,7 +88,7 @@ class FMPlacementForm(QWidget):
         return self.values() != self._saved
 
     def use_stage_pose(self) -> None:
-        position = self.microscope.get_stage_position()
+        position = self.microscope.stage.position.get_value()
         self.pose_r.setValue(float(np.degrees(position.r)) % 360.0)
         self.pose_t.setValue(float(np.degrees(position.t)))
 

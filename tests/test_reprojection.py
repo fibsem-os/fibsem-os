@@ -28,8 +28,8 @@ from fibsem.structures.settings import BeamType, FibsemStagePosition, ImageSetti
 def image():
     """A real demo image, so metadata is fully populated rather than hand-built."""
     microscope, _ = utils.setup_session(manufacturer="Demo")
-    return microscope.acquire_image(
-        ImageSettings(
+    return microscope.imaging.acquire(
+        image_settings=ImageSettings(
             hfw=80e-6, resolution=[64, 64], beam_type=BeamType.ELECTRON, save=False
         )
     )

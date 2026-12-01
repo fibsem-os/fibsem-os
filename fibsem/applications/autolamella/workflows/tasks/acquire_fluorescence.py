@@ -207,9 +207,11 @@ class AcquireFluorescenceImageTask(AutoLamellaTask):
         # confirms it, and the position as it stands then is the decision.
         self.ask(
             STATE,
-            {"stage_position": self.microscope.get_stage_position()},
+            {"stage_position": self.microscope.stage.position.get_value()},
             message=msg,
-            decided=lambda: {"stage_position": self.microscope.get_stage_position()},
+            decided=lambda: {
+                "stage_position": self.microscope.stage.position.get_value()
+            },
         )
 
         af_display = (
@@ -246,18 +248,18 @@ class AcquireFluorescenceImageTask(AutoLamellaTask):
             stage_position = self.lamella.stage_position
 
         if self.config.orientation is not None:
-            stage_position = self.microscope.get_target_position(
+            stage_position = self.microscope.stage_movement.target_position(
                 stage_position=stage_position,
                 target_orientation=self.config.orientation,
             )
-        elif not self.microscope.get_device_imaging_state(
+        elif not self.microscope.stage_movement.device_imaging_state(
             "FM", stage_position
         ).allows_acquisition:
             logger.warning(
                 f"Stage Position {self.lamella.name} is not one the fluorescence "
                 f"microscope can acquire from: {stage_position}, moving to SEM orientation..."
             )
-            stage_position = self.microscope.get_target_position(
+            stage_position = self.microscope.stage_movement.target_position(
                 stage_position=stage_position, target_orientation="SEM"
             )
 
@@ -269,7 +271,7 @@ class AcquireFluorescenceImageTask(AutoLamellaTask):
             return
 
         self.log_status_message("MOVE_TO_POSITION", "Moving to Position...")
-        self.microscope.safe_absolute_stage_movement(stage_position)
+        self.microscope.stage_movement.safe_absolute_stage_movement(stage_position)
 
     def _move_to_objective_position(self):
         self.log_status_message("MOVE_OBJECTIVE", "Moving Objective to position...")

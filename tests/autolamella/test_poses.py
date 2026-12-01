@@ -40,7 +40,7 @@ def _microscope(compustage: bool = True, with_fm: bool = True):
 
 def _at(microscope, orientation: str, x: float = 100e-6, y: float = 50e-6):
     """A stage position in a named orientation, off-centre so a lost x/y shows up."""
-    pose = microscope.get_orientation(orientation)
+    pose = microscope.stage_movement.orientation(orientation)
     return FibsemStagePosition(x=x, y=y, z=0.0, r=pose.r, t=pose.t)
 
 
@@ -79,7 +79,7 @@ def test_a_fluorescence_position_is_not_taken_as_somewhere_to_mill():
     poses = build_lamella_poses(microscope, fm_position)
 
     assert (
-        microscope.get_stage_orientation(poses.beam.stage_position)
+        microscope.stage_movement.stage_orientation(poses.beam.stage_position)
         == MILLING_ORIENTATION
     )
     assert np.rad2deg(poses.beam.stage_position.t) != pytest.approx(-180.0)
@@ -138,7 +138,7 @@ def test_a_beam_position_still_derives_a_fluorescence_pose():
     poses = build_lamella_poses(microscope, marked)
 
     assert (
-        microscope.get_stage_orientation(poses.fluorescence.stage_position)
+        microscope.stage_movement.stage_orientation(poses.fluorescence.stage_position)
         == FLUORESCENCE_ORIENTATION
     )
 
@@ -230,26 +230,26 @@ def test_an_offset_mount_cannot_tell_a_fluorescence_position_by_its_pose():
     """Why the side is read off the *place* there. The stage at the FM holds the FIB
     pose it was carried out in, and no r/t derivation can see 48 mm of x."""
     microscope = _iflm()
-    at_the_fm = microscope.to_device(_at(microscope, "FIB"), "FM")
+    at_the_fm = microscope.stage_movement.to_device(_at(microscope, "FIB"), "FM")
 
-    assert microscope.get_stage_orientation(at_the_fm) == "FIB"
-    assert microscope.is_at_device("FM", at_the_fm)
+    assert microscope.stage_movement.stage_orientation(at_the_fm) == "FIB"
+    assert microscope.stage_movement.is_at_device("FM", at_the_fm)
 
 
 def test_a_position_at_an_offset_fm_is_the_fluorescence_pose():
     """It used to be refused. A target found in fluorescence now gets a
     milling pose under the beams."""
     microscope = _iflm()
-    at_the_fm = microscope.to_device(_at(microscope, "FIB"), "FM")
+    at_the_fm = microscope.stage_movement.to_device(_at(microscope, "FIB"), "FM")
 
     poses = build_lamella_poses(
         microscope, at_the_fm, marked_at=FLUORESCENCE_ORIENTATION
     )
 
     assert poses.fluorescence.stage_position.x == pytest.approx(at_the_fm.x)
-    assert microscope.is_at_device("FIBSEM", poses.beam.stage_position)
+    assert microscope.stage_movement.is_at_device("FIBSEM", poses.beam.stage_position)
     assert (
-        microscope.get_stage_orientation(poses.beam.stage_position)
+        microscope.stage_movement.stage_orientation(poses.beam.stage_position)
         == MILLING_ORIENTATION
     )
 
@@ -265,7 +265,9 @@ def test_a_beam_position_on_an_offset_mount_gets_a_fluorescence_pose():
 
     assert poses.beam.stage_position.x == pytest.approx(marked.x)
     assert (
-        microscope.get_device_imaging_state("FM", poses.fluorescence.stage_position)
+        microscope.stage_movement.device_imaging_state(
+            "FM", poses.fluorescence.stage_position
+        )
         is DeviceImagingState.READY
     )
 
@@ -302,7 +304,7 @@ def test_an_unsupported_pose_is_refused_where_a_fluorescence_pose_is_owed():
     microscope = _microscope()
     marked = _at(microscope, "SEM")
     marked.t = np.radians(-90)
-    assert microscope.get_stage_orientation(marked) == "NONE"
+    assert microscope.stage_movement.stage_orientation(marked) == "NONE"
 
     with pytest.raises(ValueError, match="not a supported orientation"):
         build_lamella_poses(microscope, marked)
@@ -364,7 +366,9 @@ def test_the_synced_pose_is_still_in_the_fluorescence_orientation():
     sync_fluorescence_pose(microscope, lamella)
 
     assert (
-        microscope.get_stage_orientation(lamella.fluorescence_pose.stage_position)
+        microscope.stage_movement.stage_orientation(
+            lamella.fluorescence_pose.stage_position
+        )
         == FLUORESCENCE_ORIENTATION
     )
 
@@ -402,7 +406,7 @@ def test_the_fluorescence_pose_follows_on_an_offset_mount():
 
     assert sync_fluorescence_pose(microscope, lamella) is True
 
-    expected = microscope.to_device(
+    expected = microscope.stage_movement.to_device(
         _at(microscope, MILLING_ORIENTATION, 400e-6, -200e-6), "FM"
     )
     moved = lamella.fluorescence_pose.stage_position

@@ -46,7 +46,7 @@ def _settings(**kwargs) -> ImageSettings:
 @pytest.mark.parametrize("beam_type", [BeamType.ELECTRON, BeamType.ION])
 def test_a_demo_image_records_when_it_was_acquired(microscope, beam_type):
     before = datetime.now(timezone.utc)
-    image = microscope.acquire_image(_settings(beam_type=beam_type))
+    image = microscope.imaging.acquire(image_settings=_settings(beam_type=beam_type))
     after = datetime.now(timezone.utc)
 
     recorded = image.metadata.acquisition_datetime
@@ -55,7 +55,7 @@ def test_a_demo_image_records_when_it_was_acquired(microscope, beam_type):
 
 
 def test_acquiring_with_the_current_settings_records_it_too(microscope):
-    image = microscope.acquire_image(beam_type=BeamType.ELECTRON)
+    image = microscope.imaging.acquire(BeamType.ELECTRON)
     assert zone_known(image.metadata.acquisition_datetime)
 
 
@@ -71,12 +71,16 @@ def test_a_drivers_own_time_is_kept(microscope, monkeypatch):
         return image
 
     monkeypatch.setattr(microscope._connection, "acquire", acquire_with_a_vendor_time)
-    image = microscope.acquire_image(_settings(beam_type=BeamType.ELECTRON))
+    image = microscope.imaging.acquire(
+        image_settings=_settings(beam_type=BeamType.ELECTRON)
+    )
     assert image.metadata.acquisition_datetime == vendor
 
 
 def test_a_saved_image_keeps_it(microscope, tmp_path):
-    image = microscope.acquire_image(_settings(beam_type=BeamType.ELECTRON))
+    image = microscope.imaging.acquire(
+        image_settings=_settings(beam_type=BeamType.ELECTRON)
+    )
     image.save(str(tmp_path / "image.tif"))
     loaded = FibsemImage.load(str(tmp_path / "image.tif"))
 

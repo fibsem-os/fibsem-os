@@ -75,40 +75,40 @@ TARGET = FibsemStagePosition(
 def test_a_tescan_absolute_move_returns_where_the_stage_ended():
     microscope, stage = _tescan()
 
-    moved = microscope.move_stage_absolute(TARGET)
+    moved = microscope.stage.move_absolute(TARGET)
 
     assert isinstance(moved, FibsemStagePosition)
     assert _close(moved, TARGET)
-    # read back by the device after the move, then by get_stage_position, as on
-    # every stage device; none before it, since the move gives every axis
-    assert stage.reads == 2
+    # read back by the device after the move, as on every stage device; none
+    # before it, since the move gives every axis
+    assert stage.reads == 1
 
 
-def test_a_tescan_relative_move_reads_the_stage_twice_before_and_twice_after():
+def test_a_tescan_relative_move_reads_the_stage_twice_before_and_once_after():
     # Where it is, for the limit check; where it is, to add the offset to; then the
-    # absolute move's two reads after.
+    # absolute move's read after.
     microscope, stage = _tescan()
-    microscope.move_stage_absolute(TARGET)
+    microscope.stage.move_absolute(TARGET)
     stage.reads = 0
 
-    moved = microscope.move_stage_relative(
+    moved = microscope.stage.move_relative(
         FibsemStagePosition(x=1e-6, y=0, z=0, r=0, t=0)
     )
 
     assert moved.x == pytest.approx(TARGET.x + 1e-6)
-    assert stage.reads == 4
+    assert stage.reads == 3
 
 
 def test_a_tescan_safe_move_records_where_it_ended():
     # Every task's move to its lamella: it recorded the position from before it.
     microscope, _ = _tescan()
-    microscope.get_stage_position()  # read on connect
+    microscope.stage.position.get_value()  # read on connect
     events = []
     microscope.session.record_signal.connect(
         lambda kind, payload: events.append((kind, payload))
     )
 
-    microscope.safe_absolute_stage_movement(TARGET)
+    microscope.stage_movement.safe_absolute_stage_movement(TARGET)
 
     ((kind, move),) = events
     assert move["move"] == "safe_absolute_stage_movement"
@@ -159,7 +159,7 @@ def _odemis(cls):
 def test_an_odemis_absolute_move_returns_where_the_stage_ended(odemis_microscope_cls):
     microscope = _odemis(odemis_microscope_cls)
 
-    moved = microscope.move_stage_absolute(TARGET)
+    moved = microscope.stage.move_absolute(TARGET)
 
     assert isinstance(moved, FibsemStagePosition)
     assert _close(moved, TARGET)
@@ -167,9 +167,9 @@ def test_an_odemis_absolute_move_returns_where_the_stage_ended(odemis_microscope
 
 def test_an_odemis_relative_move_returns_where_the_stage_ended(odemis_microscope_cls):
     microscope = _odemis(odemis_microscope_cls)
-    microscope.move_stage_absolute(TARGET)
+    microscope.stage.move_absolute(TARGET)
 
-    moved = microscope.move_stage_relative(
+    moved = microscope.stage.move_relative(
         FibsemStagePosition(x=1e-6, y=0, z=0, r=0, t=0)
     )
 

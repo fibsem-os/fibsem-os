@@ -57,12 +57,12 @@ def run_case(microscope, case, args):
     patterning = microscope.milling.connection.sdk.patterning
     rtm = patterning.real_time_monitor
 
-    microscope.setup_milling(
+    microscope.milling.setup(
         FibsemMillingSettings(
             milling_current=args.current, hfw=args.hfw, patterning_mode=patterning_mode
         )
     )
-    microscope.draw_patterns(
+    microscope.milling.draw(
         [
             FibsemRectangleSettings(w, h, args.depth, x, 0, cross_section=cs)
             for (w, h, x), cs in LAYOUTS[layout]
@@ -189,7 +189,7 @@ def main():
             with open(os.path.join(out, "summary.json"), "w") as f:
                 json.dump(summary, f, indent=2, default=str)  # after every case
     finally:
-        microscope.finish_milling()
+        microscope.milling.finish()
         print(f"Wrote {out}")
 
 

@@ -395,7 +395,7 @@ def _move_trace(movement, monkeypatch) -> list:
 
     monkeypatch.setattr(movement, "_set_move_status", _reported)
     monkeypatch.setattr(
-        movement.microscope,
+        movement.microscope.stage_movement,
         "stable_move",
         lambda dx, dy, beam_type: seen.append(("move", beam_type)),
     )
@@ -436,7 +436,7 @@ def test_a_failed_click_move_reports_nothing_further(movement, monkeypatch):
     """The reporting hangs off `returned`, so a move that raised skips it -- the widget
     never claims to be retaking images for a move that did not happen."""
     seen = _move_trace(movement, monkeypatch)
-    monkeypatch.setattr(movement.microscope, "stable_move", _explode)
+    monkeypatch.setattr(movement.microscope.stage_movement, "stable_move", _explode)
 
     x, y = _centre(movement)
     _click(movement, BeamType.ELECTRON, x, y)

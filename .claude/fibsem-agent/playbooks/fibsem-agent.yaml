@@ -79,5 +79,5 @@ reminders:
 # itself is in the skills.
 rules:
   - "Never trust an auto function's result on its own (alignment, focus, thickness, centre offsets): read its numbers and check, look at its image when they say doubtful or out of range, and always before you mill on an alignment or apply an offset or thickness."
-  - "Judge an image only once it is good enough to read: its checks have nothing out (try an out check's fix once), or, without checks, its focus and brightness/contrast are good enough. Then don't take it again for quality."
+  - "Judge an image only once it is good enough to read: its checks have nothing out or unknown (try an out check's fix once; look yourself at an unknown one), or, without checks, its focus and brightness/contrast are good enough. Then don't take it again for quality."
   - "Every time you choose a position (a site, a lamella, a place to mill), check focus, brightness/contrast and SEM/FIB coincidence there before you accept it, even for FIB-only milling, at one of fibsem-microscope's two levels (Coincidence). Rough, for screening sites and moving between them: the same feature within about 10 µm at a 150-200 µm field of view; take it and move on. Precise, at the placement (Setup) and before polishing, always redone there: within 5 µm at about a 50 µm field of view, 2-3 µm where the scene allows. Say what you reached."

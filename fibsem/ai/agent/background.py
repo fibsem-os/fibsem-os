@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
@@ -32,8 +33,15 @@ log = logging.getLogger("fibsem.agent.harness")
 MAX_RUNNING = 2
 # The tools that start a subagent (`harness.SUBAGENT_TOOLS`).
 AGENT_TOOLS = ("Agent", "Task")
-# The fibsem tools that never act on the microscope: the Watch level's.
-WATCH_TOOLS = frozenset(spec.name for spec in CATALOG if spec.level == "watch")
+# Watch tools a subagent in the background still may not call: they change
+# what the run decides from (a site kept or dropped), the lead's or its
+# blocking subagent's to say.
+RUN_RECORDS = frozenset({"grid_set_sites"})
+# The fibsem tools that never act on the microscope: the Watch level's, less
+# those.
+WATCH_TOOLS = (
+    frozenset(spec.name for spec in CATALOG if spec.level == "watch") - RUN_RECORDS
+)
 # The servers whose tools are fibsem's own: the instrument's sidecar and,
 # with an agent host, the record's (`harness.SERVER`, `harness.RECORD_SERVER`).
 FIBSEM_SERVERS = ("fibsem", "fibsem_record")
@@ -53,17 +61,13 @@ SHELL = (
 NESTED = (
     "A subagent's own calls run in its turn: call {name} without run_in_background."
 )
-# A Verifier in the background is waited for before anything mills: its
+# A Verifier in the background is waited for before anything irreversible: its
 # answer may be a veto. Its verdict stays advice (the skill's rule).
 VERIFIER = "autolamella-verifier"
-MILLS = {
-    "milling_run_stage",
-    "milling_run_spot_burn",
-    "milling_run_task",
-    "milling_resume",
-    "workflow_start",
-    "workflow_start_grids",
-}
+IRREVERSIBLE = {spec.name for spec in CATALOG if spec.irreversible}
+# A background run whose end never came (a missed notification) is let go
+# after this long, so it doesn't hold a place for the rest of the session.
+RUN_GONE_S = 3600.0
 # How long milling waits for a Verifier before it is taken as no answer.
 VERIFIER_WAIT_S = 600.0
 WAIT = (
@@ -91,8 +95,8 @@ MISSED_RUN = (
 )
 LEASE = (
     "{tool} is refused: a subagent in the background doesn't act on the "
-    "microscope, which is the lead's or its blocking subagent's. Say what you "
-    "would do in your answer instead."
+    "microscope or change the run's site lists, which are the lead's or its "
+    "blocking subagent's. Say what you would do in your answer instead."
 )
 DELIVERED = "The operator wrote to you while you work (message id={id}): {text}"
 
@@ -138,6 +142,7 @@ class Run:
     waiting: List[tuple] = field(default_factory=list)
     # A Verifier past `VERIFIER_WAIT_S`: milling no longer waits for it.
     overdue: bool = False
+    since: float = field(default_factory=time.monotonic)
 
 
 class Runs:
@@ -156,6 +161,7 @@ class Runs:
         # Told of a background Verifier that ran past its wait.
         self.on_overdue: Optional[Callable[[Run], None]] = None
         self.verifier_wait_s = VERIFIER_WAIT_S
+        self.run_gone_s = RUN_GONE_S
 
     def may_run_in_background(self, name: str) -> bool:
         if name not in self._may:
@@ -172,7 +178,18 @@ class Runs:
         return self._may[name]
 
     def running_in_background(self) -> int:
+        self.let_go()
         return sum(1 for run in self._runs.values() if run.background)
+
+    def let_go(self) -> None:
+        """Forget the background runs past `RUN_GONE_S`: their end never came."""
+        now = time.monotonic()
+        for call_id, run in list(self._runs.items()):
+            if run.background and now - run.since > self.run_gone_s:
+                log.warning(
+                    "let go of %s: no end in %.0f s", run.subagent, self.run_gone_s
+                )
+                self.ended(call_id)
 
     def verifying(self) -> bool:
         """Whether a Verifier runs in the background."""
@@ -335,13 +352,17 @@ def lease_hook(runs: Runs):
 
 
 def wait_hook(runs: Runs):
-    """PreToolUse on every tool: nothing mills while a Verifier runs in the
+    """PreToolUse on every tool: nothing irreversible while a Verifier runs in the
     background, from the lead or its worker."""
 
     async def hook(hook_input, tool_use_id, context):
         tool = str(hook_input.get("tool_name") or "")
         parts = tool.split("__")
-        if len(parts) != 3 or parts[1] not in FIBSEM_SERVERS or parts[2] not in MILLS:
+        if (
+            len(parts) != 3
+            or parts[1] not in FIBSEM_SERVERS
+            or parts[2] not in IRREVERSIBLE
+        ):
             return {}
         if not runs.verifying():
             return {}

@@ -2248,7 +2248,7 @@ class FibsemOverviewWidget(OverviewWidgetBase):
             return None
         try:
             beam_type = metadata.image_settings.beam_type
-            orientation = self.microscope.get_stage_orientation(stage_position=position)
+            orientation = self.microscope.stage_movement.stage_orientation(position)
         except Exception as e:
             logger.debug(f"Could not tell which view an image belongs to: {e}")
             return None
@@ -2264,8 +2264,8 @@ class FibsemOverviewWidget(OverviewWidgetBase):
         if self.session.stage_position is None:
             return None
         try:
-            return self.microscope.get_stage_orientation(
-                stage_position=self.session.stage_position
+            return self.microscope.stage_movement.stage_orientation(
+                position=self.session.stage_position
             )
         except Exception as e:
             logger.debug(f"Could not tell which orientation the stage is in: {e}")
@@ -3262,8 +3262,8 @@ class FibsemOverviewWidget(OverviewWidgetBase):
         if self.session.stage_position is None:
             return None
         try:
-            return self.microscope.get_current_milling_angle(
-                stage_position=self.session.stage_position
+            return self.microscope.stage_movement.current_milling_angle(
+                position=self.session.stage_position
             )
         except Exception as e:
             logger.debug(f"Could not work out the milling angle: {e}")

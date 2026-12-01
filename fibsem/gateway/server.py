@@ -30,7 +30,7 @@ import secrets
 from contextlib import asynccontextmanager
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, cast
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.requests import HTTPConnection
@@ -929,7 +929,8 @@ def build_gateway_app(
         except LookupError as exc:
             raise _refused(404, "not_found", str(exc)) from None
         if own is not None:
-            agent.end(found.who, "page")
+            # _own() names an agent only when the gateway has one.
+            cast(GatewayAgent, agent).end(found.who, "page")
         replacing = own or (replaced.name if replaced else None)
         allowed = f"Allowed {computer.name}" + (
             f", replacing {replacing}" if replacing else ""
@@ -989,7 +990,7 @@ def _record_hub_act(
     message, an answer, Stop agent, the level) goes in History, with its name."""
     hub = auth.hub(token)
     name = act_name(method, path) if hub is not None else None
-    if name is not None and 200 <= status < 300:
+    if hub is not None and name is not None and 200 <= status < 300:
         gateway.record_access(hub.name, "hub", name)
 
 

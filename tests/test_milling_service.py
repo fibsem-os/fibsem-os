@@ -85,7 +85,7 @@ def test_prepare_applies_the_recipe_and_draws(microscope):
     assert len(microscope._connection.milling_system.patterns) == 3
     assert prepared["milling_current"] == 7.6e-9
     assert milling.estimate_time() == {"seconds": 15, **prepared}
-    assert microscope.estimate_milling_time() == 15
+    assert microscope.milling.estimate_time()["seconds"] == 15
 
 
 def test_a_current_the_beam_does_not_list_is_warned_of(microscope):
@@ -110,23 +110,23 @@ def test_a_driver_that_lists_no_currents_has_no_warning(microscope, monkeypatch)
 
 def test_a_setup_clears_what_was_drawn(microscope):
     microscope.milling.prepare(_recipe(), _patterns())
-    microscope.setup_milling(_recipe())
+    microscope.milling.setup(_recipe())
     assert microscope._connection.milling_system.patterns == []
 
 
 def test_the_old_methods_go_through_the_service(microscope):
-    microscope.setup_milling(_recipe())
-    microscope.draw_patterns(_patterns())
+    microscope.milling.setup(_recipe())
+    microscope.milling.draw(_patterns())
     assert len(microscope._connection.milling_system.patterns) == 3
 
     seen = []
     microscope.milling.state.get_value()
     microscope.milling.changed.connect(lambda name, value: seen.append(value))
-    microscope.start_milling()
+    microscope.milling.start()
     assert microscope.milling.state.get_value() is MillingState.RUNNING
-    microscope.pause_milling()
+    microscope.milling.pause()
     assert microscope.milling.state.get_value() is MillingState.PAUSED
-    microscope.resume_milling()
+    microscope.milling.resume()
     microscope.milling.state.get_value()
     microscope.stop_milling()
     assert microscope.milling.state.get_value() is MillingState.IDLE
@@ -141,16 +141,16 @@ def test_the_old_methods_go_through_the_service(microscope):
 
 
 def test_run_milling_mills_what_the_service_drew(microscope):
-    microscope.setup_milling(_recipe())
-    microscope.draw_patterns([_rectangle()])
-    microscope.run_milling()
+    microscope.milling.setup(_recipe())
+    microscope.milling.draw([_rectangle()])
+    microscope.milling.run()
     assert microscope.milling.state.get_value() is MillingState.IDLE
     assert microscope._connection.milling_system.patterns == []
 
 
 def test_restore_goes_through_the_beam_device(microscope):
     beam = microscope.beams[BeamType.ION]
-    microscope.setup_milling(_recipe())
+    microscope.milling.setup(_recipe())
     seen = []
     beam.changed.connect(lambda name, value: seen.append(name))
     microscope.milling.restore()
@@ -173,17 +173,17 @@ class _Unknown(FibsemPatternSettings):
 
 
 def test_a_pattern_type_the_driver_does_not_draw_raises(microscope):
-    microscope.setup_milling(_recipe())
+    microscope.milling.setup(_recipe())
     with pytest.raises(UnsupportedPattern, match="cannot draw _Unknown patterns"):
-        microscope.draw_pattern(_Unknown())
+        microscope.milling.draw([_Unknown()])
     assert microscope._connection.milling_system.patterns == []
 
 
 def test_nothing_is_drawn_when_one_pattern_cannot_be(microscope):
     """Every pattern is checked first, so a stage is never half drawn."""
-    microscope.setup_milling(_recipe())
+    microscope.milling.setup(_recipe())
     with pytest.raises(UnsupportedPattern):
-        microscope.draw_patterns(_patterns()[:2] + [_Unknown()])
+        microscope.milling.draw(_patterns()[:2] + [_Unknown()])
     assert microscope._connection.milling_system.patterns == []
 
 
@@ -191,9 +191,9 @@ def test_a_subclass_of_a_drawn_type_is_drawn_as_it(microscope):
     class Notched(FibsemRectangleSettings):
         pass
 
-    microscope.setup_milling(_recipe())
-    microscope.draw_pattern(
-        Notched(width=1e-6, height=1e-6, depth=1e-6, centre_x=0, centre_y=0)
+    microscope.milling.setup(_recipe())
+    microscope.milling.draw(
+        [Notched(width=1e-6, height=1e-6, depth=1e-6, centre_x=0, centre_y=0)]
     )
     assert len(microscope._connection.milling_system.patterns) == 1
 
@@ -211,8 +211,6 @@ def test_without_an_ion_beam_the_demo_does_not_mill(microscope):
     electron_only = DemoMicroscope(system)
     assert BeamType.ION not in electron_only.beams
     assert electron_only.milling is None
-    with pytest.raises(ValueError, match="ION beam is not enabled"):
-        electron_only.draw_patterns([_rectangle()])
     assert electron_only._connection.milling_system.patterns == []
     electron_only.stop_milling()
 
@@ -313,7 +311,7 @@ def test_the_demo_can_mill_in_proportion_to_the_estimate(microscope, monkeypatch
     milling.prepare(_recipe(), [_rectangle()])
     assert milling.estimate_time()["seconds"] == 5
     monkeypatch.setenv(SIM_MILL_SCALE, "0.5")
-    current = microscope.get_beam_current(microscope.milling_channel)
+    current = microscope.beams[microscope.milling_channel].current.value
     assert milling.estimate_time()["seconds"] == pytest.approx(
         0.5 * estimate_volume_time(_rectangle().volume, current)
     )

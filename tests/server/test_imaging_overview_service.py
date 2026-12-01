@@ -66,7 +66,7 @@ def _wait(client, run_id):
 def test_an_overview_runs_on_and_saves_inside_the_experiment(
     client, microscope, experiment
 ):
-    start = microscope.get_stage_position()
+    start = microscope.stage.position.get_value()
     folder = experiment / "overviews"
     resp = client.post(
         f"{IMAGING}/commands/acquire_overview",
@@ -99,7 +99,7 @@ def test_an_overview_runs_on_and_saves_inside_the_experiment(
     assert overview["tiles_acquired"] == overview["tiles_total"]
     assert os.path.isfile(overview["paths"]["record"])
     # The stage comes back to where it started.
-    end = microscope.get_stage_position()
+    end = microscope.stage.position.get_value()
     assert abs(end.x - start.x) < 1e-9 and abs(end.y - start.y) < 1e-9
 
 
@@ -184,7 +184,7 @@ def test_the_estimate_says_the_resolution_scanned_and_the_tiles_out_of_reach(
     settings.nrows, settings.ncols = 1, 3
     # The demo stage travels 100 mm each way: 150 mm tiles put the outer two past it.
     settings.image_settings.hfw = 0.15
-    start = microscope.get_stage_position()
+    start = microscope.stage.position.get_value()
     resp = client.post(
         f"{IMAGING}/queries/estimate_overview",
         json={"kwargs": {"settings": settings.to_dict()}},
@@ -194,7 +194,7 @@ def test_the_estimate_says_the_resolution_scanned_and_the_tiles_out_of_reach(
     assert estimate["resolution"] == [64, 48]
     assert estimate["requested_resolution"] == [64, 64]
     assert estimate["unreachable"] == [[0, 0], [0, 2]]
-    end = microscope.get_stage_position()
+    end = microscope.stage.position.get_value()
     assert abs(end.x - start.x) < 1e-12 and abs(end.y - start.y) < 1e-12
 
 
@@ -279,7 +279,7 @@ def test_an_overview_is_centred_where_asked_and_announces_its_mosaic(
         seen.append(args)
 
     monkeypatch.setattr(tiled, "TiledAcquisitionRunner", recording)
-    centre = microscope.get_stage_position()
+    centre = microscope.stage.position.get_value()
     microscope.imaging.overview_acquired.connect(record)
     try:
         result = microscope.imaging.acquire_overview(

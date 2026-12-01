@@ -154,27 +154,31 @@ def _measure(stage_type: str) -> Dict[str, Any]:
             probe = FibsemStagePosition(
                 r=pose.r + np.radians(dr), t=pose.t + np.radians(dt)
             )
-            out[f"classify {name}{suffix}"] = microscope.get_stage_orientation(probe)
+            out[f"classify {name}{suffix}"] = (
+                microscope.stage_movement.stage_orientation(probe)
+            )
     # MILLING is a range, not a pose: any tilt above -45 degrees at the SEM rotation.
     for tilt in (-44.0, -46.0):
         probe = FibsemStagePosition(r=orientations["SEM"].r, t=np.radians(tilt))
-        out[f"classify SEM.r t={tilt:g}"] = microscope.get_stage_orientation(probe)
+        out[f"classify SEM.r t={tilt:g}"] = microscope.stage_movement.stage_orientation(
+            probe
+        )
 
     # vertical_move reads the stage tilt and moves relatively: give it each pose and
     # record the move, in micrometres per micrometre of dy in the FIB view.
     relative = []
-    microscope.move_stage_relative = relative.append
+    microscope.stage.move_relative = relative.append
     for name, pose in orientations.items():
-        microscope.get_stage_position = lambda pose=pose: FibsemStagePosition(
+        microscope.stage.position.get_value = lambda pose=pose: FibsemStagePosition(
             x=0, y=0, z=0, r=pose.r, t=pose.t
         )
-        microscope.vertical_move(dy=1e-6)
+        microscope.stage_movement.vertical_move(dy=1e-6)
         out[f"vertical_move {name}"] = (
             relative[-1].x * 1e6,
             relative[-1].y * 1e6,
             relative[-1].z * 1e6,
         )
-    del microscope.get_stage_position
+    del microscope.stage.position.get_value
 
     geometry = microscope.hardware_geometry()
     out["stamped rotation_180"] = geometry.rotation_180

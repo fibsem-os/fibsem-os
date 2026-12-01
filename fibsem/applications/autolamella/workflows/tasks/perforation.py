@@ -54,7 +54,7 @@ class MillPerforationTask(AutoLamellaTask):
         target_position = self._get_stage_position_for_orientation(
             deepcopy(self.lamella.stage_position), self.config.orientation
         )
-        self.microscope.safe_absolute_stage_movement(target_position)
+        self.microscope.stage_movement.safe_absolute_stage_movement(target_position)
 
         self.log_status_message("RUN_MILLING", "Milling...")
 

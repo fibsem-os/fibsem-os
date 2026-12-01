@@ -87,7 +87,7 @@ def _request(**kw):
 
 
 def test_registering_saves_the_stage_position_with_the_holder(microscope):
-    microscope.safe_absolute_stage_movement(_position(x=2e-3))
+    microscope.stage_movement.safe_absolute_stage_movement(_position(x=2e-3))
     registered = microscope.sample_handling.set_slot_position(SLOT)
     slot = microscope.sample_handling.holder.slots[SLOT]
     assert slot.named_position(GIS_DEPOSITION_POSITION) is registered
@@ -119,4 +119,4 @@ def test_the_task_refuses_without_one_and_moves_there_with_one(microscope, exper
     GridTaskManager(microscope, experiment).run([GIS], [grid.name])
     run = grid.task_history[-1]
     assert run.status is TaskStatus.Completed, run.status_message
-    assert microscope.get_stage_position().x == pytest.approx(1e-3, abs=1e-6)
+    assert microscope.stage.position.get_value().x == pytest.approx(1e-3, abs=1e-6)

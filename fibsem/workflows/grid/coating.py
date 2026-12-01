@@ -162,14 +162,16 @@ class _CoatGridTask(GridTask):
         self.log_status_message(
             "MOVE_TO_DEPOSITION", f"Moving to {slot.name}'s GIS deposition position"
         )
-        self.microscope.safe_absolute_stage_movement(
+        self.microscope.stage_movement.safe_absolute_stage_movement(
             slot.named_position(GIS_DEPOSITION_POSITION)
         )
         self._check_for_abort()
 
     def move_to_grid(self, orientation: str) -> None:
         self.log_status_message("MOVE_TO_GRID", f"Moving to {self.grid.name}")
-        self.microscope.safe_absolute_stage_movement(self.grid_centre(orientation))
+        self.microscope.stage_movement.safe_absolute_stage_movement(
+            self.grid_centre(orientation)
+        )
         self._check_for_abort()
 
     def ended(self, status: CoatingStatus, what: str) -> None:

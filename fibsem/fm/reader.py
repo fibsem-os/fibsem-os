@@ -423,7 +423,7 @@ def assumed_pose(microscope):
     orientation where the stage re-poses for it, else the first its device names
     (an offset FM beside the FIB images in the FIB pose); without one, the SEM's."""
     try:
-        return microscope.get_orientation("FM")
+        return microscope.stage_movement.orientation("FM")
     except ValueError:
         pass
     try:
@@ -433,7 +433,7 @@ def assumed_pose(microscope):
         orientations = None
     for name in [*(orientations or [])[:1], "SEM"]:
         try:
-            return microscope.get_orientation(name)
+            return microscope.stage_movement.orientation(name)
         except ValueError:
             continue
     raise ValueError("the stage has neither an FM nor an SEM orientation")

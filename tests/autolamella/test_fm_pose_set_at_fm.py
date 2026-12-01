@@ -28,7 +28,7 @@ IFLM_CONFIG = os.path.join(cfg.SHIPPED_CONFIG_PATH, "sim-iflm-configuration.yaml
 @pytest.fixture
 def microscope():
     microscope, _ = utils.setup_session(config_path=IFLM_CONFIG)
-    microscope.move_to_orientation("SEM")
+    microscope.stage_movement.move_to_orientation("SEM")
     return microscope
 
 
@@ -41,7 +41,7 @@ def experiment(tmp_path):
 
 
 def _beam_point(microscope, dx: float) -> FibsemStagePosition:
-    position = microscope.get_stage_position()
+    position = microscope.stage.position.get_value()
     position.x += dx
     return position
 
@@ -87,11 +87,11 @@ def test_set_pose_at_the_fm_keeps_it_through_a_milling_set_pose(experiment, micr
         microscope,
         lamella,
         "FLUORESCENCE",
-        microscope.get_microscope_state(),
+        microscope.get_state(),
     )
     kept = lamella.fluorescence_pose.stage_position
     microscope.stage_movement.move_to_device("FIBSEM", "SEM")
-    state = microscope.get_microscope_state()
+    state = microscope.get_state()
     state.stage_position.x += 200e-6
 
     followed = set_lamella_pose(experiment, microscope, lamella, "MILLING", state)

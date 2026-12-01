@@ -49,7 +49,7 @@ def test_get_stage_position_for_orientation_delegates_to_get_target_position(
     task = _make_trench_task(compustage_microscope, tmp_path)
     pos = FibsemStagePosition(r=np.radians(0), t=np.radians(-23))
     result = task._get_stage_position_for_orientation(pos, "SEM")
-    sem = compustage_microscope.get_orientation("SEM")
+    sem = compustage_microscope.stage_movement.orientation("SEM")
     assert sem.t is not None and result.t is not None
     assert np.isclose(result.t, sem.t, atol=1e-6)
 
@@ -293,7 +293,7 @@ def _make_reference_image_task(microscope: FibsemMicroscope, tmp_path: Path):
     )
 
     lamella = Lamella(path=tmp_path / "lam", number=0, petname="test")
-    lamella.milling_pose = microscope.get_microscope_state()
+    lamella.milling_pose = microscope.get_state()
     return AcquireReferenceImageTask(
         microscope=microscope,
         config=AcquireReferenceImageConfig(),

@@ -644,7 +644,7 @@ class AutoLamellaAppContext(AppContext):
         saved = os.path.join(os.path.dirname(target), "markers", f"{stem}.png")
         stage = None
         if current and self._microscope is not None:
-            stage = self._microscope.get_stage_position()
+            stage = self._microscope.stage.position.get_value()
         try:
             jpeg = save_markers_picture(target, lamellae, saved, fov=fov, current=stage)
         except Exception as exc:  # noqa: BLE001 - an unreadable file is a data fact
@@ -1490,12 +1490,12 @@ class AutoLamellaAppContext(AppContext):
                     if p is not None and p.stage_position is not None
                 ],
             )
-        microscope.safe_absolute_stage_movement(pose.stage_position)
+        microscope.stage_movement.safe_absolute_stage_movement(pose.stage_position)
         return {
             "applied": True,
             "item_name": item_name,
             "pose": pose_name,
-            "stage_position": microscope.get_stage_position().to_dict(),
+            "stage_position": microscope.stage.position.get_value().to_dict(),
         }
 
     def set_item_pose(self, item_name: str, pose_name: str) -> Dict[str, Any]:
@@ -1519,8 +1519,7 @@ class AutoLamellaAppContext(AppContext):
                 f"{item_name} has no pose named {pose_name!r}.",
                 pose_names=known,
             )
-        state = microscope.get_microscope_state()
-
+        state = microscope.get_state()
         followed = self._agent_call(
             lambda: set_lamella_pose(experiment, microscope, lamella, pose_name, state)
         )
@@ -1595,7 +1594,8 @@ class AutoLamellaAppContext(AppContext):
         if refusal:
             return refusal
         poses = None
-        if microscope.get_stage_orientation(position) == FLUORESCENCE_ORIENTATION:
+        orientation = microscope.stage_movement.stage_orientation(position)
+        if orientation == FLUORESCENCE_ORIENTATION:
             try:
                 poses = fluorescence_move(microscope, lamella, position)
             except ValueError as exc:

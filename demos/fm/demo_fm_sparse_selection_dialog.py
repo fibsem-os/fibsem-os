@@ -38,12 +38,12 @@ def acquire_beam_overviews(microscope, hfw: float) -> dict:
         ("SEM", BeamType.ELECTRON),
         ("MILLING", BeamType.ION),
     ):
-        pose = microscope.get_orientation(orientation)
-        microscope.move_stage_absolute(
+        pose = microscope.stage_movement.orientation(orientation)
+        microscope.stage.move_absolute(
             FibsemStagePosition(x=0.0, y=0.0, z=0.0, r=pose.r, t=pose.t)
         )
-        image = microscope.acquire_image(
-            ImageSettings(
+        image = microscope.imaging.acquire(
+            image_settings=ImageSettings(
                 hfw=hfw, resolution=[1024, 1024], beam_type=beam_type, save=False
             )
         )
@@ -69,7 +69,7 @@ def main() -> int:
     views = acquire_beam_overviews(microscope, args.hfw)
     # Back to the FM, as the FM tab would leave it. The preview must be right from
     # either pose, which is what pinning its frame to the FM orientation is for.
-    microscope.move_to_device("FM")
+    microscope.stage_movement.move_to_device("FM")
 
     channels = getattr(microscope.fm, "channel_settings", None)
     selection = FMSparseSelectionDialog.choose(

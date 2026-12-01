@@ -52,7 +52,7 @@ def experiment(microscope, tmp_path):
     )
     for _ in range(2):
         exp.add_new_lamella(
-            microscope.get_microscope_state(),
+            microscope.get_state(),
             EventedDict(
                 {
                     SETUP: SelectMillingPositionTaskConfig(
@@ -64,7 +64,7 @@ def experiment(microscope, tmp_path):
         )
     for lamella in exp.positions:
         lamella.path.mkdir(parents=True, exist_ok=True)
-        lamella.milling_pose = microscope.get_microscope_state()
+        lamella.milling_pose = microscope.get_state()
     return exp
 
 

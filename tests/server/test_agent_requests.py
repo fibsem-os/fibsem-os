@@ -247,7 +247,7 @@ def test_a_part_the_app_lacks_is_refused_at_filing(microscope, auth):
 def test_approve_runs_each_action_through_its_route(
     client, app, auth, microscope, context
 ):
-    before = microscope.get_stage_position()
+    before = microscope.stage.position.get_value()
     # A task the protocol has: one it lacks is answered applied: false, a failure.
     context._session.experiment.task_protocol = AutoLamellaTaskProtocol.load(_PROTOCOL)
     supervise = {
@@ -263,7 +263,7 @@ def test_approve_runs_each_action_through_its_route(
 
     assert done.status == "applied"
     assert [r["ok"] for r in done.results] == [True, True]
-    assert microscope.get_stage_position().x == pytest.approx(before.x + 1e-6)
+    assert microscope.stage.position.get_value().x == pytest.approx(before.x + 1e-6)
     # The app ran these, not the agent: it was not heard from.
     assert auth.last_seen_monotonic == heard
     # Drive was lent for those calls only.
@@ -331,7 +331,7 @@ def test_a_run_in_control_refuses_an_approved_move(client, app, microscope):
 
 
 def test_reject_runs_nothing_and_keeps_the_operators_words(client, app, microscope):
-    before = microscope.get_stage_position()
+    before = microscope.stage.position.get_value()
     filed = _file(client, NUDGE).json()
     store = app.state.requests
     store.reject(filed["request_id"], reason="leave it, I'll centre it")
@@ -339,7 +339,7 @@ def test_reject_runs_nothing_and_keeps_the_operators_words(client, app, microsco
     read = client.get(f"/app/agent/requests/{filed['request_id']}", headers=AGENT)
     assert read.json()["status"] == "rejected"
     assert read.json()["reject_reason"] == "leave it, I'll centre it"
-    assert microscope.get_stage_position().x == pytest.approx(before.x)
+    assert microscope.stage.position.get_value().x == pytest.approx(before.x)
     # Decided once: a second decision is refused.
     with pytest.raises(RequestRefused):
         store.approve(filed["request_id"])
@@ -486,7 +486,7 @@ def test_setting_the_same_level_again_cancels_nothing(client, app, auth):
 
 
 def test_a_level_change_mid_batch_runs_no_more_of_it(client, app, auth, microscope):
-    before = microscope.get_stage_position()
+    before = microscope.stage.position.get_value()
     filed = _file(client, NUDGE, NUDGE).json()
     store = app.state.requests
     # Leave Assist and come back while the first action runs: the rest of the
@@ -502,7 +502,7 @@ def test_a_level_change_mid_batch_runs_no_more_of_it(client, app, auth, microsco
     done = store.wait(filed["request_id"], timeout=10)
     assert done.status == "cancelled"
     assert len(done.results) == 1
-    assert microscope.get_stage_position().x == pytest.approx(before.x + 1e-6)
+    assert microscope.stage.position.get_value().x == pytest.approx(before.x + 1e-6)
 
 
 def test_a_level_listener_does_not_keep_its_owner_alive(auth):
@@ -1135,11 +1135,10 @@ def test_a_waiting_request_is_described_again_with_the_values_now(
     """The old value is read when the operator looks, not only when
     the request was filed. An edit against a version keeps the line it was
     filed with: it applies only to what it was read against."""
-    from fibsem.structures.settings import BeamType
 
     item = context._session.experiment.positions[0]
     item.description = "first pass"
-    microscope.set_beam_current(2e-11, BeamType.ION)
+    microscope.ion.current.value = 2e-11
     edit = {
         "tool": "item_update",
         "arguments": {
@@ -1158,7 +1157,7 @@ def test_a_waiting_request_is_described_again_with_the_values_now(
     changed = []
     store.subscribe(changed.append)
     item.description = "second pass"
-    microscope.set_beam_current(3e-11, BeamType.ION)
+    microscope.ion.current.value = 3e-11
     assert store.refresh(filed["request_id"])
     actions = store.get(filed["request_id"]).to_dict()["actions"]
     assert actions[0]["change"] == "description: first pass → trench floor high"
@@ -1409,13 +1408,13 @@ def test_a_cancel_while_approving_runs_none_of_it(
 ):
     filed = _file(client, NUDGE).json()
     store = app.state.requests
-    before = microscope.get_stage_position()
+    before = microscope.stage.position.get_value()
     _deciding_then(context, monkeypatch, lambda: store.cancel("Stop agent"))
     request = store.approve(filed["request_id"])
     assert request._done.wait(5)
     assert (request.status, request.cancel_reason) == ("cancelled", "Stop agent")
     assert request.results == []
-    assert microscope.get_stage_position().x == pytest.approx(before.x)
+    assert microscope.stage.position.get_value().x == pytest.approx(before.x)
 
 
 def _decided_then(store, monkeypatch, meanwhile):
@@ -1456,13 +1455,13 @@ def test_a_cancel_just_after_approving_runs_none_of_it(
 ):
     filed = _file(client, NUDGE).json()
     store = app.state.requests
-    before = microscope.get_stage_position()
+    before = microscope.stage.position.get_value()
     _decided_then(store, monkeypatch, lambda: store.cancel("Stop agent"))
     request = store.approve(filed["request_id"])
     assert request._done.wait(5)
     assert (request.status, request.cancel_reason) == ("cancelled", "Stop agent")
     assert request.results == []
-    assert microscope.get_stage_position().x == pytest.approx(before.x)
+    assert microscope.stage.position.get_value().x == pytest.approx(before.x)
 
 
 def test_a_request_just_rejected_can_t_be_withdrawn(client, app, monkeypatch):

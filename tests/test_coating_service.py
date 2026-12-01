@@ -58,7 +58,7 @@ GIS_STEPS = ("insert", "heater_on", "open", "close", "retract")
 def test_an_arctis_deposits_from_its_position_and_moves_back(arctis, monkeypatch):
     coating = arctis.coating
     gis = arctis.devices["gis"]
-    start = arctis.get_stage_position()
+    start = arctis.stage.position.get_value()
     moves = _moves(arctis, monkeypatch)
     calls = _calls(gis, monkeypatch, GIS_STEPS)
 

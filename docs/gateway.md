@@ -411,9 +411,20 @@ fetched file comes back in the answer.
 
 `/mcp/fibsem/watch` streams the lines `fibsem-mcp watch` prints, for an agent to run in the
 background; a watch started again carries on after the last event the caller's last one
-read. The `app_wait` tool answers the same lines, for a client that can't run commands in
+read. The agent gets its watch's address from the `app_watch_link` tool: a code in the
+link stands in for its token, opens that caller's watch and nothing else, and ends once
+unused for 30 minutes. The `app_wait` tool answers the same lines, for a client that can't run commands in
 the background. Agents the gateway or a hub start still run their own `fibsem-mcp` over
 stdio.
+
+Limits: a call with no token the gateway takes is refused 401 before the child starts; a
+request that opens no MCP session is checked with the gateway whatever its method; at most
+16 sets of address options are served at once (429 `too_many` after), 64 sessions each,
+and 4 watches per token. Each session keeps its own answers for a dropped stream, at most
+1,000 events or 64 MB, until it has been idle 30 minutes. The served MCP reaches into the
+`mcp` SDK to keep those answers, so `pyproject.toml` asks for at least the version
+tested (`mcp>=2.3,<3`), and an SDK that changes what it relies on fails at the first call
+(`SdkChanged`) rather than silently; the dropped-stream test fails with it.
 
 ## The desktop shortcut
 
@@ -461,7 +472,9 @@ code mode are the hub PC's concern, not this PC's.
 
 A paired hub can also serve this PC's Agent page to a person at the hub PC. The hub's calls
 for it come here with the hub's token, and the gateway passes on what a hub may ask as the
-operator, with the hub's name beside it: any read (never the text that connects an agent),
+operator, with the hub's name beside it: a read of what the Agent page shows (the agent and
+its record, the experiment, the workflow, events, knowledge, the library, and the microscope's
+devices and services; never the text that connects an agent, and no other route),
 and from a hub with "May start and stop apps" a message to the agent, an answer to it, Stop
 agent, and a level change. The level is lowered freely and raised only as far as **Remote
 control from a Hub** allows (Settings, This PC; `install.gateway.hub_remote`: `off`, `watch`,

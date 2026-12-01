@@ -62,12 +62,16 @@ class SelectFluorescencePositionTask(AutoLamellaTask):
         else:
             stage_position = self.lamella.stage_position
 
-        state = self.microscope.get_device_imaging_state("FM", stage_position)
+        state = self.microscope.stage_movement.device_imaging_state(
+            "FM", stage_position
+        )
         if not state.allows_acquisition:
             raise ValueError(
                 f"Cannot acquire at the saved position for {self.lamella.name} "
                 f"({stage_position.pretty}). "
-                + self.microscope.explain_imaging_state("FM", state, stage_position)
+                + self.microscope.stage_movement.explain_imaging_state(
+                    "FM", state, stage_position
+                )
             )
 
         # Check for cancellation before each position
@@ -78,7 +82,7 @@ class SelectFluorescencePositionTask(AutoLamellaTask):
             return
 
         self.log_status_message("MOVE_TO_POSITION", "Moving to Position...")
-        self.microscope.safe_absolute_stage_movement(stage_position)
+        self.microscope.stage_movement.safe_absolute_stage_movement(stage_position)
 
         self.log_status_message("MOVE_OBJECTIVE", "Moving Objective to position...")
         if self.microscope.fm.objective.state is not InsertableDeviceState.INSERTED:
@@ -105,9 +109,11 @@ class SelectFluorescencePositionTask(AutoLamellaTask):
         # records it.
         self.ask(
             STATE,
-            {"stage_position": self.microscope.get_stage_position()},
+            {"stage_position": self.microscope.stage.position.get_value()},
             message=msg,
-            decided=lambda: {"stage_position": self.microscope.get_stage_position()},
+            decided=lambda: {
+                "stage_position": self.microscope.stage.position.get_value()
+            },
         )
         if self.validate:
             self.microscope.fm.stop_acquisition()

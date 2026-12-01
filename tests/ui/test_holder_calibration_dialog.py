@@ -70,8 +70,8 @@ def _saved_holder(tmp_path, name: str) -> SampleHolder:
 
 
 def _move_to(microscope, x, y, z=4e-3):
-    sem = microscope.get_orientation(CALIBRATION_ORIENTATION)
-    microscope.safe_absolute_stage_movement(
+    sem = microscope.stage_movement.orientation(CALIBRATION_ORIENTATION)
+    microscope.stage_movement.safe_absolute_stage_movement(
         FibsemStagePosition(x=x, y=y, z=z, r=sem.r, t=sem.t)
     )
 
@@ -91,22 +91,24 @@ def test_one_line_per_slot_follows_the_capacity(qapp, microscope, tmp_path):
 def test_set_is_disabled_away_from_sem_and_the_warning_says_why(
     qapp, microscope, tmp_path
 ):
-    microscope.move_to_orientation("FIB")
+    microscope.stage_movement.move_to_orientation("FIB")
     dialog = _dialog(qapp, microscope, _holder(1), tmp_path)
     assert not dialog.line("Slot-01").button_set.isEnabled()
     assert not dialog.orientation_warning.isHidden()
     assert "FIB" in dialog.orientation_label.text()
 
-    microscope.move_to_orientation(CALIBRATION_ORIENTATION)
-    dialog._on_stage_moved(microscope.get_stage_position())
+    microscope.stage_movement.move_to_orientation(CALIBRATION_ORIENTATION)
+    dialog._on_stage_moved(microscope.stage.position.get_value())
     assert dialog.line("Slot-01").button_set.isEnabled()
     assert dialog.orientation_warning.isHidden()
 
 
 def test_set_refused_at_another_orientation(qapp, microscope, tmp_path):
-    microscope.move_to_orientation(CALIBRATION_ORIENTATION)
+    microscope.stage_movement.move_to_orientation(CALIBRATION_ORIENTATION)
     dialog = _dialog(qapp, microscope, _holder(1), tmp_path)
-    microscope.move_to_orientation("FIB")  # before the signal reaches the dialog
+    microscope.stage_movement.move_to_orientation(
+        "FIB"
+    )  # before the signal reaches the dialog
     assert not dialog.set_from_stage("Slot-01")
     assert dialog._captured == {}
     assert "Refused" in dialog.status.text()
@@ -117,7 +119,7 @@ def test_set_reads_xyz_and_stamps_sem_rt(qapp, microscope, tmp_path):
     dialog = _dialog(qapp, microscope, _holder(2), tmp_path)
     assert dialog.set_from_stage("Slot-01")
     captured = dialog._captured["Slot-01"]
-    sem = microscope.get_orientation(CALIBRATION_ORIENTATION)
+    sem = microscope.stage_movement.orientation(CALIBRATION_ORIENTATION)
     assert abs(captured.x - 2.5e-3) < 1e-9 and abs(captured.y + 1.0e-3) < 1e-9
     assert captured.r == sem.r and captured.t == sem.t
     assert captured.name == "Slot-01"
@@ -137,7 +139,7 @@ def test_move_asks_first_and_does_nothing_when_cancelled(qapp, microscope, tmp_p
     asked = []
     dialog._confirm_move = lambda text: asked.append(text) or False
     moved = []
-    microscope.safe_absolute_stage_movement = moved.append
+    microscope.stage_movement.safe_absolute_stage_movement = moved.append
     assert not dialog.move_to("Slot-01")
     assert asked == ["Move the stage to Slot-01 Grid Centre at 1.00, 0.00, 4.00 mm?"]
     assert moved == []
@@ -213,7 +215,7 @@ def test_save_writes_the_config_and_emits(qapp, microscope, tmp_path):
     assert again.name == "Two-grid shuttle"
     assert abs(again.slots["Slot-01"].position.x + 3e-3) < 1e-9
     assert abs(again.slots["Slot-02"].position.x - 3e-3) < 1e-9
-    sem = microscope.get_orientation(CALIBRATION_ORIENTATION)
+    sem = microscope.stage_movement.orientation(CALIBRATION_ORIENTATION)
     assert again.slots["Slot-01"].position.t == sem.t
 
 
@@ -406,14 +408,14 @@ def test_a_gis_only_pass_keeps_the_slot_positions(qapp, tmp_path):
     holder = _holder(2)
     kept = FibsemStagePosition(name="Slot-01", x=-3e-3, y=0.0, z=4e-3, r=0.0, t=0.0)
     holder.slots["Slot-01"].position = kept
-    microscope.move_to_orientation("FIB")
+    microscope.stage_movement.move_to_orientation("FIB")
     dialog = _dialog(qapp, microscope, holder, tmp_path)
     # GIS positions have their own tilt: settable away from SEM, centres are not
     assert dialog.line("Slot-01", GIS).button_set.isEnabled()
     assert not dialog.line("Slot-01", CENTRE).button_set.isEnabled()
     assert dialog.line("Slot-02", GIS).value.text() == "not set"
 
-    gis = microscope.get_stage_position()
+    gis = microscope.stage.position.get_value()
     assert dialog.set_from_stage("Slot-01", GIS)
     assert dialog._captured == {}
     assert not dialog.line("Slot-01", GIS).tag.isHidden()
@@ -500,7 +502,7 @@ def test_a_gis_position_kept_after_a_new_centre_is_flagged(qapp, tmp_path):
     holder.slots["Slot-01"].named_positions[GIS_DEPOSITION_POSITION] = (
         FibsemStagePosition(name="gis", x=0.0, y=0.0, z=4e-3, r=0.0, t=0.0)
     )
-    microscope.move_to_orientation(CALIBRATION_ORIENTATION)
+    microscope.stage_movement.move_to_orientation(CALIBRATION_ORIENTATION)
     dialog = _dialog(qapp, microscope, holder, tmp_path)
     assert dialog.line("Slot-01", GIS).note.isHidden()
 

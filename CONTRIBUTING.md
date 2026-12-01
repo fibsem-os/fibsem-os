@@ -150,6 +150,16 @@ python .github/scripts/check_sizes.py            # the check
 python .github/scripts/check_sizes.py --update   # lower the baseline, never raise it
 ```
 
+## Types
+
+The library is type checked with pyright in its standard "basic" mode (`[tool.pyright]` in
+`pyproject.toml`). The `types` job runs it on the library files a pull request changes and
+writes what it finds to the job summary. It is a report and does not fail the pull request
+yet. To run it yourself:
+
+    pyright fibsem/gateway/server.py     # one file
+    pyright                              # the whole library
+
 ## Tests
 
 **Run the files your change affects, not the whole suite.** The full suite takes several

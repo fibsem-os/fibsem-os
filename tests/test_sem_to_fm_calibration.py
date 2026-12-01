@@ -58,15 +58,15 @@ def _calibrated(fm_x: float, holder=None) -> DeviceCalibration:
 def test_travel_to_the_fm_waits_for_the_calibration(tmp_path):
     microscope, _ = _uncalibrated(tmp_path)
     movement = microscope.stage_movement
-    microscope.move_to_orientation("FIB")
-    before = microscope.get_stage_position()
+    microscope.stage_movement.move_to_orientation("FIB")
+    before = microscope.stage.position.get_value()
 
     assert movement.fm_calibration_needed() is True
     with pytest.raises(
         ValueError, match="Calibrate Fluorescence Microscope Travel first"
     ):
         movement.move_to_device("FM")
-    assert microscope.get_stage_position().x == pytest.approx(before.x)
+    assert microscope.stage.position.get_value().x == pytest.approx(before.x)
     # the safe move to a position at the FM goes the same way
     at_the_fm = movement.target_position(before, target_device="FM")
     with pytest.raises(
@@ -78,7 +78,7 @@ def test_travel_to_the_fm_waits_for_the_calibration(tmp_path):
 def test_the_way_back_is_never_refused(tmp_path):
     microscope, _ = _uncalibrated(tmp_path)
     movement = microscope.stage_movement
-    microscope.move_to_orientation("FIB")
+    microscope.stage_movement.move_to_orientation("FIB")
     with movement.calibrating():
         movement.move_to_device("FM")
 
@@ -91,7 +91,7 @@ def test_the_way_back_is_never_refused(tmp_path):
 def test_the_calibration_s_travel_is_let_through_on_its_own_thread_only(tmp_path):
     microscope, _ = _uncalibrated(tmp_path)
     movement = microscope.stage_movement
-    microscope.move_to_orientation("FIB")
+    microscope.stage_movement.move_to_orientation("FIB")
     refused = []
 
     def elsewhere():
@@ -111,7 +111,7 @@ def test_the_calibration_s_travel_is_let_through_on_its_own_thread_only(tmp_path
 def test_a_plan_is_empty_while_someone_else_is_in_control(tmp_path):
     microscope, _ = _uncalibrated(tmp_path)
     calibration = SemToFmCalibration(microscope)
-    microscope.move_to_orientation("FIB")
+    microscope.stage_movement.move_to_orientation("FIB")
     assert calibration.plan("travel")
     with microscope.control.take(ActorKind.agent, "a run"):
         assert calibration.plan("travel") == []
@@ -130,7 +130,7 @@ def test_another_holder_asks_for_a_recheck(tmp_path):
     microscope, _ = _uncalibrated(tmp_path)
     stage = microscope.system.stage
     stage.device_calibration = _calibrated(NOMINAL_X, holder="the other holder")
-    microscope.move_to_orientation("FIB")
+    microscope.stage_movement.move_to_orientation("FIB")
 
     with pytest.raises(
         ValueError, match="Recheck Fluorescence Microscope Travel first"
@@ -153,12 +153,12 @@ def test_a_compustage_is_not_gated():
 def test_the_stage_travels_by_the_calibration(tmp_path):
     microscope, _ = _uncalibrated(tmp_path)
     microscope.system.stage.device_calibration = _calibrated(50.0e-3)
-    microscope.move_to_orientation("FIB")
-    start = microscope.get_stage_position()
+    microscope.stage_movement.move_to_orientation("FIB")
+    start = microscope.stage.position.get_value()
 
     microscope.stage_movement.move_to_device("FM")
 
-    assert microscope.get_stage_position().x == pytest.approx(start.x + 50.0e-3)
+    assert microscope.stage.position.get_value().x == pytest.approx(start.x + 50.0e-3)
     assert microscope.stage_movement.current_device() == "FM"
 
 
@@ -204,14 +204,14 @@ def _site(microscope, steps, found_x: float):
 
 def test_the_rotation_centre_is_the_midpoint_of_the_two_centrings(calibration):
     microscope, steps, _ = calibration
-    microscope.move_to_orientation("SEM")
+    microscope.stage_movement.move_to_orientation("SEM")
     steps.capture_rotation_reference()
     steps.turn("FIB")
 
     assert steps.measure_rotation_centre(0.0, 0.0) == pytest.approx((0.0, 0.0))
     assert steps.rotation_centre_correction() == pytest.approx((0.0, 0.0))
     # a mark found off centre after the turn moves the centre half as far
-    here = microscope.get_stage_position()
+    here = microscope.stage.position.get_value()
     moved = microscope.stage_movement.project_stable_move(
         10e-6, 0.0, BeamType.ELECTRON, here
     )
@@ -222,7 +222,7 @@ def test_the_rotation_centre_is_the_midpoint_of_the_two_centrings(calibration):
 def test_three_sites_measure_the_travel_and_lift_the_gate(calibration):
     microscope, steps, path = calibration
     movement = microscope.stage_movement
-    microscope.move_to_orientation("FIB")
+    microscope.stage_movement.move_to_orientation("FIB")
 
     for dy in (0.0, 1.6e-3, 1.6e-3):
         movement.move_relative(FibsemStagePosition(y=dy))
@@ -246,7 +246,7 @@ def test_one_site_saves_as_an_unchecked_travel(calibration):
     """In the FIB pose the travel is one translation: one site measures it, and a
     second is its check."""
     microscope, steps, path = calibration
-    microscope.move_to_orientation("FIB")
+    microscope.stage_movement.move_to_orientation("FIB")
     _site(microscope, steps, found_x=40.0e-6)
 
     summary = steps.summary()
@@ -263,7 +263,7 @@ def test_one_site_saves_as_an_unchecked_travel(calibration):
 
 def test_a_second_site_is_the_check(calibration):
     microscope, steps, _ = calibration
-    microscope.move_to_orientation("FIB")
+    microscope.stage_movement.move_to_orientation("FIB")
     _site(microscope, steps, found_x=40e-6)
     _site(microscope, steps, found_x=100e-6)
 
@@ -275,7 +275,7 @@ def test_a_second_site_is_the_check(calibration):
 def test_sites_that_disagree_are_not_offered_for_saving(calibration):
     microscope, steps, _ = calibration
     movement = microscope.stage_movement
-    microscope.move_to_orientation("FIB")
+    microscope.stage_movement.move_to_orientation("FIB")
     for dy, found_x in ((0.0, 40e-6), (1.6e-3, 40e-6), (1.6e-3, 100e-6)):
         movement.move_relative(FibsemStagePosition(y=dy))
         _site(microscope, steps, found_x=found_x)
@@ -291,7 +291,7 @@ def test_an_fm_tilted_from_fib_needs_three_sites_spread_in_y(tmp_path, monkeypat
     microscope, path = _uncalibrated(tmp_path, fm_pose={"t": 25.0})
     steps = SemToFmCalibration(microscope, configuration_path=path)
     monkeypatch.setattr(steps, "measure_coincidence", lambda name: {})
-    microscope.move_to_orientation("FM")
+    microscope.stage_movement.move_to_orientation("FM")
     assert steps.sites_needed() == 3
 
     _site(microscope, steps, found_x=0.0)
@@ -304,7 +304,7 @@ def test_an_fm_tilted_from_fib_needs_three_sites_spread_in_y(tmp_path, monkeypat
 
 def _fib_pose_degrees(tmp_path):
     microscope, _ = _uncalibrated(tmp_path / "fib")
-    fib = microscope.get_orientation("FIB")
+    fib = microscope.stage_movement.orientation("FIB")
     return float(np.degrees(fib.r)), float(np.degrees(fib.t))
 
 
@@ -319,7 +319,7 @@ def test_an_fm_a_few_degrees_off_fib_calibrates_from_one_site(tmp_path, monkeypa
     assert steps.fm_pose_difference() == pytest.approx((-3.0, 3.3))
     assert steps.sites_needed() == 1
 
-    microscope.move_to_orientation("FM")
+    microscope.stage_movement.move_to_orientation("FM")
     _site(microscope, steps, found_x=0.0)
     summary = steps.summary()
 
@@ -357,7 +357,7 @@ def test_an_fm_up_to_15_degrees_from_fib_can_be_calibrated(tmp_path, t, refused)
 
 def test_a_capture_away_from_the_fm_pose_is_refused(calibration):
     microscope, steps, _ = calibration
-    microscope.move_to_orientation("SEM")
+    microscope.stage_movement.move_to_orientation("SEM")
     with pytest.raises(CalibrationRefused, match="this step is taken at FIB"):
         steps.capture_beams()
 
@@ -367,10 +367,10 @@ def test_a_capture_away_from_the_fm_pose_is_refused(calibration):
 
 def test_the_offset_objective_sees_the_sample_at_the_beams(tmp_path):
     microscope, _ = _uncalibrated(tmp_path, fm_origin_error={"x": 40.0e-6})
-    microscope.move_to_orientation("FIB")
+    microscope.stage_movement.move_to_orientation("FIB")
     with microscope.stage_movement.calibrating():
         microscope.stage_movement.move_to_device("FM")
-    stage = microscope.get_stage_position()
+    stage = microscope.stage.position.get_value()
 
     seen = microscope._connection.scene_stage_position_at_fm()
 

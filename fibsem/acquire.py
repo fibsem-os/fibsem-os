@@ -27,7 +27,7 @@ def acquire_current_image(
     added if it has no suffix), without the ``_eb``/``_ib`` suffix
     :func:`acquire_image` adds; None saves nothing.
     """
-    image = microscope.acquire_image(image_settings=None, beam_type=beam_type)
+    image = microscope.imaging.acquire(beam_type, image_settings=None)
     written = image.save(path=path) if path is not None else None
     microscope.record_event("image_acquired", acquisition_record(image, written))
     return image

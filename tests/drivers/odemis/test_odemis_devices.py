@@ -36,6 +36,9 @@ from fibsem.structures.system import DeviceEntry
 from tests.fixtures.demoted_messages import as_logged_now
 from tests.fm import _odemis_stubs as stubs
 
+# These pin the old forwarding methods, which warn until they go.
+pytestmark = pytest.mark.filterwarnings("ignore::fibsem.microscope.MovedWarning")
+
 ODEMIS_CONFIG_PATH = os.path.join(cfg.SHIPPED_CONFIG_PATH, "odemis-configuration.yaml")
 RECORDED = os.path.join(
     os.path.dirname(__file__), "..", "..", "fixtures", "odemis_device_calls.json"

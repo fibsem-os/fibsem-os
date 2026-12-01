@@ -277,8 +277,8 @@ def test_refresh_asks_the_host_rather_than_the_stage(widget, monkeypatch):
     reads = []
     widget.refresh_requested.connect(lambda: asked.append(True))
     monkeypatch.setattr(
-        widget.microscope,
-        "get_stage_position",
+        widget.microscope.stage.position,
+        "get_value",
         lambda *a, **k: reads.append(True),
         raising=False,
     )

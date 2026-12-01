@@ -66,27 +66,27 @@ def test_it_has_the_servers_devices_and_services(remote, microscope):
 
 
 def test_the_facade_reads_and_acquires_on_the_server(remote, microscope):
-    assert remote.get_stage_position() == microscope.get_stage_position()
-    image = remote.acquire_image(
-        ImageSettings(beam_type=BeamType.ELECTRON, resolution=(64, 48))
+    assert remote.stage.position.get_value() == microscope.stage.position.get_value()
+    image = remote.imaging.acquire(
+        image_settings=ImageSettings(beam_type=BeamType.ELECTRON, resolution=(64, 48))
     )
     assert isinstance(image, FibsemImage) and image.data.shape == (48, 64)
-    state = remote.get_microscope_state()
-    assert state.stage_position == microscope.get_stage_position()
+    state = remote.get_state()
+    assert state.stage_position == microscope.stage.position.get_value()
 
 
 def test_a_move_moves_the_servers_stage(remote, microscope):
-    start = microscope.get_stage_position()
+    start = microscope.stage.position.get_value()
     try:
-        moved = remote.move_stage_relative(FibsemStagePosition(x=10e-6))
+        moved = remote.stage.move_relative(FibsemStagePosition(x=10e-6))
         assert moved.x == pytest.approx(start.x + 10e-6)
-        assert microscope.get_stage_position().x == pytest.approx(start.x + 10e-6)
+        assert microscope.stage.position.get_value().x == pytest.approx(start.x + 10e-6)
     finally:
-        microscope.move_stage_absolute(start)
+        microscope.stage.move_absolute(start)
 
 
 def test_a_query_takes_its_arguments_positionally(remote, microscope):
-    position = microscope.get_stage_position()
+    position = microscope.stage.position.get_value()
     assert remote.stage_movement.current_milling_angle() == pytest.approx(
         microscope.stage_movement.current_milling_angle()
     )
@@ -105,10 +105,10 @@ def test_a_mill_runs_on_the_server_and_its_signals_cross(remote):
     drawn = []
     remote.milling.patterns_changed.connect(drawn.append)
     try:
-        remote.setup_milling(FibsemMillingSettings())
-        remote.draw_patterns([_square()])
-        remote.run_milling()  # waits on the server's run
-        remote.finish_milling()
+        remote.milling.setup(FibsemMillingSettings())
+        remote.milling.draw([_square()])
+        remote.milling.run()  # waits on the server's run
+        remote.milling.finish()
         assert remote.milling.state.get_value() is MillingState.IDLE
         # drawn, then cleared at the end of the run
         assert wait_for(lambda: len(drawn) >= 2)
@@ -120,25 +120,25 @@ def test_a_mill_runs_on_the_server_and_its_signals_cross(remote):
 def test_a_set_stop_event_stops_the_mill(remote):
     stop = threading.Event()
     stop.set()
-    remote.setup_milling(FibsemMillingSettings())
-    remote.draw_patterns([_square()])
+    remote.milling.setup(FibsemMillingSettings())
+    remote.milling.draw([_square()])
     try:
         with pytest.raises(OperationCancelledError):
-            remote.run_milling(stop_event=stop)
+            remote.milling.run(stop_event=stop)
     finally:
-        remote.finish_milling()
+        remote.milling.finish()
 
 
 def test_a_parameter_change_on_the_server_reaches_the_remote(remote, microscope):
     hfw = remote.beams[BeamType.ELECTRON].hfw
-    microscope.set_field_of_view(165e-6, BeamType.ELECTRON)
+    microscope.electron.hfw.value = 165e-6
     assert wait_for(lambda: hfw.cached == pytest.approx(165e-6))
 
 
 def test_a_refused_command_raises(remote, auth):
     auth.set_level("watch")
     with pytest.raises(Exception, match="403"):
-        remote.move_stage_relative(FibsemStagePosition(x=1e-6))
+        remote.stage.move_relative(FibsemStagePosition(x=1e-6))
 
 
 def test_disconnect_closes_its_connection(url):
@@ -152,17 +152,17 @@ def test_a_stop_event_set_while_milling_stops_the_servers_run(
 ):
     monkeypatch.setenv("FIBSEM_SIM_NO_DELAY", "0")  # a mill that takes a while
     stop = threading.Event()
-    remote.setup_milling(FibsemMillingSettings())
-    remote.draw_patterns([_square()])
+    remote.milling.setup(FibsemMillingSettings())
+    remote.milling.draw([_square()])
     threading.Timer(0.3, stop.set).start()
     started = time.monotonic()
     try:
         with pytest.raises(OperationCancelledError):
-            remote.run_milling(stop_event=stop)
+            remote.milling.run(stop_event=stop)
         assert time.monotonic() - started < 5
         assert microscope.milling.runs.latest.state == "cancelled"
     finally:
-        remote.finish_milling()
+        remote.milling.finish()
 
 
 def test_back_to_back_commands_never_find_the_last_one_in_control(remote):
@@ -174,7 +174,7 @@ def test_back_to_back_commands_never_find_the_last_one_in_control(remote):
 def test_what_workflows_read_off_the_services_is_served(remote, microscope):
     """The calls the app and its tasks make on a service, beyond its commands:
     each answers as the server's would."""
-    position = microscope.get_stage_position()
+    position = microscope.stage.position.get_value()
     assert remote.orientations == microscope.orientations
     assert remote.stage_movement.supports_vertical_move(BeamType.ION) == (
         microscope.stage_movement.supports_vertical_move(BeamType.ION)
@@ -249,7 +249,7 @@ def test_a_saved_image_is_saved_on_this_computer(remote, tmp_path):
 
 
 def test_an_image_unsaved_says_so(remote):
-    image = remote.acquire_image(ImageSettings(resolution=(64, 48)))
+    image = remote.imaging.acquire(image_settings=ImageSettings(resolution=(64, 48)))
     assert image.filepath is None
 
 
@@ -259,7 +259,9 @@ def test_images_carry_this_computers_experiment(remote):
     before = remote.session.experiment
     remote.session.experiment = FibsemExperimentRef(name="here")
     try:
-        image = remote.acquire_image(ImageSettings(resolution=(64, 48)))
+        image = remote.imaging.acquire(
+            image_settings=ImageSettings(resolution=(64, 48))
+        )
     finally:
         remote.session.experiment = before
     assert image.metadata.experiment.name == "here"

@@ -354,3 +354,33 @@ def test_milling_waits_for_the_verifier_only_so_long(runs):
     assert [run.subagent for run in told] == ["autolamella-verifier"]
     runs.overdue("v1")
     assert len(told) == 1
+
+
+def test_a_run_whose_end_never_came_is_let_go(runs):
+    runs.called("b1", "autolamella-site-finder", True)
+    runs.called("b2", "autolamella-auditor", True)
+    assert runs.running_in_background() == 2
+    # Below zero, so it holds even where the clock hasn't ticked (Windows).
+    runs.run_gone_s = -1.0
+    assert runs.running_in_background() == 0
+    assert runs.get("b1") is None
+
+
+def test_what_cant_be_undone_comes_from_the_catalog():
+    from fibsem.ai.agent.catalog import CATALOG
+
+    irreversible = {spec.name for spec in CATALOG if spec.irreversible}
+    assert background.IRREVERSIBLE == irreversible
+    runs_mill = {s.name for s in CATALOG if s.name.startswith("milling_run_")}
+    assert (
+        runs_mill
+        | {
+            "workflow_start",
+            "device_call_command",
+            "coating_deposit",
+            "coating_sputter",
+        }
+        <= irreversible
+    )
+    undone = {"milling_stop", "milling_pause", "proposal_decide", "stage_move_absolute"}
+    assert not undone & irreversible

@@ -81,7 +81,7 @@ def build_lamella_poses(
             side somewhere the objective cannot see the sample from, or was marked
             through the FM somewhere the FM cannot see.
     """
-    state = deepcopy(state if state is not None else microscope.get_microscope_state())
+    state = deepcopy(state if state is not None else microscope.get_state())
     if position is not None:
         state.stage_position = deepcopy(position)
     marked = state.stage_position
@@ -129,8 +129,11 @@ def _is_beam_side(
     if microscope.fm is None:
         return True
     if microscope._fm_is_a_pose():
-        return microscope.get_stage_orientation(position) != FLUORESCENCE_ORIENTATION
-    return microscope.is_at_device(BEAMS_DEVICE, position)
+        return (
+            microscope.stage_movement.stage_orientation(position)
+            != FLUORESCENCE_ORIENTATION
+        )
+    return microscope.stage_movement.is_at_device(BEAMS_DEVICE, position)
 
 
 def _refuse_unsupported(
@@ -138,7 +141,7 @@ def _refuse_unsupported(
 ) -> None:
     """Raise for a position in no supported orientation, naming the pose: a lamella
     marked there would get a milling pose and silently no fluorescence pose."""
-    if microscope.get_stage_orientation(position) != UNSUPPORTED_ORIENTATION:
+    if microscope.stage_movement.stage_orientation(position) != UNSUPPORTED_ORIENTATION:
         return
     raise ValueError(
         f"Cannot mark a lamella here: the stage pose (rotation "
@@ -152,11 +155,13 @@ def _refuse_unless_fm_sees(
     microscope: "FibsemMicroscope", position: FibsemStagePosition
 ) -> None:
     """Raise unless the objective sees the sample from *position*."""
-    imaging = microscope.get_device_imaging_state(FM_DEVICE, position)
+    imaging = microscope.stage_movement.device_imaging_state(FM_DEVICE, position)
     if imaging is not DeviceImagingState.READY:
         raise ValueError(
             "Cannot take this as a fluorescence position: "
-            + microscope.explain_imaging_state(FM_DEVICE, imaging, position)
+            + microscope.stage_movement.explain_imaging_state(
+                FM_DEVICE, imaging, position
+            )
         )
 
 
@@ -232,7 +237,7 @@ def _kept_orientation(
     """The orientation *position* is in, if the FM images from it; else None."""
     if position is None or position.r is None or position.t is None:
         return None
-    current = microscope.get_stage_orientation(position)
+    current = microscope.stage_movement.stage_orientation(position)
     allowed = microscope._get_device(FM_DEVICE).available_orientations
     return current if current in allowed else None
 
@@ -253,7 +258,9 @@ def _to_milling(
     if microscope.fm is not None:
         _refuse_unless_fm_sees(microscope, position)
     try:
-        return microscope.to_device(position, BEAMS_DEVICE, MILLING_ORIENTATION)
+        return microscope.stage_movement.to_device(
+            position, BEAMS_DEVICE, MILLING_ORIENTATION
+        )
     except ValueError as e:
         raise ValueError(
             f"Could not derive a milling pose from the fluorescence position: {e}"
@@ -286,7 +293,7 @@ def _to_fluorescence(
     ):
         orientation = microscope.fm.default_orientation
     try:
-        return microscope.to_device(position, FM_DEVICE, orientation)
+        return microscope.stage_movement.to_device(position, FM_DEVICE, orientation)
     except ValueError as e:
         logger.warning(f"Could not derive a fluorescence pose for {position}: {e}")
         return None
@@ -344,7 +351,7 @@ def add_lamella(
     marked = (
         stage_position
         if stage_position is not None
-        else microscope.get_stage_position()
+        else microscope.stage.position.get_value()
     )
     poses = build_lamella_poses(
         microscope=microscope,

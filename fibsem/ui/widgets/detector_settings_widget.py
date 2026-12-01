@@ -143,9 +143,7 @@ class FibsemDetectorSettingsWidget(QWidget):
     def _on_type_changed(self, detector_type: str):
         if not detector_type:
             return
-        if not self._set(
-            "detector type", self.microscope.set_detector_type, detector_type
-        ):
+        if not self._set("detector type", "detector_type", detector_type):
             return
         # the modes depend on the type: the device has read them again
         self._populate_modes()
@@ -155,30 +153,29 @@ class FibsemDetectorSettingsWidget(QWidget):
     def _on_mode_changed(self, mode: str):
         if not mode:
             return
-        if not self._set("detector mode", self.microscope.set_detector_mode, mode):
+        if not self._set("detector mode", "detector_mode", mode):
             return
         self._record("detector mode", "mode", mode)
         self.settings_changed.emit(self.get_settings())
 
     def _on_brightness_changed(self, value: float):
-        if not self._set("brightness", self.microscope.set_detector_brightness, value):
+        if not self._set("brightness", "detector_brightness", value):
             return
         self._record("brightness", "brightness", value)
         self.settings_changed.emit(self.get_settings())
 
     def _on_contrast_changed(self, value: float):
-        if not self._set("contrast", self.microscope.set_detector_contrast, value):
+        if not self._set("contrast", "detector_contrast", value):
             return
         self._record("contrast", "contrast", value)
         self.settings_changed.emit(self.get_settings())
 
-    def _set(self, label: str, setter, value) -> bool:
-        """Write ``value`` holding control. Refused, the controls show
-        the detector's values again."""
+    def _set(self, label: str, name: str, value) -> bool:
+        """Write ``value`` to the beam's parameter ``name``, checked, holding control.
+        Refused, the controls show the detector's values again."""
         action = f"set the {self.beam_type.name} {label}"
-        if operator_acts(
-            control_of(self.microscope), action, setter, value, self.beam_type
-        ):
+        param = self.microscope.beams[self.beam_type].parameters[name]
+        if operator_acts(control_of(self.microscope), action, param.set_value, value):
             return True
         self.update_from_settings(self.microscope.get_detector_settings(self.beam_type))
         return False
@@ -218,7 +215,7 @@ class FibsemDetectorSettingsWidget(QWidget):
         available_types = self._choices("detector_type")
         if available_types:
             self.type_combo.addItems(available_types)
-            current_type = self.microscope.get_detector_type(self.beam_type)
+            current_type = self.microscope.beams[self.beam_type].detector_type.value
             if current_type is not None:
                 self.type_combo.setCurrentText(current_type)
         self.type_combo.blockSignals(False)
@@ -230,7 +227,8 @@ class FibsemDetectorSettingsWidget(QWidget):
         self.mode_combo.clear()
         available_modes = self._choices("detector_mode")
         self.mode_combo.addItems(available_modes)
-        current_mode = self.microscope.get_detector_mode(self.beam_type)
+        mode = self.microscope.beams[self.beam_type].parameters.get("detector_mode")
+        current_mode = None if mode is None else mode.get_value()
         if current_mode is not None:
             self.mode_combo.setCurrentText(current_mode)
         self.mode_combo.blockSignals(False)

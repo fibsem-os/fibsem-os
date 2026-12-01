@@ -31,7 +31,7 @@ def at_the_fm():
     (device before, device after, objective state) for each stage move."""
     microscope, _ = utils.setup_session(config_path=IFLM_CONFIG)
     movement = microscope.stage_movement
-    microscope.move_to_orientation("FIB")
+    microscope.stage_movement.move_to_orientation("FIB")
     movement.move_to_device("FM")
     assert movement.current_device() == "FM"
     assert microscope.fm.objective.state is InsertableDeviceState.INSERTED
@@ -59,11 +59,11 @@ def _objective_out_whenever_the_device_changed(moves):
 
 
 def _refused_without_moving(microscope, moves, move):
-    before = microscope.get_stage_position()
+    before = microscope.stage.position.get_value()
     with pytest.raises(ValueError, match=REFUSED):
         move()
     assert moves == []
-    after = microscope.get_stage_position()
+    after = microscope.stage.position.get_value()
     assert after.x == pytest.approx(before.x)
     assert after.r == pytest.approx(before.r)
 
@@ -153,7 +153,7 @@ def test_a_new_orientation_at_the_fm_is_refused_before_moving(at_the_fm):
 def test_a_saved_position_at_the_beams_is_reached_with_the_objective_out(at_the_fm):
     microscope, moves = at_the_fm
     movement = microscope.stage_movement
-    at_the_fm_position = microscope.get_stage_position()
+    at_the_fm_position = microscope.stage.position.get_value()
     beams = movement.target_position(at_the_fm_position, target_device="FIBSEM")
     movement.save_position("at the beams", beams)
     movement.move_to_saved_position("at the beams")
@@ -165,7 +165,7 @@ def test_the_safe_move_to_the_beams_retracts(at_the_fm):
     microscope, moves = at_the_fm
     movement = microscope.stage_movement
     beams = movement.target_position(
-        microscope.get_stage_position(), target_device="FIBSEM"
+        microscope.stage.position.get_value(), target_device="FIBSEM"
     )
     movement.safe_absolute_stage_movement(beams)
     assert movement.current_device() == "FIBSEM"
@@ -186,7 +186,7 @@ def test_a_milling_angle_at_the_fm_never_moves_with_the_objective_in(at_the_fm):
 
 def test_inserting_at_a_tilt_retracts_before_moving(at_the_fm):
     microscope, moves = at_the_fm
-    position = microscope.get_stage_position()
+    position = microscope.stage.position.get_value()
     microscope.stage_movement.insert_objective(tilt=position.t + 0.02)
     assert microscope.fm.objective.state is InsertableDeviceState.INSERTED
     for _, _, state in moves:
@@ -198,7 +198,7 @@ def test_inserting_at_a_tilt_retracts_before_moving(at_the_fm):
 
 def test_the_raw_move_is_left_alone(at_the_fm):
     microscope, _ = at_the_fm
-    microscope.move_stage_relative(FibsemStagePosition(x=-48.8e-3))
+    microscope.stage.move_relative(FibsemStagePosition(x=-48.8e-3))
     assert microscope.stage_movement.current_device() == "FIBSEM"
 
 

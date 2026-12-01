@@ -71,7 +71,7 @@ def test_the_milling_angle_unwinds_a_turned_over_compustage(scope, which):
         (False, "low"): (-5.0, -2.0),
         (False, "high"): (30.0, 33.0),
     }[(compustage, which)]
-    angle = scope[1].get_current_milling_angle(_position(tilt))
+    angle = scope[1].stage_movement.current_milling_angle(_position(tilt))
     assert np.isclose(angle, expected)
 
 

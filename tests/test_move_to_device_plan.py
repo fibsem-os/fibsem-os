@@ -18,7 +18,7 @@ IFLM_CONFIG = os.path.join(cfg.SHIPPED_CONFIG_PATH, "sim-iflm-configuration.yaml
 @pytest.fixture
 def microscope():
     microscope, _ = utils.setup_session(config_path=IFLM_CONFIG)
-    microscope.move_to_orientation("SEM")
+    microscope.stage_movement.move_to_orientation("SEM")
     return microscope
 
 
@@ -28,9 +28,9 @@ def _close(position, expected):
 
 
 def test_planning_moves_nothing(microscope):
-    before = microscope.get_stage_position()
+    before = microscope.stage.position.get_value()
     microscope.stage_movement.plan_move_to_device("FM", "FIB")
-    _close(microscope.get_stage_position(), before.to_dict())
+    _close(microscope.stage.position.get_value(), before.to_dict())
     assert microscope.fm.objective.state is InsertableDeviceState.RETRACTED
 
 
@@ -41,7 +41,7 @@ def test_the_stage_ends_where_the_plan_says(microscope):
     out = movement.plan_move_to_device("FM", "FIB")
     assert [s["step"] for s in out] == ["retract", "turn", "travel", "insert"]
     movement.move_to_device("FM", "FIB")
-    _close(microscope.get_stage_position(), out[2]["position"])
+    _close(microscope.stage.position.get_value(), out[2]["position"])
     assert objective.position == pytest.approx(out[3]["objective_z"])
     assert out[3]["objective_z"] == objective.insert_position
 
@@ -49,7 +49,7 @@ def test_the_stage_ends_where_the_plan_says(microscope):
     assert [s["step"] for s in back] == ["retract", "travel", "turn"]
     assert back[0]["objective_z"] == objective.retract_position
     movement.move_to_device("FIBSEM", "SEM")
-    _close(microscope.get_stage_position(), back[2]["position"])
+    _close(microscope.stage.position.get_value(), back[2]["position"])
     assert objective.position == pytest.approx(objective.retract_position)
 
 

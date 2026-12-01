@@ -53,6 +53,9 @@ from fibsem.structures.system import InsertableDeviceState
 from tests.fixtures import fake_drivers
 from tests.fixtures.fake_drivers import FAKE_DRIVERS
 
+# These pin the old forwarding methods, which warn until they go.
+pytestmark = pytest.mark.filterwarnings("ignore::fibsem.microscope.MovedWarning")
+
 BEAMS = [BeamType.ELECTRON, BeamType.ION]
 
 

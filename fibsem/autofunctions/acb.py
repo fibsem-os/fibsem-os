@@ -215,14 +215,14 @@ def run_auto_contrast_brightness(
         reduced_area=FibsemRectangle(0.25, 0.25, 0.5, 0.5),
     )
 
-    initial_brightness = microscope.get_detector_brightness(beam_type)
-    initial_contrast = microscope.get_detector_contrast(beam_type)
+    initial_brightness = microscope.beams[beam_type].detector_brightness.value
+    initial_contrast = microscope.beams[beam_type].detector_contrast.value
     brightness = initial_brightness
     contrast = initial_contrast
     iterations: list[AutoContrastBrightnessIteration] = []
 
     try:
-        probe = microscope.acquire_image(image_settings=probe_settings)
+        probe = microscope.imaging.acquire(image_settings=probe_settings)
         stats = probe.compute_stats()
         iterations.append(
             AutoContrastBrightnessIteration(
@@ -253,10 +253,10 @@ def run_auto_contrast_brightness(
                 contrast += settings.contrast_step
             contrast = float(np.clip(contrast, 0.0, 1.0))
 
-            microscope.set_detector_brightness(brightness, beam_type)
-            microscope.set_detector_contrast(contrast, beam_type)
+            microscope.beams[beam_type].detector_brightness.value = brightness
+            microscope.beams[beam_type].detector_contrast.value = contrast
 
-            probe = microscope.acquire_image(image_settings=probe_settings)
+            probe = microscope.imaging.acquire(image_settings=probe_settings)
             stats = probe.compute_stats()
             iterations.append(
                 AutoContrastBrightnessIteration(
@@ -276,8 +276,8 @@ def run_auto_contrast_brightness(
             initial_brightness,
             initial_contrast,
         )
-        microscope.set_detector_brightness(initial_brightness, beam_type)
-        microscope.set_detector_contrast(initial_contrast, beam_type)
+        microscope.beams[beam_type].detector_brightness.value = initial_brightness
+        microscope.beams[beam_type].detector_contrast.value = initial_contrast
         raise
 
     return AutoContrastBrightnessResult(

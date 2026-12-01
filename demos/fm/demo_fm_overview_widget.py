@@ -54,10 +54,10 @@ def main() -> int:
     if microscope.fm is None:
         print(f"{args.config} fits no fluorescence microscope")
         return 1
-    microscope.move_to_device("FM")
+    microscope.stage_movement.move_to_device("FM")
 
     window = QMainWindow()
-    tilt = np.rad2deg(microscope.get_stage_position().t)
+    tilt = np.rad2deg(microscope.stage.position.get_value().t)
     window.setWindowTitle(f"FM Overview · t = {tilt:.0f}°")
     widget = FMOverviewWidget(OverviewSession(microscope, FLUORESCENCE))
     if args.output:

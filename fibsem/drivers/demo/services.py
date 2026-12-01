@@ -127,7 +127,7 @@ class DemoMilling(BeamMilling):
         # Into the simulated sample from the start, so the scene shows the mill
         # however the run ends.
         microscope = self.parent
-        current = microscope.get_beam_current(microscope.milling_channel)
+        current = microscope.beams[microscope.milling_channel].current.value
         self.connection.mill_into_sample_scene(current)
         # a stale `start` mustn't stretch a timed run's estimate
         self._open_ended = False
@@ -171,7 +171,7 @@ class DemoMilling(BeamMilling):
         scale = _mill_scale()
         if scale:
             microscope = self.parent
-            current = microscope.get_beam_current(microscope.milling_channel)
+            current = microscope.beams[microscope.milling_channel].current.value
             volume = sum(p.volume for p in self.drawn_patterns)
             estimate = scale * estimate_volume_time(volume, current)
         if self._open_ended and self.read_state() in ACTIVE_MILLING_STATES:

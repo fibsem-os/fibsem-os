@@ -53,7 +53,7 @@ def widget(microscope, tmp_path):
     image.metadata.image_settings = ImageSettings(
         hfw=900e-6, beam_type=BeamType.ELECTRON
     )
-    state = microscope.get_microscope_state(beam_type=BeamType.ELECTRON)
+    state = microscope.get_state(beam_type=BeamType.ELECTRON)
     image.metadata.microscope_state = state
     image.metadata.system_info = microscope.system.info
     image.metadata.hardware_geometry = microscope.hardware_geometry()

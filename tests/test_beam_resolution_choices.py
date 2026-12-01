@@ -15,6 +15,9 @@ from fibsem.devices.beam import DEFAULT_DWELL_TIME_LIMITS, STANDARD_RESOLUTIONS
 from fibsem.microscope import UNCHECKED_WRITE
 from fibsem.structures.settings import BeamType
 
+# These pin the old forwarding methods, which warn until they go.
+pytestmark = pytest.mark.filterwarnings("ignore::fibsem.microscope.MovedWarning")
+
 E, I = BeamType.ELECTRON, BeamType.ION
 
 

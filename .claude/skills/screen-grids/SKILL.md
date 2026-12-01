@@ -147,7 +147,8 @@ A square you couldn't read is unassessed, not none. List the squares with
 `analysis_find_grid_squares` where its fit holds (check its overlay);
 where it doesn't, grade the regions you can read and say the list is not
 the whole grid. Keep the list with `grid_set_sites`, the grid's site
-list in the experiment (every site considered, by name: S1, S2, ...): for
+list in the experiment (every site considered, by name: S1, S2, ..., best
+first, with these four grades as written here): for
 each, its grade, square, `overview` and `pixel`, stage position
 (`analysis_map_pixel_to_stage`), a short reason, and its status (waiting,
 visited, kept, dropped). The plan keeps only a count line per grid
@@ -164,7 +165,8 @@ only show up close: change it in the list and take the next. When a site is
 dropped, at the visit, the cut footprint or Setup, set its status dropped
 with the reason (and a `rejection` code where one fits: on_grid_bar,
 pattern_on_bar, crack, broken_film), and take the next one
-(`grid_get_sites` with status waiting) rather than searching again. A kept
+(`grid_get_sites` with status waiting and the best grade left) rather than
+searching again. A kept
 site gets its `item_name` once it is an item. `grid_get_markers` places the
 list's sites on an overview with their grades and status.
 

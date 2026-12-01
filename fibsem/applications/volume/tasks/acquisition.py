@@ -63,10 +63,10 @@ class VolumeSEMAcquisitionTask(VolumeTask):
         area = self.config.auto_area
         if self._due(self.config.autofocus_every):
             self.log_status_message("AUTOFOCUS", "Focusing.")
-            self.microscope.auto_focus(BeamType.ELECTRON, reduced_area=area)
+            self.microscope.imaging.auto_focus(BeamType.ELECTRON, reduced_area=area)
         if self._due(self.config.autocontrast_every):
             self.log_status_message("AUTOCONTRAST", "Adjusting contrast.")
-            self.microscope.autocontrast(BeamType.ELECTRON, reduced_area=area)
+            self.microscope.imaging.autocontrast(BeamType.ELECTRON, reduced_area=area)
         self._check_for_abort()
 
         settings = deepcopy(self.config.imaging)

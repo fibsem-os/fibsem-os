@@ -68,7 +68,7 @@ def _orientations(microscope) -> List[str]:
 
 def _cases(prefix: str, microscope, start: Dict[str, float]) -> Dict[str, Any]:
     """Every read, from every orientation, a little off nominal."""
-    microscope.get_orientation("SEM")  # builds the table on first use
+    microscope.stage_movement.orientation("SEM")  # builds the table on first use
     cases: Dict[str, Any] = {}
 
     def case(key: str, call: Callable[[], Any]) -> None:
@@ -79,13 +79,13 @@ def _cases(prefix: str, microscope, start: Dict[str, float]) -> Dict[str, Any]:
         for t in TILTS:
             case(
                 f"orientation r={np.degrees(r):.0f} t={np.degrees(t):.0f}",
-                lambda: microscope.get_stage_orientation(
+                lambda: microscope.stage_movement.stage_orientation(
                     FibsemStagePosition(r=r, t=t, **start)
                 ),
             )
             case(
                 f"milling_angle r={np.degrees(r):.0f} t={np.degrees(t):.0f}",
-                lambda: microscope.get_current_milling_angle(
+                lambda: microscope.stage_movement.current_milling_angle(
                     FibsemStagePosition(r=r, t=t, **start)
                 ),
             )
@@ -103,13 +103,13 @@ def _cases(prefix: str, microscope, start: Dict[str, float]) -> Dict[str, Any]:
             for device in devices:
                 case(
                     f"is_at_device {device} {at}",
-                    lambda: microscope.is_at_device(device, position),
+                    lambda: microscope.stage_movement.is_at_device(device, position),
                 )
             for target in _orientations(microscope) + [None]:
                 for device in devices + [None]:
                     case(
                         f"target {target} device={device} {at}",
-                        lambda: microscope.get_target_position(
+                        lambda: microscope.stage_movement.target_position(
                             position, target_orientation=target, target_device=device
                         ),
                     )
@@ -117,15 +117,25 @@ def _cases(prefix: str, microscope, start: Dict[str, float]) -> Dict[str, Any]:
     # The refusals: no orientation to convert from, an FM that is not a pose, a
     # position without a pose, an orientation nobody declared.
     nowhere = FibsemStagePosition(r=np.radians(90), t=np.radians(-60), **start)
-    case("target SEM from NONE", lambda: microscope.get_target_position(nowhere, "SEM"))
+    case(
+        "target SEM from NONE",
+        lambda: microscope.stage_movement.target_position(nowhere, "SEM"),
+    )
     sem = microscope.orientations["SEM"]
     at_sem = FibsemStagePosition(r=sem.r, t=sem.t, **start)
-    case("target FM @SEM", lambda: microscope.get_target_position(at_sem, "FM"))
+    case(
+        "target FM @SEM",
+        lambda: microscope.stage_movement.target_position(at_sem, "FM"),
+    )
     case(
         "orientation without r",
-        lambda: microscope.get_stage_orientation(FibsemStagePosition(t=0.0, **start)),
+        lambda: microscope.stage_movement.stage_orientation(
+            FibsemStagePosition(t=0.0, **start)
+        ),
     )
-    case("get_orientation BOGUS", lambda: microscope.get_orientation("BOGUS"))
+    case(
+        "get_orientation BOGUS", lambda: microscope.stage_movement.orientation("BOGUS")
+    )
 
     # The stored milling angle reshapes the MILLING orientation.
     for angle in (10.0, 25.0):
@@ -155,13 +165,13 @@ def _demo_cases(mount: str) -> Dict[str, Any]:
         pose = microscope.orientations[name]
         stage._move_absolute(FibsemStagePosition(r=pose.r, t=pose.t, **START))
         cases[f"{mount} live orientation @{name}"] = _answer(
-            microscope.get_stage_orientation
+            microscope.stage_movement.stage_orientation
         )
         cases[f"{mount} live milling_angle @{name}"] = _answer(
-            microscope.get_current_milling_angle
+            microscope.stage_movement.current_milling_angle
         )
         cases[f"{mount} live is_close 15 @{name}"] = _answer(
-            lambda: microscope.is_close_to_milling_angle(15.0)
+            lambda: microscope.stage_movement.is_close_to_milling_angle(15.0)
         )
     return cases
 

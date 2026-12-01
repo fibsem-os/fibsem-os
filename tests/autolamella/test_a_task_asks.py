@@ -62,7 +62,7 @@ def _experiment(tmp_path: Path, microscope, attention=Attention.automated):
     )
     os.makedirs(exp.path, exist_ok=True)
     exp.add_new_lamella(
-        microscope.get_microscope_state(),
+        microscope.get_state(),
         EventedDict({ROUGH: MillRoughTaskConfig(task_name=ROUGH)}),
     )
     exp.positions[0].path.mkdir(parents=True, exist_ok=True)

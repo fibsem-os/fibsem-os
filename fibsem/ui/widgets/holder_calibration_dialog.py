@@ -206,7 +206,7 @@ class HolderCalibrationDialog(QtWidgets.QDialog):
         self._build_ui()
         self._rebuild_slots()
         try:
-            self._on_stage_moved(self._microscope.get_stage_position())
+            self._on_stage_moved(self._microscope.stage.position.get_value())
         except Exception as e:  # noqa: BLE001 - shown as a dash until it moves
             logger.debug(f"Could not read the stage position: {e}")
 
@@ -540,8 +540,8 @@ class HolderCalibrationDialog(QtWidgets.QDialog):
     def _stage_orientation(self, position=None) -> Optional[str]:
         try:
             if position is None:
-                return self._microscope.get_stage_orientation()
-            return self._microscope.get_stage_orientation(position)
+                return self._microscope.stage_movement.stage_orientation()
+            return self._microscope.stage_movement.stage_orientation(position)
         except Exception as e:  # noqa: BLE001 - no stage, or no r/t
             logger.debug(f"Could not read the stage orientation: {e}")
             return None
@@ -567,7 +567,7 @@ class HolderCalibrationDialog(QtWidgets.QDialog):
         self._run(
             "Moving to the SEM orientation…",
             "move stage to orientation",
-            self._microscope.move_to_orientation,
+            self._microscope.stage_movement.move_to_orientation,
             CALIBRATION_ORIENTATION,
         )
 
@@ -592,7 +592,7 @@ class HolderCalibrationDialog(QtWidgets.QDialog):
             self._refresh_footer(f"Move failed: {error}", ERROR_COLOR)
             return
         try:
-            self._on_stage_moved(self._microscope.get_stage_position())
+            self._on_stage_moved(self._microscope.stage.position.get_value())
         except Exception as e:  # noqa: BLE001 - the signal will follow
             logger.debug(f"Could not read the stage position: {e}")
             self._refresh()
@@ -618,9 +618,9 @@ class HolderCalibrationDialog(QtWidgets.QDialog):
                 )
                 return False
         try:
-            live = self._microscope.get_stage_position()
+            live = self._microscope.stage.position.get_value()
             reference = (
-                self._microscope.get_orientation(CALIBRATION_ORIENTATION)
+                self._microscope.stage_movement.orientation(CALIBRATION_ORIENTATION)
                 if kind == CENTRE
                 else live
             )
@@ -663,7 +663,7 @@ class HolderCalibrationDialog(QtWidgets.QDialog):
         self._run(
             f"Moving to {slot} {KIND_TITLES[kind]}…",
             "move stage",
-            self._microscope.safe_absolute_stage_movement,
+            self._microscope.stage_movement.safe_absolute_stage_movement,
             position,
         )
         return True

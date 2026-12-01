@@ -53,9 +53,9 @@ def _enable_projection(microscope, offset: float = COINCIDENCE_OFFSET, **scene_k
     # a realistic milling pose: stage tilt 12 deg -> milling angle 15 deg
     # (the Demo boots at the SEM orientation, tilt 35; set the tilt
     # absolutely so the pose does not depend on where it booted)
-    pose = microscope.get_stage_position()
+    pose = microscope.stage.position.get_value()
     pose.t = MILLING_POSE_TILT
-    microscope.move_stage_absolute(pose)
+    microscope.stage.move_absolute(pose)
 
 
 def _fiducial_only(microscope):
@@ -107,9 +107,9 @@ def test_click_centres_the_clicked_feature(microscope, beam_type):
     _fiducial_only(microscope)
     settings = _image_settings(beam_type)
     # anchor the world, then move away so the fiducial sits off-centre
-    microscope.acquire_image(image_settings=settings)
-    microscope.stable_move(dx=25e-6, dy=12e-6, beam_type=beam_type)
-    image = microscope.acquire_image(image_settings=settings)
+    microscope.imaging.acquire(image_settings=settings)
+    microscope.stage_movement.stable_move(dx=25e-6, dy=12e-6, beam_type=beam_type)
+    image = microscope.imaging.acquire(image_settings=settings)
     fx, fy = _find_fiducial(image)
     height, width = image.data.shape
     pixel_size = image.metadata.pixel_size.x
@@ -120,9 +120,9 @@ def test_click_centres_the_clicked_feature(microscope, beam_type):
     point = conversions.image_to_microscope_image_coordinates(
         coord=Point(x=fx, y=fy), image=image.data, pixelsize=pixel_size
     )
-    microscope.stable_move(dx=point.x, dy=point.y, beam_type=beam_type)
+    microscope.stage_movement.stable_move(dx=point.x, dy=point.y, beam_type=beam_type)
 
-    after = microscope.acquire_image(image_settings=settings)
+    after = microscope.imaging.acquire(image_settings=settings)
     gx, gy = _find_fiducial(after)
     error = np.hypot(gx - width // 2, gy - height // 2) * pixel_size
     assert error < 1e-6, f"clicked feature landed {error * 1e6:.2f} um off-centre"
@@ -138,14 +138,14 @@ def test_z_move_displaces_fib_view_far_more_than_sem(microscope):
     for beam_type in (BeamType.ELECTRON, BeamType.ION):
         settings = _image_settings(beam_type)
         positions[beam_type] = [
-            _find_fiducial(microscope.acquire_image(image_settings=settings))
+            _find_fiducial(microscope.imaging.acquire(image_settings=settings))
         ]
-    microscope.move_stage_relative(FibsemStagePosition(x=0, y=0, z=dz, r=0, t=0))
+    microscope.stage.move_relative(FibsemStagePosition(x=0, y=0, z=dz, r=0, t=0))
     pixel_size = 150e-6 / 1536
     shifts = {}
     for beam_type in (BeamType.ELECTRON, BeamType.ION):
         settings = _image_settings(beam_type)
-        x1, y1 = _find_fiducial(microscope.acquire_image(image_settings=settings))
+        x1, y1 = _find_fiducial(microscope.imaging.acquire(image_settings=settings))
         x0, y0 = positions[beam_type][0]
         shifts[beam_type] = abs(y1 - y0) * pixel_size
     assert shifts[BeamType.ION] > 2e-6  # clearly visible
@@ -163,7 +163,7 @@ def test_stitched_overview_matches_single_wide_shot(microscope, beam_type, tmp_p
 
     _enable_projection(microscope)
     # anchor the scene's world at the centre position before tiling starts
-    microscope.acquire_image(image_settings=_image_settings(beam_type))
+    microscope.imaging.acquire(image_settings=_image_settings(beam_type))
 
     tile_settings = _image_settings(beam_type, hfw=150e-6, resolution=(512, 512))
     stitched = acquire_tiled_overview(
@@ -175,7 +175,7 @@ def test_stitched_overview_matches_single_wide_shot(microscope, beam_type, tmp_p
         "ov",
     ).image
     # the 2x2 grid of 150um tiles covers ~300um; one wide shot of the same area
-    single = microscope.acquire_image(
+    single = microscope.imaging.acquire(
         image_settings=_image_settings(beam_type, hfw=300e-6, resolution=(512, 512))
     )
     stitched_small = resize(
@@ -229,9 +229,9 @@ def test_measures_configured_offset(microscope):
         microscope, cell_type="none", noise_sigma=0.0, noise_fraction=0.0
     )
     settings = _image_settings(BeamType.ELECTRON, hfw=150e-6)
-    sem_image = microscope.acquire_image(image_settings=settings)
+    sem_image = microscope.imaging.acquire(image_settings=settings)
     settings.beam_type = BeamType.ION
-    fib_image = microscope.acquire_image(image_settings=settings)
+    fib_image = microscope.imaging.acquire(image_settings=settings)
     m = measure_coincidence_from_images(sem_image, fib_image)
     assert m.is_reliable, m.refusal_reason
     assert abs(m.dz) == pytest.approx(COINCIDENCE_OFFSET, abs=0.5e-6)
@@ -248,15 +248,15 @@ def test_known_z_move_changes_measurement_by_that_amount(microscope):
 
     def measure():
         settings = _image_settings(BeamType.ELECTRON, hfw=150e-6)
-        sem_image = microscope.acquire_image(image_settings=settings)
+        sem_image = microscope.imaging.acquire(image_settings=settings)
         settings.beam_type = BeamType.ION
-        fib_image = microscope.acquire_image(image_settings=settings)
+        fib_image = microscope.imaging.acquire(image_settings=settings)
         return measure_coincidence_from_images(sem_image, fib_image)
 
     m0 = measure()
     assert m0.is_reliable, m0.refusal_reason
     dz_applied = 3e-6
-    microscope.move_stage_relative(
+    microscope.stage.move_relative(
         FibsemStagePosition(x=0, y=0, z=dz_applied, r=0, t=0)
     )
     m1 = measure()
@@ -278,22 +278,24 @@ def test_tilting_does_not_reset_the_world(microscope):
     pixel_size = 150e-6 / 1536
 
     def fiducial():
-        image = microscope.acquire_image(image_settings=settings)
+        image = microscope.imaging.acquire(image_settings=settings)
         data = ndi.gaussian_filter(image.data.astype(np.float32), 3)
         y, x = np.unravel_index(np.argmax(data), data.shape)
         return x, y
 
     fiducial()  # anchor at the milling pose (t=12)
     # select a site away from the fiducial, as a user picks a lamella spot
-    microscope.stable_move(dx=40e-6, dy=20e-6, beam_type=BeamType.ELECTRON)
+    microscope.stage_movement.stable_move(
+        dx=40e-6, dy=20e-6, beam_type=BeamType.ELECTRON
+    )
     fx, fy = fiducial()
     off_before = np.hypot(fx - 768, fy - 512) * pixel_size
     assert off_before > 20e-6  # fiducial clearly off-centre at the site
 
     # the workflow tilts to another orientation
-    pose = microscope.get_stage_position()
+    pose = microscope.stage.position.get_value()
     pose.t = np.deg2rad(23.0)
-    microscope.move_stage_absolute(pose)
+    microscope.stage.move_absolute(pose)
     gx, gy = fiducial()
     off_after = np.hypot(gx - 768, gy - 512) * pixel_size
     # the world persisted: the fiducial is still far from centre, not reset
@@ -310,6 +312,6 @@ def test_world_anchors_at_connect(microscope):
     microscope._connection.setup_sample_scene()
     scene = microscope._connection.sample_scene
     assert scene.reference_position is not None
-    boot = microscope.get_stage_position()
+    boot = microscope.stage.position.get_value()
     assert scene.reference_position.x == pytest.approx(boot.x or 0.0)
     assert scene.reference_position.y == pytest.approx(boot.y or 0.0)

@@ -34,12 +34,12 @@ def _microscope(config_path: str = IFLM_CONFIG):
 def test_to_the_fm_from_sem_re_poses_then_travels():
     """The first thing a real workflow does, and the thing that used to raise."""
     microscope = _microscope()
-    microscope.move_to_orientation("SEM")
+    microscope.stage_movement.move_to_orientation("SEM")
 
-    microscope.move_to_device("FM")
+    microscope.stage_movement.move_to_device("FM")
 
     assert microscope.stage_movement.current_device() == "FM"
-    assert microscope.get_stage_orientation() == "FIB"
+    assert microscope.stage_movement.stage_orientation() == "FIB"
     assert microscope.fm.objective.state is InsertableDeviceState.INSERTED
 
 
@@ -51,33 +51,33 @@ def test_the_re_pose_happens_at_the_beams_not_at_the_fm():
     wrong leg order cannot pass this test quietly: the guard would raise.
     """
     microscope = _microscope()
-    microscope.move_to_orientation("FIB")
-    microscope.move_to_device("FM")
+    microscope.stage_movement.move_to_orientation("FIB")
+    microscope.stage_movement.move_to_device("FM")
 
-    microscope.move_to_device("FIBSEM", orientation="MILLING")
+    microscope.stage_movement.move_to_device("FIBSEM", orientation="MILLING")
 
     assert microscope.stage_movement.current_device() == "FIBSEM"
-    assert microscope.get_stage_orientation() == "MILLING"
+    assert microscope.stage_movement.stage_orientation() == "MILLING"
 
 
 def test_the_round_trip_is_one_call_each_way():
     """The last leg used to be two moves, every time."""
     microscope = _microscope()
-    microscope.move_to_orientation("SEM")
+    microscope.stage_movement.move_to_orientation("SEM")
 
-    microscope.move_to_device("FM")
-    microscope.move_to_device("FIBSEM", orientation="MILLING")
-    microscope.move_to_device("FM")
+    microscope.stage_movement.move_to_device("FM")
+    microscope.stage_movement.move_to_device("FIBSEM", orientation="MILLING")
+    microscope.stage_movement.move_to_device("FM")
 
     assert microscope.stage_movement.current_device() == "FM"
-    assert microscope.get_stage_orientation() == "FIB"
+    assert microscope.stage_movement.stage_orientation() == "FIB"
 
 
 # ── it arrives on the same piece of sample ──────────────────────────────
 
 
 def _off_centre(microscope, orientation: str) -> FibsemStagePosition:
-    pose = microscope.get_orientation(orientation)
+    pose = microscope.stage_movement.orientation(orientation)
     return FibsemStagePosition(x=100e-6, y=50e-6, z=0.0, r=pose.r, t=pose.t)
 
 
@@ -89,26 +89,26 @@ def test_the_traverse_keeps_the_sample_point():
     at somewhere else, 200 um off on the simulator."""
     microscope = _microscope()
     start = _off_centre(microscope, "SEM")
-    microscope.move_stage_absolute(start)
-    expected = microscope.to_device(start, "FM")
+    microscope.stage.move_absolute(start)
+    expected = microscope.stage_movement.to_device(start, "FM")
 
-    microscope.move_to_device("FM")
+    microscope.stage_movement.move_to_device("FM")
 
-    arrived = microscope.get_stage_position()
+    arrived = microscope.stage.position.get_value()
     assert arrived.x == pytest.approx(expected.x, abs=1e-9)
     assert arrived.y == pytest.approx(expected.y, abs=1e-9)
-    assert microscope.get_stage_orientation(arrived) == "FIB"
+    assert microscope.stage_movement.stage_orientation(arrived) == "FIB"
 
 
 def test_going_out_and_back_returns_to_the_start():
     microscope = _microscope()
     start = _off_centre(microscope, "SEM")
-    microscope.move_stage_absolute(start)
+    microscope.stage.move_absolute(start)
 
-    microscope.move_to_device("FM")
-    microscope.move_to_device("FIBSEM", orientation="SEM")
+    microscope.stage_movement.move_to_device("FM")
+    microscope.stage_movement.move_to_device("FIBSEM", orientation="SEM")
 
-    back = microscope.get_stage_position()
+    back = microscope.stage.position.get_value()
     assert back.x == pytest.approx(start.x, abs=1e-9)
     assert back.y == pytest.approx(start.y, abs=1e-9)
 
@@ -122,9 +122,9 @@ def test_to_device_keeps_a_pose_the_device_images_from():
     start = _off_centre(microscope, "FIB")
     start.t += np.radians(1.0)  # a tilt somebody dialled in
 
-    at_fm = microscope.to_device(start, "FM")
+    at_fm = microscope.stage_movement.to_device(start, "FM")
 
-    assert microscope.is_at_device("FM", at_fm)
+    assert microscope.stage_movement.is_at_device("FM", at_fm)
     assert at_fm.t == pytest.approx(start.t)
     assert at_fm.r == pytest.approx(start.r)
 
@@ -133,18 +133,18 @@ def test_to_device_re_poses_a_pose_the_device_cannot_image_from():
     microscope = _microscope()
     start = _off_centre(microscope, "SEM")
 
-    at_fm = microscope.to_device(start, "FM")
+    at_fm = microscope.stage_movement.to_device(start, "FM")
 
-    assert microscope.is_at_device("FM", at_fm)
-    assert microscope.get_stage_orientation(at_fm) == "FIB"
+    assert microscope.stage_movement.is_at_device("FM", at_fm)
+    assert microscope.stage_movement.stage_orientation(at_fm) == "FIB"
 
 
 def test_to_device_round_trips():
     microscope = _microscope()
     start = _off_centre(microscope, "SEM")
 
-    back = microscope.to_device(
-        microscope.to_device(start, "FM"), "FIBSEM", orientation="SEM"
+    back = microscope.stage_movement.to_device(
+        microscope.stage_movement.to_device(start, "FM"), "FIBSEM", orientation="SEM"
     )
 
     assert back.x == pytest.approx(start.x, abs=1e-9)
@@ -155,9 +155,9 @@ def test_to_device_on_a_compustage_is_the_flip():
     microscope = _microscope(ARCTIS_CONFIG)
     start = _off_centre(microscope, "SEM")
 
-    at_fm = microscope.to_device(start, "FM")
+    at_fm = microscope.stage_movement.to_device(start, "FM")
 
-    assert microscope.get_stage_orientation(at_fm) == "FM"
+    assert microscope.stage_movement.stage_orientation(at_fm) == "FM"
 
 
 def test_to_device_refuses_an_unsupported_pose():
@@ -165,10 +165,10 @@ def test_to_device_refuses_an_unsupported_pose():
     microscope = _microscope(ARCTIS_CONFIG)
     start = _off_centre(microscope, "SEM")
     start.t = np.radians(-90)
-    assert microscope.get_stage_orientation(start) == "NONE"
+    assert microscope.stage_movement.stage_orientation(start) == "NONE"
 
     with pytest.raises(ValueError):
-        microscope.to_device(start, "FM")
+        microscope.stage_movement.to_device(start, "FM")
 
 
 # ── a compustage arrives where the conversion says, too ─────────────────
@@ -192,12 +192,12 @@ def test_a_compustage_stays_in_a_pose_its_objective_images_from(orientation):
     lamella marked right there."""
     microscope = _beam_side_arctis()
     start = _off_centre(microscope, orientation)
-    microscope.move_stage_absolute(start)
-    expected = microscope.to_device(start, "FM")
+    microscope.stage.move_absolute(start)
+    expected = microscope.stage_movement.to_device(start, "FM")
 
-    microscope.move_to_device("FM")
+    microscope.stage_movement.move_to_device("FM")
 
-    arrived = microscope.get_stage_position()
+    arrived = microscope.stage.position.get_value()
     assert arrived.t == pytest.approx(expected.t)
     assert arrived.t == pytest.approx(start.t)
     assert arrived.x == pytest.approx(start.x)
@@ -206,31 +206,31 @@ def test_a_compustage_stays_in_a_pose_its_objective_images_from(orientation):
 
 def test_a_compustage_still_flips_from_a_pose_its_objective_cannot_use():
     microscope = _beam_side_arctis()
-    microscope.move_stage_absolute(_off_centre(microscope, "FIB"))
+    microscope.stage.move_absolute(_off_centre(microscope, "FIB"))
 
-    microscope.move_to_device("FM")
+    microscope.stage_movement.move_to_device("FM")
 
-    assert microscope.get_stage_orientation() == "FM"
+    assert microscope.stage_movement.stage_orientation() == "FM"
     assert microscope.fm.objective.state is InsertableDeviceState.INSERTED
 
 
 def test_a_compustage_that_declares_only_the_flip_is_unchanged():
     microscope = _microscope(ARCTIS_CONFIG)
     microscope.system.stage.devices["FM"].available_orientations = ["FM"]
-    microscope.move_stage_absolute(_off_centre(microscope, "SEM"))
+    microscope.stage.move_absolute(_off_centre(microscope, "SEM"))
 
-    microscope.move_to_device("FM")
+    microscope.stage_movement.move_to_device("FM")
 
-    assert microscope.get_stage_orientation() == "FM"
+    assert microscope.stage_movement.stage_orientation() == "FM"
 
 
 def test_an_orientation_asked_for_on_a_compustage_is_honoured():
     microscope = _beam_side_arctis()
-    microscope.move_stage_absolute(_off_centre(microscope, "MILLING"))
+    microscope.stage.move_absolute(_off_centre(microscope, "MILLING"))
 
-    microscope.move_to_device("FM", orientation="FM")
+    microscope.stage_movement.move_to_device("FM", orientation="FM")
 
-    assert microscope.get_stage_orientation() == "FM"
+    assert microscope.stage_movement.stage_orientation() == "FM"
 
 
 # ── what a traverse still does not do ────────────────────────────────
@@ -244,26 +244,26 @@ def test_an_acceptable_pose_is_carried_across_untouched():
     unconditionally would snap r and t to nominal and quietly discard it.
     """
     microscope = _microscope()
-    microscope.move_to_orientation("FIB")
-    position = microscope.get_stage_position()
+    microscope.stage_movement.move_to_orientation("FIB")
+    position = microscope.stage.position.get_value()
     position.t = position.t + np.radians(3)
-    microscope.move_stage_absolute(position)
-    tilt_before = microscope.get_stage_position().t
+    microscope.stage.move_absolute(position)
+    tilt_before = microscope.stage.position.get_value().t
 
-    microscope.move_to_device("FM")
+    microscope.stage_movement.move_to_device("FM")
 
-    assert microscope.get_stage_position().t == pytest.approx(tilt_before)
+    assert microscope.stage.position.get_value().t == pytest.approx(tilt_before)
 
 
 def test_asking_for_the_device_it_is_at_does_not_move():
     microscope = _microscope()
-    microscope.move_to_orientation("FIB")
-    microscope.move_to_device("FM")
-    before = microscope.get_stage_position()
+    microscope.stage_movement.move_to_orientation("FIB")
+    microscope.stage_movement.move_to_device("FM")
+    before = microscope.stage.position.get_value()
 
-    microscope.move_to_device("FM")
+    microscope.stage_movement.move_to_device("FM")
 
-    assert microscope.get_stage_position().is_close(before, tol=1e-9)
+    assert microscope.stage.position.get_value().is_close(before, tol=1e-9)
     assert microscope.fm.objective.state is InsertableDeviceState.INSERTED
 
 
@@ -271,11 +271,11 @@ def test_arriving_outside_the_target_is_still_refused():
     """The beams have no range, so 24 mm along is at the beams; the traverse would
     arrive 24 mm from the FM's origin, outside its 20 mm."""
     microscope = _microscope()
-    microscope.move_to_orientation("FIB")
-    microscope.move_stage_relative(FibsemStagePosition(x=24.0e-3, y=0.0, z=0.0))
+    microscope.stage_movement.move_to_orientation("FIB")
+    microscope.stage.move_relative(FibsemStagePosition(x=24.0e-3, y=0.0, z=0.0))
 
     with pytest.raises(ValueError, match="outside its range"):
-        microscope.move_to_device("FM")
+        microscope.stage_movement.move_to_device("FM")
 
 
 # ── the compustage gets the same signature ───────────────────────────
@@ -285,11 +285,11 @@ def test_a_compustage_lands_at_the_orientation_it_asked_for():
     """The extra stage move every round trip used to pay: FIBSEM always landed at
     SEM, and MILLING was a second call."""
     microscope = _microscope(ARCTIS_CONFIG)
-    microscope.move_to_device("FM")
+    microscope.stage_movement.move_to_device("FM")
 
-    microscope.move_to_device("FIBSEM", orientation="MILLING")
+    microscope.stage_movement.move_to_device("FIBSEM", orientation="MILLING")
 
-    assert microscope.get_stage_orientation() == "MILLING"
+    assert microscope.stage_movement.stage_orientation() == "MILLING"
 
 
 def test_a_compustage_keeps_its_default_landing_poses():
@@ -297,12 +297,12 @@ def test_a_compustage_keeps_its_default_landing_poses():
     every existing caller relies on exactly that."""
     microscope = _microscope(ARCTIS_CONFIG)
 
-    microscope.move_to_device("FM")
-    assert microscope.get_stage_orientation() == "FM"
+    microscope.stage_movement.move_to_device("FM")
+    assert microscope.stage_movement.stage_orientation() == "FM"
     assert microscope.fm.objective.state is InsertableDeviceState.INSERTED
 
-    microscope.move_to_device("FIBSEM")
-    assert microscope.get_stage_orientation() == "SEM"
+    microscope.stage_movement.move_to_device("FIBSEM")
+    assert microscope.stage_movement.stage_orientation() == "SEM"
 
 
 # ── the FM orientation no longer exists where it never was one ───────
@@ -318,9 +318,9 @@ def test_an_offset_mount_has_no_fm_orientation_to_ask_for():
     compustage = _microscope(ARCTIS_CONFIG)
 
     with pytest.raises(ValueError, match="not supported"):
-        offset.get_orientation("FM")
+        offset.stage_movement.orientation("FM")
 
-    assert compustage.get_orientation("FM") is not None
+    assert compustage.stage_movement.orientation("FM") is not None
 
 
 # ── which device the stage is at: the stage device says ───────────────
@@ -367,4 +367,4 @@ def test_a_device_with_no_stage_position_is_refused_not_false():
     microscope.system.stage.devices["FM"].origin = FibsemStagePosition()
 
     with pytest.raises(ValueError, match="no stage position"):
-        microscope.is_at_device("FM")
+        microscope.stage_movement.is_at_device("FM")

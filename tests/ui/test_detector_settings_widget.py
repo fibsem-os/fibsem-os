@@ -26,14 +26,15 @@ MODES = {"ETD": ["SecondaryElectrons"], "TLD": ["BackscatteredElectrons", "EDS"]
 @pytest.fixture()
 def widget(monkeypatch):
     microscope, _ = utils.setup_session(manufacturer="Demo")
-    mode = microscope.beams[BeamType.ELECTRON].detector_mode
-    set_type = microscope.set_detector_type
+    beam = microscope.beams[BeamType.ELECTRON]
+    set_type = beam.detector_type.set_value
 
-    def set_detector_type(detector_type, beam_type):
-        set_type(detector_type, beam_type)
-        mode.metadata = ParameterMetadata(choices=MODES[detector_type])
+    def set_detector_type(detector_type):
+        written = set_type(detector_type)
+        beam.detector_mode.metadata = ParameterMetadata(choices=MODES[detector_type])
+        return written
 
-    monkeypatch.setattr(microscope, "set_detector_type", set_detector_type)
+    monkeypatch.setattr(beam.detector_type, "set_value", set_detector_type)
     widget = FibsemDetectorSettingsWidget(
         microscope=microscope, beam_type=BeamType.ELECTRON
     )

@@ -114,7 +114,7 @@ class FluorescenceOverviewGridTask(GridTask):
             )
         if slot.position is None:
             raise RuntimeError(uncalibrated_message(slot.name))
-        return self.microscope.to_device(slot.position, "FM")
+        return self.microscope.stage_movement.to_device(slot.position, "FM")
 
     def _run(self) -> None:
         fm = getattr(self.microscope, "fm", None)
@@ -128,7 +128,7 @@ class FluorescenceOverviewGridTask(GridTask):
         was_inserted = objective.state is InsertableDeviceState.INSERTED
 
         self.log_status_message("MOVE_TO_FM", f"Moving {self.grid.name} to the FM")
-        self.microscope.move_to_device("FM")
+        self.microscope.stage_movement.move_to_device("FM")
         self._check_for_abort()
 
         if objective.state is not InsertableDeviceState.INSERTED:

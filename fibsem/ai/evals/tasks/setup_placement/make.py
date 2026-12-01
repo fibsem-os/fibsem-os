@@ -208,9 +208,9 @@ def write_case(
     rng = np.random.default_rng([int(seed), 271])
     microscope = _arctis()
     try:
-        microscope.move_to_milling_angle(milling_angle)
+        microscope.stage_movement.move_to_milling_angle(milling_angle)
         scene = SampleScene(**scene_options(seed, overrides))
-        scene.anchor(microscope.get_stage_position())
+        scene.anchor(microscope.stage.position.get_value())
         microscope._connection.sample_scene = scene
         target = _pick_cell(rng, scene)
         if target is None:
@@ -219,14 +219,14 @@ def write_case(
         # bring the cell near the beam's centre, a little off so it isn't given
         jitter = rng.uniform(-8e-6, 8e-6, 2)
         tx, ty = target.x + jitter[0], target.y + jitter[1] * 3
-        microscope.move_stage_relative(FibsemStagePosition(x=tx, y=-ty, z=0))
+        microscope.stage.move_relative(FibsemStagePosition(x=tx, y=-ty, z=0))
         fib = _FibMap(microscope, scene, resolution, HFW)
         cell, bars = _maps(scene, fib)
         ok, bad = _masks(cell, bars, fib.pixel)
         if not ok.any():
             logger.warning("seed %s: no safe placement, no case", seed)
             return None
-        image = microscope.acquire_image(
+        image = microscope.imaging.acquire(
             image_settings=ImageSettings(
                 resolution=resolution,
                 hfw=HFW,

@@ -29,8 +29,8 @@ microscope = demo_microscope(scope="function")
 
 
 def _move(microscope):
-    microscope.get_stage_position()
-    microscope.move_stage_relative(
+    microscope.stage.position.get_value()
+    microscope.stage.move_relative(
         FibsemStagePosition(x=1e-6, y=0, z=0, r=0, t=0, coordinate_system="RAW")
     )
 
@@ -664,7 +664,7 @@ def test_a_task_records_its_steps_and_every_image_it_saved(tmp_path, microscope)
 
     lamella = Lamella(path=tmp_path / "01-test", number=1, petname="test")
     lamella.path.mkdir(parents=True)
-    lamella.milling_pose = microscope.get_microscope_state()
+    lamella.milling_pose = microscope.get_state()
     task = SelectMillingPositionTask(
         microscope=microscope,
         config=SelectMillingPositionTaskConfig(use_autofocus=False),
@@ -737,7 +737,7 @@ def test_a_spot_burn_records_its_points_and_field_of_view(
     from fibsem.structures.settings import BeamType, Point
 
     monkeypatch.setattr(time, "sleep", lambda *_: None)  # the exposure countdown
-    field_of_view = microscope.get_field_of_view(BeamType.ION)
+    field_of_view = microscope.ion.hfw.value
     recorder = EventRecorder(microscope, experiment_path=tmp_path)
     try:
         microscope.run_spot_burn(
@@ -857,7 +857,7 @@ def test_a_coincidence_check_is_recorded_and_still_acquires_as_given(
     settings.autocontrast, settings.save, settings.path = True, True, str(tmp_path)
     autocontrasted = []
     monkeypatch.setattr(
-        microscope, "autocontrast", lambda *a, **k: autocontrasted.append(a)
+        microscope.imaging, "autocontrast", lambda *a, **k: autocontrasted.append(a)
     )
     recorder = EventRecorder(microscope, experiment_path=tmp_path)
     try:

@@ -41,16 +41,18 @@ def _image(microscope, beam_type=BeamType.ELECTRON) -> np.ndarray:
         save=False,
         beam_type=beam_type,
     )
-    return microscope.acquire_image(image_settings=settings).data.astype(np.float32)
+    return microscope.imaging.acquire(image_settings=settings).data.astype(np.float32)
 
 
 def _mill(microscope):
-    microscope.draw_pattern(
-        FibsemRectangleSettings(
-            width=10e-6, height=4e-6, depth=10e-6, centre_x=0.0, centre_y=0.0
-        )
+    microscope.milling.draw(
+        [
+            FibsemRectangleSettings(
+                width=10e-6, height=4e-6, depth=10e-6, centre_x=0.0, centre_y=0.0
+            )
+        ]
     )
-    microscope.run_milling()
+    microscope.milling.run()
 
 
 def test_a_fault_fires_once_on_its_count_and_is_logged():
@@ -90,9 +92,9 @@ def test_the_beam_turns_off_until_it_is_turned_on_again():
     try:
         first = _image(microscope)
         assert _image(microscope).mean() < 0.2 * first.mean()
-        assert not microscope.is_on(BeamType.ELECTRON)
+        assert not microscope.electron.on.value
         assert _image(microscope).mean() < 0.2 * first.mean()
-        microscope.turn_on(BeamType.ELECTRON)
+        microscope.electron.turn_on()
         assert _image(microscope).mean() > 0.8 * first.mean()
         fired = microscope._connection.sample_scene.record()["faults"]
         assert [f["kind"] for f in fired] == ["beam_off"]
@@ -121,9 +123,9 @@ def test_a_blank_and_a_noisy_frame_are_one_frame_each():
 def test_the_current_drops_and_stays_dropped():
     microscope = _microscope({"kind": "current_drop", "beam": "ion", "amount": 0.25})
     try:
-        before = microscope.get_beam_current(BeamType.ION)
+        before = microscope.ion.current.value
         _image(microscope, BeamType.ION)
-        assert microscope.get_beam_current(BeamType.ION) == pytest.approx(0.25 * before)
+        assert microscope.ion.current.value == pytest.approx(0.25 * before)
     finally:
         microscope.disconnect()
 
@@ -148,12 +150,12 @@ def test_a_stage_move_fails_where_it_was_and_another_lands_off():
         {"kind": "stage_fails", "at": 1}, {"kind": "stage_off", "at": 2, "amount": 4e-6}
     )
     try:
-        start = microscope.get_stage_position()
+        start = microscope.stage.position.get_value()
         with pytest.raises(SimulatedFault):
-            microscope.move_stage_relative(FibsemStagePosition(x=10e-6))
-        assert microscope.get_stage_position().x == pytest.approx(start.x)
-        microscope.move_stage_relative(FibsemStagePosition(x=10e-6))
-        assert microscope.get_stage_position().x == pytest.approx(start.x + 10e-6)
+            microscope.stage.move_relative(FibsemStagePosition(x=10e-6))
+        assert microscope.stage.position.get_value().x == pytest.approx(start.x)
+        microscope.stage.move_relative(FibsemStagePosition(x=10e-6))
+        assert microscope.stage.position.get_value().x == pytest.approx(start.x + 10e-6)
         actual = microscope._connection.scene_stage_position()
         assert actual.x == pytest.approx(start.x + 14e-6)
     finally:

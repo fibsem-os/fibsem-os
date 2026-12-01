@@ -133,9 +133,11 @@ def _stage(
         out.stage_tilt = math.degrees(position.t)
     if None not in (position.r, position.t):
         try:
-            orientation = microscope.get_stage_orientation(position)
+            orientation = microscope.stage_movement.stage_orientation(position)
             out.orientation = None if orientation == "NONE" else orientation
-            out.milling_angle = microscope.get_current_milling_angle(position)
+            out.milling_angle = microscope.stage_movement.current_milling_angle(
+                position
+            )
         except Exception:
             logger.debug("Replay could not place the stage's pose", exc_info=True)
     out.objective_inserted = _objective_inserted(replay, index)

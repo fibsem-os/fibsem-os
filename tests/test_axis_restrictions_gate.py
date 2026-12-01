@@ -34,7 +34,7 @@ def _restricts(microscope, position=None) -> bool:
 
 def test_a_compustage_with_the_objective_in_still_restricts():
     microscope = _microscope(ARCTIS_CONFIG)
-    microscope.move_to_orientation("SEM")
+    microscope.stage_movement.move_to_orientation("SEM")
     microscope.fm.objective.insert()
 
     assert _restricts(microscope) is True
@@ -44,7 +44,7 @@ def test_a_compustage_with_the_objective_in_still_restricts():
 def test_a_compustage_with_the_objective_out_does_not():
     microscope = _microscope(ARCTIS_CONFIG)
     microscope.fm.objective.retract()
-    microscope.move_to_orientation("SEM")
+    microscope.stage_movement.move_to_orientation("SEM")
 
     assert _restricts(microscope) is False
 
@@ -53,7 +53,7 @@ def test_an_offset_mount_with_the_objective_in_blocks_z_and_t():
     """An iFLM has an objective too. It blocks z and t, and leaves the rotation, which
     is a real axis here, to the move."""
     microscope = _microscope(IFLM_CONFIG)
-    microscope.move_to_orientation("FIB")
+    microscope.stage_movement.move_to_orientation("FIB")
     microscope.fm.objective.insert()
 
     assert microscope._fm_is_a_pose() is False
@@ -62,7 +62,7 @@ def test_an_offset_mount_with_the_objective_in_blocks_z_and_t():
 
 def test_a_move_leaves_the_blocked_axes_alone():
     microscope = _microscope(IFLM_CONFIG)
-    microscope.move_to_orientation("FIB")
+    microscope.stage_movement.move_to_orientation("FIB")
     microscope.fm.objective.insert()
     target = FibsemStagePosition(
         x=1e-3, y=2e-3, z=3e-3, r=0.5, t=0.2, coordinate_system="RAW"
@@ -76,7 +76,7 @@ def test_a_move_leaves_the_blocked_axes_alone():
 
 def test_with_the_objective_out_nothing_is_blocked():
     microscope = _microscope(IFLM_CONFIG)
-    microscope.move_to_orientation("FIB")
+    microscope.stage_movement.move_to_orientation("FIB")
     microscope.fm.objective.retract()
     target = FibsemStagePosition(x=1e-3, z=3e-3, t=0.2, coordinate_system="RAW")
 
@@ -100,18 +100,18 @@ def test_the_orientation_half_needs_no_gate_of_its_own():
     saying so, and gating it would be describing the same fact twice.
     """
     microscope = _microscope(IFLM_CONFIG)
-    microscope.move_to_orientation("FIB")
-    microscope.move_to_device("FM")
+    microscope.stage_movement.move_to_orientation("FIB")
+    microscope.stage_movement.move_to_device("FM")
 
     assert microscope.stage_movement.current_device() == "FM"
-    assert microscope.get_stage_orientation() != "FM"
+    assert microscope.stage_movement.stage_orientation() != "FM"
 
 
 @pytest.mark.parametrize("config_path", [ARCTIS_CONFIG, IFLM_CONFIG])
 def test_the_predicate_reads_the_microscope_rather_than_being_told(config_path: str):
     """It answers from live objective state, so inserting flips it where it applies."""
     microscope = _microscope(config_path)
-    microscope.move_to_orientation("SEM")
+    microscope.stage_movement.move_to_orientation("SEM")
     microscope.fm.objective.retract()
     before = _restricts(microscope)
 
@@ -123,16 +123,16 @@ def test_the_predicate_reads_the_microscope_rather_than_being_told(config_path: 
 
 
 def _at_fm_pose(microscope, z: float = 0.5e-3) -> None:
-    fm = microscope.get_orientation("FM")
-    microscope.move_stage_absolute(
+    fm = microscope.stage_movement.orientation("FM")
+    microscope.stage.move_absolute(
         FibsemStagePosition(x=0.0, y=0.0, z=z, r=fm.r, t=fm.t, coordinate_system="RAW")
     )
     microscope.fm.objective.retract()
-    assert microscope.get_stage_orientation() == "FM"
+    assert microscope.stage_movement.stage_orientation() == "FM"
 
 
 def _pose(microscope, orientation: str, z: float) -> FibsemStagePosition:
-    o = microscope.get_orientation(orientation)
+    o = microscope.stage_movement.orientation(orientation)
     return FibsemStagePosition(
         x=100e-6, y=50e-6, z=z, r=o.r, t=o.t, coordinate_system="RAW"
     )
@@ -154,7 +154,7 @@ def test_moving_into_the_fluorescence_pose_is_still_restricted():
     enters the pose sends r and t only."""
     microscope = _microscope(ARCTIS_CONFIG)
     microscope.fm.objective.retract()
-    microscope.move_to_orientation("SEM")
+    microscope.stage_movement.move_to_orientation("SEM")
 
     target = _pose(microscope, "FM", z=12.0e-3)
     assert _restricts(microscope, target) is True

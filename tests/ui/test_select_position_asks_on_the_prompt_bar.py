@@ -64,7 +64,7 @@ def window(qapp, tmp_path):
         planned(name=ROUGH, required=True, requires=[SETUP]),
     )
     experiment.add_new_lamella(
-        ui.microscope.get_microscope_state(),
+        ui.microscope.get_state(),
         EventedDict(
             {
                 SETUP: SelectMillingPositionTaskConfig(
@@ -80,7 +80,7 @@ def window(qapp, tmp_path):
     )
     lamella = experiment.positions[0]
     lamella.path.mkdir(parents=True, exist_ok=True)
-    lamella.milling_pose = ui.microscope.get_microscope_state()
+    lamella.milling_pose = ui.microscope.get_state()
     ui.experiment = experiment
     win._on_experiment_update()
     win.tab_widget.setCurrentIndex(0)
@@ -154,7 +154,7 @@ def test_the_tilt_and_the_position_are_confirmed_on_the_prompt_bar(window, qapp)
     ui = window
     lamella = ui.experiment.positions[0]
     microscope = ui.microscope
-    assert microscope.get_current_milling_angle() == pytest.approx(38.0)
+    assert microscope.stage_movement.current_milling_angle() == pytest.approx(38.0)
     task, thread, seen = _start(window)
 
     # 1. the tilt
@@ -171,7 +171,7 @@ def test_the_tilt_and_the_position_are_confirmed_on_the_prompt_bar(window, qapp)
     assert ui.run_relay.hold is not None and ui.run_relay.hold.kind is HoldKind.proposal
     tilt = lamella.proposal(SETUP, STATE)
     assert tilt is not None and tilt.pending and tilt.asking
-    assert microscope.get_current_milling_angle() == pytest.approx(38.0), (
+    assert microscope.stage_movement.current_milling_angle() == pytest.approx(38.0), (
         "not tilted until confirmed"
     )
 
@@ -182,7 +182,9 @@ def test_the_tilt_and_the_position_are_confirmed_on_the_prompt_bar(window, qapp)
         ui.panel.prompt_bar.message.text(),
         seen,
     )
-    assert microscope.get_current_milling_angle() == pytest.approx(MILLING_ANGLE)
+    assert microscope.stage_movement.current_milling_angle() == pytest.approx(
+        MILLING_ANGLE
+    )
     assert tilt.current.outcome is DecisionOutcome.Confirmed
     assert tilt.current.actor.kind is ActorKind.operator and tilt.current.via == (
         "workflow"
@@ -268,7 +270,9 @@ def test_skip_does_not_tilt(window, qapp):
     assert "error" not in seen, seen
     assert tilt.current.outcome is DecisionOutcome.Rejected
     assert tilt.current.reason == "Skip pressed"
-    assert microscope.get_current_milling_angle() == pytest.approx(38.0), "not tilted"
+    assert microscope.stage_movement.current_milling_angle() == pytest.approx(38.0), (
+        "not tilted"
+    )
     position = lamella.proposal(SETUP, STATE)
     assert position is not tilt and position.asking
 

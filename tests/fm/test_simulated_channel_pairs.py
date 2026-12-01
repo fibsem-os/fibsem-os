@@ -57,14 +57,14 @@ class TestTheAutofunctionsHoldTheChannel:
         not touch it, and neither does the hardware one until it is fixed."""
         microscope.fm.set_active_channel()
 
-        getattr(microscope, operation)(BeamType.ION)
+        getattr(microscope.imaging, operation)(BeamType.ION)
 
         assert microscope._connection.imaging_system.active_view == BeamType.ION.value
 
     @pytest.mark.parametrize("operation", ["autocontrast", "auto_focus"])
     def test_a_clean_run_says_nothing(self, microscope, operation, caplog):
         with caplog.at_level(logging.WARNING):
-            getattr(microscope, operation)(BeamType.ION)
+            getattr(microscope.imaging, operation)(BeamType.ION)
 
         assert STOLEN not in caplog.text
 
@@ -80,7 +80,7 @@ class TestTheAutofunctionsHoldTheChannel:
         steal_during(monkeypatch, microscope.fm.set_active_channel)
 
         with caplog.at_level(logging.WARNING):
-            getattr(microscope, operation)(BeamType.ION)
+            getattr(microscope.imaging, operation)(BeamType.ION)
 
         assert STOLEN in caplog.text
         assert f"found view {FM_ACTIVE_VIEW}" in caplog.text
@@ -114,7 +114,7 @@ class TestTheAutofunctionsHoldTheChannel:
         steal_during(monkeypatch, during_the_routine)
 
         with caplog.at_level(logging.WARNING):
-            microscope.auto_focus(BeamType.ION)
+            microscope.imaging.auto_focus(BeamType.ION)
 
         thief.join(timeout=5)
         assert got_in.is_set(), "the thief never ran -- the test proved nothing"

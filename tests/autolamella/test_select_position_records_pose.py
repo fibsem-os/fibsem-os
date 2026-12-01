@@ -39,7 +39,7 @@ def test_the_task_records_pose_and_reference_either_way(
 ):
     lamella = Lamella(path=tmp_path / "lam", number=0, petname="test")
     lamella.path.mkdir(parents=True, exist_ok=True)
-    lamella.milling_pose = microscope.get_microscope_state()
+    lamella.milling_pose = microscope.get_state()
     assert lamella.milling_angle is None
     config = SelectMillingPositionTaskConfig(
         auto_milling_alignment=auto_milling_alignment,
@@ -81,7 +81,7 @@ def test_the_fluorescence_pose_follows_the_milling_pose(tmp_path, sync):
         ),
     )
     try:
-        marked = microscope.get_stage_position()
+        marked = microscope.stage.position.get_value()
         poses = build_lamella_poses(microscope=microscope, position=marked)
         lamella = Lamella(path=tmp_path / "lam", number=0, petname="test")
         lamella.path.mkdir(parents=True, exist_ok=True)
@@ -99,8 +99,8 @@ def test_the_fluorescence_pose_follows_the_milling_pose(tmp_path, sync):
             t=marked.t,
             coordinate_system=marked.coordinate_system,
         )
-        microscope.move_stage_absolute(moved)
-        lamella.milling_pose = microscope.get_microscope_state()
+        microscope.stage.move_absolute(moved)
+        lamella.milling_pose = microscope.get_state()
         config = SelectMillingPositionTaskConfig(
             auto_milling_alignment=False,
             use_autofocus=False,
@@ -138,7 +138,7 @@ def test_the_alignment_reference_is_lamella_state_not_the_run_s(
 
     lamella = Lamella(path=tmp_path / "lam", number=0, petname="test")
     lamella.path.mkdir(parents=True, exist_ok=True)
-    lamella.milling_pose = microscope.get_microscope_state()
+    lamella.milling_pose = microscope.get_state()
     run_folder = lamella.path / "Setup" / "20261014-093012"
     monkeypatch.setattr(
         AutoLamellaTask, "output_dir", property(lambda self: str(run_folder))

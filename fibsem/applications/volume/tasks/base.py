@@ -101,7 +101,9 @@ class VolumeTask(BaseTask):
         """Ask the position to be confirmed as it stands, or moved first."""
         self.ask(
             STATE,
-            {"stage_position": self.microscope.get_stage_position()},
+            {"stage_position": self.microscope.stage.position.get_value()},
             message=message,
-            decided=lambda: {"stage_position": self.microscope.get_stage_position()},
+            decided=lambda: {
+                "stage_position": self.microscope.stage.position.get_value()
+            },
         )

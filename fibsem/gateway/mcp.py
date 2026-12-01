@@ -9,7 +9,9 @@ first time something calls ``/mcp``, so a gateway nobody uses it on runs no
 more than before, then kept running and started again if it ends. The gateway
 stops it when it closes.
 
-Every call is passed on as the App Server's are (`fibsem.gateway.passthrough`),
+A call with no token the gateway takes is refused here, 401, before anything
+starts; a watch link's code (no token) is checked by the MCP itself. Every
+other call is passed on as the App Server's are (`fibsem.gateway.passthrough`),
 with the secret the gateway started it with. A connect token is answered
 here, 403 ``connect_first``. The MCP calls the gateway's own port with the
 caller's token, so each tool call is checked as any agent's call is.
@@ -68,6 +70,7 @@ class GatewayMcp:
         own_url: str,
         process: Optional[AgentHostProcess] = None,
         is_connect: Callable[[Optional[str]], bool] = lambda token: False,
+        knows: Callable[[Optional[str]], bool] = lambda token: False,
         installed: Callable[[], bool] = mcp_installed,
         transport=None,
         start_wait_s: float = START_WAIT_S,
@@ -82,6 +85,8 @@ class GatewayMcp:
             what="MCP",
         )
         self._installed = installed
+        self._is_connect = is_connect
+        self._knows = knows
         self._wanted = False
         self._start_wait_s = start_wait_s
         self._poll_s = poll_s
@@ -123,7 +128,49 @@ class GatewayMcp:
             waited += self._poll_s
         return True
 
+    def _refusal(self, request: Request) -> Optional[JSONResponse]:
+        """The answer for a caller the gateway doesn't know, before anything is
+        started for it; None for one it does. A watch link carries a code
+        instead of a token, and the MCP checks that code itself."""
+        bearer = request.headers.get("authorization", "")
+        token = bearer[7:].strip() if bearer.lower().startswith("bearer ") else ""
+        if token and self._is_connect(token):
+            return None  # the pass-through answers connect_first
+        if token and self._knows(token):
+            return None
+        if not token and request.url.path.endswith("/watch"):
+            # A code lives only in the running MCP that made it: with none
+            # running, no code is good, and nothing is started for one.
+            if request.query_params.get("w"):
+                if self.url() is not None:
+                    return None
+                return JSONResponse(
+                    {
+                        "detail": {
+                            "error_type": "watch_link_ended",
+                            "message": "This watch link has ended: call "
+                            "app_watch_link for a new one.",
+                        }
+                    },
+                    status_code=401,
+                )
+        return JSONResponse(
+            {
+                "detail": {
+                    "error_type": "unauthorized",
+                    "message": "Send your agent token (Authorization: Bearer "
+                    "<token>): pair with the gateway first.",
+                }
+            },
+            status_code=401,
+        )
+
     async def forward(self, request: Request):
+        refused = self._refusal(request)
+        if refused is not None:
+            return refused
+        if self._is_connect_request(request):
+            return await self._passthrough.forward(request)
         if not self._installed():
             return _refused(
                 503,
@@ -135,6 +182,12 @@ class GatewayMcp:
                 503, "The gateway's MCP didn't start: see its log in logs/gateway."
             )
         return await self._passthrough.forward(request)
+
+    def _is_connect_request(self, request: Request) -> bool:
+        bearer = request.headers.get("authorization", "")
+        return bearer.lower().startswith("bearer ") and self._is_connect(
+            bearer[7:].strip()
+        )
 
     def router(self) -> APIRouter:
         router = APIRouter()

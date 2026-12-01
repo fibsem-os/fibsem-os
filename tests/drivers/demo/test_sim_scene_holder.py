@@ -55,7 +55,7 @@ def _settings(hfw=150e-6):
 
 
 def _slot_position(microscope, x: float) -> FibsemStagePosition:
-    at = microscope.get_orientation("SEM")
+    at = microscope.stage_movement.orientation("SEM")
     return FibsemStagePosition(x=x, y=0.0, z=0.0, r=at.r, t=at.t)
 
 
@@ -77,7 +77,7 @@ def _has_fiducial(frame: np.ndarray) -> bool:
 
 
 def test_without_calibrated_slots_the_grid_sits_at_the_anchor(microscope):
-    frame = microscope.acquire_image(_settings()).data
+    frame = microscope.imaging.acquire(image_settings=_settings()).data
     scene = microscope._connection.sample_scene
     assert [g.name for g in scene.grids] == ["default"]
     assert _has_fiducial(frame)
@@ -88,14 +88,16 @@ def test_holder_grids_are_opt_in(microscope):
     a calibrated holder must not move the grids unless the scene asks."""
     microscope._connection.sample_scene.grids_from_holder = False
     _calibrate(microscope, [(-SLOT_X, "A"), (SLOT_X, "B")])
-    frame = microscope.acquire_image(_settings()).data
+    frame = microscope.imaging.acquire(image_settings=_settings()).data
     assert [g.name for g in microscope._connection.sample_scene.grids] == ["default"]
     assert _has_fiducial(frame)
 
 
 def test_grids_sit_at_the_occupied_slots(microscope):
     _calibrate(microscope, [(-SLOT_X, "A"), (SLOT_X, "B")])
-    boot = microscope.acquire_image(_settings()).data  # between the grids
+    boot = microscope.imaging.acquire(
+        image_settings=_settings()
+    ).data  # between the grids
     scene = microscope._connection.sample_scene
     assert sorted(g.name for g in scene.grids) == ["A", "B"]
     by_name = {g.name: g for g in scene.grids}
@@ -106,19 +108,19 @@ def test_grids_sit_at_the_occupied_slots(microscope):
     assert float(np.median(boot)) < 20
     assert not _has_fiducial(boot)
 
-    microscope.move_stage_absolute(_slot_position(microscope, -SLOT_X))
-    on_grid = microscope.acquire_image(_settings()).data
+    microscope.stage.move_absolute(_slot_position(microscope, -SLOT_X))
+    on_grid = microscope.imaging.acquire(image_settings=_settings()).data
     assert float(np.median(on_grid)) > 40
     assert _has_fiducial(on_grid)
 
 
 def test_content_follows_the_grid_between_slots(microscope):
     _calibrate(microscope, [(-SLOT_X, "A"), (SLOT_X, "B")])
-    microscope.acquire_image(_settings())
+    microscope.imaging.acquire(image_settings=_settings())
     before = {g.name: g for g in microscope._connection.sample_scene.grids}
 
     _calibrate(microscope, [(-SLOT_X, "B"), (SLOT_X, "A")])  # swapped
-    microscope.acquire_image(_settings())
+    microscope.imaging.acquire(image_settings=_settings())
     after = {g.name: g for g in microscope._connection.sample_scene.grids}
 
     assert after["A"].seed == before["A"].seed
@@ -128,15 +130,15 @@ def test_content_follows_the_grid_between_slots(microscope):
 
 def test_an_empty_slot_shows_the_holder(microscope):
     _calibrate(microscope, [(-SLOT_X, "A"), (SLOT_X, None)])
-    microscope.move_stage_absolute(_slot_position(microscope, SLOT_X))
-    frame = microscope.acquire_image(_settings()).data
+    microscope.stage.move_absolute(_slot_position(microscope, SLOT_X))
+    frame = microscope.imaging.acquire(image_settings=_settings()).data
     assert [g.name for g in microscope._connection.sample_scene.grids] == ["A"]
     assert float(np.median(frame)) < 20
 
 
 def test_the_rim_rings_each_grid(microscope):
     _calibrate(microscope, [(-SLOT_X, "A"), (SLOT_X, "B")])
-    microscope.acquire_image(_settings())
+    microscope.imaging.acquire(image_settings=_settings())
     scene = microscope._connection.sample_scene
     grid = scene.grids[0]
     # a line of world points out from the grid centre, across the rim
@@ -216,11 +218,11 @@ def _arctis(grid_position=GRID_POSITION, captured=None):
 
 def _image_at(microscope, orientation: str, beam: BeamType) -> np.ndarray:
     slot = microscope.sample_handling.holder.slots[BUILTIN_SLOT_NAME]
-    target = microscope.get_target_position(slot.position, orientation)
-    microscope.safe_absolute_stage_movement(target)
+    target = microscope.stage_movement.target_position(slot.position, orientation)
+    microscope.stage_movement.safe_absolute_stage_movement(target)
     settings = _settings()
     settings.beam_type = beam
-    return microscope.acquire_image(settings).data
+    return microscope.imaging.acquire(image_settings=settings).data
 
 
 def _fiducial_at(frame: np.ndarray):
@@ -252,7 +254,7 @@ def _close(a, b, px=3.0):
 def _sem_pose():
     probe, _ = utils.setup_session(manufacturer="Demo", config_path=ARCTIS_CONFIG)
     try:
-        return probe.get_orientation("SEM")
+        return probe.stage_movement.orientation("SEM")
     finally:
         probe.disconnect()
 
@@ -316,7 +318,7 @@ def test_each_holder_grid_has_its_own_quality():
     microscope = _graded(["good", "thick_ice", "torn", "sparse"])
     try:
         _calibrate(microscope, [(-SLOT_X, "A"), (SLOT_X, "B")])
-        microscope.acquire_image(_settings())
+        microscope.imaging.acquire(image_settings=_settings())
         scene = microscope._connection.sample_scene
         first, second = scene.grids
         assert (first.quality, second.quality) == ("good", "thick_ice")
@@ -331,7 +333,7 @@ def test_a_grid_is_named_to_be_torn_or_sparse():
     microscope = _graded({"A": "torn", "B": "sparse"})
     try:
         _calibrate(microscope, [(-SLOT_X, "A"), (SLOT_X, "B")])
-        microscope.acquire_image(_settings())
+        microscope.imaging.acquire(image_settings=_settings())
         scene = microscope._connection.sample_scene
         by_name = {g.name: g for g in scene.grids}
         assert _torn_share(scene, by_name["A"]) > 3 * _torn_share(scene, by_name["B"])
@@ -368,7 +370,9 @@ def test_thick_ice_hides_the_grid_from_the_electron_beam():
         }
         microscope._connection.setup_sample_scene()
         try:
-            frame = microscope.acquire_image(_settings(hfw=400e-6)).data
+            frame = microscope.imaging.acquire(
+                image_settings=_settings(hfw=400e-6)
+            ).data
         finally:
             microscope.disconnect()
         low, high = np.percentile(frame, [10, 90])

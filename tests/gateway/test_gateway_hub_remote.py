@@ -100,9 +100,69 @@ def test_a_token_nobody_paired_goes_on_as_it_came(made):
 
 
 def test_a_hub_never_reads_what_connects_an_agent(made):
-    answer = made.page.get("/app/agent/connect", headers=_as(made.hub))
+    for route in ("/app/agent/connect", "/app/agent/connect/"):
+        answer = made.page.get(route, headers=_as(made.hub))
+        assert answer.status_code == 403
+        assert answer.json()["detail"]["error_type"] == "at_this_pc_only"
+        assert made.got == []
+
+
+@pytest.mark.parametrize(
+    "route",
+    [
+        "/capabilities",
+        "/app/agent",
+        "/app/agent/transcript/runs/s-1/3",
+        "/app/events",
+        "/app/experiment/files/notes/a.png",
+        "/app/workflow/status",
+        "/app/knowledge",
+        "/app/library/skills/a",
+        "/microscope/devices/stage/values",
+        "/microscope/services",
+    ],
+)
+def test_a_hub_reads_what_the_agent_page_shows(made, route):
+    assert made.page.get(route, headers=_as(made.reader)).status_code == 200
+    assert made.got[-1].path == route
+
+
+@pytest.mark.parametrize(
+    "route",
+    [
+        "/app/notifications",
+        "/app/log",
+        "/app/report",
+        "/app/agents",
+        "/app/something/new",
+        "/microscope",
+        "/microscope/connection",
+        "/services/stage",
+    ],
+)
+def test_a_hub_reads_nothing_else(made, route):
+    answer = made.page.get(route, headers=_as(made.hub))
     assert answer.status_code == 403
-    assert answer.json()["detail"]["error_type"] == "at_this_pc_only"
+    assert answer.json()["detail"]["error_type"] == "not_from_a_hub"
+    assert made.got == []
+
+
+@pytest.mark.parametrize(
+    "route",
+    [
+        "/app/agent/../notifications",
+        "/app/agent/%2e%2e/notifications",
+        "/app/agent/%2E%2E/notifications",
+        "/app/agent/./connect",
+        "/app/agent/%2e/connect",
+        "/app/agent//connect",
+        "/app/agent/..%5cnotifications",
+        "/app/experiment/files/../../notifications",
+    ],
+)
+def test_a_path_that_steps_out_of_what_a_hub_reads_is_refused(made, route):
+    answer = made.page.get(route, headers=_as(made.hub))
+    assert answer.status_code == 403, made.got and made.got[-1].path
     assert made.got == []
 
 

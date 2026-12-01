@@ -731,8 +731,8 @@ class TestEndToEnd:
             str(tmp_path / "exp" / "grids" / "Grid-01" / "overview_milling")
         )
         slot = microscope.sample_handling.holder.find_slot_by_grid_name("Grid-01")
-        expected = microscope.get_target_position(slot.position, "MILLING")
-        assert microscope.get_stage_orientation(expected) == "MILLING"
+        expected = microscope.stage_movement.target_position(slot.position, "MILLING")
+        assert microscope.stage_movement.stage_orientation(expected) == "MILLING"
 
     def test_real_overviews_land_under_each_grid(
         self, microscope, experiment, tmp_path

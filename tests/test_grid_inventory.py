@@ -534,9 +534,9 @@ class TestEnsureLoadedWithLoader:
     def test_does_not_move_the_stage(self):
         microscope = _compustage_demo()
         _with_magazine(microscope)
-        before = microscope.get_stage_position()
+        before = microscope.stage.position.get_value()
         microscope.sample_handling.ensure_loaded("Grid-01")
-        assert microscope.get_stage_position().is_close2(before, tol=1e-9)
+        assert microscope.stage.position.get_value().is_close2(before, tol=1e-9)
 
     def test_unload_retracts(self):
         microscope = _compustage_demo()
@@ -554,10 +554,10 @@ class TestEnsureLoadedOnFixedHolder:
         holder.slots["Slot-02"].position = FibsemStagePosition(
             name="Slot-02", x=3e-3, y=0.0, z=4e-3, r=0.0, t=0.0
         )
-        before = microscope.get_stage_position()
+        before = microscope.stage.position.get_value()
         slot = microscope.sample_handling.ensure_loaded("grid-aspen")
         assert slot is holder.slots["Slot-02"]
-        assert microscope.get_stage_position().is_close2(before, tol=1e-9)
+        assert microscope.stage.position.get_value().is_close2(before, tol=1e-9)
 
     def test_present_but_uncalibrated_slot_is_refused(self):
         microscope = _fixed_demo()
@@ -590,7 +590,7 @@ class TestEnsureLoadedOnFixedHolder:
             name="Slot-02", x=3e-3, y=-2e-3, z=4e-3, r=0.0, t=0.0
         )
         microscope.sample_handling.move_to_grid("grid-aspen")
-        pos = microscope.get_stage_position()
+        pos = microscope.stage.position.get_value()
         assert abs(pos.x - 3e-3) < 1e-9 and abs(pos.y + 2e-3) < 1e-9
 
     def test_move_to_grid_unknown_raises(self):
@@ -782,7 +782,7 @@ def test_current_grid_is_none_before_the_first_position_read():
     assert stage.current_slot is None
     assert stage.current_grid is None
 
-    microscope.get_stage_position()  # the first read fills the cache
+    microscope.stage.position.get_value()  # the first read fills the cache
     stage.move_to_slot(BUILTIN_SLOT_NAME)
     assert stage.current_grid is not None
     assert stage.current_grid.name == "Grid-01"

@@ -45,10 +45,10 @@ microscope = demo_microscope(scope="function")
 
 
 def _draw(microscope, n=2):
-    microscope.setup_milling(
+    microscope.milling.setup(
         FibsemMillingSettings(milling_current=1e-9, milling_voltage=30e3)
     )
-    microscope.draw_patterns(
+    microscope.milling.draw(
         [
             FibsemRectangleSettings(
                 width=10e-6, height=5e-6, depth=1e-6, centre_x=0, centre_y=0
@@ -136,7 +136,7 @@ def test_the_demo_mills_for_its_estimate_and_reports_as_it_goes(microscope):
     updates = []
     microscope.milling.progress.changed.connect(updates.append)
 
-    microscope.run_milling()
+    microscope.milling.run()
 
     assert isinstance(microscope.milling, DemoMilling)
     assert microscope.milling.state.get_value() is IDLE
@@ -169,7 +169,7 @@ def test_a_set_stop_event_stops_the_beam_and_cancels(microscope):
     microscope.milling.progress.changed.connect(reports.append)
     microscope.milling.progress.changed.connect(stop_after_two)
     with pytest.raises(OperationCancelledError):
-        microscope.run_milling(stop_event=stop)
+        microscope.milling.run(stop_event=stop)
 
     assert microscope.milling.state.get_value() is IDLE
     assert microscope._connection.milling_system.patterns == []

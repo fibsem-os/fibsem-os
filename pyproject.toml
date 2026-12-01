@@ -101,7 +101,10 @@ server = []
 
 # The MCP server (fibsem-mcp). The fibsem package itself never imports mcp.
 mcp = [
-    "mcp>=2,<3",
+    # At least the version tested. The served MCP reaches into the SDK
+    # (`served.keep_answers`): a newer one that changes that fails loudly at
+    # the first call, and test_served_mcp's dropped-stream test fails with it.
+    "mcp>=2.3,<3",
 ]
 
 # The headless agent (fibsem-agent): the Claude Agent SDK, which bundles the
@@ -129,7 +132,7 @@ test = [
 # Pinned rather than floored: a new ruff release can add a rule or change a fix
 # and turn CI red on a commit that changed nothing. Keep the pin in sync with
 # the lint job in .github/workflows/python-package.yml.
-dev = ["ruff==0.16.3"]
+dev = ["ruff==0.16.3", "pyright==1.1.414"]
 
 [project.scripts]
 fibsem_ui = "fibsem.tools.desktop_launch:fibsem_ui"
@@ -329,3 +332,11 @@ extend-immutable-calls = [
 "fibsem/drivers/autoscript/microscope.py" = ["F401"]
 # The TESCAN SDK names the driver's modules reach as `sdk.X`.
 "fibsem/drivers/tescan/sdk.py" = ["F401"]
+
+[tool.pyright]
+# Type checking, in pyright's standard "basic" mode, on the whole library.
+include = ["fibsem"]
+# The web app's build output.
+exclude = ["fibsem/server/ui"]
+typeCheckingMode = "basic"
+pythonVersion = "3.10"

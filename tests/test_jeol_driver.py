@@ -103,8 +103,8 @@ def test_connect_builds_the_devices_and_services(monkeypatch):
         fake.fib.view_signals[jeol_sdk.EViewType.LEFT] is jeol_sdk.EViewSignal.SEM_LED
     )
     assert fake.fib.view_signals[jeol_sdk.EViewType.RIGHT] is jeol_sdk.EViewSignal.FIB
-    assert microscope.get_detector_type(E) == "SEM_LED"
-    assert microscope.get_detector_type(I) == "FIB"
+    assert microscope.beams[E].detector_type.value == "SEM_LED"
+    assert microscope.beams[I].detector_type.value == "FIB"
 
 
 def test_a_disabled_column_is_never_built(monkeypatch):
@@ -199,9 +199,9 @@ def test_sem_shift_is_clipped_to_the_dac(connected):
 
 def test_relative_beam_shift_adds(connected):
     microscope, fake = connected
-    microscope.beam_shift(1e-6, 0, I)
-    microscope.beam_shift(1e-6, 0, I)
-    assert microscope.get_beam_shift(I).x == pytest.approx(2e-6)
+    microscope.beams[I].shift_by(1e-6, 0)
+    microscope.beams[I].shift_by(1e-6, 0)
+    assert microscope.beams[I].shift.value.x == pytest.approx(2e-6)
 
 
 @pytest.mark.parametrize("beam_type", [E, I])
@@ -287,7 +287,7 @@ def test_contrast_and_brightness_round_trip(connected, beam_type):
 def test_the_ion_detector_is_written_to_the_fib_view(connected):
     # the old driver wrote it to the left (SEM) view
     microscope, fake = connected
-    microscope.set_detector_type("FIB", I)
+    microscope.beams[I].detector_type.value = "FIB"
     _, _, args, _ = [c for c in fake.log if c[1] == "setViewSignal"][-1]
     assert args[0] == jeol_sdk.EViewType.RIGHT
 
@@ -311,8 +311,8 @@ def test_the_view_layout_is_set_before_each_detector_read_and_write(
 def test_the_layout_puts_the_sem_back_on_sem_led(connected):
     # what the old layout does: another SEM detector doesn't survive a read
     microscope, _ = connected
-    microscope.set_detector_type("SEM_UED", E)
-    assert microscope.get_detector_type(E) == "SEM_LED"
+    microscope.beams[E].detector_type.value = "SEM_UED"
+    assert microscope.beams[E].detector_type.value == "SEM_LED"
 
 
 def test_what_the_ion_column_lacks_is_absent(connected):
@@ -336,8 +336,10 @@ def test_what_the_ion_column_lacks_is_absent(connected):
 )
 def test_acquire(connected, beam_type, requested, frame):
     microscope, fake = connected
-    image = microscope.acquire_image(
-        ImageSettings(beam_type=beam_type, hfw=128e-6, resolution=requested)
+    image = microscope.imaging.acquire(
+        image_settings=ImageSettings(
+            beam_type=beam_type, hfw=128e-6, resolution=requested
+        )
     )
     assert image.data.shape == (frame[1], frame[0])
     settings = image.metadata.image_settings
@@ -353,7 +355,9 @@ def test_images_are_stamped_through_the_session(connected):
     beam = microscope.beams[I]
     stamped = []
     beam.session.stamp = stamped.append
-    image = microscope.acquire_image(ImageSettings(beam_type=I, hfw=128e-6))
+    image = microscope.imaging.acquire(
+        image_settings=ImageSettings(beam_type=I, hfw=128e-6)
+    )
     assert stamped == [image]
 
 
@@ -380,7 +384,7 @@ def test_autocontrast_selects_the_view(connected):
 def test_stage_reads_signed_axes(connected):
     microscope, fake = connected
     fake.fib.stage = {"x": 1e-3, "y": 2e-3, "fz": 0.5e-3, "rz": 0.1, "rx": 0.2}
-    position = microscope.get_stage_position()
+    position = microscope.stage.position.get_value()
     assert (
         position.x,
         position.y,
@@ -392,7 +396,7 @@ def test_stage_reads_signed_axes(connected):
 
 def test_stage_moves_in_millimetres_and_degrees(connected):
     microscope, fake = connected
-    microscope.move_stage_absolute(
+    microscope.stage.move_absolute(
         FibsemStagePosition(x=1e-3, y=None, z=0.0, r=0.0, t=math.radians(10))
     )
     _, _, args, kwargs = [
@@ -401,23 +405,26 @@ def test_stage_moves_in_millimetres_and_degrees(connected):
     assert kwargs == pytest.approx(
         {"x": -1.0, "y": 0.0, "t": 10.0, "r": 0.0, "fz": 0.0}
     )
-    assert microscope.get_stage_position().x == pytest.approx(1e-3)
+    assert microscope.stage.position.get_value().x == pytest.approx(1e-3)
 
 
 def test_stage_moves_relative(connected):
     microscope, fake = connected
-    microscope.move_stage_relative(FibsemStagePosition(x=1e-3, y=0, z=0, r=0, t=0))
-    microscope.move_stage_relative(FibsemStagePosition(x=1e-3, y=0, z=0, r=0, t=0))
-    assert microscope.get_stage_position().x == pytest.approx(2e-3)
+    microscope.stage.move_relative(FibsemStagePosition(x=1e-3, y=0, z=0, r=0, t=0))
+    microscope.stage.move_relative(FibsemStagePosition(x=1e-3, y=0, z=0, r=0, t=0))
+    assert microscope.stage.position.get_value().x == pytest.approx(2e-3)
 
 
 def test_fib_pose_is_a_tilt_at_the_sem_rotation(connected):
     microscope, fake = connected
-    sem, fib = microscope.get_orientation("SEM"), microscope.get_orientation("FIB")
+    sem, fib = (
+        microscope.stage_movement.orientation("SEM"),
+        microscope.stage_movement.orientation("FIB"),
+    )
     assert fib.r == pytest.approx(sem.r)
     assert fib.t == pytest.approx(math.radians(53))
     fake.fib.stage = {"x": 0, "y": 0, "fz": 0, "rz": 0.0, "rx": math.radians(53)}
-    assert microscope.get_stage_orientation() == "FIB"
+    assert microscope.stage_movement.stage_orientation() == "FIB"
 
 
 def test_stage_limits(connected):
@@ -664,8 +671,8 @@ def test_setup_sets_the_milling_beam_mode_and_finish_puts_it_back(connected):
     assert mode != imaging_mode
     _setup(microscope, current=1e-9)
     assert fake.fib.beam_mode == mode
-    assert microscope.get_beam_current(I) == pytest.approx(current)
-    microscope.finish_milling()
+    assert microscope.beams[I].current.value == pytest.approx(current)
+    microscope.milling.finish()
     assert fake.fib.beam_mode == imaging_mode
 
 
@@ -782,8 +789,10 @@ def test_milling_places_patterns_in_the_recipe_field(connected):
 def test_acquire_leaves_the_dwell_time(connected):
     # setting the dwell time sets the scan mode, which can undo the resolution
     microscope, _ = connected
-    microscope.acquire_image(
-        ImageSettings(beam_type=I, hfw=128e-6, resolution=(1280, 960), dwell_time=16e-6)
+    microscope.imaging.acquire(
+        image_settings=ImageSettings(
+            beam_type=I, hfw=128e-6, resolution=(1280, 960), dwell_time=16e-6
+        )
     )
     beam = microscope.beams[I]
     assert beam.resolution.get_value() == (1280, 960)
@@ -793,7 +802,7 @@ def test_acquire_leaves_the_dwell_time(connected):
 def test_an_absolute_move_goes_straight_there(connected):
     # no tilt-flat and rotate first, as the old driver had it
     microscope, fake = connected
-    microscope.safe_absolute_stage_movement(
+    microscope.stage_movement.safe_absolute_stage_movement(
         FibsemStagePosition(x=0, y=0, z=0, r=math.radians(180), t=math.radians(30))
     )
     assert fake.calls().count("setMultiAxisStagePositionAbs") == 1
@@ -816,8 +825,10 @@ def test_jeol_draws_rectangles_and_lines():
 def test_acquire_selects_the_view_first(connected, beam_type, field, frame):
     # the old driver's order: view, field of view, (state), resolution, frame
     microscope, fake = connected
-    microscope.acquire_image(
-        ImageSettings(beam_type=beam_type, hfw=128e-6, resolution=(1280, 960))
+    microscope.imaging.acquire(
+        image_settings=ImageSettings(
+            beam_type=beam_type, hfw=128e-6, resolution=(1280, 960)
+        )
     )
     calls = fake.calls()
     assert calls[0] == "setSelectedView"

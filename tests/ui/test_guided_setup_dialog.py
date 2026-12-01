@@ -12,6 +12,7 @@ passing if the widget were shown.
 """
 
 import os
+from types import SimpleNamespace
 
 import pytest
 
@@ -474,10 +475,10 @@ def test_reading_the_stage_fills_in_the_reference_rotation(dialog, demo_microsco
 
     from fibsem.structures.settings import FibsemStagePosition
 
-    demo_microscope.move_stage_absolute(
+    demo_microscope.stage.move_absolute(
         FibsemStagePosition(r=np.radians(250.0), t=np.radians(17.0))
     )
-    before = demo_microscope.get_stage_position()
+    before = demo_microscope.stage.position.get_value()
 
     dialog._select_model("tfs-other")
     dialog._microscope = demo_microscope
@@ -488,15 +489,19 @@ def test_reading_the_stage_fills_in_the_reference_rotation(dialog, demo_microsco
     assert "17.0" in dialog._stage_note.text()
     # The page promises the wizard reads and never moves; a wizard that drives the
     # stage while someone is leaning into the chamber is not acceptable.
-    after = demo_microscope.get_stage_position()
+    after = demo_microscope.stage.position.get_value()
     assert after.r == pytest.approx(before.r)
     assert after.t == pytest.approx(before.t)
 
 
 def test_a_failed_stage_read_reports_rather_than_raising(dialog):
     class Broken:
-        def get_stage_position(self):
+        def _read(self):
             raise RuntimeError("no stage")
+
+        @property
+        def stage(self):
+            return SimpleNamespace(position=SimpleNamespace(get_value=self._read))
 
     dialog._select_model("tfs-other")
     dialog._microscope = Broken()
@@ -524,7 +529,7 @@ def test_the_diagram_stays_flat_until_a_stage_is_read(dialog, demo_microscope):
     dialog._show_step(STEP_STAGE)
     assert dialog._stage_diagram._stage_tilt is None
 
-    demo_microscope.move_stage_absolute(FibsemStagePosition(t=np.radians(17.0)))
+    demo_microscope.stage.move_absolute(FibsemStagePosition(t=np.radians(17.0)))
     dialog._microscope = demo_microscope
     dialog._on_read_stage()
     assert dialog._stage_diagram._stage_tilt == pytest.approx(17.0, abs=1e-3)

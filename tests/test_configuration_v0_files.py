@@ -170,7 +170,7 @@ def test_an_old_file_gives_the_same_orientations(filename, tmp_path, monkeypatch
     )
     try:
         for orientation, (r, t) in ORIENTATIONS[filename].items():
-            position = microscope.get_orientation(orientation)
+            position = microscope.stage_movement.orientation(orientation)
             assert math.degrees(position.r) == pytest.approx(r, abs=1e-6), orientation
             assert math.degrees(position.t) == pytest.approx(t, abs=1e-6), orientation
     finally:

@@ -1244,6 +1244,7 @@ TOOLS: Tuple[ToolSpec, ...] = (
     ),
     ToolSpec(
         name="device_call_command",
+        irreversible=True,
         description="Run a device command listed by device_list, e.g. device=ion command=blank.",
         method="POST",
         path="/microscope/devices/{device}/commands/{command}",
@@ -1368,6 +1369,7 @@ TOOLS: Tuple[ToolSpec, ...] = (
     ),
     ToolSpec(
         name="service_call_command",
+        irreversible=True,
         description=(
             "Run a service command listed by service_list, e.g. service=stage_movement "
             "command=move_to_orientation kwargs={'orientation': 'SEM'}. A long command "

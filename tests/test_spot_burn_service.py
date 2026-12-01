@@ -28,7 +28,7 @@ microscope = demo_microscope(scope="function")
 
 @pytest.fixture(autouse=True)
 def _imaging_current(microscope):
-    microscope.set_beam_current(IMAGING_CURRENT, BeamType.ION)
+    microscope.ion.current.value = IMAGING_CURRENT
 
 
 @pytest.fixture
@@ -273,7 +273,7 @@ def test_a_burn_on_demo_burns_the_points_in_order_and_puts_the_beam_back(
         manufacturer="Demo",
         setup_logging=False,
     )
-    microscope.set_beam_current(IMAGING_CURRENT, BeamType.ION)
+    microscope.ion.current.value = IMAGING_CURRENT
     reports, burned = [], []
     microscope.spot_burn.progress.changed.connect(reports.append)
     scene_burn = microscope._connection.burn_into_sample_scene

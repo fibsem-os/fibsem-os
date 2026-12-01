@@ -855,9 +855,9 @@ def render_movement(h: Harness) -> None:
             setup_logging=False,
         )
         pre_tilt = float(demo.system.stage.shuttle_pre_tilt)
-        reference = demo.get_orientation("SEM")
+        reference = demo.stage_movement.orientation("SEM")
         for name in ("SEM", "MILLING", "FIB"):
-            pose = demo.get_orientation(name)
+            pose = demo.stage_movement.orientation(name)
             half_turn = abs(abs(np.degrees(pose.r - reference.r)) % 360 - 180) < 1
             diagram = StageDiagram(pre_tilt=pre_tilt, orientation=name)
             diagram.set_orientation(
@@ -1214,7 +1214,7 @@ def render_sample_holder(h: Harness) -> None:
     dialog._on_next()
     h.pump(300)
     # the second grid sits 4 mm along the shuttle
-    microscope.move_stage_relative(FibsemStagePosition(x=4e-3))
+    microscope.stage.move_relative(FibsemStagePosition(x=4e-3))
     h.pump(500)
     dialog._on_capture()
     h.pump(300)
@@ -1774,7 +1774,7 @@ def _external_fm_overview(h: Harness, ctrl, iw) -> Tuple[str, str]:
     from fibsem.fm.structures import ChannelSettings, OverviewParameters
 
     microscope = h.connection.microscope
-    microscope.move_to_device("FM")
+    microscope.stage_movement.move_to_device("FM")
     microscope.fm.objective.insert()
     microscope.fm.objective.move_absolute(microscope.fm.objective.focus_position)
     channels = [
@@ -1799,7 +1799,7 @@ def _external_fm_overview(h: Harness, ctrl, iw) -> Tuple[str, str]:
         microscope, channels, OverviewParameters(rows=3, cols=3, overlap=0.1), None
     )
     microscope.fm.objective.retract()
-    microscope.move_to_device("FIBSEM")
+    microscope.stage_movement.move_to_device("FIBSEM")
     ctrl.move_to_orientation("SEM")
     h.wait_move(ctrl, iw)
 
@@ -2951,7 +2951,7 @@ def render_correlation(h: Harness) -> None:
         microscope = h.ui.microscope
         scene = microscope._connection.sample_scene
         pose = lamellae[0].fluorescence_pose
-        microscope.safe_absolute_stage_movement(pose.stage_position)
+        microscope.stage_movement.safe_absolute_stage_movement(pose.stage_position)
         fm.objective.insert()
         fm.objective.move_absolute(pose.objective_position)
         fm.set_channel(channels[0])
@@ -2996,7 +2996,7 @@ def render_correlation(h: Harness) -> None:
         pose and field the reference was taken at."""
         microscope = h.ui.microscope
         scene = microscope._connection.sample_scene
-        microscope.move_stage_absolute(lamellae[0].milling_pose.stage_position)
+        microscope.stage.move_absolute(lamellae[0].milling_pose.stage_position)
         settings = ImageSettings(
             hfw=float(reference.metadata.image_settings.hfw),
             resolution=tuple(reference.metadata.image_settings.resolution),
@@ -3005,12 +3005,12 @@ def render_correlation(h: Harness) -> None:
             save=False,
             autocontrast=False,
         )
-        with_marks = microscope.acquire_image(image_settings=settings).data.astype(
+        with_marks = microscope.imaging.acquire(image_settings=settings).data.astype(
             np.float32
         )
         kept, scene.milled = scene.milled, unburnt(scene.milled)
         try:
-            without = microscope.acquire_image(image_settings=settings).data.astype(
+            without = microscope.imaging.acquire(image_settings=settings).data.astype(
                 np.float32
             )
         finally:
@@ -3050,11 +3050,9 @@ def render_correlation(h: Harness) -> None:
                     "reference_hfw": float(reference.metadata.image_settings.hfw),
                     "reference_px": float(reference.metadata.pixel_size.x),
                     "reference_shape": tuple(reference.data.shape),
-                    "beam_hfw": float(microscope.get_field_of_view(BeamType.ION)),
-                    "scan_rotation": float(
-                        microscope.get_scan_rotation(BeamType.ION) or 0.0
-                    ),
-                    "stage": str(microscope.get_stage_position()),
+                    "beam_hfw": float(microscope.ion.hfw.value),
+                    "scan_rotation": float(microscope.ion.scan_rotation.value or 0.0),
+                    "stage": str(microscope.stage.position.get_value()),
                 }
             )
         return found

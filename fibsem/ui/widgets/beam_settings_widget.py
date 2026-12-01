@@ -199,14 +199,14 @@ class FibsemBeamSettingsWidget(QWidget):
 
     def _on_hfw_changed(self, value: float):
         hfw = self._to_si("hfw", value)
-        if not self._set("field width", self.microscope.set_field_of_view, hfw):
+        if not self._set("field width", "hfw", hfw):
             return
         self._record("field width", "hfw", hfw)
         self.settings_changed.emit(self.get_settings())
 
     def _on_dwell_time_changed(self, value: float):
         dwell_time = self._to_si("dwell_time", value)
-        if not self._set("dwell time", self.microscope.set_dwell_time, dwell_time):
+        if not self._set("dwell time", "dwell_time", dwell_time):
             return
         self._record("dwell time", "dwell_time", dwell_time)
         self.settings_changed.emit(self.get_settings())
@@ -214,7 +214,7 @@ class FibsemBeamSettingsWidget(QWidget):
     def _on_resolution_changed(self, index: int):
         resolution = self.resolution_combo.itemData(index)
         if resolution is not None:
-            if not self._set("resolution", self.microscope.set_resolution, resolution):
+            if not self._set("resolution", "resolution", resolution):
                 return
             self._record("resolution", "resolution", list(resolution))
             self.settings_changed.emit(self.get_settings())
@@ -222,7 +222,7 @@ class FibsemBeamSettingsWidget(QWidget):
     def _on_beam_current_changed(self, index: int):
         current = self.beam_current_combo.itemData(index)
         if current is not None:
-            if not self._set("beam current", self.microscope.set_beam_current, current):
+            if not self._set("beam current", "current", current):
                 return
             self._record("beam current", "current", current)
             self.settings_changed.emit(self.get_settings())
@@ -230,7 +230,7 @@ class FibsemBeamSettingsWidget(QWidget):
     def _on_beam_voltage_changed(self, index: int):
         voltage = self.beam_voltage_combo.itemData(index)
         if voltage is not None:
-            if not self._set("beam voltage", self.microscope.set_beam_voltage, voltage):
+            if not self._set("beam voltage", "voltage", voltage):
                 return
             self._populate_currents()  # the current choices follow the voltage
             self._record("beam voltage", "voltage", voltage)
@@ -245,7 +245,9 @@ class FibsemBeamSettingsWidget(QWidget):
         # simulator enumerates SEM presets that Activate then refuses (PresetNotFound),
         # which must surface as a toast rather than an exception in a Qt slot.
         self.preset_combo.setEnabled(False)
-        worker = FunctionWorker(self.microscope.set_preset, preset, self.beam_type)
+        worker = FunctionWorker(
+            self.microscope.beams[self.beam_type].preset.set_value, preset
+        )
         worker.returned.connect(lambda _result, p=preset: self._on_preset_applied(p))
         worker.errored.connect(lambda exc, p=preset: self._on_preset_failed(p, exc))
         worker.finished.connect(lambda: self.preset_combo.setEnabled(True))
@@ -265,7 +267,7 @@ class FibsemBeamSettingsWidget(QWidget):
         notification_service.show_toast(
             f"Failed to activate preset {preset}: {exc}", "error"
         )
-        current = self.microscope.get_preset(self.beam_type)
+        current = self.microscope.beams[self.beam_type].preset.value
         self.preset_combo.blockSignals(True)
         idx = self.preset_combo.findData(current) if current is not None else -1
         self.preset_combo.setCurrentIndex(idx)
@@ -273,7 +275,7 @@ class FibsemBeamSettingsWidget(QWidget):
 
     def _on_working_distance_changed(self, value: float):
         wd = self._to_si("working_distance", value)
-        if not self._set("working distance", self.microscope.set_working_distance, wd):
+        if not self._set("working distance", "working_distance", wd):
             return
         self._record("working distance", "working_distance", wd)
         self.settings_changed.emit(self.get_settings())
@@ -312,25 +314,22 @@ class FibsemBeamSettingsWidget(QWidget):
         """Apply the settled Shift+scroll target to hardware. No large-change confirmation —
         WD is beam focus (lens), not a physical objective, so a big move isn't a collision risk."""
         target_m = self._to_si("working_distance", self._wd_wheel_target_mm)
-        if not self._set(
-            "working distance", self.microscope.set_working_distance, target_m
-        ):
+        if not self._set("working distance", "working_distance", target_m):
             return
         self._record(
             "working distance", "working_distance", target_m, via="Shift+scroll"
         )
         self._set_working_distance_spinbox(
-            self.microscope.get_working_distance(self.beam_type)
+            self.microscope.beams[self.beam_type].working_distance.value
         )
         self.settings_changed.emit(self.get_settings())
 
-    def _set(self, label: str, setter, value) -> bool:
-        """Write ``value`` holding control. Refused, the controls show
-        the beam's values again."""
+    def _set(self, label: str, name: str, value) -> bool:
+        """Write ``value`` to the beam's parameter ``name``, checked, holding control.
+        Refused, the controls show the beam's values again."""
         action = f"set the {self.beam_type.name} {label}"
-        if operator_acts(
-            control_of(self.microscope), action, setter, value, self.beam_type
-        ):
+        param = self.microscope.beams[self.beam_type].parameters[name]
+        if operator_acts(control_of(self.microscope), action, param.set_value, value):
             return True
         self.update_from_settings(self.microscope.get_beam_settings(self.beam_type))
         return False
@@ -353,21 +352,21 @@ class FibsemBeamSettingsWidget(QWidget):
 
     def _on_scan_rotation_changed(self, value: float):
         rotation = self._to_si("scan_rotation", value)
-        if not self._set("scan rotation", self.microscope.set_scan_rotation, rotation):
+        if not self._set("scan rotation", "scan_rotation", rotation):
             return
         self._record("scan rotation", "scan_rotation", rotation)
         self.settings_changed.emit(self.get_settings())
 
     def _on_shift_changed(self):
         shift = self._read_point("shift")
-        if not self._set("beam shift", self.microscope.set_beam_shift, shift):
+        if not self._set("beam shift", "shift", shift):
             return
         self._record("beam shift", "shift", shift.to_dict())
         self.settings_changed.emit(self.get_settings())
 
     def _on_stigmation_changed(self):
         stigmation = self._read_point("stigmation")
-        if not self._set("stigmation", self.microscope.set_stigmation, stigmation):
+        if not self._set("stigmation", "stigmation", stigmation):
             return
         self._record("stigmation", "stigmation", stigmation.to_dict())
         self.settings_changed.emit(self.get_settings())
@@ -392,7 +391,7 @@ class FibsemBeamSettingsWidget(QWidget):
 
         self.beam_voltage_combo.blockSignals(True)
         self.beam_voltage_combo.clear()
-        voltage = self.microscope.get_beam_voltage(self.beam_type)
+        voltage = self.microscope.beams[self.beam_type].voltage.value
         _create_combobox_control(
             value=voltage,
             items=self._combo_items("voltage", voltage),
@@ -408,7 +407,7 @@ class FibsemBeamSettingsWidget(QWidget):
         if presets:
             for preset in presets:
                 self.preset_combo.addItem(str(preset), str(preset))
-            current = self.microscope.get_preset(self.beam_type)
+            current = self.microscope.beams[self.beam_type].preset.value
             if current is not None:
                 idx = self.preset_combo.findData(current)
                 if idx != -1:
@@ -423,7 +422,7 @@ class FibsemBeamSettingsWidget(QWidget):
         """The current combo from the beam's current choices, at its current value."""
         self.beam_current_combo.blockSignals(True)
         self.beam_current_combo.clear()
-        current = self.microscope.get_beam_current(self.beam_type)
+        current = self.microscope.beams[self.beam_type].current.value
         _create_combobox_control(
             value=current,
             items=self._combo_items("current", current),

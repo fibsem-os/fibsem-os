@@ -74,8 +74,14 @@ class _Beams:
     def __init__(self, stuck: BeamType):
         self.stuck = stuck
         self.asked = []
+        self.beams = {
+            beam: SimpleNamespace(
+                parameters={"on": None}, turn_off=lambda beam=beam: self._off(beam)
+            )
+            for beam in (BeamType.ELECTRON, BeamType.ION)
+        }
 
-    def turn_off(self, beam: BeamType) -> None:
+    def _off(self, beam: BeamType) -> None:
         self.asked.append(beam)
         if beam is self.stuck:
             raise RuntimeError(f"{beam.name} will not turn off")

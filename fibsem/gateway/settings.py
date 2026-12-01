@@ -368,8 +368,11 @@ def _answers(url: str, token: str) -> str:
 def _cause(error: Optional[BaseException]) -> Optional[BaseException]:
     """The error under the MCP client's task group: an ``ExceptionGroup``
     says only that something in it failed."""
-    while error is not None and getattr(error, "exceptions", None):
-        error = error.exceptions[0]
+    while error is not None:
+        inner = getattr(error, "exceptions", None)
+        if not inner:
+            break
+        error = inner[0]
     return error
 
 

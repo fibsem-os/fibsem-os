@@ -1327,8 +1327,8 @@ def test_the_current_position_marker_follows_the_stage(qapp, overview_widget):
     qapp.processEvents()
     at_origin = list(widget.current_position_overlay._points)
 
-    tilt = widget.microscope.get_stage_position().t
-    widget.microscope.move_stage_absolute(
+    tilt = widget.microscope.stage.position.get_value().t
+    widget.microscope.stage.move_absolute(
         FibsemStagePosition(x=150e-6, y=-60e-6, z=0.0, r=0.0, t=tilt)
     )
     qapp.processEvents()
@@ -1352,8 +1352,8 @@ def test_the_marker_lands_where_an_image_acquired_there_is_placed(
     )
     qapp.processEvents()
 
-    tilt = widget.microscope.get_stage_position().t
-    widget.microscope.move_stage_absolute(
+    tilt = widget.microscope.stage.position.get_value().t
+    widget.microscope.stage.move_absolute(
         FibsemStagePosition(x=150e-6, y=-60e-6, z=0.0, r=0.0, t=tilt)
     )
     qapp.processEvents()
@@ -1419,12 +1419,12 @@ def interactive_widget(qapp, overview_widget):
     from fibsem.structures.settings import FibsemStagePosition
 
     widget = overview_widget
-    start = widget.microscope.get_stage_position()
+    start = widget.microscope.stage.position.get_value()
     widget.clear_target()
     qapp.processEvents()
     yield widget
     widget.clear_target()
-    widget.microscope.move_stage_absolute(
+    widget.microscope.stage.move_absolute(
         FibsemStagePosition(x=start.x, y=start.y, z=start.z, r=start.r, t=start.t)
     )
     qapp.processEvents()
@@ -1470,7 +1470,7 @@ def test_double_clicking_moves_the_stage_to_that_point(
     widget._on_canvas_double_clicked(point[0] + 1200.0, point[1] - 500.0, None)
     qapp.processEvents()
 
-    after = widget.microscope.get_stage_position()
+    after = widget.microscope.stage.position.get_value()
     assert (after.x, after.y) != (before.x, before.y), "the stage did not move"
     # and it landed under the click, which is the only claim the gesture makes
     assert frame.to_canvas(after) == pytest.approx(
@@ -1504,7 +1504,7 @@ def test_the_stage_cannot_be_driven_during_an_acquisition(
     monkeypatch.setattr(
         "fibsem.ui.widgets.overview_base.FunctionWorker", _SynchronousWorker
     )
-    before = widget.microscope.get_stage_position()
+    before = widget.microscope.stage.position.get_value()
 
     class _Running:
         def is_alive(self):
@@ -1517,7 +1517,7 @@ def test_the_stage_cannot_be_driven_during_an_acquisition(
     finally:
         widget._worker = None
 
-    after = widget.microscope.get_stage_position()
+    after = widget.microscope.stage.position.get_value()
     assert (after.x, after.y) == (before.x, before.y)
 
 
@@ -1531,7 +1531,7 @@ def test_a_point_outside_the_stage_limits_is_refused(
     monkeypatch.setattr(
         "fibsem.ui.widgets.overview_base.FunctionWorker", _SynchronousWorker
     )
-    before = widget.microscope.get_stage_position()
+    before = widget.microscope.stage.position.get_value()
     limits = widget.microscope.stage.position.limits
     if not limits:
         pytest.skip("this stage declares no limits")
@@ -1540,7 +1540,7 @@ def test_a_point_outside_the_stage_limits_is_refused(
     widget._on_canvas_double_clicked(1e7, 1e7, None)
     qapp.processEvents()
 
-    after = widget.microscope.get_stage_position()
+    after = widget.microscope.stage.position.get_value()
     assert (after.x, after.y) == (before.x, before.y)
 
 
@@ -1550,13 +1550,13 @@ def test_dragging_the_grid_sets_a_target_without_moving_the_stage(
     """Planning a run and driving the instrument are separate acts. A drag is
     exploratory -- you push the grid around to see what it would cover."""
     widget = interactive_widget
-    before = widget.microscope.get_stage_position()
+    before = widget.microscope.stage.position.get_value()
     anchor = widget.tile_grid_overlay._anchor()
 
     widget._on_grid_move(anchor[0] + 800.0, anchor[1] - 300.0)
     qapp.processEvents()
 
-    after = widget.microscope.get_stage_position()
+    after = widget.microscope.stage.position.get_value()
     assert (after.x, after.y) == (before.x, before.y)
     assert widget._target is not None
     assert widget.tile_grid_overlay._anchor() == pytest.approx(
@@ -1578,7 +1578,7 @@ def test_the_planned_grid_is_centred_where_the_run_will_be(qapp, interactive_wid
     qapp.processEvents()
 
     centre = widget._grid_centre()
-    stage = widget.microscope.get_stage_position()
+    stage = widget.microscope.stage.position.get_value()
     assert (centre.x, centre.y) == (stage.x, stage.y)
 
 
@@ -1828,7 +1828,7 @@ def test_the_canvas_is_anchored_at_the_fm_device_not_at_the_stage(qapp):
     microscope, _ = utils.setup_session(
         config_path=os.path.join(cfg.SHIPPED_CONFIG_PATH, "sim-iflm-configuration.yaml")
     )
-    microscope.move_to_orientation("SEM")
+    microscope.stage_movement.move_to_orientation("SEM")
     assert microscope.stage_movement.current_device() == "FIBSEM"
     widget = FMOverviewWidget(OverviewSession(microscope, FLUORESCENCE))
     try:
@@ -1837,7 +1837,7 @@ def test_the_canvas_is_anchored_at_the_fm_device_not_at_the_stage(qapp):
         assert widget.origin.x == pytest.approx(48.8e-3)
         assert widget.origin.y == pytest.approx(0.0)
         # the pose is the stage's, not the device's: the device declares only a place
-        assert widget.origin.t == pytest.approx(microscope.get_stage_position().t)
+        assert widget.origin.t == pytest.approx(microscope.stage.position.get_value().t)
     finally:
         widget.deleteLater()
         qapp.processEvents()
@@ -1858,7 +1858,7 @@ def _offset_fm_widget(qapp):
 def _at_z(microscope, z: float) -> None:
     from fibsem.structures.settings import FibsemStagePosition
 
-    microscope.move_stage_absolute(FibsemStagePosition(z=z))
+    microscope.stage.move_absolute(FibsemStagePosition(z=z))
 
 
 def test_the_anchor_is_not_fixed_by_a_draw_before_any_image(qapp):
@@ -1868,12 +1868,12 @@ def test_the_anchor_is_not_fixed_by_a_draw_before_any_image(qapp):
     microscope, widget = _offset_fm_widget(qapp)
     try:
         _at_z(microscope, 27.88e-3)
-        widget._on_stage_moved(microscope.get_stage_position())
+        widget._on_stage_moved(microscope.stage.position.get_value())
         assert widget._frame() is not None
         assert widget.origin.z == pytest.approx(27.88e-3)
 
         _at_z(microscope, 31.94e-3)
-        widget._on_stage_moved(microscope.get_stage_position())
+        widget._on_stage_moved(microscope.stage.position.get_value())
 
         assert widget.origin.z == pytest.approx(31.94e-3)
         assert widget._frame().origin.z == pytest.approx(31.94e-3)
@@ -1889,17 +1889,17 @@ def test_the_first_image_fixes_the_anchor_at_its_own_position(qapp):
     microscope, widget = _offset_fm_widget(qapp)
     try:
         _at_z(microscope, 27.88e-3)
-        widget._on_stage_moved(microscope.get_stage_position())
+        widget._on_stage_moved(microscope.stage.position.get_value())
         widget._frame()
 
         image = microscope.fm.acquire_image(ChannelSettings(name="Channel-01"))
-        image.metadata.stage_position = microscope.get_stage_position()
+        image.metadata.stage_position = microscope.stage.position.get_value()
         image.metadata.stage_position.z = 31.94e-3
         widget.set_image(image)
         assert widget.origin.z == pytest.approx(31.94e-3)
 
         _at_z(microscope, 25e-3)
-        widget._on_stage_moved(microscope.get_stage_position())
+        widget._on_stage_moved(microscope.stage.position.get_value())
 
         assert widget.origin.z == pytest.approx(31.94e-3)
     finally:
@@ -2794,7 +2794,7 @@ def _microscope_at(tilt_deg: float):
     microscope.stage_movement.update_orientations()
     if microscope.fm is None:
         microscope.fm = DemoFluorescenceMicroscope(parent=microscope)
-    microscope.move_stage_absolute(
+    microscope.stage.move_absolute(
         FibsemStagePosition(x=0.0, y=0.0, z=0.0, r=0.0, t=np.deg2rad(tilt_deg))
     )
     return microscope
@@ -2813,8 +2813,8 @@ def test_a_click_never_changes_the_stage_orientation(qapp):
     qapp.processEvents()
     assert np.rad2deg(widget.origin.t) == pytest.approx(0.0)
 
-    microscope.move_to_device("FM")
-    widget._on_stage_moved(microscope.get_stage_position())
+    microscope.stage_movement.move_to_device("FM")
+    widget._on_stage_moved(microscope.stage.position.get_value())
     qapp.processEvents()
 
     target = widget._frame().to_stage(300.0, 200.0)
@@ -2830,8 +2830,8 @@ def test_a_stale_origin_resolves_a_click_to_the_same_place_as_a_fresh_one(qapp):
     stale_microscope = _microscope_at(0.0)
     stale = FMOverviewWidget(OverviewSession(stale_microscope, FLUORESCENCE))
     stale._refresh_tile_grid()
-    stale_microscope.move_to_device("FM")
-    stale._on_stage_moved(stale_microscope.get_stage_position())
+    stale_microscope.stage_movement.move_to_device("FM")
+    stale._on_stage_moved(stale_microscope.stage.position.get_value())
     qapp.processEvents()
 
     fresh = FMOverviewWidget(OverviewSession(_microscope_at(-180.0), FLUORESCENCE))
@@ -2857,8 +2857,8 @@ def test_the_anchor_itself_does_not_move_with_the_pose(qapp):
     qapp.processEvents()
     anchor = (widget.origin.x, widget.origin.y, widget.origin.z)
 
-    microscope.move_to_device("FM")
-    widget._on_stage_moved(microscope.get_stage_position())
+    microscope.stage_movement.move_to_device("FM")
+    widget._on_stage_moved(microscope.stage.position.get_value())
     qapp.processEvents()
 
     assert (widget.origin.x, widget.origin.y, widget.origin.z) == pytest.approx(anchor)
@@ -2884,15 +2884,15 @@ def test_an_acquired_image_lands_where_the_grid_that_planned_it_is_drawn(qapp):
     widget._refresh_tile_grid()  # origin fixed at t = 0
     qapp.processEvents()
 
-    microscope.move_to_device("FM")
-    microscope.move_stage_absolute(
+    microscope.stage_movement.move_to_device("FM")
+    microscope.stage.move_absolute(
         FibsemStagePosition(x=200e-6, y=150e-6, z=0.0, r=0.0, t=np.deg2rad(-180))
     )
-    widget._on_stage_moved(microscope.get_stage_position())
+    widget._on_stage_moved(microscope.stage.position.get_value())
     qapp.processEvents()
 
     image = microscope.fm.acquire_image(ChannelSettings(name="Channel-01"))
-    image.metadata.stage_position = microscope.get_stage_position()
+    image.metadata.stage_position = microscope.stage.position.get_value()
 
     assert widget._offset_of(image) == pytest.approx(widget._grid_offset(), abs=1e-12)
 
@@ -2914,8 +2914,8 @@ def test_the_placement_of_an_image_matches_a_widget_that_never_moved(qapp):
     stale_microscope = _microscope_at(0.0)
     stale = FMOverviewWidget(OverviewSession(stale_microscope, FLUORESCENCE))
     stale._refresh_tile_grid()
-    stale_microscope.move_to_device("FM")
-    stale._on_stage_moved(stale_microscope.get_stage_position())
+    stale_microscope.stage_movement.move_to_device("FM")
+    stale._on_stage_moved(stale_microscope.stage.position.get_value())
 
     fresh_microscope = _microscope_at(-180.0)
     fresh = FMOverviewWidget(OverviewSession(fresh_microscope, FLUORESCENCE))
@@ -3048,7 +3048,7 @@ def _lamella_with_poses(name: str, microscope, tmp_path, x: float, y: float):
     from fibsem.applications.autolamella.structures import Lamella
     from fibsem.structures.settings import FibsemStagePosition
 
-    beam = microscope.get_orientation(MILLING_ORIENTATION)
+    beam = microscope.stage_movement.orientation(MILLING_ORIENTATION)
     marked = FibsemStagePosition(x=x, y=y, z=0.0, r=beam.r, t=beam.t)
     poses = build_lamella_poses(microscope, marked)
     lamella = Lamella(petname=name, path=str(tmp_path / name), number=1)
@@ -3238,7 +3238,7 @@ def test_the_position_offered_is_the_one_a_double_click_would_move_to(
 
     widget._on_canvas_double_clicked(x, y, None)
     qapp.processEvents()
-    moved_to = widget.microscope.get_stage_position()
+    moved_to = widget.microscope.stage.position.get_value()
 
     assert received[0].x == pytest.approx(moved_to.x, abs=1e-9)
     assert received[0].y == pytest.approx(moved_to.y, abs=1e-9)
@@ -3254,7 +3254,7 @@ def test_the_marked_position_carries_the_fluorescence_pose(qapp, interactive_wid
 
     _fire(_menu_at_the_stage(widget, dx=300.0), 0)
 
-    assert widget.microscope.get_stage_orientation(received[0]) == "FM"
+    assert widget.microscope.stage_movement.stage_orientation(received[0]) == "FM"
 
 
 def test_moving_is_offered_only_once_something_is_selected(qapp, interactive_widget):
@@ -3344,11 +3344,11 @@ def test_nothing_is_offered_from_a_beam_orientation(qapp):
     qapp.processEvents()
     assert _menu_at_the_stage(widget) is not None
 
-    milling = microscope.get_orientation("MILLING")
-    microscope.move_stage_absolute(
+    milling = microscope.stage_movement.orientation("MILLING")
+    microscope.stage.move_absolute(
         FibsemStagePosition(x=0.0, y=0.0, z=0.0, r=milling.r, t=milling.t)
     )
-    widget._on_stage_moved(microscope.get_stage_position())
+    widget._on_stage_moved(microscope.stage.position.get_value())
     qapp.processEvents()
 
     assert _menu_at_the_stage(widget) is None
@@ -3409,7 +3409,7 @@ def _real_lamella(name, microscope, tmp_path, x=100e-6, y=50e-6):
     from fibsem.applications.autolamella.structures import Lamella
     from fibsem.structures.settings import FibsemStagePosition
 
-    beam = microscope.get_orientation(MILLING_ORIENTATION)
+    beam = microscope.stage_movement.orientation(MILLING_ORIENTATION)
     poses = build_lamella_poses(
         microscope,
         FibsemStagePosition(x=x, y=y, z=0.0, r=beam.r, t=beam.t),
@@ -3555,7 +3555,7 @@ def test_confirming_a_move_moves_both_poses(qapp, tmp_path, monkeypatch):
     assert lamella.fluorescence_pose.stage_position.y == pytest.approx(-200e-6)
     # ...and the milling pose followed it, into the milling orientation
     assert (
-        microscope.get_stage_orientation(lamella.milling_pose.stage_position)
+        microscope.stage_movement.stage_orientation(lamella.milling_pose.stage_position)
         == "MILLING"
     )
     assert lamella.milling_pose.stage_position.x == pytest.approx(400e-6)
@@ -3636,7 +3636,7 @@ def test_a_move_re_derives_the_milling_angle(qapp, tmp_path, monkeypatch):
 
     assert lamella.milling_angle != pytest.approx(999.0)
     assert lamella.milling_angle == pytest.approx(
-        microscope.get_current_milling_angle(stage_position=lamella.stage_position)
+        microscope.stage_movement.current_milling_angle(position=lamella.stage_position)
     )
 
     host._teardown_fm_overview_widget()
@@ -4051,11 +4051,11 @@ def test_move_to_drives_the_stage_to_the_fluorescence_pose(qapp, tmp_path, monke
     tab._on_move_to_requested(lamella)
     qapp.processEvents()
 
-    arrived = microscope.get_stage_position()
+    arrived = microscope.stage.position.get_value()
     fm_pose = lamella.fluorescence_pose.stage_position
     assert arrived.x == pytest.approx(fm_pose.x, abs=1e-9)
     assert arrived.y == pytest.approx(fm_pose.y, abs=1e-9)
-    assert microscope.get_stage_orientation(arrived) == "FM"
+    assert microscope.stage_movement.stage_orientation(arrived) == "FM"
     assert arrived.t != pytest.approx(lamella.milling_pose.stage_position.t)
 
     tab._drop_overview()
@@ -4073,12 +4073,12 @@ def test_move_to_a_lamella_with_no_fluorescence_pose_is_refused(
     lamella = _lamella_with_poses("Lamella-01", microscope, tmp_path, 300e-6, -150e-6)
     del lamella.poses["FLUORESCENCE"]
     tab.experiment.positions.append(lamella)
-    before = microscope.get_stage_position()
+    before = microscope.stage.position.get_value()
 
     tab._on_move_to_requested(lamella)  # must not raise
     qapp.processEvents()
 
-    assert microscope.get_stage_position().x == pytest.approx(before.x)
+    assert microscope.stage.position.get_value().x == pytest.approx(before.x)
 
     tab._drop_overview()
 
@@ -4170,7 +4170,7 @@ def test_a_lamella_is_complete_before_anyone_is_told_about_it(qapp, tmp_path):
         lambda *_: seen.append(experiment.positions[-1].fluorescence_pose is not None)
     )
 
-    beam = microscope.get_orientation(MILLING_ORIENTATION)
+    beam = microscope.stage_movement.orientation(MILLING_ORIENTATION)
     poses = build_lamella_poses(
         microscope,
         FibsemStagePosition(x=100e-6, y=50e-6, z=0.0, r=beam.r, t=beam.t),
@@ -4203,7 +4203,7 @@ def test_a_lamella_added_from_elsewhere_lands_on_the_canvas_immediately(qapp, tm
     tab.session.experiment = experiment
     experiment.positions.events.inserted.connect(lambda *_: tab.refresh_positions())
 
-    beam = microscope.get_orientation(MILLING_ORIENTATION)
+    beam = microscope.stage_movement.orientation(MILLING_ORIENTATION)
     poses = build_lamella_poses(
         microscope,
         FibsemStagePosition(x=100e-6, y=50e-6, z=0.0, r=beam.r, t=beam.t),
@@ -4240,11 +4240,11 @@ def test_marked_positions_move_when_the_stage_re_poses(qapp):
     widget.set_positions([marked])
     at_fm = list(widget.position_overlay._points)
 
-    milling = microscope.get_orientation("MILLING")
-    microscope.move_stage_absolute(
+    milling = microscope.stage_movement.orientation("MILLING")
+    microscope.stage.move_absolute(
         FibsemStagePosition(x=0.0, y=0.0, z=0.0, r=milling.r, t=milling.t)
     )
-    widget._on_stage_moved(microscope.get_stage_position())
+    widget._on_stage_moved(microscope.stage.position.get_value())
     qapp.processEvents()
 
     after = list(widget.position_overlay._points)
@@ -4267,11 +4267,11 @@ def test_the_selected_marker_re_poses_too(qapp):
     qapp.processEvents()
     before = list(widget.selected_position_overlay._points)
 
-    milling = microscope.get_orientation("MILLING")
-    microscope.move_stage_absolute(
+    milling = microscope.stage_movement.orientation("MILLING")
+    microscope.stage.move_absolute(
         FibsemStagePosition(x=0.0, y=0.0, z=0.0, r=milling.r, t=milling.t)
     )
-    widget._on_stage_moved(microscope.get_stage_position())
+    widget._on_stage_moved(microscope.stage.position.get_value())
     qapp.processEvents()
 
     assert list(widget.selected_position_overlay._points) != before
@@ -4296,13 +4296,13 @@ def test_translating_the_stage_leaves_the_markers_alone(qapp):
     original = widget._refresh_positions
     widget._refresh_positions = lambda: redraws.append(1) or original()
 
-    here = microscope.get_stage_position()
-    microscope.move_stage_absolute(
+    here = microscope.stage.position.get_value()
+    microscope.stage.move_absolute(
         FibsemStagePosition(
             x=here.x + 200e-6, y=here.y - 90e-6, z=here.z, r=here.r, t=here.t
         )
     )
-    widget._on_stage_moved(microscope.get_stage_position())
+    widget._on_stage_moved(microscope.stage.position.get_value())
     qapp.processEvents()
 
     assert redraws == [], "redrew the markers for a move that cannot have moved them"
@@ -4330,22 +4330,22 @@ def test_translating_the_stage_leaves_the_stage_context_alone(qapp):
         redraws.append(1) or original(shapes)
     )
 
-    here = microscope.get_stage_position()
-    microscope.move_stage_absolute(
+    here = microscope.stage.position.get_value()
+    microscope.stage.move_absolute(
         FibsemStagePosition(
             x=here.x + 200e-6, y=here.y - 90e-6, z=here.z, r=here.r, t=here.t
         )
     )
-    widget._on_stage_moved(microscope.get_stage_position())
+    widget._on_stage_moved(microscope.stage.position.get_value())
     qapp.processEvents()
 
     assert redraws == [], "redrew the stage context for a move that cannot move it"
 
-    milling = microscope.get_orientation("MILLING")
-    microscope.move_stage_absolute(
+    milling = microscope.stage_movement.orientation("MILLING")
+    microscope.stage.move_absolute(
         FibsemStagePosition(x=0.0, y=0.0, z=0.0, r=milling.r, t=milling.t)
     )
-    widget._on_stage_moved(microscope.get_stage_position())
+    widget._on_stage_moved(microscope.stage.position.get_value())
     qapp.processEvents()
 
     assert redraws, "a re-pose did not redraw the stage context"
@@ -4402,25 +4402,25 @@ def test_the_stage_limits_re_pose_even_with_the_grid_pinned(qapp):
     from fibsem.structures.settings import FibsemStagePosition
 
     microscope = _microscope_at(-180.0)
-    fm = microscope.get_orientation("FM")
-    microscope.move_stage_absolute(
+    fm = microscope.stage_movement.orientation("FM")
+    microscope.stage.move_absolute(
         FibsemStagePosition(x=250e-6, y=-180e-6, z=0.0, r=fm.r, t=fm.t)
     )
     widget = FMOverviewWidget(OverviewSession(microscope, FLUORESCENCE))
-    widget._origin = microscope.get_stage_position()  # off-centre, on purpose
+    widget._origin = microscope.stage.position.get_value()  # off-centre, on purpose
     widget._refresh_tile_grid()
     qapp.processEvents()
     before = [(spec.cx, spec.cy) for spec in widget.stage_overlay._specs]
     assert any(cx or cy for cx, cy in before), "nothing drawn that a re-pose could move"
 
     # Pin the grid, so `_on_stage_moved` will not redraw it -- and with it, the limits.
-    widget._target = microscope.get_stage_position()
+    widget._target = microscope.stage.position.get_value()
 
-    milling = microscope.get_orientation("MILLING")
-    microscope.move_stage_absolute(
+    milling = microscope.stage_movement.orientation("MILLING")
+    microscope.stage.move_absolute(
         FibsemStagePosition(x=250e-6, y=-180e-6, z=0.0, r=milling.r, t=milling.t)
     )
-    widget._on_stage_moved(microscope.get_stage_position())
+    widget._on_stage_moved(microscope.stage.position.get_value())
     qapp.processEvents()
 
     assert [(spec.cx, spec.cy) for spec in widget.stage_overlay._specs] != before
@@ -5662,7 +5662,7 @@ def _runners_verdict(widget, parameters):
     centre = widget._grid_centre()
     ordered = order_tiles(tiles, parameters.tile_order)
     positions = [
-        widget.microscope.project_fm_stable_move(
+        widget.microscope.stage_movement.project_fm_stable_move(
             dx=tile.dx - offset_x, dy=tile.dy + offset_y, base_position=centre
         )
         for tile in ordered

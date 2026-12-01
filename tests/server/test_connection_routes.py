@@ -139,7 +139,7 @@ def test_health_says_the_connection_and_the_halt_without_the_hardware(server):
     assert health["connected"] is True and health["halted"] is None
     # When each device was last heard from, from the calls made: none yet here.
     assert "stage" in health["devices"]
-    server.session.microscope.get_stage_position()
+    server.session.microscope.stage.position.get_value()
     health = server.get("/microscope/health", headers=_as(OPERATOR)).json()
     stage = health["devices"]["stage"]
     assert stage["last_ok"] is not None and stage["running"] == []

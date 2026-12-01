@@ -617,11 +617,11 @@ class FMTiledAcquisitionRunner:
         # land. This is the gate the widget already applied on its acquire button; the
         # runner used to carry its own inlined ["SEM", "FM"] list instead, which
         # additionally allowed direct SEM tileset calls on a compustage.
-        state = microscope.get_device_imaging_state("FM")
+        state = microscope.stage_movement.device_imaging_state("FM")
         if state is not DeviceImagingState.READY:
             raise ValueError(
                 "Cannot start a tiled acquisition. "
-                + microscope.explain_imaging_state("FM", state)
+                + microscope.stage_movement.explain_imaging_state("FM", state)
             )
 
         if not isinstance(self.channel_settings, list):
@@ -669,7 +669,7 @@ class FMTiledAcquisitionRunner:
         # every number below it meaningless, and the run impossible.
         self._require_inserted_objective()
 
-        self._initial_position = microscope.get_stage_position()
+        self._initial_position = microscope.stage.position.get_value()
         self._initial_objective_position = microscope.fm.objective.position
         # Where tiles are acquired, which is only the same thing until an autofocus
         # succeeds. Each tile resets the objective to this before acquiring, so that a
@@ -869,7 +869,7 @@ class FMTiledAcquisitionRunner:
         grid_offset_y = (self._rows - 1) * self._step_y / 2
 
         self._tile_stage_positions = {
-            (tile.row, tile.col): self.microscope.project_fm_stable_move(
+            (tile.row, tile.col): self.microscope.stage_movement.project_fm_stable_move(
                 dx=tile.dx - grid_offset_x,
                 dy=tile.dy + grid_offset_y,
                 base_position=self.centre_position,
@@ -1076,9 +1076,11 @@ class FMTiledAcquisitionRunner:
         microscope = self.microscope
 
         # Absolute, from the grid computed up front -- no accumulation.
-        microscope.safe_absolute_stage_movement(self._tile_stage_positions[(row, col)])
+        microscope.stage_movement.safe_absolute_stage_movement(
+            self._tile_stage_positions[(row, col)]
+        )
         record = self.result.tile(row, col)
-        record.position = microscope.get_stage_position()
+        record.position = microscope.stage.position.get_value()
         # The focus tiles are meant to be acquired at, which is the run's starting
         # position until a sweep finds something better. Resetting to the *start* here
         # is what discarded the `once` and `each_row` sweeps; for `each_tile`
@@ -1144,7 +1146,9 @@ class FMTiledAcquisitionRunner:
     def _restore(self) -> None:
         """Put the stage and objective back where they started."""
         logger.info("Returning to initial position")
-        self.microscope.safe_absolute_stage_movement(self._initial_position)
+        self.microscope.stage_movement.safe_absolute_stage_movement(
+            self._initial_position
+        )
         self.microscope.fm.objective.move_absolute(self._initial_objective_position)
         self._emit(TiledStatus.TILES_ACQUIRED)
 

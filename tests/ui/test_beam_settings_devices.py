@@ -113,7 +113,7 @@ def test_a_read_only_combo_lists_only_the_value_read(monkeypatch):
     widget = _widget(microscope, I)
     combo = widget.beam_current_combo
     assert combo.count() == 1
-    assert combo.currentData() == microscope.get_beam_current(I)
+    assert combo.currentData() == microscope.beams[I].current.value
 
 
 def test_advanced_controls_hide_outside_advanced_mode(monkeypatch):
@@ -210,7 +210,7 @@ def test_a_change_at_a_control_is_the_operator_s_act_on_the_record():
     assert actor == OPERATOR
     assert payload["what"] == "Set the ION field width"
     assert payload["setting"] == "hfw" and payload["via"] == "Beam settings"
-    assert payload["value"] == pytest.approx(microscope.get_field_of_view(I))
+    assert payload["value"] == pytest.approx(microscope.beams[I].hfw.value)
 
 
 def test_a_preset_picked_in_the_stage_list_goes_into_the_driver_block(monkeypatch):

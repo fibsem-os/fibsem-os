@@ -82,8 +82,8 @@ def test_device_reads_writes_and_commands_are_heard(monkeypatch):
         assert heard_of(device).last_ok is not None, name
         stage = devices["stage"]
         before = heard_of(stage).last_ok
-        microscope.get_stage_position()
-        microscope.move_stage_relative(type(microscope.get_stage_position())(x=0))
+        microscope.stage.position.get_value()
+        microscope.stage.move_relative(type(microscope.stage.position.get_value())(x=0))
         assert heard_of(stage).last_ok is not None
         assert heard_of(stage).last_ok != before
     finally:

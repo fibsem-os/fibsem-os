@@ -25,7 +25,7 @@ def set_pose_now(experiment, microscope, name: str, pose_name: str) -> str:
     why = _unknown(pose_name)
     if why:
         return why
-    return experiment.set_pose(name, pose_name, microscope.get_microscope_state())
+    return experiment.set_pose(name, pose_name, microscope.get_state())
 
 
 def pose_stage_position(

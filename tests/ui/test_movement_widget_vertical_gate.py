@@ -18,6 +18,7 @@ real ``supports_vertical_move`` rather than reimplementing it, so they cannot dr
 the contract the widget is being tested against.
 """
 
+from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
@@ -33,11 +34,19 @@ class RecordingMicroscope:
     """Records move calls. Corrects coincidence from either view (Thermo/Tescan)."""
 
     vertical_move_views = (BeamType.ION, BeamType.ELECTRON)
-    stage_movement = None  # no service: supports_vertical_move answers from the views
-    supports_vertical_move = FibsemMicroscope.supports_vertical_move
 
     def __init__(self):
         self.calls = []
+        # the service, recording: it answers which views it can correct from
+        self.stage_movement = SimpleNamespace(
+            stable_move=self.stable_move,
+            vertical_move=self.vertical_move,
+            supports_vertical_move=lambda beam_type: (
+                beam_type in self.vertical_move_views
+            ),
+        )
+
+    supports_vertical_move = FibsemMicroscope.supports_vertical_move
 
     def stable_move(self, dx, dy, beam_type):
         self.calls.append(("stable_move", dx, dy, beam_type))
@@ -132,7 +141,7 @@ def test_a_real_backend_satisfies_the_widget(toasts):
         ),
     )
     widget = make_widget(scope)
-    start = scope.get_stage_position()
+    start = scope.stage.position.get_value()
 
     # the GUI-thread half asks the query, and a real simulator answers yes
     assert scope.supports_vertical_move(BeamType.ELECTRON)
@@ -140,4 +149,4 @@ def test_a_real_backend_satisfies_the_widget(toasts):
     dispatch(widget, BeamType.ELECTRON, vertical=True)
 
     assert toasts == []
-    assert not scope.get_stage_position().is_close2(start, tol=1e-9)
+    assert not scope.stage.position.get_value().is_close2(start, tol=1e-9)

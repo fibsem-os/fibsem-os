@@ -198,7 +198,7 @@ class TiledAcquisitionRunner:
                 f"Tiled acquisition complete, restoring initial position: "
                 f"{self._start_state.stage_position.pretty}"
             )
-            self.microscope.set_microscope_state(self._start_state)
+            self.microscope.set_state(self._start_state)
             self._emit_terminal(status, error)
         self._image_settings.path = self._prev_path
 
@@ -347,14 +347,14 @@ class TiledAcquisitionRunner:
         self._tiles = compute_tile_grid(settings, mask=settings.tile_mask)
         self._ordered = order_tiles(self._tiles, settings.tile_order)
 
-        self._start_state = self.microscope.get_microscope_state()
+        self._start_state = self.microscope.get_state()
         # `_start_state` is where the stage goes home to; `_centre_position` is only
         # what the grid is measured from. They are the same unless a caller planned the
         # run around somewhere else -- a grid dragged off the stage on the overview.
         self._centre_position = (
             self.centre_position
             if self.centre_position is not None
-            else self.microscope.get_stage_position()
+            else self.microscope.stage.position.get_value()
         )
 
         # offset from centre to top-left corner of the grid (used only for projection)
@@ -375,7 +375,7 @@ class TiledAcquisitionRunner:
         )
 
         self._tile_stage_positions = [
-            self.microscope.project_stable_move(
+            self.microscope.stage_movement.project_stable_move(
                 dx=tile.dx - grid_offset_x,
                 dy=tile.dy + grid_offset_y,
                 beam_type=image_settings.beam_type,
@@ -584,9 +584,9 @@ class TiledAcquisitionRunner:
             image_settings.filename = f"tile_{tile.row}_{tile.col}"
 
             logger.debug(f"Tile ({tile.row}, {tile.col}) — target: {stage_pos.pretty}")
-            self.microscope.safe_absolute_stage_movement(stage_pos)
+            self.microscope.stage_movement.safe_absolute_stage_movement(stage_pos)
             record = self.result.tile(tile.row, tile.col)
-            record.position = self.microscope.get_stage_position()
+            record.position = self.microscope.stage.position.get_value()
             logger.debug(
                 f"Tile ({tile.row}, {tile.col}) — actual: {record.position.pretty}"
             )
@@ -765,9 +765,11 @@ class TiledAcquisitionRunner:
             return
         _check_cancelled(self.stop_event)
         logger.info(f"Auto contrast at the grid centre: {self._centre_position.pretty}")
-        self.microscope.safe_absolute_stage_movement(self._centre_position)
+        self.microscope.stage_movement.safe_absolute_stage_movement(
+            self._centre_position
+        )
         _check_cancelled(self.stop_event)
-        self.microscope.autocontrast(
+        self.microscope.imaging.autocontrast(
             self._image_settings.beam_type, reduced_area=centred_half_frame()
         )
 
@@ -903,7 +905,7 @@ def convert_image_coord_to_stage_position(
         image=image.data,
         pixelsize=image.metadata.pixel_size.x,
     )
-    stage_position = microscope.project_stable_move(
+    stage_position = microscope.stage_movement.project_stable_move(
         dx=point.x,
         dy=point.y,
         beam_type=image.metadata.image_settings.beam_type,

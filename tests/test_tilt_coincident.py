@@ -57,16 +57,16 @@ def _anchor_scene(microscope, tilt_axis_offset: float) -> None:
         noise_sigma=0.0,
         noise_fraction=0.0,
     )
-    pose = microscope.get_stage_position()
+    pose = microscope.stage.position.get_value()
     assert pose.t == pytest.approx(SEM_TILT)
     scene.anchor(pose)
     microscope._connection.sample_scene = scene
 
 
 def _tilt_to(microscope, tilt: float) -> None:
-    pose = microscope.get_stage_position()
+    pose = microscope.stage.position.get_value()
     pose.t = tilt
-    microscope.move_stage_absolute(pose)
+    microscope.stage.move_absolute(pose)
 
 
 def test_eucentric_stage_stays_coincident_through_a_tilt(microscope):
@@ -88,7 +88,7 @@ def test_tilt_coincident_restores_coincidence_at_the_target(microscope):
     assert result.tilts == [MILLING_TILT]  # straight there, no stepping
     assert result.moves_applied >= 1
     assert abs(result.alignments[-1].final.dz) <= 1e-6
-    assert microscope.get_stage_position().t == pytest.approx(MILLING_TILT)
+    assert microscope.stage.position.get_value().t == pytest.approx(MILLING_TILT)
 
 
 def test_tilt_coincident_on_a_eucentric_stage_moves_nothing(microscope):
@@ -116,7 +116,7 @@ def test_out_of_splits_reports_the_refusal_and_stays_at_the_target(microscope):
     assert not result.converged
     assert result.reason != REASON_CONVERGED
     assert result.moves_applied == 0  # refused: nothing was moved
-    assert microscope.get_stage_position().t == pytest.approx(MILLING_TILT)
+    assert microscope.stage.position.get_value().t == pytest.approx(MILLING_TILT)
 
 
 def _anchor_in_sem_view(microscope) -> tuple:
@@ -127,7 +127,7 @@ def _anchor_in_sem_view(microscope) -> tuple:
 
     projection = BeamStageProjection.from_microscope(microscope, BeamType.ELECTRON)
     scene = microscope._connection.sample_scene
-    pose = microscope.get_stage_position()
+    pose = microscope.stage.position.get_value()
     reference = scene._non_eucentric_reference(pose, projection)
     return projection.to_plane(reference, pose)
 

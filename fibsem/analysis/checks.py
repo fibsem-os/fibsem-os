@@ -116,6 +116,8 @@ def beam_checks(
     return {
         "checks": checks,
         "out": [name for name, check in checks.items() if check["in"] is False],
+        # not measured: not a pass, the image is to be looked at for these
+        "unknown": [name for name, check in checks.items() if check["in"] is None],
     }
 
 

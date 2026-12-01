@@ -292,7 +292,7 @@ def _at(base, dx=0.0, dy=0.0, name=None):
 def _tile(microscope, position, shape=(64, 64), hfw=100e-6):
     image = FibsemImage.generate_blank_image(resolution=(shape[1], shape[0]), hfw=hfw)
     image.data = (np.random.default_rng(0).random(shape) * 255).astype(np.uint8)
-    state = microscope.get_microscope_state(beam_type=BeamType.ELECTRON)
+    state = microscope.get_state(beam_type=BeamType.ELECTRON)
     state.stage_position = position
     image.metadata.image_settings = ImageSettings(hfw=hfw, beam_type=BeamType.ELECTRON)
     image.metadata.microscope_state = state
@@ -302,7 +302,7 @@ def _tile(microscope, position, shape=(64, 64), hfw=100e-6):
 
 
 def _loaded(widget, microscope, *marks):
-    base = microscope.get_stage_position()
+    base = microscope.stage.position.get_value()
     widget.place_image(_tile(microscope, _at(base)))
     widget.set_positions([_at(base, dx, dy, name) for name, dx, dy in marks])
     return base

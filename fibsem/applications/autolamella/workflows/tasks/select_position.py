@@ -220,9 +220,8 @@ class SelectMillingPositionTask(AutoLamellaTask):
 
         self.log_status_message("SELECT_POSITION", "Selecting Position...")
         milling_angle = self.config.milling_angle
-        is_close = self.microscope.is_close_to_milling_angle(
-            milling_angle=milling_angle
-        )
+        movement = self.microscope.stage_movement
+        is_close = movement.is_close_to_milling_angle(milling_angle=milling_angle)
 
         # acquire an image at the milling position
         if self.config.use_autofocus:
@@ -244,10 +243,10 @@ class SelectMillingPositionTask(AutoLamellaTask):
                 # On the record: the position before the tilt is the proposal,
                 # Tilt confirms it and the tilt follows. Skip rejects it: the
                 # task carries on at the angle it is at.
-                current_milling_angle = self.microscope.get_current_milling_angle()
+                current_milling_angle = movement.current_milling_angle()
                 decision = self.ask(
                     STATE,
-                    {"stage_position": self.microscope.get_stage_position()},
+                    {"stage_position": self.microscope.stage.position.get_value()},
                     image=self._last_fib_image_file(),
                     message=f"Tilt to the milling angle ({milling_angle:.1f}"
                     f"{constants.DEGREE_SYMBOL})? The current milling angle is "
@@ -261,7 +260,7 @@ class SelectMillingPositionTask(AutoLamellaTask):
                     enabled=self.config.confirm_tilt,
                 )
                 if decision.outcome is not DecisionOutcome.Rejected:
-                    self.microscope.move_to_milling_angle(milling_angle=milling_angle)
+                    movement.move_to_milling_angle(milling_angle=milling_angle)
 
             if self.config.use_autofocus:
                 self._run_autofocus(beam_type=BeamType.ION)
@@ -281,7 +280,7 @@ class SelectMillingPositionTask(AutoLamellaTask):
         # The position as arrived at is the proposal; the position as it stands
         # when Continue is pressed is the decision, so the move the operator
         # made is the delta.
-        asked_at = self.microscope.get_stage_position()
+        asked_at = self.microscope.stage.position.get_value()
         decision = self.ask(
             STATE,
             {"stage_position": asked_at},
@@ -319,7 +318,7 @@ class SelectMillingPositionTask(AutoLamellaTask):
         self._acquire_set_of_reference_images(self.image_settings)
 
         # store milling pose and angle
-        self.lamella.milling_pose = self.microscope.get_microscope_state()
+        self.lamella.milling_pose = self.microscope.get_state()
         self.lamella.update_milling_angle(self.microscope)
         # the task moved the lamella (the coincidence walk, the operator's own
         # centring), so the fluorescence pose derived when it was marked now
@@ -423,7 +422,7 @@ class SelectMillingPositionTask(AutoLamellaTask):
         sync_fiducial_to_alignment_area(self.lamella, image)
 
     def _stage_position_now(self) -> Dict[str, Any]:
-        return {"stage_position": self.microscope.get_stage_position()}
+        return {"stage_position": self.microscope.stage.position.get_value()}
 
     def _align_coincident_for_milling(
         self, milling_angle: float, is_close: bool
@@ -468,7 +467,7 @@ class SelectMillingPositionTask(AutoLamellaTask):
         if is_close:
             return
 
-        orientation = self.microscope.get_stage_orientation()
+        orientation = self.microscope.stage_movement.stage_orientation()
         if orientation != "SEM":
             logger.warning(
                 "Coincident tilt to the milling angle starting from the %s "

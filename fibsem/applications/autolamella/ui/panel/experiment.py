@@ -321,7 +321,7 @@ class ExperimentTab(QWidget):
             return
 
         lamella: Lamella = self.experiment.positions[idx]
-        current_position = self.microscope.get_stage_position()
+        current_position = self.microscope.stage.position.get_value()
 
         ret = QMessageBox.question(
             self,
@@ -341,7 +341,7 @@ class ExperimentTab(QWidget):
             self.microscope,
             lamella,
             "MILLING",
-            deepcopy(self.microscope.get_microscope_state()),
+            deepcopy(self.microscope.get_state()),
         )
 
         self.update_items()

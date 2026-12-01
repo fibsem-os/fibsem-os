@@ -245,9 +245,9 @@ def test_the_demo_takes_its_stage_chamber_and_needle_from_a_server(tmp_path):
         assert isinstance(microscope.stage, RemoteStage)
         assert isinstance(microscope.chamber_device, RemoteChamber)
         assert isinstance(microscope.manipulator_device, RemoteManipulator)
-        start = microscope.get_stage_position()
-        microscope.move_stage_relative(FibsemStagePosition(x=1e-4))
-        assert microscope.get_stage_position().x == pytest.approx(start.x + 1e-4)
+        start = microscope.stage.position.get_value()
+        microscope.stage.move_relative(FibsemStagePosition(x=1e-4))
+        assert microscope.stage.position.get_value().x == pytest.approx(start.x + 1e-4)
         assert microscope.manipulator_named_positions() == ["PARK", "EUCENTRIC"]
     finally:
         microscope.stage.client.close()

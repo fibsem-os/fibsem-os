@@ -48,9 +48,7 @@ def test_the_question_sits_on_the_image_the_mill_left_behind(microscope, tmp_pat
     exp.task_protocol = AutoLamellaTaskProtocol()
     os.makedirs(exp.path, exist_ok=True)
     config = MillFiducialTaskConfig(task_name=FIDUCIAL)
-    exp.add_new_lamella(
-        microscope.get_microscope_state(), EventedDict({FIDUCIAL: config})
-    )
+    exp.add_new_lamella(microscope.get_state(), EventedDict({FIDUCIAL: config}))
     lamella = exp.positions[0]
     lamella.path.mkdir(parents=True, exist_ok=True)
     task = MillFiducialTask(
@@ -96,12 +94,10 @@ def test_with_no_finished_image_the_task_takes_one_frame_to_ask_on(
     exp.task_protocol = task_protocol(planned(name=FIDUCIAL, required=True))
     os.makedirs(exp.path, exist_ok=True)
     config = MillFiducialTaskConfig(task_name=FIDUCIAL, align_to_reference=False)
-    exp.add_new_lamella(
-        microscope.get_microscope_state(), EventedDict({FIDUCIAL: config})
-    )
+    exp.add_new_lamella(microscope.get_state(), EventedDict({FIDUCIAL: config}))
     lamella = exp.positions[0]
     lamella.path.mkdir(parents=True, exist_ok=True)
-    lamella.milling_pose = microscope.get_microscope_state()
+    lamella.milling_pose = microscope.get_state()
     manager = TaskManager(microscope=microscope, experiment=exp)
     task = MillFiducialTask(
         microscope=microscope,

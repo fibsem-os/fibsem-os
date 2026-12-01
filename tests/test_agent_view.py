@@ -137,8 +137,10 @@ def experiment(tmp_path, microscope):
     root = os.path.realpath(tmp_path)
     folder = os.path.join(root, "grids", "puck 26-8-2", "full_mag_out")
     os.makedirs(folder)
-    image = microscope.acquire_image(
-        ImageSettings(resolution=(1536, 1024), hfw=4e-3, beam_type=BeamType.ELECTRON)
+    image = microscope.imaging.acquire(
+        image_settings=ImageSettings(
+            resolution=(1536, 1024), hfw=4e-3, beam_type=BeamType.ELECTRON
+        )
     )
     path = os.path.join(folder, "overview_eb.tif")
     image.save(path)

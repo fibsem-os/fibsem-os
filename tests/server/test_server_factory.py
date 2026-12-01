@@ -277,8 +277,10 @@ def test_microscope_exception_becomes_structured_500(microscope, monkeypatch):
     app = build_server(microscope, auth=AuthConfig(token=TOKEN))
     monkeypatch.setattr(
         type(microscope),
-        "get_microscope_state",
-        lambda self: (_ for _ in ()).throw(RuntimeError("vendor fell over")),
+        "get_state",
+        lambda self, beam_type=None: (_ for _ in ()).throw(
+            RuntimeError("vendor fell over")
+        ),
     )
     with TestClient(app, raise_server_exceptions=False) as client:
         resp = client.get("/microscope/state", headers=AUTH)
@@ -319,13 +321,13 @@ def test_move_to_orientation_over_http(armed_client, microscope):
         ORIENTATION, headers=AUTH, json={"kwargs": {"orientation": "FIB"}}
     )
     assert resp.status_code == 200
-    assert microscope.get_stage_orientation() == "FIB"
+    assert microscope.stage_movement.stage_orientation() == "FIB"
 
     resp = armed_client.post(
         ORIENTATION, headers=AUTH, json={"kwargs": {"orientation": "SEM"}}
     )
     assert resp.status_code == 200
-    assert microscope.get_stage_orientation() == "SEM"
+    assert microscope.stage_movement.stage_orientation() == "SEM"
     assert "r" in resp.json()["result"]
 
 

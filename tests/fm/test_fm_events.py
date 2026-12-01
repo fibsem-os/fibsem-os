@@ -43,7 +43,7 @@ def microscope():
     microscope, _ = utils.setup_session(manufacturer="Demo", ip_address="localhost")
     microscope.system.stage.shuttle_pre_tilt = 0
     microscope.stage_device.compustage = True
-    microscope.move_to_device("FM")
+    microscope.stage_movement.move_to_device("FM")
     return microscope
 
 

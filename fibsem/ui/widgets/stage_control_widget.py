@@ -237,9 +237,9 @@ class StageControlWidget(QWidget):
         # display orientation values on tooltips
         self.pushButton_move_to_sem_orientation.setText("Move to SEM Orientation")
         self.pushButton_move_to_fib_orientation.setText("Move to FIB Orientation")
-        sem = self.microscope.get_orientation("SEM")
-        fib = self.microscope.get_orientation("FIB")
-        milling = self.microscope.get_orientation("MILLING")
+        sem = self.microscope.stage_movement.orientation("SEM")
+        fib = self.microscope.stage_movement.orientation("FIB")
+        milling = self.microscope.stage_movement.orientation("MILLING")
         self.pushButton_move_to_sem_orientation.setToolTip(sem.pretty_orientation)
         self.pushButton_move_to_fib_orientation.setToolTip(fib.pretty_orientation)
         self.pushButton_move_to_milling_angle.setToolTip(milling.pretty_orientation)
@@ -387,7 +387,7 @@ class StageControlWidget(QWidget):
     def update_ui(self, stage_position: Optional[FibsemStagePosition] = None):
         """Update the UI with the current stage position and saved positions"""
         if stage_position is None:
-            stage_position = self.microscope.get_stage_position()
+            stage_position = self.microscope.stage.position.get_value()
 
         self.position_widget.set_position(stage_position)
         if self.pushButton_move.isEnabled():
@@ -425,7 +425,7 @@ class StageControlWidget(QWidget):
         self.microscope.set_milling_angle(milling_angle)
 
         # refresh tooltip and overlay
-        milling = self.microscope.get_orientation("MILLING")
+        milling = self.microscope.stage_movement.orientation("MILLING")
         self.pushButton_move_to_milling_angle.setToolTip(milling.pretty_orientation)
         self._update_position_readout()
 
@@ -452,7 +452,7 @@ class StageControlWidget(QWidget):
     @thread_worker
     def absolute_movement_worker(self, stage_position: FibsemStagePosition) -> None:
         """Move the stage. Runs off the GUI thread — only signals may cross back."""
-        self.microscope.safe_absolute_stage_movement(stage_position)
+        self.microscope.stage_movement.safe_absolute_stage_movement(stage_position)
 
     def _on_stage_move_returned(self, _result: object = None) -> None:
         """The move landed: say the images are coming, and retake them. GUI thread.
@@ -582,9 +582,11 @@ class StageControlWidget(QWidget):
         if vertical_move:
             # TMP: an x offset measured in the SEM view is still discarded
             dx = point.x if beam_type is BeamType.ION else 0
-            self.microscope.vertical_move(dx=dx, dy=point.y, beam_type=beam_type)
+            self.microscope.stage_movement.vertical_move(
+                dx=dx, dy=point.y, beam_type=beam_type
+            )
         else:
-            self.microscope.stable_move(
+            self.microscope.stage_movement.stable_move(
                 dx=point.x,
                 dy=point.y,
                 beam_type=beam_type,
@@ -666,7 +668,7 @@ class StageControlWidget(QWidget):
     @thread_worker
     def move_to_orientation_worker(self, orientation: str) -> None:
         """Move the stage. Runs off the GUI thread — only signals may cross back."""
-        self.microscope.move_to_orientation(orientation)
+        self.microscope.stage_movement.move_to_orientation(orientation)
 
     # --- travelling between the beams and an offset FM -----------------------
 

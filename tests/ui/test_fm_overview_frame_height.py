@@ -32,12 +32,12 @@ def widget(qapp, monkeypatch):
     microscope, _ = utils.setup_session(
         config_path=os.path.join(cfg.SHIPPED_CONFIG_PATH, "sim-iflm-configuration.yaml")
     )
-    sem = microscope.get_orientation("SEM")
-    microscope.move_stage_absolute(
+    sem = microscope.stage_movement.orientation("SEM")
+    microscope.stage.move_absolute(
         FibsemStagePosition(x=0.0, y=0.0, z=SAMPLE_Z, r=sem.r, t=sem.t)
     )
     microscope.stage_movement.move_to_device("FM")
-    assert microscope.get_stage_position().z == pytest.approx(SAMPLE_Z)
+    assert microscope.stage.position.get_value().z == pytest.approx(SAMPLE_Z)
 
     toasts = []
     monkeypatch.setattr(
@@ -54,7 +54,7 @@ def widget(qapp, monkeypatch):
 def test_the_stage_maps_back_onto_itself(widget):
     """Where the stage is, drawn and read back, is where the stage is: a frame
     anchored at the wrong height reads it back somewhere else along the tilted plane."""
-    here = widget.microscope.get_stage_position()
+    here = widget.microscope.stage.position.get_value()
     frame = widget._frame(fresh=True)
 
     back = frame.to_stage(*frame.to_canvas(here))
@@ -64,7 +64,7 @@ def test_the_stage_maps_back_onto_itself(widget):
 
 
 def test_a_click_beside_the_stage_stays_at_its_height(widget):
-    here = widget.microscope.get_stage_position()
+    here = widget.microscope.stage.position.get_value()
     frame = widget._frame(fresh=True)
     cx, cy = frame.to_canvas(here)
     near = deepcopy(here)
@@ -79,7 +79,7 @@ def test_a_click_beside_the_stage_stays_at_its_height(widget):
 
 
 def test_a_target_far_off_in_height_is_refused(widget):
-    far = deepcopy(widget.microscope.get_stage_position())
+    far = deepcopy(widget.microscope.stage.position.get_value())
     far.z -= 21e-3
 
     assert not widget._within_click_height(far)

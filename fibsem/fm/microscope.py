@@ -720,11 +720,9 @@ class FluorescenceMicroscope:
                 f"Cannot start {what}: the fluorescence microscope is in use "
                 f"({reason})."
             )
-        state = self.parent.get_device_imaging_state("FM")
+        state = self.parent.stage_movement.device_imaging_state("FM")
         if not state.allows_acquisition:
-            return (
-                f"Cannot start {what}. {self.parent.explain_imaging_state('FM', state)}"
-            )
+            return f"Cannot start {what}. {self.parent.stage_movement.explain_imaging_state('FM', state)}"
         return None
 
     @contextmanager

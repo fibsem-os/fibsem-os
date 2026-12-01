@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 
 from fibsem import utils
-from fibsem.structures.settings import BeamType, FibsemStagePosition
+from fibsem.structures.settings import FibsemStagePosition
 from tests.fixtures.demo_stage import demo_session
 
 
@@ -12,12 +12,12 @@ def test_microscope():
     microscope, settings = utils.setup_session(manufacturer="Demo")
 
     hfw = 150e-6
-    microscope.set_field_of_view(hfw, BeamType.ELECTRON)
-    assert microscope.get_field_of_view(BeamType.ELECTRON) == hfw
+    microscope.electron.hfw.value = hfw
+    assert microscope.electron.hfw.value == hfw
 
     beam_current = 1e-9
-    microscope.set_beam_current(beam_current, BeamType.ION)
-    assert microscope.get_beam_current(BeamType.ION) == beam_current
+    microscope.ion.current.value = beam_current
+    assert microscope.ion.current.value == beam_current
 
 
 @pytest.mark.parametrize(
@@ -38,7 +38,7 @@ def test_get_stage_orientation_compustage(tilt_deg, expected):
     microscope.stage_movement.update_orientations()
 
     pos = FibsemStagePosition(r=np.radians(0), t=np.radians(tilt_deg))
-    assert microscope.get_stage_orientation(pos) == expected
+    assert microscope.stage_movement.stage_orientation(pos) == expected
 
 
 @pytest.mark.parametrize(
@@ -61,16 +61,16 @@ def test_get_stage_orientation_non_compustage(rotation_deg, tilt_deg, expected):
     microscope.stage_movement.update_orientations()
 
     pos = FibsemStagePosition(r=np.radians(rotation_deg), t=np.radians(tilt_deg))
-    assert microscope.get_stage_orientation(pos) == expected
+    assert microscope.stage_movement.stage_orientation(pos) == expected
 
 
 @pytest.mark.parametrize("orientation", ["SEM", "FIB", "MILLING"])
 def test_move_to_orientation(orientation):
     """Test that move_to_orientation moves the stage to the correct r, t."""
     microscope, _ = utils.setup_session(manufacturer="Demo")
-    expected = microscope.get_orientation(orientation)
-    microscope.move_to_orientation(orientation)
-    pos = microscope.get_stage_position()
+    expected = microscope.stage_movement.orientation(orientation)
+    microscope.stage_movement.move_to_orientation(orientation)
+    pos = microscope.stage.position.get_value()
     assert np.isclose(pos.r, expected.r, atol=1e-6), f"{orientation}: r mismatch"
     assert np.isclose(pos.t, expected.t, atol=1e-6), f"{orientation}: t mismatch"
 
@@ -79,15 +79,15 @@ def test_move_to_orientation_invalid():
     """Test that an invalid orientation name raises ValueError."""
     microscope, _ = utils.setup_session(manufacturer="Demo")
     with pytest.raises(ValueError):
-        microscope.move_to_orientation("INVALID")
+        microscope.stage_movement.move_to_orientation("INVALID")
 
 
 @pytest.mark.parametrize("orientation", ["SEM", "FIB", "MILLING"])
 def test_move_to_orientation_round_trip(orientation):
     """Test that move_to_orientation and get_stage_orientation are consistent."""
     microscope, _ = utils.setup_session(manufacturer="Demo")
-    microscope.move_to_orientation(orientation)
-    assert microscope.get_stage_orientation() == orientation
+    microscope.stage_movement.move_to_orientation(orientation)
+    assert microscope.stage_movement.stage_orientation() == orientation
 
 
 # ---------------------------------------------------------------------------
@@ -113,20 +113,20 @@ def test_move_to_device_on_a_compustage_lands_on_the_named_orientation(
 ):
     microscope = _compustage_with_fm()
 
-    microscope.move_to_device(target)
+    microscope.stage_movement.move_to_device(target)
 
-    assert microscope.get_stage_orientation() == expected
+    assert microscope.stage_movement.stage_orientation() == expected
 
 
 def test_move_to_device_on_a_compustage_round_trip():
     microscope = _compustage_with_fm()
-    microscope.move_to_device("FM")
-    start = microscope.get_stage_position()
+    microscope.stage_movement.move_to_device("FM")
+    start = microscope.stage.position.get_value()
 
-    microscope.move_to_device("FIBSEM")
-    microscope.move_to_device("FM")
+    microscope.stage_movement.move_to_device("FIBSEM")
+    microscope.stage_movement.move_to_device("FM")
 
-    end = microscope.get_stage_position()
+    end = microscope.stage.position.get_value()
     assert np.isclose(end.r, start.r, atol=1e-6)
     assert np.isclose(end.t, start.t, atol=1e-6)
 
@@ -140,9 +140,11 @@ def test_get_target_position_milling_to_fm_compustage():
     milling_pos = FibsemStagePosition(
         r=np.radians(0), t=np.radians(-23), x=1e-3, y=2e-3, z=0.0
     )
-    result = microscope.get_target_position(milling_pos, target_orientation="FM")
+    result = microscope.stage_movement.target_position(
+        milling_pos, target_orientation="FM"
+    )
 
-    fm_orientation = microscope.get_orientation("FM")
+    fm_orientation = microscope.stage_movement.orientation("FM")
     assert np.isclose(result.r, fm_orientation.r, atol=1e-6)
     assert np.isclose(result.t, fm_orientation.t, atol=1e-6)
     # x/y coordinates are preserved
@@ -159,9 +161,11 @@ def test_get_target_position_fm_to_milling_compustage():
     fm_pos = FibsemStagePosition(
         r=np.radians(0), t=np.radians(-180), x=1e-3, y=2e-3, z=0.0
     )
-    result = microscope.get_target_position(fm_pos, target_orientation="MILLING")
+    result = microscope.stage_movement.target_position(
+        fm_pos, target_orientation="MILLING"
+    )
 
-    milling_orientation = microscope.get_orientation("MILLING")
+    milling_orientation = microscope.stage_movement.orientation("MILLING")
     assert np.isclose(result.r, milling_orientation.r, atol=1e-6)
     assert np.isclose(result.t, milling_orientation.t, atol=1e-6)
 
@@ -174,7 +178,7 @@ def test_get_target_position_milling_to_fm_non_compustage_raises():
 
     milling_pos = FibsemStagePosition(r=np.radians(0), t=np.radians(12))
     with pytest.raises(ValueError, match="reaches the FM by travelling"):
-        microscope.get_target_position(milling_pos, target_orientation="FM")
+        microscope.stage_movement.target_position(milling_pos, target_orientation="FM")
 
 
 def test_get_target_position_milling_same_orientation_noop():
@@ -186,6 +190,8 @@ def test_get_target_position_milling_same_orientation_noop():
     milling_pos = FibsemStagePosition(
         r=np.radians(0), t=np.radians(-23), x=5e-3, y=3e-3
     )
-    result = microscope.get_target_position(milling_pos, target_orientation="MILLING")
+    result = microscope.stage_movement.target_position(
+        milling_pos, target_orientation="MILLING"
+    )
     assert np.isclose(result.r, milling_pos.r, atol=1e-6)
     assert np.isclose(result.t, milling_pos.t, atol=1e-6)

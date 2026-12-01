@@ -24,6 +24,9 @@ from fibsem.structures.system import DeviceEntry
 from tests.fixtures.fake_drivers import built_in_packages
 from tests.fixtures.tescan_sdk import connect
 
+# These pin the old forwarding methods, which warn until they go.
+pytestmark = pytest.mark.filterwarnings("ignore::fibsem.microscope.MovedWarning")
+
 SCAN_GENERATOR = {"name": "scan_generator", "type": "scan_generator", "driver": "demo"}
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -48,7 +51,7 @@ def test_a_tescan_beam_images_through_the_bound_scanner(monkeypatch):
     settings = ImageSettings(
         resolution=(64, 48), dwell_time=1e-7, hfw=80e-6, beam_type=BeamType.ELECTRON
     )
-    image = microscope.acquire_image(settings)
+    image = microscope.imaging.acquire(image_settings=settings)
     assert scanner.sim_frames == 1
     assert image.data.shape == (48, 64)
 

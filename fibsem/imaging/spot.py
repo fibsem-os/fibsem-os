@@ -117,7 +117,7 @@ class SpotBurnProgress:
 def show_after_burn(microscope: FibsemMicroscope) -> None:
     """Take a FIB image of what a burn left and push it to the view, so whoever
     looks next sees the marks."""
-    image = microscope.acquire_image(beam_type=BeamType.ION)
+    image = microscope.imaging.acquire(BeamType.ION)
     if microscope.imaging is not None:
         microscope.imaging.show(image)
 

@@ -110,7 +110,7 @@ def said(widget, monkeypatch):
 
 
 def _target(microscope, dx=50e-6):
-    base = microscope.get_stage_position()
+    base = microscope.stage.position.get_value()
     return FibsemStagePosition(x=base.x + dx, y=base.y, z=base.z, r=base.r, t=base.t)
 
 
@@ -166,7 +166,9 @@ class TestAFailedMove:
         def explode(*args, **kwargs):
             raise RuntimeError("stage controller said no")
 
-        monkeypatch.setattr(widget.microscope, "safe_absolute_stage_movement", explode)
+        monkeypatch.setattr(
+            widget.microscope.stage_movement, "safe_absolute_stage_movement", explode
+        )
 
     def test_it_says_the_move_failed(self, widget, microscope, said, broken):
         widget.move_to(_target(microscope))
@@ -200,17 +202,17 @@ class TestAFailedMove:
         target = _target(microscope)
 
         reads = []
-        original = widget.microscope.get_stage_position
+        original = widget.microscope.stage.position.get_value
 
         def counted(*args, **kwargs):
             reads.append(1)
             return original(*args, **kwargs)
 
-        widget.microscope.get_stage_position = counted
+        widget.microscope.stage.position.get_value = counted
         try:
             widget.move_to(target)
         finally:
-            widget.microscope.get_stage_position = original
+            widget.microscope.stage.position.get_value = original
 
         assert reads, "the stage position was never re-read after a failed move"
 
@@ -222,16 +224,16 @@ class TestAFailedMove:
         fixture is function-scoped and shared with `said` and `widget`, so undoing it
         mid-test would take the recorders and the worker stub with it.
         """
-        original = widget.microscope.safe_absolute_stage_movement
+        original = widget.microscope.stage_movement.safe_absolute_stage_movement
 
         def explode(*args, **kwargs):
             raise RuntimeError("stage controller said no")
 
-        widget.microscope.safe_absolute_stage_movement = explode
+        widget.microscope.stage_movement.safe_absolute_stage_movement = explode
         try:
             widget.move_to(_target(microscope))
         finally:
-            widget.microscope.safe_absolute_stage_movement = original
+            widget.microscope.stage_movement.safe_absolute_stage_movement = original
         assert "Could not move" in said["messages"][-1]
 
         widget.move_to(_target(microscope))
@@ -283,7 +285,7 @@ def fm_synchronous(monkeypatch):
 
 
 def _fm_target(fm_widget, dx=30e-6):
-    base = fm_widget.microscope.get_stage_position()
+    base = fm_widget.microscope.stage.position.get_value()
     return FibsemStagePosition(x=base.x + dx, y=base.y, z=base.z, r=base.r, t=base.t)
 
 
@@ -309,7 +311,9 @@ def test_the_fluorescence_tab_reports_a_failed_move(
     def explode(*args, **kwargs):
         raise RuntimeError("stage controller said no")
 
-    monkeypatch.setattr(fm_widget.microscope, "safe_absolute_stage_movement", explode)
+    monkeypatch.setattr(
+        fm_widget.microscope.stage_movement, "safe_absolute_stage_movement", explode
+    )
 
     fm_widget.move_to(_fm_target(fm_widget))
     qapp.processEvents()

@@ -22,7 +22,7 @@ import threading
 import time
 import urllib.request
 from pathlib import Path
-from typing import Callable, List, Optional, Sequence
+from typing import Any, Callable, Dict, List, Optional, Sequence
 
 from fibsem import diagnostics
 from fibsem.gateway.agent import GatewayAgent
@@ -165,6 +165,19 @@ def _listening(server, thread: threading.Thread, wait_s: float = LISTEN_WAIT_S) 
     return True
 
 
+def _gateway_mcp(auth, port: int) -> GatewayMcp:
+    """The fibsem MCP at /mcp/fibsem, started on its first call by a caller
+    with a token the gateway takes: its own, or any paired computer's."""
+    return GatewayMcp(
+        _python(),
+        f"http://127.0.0.1:{port}",
+        is_connect=auth.is_connect,
+        knows=lambda token: (
+            auth.is_operator(token) or auth.pairing.tokens.match(token) is not None
+        ),
+    )
+
+
 def run(port: int, window: bool, connection: List[str], minimised: bool = False) -> int:
     import uvicorn
 
@@ -205,8 +218,7 @@ def run(port: int, window: bool, connection: List[str], minimised: bool = False)
         host=agent_host.found,
     )
     microscope = HostMicroscope(agent_host=agent_host.found)
-    # The fibsem MCP at /mcp/fibsem, started on its first call.
-    mcp = GatewayMcp(_python(), f"http://127.0.0.1:{port}", is_connect=auth.is_connect)
+    mcp = _gateway_mcp(auth, port)
     # Set by the quit route; *again* starts a new one.
     stopping = threading.Event()
     again = threading.Event()
@@ -250,7 +262,8 @@ def run(port: int, window: bool, connection: List[str], minimised: bool = False)
             log_level="warning",
         )
     )
-    server.install_signal_handlers = lambda: None
+    # uvicorn declares it a method; replaced so a thread can run the server.
+    server.install_signal_handlers = lambda: None  # pyright: ignore[reportAttributeAccessIssue]
 
     def serve() -> None:
         try:
@@ -374,6 +387,7 @@ def pythonw() -> Path:
 def start_gateway(args: Sequence[str] = ()) -> None:
     """Run the gateway apart from this process, with its window and no
     connection flags unless *args* say."""
+    flags: Dict[str, Any]
     if sys.platform == "win32":
         python = pythonw()
         flags = {
@@ -487,7 +501,7 @@ def stop(
     if restart:
         print("The gateway didn't come back: run `fibsem-gateway run` to see why.")
     else:
-        print(f"The gateway is still running (pid {found['pid']}).")
+        print(f"The gateway is still running (pid {(found or {}).get('pid')}).")
     return 1
 
 
@@ -525,7 +539,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     if args.command in ("stop", "restart"):
         return stop(restart=args.command == "restart")
     if args.command == "pair":
-        body = {"role": "hub" if args.hub else "agent" if args.agent else "operator"}
+        body: Dict[str, Any] = {
+            "role": "hub" if args.hub else "agent" if args.agent else "operator"
+        }
         if args.hub and args.may_switch:
             body["grants"] = ["switch_modes"]
         listing = call("POST", "/pairing", body)

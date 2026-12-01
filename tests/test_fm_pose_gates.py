@@ -57,12 +57,12 @@ def test_a_stage_that_declares_an_fm_pose_reaches_the_fm_by_re_posing():
     microscope.system.stage.devices["FM"].origin = FibsemStagePosition(x=0.0)
     microscope.system.stage.devices["FM"].available_orientations = ["FM"]
     microscope.system.stage.device_calibration = None  # the entry's origin decides
-    start = microscope.get_stage_position()
+    start = microscope.stage.position.get_value()
 
-    microscope.move_to_device("FM")
+    microscope.stage_movement.move_to_device("FM")
 
-    arrived = microscope.get_stage_position()
-    assert microscope.get_stage_orientation() == "FM"
+    arrived = microscope.stage.position.get_value()
+    assert microscope.stage_movement.stage_orientation() == "FM"
     assert (arrived.x, arrived.y) == pytest.approx((start.x, start.y), abs=1e-12)
     translation = microscope._device_translation("FIBSEM", "FM")
     assert not any(getattr(translation, axis) for axis in ("x", "y", "z"))
@@ -72,7 +72,7 @@ def test_at_a_pose_there_is_no_parking_at_the_fm_to_refuse_a_rotation_at():
     microscope = _microscope(IFLM_CONFIG)
     movement = microscope.stage_movement
     movement.current_device = lambda *a, **k: "FM"
-    position = microscope.get_stage_position()
+    position = microscope.stage.position.get_value()
     half_turn = FibsemStagePosition(r=(position.r or 0.0) + 3.14159)
 
     # Parked at its FM, an offset mount refuses a half turn...
@@ -94,11 +94,11 @@ def test_a_compustage_that_declares_no_fm_pose_travels_to_it():
 
     assert not microscope._fm_is_a_pose()
     with pytest.raises(ValueError, match="reaches the FM by travelling"):
-        microscope.get_target_position(
-            microscope.get_stage_position(), target_orientation="FM"
+        microscope.stage_movement.target_position(
+            microscope.stage.position.get_value(), target_orientation="FM"
         )
     # The travelling route, which then finds the FM's declared orientation is not a
     # pose this stage has.
     with pytest.raises(ValueError, match="Orientation FM not supported"):
         with microscope.stage_movement.calibrating():
-            microscope.move_to_device("FM")
+            microscope.stage_movement.move_to_device("FM")

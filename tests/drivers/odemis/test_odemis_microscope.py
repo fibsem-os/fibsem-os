@@ -17,7 +17,7 @@ import pytest
 
 import fibsem.config as cfg
 from fibsem import utils
-from fibsem.microscope import _chamber_state_name
+from fibsem.microscope import MovedWarning, _chamber_state_name
 from fibsem.milling import FibsemMillingStage
 from fibsem.milling.patterning.patterns import PolygonPattern
 from fibsem.milling.progress import MillingProgressStatus
@@ -271,7 +271,7 @@ def test_acquire_image_with_settings_stamps_the_shared_metadata(microscope):
         beam_type=BeamType.ELECTRON, resolution=[1536, 1024], hfw=100e-6
     )
 
-    image = microscope.acquire_image(image_settings)
+    image = microscope.imaging.acquire(image_settings=image_settings)
 
     assert isinstance(image, FibsemImage)
     assert image.data.shape == FRAME_SHAPE
@@ -285,7 +285,7 @@ def test_acquire_image_with_settings_stamps_the_shared_metadata(microscope):
 def test_acquire_image_with_beam_type_uses_the_current_settings(microscope):
     microscope._connection.sdk.settings["ion"]["hfw"] = 80e-6
 
-    image = microscope.acquire_image(beam_type=BeamType.ION)
+    image = microscope.imaging.acquire(BeamType.ION)
 
     assert image.metadata.image_settings.beam_type is BeamType.ION
     assert image.metadata.image_settings.hfw == pytest.approx(80e-6)
@@ -297,7 +297,7 @@ def test_acquire_image_with_beam_type_uses_the_current_settings(microscope):
 
 
 def test_acquire_image_needs_settings_or_a_beam(microscope):
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError), pytest.warns(MovedWarning):
         microscope.acquire_image()
 
 
@@ -306,7 +306,7 @@ def test_there_is_no_chamber_camera(microscope):
 
 
 def test_auto_focus_runs_the_working_distance_sweep(microscope):
-    microscope.auto_focus(BeamType.ELECTRON)
+    microscope.imaging.auto_focus(BeamType.ELECTRON)
 
     names = [call[0] for call in microscope._connection.sdk.calls]
     assert "set_working_distance" in names
@@ -365,7 +365,7 @@ def test_voltage_choices(microscope):
 
 
 def test_finish_milling_restores_the_beam_and_the_patterning_mode(microscope):
-    microscope.finish_milling()
+    microscope.milling.finish()
 
     calls = microscope._connection.sdk.calls
     assert ("clear_patterns",) in calls
@@ -374,7 +374,7 @@ def test_finish_milling_restores_the_beam_and_the_patterning_mode(microscope):
 
 def test_set_patterning_mode_refuses_unknown_modes(microscope):
     with pytest.raises(ValueError, match="Sideways"):
-        microscope.setup_milling(FibsemMillingSettings(patterning_mode="Sideways"))
+        microscope.milling.setup(FibsemMillingSettings(patterning_mode="Sideways"))
 
 
 def test_milling_state_is_read_on_the_milling_channel(microscope):
@@ -395,7 +395,7 @@ def test_milling_state_is_read_on_the_milling_channel(microscope):
 )
 def test_unsupported_patterns_raise_naming_the_microscope(microscope, settings):
     with pytest.raises(NotImplementedError, match="OdemisThermoMicroscope cannot draw"):
-        microscope.draw_pattern(settings)
+        microscope.milling.draw([settings])
 
 
 def test_a_task_with_an_unsupported_pattern_fails_and_cleans_up(microscope):
@@ -433,7 +433,7 @@ def test_dropped_pattern_settings_are_warned_about(microscope, caplog):
         width=1e-6, height=1e-6, depth=1e-6, centre_x=0, centre_y=0, passes=3
     )
     with caplog.at_level("WARNING"):
-        microscope.draw_pattern(settings)
+        microscope.milling.draw([settings])
     assert "passes" in caplog.text
 
     caplog.clear()
@@ -441,15 +441,17 @@ def test_dropped_pattern_settings_are_warned_about(microscope, caplog):
         width=1e-6, height=1e-6, depth=1e-6, centre_x=0, centre_y=0
     )
     with caplog.at_level("WARNING"):
-        microscope.draw_pattern(plain)
+        microscope.milling.draw([plain])
     assert "ignores them" not in caplog.text
 
 
 def test_an_annulus_is_drawn_with_its_inner_diameter(microscope):
-    microscope.draw_pattern(
-        FibsemCircleSettings(
-            radius=5e-6, depth=1e-6, centre_x=0, centre_y=0, thickness=1e-6
-        )
+    microscope.milling.draw(
+        [
+            FibsemCircleSettings(
+                radius=5e-6, depth=1e-6, centre_x=0, centre_y=0, thickness=1e-6
+            )
+        ]
     )
     (parameters,) = [
         call[1]
@@ -467,7 +469,7 @@ def test_a_move_to_an_orientation_carries_x_and_y_round_the_rotation_centre(micr
     assert microscope.rotation_centre == (0.0, 0.0)
     stage = microscope._connection.vendor_stage
     microscope._build_stage_movement()  # the fixture skips it; __init__ builds it
-    sem = microscope.get_orientation("SEM")
+    sem = microscope.stage_movement.orientation("SEM")
     stage.position._value = {
         "x": 1e-3,
         "y": 0.5e-3,
@@ -476,16 +478,16 @@ def test_a_move_to_an_orientation_carries_x_and_y_round_the_rotation_centre(micr
         "rx": sem.t,
     }
 
-    microscope.move_to_orientation("FIB")
+    microscope.stage_movement.move_to_orientation("FIB")
 
-    fib = microscope.get_orientation("FIB")
+    fib = microscope.stage_movement.orientation("FIB")
     position = stage.position.value
     assert position["x"] == pytest.approx(-1e-3)
     assert position["y"] == pytest.approx(-0.5e-3)
     assert position["rz"] == pytest.approx(fib.r)
     assert position["rx"] == pytest.approx(fib.t)
 
-    microscope.move_to_orientation("SEM")
+    microscope.stage_movement.move_to_orientation("SEM")
 
     position = stage.position.value
     assert (position["x"], position["y"]) == pytest.approx((1e-3, 0.5e-3))

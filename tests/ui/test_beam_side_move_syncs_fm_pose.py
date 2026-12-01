@@ -54,7 +54,7 @@ def _microscope():
 
 
 def _at(microscope, orientation, x, y):
-    pose = microscope.get_orientation(orientation)
+    pose = microscope.stage_movement.orientation(orientation)
     return FibsemStagePosition(x=x, y=y, z=0.0, r=pose.r, t=pose.t)
 
 
@@ -131,7 +131,9 @@ def test_dragging_a_lamella_on_the_overview_moves_its_fluorescence_pose(tmp_path
     assert lamella.fluorescence_pose.stage_position.x != pytest.approx(before)
     # ...and it is still a fluorescence pose, not the milling one copied across
     assert (
-        microscope.get_stage_orientation(lamella.fluorescence_pose.stage_position)
+        microscope.stage_movement.stage_orientation(
+            lamella.fluorescence_pose.stage_position
+        )
         == FLUORESCENCE_ORIENTATION
     )
 
@@ -146,7 +148,7 @@ def test_saving_a_new_position_from_the_lamella_list_moves_it_too(
     microscope = _microscope()
     lamella = _lamella(microscope, tmp_path)
     before = lamella.fluorescence_pose.stage_position.x
-    microscope.move_stage_absolute(
+    microscope.stage.move_absolute(
         _at(microscope, MILLING_ORIENTATION, 400e-6, -200e-6)
     )
     monkeypatch.setattr(
@@ -179,7 +181,9 @@ def test_saving_a_new_position_from_the_lamella_list_moves_it_too(
     assert lamella.fluorescence_pose.stage_position.x == pytest.approx(400e-6)
     assert lamella.fluorescence_pose.stage_position.x != pytest.approx(before)
     assert (
-        microscope.get_stage_orientation(lamella.fluorescence_pose.stage_position)
+        microscope.stage_movement.stage_orientation(
+            lamella.fluorescence_pose.stage_position
+        )
         == FLUORESCENCE_ORIENTATION
     )
 
@@ -231,7 +235,7 @@ def test_declining_the_confirmation_moves_neither_pose(tmp_path, monkeypatch):
         lamella.milling_pose.stage_position.x,
         lamella.fluorescence_pose.stage_position.x,
     )
-    microscope.move_stage_absolute(
+    microscope.stage.move_absolute(
         _at(microscope, MILLING_ORIENTATION, 400e-6, -200e-6)
     )
     monkeypatch.setattr(
@@ -300,7 +304,7 @@ def test_setting_the_milling_pose_from_the_pose_rows_moves_the_fluorescence_pose
     microscope = _microscope()
     lamella = _lamella(microscope, tmp_path)
     before = lamella.fluorescence_pose.stage_position.x
-    microscope.move_stage_absolute(
+    microscope.stage.move_absolute(
         _at(microscope, MILLING_ORIENTATION, 400e-6, -200e-6)
     )
     monkeypatch.setattr(
@@ -317,7 +321,9 @@ def test_setting_the_milling_pose_from_the_pose_rows_moves_the_fluorescence_pose
     assert lamella.fluorescence_pose.stage_position.x == pytest.approx(400e-6)
     assert lamella.fluorescence_pose.stage_position.x != pytest.approx(before)
     assert (
-        microscope.get_stage_orientation(lamella.fluorescence_pose.stage_position)
+        microscope.stage_movement.stage_orientation(
+            lamella.fluorescence_pose.stage_position
+        )
         == FLUORESCENCE_ORIENTATION
     )
     assert "FLUORESCENCE" in ui.widget.refreshed
@@ -339,7 +345,7 @@ def test_setting_the_fluorescence_pose_from_the_pose_rows_is_not_undone(
     lamella = _lamella(microscope, tmp_path)
     milling_before = lamella.milling_pose.stage_position.x
     target = _at(microscope, FLUORESCENCE_ORIENTATION, 400e-6, -200e-6)
-    microscope.move_stage_absolute(target)
+    microscope.stage.move_absolute(target)
     monkeypatch.setattr(
         module.QMessageBox,
         "question",
@@ -362,7 +368,7 @@ def test_declining_the_pose_row_confirmation_moves_neither_pose(tmp_path, monkey
         lamella.milling_pose.stage_position.x,
         lamella.fluorescence_pose.stage_position.x,
     )
-    microscope.move_stage_absolute(
+    microscope.stage.move_absolute(
         _at(microscope, MILLING_ORIENTATION, 400e-6, -200e-6)
     )
     monkeypatch.setattr(

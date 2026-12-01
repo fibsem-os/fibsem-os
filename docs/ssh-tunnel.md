@@ -135,17 +135,26 @@ its bytes (`upload`, base64) or named as an experiment image. Options the stdio 
 as flags go on the address: `?instrument=<kind>`, `?record=no`, `?always_load=<tool>,...`.
 
 Nothing wakes the agent between turns unless it watches. The MCP tells it how at the
-start: it runs, in the background,
+start: it calls the `app_watch_link` tool, then runs the command that tool gives, in the
+background:
 
 ```bash
-curl -sN -H "Authorization: Bearer <token>" http://localhost:8010/mcp/fibsem/watch
+curl -sN 'http://localhost:8010/mcp/fibsem/watch?w=<code>'
 ```
 
-which prints the same lines as `fibsem-mcp watch`, one per event worth waking for. Started
-again, it carries on after the last event it printed. A client that can't run commands in
+It prints the same lines as `fibsem-mcp watch`, one per event worth waking for. Started
+again, it carries on after the last event it printed. The code stands in for the token: it
+opens that agent's watch and nothing else, so the token never sits in a command line or the
+conversation. It ends once unused for 30 minutes, and the agent then asks for a new one. A client that can't run commands in
 the background calls the `app_wait` tool instead, which answers the same lines; nothing
 wakes such a client between calls, so it suits work with a person watching, not
 unattended runs. Agents run by `fibsem-agent` still start their own `fibsem-mcp`.
+
+A call that changes something (a move, a mill) and gets no answer at all, because the
+tunnel dropped or the app stopped answering, says it may have run. Check the state (the
+stage position, the milling state) before calling it again: nothing on the microscope
+tells a repeated move from a new one. An answer lost mid-stream, with the session still
+open, comes back by itself when the client resumes.
 
 The web app is at `http://localhost:8010/ui/agent` and the gateway's page at
 `http://localhost:8010/ui/gateway`, paired once with a code (**Pair a computer** in the

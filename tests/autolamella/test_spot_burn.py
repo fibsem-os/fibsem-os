@@ -265,9 +265,7 @@ def test_update_spot_burn_ui_runs_stored_coordinates_headless(monkeypatch, tmp_p
         exp.task_protocol = task_protocol(planned(name=name, required=True))
         os.makedirs(exp.path, exist_ok=True)
         config = SpotBurnFiducialTaskConfig(task_name=name, coordinates=coords)
-        exp.add_new_lamella(
-            microscope.get_microscope_state(), EventedDict({name: config})
-        )
+        exp.add_new_lamella(microscope.get_state(), EventedDict({name: config}))
         lamella = exp.positions[0]
         lamella.path.mkdir(parents=True, exist_ok=True)
         task = SpotBurnFiducialTask(

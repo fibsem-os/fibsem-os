@@ -57,11 +57,14 @@ def _slot_place(microscope):
 
 def test_a_slot_is_carried_to_an_offset_fm(iflm):
     place = _slot_place(iflm)
-    assert iflm.is_at_device("FIBSEM", place)
+    assert iflm.stage_movement.is_at_device("FIBSEM", place)
 
     carried = at_device(iflm, "FM", place)
 
-    assert iflm.get_device_imaging_state("FM", carried) is DeviceImagingState.READY
+    assert (
+        iflm.stage_movement.device_imaging_state("FM", carried)
+        is DeviceImagingState.READY
+    )
     # Not `FM_X` exactly: the SEM-to-FIB half turn is compucentric, so the place is
     # mirrored about the instrument's rotation centre before the traverse. Within the
     # device's range is what "at the FM" means, and READY has already said so.
@@ -79,10 +82,10 @@ def test_it_does_not_depend_on_where_the_stage_is(iflm):
     """The FM canvas's markers do not move when the stage does; neither may the slot
     they sit in. Keyed on the device the canvas is for, not on the stage."""
     place = _slot_place(iflm)
-    sem = iflm.get_orientation("SEM")
-    iflm.move_stage_absolute(FibsemStagePosition(x=0.0, y=0.0, z=0.0, r=sem.r, t=sem.t))
+    sem = iflm.stage_movement.orientation("SEM")
+    iflm.stage.move_absolute(FibsemStagePosition(x=0.0, y=0.0, z=0.0, r=sem.r, t=sem.t))
     at_the_beams = at_device(iflm, "FM", place)
-    iflm.move_to_device("FM")
+    iflm.stage_movement.move_to_device("FM")
     at_the_fm = at_device(iflm, "FM", place)
 
     assert at_the_fm.x == pytest.approx(at_the_beams.x, abs=1e-12)
@@ -108,7 +111,7 @@ def test_a_place_that_cannot_be_carried_is_drawn_where_it_was_and_said(iflm, cap
 
     place = _slot_place(iflm)
     place.t = -1.5  # no named orientation
-    assert iflm.get_stage_orientation(place) == "NONE"
+    assert iflm.stage_movement.stage_orientation(place) == "NONE"
 
     with caplog.at_level(logging.WARNING):
         assert at_device(iflm, "FM", place) is place

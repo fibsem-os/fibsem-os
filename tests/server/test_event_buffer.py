@@ -115,11 +115,11 @@ def test_microscope_taps_capture_real_emissions(microscope):
     try:
         # A real image, shown the way a milling task shows its result: an
         # acquisition alone is never shown, so it never reaches the stream here.
-        image = microscope.acquire_image(beam_type=BeamType.ION)
+        image = microscope.imaging.acquire(BeamType.ION)
         microscope.imaging.show(image)
         from fibsem.structures.settings import FibsemStagePosition
 
-        microscope.move_stage_relative(
+        microscope.stage.move_relative(
             FibsemStagePosition(
                 x=1e-6, y=0.0, z=0.0, r=0.0, t=0.0, coordinate_system="RAW"
             )
@@ -146,7 +146,7 @@ def test_disposers_detach_the_taps(microscope):
     buffer = EventBuffer()
     for dispose in attach_microscope_taps(buffer, microscope):
         dispose()
-    image = microscope.acquire_image(beam_type=BeamType.ION)
+    image = microscope.imaging.acquire(BeamType.ION)
     microscope.imaging.show(image)
     assert buffer.events_since(0)["events"] == []
 
@@ -279,12 +279,12 @@ def test_an_acquisition_alone_never_reaches_the_stream(microscope):
     buffer = EventBuffer()
     disposers = attach_microscope_taps(buffer, microscope)
     try:
-        microscope.acquire_image(beam_type=BeamType.ELECTRON)
+        microscope.imaging.acquire(BeamType.ELECTRON)
         kinds = [e["kind"] for e in buffer.events_since(0)["events"]]
         assert "sem_acquisition" not in kinds
         assert "fib_acquisition" not in kinds
 
-        microscope.imaging.show(microscope.acquire_image(beam_type=BeamType.ELECTRON))
+        microscope.imaging.show(microscope.imaging.acquire(BeamType.ELECTRON))
         kinds = [e["kind"] for e in buffer.events_since(0)["events"]]
         assert kinds.count("sem_acquisition") == 1
         assert "fib_acquisition" not in kinds
