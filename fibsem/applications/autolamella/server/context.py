@@ -64,6 +64,7 @@ from fibsem.applications.autolamella.run_edits import (
     grid_edit_refusal,
     lamella_edit_refusal,
 )
+from fibsem.applications.autolamella.server.scores import SCORE_KINDS
 from fibsem.applications.autolamella.structures import (
     AutoLamellaTaskProtocol,
     LamellaDefaultConfig,
@@ -77,7 +78,6 @@ from fibsem.imaging.animation import AnimationStep
 from fibsem.imaging.marks import drawn_path, image_stem, save_drawn
 from fibsem.milling.patterning import footprints as fp
 from fibsem.milling.patterning.picture import milling_picture
-from fibsem.server.agent.review import ScoreKind
 from fibsem.server.app_context import AppContext, find_item
 from fibsem.server.files import jpeg_preview
 from fibsem.server.responses import (
@@ -290,44 +290,6 @@ def _grid_task_version(grid_protocol: Any, task_name: str, config: Any) -> str:
     return content_hash([config_version(config), attention])
 
 
-# What the agent's review list scores an AutoLamella run on: a grid's site
-# list, a lamella's placement, target and polishing.
-SCORE_KINDS = [
-    ScoreKind(
-        "site-selection",
-        "Site",
-        "site picked",
-        "Say why in the note, and mark a better square if there is one.",
-        grid_in_about=True,
-        new_items=True,
-        old_names=("sites",),
-    ),
-    ScoreKind(
-        "site-coverage",
-        "Coverage",
-        "grid",
-        "Mark the good squares it missed.",
-        per_grid=True,
-    ),
-    ScoreKind(
-        "site-setup",
-        "Setup",
-        "lamella",
-        "Mark where the lamella should go.",
-        task_types=("SELECT_MILLING_POSITION",),
-    ),
-    ScoreKind("target", "Target", "lamella", "Mark the right target."),
-    ScoreKind(
-        "polishing",
-        "Polishing",
-        "lamella",
-        "Say why in the note: too thick, too thin, damaged.",
-        # Polishing, with or without the FM between passes.
-        task_types=("MILL_POLISHING", "MILL_COINCIDENT"),
-    ),
-]
-
-
 class AutoLamellaAppContext(AppContext):
     """Read-only facade over a running (or resting) AutoLamella session."""
 
@@ -346,7 +308,7 @@ class AutoLamellaAppContext(AppContext):
         ProtocolView: LamellaProtocol,
     }
 
-    def score_kinds(self) -> List[ScoreKind]:
+    def score_kinds(self):
         return SCORE_KINDS
 
     def summary_row(self, experiment, item) -> LamellaRow:

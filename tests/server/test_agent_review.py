@@ -10,7 +10,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from fibsem.ai.agent.levels import AgentLevel
-from fibsem.applications.autolamella.server.context import SCORE_KINDS
+from fibsem.applications.autolamella.server.scores import SCORE_KINDS
 from fibsem.server import AuthConfig
 from fibsem.server.agent.files import session_folder
 from fibsem.server.agent.operator import build_operator_router

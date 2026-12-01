@@ -571,6 +571,33 @@ def open_item(store: ReviewStore, session_id: Optional[str], item_id: str):
     return item
 
 
+def _score_kind(
+    kinds: Sequence[ScoreKind], score: str, body: ReviewAddBody, item_name: str
+) -> ScoreKind:
+    """The kind an item scores, refused (422) when the app scores no such
+    kind, or the item doesn't name what it scores."""
+    known = {k.name: k for k in kinds}
+    kind = known.get(score)
+    if kind is None and not known:
+        raise _invalid("This app scores nothing: leave score out.")
+    if kind is None:
+        raise _invalid(f"score is one of {list(known)}.")
+    if kind.per_grid:
+        if not body.about.strip():
+            raise _invalid(f"A {score} score names its grid in about ('Grid 1').")
+    elif not item_name:
+        raise _invalid(
+            f"A {score} score names its {kind.item.split()[0]} in item_name, as "
+            f"the experiment names it: one item per {kind.item}."
+        )
+    if body.options:
+        raise _invalid(
+            "A scored item is answered Accept (pass) or Reject (fail): "
+            "leave options out."
+        )
+    return kind
+
+
 def build_agent_review_router(
     experiment_path: Callable[[], Optional[str]],
     emit: Optional[Callable[..., None]] = None,
@@ -675,30 +702,7 @@ def build_agent_review_router(
         score = body.score.strip()
         item_name = _line(body.item_name, "item_name", MAX_ABOUT)
         task_name = _line(body.task_name, "task_name", MAX_ABOUT)
-        kind = None
-        if score:
-            known = {k.name: k for k in _kinds()}
-            kind = known.get(score)
-            if kind is None and not known:
-                raise _invalid("This app scores nothing: leave score out.")
-            if kind is None:
-                raise _invalid(f"score is one of {list(known)}.")
-            if kind.per_grid:
-                if not body.about.strip():
-                    raise _invalid(
-                        f"A {score} score names its grid in about ('Grid 1')."
-                    )
-            elif not item_name:
-                raise _invalid(
-                    f"A {score} score names its {kind.item.split()[0]} in "
-                    "item_name, as the experiment names it: one item per "
-                    f"{kind.item}."
-                )
-            if body.options:
-                raise _invalid(
-                    "A scored item is answered Accept (pass) or Reject (fail): "
-                    "leave options out."
-                )
+        kind = _score_kind(_kinds(), score, body, item_name) if score else None
         found = _resolve(item_name, task_name, kind)
         about = _line(body.about, "about", MAX_ABOUT) or found.get("item_name") or ""
         images, marks = _images(body.images, experiment_path())

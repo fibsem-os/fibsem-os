@@ -3218,13 +3218,10 @@ def _show(message, agent: SdkAgent) -> None:
                 if block.name in SUBAGENT_TOOLS:
                     extra["subagent"] = _clip(block.input.get("subagent_type", ""), 60)
                     extra["call"] = block.id
-                    # What its answer is to the run, as its file says: the
-                    # server reads a decision's second look from it
-                    # (`fibsem.server.agent.unchecked`).
+                    # What its file says its answer is (`subagents.CHECKS`).
                     runs = getattr(agent, "background", None)
-                    checks = runs.checks(extra["subagent"]) if runs else []
-                    if checks:
-                        extra["checks"] = checks
+                    if runs is not None and runs.checks(extra["subagent"]):
+                        extra["checks"] = runs.checks(extra["subagent"])
                     if block.input.get("run_in_background"):
                         # The lead carries on: its answer comes on its own.
                         extra["background"] = True
@@ -4173,7 +4170,9 @@ def _main(argv, opened: List["sessions.SessionFolder"]) -> int:
     if args.session_id and args.resume:
         parser.error("--session-id starts a new session: --resume carries one on")
     if args.list_hooks:
-        return _print(_hook_rows(args), args.json, _hook_text)
+        checkout = find_checkout(getattr(args, "checkout", None))
+        rows = reminders.hook_rows(playbooks.own_hooks(checkout))
+        return _print(rows, args.json, _hook_text)
     if args.host is not None:
         # --host alone: the host running on this PC, from its discovery file.
         url = host_link.host_url(args.host)
@@ -4712,25 +4711,6 @@ def _playbook_rows(checkout: Path) -> List[dict]:
 def _print(data, as_json: bool, as_text) -> int:
     print(json.dumps(data, indent=2) if as_json else as_text(data))
     return 0
-
-
-def _hook_rows(args) -> List[dict]:
-    """``--list-hooks``: the built-in hooks, then those each playbook defines
-    (its own, not those it extends)."""
-    checkout = find_checkout(getattr(args, "checkout", None))
-    defined = {}
-    for name in playbooks.available(checkout):
-        try:
-            found = playbooks.load(name, checkout)
-        except playbooks.PlaybookError as error:
-            log.warning("Playbook %s is left out: %s", name, error)
-            continue
-        parent = found.chain[-2] if len(found.chain) > 1 else None
-        inherited = playbooks.load(parent, checkout).defined if parent else {}
-        own = {k: v for k, v in found.defined.items() if inherited.get(k) != v}
-        if own:
-            defined[name] = own
-    return reminders.hook_rows(defined)
 
 
 def _hook_text(rows: List[dict]) -> str:

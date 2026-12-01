@@ -400,6 +400,23 @@ def available(checkout: Optional[Path]) -> List[str]:
     return sorted(names)
 
 
+def own_hooks(checkout: Optional[Path]) -> Dict[str, Dict[str, Any]]:
+    """Per playbook, the hooks it defines itself, not those it extends; a
+    playbook that doesn't load is left out."""
+    found: Dict[str, Dict[str, Any]] = {}
+    for name in available(checkout):
+        try:
+            playbook = load(name, checkout)
+            parent = playbook.chain[-2] if len(playbook.chain) > 1 else None
+            inherited = load(parent, checkout).defined if parent else {}
+        except PlaybookError:
+            continue
+        own = {k: v for k, v in playbook.defined.items() if inherited.get(k) != v}
+        if own:
+            found[name] = own
+    return found
+
+
 def load(name: str, checkout: Optional[Path], efforts=()) -> Playbook:
     """Playbook *name* with what it extends added in, on the shipped base
     playbook's session settings and instrument kind, and its skills and
