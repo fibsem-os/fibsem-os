@@ -69,6 +69,30 @@ def test_discovery_file_lives_and_dies_with_the_server(host, microscope, tmp_pat
         httpx.get(f"{host.url}/health", timeout=2)
 
 
+def test_port_0_binds_a_free_port_and_names_it(tmp_path, microscope):
+    # Runs side by side each take a port 0: the OS hands each its own as it
+    # binds, so none can take another's, and the discovery file names it.
+    from fibsem.server.discovery import read_discovery_file
+
+    sessions = [_session(microscope) for _ in range(2)]
+    hosts = [
+        _host(s, port=0, discovery_path=tmp_path / f"{n}" / "agent-server.json")
+        for n, s in enumerate(sessions)
+    ]
+    try:
+        assert all(h.start() for h in hosts)
+        urls = {h.url for h in hosts}
+        assert len(urls) == 2 and not any(u.endswith(":0") for u in urls)
+        for n, h in enumerate(hosts):
+            found = read_discovery_file(tmp_path / f"{n}" / "agent-server.json")
+            assert found["url"] == h.url
+            assert _get(h, "/health").status_code == 200
+    finally:
+        for h, s in zip(hosts, sessions):
+            h.stop()
+            s.stop_recording()
+
+
 def test_refuses_to_start_beside_a_live_server(host, microscope, tmp_path):
     from fibsem.server import AuthConfig
     from fibsem.server.discovery import write_discovery_file
