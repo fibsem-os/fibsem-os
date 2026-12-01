@@ -34,7 +34,7 @@ from typing import Any, Dict, Iterable, List, Optional, Sequence, Set, Tuple
 
 from fibsem.acting import AGENT, OPERATOR
 from fibsem.ai.agent import aside
-from fibsem.ai.agent.catalog.describe import describe_action, describe_done
+from fibsem.api.catalog.describe import describe_action, describe_done
 from fibsem.util import wording
 from fibsem.workflows.actions import is_message
 from fibsem.workflows.events.kinds import LIVE_KINDS

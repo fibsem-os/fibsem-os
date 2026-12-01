@@ -1,7 +1,7 @@
 """The fibsem server package.
 
 Exports resolve lazily (PEP 562), so importing a light sibling such as
-``fibsem.server.parts`` does not build the whole server.
+``fibsem.api.parts`` does not build the whole server.
 """
 
 from typing import TYPE_CHECKING

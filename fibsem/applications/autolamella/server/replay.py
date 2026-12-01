@@ -8,16 +8,7 @@ import threading
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
 
-from fibsem.applications.autolamella.tools.replay import (
-    LOGFILE_NAME,
-    EventKind,
-    ExperimentReplay,
-    ReplayEvent,
-    ReplayScene,
-    load_replay,
-    proposal_marks,
-)
-from fibsem.server.responses import (
+from fibsem.api.responses import (
     Refusal,
     ReplayImage,
     ReplayMillingStage,
@@ -26,6 +17,15 @@ from fibsem.server.responses import (
     ReplayTimeline,
     ReplayView,
     refused,
+)
+from fibsem.applications.autolamella.tools.replay import (
+    LOGFILE_NAME,
+    EventKind,
+    ExperimentReplay,
+    ReplayEvent,
+    ReplayScene,
+    load_replay,
+    proposal_marks,
 )
 
 NOTHING_TO_REPLAY = "This experiment has no events.jsonl or log to replay."

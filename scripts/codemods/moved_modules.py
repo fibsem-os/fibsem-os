@@ -17,6 +17,7 @@ made before a move can run it after merging main.
 from __future__ import annotations
 
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -30,10 +31,15 @@ MOVES = {
     "fibsem.server.discovery": "fibsem.api.discovery",
     "fibsem.server.images": "fibsem.api.images",
     "fibsem.server.operator_token": "fibsem.api.operator_token",
+    "fibsem.ai.agent.catalog": "fibsem.api.catalog",
+    "fibsem.server.parts": "fibsem.api.parts",
+    "fibsem.server.responses": "fibsem.api.responses",
 }
 SUFFIXES = {".py", ".md", ".json", ".txt", ".toml", ".yml", ".yaml"}
 SKIP_DIRS = {".git", "external", "node_modules", "build", "dist", ".venv", "venv"}
-SHIMS = {"/".join(old.split(".")) + ".py" for old in MOVES}
+SHIMS = {"/".join(old.split(".")) + ".py" for old in MOVES} | {
+    "/".join(old.split(".")) + "/__init__.py" for old in MOVES
+}
 FROM_LINE = re.compile(
     r"^(\s*)from ([\w.]+) import (?:\(([\w, \n]+?),?\s*\)|([\w, ]+))$", re.M
 )
@@ -67,6 +73,7 @@ def rewrite(text: str, paths: bool = True) -> str:
         text = re.sub(rf"\b{re.escape(old)}\b", new, text)
         if paths:
             text = text.replace(_path(old), _path(new))
+            text = text.replace(_path(old)[:-3] + "/", _path(new)[:-3] + "/")
     return text
 
 
@@ -85,12 +92,28 @@ def _still_names(text: str) -> bool:
     return False
 
 
+def _tracked(root: Path):
+    """The files git tracks under *root*, or None outside a checkout."""
+    try:
+        listed = subprocess.run(
+            ["git", "-C", str(root), "ls-files", "-z"],
+            capture_output=True,
+            check=True,
+        ).stdout
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    return [root / name for name in listed.decode().split("\0") if name]
+
+
 def _files(roots):
+    """The files to rewrite: those git tracks, so generated and local files
+    are left alone; every file under a folder outside a checkout."""
     for root in roots:
         if root.is_file():
             yield root
             continue
-        for path in root.rglob("*"):
+        found = _tracked(root)
+        for path in found if found is not None else root.rglob("*"):
             if path.suffix in SUFFIXES and not SKIP_DIRS & set(path.parts):
                 yield path
 

@@ -13,8 +13,8 @@ import pytest
 
 from fibsem.ai.agent import harness as harness_mod
 from fibsem.ai.agent import playbooks, reminders, watch
-from fibsem.ai.agent.catalog import CATALOG
 from fibsem.ai.agent.reminders import HOOK_OPTIONS
+from fibsem.api.catalog import CATALOG
 
 SERVER = harness_mod.SERVER
 TOOLS = sorted(spec.name for spec in CATALOG)

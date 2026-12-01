@@ -22,21 +22,21 @@ import fibsem
 FIBSEM = Path(fibsem.__file__).parent
 CHECKOUT = FIBSEM.parent
 
-GENERIC = ("server", "ai/agent", "workflows", "gateway", "hub", "client")
+GENERIC = ("api", "server", "ai/agent", "workflows", "gateway", "hub", "client")
 # The tools' descriptions name lamellae where an example helps; they are read
 # by the agent, so they are left to a pass of their own. The other rules
 # still hold there.
-WORDS_LEFT = ("ai/agent/catalog",)
+WORDS_LEFT = ("api/catalog",)
 WORD = re.compile(r"lamell", re.IGNORECASE)
 
 # (file, the string as it stands) -> why it stays.
-LAMELLAE_PART = "the LAMELLAE part's own route, tool or name (fibsem.server.parts)"
+LAMELLAE_PART = "the LAMELLAE part's own route, tool or name (fibsem.api.parts)"
 REGISTRY = "the built-in apps' registry, which names each app by design"
 WIRE = "a run option's wire name, kept for saved runs and clients"
 ALLOWED: Dict[Tuple[str, str], str] = {
-    ("server/parts.py", "LAMELLAE"): LAMELLAE_PART,
-    ("server/parts.py", "Lamellae"): LAMELLAE_PART,
-    ("server/parts.py", "lamellae"): LAMELLAE_PART,
+    ("api/parts.py", "LAMELLAE"): LAMELLAE_PART,
+    ("api/parts.py", "Lamellae"): LAMELLAE_PART,
+    ("api/parts.py", "lamellae"): LAMELLAE_PART,
     ("server/app_routes.py", "/experiment/protocol/lamella_defaults"): LAMELLAE_PART,
     ("server/app_routes.py", "the lamella to animate"): LAMELLAE_PART,
     ("ai/agent/mcp/server.py", "protocol_set_lamella_defaults"): LAMELLAE_PART,

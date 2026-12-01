@@ -2,8 +2,8 @@
 
 from typing import Any, Dict, List, Tuple
 
-from fibsem.ai.agent.catalog.spec import ToolSpec, arg, kwargs_body
-from fibsem.server.parts import GRIDS, LAMELLAE
+from fibsem.api.catalog.spec import ToolSpec, arg, kwargs_body
+from fibsem.api.parts import GRIDS, LAMELLAE
 from fibsem.util import wording
 
 

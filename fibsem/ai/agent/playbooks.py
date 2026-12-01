@@ -91,7 +91,7 @@ from typing import Any, Callable, Dict, List, Optional
 import yaml
 
 from fibsem.ai.agent import instruments, reminders, review_rules, sources, wake_lines
-from fibsem.ai.agent.catalog import CATALOG
+from fibsem.api.catalog import CATALOG
 
 PLAYBOOK_DIR = Path(sources.CLAUDE) / "fibsem-agent" / "playbooks"
 # The playbook a session starts on when its launch names none.

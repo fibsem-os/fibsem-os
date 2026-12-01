@@ -6,8 +6,8 @@ from pathlib import Path
 from typing import Dict, Iterable, List, Optional, Tuple
 
 from fibsem.ai.agent import blocklist, harness, sources
-from fibsem.ai.agent.catalog import CATALOG, GROUP_TITLES, ToolSpec
-from fibsem.server.responses import (
+from fibsem.api.catalog import CATALOG, GROUP_TITLES, ToolSpec
+from fibsem.api.responses import (
     AgentCustomisation,
     BlockRow,
     SkillRow,

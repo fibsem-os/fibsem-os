@@ -68,7 +68,7 @@ def describe(tool: Optional[str], arguments: Mapping[str, Any]) -> Optional[str]
     from) is left out."""
     if not tool:
         return None
-    from fibsem.ai.agent.catalog.describe import describe_action
+    from fibsem.api.catalog.describe import describe_action
 
     try:
         line = describe_action(tool, dict(arguments or {}), "")

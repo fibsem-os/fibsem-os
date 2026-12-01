@@ -4,7 +4,7 @@ import os
 from dataclasses import fields as dataclass_fields
 from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Tuple, Union
 
-from fibsem.ai.agent.catalog.spec import (
+from fibsem.api.catalog.spec import (
     RETRACT_FIRST,
     RETRACT_FIRST_SAFE_MOVE,
     ToolSpec,

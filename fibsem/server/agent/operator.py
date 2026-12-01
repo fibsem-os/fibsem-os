@@ -18,7 +18,6 @@ from typing import Any, Dict, Optional, Tuple, cast
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
 from fibsem import knowledge
-from fibsem.ai.agent.catalog import tools_for_capabilities
 from fibsem.ai.agent.levels import (
     LEVEL_NAMES,
     LEVEL_TIPS,
@@ -29,20 +28,9 @@ from fibsem.ai.agent.levels import (
 from fibsem.ai.agent.recent import MAX_SIZE as RECENT_MAX
 from fibsem.ai.agent.recent import SIZE as RECENT_SIZE
 from fibsem.ai.agent.session import MESSAGE_LIMIT, AgentControl
-from fibsem.codec import encode
-from fibsem.imaging import evidence
-from fibsem.imaging.marks import plane_shown
-from fibsem.server import files
-from fibsem.server.agent import plan as agent_plan
-from fibsem.server.agent import review as agent_review
-from fibsem.server.agent.customisation import customisation
-from fibsem.server.agent.requests import RequestRefused
-from fibsem.server.agent.setup import setup_text
-from fibsem.server.auth import refusal_error, require_operator
-from fibsem.server.bodies import LevelBody, MessageBody, ReasonBody, ReviewAnswerBody
-from fibsem.server.knowledge_routes import entry_source, request_instrument
-from fibsem.server.parts import served_parts
-from fibsem.server.responses import (
+from fibsem.api.catalog import tools_for_capabilities
+from fibsem.api.parts import served_parts
+from fibsem.api.responses import (
     AgentCustomisation,
     AgentStopped,
     AgentView,
@@ -63,6 +51,18 @@ from fibsem.server.responses import (
     Waiting,
     answer,
 )
+from fibsem.codec import encode
+from fibsem.imaging import evidence
+from fibsem.imaging.marks import plane_shown
+from fibsem.server import files
+from fibsem.server.agent import plan as agent_plan
+from fibsem.server.agent import review as agent_review
+from fibsem.server.agent.customisation import customisation
+from fibsem.server.agent.requests import RequestRefused
+from fibsem.server.agent.setup import setup_text
+from fibsem.server.auth import refusal_error, require_operator
+from fibsem.server.bodies import LevelBody, MessageBody, ReasonBody, ReviewAnswerBody
+from fibsem.server.knowledge_routes import entry_source, request_instrument
 from fibsem.workflows import examples
 
 logger = logging.getLogger(__name__)

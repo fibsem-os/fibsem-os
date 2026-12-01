@@ -33,6 +33,7 @@ from fibsem.ai.agent import playbooks, sources
 from fibsem.ai.agent.levels import AgentLevel
 from fibsem.ai.agent.report import SessionReport, plain
 from fibsem.ai.agent.session import budget_low
+from fibsem.api.responses import AgentPlaybookFile, AgentSession
 from fibsem.codec import decode
 from fibsem.instrument_id import instrument_id
 from fibsem.server.auth import (
@@ -42,7 +43,6 @@ from fibsem.server.auth import (
     require_operator,
 )
 from fibsem.server.bodies import MessagesReadBody
-from fibsem.server.responses import AgentPlaybookFile, AgentSession
 
 logger = logging.getLogger(__name__)
 

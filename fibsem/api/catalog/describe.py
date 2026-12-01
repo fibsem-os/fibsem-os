@@ -18,7 +18,7 @@ import logging
 import re
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
-from fibsem.ai.agent.catalog import CATALOG, route_call
+from fibsem.api.catalog import CATALOG, route_call
 from fibsem.util import wording
 
 logger = logging.getLogger(__name__)

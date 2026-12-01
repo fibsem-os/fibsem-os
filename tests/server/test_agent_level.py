@@ -507,7 +507,7 @@ def test_a_run_start_that_started_nothing_is_recorded_as_failed(
 ):
     """Headless round 12 H2: a refused start is recorded as failed, with why,
     not "done"."""
-    from fibsem.server.responses import refused
+    from fibsem.api.responses import refused
 
     why = "Cannot run: 01 is on Grid-01, which is not on the stage."
     monkeypatch.setattr(

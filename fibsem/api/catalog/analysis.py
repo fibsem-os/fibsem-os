@@ -5,7 +5,7 @@ Nothing moves and no beam fires."""
 
 from typing import List, Union
 
-from fibsem.ai.agent.catalog.spec import (
+from fibsem.api.catalog.spec import (
     BOX_PARAM,
     LOOKS_PARAM,
     MARKS_PARAM,

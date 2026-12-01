@@ -40,6 +40,18 @@ from fibsem.acting import AGENT, OPERATOR, acting, current_actor
 from fibsem.ai.agent import blocklist
 from fibsem.ai.agent.calls import calling, current_call, from_headers
 from fibsem.api.discovery import API_VERSION, fibsem_folder, health_answer
+from fibsem.api.parts import served_parts
+from fibsem.api.responses import (
+    ControlView,
+    Fitted,
+    LeaseTaken,
+    LendEnded,
+    MicroscopeInfo,
+    Released,
+    StateAnswer,
+    Status,
+    answer,
+)
 from fibsem.control import HOLD_COMMANDS, STOP_COMMANDS, MicroscopeBusy
 from fibsem.devices.wire import type_path
 from fibsem.instrument import Instrument
@@ -87,18 +99,6 @@ from fibsem.server.leases import LEASE_HEADER
 from fibsem.server.models import ControlRequest, MicroscopeStateRequest
 from fibsem.server.notifications import build_notifications_router
 from fibsem.server.pairing_routes import build_pairing_router
-from fibsem.server.parts import served_parts
-from fibsem.server.responses import (
-    ControlView,
-    Fitted,
-    LeaseTaken,
-    LendEnded,
-    MicroscopeInfo,
-    Released,
-    StateAnswer,
-    Status,
-    answer,
-)
 from fibsem.structures.settings import BeamType, MicroscopeState
 from fibsem.workflows.actions import ACTION, action_record
 
@@ -676,7 +676,7 @@ def build_server(
             # The app the operator works in: where they set the level and
             # decide requests.
             "app_name": app.state.app_name,
-            # The optional /app parts this app serves (fibsem.server.parts).
+            # The optional /app parts this app serves (fibsem.api.parts).
             "parts": served_parts(app_context),
             # The app's own answer classes, by the base class each stands for
             # (`AppContext.answer_types`), so a client decodes the app's facts.

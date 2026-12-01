@@ -42,15 +42,15 @@ from urllib.parse import quote, unquote
 
 from fibsem import diagnostics
 from fibsem.ai.agent import instruments, sources
-from fibsem.ai.agent.catalog import (
+from fibsem.ai.agent.mcp import agent_view
+from fibsem.api.catalog import (
     CATALOG,
     EVIDENCE_PARAM,
     INSTRUMENT_ENV,
     RECORD_TOOLS,
     tools_for_capabilities,
 )
-from fibsem.ai.agent.catalog.spec import lenient
-from fibsem.ai.agent.mcp import agent_view
+from fibsem.api.catalog.spec import lenient
 from fibsem.api.discovery import api_mismatch, code_mismatch
 from fibsem.api.headers import headers_for
 from fibsem.client import tools

@@ -256,24 +256,21 @@ ALLOWED = {
 # Upward imports that exist today, each with the planned change that removes
 # it. Remove an entry with the import; a stale entry fails. An entry is per
 # file and module, so it also lets that file import more from that module.
-_API = "fibsem.api holds what both ends of the wire share"
-_ACCESS = "the access rules and agent views move into the server"
+_ACCESS = "the access rules move into the server"
+_AGENT_ANSWERS = "the agent's answer types move to fibsem.api"
 _APP_SESSION = "AppSession moves to fibsem.applications"
 _PC_RECORDS = "the list of this PC's sessions moves to the gateway"
 _WHICH_SERVER = "design note: which server answers what"
 KNOWN = {
     ("fibsem/server/app_context.py", "fibsem.ai.agent.files"): _WHICH_SERVER,
-    ("fibsem/client/app.py", "fibsem.ai.agent.catalog"): _API,
-    ("fibsem/client/app.py", "fibsem.server.responses"): _API,
-    ("fibsem/client/tools.py", "fibsem.ai.agent.catalog"): _API,
     ("fibsem/server/app_routes.py", "fibsem.ai.agent.calls"): _ACCESS,
     ("fibsem/server/auth.py", "fibsem.ai.agent.calls"): _ACCESS,
     ("fibsem/server/auth.py", "fibsem.ai.agent.levels"): _ACCESS,
     ("fibsem/server/devices.py", "fibsem.ai.agent.calls"): _ACCESS,
     ("fibsem/server/hosting.py", "fibsem.ai.agent.levels"): _ACCESS,
-    ("fibsem/server/responses.py", "fibsem.ai.agent.library"): _ACCESS,
-    ("fibsem/server/responses.py", "fibsem.ai.agent.recent"): _ACCESS,
-    ("fibsem/server/responses.py", "fibsem.ai.agent.report"): _ACCESS,
+    ("fibsem/api/responses.py", "fibsem.ai.agent.library"): _AGENT_ANSWERS,
+    ("fibsem/api/responses.py", "fibsem.ai.agent.recent"): _AGENT_ANSWERS,
+    ("fibsem/api/responses.py", "fibsem.ai.agent.report"): _AGENT_ANSWERS,
     ("fibsem/server/server.py", "fibsem.ai.agent.blocklist"): _ACCESS,
     ("fibsem/server/server.py", "fibsem.ai.agent.calls"): _ACCESS,
     ("fibsem/records.py", "fibsem.ai.agent.manager"): _PC_RECORDS,

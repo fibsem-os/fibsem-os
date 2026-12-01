@@ -546,7 +546,7 @@ def test_a_scored_item_names_what_it_scores_and_keeps_accept_or_reject(server):
 def test_review_add_with_its_optional_fields_left_out_sends_none_of_them():
     """The MCP server hands a left-out optional argument over as None; sent as
     null, ReviewAddBody (level: str = "done") refused the call."""
-    from fibsem.ai.agent.catalog import CATALOG, route_call
+    from fibsem.api.catalog import CATALOG, route_call
 
     spec = next(s for s in CATALOG if s.name == "review_add")
     left_out = {name: None for name in spec.optional}
@@ -631,7 +631,7 @@ def test_an_item_saved_with_an_evidence_id_shows_its_marked_picture_first(server
 
 
 def test_review_add_takes_no_evidence_argument():
-    from fibsem.ai.agent.catalog import CATALOG
+    from fibsem.api.catalog import CATALOG
 
     spec = next(s for s in CATALOG if s.name == "review_add")
     assert not spec.takes_evidence

@@ -5,12 +5,12 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
+from fibsem.api.responses import Refusal
 from fibsem.applications.autolamella.server.context import AutoLamellaAppContext
 from fibsem.applications.autolamella.structures import (
     AutoLamellaTaskProtocol,
     Experiment,
 )
-from fibsem.server.responses import Refusal
 from fibsem.structures.attention import Attention
 from fibsem.workflows.session import AppSession
 from fibsem.workflows.task_config import SCHEDULE_DAYS_AHEAD

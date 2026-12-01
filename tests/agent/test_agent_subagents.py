@@ -213,7 +213,7 @@ def _worker(checkout):
 
 
 def test_every_tool_is_the_workers_or_the_leads(checkout):
-    from fibsem.ai.agent.catalog import CATALOG
+    from fibsem.api.catalog import CATALOG
 
     data, _ = _worker(checkout)
     listed = subagents.names(data["tools"])

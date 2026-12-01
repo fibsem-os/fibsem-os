@@ -21,7 +21,7 @@ import numpy as np
 from pypdf import PdfReader
 
 from fibsem.analysis.root import FileRefusal, resolve
-from fibsem.server.responses import refused
+from fibsem.api.responses import refused
 
 TEXT_SUFFIXES = (".yaml", ".yml", ".json", ".jsonl", ".log", ".md", ".csv", ".txt")
 # Read as the text on its pages (pypdf); figures and scanned pages carry none.

@@ -413,8 +413,8 @@ def test_summaries_and_protocol_over_http(client):
 
 def test_mcp_server_grows_the_app_tools_from_capabilities(client):
     pytest.importorskip("mcp")
-    from fibsem.ai.agent.catalog import CATALOG
     from fibsem.ai.agent.mcp.server import build_mcp_server
+    from fibsem.api.catalog import CATALOG
 
     client.headers["Authorization"] = f"Bearer {TOKEN}"
     capabilities = client.get("/capabilities").json()

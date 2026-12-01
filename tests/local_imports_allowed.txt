@@ -1,12 +1,12 @@
 # fibsem imports inside functions, per module: tests/test_local_imports.py
 fibsem/ai/agent/aside.py 1
 fibsem/ai/agent/calls.py 1
-fibsem/ai/agent/catalog/app.py 1
-fibsem/ai/agent/catalog/describe.py 2
-fibsem/ai/agent/catalog/imaging.py 2
-fibsem/ai/agent/catalog/items.py 2
-fibsem/ai/agent/catalog/microscope.py 1
-fibsem/ai/agent/catalog/spec.py 2
+fibsem/api/catalog/app.py 1
+fibsem/api/catalog/describe.py 2
+fibsem/api/catalog/imaging.py 2
+fibsem/api/catalog/items.py 2
+fibsem/api/catalog/microscope.py 1
+fibsem/api/catalog/spec.py 2
 fibsem/ai/agent/code_mode.py 1
 fibsem/ai/agent/drawing.py 3
 fibsem/ai/agent/harness.py 3

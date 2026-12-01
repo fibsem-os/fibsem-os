@@ -15,8 +15,8 @@ from PIL import Image
 from psygnal.containers import EventedDict
 
 from fibsem.ai.agent.calls import from_headers
-from fibsem.ai.agent.catalog import CATALOG
 from fibsem.ai.agent.levels import AgentLevel
+from fibsem.api.catalog import CATALOG
 from fibsem.api.headers import EVIDENCE_HEADER, headers_for
 from fibsem.applications.autolamella.server import AutoLamellaAppContext
 from fibsem.applications.autolamella.structures import (

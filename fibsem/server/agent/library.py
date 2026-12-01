@@ -10,9 +10,9 @@ from typing import Any, Optional, Sequence, cast
 from fastapi import APIRouter, Depends
 
 from fibsem.ai.agent import library
+from fibsem.api.responses import LibraryIndex, LibraryItem, answer
 from fibsem.server.auth import refusal_error, require_monitoring, require_operator
 from fibsem.server.bodies import LibraryFileBody
-from fibsem.server.responses import LibraryIndex, LibraryItem, answer
 
 
 def _refused(error: library.LibraryError):

@@ -125,7 +125,7 @@ def test_preview_needs_the_token(armed_client):
 def test_the_preview_tool_images_through_the_imaging_service(armed_client):
     """Acquire_image_preview calls imaging.acquire, with the agent's
     image settings when it gives them."""
-    from fibsem.ai.agent.catalog import CATALOG, route_call
+    from fibsem.api.catalog import CATALOG, route_call
 
     spec = next(t for t in CATALOG if t.name == "beam_acquire_image")
     method, path, body = route_call(
@@ -182,7 +182,7 @@ def test_a_misspelt_field_is_still_refused(armed_client):
 def test_a_long_frame_waits_long_enough():
     """LI32 at 3072 x 2048 and 2 µs scans for about 400 s: the client's usual 120 s
     gave up while the server went on and saved it."""
-    from fibsem.ai.agent.catalog import CATALOG
+    from fibsem.api.catalog import CATALOG
 
     spec = next(t for t in CATALOG if t.name == "beam_acquire_image")
     asked = []

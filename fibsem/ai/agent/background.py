@@ -26,7 +26,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
 from fibsem.ai.agent import subagents, watch
-from fibsem.ai.agent.catalog import CATALOG
+from fibsem.api.catalog import CATALOG
 
 log = logging.getLogger("fibsem.agent.harness")
 

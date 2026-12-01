@@ -66,6 +66,7 @@ from fibsem.analysis.tools import ImageTools
 from fibsem.api import discovery
 from fibsem.api.discovery import API_VERSION, fibsem_folder, health_answer
 from fibsem.api.operator_token import load_operator_token
+from fibsem.api.responses import Refusal
 from fibsem.client.transport import HOST_TOKEN_ENV
 from fibsem.imaging.evidence import EVIDENCE
 from fibsem.keystore import get_secret
@@ -93,7 +94,6 @@ from fibsem.server.bodies import (
 )
 from fibsem.server.gateway_secret import GatewayOnly
 from fibsem.server.pairing import PAIRED_FILE, ROLES, PairedTokens, Pairing
-from fibsem.server.responses import Refusal
 from fibsem.workflows.actions import ACTION, NOTE, note_record
 from fibsem.workflows.events import EventBuffer, split_event_id
 from fibsem.workflows.events import kinds as event_kinds
