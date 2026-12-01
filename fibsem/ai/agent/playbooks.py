@@ -30,11 +30,18 @@
           polishing_pass: Measure the band before you decide.
         agents: [autolamella-verifier]   # subagents, on while it is loaded
     agents: [my-checker]             # subagents, on with the playbook
-    hooks: [polishing_pass]          # app hooks it switches on (`reminders`)
+    hooks:                           # hooks of its own (`reminders.define`)
+      polishing_pass:
+        label: Deciding a polishing pass
+        event: before
+        tools: proposal_decide|proposal_suggest
+        arguments: {task_name: polish}
     reminders:
       before_milling: Confirm the current and depth.
     rules:
       - Stop at the operator's thickness target, 200 nm by default.
+    scores: {...}                    # what its runs are scored on (`review_rules`)
+    second_look: [{task: setup, kind: alignment_area}]   # decisions that want one
     plan: [Brief, Playbook, Rules, Steps, Progress, What worked, Summary]   # plan.md's headings
 
 A playbook is ``<name>.yaml`` in the lab's ``~/.fibsem/knowledge/playbooks/``
@@ -83,7 +90,7 @@ from typing import Any, Callable, Dict, List, Optional
 
 import yaml
 
-from fibsem.ai.agent import instruments, reminders, sources, wake_lines
+from fibsem.ai.agent import instruments, reminders, review_rules, sources, wake_lines
 from fibsem.ai.agent.catalog import CATALOG
 
 PLAYBOOK_DIR = Path(sources.CLAUDE) / "fibsem-agent" / "playbooks"
@@ -103,6 +110,8 @@ FIELDS = (
     "hooks",
     "reminders",
     "rules",
+    "scores",
+    "second_look",
     "plan",
 )
 # plan.md's headings when a playbook names none (fibsem.server.agent.plan).
@@ -244,9 +253,14 @@ class Playbook:
     skills: List[str] = field(default_factory=list)
     optional: List[Optional_] = field(default_factory=list)
     hooks: List[reminders.Hook] = field(default_factory=list)
-    # The app hooks it switches on (``hooks``), for its reminders to use.
-    switched_on: List[str] = field(default_factory=list)
+    # The hooks it and what it extends define (``hooks``), for its reminders
+    # to use beside the built-in ones (`reminders.HOOK_OPTIONS`).
+    defined: Dict[str, reminders.HookOption] = field(default_factory=dict)
     rules: List[str] = field(default_factory=list)
+    # What the review list scores its runs on, and the decisions that want a
+    # second look (`review_rules`).
+    scores: List[review_rules.ScoreKind] = field(default_factory=list)
+    second_look: List[review_rules.SecondLook] = field(default_factory=list)
     # The subagents its work calls (`subagents`), by name.
     agents: List[str] = field(default_factory=list)
     # plan.md's headings, the nearest playbook's that names them.
@@ -285,7 +299,7 @@ class Playbook:
             "mcp": list(self.mcp),
             "tools": list(self.tools),
             "wakes": list(self.wakes) if self.wakes is not None else None,
-            "hooks": list(self.switched_on),
+            "hooks": list(self.defined),
             "skills": list(self.skills),
             "optional": [
                 {
@@ -296,7 +310,7 @@ class Playbook:
                 for o in self.optional
             ],
             "reminders": [
-                {"when": h.when, "label": _label(h.when), "say": h.say}
+                {"when": h.when, "label": _label(h.when, self.defined), "say": h.say}
                 for h in self.hooks
             ],
             "rules": list(self.rules),
@@ -312,7 +326,11 @@ class Playbook:
 
         def reminders_of(hooks: List[reminders.Hook]) -> List[dict]:
             return [
-                {"when": h.when, "label": _label(h.when), "say": _clip(h.say)}
+                {
+                    "when": h.when,
+                    "label": _label(h.when, self.defined),
+                    "say": _clip(h.say),
+                }
                 for h in hooks
             ]
 
@@ -357,8 +375,8 @@ def source(path: Path) -> str:
     return "shipped"
 
 
-def _label(when: str) -> str:
-    option = reminders.HOOK_OPTIONS.get(when)
+def _label(when: str, defined: Optional[Dict[str, reminders.HookOption]] = None) -> str:
+    option = reminders.options(defined).get(when)
     return option.label if option else when
 
 
@@ -388,6 +406,23 @@ def available(checkout: Optional[Path]) -> List[str]:
         if folder.is_dir():
             names.update(path.stem for path in folder.glob("*.yaml"))
     return sorted(names)
+
+
+def own_hooks(checkout: Optional[Path]) -> Dict[str, Dict[str, Any]]:
+    """Per playbook, the hooks it defines itself, not those it extends; a
+    playbook that doesn't load is left out."""
+    found: Dict[str, Dict[str, Any]] = {}
+    for name in available(checkout):
+        try:
+            playbook = load(name, checkout)
+            parent = playbook.chain[-2] if len(playbook.chain) > 1 else None
+            inherited = load(parent, checkout).defined if parent else {}
+        except PlaybookError:
+            continue
+        own = {k: v for k, v in playbook.defined.items() if inherited.get(k) != v}
+        if own:
+            found[name] = own
+    return found
 
 
 def load(name: str, checkout: Optional[Path], efforts=()) -> Playbook:
@@ -420,16 +455,15 @@ def load(name: str, checkout: Optional[Path], efforts=()) -> Playbook:
 
 def _check_reminders(playbook: Playbook) -> None:
     """Refuse a reminder on a hook the playbook can't use: another instrument
-    kind's, or an app's it doesn't switch on. It would never fire."""
+    kind's. It would never fire."""
     kind = playbook.instrument or instruments.DEFAULT
-    offered = reminders.offered(kind, playbook.switched_on)
+    offered = reminders.offered(kind, playbook.defined)
     hooks = playbook.hooks + [h for o in playbook.optional for h in o.hooks]
     for when in sorted({h.when for h in hooks} - set(offered)):
-        if not reminders.HOOK_OPTIONS[when].fits(kind):
-            why = f"is for another instrument kind's tools, not {kind}'s"
-        else:
-            why = "is an app's hook: switch it on with hooks: [...]"
-        raise PlaybookError(f"{playbook.path}: reminder {when} {why}")
+        raise PlaybookError(
+            f"{playbook.path}: reminder {when} is for another instrument kind's "
+            f"tools, not {kind}'s"
+        )
 
 
 def shipped_base(checkout: Optional[Path]) -> Optional[Playbook]:
@@ -539,15 +573,18 @@ def _read(
                 f"{path}: wakes names {', '.join(unknown)}; one of "
                 f"{', '.join(wake_lines.GROUPS)}"
             )
-    optional = _optional(data.get("optional"), path)
-    switched_on = _names(data.get("hooks"), "hooks", path)
-    unknown = [h for h in switched_on if h not in reminders.HOOK_OPTIONS]
-    if unknown:
-        raise PlaybookError(
-            f"{path}: no hook {', '.join(unknown)} (fibsem-agent --list-hooks)"
-        )
-    hooks = _reminders(data.get("reminders"), path)
+    defined = {
+        **(parent.defined if parent else {}),
+        **_defined(data.get("hooks"), path),
+    }
+    optional = _optional(data.get("optional"), path, defined)
+    hooks = _reminders(data.get("reminders"), path, defined)
     rules = _names(data.get("rules"), "rules", path)
+    try:
+        scores = review_rules.scores(data.get("scores"))
+        looks = review_rules.second_looks(data.get("second_look"))
+    except review_rules.RuleError as error:
+        raise PlaybookError(f"{path}: {error}") from None
     agents = _names(data.get("agents"), "agents", path)
     plan = _names(data.get("plan"), "plan", path)
     session = _session(data.get("session"), path, efforts)
@@ -580,8 +617,10 @@ def _read(
         skills=_merge(parent.skills if parent else [], skills),
         optional=_merge_optional(parent.optional if parent else [], optional),
         hooks=(parent.hooks if parent else []) + hooks,
-        switched_on=_merge(parent.switched_on if parent else [], switched_on),
+        defined=defined,
         rules=_merge(parent.rules if parent else [], rules),
+        scores=review_rules.merged(parent.scores if parent else [], scores),
+        second_look=(parent.second_look if parent else []) + looks,
         agents=_merge(parent.agents if parent else [], agents),
         plan=plan or (parent.plan if parent else list(PLAN)),
         session=(parent.session if parent else SessionSettings()).merged(session),
@@ -649,18 +688,43 @@ def _names(value: Any, key: str, path: Path) -> List[str]:
     return [v.strip() for v in value]
 
 
-def _reminders(value: Any, path: Path) -> List[reminders.Hook]:
-    """``{when: say}`` as hooks, in the file's order."""
+def _defined(value: Any, path: Path) -> Dict[str, reminders.HookOption]:
+    """The hooks a playbook defines (``hooks: {name: {...}}``), checked."""
+    if value is None:
+        return {}
+    if not isinstance(value, dict):
+        raise PlaybookError(
+            f"{path}: hooks defines this playbook's own hooks, a mapping of name "
+            "to {label, event, tools, arguments, answer_has, instrument}; an app's "
+            "hooks are no longer built in, so its playbook defines them"
+        )
+    try:
+        return {
+            name: reminders.define(name, given, _TOOL_NAMES)
+            for name, given in value.items()
+        }
+    except reminders.HookError as error:
+        raise PlaybookError(f"{path}: {error}") from None
+
+
+def _reminders(
+    value: Any,
+    path: Path,
+    defined: Optional[Dict[str, reminders.HookOption]] = None,
+) -> List[reminders.Hook]:
+    """``{when: say}`` as hooks, in the file's order; *defined*, the hooks the
+    playbook defines beside the built-in ones."""
     if value is None:
         return []
     if not isinstance(value, dict):
         raise PlaybookError(f"{path}: reminders is a mapping of when to what to say")
+    known = reminders.options(defined)
     hooks = []
     for when, say in value.items():
-        if when not in reminders.HOOK_OPTIONS:
+        if when not in known:
             raise PlaybookError(
                 f"{path}: no hook option {when!r} "
-                f"(one of {', '.join(reminders.HOOK_OPTIONS)}; fibsem-agent --list-hooks)"
+                f"(one of {', '.join(known)}; fibsem-agent --list-hooks)"
             )
         if not isinstance(say, str) or not say.strip():
             raise PlaybookError(f"{path}: the {when} reminder says nothing")
@@ -668,7 +732,11 @@ def _reminders(value: Any, path: Path) -> List[reminders.Hook]:
     return hooks
 
 
-def _optional(value: Any, path: Path) -> List[Optional_]:
+def _optional(
+    value: Any,
+    path: Path,
+    defined: Optional[Dict[str, reminders.HookOption]] = None,
+) -> List[Optional_]:
     if value is None:
         return []
     if not isinstance(value, list):
@@ -687,7 +755,7 @@ def _optional(value: Any, path: Path) -> List[Optional_]:
             Optional_(
                 skill,
                 " ".join(when.split()),
-                _reminders(entry.get("reminders"), path),
+                _reminders(entry.get("reminders"), path, defined),
                 _names(entry.get("agents"), "agents", path),
             )
         )
@@ -780,7 +848,7 @@ class Reminders:
         """What is said with a turn of watcher *lines*: the reminders of the
         watcher options a line matches."""
         said: List[str] = []
-        for when, option in reminders.HOOK_OPTIONS.items():
+        for when, option in self.options().items():
             if option.event == reminders.WATCHER and option.on_lines(lines):
                 said += [t for t in self.texts(when) if t not in said]
         return said
@@ -834,32 +902,39 @@ class Reminders:
         if self._on_change is not None:
             self._on_change()
 
+    def options(self) -> Dict[str, reminders.HookOption]:
+        """The hooks the playbook on now can use: the built-in ones and those
+        it defines."""
+        return reminders.options(self.playbook.defined if self.playbook else None)
+
     def sdk_hooks(self, server: str) -> dict:
-        """One SDK matcher per hook option, each asking what is on now."""
+        """One SDK matcher per event a hook can fire on, each asking at the
+        call which hooks match and what is on now: a playbook set later may
+        define hooks the session's first one didn't."""
         from claude_agent_sdk import HookMatcher
 
-        matchers: Dict[str, list] = {}
-        for when, option in reminders.HOOK_OPTIONS.items():
-            if option.event == reminders.WATCHER:
-                continue
-            matchers.setdefault(option.event, []).append(
+        return {
+            event: [
                 HookMatcher(
-                    matcher=f"mcp__{server}__({option.tools})",
-                    hooks=[self.callback(when, server)],
+                    matcher=f"mcp__{server}__.*",
+                    hooks=[self.callback(event, server)],
                 )
-            )
-        return matchers
+            ]
+            for event in reminders.SDK_EVENTS
+        }
 
-    def callback(self, when: str, server: str):
-        option = reminders.HOOK_OPTIONS[when]
-
+    def callback(self, event: str, server: str):
         async def hook(hook_input, tool_use_id, context):
-            texts = self.texts(when)
-            if not texts or not option.applies(hook_input, server):
+            texts: List[str] = []
+            for when, option in self.options().items():
+                if option.event != event or not option.applies(hook_input, server):
+                    continue
+                texts += [t for t in self.texts(when) if t not in texts]
+            if not texts:
                 return {}
             return {
                 "hookSpecificOutput": {
-                    "hookEventName": option.event,
+                    "hookEventName": event,
                     "additionalContext": reminders.reminder(texts),
                 }
             }

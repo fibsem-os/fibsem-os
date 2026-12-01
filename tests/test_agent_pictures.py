@@ -665,14 +665,14 @@ def test_a_new_lamella_at_a_stage_position_with_no_image_says_so():
             "actions": [
                 {
                     "tool": "item_add",
-                    "what": "new lamella",
+                    "what": "new item",
                     "arguments": {"stage_position": position},
                 }
             ],
         }
     )
     assert previews.request_picture is None
-    assert card.notes == "No FIB image yet to draw the new lamella on"
+    assert card.notes == "No FIB image yet to draw the new item on"
 
 
 def _pixels(png):
@@ -814,7 +814,7 @@ def test_a_new_lamella_is_marked_where_it_would_go():
     frame, layer = _layer(previews.request_picture)
     assert frame is controller.image(BeamType.ION)
     assert layer.crosses == [pytest.approx((100.0, 50.0))]
-    assert layer.keys == [("cross", "new lamella")]
+    assert layer.keys == [("cross", "new item")]
     # On a grid's overview: on that overview.
     point = {"grid_name": "G1", "filename": "overview.tif", "fraction": [0.25, 0.5]}
     previews.show_request(_one("item_add", {"overview": point}))

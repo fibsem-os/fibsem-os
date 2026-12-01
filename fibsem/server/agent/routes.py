@@ -16,6 +16,7 @@ from fibsem.server.agent.review import (
 )
 from fibsem.server.agent.session import build_agent_session_router
 from fibsem.server.agent.transcript import build_agent_transcript_router
+from fibsem.server.app_context import _positions
 
 if TYPE_CHECKING:
     from fibsem.server.app_context import AppContext
@@ -69,18 +70,19 @@ def mount_agent_routes(
     )
     app.include_router(build_agent_plan_router(experiment_path, emit))
 
-    # Its review list: finished work, checks and waits for the operator.
-    def positions():
+    # Its review list: finished work, checks and waits for the operator,
+    # scored on what the session's playbook scores.
+    def items():
         experiment = app_context._experiment
-        return list(getattr(experiment, "positions", None) or [])
+        return _positions(experiment) if experiment is not None else []
 
     app.include_router(
         build_agent_review_router(
             experiment_path,
             emit,
-            reached=lambda since: reached_in(positions(), since),
-            resolve=lambda item, task, score: resolve_review_item(
-                app_context._experiment, item, task, score
+            reached=lambda since, kinds: reached_in(items(), kinds, since),
+            resolve=lambda item, task, task_types: resolve_review_item(
+                app_context._experiment, item, task, task_types
             ),
         )
     )

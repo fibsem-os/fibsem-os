@@ -266,8 +266,8 @@ export interface ReviewItem {
   marks: Record<string, Marks>;
   facts: { label: string; value: string }[];
   options: string[];
-  /** The result it scores, when it is a scored item: Accept is a pass, Reject a fail. */
-  score?: "site-selection" | "site-coverage" | "site-setup" | "target" | "polishing";
+  /** The kind of result it scores (one of the session playbook's `scores`), when it is a scored item: Accept is a pass, Reject a fail. */
+  score?: string;
   /** The lamella and task run it is about, as the server resolved them from the names the agent gave. */
   item_id?: string;
   item_name?: string;
@@ -279,10 +279,25 @@ export interface ReviewItem {
   closed?: { reason: string; at: string } | null;
 }
 
+/** A kind of result the session's playbook scores its runs on, in the run's order. */
+export interface ScoreKind {
+  name: string;
+  /** Its short name on the review page. */
+  label: string;
+  /** What a fail asks the operator to mark, so the right answer is kept with it. */
+  on_fail: string;
+  /** Scored per grid, the grid in about; else per item, in item_name. */
+  per_grid: boolean;
+  /** Its item's about names the item's grid. */
+  grid_in_about: boolean;
+}
+
 /** GET /app/agent/review. */
 export interface ReviewList {
   session_id: string | null;
   items: ReviewItem[];
+  /** The kinds the session's playbook scores; none for one that scores nothing. */
+  kinds?: ScoreKind[];
   counts: {
     waiting: number;
     to_check: number;

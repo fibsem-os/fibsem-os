@@ -1,9 +1,9 @@
-"""The app-level router: observation of a running AutoLamella session.
+"""The app-level router: observation of a running app's session.
 
-Dependency direction is one-way — autolamella imports fibsem.server, never the
-reverse — so this module never imports the application. The application's
-``AutoLamellaAppContext`` (fibsem.applications.autolamella.server) is passed into
-``build_server(app_context=...)`` by whoever hosts the server inside the app.
+Dependency direction is one-way — an app imports fibsem.server, never the
+reverse — so this module never imports an application. The app's
+``AppContext`` subclass is passed into ``build_server(app_context=...)`` by
+whoever hosts the server inside the app.
 
 Every route is a thin pass-through: the context returns plain JSON-able
 snapshots and owns all app knowledge; nothing here touches domain objects.
@@ -33,7 +33,7 @@ from fibsem.analysis.tools import ImageRefused, ImageTools
 from fibsem.server import exports, files, planes
 from fibsem.server.agent.record import build_record_router, cited_evidence
 from fibsem.server.agent.record import described as _with_text
-from fibsem.server.agent.unchecked import flag_unchecked_placement
+from fibsem.server.agent.unchecked import flag_unchecked_decision, second_looks
 from fibsem.server.auth import (
     refusal_error,
     require_operator,
@@ -180,7 +180,6 @@ from fibsem.workflows.history_rows import (
     HistoryShow,
     HistoryStatus,
 )
-from fibsem.workflows.proposals import ALIGNMENT_AREA, SITE_PLACEMENT
 
 if TYPE_CHECKING:
     from fibsem.inference.tools import ModelTools
@@ -1202,20 +1201,20 @@ def build_app_router(context: "AppContext") -> APIRouter:
 _log = logging.getLogger(__name__)
 
 
-def _placement_asked(context, item_id: str, task_name: str, proposal_id: str):
-    """(item name, when it was asked) for a pending Setup alignment area or
-    placement, the decision that ends a placement; None for any other
-    proposal."""
+def _second_look_asked(context, looks, body: DecideBody, proposal_id: str):
+    """(item name, when it was asked) for a pending question one of *looks*
+    (the session playbook's ``second_look``) wants a second look on; None for
+    any other."""
+    item_id, task_name = body.item_id, body.task_name
     try:
         experiment = context._experiment
         item = experiment.get_item_by_id(item_id) if experiment else None
-        if item is None or not task_name.startswith("Setup"):
+        if item is None or not looks:
             return None
         for proposal in item.current_proposals(task_name):
-            if (
-                proposal.kind not in (ALIGNMENT_AREA, SITE_PLACEMENT)
-                or not proposal.pending
-            ):
+            if not proposal.pending:
+                continue
+            if not any(look.wants(task_name, proposal.kind) for look in looks):
                 continue
             if proposal_id and proposal.id != proposal_id:
                 continue
@@ -1252,11 +1251,10 @@ def build_app_control_router(context: "AppContext") -> APIRouter:
         if body.outcome == "Rejected" and not body.reason.strip():
             raise _missing_field("A reject needs a reason; it is recorded on the item.")
         cited = cited_evidence(context)
-        placement = (
-            _placement_asked(context, body.item_id, body.task_name, proposal_id)
-            if current_call() is not None
-            else None
-        )
+        # Only the agent's decision: the operator's wants no second look.
+        agents = current_call() is not None
+        looks = second_looks(request.app.state.auth) if agents else []
+        wanted = _second_look_asked(context, looks, body, proposal_id)
         result = context.decide(
             body.item_id,
             body.task_name,
@@ -1270,15 +1268,15 @@ def build_app_control_router(context: "AppContext") -> APIRouter:
             patch=body.patch,
             **({"evidence": cited["evidence_id"]} if cited else {}),
         )
-        if placement is not None and result.get("applied"):
-            # The skills ask for a second look before this; a decision
-            # made without one goes on the review list for the operator.
-            flag_unchecked_placement(
+        if wanted is not None and result.get("applied"):
+            # The playbook wants a second look before this; a decision made
+            # without one goes on the review list for the operator.
+            flag_unchecked_decision(
                 request,
                 lambda: context.experiment_path,
-                placement[0],
+                wanted[0],
                 body.task_name,
-                placement[1],
+                wanted[1],
             )
         return _answer_or_refusal(result)
 
@@ -1657,7 +1655,7 @@ def build_app_config_router(context: "AppContext") -> APIRouter:
     )
     def assign_items_to_grid(grid_name: str, body: GridItemsBody):
         if not body.item_names:
-            raise _missing_field("Pass item_names: the lamellae to put on the grid.")
+            raise _missing_field("Pass item_names: the items to put on the grid.")
         return _answer_or_refusal(
             context.assign_items_to_grid(grid_name, list(body.item_names))
         )

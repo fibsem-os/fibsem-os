@@ -382,6 +382,10 @@ class AppServerHost:
                 self.stop()
                 return False
             time.sleep(0.05)
+        if not self._port:
+            # Port 0: the OS picked a free one as it bound; keep it, so the
+            # discovery file and any restart name it.
+            self._port = self._server.servers[0].sockets[0].getsockname()[1]
 
         write_discovery_file(
             self._host,

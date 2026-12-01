@@ -7,6 +7,7 @@ is a new folder, found without being listed anywhere."""
 
 import importlib
 import pkgutil
+import threading
 from typing import Dict, List, Optional
 
 from fibsem.ai.evals.tasks.base import EvalTask, Run, Sim
@@ -14,18 +15,28 @@ from fibsem.ai.evals.tasks.base import EvalTask, Run, Sim
 __all__ = ["EvalTask", "Run", "Sim", "all_tasks", "get", "names"]
 
 _TASKS: Dict[str, EvalTask] = {}
+# Runs side by side (--jobs) load the tasks at once: one loads them while the
+# others wait, and none sees a half-filled list.
+_LOADING = threading.Lock()
 
 
 def all_tasks() -> Dict[str, EvalTask]:
-    if not _TASKS:
-        for folder in pkgutil.iter_modules(__path__):
-            if not folder.ispkg:
-                continue
-            package = importlib.import_module(f"{__name__}.{folder.name}")
-            for info in pkgutil.iter_modules(package.__path__):
-                if info.name.startswith("task"):
-                    module = importlib.import_module(f"{package.__name__}.{info.name}")
-                    _TASKS[module.TASK.name] = module.TASK
+    if _TASKS:
+        return _TASKS
+    with _LOADING:
+        if not _TASKS:
+            found: Dict[str, EvalTask] = {}
+            for folder in pkgutil.iter_modules(__path__):
+                if not folder.ispkg:
+                    continue
+                package = importlib.import_module(f"{__name__}.{folder.name}")
+                for info in pkgutil.iter_modules(package.__path__):
+                    if info.name.startswith("task"):
+                        module = importlib.import_module(
+                            f"{package.__name__}.{info.name}"
+                        )
+                        found[module.TASK.name] = module.TASK
+            _TASKS.update(found)
     return _TASKS
 
 

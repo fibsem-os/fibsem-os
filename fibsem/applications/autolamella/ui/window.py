@@ -62,7 +62,7 @@ from fibsem.ui.run.run_refusal import refused_during_run
 from fibsem.ui.run.view import RunView
 from fibsem.ui.widgets.canvas.quad_view import MicroscopeViewController
 from fibsem.ui.widgets.microscope_panel import MicroscopePanel, add_microscope_tab
-from fibsem.workflows.grid.edits import assign_lamellae_to_grid
+from fibsem.workflows.grid.edits import assign_items_to_grid
 from fibsem.workflows.grid.naming import (
     grid_rename_refusal,
     record_inventoried_grids,
@@ -956,7 +956,7 @@ class AutoLamellaWindow(AppWindow):
             if why:
                 notification_service.show_toast(why, "warning")
                 return
-        moved = assign_lamellae_to_grid(experiment, grid, lamellae)
+        moved = assign_items_to_grid(experiment, grid, lamellae)
         self._refresh_after_naming()
         if moved:
             notification_service.show_toast(

@@ -2,8 +2,8 @@
 fresh context with its own tools.
 
 A subagent is ``<name>.md``: front matter (``name``, ``description``, ``tools``,
-``model``, ``effort``, ``skills``) then its instructions, the format of a
-checkout's ``.claude/agents/``. fibsemOS ships some there; the lab's own sit in
+``model``, ``effort``, ``skills``, and fibsem's own ``checks``) then its
+instructions, the format of a checkout's ``.claude/agents/``. fibsemOS ships some there; the lab's own sit in
 the knowledge base (``~/.fibsem/knowledge/agents/``) and win by name. The
 agent can call every one of them; a playbook names the ones its work uses.
 
@@ -23,8 +23,19 @@ from fibsem.ai.agent import code_mode, extra_mcp, sources
 from fibsem.ai.agent.catalog import CATALOG
 
 SERVER = "fibsem"
-# Front matter a subagent may set; the CLI reads the same names.
-FIELDS = ("name", "description", "tools", "model", "effort", "skills")
+# Front matter a subagent may set; the CLI reads the same names but
+# ``checks``, which is the harness's and the server's.
+FIELDS = ("name", "description", "tools", "model", "effort", "skills", "checks")
+# What a subagent's answer is to the run (``checks``), whatever its work:
+CHECKS = {
+    # A disagreement stops the work: while it runs in the background,
+    # nothing mills until it answers (`background.wait_hook`).
+    "veto": "nothing mills while it runs in the background",
+    # A call to it is the second look a decision that asks one gets; a
+    # decision made with none goes on the review list
+    # (`fibsem.server.agent.unchecked`).
+    "second-look": "a call to it is a decision's second look",
+}
 # The CLI's tools a subagent may list besides the fibsem ones; the session's
 # own allow and deny lists still decide whether it gets them.
 BUILT_IN = tuple(code_mode.CODE_TOOLS) + ("Skill", "ToolSearch")
@@ -150,7 +161,16 @@ def names(value: Any) -> List[str]:
         return [v.strip() for v in value.split(",") if v.strip()]
     if isinstance(value, list):
         return [str(v).strip() for v in value if str(v).strip()]
-    raise SubagentError("tools and skills are a list of names")
+    raise SubagentError("tools, skills and checks are a list of names")
+
+
+def checks_of(data: Optional[Dict[str, Any]]) -> List[str]:
+    """What front matter *data* says the subagent's answer is (`CHECKS`); none
+    for a list it can't read (`check` refuses it)."""
+    try:
+        return [c for c in names((data or {}).get("checks")) if c in CHECKS]
+    except SubagentError:
+        return []
 
 
 def check(
@@ -169,6 +189,11 @@ def check(
     if unknown:
         raise SubagentError(f"unknown setting(s) {', '.join(unknown)}")
     tools = names(data.get("tools"))
+    wrong = [c for c in names(data.get("checks")) if c not in CHECKS]
+    if wrong:
+        raise SubagentError(
+            f"no check {', '.join(wrong)}: checks is any of {', '.join(CHECKS)}"
+        )
     known = set(known_tools(extras))
     # Agent(a, b): it may start those subagents, and no others.
     missing = [
@@ -204,7 +229,7 @@ def check_file(
 def render(data: Dict[str, Any], prompt: str) -> str:
     """A subagent's file from its settings and its instructions."""
     front = {k: data[k] for k in FIELDS if data.get(k) not in (None, "", [])}
-    for key in ("tools", "skills"):
+    for key in ("tools", "skills", "checks"):
         if key in front:
             front[key] = ", ".join(names(front[key]))
     text = yaml.safe_dump(front, sort_keys=False, allow_unicode=True, width=10_000)

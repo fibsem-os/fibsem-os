@@ -10,6 +10,7 @@ import argparse
 import json
 import os
 import signal
+import socket
 import sys
 import time
 from pathlib import Path
@@ -27,7 +28,13 @@ def server(argv):
     (args.create / "experiment.yaml").write_text("app: fake\n")
     found = args.discovery or Path.home() / ".fibsem" / "app-server.json"
     found.parent.mkdir(parents=True, exist_ok=True)
-    url = f"http://127.0.0.1:{args.port or 1}"
+    port = args.port
+    if port == 0:
+        # as the App Server does: bind a free port and keep it while running
+        held = socket.socket()
+        held.bind(("127.0.0.1", 0))
+        port = held.getsockname()[1]
+    url = f"http://127.0.0.1:{port or 1}"
     found.write_text(json.dumps({"url": url, "connect_token": "x", "pid": os.getpid()}))
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     while True:

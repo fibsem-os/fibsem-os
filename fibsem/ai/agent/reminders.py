@@ -1,17 +1,21 @@
 """Reminders: what is said to the agent at the moment it makes a matching
 tool call, so it doesn't rely on remembering a skill. A playbook lists its own
-(``reminders: {when: say}``); ``HOOK_OPTIONS`` is the one list of when a
-reminder can fire: which tools, before or after the call. Hooks are defined
-only here; a playbook configures them. One on an instrument kind's tools is for
-playbooks of that kind only, and one for an app's workflow is off until a
-playbook switches it on with ``hooks: [...]`` (`offered`).
+(``reminders: {when: say}``). ``HOOK_OPTIONS`` are the hooks any playbook can
+use: which tools, before or after the call. One on an instrument kind's tools
+is for playbooks of that kind only.
+
+A hook for one app's workflow (a task of its protocol, a proposal its tasks
+ask) is defined by that app's playbook under ``hooks:`` (`define`), for it and
+the playbooks that extend it, so nothing here names an app's tasks. A hook only
+adds words to the agent's context: it never refuses or changes a call, so a
+playbook may define one; what gates the agent stays in code.
 
     fibsem-agent --list-hooks
 """
 
 import re
 from dataclasses import dataclass
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 
 @dataclass(frozen=True)
@@ -32,8 +36,6 @@ class HookOption:
     wake: str = ""
     # The instrument kind whose tools it fires on, or "" for any kind.
     instrument: str = ""
-    # For one app's workflow: off until a playbook's ``hooks`` switches it on.
-    by_playbook: bool = False
 
     def fits(self, kind: Optional[str]) -> bool:
         """Whether a playbook of instrument *kind* can use it."""
@@ -65,8 +67,7 @@ class HookOption:
 # An option said with a turn of watcher lines, not by an SDK hook on a call.
 WATCHER = "Watcher"
 
-# The FIB-SEM's kind, for the options on its tools (milling, beams, alignment)
-# and AutoLamella's tasks.
+# The FIB-SEM's kind, for the options on its tools (milling, beams, alignment).
 FIBSEM = "fibsem"
 
 HOOK_OPTIONS: Dict[str, HookOption] = {
@@ -84,34 +85,6 @@ HOOK_OPTIONS: Dict[str, HookOption] = {
         "beam_auto_.*|fm_auto_focus|alignment_.*",
         instrument=FIBSEM,
     ),
-    # An Iterative Polishing pass has ended: only its facts carry "Pass data".
-    "after_polish_pass": HookOption(
-        "After a polishing pass",
-        "PostToolUse",
-        "service_wait_for_run",
-        answer_has="Pass data",
-        instrument=FIBSEM,
-        by_playbook=True,
-    ),
-    # Deciding or suggesting one of Setup's proposals: its position, point of
-    # interest or alignment area. By the task's name in the protocol.
-    "setup_placement": HookOption(
-        "Placing a lamella at Setup",
-        "PreToolUse",
-        "proposal_decide|proposal_suggest",
-        input_matches=(("task_name", r"setup|select.*position"),),
-        instrument=FIBSEM,
-        by_playbook=True,
-    ),
-    # Deciding or suggesting a pass of the Polishing task's mill.
-    "polishing_pass": HookOption(
-        "Deciding a polishing pass",
-        "PreToolUse",
-        "proposal_decide|proposal_suggest",
-        input_matches=(("task_name", r"polish"),),
-        instrument=FIBSEM,
-        by_playbook=True,
-    ),
     # A task finished: the watcher's line, not a tool call.
     "after_task": HookOption(
         "After a task finishes", WATCHER, "", wake="task_completed"
@@ -125,14 +98,106 @@ HOOK_OPTIONS: Dict[str, HookOption] = {
 }
 
 
-def offered(kind: Optional[str], switched_on: List[str]) -> List[str]:
+# The SDK's events a hook fires on, besides the watcher's lines.
+SDK_EVENTS = ("PreToolUse", "PostToolUse", "PostToolUseFailure")
+# What a playbook's hook says for ``event``: before or after the call.
+EVENTS = {"before": "PreToolUse", "after": "PostToolUse"}
+# A playbook's hook definition's fields.
+DEFINE_FIELDS = ("label", "event", "tools", "arguments", "answer_has", "instrument")
+_HOOK_NAME = re.compile(r"[a-z][a-z0-9_]*")
+
+
+class HookError(ValueError):
+    """A playbook's hook definition that can't be used, in words."""
+
+
+def options(defined: Optional[Dict[str, HookOption]] = None) -> Dict[str, HookOption]:
+    """Every hook a playbook can use: the built-in ones, then those it (and
+    what it extends) defines."""
+    return {**HOOK_OPTIONS, **(defined or {})}
+
+
+def offered(
+    kind: Optional[str], defined: Optional[Dict[str, HookOption]] = None
+) -> List[str]:
     """The hooks a playbook of instrument *kind* can set reminders on, with
-    *switched_on* the app hooks its ``hooks`` names."""
-    return [
-        when
-        for when, option in HOOK_OPTIONS.items()
-        if option.fits(kind) and (not option.by_playbook or when in switched_on)
-    ]
+    *defined* the hooks it defines."""
+    return [when for when, option in options(defined).items() if option.fits(kind)]
+
+
+def define(name: Any, value: Any, tools: Iterable[str]) -> HookOption:
+    """A playbook's hook definition (``hooks: {name: {...}}``) as a hook
+    option, checked against *tools*, the fibsem tools' names: it must fire on
+    a tool that exists. Raises `HookError`.
+
+        setup_placement:
+          label: Placing a lamella at Setup
+          event: before                       # or after
+          tools: proposal_decide|proposal_suggest
+          arguments: {task_name: setup|select.*position}   # searched, any case
+          answer_has: Pass data               # after only: in the call's answer
+          instrument: fibsem                  # optional: that kind's playbooks only
+    """
+    if not isinstance(name, str) or not _HOOK_NAME.fullmatch(name):
+        raise HookError(
+            f"a hook's name is lower case letters, digits and _, not {name!r}"
+        )
+    if name in HOOK_OPTIONS:
+        raise HookError(f"{name} is a built-in hook: name yours otherwise")
+    if not isinstance(value, dict):
+        raise HookError(f"hook {name} is a mapping of {', '.join(DEFINE_FIELDS)}")
+    unknown = sorted(set(value) - set(DEFINE_FIELDS))
+    if unknown:
+        raise HookError(f"hook {name}: unknown field(s) {', '.join(map(str, unknown))}")
+    label, event, pattern = value.get("label"), value.get("event"), value.get("tools")
+    if not isinstance(label, str) or not label.strip():
+        raise HookError(f"hook {name} needs a label: what the operator reads")
+    if event not in EVENTS:
+        raise HookError(f"hook {name}: event is one of {', '.join(EVENTS)}")
+    if not isinstance(pattern, str) or not pattern.strip():
+        raise HookError(
+            f"hook {name} needs tools: a pattern on the fibsem tools' names"
+        )
+    names = list(tools)
+    for part in pattern.split("|"):
+        try:
+            matched = any(re.fullmatch(part, tool) for tool in names)
+        except re.error as error:
+            raise HookError(
+                f"hook {name}: tools {part!r} isn't a pattern: {error}"
+            ) from None
+        if not matched:
+            raise HookError(f"hook {name}: tools {part!r} matches no fibsem tool")
+    arguments = value.get("arguments") or {}
+    if not isinstance(arguments, dict) or not all(
+        isinstance(k, str) and isinstance(v, str) and v for k, v in arguments.items()
+    ):
+        raise HookError(f"hook {name}: arguments maps an argument to a pattern")
+    for key, found in arguments.items():
+        try:
+            re.compile(found)
+        except re.error as error:
+            raise HookError(
+                f"hook {name}: arguments {key} isn't a pattern: {error}"
+            ) from None
+    answer_has = value.get("answer_has") or ""
+    if not isinstance(answer_has, str):
+        raise HookError(f"hook {name}: answer_has is text")
+    if answer_has and event != "after":
+        raise HookError(
+            f"hook {name}: answer_has needs event: after, when there is an answer"
+        )
+    instrument = value.get("instrument") or ""
+    if not isinstance(instrument, str):
+        raise HookError(f"hook {name}: instrument is one instrument kind's name")
+    return HookOption(
+        " ".join(label.split()),
+        EVENTS[event],
+        pattern.strip(),
+        answer_has=answer_has,
+        input_matches=tuple(arguments.items()),
+        instrument=instrument,
+    )
 
 
 @dataclass
@@ -161,18 +226,22 @@ def callback(option: HookOption, texts: List[str], server: str):
     return hook
 
 
-def sdk_hooks(hooks: List[Hook], server: str) -> Optional[dict]:
-    """*hooks* as the SDK's ``hooks`` option, or None."""
+def sdk_hooks(
+    hooks: List[Hook], server: str, defined: Optional[Dict[str, HookOption]] = None
+) -> Optional[dict]:
+    """*hooks* as the SDK's ``hooks`` option, or None; *defined*, the hooks
+    the playbook defines."""
     if not hooks:
         return None
     from claude_agent_sdk import HookMatcher
 
+    known = options(defined)
     said: Dict[str, List[str]] = {}
     for hook in hooks:
         said.setdefault(hook.when, []).append(hook.say)
     matchers: Dict[str, list] = {}
     for when, texts in said.items():
-        option = HOOK_OPTIONS[when]
+        option = known[when]
         if option.event == WATCHER:
             continue
         matchers.setdefault(option.event, []).append(
@@ -184,10 +253,14 @@ def sdk_hooks(hooks: List[Hook], server: str) -> Optional[dict]:
     return matchers
 
 
-def hook_rows() -> List[dict]:
-    """``--list-hooks``: each option, when it fires and on which tools."""
+def hook_rows(defined: Optional[Dict[str, Dict[str, HookOption]]] = None) -> List[dict]:
+    """``--list-hooks``: each option, when it fires and on which tools; then
+    those the playbooks define (*defined*: per playbook, its own)."""
     rows = []
-    for key, option in HOOK_OPTIONS.items():
+    found = [("", key, option) for key, option in HOOK_OPTIONS.items()]
+    for playbook, own in (defined or {}).items():
+        found += [(playbook, key, option) for key, option in own.items()]
+    for playbook, key, option in found:
         timing = {
             "PreToolUse": "before the call",
             "PostToolUse": "after the call",
@@ -201,7 +274,7 @@ def hook_rows() -> List[dict]:
                 "fires": timing,
                 "tools": option.tools or option.wake,
                 "instrument": option.instrument or "any",
-                "by_playbook": option.by_playbook,
+                "playbook": playbook,
             }
         )
     return rows

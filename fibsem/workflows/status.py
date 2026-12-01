@@ -134,7 +134,7 @@ class WorkflowStatusUpdate:
     """
 
     task_name: str = "Unknown Task"
-    item_name: str = "Unknown Lamella"
+    item_name: str = "Unknown Item"
     status: TaskStatus = TaskStatus.NotStarted
     timestamp: Optional[float] = None
     error_message: Optional[str] = None
@@ -190,7 +190,7 @@ class WorkflowStatusUpdate:
 
         return cls(
             task_name=payload.get("task_name") or "Unknown Task",
-            item_name=payload.get("item_name") or "Unknown Lamella",
+            item_name=payload.get("item_name") or "Unknown Item",
             status=status,
             timestamp=payload.get("timestamp"),
             error_message=payload.get("error_message"),

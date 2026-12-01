@@ -66,8 +66,9 @@ class File:
     session: Optional[Dict[str, Dict[str, Any]]] = None
     # A playbook's instrument kind, its own or what it extends; None for the rest.
     instrument: Optional[str] = None
-    # The app hooks a playbook switches on, its own and what it extends.
-    hooks: Optional[List[str]] = None
+    # The hooks a playbook defines, its own and what it extends: each one's
+    # ``when``, label and instrument kind ("" for any).
+    hooks: Optional[List[Dict[str, str]]] = None
 
 
 @dataclass
@@ -77,8 +78,9 @@ class Options:
     levels: List[str]
     modes: List[str]
     efforts: List[str]
-    # Each hook: its ``when``, its label, its instrument kind ("" for any) and
-    # whether a playbook must switch it on, in `reminders.HOOK_OPTIONS` order.
+    # Each built-in hook: its ``when``, its label and its instrument kind (""
+    # for any), in `reminders.HOOK_OPTIONS` order. A playbook's own are its
+    # file's ``hooks``.
     reminders: List[Dict[str, str]]
     skills: List[str]
     playbooks: List[str]
@@ -225,7 +227,7 @@ def read(kind: str, name: str, source: Optional[str] = None) -> File:
     session = instrument = hooks = None
     if kind == "playbooks":
         session, instrument = _session(name, data), _instrument(name, data)
-        hooks = _switched_on(name, data)
+        hooks = _defined(name)
     return File(
         name, source, text, str(path), lab, shipped, data, session, instrument, hooks
     )
@@ -277,23 +279,17 @@ def _instrument(name: str, data: Optional[Dict[str, Any]]) -> Optional[str]:
     return base.instrument if base is not None else None
 
 
-def _switched_on(name: str, data: Optional[Dict[str, Any]]) -> List[str]:
-    """The app hooks *name* switches on, with those of what it extends."""
-    found: List[str] = []
-    seen = set()
-    while isinstance(data, dict) and name not in seen:
-        seen.add(name)
-        own = data.get("hooks")
-        if isinstance(own, list):
-            found += [h for h in own if isinstance(h, str) and h not in found]
-        parent = data.get("extends")
-        if not isinstance(parent, str):
-            break
-        try:
-            name, data = parent, read("playbooks", parent).data
-        except LibraryError:
-            break
-    return found
+def _defined(name: str) -> List[Dict[str, str]]:
+    """The hooks playbook *name* defines, with those of what it extends; none
+    for one that doesn't load (its form says why when it is saved)."""
+    try:
+        found = playbooks.load(name, sources.find_root())
+    except playbooks.PlaybookError:
+        return []
+    return [
+        {"when": when, "label": option.label, "instrument": option.instrument}
+        for when, option in found.defined.items()
+    ]
 
 
 def _data(kind: str, text: str) -> Optional[Dict[str, Any]]:
@@ -386,7 +382,6 @@ def options() -> Options:
                 "when": when,
                 "label": option.label,
                 "instrument": option.instrument,
-                "by_playbook": option.by_playbook,
             }
             for when, option in reminders.HOOK_OPTIONS.items()
         ],
