@@ -329,7 +329,7 @@ def list_experiments(
             if kept is not None:
                 found[1].session_ids = kept[1].session_ids
             rows[key] = found
-        elif kept is None:
+        elif kept is None and link is not None:
             rows[key] = (
                 float("-inf"),
                 ExperimentRow(
