@@ -50,12 +50,21 @@ function read(result: Result): { data: Json | null; text: string; images: string
   return { data, text: first, images };
 }
 
-/** The label under each image: the beam for the display images, else the item. */
+/** The label under each image, by the place its image_index has in the
+answer: a beam, the FM, a device by its name, else the item. */
 function labels(data: Json | null, n: number): string[] {
-  const beams = ["sem", "fib"].filter((k) => (data?.[k] as Json | undefined)?.beam);
-  if (beams.length === n) return beams.map((b) => b.toUpperCase());
+  const named: string[] = [];
+  const place = (entry: unknown, name: string) => {
+    const index = (entry as Json | null)?.image_index;
+    if (typeof index === "number") named[index] = name;
+  };
+  for (const key of ["sem", "fib", "fm"]) place(data?.[key], key.toUpperCase());
+  for (const [name, entry] of Object.entries((data?.devices as Json | undefined) ?? {})) place(entry, name);
   const item = typeof data?.item_name === "string" ? data.item_name : "";
-  return Array.from({ length: n }, (_, i) => (item ? `${item}${n > 1 ? ` (${i + 1})` : ""}` : `Image ${i + 1}`));
+  return Array.from(
+    { length: n },
+    (_, i) => named[i] ?? (item ? `${item}${n > 1 ? ` (${i + 1})` : ""}` : `Image ${i + 1}`),
+  );
 }
 
 function Images({ images, names }: { images: string[]; names: string[] }) {
