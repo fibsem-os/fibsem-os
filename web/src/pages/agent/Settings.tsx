@@ -12,9 +12,9 @@ export interface LibraryOptions {
   levels: string[];
   modes: string[];
   efforts: string[];
-  /** Each hook; *instrument* is the kind whose tools it fires on ("" for any), and
-   *  *by_playbook* one for an app's workflow, off until a playbook's `hooks` names it. */
-  reminders: { when: string; label: string; instrument: string; by_playbook: boolean }[];
+  /** Each built-in hook; *instrument* is the kind whose tools it fires on ("" for any).
+   *  A playbook's own hooks are its file's `hooks`. */
+  reminders: Hook[];
   skills: string[];
   playbooks: string[];
   agents: string[];
@@ -22,6 +22,8 @@ export interface LibraryOptions {
 }
 
 export type Data = Record<string, unknown>;
+/** A hook a reminder can be set on: built in, or one a playbook defines. */
+type Hook = { when: string; label: string; instrument: string };
 type Reminder = { when: string; say: string };
 
 const MODES: Record<string, string> = { none: "No files or code", files: "Files", code: "Code" };
@@ -103,17 +105,16 @@ function Reminders({
 }: {
   value: Reminder[];
   options: LibraryOptions;
-  /** The playbook's instrument kind and the app hooks it switches on: only those are offered. */
+  /** The playbook's instrument kind and the hooks it and what it builds on define. */
   instrument: string;
-  hooks: string[];
+  hooks: Hook[];
   onChange: (value: Reminder[]) => void;
 }) {
   const set = (i: number, r: Partial<Reminder>) => onChange(value.map((v, j) => (j === i ? { ...v, ...r } : v)));
-  const fits = options.reminders.filter(
-    (o) => (!o.instrument || o.instrument === instrument) && (!o.by_playbook || hooks.includes(o.when)),
-  );
+  const all = [...options.reminders, ...hooks.filter((h) => !options.reminders.some((o) => o.when === h.when))];
+  const fits = all.filter((o) => !o.instrument || o.instrument === instrument);
   // A row keeps its own point, so a reminder that doesn't fit still shows.
-  const offered = (when: string) => options.reminders.filter((o) => fits.includes(o) || o.when === when);
+  const offered = (when: string) => all.filter((o) => fits.includes(o) || o.when === when);
   return (
     <div className="flex flex-col gap-2">
       {value.map((r, i) => (
@@ -122,7 +123,7 @@ function Reminders({
             <Choice
               value={r.when}
               options={offered(r.when).map((o) => o.when)}
-              labels={Object.fromEntries(options.reminders.map((o) => [o.when, o.label]))}
+              labels={Object.fromEntries(all.map((o) => [o.when, o.label]))}
               onChange={(when) => set(i, { when })}
             />
             <Lines value={r.say} onChange={(say) => set(i, { say })} />
@@ -205,7 +206,7 @@ function usePlaybook(name: string) {
   return useQuery({
     queryKey: ["library", "playbooks", name],
     queryFn: () =>
-      api<{ session?: Inherited | null; instrument?: string | null; hooks?: string[] | null }>(
+      api<{ session?: Inherited | null; instrument?: string | null; hooks?: Hook[] | null }>(
         `/app/library/playbooks/${encodeURIComponent(name)}`,
       ),
     enabled: !!name,
@@ -218,8 +219,8 @@ function useInherited(base: string): Inherited {
   return (base && parent.data?.session) || {};
 }
 
-/** The instrument kind of the playbook *base* ("" if none), and the app hooks it switches on. */
-function useKind(base: string): { instrument: string; hooks: string[] } {
+/** The instrument kind of the playbook *base* ("" if none), and the hooks it defines. */
+function useKind(base: string): { instrument: string; hooks: Hook[] } {
   const parent = usePlaybook(base);
   return { instrument: (base && parent.data?.instrument) || "", hooks: (base && parent.data?.hooks) || [] };
 }
@@ -377,11 +378,11 @@ export function PlaybookSettings({
   // What a session started on it runs with, its own settings and those it builds on.
   const resolved = useInherited(name);
   // Its instrument kind: its own, else what it builds on, else as saved; and the
-  // app hooks it and what it builds on switch on.
+  // hooks it and what it builds on define, as saved.
   const parent = useKind(text(data.extends));
   const saved = useKind(name);
   const instrument = text(data.instrument) || parent.instrument || saved.instrument;
-  const hooks = [...strings(data.hooks), ...parent.hooks];
+  const hooks = [...saved.hooks, ...parent.hooks.filter((h) => !saved.hooks.some((o) => o.when === h.when))];
   if (!onChange || !options) {
     const values = Object.fromEntries(Object.entries(resolved).map(([k, v]) => [k, v.value]));
     const elsewhere = [...new Set(Object.values(resolved).map((v) => v.source))].filter((n) => n !== name);
@@ -541,6 +542,8 @@ export function SubagentSettings({
       ["Model", text(data.model)],
       ["Effort", text(data.effort)],
       ["Skills", strings(data.skills).join(", ")],
+      // What its answer is to the run: a veto on milling, a decision's second look.
+      ["Checks", strings(data.checks).join(", ")],
       ["Tools", strings(data.tools).length ? <PickSummary kind="tools" value={strings(data.tools)} /> : undefined],
       ["Instructions", data.prompt ? <Markdown text={text(data.prompt)} /> : undefined],
     ];

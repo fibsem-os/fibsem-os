@@ -172,26 +172,26 @@ def test_names_are_checked(client):
 def test_the_forms_choices(client):
     options = client.get("/app/library/options").json()
     assert options["levels"] == ["watch", "assist", "drive"]
-    # Each hook with the instrument kind whose tools it fires on, and whether a
-    # playbook must switch it on.
+    # Each built-in hook with the instrument kind whose tools it fires on; an
+    # app's hooks are its playbook's own.
     hooks = {o["when"]: o for o in options["reminders"]}
     assert hooks["before_milling"] == {
         "when": "before_milling",
         "label": "Before milling",
         "instrument": "fibsem",
-        "by_playbook": False,
     }
     assert hooks["hardware_error"]["instrument"] == ""
-    assert hooks["setup_placement"]["by_playbook"] is True
+    assert "setup_placement" not in hooks
     assert "autolamella-lead" in options["skills"]
     assert "autolamella" in options["playbooks"]
     # A playbook's instrument kind, from what it extends: the form offers its reminders.
     autolamella = client.get("/app/library/playbooks/autolamella").json()
     assert autolamella["instrument"] == "fibsem"
-    assert "setup_placement" in autolamella["hooks"]
+    own = {h["when"]: h for h in autolamella["hooks"]}
+    assert own["setup_placement"]["label"] == "Placing a lamella at Setup"
     # A playbook that extends it has its hooks too.
     correlative = client.get("/app/library/playbooks/autolamella-correlative").json()
-    assert "polishing_pass" in correlative["hooks"]
+    assert "polishing_pass" in [h["when"] for h in correlative["hooks"]]
     assert client.get("/app/library/playbooks/fibsem-experiment").json()["hooks"] == []
 
 

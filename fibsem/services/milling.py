@@ -1403,7 +1403,9 @@ class Milling(Service):
         self._saved = save_beam_conditions(beam, SAVED_BEAM_CONDITIONS)
 
     def _write_back(self, beam: Beam, name: str, value: Any) -> None:
-        """Write one saved condition back to the beam, with no new checks."""
+        """Write one saved condition back to the beam as it was read, unchecked: a
+        value the instrument reported is put back even where it is not one of the
+        choices it lists."""
         getattr(beam, name).write_through(value)
 
     # -- what a driver implements -------------------------------------------------
@@ -1530,10 +1532,10 @@ class BeamMilling(Milling):
             self._select(settings)
             self._clear()
         beam = self.beam(channel)
-        beam.hfw.write_through(settings.hfw)
+        beam.hfw.value = settings.hfw
         # voltage before current: the available ion currents are calibrated per voltage
-        beam.voltage.write_through(settings.milling_voltage)
-        beam.current.write_through(settings.milling_current)
+        beam.voltage.value = settings.milling_voltage
+        beam.current.value = settings.milling_current
         logger.debug({"msg": "setup_milling", "mill_settings": settings.to_dict()})
 
     def _select(self, settings: FibsemMillingSettings) -> None:

@@ -500,13 +500,3 @@ def test_status_bar_text_is_derivable_for_added_items(manager):
             continue
         assert status.queue_position is not None
         assert 1 <= status.queue_position <= status.queue_total
-
-
-def test_the_names_a_hold_reads_out():
-    from fibsem.workflows.manager import _named
-
-    assert _named([]) == ""
-    assert _named(["L1"]) == "L1"
-    assert _named(["L1", "L2"]) == "L1 and L2"
-    assert _named(["L1", "L2", "L3"]) == "L1, L2 and L3"
-    assert _named(["L1", "L2", "L3", "L4"]) == "4 lamellae"

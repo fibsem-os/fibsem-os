@@ -894,15 +894,6 @@ class BaseTaskManager:
         self.status.emit(WorkflowStatusEvent(message=msg, report=update))
 
 
-def _named(names: List[str], noun: str = "lamellae") -> str:
-    """'01-a', '01-a and 02-b', '01-a, 02-b and 03-c', '4 lamellae'."""
-    if len(names) > 3:
-        return f"{len(names)} {noun}"
-    if len(names) <= 1:
-        return "".join(names)
-    return f"{', '.join(names[:-1])} and {names[-1]}"
-
-
 def _proposal_hold_text(
     item_name: str, task_name: str, who: Tuple[ActorKind, ...]
 ) -> Tuple[str, str]:

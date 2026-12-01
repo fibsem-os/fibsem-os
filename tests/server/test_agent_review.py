@@ -9,6 +9,7 @@ import tifffile
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from fibsem.ai.agent import playbooks, sources
 from fibsem.ai.agent.levels import AgentLevel
 from fibsem.server import AuthConfig
 from fibsem.server.agent.files import session_folder
@@ -23,6 +24,8 @@ from fibsem.server.agent.review import (
 )
 from fibsem.server.agent.session import build_agent_session_router
 
+# The kinds the shipped AutoLamella playbook scores.
+SCORE_KINDS = playbooks.load("autolamella", sources.find_root()).scores
 OPERATOR = "operator-token-for-tests"
 
 
@@ -79,10 +82,11 @@ def server(tmp_path):
         build_agent_review_router(
             lambda: str(experiment),
             emit,
-            reached=lambda since: fake.since.append(since) or fake.reached,
-            resolve=lambda item, task, score: resolve_review_item(
-                fake.experiment, item, task, score
+            reached=lambda since, kinds: fake.since.append(since) or fake.reached,
+            resolve=lambda item, task, task_types: resolve_review_item(
+                fake.experiment, item, task, task_types
             ),
+            kinds=lambda: SCORE_KINDS,
         )
     )
     app.include_router(build_operator_router(fake))
@@ -389,14 +393,17 @@ def test_which_lamellae_reached_polishing_is_read_from_their_tasks():
     def names(found):
         return names_of(found, "polishing")
 
-    assert names(reached_in(positions, since)) == ["L1", "L2"]
-    assert names(reached_in(positions)) == ["L1", "L2", "L6"]
+    assert names(reached_in(positions, SCORE_KINDS, since)) == ["L1", "L2"]
+    assert names(reached_in(positions, SCORE_KINDS)) == ["L1", "L2", "L6"]
     # Each site picked in the session: any position but one run before it.
     setup = NS(name="L7", task_history=[run("SELECT_MILLING_POSITION", "Completed")])
-    assert names_of(reached_in([setup], since), "site-setup") == ["L7"]
-    picked = [r["item_name"] for r in reached_in(positions, since)["site-selection"]]
+    assert names_of(reached_in([setup], SCORE_KINDS, since), "site-setup") == ["L7"]
+    picked = [
+        r["item_name"]
+        for r in reached_in(positions, SCORE_KINDS, since)["site-selection"]
+    ]
     assert picked == ["L1", "L2", "L3", "L4", "L5"]
-    assert len(reached_in(positions)["site-selection"]) == 6
+    assert len(reached_in(positions, SCORE_KINDS)["site-selection"]) == 6
 
 
 def test_each_site_picked_is_scored_on_its_own_and_the_grid_for_coverage(server):
@@ -628,3 +635,31 @@ def test_review_add_takes_no_evidence_argument():
 
     spec = next(s for s in CATALOG if s.name == "review_add")
     assert not spec.takes_evidence
+
+
+def test_the_kinds_scored_are_the_apps(server, tmp_path):
+    agent, *_ = server
+    listed = agent.get("/app/agent/review").json()["kinds"]
+    assert [k["name"] for k in listed] == [k.name for k in SCORE_KINDS]
+    assert listed[1] == {
+        "name": "site-coverage",
+        "label": "Coverage",
+        "on_fail": "Mark the good squares it missed.",
+        "per_grid": True,
+        "grid_in_about": False,
+    }
+    # A session whose playbook scores nothing takes no score.
+    app = FastAPI()
+    app.state.auth = AuthConfig.generate(level=AgentLevel.WATCH)
+    app.include_router(build_agent_session_router(lambda kind, data: None))
+    app.include_router(build_agent_review_router(lambda: str(tmp_path)))
+    plain = TestClient(app, headers={"Authorization": f"Bearer {app.state.auth.token}"})
+    plain.post("/app/agent/session", json={"session_id": "s2"})
+    refused = add(plain, title="x", score="polishing", item_name="Lamella 01")
+    assert refused.status_code == 422
+    assert "scores nothing" in refused.text
+    assert plain.get("/app/agent/review").json()["kinds"] == []
+    # The kinds are the running session's playbook's.
+    app.state.auth.agent_session["playbook"] = {"name": "autolamella"}
+    listed = plain.get("/app/agent/review").json()["kinds"]
+    assert [k["name"] for k in listed] == [k.name for k in SCORE_KINDS]

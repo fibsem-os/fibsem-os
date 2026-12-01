@@ -412,6 +412,7 @@ def test_a_task_with_an_unsupported_pattern_fails_and_cleans_up(microscope):
             vertices=np.array([[0, 0], [1e-6, 0], [0, 1e-6]]), depth=1e-6
         ),
     )
+    stage.milling.milling_voltage = 16e3  # one this fake's ion column offers
     config = FibsemMillingTaskConfig.from_stages([stage], name="polygon")
     config.alignment.enabled = False
     config.acquisition.acquire_final_image = False

@@ -117,8 +117,8 @@ ALLOWED_TOOLS = (
 )
 # The only built-in tools the agent has: reading its skills, finding the
 # MCP server's tools when the CLI defers them, calling a specialist, writing to
-# one while it runs or carrying one on (a lamella's later polishing passes,
-# one Verifier), and stopping one in the background (`background`).
+# one while it runs or carrying one on (one checker over an item's later
+# passes), and stopping one in the background (`background`).
 BUILT_IN_TOOLS = ["Skill", "ToolSearch", "Agent", "SendMessage", "TaskStop"]
 # Named as well, so a CLI that adds one back still refuses it: a specialist
 # that lists a tool gets it unless it is denied here. The CLI's own agents
@@ -161,9 +161,8 @@ CLI_ENV = {
     # The agent's prompt cache lasts an hour, not the CLI's 5 min: a Watch
     # session waits longer than that between wakes (`wake_policy`).
     "CLAUDE_CODE_PROMPT_CACHE_TTL": wake_policy.PROMPT_CACHE_TTL,
-    # A subagent may start one more: the worker asks the Verifier before it
-    # mills, and the quick reviewer on a placement (its tools line names only
-    # those, `Agent(autolamella-verifier)` and `Agent(autolamella-reviewer)`).
+    # A subagent may start one more: a worker asks a checker before it acts
+    # (its tools line names only those, `Agent(<name>)`).
     "CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH": "2",
 }
 
@@ -914,7 +913,7 @@ class PlaybookControl:
     def hooks(self) -> List[dict]:
         """The reminders on now, as the Agent page shows them."""
         rows = []
-        for when, option in reminders.HOOK_OPTIONS.items():
+        for when, option in self.reminders.options().items():
             for say in self.reminders.texts(when):
                 rows.append({"when": when, "label": option.label, "say": say})
         return rows
@@ -1497,7 +1496,7 @@ class Harness:
             runs.on_delivered = self._run_read
             runs.on_unread = self._run_missed
             runs.on_overdue = lambda run: self._put(
-                self._watcher, background_mod.overdue()
+                self._watcher, background_mod.overdue(run, runs.veto_wait_s)
             )
         if hasattr(self._agent, "on_own_turn"):
             self._agent.on_own_turn = self._own_turn_ended
@@ -2598,7 +2597,7 @@ class Harness:
             check = (
                 unreachable_why(self._url)
                 if self._url
-                else "Start the App Server (Tools -> App Server in AutoLamella)."
+                else "Start the App Server (Tools -> App Server in the app)."
             )
             if remaining <= 0:
                 log.error(
@@ -3219,6 +3218,10 @@ def _show(message, agent: SdkAgent) -> None:
                 if block.name in SUBAGENT_TOOLS:
                     extra["subagent"] = _clip(block.input.get("subagent_type", ""), 60)
                     extra["call"] = block.id
+                    # What its file says its answer is (`subagents.CHECKS`).
+                    runs = getattr(agent, "background", None)
+                    if runs is not None and runs.checks(extra["subagent"]):
+                        extra["checks"] = runs.checks(extra["subagent"])
                     if block.input.get("run_in_background"):
                         # The lead carries on: its answer comes on its own.
                         extra["background"] = True
@@ -3359,7 +3362,7 @@ def _unframed(text: str) -> str:
 def _answer(content) -> tuple:
     """A subagent's answer, without the CLI's agentId footer, and what its
     closing JSON block says for the run's card: ``verdict`` (agree or concern)
-    from a boolean ``agree``, the Verifier's, and ``attention`` from a boolean
+    from a boolean ``agree``, a check's, and ``attention`` from a boolean
     ``attention``. The answer is then the block's ``summary``, else its
     ``concern``, else the words before the block; any other answer is kept as
     it is."""
@@ -3681,7 +3684,7 @@ def build_options(
                 _with_level_gate(
                     control.reminders.sdk_hooks(SERVER)
                     if control is not None
-                    else reminders.sdk_hooks(playbook.hooks, SERVER)
+                    else reminders.sdk_hooks(playbook.hooks, SERVER, playbook.defined)
                     if playbook
                     else None,
                     extras,
@@ -4167,7 +4170,9 @@ def _main(argv, opened: List["sessions.SessionFolder"]) -> int:
     if args.session_id and args.resume:
         parser.error("--session-id starts a new session: --resume carries one on")
     if args.list_hooks:
-        return _print(reminders.hook_rows(), args.json, _hook_text)
+        checkout = find_checkout(getattr(args, "checkout", None))
+        rows = reminders.hook_rows(playbooks.own_hooks(checkout))
+        return _print(rows, args.json, _hook_text)
     if args.host is not None:
         # --host alone: the host running on this PC, from its discovery file.
         url = host_link.host_url(args.host)
@@ -4712,7 +4717,7 @@ def _hook_text(rows: List[dict]) -> str:
     return "\n".join(
         f"{row['when']:<18}{row['label']}, {row['fires']}: {row['tools']}"
         f" ({row['instrument']} instrument"
-        f"{', on when a playbook names it' if row['by_playbook'] else ''})"
+        f"{', defined by the ' + row['playbook'] + ' playbook' if row['playbook'] else ''})"
         for row in rows
     )
 

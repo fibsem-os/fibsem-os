@@ -143,6 +143,13 @@ class BaseExperiment:
         """What this experiment's tasks run on and its proposals sit on."""
         raise NotImplementedError
 
+    def items_on_grid(self, grid: Any) -> List[Any]:
+        """The items on *grid*: those whose ``grid_id`` is its id. Derived;
+        nothing stores the reverse."""
+        return [
+            item for item in self.items() if getattr(item, "grid_id", None) == grid.id
+        ]
+
     def get_item_by_id(self, item_id: str) -> Optional[Any]:
         """The item with ``item_id``. By id -- names change."""
         return next((item for item in self.items() if item.id == item_id), None)

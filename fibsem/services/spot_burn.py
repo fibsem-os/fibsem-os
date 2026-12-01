@@ -230,6 +230,7 @@ class SpotBurn(Service):
             for name in conditions:
                 if name in saved:
                     try:
+                        # what the beam read before: put back as it was, unchecked
                         getattr(beam, name).write_through(saved[name])
                     except Exception:
                         logger.exception(
@@ -339,7 +340,7 @@ class SpotBurn(Service):
 
     def _setup(self, beam: Beam, current: float) -> None:
         """Set the beam up to burn: the burn current."""
-        beam.current.write_through(current)
+        beam.current.value = current
 
     def _burn(
         self,

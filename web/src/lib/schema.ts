@@ -79,7 +79,7 @@ export interface components {
         };
         AgentStopped: {
             level: string | null;
-            stopped: boolean;
+            stopped: string | null;
         };
         /** @description The agent as the chip and card show it. */
         AgentView: {
@@ -674,7 +674,9 @@ export interface components {
             data: {
                 [key: string]: unknown;
             } | null;
-            hooks: string[] | null;
+            hooks: {
+                [key: string]: string;
+            }[] | null;
             instrument: string | null;
             /** @default false */
             lab: boolean;

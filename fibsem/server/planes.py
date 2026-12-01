@@ -17,7 +17,7 @@ from __future__ import annotations
 import os
 import threading
 from collections import OrderedDict
-from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
+from typing import Any, Dict, List, Optional, Sequence, Tuple, Union, cast
 
 import numpy as np
 
@@ -94,7 +94,7 @@ def read(
                 f"No channel {', '.join(unknown)} in the stack: it has {', '.join(names)}.",
             )
         picked = [i for i, n in enumerate(names) if not channels or n in channels]
-        full = tuple(int(n) for n in stack.shape[-2:])
+        full = cast(Tuple[int, int], tuple(int(n) for n in stack.shape[-2:]))
         region = _checked_box(box, full)
         data = _stack_planes(stack, factor, z, first, last, picked, region)
     return _header(data, factor, [names[i] for i in picked], full, box), data
@@ -164,7 +164,7 @@ def _single(
 
         with tifffile.TiffFile(path) as tif:
             series = tif.series[0]
-            full = tuple(int(n) for n in series.shape[-2:])
+            full = cast(Tuple[int, int], tuple(int(n) for n in series.shape[-2:]))
             region = _checked_box(box, full)
             if region is not None and len(series.shape) == 2:
                 from fibsem.image_format import read_region
@@ -181,7 +181,7 @@ def _single(
 
         with Image.open(path) as im:
             data = np.asarray(im.convert("L"))
-        full = tuple(data.shape[-2:])
+        full = cast(Tuple[int, int], tuple(data.shape[-2:]))
     while data.ndim > 2:  # a stack saved as a beam image: its projection
         data = data.max(axis=0)
     region = _checked_box(box, full)
@@ -296,6 +296,8 @@ def _project(
         else:
             out += plane
     if mode == "mean":
+        # lo is at most hi, so there is a plane.
+        out = cast(np.ndarray, out)
         out /= hi - lo + 1
     return out
 

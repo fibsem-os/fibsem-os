@@ -1,4 +1,4 @@
-"""The App Server: the fibsem server, embedded in the AutoLamella app.
+"""The App Server: the fibsem server, embedded in an app.
 
 ``build_server`` constructs the FastAPI app around a ``FibsemMicroscope``, or
 around an app's session, whose microscope each route reads when it is called
@@ -16,7 +16,16 @@ microscope_busy`` naming who, rather than interleaved or queued.
 import hmac
 import json
 import logging
-from typing import TYPE_CHECKING, Any, Callable, Dict, Mapping, Optional, Sequence
+from typing import (
+    TYPE_CHECKING,
+    Any,
+    Callable,
+    Dict,
+    Mapping,
+    Optional,
+    Sequence,
+    cast,
+)
 
 from fastapi import APIRouter, Depends, FastAPI, Request, WebSocket
 from fastapi.exception_handlers import http_exception_handler
@@ -190,7 +199,8 @@ def _blocked_route(served: ServedInstrument) -> Callable[[str, str], Optional[st
             return None
         device = served.find(parts[1], parts[2])
         reason = None if device is None else blocklist.blocked(device, kind, name)
-        return None if reason is None else never_allowed(device, kind, name, reason)
+        # A reason means there is a device.
+        return None if reason is None else never_allowed(device, kind, name, reason)  # pyright: ignore[reportArgumentType]
 
     return why
 
@@ -279,6 +289,8 @@ async def _stop_reason(request: Request):
                 else ""
             ),
         )
+    # Text by now, for either caller.
+    reason = cast(str, reason)
     own = _agents_own_action(request)
     yield
     if command is not None:
@@ -568,7 +580,7 @@ def build_server(
     under ``/microscope/devices``; the state routes still need a microscope.
 
     ``auth`` defaults to a generated token at Watch.
-    ``app_context`` is the application's view (AutoLamellaAppContext in practice);
+    ``app_context`` is the application's view (its ``AppContext`` subclass);
     passing one mounts the ``/app`` routes and flips ``routers.app`` in /capabilities.
 
     ``serve_microscope`` is the App Server's microscope setting:

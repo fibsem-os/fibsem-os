@@ -232,7 +232,8 @@ def image_list_from_bytes(content: bytes):
                 return None
             if isinstance(item, list):
                 return [images(i) for i in item]
-            image = FibsemImage.load(io.BytesIO(archive.read(f"{item}.tif")))
+            # The TIFF reader takes an open file as it takes a path.
+            image = FibsemImage.load(io.BytesIO(archive.read(f"{item}.tif")))  # pyright: ignore[reportArgumentType]
             image.filepath = None  # saved nowhere here yet
             return image
 
@@ -301,7 +302,7 @@ def own_preview(image, summary: Dict[str, Any], max_width: int = 768) -> dict:
     )
 
 
-def image_answer(result) -> dict:
+def image_answer(result) -> Any:
     """What a command that returned an image answers an agent: a summary, the
     saved path (None when the command saved nothing), and a small JPEG preview
     with its scale. The same shape for a beam's image, a camera frame, an array

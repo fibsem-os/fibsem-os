@@ -283,20 +283,21 @@ class FindLamellaSitesGridTask(GridTask):
         self._write(sites)
         warned = "; ".join(sorted(set(self._warnings)))
         if warned:
+            # Outside what the model was trained on: the sites still count, and
+            # the run says so.
             logger.warning("Find lamella sites: %s", warned)
-        if warned and self.config.add_lamellae:
-            self._draw(sites, targeting)
-            raise RuntimeError(
-                f"The model was run outside what it was trained on ({warned}). "
-                "The sites are recorded on the grid's site list; no lamellae were "
-                "added."
+            self.log_status_message(
+                "MODEL_WARNING", f"Model run outside its trained range: {warned}"
             )
         added = self._add(kept) if self.config.add_lamellae else 0
         if self.config.add_lamellae:
             self._write(sites)
         self._draw(sites, targeting)
         what = f", {added} lamellae added" if self.config.add_lamellae else ""
-        self.completion_note = f"{len(kept)} sites in {len(tiles)} tiles{what}"
+        note = f"{len(kept)} sites in {len(tiles)} tiles{what}"
+        if warned:
+            note += f" (model outside its trained range: {warned})"
+        self.completion_note = note
 
     def _sites_in(
         self, path: str, model: Any, classes: ClassIds, targeting: TargetingConfig

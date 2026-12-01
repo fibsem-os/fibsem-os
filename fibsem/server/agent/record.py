@@ -34,7 +34,8 @@ MAX_NOTE = 4000
 
 
 class RecordSource(Protocol):
-    experiment_path: Optional[str]
+    @property
+    def experiment_path(self) -> Optional[str]: ...
 
     def events(
         self, since: int = 0, timeout: float = 0.0, after: Optional[str] = None
@@ -178,7 +179,7 @@ def build_record_router(
             text,
             item_name,
             body.reply_to,
-            **({"evidence": cited["evidence_id"]} if cited else {}),
+            **({"evidence": cited["evidence_id"]} if cited else {}),  # pyright: ignore[reportArgumentType]
             **({"waits": True} if body.waits else {}),
         )
         return _answered(result)

@@ -21,10 +21,11 @@ Which of the operator's messages the agent has read goes on the record too
 starts, ``fibsem-mcp watch`` as it prints them for any other agent.
 """
 
+import functools
 import logging
 import re
 from datetime import datetime
-from typing import Any, Callable, Dict, Optional
+from typing import Any, Callable, Dict, Optional, cast
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 
@@ -96,6 +97,8 @@ def report(auth: AuthConfig, body: Dict[str, Any]) -> tuple:
         session = {key: value for key, value in session.items() if value is not None}
         kinds.append(SESSION_STARTED)
     else:
+        # Not a start: there is a session before this report.
+        previous = cast(Dict[str, Any], previous)
         session = {**previous, **fields}
         if "goal" in fields and fields["goal"] != previous.get("goal"):
             kinds.append(SESSION_GOAL)
@@ -106,6 +109,24 @@ def report(auth: AuthConfig, body: Dict[str, Any]) -> tuple:
         kinds.append(SESSION_ENDED)
     auth.agent_session = session
     return session, kinds
+
+
+@functools.lru_cache(maxsize=8)
+def _loaded(name: str, running: Optional[str]) -> Optional[playbooks.Playbook]:
+    try:
+        return playbooks.load(name, sources.find_root())
+    except playbooks.PlaybookError:
+        return None
+
+
+def running_playbook(session: Optional[Dict[str, Any]]) -> Optional[playbooks.Playbook]:
+    """The running session's playbook as its file is, read once per copy the
+    session runs (its hash); None with no session, or a file that doesn't
+    load."""
+    about = (session or {}).get("playbook_about") or {}
+    named = (session or {}).get("playbook") or {}
+    name = about.get("name") or named.get("name")
+    return _loaded(name, about.get("hash") or named.get("hash")) if name else None
 
 
 def playbook_file(session: Optional[Dict[str, Any]]) -> Dict[str, Any]:
