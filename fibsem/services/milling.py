@@ -53,6 +53,7 @@ import time
 import uuid
 from contextlib import contextmanager, nullcontext
 from typing import (
+    TYPE_CHECKING,
     Any,
     Callable,
     ContextManager,
@@ -65,6 +66,7 @@ from typing import (
     Type,
     TypeVar,
     Union,
+    cast,
 )
 
 from psygnal import Signal
@@ -529,7 +531,8 @@ class Milling(Service):
             sequence=self._rtm_sequence,
             timestamp=time.time(),
             interval=interval,
-            resolution=tuple(resolution),
+            # A frame has two dimensions.
+            resolution=cast(Tuple[int, int], tuple(resolution)),
             values=values,
             positions=positions,
         )
@@ -628,8 +631,10 @@ class Milling(Service):
     def own_settings(cls, settings: FibsemMillingSettings) -> Any:
         """This driver's own settings in *settings*, an instance of its
         ``settings_class``."""
-        block = settings.driver.get(cls.own_name())
-        return block if isinstance(block, cls.settings_class) else cls.settings_class()
+        # Only a driver with a settings class is asked for its own settings.
+        own = cast(Type[DriverMillingSettings], cls.settings_class)
+        block = settings.driver.get(cast(str, cls.own_name()))
+        return block if isinstance(block, own) else own()
 
     def ignored_settings(self, settings: FibsemMillingSettings) -> Optional[str]:
         """The warning for the fields *settings* sets, away from their defaults,
@@ -890,7 +895,8 @@ class Milling(Service):
         run = self.runs.latest
         starting = run is not None and run.state == RUNNING and run.command in _RUNS
         if starting:
-            run.stop.set()
+            # Starting says there is a run.
+            cast(Any, run).stop.set()
         task_stop = self._task_stop
         if task_stop is None and not starting and not self._is_milling():
             raise NothingToStop("Nothing is milling.")
@@ -1246,8 +1252,10 @@ class Milling(Service):
             # terminal report, and otherwise stay at the last tick.
             self._report(
                 MillingProgress(
+                    # A run that ended with no status reads as failed.
                     status=_ENDED_AS.get(
-                        payload.get("status"), MillingProgressStatus.TASK_FAILED
+                        cast(str, payload.get("status")),
+                        MillingProgressStatus.TASK_FAILED,
                     ),
                     milling_run_id=payload["milling_run_id"],
                     milling_task_name=payload["milling_task_name"],
@@ -1312,10 +1320,12 @@ class Milling(Service):
             self._running = False
             # However the step ended: its end is set, so monitors leave their loops.
             step.end_as(MillingStepEnd(FINISHED, by="instrument"))
+            # Ended by now, here or before.
+            end = cast(MillingStepEnd, step.end)
             step.monitors = [monitor.stop() for monitor in monitors]
             if monitors:
                 step.report(
-                    {"end": step.end.to_dict()},
+                    {"end": end.to_dict()},
                     notable=True,
                     monitor="step",
                     keep=False,
@@ -1328,10 +1338,10 @@ class Milling(Service):
                 step.ended_at = now_iso()
                 self._step = None
         raise_if_cancelled(stop_event, "Milling stopped.")
-        if step.end.kind == STEP_FAILED:
+        if end.kind == STEP_FAILED:
             # A monitor failed it (a required one, or a pause too long).
-            raise MillingStepFailed(step.end.reason or "The mill step failed.")
-        return step.end.status
+            raise MillingStepFailed(end.reason or "The mill step failed.")
+        return end.status
 
     def _abort(self) -> None:
         """Stop the beam after a failure, without hiding the failure."""
@@ -1455,6 +1465,10 @@ class Milling(Service):
 
     def _restore(self) -> None:
         """Put back anything else milling changed, after the beam; by default nothing."""
+
+    if TYPE_CHECKING:
+        # Each driver's own: the instrument's milling state.
+        def read_state(self) -> MillingState: ...
 
     def _poll(self) -> MillingProgress:
         """One look at the instrument during a run: a stage update with its state,
@@ -1629,7 +1643,8 @@ class MillingStateMonitor:
                 continue
             poll = milling._poll()
             now = time.monotonic()
-            state = poll.milling_state
+            # A poll is a stage update, which has its state.
+            state = cast(MillingState, poll.milling_state)
             if state is MillingState.RUNNING:
                 elapsed += now - last
             last = now

@@ -28,7 +28,7 @@ import logging
 import re
 from copy import deepcopy
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Dict, List, Optional
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, cast
 
 import numpy as np
 import yaml
@@ -118,7 +118,8 @@ class GridMagazine:
 
     @property
     def holder(self) -> SampleHolder:
-        return self.parent.sample_handling.holder
+        # The magazine belongs to a set-up sample handling service, which has its holder.
+        return cast(Any, self.parent.sample_handling).holder
 
     @property
     def working_slot(self) -> GridSlot:
@@ -720,6 +721,11 @@ class SampleHandling(Service):
         # than one the configuration describes.
         self.holder_is_builtin = False
 
+    @property
+    def _holder(self) -> SampleHolder:
+        """The holder, for the commands: set at set-up, before any of them runs."""
+        return cast(SampleHolder, self.holder)
+
     def __repr__(self) -> str:
         return f"<SampleHandling: holder={self.holder}, magazine={self.magazine}>"
 
@@ -842,12 +848,15 @@ class SampleHandling(Service):
         """
         magazine = self.magazine
         if magazine is not None:
-            loaded = {s.loaded_grid.name for s in self.holder.occupied_slots}
+            # An occupied slot has its grid.
+            loaded = {
+                cast(Any, s.loaded_grid).name for s in self._holder.occupied_slots
+            }
             slots = sorted(magazine.slots.values(), key=lambda s: s.index)
             source = "magazine"
         else:
             loaded = None
-            slots = sorted(self.holder.slots.values(), key=lambda s: s.index)
+            slots = sorted(self._holder.slots.values(), key=lambda s: s.index)
             source = "holder"
 
         entries: List[GridInventoryEntry] = []
@@ -897,7 +906,7 @@ class SampleHandling(Service):
     @command(line=_to_grid_line)
     def move_to_grid(self, grid_name: str) -> FibsemStagePosition:
         """Move the stage to the holder slot that holds this grid."""
-        slot = self.holder.find_slot_by_grid_name(grid_name)
+        slot = self._holder.find_slot_by_grid_name(grid_name)
         if slot is None:
             raise ValueError(f"Grid '{grid_name}' is not in any holder slot.")
         return self.move_to_slot(slot.name)
@@ -923,7 +932,7 @@ class SampleHandling(Service):
         hardware's business, and where on the grid to go is the caller's. Follow it
         with ``move_to_slot(slot.name)`` (or a task's own positioning).
         """
-        working = self.holder.find_slot_by_grid_name(grid_name)
+        working = self._holder.find_slot_by_grid_name(grid_name)
         if working is not None:
             if working.position is None and self.magazine is None:
                 # Present, but nothing can be sent to it: on a fixed holder "in the
@@ -1004,7 +1013,7 @@ class SampleHandling(Service):
     def holder_slots(self) -> List[GridSlot]:
         """The holder's slots in order: each one's stage position (None until it
         is calibrated), its calibration and the grid loaded in it."""
-        return sorted(self.holder.slots.values(), key=lambda slot: slot.index)
+        return sorted(self._holder.slots.values(), key=lambda slot: slot.index)
 
     @query
     def overview_slots(self) -> List[GridSlot]:
@@ -1047,13 +1056,13 @@ class SampleHandling(Service):
         if self.magazine is not None:
             self.magazine.assign_grid(slot_name, grid)
             return
-        slot = self.holder.slots.get(slot_name)
+        slot = self._holder.slots.get(slot_name)
         if slot is None:
             raise ValueError(f"Slot '{slot_name}' not found in sample holder.")
         slot.loaded_grid = grid
         if persist:
             save_holder_occupancy(
-                self.holder, session_state_for(self.parent, writable=True)
+                self._holder, session_state_for(self.parent, writable=True)
             )
 
     @command(line=_slot_position_line)
@@ -1099,9 +1108,9 @@ class SampleHandling(Service):
             return
         stage_settings = self.parent.system.stage
         holders = getattr(stage_settings, "holders", None) or {}
-        holders = {**holders, self.holder.name: self.holder}
+        holders = {**holders, self._holder.name: self._holder}
         utils.write_holder_calibration(
-            path, {name: h.to_dict() for name, h in holders.items()}, self.holder.name
+            path, {name: h.to_dict() for name, h in holders.items()}, self._holder.name
         )
 
     def restore_occupancy(self) -> bool:
@@ -1112,7 +1121,7 @@ class SampleHandling(Service):
         """
         if self.magazine is not None:
             return False
-        return load_holder_occupancy(self.holder, session_state_for(self.parent))
+        return load_holder_occupancy(self._holder, session_state_for(self.parent))
 
 
 def bind_sample_handling(microscope: Any) -> Optional[SampleHandling]:

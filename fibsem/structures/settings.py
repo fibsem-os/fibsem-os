@@ -163,6 +163,9 @@ class Point(Configurable):
 _DISTANCE_METRICS = ("euclidean", "manhattan", "max")
 
 
+_P = TypeVar("_P", bound="FibsemAxesPosition")
+
+
 @dataclass
 class FibsemAxesPosition(Configurable):
     """The maths shared by stage and manipulator positions.
@@ -197,7 +200,7 @@ class FibsemAxesPosition(Configurable):
             )
         return tuple(axes)
 
-    def __add__(self, other: "FibsemAxesPosition") -> "FibsemAxesPosition":
+    def __add__(self: _P, other: "FibsemAxesPosition") -> _P:
         """Each axis of *other* added to this one; an axis None on *other* keeps this
         one's value, and an axis None here stays None."""
         self._require_same_type(other)
@@ -207,7 +210,7 @@ class FibsemAxesPosition(Configurable):
             values[axis] = mine if mine is None or theirs is None else mine + theirs
         return type(self)(**values, coordinate_system=self.coordinate_system)
 
-    def __sub__(self, other: "FibsemAxesPosition") -> "FibsemAxesPosition":
+    def __sub__(self: _P, other: "FibsemAxesPosition") -> _P:
         """Each axis of *other* taken from this one; None where either is None."""
         self._require_same_type(other)
         values = {}

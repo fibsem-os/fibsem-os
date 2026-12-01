@@ -15,7 +15,7 @@ answer is the experiment's decision, not the service's.
 from __future__ import annotations
 
 import os
-from typing import Any, Dict, List, Optional, Union
+from typing import Any, Dict, List, Optional, Union, cast
 
 from fibsem.devices.core import query
 from fibsem.services.core import Service
@@ -247,7 +247,8 @@ class Correlation(Service):
             "moved_px": result.delta_px,
             "message": result.message,
         }
-        diag = result.diagnostic
+        # The fit's own record, read by field name.
+        diag = cast(Any, result.diagnostic)
         if diag is None:
             return answer
         if diag.z_sigma is not None:
