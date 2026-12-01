@@ -35,7 +35,7 @@ def _mock_fm(best_z: float = 0.0, initial_z: float = 5e-6):
     objective.position tracks move_absolute() calls.
     """
     m = MagicMock()
-    m.parent.get_device_imaging_state.return_value = DeviceImagingState.READY
+    m.parent.stage_movement.device_imaging_state.return_value = DeviceImagingState.READY
     m.acquisition_progress_signal = MagicMock()
 
     current_z = [initial_z]
@@ -216,8 +216,9 @@ def test_run_autofocus_iterations_are_autofocus_iterations():
 
 def test_run_autofocus_refuses_where_the_fm_cannot_image():
     m = _mock_fm()
-    m.parent.get_device_imaging_state.return_value = DeviceImagingState.NEEDS_TRAVEL
-    m.parent.explain_imaging_state.return_value = "travel there"
+    movement = m.parent.stage_movement
+    movement.device_imaging_state.return_value = DeviceImagingState.NEEDS_TRAVEL
+    movement.explain_imaging_state.return_value = "travel there"
     with pytest.raises(ValueError, match="autofocus"):
         run_autofocus(m)
 

@@ -6,7 +6,7 @@ computer: its devices and services are the server's, used as if they were local.
     from fibsem.client.remote_microscope import RemoteMicroscope
 
     microscope = RemoteMicroscope.connect("http://microscope-pc:8000", token)
-    microscope.acquire_image(image_settings)
+    microscope.imaging.acquire(image_settings=image_settings)
     microscope.milling.run(stages)  # mills with the server's run
 
 Each device is the remote driver's (`fibsem.drivers.remote.devices`), made with

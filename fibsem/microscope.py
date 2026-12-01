@@ -1274,7 +1274,7 @@ class FibsemMicroscope(Instrument):
 
         return beam_settings
 
-    def set_beam_settings(self, beam_settings: BeamSettings) -> None:
+    def _set_beam_settings(self, beam_settings: BeamSettings) -> None:
         """Set the beam settings for the specified beam type"""
         logger.debug(f"Setting {beam_settings.beam_type.name} beam settings...")
         # A None is "not stated", not a value to push. A configuration may leave
@@ -1331,7 +1331,7 @@ class FibsemMicroscope(Instrument):
         autocontrast left.
         """
         beam_type = settings.beam_type
-        self.set_beam_settings(
+        self._set_beam_settings(
             replace(settings.beam, working_distance=None, stigmation=None, shift=None)
         )
         if settings.detector.type is not None:
@@ -1389,7 +1389,7 @@ class FibsemMicroscope(Instrument):
         )
         return detector_settings
 
-    def set_detector_settings(
+    def _set_detector_settings(
         self,
         detector_settings: FibsemDetectorSettings,
         beam_type: BeamType = BeamType.ELECTRON,
@@ -1463,16 +1463,16 @@ class FibsemMicroscope(Instrument):
 
         if self.is_available("electron_beam"):
             if microscope_state.electron_beam is not None:
-                self.set_beam_settings(microscope_state.electron_beam)
+                self._set_beam_settings(microscope_state.electron_beam)
             if microscope_state.electron_detector is not None:
-                self.set_detector_settings(
+                self._set_detector_settings(
                     microscope_state.electron_detector, BeamType.ELECTRON
                 )
         if self.is_available("ion_beam"):
             if microscope_state.ion_beam is not None:
-                self.set_beam_settings(microscope_state.ion_beam)
+                self._set_beam_settings(microscope_state.ion_beam)
             if microscope_state.ion_detector is not None:
-                self.set_detector_settings(microscope_state.ion_detector, BeamType.ION)
+                self._set_detector_settings(microscope_state.ion_detector, BeamType.ION)
         if self.is_available("stage") and microscope_state.stage_position is not None:
             self.safe_absolute_stage_movement(microscope_state.stage_position)
         if self.fm is not None and microscope_state.objective_position is not None:

@@ -190,7 +190,9 @@ class AutoscriptStage(Stage):
         from fibsem.drivers.autoscript.microscope import MoveSettings
 
         # get current working distance, to be restored later
-        wd = self.parent.get_working_distance(BeamType.ELECTRON)
+        electron = self.parent.beams.get(BeamType.ELECTRON)
+        wd_param = electron.parameters.get("working_distance") if electron else None
+        wd = None if wd_param is None else wd_param.get_value()
 
         # leaving alone the axes the microscope would refuse (the objective inserted,
         # or entering the FM pose)
@@ -204,8 +206,8 @@ class AutoscriptStage(Stage):
         )
 
         # restore working distance to adjust for microscope compensation
-        if not self.compustage:
-            self.parent.set_working_distance(wd, BeamType.ELECTRON)
+        if not self.compustage and wd_param is not None:
+            wd_param.write_through(wd)
 
         logger.debug({"msg": "move_stage_absolute", "position": position.to_dict()})
 
@@ -728,7 +730,8 @@ class AutoscriptBeam(Beam):
             else:
                 reduced_area = None
                 self.full_frame()
-            microscope.set_field_of_view(hfw=settings.hfw, beam_type=self.beam_type)
+            self.hfw.write_through(settings.hfw)
+            self.hfw.get_value()  # the field the instrument took, into the cache
             logger.debug(f"acquiring new {name} image.")
             frame_settings = thermo.GrabFrameSettings(
                 resolution=str(Resolution(*settings.resolution)),
@@ -744,7 +747,7 @@ class AutoscriptBeam(Beam):
             if settings.reduced_area is not None:
                 self.full_frame()
 
-        state = microscope.get_microscope_state(beam_type=self.beam_type)
+        state = microscope.get_state(beam_type=self.beam_type)
         image = images.fibsem_image_from_adorned_image(
             copy.deepcopy(adorned), copy.deepcopy(settings), copy.deepcopy(state)
         )
@@ -817,8 +820,7 @@ class AutoscriptBeam(Beam):
 
     def _image_from_adorned(self, adorned_image: Any) -> FibsemImage:
         """A live frame as a FibsemImage, with the beam's current state."""
-        microscope = self.parent
-        state = microscope.get_microscope_state(beam_type=self.beam_type)
+        state = self.parent.get_state(beam_type=self.beam_type)
         image_settings = self.image_settings()
 
         image = images.fibsem_image_from_adorned_image(
