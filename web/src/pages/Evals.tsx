@@ -181,7 +181,7 @@ function CaseList({
               <button
                 className={cn(
                   "flex shrink-0 cursor-pointer items-center gap-1.5 rounded border-0 bg-transparent px-2 py-1 text-[12px] hover:bg-accent hover:text-foreground",
-                  filtered ? "text-primary" : "text-muted-foreground",
+                  filtered ? "text-link" : "text-muted-foreground",
                 )}
                 aria-label="Filter"
                 aria-haspopup="menu"
