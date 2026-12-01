@@ -1,5 +1,5 @@
 """``fibsem-mcp watch`` against a real App Server on a real socket: the urllib
-client, the sidecar's reconnecting client and the /app/events long-poll, with
+client, the MCP server's reconnecting client and the /app/events long-poll, with
 nothing faked but the moment events arrive."""
 
 import os

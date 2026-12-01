@@ -189,9 +189,9 @@ class AppServerHost:
         return self.auth.seconds_since_seen()
 
     def agent_client(self) -> Optional[str]:
-        """The MCP client the agent's sidecar named ("claude-code/2.1.3"), and
+        """The MCP client the agent's MCP server named ("claude-code/2.1.3"), and
         the paired computer it runs on ("claude-code/2.1.3 on mac-mini"), or
-        None if the server isn't running or no sidecar has named one."""
+        None if the server isn't running or no MCP server has named one."""
         if not self.running or self.auth is None:
             return None
         client, computer = self.auth.agent_client, self.auth.agent_computer
@@ -302,7 +302,7 @@ class AppServerHost:
             )
         # One AuthConfig per app session, kept on the session across server
         # restarts (the microscope toggle): the agent's
-        # token stays valid, so a connected sidecar carries on, and the level
+        # token stays valid, so a connected MCP server carries on, and the level
         # the operator set stands. It starts at Watch at every launch and is
         # never written to disk. The override is Drive.
         # Where the agent is not released, it stays Off: no level, no agent

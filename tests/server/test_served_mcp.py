@@ -203,7 +203,7 @@ def test_a_served_fetch_answers_the_file_itself():
     assert mcp_server._fetched_content("exp", "big.txt", big, "").startswith("refused")
 
 
-def test_a_served_sidecar_never_reads_a_callers_file(monkeypatch, tmp_path):
+def test_a_served_mcp_server_never_reads_a_callers_file(monkeypatch, tmp_path):
     monkeypatch.setattr(mcp_server, "SERVED", True)
     monkeypatch.setenv("FIBSEM_AGENT_WORKDIR", str(tmp_path))
     (tmp_path / "mark.png").write_bytes(b"png")

@@ -120,7 +120,7 @@ function Connect() {
             ) : text ? (
               <>
                 <p className="m-0">
-                  Paste this into Claude Code on the microscope PC. It registers the fibsem sidecar, checks the
+                  Paste this into Claude Code on the microscope PC. It registers the fibsem MCP server, checks the
                   connection and tells you its level.
                 </p>
                 <pre className="m-0 max-h-[40vh] overflow-auto rounded bg-background p-3 text-[12px] whitespace-pre-wrap">{text}</pre>

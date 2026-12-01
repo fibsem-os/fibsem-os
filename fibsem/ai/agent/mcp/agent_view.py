@@ -1,4 +1,4 @@
-"""An image tool's answer as the agent reads it, in the sidecar: one path per
+"""An image tool's answer as the agent reads it, in the MCP server: one path per
 image, relative to the open experiment; floats rounded, never coarser than a
 nanometre; each fact of an image answer said once; a drawing's computed facts
 without the marks it was given. The previews, and the App Server's answer that

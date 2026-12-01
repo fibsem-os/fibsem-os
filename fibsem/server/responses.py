@@ -29,6 +29,12 @@ from fibsem.codec import encode, saved
 from fibsem.config import NotificationPreferences
 from fibsem.control import InControl
 from fibsem.geometry.stage_places import StageMapPlaces
+from fibsem.inference.answers import (  # noqa: F401 - route models, by name too
+    ImageSegmented,
+    ImageSites,
+    ModelList,
+    ModelsUnloaded,
+)
 from fibsem.knowledge import Entry as KnowledgeEntryFile
 from fibsem.knowledge import Row as KnowledgeRow
 from fibsem.structures.params import Limits
@@ -1558,7 +1564,7 @@ class AgentCustomisation:
 
 @dataclass
 class ConnectText:
-    # None when the sidecar isn't installed
+    # None when the MCP server isn't installed
     text: Optional[str]
 
 

@@ -1,7 +1,7 @@
 """Same-machine discovery of a running fibsem server.
 
 The server writes ``~/.fibsem/app-server.json`` while it runs so local
-clients (the ``fibsem-mcp`` sidecar in particular) find it without the
+clients (the ``fibsem-mcp`` MCP server in particular) find it without the
 user copying anything. Its token only asks to connect: the operator allows
 the agent (`fibsem.server.connections`). The file is written ``0600``; on Windows the mode is
 advisory and the real protection is the user-profile directory's ACLs — do
@@ -25,7 +25,7 @@ from fibsem.util.files import read_whole, write_atomic
 from fibsem.util.process import process_started, same_process
 
 if TYPE_CHECKING:
-    # Typing only: auth needs FastAPI, and the sidecar and ``fibsem-mcp watch``
+    # Typing only: auth needs FastAPI, and the MCP server and ``fibsem-mcp watch``
     # read this file without the [server] extra.
     from fibsem.server.auth import AuthConfig
 
@@ -36,7 +36,7 @@ DISCOVERY_FILE_ENV = "FIBSEM_DISCOVERY_FILE"
 _OVERRIDE = os.environ.get(DISCOVERY_FILE_ENV)
 DISCOVERY_FILE = Path(_OVERRIDE) if _OVERRIDE else DISCOVERY_DIR / "app-server.json"
 # The file's name before the App Server rename. Read, never written,
-# for one release, so a sidecar finds an App Server that predates the rename;
+# for one release, so an MCP server finds an App Server that predates the rename;
 # delete after v0.6.x.
 LEGACY_DISCOVERY_FILE = (
     DISCOVERY_FILE if _OVERRIDE else DISCOVERY_DIR / "agent-server.json"
@@ -113,7 +113,7 @@ class ApiMismatch(ConnectionError):
 
 def fibsem_folder() -> str:
     """The folder the running ``fibsem`` package was imported from: the App
-    Server reports it, and the sidecar compares its own."""
+    Server reports it, and the MCP server compares its own."""
     import fibsem
 
     return str(Path(fibsem.__file__).resolve().parent)
@@ -180,7 +180,7 @@ def check_api(capabilities: dict, who: str) -> None:
 
 def dev_checkout(environ: Optional[dict] = None) -> Optional[str]:
     """The checkout holding the running ``fibsem`` when it came from
-    ``PYTHONPATH`` (a development worktree), else None: a sidecar started
+    ``PYTHONPATH`` (a development worktree), else None: an MCP server started
     without it imports the environment's installed ``fibsem`` instead."""
     environ = os.environ if environ is None else environ
     checkout = Path(fibsem_folder()).parent

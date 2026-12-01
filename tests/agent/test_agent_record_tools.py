@@ -1,4 +1,4 @@
-"""The sidecar's record tools: on an agent host alone, or left off an
+"""The MCP server's record tools: on an agent host alone, or left off an
 instrument whose agent keeps its record on a host."""
 
 import pytest
@@ -17,11 +17,11 @@ def _offered(record, capabilities=None):
     return {tool.name for tool in asyncio.run(server.list_tools())}
 
 
-def test_a_host_s_sidecar_offers_the_record_tools_alone():
+def test_a_host_s_mcp_server_offers_the_record_tools_alone():
     assert _offered(True) == set(RECORD_TOOLS)
 
 
-def test_an_instrument_s_sidecar_leaves_them_to_the_host():
+def test_an_instrument_s_mcp_server_leaves_them_to_the_host():
     every, without = _offered(None), _offered(False)
     assert RECORD_TOOLS <= every
     assert without == every - RECORD_TOOLS

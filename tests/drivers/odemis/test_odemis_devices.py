@@ -298,7 +298,7 @@ def _beam_cases():
         )
         yield (
             f"set detector settings {name}",
-            lambda m, b=beam_type: m.set_detector_settings(
+            lambda m, b=beam_type: m._set_detector_settings(
                 FibsemDetectorSettings(
                     type="TLD" if b is BeamType.ELECTRON else "ICE",
                     mode="BackscatterElectrons",

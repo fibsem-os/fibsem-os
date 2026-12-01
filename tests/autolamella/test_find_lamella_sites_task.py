@@ -79,19 +79,24 @@ def microscope(tmp_path_factory):
 
 
 class _Card:
+    label = "sim-labels@1"
+
     def class_id(self, key):
         return SIM_CLASSES[key]
 
 
 class _Segmentation:
-    def __init__(self, mask):
+    def __init__(self, mask, warnings=()):
         self.mask = mask
+        self.warnings = list(warnings)
 
 
 class _SimLabels:
     """The simulator's labels for a tile, standing in for a model."""
 
     card = _Card()
+    sha256 = "0" * 64
+    warnings: tuple = ()
 
     def __init__(self, microscope):
         self.microscope = microscope
@@ -101,7 +106,7 @@ class _SimLabels:
             tile.metadata.microscope_state.stage_position
         )
         found = sim_labels.of(self.microscope, BeamType.ION, HFW, (RES, RES))
-        return _Segmentation(found.classes)
+        return _Segmentation(found.classes, self.warnings)
 
 
 @pytest.fixture
@@ -180,7 +185,13 @@ def test_sites_become_lamellae_centred_on_their_cells(tmp_path, microscope, sim_
     assert runs[FIND].status is TaskStatus.Completed
     assert len(exp.get_lamellae_for_grid(grid)) == len(lamellae)
     again = read_sites(exp, grid)
-    assert {s.name for s in again} >= {s.name for s in sites if s.item_name}
+    kept = {s.name: s.item_name for s in sites if s.item_name}
+    assert {s.name: s.item_name for s in again if s.name in kept} == kept
+    assert all(s.status.state == "kept" for s in again if s.name in kept)
+    assert all(
+        s.metadata["note"] == "found with sim-labels@1 (sha256 000000000000)"
+        for s in again
+    )
 
 
 @pytest.mark.slow
@@ -191,6 +202,21 @@ def test_record_only_adds_no_lamellae(tmp_path, microscope, sim_model):
     assert runs[FIND].status is TaskStatus.Completed
     assert len(exp.positions) == 0
     assert item_outputs(exp, exp.grids[0], SITES_ROLE)
+
+
+@pytest.mark.slow
+@pytest.mark.hardware_sim
+def test_a_model_out_of_its_range_records_sites_but_adds_no_lamellae(
+    tmp_path, microscope, sim_model, monkeypatch
+):
+    monkeypatch.setattr(_SimLabels, "warnings", ("pixel size is outside the range",))
+    exp = _experiment(tmp_path, microscope)
+    runs = _run(microscope, exp, [OVERVIEW, FIND])
+    assert runs[FIND].status is TaskStatus.Failed
+    assert "outside the range" in runs[FIND].status_message
+    assert len(exp.positions) == 0
+    sites = read_sites(exp, exp.grids[0])
+    assert sites and not any(s.item_name for s in sites)
 
 
 def test_no_overview_tiles_fails_with_the_reason(tmp_path, microscope, sim_model):

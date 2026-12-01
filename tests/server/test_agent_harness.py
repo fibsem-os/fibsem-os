@@ -482,7 +482,7 @@ def test_the_kickoff_reads_the_base_skill_then_the_task_skill_or_asks():
     assert "mill 01 and 02" in goal and "Before acting on it" in goal
 
 
-def test_the_sidecar_is_told_the_playbooks_instrument_kind():
+def test_the_mcp_server_is_told_the_playbooks_instrument_kind():
     pytest.importorskip("claude_agent_sdk")
     from fibsem.ai.agent.catalog import INSTRUMENT_ENV
 
@@ -544,7 +544,7 @@ def test_the_agent_has_the_fibsem_tools_and_its_skills_and_nothing_else(tmp_path
     server = options.mcp_servers["fibsem"]
     assert os.path.isabs(server["command"])
     # Not in the server entry, which goes on the CLI's command line: in the
-    # CLI's environment, which the sidecar inherits.
+    # CLI's environment, which the MCP server inherits.
     assert "env" not in server
     assert options.cwd == str(checkout)
     assert options.resume == "abc"
@@ -1179,6 +1179,8 @@ MEASURES = {
     "analysis_find_grid_squares",
     "analysis_measure_coincidence_offset",
     "grid_draw_milling",
+    "model_segment_image",  # saves its mask and picture beside the image
+    "analysis_find_lamella_sites",  # saves its picture and bar mask
     # A correlation run in the lamella's Correlation folder, and a fit figure.
     "correlation_correlate",
     "correlation_refine_point",
@@ -2347,18 +2349,18 @@ def test_a_stage_move_cut_short_finishes_once_and_lets_go_of_control(session):
     stage.move_relative = slow_move
     answers = []
 
-    def call_the_sidecar():
+    def call_the_mcp_server():
         # Its own process in fibsem-agent: the CLI stops waiting for it, but
         # its request runs on.
         with _http(session) as http:
-            sidecar = build_mcp_server(http, http.get("/capabilities").json())
+            mcp_server = build_mcp_server(http, http.get("/capabilities").json())
             answers.append(
-                asyncio.run(sidecar.call_tool("stage_move_relative", {"dx": 2e-6}))
+                asyncio.run(mcp_server.call_tool("stage_move_relative", {"dx": 2e-6}))
             )
 
     async def reply(prompt):
         if prompt.startswith("You are"):
-            threading.Thread(target=call_the_sidecar, daemon=True).start()
+            threading.Thread(target=call_the_mcp_server, daemon=True).start()
             while not moving.is_set():
                 await asyncio.sleep(0.05)
             assert microscope.control.current.by == "agent"

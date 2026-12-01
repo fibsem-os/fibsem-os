@@ -299,7 +299,7 @@ def test_served_with_no_microscope(images, experiment):
 
 def test_the_agent_s_correlation_tools_reach_their_queries(client, images):
     """Each tool's arguments go to its query as the route takes them, wrapped in
-    kwargs, as the sidecar sends them (they went flat
+    kwargs, as the MCP server sends them (they went flat
     and every call was refused)."""
     from fibsem.ai.agent.catalog import CATALOG, route_call
 

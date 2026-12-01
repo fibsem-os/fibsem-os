@@ -279,7 +279,7 @@ class TescanBeam(Beam):
 
     # -- presets: the last one activated, and activation, on either column ----------
     # The ion column is set by preset (``beam_uses_presets``); the electron column's
-    # can be activated too, as set_beam_settings does when it restores one.
+    # can be activated too, as set_state does when it restores one.
 
     def read_preset(self) -> Optional[str]:
         return self._cache.preset
@@ -382,9 +382,8 @@ class TescanBeam(Beam):
         image_width, image_height = settings.resolution
 
         if image_settings is not None:
-            hfw = microscope.get_field_of_view(beam_type=beam_type)
-            if not np.isclose(hfw, settings.hfw, atol=1e-6):
-                microscope.set_field_of_view(settings.hfw, beam_type)
+            if not np.isclose(self.hfw.get_value(), settings.hfw, atol=1e-6):
+                self.hfw.value = settings.hfw
 
         image_roi = settings.reduced_area
         detector = self._detector

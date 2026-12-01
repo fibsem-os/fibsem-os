@@ -7,6 +7,7 @@ from fibsem.ai.agent.catalog.spec import ToolSpec, arg, kwargs_body
 TOOLS: Tuple[ToolSpec, ...] = (
     ToolSpec(
         name="coating_deposit",
+        irreversible=True,
         description=(
             "Deposit with the GIS, as the Sample tab's Deposit does: move the "
             "stage to the instrument's deposition position (service_get_parameter "
@@ -28,6 +29,7 @@ TOOLS: Tuple[ToolSpec, ...] = (
     ),
     ToolSpec(
         name="coating_sputter",
+        irreversible=True,
         description=(
             "Sputter coat, as the Sample tab's Sputter does, for seconds (whole "
             "seconds on a Thermo coater) at current (amperes, one of the "

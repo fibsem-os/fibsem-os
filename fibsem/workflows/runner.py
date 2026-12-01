@@ -34,6 +34,7 @@ from psygnal import Signal
 from fibsem.hooks import HookEvent, HookManager
 from fibsem.instrument import needs_microscope
 from fibsem.workflows.actions import ACTION, action_record
+from fibsem.workflows.events import kinds as event_kinds
 from fibsem.workflows.queue import QUEUE_ACTIONS, QueueOp
 from fibsem.workflows.status import TaskStatus
 
@@ -598,18 +599,30 @@ class WorkflowRunner:
             self._start_follow_on(manager, request)
 
     def _start_follow_on(self, manager: Any, request: RunRequest) -> None:
-        """A grid run with ``lamellae_at_end`` that completed starts the
-        lamella workflow over the lamellae on its grids that are on the stage
-        now (the sites a grid task added), where the experiment is edited."""
+        """A grid run with ``lamellae_at_end`` that completed with no task
+        failed starts the lamella workflow over the lamellae on its grids that
+        are on the stage now (the sites a grid task added), where the
+        experiment is edited, through the same checks as a person's start. The
+        record says it started, or why it did not, which alerts whoever is
+        away."""
         if request.kind != GRIDS or not request.option("lamellae_at_end"):
             return
         experiment = getattr(manager, "experiment", None)
+        failed = list(self.line.failures)
+        if failed:
+            self._follow_on_refused(
+                f"{len(failed)} grid task(s) failed in the grid run "
+                f"({'; '.join(f.what for f in failed[:3])}), so its sites were "
+                "not milled. Check them and start the lamella workflow yourself."
+            )
+            return
         try:
             follow = follow_on_request(
                 experiment, self._session.microscope, request, self.last_outcome
             )
-        except Exception:
+        except Exception as e:
             logger.exception("Could not plan the lamella workflow after the grid run")
+            self._follow_on_refused(f"it could not be planned: {e}")
             return
         if follow is None:
             return
@@ -617,15 +630,28 @@ class WorkflowRunner:
         def start() -> None:
             started = self.start(experiment, follow)
             if not started.started:
-                logger.warning(
-                    f"The lamella workflow did not start after the grid run: "
-                    f"{started.reason}"
-                )
+                self._follow_on_refused(started.reason or "it was refused")
+                return
+            self._record(
+                event_kinds.FOLLOW_ON_STARTED,
+                {"items": list(follow.names or ()), "tasks": list(follow.task_names)},
+            )
 
         try:
             self._session.run_edit(start)
-        except Exception:
+        except Exception as e:
             logger.exception("Could not start the lamella workflow after the grid run")
+            self._follow_on_refused(f"it could not be started: {e}")
+
+    def _follow_on_refused(self, why: str) -> None:
+        logger.warning(f"The lamella workflow did not start after the grid run: {why}")
+        self._record(event_kinds.FOLLOW_ON_REFUSED, {"reason": why})
+
+    def _record(self, kind: str, payload: Dict[str, Any]) -> None:
+        try:
+            self._session.record_event(kind, payload)
+        except Exception as e:  # noqa: BLE001 - the record must not stop the run
+            logger.warning(f"Could not record {kind}: {e}")
 
     def check(self, experiment: Any, request: RunRequest) -> RunStart:
         """Whether ``request`` could run, by its rules, without starting it:

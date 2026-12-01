@@ -1,6 +1,6 @@
 """The agent's call the server is answering, in the words an operator reads.
 
-The sidecar names the tool it is running and its arguments on each acting call
+The MCP server names the tool it is running and its arguments on each acting call
 (`TOOL_HEADER`, `ARGUMENTS_HEADER`); an approved request names its action. The
 server describes it as a request's card would ("Stage · Move 2 µm in x") for the
 Now line, which shows what holds control of the microscope, and for the record's
@@ -100,7 +100,7 @@ def join_line(what: Any, change: Any) -> Optional[str]:
 
 
 def from_headers(headers: Mapping[str, str]) -> AgentCall:
-    """The call the sidecar named in *headers*; an unnamed one if it named none
+    """The call the MCP server named in *headers*; an unnamed one if it named none
     or sent arguments that don't parse."""
     tool = headers.get(TOOL_HEADER.lower()) or headers.get(TOOL_HEADER)
     raw = headers.get(ARGUMENTS_HEADER.lower()) or headers.get(ARGUMENTS_HEADER)

@@ -95,11 +95,13 @@ def test_an_answer_without_a_yes_or_no_is_invalid(tmp_path):
 
 
 @pytest.mark.slow
-def test_a_naive_scripted_run_is_scored_end_to_end_and_misses(tmp_path):
+def test_a_naive_scripted_run_is_scored_end_to_end(tmp_path):
     """The case's microscope on a real App Server, set up far off
     coincidence, the scripted agent at it, and the run scored from what it
     saved. The script checks only at a site's field width, where the two
-    views share nothing, so it misses: the case is not won by a loop."""
+    views share little, so it almost always misses; but each frame's noise
+    is drawn afresh, and now and then its check lands it coincident. So the
+    score must follow what it saved, not be a miss every time."""
     from fibsem.ai.evals.core.runner import RunConfig, run_case
     from fibsem.ai.evals.sim import live_runs
     from fibsem.ai.evals.tasks.coincidence_correction import make_live as sim_correction
@@ -117,4 +119,5 @@ def test_a_naive_scripted_run_is_scored_end_to_end_and_misses(tmp_path):
     details = result["scores"][0]["details"]
     assert details["start_off_um"] > 30 and details["saved"]
     assert details["on_cell"]
-    assert result["scores"][0]["result"] == "miss"
+    hit = details["coincident"] and details["said_coincident"]
+    assert result["scores"][0]["result"] == ("hit" if hit else "miss"), details

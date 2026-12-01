@@ -484,7 +484,7 @@ function ConnectorRow({
   );
 }
 
-/** fibsem's own connector: started by the agent (the fibsem-mcp sidecar),
+/** fibsem's own connector: started by the agent (the fibsem-mcp MCP server),
  * not in mcp.yaml, on under every playbook of its instrument kind. */
 function BuiltIn() {
   return (

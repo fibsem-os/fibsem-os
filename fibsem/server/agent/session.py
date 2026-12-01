@@ -1,7 +1,7 @@
 """The agent's session, as the agent reports it.
 
 What the App Server knows of the agent on its own is its token, when it was last
-heard and the client its sidecar names. Its session -- which model, toward what
+heard and the client its MCP server names. Its session -- which model, toward what
 goal, on what budget, how much spent, how many tokens and how full its context
 is -- only the agent's harness knows, so the harness reports it here:
 ``fibsem-agent`` after every turn, Claude Code through ``server_report_session``. fibsem-agent also says what it can do: code mode and

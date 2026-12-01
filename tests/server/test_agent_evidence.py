@@ -200,10 +200,10 @@ def test_the_evidence_header_round_trips():
     assert from_headers({}).evidence is None
 
 
-def test_the_sidecar_keeps_a_file_and_the_call_cites_it(
+def test_the_mcp_server_keeps_a_file_and_the_call_cites_it(
     client, context, microscope, tmp_path, monkeypatch
 ):
-    """An acting tool's evidence: the sidecar reads the file in the agent's
+    """An acting tool's evidence: the MCP server reads the file in the agent's
     working folder, keeps it in the experiment, and the call names it."""
     pytest.importorskip("mcp")
     from fibsem.ai.agent.mcp.server import build_mcp_server
@@ -212,7 +212,7 @@ def test_the_sidecar_keeps_a_file_and_the_call_cites_it(
     overlay = tmp_path / "overlay.png"
     overlay.write_bytes(base64.b64decode(_png()))
     client.headers.update(AGENT)
-    sidecar = build_mcp_server(client, client.get("/capabilities").json())
+    mcp_server = build_mcp_server(client, client.get("/capabilities").json())
     recorded = []
 
     def record(kind, payload):
@@ -221,7 +221,7 @@ def test_the_sidecar_keeps_a_file_and_the_call_cites_it(
     microscope.session.record_signal.connect(record)
     try:
         asyncio.run(
-            sidecar.call_tool(
+            mcp_server.call_tool(
                 "stage_move_relative",
                 {
                     "dx": 1e-6,
@@ -240,10 +240,10 @@ def test_the_sidecar_keeps_a_file_and_the_call_cites_it(
     assert "evidence" not in called.get("arguments", {})
 
 
-def test_the_sidecar_reads_an_evidence_file_only_in_the_working_folder(
+def test_the_mcp_server_reads_an_evidence_file_only_in_the_working_folder(
     tmp_path, monkeypatch
 ):
-    """The sidecar runs outside code mode's sandbox, so it reads no file
+    """The MCP server runs outside code mode's sandbox, so it reads no file
     outside the agent's working folder, through a link or not."""
     pytest.importorskip("mcp")
     from fibsem.ai.agent.mcp.server import _evidence_body, _Failure

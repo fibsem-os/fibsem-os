@@ -63,7 +63,7 @@ from fibsem.gateway.hub_remote import act_name
 from fibsem.gateway.mcp import GatewayMcp
 from fibsem.gateway.passthrough import PassThrough
 from fibsem.gateway.peers import GATEWAY, START_DEVICE_SERVER, PeerAsks
-from fibsem.server.auth import _bearer_token, _matches
+from fibsem.server.auth import AuthConfig, _bearer_token, _matches
 from fibsem.server.bodies import refuse_invalid_requests
 from fibsem.server.discovery import health_answer
 from fibsem.server.hosting import agent_connections
@@ -961,7 +961,8 @@ def build_gateway_app(
         )
         return {"id": ask_id, "allowed": False, "name": None}
 
-    app.include_router(build_pairing_router(auth))
+    # GatewayAuth has what the pairing routes read from an AuthConfig.
+    app.include_router(build_pairing_router(cast(AuthConfig, auth)))
     app.include_router(web_app_router())
     if mcp is not None:
         # The fibsem MCP, for an agent with nothing installed (`fibsem.gateway.mcp`).

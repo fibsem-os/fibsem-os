@@ -647,7 +647,7 @@ def test_run_auto_focus_puts_back_only_what_its_probe_images_changed():
 
     microscope.imaging.acquire = acquire_writing_the_beam
     detector_writes = []
-    microscope.set_detector_settings = lambda *a, **k: detector_writes.append(a)
+    microscope._set_detector_settings = lambda *a, **k: detector_writes.append(a)
 
     result = run_auto_focus(
         microscope, beam_type=beam, hfw=80e-6, settings=AutoFocusSettings()

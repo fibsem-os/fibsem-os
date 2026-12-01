@@ -26,7 +26,7 @@ def test_the_agent_keeps_and_reads_a_grid_s_sites(driving):  # noqa: F811
             sites=[{"name": "S2", "status": {"state": "dropped", "reason": "crack"}}],
         )
     )
-    # a GET's arguments go as its query, as the sidecar sends them
+    # a GET's arguments go as its query, as the MCP server sends them
     read = _ok(
         driving.get("/app/experiment/grids/G1/sites", params={"state": "waiting"})
     )
