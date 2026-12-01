@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
 from fibsem.acting import OPERATOR, WORKFLOW, Actor, current_actor, signer
+from fibsem.ai.agent.files import record_files, session_record_file
 from fibsem.analysis.tools import ImageRefused, ImageTools
 from fibsem.codec import decode, encode
 from fibsem.config import get_recent_experiments, load_user_preferences
@@ -26,7 +27,6 @@ from fibsem.inference.library import models_folder
 from fibsem.inference.tools import ModelTools
 from fibsem.instrument import needs_microscope
 from fibsem.server import log_tail
-from fibsem.server.agent.files import record_files, session_record_file
 from fibsem.server.agent.notes import latest_notes
 from fibsem.server.files import FileRefusal
 from fibsem.server.image_payloads import image_info, image_payload

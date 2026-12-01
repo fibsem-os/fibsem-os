@@ -23,6 +23,7 @@ MOVES = {
     "fibsem.workflows.config_patch": "fibsem.structures.config_patch",
     "fibsem.workflows.evidence": "fibsem.imaging.evidence",
     "fibsem.workflows.saved_format": "fibsem.codec.saved_format",
+    "fibsem.server.agent.files": "fibsem.ai.agent.files",
 }
 SUFFIXES = {".py", ".md", ".json", ".txt", ".toml", ".yml", ".yaml"}
 SKIP_DIRS = {".git", "external", "node_modules", "build", "dist", ".venv", "venv"}
@@ -39,7 +40,7 @@ def _split_from(match: re.Match) -> str:
     names = [name.strip() for name in names.split(",") if name.strip()]
     by_package = {}
     for name in names:
-        moved = MOVES.get(f"{package}.{name}")
+        moved = MOVES.get(f"{package}.{name.split(' as ')[0].strip()}")
         target = moved.rpartition(".")[0] if moved else package
         by_package.setdefault(target, []).append(name)
     if list(by_package) == [package]:

@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING, Any, Callable, FrozenSet, Mapping, Optional
 
 from fastapi import FastAPI
 
-from fibsem.server.agent.files import AgentFiles
+from fibsem.ai.agent.files import AgentFiles
 from fibsem.server.agent.handoff import build_agent_handoff_router
 from fibsem.server.agent.library import build_library_router
 from fibsem.server.agent.plan import PlanStore, build_agent_plan_router

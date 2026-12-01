@@ -6,7 +6,7 @@ import json
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
-from fibsem.server.agent.files import AgentFiles
+from fibsem.ai.agent.files import AgentFiles
 from fibsem.server.agent.review import store_of
 from fibsem.server.agent.unchecked import TITLE, flag_unchecked_decision
 

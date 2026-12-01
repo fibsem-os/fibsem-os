@@ -254,7 +254,6 @@ ALLOWED = {
 # Upward imports that exist today, each with the planned change that removes
 # it. Remove an entry with the import; a stale entry fails. An entry is per
 # file and module, so it also lets that file import more from that module.
-_SESSIONS_FOLDER = "the agent's files module moves to the agent"
 _AGENT_HOST = "the agent host's launcher moves to the gateway"
 _API = "fibsem.api holds what both ends of the wire share"
 _ACCESS = "the access rules and agent views move into the server"
@@ -262,8 +261,7 @@ _APP_SESSION = "AppSession moves to fibsem.applications"
 _PC_RECORDS = "the list of this PC's sessions moves to the gateway"
 _WHICH_SERVER = "design note: which server answers what"
 KNOWN = {
-    ("fibsem/ai/agent/session.py", "fibsem.server.agent.files"): _SESSIONS_FOLDER,
-    ("fibsem/server/app_context.py", "fibsem.server.agent.files"): _WHICH_SERVER,
+    ("fibsem/server/app_context.py", "fibsem.ai.agent.files"): _WHICH_SERVER,
     ("fibsem/server/agent/process.py", "fibsem.gateway.child_secrets"): _AGENT_HOST,
     ("fibsem/client/app.py", "fibsem.ai.agent.catalog"): _API,
     ("fibsem/client/app.py", "fibsem.server.responses"): _API,

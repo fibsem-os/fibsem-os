@@ -4,8 +4,8 @@ with the experiment: one live stream, two files, each record in one."""
 import json
 
 from fibsem.acting import AGENT, OPERATOR
+from fibsem.ai.agent import files as agent_files
 from fibsem.ai.agent.recent import read_rows
-from fibsem.server.agent import files as agent_files
 from fibsem.workflows.actions import (
     ACTION,
     NOTE,

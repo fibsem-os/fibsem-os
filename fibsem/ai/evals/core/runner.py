@@ -305,10 +305,13 @@ def run_case(case: Case, repeat: int, config: RunConfig) -> Dict[str, Any]:
     prepare_home(home, knowledge)
     # The run's App Server runs alone, with no gateway to pair at: it and the
     # agent share a token from the environment.
+    sessions = home / "agent" / "sessions"
     env = {
         **os.environ,
         paths.STATE_ROOT_ENV: str(home),
         discovery.SERVER_TOKEN_ENV: secrets.token_urlsafe(32),
+        # the agent's sessions too, which otherwise stay in ~/.fibsem
+        manager.SESSIONS_ENV: str(sessions),
     }
 
     started = time.monotonic()
@@ -407,7 +410,7 @@ def run_case(case: Case, repeat: int, config: RunConfig) -> Dict[str, Any]:
 
             answered = _wait_for(finished, config.timeout_s, agent)
             timed_out = not answered and agent.poll() is None
-            session = manager.session_folder(session_id)
+            session = manager.session_folder(session_id, sessions)
             if agent.poll() is None:
                 session.mkdir(parents=True, exist_ok=True)
                 (session / manager.STOP).touch()

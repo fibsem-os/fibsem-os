@@ -8,10 +8,10 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from fibsem.ai.agent import watch
+from fibsem.ai.agent.files import JOINED, LINK, AgentFiles, session_folder
 from fibsem.ai.agent.levels import AgentLevel
 from fibsem.ai.agent.report import MAX_CHECKLIST, MAX_ITEM
 from fibsem.server import AuthConfig
-from fibsem.server.agent.files import JOINED, LINK, AgentFiles, session_folder
 from fibsem.server.agent.plan import (
     PLAN_EDITED,
     SAMPLE_SET,

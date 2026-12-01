@@ -11,9 +11,8 @@ import logging
 import os
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
-from fibsem import paths
 from fibsem.ai.agent import manager
 from fibsem.config import peek_experiment, recent_experiment_paths
 from fibsem.util import timestamps
@@ -198,31 +197,6 @@ def _id_from_name(folder: Path) -> Optional[str]:
     return parts[4] if len(parts) == 5 and parts[4] else None
 
 
-def _link(folder: Path, session_id: str, roots: Iterable[Path]) -> Optional[dict]:
-    """The experiment link in *folder*, or in the same session's folder under
-    another of *roots* (the agent's files follow the state root)."""
-    found = manager.read_json(folder / LINK)
-    if found.get("path"):
-        return found
-    for root in roots:
-        other = manager.find_folder(session_id, root)
-        if other is not None and other != folder:
-            found = manager.read_json(other / LINK)
-            if found.get("path"):
-                return found
-    return None
-
-
-def _roots(root: Optional[Path]) -> List[Path]:
-    if root is not None:
-        return [root]
-    found = [manager.sessions_dir()]
-    state = paths.state_root() / "agent" / "sessions"
-    if state != found[0]:
-        found.append(state)
-    return found
-
-
 def list_sessions(
     limit: Optional[int] = None,
     root: Optional[Path] = None,
@@ -230,9 +204,8 @@ def list_sessions(
 ) -> List[SessionRow]:
     """This PC's agent sessions, newest first, with each one's status and the
     experiment it worked on."""
-    roots = _roots(root)
     rows: List[SessionRow] = []
-    for folder in _folders(roots[0]):
+    for folder in _folders(root or manager.sessions_dir()):
         if limit is not None and len(rows) >= limit:
             break
         record = manager.read_json(folder / manager.RECORD)
@@ -245,7 +218,7 @@ def list_sessions(
         about = managed.get("about") or {}
         runs = record.get("runs") or [{}]
         status, reason = session_status(record, managed, alive)
-        link = _link(folder, session_id, roots[1:])
+        link = manager.read_json(folder / LINK)
         rows.append(
             SessionRow(
                 session_id=session_id,
@@ -263,7 +236,7 @@ def list_sessions(
                 by_gateway=bool(managed),
                 experiment=(
                     ExperimentLink(link["path"], link.get("name"), link.get("id"))
-                    if link
+                    if link.get("path")
                     else None
                 ),
             )

@@ -56,6 +56,7 @@ from fastapi import APIRouter, Depends, FastAPI
 
 from fibsem import __version__, paths
 from fibsem.acting import AGENT, OPERATOR
+from fibsem.ai.agent.files import FOLDER, AgentFiles
 from fibsem.ai.agent.manager import session_folder
 from fibsem.ai.agent.session import (
     AgentControl,
@@ -66,7 +67,6 @@ from fibsem.client.transport import HOST_TOKEN_ENV
 from fibsem.imaging.evidence import EVIDENCE
 from fibsem.keystore import get_secret
 from fibsem.server import discovery, gateway_secret
-from fibsem.server.agent.files import FOLDER, AgentFiles
 from fibsem.server.agent.handoff import build_agent_handoff_router
 from fibsem.server.agent.library import build_library_router
 from fibsem.server.agent.notes import latest_notes

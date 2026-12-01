@@ -10,9 +10,9 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from fibsem.ai.agent import playbooks, sources
+from fibsem.ai.agent.files import session_folder
 from fibsem.ai.agent.levels import AgentLevel
 from fibsem.server import AuthConfig
-from fibsem.server.agent.files import session_folder
 from fibsem.server.agent.operator import build_operator_router
 from fibsem.server.agent.review import (
     ADDED,
