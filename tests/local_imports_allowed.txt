@@ -126,7 +126,6 @@ fibsem/server/devices.py 7
 fibsem/api/discovery.py 3
 fibsem/server/exports.py 8
 fibsem/server/files.py 13
-fibsem/applications/headless.py 1
 fibsem/server/hosting.py 13
 fibsem/server/image_payloads.py 10
 fibsem/api/images.py 6

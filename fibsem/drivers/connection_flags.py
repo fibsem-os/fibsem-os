@@ -5,6 +5,8 @@ them before it passes them on."""
 import argparse
 from pathlib import Path
 
+from fibsem.drivers import registry
+
 __all__ = ["connection_parser", "names_a_microscope"]
 
 
@@ -15,8 +17,6 @@ def connection_parser() -> argparse.ArgumentParser:
     address stand unless a flag names another; with no file, the default
     configuration's, as the app's own Connect uses (``--manufacturer Demo``
     for the Demo microscope)."""
-    from fibsem.drivers import registry
-
     p = argparse.ArgumentParser(add_help=False)
     p.add_argument(
         "--manufacturer",
