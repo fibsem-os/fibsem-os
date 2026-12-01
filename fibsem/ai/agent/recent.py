@@ -286,7 +286,8 @@ class RecentActions:
         return False
 
     def _on_proposal_asked(self, record, p, agent):
-        """The agent's request, on the record as an ``actions`` proposal."""
+        """The agent's request, as older records hold it: an ``actions``
+        proposal on the experiment."""
         if p.get("kind") != "actions":
             return False
         actions = (p.get("proposed") or {}).get("actions")

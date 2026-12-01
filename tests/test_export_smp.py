@@ -14,6 +14,17 @@ from fibsem.inference.export_smp import (
 )
 
 
+def test_a_class_may_carry_its_colour():
+    classes = parse_classes(["background", "bar=grid_bar:#E6A028", "cell:#03ff76"])
+    assert [(c.name, c.role, c.color) for c in classes] == [
+        ("background", None, None),
+        ("bar", "grid_bar", "#e6a028"),
+        ("cell", None, "#03ff76"),
+    ]
+    with pytest.raises(SystemExit, match="#rrggbb"):
+        parse_classes(["cell=target:green"])
+
+
 def test_classes_are_named_per_channel_with_optional_roles():
     classes = parse_classes(["background", "bar=grid_bar", "cell=target"])
     assert [(c.id, c.name, c.role) for c in classes] == [
