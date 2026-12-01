@@ -107,6 +107,16 @@ export function hasPanel(session: ReportedSession | null | undefined): session i
 
 type Group = { name: string; steps: AgentPlan["steps"]; done: number };
 
+// A box's "(task: Name)", which links it to the record's counts: shown as them.
+const TASK_TAG = /\s*\(task:[^()]*\)\s*$/i;
+
+/** "1 of 4 done" for an open box whose task the record counts. */
+function taskCount(step: AgentPlan["steps"][number]): string | null {
+  const p = step.progress;
+  if (step.done || !p || p.done + p.left === 0) return null;
+  return `${p.done} of ${p.done + p.left} done`;
+}
+
 function groups(steps: AgentPlan["steps"]): Group[] {
   const found: Group[] = [];
   for (const step of steps) {
@@ -147,8 +157,9 @@ function PlanSteps({ plan, onOpen }: { plan: AgentPlan; onOpen: () => void }) {
               <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
                 {group.steps.map((step, i) => (
                   <Tick key={i} state={step.done ? "done" : "open"}>
-                    {step.text}
-                    {step === next && <span className="text-[12px] text-muted-foreground"> next</span>}
+                    {step.text.replace(TASK_TAG, "")}
+                    {taskCount(step) && <span className="text-[12px] text-muted-foreground"> · {taskCount(step)}</span>}
+                    {step === next && <span className="text-[12px] text-muted-foreground"> · next</span>}
                   </Tick>
                 ))}
               </ul>
