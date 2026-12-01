@@ -43,6 +43,8 @@ import shutil
 import threading
 import time
 import uuid
+from concurrent.futures import Future, ThreadPoolExecutor
+from concurrent.futures import wait as wait_for
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple, cast
@@ -111,6 +113,12 @@ RENEW_S = 5.0
 # The least time between two tries while the connection is away.
 RETRY_S = 3.0
 POLL_S = 1.0
+# How many instruments' slots are kept at once: each on a thread of its own, so
+# a gateway that doesn't answer never holds another instrument's renewal.
+KEEPERS = 16
+# How many ended agents with no instrument the page still shows: Sessions has
+# every one.
+ENDED_MAX = 50
 # The gateway's refusals that mean "the slot was freed while you were away":
 # the same session may ask to join again. Every other refusal ends the agent.
 _AWAY = ("lost_slot",)
@@ -212,6 +220,15 @@ class HubAgents:
         # What ended while this Hub ran, and why: the last agent of each
         # instrument, and every agent with no instrument.
         self._ended: Dict[str, Dict[str, Any]] = {}
+        # The instruments whose slot is being asked for by a start: none is
+        # started twice, and no lock is held while its gateway answers.
+        self._starting: set = set()
+        # Each instrument whose keeping is under way, so a slow gateway is
+        # asked by one thread at a time.
+        self._keeping: Dict[str, Future] = {}
+        self._keepers = ThreadPoolExecutor(KEEPERS, thread_name_prefix="hub-agent")
+        # What keeping last failed with, by agent: said once per change.
+        self._failing: Dict[str, str] = {}
         self._manager = manager or AgentSessionManager(
             root=self._root,
             command=command,
@@ -457,7 +474,22 @@ class HubAgents:
             if not resumed or (had is not None and (had / WORK).is_dir()):
                 more = [*more, "--files"]
         instrument = self._may_run(name) if name is not None else None
+        slot: Optional[Tuple[str, Any]] = None
+        if name is not None:
+            with self._lock:
+                self._free(name)
+                self._starting.add(name)
+            try:
+                slot = self._take(
+                    name, session_id, playbook, goal, level, budget_usd, replace
+                )
+            except BaseException:
+                with self._lock:
+                    self._starting.discard(name)
+                raise
         with self._lock:
+            # Held from the asking until the agent is kept, with no gap.
+            self._starting.discard(name)
             if name is None:
                 key, playbook = session_id, PLAYBOOK
                 if key in self._held:
@@ -473,10 +505,12 @@ class HubAgents:
                 reach = ["--host", self._address(session_id)]
             else:
                 key = name
-                self._free(name)
-                token, answer = self._take(
-                    name, session_id, playbook, goal, level, budget_usd, replace
-                )
+                token, answer = cast(Tuple[str, Any], slot)
+                if self._stop.is_set():
+                    self._release(name, session_id)
+                    raise GatewayRefused(
+                        409, "agent_not_started", "The Hub is being stopped."
+                    )
                 lease = _lease(answer)
                 # _may_run answered the instrument, name not being None.
                 reach = ["--url", self._hub.reach(cast(Instrument, instrument))]
@@ -510,6 +544,7 @@ class HubAgents:
                 instrument=name,
             )
             self._ended.pop(key, None)
+            self._failing.pop(key, None)
             try:
                 if resumed:
                     self._manager.resume(
@@ -587,6 +622,12 @@ class HubAgents:
             )
 
     def _free(self, name: str) -> None:
+        if name in self._starting:
+            raise GatewayRefused(
+                409,
+                "agent_running",
+                f"An agent for {name} is being started on this PC.",
+            )
         if name in self._held:
             raise GatewayRefused(
                 409,
@@ -687,6 +728,7 @@ class HubAgents:
         self._manager.end(name, why)
         with self._lock:
             held = self._held.pop(name, None)
+            self._failing.pop(name, None)
             if held is None:
                 return
             self._ended[name] = {
@@ -697,6 +739,9 @@ class HubAgents:
                 "why": why,
                 "ended": timestamps.now().isoformat(),
             }
+            plain = [key for key, row in self._ended.items() if not row["instrument"]]
+            for key in plain[: max(0, len(plain) - ENDED_MAX)]:
+                del self._ended[key]
         if held.instrument is None:
             if self.servers is not None:
                 self.servers.close(held.session_id)
@@ -729,24 +774,64 @@ class HubAgents:
 
     # -- keeping the slot ----------------------------------------------------
 
-    def poll(self) -> None:
+    def poll(self, wait: bool = True) -> None:
         """Renew each slot that is due, join again where the connection came
         back, end the agents whose slot the gateway took away, and notice
-        the agents that ended by themselves."""
+        the agents that ended by themselves. Each instrument is kept on a
+        thread of its own, one round of it at a time; with *wait* off this
+        returns without waiting for their gateways."""
         with self._lock:
             held = dict(self._held)
         self._manager.poll()
+        asked: List[Future] = []
         for key, one in held.items():
-            try:
-                if one.instrument is None:
-                    agent = self._manager.agent(key)
-                    if agent is None or agent.state == "ended":
-                        why = (agent.ended if agent is not None else None) or "it ended"
-                        self._finish(key, why)
-                else:
-                    self._keep(key)
-            except Exception:  # noqa: BLE001 - one agent never costs the others
-                log.debug("Keeping %s's agent failed.", key, exc_info=True)
+            if one.instrument is None:
+                self._kept(key, self._notice_ended)
+                continue
+            with self._lock:
+                before = self._keeping.get(key)
+                if self._stop.is_set():
+                    continue
+                if before is None or before.done():
+                    before = self._keepers.submit(self._kept, key, self._keep)
+                    self._keeping[key] = before
+            asked.append(before)
+        with self._lock:
+            for key in [key for key in self._keeping if key not in held]:
+                if self._keeping[key].done():
+                    del self._keeping[key]
+        if wait:
+            wait_for(asked)
+
+    def _kept(self, key: str, keep: Callable[[str], None]) -> None:
+        """Run one round of *keep* for the agent *key*. A failure never
+        costs the other agents; it is logged when it starts, when it changes
+        and when it is over, not every round."""
+        try:
+            keep(key)
+        except Exception as error:  # noqa: BLE001 - one agent never costs the others
+            said = f"{type(error).__name__}: {error}"
+            with self._lock:
+                new = self._failing.get(key) != said
+                self._failing[key] = said
+            if new:
+                log.warning(
+                    "Keeping %s's agent fails (%s); trying again every round.",
+                    key,
+                    said,
+                    exc_info=True,
+                )
+            return
+        with self._lock:
+            over = self._failing.pop(key, None)
+        if over is not None:
+            log.info("Keeping %s's agent works again.", key)
+
+    def _notice_ended(self, key: str) -> None:
+        agent = self._manager.agent(key)
+        if agent is None or agent.state == "ended":
+            why = (agent.ended if agent is not None else None) or "it ended"
+            self._finish(key, why)
 
     def _keep(self, name: str) -> None:
         with self._lock:
@@ -923,13 +1008,11 @@ class HubAgents:
             self._finish(name, "the Hub was stopped")
         if self.servers is not None:
             self.servers.close_all()
+        self._keepers.shutdown(wait=False)
 
     def _run(self) -> None:
         while not self._stop.is_set():
-            try:
-                self.poll()
-            except Exception:  # noqa: BLE001 - the keeping goes on
-                log.debug("The hub's agent keeping failed.", exc_info=True)
+            self._kept("every", lambda _: self.poll(wait=False))
             self._stop.wait(POLL_S)
 
 
