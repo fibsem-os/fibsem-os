@@ -10,4 +10,7 @@ warnings.warn(
     DeprecationWarning,
     stacklevel=2,
 )
+# `python -m fibsem.server.microscope_server` still starts the server.
+if __name__ == "__main__":
+    raise SystemExit(_moved.main())
 sys.modules[__name__] = _moved

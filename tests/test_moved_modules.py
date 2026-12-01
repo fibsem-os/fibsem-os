@@ -3,6 +3,7 @@ warns and gives the module at its new name."""
 
 import importlib
 import importlib.util
+import subprocess
 import sys
 from pathlib import Path
 
@@ -29,3 +30,29 @@ def test_a_moved_package_keeps_its_submodules_under_the_old_name():
     with pytest.warns(DeprecationWarning, match="fibsem.api.catalog"):
         old = importlib.import_module("fibsem.ai.agent.catalog.spec")
     assert old is importlib.import_module("fibsem.api.catalog.spec")
+
+
+def test_the_old_name_of_a_command_still_runs_it():
+    ran = subprocess.run(
+        [
+            sys.executable,
+            "-W",
+            "ignore",
+            "-m",
+            "fibsem.server.microscope_server",
+            "--help",
+        ],
+        capture_output=True,
+        text=True,
+        cwd=_CODEMOD.parents[2],
+        timeout=120,
+    )
+    assert ran.returncode == 0, ran.stderr
+    assert "fibsem-microscope-server" in ran.stdout
+
+
+def test_the_old_session_name_keeps_its_change_names():
+    sys.modules.pop("fibsem.workflows.session", None)
+    with pytest.warns(DeprecationWarning):
+        from fibsem.workflows.session import CONFIG, GRID_RECORDS, PROTOCOL
+    assert (CONFIG, GRID_RECORDS, PROTOCOL) == ("config", "grid_records", "protocol")
