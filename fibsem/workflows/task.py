@@ -21,7 +21,17 @@ from abc import ABC, abstractmethod
 from copy import deepcopy
 from datetime import datetime
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Callable, ClassVar, Dict, Optional, Tuple, Union
+from typing import (
+    TYPE_CHECKING,
+    Any,
+    Callable,
+    ClassVar,
+    Dict,
+    Optional,
+    Sequence,
+    Tuple,
+    Union,
+)
 
 from fibsem import acquire, alignment
 from fibsem.acting import TASK, acting
@@ -46,6 +56,7 @@ from fibsem.workflows.interaction import (
     ClearMillingConfig,
     Responder,
     SetMillingConfig,
+    ShowMillingPreview,
     _abort_requested,
     ask,
 )
@@ -578,6 +589,7 @@ class BaseTask(ABC):
         image: str = "",
         overlaps: Optional[Callable[[], bool]] = None,
         suggest: Optional[Callable[[], Optional[FibsemRectangle]]] = None,
+        milling: Optional[Callable[[], Sequence[Sequence[Any]]]] = None,
     ) -> None:
         """Ask for the point of interest and the alignment area together, on
         one FIB image (``site_placement``): the marker and the rectangle shown at
@@ -589,8 +601,29 @@ class BaseTask(ABC):
         there, it is asked once more with ``suggest()``'s area in its place; an
         overlap after that is kept with a warning, since an area over the
         milling can be meant (a full-frame alignment). A rejection fails the
-        task.
+        task. ``milling()``, when given, is the milling that follows the point
+        (one group of stages per config), drawn beside the question so the
+        patterns can be seen moving with it.
         """
+        try:
+            self._ask_site_placement_attempts(image, overlaps, suggest, milling)
+        finally:
+            if milling is not None:
+                self._show_milling_preview(())
+
+    def _show_milling_preview(self, groups: Sequence[Sequence[Any]]) -> None:
+        """Draw *groups* of milling stages on the FIB view, read only (none
+        clears them)."""
+        if self.responder is None:
+            return
+        ask(
+            self.responder,
+            ShowMillingPreview(groups=tuple(tuple(deepcopy(g)) for g in groups)),
+            abort=lambda: _abort_requested(self.task_manager),
+            timeout=INSTRUCTION_TIMEOUT_S,
+        )
+
+    def _ask_site_placement_attempts(self, image, overlaps, suggest, milling) -> None:
         item = self.item
         image = image or self._last_fib_image_file()
         message = (
@@ -600,6 +633,8 @@ class BaseTask(ABC):
         )
         for attempt in (1, 2):
             asked_poi = Point(item.poi.x, item.poi.y)
+            if milling is not None:
+                self._show_milling_preview(milling())
             decision = self.ask(
                 SITE_PLACEMENT,
                 {

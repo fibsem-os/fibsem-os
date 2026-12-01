@@ -12,7 +12,7 @@ control widgets: image routing, overlays and per-beam click signals.
 from __future__ import annotations
 
 import logging
-from typing import TYPE_CHECKING, Dict, List, Optional, Set, Tuple
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Set, Tuple
 
 from qtpy.QtCore import QEvent, QObject, Qt, Signal
 from qtpy.QtWidgets import (
@@ -581,7 +581,8 @@ class MicroscopeViewController(QObject):
         self._beams: Dict[FibsemImageCanvas, BeamType] = {
             canvas: beam for beam, canvas in self._canvases.items()
         }
-        self._armed_applied: Dict[FibsemImageCanvas, Optional["CanvasOverlay"]] = {
+        # (armed overlay, its companions) as last applied, or None for Move
+        self._armed_applied: Dict[FibsemImageCanvas, Optional[Tuple[Any, tuple]]] = {
             canvas: None for canvas in self._states
         }
         self._dirty: Set[FibsemImageCanvas] = set()
@@ -777,10 +778,12 @@ class MicroscopeViewController(QObject):
         overlay_id: Optional[str],
         label: str = "",
         icon: str = "mdi:cursor-default-click",
+        alongside: Tuple[str, ...] = (),
     ) -> None:
         """Arm *overlay_id* for edit input on the canvas for *beam* (single arbiter;
-        ``None`` returns to Move). The reducer drives the canvas's
-        ``enter_overlay_mode`` / ``exit_overlay_mode`` (incl. the toolbar toggle)."""
+        ``None`` returns to Move), with the overlays *alongside* edited beside it.
+        The reducer drives the canvas's ``enter_overlay_mode`` /
+        ``exit_overlay_mode`` (incl. the toolbar toggle)."""
         canvas = self._canvases.get(beam)
         if canvas is None:
             return
@@ -788,6 +791,7 @@ class MicroscopeViewController(QObject):
         state.armed_overlay = overlay_id
         state.armed_label = label
         state.armed_icon = icon
+        state.armed_with = tuple(alongside) if overlay_id is not None else ()
         self._mark_dirty(canvas)
 
     def set_overlay_visible(
@@ -1368,20 +1372,24 @@ class MicroscopeViewController(QObject):
         so it never tears down a mode another (still-direct) consumer owns."""
         desired_id = state.armed_overlay if state.armed_overlay in objs else None
         desired = objs.get(desired_id) if desired_id else None
+        companions = tuple(
+            objs[oid] for oid in state.armed_with if oid in objs and desired is not None
+        )
         prev = self._armed_applied.get(canvas)
-        if prev is desired:
+        if prev == (desired, companions) or (prev is None and desired is None):
             return
         if desired is not None:
             canvas.enter_overlay_mode(
                 desired,
                 state.armed_label,
                 icon=state.armed_icon or "mdi:cursor-default-click",
+                companions=companions,
             )
         elif prev is not None:
             canvas.exit_overlay_mode(
-                prev
+                prev[0]
             )  # scoped: no-op unless prev still owns the mode
-        self._armed_applied[canvas] = desired
+        self._armed_applied[canvas] = (desired, companions) if desired else None
 
     def _on_overlay_edited(self, beam, overlay_id: str, value) -> None:
         """Fold a committed overlay edit back into the model and re-emit it for
@@ -1431,6 +1439,7 @@ class MicroscopeViewController(QObject):
             state.armed_overlay = None
             state.armed_label = ""
             state.armed_icon = ""
+            state.armed_with = ()
         self.sem_canvas.clear()
         self.fib_canvas.clear()
         self.clear_fm()

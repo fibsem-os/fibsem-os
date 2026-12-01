@@ -34,6 +34,8 @@ from fibsem.applications.autolamella.workflows.tasks.select_position import (
     SelectMillingPositionTaskConfig,
 )
 from fibsem.structures.settings import BeamType, FibsemRectangle, FibsemStagePosition
+from fibsem.ui.run.proposals import MILLING_PREVIEW
+from fibsem.ui.widgets.canvas.overlays.poi_marker import poi_pixel
 from fibsem.workflows.attention import Attention
 from fibsem.workflows.proposals import (
     ALIGNMENT_AREA,
@@ -141,6 +143,21 @@ def _start(window):
     return task, thread, seen
 
 
+def _drag(qapp, canvas, start, end) -> None:
+    """A left-button drag on *canvas* from *start* to *end*, in image pixels."""
+    from matplotlib.backend_bases import MouseEvent
+
+    ax = canvas.figure.axes[0]
+    for kind, at in (
+        ("button_press_event", start),
+        ("motion_notify_event", end),
+        ("button_release_event", end),
+    ):
+        x, y = ax.transData.transform(at)
+        MouseEvent(kind, canvas.figure.canvas, x, y, button=1)._process()
+    _pump(qapp, lambda: False, timeout_s=0.3)
+
+
 def _prompt_says(ui, words: str) -> bool:
     # Text and enabled state, not isVisible(): the window is never shown
     # offscreen, so nothing in it is "visible".
@@ -217,7 +234,36 @@ def test_the_tilt_and_the_position_are_confirmed_on_the_prompt_bar(window, qapp)
     assert marker, "the marker is up"
     assert ui.panel.image_widget.get_alignment_area() is not None, "and the area"
     col, row = marker[0]
-    controller.set_points(BeamType.ION, "poi", [(col + 40, row)])
+    # Both are dragged with the mouse: the area onto the point, then the
+    # point out from under it.
+    canvas = controller.get_canvas(BeamType.ION)
+    _pump(qapp, lambda: False, timeout_s=0.5)  # the overlays are drawn and armed
+    area = ui.panel.image_widget.get_alignment_area()
+    content = canvas._content_rect()
+    centre = (
+        (area.left + area.width / 2) * content.width,
+        (area.top + area.height / 2) * content.height,
+    )
+    _drag(qapp, canvas, centre, (col, row))
+    covering = ui.panel.image_widget.get_alignment_area()
+    assert covering != area, "the area moved"
+    _drag(qapp, canvas, (col, row), (col + 40, row))
+    assert controller.overlay_points(BeamType.ION, "poi")[0] == pytest.approx(
+        (col + 40, row), abs=1
+    ), "the point under the area is dragged, not the area"
+    assert ui.panel.image_widget.get_alignment_area() == covering
+    # read in pixels of the frame the view draws, wherever the drag left it
+    shown = controller.image(BeamType.ION)
+    assert poi_pixel(shown, ui.proposals.poi_marker.read()) == pytest.approx(
+        (col + 40, row), abs=1
+    )
+    # The rough milling is drawn beside them, and moved with the point.
+    preview = controller._states[canvas].overlays.get(MILLING_PREVIEW)
+    assert preview is not None and preview.stages, "the milling is drawn"
+    assert not preview.draggable, "a guide, not an editor"
+    point = ui.proposals.poi_marker.read()
+    assert preview.stages[0].pattern.point.x == pytest.approx(point.x)
+    assert preview.stages[0].pattern.point.y == pytest.approx(point.y)
 
     ui.panel.prompt_bar.yes.click()
 
@@ -232,12 +278,16 @@ def test_the_tilt_and_the_position_are_confirmed_on_the_prompt_bar(window, qapp)
     def placements():
         return [p for p in lamella.proposals_from(SETUP) if p.kind == SITE_PLACEMENT]
 
-    _pump(qapp, lambda: placements()[-1].asking or not thread.is_alive())
+    _pump(
+        qapp,
+        lambda: _prompt_says(ui, "lay over the milling") or not thread.is_alive(),
+    )
     if placements()[-1].asking:
         ui.panel.prompt_bar.yes.click()
     assert _pump(qapp, lambda: not thread.is_alive()), "the task went on"
     assert "error" not in seen, seen
     assert not controller.overlay_points(BeamType.ION, "poi"), "marker down"
+    assert MILLING_PREVIEW not in controller._states[canvas].overlays, "and the milling"
     last = [p for p in lamella.proposals_from(SETUP) if p.kind == SITE_PLACEMENT][-1]
     assert lamella.alignment_area == last.current.values["alignment_area"]
     kinds = [p.kind for p in lamella.proposals_from(SETUP)]

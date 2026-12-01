@@ -7,10 +7,13 @@ button records its decision through ``Experiment.decide``, the one write path.
 
 import logging
 from copy import deepcopy
-from typing import TYPE_CHECKING, Any, Callable, Dict, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 from fibsem.acting import AGENT
 from fibsem.detection.decided import detection_values
+from fibsem.structures.settings import BeamType
+from fibsem.ui.widgets.canvas.canvas_state import MillingSpec
+from fibsem.ui.widgets.canvas.overlays.poi_marker import OVERLAY_ID as POI_OVERLAY
 from fibsem.ui.widgets.canvas.overlays.poi_marker import PoiMarker
 from fibsem.workflows.proposals import (
     ACTION_EDIT,
@@ -37,6 +40,11 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 __all__ = ["ProposalPresenter"]
+
+
+# The FIB view's overlay for the milling drawn beside a placement, apart
+# from the milling editor's own.
+MILLING_PREVIEW = "milling_preview"
 
 
 class ProposalPresenter:
@@ -70,6 +78,10 @@ class ProposalPresenter:
         # proposal). Continue decides it with the widget's value.
         self._widget_proposal: Optional[Tuple[str, str, Any]] = None
         self._poi_frames_followed: Optional[object] = None
+        # The milling that follows the point, drawn beside a placement and
+        # moved with the marker: one list of stages per config.
+        self._milling_preview: List[List[Any]] = []
+        self._poi_edits_followed: Optional[object] = None
 
         panel.prompt_bar.answered.connect(self._on_prompt_answered)
 
@@ -267,7 +279,8 @@ class ProposalPresenter:
                 self._panel.front_tab(self._panel.det_widget)
             message = "Confirm Feature Detection. Press Continue to proceed."
         elif proposal.kind == SITE_PLACEMENT:
-            # The marker and the rectangle on the one FIB view, at once.
+            # The marker and the rectangle on the one FIB view, at once, both
+            # dragged: the marker is armed with the rectangle beside it.
             if self._panel.image_widget is not None:
                 self._panel.image_widget.toggle_alignment_area(
                     proposal.values.get("alignment_area")
@@ -275,8 +288,10 @@ class ProposalPresenter:
             if self.poi_marker.show(
                 proposal.values.get("poi"),
                 fallback=self._reference_image(item_id, proposal),
+                alongside=("alignment",),
             ):
                 self._follow_poi_frames()
+                self._draw_milling_preview()
             if front:
                 self._panel.show_experiment_tab()
             message = f"{message} Press Continue when done.".strip()
@@ -326,6 +341,41 @@ class ProposalPresenter:
             return
         signal.connect(self._sync_poi_proposal)
         self._poi_frames_followed = self._panel.image_widget
+
+    def show_milling_preview(self, groups: Sequence[Sequence[Any]]) -> None:
+        """Draw *groups* of milling stages on the FIB view, read only, each
+        moved so its first stage sits on the marker; none takes them down."""
+        self._milling_preview = [list(group) for group in groups if group]
+        self._draw_milling_preview()
+
+    def _draw_milling_preview(self) -> None:
+        controller = self.poi_marker.controller()
+        if controller is None:
+            return
+        if not self._milling_preview:
+            controller.remove_overlay(BeamType.ION, MILLING_PREVIEW)
+            return
+        if self._poi_edits_followed is not controller:
+            controller.overlay_edited.connect(self._on_poi_edited)
+            self._poi_edits_followed = controller
+        poi = self.poi_marker.read() if self.poi_marker.shown else None
+        stages = []
+        for group in self._milling_preview:
+            moved = deepcopy(group)
+            if poi is not None:
+                # as writing the point moves them: the first stage onto it
+                diff = poi - group[0].pattern.point
+                for stage in moved:
+                    stage.pattern.point = stage.pattern.point + diff
+            stages.extend(stage for stage in moved if stage.enabled)
+        controller.set_overlay(
+            BeamType.ION,
+            MillingSpec(id=MILLING_PREVIEW, stages=stages, draggable=False),
+        )
+
+    def _on_poi_edited(self, beam, overlay_id: str, _value) -> None:
+        if overlay_id == POI_OVERLAY and self._milling_preview:
+            self._draw_milling_preview()
 
     def _sync_poi_proposal(self, *_args) -> None:
         shown = self._widget_proposal

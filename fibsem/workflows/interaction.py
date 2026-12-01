@@ -31,6 +31,7 @@ from typing import (
     Optional,
     Protocol,
     Sequence,
+    Tuple,
     TypeVar,
 )
 
@@ -46,6 +47,7 @@ __all__ = [
     "SetImages",
     "SetMillingConfig",
     "ClearMillingConfig",
+    "ShowMillingPreview",
     "SetFluorescenceChannels",
     "Responder",
     "ask",
@@ -90,6 +92,16 @@ class SetMillingConfig(ShowRequest[None]):
 @dataclass(frozen=True)
 class ClearMillingConfig(ShowRequest[None]):
     """Clear the milling editor."""
+
+
+@dataclass(frozen=True)
+class ShowMillingPreview(ShowRequest[None]):
+    """Draw milling patterns on the FIB view as a guide for the point of
+    interest asked next, read only. Each group is one milling config's stages,
+    moved together so its first stage sits on the point, as writing the point
+    moves them. No groups clears it."""
+
+    groups: Tuple[Tuple[Any, ...], ...] = ()
 
 
 @dataclass(frozen=True)

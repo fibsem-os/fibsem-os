@@ -3,7 +3,7 @@
 import logging
 import os
 from dataclasses import dataclass
-from typing import Any, ClassVar, Dict, Optional, Tuple, Type
+from typing import Any, ClassVar, Dict, List, Optional, Tuple, Type
 
 import numpy as np
 
@@ -59,6 +59,28 @@ ALIGNMENT_CLEARANCE = 5e-6
 ALIGN_TO_SITE_MAX_SHIFT = 10e-6
 
 
+def rough_milling(lamella: Any) -> List[Any]:
+    """The lamella's Rough Milling configs, in its task order."""
+    return [
+        milling
+        for config in lamella.task_config.values()
+        if config.task_type == ROUGH_MILLING
+        for milling in (getattr(config, "milling", None) or {}).values()
+    ]
+
+
+def rough_milling_that_follows(lamella: Any) -> List[List[Any]]:
+    """The stages of each Rough Milling config that moves with the point of
+    interest, one list per config, for drawing beside the question."""
+    return [
+        list(milling.stages)
+        for config in lamella.task_config.values()
+        if config.task_type == ROUGH_MILLING and getattr(config, "sync_to_poi", False)
+        for milling in (getattr(config, "milling", None) or {}).values()
+        if milling.stages
+    ]
+
+
 def _milling_mask(
     image: FibsemImage, lamella: Any, size: FibsemRectangle
 ) -> Optional[Tuple[np.ndarray, Point, Tuple[float, float], float]]:
@@ -76,11 +98,7 @@ def _milling_mask(
     at = Point(x=w / 2 + poi.x / px, y=h / 2 - poi.y / px)
     box = (size.width * w, size.height * h)
     stages = [
-        stage
-        for config in lamella.task_config.values()
-        if config.task_type == ROUGH_MILLING
-        for milling in (getattr(config, "milling", None) or {}).values()
-        for stage in milling.enabled_stages
+        stage for milling in rough_milling(lamella) for stage in milling.enabled_stages
     ]
     avoid = milling_footprint_mask(stages, (h, w), px)
     if not avoid.any():  # no milling to keep clear of: the point itself
@@ -340,7 +358,9 @@ class SelectMillingPositionTask(AutoLamellaTask):
             # Both on one image, answered at once.
             self._suggest_alignment_area()
             self._ask_site_placement(
-                overlaps=self._area_over_milling, suggest=self._area_clear_of_milling
+                overlaps=self._area_over_milling,
+                suggest=self._area_clear_of_milling,
+                milling=lambda: rough_milling_that_follows(self.lamella),
             )
         else:
             self._select_poi()

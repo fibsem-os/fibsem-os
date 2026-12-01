@@ -21,6 +21,7 @@ from fibsem.applications.autolamella.workflows.tasks.select_position import (
 )
 from fibsem.structures.settings import FibsemRectangle, Point
 from fibsem.workflows.attention import Attention
+from fibsem.workflows.interaction import ShowMillingPreview
 from fibsem.workflows.proposals import (
     ALIGNMENT_AREA,
     POINT_OF_INTEREST,
@@ -165,3 +166,39 @@ def test_an_area_over_the_lamella_s_milling_is_found(microscope, tmp_path):
     assert alignment_area_over_milling(image, lamella)
     lamella.alignment_area = FibsemRectangle(left=0.0, top=0.0, width=0.02, height=0.02)
     assert not alignment_area_over_milling(image, lamella)
+
+
+class _Recorder:
+    """A window stand-in: takes every request at once and keeps it."""
+
+    def __init__(self):
+        self.requests = []
+
+    def submit(self, request, future):
+        self.requests.append(request)
+        future.set_result(None)
+
+
+def test_the_milling_that_follows_the_point_is_drawn_beside_the_question(
+    microscope, tmp_path
+):
+    exp = _experiment(tmp_path, microscope, attention=Attention.supervised)
+    lamella = exp.positions[0]
+    config = lamella.task_config[SETUP]
+    config.confirm_position = config.confirm_tilt = False
+    task = _task(microscope, exp, deciders=lambda: (ActorKind.agent,))
+    recorder = _Recorder()
+    task.task_manager.responder = recorder
+    running = threading.Thread(target=task.run, daemon=True)
+    running.start()
+
+    question = _asked(lamella, SITE_PLACEMENT, running=running)
+    shown = [r for r in recorder.requests if isinstance(r, ShowMillingPreview)]
+    assert shown and shown[-1].groups, "drawn before it is asked"
+    first = shown[-1].groups[0][0]
+    assert first.pattern.point == lamella.poi, "where the point is"
+    _decide(exp, lamella, question, poi=Point(3e-6, 0.0), alignment_area=FAR)
+    running.join(timeout=30)
+
+    shown = [r for r in recorder.requests if isinstance(r, ShowMillingPreview)]
+    assert shown[-1].groups == (), "taken down once it is answered"

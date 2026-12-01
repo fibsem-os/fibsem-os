@@ -66,8 +66,14 @@ class PoiMarker:
 
     def view_frame(self, fallback: Optional["FibsemImage"] = None):
         """The FIB frame the view shows; *fallback* (else the one the marker
-        was shown with) when it shows none."""
-        shown = getattr(self._image_widget(), "ib_image", None)
+        was shown with) when it shows none. The canvas's own image first: the
+        image widget's last acquisition can be another frame (another field
+        of view) than the one drawn, and the marker is read in pixels of the
+        one drawn."""
+        controller = self.controller()
+        shown = controller.image(BeamType.ION) if controller is not None else None
+        if shown is None:
+            shown = getattr(self._image_widget(), "ib_image", None)
         if shown is not None:
             return shown
         return fallback if fallback is not None else self._fallback
@@ -76,10 +82,11 @@ class PoiMarker:
         self,
         poi: Optional["Point"],
         fallback: Optional["FibsemImage"] = None,
+        alongside: Tuple[str, ...] = (),
     ) -> bool:
         """Put the marker on the FIB view at *poi* (the centre for None),
-        armed so the FIB canvas drags it. False when there is no view, or no
-        frame to put it on."""
+        armed so the FIB canvas drags it, with the overlays *alongside* (by id)
+        dragged too. False when there is no view, or no frame to put it on."""
         controller = self.controller()
         if controller is None:
             return False
@@ -117,7 +124,11 @@ class PoiMarker:
         # POI owns FIB-canvas input: stage-move + milling menu stand down. The toolbar
         # toggle lets the user drop to Move and back. (See active-overlay model.)
         controller.arm_overlay(
-            BeamType.ION, OVERLAY_ID, label="POI", icon="mdi:map-marker"
+            BeamType.ION,
+            OVERLAY_ID,
+            label="POI",
+            icon="mdi:map-marker",
+            alongside=alongside,
         )
         controller.fib_canvas.set_hint("drag to move")
         return True

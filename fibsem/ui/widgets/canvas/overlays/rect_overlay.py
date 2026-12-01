@@ -274,8 +274,21 @@ class RectOverlay(QObject):
                 return
 
         contains, _ = self._patch.contains(event)
-        if contains:
+        if contains and not self._point_under(event):
             self._start_drag("move", event)
+
+    def _point_under(self, event) -> bool:
+        """Whether a point another overlay draws inside the rectangle is under
+        the press: the point takes it, being the smaller target, and the
+        rectangle is moved from anywhere else in it."""
+        for overlay in getattr(self._canvas, "_overlays", ()):
+            hit = getattr(overlay, "_hit_point", None)
+            allowed = getattr(overlay, "_input_allowed", None)
+            if overlay is self or hit is None or allowed is None:
+                continue
+            if allowed() and hit(event) is not None:
+                return True
+        return False
 
     def _set_animated(self, val: bool):
         if self._patch is not None:
