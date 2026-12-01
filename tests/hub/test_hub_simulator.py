@@ -6,10 +6,10 @@ import json
 import pytest
 from fastapi.testclient import TestClient
 
-from fibsem.gateway.gateway import GatewayRefused
+from fibsem.gateway.gateway import Gateway, GatewayRefused
 from fibsem.hub.hub import Hub
 from fibsem.hub.server import build_hub_app, hub_auth
-from fibsem.hub.simulator import NAME, Simulator
+from fibsem.hub.simulator import CONNECTION, NAME, Simulator
 
 OPERATOR = {"Authorization": "Bearer operator-token"}
 
@@ -206,3 +206,22 @@ def test_the_page_starts_stops_and_removes_the_simulator(tmp_path, hub, simulato
     refused = page.post("/hub/simulator/start", headers=OPERATOR)
     assert refused.status_code == 409
     assert refused.json()["detail"]["error_type"] == "gateway_here"
+
+
+def test_a_configuration_picked_for_the_simulator_keeps_the_demo_driver(tmp_path):
+    # Its gateway connects the picked file's settings with the Demo driver.
+    gateway = Gateway(
+        connection=list(CONNECTION),
+        home=tmp_path,
+        configurations=lambda: [
+            {"name": "hydra", "path": "/cfg/hydra.yaml", "default": True}
+        ],
+    )
+    assert gateway.state().connection == ["--manufacturer", "Demo"]
+    assert gateway._start_connection(True, "hydra") == [
+        "--manufacturer",
+        "Demo",
+        "--config",
+        "/cfg/hydra.yaml",
+    ]
+    assert gateway._start_connection(None, None) == ["--manufacturer", "Demo"]

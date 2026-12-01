@@ -254,6 +254,20 @@ def _setting_flags(app: App, settings: Optional[Dict[str, Any]]) -> List[str]:
     return flags
 
 
+def _without_config(flags: List[str]) -> List[str]:
+    """*flags* with any ``--config <file>`` (or ``--config=<file>``) left out."""
+    kept: List[str] = []
+    skip = False
+    for flag in flags:
+        if skip:
+            skip = False
+        elif flag == "--config":
+            skip = True
+        elif not flag.startswith("--config="):
+            kept.append(flag)
+    return kept
+
+
 def _check_experiment(experiment: Optional[str], create: bool) -> None:
     """Refuse an experiment folder the app could not open or make."""
     if create and not experiment:
@@ -763,7 +777,9 @@ class Gateway:
                 "unknown_configuration",
                 f"No configuration {configuration or 'is the default'} on this PC.",
             )
-        return ["--config", str(found["path"])]
+        # The gateway's own flags stand beside the chosen file and outrank it,
+        # so a simulator's --manufacturer Demo keeps any configuration on Demo.
+        return [*_without_config(self._connection), "--config", str(found["path"])]
 
     def _take(self, who, via, mode, app, experiment, window=None):
         gateway = self
