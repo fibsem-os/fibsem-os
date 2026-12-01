@@ -18,8 +18,8 @@ from fibsem.ui.edit_recording import PendingEdits
 from fibsem.ui.widgets.workflow.task_config_editor import TaskConfigEditor
 
 if TYPE_CHECKING:
+    from fibsem.applications.session import AppSession
     from fibsem.microscope import FibsemMicroscope
-    from fibsem.workflows.session import AppSession
     from fibsem.workflows.task_config import TaskConfig
 
 # The fluorescence form's fields: what it sends is a whole config, and only

@@ -7,10 +7,10 @@ import pytest
 
 from fibsem import unreleased
 from fibsem.applications.autolamella.server.context import AutoLamellaAppContext
+from fibsem.applications.session import AppSession
 from fibsem.server import AuthConfig
 from fibsem.server.access.levels import AgentLevel
 from fibsem.server.hosting import AppServerHost
-from fibsem.workflows.session import AppSession
 from tests.waiting import free_port
 
 

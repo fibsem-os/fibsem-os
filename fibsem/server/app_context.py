@@ -58,6 +58,7 @@ from fibsem.util.records import dataframe_records
 from fibsem.util.timestamps import to_iso, wall_time_of
 from fibsem.workflows import workflow_edits
 from fibsem.workflows.actions import NOTE, note_record
+from fibsem.workflows.changed import CONFIG, PROTOCOL
 from fibsem.workflows.events import (
     buffer_or_unavailable,
     iso_time,
@@ -105,7 +106,6 @@ from fibsem.workflows.protocol_files import (
 )
 from fibsem.workflows.reference_images import load_reference_image, preview_of
 from fibsem.workflows.runner import FAILED, ITEMS, RunRequest, stop_message
-from fibsem.workflows.session import CONFIG, PROTOCOL
 from fibsem.workflows.status import TaskStatus
 from fibsem.workflows.task_configs import agent_patch_task_config, config_version
 from fibsem.workflows.workflow_edits import set_supervision

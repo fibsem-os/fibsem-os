@@ -17,9 +17,9 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 import fibsem.config as cfg  # noqa: E402
 from fibsem.ai.agent.mcp.server import build_mcp_server  # noqa: E402
+from fibsem.applications.session import AppSession  # noqa: E402
 from fibsem.server import AuthConfig, build_server  # noqa: E402
 from fibsem.server.access.levels import AgentLevel  # noqa: E402
-from fibsem.workflows.session import AppSession  # noqa: E402
 
 CONFIGURATION = os.path.join(cfg.SHIPPED_CONFIG_PATH, "cryo-fm-demo-configuration.yaml")
 TOKEN = "agent-token"

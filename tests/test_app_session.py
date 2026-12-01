@@ -11,9 +11,10 @@ from types import SimpleNamespace
 import pytest
 
 from fibsem.applications.autolamella.structures import Experiment
+from fibsem.applications.session import AppSession
 from fibsem.server.access.levels import AgentLevel
+from fibsem.workflows.changed import EXPERIMENT, MICROSCOPE
 from fibsem.workflows.events.recording import EVENTS_FILENAME, read_events, recorder_for
-from fibsem.workflows.session import EXPERIMENT, MICROSCOPE, AppSession
 from tests.protocols import add_planned, planned
 
 logger = logging.getLogger(__name__)
@@ -306,7 +307,7 @@ def test_letting_the_agent_act_with_nothing_open_makes_a_plain_experiment(
 def test_the_level_is_refused_when_there_is_nowhere_to_record(
     session, monkeypatch, tmp_path
 ):
-    import fibsem.workflows.session as module
+    import fibsem.applications.session as module
     from fibsem.server import AuthConfig
     from fibsem.server.access.levels import AgentLevel
 

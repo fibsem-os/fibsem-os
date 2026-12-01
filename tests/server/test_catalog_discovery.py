@@ -29,7 +29,7 @@ def app():
     # Mounted with a real (empty-host) AutoLamellaAppContext so the contract test can
     # prove the app-router catalog entries dispatch too.
     from fibsem.applications.autolamella.server import AutoLamellaAppContext
-    from fibsem.workflows.session import AppSession
+    from fibsem.applications.session import AppSession
 
     return build_server(
         microscope,

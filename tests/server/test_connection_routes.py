@@ -9,9 +9,9 @@ from fastapi.testclient import TestClient
 from fibsem.applications.autolamella.server.context import (
     AutoLamellaAppContext,
 )
+from fibsem.applications.session import AppSession
 from fibsem.server import AuthConfig, build_server
 from fibsem.server.access.levels import AgentLevel
-from fibsem.workflows.session import AppSession
 
 AGENT = "agent-token"
 OPERATOR = "operator-token"

@@ -137,7 +137,7 @@ def _parser() -> argparse.ArgumentParser:
 
 def _connection(extra: List[str]) -> List[str]:
     """*extra* checked as connection flags, passed on as given."""
-    from fibsem.server.headless import connection_parser
+    from fibsem.drivers.connection_flags import connection_parser
 
     argparse.ArgumentParser(parents=[connection_parser()]).parse_args(extra)
     return extra

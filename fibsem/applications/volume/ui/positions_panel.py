@@ -40,9 +40,9 @@ from fibsem.workflows.item import MILLING_POSE
 from fibsem.workflows.status import TaskStatus
 
 if TYPE_CHECKING:
+    from fibsem.applications.session import AppSession
     from fibsem.applications.volume.experiment import VolumeExperiment
     from fibsem.ui.widgets.microscope_panel import MicroscopePanel
-    from fibsem.workflows.session import AppSession
 
 __all__ = ["PositionsPanel"]
 

@@ -28,7 +28,6 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple, cast
 
-from fibsem import records
 from fibsem.ai.agent.manager import (
     END_WAIT_S,
     MANAGED,
@@ -43,6 +42,7 @@ from fibsem.ai.agent.manager import (
 )
 from fibsem.api.discovery import read_discovery_file
 from fibsem.api.report import MAX_GOAL
+from fibsem.gateway import records
 from fibsem.gateway import slot as slot_mod
 from fibsem.gateway.gateway import RUNNING, Gateway, GatewayRefused
 from fibsem.gateway.health import STARTING
@@ -395,7 +395,7 @@ class GatewayAgent:
 
     def _rows(self, limit: int) -> List[Dict[str, Any]]:
         """The newest *limit* sessions as the page lists them, each with its
-        status and experiment from the shared list (`fibsem.records`)."""
+        status and experiment from the shared list (`fibsem.gateway.records`)."""
         rows = []
         for found in records.list_sessions(limit, root=self._root):
             folder = Path(found.folder)

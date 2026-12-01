@@ -7,7 +7,7 @@ process, one microscope connection, one commander — the whole reason embedded
 hosting exists. The microscope (connected through the session, whoever asks),
 the event stream (``events.recording.EventRecorder``, which exists whether or
 not this runs), the responder and the agent's token are the session's
-(``fibsem.workflows.session``); the ``/app`` view over them is the
+(``fibsem.applications.session``); the ``/app`` view over them is the
 application's own (AutoLamella's is ``AutoLamellaAppContext``). Every route
 reads the session's microscope and stream when it is called, so a connect or a
 disconnect needs no restart.

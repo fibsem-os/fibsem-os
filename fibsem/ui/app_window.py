@@ -12,6 +12,7 @@ from qtpy.QtWidgets import QApplication, QMainWindow, QTabWidget
 
 import fibsem.config as fibsem_cfg
 from fibsem.acting import OPERATOR
+from fibsem.applications.session import AppSession
 from fibsem.microscope import FibsemMicroscope
 from fibsem.structures.system import MicroscopeSettings
 from fibsem.ui.agent.chip_host import AgentChipHost
@@ -26,7 +27,7 @@ from fibsem.ui.widgets.run_border import RunBorder
 from fibsem.ui.widgets.status_bar import FibsemStatusBar
 from fibsem.ui.widgets.workflow.controls import WorkflowControls
 from fibsem.versioning import get_version_string
-from fibsem.workflows.session import EXPERIMENT, MICROSCOPE, AppSession
+from fibsem.workflows.changed import EXPERIMENT, MICROSCOPE
 
 if TYPE_CHECKING:
     from fibsem.server.app_context import AppContext
@@ -66,7 +67,7 @@ class AppWindow(QMainWindow):
         super().__init__()
         # The microscope, the open experiment and the connection's event
         # stream are the session's; this window is one client of it. The
-        # host process makes the session (fibsem.server.headless), connected
+        # host process makes the session (fibsem.applications.headless), connected
         # or not, and the window opens on it.
         self.session = session if session is not None else AppSession()
         self.setWindowTitle(f"{title} v{get_version_string()} ")

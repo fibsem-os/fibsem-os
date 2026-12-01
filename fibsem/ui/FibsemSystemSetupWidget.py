@@ -8,6 +8,7 @@ from qtpy.QtCore import Signal
 
 from fibsem import config as cfg
 from fibsem import guided_setup, utils
+from fibsem.applications.session import CONNECTED_STEP, AppSession
 from fibsem.microscope import FibsemMicroscope
 from fibsem.structures.settings import ImageSettings
 from fibsem.structures.system import MicroscopeSettings
@@ -29,7 +30,7 @@ from fibsem.ui.widgets.custom_widgets import (
 from fibsem.ui.widgets.microscope_configuration_window import (
     MicroscopeConfigurationWindow,
 )
-from fibsem.workflows.session import CONNECTED_STEP, MICROSCOPE, AppSession
+from fibsem.workflows.changed import MICROSCOPE
 
 logger = logging.getLogger(__name__)
 

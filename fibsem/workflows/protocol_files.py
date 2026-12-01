@@ -7,8 +7,8 @@ import os
 from typing import Any, Dict, List, Optional, Sequence, Union
 
 from fibsem.config import record_recent_experiment
+from fibsem.workflows.changed import PROTOCOL
 from fibsem.workflows.experiment import EXPERIMENT_FILENAME
-from fibsem.workflows.session import PROTOCOL
 
 __all__ = [
     "adopt_protocol",

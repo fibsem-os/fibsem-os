@@ -371,7 +371,7 @@ class Gateway:
     """The app, its process, and the history of starts and stops.
 
     *connection* is the flags the app connects with as it starts
-    (`fibsem.server.headless.connection_parser`); without them it starts with
+    (`fibsem.drivers.connection_flags.connection_parser`); without them it starts with
     no microscope. *home* holds the history, logs and stop files."""
 
     def __init__(

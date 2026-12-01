@@ -19,7 +19,7 @@ instrument.
 
 Vocabulary: the surface speaks ``item_name`` throughout.
 
-The facade reads the session (``fibsem.workflows.session.AppSession``): the
+The facade reads the session (``fibsem.applications.session.AppSession``): the
 experiment, the microscope, the runner, the responder and the latest images,
 and starts and stops runs through its runner. It never talks to a window: an
 edit runs where the session edits the experiment, and a window redraws on the
@@ -102,6 +102,7 @@ from fibsem.structures.settings import FibsemStagePosition
 from fibsem.util.records import content_hash
 from fibsem.util.wording import describe_patch
 from fibsem.workflows.actions import NOTE
+from fibsem.workflows.changed import CONFIG, GRID_RECORDS
 from fibsem.workflows.events import to_plain
 from fibsem.workflows.grid.edits import (
     assign_items_to_grid,
@@ -125,7 +126,6 @@ from fibsem.workflows.outputs import (
 )
 from fibsem.workflows.quality import Verdict
 from fibsem.workflows.runner import GRIDS, ITEMS, RunRequest
-from fibsem.workflows.session import CONFIG, GRID_RECORDS
 from fibsem.workflows.status import TaskStatus
 from fibsem.workflows.task_configs import config_version, workflow_field_refusal
 

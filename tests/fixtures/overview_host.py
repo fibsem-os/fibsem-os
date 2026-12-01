@@ -2,7 +2,7 @@
 
 from types import SimpleNamespace
 
-from fibsem.workflows.session import AppSession
+from fibsem.applications.session import AppSession
 
 
 class OverviewHost:

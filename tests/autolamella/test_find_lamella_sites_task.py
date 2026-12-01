@@ -34,6 +34,7 @@ from fibsem.applications.autolamella.workflows.tasks.rough import MillRoughTaskC
 from fibsem.applications.autolamella.workflows.tasks.select_position import (
     SelectMillingPositionTaskConfig,
 )
+from fibsem.applications.session import AppSession
 from fibsem.drivers.demo.sim import labels as sim_labels
 from fibsem.structures.image import FibsemImage
 from fibsem.structures.settings import (
@@ -50,7 +51,6 @@ from fibsem.workflows.grid.runs import check_grid_run
 from fibsem.workflows.grid.sites import read_sites
 from fibsem.workflows.outputs import item_outputs
 from fibsem.workflows.runner import GRIDS, RunRequest
-from fibsem.workflows.session import AppSession
 from fibsem.workflows.status import TaskStatus
 from tests.fixtures.microscopes import demo_session
 from tests.protocols import add_planned, planned

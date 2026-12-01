@@ -7,7 +7,7 @@ import threading
 
 import pytest
 
-from fibsem.server.headless import _stop_on_terminate
+from fibsem.applications.headless import _stop_on_terminate
 
 
 @pytest.mark.skipif(

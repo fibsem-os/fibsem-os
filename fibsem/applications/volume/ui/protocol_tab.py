@@ -41,8 +41,8 @@ from fibsem.workflows import workflow_edits
 from fibsem.workflows.task_config import TaskPlan
 
 if TYPE_CHECKING:
+    from fibsem.applications.session import AppSession
     from fibsem.microscope import FibsemMicroscope
-    from fibsem.workflows.session import AppSession
 
 __all__ = ["ProtocolTab"]
 

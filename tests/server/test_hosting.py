@@ -8,8 +8,8 @@ import pytest
 from fibsem.applications.autolamella.server.context import (
     AutoLamellaAppContext,
 )
+from fibsem.applications.session import AppSession
 from fibsem.server.hosting import AppServerHost
-from fibsem.workflows.session import AppSession
 from tests.waiting import free_port
 
 

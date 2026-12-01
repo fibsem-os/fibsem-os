@@ -226,7 +226,7 @@ def test_notes_are_read_from_both_records(tmp_path):
 
 
 def test_a_reconnected_instrument_keeps_the_running_session(microscope, tmp_path):
-    from fibsem.workflows.session import AppSession
+    from fibsem.applications.session import AppSession
 
     session = AppSession()
     session.set_agent_session("s1", lambda: agent_files.session_record_file("s1"))

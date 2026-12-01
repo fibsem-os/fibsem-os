@@ -32,9 +32,9 @@ from fibsem.workflows.workflow_edits import set_supervision
 if TYPE_CHECKING:
     import pandas as pd
 
+    from fibsem.applications.session import AppSession
     from fibsem.ui.qt.run_bridge import RunRelay
     from fibsem.ui.run.attention import AttentionRouter
-    from fibsem.workflows.session import AppSession
     from fibsem.workflows.status import WorkflowStatusEvent, WorkflowStatusUpdate
 
 logger = logging.getLogger(__name__)

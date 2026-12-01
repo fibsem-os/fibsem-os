@@ -33,12 +33,12 @@ from fibsem.api.catalog import CATALOG
 from fibsem.applications.autolamella.server.context import (
     AutoLamellaAppContext,
 )
+from fibsem.applications.session import AppSession
 from fibsem.server import AuthConfig
 from fibsem.server.access.levels import AgentLevel
 from fibsem.server.hosting import AppServerHost
 from fibsem.structures.attention import Attention
 from fibsem.workflows.events import split_event_id
-from fibsem.workflows.session import AppSession
 from tests.autolamella.test_select_position_asks import (  # noqa: F401
     SETUP,
     _experiment,

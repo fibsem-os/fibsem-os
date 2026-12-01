@@ -39,6 +39,10 @@ MOVES = {
     "fibsem.ai.agent.calls": "fibsem.server.access.calls",
     "fibsem.ai.agent.blocklist": "fibsem.server.access.blocklist",
     "fibsem.ai.agent.report": "fibsem.api.report",
+    "fibsem.workflows.session": "fibsem.applications.session",
+    "fibsem.server.headless": "fibsem.applications.headless",
+    "fibsem.server.microscope_server": "fibsem.applications.microscope_server",
+    "fibsem.records": "fibsem.gateway.records",
 }
 SUFFIXES = {".py", ".md", ".json", ".txt", ".toml", ".yml", ".yaml"}
 SKIP_DIRS = {".git", "external", "node_modules", "build", "dist", ".venv", "venv"}

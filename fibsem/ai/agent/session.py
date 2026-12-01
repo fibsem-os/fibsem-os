@@ -25,7 +25,7 @@ from fibsem.workflows.actions import ACTION, NOTE, action_record, note_record
 from fibsem.workflows.proposals import DecisionResult
 
 if TYPE_CHECKING:
-    from fibsem.workflows.session import AppSession
+    from fibsem.applications.session import AppSession
 
 logger = logging.getLogger(__name__)
 

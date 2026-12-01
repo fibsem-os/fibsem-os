@@ -9,10 +9,10 @@ import pytest
 import yaml
 
 from fibsem import cli
+from fibsem.applications.session import AppSession
 from fibsem.server import AuthConfig, build_server
 from fibsem.server.app_context import AppContext
 from fibsem.structures.image import FibsemImage
-from fibsem.workflows.session import AppSession
 from tests.fixtures.app_server import serving
 
 OPERATOR = "operator-token"

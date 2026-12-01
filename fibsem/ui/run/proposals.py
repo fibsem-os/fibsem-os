@@ -28,10 +28,10 @@ from fibsem.workflows.reference_images import load_reference_image
 from fibsem.workflows.status import WorkflowStatusEvent
 
 if TYPE_CHECKING:
+    from fibsem.applications.session import AppSession
     from fibsem.ui.qt.run_bridge import RunRelay
     from fibsem.ui.widgets.microscope_panel import MicroscopePanel
     from fibsem.workflows.deciding import ProposalDecisions
-    from fibsem.workflows.session import AppSession
 
 logger = logging.getLogger(__name__)
 

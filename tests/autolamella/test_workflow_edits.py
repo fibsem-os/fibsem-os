@@ -11,8 +11,8 @@ from fibsem.applications.autolamella.structures import (
     AutoLamellaTaskProtocol,
     Experiment,
 )
+from fibsem.applications.session import AppSession
 from fibsem.structures.attention import Attention
-from fibsem.workflows.session import AppSession
 from fibsem.workflows.task_config import SCHEDULE_DAYS_AHEAD
 from fibsem.workflows.workflow_edits import (
     WORKFLOW_CHANGED,

@@ -12,13 +12,13 @@ from typing import Callable, List, Optional
 
 import fibsem.config as fibsem_cfg
 from fibsem import diagnostics
+from fibsem.applications import headless
 from fibsem.applications.autolamella import experiment_setup
 from fibsem.applications.autolamella.server.context import AutoLamellaAppContext
 from fibsem.applications.autolamella.structures import AutoLamellaTaskProtocol
-from fibsem.server import headless
+from fibsem.applications.session import AppSession
 from fibsem.workflows import protocol_files
 from fibsem.workflows.experiment import EXPERIMENT_FILENAME
-from fibsem.workflows.session import AppSession
 
 __all__ = ["main", "serve"]
 

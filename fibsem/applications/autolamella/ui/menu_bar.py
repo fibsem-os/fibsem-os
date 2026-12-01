@@ -26,9 +26,9 @@ from fibsem.ui.sound import play_notification_sound
 from fibsem.ui.widgets.run_border import RunBorder
 
 if TYPE_CHECKING:
+    from fibsem.applications.session import AppSession
     from fibsem.ui.FibsemSystemSetupWidget import FibsemSystemSetupWidget
     from fibsem.ui.widgets.microscope_panel import MicroscopePanel
-    from fibsem.workflows.session import AppSession
 
 logger = logging.getLogger(__name__)
 

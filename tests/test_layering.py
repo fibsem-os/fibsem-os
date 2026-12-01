@@ -53,6 +53,8 @@ UI_MODULES = (
 def _core_files():
     for package in HEADLESS:
         yield from sorted((FIBSEM / package).rglob("*.py"))
+    # The session the apps share and its start-up code, beside the apps.
+    yield from sorted((FIBSEM / "applications").glob("*.py"))
     for app in sorted((FIBSEM / "applications").iterdir()):
         if app.is_dir():
             yield from sorted(
@@ -117,7 +119,26 @@ def test_the_ui_imports_no_driver():
 
 
 def _is_app(module: str) -> bool:
-    return module == "fibsem.applications" or module.startswith("fibsem.applications.")
+    """An app's own package. The modules beside the apps (the session every app
+    runs in and its start-up code) are shared, not an app."""
+    parts = module.split(".")
+    if parts[:2] != ["fibsem", "applications"]:
+        return False
+    return len(parts) == 2 or (FIBSEM / "applications" / parts[2]).is_dir()
+
+
+@pytest.mark.parametrize(
+    "module, app",
+    [
+        ("fibsem.applications.autolamella.workflow", True),
+        ("fibsem.applications.volume", True),
+        ("fibsem.applications.session", False),
+        ("fibsem.applications.headless", False),
+        ("fibsem.ui.app_window", False),
+    ],
+)
+def test_what_counts_as_an_app(module, app):
+    assert _is_app(module) is app
 
 
 def test_the_shared_ui_imports_no_app():
@@ -146,11 +167,9 @@ def test_app_servers_import_no_ui():
 _NOT_DOMAIN = ("ai", "client", "gateway", "hub", "server", "ui", "applications")
 _APP_HOSTING = ("server", "server.py", "ui", "launch.py")
 
-# Who may import ``fibsem.server``, and why.
-SERVER_IMPORTERS = {
-    # AppSession is the composition root: it starts the server it hosts.
-    "fibsem/workflows/session.py",
-}
+# Who in the domain code may import ``fibsem.server``, and why. None today: the
+# session that hosts the server (``fibsem.applications.session``) is above it.
+SERVER_IMPORTERS = set()
 
 
 def _domain_files():
@@ -255,24 +274,19 @@ ALLOWED = {
     ("fibsem/hub/main.py", "fibsem.hub.ui.window"),
     # An old name forwards to where its module went, until 0.8.
     ("fibsem/server/agent/process.py", "fibsem.gateway.agent_process"),
+    ("fibsem/records.py", "fibsem.gateway.records"),
+    ("fibsem/server/headless.py", "fibsem.applications.headless"),
+    ("fibsem/server/microscope_server.py", "fibsem.applications.microscope_server"),
+    ("fibsem/workflows/session.py", "fibsem.applications.session"),
 }
 
 # Upward imports that exist today, each with the planned change that removes
 # it. Remove an entry with the import; a stale entry fails. An entry is per
 # file and module, so it also lets that file import more from that module.
-_APP_SESSION = "AppSession moves to fibsem.applications"
-_PC_RECORDS = "the list of this PC's sessions moves to the gateway"
 _WHICH_SERVER = "design note: which server answers what"
 KNOWN = {
     ("fibsem/server/app_context.py", "fibsem.ai.agent.files"): _WHICH_SERVER,
-    ("fibsem/records.py", "fibsem.ai.agent.manager"): _PC_RECORDS,
     ("fibsem/tools/bug_report.py", "fibsem.ai.agent.manager"): _WHICH_SERVER,
-    ("fibsem/server/headless.py", "fibsem.server.agent.setup"): _APP_SESSION,
-    ("fibsem/workflows/session.py", "fibsem.server.access.levels"): _APP_SESSION,
-    ("fibsem/workflows/session.py", "fibsem.ai.agent.session"): _APP_SESSION,
-    ("fibsem/workflows/session.py", "fibsem.alerts"): _APP_SESSION,
-    ("fibsem/workflows/session.py", "fibsem.server.hosting"): _APP_SESSION,
-    ("fibsem/workflows/session.py", "fibsem.server.devices"): _APP_SESSION,
     ("fibsem/server/app_context.py", "fibsem.server.agent.notes"): _WHICH_SERVER,
     ("fibsem/server/app_routes.py", "fibsem.server.agent.record"): _WHICH_SERVER,
     ("fibsem/server/app_routes.py", "fibsem.server.agent.unchecked"): _WHICH_SERVER,

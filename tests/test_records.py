@@ -3,8 +3,8 @@ import os
 
 import yaml
 
-from fibsem import records
 from fibsem.ai.agent import manager
+from fibsem.gateway import records
 
 
 def _session(root, name, record, managed=None, link=None):

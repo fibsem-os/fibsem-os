@@ -26,6 +26,7 @@ import pytest
 
 pytest.importorskip("qtpy.QtWidgets")
 
+from fibsem.applications.session import AppSession
 from fibsem.correlation.config import CorrelationConfig
 from fibsem.correlation.history import CorrelationRun, LamellaCorrelation
 from fibsem.correlation.structures import (
@@ -43,7 +44,6 @@ from fibsem.ui.correlation.widgets.correlation_setup_section import (
     SEED_SPOT_BURNS,
     CorrelationSetupSection,
 )
-from fibsem.workflows.session import AppSession
 
 OLD = "2026-07-20_09-00-00"
 NEW = "2026-07-24_14-32-00"
