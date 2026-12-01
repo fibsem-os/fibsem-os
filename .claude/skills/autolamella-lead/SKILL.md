@@ -102,7 +102,8 @@ from one list.
    already answer. Once you know the sample, read its knowledge base entries
    and say which change the plan. Put the answers in your plan.md
    (fibsem-agent, *Keep a plan*) before they go: the brief and its
-   `Sample:` line, the rules, and the phases below as Steps:
+   `Sample:` line, the rules, and the phases below as Steps, one box per
+   phase with its count ("Polish 4 lamellae"), never one per lamella:
    1. The scientific brief: the question, the sample and the target (a
       cell, a structure, a label).
    2. How many lamellae (target, maximum), how wide, the target thickness
