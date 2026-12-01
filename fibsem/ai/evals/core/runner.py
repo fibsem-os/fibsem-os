@@ -20,7 +20,6 @@ import logging
 import os
 import secrets
 import shutil
-import socket
 import subprocess
 import sys
 import time
@@ -337,7 +336,10 @@ def run_case(case: Case, repeat: int, config: RunConfig) -> Dict[str, Any]:
         config.server_command
         + live_server_flags(case)
         + ["--create", str(experiment), "--experiments", str(experiments)]
-        + ["--port", str(_free_port()), "--discovery", str(found_at)],
+        # port 0: the server binds a free port itself and names it in its
+        # discovery file. A port probed here first could be handed to a run
+        # beside it before this server bound it.
+        + ["--port", "0", "--discovery", str(found_at)],
         env=env,
         stdout=server_log,
         stderr=subprocess.STDOUT,
@@ -577,10 +579,3 @@ def code_version(knowledge: Path) -> Dict[str, Any]:
         changed = git("status", "--porcelain", "--", sources.CLAUDE, "fibsem")
         found["changed"] = [line[3:] for line in (changed or "").splitlines()]
     return found
-
-
-def _free_port() -> int:
-    """A port no server on this PC listens on, for a run's App Server."""
-    with socket.socket() as probe:
-        probe.bind(("127.0.0.1", 0))
-        return probe.getsockname()[1]
