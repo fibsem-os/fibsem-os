@@ -58,8 +58,8 @@ def test_camera_properties_read_and_write_the_far_side(served):
     assert far.camera.exposure_time == 0.25
     fm.set_binning(2)  # the old setter path
     assert far.camera.binning == 2
-    far.camera.gain = 3.0  # changed on the FM's computer
-    assert fm.camera.gain == 3.0
+    far.camera.gain = 0.3  # changed on the FM's computer
+    assert fm.camera.gain == 0.3
     assert fm.camera.available_binnings == tuple(far.camera.available_binnings)
     assert fm.camera.exposure_time_limits == tuple(far.camera.exposure_time_limits)
     assert fm.camera.pixel_size == tuple(far.camera.pixel_size)

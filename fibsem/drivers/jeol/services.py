@@ -170,7 +170,7 @@ class JeolMilling(Milling):
             raise ValueError("JEOL mills with the ion beam only.")
         self.connection.select_view(BeamType.ION)
         self._clear()
-        self.ion.hfw.write_through(settings.hfw)
+        self.ion.hfw.value = settings.hfw
         self.parent.milling_channel = settings.milling_channel
         self._beam_mode, self._current = nearest_beam_current(
             float(settings.milling_current), BeamType.ION
@@ -180,7 +180,7 @@ class JeolMilling(Milling):
         # alignment between the setup and the mill images at the milling current, as
         # it does on the other instruments. `restore` puts the saved one back.
         if self.ion.current.get_value() != self._current:
-            self.ion.current.write_through(self._current)
+            self.ion.current.value = self._current
             self.connection.wait(BEAM_MODE_SETTLE)
         logger.info(
             f"JEOL milling at beam mode {self._beam_mode} ({self._current:.3e} A)"
