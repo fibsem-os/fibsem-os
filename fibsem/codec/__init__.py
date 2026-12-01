@@ -67,6 +67,7 @@ from pydantic_core import core_schema
 from fibsem.util.timestamps import to_aware, to_datetime, to_iso
 
 T = TypeVar("T")
+_C = TypeVar("_C", bound=type)
 
 # The validation context key a nested decode reads to stay strict.
 _STRICT = "strict"
@@ -300,7 +301,7 @@ def saved(
     reads: Optional[Mapping[str, str]] = None,
     absent: Optional[Mapping[str, Any]] = None,
     required: Sequence[str] = (),
-) -> Callable[[type], type]:
+) -> Callable[[_C], _C]:
     """Decorate a dataclass whose saved shape differs from its fields::
 
         @saved(keys={"image_settings": "image"})
@@ -364,7 +365,7 @@ def saved(
             written["required"] = needed
         return found
 
-    def apply(cls: type) -> type:
+    def apply(cls: _C) -> _C:
         previous = getattr(cls, "__get_pydantic_core_schema__", None)
 
         def schema(owner: type, source: Any, handler: Any) -> Any:

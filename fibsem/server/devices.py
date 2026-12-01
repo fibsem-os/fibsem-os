@@ -265,7 +265,8 @@ def _choices_to_wire(choices: Any) -> Any:
 
 def _limits(limits: Any) -> Optional[Limits]:
     """``_limits_to_dict``'s output as the limits it describes."""
-    return None if limits is None else decode(Limits, limits)
+    # Limits is a union, which decode reads but its signature can't say.
+    return None if limits is None else decode(cast(Any, Limits), limits)
 
 
 def _facts(device: Device) -> Dict[str, Any]:
