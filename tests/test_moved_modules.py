@@ -21,3 +21,11 @@ def test_an_old_name_warns_and_is_the_new_module(old, new):
     with pytest.warns(DeprecationWarning, match=new):
         moved = importlib.import_module(old)
     assert moved is importlib.import_module(new)
+
+
+def test_a_moved_package_keeps_its_submodules_under_the_old_name():
+    for name in [m for m in sys.modules if m.startswith("fibsem.ai.agent.catalog")]:
+        sys.modules.pop(name)
+    with pytest.warns(DeprecationWarning, match="fibsem.api.catalog"):
+        old = importlib.import_module("fibsem.ai.agent.catalog.spec")
+    assert old is importlib.import_module("fibsem.api.catalog.spec")
