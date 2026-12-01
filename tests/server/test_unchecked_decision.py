@@ -105,6 +105,5 @@ def test_only_a_pending_question_its_task_marked_wants_a_second_look():
     )
     assert _second_look_asked(context, "i", "Any Task", "") == ("Lamella-03", ASKED)
     assert _second_look_asked(context, "i", "Any Task", poi.id) is None
-    # The mark is kept with the question.
-    assert Proposal.from_dict(area.to_dict()).second_look
-    assert not Proposal.from_dict(poi.to_dict()).second_look
+    # Only while the task waits on it: the saved record keeps no mark.
+    assert "second_look" not in area.to_dict()

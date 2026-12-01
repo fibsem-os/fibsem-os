@@ -16,6 +16,7 @@ from fibsem.server.agent.review import (
 )
 from fibsem.server.agent.session import build_agent_session_router
 from fibsem.server.agent.transcript import build_agent_transcript_router
+from fibsem.server.app_context import _positions
 
 if TYPE_CHECKING:
     from fibsem.server.app_context import AppContext
@@ -72,8 +73,6 @@ def mount_agent_routes(
     # Its review list: finished work, checks and waits for the operator,
     # scored on what the app scores.
     def items():
-        from fibsem.server.app_context import _positions
-
         experiment = app_context._experiment
         return _positions(experiment) if experiment is not None else []
 
