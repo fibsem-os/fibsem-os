@@ -1,10 +1,9 @@
 import logging
 import os
-from pathlib import Path
 from typing import List
 
 import numpy as np
-from huggingface_hub import hf_hub_download, scan_cache_dir
+from huggingface_hub import hf_hub_download
 
 from fibsem import config as cfg
 
@@ -64,52 +63,6 @@ def decode_segmap_v2(image, colormap: List[tuple] = None) -> np.ndarray:
     return rgb_mask
 
 
-# All UNet encoders that work with Imagenet weights
-unet_encoders = [
-    "resnet18",
-    "resnet34",
-    "resnet50",
-    "resnet101",
-    "resnet152",
-    "resnext50_32x4d",
-    "resnext101_32x16d",
-    "resnext101_32x32d",
-    "resnext101_32x48d",
-    "dpn68",
-    "dpn98",
-    "dpn131",
-    "vgg11",
-    "vgg11_bn",
-    "vgg13",
-    "vgg13_bn",
-    "vgg16",
-    "vgg16_bn",
-    "vgg19",
-    "vgg19_bn",
-    "senet154",
-    "se_resnet50",
-    "se_resnet101",
-    "se_resnet152",
-    "se_resnext50_32x4d",
-    "se_resnext101_32x4d",
-    "densenet121",
-    "densenet169",
-    "densenet201",
-    "densenet161",
-    "efficientnet-b0",
-    "efficientnet-b1",
-    "efficientnet-b2",
-    "efficientnet-b3",
-    "efficientnet-b4",
-    "efficientnet-b5",
-    "efficientnet-b6",
-    "efficientnet-b7",
-    "mobilenet_v2",
-    "efficientnet-b0",
-    "xception",
-]
-
-
 ## Huggingface Utils
 
 
@@ -119,47 +72,3 @@ def download_checkpoint(checkpoint: str):
     else:
         checkpoint = hf_hub_download(repo_id=cfg.HUGGINFACE_REPO, filename=checkpoint)
     return checkpoint
-
-
-def _get_cached_huggingface_checkpoints() -> List[str]:
-    """Get cached huggingface model checkpoints"""
-    # TODO: de-duplicate checkpoints from the cache
-    checkpoints = []
-
-    cache_dir = os.environ.get(
-        "HF_HUB_CACHE", os.path.expanduser("~/.cache/huggingface/hub")
-    )
-    cached_repos = scan_cache_dir(cache_dir)
-
-    latest_revision_date = None
-    latest_revision_hash = None
-
-    selected_repo = None
-    for repo_info in cached_repos.repos:
-        if cfg.HUGGINFACE_REPO in repo_info.repo_id:
-            selected_repo = repo_info
-
-    if selected_repo is None:
-        logger.warning(f"Cannot find repoistory {cfg.HUGGINFACE_REPO} in cache.")
-        return checkpoints
-
-    for revision in selected_repo.revisions:
-        revision_date = revision.last_modified
-        if latest_revision_date is None:
-            latest_revision_date = revision_date
-            latest_revision_hash = revision.commit_hash
-
-        if revision_date < latest_revision_date:
-            logger.debug(
-                f"Skipping revision {revision.commit_hash} as it is older than the latest revision {latest_revision_hash}."
-            )
-            continue
-
-        snapshot_path = Path(revision.snapshot_path)
-        # Find all .pt files that don't have "archive" in their name
-        for file_path in snapshot_path.glob("**/*.pt"):
-            if "archive" not in str(file_path):
-                # Get the basename of the file (e.g., "model.pt")
-                checkpoints.append(str(file_path))
-
-    return checkpoints
