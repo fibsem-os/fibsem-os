@@ -60,7 +60,7 @@ from fibsem.extras import missing_extra_message
 from fibsem.keystore import get_secret
 from fibsem.logo import print_fibsem_logo
 from fibsem.unreleased import refuse
-from fibsem.util import timestamps
+from fibsem.util import log_fields, timestamps
 
 
 class _Formatter(logging.Formatter):
@@ -70,7 +70,7 @@ class _Formatter(logging.Formatter):
         return timestamps.from_posix(record.created).isoformat(timespec="seconds")
 
 
-def _log_to(path: Path) -> None:
+def _log_to(path: Path, session_id: Optional[str] = None) -> None:
     log.setLevel(logging.DEBUG)
     log.propagate = False
     console = logging.StreamHandler(sys.stdout)
@@ -81,6 +81,11 @@ def _log_to(path: Path) -> None:
     file = logging.FileHandler(path, encoding="utf-8")
     file.setFormatter(_Formatter("%(asctime)s %(levelname)s %(message)s"))
     log.addHandler(file)
+    # The same lines as JSON beside it, each naming this session.
+    log_fields.set_fields(program="fibsem-agent", session=session_id)
+    json_file = log_fields.json_handler(path)
+    if json_file is not None:
+        log.addHandler(json_file)
 
 
 NO_CHECKOUT = (
@@ -523,7 +528,7 @@ def _main(argv, opened: List["sessions.SessionFolder"]) -> int:
     opened.append(session)
     log_path = Path(args.log).expanduser() if args.log else session.log_path
     print_fibsem_logo()
-    _log_to(log_path)
+    _log_to(log_path, session_id)
     for line in status(args, checkout, log_path, work, session_id, code):
         log.info(line)
     # The specialists' tools on the extra servers go on their copies in the

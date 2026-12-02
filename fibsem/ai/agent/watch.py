@@ -293,8 +293,6 @@ def _suggestion_declined(event, data, p, marked):
 
 @_on(event_kinds.PROPOSAL_DECIDED)
 def _proposal_decided(event, data, p, marked):
-    if p.kind == "actions":
-        return Wake(REQUEST, _request_decided_line(p))
     if p.suggestion_id:
         return Wake(SUGGESTION, f"SUGGESTION APPROVED{item_of(data)} task={p.task}")
     return None
@@ -792,19 +790,6 @@ def _alignment_line(event, data):
             line += f" score={last['score']:.2f}"
     line += _check_part(data)
     return f"{line} path={data['path']}" if data.get("path") else line
-
-
-def _request_decided_line(p: typed.ProposalDecided):
-    """The operator approved or rejected the agent's request, or it was
-    withdrawn, as older records hold it: its ``actions`` proposal's decision."""
-    head = f"REQUEST {p.proposal_id}"
-    reason = " ".join(str(p.reason or "").split())
-    outcome = p.outcome
-    if outcome == "Confirmed":
-        return f"{head} approved"
-    if outcome == "Rejected":
-        return f"{head} rejected" + (f": {reason}" if reason else "")
-    return f"{head} cancelled: {reason}"
 
 
 def _request_line(kind, data):

@@ -637,7 +637,7 @@ class ProposalDecisions:
         Returns how many."""
         withdrawn = 0
         with EXPERIMENT_WRITE_LOCK:
-            for item in [*self.items(), self]:
+            for item in self.items():
                 for proposal in item.proposals:
                     if not proposal.pending or not proposal.provenance.get("asked"):
                         continue

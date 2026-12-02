@@ -674,6 +674,14 @@ def test_an_items_pictures_carry_the_agents_marks(server):
     assert "evidence" not in item
     listed = operator.get("/app/agent/review").json()["items"][0]
     assert listed["marks"] == item["marks"]
+    # Marks on a plain image are kept as evidence, a drawn picture the item
+    # cites: the list's file holds no marks of its own.
+    file = session_folder("s1") / "review-s1.jsonl"
+    kept = [json.loads(line) for line in file.read_text().splitlines()]
+    cited = kept[0]["images"][0]
+    assert "marks" not in kept[0]
+    assert cited.startswith("lamella-01/drawn/after") and cited.endswith(".png")
+    assert (experiment / cited).is_file()
     bad = add(
         agent,
         title="x",
@@ -681,36 +689,6 @@ def test_an_items_pictures_carry_the_agents_marks(server):
     )
     assert bad.status_code == 422
     assert add(agent, title="x", images=[{"image": "../out.tif"}]).status_code == 422
-
-
-def test_an_item_saved_with_an_evidence_id_shows_its_marked_picture_first(server):
-    agent, operator, _, experiment, _ = server
-    from fibsem.ai.agent import evidence as evidence_record
-
-    tifffile.imwrite(
-        experiment / "lamella-01" / "after.tif", np.zeros((8, 12), np.uint8)
-    )
-    record = evidence_record.save(
-        lambda: str(experiment),
-        image="lamella-01/polish.tif",
-        marks={"points": [{"x": 2, "y": 2}]},
-    )
-    store = ReviewStore(lambda: str(experiment))
-    store.current("s1")
-    store.items.append(
-        {
-            "id": "r1",
-            "at": "2026-11-20T10:00:00+11:00",
-            "level": "done",
-            "title": "Old item",
-            "images": ["lamella-01/after.tif", "lamella-01/polish.tif"],
-            "evidence": record["evidence_id"],
-        }
-    )
-    shown = store.view(store.items[0])
-    assert shown["images"] == ["lamella-01/polish.tif", "lamella-01/after.tif"]
-    assert shown["marks"]["lamella-01/polish.tif"]["points"][0]["x"] == 2
-    assert "evidence" not in shown
 
 
 def test_review_add_takes_no_evidence_argument():
