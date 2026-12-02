@@ -69,7 +69,7 @@ def refuse_invalid_requests(app: FastAPI) -> None:
 @dataclass
 class MarkedEvidence:
     """An image the operator marked for the agent, sent with a message
-    (`evidence.save`). ``keep`` keeps it as an example: True, or the
+    (`fibsem.ai.agent.evidence.save`). ``keep`` keeps it as an example: True, or the
     knowledge section (``sample``, ``playbook``, ``instrument``)."""
 
     __pydantic_config__ = STRICT

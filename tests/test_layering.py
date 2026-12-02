@@ -274,6 +274,7 @@ ALLOWED = {
     ("fibsem/gateway/main.py", "fibsem.gateway.ui.window"),
     ("fibsem/hub/main.py", "fibsem.hub.ui.window"),
     # An old name forwards to where its module went, until 0.8.
+    ("fibsem/imaging/evidence.py", "fibsem.ai.agent.evidence"),
     ("fibsem/server/agent/process.py", "fibsem.gateway.agent_process"),
     ("fibsem/records.py", "fibsem.gateway.records"),
     ("fibsem/server/notifications.py", "fibsem.gateway.notifications"),

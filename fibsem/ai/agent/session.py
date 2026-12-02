@@ -413,7 +413,7 @@ class AgentControl:
         """Put the operator's message to the agent on the session's record,
         where the agent's watch hears it as a ``MESSAGE`` line and answers with
         a message naming its id. *evidence*, the record of the
-        image the operator marked for it (`fibsem.imaging.evidence.save`),
+        image the operator marked for it (`fibsem.ai.agent.evidence.save`),
         goes on the record first and the message cites it. A message starting
         ``/btw`` is a side question, marked ``aside`` on the record: fibsem-agent
         answers it outside the agent's conversation (`fibsem.ai.agent.aside`).

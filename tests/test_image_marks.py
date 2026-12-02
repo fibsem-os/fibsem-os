@@ -248,6 +248,7 @@ def test_a_plane_is_for_a_fluorescence_stack(tmp_path):
 def test_evidence_keeps_the_plane_a_mark_is_on(tmp_path):
     import pytest
 
+    from fibsem.ai.agent import evidence as evidence_record
     from fibsem.imaging import evidence
 
     planes_stack(str(tmp_path / "stack.ome.tiff"))
@@ -256,7 +257,7 @@ def test_evidence_keeps_the_plane_a_mark_is_on(tmp_path):
     )
     root = lambda: str(tmp_path)  # noqa: E731
 
-    kept = evidence.save(
+    kept = evidence_record.save(
         root,
         image="stack.ome.tiff",
         marks={"points": [{"x": 1, "y": 2, "z": 2}, {"x": 3, "y": 4}]},
@@ -264,7 +265,7 @@ def test_evidence_keeps_the_plane_a_mark_is_on(tmp_path):
     )
     assert [p.get("z") for p in kept["marks"]["points"]] == [2, None]
     # A fitted z is kept as it is and drawn on the nearest plane.
-    fitted = evidence.save(
+    fitted = evidence_record.save(
         root, image="stack.ome.tiff", marks={"points": [{"x": 1, "y": 2, "z": 1.6}]}
     )
     assert fitted["marks"]["points"][0]["z"] == 1.6
@@ -285,11 +286,11 @@ def test_evidence_keeps_the_plane_a_mark_is_on(tmp_path):
         ),
     ):
         with pytest.raises(evidence.EvidenceRefused, match=says):
-            evidence.save(root, image=image, marks=marks)
+            evidence_record.save(root, image=image, marks=marks)
     png = io.BytesIO()
     Image.new("RGB", (8, 8)).save(png, format="PNG")
     with pytest.raises(evidence.EvidenceRefused, match="fluorescence stack"):
-        evidence.save(
+        evidence_record.save(
             root,
             upload=base64.b64encode(png.getvalue()).decode(),
             marks={"points": [{"x": 1, "y": 2, "z": 0}]},

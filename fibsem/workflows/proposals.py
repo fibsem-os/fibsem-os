@@ -686,7 +686,7 @@ class Decision:
     action: str = ""
     # The suggestion this decision approved; empty when it approved none.
     suggestion_id: str = ""
-    # The evidence the decider cited (`fibsem.imaging.evidence`), by id.
+    # The evidence the decider cited (`fibsem.ai.agent.evidence`), by id.
     evidence: str = ""
 
     def __post_init__(self) -> None:

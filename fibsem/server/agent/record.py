@@ -18,6 +18,7 @@ from typing import Any, Callable, Dict, List, Optional, Protocol, Tuple, Type
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.routing import APIRoute
 
+from fibsem.ai.agent import evidence as evidence_record
 from fibsem.api.responses import Events, Recorded, Refusal, TaggedNotes
 from fibsem.imaging import evidence
 from fibsem.server.access.calls import current_call, from_headers
@@ -94,7 +95,7 @@ def cited_evidence(
     if call is None or not call.evidence:
         return None
     try:
-        return evidence.load(lambda: source.experiment_path, call.evidence)
+        return evidence_record.load(lambda: source.experiment_path, call.evidence)
     except evidence.EvidenceRefused as refusal:
         raise evidence_refused(refusal) from refusal
 
@@ -192,7 +193,7 @@ def build_record_router(
         item_name = body.item_name
 
         def save() -> Dict[str, Any]:
-            return evidence.save(
+            return evidence_record.save(
                 lambda: source.experiment_path,
                 image=body.image,
                 upload=body.upload,
