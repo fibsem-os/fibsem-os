@@ -46,7 +46,7 @@ def test_the_shipped_ones_are_listed_and_only_the_agents_skills(client):
     skills = [s["name"] for s in rows]
     assert "autolamella-lead" in skills
     # the checkout's skills for developers aren't the agent's
-    assert "review-changes" not in skills
+    assert "review-pr" not in skills
     playbooks = client.get("/app/library/playbooks").json()["items"]
     assert "autolamella-correlative" in [p["name"] for p in playbooks]
     assert _error(client.get("/app/library/hooks")) == (422, "invalid")

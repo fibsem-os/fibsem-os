@@ -38,7 +38,7 @@ def test_a_session_loads_what_its_playbooks_name(lab, checkout):
     )
     assert "autolamella-verifier" in everything.agents
     # The checkout's developer skills are never loaded.
-    assert "review-changes" not in everything.skills
+    assert "review-pr" not in everything.skills
     # The base playbook is a start with no job yet: intake may set any.
     assert _loaded(playbooks.DEFAULT, checkout) == everything
 
@@ -95,7 +95,7 @@ def test_the_knowledge_window_lists_the_skills_the_playbooks_name(lab, checkout)
     names = library._agent_skills()
     assert names == playbooks.shipped_names(checkout)["skills"]
     assert "fibsem-agent" in names and "screen-grids" in names
-    assert "review-changes" not in names
+    assert "review-pr" not in names
 
 
 def test_the_defaults_are_the_shipped_base_playbooks(lab, checkout):

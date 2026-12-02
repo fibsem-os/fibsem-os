@@ -37,7 +37,7 @@ DEVELOPER_SKILLS = (
     "getting-started-dev",
     "linear",
     "new-widget",
-    "review-changes",
+    "review-pr",
     "review-widget",
 )
 
