@@ -106,7 +106,7 @@ from fastapi.responses import Response
 
 import fibsem
 from fibsem import config as fcfg
-from fibsem import diagnostics
+from fibsem import diagnostics, paths
 from fibsem.api import operator_token
 from fibsem.api.images import (
     IMAGES_MEDIA_TYPE,
@@ -199,7 +199,7 @@ logger = logging.getLogger(__name__)
 WS_PROTOCOL = "websockets-sansio"
 
 PROGRAM = "fibsem-device-server"
-DEFAULT_CONFIG = Path.home() / ".fibsem" / "device-server.yaml"
+DEFAULT_CONFIG = paths.state_root() / "device-server.yaml"
 """The file served when neither --config nor --serve is given and it exists."""
 
 """A command that returns an array (an image) answers with ``np.save`` bytes."""

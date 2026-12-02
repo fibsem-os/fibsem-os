@@ -103,9 +103,9 @@ def _within(folder: Path, top: Path) -> bool:
 def _own(folder: Path) -> Optional[Path]:
     """fibsemOS's own folder that *folder* is, is in, or holds: its tokens,
     pairings and settings are kept there beside its data."""
-    for top in {paths.user_dir().resolve(), paths.state_root().resolve()}:
-        if _within(folder, top) or top.is_relative_to(folder):
-            return top
+    top = paths.state_root().resolve()
+    if _within(folder, top) or top.is_relative_to(folder):
+        return top
     return None
 
 

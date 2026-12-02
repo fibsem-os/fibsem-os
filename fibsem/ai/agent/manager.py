@@ -82,7 +82,7 @@ SESSIONS_ENV = "FIBSEM_AGENT_SESSIONS"
 
 def sessions_dir() -> Path:
     given = os.environ.get(SESSIONS_ENV)
-    return Path(given) if given else paths.user_dir() / "agent" / "sessions"
+    return Path(given) if given else paths.state_root() / "agent" / "sessions"
 
 
 def folder_name(session_id: str, started: Optional[float] = None) -> str:
