@@ -9,8 +9,8 @@ when asked for.
 Read from the session's record, the same records the agent card's rows come
 from (``fibsem.ai.agent.recent``), so the card, the web notices and an alert
 agree about what the agent said and what failed. What waits for an answer is
-read from the session as it is now: the agent's request, its suggestion and
-an agent asking to connect, and the run held on a decision.
+read from the session as it is now: the agent's request, its suggestion,
+and the run held on a decision.
 """
 
 from __future__ import annotations
@@ -195,8 +195,7 @@ class AlertRules:
 
     def asks(self) -> List[Alert]:
         """What waits for an answer now, as alerts: the agent's request, its
-        suggestion, an agent asking to connect, and the run held on a
-        decision."""
+        suggestion, and the run held on a decision."""
         agent = self._session.agent
         found: List[Alert] = list(self._held.values())
         request = agent.current()
@@ -230,20 +229,6 @@ class AlertRules:
                     [str(suggestion.get("reason") or "")],
                     self._context(),
                     image=self._picture("suggestion"),
-                )
-            )
-        asking = agent.asking()
-        if asking:
-            found.append(
-                Alert(
-                    f"connect|{asking.get('id')}",
-                    ANSWER,
-                    "An agent asks to connect",
-                    [
-                        f"{asking.get('name')} ({asking.get('origin')}). Nothing is "
-                        "served to it until someone allows it."
-                    ],
-                    self._context(),
                 )
             )
         for alert in found:

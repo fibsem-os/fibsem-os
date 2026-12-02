@@ -111,7 +111,6 @@ class AgentLevelChip(QPushButton):
         self._level: Optional[AgentLevel] = None
         self._request: Optional[Dict[str, Any]] = None
         self._suggestion: Optional[Dict[str, str]] = None
-        self._asking: Optional[Dict[str, Any]] = None
         self.setCursor(Qt.CursorShape.PointingHandCursor)  # type: ignore
         self._acting = False
         self._pulse_ms = 0
@@ -171,23 +170,6 @@ class AgentLevelChip(QPushButton):
             self._ask_for_attention()
 
     @property
-    def asking(self) -> Optional[Dict[str, Any]]:
-        return self._asking
-
-    def set_asking(self, asking: Optional[Dict[str, Any]]) -> None:
-        """Show an agent on this PC asking to connect, or None for none.
-        Does not emit: this is the window telling the chip."""
-        arrived = asking is not None and (asking or {}).get("id") != (
-            self._asking or {}
-        ).get("id")
-        self._asking = dict(asking) if asking is not None else None
-        self.card.set_asking(self._asking)
-        self._paint()
-        self._fit_popup()
-        if arrived:
-            self._ask_for_attention()
-
-    @property
     def suggestion(self) -> Optional[Dict[str, str]]:
         return self._suggestion
 
@@ -228,10 +210,7 @@ class AgentLevelChip(QPushButton):
         if self._level is None:
             return
         text, style, tooltip = _LEVELS[self._level]
-        if self._asking is not None:
-            text, style = "Agent asks", REQUEST_CHIP
-            tooltip = "An agent asks to connect: decide on the Agent page"
-        elif self._request is not None:
+        if self._request is not None:
             text, style = chip_request_text(self._request), REQUEST_CHIP
             tooltip = "The agent is asking: decide on the Agent page"
         elif self._suggestion is not None:

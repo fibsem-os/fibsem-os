@@ -1631,7 +1631,7 @@ export function AgentPage({
       icon: <MessageSquare size={14} />,
       // Shown on the tab and the folded rail, as the chat may be behind another tab.
       badge:
-        request || suggestion || a.asking || gatewayAsk ? (
+        request || suggestion || gatewayAsk ? (
           <span className="block size-1.5 rounded-full bg-[#e0a030]" aria-label="waiting on you" />
         ) : undefined,
       fill: true,
@@ -1969,7 +1969,6 @@ export function AgentPage({
             </div>
           ))}
         {gatewayAsk && <ConnectCard key={gatewayAsk.id} ask={gatewayAsk} />}
-        {a.asking && <ConnectCard key={a.asking.id} ask={a.asking} decide="/app/agent/connections" />}
         {request && <RequestCard key={request.request_id} request={request} agent={a} />}
         {!request && suggestion && <SuggestionCard key={suggestion.proposal_id} suggestion={suggestion} agent={a} />}
         <Announce rows={recent.data?.rows.filter((r) => !r.aside)} request={request} suggestion={suggestion} />

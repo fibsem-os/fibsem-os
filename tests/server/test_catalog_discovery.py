@@ -31,6 +31,7 @@ def app():
     # prove the app-router catalog entries dispatch too.
     from fibsem.applications.autolamella.server import AutoLamellaAppContext
     from fibsem.applications.session import AppSession
+    from fibsem.gateway.server import routes_beside_the_app
 
     auth = AuthConfig(token="t")
     app = build_server(
@@ -38,6 +39,9 @@ def app():
     )
     # The catalog lists pairing's routes too, which the gateway serves.
     app.include_router(build_pairing_router(auth))
+    # What the gateway and the Agent Server serve on the same port.
+    for router in routes_beside_the_app():
+        app.include_router(router)
     return app
 
 

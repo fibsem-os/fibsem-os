@@ -19,7 +19,8 @@ ask (`fibsem.gateway.hub_remote`: reads, a message, an answer, Stop agent, and
 the level within this PC's limit) is passed on as the operator with the Hub's
 name beside it; anything else of a Hub's is refused here, 403.
 
-While no App Server runs, calls go to the Agent Server the gateway runs
+The agent's library (``/app/library``) always goes to the Agent Server, its
+one server. While no App Server runs, other calls go to the Agent Server the gateway runs
 (`fibsem.gateway.agent_process`), which serves the agent's own routes: its
 events, session, plan, transcript, messages, level and Stop. A route only the
 app serves (the microscope's, a workflow's) is answered 503 ``no_app`` then,
@@ -67,6 +68,13 @@ __all__ = [
 # its own; pairing and the web app are the gateway's alone.
 PASSED = ("app", "microscope", "services")
 ROOT_PASSED = ("capabilities",)
+# Served by the Agent Server alone, whether or not an app runs: the agent's
+# playbooks, skills and subagents.
+HOST_ONLY = ("/app/library",)
+
+
+def host_only(path: str) -> bool:
+    return any(path == prefix or path.startswith(prefix + "/") for prefix in HOST_ONLY)
 
 
 # Not passed on either way: they describe one hop, not the call (RFC 9110).
@@ -244,9 +252,12 @@ class PassThrough:
         await self._client.aclose()
         await self._stops.aclose()
 
-    def _url(self) -> Tuple[Optional[str], bool]:
-        """Where a call goes, and whether that is the Agent Server."""
-        for find, is_host in ((self._upstream, False), (self._host, True)):
+    def _url(self, path: str = "") -> Tuple[Optional[str], bool]:
+        """Where a call to *path* goes, and whether that is the Agent Server."""
+        servers = ((self._upstream, False), (self._host, True))
+        if host_only(path):
+            servers = ((self._host, True),)
+        for find, is_host in servers:
             if find is None:
                 continue
             try:
@@ -286,7 +297,9 @@ class PassThrough:
                 sets_level = remote.check(hub, request.method, path)
             except HubRefused as refusal:
                 return _hub_refused(refusal)
-        url, to_host = self._url()
+        url, to_host = self._url(path)
+        if url is None and host_only(path):
+            return _no_app(503, "The Agent Server isn't running on this PC.")
         if url is None:
             return _no_app(
                 503, "The app isn't running: start it on the gateway's page."
@@ -376,6 +389,72 @@ class PassThrough:
             except Exception:  # noqa: BLE001 - a record never fails the call
                 logger.warning("could not record a passed call", exc_info=True)
         return streamed(answer)
+
+    async def ask_app(
+        self, path: str, authorization: str, timeout_s: float = 5.0
+    ) -> Optional[dict]:
+        """GET *path* from the App Server with the caller's *authorization*:
+        its JSON answer; None when no app runs, and ``{}`` when one runs but
+        doesn't answer it within *timeout_s*."""
+        try:
+            url = self._upstream()
+            secret = self._secret()
+        except Exception:  # noqa: BLE001 - no file is no server
+            logger.debug("could not find the App Server", exc_info=True)
+            return None
+        if url is None:
+            return None
+        headers = {"authorization": authorization}
+        if secret:
+            headers[HEADER] = secret
+        try:
+            answer = await self._client.get(
+                f"{url.rstrip('/')}{path}",
+                headers=headers,
+                timeout=httpx.Timeout(timeout_s, connect=CONNECT_TIMEOUT_S),
+            )
+            found = answer.json() if answer.status_code == 200 else None
+        except (httpx.HTTPError, ValueError):
+            logger.warning("the App Server didn't answer %s", path, exc_info=True)
+            return {}
+        return found if isinstance(found, dict) and found else {}
+
+    async def refusal(self, authorization: str) -> Optional[Tuple[int, dict]]:
+        """None when the server a call would go to (the App Server, else the
+        Agent Server) takes *authorization* at Watch (its ``GET
+        /capabilities`` answers 200); else the status and detail it refused
+        with. The gateway's own knowledge routes check an agent's token this
+        way, so the token stays the servers' to judge."""
+        url, to_host = self._url()
+        if url is None:
+            return 503, {
+                "error_type": NO_APP,
+                "message": "Neither the app nor the Agent Server is running.",
+            }
+        headers = {"authorization": authorization}
+        try:
+            secret = self._host_secret() if to_host else self._secret()
+        except Exception:  # noqa: BLE001 - no secret: the server says so
+            secret = None
+        if secret:
+            headers[HEADER] = secret
+        try:
+            answer = await self._client.get(
+                f"{url.rstrip('/')}/capabilities",
+                headers=headers,
+                timeout=httpx.Timeout(10.0, connect=CONNECT_TIMEOUT_S),
+            )
+        except httpx.HTTPError as error:
+            return 502, {"error_type": NO_APP, "message": f"No answer: {error!r}"}
+        if answer.status_code == 200:
+            return None
+        try:
+            detail = answer.json().get("detail")
+        except (ValueError, AttributeError):
+            detail = None
+        if not isinstance(detail, dict):
+            detail = {"error_type": "unauthorized", "message": "Token refused."}
+        return answer.status_code, detail
 
     async def _level_now(
         self, url: str, operator: Optional[str], secret: Optional[str]

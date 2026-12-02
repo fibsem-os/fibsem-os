@@ -95,10 +95,9 @@ from fibsem.server.devices import (
 )
 from fibsem.server.gateway_secret import GatewayOnly
 from fibsem.server.kept_reads import KeptReads, read_wait, with_age
-from fibsem.server.knowledge_routes import build_knowledge_router
+from fibsem.server.knowledge_routes import app_server_knowledge_router
 from fibsem.server.leases import LEASE_HEADER
 from fibsem.server.models import ControlRequest, MicroscopeStateRequest
-from fibsem.server.notifications import build_notifications_router
 from fibsem.structures.settings import BeamType, MicroscopeState
 from fibsem.workflows.actions import ACTION, action_record
 
@@ -963,7 +962,7 @@ def build_server(
             build_app_suggest_router(app_context), dependencies=[Depends(_assist)]
         )
         # The agent's requests (run through the routes above), session,
-        # plan, transcript and library.
+        # plan and transcript. The library is the Agent Server's alone.
         mounted = (
             {"base", "app", "services"}
             | ({"microscope"} if serve_microscope else set())
@@ -978,16 +977,17 @@ def build_server(
                 paths(kwargs), lambda: app_context.experiment_path
             ),
         )
-        # What was learned on this microscope, kept under the state root.
+        # What was learned on this microscope. Through the gateway its own
+        # routes answer first (`fibsem.gateway.knowledge`); these answer an
+        # App Server run alone, an eval run or a script.
         app.include_router(
-            build_knowledge_router(
+            app_server_knowledge_router(
                 lambda: app_context.experiment_path,
                 lambda: app_context.experiment_sample,
             )
         )
     if operator is not None:
         app.include_router(build_operator_router(operator))
-        app.include_router(build_notifications_router())
     return app
 
 

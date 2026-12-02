@@ -1,7 +1,7 @@
 """The operator's side of the agent, without Qt.
 
 What the agent chip, its card and its menu do, as calls: set the level, the
-brake, allow or deny an agent asking to connect, approve or reject a request,
+brake, approve or reject a request,
 say how each request ended once, and send the agent a message. Each records what it does on the session's event stream,
 as the operator. A window draws it; nothing here needs a widget.
 """
@@ -20,7 +20,7 @@ from fibsem.acting import AGENT, OPERATOR
 from fibsem.ai.agent import aside
 from fibsem.ai.agent.files import record_files
 from fibsem.imaging.evidence import EVIDENCE
-from fibsem.server.access.levels import AgentLevel, if_allowed
+from fibsem.server.access.levels import AgentLevel
 from fibsem.workflows.actions import ACTION, NOTE, action_record, note_record
 from fibsem.workflows.proposals import DecisionResult
 
@@ -144,13 +144,6 @@ def session_facts(session: Optional[Dict[str, Any]]) -> List[Tuple[str, str]]:
         new = {True: " (resumed)", False: " (new)"}.get(session.get("resumed"), "")
         facts.append(("Session id", f"{session['session_id']}{new}"))
     return facts
-
-
-# Asks to connect are allowed on this PC's gateway page, not by the App Server.
-NOT_HERE = (
-    "Agents are allowed on the gateway's page (port 8010), not by the App "
-    "Server: no ask waits here."
-)
 
 
 class AgentControl:
@@ -407,67 +400,6 @@ class AgentControl:
         if front is None or front[2].id != proposal_id:
             return None
         return experiment, front[0], front[1]
-
-    # --- an agent asking to connect ------------------------------------------
-
-    @property
-    def connections(self) -> Optional[Any]:
-        """The asks to connect while the App Server runs
-        (``fibsem.server.connections``), else None."""
-        host = self.host
-        return getattr(host.auth, "connections", None) if host is not None else None
-
-    def asking(self) -> Optional[Dict[str, Any]]:
-        """The agent asking to connect, as the card shows it, or None."""
-        connections = self.connections
-        asks = connections.asking() if connections is not None else []
-        if not asks:
-            return None
-        replaces = self._paired_agent()
-        return {
-            **asks[0].to_dict(),
-            "replaces": replaces,
-            "if_allowed": if_allowed(self.level, replaces),
-        }
-
-    def _paired_agent(self) -> Optional[str]:
-        """The allowed agent's name, which allowing another replaces."""
-        connections = self.connections
-        agent = connections.tokens.agent() if connections is not None else None
-        return agent.name if agent is not None else None
-
-    def allow_connection(self, ask_id: str) -> str:
-        """Allow the asking agent: it is paired, with a token of its own,
-        listed with Unpair. Returns the name it is listed under. Raises
-        ``LookupError`` when nothing asks with that id."""
-        connections = self.connections
-        if connections is None:
-            raise LookupError(NOT_HERE)
-        replaces = self._paired_agent()
-        computer = connections.allow(ask_id)
-        logger.info("Operator allowed %s to connect", computer.name)
-        self._record_connection(
-            f"Allow {computer.name} to connect",
-            reason=f"Replaces {replaces}" if replaces else "",
-        )
-        return computer.name
-
-    def deny_connection(self, ask_id: str, reason: str = "") -> None:
-        """Refuse the asking agent, with the operator's reason. Raises
-        ``LookupError`` when nothing asks with that id."""
-        connections = self.connections
-        if connections is None:
-            raise LookupError(NOT_HERE)
-        ask = connections.deny(ask_id, reason)
-        logger.info("Operator denied %s", ask.name)
-        self._record_connection(f"Deny {ask.name}", reason=reason.strip())
-
-    def _record_connection(self, what: str, reason: str = "") -> None:
-        recorder = self._session.recorder
-        if recorder is not None:
-            recorder.buffer.append(
-                ACTION, action_record(what, reason=reason), actor=OPERATOR
-            )
 
     # --- what the agent hears ------------------------------------------------
 

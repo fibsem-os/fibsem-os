@@ -1,5 +1,7 @@
-"""``/app/knowledge`` and the knowledge tools: the agent and the operator write,
-only the operator removes, and nothing answers the agent at Off."""
+"""``/app/knowledge`` on an App Server run alone (an eval run, a script) and the
+knowledge tools: the agent and the operator write, only the operator removes,
+and nothing answers the agent at Off. Through the gateway, see
+tests/gateway/test_gateway_knowledge.py."""
 
 import asyncio
 import json

@@ -46,7 +46,7 @@ main first and is cherry-picked there.
 ### Files and folders
 
 - **fibsemOS keeps its settings, session state, logs, new experiments, and your
-  protocols and scripts in `~/.fibsem`** (or `FIBSEM_HOME`) instead of inside the
+  protocols and scripts in `~/.fibsem`** instead of inside the
   installed package. The first start copies or moves them there and logs what it did.
 - **Images are saved in the 0.60 format.** FIB/SEM images are OME-TIFF with fibsemOS's
   metadata inside, like the FM stacks already were. Pages are zlib-compressed, and a
