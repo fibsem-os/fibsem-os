@@ -26,6 +26,7 @@ from fibsem.imaging import evidence
 from fibsem.server import AuthConfig, build_server
 from fibsem.server.access.calls import from_headers
 from fibsem.server.access.levels import AgentLevel
+from fibsem.server.agent.part import agent_part
 from fibsem.structures.settings import MicroscopeState
 from fibsem.workflows.actions import ACTION, NOTE
 from fibsem.workflows.proposals import (
@@ -77,7 +78,7 @@ def context(tmp_path, microscope):
 def client(microscope, context):
     auth = AuthConfig(token="agent")
     auth.set_level(AgentLevel.DRIVE)
-    app = build_server(microscope, app_context=context, auth=auth)
+    app = build_server(microscope, app_context=context, auth=auth, agent=agent_part())
     with TestClient(app, raise_server_exceptions=False) as client:
         yield client
 

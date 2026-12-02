@@ -30,6 +30,7 @@ from fibsem.devices.runs import Runs
 from fibsem.imaging.latest import LatestImages
 from fibsem.imaging.overview_session import OverviewSession
 from fibsem.instrument import CONNECTED_MESSAGE, DeviceInstrument, configured_kind
+from fibsem.server.agent.part import agent_part
 
 # All five, so the module's old name (in workflows) still offers them until 0.8.
 from fibsem.workflows.changed import (  # noqa: F401
@@ -155,6 +156,9 @@ class AppSession:
         # The agent as the operator meets it: its level, its requests and the
         # operator's messages.
         self.agent = AgentControl(self)
+        # What the App Server serves for the agent, handed to it at start
+        # (`fibsem.server.agent_part`).
+        self.agent_part = agent_part()
         # Slack messages for someone away from the instrument, while the App
         # Server is hosted (its web app is where they are answered).
         self.alerts: Optional[Alerts] = None

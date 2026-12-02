@@ -24,6 +24,7 @@ from fibsem.client.pairing import keep_agent_token
 from fibsem.client.transport import Transport
 from fibsem.server import AuthConfig, build_server
 from fibsem.server.access.levels import AgentLevel
+from fibsem.server.agent.part import agent_part
 from fibsem.structures.settings import MicroscopeState
 from fibsem.workflows.events import EventBuffer
 from tests.run_state import stub_session
@@ -74,7 +75,7 @@ def _serve(microscope, tmp_path, event_buffer, stream=True):
     host.microscope = microscope
     auth = AuthConfig(token=TOKEN)
     context = AutoLamellaAppContext(host, event_buffer=event_buffer)
-    app = build_server(microscope, app_context=context, auth=auth)
+    app = build_server(microscope, app_context=context, auth=auth, agent=agent_part())
     server = uvicorn.Server(
         uvicorn.Config(app, host="127.0.0.1", port=0, log_level="warning")
     )

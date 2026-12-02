@@ -55,10 +55,8 @@ from fibsem.devices.wire import type_path
 from fibsem.instrument import Instrument
 from fibsem.microscope import FibsemMicroscope
 from fibsem.server.access import blocklist
-from fibsem.server.access.calls import calling, current_call, from_headers
-from fibsem.server.agent.operator import build_operator_router
-from fibsem.server.agent.requests import turned_away
-from fibsem.server.agent.routes import mount_agent_routes
+from fibsem.server.access.calls import calling, current_call, from_headers, turned_away
+from fibsem.server.agent_part import NO_AGENT, AgentPart
 from fibsem.server.app_routes import (
     build_app_config_router,
     build_app_control_router,
@@ -568,6 +566,7 @@ def build_server(
     session=None,
     instruments: Sequence[Instrument] = (),
     pairs: bool = False,
+    agent: Optional[AgentPart] = None,
 ) -> FastAPI:
     """Build the server app around a connected microscope, or around
     ``session`` (an ``AppSession``), whose microscope every route reads when it
@@ -592,8 +591,11 @@ def build_server(
     under ``/services`` whatever ``serve_microscope`` is, since they use no
     device: by default a new copy of each.
 
-    ``operator`` is the session's ``AgentControl``: passing one mounts the
-    operator's routes (`fibsem.server.agent.operator`), behind the operator token.
+    ``agent`` is what the server serves for an agent
+    (`fibsem.server.agent_part`): with an ``app_context``, the agent's
+    requests, session, plan, review list, transcript and evidence. None serves
+    no agent. ``operator`` is the session's ``AgentControl``: passing one with
+    an ``agent`` mounts the operator's routes, behind the operator token.
 
     ``pairs`` serves pairing's own routes (`fibsem.server.pairing_routes`): the
     microscope server's, until the gateway pairs for it. The App Server pairs
@@ -619,6 +621,9 @@ def build_server(
     # The app the operator works in, as the agent's refusals name it.
     app.state.app_name = app_context.app_name if app_context else "fibsemOS"
     app.state.app_context = app_context
+    agent = app.state.agent = agent or NO_AGENT
+    if app_context is not None:
+        app_context.agent = agent
     if services is None:
         from fibsem.services.analysis import analysis_services
 
@@ -919,16 +924,16 @@ def build_server(
         # is a thin pass-through over the context's JSON-able snapshots. These
         # are the monitoring routes.
         app.include_router(
-            build_app_router(app_context),
+            build_app_router(app_context, agent),
             dependencies=[Depends(require_monitoring())],
         )
         # Acting on the session (answering prompts, editing configuration):
         # Drive, or an approved request at Assist.
         app.include_router(
-            build_app_control_router(app_context), dependencies=[Depends(_drive)]
+            build_app_control_router(app_context, agent), dependencies=[Depends(_drive)]
         )
         app.include_router(
-            build_app_config_router(app_context), dependencies=[Depends(_drive)]
+            build_app_config_router(app_context, agent), dependencies=[Depends(_drive)]
         )
         # Stopping the workflow: never the agent's own, so Drive, or a request
         # the operator approved at Assist; with a reason.
@@ -939,7 +944,8 @@ def build_server(
         # Suggesting on a pending proposal: Assist and Drive, with no request,
         # since the operator's approval is what decides.
         app.include_router(
-            build_app_suggest_router(app_context), dependencies=[Depends(_assist)]
+            build_app_suggest_router(app_context, agent),
+            dependencies=[Depends(_assist)],
         )
         # The agent's requests (run through the routes above), session,
         # plan and transcript. The library is the Agent Server's alone.
@@ -948,7 +954,7 @@ def build_server(
             | ({"microscope"} if serve_microscope else set())
             | set(served_parts(app_context))
         )
-        mount_agent_routes(
+        agent.mount(
             app,
             app_context,
             auth,
@@ -966,8 +972,9 @@ def build_server(
                 lambda: app_context.experiment_sample,
             )
         )
-    if operator is not None:
-        app.include_router(build_operator_router(operator))
+    operator_routes = agent.operator_router(operator) if operator is not None else None
+    if operator_routes is not None:
+        app.include_router(operator_routes)
     return app
 
 

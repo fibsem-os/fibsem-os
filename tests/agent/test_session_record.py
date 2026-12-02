@@ -197,7 +197,7 @@ def test_with_no_experiment_open_the_session_keeps_everything(microscope, tmp_pa
 
 
 def test_notes_are_read_from_both_records(tmp_path):
-    from fibsem.server.agent.notes import latest_notes
+    from fibsem.server.notes import latest_notes
 
     session = tmp_path / "s" / EVENTS_FILENAME
     experiment = tmp_path / "e" / EVENTS_FILENAME

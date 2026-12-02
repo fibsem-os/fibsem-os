@@ -20,6 +20,7 @@ from fibsem.api.discovery import (
     write_discovery_file,
 )
 from fibsem.server import AuthConfig, build_server
+from fibsem.server.agent.part import agent_part
 
 
 @pytest.fixture(scope="module")
@@ -37,6 +38,7 @@ def app():
         app_context=AutoLamellaAppContext(AppSession()),
         auth=AuthConfig(token="t"),
         pairs=True,  # as the microscope server, so its pairing routes are listed too
+        agent=agent_part(),
     )
     # What the gateway and the Agent Server serve on the same port.
     for router in routes_beside_the_app():

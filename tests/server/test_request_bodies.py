@@ -9,6 +9,7 @@ from fibsem.applications.autolamella.server import AutoLamellaAppContext
 from fibsem.codec import decode
 from fibsem.gateway.server import routes_beside_the_app
 from fibsem.server import AuthConfig, build_server
+from fibsem.server.agent.part import agent_part
 from fibsem.server.bodies import ConnectBody, PairBody
 from fibsem.server.device_auth import DeviceAuth
 from fibsem.server.devices import build_device_app
@@ -83,6 +84,7 @@ def client(microscope):
         app_context=AutoLamellaAppContext(session),
         auth=AuthConfig(token="agent"),
         pairs=True,  # the pairing bodies are described where pairing is served
+        agent=agent_part(),
     )
     for router in routes_beside_the_app():
         app.include_router(router)

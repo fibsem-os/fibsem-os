@@ -17,6 +17,7 @@ from fibsem.applications.autolamella.structures import (
 from fibsem.codec import decode
 from fibsem.gateway.server import routes_beside_the_app
 from fibsem.server import AuthConfig, build_server
+from fibsem.server.agent.part import agent_part
 from fibsem.structures.settings import MicroscopeState
 from fibsem.workflows.events import EventBuffer
 from fibsem.workflows.grids import GridRecord
@@ -34,6 +35,7 @@ def _client(microscope, experiment, folder):
         microscope,
         app_context=AutoLamellaAppContext(host, event_buffer=EventBuffer()),
         auth=AuthConfig.generate(level="drive", token=TOKEN),
+        agent=agent_part(),
     )
     for router in routes_beside_the_app():
         app.include_router(router)

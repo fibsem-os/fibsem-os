@@ -15,7 +15,6 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple, Union, cast
 
 from fibsem.acting import OPERATOR, WORKFLOW, Actor, current_actor, signer
-from fibsem.ai.agent.files import record_files, session_record_file
 from fibsem.analysis.tools import ImageRefused, ImageTools
 from fibsem.api.responses import (
     AppStatus,
@@ -50,9 +49,10 @@ from fibsem.inference.library import models_folder
 from fibsem.inference.tools import ModelTools
 from fibsem.instrument import needs_microscope
 from fibsem.server import log_tail
-from fibsem.server.agent.notes import latest_notes
+from fibsem.server.agent_part import NO_AGENT, AgentPart
 from fibsem.server.files import FileRefusal
 from fibsem.server.image_payloads import image_info, image_payload
+from fibsem.server.notes import latest_notes
 from fibsem.structures.settings import BeamType
 from fibsem.util.records import dataframe_records
 from fibsem.util.timestamps import to_iso, wall_time_of
@@ -186,6 +186,10 @@ class AppContext:
     # Whether creating or opening an experiment waits for a FIB/SEM
     # microscope. An app for another instrument says False.
     experiments_need_microscope = True
+    # What the App Server serves for an agent, set by ``build_server``
+    # (`fibsem.server.agent_part`): the agent session's own record is read
+    # through it. None served: the experiment's record only.
+    agent: AgentPart = NO_AGENT
 
     def __init__(self, session, event_buffer=None):
         self._session = session
@@ -727,7 +731,7 @@ class AppContext:
         """The files the agent's events are read from after a restart: the
         agent session's own record (the conversation) and the experiment's."""
         recorder = getattr(self._session, "recorder", None)
-        return record_files(
+        return self.agent.record_files(
             getattr(recorder, "agent_session_id", None), self.experiment_path
         )
 
@@ -1100,7 +1104,7 @@ class AppContext:
     def notes(self, tags: List[str], each: int = 1) -> Dict[str, Any]:
         """The newest *each* notes of each tag, from the live buffer and then
         the agent session's and the open experiment's records
-        (`fibsem.server.agent.notes`)."""
+        (`fibsem.server.notes`)."""
         held = []
         if self._event_buffer is not None:
             held = self._event_buffer.events_since(0).get("events") or []
@@ -1145,9 +1149,10 @@ class AppContext:
         recorded to its own folder."""
         setter = getattr(self._session, "set_agent_session", None)
         if setter is not None:
+            agent = self.agent
             setter(
                 session_id,
-                (lambda: session_record_file(session_id)) if session_id else None,
+                (lambda: agent.session_record_file(session_id)) if session_id else None,
             )
 
     def record_event(

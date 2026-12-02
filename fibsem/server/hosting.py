@@ -346,6 +346,7 @@ class AppServerHost:
             services=session.analysis_services,
             operator=getattr(session, "agent", None) if self.agent else None,
             pairs=not self.agent,
+            agent=getattr(session, "agent_part", None),
         )
         self._app = app
         config = uvicorn.Config(

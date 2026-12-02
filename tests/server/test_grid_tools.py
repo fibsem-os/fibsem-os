@@ -17,6 +17,7 @@ from fibsem.api.catalog import CATALOG, route_call
 from fibsem.api.catalog.describe import describe_action
 from fibsem.server import AuthConfig, build_server
 from fibsem.server.access.levels import AgentLevel
+from fibsem.server.agent.part import agent_part
 from tests.fixtures.demo_stage import demo_grid_loader, demo_session
 from tests.run_state import stub_session
 from tests.server.test_agent_requests import RecordingContext
@@ -241,7 +242,9 @@ def test_assist_asks_for_an_exchange_and_the_operator_reads_it(arctis, tmp_path)
     host.microscope = arctis
     auth = AuthConfig(token=TOKEN)
     auth.set_level(AgentLevel.ASSIST)
-    app = build_server(arctis, app_context=RecordingContext(host), auth=auth)
+    app = build_server(
+        arctis, app_context=RecordingContext(host), auth=auth, agent=agent_part()
+    )
     arctis.sample_handling.ensure_loaded("G1")
     with TestClient(app, raise_server_exceptions=False) as client:
         filed = client.post(
@@ -305,7 +308,7 @@ def test_a_request_s_next_step_waits_for_a_long_command_to_end(arctis, monkeypat
     auth = AuthConfig(token=TOKEN)
     auth.set_level(AgentLevel.ASSIST)
     context = RecordingContext(host)
-    app = build_server(arctis, app_context=context, auth=auth)
+    app = build_server(arctis, app_context=context, auth=auth, agent=agent_part())
     with TestClient(app, raise_server_exceptions=False) as client:
         filed = client.post(
             "/app/agent/requests",
@@ -337,7 +340,9 @@ def test_a_failed_run_fails_its_request_step(arctis):
     host.microscope = arctis
     auth = AuthConfig(token=TOKEN)
     auth.set_level(AgentLevel.ASSIST)
-    app = build_server(arctis, app_context=RecordingContext(host), auth=auth)
+    app = build_server(
+        arctis, app_context=RecordingContext(host), auth=auth, agent=agent_part()
+    )
     arctis.sample_handling.magazine.device.fail_next_exchange = True
     with TestClient(app, raise_server_exceptions=False) as client:
         filed = client.post(
@@ -400,7 +405,9 @@ def recording(arctis, tmp_path):
     host.experiment = Experiment(path=tmp_path, name="grids-exp")
     host.experiment.task_protocol = AutoLamellaTaskProtocol()
     auth = AuthConfig.generate(level="drive", token=TOKEN)
-    app = build_server(arctis, app_context=RecordingContext(host), auth=auth)
+    app = build_server(
+        arctis, app_context=RecordingContext(host), auth=auth, agent=agent_part()
+    )
     with TestClient(app, raise_server_exceptions=False) as client:
         client.headers.update(AUTH)
         client.host = host
