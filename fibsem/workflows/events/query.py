@@ -3,6 +3,11 @@
 A page wants the live progress; an agent looking back wants what the run and
 the operator did, not frames, stage readings or its own calls echoed back. One
 `EventFilter` says which, and `select` applies it with a cap on how many.
+
+Folded, a proposal reads as two moments, asked and decided: the run's
+``proposal_held`` before an ask and ``proposal_released`` beside its decision
+say nothing more, so a reader that folds leaves them out. One with no partner
+in the answer stays: a hold still waiting, or one released with no decision.
 """
 
 from __future__ import annotations
@@ -29,6 +34,8 @@ class EventFilter:
     exclude_actor: Optional[str] = None
     # Live progress (`kinds.LIVE_KINDS`): frames, readings while moving.
     include_live: bool = True
+    # Leave out a proposal's hold and release beside its ask and decision.
+    fold: bool = False
 
     @classmethod
     def of(
@@ -38,6 +45,7 @@ class EventFilter:
         item: Optional[str] = None,
         exclude_actor: Optional[str] = None,
         include_live: bool = True,
+        fold: bool = False,
     ) -> "EventFilter":
         unknown = sorted(set(groups or ()) - set(k.GROUPS))
         if unknown:
@@ -50,6 +58,7 @@ class EventFilter:
             item=item or None,
             exclude_actor=exclude_actor or None,
             include_live=include_live,
+            fold=fold,
         )
 
     @property
@@ -82,12 +91,60 @@ def _about_item(record: Mapping[str, Any], item: str) -> bool:
     return False
 
 
+def _proposal_key(record: Mapping[str, Any]) -> Tuple[Any, Any]:
+    """The item and task a proposal event is about."""
+    p = record.get("payload")
+    if not isinstance(p, dict):
+        return (None, None)
+    if record.get("kind") in (k.PROPOSAL_HELD, k.PROPOSAL_RELEASED):
+        return (p.get("item_name"), p.get("task_name"))
+    item = p.get("item")
+    return (item.get("name") if isinstance(item, dict) else item, p.get("task"))
+
+
+def fold_proposals(records: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """*records* without the holds and releases their asks and decisions
+    already say, one round of each item's task at a time."""
+    dropped = set()
+    rounds: Dict[Tuple[Any, Any], Dict[str, Any]] = {}
+    for i, record in enumerate(records):
+        kind = record.get("kind")
+        if kind not in _FOLDED:
+            continue
+        key = _proposal_key(record)
+        if kind == k.PROPOSAL_HELD:
+            rounds[key] = {"held": i, "decided": False, "released": None}
+            continue
+        now = rounds.setdefault(key, {"held": None, "decided": False, "released": None})
+        if kind == k.PROPOSAL_ASKED and now["held"] is not None:
+            dropped.add(now["held"])
+            now["held"] = None
+        elif kind == k.PROPOSAL_DECIDED:
+            now["decided"] = True
+            if now["released"] is not None:
+                dropped.add(now["released"])
+                now["released"] = None
+        elif kind == k.PROPOSAL_RELEASED:
+            if now["decided"]:
+                dropped.add(i)
+            else:
+                now["released"] = i
+    return [r for i, r in enumerate(records) if i not in dropped]
+
+
+_FOLDED = frozenset(
+    {k.PROPOSAL_HELD, k.PROPOSAL_ASKED, k.PROPOSAL_DECIDED, k.PROPOSAL_RELEASED}
+)
+
+
 def select(
     records: List[Dict[str, Any]], chosen: EventFilter, limit: Optional[int] = None
 ) -> Tuple[List[Dict[str, Any]], int]:
     """The *records* *chosen* lets through, the newest *limit* of them when
     given, and how many more it let through that the limit left out."""
     kept = records if chosen.everything else [r for r in records if chosen.matches(r)]
+    if chosen.fold:
+        kept = fold_proposals(kept)
     if limit is not None and len(kept) > limit:
         return kept[-limit:], len(kept) - limit
     return kept, 0
