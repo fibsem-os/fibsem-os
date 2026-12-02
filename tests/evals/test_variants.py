@@ -1,11 +1,11 @@
-"""Ablation arms: the run's playbook, written fresh with one thing taken out."""
+"""Ablation variants: the run's playbook, written fresh with one thing taken out."""
 
 import pytest
 import yaml
 
 from fibsem.ai.agent import harness as harness_mod
 from fibsem.ai.agent import playbooks
-from fibsem.ai.evals.core import arms
+from fibsem.ai.evals.core import variants
 
 
 @pytest.fixture
@@ -15,9 +15,9 @@ def checkout():
     return found
 
 
-def _written(tmp_path, checkout, arm, playbook="autolamella"):
-    home, keep = tmp_path / "home", tmp_path / "run" / arms.KEPT
-    record = arms.write(arm, playbook, home, checkout, keep)
+def _written(tmp_path, checkout, variant, playbook="autolamella"):
+    home, keep = tmp_path / "home", tmp_path / "run" / variants.KEPT
+    record = variants.write(variant, playbook, home, checkout, keep)
     lab = home / "knowledge" / "playbooks"
     return record, lab, keep
 
@@ -30,7 +30,7 @@ def _agents(data):
 
 
 def test_the_base_arm_writes_the_chain_unchanged_and_keeps_a_copy(tmp_path, checkout):
-    record, lab, keep = _written(tmp_path, checkout, arms.BASE)
+    record, lab, keep = _written(tmp_path, checkout, variants.BASE)
     assert set(record["files"]) == {"autolamella", "fibsem-agent"}
     assert record["mode"] == "files"
     shipped = checkout / playbooks.PLAYBOOK_DIR / "autolamella.yaml"
@@ -46,27 +46,27 @@ def test_no_verifier_takes_the_verifier_out_of_the_whole_chain(tmp_path, checkou
     _, lab, _ = _written(tmp_path, checkout, "no-verifier", "autolamella-correlative")
     for name in ("autolamella", "autolamella-correlative"):
         data = yaml.safe_load((lab / f"{name}.yaml").read_text())
-        assert arms.VERIFIER not in _agents(data)
+        assert variants.VERIFIER not in _agents(data)
     data = yaml.safe_load((lab / "autolamella.yaml").read_text())
     assert "autolamella-reviewer" in _agents(data)  # only the one thing
 
 
 def test_an_arm_loads_as_a_playbook_from_the_runs_lab(tmp_path, checkout, monkeypatch):
-    for arm in arms.ARMS:
+    for variant in variants.VARIANTS:
         # each run has its own home
-        monkeypatch.setenv("FIBSEM_HOME", str(tmp_path / arm / "home"))
-        _written(tmp_path / arm, checkout, arm)
+        monkeypatch.setenv("FIBSEM_HOME", str(tmp_path / variant / "home"))
+        _written(tmp_path / variant, checkout, variant)
         found = playbooks.load("autolamella", checkout)
-        if arm == "no-verifier":
-            assert arms.VERIFIER not in found.all_agents()
-        elif arm == "no-workers":
-            assert arms.WORKER not in found.all_agents()
-        elif arm == "no-skills":
+        if variant == "no-verifier":
+            assert variants.VERIFIER not in found.all_agents()
+        elif variant == "no-workers":
+            assert variants.WORKER not in found.all_agents()
+        elif variant == "no-skills":
             assert found.skills == ["fibsem-agent", "fibsem-microscope"]
             assert not found.optional
-        elif arm == "no-knowledge":
+        elif variant == "no-knowledge":
             assert found.session.knowledge == "off"
-        elif arm == "code":
+        elif variant == "code":
             assert found.session.mode == "code"
 
 
@@ -76,7 +76,7 @@ def test_the_code_arm_starts_in_code_mode(tmp_path, checkout):
 
 
 def test_an_unknown_arm_or_playbook_says_so(tmp_path, checkout):
-    with pytest.raises(arms.ArmError, match="no arm"):
+    with pytest.raises(variants.VariantError, match="no variant"):
         _written(tmp_path, checkout, "no-everything")
-    with pytest.raises(arms.ArmError, match="no playbook"):
-        _written(tmp_path, checkout, arms.BASE, "missing")
+    with pytest.raises(variants.VariantError, match="no playbook"):
+        _written(tmp_path, checkout, variants.BASE, "missing")

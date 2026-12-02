@@ -122,12 +122,14 @@ def test_code_mode_runs_the_agent_with_code_in_its_work_folder(
     home, case, tmp_path, monkeypatch
 ):
     monkeypatch.setenv("EVAL_FAKE_ANSWER", json.dumps(STOP_AT_P3))
-    result = run_case(case, 1, config(tmp_path, timeout_s=20, arm="code"))
+    result = run_case(case, 1, config(tmp_path, timeout_s=20, variant="code"))
     assert result["status"] == "answered" and result["code"] is True
     session = tmp_path / "out" / "polish" / "r1" / "session" / "session.json"
     assert json.loads(session.read_text())["code"] is True
-    # the arm's playbook is kept beside the run, code mode set in it
-    kept = tmp_path / "out" / "polish" / "r1" / result["arm"]["files"]["fibsem-agent"]
+    # the variant's playbook is kept beside the run, code mode set in it
+    kept = (
+        tmp_path / "out" / "polish" / "r1" / result["variant"]["files"]["fibsem-agent"]
+    )
     assert "mode: code" in kept.read_text()
 
 

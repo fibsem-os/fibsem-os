@@ -1,17 +1,17 @@
-"""Ablation arms: a run's playbook with one thing taken out, so the evals
+"""Ablation variants: a run's playbook with one thing taken out, so the evals
 show what that thing is worth.
 
-An arm is not a switch the agent knows about: before each run the runner
+A variant is not a switch the agent knows about: before each run the runner
 writes the run's playbook, and every playbook it extends, into the run's own
 lab folder (``home/knowledge/playbooks/``, where a lab's copy wins by name),
-each with the arm's one change made. The agent then starts on the playbook
+each with the variant's one change made. The agent then starts on the playbook
 as usual. The files written are kept in the run's folder, so each result
-carries the playbook it ran with, and an arm can't drift from the base: it
+carries the playbook it ran with, and a variant can't drift from the base: it
 is made fresh from the current one every run. ``base`` changes nothing.
 
 The shipped base playbook (``fibsem-agent``) is always under a session
 (`playbooks.load`), so what it alone names, such as the fibsem-agent and
-fibsem-microscope skills, stays in every arm.
+fibsem-microscope skills, stays in every variant.
 """
 
 from pathlib import Path
@@ -28,7 +28,7 @@ WORKER = "fibsem-worker"
 KEPT = "playbook"
 
 
-class ArmError(ValueError):
+class VariantError(ValueError):
     pass
 
 
@@ -60,8 +60,8 @@ def _session(**settings) -> Callable[[Dict[str, Any], bool], Dict[str, Any]]:
     return change
 
 
-# Each arm: what it takes out, and the change it makes to each playbook file.
-ARMS: Dict[str, tuple] = {
+# Each variant: what it takes out, and the change it makes to each playbook file.
+VARIANTS: Dict[str, tuple] = {
     BASE: ("nothing", lambda data, is_base: data),
     "no-verifier": ("the Verifier", _without_agent(VERIFIER)),
     "no-workers": ("the workers", _without_agent(WORKER)),
@@ -72,9 +72,9 @@ ARMS: Dict[str, tuple] = {
 }
 
 
-def check(arm: str) -> None:
-    if arm not in ARMS:
-        raise ArmError(f"no arm {arm!r}: one of {', '.join(ARMS)}")
+def check(variant: str) -> None:
+    if variant not in VARIANTS:
+        raise VariantError(f"no variant {variant!r}: one of {', '.join(VARIANTS)}")
 
 
 def _source(name: str, lab: Path, checkout: Path) -> Optional[Path]:
@@ -94,10 +94,10 @@ def chain(name: str, lab: Path, checkout: Path) -> List[tuple]:
         seen.add(name)
         path = _source(name, lab, checkout)
         if path is None:
-            raise ArmError(f"no playbook {name!r} in {lab} or the checkout")
+            raise VariantError(f"no playbook {name!r} in {lab} or the checkout")
         data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
         if not isinstance(data, dict):
-            raise ArmError(f"{path} isn't a mapping")
+            raise VariantError(f"{path} isn't a mapping")
         found.append((name, data))
         name = data.get("extends")
     return found
@@ -117,12 +117,12 @@ def mode(written: List[tuple], checkout: Path) -> str:
     return "files"
 
 
-def write(arm: str, playbook: str, home: Path, checkout: Path, keep: Path) -> dict:
-    """Write *playbook*'s chain, changed for *arm*, into *home*'s lab
+def write(variant: str, playbook: str, home: Path, checkout: Path, keep: Path) -> dict:
+    """Write *playbook*'s chain, changed for *variant*, into *home*'s lab
     playbooks, and a copy into *keep*; what was written, for the run's
     result."""
-    check(arm)
-    removed, change = ARMS[arm]
+    check(variant)
+    removed, change = VARIANTS[variant]
     lab = Path(home) / "knowledge" / "playbooks"
     written = []
     for name, data in chain(playbook, lab, Path(checkout)):
@@ -137,7 +137,7 @@ def write(arm: str, playbook: str, home: Path, checkout: Path, keep: Path) -> di
             (folder / f"{name}.yaml").write_text(text, encoding="utf-8")
         files[name] = f"{KEPT}/{name}.yaml"
     return {
-        "arm": arm,
+        "variant": variant,
         "removed": removed,
         "mode": mode(written, Path(checkout)),
         "files": files,

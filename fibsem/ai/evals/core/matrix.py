@@ -1,5 +1,5 @@
 """A matrix run: the same cases, on one commit, under every combination of
-model, ablation arm (`arms`) and playbook (the base one or each case's own),
+model, ablation variant (`variants`) and playbook (the base one or each case's own),
 each combination ("cell") in its own folder. Repeat 1 of every cell runs
 before repeat 2 of any, so a matrix stopped part way is still even; run it
 again into the same folder to carry on."""
@@ -23,27 +23,27 @@ PLAYBOOKS = ("base", CASE_PLAYBOOK)
 @dataclass(frozen=True)
 class Cell:
     model: str
-    arm: str
+    variant: str
     playbook: str
 
     @property
     def name(self) -> str:
-        return f"{self.model}-{self.arm}-{self.playbook}"
+        return f"{self.model}-{self.variant}-{self.playbook}"
 
     def config(self, base: RunConfig, out: Path) -> RunConfig:
         return replace(
             base,
             out=Path(out) / self.name,
             model=self.model,
-            arm=self.arm,
+            variant=self.variant,
             playbook=CASE_PLAYBOOK if self.playbook == CASE_PLAYBOOK else None,
         )
 
 
 def cells(
-    models: Iterable[str], arms: Iterable[str], playbooks: Iterable[str]
+    models: Iterable[str], variants: Iterable[str], playbooks: Iterable[str]
 ) -> List[Cell]:
-    return [Cell(*combo) for combo in itertools.product(models, arms, playbooks)]
+    return [Cell(*combo) for combo in itertools.product(models, variants, playbooks)]
 
 
 class MatrixError(RuntimeError):

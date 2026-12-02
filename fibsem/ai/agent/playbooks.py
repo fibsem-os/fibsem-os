@@ -14,7 +14,7 @@
       max_budget_usd: 500
       max_turns: 40
       mode: files                    # none, files or code
-      knowledge: on                  # off: no knowledge_* tools, for an eval arm
+      knowledge: on                  # off: no knowledge_* tools, for an eval variant
       wake_max_min: 240              # the longest wake-up the agent can set
       deadline_warn_min: 30          # a deadline wakes it this long before
       quiet_min: 20                  # a quiet running workflow wakes it after
@@ -184,7 +184,7 @@ class SessionSettings:
     max_turns: Optional[int] = None
     mode: Optional[str] = None
     knowledge: Optional[str] = None
-    """``off`` takes the knowledge_* tools away: an eval arm's, to measure
+    """``off`` takes the knowledge_* tools away: an eval variant's, to measure
     what the lab's knowledge is worth. None is on."""
     folder: Optional[str] = None
     wake_max_min: Optional[float] = None

@@ -34,7 +34,7 @@ import yaml
 from fibsem import __version__, paths
 from fibsem.ai.agent import files, manager, mirror, playbooks, sources
 from fibsem.ai.evals import tasks
-from fibsem.ai.evals.core import arms
+from fibsem.ai.evals.core import variants
 from fibsem.ai.evals.core.cases import Case, input_paths
 from fibsem.ai.evals.core.scoring import score_case
 from fibsem.ai.evals.sim import live_runs as live
@@ -84,9 +84,9 @@ class RunConfig:
     server_wait_s: float = 120.0
     # Runs at once: each has its own App Server, on its own port.
     jobs: int = 1
-    # The ablation arm (`arms.ARMS`): the run's playbook with one thing
+    # The ablation variant (`variants.VARIANTS`): the run's playbook with one thing
     # taken out; ``base`` changes nothing. The playbook decides code mode.
-    arm: str = arms.BASE
+    variant: str = variants.BASE
     # The knowledge each run starts from; the lab's own when None.
     knowledge: Optional[Path] = None
     agent_command: List[str] = field(default_factory=lambda: agent_command())
@@ -300,17 +300,19 @@ def agent_run(
     folder: Path,
     result: Dict[str, Any],
 ) -> List[str]:
-    """The agent's command for a run: its playbook written for the run's arm
-    into *home* (`arms`), and what it runs with noted in *result*."""
+    """The agent's command for a run: its playbook written for the run's variant
+    into *home* (`variants`), and what it runs with noted in *result*."""
     playbook = run_playbook(case, config) or playbooks.DEFAULT
     try:
-        arm = arms.write(config.arm, playbook, home, checkout(), folder / arms.KEPT)
-    except arms.ArmError as error:
+        variant = variants.write(
+            config.variant, playbook, home, checkout(), folder / variants.KEPT
+        )
+    except variants.VariantError as error:
         raise RunnerError(str(error)) from None
     command = config.agent_command + [
         "--session-id",
         session_id,
-        "--code" if arm["mode"] == "code" else "--files",
+        "--code" if variant["mode"] == "code" else "--files",
         str(folder / "work"),
         "--goal",
         goal_text(case),
@@ -324,9 +326,9 @@ def agent_run(
             command += [flag, value]
     result["session_id"] = session_id
     result["model"] = config.model or "default"
-    result["code"] = arm["mode"] == "code"
+    result["code"] = variant["mode"] == "code"
     result["playbook"] = playbook
-    result["arm"] = arm
+    result["variant"] = variant
     return command
 
 

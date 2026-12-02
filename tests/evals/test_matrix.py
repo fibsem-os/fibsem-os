@@ -59,6 +59,6 @@ def test_the_case_playbook_cell_runs_each_cases_own(polish_case, tmp_path):
     cell = matrix.Cell("opus", "base", CASE_PLAYBOOK)
     assert cell.config(config(tmp_path), tmp_path).playbook == CASE_PLAYBOOK
     assert (
-        matrix.Cell("opus", "code", "base").config(config(tmp_path), tmp_path).arm
+        matrix.Cell("opus", "code", "base").config(config(tmp_path), tmp_path).variant
         == "code"
     )
