@@ -197,6 +197,14 @@ COATING_SPUTTER_STARTED = _kind(
     "coating_sputter_started", STAGE, "A sputter coat started: its time and current."
 )
 CORRELATION = _kind("correlation", OTHER, "An FM to FIB correlation was saved.")
+MICROSCOPE_SHARED = _kind(
+    "microscope_shared",
+    STAGE,
+    "Another program on this PC connected to the microscope (`fibsem.drivers.sharing`).",
+)
+MICROSCOPE_UNSHARED = _kind(
+    "microscope_unshared", STAGE, "No other program on this PC is connected to it now."
+)
 
 # --- images and files ------------------------------------------------------------------
 IMAGE_ACQUIRED = _kind("image_acquired", IMAGES, "An image was taken.")

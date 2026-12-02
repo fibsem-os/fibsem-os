@@ -130,6 +130,8 @@ COMMAND_ENDED = "command_ended"
 COMMAND_FAILED = "command_failed"
 AUTOFOCUS = "autofocus"
 ALIGNMENT = "alignment"
+# Another program on this PC is connected to the microscope too.
+MICROSCOPE_SHARED = "microscope_shared"
 NOTE = "note"
 # The operator's note for the record (/note): it wakes the agent for nothing.
 RECORD_NOTE = "record_note"
@@ -344,6 +346,8 @@ def _print_events(events, since, say, marked=None, lines=None):
             out(AUTOFOCUS, _autofocus_line(event, data), {"ok": _passed(data)})
         elif kind == event_kinds.ALIGNMENT:
             out(ALIGNMENT, _alignment_line(event, data), {"ok": _passed(data)})
+        elif kind == event_kinds.MICROSCOPE_SHARED:
+            out(MICROSCOPE_SHARED, _shared_line(data))
         elif (
             kind == event_kinds.NOTE
             and event.get("actor") == "operator"
@@ -393,6 +397,19 @@ def _print_events(events, since, say, marked=None, lines=None):
             reason = _skip_reason(p) if kind == event_kinds.TASK_SKIPPED else None
             out(kind, f"{line} ({reason})" if reason else line)
     return since, running
+
+
+def _shared_line(data) -> str:
+    programs = ", ".join(
+        f"{note.get('program') or 'a program'} (pid {note.get('pid')})"
+        for note in data.get("programs") or []
+        if isinstance(note, dict)
+    )
+    return (
+        f"MICROSCOPE SHARED: also connected from this PC: {programs or 'another program'}. "
+        "It may move the stage or mill without you seeing it: check the stage "
+        "and the beams before your next action, and tell the operator."
+    )
 
 
 def _is_message(event) -> bool:

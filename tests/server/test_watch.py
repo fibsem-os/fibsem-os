@@ -1224,6 +1224,22 @@ def _kinds_of(*events):
     return [(line.kind, str(line)) for line in lines]
 
 
+def test_another_program_on_the_microscope_wakes_the_agent():
+    said = _kinds_of(
+        {
+            "kind": "microscope_shared",
+            "payload": {"programs": [{"pid": 977, "program": "python"}]},
+        },
+        {"kind": "microscope_unshared"},
+    )
+    assert len(said) == 1
+    kind, line = said[0]
+    assert kind == watch_mod.MICROSCOPE_SHARED
+    assert line.startswith(
+        "MICROSCOPE SHARED: also connected from this PC: python (pid 977)."
+    )
+
+
 def test_a_failed_run_has_its_own_kind():
     said = _kinds_of(
         {"kind": "workflow_completed"},
