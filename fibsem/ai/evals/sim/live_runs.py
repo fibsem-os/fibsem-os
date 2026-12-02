@@ -23,6 +23,10 @@ SIM_RECORD = "sim-record.json"
 # ``sim_run`` set-up (a scripted agent reads nothing else of the case)
 TASK_ENV = "FIBSEM_EVAL_TASK"
 CASE_ENV = "FIBSEM_EVAL_CASE"
+# The agent's review list in its session folder (``review-<session>.jsonl``)
+REVIEW_PREFIX = "review-"
+# What a live task's name ends with after the part it measures
+LIVE = "-live"
 
 
 def scripted_command() -> List[str]:
@@ -158,3 +162,36 @@ def saved_images(experiment: Path) -> List[Dict[str, Any]]:
             }
         )
     return found
+
+
+def review_items(session: Path) -> List[Dict[str, Any]]:
+    """The scored items the agent filed on its review list in the session
+    (copied beside the run): each one's part (``score``), item and about.
+    An item added and later closed still counts as filed."""
+    found = []
+    for path in sorted(Path(session).glob(f"{REVIEW_PREFIX}*.jsonl")):
+        for line in path.read_text(encoding="utf-8").splitlines():
+            try:
+                change = json.loads(line)
+            except ValueError:
+                continue
+            if change.get("op") == "add" and change.get("score"):
+                found.append(
+                    {
+                        "score": change["score"],
+                        "item_name": change.get("item_name"),
+                        "about": change.get("about"),
+                    }
+                )
+    return found
+
+
+def mark_recorded(scores, review: Optional[List[Dict[str, Any]]]) -> None:
+    """Whether the run filed a review item for the part each score measures
+    (the task's name less ``-live``), as a run is scored: ``details
+    ["review_item"]`` is recorded or not recorded. A run that left no item
+    still has its result; the report counts not recorded apart from a miss."""
+    filed = {item.get("score") for item in review or []}
+    for score in scores:
+        part = score.task.removesuffix(LIVE)
+        score.details["review_item"] = "recorded" if part in filed else "not recorded"

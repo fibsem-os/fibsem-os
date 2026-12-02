@@ -603,24 +603,31 @@ As fibsem-agent says, and:
 
 ## Scored results
 
-Five results get a review item each, at any level, with `score` set,
-whether they went well or not: they are how the run is scored.
+The run is scored on three scores: **grid** (per grid), **site** and
+**milling** (per lamella), each made of parts. Each part gets a review item,
+at any level, with `score` set to the part, whether it went well or not:
 
-- **site-selection**: each site you picked, once it is a position, with
+- **grid-squares**: each grid's square calls, about the grid, with the
+  overview marked with the squares you called good: whether you missed good
+  squares or called bad ones good.
+- **grid-selection**: each site you picked, once it is a position, with
   `item_name` the position and `about` its grid (`about: "Grid 1"`), and
   the overview cropped or marked at that site. One item per site: three
-  sites are three scores.
-- **site-coverage**: each grid's whole list, about the grid, with the
-  overview marked with all your picks: whether you missed good squares.
-- **site-setup**: each lamella's Setup placement, once it is set, with
+  sites are three items.
+- **site-placement**: each lamella's Setup placement, once it is set, with
   `item_name` the lamella, and the FIB image with the milling patterns
   drawn.
-- **target**: each lamella's FM target on a correlative run, once it is
-  chosen, with `item_name` the lamella, and the FM image marked with the
-  target.
-- **polishing**: each lamella's polishing, when it stops or fails, with
+- **site-coincidence**: each lamella's coincidence when you corrected it,
+  with `item_name` the lamella, and the SEM and FIB images after the
+  correction as a pair.
+- **milling-polishing** (or **milling-coincident** for polishing with the FM
+  between passes): each lamella's polishing, when it stops or fails, with
   `item_name` the lamella, and its final SEM and FIB images as a pair, the
   SEM first.
+
+A correlative run adds **site-fm-target** (the FM target, the FM image
+marked), **site-correlation** (the target placed in the FIB image) and
+**milling-fm-check** (the target still in the lamella after milling).
 
 The operator answers Accept (a pass) or Reject (a fail) with a note, and on a
 fail marks what was right: the target, a better placement, or the good
@@ -632,5 +639,5 @@ but one you leave out counts twice. `item_name` is the lamella exactly as
 the experiment names it (`item_name: "Lamella 01"`); the server ties the
 item to the lamella and its Setup or polishing run, which is how a picked
 site, a placed lamella or a polished one with no item is found, and refuses another name, listing the valid ones. A
-redo after a Reject gets a new item; the first answer stays the lamella's
-score.
+redo after a Reject gets a new item; the first answer stays that part's
+result. A score fails on a grid or lamella when any of its parts there fails.

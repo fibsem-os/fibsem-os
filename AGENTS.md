@@ -7,6 +7,12 @@ palette tokens, and the rule that nothing reaches the network unless a user aske
 
 This file covers only what is specific to working here as an agent.
 
+## Run review-pr before opening a pull request
+
+Run the `review-pr` skill (`.claude/skills/review-pr`) on your branch before you open a
+pull request or push to one, fix what it finds, and say in the body that it ran and what
+it found. Use the same skill when asked to review someone else's pull request.
+
 ## Do not run the full test suite by default
 
 Run the files your change affects. The full suite takes several minutes, and running it

@@ -67,3 +67,24 @@ def test_a_flag_is_said_only_for_the_files_asked_about():
     funcs = {"fibsem/a.py::f": 60, "fibsem/b.py::g": 60}
     said = check.flags(files, funcs, ["fibsem/a.py"])
     assert len(said) == 2 and all(line.startswith("fibsem/a.py") for line in said)
+
+
+def test_a_listed_one_that_shrank_or_is_back_inside_must_come_off_the_list():
+    baseline = {
+        "files": {"fibsem/a.py": 2500},
+        "functions": {"fibsem/a.py::f": 300, "fibsem/a.py::g": 150},
+    }
+    files = {"fibsem/a.py": 2500}
+    funcs = {"fibsem/a.py::f": 300, "fibsem/a.py::g": 150}
+    assert check.stale(files, funcs, baseline) == []
+    # Grown a little is the allowance, not news.
+    assert check.stale(files, {**funcs, "fibsem/a.py::f": 305}, baseline) == []
+    found = check.stale(
+        {"fibsem/a.py": 2400}, {"fibsem/a.py::f": 280, "fibsem/a.py::g": 90}, baseline
+    )
+    assert found[:3] == [
+        "fibsem/a.py: 2400 lines, listed at 2500",
+        "fibsem/a.py::f: 280 lines, listed at 300",
+        "fibsem/a.py::g: back inside its limit, so off the list",
+    ]
+    assert "--update" in found[-1]

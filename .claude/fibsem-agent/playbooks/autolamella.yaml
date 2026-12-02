@@ -79,37 +79,48 @@ reminders:
     saved now, aligned to it, the current and depth against the protocol.
 rules:
   - Stop at the operator's thickness target, 200 nm by default.
-# What the review list scores an AutoLamella run on: a grid's site list, and
-# each lamella's placement, target and polishing. A run of a kind's task
-# types makes a lamella due a score.
+# What the review list scores an AutoLamella run on: three scores, grid (per
+# grid), site and milling (per lamella), each made of parts. A part is named
+# for its score and itself, as the eval task that measures it is. A run of a
+# part's task types makes a lamella due it; a part with none counts only where
+# it is filed.
 scores:
-  site-selection:
-    label: Site
+  grid-squares:
+    score: grid
+    label: Squares
+    item: grid
+    on_fail: Mark the good squares it missed, and say which squares it called wrong.
+    per_grid: true
+  grid-selection:
+    score: grid
+    label: Sites
     item: site picked
     on_fail: Say why in the note, and mark a better square if there is one.
     grid_in_about: true
     new_items: true
-    old_names: [sites]
-  site-coverage:
-    label: Coverage
-    item: grid
-    on_fail: Mark the good squares it missed.
-    per_grid: true
-  site-setup:
-    label: Setup
+  site-placement:
+    score: site
+    label: Placement
     item: lamella
     on_fail: Mark where the lamella should go.
     task_types: [SELECT_MILLING_POSITION]
-  target:
-    label: Target
+  site-coincidence:
+    score: site
+    label: Coincidence
     item: lamella
-    on_fail: Mark the right target.
-  polishing:
+    on_fail: Say how far off the beams were, and which way.
+  milling-polishing:
+    score: milling
     label: Polishing
     item: lamella
     on_fail: "Say why in the note: too thick, too thin, damaged."
-    # Polishing, with or without the FM between passes.
-    task_types: [MILL_POLISHING, MILL_COINCIDENT]
+    task_types: [MILL_POLISHING]
+  milling-coincident:
+    score: milling
+    label: Coincident polishing
+    item: lamella
+    on_fail: "Say why in the note: too thick, too thin, target lost, damaged."
+    task_types: [MILL_COINCIDENT]
 # The decisions that want a second look before the agent makes them: Setup's
 # alignment area, or its site placement (the point of interest and the area
 # together), which ends a placement. One made with no call to a

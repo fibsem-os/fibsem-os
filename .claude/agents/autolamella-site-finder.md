@@ -122,11 +122,11 @@ The prompt says which.
   grids only when you were given several and asked to.
 - **sites**: candidates the Run Lead should go and check, best first, each
   answered against every rule in the brief by the rule's own words.
-- **grade**: every readable square of the grid graded high, medium, low or
-  none (screen-grids, *Grade every square*), for the Run Lead to visit in
-  order. The same shape as sites, with a `grade` on each candidate and the
-  high, medium and low ones all listed; none are grouped by reason in
-  `rejected`. Draw the grades on the overview and cite it as `grade_map`.
+- **grade**: every readable square of the grid graded good, doubtful or
+  unusable (screen-grids, *Grade every square*), for the Run Lead to visit
+  in order. The same shape as sites, with a `grade` on each candidate and
+  the good and doubtful ones all listed; unusable ones are grouped by reason
+  in `rejected`. Draw the grades on the overview and cite it as `grade_map`.
   Give each candidate the fields of the grid's site list (`grid_set_sites`:
   name, stage_position, status with its score and reason, and metadata with
   its grade, square, overview and pixel), so the Run Lead can keep them as

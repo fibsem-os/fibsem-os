@@ -71,17 +71,23 @@ type ShowScores = "all" | "fail" | "open";
 function Scores({
   items,
   counts,
+  byScore,
   kinds,
   onClose,
 }: {
   items: ReviewItem[];
   counts: NonNullable<ReviewList["counts"]["scores"]>;
+  byScore: NonNullable<ReviewList["counts"]["by_score"]>;
   kinds: ScoreKind[];
   onClose: () => void;
 }) {
   // The kinds the playbook scores, in the run's order: their names, and which is per grid.
   const KINDS = kinds.map((k) => k.name);
   const kindName = (name: string) => kinds.find((k) => k.name === name)?.label ?? name;
+  // The scores, in the run's order, each its parts' header in By score.
+  const SCORES = [...new Set(kinds.map((k) => k.score))];
+  const scoreOf = (name: string) => kinds.find((k) => k.name === name)?.score ?? "";
+  const scoreName = (score: string) => score.charAt(0).toUpperCase() + score.slice(1);
   const perGrid = (name?: string) => !!kinds.find((k) => k.name === name)?.per_grid;
   const gridInAbout = (name?: string) => !!kinds.find((k) => k.name === name)?.grid_in_about;
   const [group, setGroup] = useState<Group>("item");
@@ -124,9 +130,10 @@ function Scores({
         ? l.result === "open"
         : l.result === "fail" || l.result === "missing" || l.result === "closed",
   );
-  // Groups in the order first met: grid, then lamella; or kind, in the run's order.
+  // Groups in the order first met: grid, then lamella; or score, then part, in the run's order.
   if (group === "type") {
-    const rank = (k: string) => (k && KINDS.includes(k) ? KINDS.indexOf(k) : KINDS.length);
+    const rank = (k: string) =>
+      k && KINDS.includes(k) ? SCORES.indexOf(scoreOf(k)) * KINDS.length + KINDS.indexOf(k) : SCORES.length * KINDS.length;
     shown.sort((a, b) => rank(a.kind) - rank(b.kind));
   }
   const sections = new Map<string, { title: string; sub: Map<string, Line[]> }>();
@@ -134,7 +141,7 @@ function Scores({
     const [top, sub] =
       group === "item"
         ? [l.grid || "No grid named", l.name || (perGrid(l.kind) ? "Grid" : "Other")]
-        : [l.kind ? kindName(l.kind) : "Not scored", ""];
+        : [l.kind ? scoreName(scoreOf(l.kind)) || kindName(l.kind) : "Not scored", l.kind ? kindName(l.kind) : ""];
     if (!sections.has(top)) sections.set(top, { title: top, sub: new Map() });
     const s = sections.get(top)!.sub;
     if (!s.has(sub)) s.set(sub, []);
@@ -151,14 +158,10 @@ function Scores({
     const after = [...order.slice(at + 1), ...order.slice(0, at)].find((l) => l.result === "open" && l.item);
     setPicked(after?.id ?? null);
   };
-  // One line for the whole run; each kind's count is on its own header in By kind.
-  const total = KINDS.reduce(
-    (t, kind) => {
-      const c = counts[kind] ?? { passed: 0, failed: 0, open: 0 };
-      return { passed: t.passed + c.passed, failed: t.failed + c.failed, open: t.open + c.open };
-    },
-    { passed: 0, failed: 0, open: 0 },
-  );
+  // One line for the whole run: each score's grids or lamellae passed, a fail
+  // in any part failing it there; each part's count is on its own header in By score.
+  const totals = SCORES.map((score) => ({ score, ...(byScore[score] ?? { passed: 0, failed: 0, open: 0 }) }));
+  const toScore = totals.reduce((n, t) => n + t.open, 0);
   const sum = (ls: Line[]) => {
     const scored = ls.filter((l) => l.kind && l.result !== "redo" && l.result !== "none");
     const fails = scored.filter((l) => l.result === "fail" || l.result === "missing" || l.result === "closed").length;
@@ -193,11 +196,14 @@ function Scores({
       <DialogContent title="Scores" className="h-[min(860px,calc(100vh-32px))] w-[min(1400px,calc(100vw-32px))]">
         <div className="flex items-center gap-3 border-b border-border px-4 py-2 text-[12.5px] tabular-nums">
           <span className="flex-1">
-            {total.passed}/{total.passed + total.failed} passed
-            {total.open > 0 && <span className="text-muted-foreground"> · {total.open} to score</span>}
+            {totals
+              .filter((t) => t.passed + t.failed > 0)
+              .map((t) => `${scoreName(t.score)} ${t.passed}/${t.passed + t.failed}`)
+              .join(" · ") || "Nothing scored yet"}
+            {toScore > 0 && <span className="text-muted-foreground"> · {toScore} to score</span>}
           </span>
           <span className="text-muted-foreground">
-            {group === "item" ? "By lamella" : "By kind"}
+            {group === "item" ? "By lamella" : "By score"}
             {show !== "all" && ` · ${show === "fail" ? "Fails" : "To score"}`}
           </span>
           <Popup
@@ -223,7 +229,7 @@ function Scores({
                 {(
                   [
                     ["item", "By lamella"],
-                    ["type", "By kind"],
+                    ["type", "By score"],
                   ] as [Group, string][]
                 ).map(([v, name]) =>
                   option(group === v, name, () => {
@@ -665,6 +671,7 @@ export function ReviewTab({ open }: { open?: { id: string } | null }) {
         <Scores
           items={items}
           counts={review.data?.counts.scores ?? {}}
+          byScore={review.data?.counts.by_score ?? {}}
           kinds={review.data?.kinds ?? []}
           onClose={() => setScores(false)}
         />
