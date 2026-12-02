@@ -117,8 +117,8 @@ from one list.
       (screen-grids)?
    5. The placement rule, with one example site (default: screen-grids'
       *Finding sites*, one lamella per square), and which grades may fill
-      the count (screen-grids, *Grade every square*; default: high, then
-      medium, low only if still short, never on a bar).
+      the count (screen-grids, *Grade every square*; default: good, then
+      doubtful only if still short, never unusable).
    6. What spare time is for: rework, re-imaging, more sites up to the
       maximum, or stop.
    7. When they are back, and what is worth a message.

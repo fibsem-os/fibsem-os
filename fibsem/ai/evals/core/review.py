@@ -25,7 +25,6 @@ from fibsem.ai.evals.core.cases import (
     load_case,
     pass_names,
     pixel_size_um,
-    square_call,
     stop_passes,
 )
 from fibsem.ai.evals.core.scoring import score_case
@@ -299,14 +298,13 @@ def _changed_key(
         key.setdefault(action, []).append(
             {"x_px": item["x_px"], "y_px": item["y_px"], "from": "review"}
         )
-    elif item["kind"] == "square" and action in ("accept", "replace"):
+    elif item["kind"] == "square" and action == "replace":
         square = _key_square(key, item)
-        call = square_call(square.get("label"))
-        sites = call["sites"] + [item["site"]] if action == "accept" else [item["site"]]
-        square["label"] = {
-            "site": sites if len(sites) > 1 else sites[0],
-            "reasons": call["reasons"],
-        }
+        square["grade"] = item["grade"]
+        if item.get("reason"):
+            square["reason"] = item["reason"]
+        elif item["grade"] == "good":
+            square.pop("reason", None)
     elif item["kind"] == "stop" and action == "accept":
         names = pass_names(case)
         wanted = [names.index(s) for s in stop_passes(key)] + [

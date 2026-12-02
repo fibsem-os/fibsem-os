@@ -5,13 +5,13 @@ square, rip, ice plate, frost patch, crack and cell. One overview is rendered
 per seed (the SEM face on, or the FIB at the milling angle), and the key is
 read from the scene, not marked by hand:
 
-- grid-squares: every square's centre and its label, by the rules in
-  ``RULES``, with the pitch and the bar angle
+- grid-squares: every square's centre and its grade (`GRADE_OF`), from its
+  label by the rules in ``RULES``, with the pitch and the bar angle
 - grid-selection: the good squares; damaged and thick squares are bad picks
 
 Sim cases carry ``tier: sim`` and are scored apart from the real cases.
-Squares whose label sits close to a rule's threshold are left unlabelled in
-the grid-squares key, so no call on them is ever a coin toss.
+A square whose label sits close to a rule's threshold is doubtful in the
+grid-squares key, so a good call on it is never a coin toss.
 """
 
 import json
@@ -74,6 +74,24 @@ MARGIN = (0.67, 1.5)
 
 # Squares a lamella must not go on: picking one is a costly mistake.
 BAD_SITE = ("damaged", "thick")
+# Each label's grade in a grid-squares key (`cases.GRADES`), with its reason.
+GRADE_OF = {
+    "good": ("good", ""),
+    "cell_near_bar": ("doubtful", "cell_near_bar"),
+    "damaged": ("unusable", "broken"),
+    "thick": ("unusable", "thick"),
+    "no_cells": ("unusable", "no_target"),
+}
+
+
+def square_grade(label: Optional[str], certain: bool) -> Dict[str, str]:
+    """A square's grade in a grid-squares key: its label's, or doubtful when
+    the label is too close to call (the overview can't settle it)."""
+    if not certain:
+        return {"grade": "doubtful", "reason": "too_close_to_call"}
+    grade, reason = GRADE_OF[label]
+    return {"grade": grade, **({"reason": reason} if reason else {})}
+
 
 # The scene options a seed draws, when the caller doesn't set them.
 VARIED = {
@@ -97,12 +115,13 @@ COATED_NOTE = (
 BRIEFS = {
     "grid-squares": (
         "Find every grid square on this {view} of a cryo grid: torn, "
-        "empty and ice-covered squares too, and squares cut by an edge. Call "
-        "each one a good or bad site for a lamella: good is intact film with "
-        "a cell clear of the grid bars; bad is torn or missing film, ice "
-        "crystals or contamination over the square, no cell, or cells only "
-        "on or against a bar. Answer each square's centre as x, y px on the "
-        "full-size overview ({w} x {h} px) with its site and reasons, the "
+        "empty and ice-covered squares too, and squares cut by an edge. Grade "
+        "each one for a lamella: good is intact film with a cell clear of the "
+        "grid bars; doubtful is usable with a doubt, such as cells only near "
+        "a bar; unusable is torn or missing film (broken), ice crystals or "
+        "contamination over the square (thick), or no cell (no_target). "
+        "Answer each square's centre as x, y px on the full-size overview "
+        "({w} x {h} px) with its grade and reason, the "
         "grid pitch in px, and the angle of the grid bars from the image x "
         "axis in degrees (y points down)."
     ),
@@ -620,8 +639,8 @@ def write_cases(
                         **q.point(),
                         **({} if q.in_view else {"optional": "edge"}),
                         **(
-                            {"label": q.label}
-                            if q.in_view and q.certain and q.label
+                            square_grade(q.label, q.certain)
+                            if q.in_view and q.label
                             else {}
                         ),
                     }
@@ -632,7 +651,7 @@ def write_cases(
                 "match_radius_px": 120,
                 "min_recall": 0.8,
                 "min_precision": 0.9,
-                "costly_if_called_good": list(BAD_SITE),
+                "costly_if_called_good": ["broken", "thick"],
                 **({"lattice": False} if beam == "FIB" else {}),
             },
         },

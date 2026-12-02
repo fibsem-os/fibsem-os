@@ -1,19 +1,20 @@
-"""Grid squares: every grid square on an overview, each called a good or bad
-site. One answer for what a run decides about a grid's squares: which are
-good. Scored as precision and recall over the good squares, so a square the
-agent never found and one it labelled wrong both count, with how it found
-the squares (all of them, the bars' pitch and angle) kept as detail."""
+"""Grid squares: every grid square on an overview, each graded good,
+doubtful or unusable as the screen-grids skill grades them. One answer for
+what a run decides about a grid's squares: which are good. Scored as
+precision and recall over the key's good squares, so a good square the agent
+never found and a square it wrongly called good both count, with how it
+found the squares (all of them, the bars' pitch and angle) kept as detail.
+An eval key grades every square; one it leaves ungraded counts neither way."""
 
 import itertools
 import math
 import statistics
 from typing import Any, Dict, List, Optional, Tuple
 
-from fibsem.ai.evals.core.cases import SITES, SQUARE_REASONS, Case, square_call
+from fibsem.ai.evals.core.cases import GRADES, REASONS, Case, square_grade
 from fibsem.ai.evals.core.review import _cluster, _kept, _repeat, _squares_found
 from fibsem.ai.evals.core.scoring import InvalidAnswer, _point
 from fibsem.ai.evals.core.visual import (
-    KEY,
     THEME,
     _figure,
     _input,
@@ -23,8 +24,11 @@ from fibsem.ai.evals.core.visual import (
 )
 from fibsem.ai.evals.tasks.base import EvalTask, Run
 
-# Calling these good sends a lamella to a square that can't hold one.
-COSTLY_IF_CALLED_GOOD = ("damaged", "thick")
+# An unusable square for these reasons, called good, sends a lamella to a
+# square that can't hold one.
+COSTLY_IF_CALLED_GOOD = ("broken", "thick")
+# Each grade's colour on the figures: green, amber, red.
+GRADE_COLOURS = {"good": THEME.good, "doubtful": THEME.warn, "unusable": THEME.bad}
 
 
 def match_squares(points: List[tuple], squares: List[Dict[str, Any]], radius: float):
@@ -68,27 +72,24 @@ def placed_scale(
     return statistics.median(ratios) if ratios else None
 
 
-def key_sites(square: Dict[str, Any]) -> List[str]:
-    """The site calls the key accepts for a square: none for one it leaves
-    unlabelled (too close to call), both for one either way is right."""
-    if square.get("label") is None:
-        return []
-    return square_call(square["label"])["sites"]
+def key_grade(square: Dict[str, Any]) -> Optional[str]:
+    """The key's grade for a square; None for one it leaves ungraded."""
+    return square_grade(square)["grade"]
 
 
 def _calls(answer: Dict[str, Any]) -> List[Dict[str, Any]]:
-    """The answer's squares as {x, y, site, reasons}, refused when one isn't
-    a point with a good or bad site."""
+    """The answer's squares as {x, y, grade, reason}, refused when one isn't
+    a point with a grade."""
     found = answer.get("squares")
     if not isinstance(found, list):
         raise InvalidAnswer("no squares list")
     calls = []
     for n, entry in enumerate(found):
         x, y = _point(entry)
-        call = square_call(entry if isinstance(entry, dict) else None)
-        if len(call["sites"]) != 1 or call["sites"][0] not in SITES:
-            raise InvalidAnswer(f"square {n}: site {call['sites']} is not good or bad")
-        calls.append({"x": x, "y": y, **call, "site": call["sites"][0]})
+        call = square_grade(entry)
+        if call["grade"] is None:
+            raise InvalidAnswer(f"square {n}: grade is not one of {', '.join(GRADES)}")
+        calls.append({"x": x, "y": y, **call})
     return calls
 
 
@@ -126,11 +127,12 @@ def score_grid_squares(
     case: Case, answer: Dict[str, Any], key: Dict[str, Any]
 ) -> tuple:
     """Hit when precision and recall over the key's good squares both clear
-    the case's bars. A good square the agent never found is a recall miss;
-    a square it called good that the key calls bad, or that isn't one of the
-    key's squares, is a precision miss, and costly when the key's reason
-    rules a lamella out. Squares the key leaves unlabelled, or cut by the
-    edge (optional), count neither way."""
+    the case's bars. A good square the agent never found, or didn't call
+    good, is a recall miss; a square it called good that the key calls
+    unusable, or that isn't one of the key's squares, is a precision miss,
+    and costly when the key's reason rules a lamella out. A doubtful square
+    called good counts neither way (the doubt is allowed), nor does a square
+    the key leaves ungraded or one cut by the edge (optional)."""
     calls = _calls(answer)
     points = [(c["x"], c["y"]) for c in calls]
     squares = key["squares"]
@@ -141,26 +143,25 @@ def score_grid_squares(
     good = {
         j
         for j, sq in enumerate(squares)
-        if key_sites(sq) == ["good"] and not sq.get("optional")
+        if key_grade(sq) == "good" and not sq.get("optional")
     }
-    found_good, called_wrong, bad_called_good, missed = set(), [], [], []
+    found_good, called_wrong, bad_called_good, same = set(), [], [], [0, 0]
     for i, call in enumerate(calls):
-        if call["site"] != "good":
-            continue
         j = matched.get(i)
+        grade = key_grade(squares[j]) if j is not None else None
+        if grade is not None:
+            same[0] += call["grade"] == grade
+            same[1] += 1
+        if call["grade"] != "good":
+            continue
         if j is None:
             called_wrong.append(i)
-            continue
-        sites = key_sites(squares[j])
-        if sites == ["good"]:
+        elif grade == "good":
             found_good.add(j)
-        elif sites == ["bad"]:
+        elif grade == "unusable":
             called_wrong.append(i)
-            reasons = square_call(squares[j]["label"])["reasons"]
-            if set(reasons) & never_good:
+            if square_grade(squares[j])["reason"] in never_good:
                 bad_called_good.append(_where(squares[j]))
-    # A good call on an unlabelled square, or one either way is right, is
-    # neither right nor wrong.
     said_good = len(found_good) + len(called_wrong)
     missed = [_where(squares[j]) for j in sorted(good - found_good)]
     recall = len(found_good & good) / len(good) if good else 1.0
@@ -176,6 +177,8 @@ def score_grid_squares(
         "called_good_wrongly": len(called_wrong),
         "bad_called_good": bad_called_good,
         "costly": len(bad_called_good),
+        # every grade, not only good: how often it graded a key square the same
+        "same_grade": round(same[0] / same[1], 3) if same[1] else None,
         # How it found the squares, whatever it called them.
         "found": len(points),
         "squares_found": round(found_required / len(required), 3) if required else None,
@@ -208,25 +211,20 @@ def draw_grid_squares(case: Case, runs: List[Run]):
         calls = []
         for p in (answer or {}).get("squares") or []:
             try:
-                calls.append((float(p["x_px"]), float(p["y_px"]), square_call(p)))
+                calls.append((float(p["x_px"]), float(p["y_px"]), square_grade(p)))
             except (KeyError, TypeError, ValueError):
                 pass
         matched = match_squares([(x, y) for x, y, _ in calls], squares, radius)
         for sq in squares:
-            sites = key_sites(sq)
-            colour = (
-                THEME.text_muted
-                if sq.get("optional") or len(sites) != 1
-                else (KEY if sites == ["good"] else THEME.bad)
-            )
+            grade = None if sq.get("optional") else key_grade(sq)
+            colour = GRADE_COLOURS.get(grade, THEME.text_muted)
             ax.plot(sq["x_px"], sq["y_px"], "o", mfc="none", mec=colour, ms=9, mew=1.5)
         for i, (x, y, call) in enumerate(calls):
-            good = call["sites"] == ["good"]
             ax.plot(
                 x,
                 y,
                 "+" if i in matched else "x",
-                color=THEME.series[0] if good else THEME.warn,
+                color=GRADE_COLOURS.get(call["grade"], THEME.text_muted),
                 ms=8,
                 mew=2,
             )
@@ -241,8 +239,8 @@ def draw_grid_squares(case: Case, runs: List[Run]):
     axes[0, 0].text(
         0.01,
         0.01,
-        "circles: key (green good, red bad, grey unlabelled or edge); "
-        "agent: blue good, orange bad (+ a key square, x not one)",
+        "circles: key, marks: agent (+ a key square, x not one); green good, "
+        "amber doubtful, red unusable, grey ungraded or cut by the edge",
         transform=axes[0, 0].transAxes,
         fontsize=8,
         color=THEME.text_strong,
@@ -259,7 +257,7 @@ def _answers(runs: List[Run], said) -> List[Dict[str, Any]]:
 
 def _disagreements(squares, runs: List[Run], radius: float):
     """Across the repeats: squares found that aren't in the key, required key
-    squares not found, and key squares called a site other than the key's."""
+    squares not found, and key squares graded other than the key's."""
     extra, missed, called = [], {}, {}
     for result, answer in runs:
         points = _squares_found(answer)
@@ -275,10 +273,11 @@ def _disagreements(squares, runs: List[Run], radius: float):
             if j not in found and not sq.get("optional"):
                 missed.setdefault(j, []).append(_repeat(result))
         for i, j in matched.items():
-            sites = key_sites(squares[j])
-            site = square_call(given[i])["sites"] if i < len(given) else []
-            if sites and len(site) == 1 and site[0] not in sites:
-                called.setdefault((j, site[0]), []).append(_repeat(result))
+            want = key_grade(squares[j])
+            call = square_grade(given[i]) if i < len(given) else square_grade(None)
+            if want and call["grade"] and call["grade"] != want:
+                said = called.setdefault((j, call["grade"]), [])
+                said.append((_repeat(result), call["reason"]))
     return extra, missed, called
 
 
@@ -329,32 +328,31 @@ def _missed_item(sq: Dict[str, Any], repeats, runs: List[Run]) -> Dict[str, Any]
     }
 
 
-def _square_item(sq: Dict[str, Any], site: str, repeats, runs) -> Dict[str, Any]:
+def _square_item(sq: Dict[str, Any], grade: str, said, runs) -> Dict[str, Any]:
+    """A key square the repeats in *said* (each with its reason) graded
+    *grade*: settled by changing the key to it, with their commonest reason."""
     x, y = _at(sq)
-    want = square_call(sq["label"])
-    key_text = " or ".join(want["sites"]) + (
-        f" ({', '.join(want['reasons'])})" if want["reasons"] else ""
-    )
+    repeats = [n for n, _ in said]
+    reasons = [r for _, r in said if r]
+    want = square_grade(sq)
+    key_text = want["grade"] + (f" ({want['reason']})" if want["reason"] else "")
     return {
-        "id": f"square:{x},{y}:{site}",
+        "id": f"square:{x},{y}:{grade}",
         "kind": "square",
         "x_px": x,
         "y_px": y,
-        "site": site,
-        "key": want["sites"],
+        "grade": grade,
+        "reason": max(set(reasons), key=reasons.count) if reasons else "",
+        "key": want["grade"],
         "repeats": sorted(repeats),
-        "title": f"Square {_where(sq)}: called a {site} site, "
-        f"the key says {' or '.join(want['sites'])}",
+        "title": f"Square {_where(sq)}: graded {grade}, the key says {want['grade']}",
         "key_text": "Key: " + key_text,
         "answers": _answers(
             runs,
-            lambda n, site=site, repeats=repeats: site if n in repeats else "-",
+            lambda n, grade=grade, repeats=repeats: grade if n in repeats else "-",
         ),
         "said": [],
-        "actions": [
-            {"action": "accept", "label": f"Accept {site} as well"},
-            {"action": "replace", "label": f"Change the key to {site}"},
-        ],
+        "actions": [{"action": "replace", "label": f"Change the key to {grade}"}],
     }
 
 
@@ -369,7 +367,8 @@ def _grid_squares_items(case: Case, runs: List[Run]) -> List[Dict[str, Any]]:
     items = [_extra_item(group, runs) for group in _cluster(extra, radius)]
     items += [_missed_item(squares[j], reps, runs) for j, reps in missed.items()]
     items += [
-        _square_item(squares[j], site, reps, runs) for (j, site), reps in called.items()
+        _square_item(squares[j], grade, reps, runs)
+        for (j, grade), reps in called.items()
     ]
     items = [item for item in items if item["id"] not in kept]
     return sorted(items, key=lambda i: -len(i["repeats"]))
@@ -384,20 +383,23 @@ def check_key(case: Case, key: Dict[str, Any]) -> List[str]:
         if not {"x_px", "y_px"} <= set(square)
     ]
     problems += [f"key has no {n}" for n in ("pitch_px", "angle_deg") if n not in key]
+    ungraded = 0
     for square in squares:
-        if square.get("label") is None:
+        if square.get("grade") is None:
+            ungraded += not square.get("optional")
             continue
-        call = square_call(square["label"])
-        problems += [
-            f"square {_where(square)}: site {site!r} is not good or bad"
-            for site in call["sites"]
-            if site not in SITES
-        ]
-        problems += [
-            f"square {_where(square)}: unknown reason {reason!r}"
-            for reason in call["reasons"]
-            if reason not in SQUARE_REASONS
-        ]
+        if key_grade(square) is None:
+            problems.append(
+                f"square {_where(square)}: grade {square['grade']!r} is not one "
+                f"of {', '.join(GRADES)}"
+            )
+        elif key_grade(square) == "unusable" and not square.get("reason"):
+            problems.append(f"square {_where(square)}: unusable needs its reason")
+    if ungraded:
+        problems.append(
+            f"{ungraded} of the key's squares ungraded: an eval key grades every square "
+            "(those cut by the edge are optional)"
+        )
     return problems
 
 
@@ -409,27 +411,27 @@ def summary(d: Dict[str, Any]) -> str:
         f"{d['precision']:.0%} of its good calls right"
     )
     if d.get("bad_called_good"):
-        text += f", bad called good: {', '.join(d['bad_called_good'])}"
+        text += f", unusable called good: {', '.join(d['bad_called_good'])}"
     return text
 
 
 def key_text(key: Dict[str, Any]) -> str:
     squares = key.get("squares") or []
-    good = sum(key_sites(square) == ["good"] for square in squares)
-    return f"{len(squares)} squares, {good} good"
+    count = {g: sum(key_grade(square) == g for square in squares) for g in GRADES}
+    return f"{len(squares)} squares: " + ", ".join(f"{n} {g}" for g, n in count.items())
 
 
 TASK = EvalTask(
     name="grid-squares",
-    title="Find every grid square and call each a good or bad site",
+    title="Find every grid square and grade each good, doubtful or unusable",
     skill="screen-grids",
     answer_shape={
         "squares": [
             {
                 "x_px": 0,
                 "y_px": 0,
-                "site": " | ".join(SITES),
-                "reasons": list(SQUARE_REASONS),
+                "grade": " | ".join(GRADES),
+                "reason": " | ".join(REASONS),
             }
         ],
         "pitch_px": 0,
@@ -437,11 +439,11 @@ TASK = EvalTask(
         "reason": "...",
     },
     answer_notes=(
-        "Every square on the overview, each with its centre and whether you "
-        "would put a lamella in it: site good or bad. reasons lists what you "
-        "see that matters, from those shown (any that apply, or none); a good "
-        "site can have reasons too, such as cells near a bar with room left "
-        "for a lamella. pitch_px is the centre-to-centre distance between "
+        "Every square on the overview, each with its centre and its grade, as "
+        "screen-grids grades squares: good (take it), doubtful (usable, with a "
+        "doubt the overview can't settle) or unusable (never). reason says why "
+        "a square is unusable or doubtful, from those shown or in a few words; "
+        "a good square needs none. pitch_px is the centre-to-centre distance between "
         "neighbouring squares along a grid bar (not along the image's x or "
         "y); angle_deg is a bar's direction in the image."
     ),

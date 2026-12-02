@@ -63,27 +63,18 @@ def test_keeping_the_key_changes_nothing_and_is_not_asked_again(run):  # noqa: F
     assert review.disagreements(after, runs) == []
 
 
-def test_a_square_site_can_be_accepted_as_well(run):  # noqa: F811
+def test_a_square_grade_can_be_changed(run):  # noqa: F811
     cases_root, out = run
     case = load_case(cases_root / "quality")
     runs = _runs(out, "quality")
     (item,) = review.disagreements(case, runs)
-    # The simulator's label "damaged" reads as a bad site with that reason.
-    assert item["id"] == "square:200,200:good" and item["key"] == ["bad"]
-    after = review.settle(case, runs, item["id"], "accept")
-    label = after.key["squares"][1]["label"]
-    assert label == {"site": ["bad", "good"], "reasons": ["damaged"]}
-    assert review.disagreements(after, runs) == []
-
-
-def test_a_square_site_can_be_changed(run):  # noqa: F811
-    cases_root, out = run
-    case = load_case(cases_root / "quality")
-    runs = _runs(out, "quality")
-    (item,) = review.disagreements(case, runs)
+    assert item["id"] == "square:200,200:good" and item["key"] == "unusable"
+    assert [a["action"] for a in item["actions"]] == ["replace"]
     after = review.settle(case, runs, item["id"], "replace")
-    label = after.key["squares"][1]["label"]
-    assert label == {"site": "good", "reasons": ["damaged"]}
+    square = after.key["squares"][1]
+    # good needs no reason: the key's old one goes
+    assert square["grade"] == "good" and "reason" not in square
+    assert review.disagreements(after, runs) == []
 
 
 def test_a_late_stop_widens_the_span(run):  # noqa: F811

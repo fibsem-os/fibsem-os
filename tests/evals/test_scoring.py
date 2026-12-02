@@ -304,25 +304,23 @@ def test_cli(tmp_path, polish_case, capsys):
 @pytest.fixture
 def squares_case(tmp_path):
     # A 3 x 3 grid at 100 px pitch, turned 0 degrees: squares 1-4 good, 5
-    # torn, 6 no cells, 7 either way, 8 unlabelled; the corner one is cut by
+    # broken, 6 no target, 7 doubtful, 8 ungraded; the corner one is cut by
     # a tile edge.
-    labels = {
-        1: "good",
-        2: "good",
-        3: "good",
-        4: "good",
-        5: "damaged",
-        6: "no_cells",
-        7: {"site": ["good", "bad"], "reasons": ["cell_too_big"]},
+    grades = {
+        1: {"grade": "good"},
+        2: {"grade": "good"},
+        3: {"grade": "good"},
+        4: {"grade": "good"},
+        5: {"grade": "unusable", "reason": "broken"},
+        6: {"grade": "unusable", "reason": "no_target"},
+        7: {"grade": "doubtful", "reason": "cell_too_big"},
     }
     squares = []
     for r in range(3):
         for c in range(3):
             n = 3 * r + c + 1
             square = {"square": n, "x_px": 100 * c, "y_px": 100 * r}
-            if n in labels:
-                square["label"] = labels[n]
-            squares.append(square)
+            squares.append({**square, **grades.get(n, {})})
     squares[-1]["optional"] = True
     return make_case(
         tmp_path,
@@ -336,14 +334,14 @@ def squares_case(tmp_path):
     )
 
 
-def _calls(sites):
+def _calls(grades):
     """An answer square for each of the 3 x 3 grid's squares, a little off,
-    called as *sites* says (by square number, good unless named)."""
+    graded as *grades* says (by square number, unusable unless named)."""
     return [
         {
             "x_px": 100 * c + 5,
             "y_px": 100 * r - 5,
-            "site": sites.get(3 * r + c + 1, "bad"),
+            "grade": grades.get(3 * r + c + 1, "unusable"),
         }
         for r in range(3)
         for c in range(3)
@@ -362,24 +360,24 @@ def test_grid_squares_scores_precision_and_recall_over_the_good_squares(
     assert (hit.details["recall"], hit.details["precision"]) == (1.0, 1.0)
     assert hit.details["squares_found"] == 1.0
     assert hit.details["angle_error_deg"] == 2.0
-    # The either-way square and the unlabelled one count neither way.
+    # The doubtful square and the ungraded one count neither way.
     loose = result(squares_case, {"squares": _calls({**GOOD, 7: "good", 8: "good"})})
     assert loose.details["precision"] == 1.0 and loose.details["called_good"] == 4
-    # A good square never found, or found and called bad, is a recall miss.
+    # A good square never found, or found and not called good, is a recall miss.
     unfound = [c for c in _calls(GOOD) if (c["x_px"], c["y_px"]) != (5, -5)]
     missed = result(squares_case, {"squares": unfound, **lattice})
     assert missed.details["recall"] == 0.75 and missed.details["missed_good"] == ["1"]
     called_bad = result(squares_case, {"squares": _calls({1: "good", 2: "good"})})
     assert called_bad.result == "miss" and called_bad.details["recall"] == 0.5
-    # A torn square called good is a precision miss, and costly; a square
-    # with no cells called good a precision miss only.
+    # A broken square called good is a precision miss, and costly; one with
+    # no target called good a precision miss only.
     torn = result(squares_case, {"squares": _calls({**GOOD, 5: "good"})})
     assert torn.result == "miss" and torn.details["precision"] == 0.8
     assert torn.details["bad_called_good"] == ["5"] and torn.costly == 1
     empty = result(squares_case, {"squares": _calls({**GOOD, 6: "good"})})
     assert empty.costly == 0 and empty.details["called_good_wrongly"] == 1
     # A good call on no square at all (a bar) counts against precision.
-    bar = _calls(GOOD) + [{"x_px": 50, "y_px": 50, "site": "good"}]
+    bar = _calls(GOOD) + [{"x_px": 50, "y_px": 50, "grade": "good"}]
     barred = result(squares_case, {"squares": bar})
     assert barred.details["precision"] == 0.8 and barred.details["extra"] == 1
     # The pitch and angle are detail, never the result.
@@ -389,9 +387,16 @@ def test_grid_squares_scores_precision_and_recall_over_the_good_squares(
     assert turned.result == "hit" and turned.details["angle_error_deg"] == 45
     assert result(squares_case, {"squares": _calls(GOOD)}).details["lattice"]
     assert result(squares_case, {"pitch_px": 100}).result == "invalid"
-    fine = [{"x_px": 0, "y_px": 0, "site": "fine"}]
+    fine = [{"x_px": 0, "y_px": 0, "grade": "fine"}]
     assert result(squares_case, {"squares": fine}).result == "invalid"
-    assert check_case(squares_case).ok
+    # every grade counts toward how often it graded a square as the key does
+    graded = {**GOOD, 7: "doubtful"}
+    assert result(squares_case, {"squares": _calls(graded)}).details["same_grade"] == 1
+    # square 8 is ungraded: a key that leaves one is told so
+    assert check_case(squares_case).problems == [
+        "1 of the key's squares ungraded: an eval key grades every square "
+        "(those cut by the edge are optional)"
+    ]
 
 
 def test_grid_squares_key_problems(tmp_path):
@@ -406,20 +411,16 @@ def test_grid_squares_key_problems(tmp_path):
                 "pitch_px": 100,
                 "angle_deg": 0,
                 "squares": [
-                    {
-                        "square": 1,
-                        "x_px": 0,
-                        "y_px": 0,
-                        "label": {"site": "great", "reasons": ["sparkly"]},
-                    },
+                    {"square": 1, "x_px": 0, "y_px": 0, "grade": "great"},
+                    {"square": 3, "x_px": 100, "y_px": 0, "grade": "unusable"},
                     {"square": 2},
                 ],
             },
         },
     )
     problems = check_case(case).problems
-    assert "square 1: site 'great' is not good or bad" in problems
-    assert "square 1: unknown reason 'sparkly'" in problems
+    assert "square 1: grade 'great' is not one of good, doubtful, unusable" in problems
+    assert "square 3: unusable needs its reason" in problems
     assert any("without x_px, y_px" in p for p in problems)
 
 

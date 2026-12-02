@@ -131,8 +131,10 @@ def test_the_key_puts_each_square_on_film_and_its_pitch_on_the_bars(bare):
 def test_a_bare_grid_has_no_cells_anywhere(bare):
     out, _ = bare
     case = load_case(out / "grid-squares" / "sim-0003")
-    labels = {sq["label"] for sq in case.key["squares"] if "label" in sq}
-    assert labels == {"no_cells"}
+    grades = {
+        (sq["grade"], sq.get("reason")) for sq in case.key["squares"] if "grade" in sq
+    }
+    assert grades == {("unusable", "no_target")}
     assert not load_case(out / "grid-selection" / "sim-0003").key["good"]
 
 

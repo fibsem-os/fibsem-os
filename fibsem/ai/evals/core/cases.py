@@ -13,46 +13,29 @@ FILE = "case.yaml"
 # Where a case's images come from: a real session, or the simulator. Sim
 # cases are scored apart and never count towards the real scores.
 TIERS = ("real", "sim")
-# What a square is, in a grid-squares key. A key may accept more than one.
-SQUARE_LABELS = (
-    "good",
-    "no_cells",
-    "damaged",
-    "thick",
-    "cell_near_bar",
-    "cell_too_big",
-)
-
-
-# A grid-squares square is a good or bad site, with reasons beside it (a
-# good site can have some); a single label (the simulator's) reads as one.
-SITES = ("good", "bad")
-SQUARE_REASONS = tuple(label for label in SQUARE_LABELS if label != "good")
+# A grid square's grade, as the screen-grids skill gives it: good (take
+# it), doubtful (usable, with a doubt the overview can't settle) or
+# unusable (never, with its reason). An eval key grades every square.
+GRADES = ("good", "doubtful", "unusable")
+# Why a square is unusable, or doubtful; free words are kept as given.
+REASONS = ("on_bar", "broken", "thick", "no_target", "cell_near_bar", "cell_too_big")
 
 
 def _word(value: Any) -> str:
     return str(value).strip().lower().replace(" ", "_")
 
 
-def square_call(value: Any) -> Dict[str, Any]:
-    """A square's key entry or answer as ``{"sites": [...], "reasons": [...]}``:
-    ``sites`` holds every site call that is right (a key may accept both).
-    ``{"site", "reasons"}`` is read as it is; an old label, or list of
-    labels, maps good to a good site and anything else to a bad site with
-    that label as its reason."""
-    if isinstance(value, dict) and "site" in value:
-        site = value["site"]
-        sites = [_word(s) for s in (site if isinstance(site, list) else [site])]
-        reasons = value.get("reasons") or []
-        reasons = [
-            _word(r) for r in (reasons if isinstance(reasons, list) else [reasons])
-        ]
-        return {"sites": sites, "reasons": reasons}
-    if isinstance(value, dict):
-        value = value.get("label")
-    labels = [_word(v) for v in (value if isinstance(value, list) else [value])]
-    sites = sorted({"good" if label == "good" else "bad" for label in labels})
-    return {"sites": sites, "reasons": [label for label in labels if label != "good"]}
+def square_grade(value: Any) -> Dict[str, Any]:
+    """A square's key entry or answer as ``{"grade", "reason"}``; the grade
+    is None for a square left ungraded, and for a word that isn't a grade."""
+    if not isinstance(value, dict):
+        return {"grade": None, "reason": ""}
+    grade = _word(value.get("grade") or "")
+    reason = value.get("reason") or ""
+    return {
+        "grade": grade if grade in GRADES else None,
+        "reason": _word(reason) if reason else "",
+    }
 
 
 @dataclass

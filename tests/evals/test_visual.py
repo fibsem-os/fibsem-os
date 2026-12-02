@@ -33,8 +33,15 @@ PASSES = [
 ]
 SQUARES = [{"square": n, "x_px": 100 * n, "y_px": 200} for n in (1, 2, 3)]
 LABELLED = [
-    {**square, "label": label}
-    for square, label in zip(SQUARES, ("good", "damaged", "thick"))
+    {**square, **grade}
+    for square, grade in zip(
+        SQUARES,
+        (
+            {"grade": "good"},
+            {"grade": "unusable", "reason": "broken"},
+            {"grade": "unusable", "reason": "thick"},
+        ),
+    )
 ]
 
 CASES = {
@@ -53,7 +60,7 @@ CASES = {
             "key": {"squares": LABELLED, "pitch_px": 100, "angle_deg": 0},
         },
         {
-            "squares": [{"x_px": 100, "y_px": 200, "site": "good"}],
+            "squares": [{"x_px": 100, "y_px": 200, "grade": "good"}],
             "pitch_px": 100,
             "angle_deg": 0,
         },
@@ -66,9 +73,9 @@ CASES = {
         },
         {
             "squares": [
-                {"x_px": 100, "y_px": 200, "site": "good"},
-                {"x_px": 200, "y_px": 200, "site": "good"},
-                {"x_px": 300, "y_px": 200, "site": "bad"},
+                {"x_px": 100, "y_px": 200, "grade": "good"},
+                {"x_px": 200, "y_px": 200, "grade": "good"},
+                {"x_px": 300, "y_px": 200, "grade": "unusable", "reason": "thick"},
             ],
             "pitch_px": 100,
             "angle_deg": 0,
