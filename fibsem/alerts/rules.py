@@ -9,8 +9,8 @@ when asked for.
 Read from the session's record, the same records the agent card's rows come
 from (``fibsem.ai.agent.recent``), so the card, the web notices and an alert
 agree about what the agent said and what failed. What waits for an answer is
-read from the session as it is now: the agent's request, its suggestion,
-and the run held on a decision.
+read from the session as it is now: the agent's request (its suggestion
+among them) and the run held on a decision.
 """
 
 from __future__ import annotations
@@ -23,6 +23,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 from fibsem.ai.agent import evidence as evidence_record
 from fibsem.ai.agent.drawing import evidence_png
 from fibsem.ai.agent.recent import ACTION, MESSAGE, RecentActions
+from fibsem.server.access.levels import suggests
 from fibsem.workflows.events import kinds as event_kinds
 
 # What an alert is about, and the setting that turns it on.
@@ -194,8 +195,8 @@ class AlertRules:
     # --- what waits now ----------------------------------------------------------
 
     def asks(self) -> List[Alert]:
-        """What waits for an answer now, as alerts: the agent's request, its
-        suggestion, and the run held on a decision."""
+        """What waits for an answer now, as alerts: the agent's request (its
+        suggestion among them) and the run held on a decision."""
         agent = self._session.agent
         found: List[Alert] = list(self._held.values())
         request = agent.current()
@@ -208,27 +209,11 @@ class AlertRules:
                 Alert(
                     f"request|{view.get('request_id')}",
                     ANSWER,
-                    "The agent asks: " + ", ".join(str(a) for a in actions if a),
+                    ("The agent suggests: " if suggests(view) else "The agent asks: ")
+                    + ", ".join(str(a) for a in actions if a),
                     [str(view.get("reason") or "")],
                     self._context(),
                     image=self._picture("request"),
-                )
-            )
-        suggestion = agent.suggestion()
-        if suggestion and not (request is not None and request.status == "pending"):
-            found.append(
-                Alert(
-                    f"suggestion|{suggestion.get('proposal_id')}",
-                    ANSWER,
-                    "The agent suggests: "
-                    + " · ".join(
-                        str(suggestion[k])
-                        for k in ("decision", "proposal")
-                        if suggestion.get(k)
-                    ),
-                    [str(suggestion.get("reason") or "")],
-                    self._context(),
-                    image=self._picture("suggestion"),
                 )
             )
         for alert in found:

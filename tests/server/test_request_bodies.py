@@ -38,7 +38,6 @@ TYPED = [
     ("post", "/app/workflow/queue/requeue"),
     ("post", "/app/workflow/queue/edit"),
     ("post", "/app/workflow/queue/grids"),
-    ("post", "/app/workflow/proposals/suggest"),
     ("post", "/app/workflow/stop"),
     ("post", "/app/workflow/stop_task"),
     ("post", "/app/experiment/protocol/task_config/{task_name}"),

@@ -257,7 +257,7 @@ POLISHING_PASS = (
     "  polishing_pass:\n"
     "    label: Deciding a polishing pass\n"
     "    event: before\n"
-    "    tools: proposal_decide|proposal_suggest\n"
+    "    tools: proposal_decide|request_create\n"
     "    arguments: {task_name: polish}\n"
 )
 

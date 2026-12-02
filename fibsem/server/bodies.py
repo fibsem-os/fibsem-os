@@ -336,24 +336,6 @@ class DecideBody:
 
 
 @dataclass
-class SuggestBody:
-    """POST /app/workflow/proposals/suggest: what the agent would decide, for
-    the operator to approve."""
-
-    __pydantic_config__ = STRICT
-
-    item_id: str
-    task_name: str
-    proposal_id: str
-    reason: str
-    outcome: Optional[str] = None
-    values: Optional[Dict[str, Any]] = None
-    patch: Optional[Dict[str, Any]] = None
-    action: Optional[str] = None
-    actor: str = ""
-
-
-@dataclass
 class SupervisionBody:
     """POST /app/experiment/protocol/supervision."""
 

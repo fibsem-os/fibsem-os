@@ -4,8 +4,8 @@ One bearer token per server instance, and one gate: the agent level the
 operator sets from the Agent chip. Each route needs a level:
 
 - ``watch``: reads, and adding notes. Every valid token at Watch or above.
-- ``assist``: stopping what is running, and suggesting an answer: at Assist
-  and Drive, with no request.
+- ``assist``: stopping what is running: at Assist and Drive, with no
+  request.
 - ``drive``: acting on the session and the microscope. At Assist the agent
   asks first, and an approved request lends Drive to its calls
   (:func:`lending_drive`).
@@ -362,12 +362,8 @@ def _app_name(request: HTTPConnection) -> str:
     return getattr(request.app.state, "app_name", None) or "fibsemOS"
 
 
-# A decision the agent puts to the operator at Assist, rather than in a request.
-_SUGGESTED_AT_ASSIST = "/app/workflow/decide"
-
-
 def _level_detail(
-    auth: AuthConfig, needed: AgentLevel, path: str = "", app_name: str = "fibsemOS"
+    auth: AuthConfig, needed: AgentLevel, app_name: str = "fibsemOS"
 ) -> dict:
     if auth.stopped:
         return {
@@ -375,19 +371,6 @@ def _level_detail(
             "level": AgentLevel.WATCH.value,
             "message": "The operator stopped the agent and set it to Watch: it "
             "can look and add notes, but not act, until they raise the level.",
-        }
-    if (
-        auth.level is AgentLevel.ASSIST
-        and needed is AgentLevel.DRIVE
-        and path.endswith(_SUGGESTED_AT_ASSIST)
-    ):
-        return {
-            "error_type": "ask_first",
-            "level": AgentLevel.ASSIST.value,
-            "message": "At Assist the operator decides proposals, your own "
-            "requests included: suggest a task's decision (proposal_suggest, POST "
-            "/app/workflow/proposals/suggest) with your reason, and the operator "
-            f"approves or declines it in {app_name}.",
         }
     if auth.level is AgentLevel.ASSIST and needed is AgentLevel.DRIVE:
         return {
@@ -453,9 +436,7 @@ def require_level(needed: AgentLevel):
                 raise refusal_error(403, "not_allowed", why)
             raise HTTPException(
                 status_code=403,
-                detail=_level_detail(
-                    auth, needed, request.url.path, _app_name(request)
-                ),
+                detail=_level_detail(auth, needed, _app_name(request)),
             )
 
     return dependency

@@ -1190,7 +1190,6 @@ MEASURES = {
 # Only the Run Lead decides, starts, stops, mills, edits and keeps the record.
 LEAD_ONLY = {
     "proposal_decide",
-    "proposal_suggest",
     "request_create",
     "experiment_add_note",
     "experiment_message_operator",

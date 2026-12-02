@@ -134,9 +134,20 @@ def test_setup_and_polishing_reminders_fire_on_their_own_tasks(checkout):
     defined = playbooks.load("autolamella", checkout).defined
     setup, polishing = defined["setup_placement"], defined["polishing_pass"]
     assert setup.applies(call("proposal_decide", task_name="Setup Lamella"), SERVER)
-    assert setup.applies(
-        call("proposal_suggest", task_name="Select Milling Position"), SERVER
+    # Asking the operator to decide it: the request's action is the call.
+    suggest = call(
+        "request_create",
+        actions=[
+            {
+                "tool": "proposal_decide",
+                "arguments": {"task_name": "Select Milling Position"},
+            }
+        ],
+        reason="centred",
     )
+    assert setup.applies(suggest, SERVER)
+    assert not polishing.applies(suggest, SERVER)
+    assert not setup.applies(call("request_create", actions=[], reason="r"), SERVER)
     assert not setup.applies(call("proposal_decide", task_name="Polishing"), SERVER)
     assert polishing.applies(call("proposal_decide", task_name="Polishing"), SERVER)
     assert not polishing.applies(
@@ -579,7 +590,6 @@ def test_every_line_the_watch_says_has_a_group_or_always_wakes():
     lines = {
         watch_mod.PROPOSAL,
         watch_mod.PROPOSAL_RELEASED,
-        watch_mod.SUGGESTION,
         watch_mod.REQUEST,
         watch_mod.COMMAND_ENDED,
         watch_mod.COMMAND_FAILED,

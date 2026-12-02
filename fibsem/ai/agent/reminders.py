@@ -30,7 +30,8 @@ class HookOption:
     server_errors_only: bool = False
     # After the call: only when its answer has this in it.
     answer_has: str = ""
-    # Only when these arguments match (a pattern, searched, any case).
+    # Only when these arguments match (a pattern, searched, any case): the
+    # call's own, or for a request (request_create) its actions'.
     input_matches: Tuple[Tuple[str, str], ...] = ()
     # For event WATCHER: the kind of wake-up (`watch.Wake.kind`) it is said with.
     wake: str = ""
@@ -57,11 +58,27 @@ class HookOption:
             return str(hook_input.get("error", "")).startswith("failed (5")
         given = hook_input.get("tool_input") or {}
         for key, pattern in self.input_matches:
-            if not re.search(pattern, str(given.get(key, "")), re.IGNORECASE):
+            if not re.search(pattern, _argument(given, key), re.IGNORECASE):
                 return False
         if self.answer_has:
             return self.answer_has in str(hook_input.get("tool_response", ""))
         return True
+
+
+def _argument(given: dict, key: str) -> str:
+    """The call's *key* argument; for a request, its actions' *key* arguments."""
+    if key in given:
+        return str(given[key])
+    actions = given.get("actions")
+    if not isinstance(actions, list):
+        return ""
+    return " ".join(
+        str(action["arguments"][key])
+        for action in actions
+        if isinstance(action, dict)
+        and isinstance(action.get("arguments"), dict)
+        and key in action["arguments"]
+    )
 
 
 # An option said with a turn of watcher lines, not by an SDK hook on a call.
@@ -133,7 +150,7 @@ def define(name: Any, value: Any, tools: Iterable[str]) -> HookOption:
         setup_placement:
           label: Placing a lamella at Setup
           event: before                       # or after
-          tools: proposal_decide|proposal_suggest
+          tools: proposal_decide|request_create
           arguments: {task_name: setup|select.*position}   # searched, any case
           answer_has: Pass data               # after only: in the call's answer
           instrument: fibsem                  # optional: that kind's playbooks only

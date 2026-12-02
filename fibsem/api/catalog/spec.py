@@ -355,7 +355,6 @@ _WRITES_AT_WATCH = frozenset(
 # Writes that only add: notes, the agent's own requests, a new
 # item or experiment. Every other write changes or removes something.
 _ADDITIVE = _WRITES_AT_WATCH | {
-    "proposal_suggest",
     "item_add",
     "experiment_create",
     "protocol_add_task",

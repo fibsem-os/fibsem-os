@@ -191,7 +191,6 @@ def test_a_hub_messages_answers_and_stops_the_agent(made, route, said):
     "method, route",
     [
         ("POST", "/app/agent/requests/r1/approve"),
-        ("POST", "/app/agent/suggestions/s1/approve"),
         ("POST", "/app/agent/connections/c1/allow"),
         ("POST", "/app/workflow/start"),
         ("POST", "/microscope/stage/move"),

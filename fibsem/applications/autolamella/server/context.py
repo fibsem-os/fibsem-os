@@ -1724,7 +1724,10 @@ class AutoLamellaAppContext(AppContext):
         """Why a config edit in an agent's request would be refused when it
         runs, checked at filing so the operator never approves one that can only
         fail. None for any other action, or one whose target the route itself
-        refuses (no such item or task)."""
+        refuses (no such item or task). A decision is checked as every app
+        checks one."""
+        if tool == "proposal_decide":
+            return super().check_action(tool, arguments)
         experiment = self._experiment
         patch = arguments.get("patch")
         if experiment is None or not isinstance(patch, dict):

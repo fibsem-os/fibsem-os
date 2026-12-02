@@ -82,7 +82,6 @@ def test_every_line_the_watch_says_is_in_the_table():
     said = {
         watch_mod.PROPOSAL,
         watch_mod.PROPOSAL_RELEASED,
-        watch_mod.SUGGESTION,
         watch_mod.REQUEST,
         watch_mod.COMMAND_ENDED,
         watch_mod.COMMAND_FAILED,

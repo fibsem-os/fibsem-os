@@ -39,7 +39,8 @@ class AgentCall:
     command it started, whose own events then say how it went; ``recorded``,
     a route that puts the call on the record itself (a stop); ``evidence``, the
     id of the evidence it cites; ``call_id``, the agent's own id for the tool
-    call, as its transcript names it."""
+    call, as its transcript names it; ``approved``, a call the operator
+    approved in the agent's request."""
 
     tool: Optional[str] = None
     arguments: Dict[str, Any] = field(default_factory=dict)
@@ -49,6 +50,7 @@ class AgentCall:
     recorded: bool = False
     evidence: Optional[str] = None
     call_id: Optional[str] = None
+    approved: bool = False
 
 
 _current: "ContextVar[Optional[AgentCall]]" = ContextVar(

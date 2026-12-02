@@ -2,8 +2,7 @@
 
 The agent card's Recent list: the agent's requests (asked, then approved,
 applying, then done or failed, or rejected with the operator's why), its
-suggestions on proposals (approved, declined with the why, or overruled),
-and what it does itself at Drive or was refused. The operator's messages to it
+suggested decisions among them, and what it does itself at Drive or was refused. The operator's messages to it
 are rows too, and its replies and notes. Read from the session's
 record, the event stream the event log shows, so the list and the log never
 disagree; only the agent's own entries make a row. Each row says the level it
@@ -36,11 +35,10 @@ from fibsem.acting import AGENT, OPERATOR
 from fibsem.ai.agent import aside
 from fibsem.api.catalog.describe import describe_action, describe_done
 from fibsem.api.responses import ACTION, MESSAGE, NOTE, YOU, RecentRow
-from fibsem.util import wording
+from fibsem.server.access.levels import suggests
 from fibsem.workflows.actions import is_message
 from fibsem.workflows.events.kinds import LIVE_KINDS
 from fibsem.workflows.events.recording import read_events_before
-from fibsem.workflows.proposals import kind_label
 
 # Rows kept: the card scrolls through them all. The page asks for more, a
 # page at a time, up to `MAX_SIZE`.
@@ -135,30 +133,11 @@ def _request_text(actions: Any) -> str:
     else:
         line = describe_action(str(first.get("tool")), first.get("arguments") or {}, "")
     change = str(line.get("change") or "").split("\n", 1)[0]
-    text = f"Asked: {line.get('what')} · {change}" if line.get("what") else change
+    asked = "Suggested" if suggests({"actions": actions}) else "Asked"
+    text = f"{asked}: {line.get('what')} · {change}" if line.get("what") else change
     if len(actions) > 1:
         text += f", and {len(actions) - 1} more"
     return text
-
-
-def _suggested(p: Dict[str, Any]) -> str:
-    """What a suggestion would decide, in a few words."""
-    if p.get("outcome") == "Rejected":
-        return "reject it"
-    if p.get("action"):
-        return _words(p["action"])
-    values = p.get("values") or {}
-    place = values.get("stage_position") if len(values) == 1 else None
-    if isinstance(place, dict):
-        kept = values == (p.get("proposed") or {})
-        return (
-            f"{'keep the position' if kept else 'move to'} {wording.stage_place(place)}"
-        )
-    if values:
-        return wording.values_text(values)
-    if p.get("patch"):
-        return f"set {wording.values_text(p['patch'])}"
-    return "confirm it"
 
 
 def _command_text(p: Dict[str, Any]) -> str:
@@ -289,7 +268,12 @@ class RecentActions:
         key = ("request", p.get("request_id"))
         self._sizes[p.get("request_id")] = len(p.get("actions") or [])
         return self._put(
-            key, record, _request_text(p.get("actions")), "waiting", WAITING, ASSIST
+            key,
+            record,
+            _request_text(p.get("actions")),
+            "waiting",
+            WAITING,
+            self._level or ASSIST,
         )
 
     def _on_request_decided(self, record, p, agent):
@@ -332,39 +316,6 @@ class RecentActions:
         return self._end(
             ("request", p.get("request_id")), "cancelled", MUTED, p.get("why")
         )
-
-    # --- its suggestions on proposals ---------------------------------------------
-
-    def _on_proposal_suggested(self, record, p, agent):
-        if not agent:
-            return False
-        item = (p.get("item") or {}).get("name") or ""
-        # what it suggested: the reason is the card's Why
-        what = p.get("label") or kind_label(str(p.get("kind") or ""))
-        text = f"Suggested on {item} · {p.get('task')} · {what}: {_suggested(p)}"
-        return self._put(
-            ("suggestion", p.get("proposal_id")),
-            record,
-            text.rstrip(": "),
-            "waiting",
-            WAITING,
-            ASSIST,
-        )
-
-    def _on_suggestion_declined(self, record, p, agent):
-        reason = str(p.get("reason") or "").strip()
-        return self._end(
-            ("suggestion", p.get("proposal_id")), "declined", MUTED, reason
-        )
-
-    def _on_proposal_decided(self, record, p, agent):
-        key = ("suggestion", p.get("proposal_id"))
-        if p.get("suggestion_id"):
-            return self._end(key, "approved", OK)
-        row = self._rows.get(key)
-        if row is not None and row.tone == WAITING:
-            return self._end(key, "overruled", MUTED)
-        return False
 
     # --- what it does itself -----------------------------------------------------
 
@@ -452,7 +403,7 @@ class RecentActions:
         return self._on_agent_called(record, {**p, "action": p.get("what")}, agent)
 
     def _on_evidence(self, record, p, agent):
-        # Not a row: the call, request, suggestion or note citing it is.
+        # Not a row: the call, request or note citing it is.
         if p.get("evidence_id"):
             self._evidence[str(p["evidence_id"])] = dict(p)
             while len(self._evidence) > 4 * self._size:
