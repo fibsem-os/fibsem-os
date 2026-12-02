@@ -7,10 +7,6 @@ routes are the ones the Agent Server serves too (`fibsem.server.agent.host`),
 over the app context in place of the host.
 """
 
-from pathlib import Path
-from typing import List, Optional
-
-from fibsem.ai.agent import files
 from fibsem.server.agent.operator import build_operator_router
 from fibsem.server.agent.record import build_evidence_router, cited_evidence
 from fibsem.server.agent.routes import mount_agent_routes
@@ -21,7 +17,7 @@ __all__ = ["AgentRoutes", "agent_part"]
 
 
 class AgentRoutes:
-    """The agent's routes, evidence, second look and record files."""
+    """The agent's routes, the evidence its calls cite and the second look."""
 
     def mount(self, app, app_context, auth, mounted, refused_path) -> None:
         mount_agent_routes(app, app_context, auth, mounted, refused_path)
@@ -44,14 +40,6 @@ class AgentRoutes:
         flag_unchecked_decision(
             request, experiment_path, item_name, task_name, asked_at
         )
-
-    def record_files(
-        self, session_id: Optional[str], experiment: Optional[str]
-    ) -> List[Path]:
-        return files.record_files(session_id, experiment)
-
-    def session_record_file(self, session_id: str) -> Optional[Path]:
-        return files.session_record_file(session_id)
 
 
 def agent_part() -> AgentPart:

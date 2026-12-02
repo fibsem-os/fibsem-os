@@ -622,8 +622,6 @@ def build_server(
     app.state.app_name = app_context.app_name if app_context else "fibsemOS"
     app.state.app_context = app_context
     agent = app.state.agent = agent or NO_AGENT
-    if app_context is not None:
-        app_context.agent = agent
     if services is None:
         from fibsem.services.analysis import analysis_services
 

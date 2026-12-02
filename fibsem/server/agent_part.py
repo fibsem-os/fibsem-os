@@ -15,14 +15,12 @@ call, an agent's or not.
 
 from __future__ import annotations
 
-from pathlib import Path
 from typing import (
     TYPE_CHECKING,
     Any,
     Callable,
     Dict,
     FrozenSet,
-    List,
     Mapping,
     Optional,
     Protocol,
@@ -37,11 +35,12 @@ if TYPE_CHECKING:
 
 __all__ = ["NO_AGENT", "AgentPart", "NoAgent"]
 
-EVENTS = "events.jsonl"
-
 
 class AgentPart(Protocol):
-    """What the App Server serves for an agent."""
+    """What the App Server serves for an agent: the routes it mounts, and
+    what the App Server's own routes ask of it."""
+
+    # The routes.
 
     def mount(
         self,
@@ -68,6 +67,9 @@ class AgentPart(Protocol):
         """``/experiment/evidence`` over *source*; None for none."""
         ...
 
+    # What the App Server's own routes (a decision, a suggestion, a note)
+    # ask of the agent.
+
     def cited_evidence(
         self, source: Any, request: Optional[Request] = None
     ) -> Optional[Dict[str, Any]]:
@@ -90,21 +92,9 @@ class AgentPart(Protocol):
         review list. Never raises."""
         ...
 
-    def record_files(
-        self, session_id: Optional[str], experiment: Optional[str]
-    ) -> List[Path]:
-        """The files the chat and notes are read from, oldest first."""
-        ...
-
-    def session_record_file(self, session_id: str) -> Optional[Path]:
-        """Where session *session_id*'s own record is written; None for
-        nowhere of its own."""
-        ...
-
 
 class NoAgent:
-    """The App Server with no agent: nothing mounted, cited or flagged, and
-    the experiment's own record the only one."""
+    """The App Server with no agent: nothing mounted, cited or flagged."""
 
     def mount(self, app, app_context, auth, mounted, refused_path) -> None:
         return None
@@ -124,15 +114,6 @@ class NoAgent:
     def flag_unchecked_decision(
         self, request, experiment_path, item_name, task_name, asked_at
     ) -> None:
-        return None
-
-    def record_files(
-        self, session_id: Optional[str], experiment: Optional[str]
-    ) -> List[Path]:
-        found = Path(experiment) / EVENTS if experiment else None
-        return [found] if found is not None and found.is_file() else []
-
-    def session_record_file(self, session_id: str) -> None:
         return None
 
 

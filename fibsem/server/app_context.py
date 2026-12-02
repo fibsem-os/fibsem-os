@@ -49,7 +49,6 @@ from fibsem.inference.library import models_folder
 from fibsem.inference.tools import ModelTools
 from fibsem.instrument import needs_microscope
 from fibsem.server import log_tail
-from fibsem.server.agent_part import NO_AGENT, AgentPart
 from fibsem.server.files import FileRefusal
 from fibsem.server.image_payloads import image_info, image_payload
 from fibsem.server.notes import latest_notes
@@ -186,10 +185,6 @@ class AppContext:
     # Whether creating or opening an experiment waits for a FIB/SEM
     # microscope. An app for another instrument says False.
     experiments_need_microscope = True
-    # What the App Server serves for an agent, set by ``build_server``
-    # (`fibsem.server.agent_part`): the agent session's own record is read
-    # through it. None served: the experiment's record only.
-    agent: AgentPart = NO_AGENT
 
     def __init__(self, session, event_buffer=None):
         self._session = session
@@ -729,11 +724,15 @@ class AppContext:
 
     def _record_files(self) -> List[Path]:
         """The files the agent's events are read from after a restart: the
-        agent session's own record (the conversation) and the experiment's."""
-        recorder = getattr(self._session, "recorder", None)
-        return self.agent.record_files(
-            getattr(recorder, "agent_session_id", None), self.experiment_path
-        )
+        agent session's own record (the conversation) and the experiment's,
+        as the app's session finds them; the experiment's alone without
+        one."""
+        files = getattr(self._session, "record_files", None)
+        if files is not None:
+            return files(self.experiment_path)
+        path = self.experiment_path
+        own = Path(path) / EVENTS_FILENAME if path else None
+        return [own] if own is not None and own.is_file() else []
 
     def event_history(
         self, before: Optional[int] = None, limit: int = 500
@@ -1149,11 +1148,7 @@ class AppContext:
         recorded to its own folder."""
         setter = getattr(self._session, "set_agent_session", None)
         if setter is not None:
-            agent = self.agent
-            setter(
-                session_id,
-                (lambda: agent.session_record_file(session_id)) if session_id else None,
-            )
+            setter(session_id)
 
     def record_event(
         self, kind: str, payload: Dict[str, Any], actor: Optional[str] = None
