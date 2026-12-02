@@ -5,7 +5,7 @@ import collections
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 from fibsem.ai.agent import (
     code_mode,
@@ -112,6 +112,10 @@ class Loaded:
         ]
 
 
+# The playbooks already said to be left out, and why.
+_LEFT_OUT: Set[Tuple[str, str]] = set()
+
+
 def session_names(
     checkout: Optional[Path], playbook: Optional[playbooks.Playbook] = None
 ) -> Loaded:
@@ -130,7 +134,12 @@ def session_names(
         try:
             each = playbooks.load(name, checkout)
         except playbooks.PlaybookError as error:
-            log.warning("Playbook %s is left out: %s", name, error)
+            said = (name, str(error))
+            if said not in _LEFT_OUT:
+                # Read again at each look (the Knowledge window asks often):
+                # said once.
+                _LEFT_OUT.add(said)
+                log.warning("Playbook %s is left out: %s", name, error)
             continue
         if _kind(each) != kind:
             continue
