@@ -28,7 +28,7 @@ import threading
 import time
 from dataclasses import dataclass
 from enum import Enum
-from typing import Any, Dict, Optional, Sequence, Type, TypeVar, Union
+from typing import Any, Dict, Optional, Sequence, Type, TypeVar, Union, cast
 
 from fibsem.cancellation import AnyStopEvent
 from fibsem.devices.core import DeviceParameter, Role, command
@@ -159,7 +159,8 @@ class Coating(Service):
         return self._position is not None
 
     def read_deposition_position(self) -> FibsemStagePosition:
-        return self._position
+        # Asked only where `available_deposition_position` says there is one.
+        return cast(FibsemStagePosition, self._position)
 
     def _report(self, progress: CoatingProgress) -> None:
         self._progress = progress

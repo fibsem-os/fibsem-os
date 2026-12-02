@@ -32,9 +32,11 @@ from typing import (
     List,
     Optional,
     Sequence,
+    Tuple,
     Type,
     TypeVar,
     Union,
+    cast,
 )
 
 from psygnal import Signal
@@ -409,7 +411,8 @@ class Imaging(Service):
         shape = tuple(settings.resolution[::-1])
         if data.shape != shape:
             data = resize(data, shape, preserve_range=True).astype(data.dtype)
-        metadata = copy.deepcopy(strips[(n_steps - 1) // 2].metadata)
+        # An acquired strip has its metadata.
+        metadata = cast(Any, copy.deepcopy(strips[(n_steps - 1) // 2].metadata))
         metadata.image_settings.reduced_area = None
         stacked = FibsemImage(data=data, metadata=metadata)
         if image_settings.save:
@@ -498,7 +501,8 @@ class Imaging(Service):
 
         settings = copy.deepcopy(settings)
         image_settings = settings.image_settings
-        asked = tuple(image_settings.resolution)
+        # A resolution is width and height.
+        asked = cast(Tuple[int, int], tuple(image_settings.resolution))
         image_settings.resolution = scanned_resolution(
             self.parent, image_settings.beam_type, asked
         )
@@ -574,14 +578,21 @@ class Imaging(Service):
         beam = self.beam(beam_type)
         if hfw is None:
             hfw = beam.hfw.get_value()
-        events = [e for e in (stop_event, self._stop_requested) if e is not None]
+        # A stop is only asked `is_set()`, which a composite answers too.
+        events = [
+            cast(threading.Event, e)
+            for e in (stop_event, self._stop_requested)
+            if e is not None
+        ]
         with self._routine():
             result = run_auto_focus(
                 self.parent,
                 beam_type=beam_type,
-                hfw=hfw,
-                settings=settings,
-                stop_event=AnyStopEvent(*events),
+                # A beam that sweeps has a field of view.
+                hfw=cast(float, hfw),
+                # None takes the autofocus's own defaults.
+                settings=cast(Any, settings),
+                stop_event=cast(threading.Event, AnyStopEvent(*events)),
                 path=path,
                 name=name,
             )
@@ -1025,7 +1036,8 @@ def _overview_answer(result: "OverviewResult", image: Any) -> Dict[str, Any]:
 def _stage_position(image: FibsemImage) -> Optional[Dict[str, Any]]:
     """Where *image* was taken: metres, and degrees named so."""
     try:
-        position = image.metadata.microscope_state.stage_position
+        # No metadata is caught below.
+        position = cast(Any, image.metadata).microscope_state.stage_position
     except AttributeError:
         return None
     if position is None:
@@ -1212,7 +1224,9 @@ def acquisition_record(image: FibsemImage, path: Optional[str]) -> Dict[str, Any
     """
     record: Dict[str, Any] = {"path": path, "shape": list(image.data.shape)}
     try:
-        settings = image.metadata.image_settings
+        # No metadata is caught below.
+        metadata = cast(Any, image.metadata)
+        settings = metadata.image_settings
         record.update(
             beam_type=settings.beam_type.name,
             filename=settings.filename,
@@ -1223,8 +1237,8 @@ def acquisition_record(image: FibsemImage, path: Optional[str]) -> Dict[str, Any
                 if settings.reduced_area is not None
                 else None
             ),
-            pixel_size=image.metadata.pixel_size.x,
-            stage_position=image.metadata.microscope_state.stage_position.to_dict(),
+            pixel_size=metadata.pixel_size.x,
+            stage_position=metadata.microscope_state.stage_position.to_dict(),
         )
     except Exception:  # noqa: BLE001 - an image without full metadata still says where it went
         logger.debug("recording an acquisition without its metadata", exc_info=True)

@@ -406,6 +406,7 @@ jobs:
       run: |
         set -euo pipefail
         git ls-files 'fibsem/gateway/**.py' 'fibsem/hub/**.py' 'fibsem/server/**.py' \
+          'fibsem/services/**.py' \
           ':!fibsem/gateway/ui/**' ':!fibsem/hub/ui/**' ':!fibsem/server/ui/**' \
           | tr '\n' '\0' | xargs -0 pyright
 
