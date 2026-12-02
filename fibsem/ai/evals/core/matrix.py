@@ -118,9 +118,28 @@ def skills_table(folders: List[Path]) -> str:
     return "\n".join(lines)
 
 
+def code_table(folders: List[Path]) -> str:
+    """For each case and cell, the repeats that ran code (a command or a
+    script of their own), and how many commands they ran in all."""
+    cells_: Dict[str, Dict[int, str]] = defaultdict(dict)
+    for n, folder in enumerate(folders):
+        for case_id, items in visual.load_runs(folder).items():
+            ran = [len(trace.read_run(run_folder).ran) for run_folder, _ in items]
+            cells_[case_id][n] = f"{sum(r > 0 for r in ran)}/{len(ran)} ({sum(ran)})"
+    names = [Path(f).name for f in folders]
+    lines = [
+        "| Case: repeats that ran code (commands) | " + " | ".join(names) + " |",
+        "|---" * (len(names) + 1) + "|",
+    ]
+    for case_id in sorted(cells_):
+        row = [cells_[case_id].get(n, "-") for n in range(len(folders))]
+        lines.append(f"| {case_id} | " + " | ".join(row) + " |")
+    return "\n".join(lines)
+
+
 def matrix_markdown(out: Path, cases_root: Optional[Path] = None) -> str:
     """The matrix's results: hits and cost per case and cell, then how often
-    each cell read the task's skill."""
+    each cell read the task's skill and ran code."""
     out = Path(out)
     record = json.loads((out / MATRIX).read_text())
     folders = [out / name for name in record["cells"] if (out / name).is_dir()]
@@ -134,5 +153,6 @@ def matrix_markdown(out: Path, cases_root: Optional[Path] = None) -> str:
             f"knowledge {version.get('knowledge')}.",
             visual.compare_table(folders, cases_root),
             skills_table(folders),
+            code_table(folders),
         ]
     )

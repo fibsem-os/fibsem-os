@@ -463,6 +463,9 @@ def ran_with(results: Iterable[Dict[str, Any]]) -> str:
 
 def write_html(out: Path, cases_root: Optional[Path] = None) -> Path:
     """The page for the run folder *out*, written into it; its path."""
+    # trace reads run folders through this module
+    from fibsem.ai.evals.core import trace
+
     out = Path(out)
     cases = {c.id: c for c in find_cases(cases_root)} if cases_root else {}
     runs = load_runs(out)
@@ -514,7 +517,7 @@ def write_html(out: Path, cases_root: Optional[Path] = None) -> Path:
                     )
         parts.append(
             "<table><tr><th>Repeat</th><th>Result</th><th>Cost</th>"
-            "<th>Time</th><th>Reason</th><th>Logs</th></tr>"
+            "<th>Time</th><th>Used</th><th>Reason</th><th>Logs</th></tr>"
         )
         for folder, (result, answer) in items:
             results = ", ".join(
@@ -537,6 +540,7 @@ def write_html(out: Path, cases_root: Optional[Path] = None) -> Path:
                 f"<tr><td>r{result.get('repeat')}</td><td>{results} ({html.escape(str(result.get('status')))})</td>"
                 f"<td>${float(result.get('spent_usd') or 0):.2f}</td>"
                 f"<td>{float(result.get('seconds') or 0):.0f} s</td>"
+                f"<td>{html.escape(trace.used_text(trace.read_run(folder)))}</td>"
                 f"<td>{html.escape(_reason(answer))}</td><td>{logs}</td></tr>"
             )
         parts.append("</table></section>")

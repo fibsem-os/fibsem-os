@@ -44,6 +44,8 @@ def test_every_cell_runs_repeat_by_repeat(home, polish_case, tmp_path, monkeypat
     assert "| Real static: polish | " + " | ".join(["2/2 ($0.25)"] * 8) + " |" in text
     # The fake agent reads no skill.
     assert "| polish | " + " | ".join(["0/2"] * 8) + " |" in text
+    # ... and runs no code.
+    assert "| polish | " + " | ".join(["0/2 (0)"] * 8) + " |" in text
 
 
 def test_a_matrix_continues_only_on_the_same_code(tmp_path):
