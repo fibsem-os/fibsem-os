@@ -290,10 +290,13 @@ def _table_html(rows: List[Dict[str, Any]]) -> str:
         "Tier",
         "Task",
         "Headline",
-        "Runs",
-        "Hits",
+        "Hit rate",
         "Costly",
+        "Misses",
         "Invalid",
+        "Not recorded",
+        "Precision",
+        "Recall",
         "Cases right every repeat",
         "Mean cost",
         "Mean time",
@@ -305,10 +308,13 @@ def _table_html(rows: List[Dict[str, Any]]) -> str:
             row.get("tier", "real"),
             name,
             "yes" if row["headline"] else "no",
-            row["runs"],
-            row["hit"],
+            f"{row['hit']}/{row['runs']}",
             row["costly"],
+            report.misses_text(row.get("misses") or {}),
             row["invalid"],
+            row.get("not_recorded", 0),
+            report.rate_text(row.get("precision")),
+            report.rate_text(row.get("recall")),
             f"{row['all_repeats_right']} of {row['cases']}",
             f"${row['mean_cost_usd']:.2f}",
             f"{row['mean_seconds']:.0f} s",
@@ -435,13 +441,13 @@ def _row_order(name: str):
 
 
 def ran_with(results: Iterable[Dict[str, Any]]) -> str:
-    """The models, modes, commits and skills a run folder's runs used; more
+    """The models, variants, commits and skills a run folder's runs used; more
     than one of a kind means its runs are not alike."""
     seen: Dict[str, set] = defaultdict(set)
     for result in results:
         version = result.get("version") or {}
         seen["model"].add(result.get("model") or "?")
-        seen["mode"].add("code" if result.get("code") else "files")
+        seen["variant"].add((result.get("variant") or {}).get("variant") or "base")
         seen["commit"].add(
             (version.get("commit") or "?")
             + ("+changes" if version.get("changed") else "")

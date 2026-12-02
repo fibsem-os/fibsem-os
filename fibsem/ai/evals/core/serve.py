@@ -267,7 +267,7 @@ def _key_text(case: Case) -> str:
 
 # Disagreements drawn in the page: a plain crop, the marks laid over it in
 # the browser, and a click on it places the key.
-POINT_KINDS = ("point", "usable", "extra", "missed")
+POINT_KINDS = ("point", "usable", "extra", "missed", "square")
 
 
 def _view(
@@ -277,7 +277,7 @@ def _view(
     if item["kind"] not in POINT_KINDS:
         return None
     marks: List[Dict[str, Any]] = []
-    if case.task == "square_finding":
+    if case.task == "grid-squares":
         pitch = float(case.key.get("pitch_px") or 100)
         half, radius = pitch * 1.5, pitch / 3
         for sq in case.key.get("squares") or []:
@@ -300,7 +300,7 @@ def _view(
             or 1.0
         )
         radius = max(tol / size, 5)
-        half = max(radius * 6, 80 if case.task == "fm_target" else 150)
+        half = max(radius * 6, 80 if case.task == "site-fm-target" else 150)
         key_xy = review.key_point(case)
         if key_xy:
             marks.append({"x": key_xy[0], "y": key_xy[1], "kind": "key", "r": radius})
@@ -328,12 +328,12 @@ def _view(
 def _crop_png(case: Case, view: Dict[str, Any]) -> Optional[bytes]:
     """The view's crop as a grey PNG, padded where it runs off the image."""
     x0, y0, x1, y1 = view["x0"], view["y0"], view["x1"], view["y1"]
-    if case.task == "fm_target":
+    if case.task == "site-fm-target":
         mid = ((x0 + x1) / 2, (y0 + y1) / 2)
         crop, extent = visual._stack_crop(case, mid[0], mid[1], (x1 - x0) // 2)
         cx0, cy0 = extent[0], extent[3]
     else:
-        name = "fib_image" if case.task == "correlation" else "overview"
+        name = "fib_image" if case.task == "site-correlation" else "overview"
         image = visual._read_image(visual._input(case, name))
         h, w = image.shape
         cx0, cy0 = max(0, x0), max(0, y0)
@@ -360,22 +360,9 @@ def _item_png(
     if item["kind"] in POINT_KINDS:
         view = _view(case, item, runs)
         return _crop_png(case, view) if view else None
-    if item["kind"] in ("site", "square"):
+    if item["kind"] == "site":
         image = visual._read_image(visual._input(case, "overview"))
-        if item["kind"] == "site":
-            x, y = item["x_px"], item["y_px"]
-        else:
-            square = next(
-                (
-                    s
-                    for s in case.data.get("squares") or []
-                    if str(s.get("square")) == item["square"]
-                ),
-                None,
-            )
-            if square is None:
-                return None
-            x, y = square["x_px"], square["y_px"]
+        x, y = item["x_px"], item["y_px"]
         half = int(max(case.key.get("hit_radius_px", 100) * 3, 250))
         h, w = image.shape
         x0, x1 = max(0, int(x) - half), min(w, int(x) + half)

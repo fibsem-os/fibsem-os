@@ -23,8 +23,8 @@ def session(out, cell, repeat):
 def test_every_cell_runs_repeat_by_repeat(home, polish_case, tmp_path, monkeypatch):
     monkeypatch.setenv("EVAL_FAKE_ANSWER", json.dumps(STOP_AT_P3))
     out = tmp_path / "matrix"
-    grid = matrix.cells(["opus", "sonnet"], ["files", "code"], ["base", "case"])
-    assert len(grid) == 8 and grid[0].name == "opus-files-base"
+    grid = matrix.cells(["opus", "sonnet"], ["base", "code"], ["base", "case"])
+    assert len(grid) == 8 and grid[0].name == "opus-base-base"
     matrix.start(out, grid, {"commit": "abc", "skills": "s", "knowledge": "k"})
     done = matrix.run_matrix(
         [polish_case], out, grid, config(tmp_path, timeout_s=20, repeats=2)
@@ -37,7 +37,7 @@ def test_every_cell_runs_repeat_by_repeat(home, polish_case, tmp_path, monkeypat
         True,
         "autolamella",
     )
-    assert session(out, "opus-files-base", 2)["playbook"] is None
+    assert session(out, "opus-base-base", 2)["playbook"] == "fibsem-agent"
     text = matrix.matrix_markdown(out)
     assert "Commit abc" in text and "| opus-code-case |" in text
     # results rows are grouped: real or sim, then static or live
@@ -47,7 +47,7 @@ def test_every_cell_runs_repeat_by_repeat(home, polish_case, tmp_path, monkeypat
 
 
 def test_a_matrix_continues_only_on_the_same_code(tmp_path):
-    grid = matrix.cells(["opus"], ["files"], ["base"])
+    grid = matrix.cells(["opus"], ["base"], ["base"])
     version = {"commit": "abc", "skills": "s", "knowledge": "k"}
     matrix.start(tmp_path, grid, version)
     matrix.start(tmp_path, grid, version)  # the same: carries on
@@ -56,6 +56,9 @@ def test_a_matrix_continues_only_on_the_same_code(tmp_path):
 
 
 def test_the_case_playbook_cell_runs_each_cases_own(polish_case, tmp_path):
-    cell = matrix.Cell("opus", "files", CASE_PLAYBOOK)
+    cell = matrix.Cell("opus", "base", CASE_PLAYBOOK)
     assert cell.config(config(tmp_path), tmp_path).playbook == CASE_PLAYBOOK
-    assert matrix.Cell("opus", "code", "base").config(config(tmp_path), tmp_path).code
+    assert (
+        matrix.Cell("opus", "code", "base").config(config(tmp_path), tmp_path).variant
+        == "code"
+    )

@@ -13,7 +13,7 @@ NAMES = tasks.names()
 
 
 def test_the_tasks_are_found():
-    assert {"site_selection", "polishing_stop", "rough_milling"} <= set(NAMES)
+    assert {"grid-selection", "milling-polishing", "milling-rough"} <= set(NAMES)
 
 
 @pytest.mark.parametrize("name", NAMES)
@@ -49,7 +49,7 @@ def test_each_sim_generator_is_named_once_and_has_a_writer():
 def test_every_task_in_every_folder_is_found():
     folders = Path(tasks.__file__).parent
     modules = [p for p in folders.glob("*/task*.py")]
-    assert len(NAMES) == len(modules) == 14
+    assert len(NAMES) == len(modules) == 13
 
 
 def test_each_scripted_baseline_resolves_to_a_function():
@@ -60,4 +60,28 @@ def test_each_scripted_baseline_resolves_to_a_function():
         name for name, task in tasks.all_tasks().items() if task.scripted
     }
     assert all(callable(run) for run in found.values())
-    assert {n for n in NAMES if n.startswith("live_")} == set(found)
+    assert {n for n in NAMES if n.endswith("-live")} == set(found)
+
+
+# Measured by an eval, not yet a review item on a run.
+NOT_REVIEWED_YET = {"milling-rough"}
+
+
+def test_the_evals_and_the_review_list_name_the_same_parts():
+    """Each eval task is named for the part of a run's score it measures
+    (its live twin with -live after), and each part a run is scored on has
+    an eval."""
+    from fibsem.ai.agent import playbooks
+    from fibsem.ai.agent.sources import find_root
+
+    root = find_root()
+    parts = {
+        kind.name: kind
+        for name in ("autolamella", "autolamella-correlative")
+        for kind in playbooks.load(name, root).scores
+    }
+    measured = {name.removesuffix("-live") for name in NAMES}
+    assert measured - NOT_REVIEWED_YET == set(parts)
+    for name in NAMES:
+        score = name.split("-")[0]
+        assert score in {"grid", "site", "milling"}, name
