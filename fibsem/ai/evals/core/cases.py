@@ -14,7 +14,8 @@ FILE = "case.yaml"
 # cases are scored apart and never count towards the real scores.
 TIERS = ("real", "sim")
 # A grid square's grade, as the screen-grids skill gives it: good (take
-# it), doubtful (usable, with a doubt the overview can't settle) or
+# it), doubtful (potentially usable, but a possible defect such as a crack
+# or the cell's position needs a closer look) or
 # unusable (never, with its reason). An eval key grades every square.
 GRADES = ("good", "doubtful", "unusable")
 # Why a square is unusable, or doubtful; free words are kept as given.

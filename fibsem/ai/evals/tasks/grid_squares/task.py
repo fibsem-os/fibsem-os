@@ -513,8 +513,9 @@ TASK = EvalTask(
     },
     answer_notes=(
         "Every square on the overview, each with its centre and its grade, as "
-        "screen-grids grades squares: good (take it), doubtful (usable, with a "
-        "doubt the overview can't settle) or unusable (never). reason says why "
+        "screen-grids grades squares: good (take it), doubtful (potentially "
+        "usable, but a possible defect such as a crack or the cell's position "
+        "needs a closer look) or unusable (never). reason says why "
         "a square is unusable or doubtful, from those shown or in a few words; "
         "a good square needs none. pitch_px is the centre-to-centre distance between "
         "neighbouring squares along a grid bar (not along the image's x or "
