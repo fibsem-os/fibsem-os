@@ -43,6 +43,7 @@ MOVES = {
     "fibsem.server.headless": "fibsem.applications.headless",
     "fibsem.server.microscope_server": "fibsem.applications.microscope_server",
     "fibsem.records": "fibsem.gateway.records",
+    "fibsem.server.notifications": "fibsem.gateway.notifications",
 }
 SUFFIXES = {".py", ".md", ".json", ".txt", ".toml", ".yml", ".yaml"}
 SKIP_DIRS = {".git", "external", "node_modules", "build", "dist", ".venv", "venv"}

@@ -12,7 +12,8 @@ operator, and ``/gateway/agent`` reads, starts and ends this
 PC's agent (`fibsem.gateway.agent`), resuming an ended session too, with
 the same rules as starting the app. ``/gateway/defaults`` is what the page
 fills in for the next start (the operator saves it), and ``/gateway/secrets``
-says which keys this PC has, never what they are.
+says which keys this PC has, never what they are. ``/app/notifications`` is
+this PC's Slack settings, the operator's only (`fibsem.gateway.notifications`).
 With *passthrough*, the App Server's ``/app``, ``/microscope``, ``/services``
 and ``/capabilities`` are served on the gateway's port too
 (`fibsem.gateway.passthrough`), its token checks as ever.
@@ -63,6 +64,7 @@ from fibsem.gateway.health import ServersHealth
 from fibsem.gateway.host import HostMicroscope
 from fibsem.gateway.hub_remote import act_name
 from fibsem.gateway.mcp import GatewayMcp
+from fibsem.gateway.notifications import build_notifications_router
 from fibsem.gateway.passthrough import PassThrough
 from fibsem.gateway.peers import GATEWAY, START_DEVICE_SERVER, PeerAsks
 from fibsem.server.auth import AuthConfig, _bearer_token, _matches
@@ -964,6 +966,8 @@ def build_gateway_app(
     # GatewayAuth has what the pairing routes read from an AuthConfig.
     app.include_router(build_pairing_router(cast(AuthConfig, auth)))
     app.include_router(web_app_router())
+    # Slack notifications are this PC's settings, the operator's only.
+    app.include_router(build_notifications_router())
     if mcp is not None:
         # The fibsem MCP, for an agent with nothing installed (`fibsem.gateway.mcp`).
         app.include_router(mcp.router())

@@ -97,7 +97,6 @@ from fibsem.server.kept_reads import KeptReads, read_wait, with_age
 from fibsem.server.knowledge_routes import build_knowledge_router
 from fibsem.server.leases import LEASE_HEADER
 from fibsem.server.models import ControlRequest, MicroscopeStateRequest
-from fibsem.server.notifications import build_notifications_router
 from fibsem.server.pairing_routes import build_pairing_router
 from fibsem.structures.settings import BeamType, MicroscopeState
 from fibsem.workflows.actions import ACTION, action_record
@@ -967,7 +966,6 @@ def build_server(
         )
     if operator is not None:
         app.include_router(build_operator_router(operator))
-        app.include_router(build_notifications_router())
     return app
 
 
