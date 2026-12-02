@@ -1,5 +1,6 @@
 """A matrix run: the same cases, on one commit, under every combination of
-model, ablation variant (`variants`) and playbook (the base one or each case's own),
+model, ablation variant (`variants`) and playbook (by name; the base one,
+fibsem-agent, unless more are asked for),
 each combination ("cell") in its own folder. Repeat 1 of every cell runs
 before repeat 2 of any, so a matrix stopped part way is still even; run it
 again into the same folder to carry on."""
@@ -14,10 +15,15 @@ from typing import Any, Callable, Dict, Iterable, List, Optional
 from fibsem.ai.evals import tasks
 from fibsem.ai.evals.core import trace, visual
 from fibsem.ai.evals.core.cases import Case
-from fibsem.ai.evals.core.runner import CASE_PLAYBOOK, RunConfig, run_cases
+from fibsem.ai.evals.core.runner import (
+    RESULT,
+    RunConfig,
+    case_budget,
+    run_cases,
+    run_dir,
+)
 
 MATRIX = "matrix.json"
-PLAYBOOKS = ("base", CASE_PLAYBOOK)
 
 
 @dataclass(frozen=True)
@@ -36,7 +42,7 @@ class Cell:
             out=Path(out) / self.name,
             model=self.model,
             variant=self.variant,
-            playbook=CASE_PLAYBOOK if self.playbook == CASE_PLAYBOOK else None,
+            playbook=self.playbook,
         )
 
 
@@ -77,14 +83,81 @@ def run_matrix(
     grid: List[Cell],
     base: RunConfig,
     on_result: Optional[Callable[[Dict[str, Any]], None]] = None,
+    on_start: Optional[Callable[[Cell, Case, int], None]] = None,
 ) -> List[Dict[str, Any]]:
-    """Every cell, repeat by repeat; the results in the order they finish."""
+    """Every cell, repeat by repeat; the results in the order they finish.
+    *on_start* hears of each run as it starts: its cell, case and repeat."""
     results = []
     for repeat in range(1, base.repeats + 1):
         for cell in grid:
             config = replace(cell.config(base, out), repeats=repeat)
-            results += run_cases(cases, config, on_result)
+            started = None
+            if on_start is not None:
+                started = lambda case, r, cell=cell: on_start(cell, case, r)  # noqa: E731
+            results += run_cases(cases, config, on_result, started)
     return results
+
+
+def plan_text(cases: List[Case], out: Path, grid: List[Cell], base: RunConfig) -> str:
+    """What a matrix will run, before it starts: a table of models against
+    variants (and playbooks), each with its runs and how many already have
+    their result and are kept; then the cases and the spending cap."""
+    out = Path(out)
+    columns = list(dict.fromkeys((c.variant, c.playbook) for c in grid))
+    models = list(dict.fromkeys(c.model for c in grid))
+    one_playbook = len({p for _, p in columns}) == 1
+    heads = [v if one_playbook else f"{v}, {p}" for v, p in columns]
+    rows = []
+    total = to_run = 0
+    cap = 0.0
+    for model in models:
+        row = []
+        for variant, playbook in columns:
+            cell = Cell(model, variant, playbook)
+            if cell not in grid:
+                row.append("-")
+                continue
+            config = cell.config(base, out)
+            runs = [(case, r) for case in cases for r in range(1, base.repeats + 1)]
+            left = [
+                case
+                for case, r in runs
+                if not (run_dir(config, case, r) / RESULT).is_file()
+            ]
+            total += len(runs)
+            to_run += len(left)
+            cap += sum(case_budget(case, config) for case in left)
+            kept = len(runs) - len(left)
+            row.append(f"{len(runs)} runs" + (f" ({kept} kept)" if kept else ""))
+        rows.append([model, *row])
+    lines = _aligned(["Model", *heads], rows)
+    playbook = columns[0][1] if one_playbook else None
+    return "\n".join(
+        [
+            f"Matrix into {out}",
+            f"{len(cases)} cases x {base.repeats} repeats per cell"
+            + (f", playbook: {playbook}" if playbook else ""),
+            "",
+            *lines,
+            "",
+            f"{total} runs: {total - to_run} kept, {to_run} to run, at most "
+            f"${base.budget_usd:.2f} each unless a case sets its own "
+            f"(${cap:.2f} in all).",
+            "Cases: " + ", ".join(c.id for c in cases),
+        ]
+    )
+
+
+def _aligned(head: List[str], rows: List[List[str]]) -> List[str]:
+    """A markdown table with its columns padded, so it reads in a terminal."""
+    widths = [max(len(r[i]) for r in [head, *rows]) for i in range(len(head))]
+
+    def line(cells):
+        return "| " + " | ".join(c.ljust(w) for c, w in zip(cells, widths)) + " |"
+
+    return [line(head), "|" + "|".join("-" * (w + 2) for w in widths) + "|"] + [
+        line(r) for r in rows
+    ]
 
 
 def _task_skills(case_id: str, items) -> List[str]:

@@ -94,24 +94,12 @@ class RunConfig:
     server_command: List[str] = field(default_factory=lambda: server_command())
 
 
-# ``RunConfig.playbook`` for each case's own (its ``playbook:``; the base
-# playbook for a case that names none).
-CASE_PLAYBOOK = "case"
-
-
 def checkout() -> Path:
     """The fibsemOS checkout whose shipped playbooks the runs start from."""
     found = sources.find_root()
     if found is None:
         raise RunnerError("No fibsemOS checkout with the shipped skills found.")
     return found
-
-
-def run_playbook(case: Case, config: RunConfig) -> Optional[str]:
-    """The playbook a run of *case* starts on; None for the base one."""
-    if config.playbook == CASE_PLAYBOOK:
-        return case.data.get("playbook") or None
-    return config.playbook
 
 
 def case_budget(case: Case, config: RunConfig) -> float:
@@ -303,7 +291,9 @@ def agent_run(
 ) -> List[str]:
     """The agent's command for a run: its playbook written for the run's variant
     into *home* (`variants`), and what it runs with noted in *result*."""
-    playbook = run_playbook(case, config) or playbooks.DEFAULT
+    # The run chooses the playbook, never the case: a case says only what is
+    # tested and how it is scored.
+    playbook = config.playbook or playbooks.DEFAULT
     try:
         variant = variants.write(
             config.variant, playbook, home, checkout(), folder / variants.KEPT
@@ -525,9 +515,11 @@ def run_cases(
     cases: Iterable[Case],
     config: RunConfig,
     on_result: Optional[Callable[[Dict[str, Any]], None]] = None,
+    on_start: Optional[Callable[[Case, int], None]] = None,
 ) -> List[Dict[str, Any]]:
     """Every keyed case, *config.repeats* times each, *config.jobs* at a
-    time; the results in the order they finish."""
+    time; the results in the order they finish. *on_start* hears of each
+    run as it starts: its case and repeat."""
     runs = []
     for case in cases:
         if case.status != "keyed":
@@ -540,6 +532,11 @@ def run_cases(
                 runs.append((case, repeat))
     results = []
 
+    def one(case, repeat):
+        if on_start is not None:
+            on_start(case, repeat)
+        return run_case(case, repeat, config)
+
     def done(result):
         results.append(result)
         if on_result is not None:
@@ -547,11 +544,11 @@ def run_cases(
 
     if config.jobs <= 1:
         for case, repeat in runs:
-            done(run_case(case, repeat, config))
+            done(one(case, repeat))
         return results
     pool = ThreadPoolExecutor(max_workers=config.jobs)
     try:
-        futures = [pool.submit(run_case, case, r, config) for case, r in runs]
+        futures = [pool.submit(one, case, r) for case, r in runs]
         for future in as_completed(futures):
             done(future.result())
     finally:

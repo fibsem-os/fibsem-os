@@ -23,7 +23,7 @@ import numpy as np
 import yaml
 
 from fibsem.ai.evals.core.cases import FORMAT
-from fibsem.ai.evals.sim.grid import PLAYBOOK, TIER, _demo_microscope
+from fibsem.ai.evals.sim.grid import TIER, _demo_microscope
 from fibsem.ai.evals.tasks.milling_polishing.make import (
     DWELL,
     HFW,
@@ -227,7 +227,6 @@ def write_case(
         "id": f"sim-{int(seed):04d}-milling-rough",
         "task": "milling-rough",
         "tier": TIER,
-        "playbook": PLAYBOOK,
         "format": FORMAT,
         "sample": f"simulated {options['cell_type']} cells",
         "instrument": "Demo (simulator)",

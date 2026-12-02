@@ -44,8 +44,6 @@ from fibsem.theme.tokens import ERROR_COLOR, OK_COLOR, TEXT_MUTED_COLOR, WARN_CO
 logger = logging.getLogger(__name__)
 
 TIER = "sim"
-# the playbook a real session runs for these tasks (`run --playbook case`)
-PLAYBOOK = "autolamella"
 
 # The overview: about the real overviews' pixel size and a few hundred squares'
 # worth of grid.
@@ -566,7 +564,6 @@ def write_cases(
     common = {
         "format": FORMAT,
         "tier": TIER,
-        "playbook": PLAYBOOK,
         "sample": f"simulated {options['cell_type']} cells",
         "instrument": "Demo (simulator)",
         "beam": beam,

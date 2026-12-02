@@ -143,7 +143,6 @@ def write_case(
         "id": f"sim-{int(seed):04d}-milling-coincident-live",
         "task": TASK,
         "tier": TIER,
-        "playbook": "autolamella",
         "format": FORMAT,
         "sample": "simulated rpe cells on a holey film, cilia labelled red",
         "instrument": "Demo (simulator), Arctis",

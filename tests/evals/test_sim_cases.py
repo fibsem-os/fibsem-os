@@ -295,9 +295,9 @@ def test_a_polishing_case_from_the_sim(tmp_path):
         assert entry["measured"]["min_nm"] <= entry["measured"]["median_nm"]
 
 
-def test_sim_cases_name_the_autolamella_playbook(bare):
+def test_sim_cases_leave_the_playbook_to_the_run(bare):
     out, folders = bare
-    assert {load_case(f).data["playbook"] for f in folders} == {"autolamella"}
+    assert not any("playbook" in load_case(f).data for f in folders)
 
 
 def test_a_correlation_case_from_the_sim(tmp_path):
@@ -311,7 +311,6 @@ def test_a_correlation_case_from_the_sim(tmp_path):
     case = load_case(folder)
     assert check_case(case).ok, check_case(case).problems
     assert case.tier == "sim"
-    assert case.data["playbook"] == "autolamella-correlative"
     w, h = case.data["inputs"]["fib_size_px"]
     target = case.key["target_fib_px"]
     assert 0.3 * w < target["x"] < 0.7 * w and 0.3 * h < target["y"] < 0.7 * h
@@ -327,7 +326,7 @@ def test_a_setup_placement_case_from_the_sim(tmp_path):
     folder = sim_placement.write_case(1, tmp_path, resolution=(384, 256))
     case = load_case(folder)
     assert check_case(case).ok, check_case(case).problems
-    assert case.tier == "sim" and case.data["playbook"] == "autolamella"
+    assert case.tier == "sim"
     from PIL import Image
 
     ok = np.array(Image.open(folder / case.key["ok_mask"])) > 0

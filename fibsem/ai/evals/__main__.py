@@ -3,6 +3,7 @@ on cases and report the results, and make cases from the simulator."""
 
 import argparse
 import importlib
+import itertools
 import json
 import os
 import shlex
@@ -22,7 +23,6 @@ from fibsem.ai.evals.core import trace as trace_mod
 from fibsem.ai.evals.core import variants, visual
 from fibsem.ai.evals.core.cases import check_case, find_cases, load_case
 from fibsem.ai.evals.core.runner import (
-    CASE_PLAYBOOK,
     RunConfig,
     RunnerError,
     code_version,
@@ -100,7 +100,7 @@ def _parser() -> argparse.ArgumentParser:
     run.add_argument(
         "--playbook",
         default=None,
-        help=f"the playbook each run starts on; '{CASE_PLAYBOOK}' for each case's own",
+        help=f"the playbook each run starts on, by name (default {playbooks.DEFAULT})",
     )
     run.add_argument("--model", default=None)
     run.add_argument(
@@ -123,8 +123,9 @@ def _parser() -> argparse.ArgumentParser:
     )
     matrix.add_argument(
         "--playbooks",
-        default=",".join(matrix_mod.PLAYBOOKS),
-        help=f"base (the base playbook) and/or {CASE_PLAYBOOK} (each case's own)",
+        default=playbooks.DEFAULT,
+        help="playbooks by name, such as fibsem-agent (the default) or "
+        "autolamella; each one adds a cell per model and variant",
     )
     matrix.add_argument(
         "--allow-changes",
@@ -352,7 +353,7 @@ def main(argv=None) -> int:
         keyed = [c for c in keyed if getattr(eval_tasks.get(c.task), "scripted", None)]
         print(f"{len(keyed)} cases x {args.repeats} repeats, scripted, into {args.out}")
     else:
-        missing = _missing_playbooks(keyed, args.playbook)
+        missing = _missing_playbooks([args.playbook])
         if missing:
             print(f"error: no playbook {', '.join(missing)}")
             return 1
@@ -373,32 +374,24 @@ def main(argv=None) -> int:
     return 0
 
 
-def _missing_playbooks(cases, playbook) -> list:
-    """The playbooks the runs would start on that this checkout lacks."""
-    names = (
-        {c.data.get("playbook") for c in cases} - {None}
-        if playbook == CASE_PLAYBOOK
-        else {playbook} - {None}
-    )
+def _missing_playbooks(names) -> list:
+    """The playbooks named that this checkout lacks."""
     root = sources.find_root()
-    return sorted(n for n in names if playbooks.find(n, root) is None)
+    return sorted(n for n in set(names) - {None} if playbooks.find(n, root) is None)
 
 
 def _matrix(args, config, keyed, said) -> int:
     grid = matrix_mod.cells(
         args.models.split(","), args.variants.split(","), args.playbooks.split(",")
     )
-    bad = [c.variant for c in grid if c.variant not in variants.VARIANTS] + [
-        c.playbook for c in grid if c.playbook not in matrix_mod.PLAYBOOKS
-    ]
+    bad = [c.variant for c in grid if c.variant not in variants.VARIANTS]
     if bad:
         print(f"error: unknown {', '.join(sorted(set(bad)))}")
         return 1
-    if CASE_PLAYBOOK in args.playbooks.split(","):
-        missing = _missing_playbooks(keyed, CASE_PLAYBOOK)
-        if missing:
-            print(f"error: no playbook {', '.join(missing)}")
-            return 1
+    missing = _missing_playbooks(c.playbook for c in grid)
+    if missing:
+        print(f"error: no playbook {', '.join(missing)}")
+        return 1
     knowledge = config.knowledge or paths.state_root() / "knowledge"
     version = code_version(knowledge)
     if version.get("changed") and not args.allow_changes:
@@ -413,13 +406,16 @@ def _matrix(args, config, keyed, said) -> int:
     except matrix_mod.MatrixError as error:
         print(f"error: {error}")
         return 1
-    print(
-        f"{len(keyed)} cases x {len(grid)} cells x {args.repeats} repeats = "
-        f"{len(keyed) * len(grid) * args.repeats} runs, at most "
-        f"${args.budget_usd:.2f} each, into {args.out}"
-    )
+    print(matrix_mod.plan_text(keyed, args.out, grid, config))
+    started = itertools.count(1)
+
+    def starting(cell, case, repeat):
+        print(f"[{next(started)}] started {cell.name}: {case.id} r{repeat}", flush=True)
+
     try:
-        matrix_mod.run_matrix(keyed, args.out, grid, config, on_result=said)
+        matrix_mod.run_matrix(
+            keyed, args.out, grid, config, on_result=said, on_start=starting
+        )
     except RunnerError as error:
         print(f"error: {error}")
         return 1

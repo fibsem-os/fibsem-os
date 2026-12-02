@@ -29,7 +29,6 @@ from fibsem.structures.settings import BeamType, FibsemStagePosition, ImageSetti
 
 logger = logging.getLogger(__name__)
 
-PLAYBOOK = "autolamella"
 MILLING_ANGLE = 15.0  # degrees
 RESOLUTION = (1536, 1024)
 HFW = 80e-6  # m
@@ -251,7 +250,6 @@ def write_case(
         "id": f"sim-{int(seed):04d}-site-placement",
         "task": "site-placement",
         "tier": TIER,
-        "playbook": PLAYBOOK,
         "format": FORMAT,
         "sample": "simulated RPE cells, GIS coated",
         "instrument": "Demo Arctis (simulator)",

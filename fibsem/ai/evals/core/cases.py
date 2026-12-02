@@ -140,9 +140,11 @@ def check_case(case: Case) -> CaseCheck:
     for name, part in case.parts.items():
         if tasks.get(part.get("task")) is None:
             check.problems.append(f"part {name}: unknown task {part.get('task')!r}")
-    playbook = data.get("playbook")
-    if playbook is not None and not isinstance(playbook, str):
-        check.problems.append("playbook is the name of one playbook")
+    if "playbook" in data:
+        check.problems.append(
+            "playbook: a case doesn't choose the playbook, the run does "
+            "(--playbook, --playbooks); remove it"
+        )
     if case.status == "parked":
         return check
     for rel in input_paths(case):

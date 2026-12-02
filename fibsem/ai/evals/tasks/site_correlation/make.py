@@ -43,7 +43,6 @@ from fibsem.structures.settings import BeamType, FibsemStagePosition, ImageSetti
 
 logger = logging.getLogger(__name__)
 
-PLAYBOOK = "autolamella-correlative"
 MILLING_ANGLE = 15.0  # degrees
 FIB_RESOLUTION = (1536, 1024)
 FIB_HFW = 100e-6  # m
@@ -366,7 +365,6 @@ def write_case(
         "id": f"sim-{int(seed):04d}-correlation",
         "task": "site-correlation",
         "tier": TIER,
-        "playbook": PLAYBOOK,
         "format": FORMAT,
         "sample": "simulated RPE cells, centrin (GFP) and cilia (mCherry) labelled",
         "instrument": "Demo Arctis (simulator)",
