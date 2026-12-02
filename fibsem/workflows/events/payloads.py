@@ -82,6 +82,7 @@ class ProposalDecided(Payload):
     item: Optional[str] = None
     item_id: Optional[str] = None
     task: Optional[str] = None
+    task_id: Optional[str] = None
     decision: Optional[str] = None
     outcome: Optional[str] = None
     decided: Optional[Any] = None

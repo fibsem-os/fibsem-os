@@ -251,9 +251,13 @@ def history_rows(
     operations: Dict[str, List[HistoryOperation]] = {}
     outside: Dict[str, List[HistoryOperation]] = {}
     outside_images: Dict[str, List[Tuple[Optional[datetime], str]]] = {}
+    deciders = _deciders_by_run(item)
     for record in events:
         kind = record.get("kind")
         task = record.get("task") or {}
+        if kind == event_kinds.PROPOSAL_DECIDED:
+            _add_decider(deciders, record, item.id)
+            continue
         if kind in IMAGE_KINDS and not task.get("id"):
             path = _saved_in(folder, (record.get("payload") or {}).get("path"))
             if path is not None:
@@ -286,7 +290,6 @@ def history_rows(
         operations[task_id] = _fold_drift(ops)
 
     images, replaced_by = _images_by_run(runs, run_images)
-    deciders = _deciders_by_run(item)
     rows = [
         HistoryRun(
             task_id=run.task_id,
@@ -299,7 +302,7 @@ def history_rows(
             images=images.get(run.task_id, []),
             operations=operations.get(run.task_id, []),
             images_replaced_by=replaced_by.get(run.task_id),
-            decided_by=deciders.get(run.task_id, ()),
+            decided_by=tuple(sorted(deciders.get(run.task_id, ()))),
         )
         for run in runs
     ]
@@ -339,9 +342,11 @@ def _saved_in(folder: Optional[str], path: Optional[str]) -> Optional[str]:
     return path if inside else None
 
 
-def _deciders_by_run(item: Any) -> Dict[str, Tuple[str, ...]]:
-    """By run, who decided its proposals: the agent, the operator or both. A
-    withdrawn proposal was decided by no one."""
+def _deciders_by_run(item: Any) -> Dict[str, set]:
+    """By run, who decided the proposals the item still holds: the agent, the
+    operator or both. A withdrawn proposal was decided by no one. The item
+    keeps only its current proposals; the event file has the rest
+    (`_add_decider`)."""
     deciders: Dict[str, set] = {}
     for proposal in item.proposals:
         if not proposal.task_id or proposal.withdrawn:
@@ -351,7 +356,21 @@ def _deciders_by_run(item: Any) -> Dict[str, Tuple[str, ...]]:
                 deciders.setdefault(proposal.task_id, set()).add(
                     str(decision.actor.kind)
                 )
-    return {task_id: tuple(sorted(kinds)) for task_id, kinds in deciders.items()}
+    return deciders
+
+
+def _add_decider(deciders: Dict[str, set], record: Dict[str, Any], item_id) -> None:
+    """Who decided a proposal of *item_id*'s, from its ``proposal_decided``
+    record, under the run that asked it. A record from before the payload named
+    the run is under the run it was stamped with, when it was."""
+    payload = record.get("payload") or {}
+    about = payload.get("item") or record.get("item") or {}
+    if not isinstance(about, dict) or about.get("id") != item_id:
+        return
+    task_id = payload.get("task_id") or (record.get("task") or {}).get("id")
+    actor = record.get("actor")
+    if task_id and actor in (AGENT, OPERATOR):
+        deciders.setdefault(task_id, set()).add(str(actor))
 
 
 def _insert_by_start(rows: List[HistoryRun], row: HistoryRun) -> None:

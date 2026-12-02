@@ -29,7 +29,7 @@ from typing import Annotated, Any, Callable, Dict, List, Optional, Tuple, Union
 from pydantic import Field, PlainSerializer, PlainValidator
 from typing_extensions import TypedDict
 
-from fibsem.acting import Actor, SavedActor
+from fibsem.acting import Actor, ActorKind, SavedActor
 from fibsem.codec import NamedEnum, Timestamp, decode, encode, saved
 from fibsem.codec.upgrades import records as upgrade
 from fibsem.structures.settings import (
@@ -806,9 +806,9 @@ class Proposal:
 def record(proposals: List[Proposal], proposal: Proposal) -> Proposal:
     """Append ``proposal`` to an item's list, and return it.
 
-    The list is the record of everything proposed on the item, oldest first;
-    a re-run leaves the old proposal and its decision on the record and puts
-    the new one after it. The previous proposal of the same kind and asker is
+    The list is oldest first; a re-run leaves the old proposal and its
+    decision in memory and puts the new one after it. A save keeps only the
+    current ones (`kept_proposals`); the event file has the rest. The previous proposal of the same kind and asker is
     dropped first if nobody decided it: there is nothing to keep, and two
     pending proposals of one kind would be two asks where only one was made.
     """
@@ -860,6 +860,26 @@ def current_proposals(proposals: Optional[List[Proposal]]) -> List[Proposal]:
         for p in proposals
         if p is latest[p.kind]
         or (p.task_id and p.task_id == latest[p.kind].task_id and not p.withdrawn)
+    ]
+
+
+def kept_proposals(proposals: List[Proposal]) -> List[Proposal]:
+    """What an item keeps of its proposals, in the order they were made: each
+    asking task's current ones, and any still pending. A replaced proposal and
+    its decisions are in the event file, which the run history reads; the
+    experiment holds only what is still acted on. One no task asked is kept."""
+    by_task: Dict[str, List[Proposal]] = {}
+    for p in proposals:
+        if p.asked_by is not None and p.asked_by.kind is ActorKind.task:
+            by_task.setdefault(p.asked_by.name, []).append(p)
+    current = {id(p) for asked in by_task.values() for p in current_proposals(asked)}
+    return [
+        p
+        for p in proposals
+        if id(p) in current
+        or p.pending
+        or p.asked_by is None
+        or p.asked_by.kind is not ActorKind.task
     ]
 
 

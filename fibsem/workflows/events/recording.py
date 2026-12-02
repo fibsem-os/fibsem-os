@@ -831,6 +831,9 @@ def _proposal_payload(item: Any, task_name: str, proposal: Any) -> Dict[str, Any
         "item": {"id": item.id, "name": item.name} if item is not None else None,
         "task": task_name,
         "proposal_id": proposal.id,
+        # The run that asked, which the record's own task stamp may not be:
+        # the run history reads who decided each run from here.
+        "task_id": proposal.task_id,
         "kind": proposal.kind,
         "proposed": _encode_values(proposal.values),
     }
