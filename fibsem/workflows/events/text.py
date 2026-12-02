@@ -98,11 +98,10 @@ def _stage_move(p: Mapping[str, Any]) -> Text:
             "moved stage", detail=f"to the {r.get('orientation')} orientation", **failed
         )
     if move == "move_to_milling_angle":
-        return _text(
-            "moved stage",
-            detail=f"to milling angle {r.get('milling_angle')}°",
-            **failed,
-        )
+        # The record keeps radians, the stage's own unit.
+        angle = r.get("milling_angle")
+        shown = f" {math.degrees(angle):.1f}°" if _num(angle) else ""
+        return _text("moved stage", detail=f"to milling angle{shown}", **failed)
     return _text(
         "moved stage",
         detail=str(move or "move").replace("_", " "),

@@ -278,7 +278,6 @@ ALLOWED = {
     ("fibsem/records.py", "fibsem.gateway.records"),
     ("fibsem/server/notifications.py", "fibsem.gateway.notifications"),
     ("fibsem/server/headless.py", "fibsem.applications.headless"),
-    ("fibsem/server/microscope_server.py", "fibsem.applications.microscope_server"),
     ("fibsem/workflows/session.py", "fibsem.applications.session"),
 }
 

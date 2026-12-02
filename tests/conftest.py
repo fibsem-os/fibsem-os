@@ -218,10 +218,16 @@ def _restore_root_logger():
     root = logging.getLogger()
     saved, level = list(root.handlers), root.level
     yield
-    for handler in list(root.handlers):
-        if handler not in saved:
-            handler.close()
-    root.handlers = [h for h in saved if h in root.handlers]
+    # Under logging's own lock: a server thread still running from the test can
+    # call basicConfig(force=True), which takes the same lock. Without it, a
+    # handler that thread adds between reading the handlers and putting them
+    # back is dropped open, and its file is reported unclosed in a later test.
+    with logging._lock:
+        current = list(root.handlers)
+        root.handlers = [h for h in saved if h in current]
+        for handler in current:
+            if handler not in root.handlers:
+                handler.close()
     root.setLevel(level)
 
 
