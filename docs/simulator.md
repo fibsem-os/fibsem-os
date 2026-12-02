@@ -22,7 +22,7 @@ sim:
 ```
 
 Everything else has a default. The three FIB-SEM simulator configurations that ship have it on:
-`microscope-configuration.yaml` (the default Demo, a shuttle) with every key at its default,
+`microscope-configuration.yaml` (the default Demo, a shuttle) with yeast and every other key at its default,
 and [sim-arctis](../fibsem/config/sim-arctis-configuration.yaml) (compustage, with FM) and
 [sim-iflm](../fibsem/config/sim-iflm-configuration.yaml) with the common keys spelled out.
 With `enabled: false` the beams return noise images instead, which is what the tests run on

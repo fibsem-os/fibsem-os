@@ -56,3 +56,4 @@ sim:
     use_cycle: true                                         # infinitely cycle sem/fib dataset                              [USER]
     sample:                                                 # a synthetic cryo-grid both beams image and mill (docs/simulator.md) [USER]
         enabled: true                                       # false: the beams return noise images                          [USER]
+        cell_type: yeast                                    # rpe | mammalian | neuron | yeast | bacteria | mixed | none     [USER]
