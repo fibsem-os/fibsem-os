@@ -18,6 +18,7 @@ from typing import Any, Dict, Optional, Tuple, cast
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
 from fibsem import knowledge
+from fibsem.ai.agent import evidence as evidence_record
 from fibsem.ai.agent.recent import MAX_SIZE as RECENT_MAX
 from fibsem.ai.agent.recent import SIZE as RECENT_SIZE
 from fibsem.ai.agent.session import MESSAGE_LIMIT, AgentControl
@@ -178,7 +179,7 @@ def build_operator_router(agent: AgentControl) -> APIRouter:
         image's pixels."""
         root = agent.experiment_path()
         try:
-            record = evidence.load(lambda: root, evidence_id)
+            record = evidence_record.load(lambda: root, evidence_id)
         except evidence.EvidenceRefused as refusal:
             raise HTTPException(
                 status_code=refusal.status_code, detail=refusal.detail
@@ -209,7 +210,7 @@ def build_operator_router(agent: AgentControl) -> APIRouter:
                 record.get("answers"),
                 record.get("verdict"),
                 record.get("judged"),
-                evidence.said_of(root, evidence_id)
+                evidence_record.said_of(root, evidence_id)
                 if record.get("by") != evidence.OPERATOR
                 else None,
             )
@@ -245,7 +246,7 @@ def build_operator_router(agent: AgentControl) -> APIRouter:
                 else None
             )
             try:
-                record = evidence.save(
+                record = evidence_record.save(
                     agent.experiment_path,
                     image=marked.get("image"),
                     marks=marked.get("marks"),
@@ -294,7 +295,7 @@ def build_operator_router(agent: AgentControl) -> APIRouter:
         if body.evidence is not None:
             marked = asdict(body.evidence)
             try:
-                record = evidence.save(
+                record = evidence_record.save(
                     agent.experiment_path,
                     image=marked.get("image"),
                     marks=marked.get("marks"),
@@ -385,7 +386,9 @@ def build_operator_router(agent: AgentControl) -> APIRouter:
     ) -> None:
         root = agent.experiment_path()
         answered = (
-            evidence.find(root, record["answers"]) if record.get("answers") else None
+            evidence_record.find(root, record["answers"])
+            if record.get("answers")
+            else None
         )
         try:
             examples.keep(

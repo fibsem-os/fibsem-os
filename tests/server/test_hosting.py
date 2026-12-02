@@ -54,6 +54,13 @@ def test_start_serves_read_only_with_the_app_router(host, microscope):
     assert host.start() is True
 
 
+def test_the_host_hands_the_session_s_agent_part_to_the_server(host, microscope):
+    assert host.start() is True
+    assert host._app.state.agent is host._session.agent_part
+    # Its routes are there: an agent's own session read answers.
+    assert _get(host, "/app/agent/session").status_code == 200
+
+
 def test_discovery_file_lives_and_dies_with_the_server(host, microscope, tmp_path):
     from fibsem.api.discovery import read_discovery_file
 

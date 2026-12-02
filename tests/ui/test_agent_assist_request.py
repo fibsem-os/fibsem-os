@@ -25,6 +25,7 @@ from fibsem.applications.autolamella.structures import (
 from fibsem.applications.autolamella.ui.window import AutoLamellaWindow  # noqa: E402
 from fibsem.server import AuthConfig, build_server  # noqa: E402
 from fibsem.server.access.levels import AgentLevel  # noqa: E402
+from fibsem.server.agent.part import agent_part
 from fibsem.structures.attention import Attention
 from fibsem.structures.settings import MicroscopeState  # noqa: E402
 from fibsem.workflows.runner import ITEMS
@@ -104,6 +105,7 @@ def test_an_approved_request_starts_the_run_from_the_gui_thread(ui, qapp, monkey
         ui.microscope,
         app_context=AutoLamellaAppContext(ui.session),
         auth=auth,
+        agent=agent_part(),
     )
     with TestClient(app, raise_server_exceptions=False) as client:
         # Asked to act directly, Assist says to ask.

@@ -152,3 +152,30 @@ def agent_of(call_id: Optional[str]) -> Optional[Dict[str, str]]:
     with _agents_lock:
         found = _agents.get(call_id)
     return dict(found) if found is not None else None
+
+
+# The flags a route answers 2xx with to say whether it did what it was asked:
+# an edit that changed nothing ``applied: false``, a stop with nothing to stop
+# ``stopped: false``. A refusal is an HTTP error.
+_OUTCOME_FLAGS = ("ok", "applied", "stopped")
+
+
+def turned_away(answer: Any) -> Optional[Dict[str, Any]]:
+    """The refusal in an answer that came back 2xx but says the action did
+    nothing (one of its outcome flags is False), as a route's error detail;
+    None for an answer that did what it was asked. Such a step failed, with
+    its reason, rather than reading "applied"."""
+    if not isinstance(answer, dict):
+        return None
+    flag = next((name for name in _OUTCOME_FLAGS if answer.get(name) is False), None)
+    if flag is None:
+        return None
+    reason = next(
+        (
+            answer[key]
+            for key in ("reason", "error", "message")
+            if isinstance(answer.get(key), str) and answer[key].strip()
+        ),
+        f"Answered {flag}: false.",
+    )
+    return {"error_type": f"not_{flag}", "message": reason}

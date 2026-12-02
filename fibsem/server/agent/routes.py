@@ -1,4 +1,5 @@
-"""Mount the agent's routes on the App Server (`fibsem.server.server`)."""
+"""Mount the agent's routes on the App Server, through the part handed to it
+(`fibsem.server.agent.part`)."""
 
 from typing import TYPE_CHECKING, Any, Callable, FrozenSet, Mapping, Optional
 

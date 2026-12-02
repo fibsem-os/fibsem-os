@@ -20,6 +20,7 @@ from fibsem.api.discovery import (
     write_discovery_file,
 )
 from fibsem.server import AuthConfig, build_server
+from fibsem.server.agent.part import agent_part
 from fibsem.server.pairing_routes import build_pairing_router
 
 
@@ -35,7 +36,10 @@ def app():
 
     auth = AuthConfig(token="t")
     app = build_server(
-        microscope, app_context=AutoLamellaAppContext(AppSession()), auth=auth
+        microscope,
+        app_context=AutoLamellaAppContext(AppSession()),
+        auth=auth,
+        agent=agent_part(),
     )
     # The catalog lists pairing's routes too, which the gateway serves.
     app.include_router(build_pairing_router(auth))

@@ -20,9 +20,9 @@ import time
 from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
+from fibsem.ai.agent import evidence as evidence_record
 from fibsem.ai.agent.drawing import evidence_png
 from fibsem.ai.agent.recent import ACTION, MESSAGE, RecentActions
-from fibsem.imaging import evidence
 from fibsem.workflows.events import kinds as event_kinds
 
 # What an alert is about, and the setting that turns it on.
@@ -284,7 +284,9 @@ class AlertRules:
         path = getattr(experiment, "path", None)
 
         def draw() -> Optional[bytes]:
-            record = evidence.find(os.fspath(path) if path else None, evidence_id)
+            record = evidence_record.find(
+                os.fspath(path) if path else None, evidence_id
+            )
             return evidence_png(record) if record else None
 
         return draw

@@ -24,6 +24,7 @@ from psygnal import Signal
 from fibsem import config as cfg
 from fibsem import utils
 from fibsem.acting import AGENT, OPERATOR, ActorKind
+from fibsem.ai.agent import files as agent_files
 from fibsem.ai.agent.session import AgentControl
 from fibsem.alerts import Alerts
 from fibsem.devices.runs import Runs
@@ -153,6 +154,8 @@ class AppSession:
         # The agent as the operator meets it: its level, its requests and the
         # operator's messages.
         self.agent = AgentControl(self)
+        # What the App Server serves for the agent (`agent_part`).
+        self._agent_part: Optional[Any] = None
         # Slack messages for someone away from the instrument, while the App
         # Server is hosted (its web app is where they are answered).
         self.alerts: Optional[Alerts] = None
@@ -531,18 +534,23 @@ class AppSession:
             logger.exception("event stream failed to start; continuing without it")
             self.recorder = None
 
-    def set_agent_session(
-        self,
-        session_id: Optional[str],
-        record_file: Optional[Callable[[], Optional[Path]]] = None,
-    ) -> None:
-        """The agent session running now (None for none) and where its own
-        record goes: its conversation is recorded there
-        (`EventRecorder.set_agent_session`)."""
+    def set_agent_session(self, session_id: Optional[str]) -> None:
+        """The agent session running now (None for none): its conversation is
+        recorded to its own folder (`EventRecorder.set_agent_session`)."""
         self.agent_session_id = session_id
-        self._agent_record = record_file if session_id else None
+        self._agent_record = (
+            (lambda: agent_files.session_record_file(session_id))
+            if session_id
+            else None
+        )
         if self.recorder is not None:
             self.recorder.set_agent_session(session_id, self._agent_record)
+
+    def record_files(self, experiment_path: Optional[str]) -> List[Path]:
+        """The files the chat and notes are read from: the agent session's own
+        record, then the experiment's at *experiment_path*
+        (`fibsem.ai.agent.files.record_files`)."""
+        return agent_files.record_files(self.agent_session_id, experiment_path)
 
     def stop_recording(self) -> None:
         """Close the event stream, whose writer thread would otherwise run
@@ -550,6 +558,17 @@ class AppSession:
         if self.recorder is not None:
             self.recorder.close()
             self.recorder = None
+
+    @property
+    def agent_part(self) -> Any:
+        """What the App Server serves for the agent, handed to it when it
+        starts (`fibsem.server.agent_part.AgentPart`). Made on first use, so
+        a session that never hosts a server never loads the server's code."""
+        if self._agent_part is None:
+            from fibsem.server.agent.part import agent_part
+
+            self._agent_part = agent_part()
+        return self._agent_part
 
     def start_app_server(self, app_context: Callable[[], Any]) -> bool:
         """Host the App Server over this session, or keep the one running.

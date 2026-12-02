@@ -1447,7 +1447,7 @@ export interface components {
             y: number;
         };
         /** @description An image the operator marked for the agent, sent with a message
-         *     (`evidence.save`). ``keep`` keeps it as an example: True, or the
+         *     (`fibsem.ai.agent.evidence.save`). ``keep`` keeps it as an example: True, or the
          *     knowledge section (``sample``, ``playbook``, ``instrument``). */
         MarkedEvidence: {
             answers?: string | null;
@@ -2109,7 +2109,7 @@ export interface components {
             rows: components["schemas"]["RecentRow"][];
         };
         /** @description A note, a message or evidence put on the record; for a message, its
-         *     ``id``; for evidence, its record (`fibsem.imaging.evidence.save`). */
+         *     ``id``; for evidence, its record (`fibsem.ai.agent.evidence.save`). */
         Recorded: {
             by: string | null;
             channels: string[] | null;
@@ -2777,7 +2777,7 @@ export interface components {
             software_version: string;
         };
         /** @description The newest notes of each tag asked for, from the whole record
-         *     (`fibsem.server.agent.notes`): each ``{tag, id, timestamp, text}``, with
+         *     (`fibsem.server.notes`): each ``{tag, id, timestamp, text}``, with
          *     ``item_name`` and ``evidence`` when it named them; by tag as asked,
          *     newest first. ``missing``: the tags with no note on the record. */
         TaggedNotes: {

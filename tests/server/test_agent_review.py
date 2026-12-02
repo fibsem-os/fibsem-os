@@ -602,12 +602,12 @@ def test_an_items_pictures_carry_the_agents_marks(server):
 
 def test_an_item_saved_with_an_evidence_id_shows_its_marked_picture_first(server):
     agent, operator, _, experiment, _ = server
-    from fibsem.imaging import evidence
+    from fibsem.ai.agent import evidence as evidence_record
 
     tifffile.imwrite(
         experiment / "lamella-01" / "after.tif", np.zeros((8, 12), np.uint8)
     )
-    record = evidence.save(
+    record = evidence_record.save(
         lambda: str(experiment),
         image="lamella-01/polish.tif",
         marks={"points": [{"x": 2, "y": 2}]},

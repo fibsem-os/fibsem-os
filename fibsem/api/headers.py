@@ -16,7 +16,7 @@ from urllib.parse import quote
 LEASE_HEADER = "X-Fibsem-Control"
 TOOL_HEADER = "X-Agent-Tool"
 ARGUMENTS_HEADER = "X-Agent-Arguments"
-# The evidence the call rests on, by id (`fibsem.imaging.evidence`).
+# The evidence the call rests on, by id (`fibsem.ai.agent.evidence`).
 EVIDENCE_HEADER = "X-Agent-Evidence"
 # The agent's own id for the tool call (its harness's tool use id), so the
 # record and the agent's transcript name the same call.
