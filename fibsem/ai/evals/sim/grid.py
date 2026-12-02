@@ -746,9 +746,8 @@ GRADE_COLOURS = {
 
 
 def write_preview(image: np.ndarray, squares: List[Square], path: Path) -> Path:
-    """The overview with every keyed square numbered and coloured by its
-    grade, with the reason beside a square that isn't good, for checking by
-    eye."""
+    """The overview with a crosshair on every keyed square, coloured by its
+    grade, for checking by eye."""
     import matplotlib
 
     matplotlib.use("Agg")
@@ -767,15 +766,6 @@ def write_preview(image: np.ndarray, squares: List[Square], path: Path) -> Path:
         grade = square_grade(q.label, q.certain) if keyed else {}
         colour = GRADE_COLOURS[grade.get("grade")]
         ax.plot(q.x_px, q.y_px, "+", ms=16, color=colour, mew=2.5, path_effects=outline)
-        ax.annotate(
-            " ".join(str(t) for t in (q.number, grade.get("reason", "")) if t),
-            (q.x_px, q.y_px),
-            (9, 9),
-            textcoords="offset points",
-            color=colour,
-            fontsize=8,
-            path_effects=outline,
-        )
     handles = [
         plt.Line2D(
             [],
