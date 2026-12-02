@@ -419,6 +419,43 @@ class PassThrough:
             return {}
         return found if isinstance(found, dict) and found else {}
 
+    async def refusal(self, authorization: str) -> Optional[Tuple[int, dict]]:
+        """None when the server a call would go to (the App Server, else the
+        Agent Server) takes *authorization* at Watch (its ``GET
+        /capabilities`` answers 200); else the status and detail it refused
+        with. The gateway's own knowledge routes check an agent's token this
+        way, so the token stays the servers' to judge."""
+        url, to_host = self._url()
+        if url is None:
+            return 503, {
+                "error_type": NO_APP,
+                "message": "Neither the app nor the Agent Server is running.",
+            }
+        headers = {"authorization": authorization}
+        try:
+            secret = self._host_secret() if to_host else self._secret()
+        except Exception:  # noqa: BLE001 - no secret: the server says so
+            secret = None
+        if secret:
+            headers[HEADER] = secret
+        try:
+            answer = await self._client.get(
+                f"{url.rstrip('/')}/capabilities",
+                headers=headers,
+                timeout=httpx.Timeout(10.0, connect=CONNECT_TIMEOUT_S),
+            )
+        except httpx.HTTPError as error:
+            return 502, {"error_type": NO_APP, "message": f"No answer: {error!r}"}
+        if answer.status_code == 200:
+            return None
+        try:
+            detail = answer.json().get("detail")
+        except (ValueError, AttributeError):
+            detail = None
+        if not isinstance(detail, dict):
+            detail = {"error_type": "unauthorized", "message": "Token refused."}
+        return answer.status_code, detail
+
     async def _level_now(
         self, url: str, operator: Optional[str], secret: Optional[str]
     ) -> Optional[str]:

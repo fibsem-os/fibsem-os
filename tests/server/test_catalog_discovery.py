@@ -30,13 +30,18 @@ def app():
     # prove the app-router catalog entries dispatch too.
     from fibsem.applications.autolamella.server import AutoLamellaAppContext
     from fibsem.applications.session import AppSession
+    from fibsem.gateway.server import routes_beside_the_app
 
-    return build_server(
+    app = build_server(
         microscope,
         app_context=AutoLamellaAppContext(AppSession()),
         auth=AuthConfig(token="t"),
         pairs=True,  # as the microscope server, so its pairing routes are listed too
     )
+    # What the gateway and the Agent Server serve on the same port.
+    for router in routes_beside_the_app():
+        app.include_router(router)
+    return app
 
 
 def test_every_catalog_entry_is_a_real_route(app):

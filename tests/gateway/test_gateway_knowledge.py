@@ -1,9 +1,11 @@
-"""``/app/knowledge`` and the knowledge tools: the agent and the operator write,
-only the operator removes, and nothing answers the agent at Off."""
+"""``/app/knowledge`` on the gateway, in front of an App Server, and the
+knowledge tools: the agent and the operator write, only the operator removes,
+nothing answers the agent at Off, and a Hub only reads."""
 
 import asyncio
 import json
 
+import httpx
 import numpy as np
 import pytest
 from fastapi.testclient import TestClient
@@ -13,8 +15,12 @@ from fibsem import knowledge
 from fibsem.applications.autolamella.server import AutoLamellaAppContext
 from fibsem.applications.autolamella.structures import Experiment
 from fibsem.client import tools
+from fibsem.gateway.passthrough import PassThrough
+from fibsem.gateway.server import GatewayAuth, build_gateway_app
 from fibsem.server import AuthConfig, build_server
 from fibsem.server.access.levels import AgentLevel
+from fibsem.server.pairing import HUB, PairedTokens, Pairing
+from fibsem.server.pairing import OPERATOR as OPERATOR_ROLE
 from tests.run_state import stub_session
 
 AGENT, OPERATOR = "agent-token", "operator-token"
@@ -22,8 +28,8 @@ AGENT, OPERATOR = "agent-token", "operator-token"
 
 @pytest.fixture
 def server(tmp_path, monkeypatch):
-    """The App Server over an open experiment holding one large figure, its
-    knowledge base under a state root of its own."""
+    """The gateway in front of an App Server over an open experiment holding
+    one large figure, its knowledge base under a state root of its own."""
     monkeypatch.setenv("FIBSEM_HOME", str(tmp_path / "state"))
     host = stub_session()
     host.experiment = Experiment(path=tmp_path, name="Grid-03")
@@ -37,7 +43,20 @@ def server(tmp_path, monkeypatch):
         auth=auth,
         serve_microscope=False,
     )
-    client = TestClient(app, raise_server_exceptions=False)
+    passthrough = PassThrough(
+        lambda: "http://app",
+        transport=httpx.ASGITransport(app=app),
+        secret=lambda: None,
+    )
+    gateway_auth = GatewayAuth(
+        token=OPERATOR,
+        pairing=Pairing(
+            PairedTokens(tmp_path / "paired.json"), roles=(OPERATOR_ROLE, HUB)
+        ),
+    )
+    gateway = build_gateway_app(object(), gateway_auth, passthrough=passthrough)
+    client = TestClient(gateway, raise_server_exceptions=False)
+    client.gateway_auth = gateway_auth
     client.headers["Authorization"] = f"Bearer {AGENT}"
     return client, host, auth
 
@@ -345,3 +364,43 @@ def test_an_entry_is_tagged_with_the_open_experiment_s_sample(server):
         json={"section": "sample", "title": "x", "text": "y", "sample": "hela"},
     ).json()["entry"]
     assert named["tags"]["sample"] == "hela"
+
+
+def test_a_hub_reads_knowledge_but_does_not_write(server):
+    client, _, _ = server
+    _, hub = client.gateway_auth.pairing.tokens.add("hub-pc", HUB)
+    as_hub = {"Authorization": f"Bearer {hub}"}
+    assert client.get("/app/knowledge", headers=as_hub).status_code == 200
+    written = client.post(
+        "/app/knowledge",
+        headers=as_hub,
+        json={"section": "instrument", "title": "t", "text": "x"},
+    )
+    assert _error(written) == (403, "not_from_a_hub")
+
+
+def test_with_no_app_the_operator_still_reads_and_writes(tmp_path, monkeypatch):
+    monkeypatch.setenv("FIBSEM_HOME", str(tmp_path / "state"))
+    gateway_auth = GatewayAuth(
+        token=OPERATOR,
+        pairing=Pairing(
+            PairedTokens(tmp_path / "paired.json"), roles=(OPERATOR_ROLE, HUB)
+        ),
+    )
+    nothing = PassThrough(lambda: None, host=lambda: None)
+    client = TestClient(build_gateway_app(object(), gateway_auth, passthrough=nothing))
+
+    written = client.post(
+        "/app/knowledge",
+        headers=_as_operator(),
+        json={"section": "instrument", "title": "10 pA worn", "text": "Use 30 pA."},
+    )
+    assert written.status_code == 200, written.text
+    # No app: no experiment or microscope to tag it with.
+    assert written.json()["entry"]["tags"] == {}
+    assert (
+        len(client.get("/app/knowledge", headers=_as_operator()).json()["entries"]) == 1
+    )
+    # Nobody can judge an agent's token: refused, not let through.
+    refused = client.get("/app/knowledge", headers={"Authorization": f"Bearer {AGENT}"})
+    assert _error(refused) == (503, "no_app")

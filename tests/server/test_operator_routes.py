@@ -772,15 +772,17 @@ def test_a_cleared_lamella_verdict_names_nobody(server):
     assert lamella.defect.actor == ""
 
 
-def test_the_app_answers_its_part_of_a_bug_report(server):
-    # The gateway builds the bundle (`fibsem.gateway.report`).
-    answer = server.get("/app/report/context", headers=server.operator)
+def test_the_app_answers_what_the_gateway_builds_with(server):
+    # The bug report and knowledge entries are the gateway's
+    # (`fibsem.gateway.report`, `fibsem.gateway.knowledge`).
+    answer = server.get("/app/context", headers=server.operator)
 
     assert answer.status_code == 200, answer.text
     context = answer.json()
     assert context["experiment"] == str(server.session.experiment.path)
     assert "fibsem_version" in context["system"]
-    assert server.get("/app/report/context", headers=server.agent).status_code == 403
+    # At Watch, the agent's token too: a knowledge write asks with it.
+    assert server.get("/app/context", headers=server.agent).status_code == 200
 
 
 def test_the_operator_adds_a_file_to_the_experiment(server):

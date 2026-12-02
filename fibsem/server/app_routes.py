@@ -97,9 +97,9 @@ from fibsem.api.responses import (
     Refusal,
     ReplayTimeline,
     ReplayView,
-    ReportContext,
     Requeued,
     RunEstimateView,
+    RunningApp,
     RunStarted,
     RunSummary,
     SavedExperiments,
@@ -182,6 +182,7 @@ from fibsem.server.bodies import (
     UnloadModelsBody,
     WorkflowOptionsBody,
 )
+from fibsem.server.knowledge_routes import entry_source, request_instrument
 from fibsem.tools import bug_report
 from fibsem.util.timestamps import to_datetime
 from fibsem.workflows.history_rows import (
@@ -1094,19 +1095,21 @@ def build_app_router(context: "AppContext") -> APIRouter:
     )
     _files_answer = _files_over(context.experiment_root)
 
-    @router.get(
-        "/report/context",
-        response_model=ReportContext,
-        dependencies=[Depends(require_operator())],
-    )
-    def bug_report_context():
-        # The app's part of the operator's Report an Issue, which the gateway
-        # builds (`fibsem.gateway.report`): the microscope and the experiment.
+    @router.get("/context", response_model=RunningApp)
+    def running_app(request: Request):
+        # What the gateway builds this PC's bug report and knowledge entries
+        # with (`fibsem.gateway.report`, `fibsem.gateway.knowledge`).
         experiment = context.experiment_path
+        source = entry_source(request, None, None)
+        session = (request.app.state.auth.agent_session or {}).get("session_id")
         return answer(
-            ReportContext(
+            RunningApp(
                 bug_report.collect_system_context(context._microscope),
                 str(experiment) if experiment else None,
+                context.experiment_sample or None,
+                request_instrument(request),
+                source["instrument_serial"],
+                session,
             )
         )
 

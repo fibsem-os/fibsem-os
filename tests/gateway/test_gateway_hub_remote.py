@@ -119,7 +119,6 @@ def test_a_hub_never_reads_what_connects_an_agent(made):
         "/app/events",
         "/app/experiment/files/notes/a.png",
         "/app/workflow/status",
-        "/app/knowledge",
         "/app/library/skills/a",
         "/microscope/devices/stage/values",
         "/microscope/services",

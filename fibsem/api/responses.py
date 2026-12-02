@@ -1645,11 +1645,21 @@ class NotificationSettings:
 
 
 @dataclass
-class ReportContext:
-    # What the gateway's bug report needs from the app: the environment with
-    # the microscope's part, and the open experiment's folder, if any.
+class RunningApp:
+    """What the gateway asks a running app for, to build what this PC serves
+    (the bug report, a knowledge entry): ids and names, and the open
+    experiment's folder on this PC."""
+
+    # the environment, with the microscope's part
     system: Dict[str, str]
+    # the open experiment's folder, and its sample
     experiment: Optional[str] = None
+    sample: Optional[str] = None
+    # the connected microscope's configured name and serial number
+    instrument: Optional[str] = None
+    instrument_serial: Optional[str] = None
+    # the agent session the app is serving
+    agent_session: Optional[str] = None
 
 
 @dataclass

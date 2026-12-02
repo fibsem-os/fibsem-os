@@ -2187,12 +2187,6 @@ export interface components {
                 [key: string]: unknown;
             } | null;
         };
-        ReportContext: {
-            experiment: string | null;
-            system: {
-                [key: string]: string;
-            };
-        };
         /** @description The session as the server holds it. */
         ReportedSession: {
             budget_set_usd: number | null;
@@ -2409,6 +2403,19 @@ export interface components {
             items: {
                 [key: string]: unknown;
             }[];
+        };
+        /** @description What the gateway asks a running app for, to build what this PC serves
+         *     (the bug report, a knowledge entry): ids and names, and the open
+         *     experiment's folder on this PC. */
+        RunningApp: {
+            agent_session: string | null;
+            experiment: string | null;
+            instrument: string | null;
+            instrument_serial: string | null;
+            sample: string | null;
+            system: {
+                [key: string]: string;
+            };
         };
         /** @description POST /app/experiment/protocol/save: a protocol folder's name. */
         SaveProtocolBody: {

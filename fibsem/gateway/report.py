@@ -3,7 +3,7 @@
 The bundle describes this PC (its logs, error records, settings and the agent's
 newest session), so the gateway builds it, with or without an app running.
 When one runs it adds the app's part, which the App Server answers at
-``GET /app/report/context``: the microscope and the open experiment. The
+``GET /app/context``: the microscope and the open experiment. The
 bundle is the operator's to save and email; nothing is sent, and no image data
 goes in.
 """
@@ -23,7 +23,7 @@ from fibsem.tools import bug_report
 # with no app, {} when it didn't answer (`fibsem.gateway.passthrough.PassThrough.ask_app`).
 AskApp = Callable[[str, str], Awaitable[Optional[dict]]]
 
-CONTEXT = "/app/report/context"
+CONTEXT = "/app/context"
 # Said in the report when an app runs but didn't answer for its part: a report
 # is often made because the app hangs.
 NO_ANSWER = (

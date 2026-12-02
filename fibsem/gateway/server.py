@@ -15,6 +15,8 @@ fills in for the next start (the operator saves it), and ``/gateway/secrets``
 says which keys this PC has, never what they are. ``/app/notifications`` is
 this PC's Slack settings, and ``POST /app/report`` its bug report, both the
 operator's only (`fibsem.gateway.notifications`, `fibsem.gateway.report`).
+``/app/knowledge`` is this microscope's knowledge base, the one route where the
+gateway takes an agent's token (`fibsem.gateway.knowledge`).
 With *passthrough*, the App Server's ``/app``, ``/microscope``, ``/services``
 and ``/capabilities`` are served on the gateway's port too
 (`fibsem.gateway.passthrough`), its token checks as ever.
@@ -34,7 +36,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, cast
 
-from fastapi import Depends, FastAPI, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request
 from fastapi.requests import HTTPConnection
 from fastapi.responses import RedirectResponse
 
@@ -64,11 +66,13 @@ from fibsem.gateway.gateway import (
 from fibsem.gateway.health import ServersHealth
 from fibsem.gateway.host import HostMicroscope
 from fibsem.gateway.hub_remote import act_name
+from fibsem.gateway.knowledge import build_knowledge_router
 from fibsem.gateway.mcp import GatewayMcp
 from fibsem.gateway.notifications import build_notifications_router
 from fibsem.gateway.passthrough import PassThrough
 from fibsem.gateway.peers import GATEWAY, START_DEVICE_SERVER, PeerAsks
 from fibsem.gateway.report import build_report_router
+from fibsem.server.agent.library import build_library_router
 from fibsem.server.auth import AuthConfig, _bearer_token, _matches
 from fibsem.server.bodies import refuse_invalid_requests
 from fibsem.server.hosting import agent_connections
@@ -194,6 +198,19 @@ GATEWAY_API_VERSION = "0.1.0"
 
 def _refused(status: int, error_type: str, message: str) -> HTTPException:
     return HTTPException(status, detail={"error_type": error_type, "message": message})
+
+
+def routes_beside_the_app() -> List[APIRouter]:
+    """The ``/app`` routes served on the gateway's port beside the App Server's
+    own: the gateway's (Slack settings, the bug report, knowledge) and the
+    Agent Server's library. Unwired, for listings of every route a client
+    reads (the web schema, the tool catalog's checks)."""
+    return [
+        build_notifications_router(),
+        build_report_router(),
+        build_knowledge_router(),
+        build_library_router(),
+    ]
 
 
 def build_gateway_app(
@@ -970,6 +987,13 @@ def build_gateway_app(
     app.include_router(web_app_router())
     # Slack notifications are this PC's settings, the operator's only.
     app.include_router(build_notifications_router())
+    # What was learned on this microscope: up with no app and no agent.
+    app.include_router(
+        build_knowledge_router(
+            passthrough.refusal if passthrough is not None else None,
+            passthrough.ask_app if passthrough is not None else None,
+        )
+    )
     # The bug report describes this PC; the app adds its part when it runs.
     app.include_router(
         build_report_router(passthrough.ask_app if passthrough is not None else None)
