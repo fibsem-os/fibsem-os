@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING, Any, Callable, FrozenSet, Mapping, Optional
 from fastapi import FastAPI
 
 from fibsem.ai.agent.files import AgentFiles
+from fibsem.server.agent.call_names import build_call_names_router
 from fibsem.server.agent.handoff import build_agent_handoff_router
 from fibsem.server.agent.plan import PlanStore, build_agent_plan_router
 from fibsem.server.agent.requests import RequestStore, build_request_router
@@ -88,4 +89,6 @@ def mount_agent_routes(
     # What fibsem-agent printed, and the agent's handoff notes.
     app.include_router(build_agent_transcript_router(experiment_path, emit))
     app.include_router(build_agent_handoff_router(experiment_path))
+    # Which agent makes each call, for the record of it.
+    app.include_router(build_call_names_router())
     # The agent's playbooks, skills and subagents: shipped and the lab's.

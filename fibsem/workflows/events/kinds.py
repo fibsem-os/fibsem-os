@@ -40,6 +40,9 @@ class EventKind:
     live: bool = False
     # Written by an older version only; still read from its files.
     legacy: bool = False
+    # A nudge for listening pages, saying nothing about the run: never
+    # written to an events file, and the buffer holds only the newest.
+    nudge: bool = False
 
 
 KINDS: Dict[str, EventKind] = {}
@@ -197,6 +200,14 @@ COATING_SPUTTER_STARTED = _kind(
     "coating_sputter_started", STAGE, "A sputter coat started: its time and current."
 )
 CORRELATION = _kind("correlation", OTHER, "An FM to FIB correlation was saved.")
+MICROSCOPE_SHARED = _kind(
+    "microscope_shared",
+    STAGE,
+    "Another program on this PC connected to the microscope (`fibsem.drivers.sharing`).",
+)
+MICROSCOPE_UNSHARED = _kind(
+    "microscope_unshared", STAGE, "No other program on this PC is connected to it now."
+)
 
 # --- images and files ------------------------------------------------------------------
 IMAGE_ACQUIRED = _kind("image_acquired", IMAGES, "An image was taken.")
@@ -234,7 +245,12 @@ STAGE_POSITION_CHANGED = _kind(
 SEM_ACQUISITION = _kind("sem_acquisition", LIVE, "A live SEM frame.", live=True)
 FIB_ACQUISITION = _kind("fib_acquisition", LIVE, "A live FIB frame.", live=True)
 AGENT_TRANSCRIPT = _kind(
-    "agent_transcript", LIVE, "fibsem-agent sent transcript lines.", live=True
+    "agent_transcript",
+    LIVE,
+    "fibsem-agent sent transcript lines.",
+    live=True,
+    nudge=True,
 )
 
 LIVE_KINDS: FrozenSet[str] = frozenset(k.name for k in KINDS.values() if k.live)
+NUDGE_KINDS: FrozenSet[str] = frozenset(k.name for k in KINDS.values() if k.nudge)

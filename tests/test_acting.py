@@ -58,3 +58,17 @@ def test_carried_work_takes_the_mark_when_wrapped_not_when_run():
     work = carried(current_actor)
     with acting(AGENT):
         assert work() is None
+
+
+def test_carried_work_keeps_the_call_it_serves():
+    import threading
+
+    from fibsem.acting import carried, current_call_id, tagged
+
+    seen = []
+    with tagged("tu_9"):
+        work = carried(lambda: seen.append(current_call_id()))
+    thread = threading.Thread(target=work)
+    thread.start()
+    thread.join()
+    assert seen == ["tu_9"] and current_call_id() is None

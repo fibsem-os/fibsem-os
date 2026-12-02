@@ -21,6 +21,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from fibsem.api.discovery import read_discovery_file
 from fibsem.api.operator_token import read_operator_token
+from fibsem.drivers import sharing
 from fibsem.gateway import child_secrets
 
 logger = logging.getLogger(__name__)
@@ -32,6 +33,7 @@ __all__ = [
     "NOT_ANSWERING",
     "NOT_CONNECTED",
     "OK",
+    "SHARED",
     "SLOW",
     "STARTING",
     "STOPPED",
@@ -52,6 +54,8 @@ NOT_CONNECTED = "not_connected"
 CONNECTING = "connecting"
 HALTED = "halted"
 FAULT = "fault"
+# Connected, and another program on this PC is connected to it too.
+SHARED = "shared"
 # The microscope's while the App Server doesn't answer: nobody can tell.
 UNKNOWN = "unknown"
 
@@ -201,8 +205,10 @@ class HealthWatch:
         get: Callable[[str, str, float], Tuple[int, Any]] = _get,
         clock: Callable[[], float] = time.time,
         timer: Callable[[], float] = time.monotonic,
+        beside: Callable[[Any], List[Dict[str, Any]]] = sharing.beside,
     ) -> None:
         self._mode = mode
+        self._beside = beside
         self._discovery = discovery
         self._get = get
         self._clock = clock
@@ -257,13 +263,29 @@ class HealthWatch:
                     }
                 )
 
-    def _url(self) -> Optional[str]:
+    def _found(self) -> Optional[dict]:
         try:
-            found = self._discovery()
+            return self._discovery()
         except Exception:  # noqa: BLE001 - no file is no app
             logger.debug("could not read the App Server's file", exc_info=True)
             return None
+
+    def _url(self) -> Optional[str]:
+        found = self._found()
         return found.get("url") if found else None
+
+    def _shared(self) -> Optional[str]:
+        """Who else on this PC is connected to the App Server's microscope, in a
+        line; None when nobody is."""
+        found = self._found()
+        try:
+            others = self._beside(found.get("pid")) if found else []
+        except Exception:  # noqa: BLE001 - the watch never fails on a read
+            logger.debug("could not read the microscope's connections", exc_info=True)
+            return None
+        if not others:
+            return None
+        return f"Also connected from this PC: {sharing.describe(others)}."
 
     def _switch(self) -> Optional[str]:
         try:
@@ -368,6 +390,10 @@ class HealthWatch:
             }
         if found == OK and took > MICROSCOPE_SLOW_S:
             found, detail = SLOW, f"/microscope/health took {took:.1f} s."
+        if found == OK:
+            shared = self._shared()
+            if shared is not None:
+                found, detail = SHARED, shared
         self._set("_microscope", found, detail, took)
 
     # -- the thread --------------------------------------------------------

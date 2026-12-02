@@ -97,7 +97,11 @@ from fibsem.server.pairing import PAIRED_FILE, ROLES, PairedTokens, Pairing
 from fibsem.workflows.actions import ACTION, NOTE, note_record
 from fibsem.workflows.events import EventBuffer, split_event_id
 from fibsem.workflows.events import kinds as event_kinds
-from fibsem.workflows.events.recording import EventFileWriter, read_events_after
+from fibsem.workflows.events.recording import (
+    EventFileWriter,
+    read_event,
+    read_events_after,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -299,6 +303,11 @@ class AgentHost:
                 )
             return {**held, "events": earlier + held["events"], "resumed": resumed}
         return self.buffer.wait_for(since=since, timeout=timeout)
+
+    def event(self, event_id: str) -> Optional[Dict[str, Any]]:
+        """The record whose id is *event_id*, held or from this host's file;
+        None when neither has it."""
+        return self.buffer.find(event_id) or read_event([self.events_file], event_id)
 
     def notes(self, tags: List[str], each: int = 1) -> Dict[str, Any]:
         """The newest *each* notes of each tag, from the buffer and then the

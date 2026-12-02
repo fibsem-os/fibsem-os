@@ -276,6 +276,10 @@ _calling: "ContextVar[Optional[Tuple[str, dict]]]" = ContextVar(
 # The evidence the running tool's call cites, by id, once the MCP server has kept
 # it (`_with_evidence`).
 _citing: "ContextVar[Optional[str]]" = ContextVar("fibsem_mcp_citing", default=None)
+# The client's own id for the tool call being run (Claude Code sends it as
+# ``_meta["claudecode/toolUseId"]``), named to the server with the tool.
+_call_id: "ContextVar[Optional[str]]" = ContextVar("fibsem_mcp_call_id", default=None)
+TOOL_USE_ID = "claudecode/toolUseId"
 
 # fibsem.structures.settings.MillingState by value, without importing it: the MCP server
 # stays light. tests/server/test_mcp_server.py pins the two in step.
@@ -351,7 +355,9 @@ def _call(client, method, path, payload=None):
     tool = _calling.get()
     if tool is not None and method != "GET":
         # The server describes the call for the operator from these.
-        kwargs["headers"] = headers_for(*tool, evidence=_citing.get())
+        kwargs["headers"] = headers_for(
+            *tool, evidence=_citing.get(), call_id=_call_id.get()
+        )
     try:
         resp = client.request(method, path, **kwargs)
     except ServerUnreachable as exc:
@@ -391,7 +397,8 @@ def _answer(resp):
 def _name_the_client(mcp, client):
     """Once the MCP client has said who it is (clientInfo, in initialize),
     name it in the User-Agent of every request after, so the app can show
-    which agent it is hearing from.
+    which agent it is hearing from; and name each tool call's id to the
+    server (`_call_id`).
 
     Middleware is provisional in the mcp SDK; if it is missing or changes
     shape, the MCP server still works and the app shows "Agent"."""
@@ -413,6 +420,17 @@ def _name_the_client(mcp, client):
                 named.append(True)
         return await call_next(ctx)
 
+    async def tag_call(ctx, call_next):
+        # The tool call's id, for the server's record of it.
+        meta = getattr(ctx, "meta", None)
+        found = meta.get(TOOL_USE_ID) if isinstance(meta, dict) else None
+        token = _call_id.set(found if isinstance(found, str) else None)
+        try:
+            return await call_next(ctx)
+        finally:
+            _call_id.reset(token)
+
+    middleware.append(tag_call)
     middleware.append(name_client)
 
 
@@ -518,7 +536,11 @@ def build_mcp_server(
         """A tool's call (`tools.send`): its response, the headers naming the
         agent's own call."""
         tool = _calling.get()
-        headers = headers_for(*tool, evidence=_citing.get()) if tool else {}
+        headers = (
+            headers_for(*tool, evidence=_citing.get(), call_id=_call_id.get())
+            if tool
+            else {}
+        )
         return tools.send(client, tool_name, arguments, headers=headers)
 
     def _tool(tool_name, /, **arguments):

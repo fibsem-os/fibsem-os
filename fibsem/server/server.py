@@ -16,6 +16,7 @@ microscope_busy`` naming who, rather than interleaved or queued.
 import hmac
 import json
 import logging
+import time
 from typing import (
     TYPE_CHECKING,
     Any,
@@ -36,7 +37,7 @@ from starlette.datastructures import Headers
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from fibsem import __version__
-from fibsem.acting import AGENT, OPERATOR, acting, current_actor
+from fibsem.acting import AGENT, OPERATOR, acting, current_actor, tagged
 from fibsem.api.discovery import API_VERSION, fibsem_folder, health_answer
 from fibsem.api.parts import served_parts
 from fibsem.api.responses import (
@@ -55,7 +56,7 @@ from fibsem.devices.wire import type_path
 from fibsem.instrument import Instrument
 from fibsem.microscope import FibsemMicroscope
 from fibsem.server.access import blocklist
-from fibsem.server.access.calls import calling, current_call, from_headers
+from fibsem.server.access.calls import agent_of, calling, current_call, from_headers
 from fibsem.server.agent.operator import build_operator_router
 from fibsem.server.agent.requests import turned_away
 from fibsem.server.agent.routes import mount_agent_routes
@@ -424,10 +425,14 @@ class _AgentActs:
     An acting call is also the agent's call (`fibsem.server.access.calls`), named by
     the MCP server's headers, and once answered is recorded as ``agent_called``:
     what it did in the operator's words, how it ended, and at which
-    level. Not a read, an approved request's call (the request's own events say
-    those), a refusal for the agent's permissions (``agent_refused``), a long
-    command (its run's events), a POST that only reads (a query), or a route
-    that records itself.
+    level, how long it took, which agent made it (the lead or a subagent, as
+    its harness names it) and the agent's own id for the call, which every
+    event the call causes carries too (`fibsem.acting.tagged`). Not a read
+    that was answered, an approved request's call (the request's own events
+    say those), a refusal for the agent's permissions (``agent_refused``), a
+    long command (its run's events), a POST that only reads (a query), or a
+    route that records itself. A read the MCP server named that was refused or
+    failed is recorded, so the record shows every call that went wrong.
     """
 
     def __init__(self, app) -> None:
@@ -447,7 +452,7 @@ class _AgentActs:
                 await self.app(scope, receive, send)
             return
         lent = current_call() if drive_is_lent() else None
-        if scope["type"] != "http" or scope.get("method") == "GET" or lent:
+        if scope["type"] != "http" or lent:
             with acting(AGENT):
                 await self.app(scope, receive, send)
             return
@@ -455,25 +460,37 @@ class _AgentActs:
             key.decode("latin-1").lower(): value.decode("latin-1")
             for key, value in scope.get("headers") or []
         }
+        call = from_headers(headers)
+        read = scope.get("method") == "GET"
+        if read and not call.tool:
+            # A page's read, or a plain HTTP agent's: never recorded.
+            with acting(AGENT):
+                await self.app(scope, receive, send)
+            return
         answer: dict = {"status": 500, "body": b""}
 
         async def sending(message) -> None:
             if message["type"] == "http.response.start":
                 answer["status"] = message["status"]
-            elif message["type"] == "http.response.body":
+            elif message["type"] == "http.response.body" and (
+                not read or answer["status"] >= 400
+            ):
                 # read for a refusal, a 2xx that did nothing too; a long
                 # answer is cut and read as none
                 answer["body"] = (answer["body"] + message.get("body", b""))[:65536]
             await send(message)
 
-        call = from_headers(headers)
-        call.action = await self._described(scope, call) or call.action
-        with acting(AGENT), calling(call):
+        if not read:
+            call.action = await self._described(scope, call) or call.action
+        started = time.monotonic()
+        with acting(AGENT), calling(call), tagged(call.call_id):
             call.level = self._level(scope)
             try:
                 await self.app(scope, receive, sending)
             finally:
-                self._record(scope, call, answer["status"], answer["body"])
+                if not read or answer["status"] >= 400:
+                    took = round((time.monotonic() - started) * 1000)
+                    self._record(scope, call, answer["status"], answer["body"], took)
 
     @staticmethod
     async def _described(scope, call) -> Optional[str]:
@@ -496,7 +513,9 @@ class _AgentActs:
         return auth.level.value if auth is not None else None
 
     @staticmethod
-    def _record(scope, call, status: int, body: bytes) -> None:
+    def _record(
+        scope, call, status: int, body: bytes, duration_ms: Optional[int] = None
+    ) -> None:
         """Put *call* on the record as ``agent_called``. Never raises."""
         try:
             path = scope.get("path", "")
@@ -532,6 +551,13 @@ class _AgentActs:
                 payload["computer"] = computer.name
             if call.tool:
                 payload["tool"] = call.tool
+            if call.call_id:
+                payload["call_id"] = call.call_id
+                agent = agent_of(call.call_id)
+                if agent is not None:
+                    payload["agent"] = agent
+            if duration_ms is not None:
+                payload["duration_ms"] = duration_ms
             if call.arguments:
                 payload["arguments"] = call.arguments
             if refused is not None:
