@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 from fibsem.applications.autolamella.server import AutoLamellaAppContext  # noqa: E402
 from fibsem.server import AuthConfig, build_server  # noqa: E402
+from fibsem.server.agent.part import agent_part
 from tests.ui.test_agent_proposals import (  # noqa: E402,F401 - the fixture
     AUTH,
     SETUP,
@@ -26,6 +27,7 @@ def _client(ui, level):
         ui.microscope,
         app_context=AutoLamellaAppContext(ui.session),
         auth=AuthConfig.generate(level=level, token=TOKEN),
+        agent=agent_part(),
     )
     return TestClient(app, raise_server_exceptions=False)
 

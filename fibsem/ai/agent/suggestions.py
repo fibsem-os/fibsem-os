@@ -5,7 +5,7 @@ as a request, for the previews to draw on the proposal's image."""
 import os
 from typing import Any, Dict, Optional, Tuple
 
-from fibsem.imaging.evidence import find as find_evidence
+from fibsem.ai.agent.evidence import find as find_evidence
 from fibsem.util import wording
 from fibsem.workflows.proposals import (
     ACTION_ACCEPT,

@@ -274,6 +274,7 @@ ALLOWED = {
     ("fibsem/gateway/main.py", "fibsem.gateway.ui.window"),
     ("fibsem/hub/main.py", "fibsem.hub.ui.window"),
     # An old name forwards to where its module went, until 0.8.
+    ("fibsem/imaging/evidence.py", "fibsem.ai.agent.evidence"),
     ("fibsem/server/agent/process.py", "fibsem.gateway.agent_process"),
     ("fibsem/records.py", "fibsem.gateway.records"),
     ("fibsem/server/notifications.py", "fibsem.gateway.notifications"),
@@ -284,16 +285,8 @@ ALLOWED = {
 # Upward imports that exist today, each with the planned change that removes
 # it. Remove an entry with the import; a stale entry fails. An entry is per
 # file and module, so it also lets that file import more from that module.
-_WHICH_SERVER = "design note: which server answers what"
-KNOWN = {
-    ("fibsem/server/app_context.py", "fibsem.ai.agent.files"): _WHICH_SERVER,
-    ("fibsem/server/app_context.py", "fibsem.server.agent.notes"): _WHICH_SERVER,
-    ("fibsem/server/app_routes.py", "fibsem.server.agent.record"): _WHICH_SERVER,
-    ("fibsem/server/app_routes.py", "fibsem.server.agent.unchecked"): _WHICH_SERVER,
-    ("fibsem/server/server.py", "fibsem.server.agent.operator"): _WHICH_SERVER,
-    ("fibsem/server/server.py", "fibsem.server.agent.requests"): _WHICH_SERVER,
-    ("fibsem/server/server.py", "fibsem.server.agent.routes"): _WHICH_SERVER,
-}
+# None left: keep it empty.
+KNOWN: dict = {}
 
 
 def layer_of(module: str):

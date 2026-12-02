@@ -471,12 +471,12 @@ def test_evidence_names_its_image_for_the_files_panel(server):
 
     from PIL import Image
 
-    from fibsem.imaging import evidence
+    from fibsem.ai.agent import evidence as evidence_record
 
     root = str(server.session.experiment.path)
     buffer = io.BytesIO()
     Image.new("L", (32, 16)).save(buffer, "PNG")
-    record = evidence.save(
+    record = evidence_record.save(
         lambda: root, upload=base64.b64encode(buffer.getvalue()).decode()
     )
     answer = server.get(
@@ -487,7 +487,7 @@ def test_evidence_names_its_image_for_the_files_panel(server):
     # Drawn from no image: the picture itself is marked in reply.
     assert answer["source"] == answer["path"]
     image = _marked_image(server)
-    drawn = evidence.save(
+    drawn = evidence_record.save(
         lambda: root, upload=base64.b64encode(buffer.getvalue()).decode(), source=image
     )
     answer = server.get(
@@ -1186,14 +1186,14 @@ def test_evidence_is_read_by_its_picture_s_path_as_the_page_encodes_it(server):
     import numpy as np
     import tifffile
 
-    from fibsem.imaging import evidence
+    from fibsem.ai.agent import evidence as evidence_record
 
     root = str(server.session.experiment.path)
     os.makedirs(os.path.join(root, "Mill Fiducial"), exist_ok=True)
     tifffile.imwrite(
         os.path.join(root, "Mill Fiducial", "ref ib.tif"), np.zeros((16, 24), np.uint8)
     )
-    record = evidence.save(
+    record = evidence_record.save(
         lambda: root,
         image="Mill Fiducial/ref ib.tif",
         marks={"points": [{"x": 3, "y": 4}]},

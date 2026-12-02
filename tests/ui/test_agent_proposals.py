@@ -26,6 +26,7 @@ from fibsem.applications.autolamella.workflows.tasks.rough import (  # noqa: E40
     MillRoughTaskConfig,
 )
 from fibsem.server import AuthConfig, build_server  # noqa: E402
+from fibsem.server.agent.part import agent_part
 from fibsem.structures.attention import Attention
 from fibsem.structures.image import FibsemImage, FibsemImageMetadata  # noqa: E402
 from fibsem.structures.settings import (  # noqa: E402
@@ -129,6 +130,7 @@ def _client(ui, buffer=None):
         ui.microscope,
         app_context=AutoLamellaAppContext(ui.session, event_buffer=buffer),
         auth=AuthConfig.generate(level="drive", token=TOKEN),
+        agent=agent_part(),
     )
     return TestClient(app, raise_server_exceptions=False)
 

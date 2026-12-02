@@ -1191,7 +1191,7 @@ class LibraryIndex:
 @dataclass
 class TaggedNotes:
     """The newest notes of each tag asked for, from the whole record
-    (`fibsem.server.agent.notes`): each ``{tag, id, timestamp, text}``, with
+    (`fibsem.server.notes`): each ``{tag, id, timestamp, text}``, with
     ``item_name`` and ``evidence`` when it named them; by tag as asked,
     newest first. ``missing``: the tags with no note on the record."""
 
@@ -1202,7 +1202,7 @@ class TaggedNotes:
 @dataclass
 class Recorded:
     """A note, a message or evidence put on the record; for a message, its
-    ``id``; for evidence, its record (`fibsem.imaging.evidence.save`)."""
+    ``id``; for evidence, its record (`fibsem.ai.agent.evidence.save`)."""
 
     recorded: bool
     evidence_id: Optional[str] = None
@@ -1449,7 +1449,7 @@ class AgentRequestView:
     results: List[Dict[str, Any]] = field(default_factory=list)
     # the beam image the card draws the actions' values on
     image: Optional[str] = None
-    # what the agent judged from (`fibsem.imaging.evidence`, its record)
+    # what the agent judged from (`fibsem.ai.agent.evidence`, its record)
     evidence: Optional[Dict[str, Any]] = None
 
 

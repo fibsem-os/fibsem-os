@@ -15,6 +15,7 @@ from fibsem.applications.autolamella.server import AutoLamellaAppContext  # noqa
 from fibsem.applications.session import AppSession  # noqa: E402
 from fibsem.gateway.server import routes_beside_the_app  # noqa: E402
 from fibsem.server import AuthConfig, build_server  # noqa: E402
+from fibsem.server.agent.part import agent_part  # noqa: E402
 
 OUT = ROOT / "web" / "openapi.json"
 
@@ -28,6 +29,7 @@ def schema() -> dict:
         # The operator's routes read their agent only when called.
         operator=object(),
         auth=AuthConfig(token="schema"),
+        agent=agent_part(),
     )
     for router in routes_beside_the_app():
         app.include_router(router)

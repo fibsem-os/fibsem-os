@@ -7,8 +7,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from fibsem.server.agent.host import EVENTS_FILENAME, build_agent_host
-from fibsem.server.agent.notes import NotesRefused, asked_tags, latest_notes, tag_of
 from fibsem.server.auth import AuthConfig
+from fibsem.server.notes import NotesRefused, asked_tags, latest_notes, tag_of
 
 AGENT = "agent-token"
 OPERATOR = "operator-token"
