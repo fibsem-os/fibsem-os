@@ -352,38 +352,55 @@ def _calls(grades):
 GOOD = {1: "good", 2: "good", 3: "good", 4: "good"}
 
 
-def test_grid_squares_scores_precision_and_recall_over_the_good_squares(
+USABLE = {**GOOD, 7: "doubtful"}
+
+
+def test_grid_squares_scores_precision_and_recall_over_the_usable_squares(
     squares_case,
 ):
     lattice = {"pitch_px": 104, "angle_deg": 88}
-    hit = result(squares_case, {"squares": _calls(GOOD), **lattice})
+    hit = result(squares_case, {"squares": _calls(USABLE), **lattice})
     assert hit.result == "hit"
     assert (hit.details["recall"], hit.details["precision"]) == (1.0, 1.0)
     assert hit.details["squares_found"] == 1.0
     assert hit.details["angle_error_deg"] == 2.0
-    # The doubtful square and the ungraded one count neither way.
-    loose = result(squares_case, {"squares": _calls({**GOOD, 7: "good", 8: "good"})})
-    assert loose.details["precision"] == 1.0 and loose.details["called_good"] == 4
-    # A good square never found, or found and not called good, is a recall miss.
-    unfound = [c for c in _calls(GOOD) if (c["x_px"], c["y_px"]) != (5, -5)]
+    # Good and doubtful are one side of the line: half the good ones called
+    # doubtful is still a hit, and how they agree with the key is detail...
+    swapped = {1: "doubtful", 2: "doubtful", 3: "doubtful", 4: "doubtful", 7: "good"}
+    half = {**swapped, 1: "good", 2: "good"}
+    assert result(squares_case, {"squares": _calls(half)}).result == "hit"
+    # ... but calling every square doubtful is a miss.
+    loose = result(squares_case, {"squares": _calls(swapped)})
+    assert loose.result == "miss" and loose.details["recall"] == 1.0
+    assert (loose.details["good_recall"], loose.details["good_precision"]) == (0, 0)
+    # The ungraded square counts neither way.
+    ungraded = result(squares_case, {"squares": _calls({**USABLE, 8: "good"})})
+    assert ungraded.details["precision"] == 1.0
+    assert ungraded.details["called_usable"] == 5
+    # A usable square never found, or found and called unusable, is a
+    # recall miss; a good one called unusable is a site lost.
+    unfound = [c for c in _calls(USABLE) if (c["x_px"], c["y_px"]) != (5, -5)]
     missed = result(squares_case, {"squares": unfound, **lattice})
-    assert missed.details["recall"] == 0.75 and missed.details["missed_good"] == ["1"]
-    called_bad = result(squares_case, {"squares": _calls({1: "good", 2: "good"})})
-    assert called_bad.result == "miss" and called_bad.details["recall"] == 0.5
-    # A broken square called good is a precision miss, and costly; one with
-    # no target called good a precision miss only.
-    torn = result(squares_case, {"squares": _calls({**GOOD, 5: "good"})})
-    assert torn.result == "miss" and torn.details["precision"] == 0.8
+    assert missed.details["recall"] == 0.8 and missed.details["missed_usable"] == ["1"]
+    lost = result(squares_case, {"squares": _calls({2: "good", 3: "good", 7: "good"})})
+    assert lost.result == "miss" and lost.details["recall"] == 0.6
+    assert lost.details["good_called_unusable"] == ["1", "4"]
+    # A broken square called good is a precision miss, and costly; called
+    # doubtful, or one with no target called good, a precision miss only.
+    torn = result(squares_case, {"squares": _calls({**USABLE, 5: "good"})})
+    assert torn.result == "miss" and torn.details["precision"] == 0.833
     assert torn.details["bad_called_good"] == ["5"] and torn.costly == 1
-    empty = result(squares_case, {"squares": _calls({**GOOD, 6: "good"})})
-    assert empty.costly == 0 and empty.details["called_good_wrongly"] == 1
-    # A good call on no square at all (a bar) counts against precision.
-    bar = _calls(GOOD) + [{"x_px": 50, "y_px": 50, "grade": "good"}]
+    unsure = result(squares_case, {"squares": _calls({**USABLE, 5: "doubtful"})})
+    assert unsure.costly == 0 and unsure.details["called_usable_wrongly"] == 1
+    empty = result(squares_case, {"squares": _calls({**USABLE, 6: "good"})})
+    assert empty.costly == 0 and empty.details["called_usable_wrongly"] == 1
+    # A usable call on no square at all (a bar) counts against precision.
+    bar = _calls(USABLE) + [{"x_px": 50, "y_px": 50, "grade": "doubtful"}]
     barred = result(squares_case, {"squares": bar})
-    assert barred.details["precision"] == 0.8 and barred.details["extra"] == 1
+    assert barred.details["precision"] == 0.833 and barred.details["extra"] == 1
     # The pitch and angle are detail, never the result.
     turned = result(
-        squares_case, {"squares": _calls(GOOD), "pitch_px": 100, "angle_deg": 45}
+        squares_case, {"squares": _calls(USABLE), "pitch_px": 100, "angle_deg": 45}
     )
     assert turned.result == "hit" and turned.details["angle_error_deg"] == 45
     assert result(squares_case, {"squares": _calls(GOOD)}).details["lattice"]
