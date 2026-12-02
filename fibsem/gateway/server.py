@@ -13,7 +13,8 @@ PC's agent (`fibsem.gateway.agent`), resuming an ended session too, with
 the same rules as starting the app. ``/gateway/defaults`` is what the page
 fills in for the next start (the operator saves it), and ``/gateway/secrets``
 says which keys this PC has, never what they are. ``/app/notifications`` is
-this PC's Slack settings, the operator's only (`fibsem.gateway.notifications`).
+this PC's Slack settings, and ``POST /app/report`` its bug report, both the
+operator's only (`fibsem.gateway.notifications`, `fibsem.gateway.report`).
 With *passthrough*, the App Server's ``/app``, ``/microscope``, ``/services``
 and ``/capabilities`` are served on the gateway's port too
 (`fibsem.gateway.passthrough`), its token checks as ever.
@@ -67,6 +68,7 @@ from fibsem.gateway.mcp import GatewayMcp
 from fibsem.gateway.notifications import build_notifications_router
 from fibsem.gateway.passthrough import PassThrough
 from fibsem.gateway.peers import GATEWAY, START_DEVICE_SERVER, PeerAsks
+from fibsem.gateway.report import build_report_router
 from fibsem.server.auth import AuthConfig, _bearer_token, _matches
 from fibsem.server.bodies import refuse_invalid_requests
 from fibsem.server.hosting import agent_connections
@@ -968,6 +970,10 @@ def build_gateway_app(
     app.include_router(web_app_router())
     # Slack notifications are this PC's settings, the operator's only.
     app.include_router(build_notifications_router())
+    # The bug report describes this PC; the app adds its part when it runs.
+    app.include_router(
+        build_report_router(passthrough.ask_app if passthrough is not None else None)
+    )
     if mcp is not None:
         # The fibsem MCP, for an agent with nothing installed (`fibsem.gateway.mcp`).
         app.include_router(mcp.router())

@@ -130,7 +130,6 @@ def test_a_hub_reads_what_the_agent_page_shows(made, route):
 @pytest.mark.parametrize(
     "route",
     [
-        "/app/notifications",
         "/app/log",
         "/app/report",
         "/app/agents",
@@ -150,14 +149,14 @@ def test_a_hub_reads_nothing_else(made, route):
 @pytest.mark.parametrize(
     "route",
     [
-        "/app/agent/../notifications",
-        "/app/agent/%2e%2e/notifications",
-        "/app/agent/%2E%2E/notifications",
+        "/app/agent/../log",
+        "/app/agent/%2e%2e/log",
+        "/app/agent/%2E%2E/log",
         "/app/agent/./connect",
         "/app/agent/%2e/connect",
         "/app/agent//connect",
-        "/app/agent/..%5cnotifications",
-        "/app/experiment/files/../../notifications",
+        "/app/agent/..%5clog",
+        "/app/experiment/files/../../log",
     ],
 )
 def test_a_path_that_steps_out_of_what_a_hub_reads_is_refused(made, route):

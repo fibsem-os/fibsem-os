@@ -127,6 +127,12 @@ def folders(root: Optional[Path] = None) -> List[Path]:
     return sorted(found, key=lambda path: path.name, reverse=True)
 
 
+def newest_files() -> List[str]:
+    """The newest session's record and log, for a bug report; none without one."""
+    found = folders()
+    return [str(found[0] / RECORD), str(found[0] / LOG)] if found else []
+
+
 def last_session(
     cwd: Optional[Path], root: Optional[Path] = None, own: str = WORK
 ) -> Optional[str]:

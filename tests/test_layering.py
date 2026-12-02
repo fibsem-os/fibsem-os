@@ -288,7 +288,6 @@ ALLOWED = {
 _WHICH_SERVER = "design note: which server answers what"
 KNOWN = {
     ("fibsem/server/app_context.py", "fibsem.ai.agent.files"): _WHICH_SERVER,
-    ("fibsem/tools/bug_report.py", "fibsem.ai.agent.manager"): _WHICH_SERVER,
     ("fibsem/server/app_context.py", "fibsem.server.agent.notes"): _WHICH_SERVER,
     ("fibsem/server/app_routes.py", "fibsem.server.agent.record"): _WHICH_SERVER,
     ("fibsem/server/app_routes.py", "fibsem.server.agent.unchecked"): _WHICH_SERVER,

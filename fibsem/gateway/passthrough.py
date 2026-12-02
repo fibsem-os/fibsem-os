@@ -377,6 +377,32 @@ class PassThrough:
                 logger.warning("could not record a passed call", exc_info=True)
         return streamed(answer)
 
+    async def ask_app(self, path: str, authorization: str) -> Optional[dict]:
+        """GET *path* from the App Server with the caller's *authorization*:
+        its JSON answer, or None when no app runs or it doesn't answer it."""
+        try:
+            url = self._upstream()
+            secret = self._secret()
+        except Exception:  # noqa: BLE001 - no file is no server
+            logger.debug("could not find the App Server", exc_info=True)
+            return None
+        if url is None:
+            return None
+        headers = {"authorization": authorization}
+        if secret:
+            headers[HEADER] = secret
+        try:
+            answer = await self._client.get(
+                f"{url.rstrip('/')}{path}",
+                headers=headers,
+                timeout=httpx.Timeout(30.0, connect=CONNECT_TIMEOUT_S),
+            )
+            found = answer.json() if answer.status_code == 200 else None
+        except (httpx.HTTPError, ValueError):
+            logger.warning("the App Server didn't answer %s", path, exc_info=True)
+            return None
+        return found if isinstance(found, dict) else None
+
     async def _level_now(
         self, url: str, operator: Optional[str], secret: Optional[str]
     ) -> Optional[str]:

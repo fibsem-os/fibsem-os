@@ -772,29 +772,15 @@ def test_a_cleared_lamella_verdict_names_nobody(server):
     assert lamella.defect.actor == ""
 
 
-def test_the_operator_downloads_a_bug_report_bundle(server):
-    import io
-    import zipfile
-
-    root = Path(server.session.experiment.path)
-    (root / "logfile.log").write_text("the run stopped")
-
-    answer = server.post(
-        "/app/report",
-        json={"title": "it stopped", "description": "after the second lamella"},
-        headers=server.operator,
-    )
+def test_the_app_answers_its_part_of_a_bug_report(server):
+    # The gateway builds the bundle (`fibsem.gateway.report`).
+    answer = server.get("/app/report/context", headers=server.operator)
 
     assert answer.status_code == 200, answer.text
-    assert answer.headers["content-type"] == "application/zip"
-    assert "bug-report-fibsem-" in answer.headers["content-disposition"]
-    with zipfile.ZipFile(io.BytesIO(answer.content)) as bundle:
-        names = bundle.namelist()
-        report = bundle.read("report.md").decode()
-    assert "it stopped" in report and "after the second lamella" in report
-    assert f"{root.name}/logfile.log" in names
-    assert not any(name.endswith((".tif", ".tiff")) for name in names)
-    assert server.post("/app/report", headers=server.agent).status_code == 403
+    context = answer.json()
+    assert context["experiment"] == str(server.session.experiment.path)
+    assert "fibsem_version" in context["system"]
+    assert server.get("/app/report/context", headers=server.agent).status_code == 403
 
 
 def test_the_operator_adds_a_file_to_the_experiment(server):

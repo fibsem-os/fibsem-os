@@ -18,7 +18,6 @@ import inspect
 import json
 import logging
 import os
-import tempfile
 from dataclasses import asdict
 from typing import (
     TYPE_CHECKING,
@@ -98,6 +97,7 @@ from fibsem.api.responses import (
     Refusal,
     ReplayTimeline,
     ReplayView,
+    ReportContext,
     Requeued,
     RunEstimateView,
     RunStarted,
@@ -1094,34 +1094,20 @@ def build_app_router(context: "AppContext") -> APIRouter:
     )
     _files_answer = _files_over(context.experiment_root)
 
-    @router.post(
-        "/report",
-        responses={200: {"content": {"application/zip": {}}}},
+    @router.get(
+        "/report/context",
+        response_model=ReportContext,
         dependencies=[Depends(require_operator())],
     )
-    def bug_report_bundle(body: Optional[Dict[str, Any]] = None):
-        # The operator's Report an Issue from the web page: the bundle is
-        # theirs to save and email. Nothing is sent, and no image data goes in.
-        body = body or {}
-        content = bug_report.BugReportContent(
-            title=str(body.get("title") or ""),
-            description=str(body.get("description") or ""),
-            include_screenshots=bool(body.get("screenshots")),
-            include_agent_log=bool(body.get("agent_log")),
-            system_context=bug_report.collect_system_context(context._microscope),
-        )
+    def bug_report_context():
+        # The app's part of the operator's Report an Issue, which the gateway
+        # builds (`fibsem.gateway.report`): the microscope and the experiment.
         experiment = context.experiment_path
-        with tempfile.TemporaryDirectory() as folder:
-            path = bug_report.build_bug_report_bundle(
-                content, str(experiment) if experiment else None, folder
+        return answer(
+            ReportContext(
+                bug_report.collect_system_context(context._microscope),
+                str(experiment) if experiment else None,
             )
-            name = os.path.basename(path)
-            with open(path, "rb") as f:
-                data = f.read()
-        return Response(
-            data,
-            media_type="application/zip",
-            headers={"Content-Disposition": f'attachment; filename="{name}"'},
         )
 
     @router.post(

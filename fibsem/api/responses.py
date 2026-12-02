@@ -1675,6 +1675,14 @@ class NotificationSettings:
 
 
 @dataclass
+class ReportContext:
+    # What the gateway's bug report needs from the app: the environment with
+    # the microscope's part, and the open experiment's folder, if any.
+    system: Dict[str, str]
+    experiment: Optional[str] = None
+
+
+@dataclass
 class NotificationTest:
     # The ID Slack answered for the channel, now kept in the settings.
     channel_id: str

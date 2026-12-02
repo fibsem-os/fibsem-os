@@ -27,6 +27,7 @@ from qtpy.QtWidgets import (
 
 import fibsem.config as fibsem_cfg
 from fibsem import diagnostics
+from fibsem.ai.agent import manager as agent_sessions
 from fibsem.tools import bug_report
 from fibsem.tools.bug_report import BugReportContent
 from fibsem.ui import stylesheets
@@ -269,7 +270,11 @@ class BugReportDialog(QDialog):
             include_events=self.checkbox_events.isChecked(),
             include_crash_records=self.checkbox_crashes.isChecked(),
             include_settings=self.checkbox_settings.isChecked(),
-            include_agent_log=self.checkbox_agent_log.isChecked(),
+            agent_files=(
+                agent_sessions.newest_files()
+                if self.checkbox_agent_log.isChecked()
+                else []
+            ),
             include_screenshots=self.checkbox_screenshots.isChecked(),
             include_images=self.checkbox_images.isChecked(),
             system_context=self._system_context,

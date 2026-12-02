@@ -441,7 +441,6 @@ def test_with_no_experiment_the_reads_are_refused(client):
 def test_every_app_route_declares_its_answer(client):
     """A route answers a declared class, or a file (an image, a bundle)."""
     images = {
-        "/app/report",
         "/app/experiment/items/{item_name}/outputs/{filename:path}",
         "/app/experiment/grids/{grid_name}/outputs/{filename:path}",
         "/app/experiment/planes/{path:path}",
