@@ -755,7 +755,7 @@ class ProposalTap:
         self._decided: Dict[Tuple[str, int], bool] = {}
         # suggestion id -> whether it was recorded declined
         self._suggested: Dict[str, bool] = {}
-        for item in [*experiment.items(), experiment]:
+        for item in experiment.items():
             for proposal in list(getattr(item, "proposals", [])):
                 if proposal.asking:
                     self._asked.add(proposal.id)
