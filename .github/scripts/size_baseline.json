@@ -126,7 +126,7 @@
     "fibsem/server/agent/operator.py::build_operator_router": 375,
     "fibsem/server/agent/plan.py::build_agent_plan_router": 123,
     "fibsem/server/agent/requests.py::RequestStore._resolve": 118,
-    "fibsem/server/agent/review.py::build_agent_review_router": 149,
+    "fibsem/server/agent/review.py::build_agent_review_router": 148,
     "fibsem/server/agent/session.py::build_agent_session_router": 140,
     "fibsem/server/agent/time_use.py::summarise": 151,
     "fibsem/server/agent/transcript.py::build_agent_transcript_router": 129,
