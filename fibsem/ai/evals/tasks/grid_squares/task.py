@@ -257,13 +257,9 @@ def _answers(runs: List[Run], said) -> List[Dict[str, Any]]:
     ]
 
 
-def _grid_squares_items(case: Case, runs: List[Run]) -> List[Dict[str, Any]]:
-    """Squares the repeats found that the key doesn't have, key squares a
-    repeat didn't find, and key squares a repeat called other than the key."""
-    kept = {e.get("id") for e in _kept(case)}
-    squares = case.key.get("squares") or []
-    pitch = float(case.key.get("pitch_px") or 100)
-    radius = float(case.scoring.get("match_radius_px", pitch / 3))
+def _disagreements(squares, runs: List[Run], radius: float):
+    """Across the repeats: squares found that aren't in the key, required key
+    squares not found, and key squares called a site other than the key's."""
     extra, missed, called = [], {}, {}
     for result, answer in runs:
         points = _squares_found(answer)
@@ -283,94 +279,99 @@ def _grid_squares_items(case: Case, runs: List[Run]) -> List[Dict[str, Any]]:
             site = square_call(given[i])["sites"] if i < len(given) else []
             if sites and len(site) == 1 and site[0] not in sites:
                 called.setdefault((j, site[0]), []).append(_repeat(result))
-    items = []
-    for group in _cluster(extra, radius):
-        item_id = f"extra:{group['x']},{group['y']}"
-        if item_id in kept:
-            continue
-        by = group["by"]
-        items.append(
-            {
-                "id": item_id,
-                "kind": "extra",
-                "x_px": group["x"],
-                "y_px": group["y"],
-                "repeats": sorted(by),
-                "title": f"A square at ({group['x']}, {group['y']}) is not in the key",
-                "key_text": "Not one of the key's squares",
-                "answers": _answers(
-                    runs, lambda n, by=by: "found it" if n in by else "-"
-                ),
-                "said": [],
-                "actions": [
-                    {"action": "add", "label": "Add it to the key"},
-                    {"action": "optional", "label": "Add it as optional"},
-                ],
-                "can_place": True,
-            }
-        )
-    for j, repeats in missed.items():
-        sq = squares[j]
-        x, y = round(float(sq["x_px"])), round(float(sq["y_px"]))
-        item_id = f"missed:{x},{y}"
-        if item_id in kept:
-            continue
-        items.append(
-            {
-                "id": item_id,
-                "kind": "missed",
-                "x_px": x,
-                "y_px": y,
-                "repeats": sorted(repeats),
-                "title": f"Key square at ({x}, {y}) was not found",
-                "key_text": "A required square in the key",
-                "answers": _answers(
-                    runs,
-                    lambda n, repeats=repeats: (
-                        "missed it" if n in repeats else "found it"
-                    ),
-                ),
-                "said": [],
-                "actions": [
-                    {"action": "optional", "label": "Make it optional"},
-                    {"action": "remove", "label": "Remove it from the key"},
-                ],
-                "can_place": True,
-            }
-        )
-    for (j, site), repeats in called.items():
-        sq = squares[j]
-        x, y = round(float(sq["x_px"])), round(float(sq["y_px"]))
-        item_id = f"square:{x},{y}:{site}"
-        if item_id in kept:
-            continue
-        want = square_call(sq["label"])
-        key_text = " or ".join(want["sites"]) + (
-            f" ({', '.join(want['reasons'])})" if want["reasons"] else ""
-        )
-        items.append(
-            {
-                "id": item_id,
-                "kind": "square",
-                "x_px": x,
-                "y_px": y,
-                "site": site,
-                "key": want["sites"],
-                "repeats": sorted(repeats),
-                "title": f"Square {_where(sq)}: called a {site} site, "
-                f"the key says {' or '.join(want['sites'])}",
-                "key_text": "Key: " + key_text,
-                "answers": _answers(
-                    runs,
-                    lambda n, site=site, repeats=repeats: site if n in repeats else "-",
-                ),
-                "said": [],
-                "actions": [
-                    {"action": "accept", "label": f"Accept {site} as well"},
-                    {"action": "replace", "label": f"Change the key to {site}"},
-                ],
-            }
-        )
+    return extra, missed, called
+
+
+def _at(sq: Dict[str, Any]) -> tuple:
+    return round(float(sq["x_px"])), round(float(sq["y_px"]))
+
+
+def _extra_item(group: Dict[str, Any], runs: List[Run]) -> Dict[str, Any]:
+    by = group["by"]
+    return {
+        "id": f"extra:{group['x']},{group['y']}",
+        "kind": "extra",
+        "x_px": group["x"],
+        "y_px": group["y"],
+        "repeats": sorted(by),
+        "title": f"A square at ({group['x']}, {group['y']}) is not in the key",
+        "key_text": "Not one of the key's squares",
+        "answers": _answers(runs, lambda n, by=by: "found it" if n in by else "-"),
+        "said": [],
+        "actions": [
+            {"action": "add", "label": "Add it to the key"},
+            {"action": "optional", "label": "Add it as optional"},
+        ],
+        "can_place": True,
+    }
+
+
+def _missed_item(sq: Dict[str, Any], repeats, runs: List[Run]) -> Dict[str, Any]:
+    x, y = _at(sq)
+    return {
+        "id": f"missed:{x},{y}",
+        "kind": "missed",
+        "x_px": x,
+        "y_px": y,
+        "repeats": sorted(repeats),
+        "title": f"Key square at ({x}, {y}) was not found",
+        "key_text": "A required square in the key",
+        "answers": _answers(
+            runs,
+            lambda n, repeats=repeats: "missed it" if n in repeats else "found it",
+        ),
+        "said": [],
+        "actions": [
+            {"action": "optional", "label": "Make it optional"},
+            {"action": "remove", "label": "Remove it from the key"},
+        ],
+        "can_place": True,
+    }
+
+
+def _square_item(sq: Dict[str, Any], site: str, repeats, runs) -> Dict[str, Any]:
+    x, y = _at(sq)
+    want = square_call(sq["label"])
+    key_text = " or ".join(want["sites"]) + (
+        f" ({', '.join(want['reasons'])})" if want["reasons"] else ""
+    )
+    return {
+        "id": f"square:{x},{y}:{site}",
+        "kind": "square",
+        "x_px": x,
+        "y_px": y,
+        "site": site,
+        "key": want["sites"],
+        "repeats": sorted(repeats),
+        "title": f"Square {_where(sq)}: called a {site} site, "
+        f"the key says {' or '.join(want['sites'])}",
+        "key_text": "Key: " + key_text,
+        "answers": _answers(
+            runs,
+            lambda n, site=site, repeats=repeats: site if n in repeats else "-",
+        ),
+        "said": [],
+        "actions": [
+            {"action": "accept", "label": f"Accept {site} as well"},
+            {"action": "replace", "label": f"Change the key to {site}"},
+        ],
+    }
+
+
+def _grid_squares_items(case: Case, runs: List[Run]) -> List[Dict[str, Any]]:
+    """Squares the repeats found that the key doesn't have, key squares a
+    repeat didn't find, and key squares a repeat called other than the key."""
+    kept = {e.get("id") for e in _kept(case)}
+    squares = case.key.get("squares") or []
+    pitch = float(case.key.get("pitch_px") or 100)
+    radius = float(case.scoring.get("match_radius_px", pitch / 3))
+    extra, missed, called = _disagreements(squares, runs, radius)
+    items = [_extra_item(group, runs) for group in _cluster(extra, radius)]
+    items += [_missed_item(squares[j], reps, runs) for j, reps in missed.items()]
+    items += [
+        _square_item(squares[j], site, reps, runs) for (j, site), reps in called.items()
+    ]
+    items = [item for item in items if item["id"] not in kept]
     return sorted(items, key=lambda i: -len(i["repeats"]))
 
 
