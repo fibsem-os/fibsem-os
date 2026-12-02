@@ -84,10 +84,7 @@ GRID_TASK_PLUGINS.register(
 
 @dataclass
 class AutoLamellaTaskConfig(SiteTaskConfig, ABC):
-    """Configuration for AutoLamella tasks: a site task's, with the tasks the
-    lamella editor draws beside it."""
-
-    related_tasks: ClassVar[list[type["AutoLamellaTaskConfig"]]] = []
+    """Configuration for AutoLamella tasks: a site task's."""
 
 
 @dataclass

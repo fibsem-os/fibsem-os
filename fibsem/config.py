@@ -300,6 +300,9 @@ class QtPreferences:
 MAX_RECENT_EXPERIMENTS = 10
 # Their section in the per-account session state.
 RECENT_EXPERIMENTS = "recent_experiments"
+# The task protocol files last chosen, kept the same way.
+MAX_RECENT_PROTOCOLS = 10
+RECENT_PROTOCOLS = "recent_protocols"
 
 
 @dataclass
@@ -732,6 +735,26 @@ def get_recent_experiments(
     if app is not None:
         infos = [info for info in infos if info.app in (None, app)]
     return infos
+
+
+def recent_protocol_paths() -> List[str]:
+    """The protocol files chosen most recently, most-recent-first, those no
+    longer on disk left out."""
+    paths = _recent_state().load_section(RECENT_PROTOCOLS, []) or []
+    return [str(p) for p in paths if os.path.isfile(str(p))]
+
+
+def record_recent_protocol(protocol_path: str) -> None:
+    """Put a protocol file at the front of the recent protocols, keeping at
+    most ``MAX_RECENT_PROTOCOLS``."""
+    if not protocol_path:
+        return
+    path = os.path.normpath(str(protocol_path))
+    recent = [p for p in recent_protocol_paths() if os.path.normpath(p) != path]
+    recent.insert(0, path)
+    _recent_state(writable=True).save_section(
+        RECENT_PROTOCOLS, recent[:MAX_RECENT_PROTOCOLS]
+    )
 
 
 def get_last_experiment_file() -> Optional[str]:

@@ -421,8 +421,19 @@ class MillingTaskViewerWidget(QWidget):
         config = self.config_widget.get_settings()
         stages = config.enabled_stages
         if not stages:
-            self._controller.remove_overlay(BeamType.ION, "milling")
             self._update_canvas_alignment(None)  # no patterns → no alignment
+            if not self._background_milling_stages:
+                self._controller.remove_overlay(BeamType.ION, "milling")
+                return
+            # only the background: drawn for context, with nothing to drag
+            self._controller.set_overlay(
+                BeamType.ION,
+                MillingSpec(
+                    background_stages=self._background_milling_stages,
+                    visible=self._patterns_visible,
+                    draggable=False,
+                ),
+            )
             return
         self._update_canvas_alignment(config)
         selected = self.config_widget.milling_stages_widget._list._selected_stage

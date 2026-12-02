@@ -937,17 +937,18 @@ class AutoLamellaProtocolEditorWidget(QWidget):
 
         task_config = self.task_editor.show_task(selected_stage_name, selected_lamella)
 
-        # display milling stages from other tasks as background in the milling task editor for context
-        if task_config.milling:
-            background_milling_stages = (
-                selected_lamella.related_milling_stages(selected_stage_name)
-                if self.show_related_milling_tasks
-                else []
-            )
+        # milling stages from related tasks drawn behind for context; a task
+        # with none of its own (the spot burn) still shows its related ones
+        background_milling_stages = (
+            selected_lamella.related_milling_stages(selected_stage_name)
+            if self.show_related_milling_tasks
+            else []
+        )
+        if task_config.milling or background_milling_stages:
             self.task_editor.milling.set_fib_image(self.image)
-            self.task_editor.milling.set_background_milling_stages(
-                background_milling_stages
-            )
+        self.task_editor.milling.set_background_milling_stages(
+            background_milling_stages
+        )
         self._refresh_milling_fov_warning()
 
         # Re-apply lock if this lamella/task is currently being processed
@@ -1148,13 +1149,24 @@ class AutoLamellaProtocolEditorWidget(QWidget):
     def _add_poi_context_menu_action(
         self, config: ContextMenuConfig, point: Point
     ) -> None:
-        """Add POI movement action to the right-click context menu."""
+        """Add the point of interest actions to the right-click context menu."""
         if self._correlation_open:
             return
         config.add_action(
             "Move Point of Interest Here",
             callback=lambda: self._on_point_of_interest_updated(point),
         )
+        lamella = self._selected_lamella
+        if lamella is not None and lamella.poi is not None:
+            poi = Point(lamella.poi.x, lamella.poi.y)
+            # the shown task's patterns move together, keeping their offsets
+            # from the selected one, as "Move All Patterns Here" does
+            config.add_action(
+                "Move Patterns to Point of Interest",
+                callback=lambda: self.task_editor.milling._move_patterns(
+                    poi, move_all=True
+                ),
+            )
 
     def _open_correlation_dialog(self) -> None:
         """Open CorrelationTabWidget in a modal dialog."""
