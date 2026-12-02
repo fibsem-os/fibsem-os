@@ -136,7 +136,10 @@ on the left has four pages:
     **Copy command** (the `fibsem-cli key set` command to run on the PC). A connector's
     token is stored with where it may go (the scheme and host of its address, or its
     command line), and is sent nowhere else: edit a connector's address and its token
-    must be set again.
+    must be set again. Add the connector before its token: until a connector names it,
+    `fibsem-cli key set` refuses the name and says how to add one. A `fibsem-cli` that
+    answers `invalid choice` for a connector's token is from before connectors could
+    hold tokens (the 0.6 release, or main before 25 Nov 2026): update fibsemOS first.
   - **This PC:** whether a new app session lets agents use the microscope, whether an
     agent on this PC connects without your click (set at this PC only), the gateway's
     port (used from its next start), and the update check.
