@@ -176,28 +176,6 @@ def _view_images(item: Dict[str, Any], root: Optional[str]) -> Dict[str, Any]:
     return {**item, "images": images, "marks": marks}
 
 
-def _old_evidence(item: Dict[str, Any], root: Optional[str]) -> Dict[str, Any]:
-    """An item saved with an evidence id, its marked picture first among its
-    images with the marks on it, as items now keep them."""
-    found = evidence_record.find(root, item.get("evidence"))
-    item = {k: v for k, v in item.items() if k != "evidence"}
-    if found is None:
-        return item
-    image = found.get("source") or found.get("image")
-    marks = evidence.marked_on(found)[1] if found.get("source") else found.get("marks")
-    if not image or (found.get("uploaded") and not found.get("source")):
-        return item
-    # Evidence was found, so there is a folder.
-    folder = cast(str, root)
-    path = os.path.relpath(image, os.path.realpath(folder)).replace(os.sep, "/")
-    if path.startswith(".."):
-        return item
-    item["images"] = [path] + [p for p in item.get("images", []) if p != path]
-    if marks:
-        item["marks"] = {**item.get("marks", {}), path: marks}
-    return item
-
-
 def _facts(raw: Optional[List[Dict[str, Any]]]) -> List[Dict[str, str]]:
     found = []
     for fact in raw or []:
@@ -341,8 +319,6 @@ class ReviewStore:
             return cast(Dict[str, Any], self.find(item_id))
 
     def view(self, item: Dict[str, Any]) -> Dict[str, Any]:
-        if item.get("evidence"):
-            item = _old_evidence(item, self._experiment_path())
         item = {k: v for k, v in item.items() if k != "evidence"}
         item = _view_images(item, self._experiment_path())
         return {**item, "state": state(item)}

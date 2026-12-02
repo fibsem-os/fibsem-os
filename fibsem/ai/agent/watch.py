@@ -288,8 +288,6 @@ def _print_events(events, since, say, marked=None, lines=None):
             reason = " ".join(str(p.reason or "").split())
             line = f"SUGGESTION DECLINED{item_of(data)} task={p.task}"
             out(SUGGESTION, f"{line}: {reason}" if reason else line)
-        elif kind == event_kinds.PROPOSAL_DECIDED and p.kind == "actions":
-            out(REQUEST, _request_decided_line(p))
         elif kind == event_kinds.PROPOSAL_DECIDED and p.suggestion_id:
             out(SUGGESTION, f"SUGGESTION APPROVED{item_of(data)} task={p.task}")
         elif kind in (
@@ -726,19 +724,6 @@ def _alignment_line(event, data):
             line += f" score={last['score']:.2f}"
     line += _check_part(data)
     return f"{line} path={data['path']}" if data.get("path") else line
-
-
-def _request_decided_line(p: typed.ProposalDecided):
-    """The operator approved or rejected the agent's request, or it was
-    withdrawn, as older records hold it: its ``actions`` proposal's decision."""
-    head = f"REQUEST {p.proposal_id}"
-    reason = " ".join(str(p.reason or "").split())
-    outcome = p.outcome
-    if outcome == "Confirmed":
-        return f"{head} approved"
-    if outcome == "Rejected":
-        return f"{head} rejected" + (f": {reason}" if reason else "")
-    return f"{head} cancelled: {reason}"
 
 
 def _request_line(kind, data):

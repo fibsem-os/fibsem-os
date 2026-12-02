@@ -471,26 +471,6 @@ def test_the_operator_s_grid_note_is_a_note_not_a_message(app):
     assert not any(line.startswith("MESSAGE") for line in lines)
 
 
-def test_the_agent_s_request_decided_on_the_record(app):
-    def decided(proposal_id, outcome, reason=""):
-        payload = dict(proposal_id=proposal_id, kind="actions", outcome=outcome)
-        app.buffer.append("proposal_decided", {**payload, "reason": reason})
-
-    def run():
-        decided("ab12", "Confirmed")
-        decided("cd34", "Rejected", "not now")
-        decided("ef56", "Withdrawn", "the operator stopped the agent")
-        app.buffer.append("workflow_completed", {})
-
-    code, lines = _watch({2: run})
-
-    assert lines[:3] == [
-        "REQUEST ab12 approved",
-        "REQUEST cd34 rejected: not now",
-        "REQUEST ef56 cancelled: the operator stopped the agent",
-    ]
-
-
 def test_a_long_command_s_end_is_a_line(app):
     def run():
         app.buffer.append(
