@@ -94,6 +94,7 @@ from fibsem.server.devices import (
 )
 from fibsem.server.gateway_secret import GatewayOnly
 from fibsem.server.kept_reads import KeptReads, read_wait, with_age
+from fibsem.server.knowledge_routes import app_server_knowledge_router
 from fibsem.server.leases import LEASE_HEADER
 from fibsem.server.models import ControlRequest, MicroscopeStateRequest
 from fibsem.server.pairing_routes import build_pairing_router
@@ -955,6 +956,15 @@ def build_server(
             refused_path=lambda kwargs: blocklist.path_outside(
                 paths(kwargs), lambda: app_context.experiment_path
             ),
+        )
+        # What was learned on this microscope. Through the gateway its own
+        # routes answer first (`fibsem.gateway.knowledge`); these answer an
+        # App Server run alone, an eval run or a script.
+        app.include_router(
+            app_server_knowledge_router(
+                lambda: app_context.experiment_path,
+                lambda: app_context.experiment_sample,
+            )
         )
     if operator is not None:
         app.include_router(build_operator_router(operator))

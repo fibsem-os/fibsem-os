@@ -404,3 +404,106 @@ def test_with_no_app_the_operator_still_reads_and_writes(tmp_path, monkeypatch):
     # Nobody can judge an agent's token: refused, not let through.
     refused = client.get("/app/knowledge", headers={"Authorization": f"Bearer {AGENT}"})
     assert _error(refused) == (503, "no_app")
+
+
+def _over(tmp_path, upstream, host, transport=None):
+    gateway_auth = GatewayAuth(
+        token=OPERATOR,
+        pairing=Pairing(
+            PairedTokens(tmp_path / "paired.json"), roles=(OPERATOR_ROLE, HUB)
+        ),
+    )
+    passthrough = PassThrough(
+        lambda: upstream,
+        transport=transport,
+        secret=lambda: None,
+        host=lambda: host,
+        host_secret=lambda: None,
+    )
+    client = TestClient(
+        build_gateway_app(object(), gateway_auth, passthrough=passthrough)
+    )
+    return client, gateway_auth
+
+
+def _servers(seen, agent_ok=True, context=None):
+    """Stand-in servers: /capabilities takes AGENT only; /app/context answers
+    *context* (or hangs up)."""
+
+    def answer(request):
+        seen.append((request.url.host, request.url.path))
+        if request.url.path == "/capabilities":
+            ok = agent_ok and request.headers.get("authorization") == f"Bearer {AGENT}"
+            if ok:
+                return httpx.Response(200, json={"level": "watch"})
+            return httpx.Response(
+                401, json={"detail": {"error_type": "unauthorized", "message": "no"}}
+            )
+        if context is None:
+            raise httpx.ConnectError("gone")
+        return httpx.Response(200, json=context)
+
+    return httpx.MockTransport(answer)
+
+
+@pytest.mark.parametrize("method", ["GET", "POST"])
+def test_a_token_its_server_doesn_t_take_is_refused(tmp_path, monkeypatch, method):
+    monkeypatch.setenv("FIBSEM_HOME", str(tmp_path / "state"))
+    seen = []
+    client, _ = _over(tmp_path, "http://app", None, _servers(seen))
+    body = {"section": "instrument", "title": "t", "text": "x"}
+    answer = client.request(
+        method,
+        "/app/knowledge",
+        headers={"Authorization": "Bearer stranger"},
+        json=body if method == "POST" else None,
+    )
+    assert _error(answer) == (401, "unauthorized")
+    assert seen == [("app", "/capabilities")]
+
+
+def test_with_no_app_the_agent_server_decides(tmp_path, monkeypatch):
+    monkeypatch.setenv("FIBSEM_HOME", str(tmp_path / "state"))
+    seen = []
+    client, _ = _over(tmp_path, None, "http://host", _servers(seen))
+    answer = client.get("/app/knowledge", headers={"Authorization": f"Bearer {AGENT}"})
+    assert answer.status_code == 200, answer.text
+    assert seen == [("host", "/capabilities")]
+
+
+def test_a_server_that_can_t_be_reached_refuses_the_agent(tmp_path, monkeypatch):
+    monkeypatch.setenv("FIBSEM_HOME", str(tmp_path / "state"))
+
+    def gone(request):
+        raise httpx.ConnectError("refused")
+
+    client, _ = _over(tmp_path, "http://app", None, httpx.MockTransport(gone))
+    answer = client.get("/app/knowledge", headers={"Authorization": f"Bearer {AGENT}"})
+    assert _error(answer) == (502, "no_app")
+
+
+def test_a_peer_gateway_s_token_is_refused(tmp_path, monkeypatch):
+    from fibsem.gateway.peers import GATEWAY
+
+    monkeypatch.setenv("FIBSEM_HOME", str(tmp_path / "state"))
+    seen = []
+    client, gateway_auth = _over(tmp_path, "http://app", None, _servers(seen))
+    gateway_auth.pairing.roles = (OPERATOR_ROLE, HUB, GATEWAY)
+    _, peer = gateway_auth.pairing.tokens.add("sem-pc", GATEWAY)
+    answer = client.get("/app/knowledge", headers={"Authorization": f"Bearer {peer}"})
+    assert _error(answer) == (401, "unauthorized")
+
+
+def test_a_write_while_the_app_doesn_t_answer_is_refused_not_untagged(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setenv("FIBSEM_HOME", str(tmp_path / "state"))
+    seen = []
+    client, _ = _over(tmp_path, "http://app", None, _servers(seen, context=None))
+    written = client.post(
+        "/app/knowledge",
+        headers=_as_operator(),
+        json={"section": "instrument", "title": "t", "text": "x"},
+    )
+    assert _error(written) == (503, "app_not_answering")
+    assert client.get("/app/knowledge", headers=_as_operator()).json()["entries"] == []

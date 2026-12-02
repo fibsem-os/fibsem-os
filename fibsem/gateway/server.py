@@ -66,7 +66,7 @@ from fibsem.gateway.gateway import (
 from fibsem.gateway.health import ServersHealth
 from fibsem.gateway.host import HostMicroscope
 from fibsem.gateway.hub_remote import act_name
-from fibsem.gateway.knowledge import build_knowledge_router
+from fibsem.gateway.knowledge import gateway_knowledge_router
 from fibsem.gateway.mcp import GatewayMcp
 from fibsem.gateway.notifications import build_notifications_router
 from fibsem.gateway.passthrough import PassThrough
@@ -76,6 +76,7 @@ from fibsem.server.agent.library import build_library_router
 from fibsem.server.auth import AuthConfig, _bearer_token, _matches
 from fibsem.server.bodies import refuse_invalid_requests
 from fibsem.server.hosting import agent_connections
+from fibsem.server.knowledge_routes import make_folders as make_knowledge_folders
 from fibsem.server.pairing import (
     AGENT,
     HUB,
@@ -202,13 +203,13 @@ def _refused(status: int, error_type: str, message: str) -> HTTPException:
 
 def routes_beside_the_app() -> List[APIRouter]:
     """The ``/app`` routes served on the gateway's port beside the App Server's
-    own: the gateway's (Slack settings, the bug report, knowledge) and the
-    Agent Server's library. Unwired, for listings of every route a client
-    reads (the web schema, the tool catalog's checks)."""
+    own: the gateway's (Slack settings, the bug report) and the Agent Server's
+    library. Unwired, for listings of every route a client reads (the web
+    schema, the tool catalog's checks); a call to one there is not served.
+    Knowledge is the App Server's too, so it is listed with it."""
     return [
         build_notifications_router(),
         build_report_router(),
-        build_knowledge_router(),
         build_library_router(),
     ]
 
@@ -219,9 +220,10 @@ def _own_app_routes(passthrough: Optional[PassThrough]) -> List[APIRouter]:
     and its bug report, which the running app adds its part to."""
     refusal = passthrough.refusal if passthrough is not None else None
     ask_app = passthrough.ask_app if passthrough is not None else None
+    make_knowledge_folders()
     return [
         build_notifications_router(),
-        build_knowledge_router(refusal, ask_app),
+        gateway_knowledge_router(refusal, ask_app),
         build_report_router(ask_app),
     ]
 
