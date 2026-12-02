@@ -42,20 +42,20 @@ from urllib.parse import quote, unquote
 
 from fibsem import diagnostics
 from fibsem.ai.agent import instruments, sources
-from fibsem.ai.agent.calls import headers_for
-from fibsem.ai.agent.catalog import (
+from fibsem.ai.agent.mcp import agent_view
+from fibsem.api.catalog import (
     CATALOG,
     EVIDENCE_PARAM,
     INSTRUMENT_ENV,
     RECORD_TOOLS,
     tools_for_capabilities,
 )
-from fibsem.ai.agent.catalog.spec import lenient
-from fibsem.ai.agent.mcp import agent_view
+from fibsem.api.catalog.spec import lenient
+from fibsem.api.discovery import api_mismatch, code_mismatch
+from fibsem.api.headers import headers_for
 from fibsem.client import tools
 from fibsem.client.transport import ServerUnreachable, Transport
 from fibsem.extras import missing_extra_message
-from fibsem.server.discovery import api_mismatch, code_mismatch
 from fibsem.unreleased import refuse
 
 logger = logging.getLogger(__name__)
@@ -1594,7 +1594,7 @@ def _evidence_body(evidence):
 def _with_evidence(fn, client):
     """*fn*, taking the optional ``evidence`` an acting tool takes: kept in the
     experiment first (``POST /app/experiment/evidence``), then cited by id on
-    the call's requests (`calls.EVIDENCE_HEADER`)."""
+    the call's requests (`fibsem.api.headers.EVIDENCE_HEADER`)."""
     import functools
     import inspect
 

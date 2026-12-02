@@ -12,7 +12,7 @@ from typing import Any, Callable, Optional
 from qtpy.QtCore import QObject, QTimer, Signal
 
 from fibsem import unreleased
-from fibsem.ai.agent.levels import AgentLevel
+from fibsem.server.access.levels import AgentLevel
 from fibsem.ui import notification_service
 from fibsem.ui.agent.activity import AgentActivity
 from fibsem.ui.agent.level_chip import AgentLevelChip

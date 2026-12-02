@@ -17,8 +17,8 @@ from fibsem.applications.autolamella.structures import (
     Experiment,
 )
 from fibsem.applications.autolamella.workflows.tasks.manager import TaskManager
+from fibsem.structures.attention import Attention
 from fibsem.structures.settings import FibsemStagePosition
-from fibsem.workflows.attention import Attention
 from fibsem.workflows.proposals import (
     STATE,
     Decision,

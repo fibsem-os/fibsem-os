@@ -80,7 +80,7 @@ def test_capabilities_reports_the_app_router(client):
 
 def test_a_refusal_names_the_app_the_operator_works_in(client):
     """The agent is told where the operator acts: the app's own name."""
-    from fibsem.ai.agent.levels import AgentLevel
+    from fibsem.server.access.levels import AgentLevel
 
     client.app.state.auth.set_level(AgentLevel.ASSIST)
     asked = client.post("/app/workflow/stop", headers=AUTH, json={"reason": "x"})
@@ -413,8 +413,8 @@ def test_summaries_and_protocol_over_http(client):
 
 def test_mcp_server_grows_the_app_tools_from_capabilities(client):
     pytest.importorskip("mcp")
-    from fibsem.ai.agent.catalog import CATALOG
     from fibsem.ai.agent.mcp.server import build_mcp_server
+    from fibsem.api.catalog import CATALOG
 
     client.headers["Authorization"] = f"Bearer {TOKEN}"
     capabilities = client.get("/capabilities").json()
@@ -599,7 +599,7 @@ def test_task_schedule_verb_sets_clears_and_refuses(microscope, host, event_buff
     from fibsem.applications.autolamella.workflows.tasks.rough import (
         MillRoughTaskConfig,
     )
-    from fibsem.workflows.attention import Attention
+    from fibsem.structures.attention import Attention
 
     # A real workflow entry to schedule.
     protocol = host.experiment.task_protocol

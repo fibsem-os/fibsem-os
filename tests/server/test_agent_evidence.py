@@ -14,21 +14,18 @@ from fastapi.testclient import TestClient
 from PIL import Image
 from psygnal.containers import EventedDict
 
-from fibsem.ai.agent.calls import (
-    EVIDENCE_HEADER,
-    from_headers,
-    headers_for,
-)
-from fibsem.ai.agent.catalog import CATALOG
-from fibsem.ai.agent.levels import AgentLevel
+from fibsem.api.catalog import CATALOG
+from fibsem.api.headers import EVIDENCE_HEADER, headers_for
 from fibsem.applications.autolamella.server import AutoLamellaAppContext
 from fibsem.applications.autolamella.structures import (
     AutoLamellaTaskProtocol,
     Experiment,
 )
+from fibsem.imaging import evidence
 from fibsem.server import AuthConfig, build_server
+from fibsem.server.access.calls import from_headers
+from fibsem.server.access.levels import AgentLevel
 from fibsem.structures.settings import MicroscopeState
-from fibsem.workflows import evidence
 from fibsem.workflows.actions import ACTION, NOTE
 from fibsem.workflows.proposals import (
     Decision,
@@ -321,7 +318,7 @@ def test_a_reference_image_is_cited_as_proposal_list_gives_it(client, context):
 
 def test_only_a_beam_image_is_a_frame_to_draw_on():
     """A picture the agent rendered (PNG) is shown as it is, like an upload."""
-    from fibsem.workflows.evidence import frame_path
+    from fibsem.imaging.evidence import frame_path
 
     assert frame_path({"image": "/exp/overview.tif"}) == "/exp/overview.tif"
     assert frame_path({"image": "/exp/markers/overview.png"}) is None

@@ -367,7 +367,7 @@ def test_a_run_whose_end_never_came_is_let_go(runs):
 
 
 def test_what_cant_be_undone_comes_from_the_catalog():
-    from fibsem.ai.agent.catalog import CATALOG
+    from fibsem.api.catalog import CATALOG
 
     irreversible = {spec.name for spec in CATALOG if spec.irreversible}
     assert background.IRREVERSIBLE == irreversible

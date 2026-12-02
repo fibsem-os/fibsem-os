@@ -3,8 +3,8 @@ a clean grid run, and on the record either way."""
 
 from types import SimpleNamespace
 
+from fibsem.applications.session import AppSession
 from fibsem.workflows.runner import GRIDS, RunFailure, RunRequest
-from fibsem.workflows.session import AppSession
 
 REQUEST = RunRequest(
     kind=GRIDS, task_names=("Overview",), options={"lamellae_at_end": True}

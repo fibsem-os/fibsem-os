@@ -14,9 +14,9 @@ from dataclasses import asdict, dataclass, field, fields, replace
 from pathlib import Path
 from typing import Any, Dict, Optional
 
-from fibsem.ai.agent.levels import AgentLevel
+from fibsem.api.discovery import DISCOVERY_DIR
 from fibsem.gateway.gateway import GatewayRefused
-from fibsem.server.discovery import DISCOVERY_DIR
+from fibsem.server.access.levels import AgentLevel
 from fibsem.util.files import read_whole, write_atomic
 
 __all__ = ["DEFAULTS_FILE", "GatewayDefaults", "read_defaults", "save_defaults"]

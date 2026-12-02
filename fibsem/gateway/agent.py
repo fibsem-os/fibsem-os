@@ -2,7 +2,7 @@
 and ended from the gateway's page or window, kept by an `AgentSessionManager`.
 
 Start works with the app running, with or without a microscope connected,
-or with no app while the Agent Server runs (`fibsem.server.agent.process`): the
+or with no app while the Agent Server runs (`fibsem.gateway.agent_process`): the
 agent then talks, plans and keeps its record there, and reaches the
 microscope once the app answers. It pairs the agent's
 token straight into the shared ``paired.json`` (the operator starting it is
@@ -28,8 +28,6 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple, cast
 
-from fibsem import records
-from fibsem.ai.agent.levels import AGENT_LISTENING_S, AgentLevel
 from fibsem.ai.agent.manager import (
     END_WAIT_S,
     MANAGED,
@@ -42,14 +40,16 @@ from fibsem.ai.agent.manager import (
     read_json,
     sessions_dir,
 )
-from fibsem.ai.agent.report import MAX_GOAL
+from fibsem.api.discovery import read_discovery_file
+from fibsem.api.report import MAX_GOAL
+from fibsem.gateway import records
 from fibsem.gateway import slot as slot_mod
 from fibsem.gateway.gateway import RUNNING, Gateway, GatewayRefused
 from fibsem.gateway.health import STARTING
 from fibsem.gateway.host import call_host
 from fibsem.gateway.hub_agent import HubAgents
 from fibsem.keystore import stored_secret
-from fibsem.server.discovery import read_discovery_file
+from fibsem.server.access.levels import AGENT_LISTENING_S, AgentLevel
 from fibsem.server.pairing import AGENT, PairedTokens
 from fibsem.util import timestamps
 
@@ -284,7 +284,7 @@ class GatewayAgent:
         # The gateway's own address: the agent reaches the App Server through
         # it (`fibsem.gateway.passthrough`), else directly.
         self._own_url = own_url
-        # The Agent Server's discovery file (`fibsem.server.agent.process`): the
+        # The Agent Server's discovery file (`fibsem.gateway.agent_process`): the
         # agent works through it while no app answers.
         self._host = host
         self._tokens = tokens
@@ -395,7 +395,7 @@ class GatewayAgent:
 
     def _rows(self, limit: int) -> List[Dict[str, Any]]:
         """The newest *limit* sessions as the page lists them, each with its
-        status and experiment from the shared list (`fibsem.records`)."""
+        status and experiment from the shared list (`fibsem.gateway.records`)."""
         rows = []
         for found in records.list_sessions(limit, root=self._root):
             folder = Path(found.folder)

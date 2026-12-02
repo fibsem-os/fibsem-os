@@ -27,6 +27,8 @@ from pathlib import Path
 from typing import Any, Callable, Dict, Optional, Sequence
 
 from fibsem import diagnostics
+from fibsem.api.discovery import DISCOVERY_DIR
+from fibsem.api.operator_token import read_operator_token
 from fibsem.config import USER_PREFERENCES_PATH
 from fibsem.gateway.main import pythonw
 from fibsem.hub.agents import HubAgents, stored_key
@@ -34,8 +36,6 @@ from fibsem.hub.history import HubHistory
 from fibsem.hub.hub import Hub
 from fibsem.hub.server import build_hub_app, hub_auth
 from fibsem.hub.simulator import Simulator
-from fibsem.server.discovery import DISCOVERY_DIR
-from fibsem.server.operator_token import read_operator_token
 from fibsem.server.uvicorn_server import Server
 from fibsem.tools.apps import HUB
 from fibsem.tools.desktop_shortcut import create_desktop_shortcut

@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Plus, X } from "lucide-react";
-import type { ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { Markdown } from "@/lib/markdown";
@@ -34,11 +34,16 @@ const text = (v: unknown) => (typeof v === "string" ? v : "");
 const list = (v: unknown) => (Array.isArray(v) ? (v as unknown[]) : []);
 const strings = (v: unknown) => list(v).filter((x): x is string => typeof x === "string");
 
+// The row's label, which a Choice or Lines in it takes as its name.
+const RowLabel = createContext<string | undefined>(undefined);
+
 function Row({ label, form = false, children }: { label: string; form?: boolean; children: ReactNode }) {
   return (
     <div className={cn("grid grid-cols-[132px_1fr] gap-3 py-1.5", form ? "items-start" : "items-baseline")}>
       <span className={cn("text-[12px] text-muted-foreground", form && "pt-[7px]")}>{label}</span>
-      <div className="min-w-0 text-[13px]">{children}</div>
+      <div className="min-w-0 text-[13px]">
+        <RowLabel.Provider value={label}>{children}</RowLabel.Provider>
+      </div>
     </div>
   );
 }
@@ -56,8 +61,14 @@ function Choice({
   labels?: Record<string, string>;
   onChange: (value: string) => void;
 }) {
+  const name = useContext(RowLabel);
   return (
-    <select className={cn(field, "py-1")} value={value} onChange={(e) => onChange(e.target.value)}>
+    <select
+      aria-label={name}
+      className={cn(field, "py-1")}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+    >
       {empty !== undefined && <option value="">{empty}</option>}
       {options.map((o) => (
         <option key={o} value={o}>
@@ -69,8 +80,10 @@ function Choice({
 }
 
 function Lines({ value, rows = 2, onChange }: { value: string; rows?: number; onChange: (value: string) => void }) {
+  const name = useContext(RowLabel);
   return (
     <textarea
+      aria-label={name}
       rows={rows}
       className={cn(field, "w-full resize-y leading-[1.5]")}
       value={value}
@@ -289,6 +302,7 @@ function SessionForm({
         {line(
           "model",
           <input
+            aria-label="Model"
             className={cn(field, "min-w-0 flex-1")}
             placeholder={shown("model", {}, "Claude Code's default")}
             value={text(value.model)}
@@ -311,6 +325,7 @@ function SessionForm({
         {line(
           "max_budget_usd",
           <input
+            aria-label="Budget (US$)"
             type="number"
             min={0}
             className={cn(field, "w-28")}
@@ -324,6 +339,7 @@ function SessionForm({
         {line(
           "max_turns",
           <input
+            aria-label="Turns"
             type="number"
             min={1}
             className={cn(field, "w-28")}
@@ -338,6 +354,7 @@ function SessionForm({
           {line(
             key,
             <input
+              aria-label={label}
               type="number"
               min={1}
               className={cn(field, "w-28")}
@@ -482,6 +499,7 @@ export function PlaybookSettings({
               <div className="flex min-w-0 flex-1 flex-col gap-1">
                 <Choice value={o.skill} options={options.skills} onChange={(skill) => setOptional(i, { skill })} />
                 <input
+                  aria-label="When the agent reads it"
                   className={cn(field, "w-full")}
                   placeholder="When the agent reads it"
                   value={o.when}
@@ -566,6 +584,7 @@ export function SubagentSettings({
       </Row>
       <Row form label="Model">
         <input
+          aria-label="Model"
           className={cn(field, "w-full")}
           placeholder="Same as the agent"
           value={text(data.model)}

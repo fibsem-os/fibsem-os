@@ -11,6 +11,7 @@ import yaml
 from fastapi.testclient import TestClient
 
 import fibsem.config as cfg
+from fibsem.applications.session import AppSession
 from fibsem.client import pairing
 from fibsem.client.remote_microscope import RemoteMicroscope
 from fibsem.client.transport import ServerUnreachable
@@ -18,7 +19,6 @@ from fibsem.drivers.registry import get_driver
 from fibsem.server import AuthConfig, build_server
 from fibsem.structures.settings import BeamType, ImageSettings
 from fibsem.utils import configured_driver
-from fibsem.workflows.session import AppSession
 from tests.fixtures.app_server import serving
 
 TOKEN = "support-pc-token"

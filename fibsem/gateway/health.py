@@ -19,9 +19,9 @@ import time
 from dataclasses import dataclass, field, replace
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
+from fibsem.api.discovery import read_discovery_file
+from fibsem.api.operator_token import read_operator_token
 from fibsem.gateway import child_secrets
-from fibsem.server.discovery import read_discovery_file
-from fibsem.server.operator_token import read_operator_token
 
 logger = logging.getLogger(__name__)
 

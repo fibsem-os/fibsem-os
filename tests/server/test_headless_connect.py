@@ -3,7 +3,7 @@ Connect does, unless a flag names another microscope; with the window, only
 when a flag names one."""
 
 from fibsem import utils
-from fibsem.server import headless
+from fibsem.applications import headless
 
 
 def connected(monkeypatch, argv, windowed=False):

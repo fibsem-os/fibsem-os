@@ -14,7 +14,7 @@ import secrets
 import threading
 from typing import Dict, Optional
 
-from fibsem.server import discovery
+from fibsem.api import discovery
 from fibsem.server.gateway_secret import ENV, HEADER
 
 __all__ = ["environment", "for_server", "for_url", "forget", "headers", "keep", "make"]

@@ -10,9 +10,9 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from fibsem.ai.agent import playbooks, sources
-from fibsem.ai.agent.levels import AgentLevel
+from fibsem.ai.agent.files import session_folder
 from fibsem.server import AuthConfig
-from fibsem.server.agent.files import session_folder
+from fibsem.server.access.levels import AgentLevel
 from fibsem.server.agent.operator import build_operator_router
 from fibsem.server.agent.review import (
     ADDED,
@@ -546,7 +546,7 @@ def test_a_scored_item_names_what_it_scores_and_keeps_accept_or_reject(server):
 def test_review_add_with_its_optional_fields_left_out_sends_none_of_them():
     """The MCP server hands a left-out optional argument over as None; sent as
     null, ReviewAddBody (level: str = "done") refused the call."""
-    from fibsem.ai.agent.catalog import CATALOG, route_call
+    from fibsem.api.catalog import CATALOG, route_call
 
     spec = next(s for s in CATALOG if s.name == "review_add")
     left_out = {name: None for name in spec.optional}
@@ -602,7 +602,7 @@ def test_an_items_pictures_carry_the_agents_marks(server):
 
 def test_an_item_saved_with_an_evidence_id_shows_its_marked_picture_first(server):
     agent, operator, _, experiment, _ = server
-    from fibsem.workflows import evidence
+    from fibsem.imaging import evidence
 
     tifffile.imwrite(
         experiment / "lamella-01" / "after.tif", np.zeros((8, 12), np.uint8)
@@ -631,7 +631,7 @@ def test_an_item_saved_with_an_evidence_id_shows_its_marked_picture_first(server
 
 
 def test_review_add_takes_no_evidence_argument():
-    from fibsem.ai.agent.catalog import CATALOG
+    from fibsem.api.catalog import CATALOG
 
     spec = next(s for s in CATALOG if s.name == "review_add")
     assert not spec.takes_evidence

@@ -22,6 +22,7 @@ from types import MappingProxyType
 from typing import Any, Dict, Optional
 from urllib.parse import urlsplit
 
+from fibsem.api.discovery import check_api
 from fibsem.client import FibsemClient
 from fibsem.client.control import RemoteControl
 from fibsem.client.pairing import DEFAULT_URL, pair, paired_token
@@ -29,7 +30,6 @@ from fibsem.client.transport import NO_SERVER, ServerUnreachable, resolve, serve
 from fibsem.drivers.remote.devices import REMOTE_FM_PARTS, DeviceClient
 from fibsem.drivers.remote.services import connect_remote_services
 from fibsem.microscope import FibsemMicroscope
-from fibsem.server.discovery import check_api
 from fibsem.structures.system import FibsemExperimentRef, FibsemUser
 
 logger = logging.getLogger(__name__)

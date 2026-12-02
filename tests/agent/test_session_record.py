@@ -4,8 +4,8 @@ with the experiment: one live stream, two files, each record in one."""
 import json
 
 from fibsem.acting import AGENT, OPERATOR
+from fibsem.ai.agent import files as agent_files
 from fibsem.ai.agent.recent import read_rows
-from fibsem.server.agent import files as agent_files
 from fibsem.workflows.actions import (
     ACTION,
     NOTE,
@@ -226,7 +226,7 @@ def test_notes_are_read_from_both_records(tmp_path):
 
 
 def test_a_reconnected_instrument_keeps_the_running_session(microscope, tmp_path):
-    from fibsem.workflows.session import AppSession
+    from fibsem.applications.session import AppSession
 
     session = AppSession()
     session.set_agent_session("s1", lambda: agent_files.session_record_file("s1"))

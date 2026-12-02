@@ -118,7 +118,7 @@ see [Segmentation models](extending.md#segmentation-models).
 
 **Building against the App Server.** The App Server is internal for
 now. `docs/app-server.md` describes it; the tool catalogue in
-`fibsem/ai/agent/catalog/` is the contract, and the supervision skill under
+`fibsem/api/catalog/` is the contract, and the supervision skill under
 `.claude/skills/` is a reference client.
 
 **Working on the user interface.** Use the palette tokens in

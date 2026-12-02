@@ -34,7 +34,7 @@ function inline(text: string): ReactNode[] {
     const [, label, href] = link;
     // Only web links open; a path or a knowledge entry is named on hover.
     return /^https?:\/\//.test(href) ? (
-      <a key={i} href={href} target="_blank" rel="noreferrer" className="text-primary underline underline-offset-2">
+      <a key={i} href={href} target="_blank" rel="noreferrer" className="text-link underline underline-offset-2">
         {label}
       </a>
     ) : (

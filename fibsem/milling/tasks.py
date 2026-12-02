@@ -32,6 +32,7 @@ from fibsem.milling.progress import MillingProgress, MillingProgressStatus
 from fibsem.milling.steps import MillingStageRun
 from fibsem.services.milling import report_progress, stage_running
 from fibsem.services.milling import task_running as _task_running
+from fibsem.structures.config_patch import PatchError, apply_patch
 from fibsem.structures.image import FibsemImage
 from fibsem.structures.params import Configurable, Display, distance_param, param
 from fibsem.structures.settings import (
@@ -43,7 +44,6 @@ from fibsem.structures.settings import (
 )
 from fibsem.util.timestamps import now_iso
 from fibsem.utils import current_timestamp
-from fibsem.workflows.config_patch import PatchError, apply_patch
 
 logger = logging.getLogger(__name__)
 
@@ -139,7 +139,7 @@ def resolve_stage_names(
     config: "FibsemMillingTaskConfig", patch: Dict[str, Any]
 ) -> Dict[str, Any]:
     """``patch`` with each ``stages.<name>.`` segment as the stage's index, which
-    is what :func:`fibsem.workflows.config_patch.apply_patch` resolves.
+    is what :func:`fibsem.structures.config_patch.apply_patch` resolves.
 
     A stage is named by its name or its index. A name no stage has, or more
     than one has, is refused with the names there are."""

@@ -62,6 +62,13 @@ from fibsem.ui.run.run_refusal import refused_during_run
 from fibsem.ui.run.view import RunView
 from fibsem.ui.widgets.canvas.quad_view import MicroscopeViewController
 from fibsem.ui.widgets.microscope_panel import MicroscopePanel, add_microscope_tab
+from fibsem.workflows.changed import (
+    CONFIG,
+    EXPERIMENT,
+    GRID_RECORDS,
+    MICROSCOPE,
+    PROTOCOL,
+)
 from fibsem.workflows.grid.edits import assign_items_to_grid
 from fibsem.workflows.grid.naming import (
     grid_rename_refusal,
@@ -69,13 +76,6 @@ from fibsem.workflows.grid.naming import (
     rename_and_save_grid,
 )
 from fibsem.workflows.protocol_files import adopt_protocol
-from fibsem.workflows.session import (
-    CONFIG,
-    EXPERIMENT,
-    GRID_RECORDS,
-    MICROSCOPE,
-    PROTOCOL,
-)
 from fibsem.workflows.status import (
     TaskStatus,
     WorkflowStatusEvent,

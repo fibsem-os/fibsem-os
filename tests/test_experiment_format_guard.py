@@ -9,6 +9,7 @@ from fibsem.applications.autolamella.structures import (
     AutoLamellaTaskProtocol,
     Experiment,
 )
+from fibsem.codec.saved_format import FORMAT_VERSION
 from fibsem.structures.settings import MicroscopeState
 from fibsem.workflows.experiment import (
     EXPERIMENT_FILENAME,
@@ -17,7 +18,6 @@ from fibsem.workflows.experiment import (
     backup_path,
     load_experiment,
 )
-from fibsem.workflows.saved_format import FORMAT_VERSION
 
 
 def _saved_as(tmp_path, version, **extra):

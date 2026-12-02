@@ -19,7 +19,7 @@ from fibsem.ai.evals.core.runner import (
     run_cases,
     task_text,
 )
-from fibsem.server import discovery
+from fibsem.api import discovery
 
 FAKES = str(Path(__file__).with_name("fakes.py"))
 
@@ -99,6 +99,9 @@ def test_run_scores_the_answer(home, case, tmp_path, monkeypatch):
     assert (experiment / "iter" / "p1.tif").read_bytes() == b"x"
     assert not (experiment / "what-the-run-did.json").exists()
     assert json.loads((folder / "result.json").read_text())["case"] == "polish"
+    # the agent's session is kept in the run's home, never this PC's
+    assert list((folder / "home" / "agent" / "sessions").iterdir())
+    assert not (home / ".fibsem" / "agent" / "sessions").exists()
     assert (folder / "session" / "session.json").is_file()
     # Each run starts from its own state root, its App Server on.
     prefs = yaml.safe_load(

@@ -26,8 +26,8 @@ from fibsem.applications.autolamella.ui.lamella.rows import (
     LamellaListWidget,
     LamellaNameListWidget,
 )
+from fibsem.structures.config_patch import apply_patch
 from fibsem.ui.qt import sip
-from fibsem.workflows.config_patch import apply_patch
 
 _app = QApplication.instance() or QApplication(sys.argv)
 

@@ -421,12 +421,14 @@ function Report() {
         locations, names and addresses removed. Email it to contact@fibsemos.org. Nothing is sent from here.
       </p>
       <input
+        aria-label="Summary"
         className={FIELD}
         placeholder="Short summary"
         value={title}
         onChange={(e) => setTitle(e.target.value)}
       />
       <textarea
+        aria-label="What happened"
         className={cn(FIELD, "h-24 resize-y py-1.5")}
         placeholder="What happened?"
         value={description}

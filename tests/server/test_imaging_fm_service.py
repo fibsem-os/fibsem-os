@@ -305,7 +305,7 @@ def _frame(microscope, color: str):
 
 
 def test_the_session_keeps_the_fm_s_latest_frame_until_unfollowed(microscope):
-    from fibsem.workflows.session import AppSession
+    from fibsem.applications.session import AppSession
 
     session = AppSession()
     session.microscope = microscope
@@ -325,8 +325,8 @@ def test_the_display_images_answer_the_fm_frame_in_its_colour(microscope):
     import numpy as np
     from PIL import Image
 
+    from fibsem.applications.session import AppSession
     from fibsem.server.app_context import AppContext
-    from fibsem.workflows.session import AppSession
 
     session = AppSession()
     session.microscope = microscope

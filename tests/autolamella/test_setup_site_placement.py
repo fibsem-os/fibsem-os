@@ -19,8 +19,8 @@ from fibsem.applications.autolamella.workflows.tasks.select_position import (
     SelectMillingPositionTask,
     alignment_area_over_milling,
 )
+from fibsem.structures.attention import Attention
 from fibsem.structures.settings import FibsemRectangle, Point
-from fibsem.workflows.attention import Attention
 from fibsem.workflows.interaction import ShowMillingPreview
 from fibsem.workflows.proposals import (
     ALIGNMENT_AREA,

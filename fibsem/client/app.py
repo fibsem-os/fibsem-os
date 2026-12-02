@@ -1,6 +1,6 @@
 """The App Server's ``/app``: the session of the app it hosts, by the parts it serves.
 
-Its calls are the agent's tools (`fibsem.ai.agent.catalog`), so a script, an app off
+Its calls are the agent's tools (`fibsem.api.catalog`), so a script, an app off
 the PC and the agent make the same calls, with the same arguments.
 """
 
@@ -10,12 +10,12 @@ from typing import Any, Callable, Dict, List, Optional
 
 import httpx
 
-from fibsem.ai.agent.catalog import CATALOG, ToolSpec, tools_for_capabilities
+from fibsem.api.catalog import CATALOG, ToolSpec, tools_for_capabilities
+from fibsem.api.responses import answer_class
 from fibsem.client import tools
 from fibsem.client.transport import Transport, answer_of
 from fibsem.codec import decode
 from fibsem.devices.wire import type_from_path
-from fibsem.server.responses import answer_class
 
 logger = logging.getLogger(__name__)
 
@@ -66,7 +66,7 @@ class App:
 
     @property
     def parts(self) -> List[str]:
-        """The optional parts it serves (`fibsem.server.parts`)."""
+        """The optional parts it serves (`fibsem.api.parts`)."""
         return list(self._read().get("parts") or [])
 
     @property

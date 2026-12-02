@@ -738,7 +738,7 @@ def test_a_failed_save_is_kept_until_one_succeeds(ready, tmp_path):
 
 
 def test_the_app_session_makes_one_correlation_when_asked():
-    from fibsem.workflows.session import AppSession
+    from fibsem.applications.session import AppSession
 
     app = AppSession()
 
@@ -750,7 +750,7 @@ def test_threads_asking_at_once_get_the_same_correlation(monkeypatch):
     import threading
     import time
 
-    from fibsem.workflows.session import AppSession
+    from fibsem.applications.session import AppSession
 
     made = []
     real_init = CorrelationSession.__init__
@@ -777,7 +777,7 @@ def test_threads_asking_at_once_get_the_same_correlation(monkeypatch):
 
 def test_a_new_experiment_starts_a_new_correlation(tmp_path):
     from fibsem.applications.autolamella.structures import Experiment
-    from fibsem.workflows.session import AppSession
+    from fibsem.applications.session import AppSession
 
     app = AppSession()
     first = app.correlation
@@ -793,7 +793,7 @@ def test_a_new_experiment_starts_a_new_correlation(tmp_path):
 
 def test_the_app_session_does_not_import_the_correlation_until_asked():
     code = (
-        "import sys, fibsem.workflows.session; "
+        "import sys, fibsem.applications.session; "
         "assert 'fibsem.correlation.session' not in sys.modules"
     )
     root = str(Path(__file__).resolve().parents[2])  # this checkout's fibsem

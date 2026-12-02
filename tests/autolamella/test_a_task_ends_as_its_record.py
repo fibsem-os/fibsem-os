@@ -24,8 +24,8 @@ from fibsem.applications.autolamella.workflows.tasks.rough import (
     MillRoughTask,
     MillRoughTaskConfig,
 )
+from fibsem.structures.attention import Attention
 from fibsem.structures.settings import Point
-from fibsem.workflows.attention import Attention
 from fibsem.workflows.proposals import (
     DETECTION,
     Decision,

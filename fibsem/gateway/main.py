@@ -25,7 +25,13 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Sequence
 
 from fibsem import diagnostics
+from fibsem.api.discovery import (
+    gateway_port,
+    read_discovery_file,
+)
+from fibsem.api.operator_token import read_operator_token
 from fibsem.gateway.agent import GatewayAgent
+from fibsem.gateway.agent_process import AgentHostProcess
 from fibsem.gateway.defaults import read_defaults
 from fibsem.gateway.device_server import DeviceServerProcess
 from fibsem.gateway.device_servers import DeviceServers, configuration_file
@@ -43,13 +49,7 @@ from fibsem.gateway.host import HostMicroscope
 from fibsem.gateway.hub_remote import HubRemote
 from fibsem.gateway.mcp import GatewayMcp
 from fibsem.gateway.peers import PeerAsks
-from fibsem.server.agent.process import AgentHostProcess
 from fibsem.server.device_auth import DEVICE_PAIRED_FILE
-from fibsem.server.discovery import (
-    gateway_port,
-    read_discovery_file,
-)
-from fibsem.server.operator_token import read_operator_token
 from fibsem.server.pairing import PairedTokens
 from fibsem.unreleased import refuse
 
@@ -137,7 +137,7 @@ def _parser() -> argparse.ArgumentParser:
 
 def _connection(extra: List[str]) -> List[str]:
     """*extra* checked as connection flags, passed on as given."""
-    from fibsem.server.headless import connection_parser
+    from fibsem.drivers.connection_flags import connection_parser
 
     argparse.ArgumentParser(parents=[connection_parser()]).parse_args(extra)
     return extra

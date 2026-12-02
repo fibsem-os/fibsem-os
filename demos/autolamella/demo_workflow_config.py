@@ -16,11 +16,11 @@ from fibsem.applications.autolamella.structures import (
     AutoLamellaTaskProtocol,
     AutoLamellaWorkflowConfig,
 )
+from fibsem.structures.attention import Attention
 from fibsem.ui.widgets.workflow.task_editor import (
     WorkflowTaskEditorWidget,
 )
 from fibsem.ui.widgets.workflow.task_list import WorkflowTaskList
-from fibsem.workflows.attention import Attention
 from fibsem.workflows.site_tasks.reference_image import (
     AcquireReferenceImageConfig,
 )

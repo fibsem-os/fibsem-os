@@ -31,7 +31,7 @@ from fibsem.theme.tokens import TEXT_MUTED_COLOR
 from fibsem.workflows.status import TaskStatus
 
 if TYPE_CHECKING:
-    from fibsem.workflows.session import AppSession
+    from fibsem.applications.session import AppSession
 
 
 class LamellaTab(QWidget):

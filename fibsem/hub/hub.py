@@ -27,9 +27,9 @@ from urllib.parse import urlsplit
 
 import yaml
 
+from fibsem.api.discovery import DISCOVERY_DIR
 from fibsem.gateway.gateway import GatewayRefused
 from fibsem.gateway.server import GATEWAY_API_VERSION
-from fibsem.server.discovery import DISCOVERY_DIR
 from fibsem.util.files import write_atomic
 from fibsem.util.tunnels import Tunnel, TunnelDown, Tunnels, valid_destination
 

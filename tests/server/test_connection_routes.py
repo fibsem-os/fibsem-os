@@ -6,12 +6,12 @@ import time
 import pytest
 from fastapi.testclient import TestClient
 
-from fibsem.ai.agent.levels import AgentLevel
 from fibsem.applications.autolamella.server.context import (
     AutoLamellaAppContext,
 )
+from fibsem.applications.session import AppSession
 from fibsem.server import AuthConfig, build_server
-from fibsem.workflows.session import AppSession
+from fibsem.server.access.levels import AgentLevel
 
 AGENT = "agent-token"
 OPERATOR = "operator-token"

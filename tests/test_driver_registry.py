@@ -603,7 +603,7 @@ def test_the_setup_wizard_writes_registry_names():
 
 
 def test_the_headless_servers_offer_a_plugin_driver(restore_registry, monkeypatch):
-    from fibsem.server import headless
+    from fibsem.applications import headless
 
     _install(
         monkeypatch,

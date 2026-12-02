@@ -4,11 +4,11 @@ order, with the FIB image its milling kept, and its History like any item's."""
 import pytest
 from fastapi.testclient import TestClient
 
+from fibsem.applications.session import AppSession
 from fibsem.applications.volume.manager import VolumeTaskManager
 from fibsem.applications.volume.server import VolumeAppContext
 from fibsem.server import AuthConfig, build_server
 from fibsem.workflows.events import EventBuffer
-from fibsem.workflows.session import AppSession
 
 from .conftest import set_up_position
 

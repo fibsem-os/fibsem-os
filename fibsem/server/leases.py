@@ -19,11 +19,11 @@ from dataclasses import dataclass, field
 from typing import Callable, Dict, Optional
 
 from fibsem.acting import ActorKind
+from fibsem.api.headers import LEASE_HEADER
 from fibsem.control import Control, InControl
 
 __all__ = ["LEASE_HEADER", "IDLE_S", "Lease", "Leases"]
 
-LEASE_HEADER = "X-Fibsem-Control"
 IDLE_S = 30.0
 
 

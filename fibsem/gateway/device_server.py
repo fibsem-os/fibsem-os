@@ -23,9 +23,9 @@ from typing import Any, Callable, Dict, List, Optional
 
 import yaml
 
+from fibsem.api.discovery import DISCOVERY_DIR
+from fibsem.api.operator_token import read_device_token
 from fibsem.gateway import child_secrets
-from fibsem.server.discovery import DISCOVERY_DIR
-from fibsem.server.operator_token import read_device_token
 
 logger = logging.getLogger(__name__)
 

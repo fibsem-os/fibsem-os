@@ -53,7 +53,8 @@ def agent(argv):
     args, _ = parser.parse_known_args(argv)
     code = args.code is not None
     args.files = args.code if code else args.files
-    sessions = Path.home() / ".fibsem" / "agent" / "sessions"
+    given = os.environ.get("FIBSEM_AGENT_SESSIONS")
+    sessions = Path(given) if given else Path.home() / ".fibsem" / "agent" / "sessions"
     folder = sessions / f"2026-01-01-000000-{args.session_id}"
     folder.mkdir(parents=True)
     task = (args.files / "task.md").read_text()

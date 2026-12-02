@@ -4,8 +4,8 @@ make it."""
 from types import SimpleNamespace
 
 from fibsem.acting import AGENT, OPERATOR
-from fibsem.ai.agent.levels import AgentLevel
 from fibsem.ai.agent.session import AgentControl
+from fibsem.server.access.levels import AgentLevel
 from fibsem.workflows.proposals import ALIGNMENT_AREA, STATE, Proposal, Suggestion
 
 

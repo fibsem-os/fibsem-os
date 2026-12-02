@@ -3,7 +3,7 @@
 
 An agent on another computer then needs only an MCP client and the SSH
 tunnel, not fibsem installed. The MCP runs as a child of the gateway, as the
-Agent Server does (`fibsem.server.agent.process`), never inside the gateway's
+Agent Server does (`fibsem.gateway.agent_process`), never inside the gateway's
 own loop: a stuck tool can't slow the pass-through or Stop. It is started the
 first time something calls ``/mcp``, so a gateway nobody uses it on runs no
 more than before, then kept running and started again if it ends. The gateway
@@ -30,10 +30,10 @@ from typing import Callable, Optional
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 
+from fibsem.api import discovery
 from fibsem.gateway import child_secrets
+from fibsem.gateway.agent_process import AgentHostProcess
 from fibsem.gateway.passthrough import PassThrough
-from fibsem.server import discovery
-from fibsem.server.agent.process import AgentHostProcess
 
 logger = logging.getLogger(__name__)
 

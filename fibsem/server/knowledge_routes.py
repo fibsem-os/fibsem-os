@@ -17,6 +17,14 @@ from fastapi.responses import FileResponse
 from PIL import Image
 
 from fibsem import knowledge
+from fibsem.api.images import preview_jpeg_bytes
+from fibsem.api.responses import (
+    KnowledgeEntry,
+    KnowledgeIndex,
+    KnowledgePicture,
+    KnowledgeRemoved,
+    answer,
+)
 from fibsem.config import peek_experiment
 from fibsem.server import files
 from fibsem.server.auth import (
@@ -26,14 +34,6 @@ from fibsem.server.auth import (
     require_operator,
 )
 from fibsem.server.bodies import KnowledgeBody
-from fibsem.server.images import preview_jpeg_bytes
-from fibsem.server.responses import (
-    KnowledgeEntry,
-    KnowledgeIndex,
-    KnowledgePicture,
-    KnowledgeRemoved,
-    answer,
-)
 
 # The width of a picture knowledge_get answers, as experiment_read_file's.
 PICTURE_PX = 768

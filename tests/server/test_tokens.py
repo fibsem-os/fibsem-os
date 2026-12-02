@@ -4,13 +4,13 @@ import pytest
 from fastapi.testclient import TestClient
 from psygnal.containers import EventedDict
 
+from fibsem.api.discovery import write_discovery_file
 from fibsem.applications.autolamella.server import AutoLamellaAppContext
 from fibsem.applications.autolamella.structures import (
     AutoLamellaTaskProtocol,
     Experiment,
 )
 from fibsem.server import AuthConfig, build_server
-from fibsem.server.discovery import write_discovery_file
 from fibsem.structures.settings import MicroscopeState
 from tests.run_state import stub_session
 

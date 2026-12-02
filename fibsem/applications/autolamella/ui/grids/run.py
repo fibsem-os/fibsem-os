@@ -35,6 +35,7 @@ from qtpy.QtWidgets import (
 from fibsem.applications.autolamella.structures import Experiment
 from fibsem.applications.autolamella.ui.grids.card import grid_headline
 from fibsem.applications.autolamella.workflows.estimate import exchanges_for
+from fibsem.structures.attention import Attention
 from fibsem.structures.settings import GridInventoryEntry, GridSlotState
 from fibsem.theme import tokens
 from fibsem.theme.tokens import (
@@ -80,7 +81,6 @@ from fibsem.ui.widgets.workflow.task_list import (
     chip_style,
     requires_phrase,
 )
-from fibsem.workflows.attention import Attention
 from fibsem.workflows.grid import (
     FluorescenceOverviewGridTaskConfig,
     GridTaskConfig,

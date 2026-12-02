@@ -1,6 +1,6 @@
 """An instrument that isn't a FIB-SEM brings its own image class: any object with
 its pixels as ``data`` and an ``agent_summary()`` answers an agent, and shows on
-the display, as a beam image does (`fibsem.server.images.own_summary`)."""
+the display, as a beam image does (`fibsem.api.images.own_summary`)."""
 
 import base64
 from dataclasses import dataclass, field
@@ -10,12 +10,12 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
+from fibsem.api.images import image_answer, is_image_result, own_summary
 from fibsem.devices import Device
 from fibsem.devices.core import command
 from fibsem.instrument import DeviceInstrument
 from fibsem.server import AuthConfig, build_server
 from fibsem.server.image_payloads import image_info, image_payload
-from fibsem.server.images import image_answer, is_image_result, own_summary
 
 TOKEN = "t"
 

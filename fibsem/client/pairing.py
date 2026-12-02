@@ -25,7 +25,7 @@ from urllib.parse import urlsplit
 
 import httpx
 
-from fibsem.server.discovery import DISCOVERY_DIR
+from fibsem.api.discovery import DISCOVERY_DIR
 
 __all__ = [
     "DEFAULT_URL",
@@ -183,9 +183,9 @@ def pair(
 def device_server_token(url: str) -> Optional[str]:
     """The token for the Device Server at *url*: the one this computer was
     paired with there (``fibsem-cli pair-device``), else the token of a Device
-    Server on this computer (`fibsem.server.operator_token`). None when there
+    Server on this computer (`fibsem.api.operator_token`). None when there
     is none."""
-    from fibsem.server.operator_token import read_device_token
+    from fibsem.api.operator_token import read_device_token
 
     paired = paired_token(url)
     if paired is not None:

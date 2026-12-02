@@ -28,9 +28,9 @@ from fibsem.ui.widgets.task_config_form import AutoLamellaTaskParametersConfigWi
 from fibsem.workflows.task_configs import set_task_config_values
 
 if TYPE_CHECKING:
+    from fibsem.applications.session import AppSession
     from fibsem.microscope import FibsemMicroscope
     from fibsem.structures.settings import ReferenceImageParameters
-    from fibsem.workflows.session import AppSession
     from fibsem.workflows.task_config import TaskConfig
 
 logger = logging.getLogger(__name__)

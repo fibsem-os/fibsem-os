@@ -248,7 +248,7 @@ def test_a_plane_is_for_a_fluorescence_stack(tmp_path):
 def test_evidence_keeps_the_plane_a_mark_is_on(tmp_path):
     import pytest
 
-    from fibsem.workflows import evidence
+    from fibsem.imaging import evidence
 
     planes_stack(str(tmp_path / "stack.ome.tiff"))
     FibsemImage.generate_blank_image(resolution=(64, 64)).save(

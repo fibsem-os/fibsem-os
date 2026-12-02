@@ -92,7 +92,7 @@ def test_a_server_the_gateway_didnt_start_is_left_to_its_own_checks(gateway_runs
 def test_the_gateway_hands_each_start_its_own_secret_and_sends_it(
     tmp_path, monkeypatch
 ):
-    from fibsem.server import discovery
+    from fibsem.api import discovery
 
     app_file = tmp_path / "app-server.json"
     monkeypatch.setattr(discovery, "DISCOVERY_FILE", app_file)

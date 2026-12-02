@@ -53,8 +53,8 @@ from typing import Callable, Dict, List, Optional, Tuple
 
 from fibsem.ai.agent import watch as watching
 from fibsem.ai.agent.mcp import server as mcp_server
+from fibsem.api import discovery
 from fibsem.client.transport import ServerUnreachable, Transport
-from fibsem.server import discovery
 from fibsem.server.gateway_secret import HEADER as SECRET_HEADER
 from fibsem.server.gateway_secret import take
 

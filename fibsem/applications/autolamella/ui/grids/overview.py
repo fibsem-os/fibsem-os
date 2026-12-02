@@ -114,7 +114,7 @@ from fibsem.workflows.grids import GridRecord
 from fibsem.workflows.status import TaskStatus
 
 if TYPE_CHECKING:
-    from fibsem.workflows.session import AppSession
+    from fibsem.applications.session import AppSession
 
 logger = logging.getLogger(__name__)
 

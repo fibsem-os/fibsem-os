@@ -1,13 +1,13 @@
 """The agent's tools as route calls: one tool call, its route as the catalog maps it
-(`fibsem.ai.agent.catalog`), sent over a transport."""
+(`fibsem.api.catalog`), sent over a transport."""
 
 from typing import Any, Dict, Optional
 from urllib.parse import quote
 
 import httpx
 
-from fibsem.ai.agent.calls import headers_for
-from fibsem.ai.agent.catalog import CATALOG, route_call
+from fibsem.api.catalog import CATALOG, route_call
+from fibsem.api.headers import headers_for
 
 TOOLS = {spec.name: spec for spec in CATALOG}
 

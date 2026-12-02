@@ -63,12 +63,13 @@ from fibsem.ai.agent import (
 from fibsem.ai.agent import background as background_mod
 from fibsem.ai.agent import handoff as handoff_mod
 from fibsem.ai.agent import manager as sessions
-from fibsem.ai.agent import report as report_mod
 from fibsem.ai.agent import watch as watch_mod
-from fibsem.ai.agent.catalog import INSTRUMENT_ENV
-from fibsem.ai.agent.report import SessionReport, plain
 from fibsem.ai.agent.session import BUDGET_WARNING
 from fibsem.ai.agent.wake_lines import fibsem as fibsem_lines
+from fibsem.api import report as report_mod
+from fibsem.api.catalog import INSTRUMENT_ENV
+from fibsem.api.discovery import ApiMismatch, check_api, code_mismatch
+from fibsem.api.report import SessionReport, plain
 from fibsem.client.transport import (
     HOST_TOKEN_ENV,
     SERVER_TOKEN_ENV,
@@ -80,7 +81,6 @@ from fibsem.codec import decode
 from fibsem.extras import missing_extra_message
 from fibsem.keystore import get_secret
 from fibsem.logo import print_fibsem_logo
-from fibsem.server.discovery import ApiMismatch, check_api, code_mismatch
 from fibsem.unreleased import refuse
 from fibsem.util import timestamps
 

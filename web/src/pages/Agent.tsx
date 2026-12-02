@@ -40,7 +40,8 @@ import type {
   TranscriptLine,
   WorkflowStatus,
 } from "@/lib/types";
-import { cn } from "@/lib/utils";
+import { cn, scrollMotion } from "@/lib/utils";
+import { Announce } from "./agent/Announce";
 import { ConnectCard, RequestCard, SuggestionCard, useGatewayAsk } from "./agent/Cards";
 import { type AgentFolder, carriesFiles, splitAttached, useAttachments } from "./agent/attach";
 import { SentFiles } from "./agent/Attachments";
@@ -73,7 +74,7 @@ import { hasPanel, SidePanel } from "./agent/SidePanel";
 // clock: every 10 s while the agent works, every minute while none is heard.
 const WORKING_EVERY_MS = 10000;
 const IDLE_EVERY_MS = 60000;
-// Heard this recently: working (fibsem.ai.agent.levels.AGENT_LISTENING_S).
+// Heard this recently: working (fibsem.server.access.levels.AGENT_LISTENING_S).
 const WORKING_S = 120;
 // While it works, the app's events also read the transcript, at most this often;
 // fibsem-agent's own agent_transcript event reads it at once.
@@ -612,7 +613,7 @@ function RunCard({
           Asked by{" "}
           {shared.onOpen ? (
             <button
-              className="cursor-pointer border-0 bg-transparent p-0 text-left text-[12px] text-primary underline underline-offset-2"
+              className="cursor-pointer border-0 bg-transparent p-0 text-left text-[12px] text-link underline underline-offset-2"
               onClick={() => shared.onOpen?.(parent)}
               title="Show the run that asked for this one"
             >
@@ -652,7 +653,7 @@ function RunCard({
           )}
           {shared.onOpen && (
             <button
-              className="cursor-pointer border-0 bg-transparent p-0 text-[12px] text-primary underline underline-offset-2"
+              className="cursor-pointer border-0 bg-transparent p-0 text-[12px] text-link underline underline-offset-2"
               onClick={() => shared.onOpen?.(call)}
               title="Show this run in the side column"
             >
@@ -691,7 +692,7 @@ function useFollowNewest(on: boolean, run: string, count: number) {
   const panel = () => (ref.current?.closest('[role="tabpanel"]') as HTMLElement | null) ?? null;
   const toBottom = (smooth = false) => {
     const el = panel();
-    if (el) el.scrollTo({ top: el.scrollHeight, behavior: smooth ? "smooth" : "auto" });
+    if (el) el.scrollTo({ top: el.scrollHeight, behavior: smooth ? scrollMotion() : "auto" });
   };
   // A run opened starts at its newest line.
   useLayoutEffect(() => {
@@ -891,7 +892,7 @@ function SubagentList({
               return (
                 <button
                   key={stepKey(c.session_id, c.seq)}
-                  className="flex w-full cursor-pointer flex-col gap-0.5 border-0 bg-transparent px-0 py-1 text-left text-[13px] text-foreground hover:text-primary"
+                  className="flex w-full cursor-pointer flex-col gap-0.5 border-0 bg-transparent px-0 py-1 text-left text-[13px] text-foreground hover:text-link"
                   onClick={() => onOpen(c)}
                   title={c.text || undefined}
                 >
@@ -1181,10 +1182,11 @@ function LiveLine({ agent, heard, hide }: { agent: AgentState; heard: boolean; h
       <div className="min-h-5 text-[13px] text-muted-foreground">{agent.now}</div>
     ) : null;
   return (
-    <div className="flex flex-col gap-1" aria-live="polite">
+    <div className="flex flex-col gap-1">
       <div className="flex min-h-5 items-center gap-1.5 text-[13px] text-muted-foreground">
         <Loader size={13} className="shrink-0 animate-spin" aria-hidden />
-        <span className="min-w-0 truncate" title={text}>
+        {/* Only the words are live: the clock beside them would be read out every second. */}
+        <span className="min-w-0 truncate" title={text} aria-live="polite">
           {text}
         </span>
         <span className="ml-auto shrink-0 tabular-nums" title="How long it has run">
@@ -1530,7 +1532,7 @@ export function AgentPage({
   }, [newest]);
   const toNewest = () => {
     const el = list.current;
-    if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+    if (el) el.scrollTo({ top: el.scrollHeight, behavior: scrollMotion() });
   };
   // Show earlier keeps the reader where they were: the rows it adds go above.
   const fromBottom = useRef<number | null>(null);
@@ -1712,7 +1714,7 @@ export function AgentPage({
     setTimeout(() => {
       const el = list.current?.querySelector<HTMLElement>(`[data-row="${CSS.escape(at)}"]`);
       if (!el) return;
-      el.scrollIntoView({ block: "center", behavior: "smooth" });
+      el.scrollIntoView({ block: "center", behavior: scrollMotion() });
       el.classList.add("ring-2", "ring-primary");
       setTimeout(() => el.classList.remove("ring-2", "ring-primary"), FOUND_MS);
     }, 50);
@@ -1970,6 +1972,7 @@ export function AgentPage({
         {a.asking && <ConnectCard key={a.asking.id} ask={a.asking} decide="/app/agent/connections" />}
         {request && <RequestCard key={request.request_id} request={request} agent={a} />}
         {!request && suggestion && <SuggestionCard key={suggestion.proposal_id} suggestion={suggestion} agent={a} />}
+        <Announce rows={recent.data?.rows.filter((r) => !r.aside)} request={request} suggestion={suggestion} />
         {waits && (
           <div
             role="status"

@@ -457,7 +457,7 @@ function Start({
           )}
           <button
             onClick={() => setShown(!shown)}
-            className="w-fit cursor-pointer border-0 bg-transparent p-0 text-xs text-[var(--primary)] hover:underline"
+            className="w-fit cursor-pointer border-0 bg-transparent p-0 text-xs text-link hover:underline"
           >
             {shown ? "Hide configuration" : "Show configuration"}
           </button>
@@ -702,7 +702,7 @@ function LastSession({
             {" · "}
             <button
               onClick={() => setOpen(true)}
-              className="cursor-pointer border-0 bg-transparent p-0 text-[13px] text-[var(--primary)] hover:underline"
+              className="cursor-pointer border-0 bg-transparent p-0 text-[13px] text-link hover:underline"
             >
               Resume
             </button>

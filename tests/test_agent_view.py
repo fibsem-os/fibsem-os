@@ -16,10 +16,10 @@ from fibsem.ai.agent.mcp.agent_view import (
     view,
 )
 from fibsem.analysis.tools import ImageTools
+from fibsem.api.images import image_answer
 from fibsem.codec import encode
 from fibsem.imaging.marks import without_time
 from fibsem.server import files
-from fibsem.server.images import image_answer
 from fibsem.structures.settings import BeamType, ImageSettings
 
 # An image answer as beam_acquire_image answered it on a Windows instrument PC.

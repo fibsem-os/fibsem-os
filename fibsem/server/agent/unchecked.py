@@ -16,7 +16,7 @@ from typing import Callable, Optional
 
 from fastapi import Request
 
-from fibsem.server.agent.files import AgentFiles
+from fibsem.ai.agent.files import AgentFiles
 from fibsem.server.agent.plan import running_session
 from fibsem.server.agent.review import OPTIONS, store_of
 from fibsem.server.agent.session import running_playbook

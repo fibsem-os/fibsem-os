@@ -90,11 +90,15 @@ ROW_ALT_COLOR = "#2b2f38"  # alternating row tint, hover
 BORDER_COLOR = "#3d4251"  # panel and control borders
 TEXT_COLOR = "#d6d6d6"  # body text
 TEXT_STRONG_COLOR = "#f0f1f2"  # titles, emphasis
-TEXT_MUTED_COLOR = "#868e93"  # secondary text, disabled
+TEXT_MUTED_COLOR = "#959ca1"  # secondary text, disabled; 4.8:1 on ROW_ALT_COLOR
 ACCENT_COLOR = "#50a6ff"  # links, selected state, informational chips
 OK_COLOR = "#4caf50"  # success
 WARN_COLOR = "#e0a030"  # loaded but inactive, degraded, needs attention
 ERROR_COLOR = "#d04040"  # failure
+# ERROR_COLOR is 3.1:1 on SURFACE_COLOR: too faint for words. Error text uses this.
+ERROR_TEXT_COLOR = "#f07070"
+# A text field's border: 3:1 or more on the dark surfaces, so the field can be found.
+FIELD_BORDER_COLOR = "#757d87"
 # Waiting on you: the agent card's waiting state. The same orange as the
 # border's "waiting on you now", on purpose: one colour for one meaning, at rest on the chip and live on the
 # border when it happens. Not red (error) and not amber (degraded, cancelled).
@@ -206,8 +210,8 @@ GREEN_COLOR = OK_COLOR
 DEFECT_RED_COLOR = ERROR_COLOR
 RED_COLOR = SEMANTIC_ERROR_COLOR
 
-# Not aliased: GRAY_TEXT_COLOR and GRAY_SECONDARY_COLOR hold the same colours as
-# TEXT_STRONG_COLOR and TEXT_MUTED_COLOR but spell them in upper case
-# ("#F0F1F2" vs "#f0f1f2"). Qt does not care, but the substitution would change
-# the rendered string, so it is left for a deliberate decision rather than
-# folded into a refactor that is meant to be inert.
+# Not aliased: GRAY_TEXT_COLOR holds the same colour as TEXT_STRONG_COLOR but
+# spells it in upper case ("#F0F1F2" vs "#f0f1f2"). Qt does not care, but the
+# substitution would change the rendered string, so it is left for a deliberate
+# decision rather than folded into a refactor that is meant to be inert.
+# GRAY_SECONDARY_COLOR is a darker grey than TEXT_MUTED_COLOR.

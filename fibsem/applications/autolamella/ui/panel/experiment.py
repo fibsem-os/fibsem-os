@@ -38,7 +38,7 @@ from fibsem.ui import notification_service
 from fibsem.ui.run.run_refusal import refused_during_run
 
 if TYPE_CHECKING:
-    from fibsem.workflows.session import AppSession
+    from fibsem.applications.session import AppSession
 
 logger = logging.getLogger(__name__)
 

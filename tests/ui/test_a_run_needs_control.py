@@ -10,10 +10,10 @@ from fibsem.applications.autolamella.structures import (
     Experiment,
 )
 from fibsem.applications.autolamella.workflows.tasks.manager import TaskManager
+from fibsem.applications.session import AppSession
 from fibsem.hooks import FunctionHook, HookEvent, HookManager
 from fibsem.workflows.grid.manager import GridTaskManager
 from fibsem.workflows.runner import GRIDS, ITEMS, RunRequest
-from fibsem.workflows.session import AppSession
 from tests.fixtures.microscopes import demo_microscope
 from tests.protocols import add_planned, planned
 

@@ -9,10 +9,10 @@ import httpx
 import pytest
 
 import fibsem.config as fibsem_cfg
+from fibsem.api.operator_token import load_operator_token
 from fibsem.applications.autolamella import config as cfg
 from fibsem.applications.autolamella import launch
 from fibsem.applications.autolamella.structures import Experiment
-from fibsem.server.operator_token import load_operator_token
 from tests.fixtures.headless import (
     AGENT_TOKEN,
     confine_host,

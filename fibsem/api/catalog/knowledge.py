@@ -3,7 +3,7 @@ experiments (`fibsem.knowledge`)."""
 
 from typing import Any, Dict, List, Tuple
 
-from fibsem.ai.agent.catalog.spec import ToolSpec, arg
+from fibsem.api.catalog.spec import ToolSpec, arg
 from fibsem.util import wording
 
 _SECTION = (

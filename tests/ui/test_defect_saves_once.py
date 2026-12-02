@@ -64,7 +64,7 @@ class TestTheWidgetNoLongerSavesItself:
         """
         from fibsem.applications.autolamella.structures import Experiment
         from fibsem.applications.autolamella.ui.panel.experiment import ExperimentTab
-        from fibsem.workflows.session import AppSession
+        from fibsem.applications.session import AppSession
 
         experiment = Experiment(path=str(tmp_path), name="defect-save-count")
         experiment.positions.append(lamella)
