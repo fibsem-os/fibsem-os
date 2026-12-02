@@ -43,9 +43,9 @@ KINDS = {"fibsem": fibsem.LINES}
 # What a playbook's ``wakes`` names: groups of the watcher's line kinds
 # (`fibsem.ai.agent.watch`, and each kind's own).
 GROUPS = {
-    # What waits on the agent: a run stopped on a proposal, a suggestion or a
-    # request decided.
-    "decisions": frozenset({"proposal", "proposal_released", "suggestion", "request"}),
+    # What waits on the agent: a run stopped on a proposal, or a request
+    # decided.
+    "decisions": frozenset({"proposal", "proposal_released", "request"}),
     # How a run goes: workflows, tasks and the long commands the agent started.
     "run": frozenset(
         {
@@ -133,10 +133,9 @@ NEEDS = {
     "deadline": WAKE,
     "quiet": WAKE,
     # What waits on the agent, or answers it: a run stopped on a proposal, one
-    # released by someone else, its suggestion or request decided or done.
+    # released by someone else, its request decided or done.
     "proposal": WAKE,
     "proposal_released": WAKE,
-    "suggestion": WAKE,
     "request": WAKE,
     # Failures, and runs that did not go as planned. A skipped task is said
     # with why (a missing prerequisite), and is worth a look at once.

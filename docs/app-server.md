@@ -221,12 +221,13 @@ The first decision wins, and you can always decide first. The window shows the
 ordinary orange border, attention button and sound whether or not an agent is
 connected, and the record keeps who decided. At Watch the agent sees the
 proposal and can tell you what it would decide. At Assist it can suggest a
-decision: the Agent chip says "Agent suggests", and the web Agent page shows
-the agent's reason and the suggested value drawn on the proposal's image. Approve
-decides the proposal as suggested, as your decision, and the record names the
-agent as the one who suggested it; Decline drops the suggestion, with an
-optional reason that goes back to the agent, and the proposal stays up for
-you. At Drive it may decide it.
+decision: a request whose only action is the decision. The Agent chip says
+"Agent suggests", and the web Agent page shows the agent's reason and the
+suggested value drawn on the proposal's image. Approve decides the proposal as
+suggested: the record has the agent's decision, approved by you. Reject drops
+the suggestion, with an optional reason that goes back to the agent, and the
+proposal stays up for you; deciding it yourself cancels the suggestion. At
+Drive it may decide it, or suggest a decision that is yours to make.
 
 ## The event log
 

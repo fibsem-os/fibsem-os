@@ -71,23 +71,9 @@ class ProposalHold(Payload):
 
 
 @dataclass(frozen=True)
-class SuggestionDeclined(Payload):
-    """The operator declined the agent's suggestion."""
-
-    proposal_id: Optional[str] = None
-    suggestion_id: Optional[str] = None
-    kind: Optional[str] = None
-    item: Optional[str] = None
-    task: Optional[str] = None
-    proposed: Optional[Any] = None
-    suggested_by: Optional[str] = None
-    reason: Optional[str] = None
-
-
-@dataclass(frozen=True)
 class ProposalDecided(Payload):
-    """A proposal was decided: a run's question, or a suggestion. Older
-    records also hold the agent's requests (``kind`` "actions")."""
+    """A proposal was decided. Older records also hold the agent's requests
+    (``kind`` "actions") and its suggestions (``suggestion_id``)."""
 
     closed: ClassVar[bool] = False
 
@@ -103,8 +89,6 @@ class ProposalDecided(Payload):
     reason: Optional[str] = None
     actor: Optional[str] = None
     via: Optional[str] = None
-    suggestion_id: Optional[str] = None
-    suggested_by: Optional[str] = None
 
 
 @dataclass(frozen=True)
@@ -184,7 +168,6 @@ PAYLOADS: Dict[str, Type[Payload]] = {
     k.PROPOSAL_HELD: ProposalHold,
     k.PROPOSAL_RELEASED: ProposalHold,
     k.PROPOSAL_WAITING: ProposalHold,
-    k.SUGGESTION_DECLINED: SuggestionDeclined,
     k.PROPOSAL_DECIDED: ProposalDecided,
     k.COMMAND_STARTED: CommandRun,
     k.COMMAND_ENDED: CommandRun,

@@ -69,24 +69,38 @@ def _doing(tool: Any) -> str:
     return "running"
 
 
+# The tool that decides a proposal: a request holding it alone is the agent's
+# suggestion, which it may file at Drive too.
+DECIDE = "proposal_decide"
+
+
+def suggests(request: Dict[str, Any]) -> bool:
+    """Whether *request* (as it is on the wire) only decides a proposal."""
+    actions = request.get("actions") or []
+    return (
+        len(actions) == 1
+        and isinstance(actions[0], dict)
+        and actions[0].get("tool") == DECIDE
+    )
+
+
 def chip_request_text(request: Dict[str, Any]) -> str:
-    """The chip's word while a request waits or is being applied."""
+    """The chip's word while a request waits or is being applied: a lone
+    decision waiting is the agent's suggestion."""
+    actions = request.get("actions", [])
     if request.get("status") == "applying":
-        actions = request.get("actions", [])
         total = len(actions)
         step = min(len(request.get("results", [])) + 1, total)
         doing = _doing(actions[step - 1].get("tool")) if actions else "running"
         return f"Agent: {doing} {step}/{total}"
+    if suggests(request):
+        return "Agent suggests"
     return "Agent asks"
 
 
-def chip_text(
-    level: Optional[AgentLevel], request: Optional[Dict[str, Any]], suggests: bool
-) -> str:
-    """The chip's word: what the agent asks for or is applying, that it suggests a
-    decision, or else its level."""
+def chip_text(level: Optional[AgentLevel], request: Optional[Dict[str, Any]]) -> str:
+    """The chip's word: what the agent asks for, suggests or is applying, or
+    else its level."""
     if request is not None:
         return chip_request_text(request)
-    if suggests:
-        return "Agent suggests"
     return LEVEL_WORDS[level] if level is not None else ""

@@ -6,7 +6,7 @@ from types import SimpleNamespace
 from fibsem.acting import AGENT, OPERATOR
 from fibsem.ai.agent.session import AgentControl
 from fibsem.server.access.levels import AgentLevel
-from fibsem.workflows.proposals import ALIGNMENT_AREA, STATE, Proposal, Suggestion
+from fibsem.workflows.proposals import ALIGNMENT_AREA, STATE, Proposal
 
 
 def _agent(level, pending=(), deciders=(), experiment=True):
@@ -51,10 +51,24 @@ def test_the_waiting_decision_and_who_can_make_it():
         _agent(AgentLevel.WATCH, pending, {OPERATOR}).waiting()["agent_reviewing"]
         is False
     )
-    proposal.suggestion = Suggestion(actor="agent:claude", reason="looks right")
-    assert _agent(AgentLevel.ASSIST, pending).waiting()["who"] == (
-        "The agent suggested a decision."
-    )
+    # Its request that only decides this proposal is its suggestion, at
+    # Assist or put to the operator at Drive.
+    for level, deciders in ((AgentLevel.ASSIST, ()), (AgentLevel.DRIVE, {AGENT})):
+        agent = _agent(level, pending, deciders)
+        agent.current = lambda: _request("proposal_decide", proposal.id)
+        waiting = agent.waiting()
+        assert waiting["who"] == "The agent suggested a decision."
+        assert waiting["agent_reviewing"] is False
+    # Any other request, or one on another proposal, is not.
+    agent = _agent(AgentLevel.ASSIST, pending)
+    for request in (_request("stage_move_relative"), _request("proposal_decide", "p")):
+        agent.current = lambda request=request: request
+        assert agent.waiting()["who"] == "The agent will suggest a decision."
+
+
+def _request(tool, proposal_id=""):
+    view = {"actions": [{"tool": tool, "arguments": {"proposal_id": proposal_id}}]}
+    return SimpleNamespace(status="pending", to_dict=lambda: view)
 
 
 def test_a_tilt_asked_as_a_position_reads_as_the_tilt():

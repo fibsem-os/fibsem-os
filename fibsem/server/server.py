@@ -70,7 +70,6 @@ from fibsem.server.app_routes import (
     build_app_control_router,
     build_app_router,
     build_app_stop_router,
-    build_app_suggest_router,
 )
 from fibsem.server.auth import (
     AgentLevel,
@@ -350,7 +349,6 @@ def _words(name) -> str:
 # little ("Tried to requests").
 _REFUSED_ACTIONS = {
     "/app/agent/requests": "file a request",
-    "/app/workflow/proposals/suggest": "suggest on a proposal",
 }
 
 
@@ -402,13 +400,12 @@ def _record_refusal(request: Request, exc: StarletteHTTPException) -> None:
 
 
 # Routes that put the agent's call on the record themselves: its requests, its
-# notes, its suggestions. A stop says so as it stops (`_stop_reason`).
+# notes. A stop says so as it stops (`_stop_reason`).
 _RECORDS_ITSELF = (
     "/app/agent/",
     "/app/experiment/notes",
     "/app/experiment/messages",
     "/app/experiment/evidence",
-    "/app/workflow/proposals/suggest",
 )
 # POST routes that only read: a query, the grid run's plan, the experiment
 # image routes (points on an image, the items drawn on one) and an item's
@@ -970,12 +967,6 @@ def build_server(
         app.include_router(
             build_app_stop_router(app_context),
             dependencies=[Depends(_drive), Depends(_stop_reason, scope="function")],
-        )
-        # Suggesting on a pending proposal: Assist and Drive, with no request,
-        # since the operator's approval is what decides.
-        app.include_router(
-            build_app_suggest_router(app_context, agent),
-            dependencies=[Depends(_assist)],
         )
         # The agent's requests (run through the routes above), session,
         # plan and transcript. The library is the Agent Server's alone.

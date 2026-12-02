@@ -1,6 +1,5 @@
 """Evidence: kept in the experiment, an image of the experiment's or one the
-agent made, and cited by id on its calls, requests, suggestions, decisions and
-notes."""
+agent made, and cited by id on its calls, requests, decisions and notes."""
 
 import asyncio
 import base64
@@ -29,11 +28,7 @@ from fibsem.server.access.levels import AgentLevel
 from fibsem.server.agent.part import agent_part
 from fibsem.structures.settings import MicroscopeState
 from fibsem.workflows.actions import ACTION, NOTE
-from fibsem.workflows.proposals import (
-    Decision,
-    DecisionOutcome,
-    Suggestion,
-)
+from fibsem.workflows.proposals import Decision, DecisionOutcome
 from tests.run_state import stub_session
 
 AGENT = {"Authorization": "Bearer agent"}
@@ -282,15 +277,11 @@ def test_every_acting_tool_takes_evidence_and_no_read_does():
     assert by_name["stage_move_relative"].takes_evidence
     assert by_name["request_create"].takes_evidence
     assert by_name["experiment_add_note"].takes_evidence
-    assert by_name["proposal_suggest"].takes_evidence
     assert not by_name["stage_get_position"].takes_evidence
     assert "image" not in by_name["request_create"].params
-    assert "image" not in by_name["proposal_suggest"].params
 
 
-def test_a_suggestion_and_a_decision_keep_the_evidence_they_cite():
-    suggestion = Suggestion(actor="agent:x", reason="r", evidence="ab12cd34")
-    assert Suggestion.from_dict(suggestion.to_dict()).evidence == "ab12cd34"
+def test_a_decision_keeps_the_evidence_it_cites():
     decision = Decision(
         outcome=DecisionOutcome.Confirmed, actor="agent:x", evidence="ab12cd34"
     )

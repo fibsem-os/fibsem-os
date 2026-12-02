@@ -1051,7 +1051,6 @@ def _proposal():
         Decision,
         DecisionOutcome,
         Proposal,
-        Suggestion,
     )
 
     values = {
@@ -1079,7 +1078,6 @@ def _proposal():
                 task_id="task-1",
                 proposal_id="proposal-1",
                 action="run",
-                suggestion_id="suggestion-1",
                 evidence="evidence-1",
             ),
             Decision(
@@ -1092,19 +1090,6 @@ def _proposal():
         created_at=WHEN,
         id="proposal-1",
         asked_by=Actor.task("Mill Rough"),
-        suggestion=Suggestion(
-            actor=Actor.agent("model"),
-            reason="closer to the centre",
-            values={"poi": Point(x=3e-6, y=0.0)},
-            patch={"depth": 1e-6},
-            action="edit",
-            image="ref_image.tif",
-            evidence="evidence-2",
-            timestamp=LATER,
-            id="suggestion-1",
-            declined=True,
-            declined_reason="no",
-        ),
     )
 
 

@@ -22,7 +22,6 @@ from fibsem.ai.agent.files import record_files
 from fibsem.imaging.evidence import EVIDENCE
 from fibsem.server.access.levels import AgentLevel
 from fibsem.workflows.actions import ACTION, NOTE, action_record, note_record
-from fibsem.workflows.proposals import DecisionResult
 
 if TYPE_CHECKING:
     from fibsem.applications.session import AppSession
@@ -37,14 +36,6 @@ MESSAGE_LIMIT = 20000
 REQUEST_REFRESH_S = 15.0
 # The share of its budget at which the card and the record warn.
 BUDGET_WARNING = 0.8
-
-
-def _no_suggestion(verb: str) -> DecisionResult:
-    return DecisionResult(
-        applied=False,
-        error_type="stale_proposal",
-        reason=f"There is no suggestion to {verb}.",
-    )
 
 
 def _dollars(value: float) -> str:
@@ -154,9 +145,8 @@ class AgentControl:
         self._session = session
         self._store: Optional[Any] = None
         self._unsubscribe: Optional[Callable[[], None]] = None
-        # The pictures of the waiting request and the suggestion, for the
-        # card and the web app: kind ("request", "suggestion") to its PNG,
-        # caption and version. Drawn on a thread of their own (`keep_pictures`).
+        # The picture of the waiting request, for the card and the web app:
+        # kind ("request") to its PNG, caption and version. Drawn on a thread of their own (`keep_pictures`).
         self._pictures: Dict[str, Dict[str, Any]] = {}
         self._picture_version = 0
         self._drawer: Optional[Any] = None
@@ -311,27 +301,11 @@ class AgentControl:
             "approved" if approve else "rejected",
         )
 
-    # --- its suggestion on a pending proposal --------------------------------
-
-    def suggestion(self) -> Optional[Dict[str, Any]]:
-        """The suggestion the card shows (``suggestions.suggestion_card``),
-        with the ``proposal_id`` it is on; None when there is none."""
-        from fibsem.ai.agent.suggestions import front_suggestion, suggestion_card
-
-        experiment = self._session.experiment
-        front = front_suggestion(experiment)
-        if front is None:
-            return None
-        item, task_name, proposal = front
-        card = suggestion_card(item, task_name, proposal, str(experiment.path))
-        return {"proposal_id": proposal.id, **card}
-
     def waiting(self) -> Optional[Dict[str, Any]]:
         """The decision a run waits on, and who can make it, for the chat
         page: ``proposal`` ("01 · Setup · Alignment area"), ``who`` and
         ``agent_reviewing`` (the agent decides it now); None while nothing
         waits."""
-        from fibsem.ai.agent.suggestions import front_suggestion
         from fibsem.workflows.proposals import proposal_label
 
         experiment = self._session.experiment
@@ -342,9 +316,13 @@ class AgentControl:
         level = self.level
         deciders = self._session.deciders()
         # The agent at Drive, listening, decides it: the page says it is
-        # reviewing, and never asks the operator to act, window or not.
-        reviewing = AGENT in deciders
-        if reviewing:
+        # reviewing, and never asks the operator to act, window or not. Unless
+        # it put the decision to the operator, at any level.
+        suggested = self._suggests_on(proposal.id)
+        reviewing = AGENT in deciders and not suggested
+        if suggested:
+            who = "The agent suggested a decision."
+        elif reviewing:
             who = "The agent is reviewing it."
         elif OPERATOR in deciders:
             who = "Decide it in the window."
@@ -352,11 +330,7 @@ class AgentControl:
             # At Drive but not heard lately: it decides when it is back.
             who = "Waiting on the agent."
         elif level is AgentLevel.ASSIST:
-            who = (
-                "The agent suggested a decision."
-                if front_suggestion(experiment) is not None
-                else "The agent will suggest a decision."
-            )
+            who = "The agent will suggest a decision."
         else:
             who = (
                 "No one here can decide it: raise the agent to Assist or "
@@ -368,38 +342,19 @@ class AgentControl:
             "agent_reviewing": reviewing,
         }
 
-    def approve_suggestion(self, proposal_id: str) -> DecisionResult:
-        """Decide the proposal as the agent suggested, as the operator's
-        decision, naming the suggestion."""
-        front = self._front(proposal_id)
-        if front is None:
-            return _no_suggestion("approve")
-        experiment, item, task_name = front
-        return experiment.approve_suggestion(
-            item.id, task_name, proposal_id, actor=experiment.actor(), via="workflow"
-        )
+    def _suggests_on(self, proposal_id: str) -> bool:
+        """Whether the waiting request is the agent's suggestion on
+        ``proposal_id``."""
+        from fibsem.server.access.levels import suggests
 
-    def decline_suggestion(self, proposal_id: str, reason: str = "") -> DecisionResult:
-        """Drop the suggestion, with the reason for the agent; the proposal
-        stays pending."""
-        front = self._front(proposal_id)
-        if front is None:
-            return _no_suggestion("decline")
-        experiment, item, task_name = front
-        return experiment.decline_suggestion(
-            item.id, task_name, proposal_id, reason=reason.strip()
-        )
-
-    def _front(self, proposal_id: str):
-        """``(experiment, item, task_name)`` while the suggestion shown is on
-        ``proposal_id``, else None."""
-        from fibsem.ai.agent.suggestions import front_suggestion
-
-        experiment = self._session.experiment
-        front = front_suggestion(experiment)
-        if front is None or front[2].id != proposal_id:
-            return None
-        return experiment, front[0], front[1]
+        request = self.current()
+        if request is None or request.status != "pending":
+            return False
+        view = request.to_dict()
+        if not suggests(view):
+            return False
+        arguments = view["actions"][0].get("arguments") or {}
+        return arguments.get("proposal_id") in (proposal_id, "", None)
 
     # --- what the agent hears ------------------------------------------------
 
@@ -511,16 +466,15 @@ class AgentControl:
         return self._pictures.get(kind)
 
     def draw_pictures(self) -> None:
-        """Draw the waiting request and the suggestion, each once, on the
-        image its values were measured on (``pictures.AgentPictures``); what
-        is no longer waiting comes down."""
+        """Draw the waiting request once, on the image its values were
+        measured on (``pictures.AgentPictures``); what is no longer waiting
+        comes down."""
         drawer = self._picture_drawer()
         current = self.current()
         drawer.show_request(current.to_dict() if current is not None else None)
-        drawer.show_suggestion(self._suggestion_request())
 
     def keep_pictures(self) -> None:
-        """Draw the pictures as requests and suggestions come and go, and read
+        """Draw the picture as requests come and go, and read
         a waiting request's values again every `REQUEST_REFRESH_S`, on a thread
         of its own until `stop_pictures`: drawing reads images and the
         experiment, the refresh the routes a request describes."""
@@ -604,21 +558,8 @@ class AgentControl:
             self._drawer_context = context
         return self._drawer
 
-    def _show_picture(
-        self, png: Optional[bytes], caption: str = "", suggestion: bool = False
-    ) -> None:
-        self.set_picture("suggestion" if suggestion else "request", png, caption)
-
-    def _suggestion_request(self) -> Optional[Dict[str, Any]]:
-        """The suggestion shown, as the request that would decide it."""
-        from fibsem.ai.agent.suggestions import front_suggestion, suggestion_request
-
-        experiment = self._session.experiment
-        front = front_suggestion(experiment)
-        if front is None:
-            return None
-        item, task_name, proposal = front
-        return suggestion_request(item, task_name, proposal, str(experiment.path))
+    def _show_picture(self, png: Optional[bytes], caption: str = "") -> None:
+        self.set_picture("request", png, caption)
 
     def now(self) -> Optional[str]:
         """What the agent is doing on the microscope, as the card's Now line

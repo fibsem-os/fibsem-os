@@ -38,8 +38,6 @@ from fibsem.api.responses import (
     PictureInfo,
     RecentRows,
     RequestDecided,
-    SuggestionCard,
-    SuggestionDecided,
     Waiting,
     answer,
 )
@@ -83,7 +81,6 @@ def build_operator_router(agent: AgentControl) -> APIRouter:
         client its MCP server named, and the request waiting, if any."""
         auth = agent.host.auth if agent.host is not None else None
         request = agent.current()
-        suggestion = agent.suggestion()
         waiting = agent.waiting()
         request_view = request.view() if request is not None else None
         return answer(
@@ -99,9 +96,7 @@ def build_operator_router(agent: AgentControl) -> APIRouter:
                 chip=chip_text(
                     agent.level,
                     encode(request_view) if request_view is not None else None,
-                    bool(suggestion),
                 ),
-                suggestion=SuggestionCard(**suggestion) if suggestion else None,
                 now=agent.now(),
                 waiting=Waiting(**waiting) if waiting else None,
                 # The card's pictures: what each is, and its version to fetch.
@@ -111,7 +106,7 @@ def build_operator_router(agent: AgentControl) -> APIRouter:
                         picture["png"] is not None,
                         picture["version"],
                     )
-                    for kind in ("request", "suggestion")
+                    for kind in ("request",)
                     if (picture := agent.picture(kind)) is not None
                 },
                 levels=[
@@ -160,8 +155,7 @@ def build_operator_router(agent: AgentControl) -> APIRouter:
 
     @router.get("/pictures/{kind}", response_model=Picture)
     def get_picture(kind: str):
-        """The card's picture of the waiting request or the suggestion, as
-        the window drew it: a PNG with its legend, and what it is."""
+        """The card's picture of the waiting request, as the window drew it: a PNG with its legend, and what it is."""
         picture = agent.picture(kind)
         if picture is None or picture["png"] is None:
             raise refusal_error(404, "not_found", f"No {kind} picture is drawn.")
@@ -435,26 +429,7 @@ def build_operator_router(agent: AgentControl) -> APIRouter:
             ) from refusal
         return answer(RequestDecided(request_id, False))
 
-    @router.post("/suggestions/{proposal_id}/approve", response_model=SuggestionDecided)
-    def approve_suggestion(proposal_id: str):
-        """Decide the proposal as the agent suggested, as the card's Approve."""
-        return _decided(agent.approve_suggestion(proposal_id), proposal_id)
-
-    @router.post("/suggestions/{proposal_id}/decline", response_model=SuggestionDecided)
-    def decline_suggestion(proposal_id: str, body: Optional[ReasonBody] = None):
-        """Drop the suggestion with the operator's reason, as the card's
-        Decline; the proposal stays pending."""
-        reason = _text(body.reason if body else "", "reason", required=False)
-        return _decided(agent.decline_suggestion(proposal_id, reason), proposal_id)
-
     return router
-
-
-def _decided(result: Any, proposal_id: str) -> Any:
-    if not result.applied:
-        status = 422 if result.error_type == "invalid_value" else 409
-        raise refusal_error(status, result.error_type or "not_decided", result.reason)
-    return answer(SuggestionDecided(proposal_id, True))
 
 
 # The images the operator can mark: saved beam images and stacks, and pictures.

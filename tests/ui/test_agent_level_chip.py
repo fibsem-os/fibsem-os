@@ -133,7 +133,6 @@ def test_the_card_has_no_way_to_answer_or_message_the_agent(qapp):
 
     card = AgentCard()
     card.set_request(_request())
-    card.set_suggestion(_SUGGESTION)
     assert not card.findChildren(QLineEdit)
     assert not card.findChildren(QPlainTextEdit)
     words = {button.text().strip() for button in card.findChildren(QPushButton)}
@@ -280,17 +279,26 @@ def test_a_request_being_applied_waits_for_no_one(qapp):
     chip.deleteLater()
 
 
-_SUGGESTION = {
-    "proposal": "01-causal-pony · Setup Lamella Position · State: Is the lamella centred?",
-    "decision": "Continue",
-    "reason": "the trench is centred on 01",
-}
+def _suggestion(status="pending"):
+    """The agent's request that only decides the pending proposal."""
+    return {
+        "request_id": "sg12",
+        "status": status,
+        "reason": "the trench is centred on 01",
+        "actions": [
+            {
+                "tool": "proposal_decide",
+                "what": "01-causal-pony · Setup Lamella Position",
+                "change": "Continue",
+            }
+        ],
+    }
 
 
 def test_a_suggestion_turns_the_chip_and_is_one_line_on_the_card(qapp):
     chip = AgentLevelChip()
     chip.set_level(AgentLevel.ASSIST)
-    chip.set_suggestion(_SUGGESTION)
+    chip.set_request(_suggestion())
     assert chip.text() == "Agent suggests"
     # In the level's look, not amber: the run's Attention Required is.
     from fibsem.ui.agent.style import LEVEL_STYLES
@@ -301,21 +309,12 @@ def test_a_suggestion_turns_the_chip_and_is_one_line_on_the_card(qapp):
         "Suggests",
         "Continue",
     )
-    chip.set_suggestion(None)
+    # Approved, it runs as any request does.
+    chip.set_request(_suggestion("applying"))
+    assert chip.text() == "Agent: running 1/1"
+    chip.set_request(None)
     assert chip.text() == "Agent: Assisting"
     assert not card.waiting_row.isVisibleTo(card)
-    chip.deleteLater()
-
-
-def test_a_request_shows_before_a_suggestion(qapp):
-    chip = AgentLevelChip()
-    chip.set_suggestion(_SUGGESTION)
-    chip.set_request(_request())
-    assert chip.text() == "Agent asks"
-    assert chip.card.waiting_word.text() == "Asks"
-    chip.set_request(None)
-    assert chip.text() == "Agent suggests"
-    assert chip.card.waiting_word.text() == "Suggests"
     chip.deleteLater()
 
 
@@ -548,7 +547,7 @@ def test_what_the_agent_does_shows_in_the_card_s_now_line(qapp):
 
 def test_a_new_request_asks_for_attention_and_opens_nothing(qapp, monkeypatch):
     """The card opening itself brought the window forward and took
-    focus from the operator's browser. A new request or suggestion asks the
+    focus from the operator's browser. A new request asks the
     system for attention instead, once per new one."""
     from qtpy.QtWidgets import QApplication, QMainWindow
 

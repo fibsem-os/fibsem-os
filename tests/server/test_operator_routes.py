@@ -6,6 +6,7 @@ import os
 import re
 import time
 from pathlib import Path
+from types import SimpleNamespace
 
 import httpx
 import pytest
@@ -580,9 +581,10 @@ def test_the_connect_text_is_the_card_s(server):
     assert server.get("/app/agent/connect", headers=server.agent).status_code == 403
 
 
-def _suggested(server):
+def _asked(server):
+    """A Setup point of interest the run is stopped on."""
     from fibsem.structures.settings import Point
-    from fibsem.workflows.proposals import POINT_OF_INTEREST, Proposal, Suggestion
+    from fibsem.workflows.proposals import POINT_OF_INTEREST, Proposal
     from fibsem.workflows.status import TaskStatus
 
     experiment = server.session.experiment
@@ -596,44 +598,119 @@ def _suggested(server):
         provenance={"task_id": "run-1"},
     )
     assert experiment.ask_proposal(lamella.id, SETUP, proposal)
-    suggestion = Suggestion(
-        actor="agent:claude", reason="1 µm right", values={"poi": Point(1e-6, 0.0)}
+    return lamella, proposal
+
+
+def _suggest(server, lamella, proposal, values=None):
+    """The agent files the decision it would make, alone in a request."""
+    decide = {
+        "item_id": lamella.id,
+        "task_name": SETUP,
+        "proposal_id": proposal.id,
+        "outcome": "Confirmed",
+        "values": values or {"poi": {"x": 1e-6, "y": 0.0}},
+    }
+    return server.post(
+        "/app/agent/requests",
+        headers=server.agent,
+        json={
+            "actions": [{"tool": "proposal_decide", "arguments": decide}],
+            "reason": "1 µm right",
+        },
     )
-    assert experiment.suggest(lamella.id, SETUP, proposal.id, suggestion).applied
-    shown = server.get("/app/agent", headers=server.operator).json()["suggestion"]
-    assert shown["proposal_id"] == proposal.id and shown["reason"] == "1 µm right"
-    return proposal, suggestion
 
 
 def test_the_operator_approves_the_agent_s_suggestion(server):
+    from fibsem.structures.settings import Point
     from fibsem.workflows.proposals import DecisionOutcome
 
-    proposal, suggestion = _suggested(server)
-    path = f"/app/agent/suggestions/{proposal.id}/approve"
+    server.config.level = AgentLevel.ASSIST
+    lamella, proposal = _asked(server)
+    filed = _suggest(server, lamella, proposal)
+    assert filed.status_code == 202, filed.text
+    request_id = filed.json()["request_id"]
+    shown = server.get("/app/agent", headers=server.operator).json()
+    assert shown["chip"] == "Agent suggests"
+    assert shown["request"]["request_id"] == request_id
+    path = f"/app/agent/requests/{request_id}/approve"
     assert server.post(path, headers=server.agent).status_code == 403
-    answer = server.post(path, headers=server.operator)
-    assert answer.status_code == 200, answer.text
+    assert server.post(path, headers=server.operator).status_code == 200
+    done = server.session.agent.requests.wait(request_id, timeout=10)
+    assert done.status == "applied", done.results
+    # The agent's decision, as it suggested, which the operator approved.
     decision = proposal.current
     assert decision.outcome is DecisionOutcome.Confirmed
-    assert decision.actor.kind.value == "operator"
-    assert decision.suggestion_id == suggestion.id
-    assert (
-        server.get("/app/agent", headers=server.operator).json()["suggestion"] is None
-    )
-    # Approving it twice is refused, as the card's would be.
-    assert server.post(path, headers=server.operator).status_code == 409
+    assert decision.actor.kind.value == "agent"
+    assert decision.values["poi"] == Point(1e-6, 0.0)
+    assert done.decided_by.startswith("operator")
 
 
-def test_the_operator_declines_the_agent_s_suggestion(server):
-    proposal, _ = _suggested(server)
+def test_the_operator_rejects_the_agent_s_suggestion(server):
+    server.config.level = AgentLevel.ASSIST
+    lamella, proposal = _asked(server)
+    request_id = _suggest(server, lamella, proposal).json()["request_id"]
     answer = server.post(
-        f"/app/agent/suggestions/{proposal.id}/decline",
+        f"/app/agent/requests/{request_id}/reject",
         headers=server.operator,
         json={"reason": "that is the trench"},
     )
     assert answer.status_code == 200, answer.text
     assert proposal.pending
-    assert proposal.suggestion.declined_reason == "that is the trench"
+    rejected = server.session.agent.requests.get(request_id)
+    assert rejected.status == "rejected"
+    assert rejected.reject_reason == "that is the trench"
+
+
+def test_deciding_the_proposal_another_way_cancels_the_suggestion(server):
+    from fibsem.workflows.proposals import Decision, DecisionOutcome
+
+    server.config.level = AgentLevel.ASSIST
+    lamella, proposal = _asked(server)
+    request_id = _suggest(server, lamella, proposal).json()["request_id"]
+    decided = server.session.experiment.decide(
+        lamella.id,
+        SETUP,
+        Decision(
+            outcome=DecisionOutcome.Rejected,
+            actor="operator:op",
+            reason="not here",
+            proposal_id=proposal.id,
+        ),
+    )
+    assert decided.applied, decided.reason
+    cancelled = server.session.agent.requests.get(request_id)
+    assert cancelled.status == "cancelled"
+    assert "decided another way" in cancelled.cancel_reason
+    assert server.get("/app/agent", headers=server.operator).json()["request"] is None
+
+
+def test_at_drive_a_request_is_only_a_suggestion(server):
+    server.config.level = AgentLevel.DRIVE
+    lamella, proposal = _asked(server)
+    move = server.post(
+        "/app/agent/requests",
+        headers=server.agent,
+        json={
+            "actions": [
+                {"tool": "stage_move_relative", "arguments": {"dx": 1e-6, "dy": 0.0}}
+            ],
+            "reason": "nudge",
+        },
+    )
+    assert move.status_code == 403, move.text
+    assert move.json()["detail"]["error_type"] == "level"
+    assert _suggest(server, lamella, proposal).status_code == 202
+
+
+def test_a_suggestion_that_could_not_be_approved_is_refused_when_filed(server):
+    server.config.level = AgentLevel.ASSIST
+    lamella, proposal = _asked(server)
+    foreign = _suggest(server, lamella, proposal, values={"milling_config": {}})
+    assert foreign.status_code == 422, foreign.text
+    assert foreign.json()["detail"]["error_type"] == "invalid_value"
+    stale = _suggest(server, lamella, SimpleNamespace(id="gone"))
+    assert stale.status_code == 422, stale.text
+    assert server.session.agent.requests.pending() is None
 
 
 def test_the_operator_reads_the_agents_session(server):

@@ -100,7 +100,6 @@ export interface components {
             request: components["schemas"]["AgentRequestView"] | null;
             session: string | null;
             stopped: boolean;
-            suggestion: components["schemas"]["SuggestionCard"] | null;
             waiting: components["schemas"]["Waiting"] | null;
         };
         /** @description POST /app/experiment/export/animation. */
@@ -2688,45 +2687,6 @@ export interface components {
             reason: string | null;
             stopped: boolean;
             task_name: string | null;
-        };
-        /** @description POST /app/workflow/proposals/suggest: what the agent would decide, for
-         *     the operator to approve. */
-        SuggestBody: {
-            action?: string | null;
-            /** @default  */
-            actor?: string;
-            item_id: string;
-            outcome?: string | null;
-            patch?: {
-                [key: string]: unknown;
-            } | null;
-            proposal_id: string;
-            reason: string;
-            task_name: string;
-            values?: {
-                [key: string]: unknown;
-            } | null;
-        };
-        Suggested: {
-            /** @default false */
-            applied: boolean;
-            save_error: string | null;
-            saved: boolean | null;
-            suggestion_id: string | null;
-        };
-        SuggestionCard: {
-            decision: string;
-            evidence: {
-                [key: string]: unknown;
-            } | null;
-            no_evidence: string | null;
-            proposal: string;
-            proposal_id: string;
-            reason: string;
-        };
-        SuggestionDecided: {
-            applied: boolean;
-            proposal_id: string;
         };
         /** @description POST /app/experiment/protocol/supervision. */
         SupervisionBody: {

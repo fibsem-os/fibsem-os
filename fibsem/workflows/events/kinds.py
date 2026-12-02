@@ -105,10 +105,13 @@ GRIDS_CHANGED = _kind("grids_changed", OTHER, "A grid was renamed.")
 PROPOSAL_ASKED = _kind("proposal_asked", PROPOSALS, "A run proposed a value.")
 PROPOSAL_DECIDED = _kind("proposal_decided", PROPOSALS, "A proposal was decided.")
 PROPOSAL_SUGGESTED = _kind(
-    "proposal_suggested", PROPOSALS, "The agent suggested a decision."
+    "proposal_suggested", PROPOSALS, "The agent suggested a decision.", legacy=True
 )
 SUGGESTION_DECLINED = _kind(
-    "suggestion_declined", PROPOSALS, "The operator declined the agent's suggestion."
+    "suggestion_declined",
+    PROPOSALS,
+    "The operator declined the agent's suggestion.",
+    legacy=True,
 )
 PROPOSAL_HELD = _kind("proposal_held", PROPOSALS, "The run waits on a proposal.")
 PROPOSAL_RELEASED = _kind(

@@ -35,7 +35,7 @@
       polishing_pass:
         label: Deciding a polishing pass
         event: before
-        tools: proposal_decide|proposal_suggest
+        tools: proposal_decide|request_create
         arguments: {task_name: polish}
     reminders:
       before_milling: Confirm the current and depth.

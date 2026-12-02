@@ -44,9 +44,9 @@ The same run, three jobs:
   task that ran too fast or without its reference, a skip): a task that
   went as planned is no news, and the digest of routine lines you are
   woken with at Watch needs a word only when it shows something.
-- **Assist: suggest and ask.** Suggest each proposal's decision
-  (`proposal_suggest`, *Suggesting at Assist*); anything else you want done
-  is a request (fibsem-agent, *Asking at Assist*).
+- **Assist: suggest and ask.** Suggest each proposal's decision in a
+  request (*Suggesting at Assist*); anything else you want done is a request
+  too (fibsem-agent, *Asking at Assist*).
 - **Drive: decide and act.** Decide proposals, start, stop and re-run tasks,
   edit configs, by the rules below.
 
@@ -66,8 +66,8 @@ unload and reload.
 A task asks a position, a point of interest, an alignment area, a detection
 or a mill's pass on the item's record and stops on it (`PROPOSAL`).
 `proposal_list` lists it, and `proposal_decide` decides it: at Drive you
-decide it, at Assist you suggest the decision with `proposal_suggest` for the
-operator to approve or decline, at Watch you say what you would decide.
+decide it, at Assist you suggest the decision in a request (`request_create`)
+for the operator to approve or reject, at Watch you say what you would decide.
 
 The rules that are never optional, at any level:
 
@@ -244,16 +244,15 @@ When the watcher prints `PROPOSAL item=… task=…` (a position, an alignment
 area, a detection, a mill's or a spot burn's pass), read it with
 `proposal_list` and judge it by the playbook above: check
 image freshness, and separate reading from acting. At Assist you don't
-decide it: suggest the decision with `proposal_suggest` (the same outcome,
-values or patch and action `proposal_decide` takes, with your reason and,
-optionally, your `evidence`). The operator sees it on your card
-and approves it, which decides the proposal as you suggested, or declines it,
-or decides it another way. The watcher prints `SUGGESTION APPROVED` or
-`SUGGESTION DECLINED` with the operator's reason; read a decline's reason
-before suggesting on the next proposal. One suggestion stands per proposal: a
-new one replaces yours. When the decision needs actions first (a stage move
-to check coincidence), file them and the `proposal_decide` call together as
-one request instead.
+decide it: suggest the decision in a request whose only action is the
+`proposal_decide` call you would make, with your reason and your `evidence`.
+The operator sees "Agent suggests" on your card with the value drawn on the
+image, and approves it, which decides the proposal as you suggested, or
+rejects it, or decides it another way, which cancels your request. The
+watcher prints the outcome (`REQUEST`), a reject with the operator's reason:
+read it before suggesting on the next proposal. One request waits at a time.
+When the decision needs actions first (a stage move to check coincidence),
+put them and the `proposal_decide` call in one request, in order.
 
 The playbook's rules hold at Assist too: before you put forward a Setup
 position or a POI, check focus, contrast and coincidence (*Before a position
