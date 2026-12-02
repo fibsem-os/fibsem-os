@@ -14,13 +14,20 @@ from __future__ import annotations
 
 import json
 import logging
+import threading
+from collections import OrderedDict
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from typing import Any, Dict, Iterator, Mapping, Optional
 from urllib.parse import unquote
 
-from fibsem.api.headers import ARGUMENTS_HEADER, EVIDENCE_HEADER, TOOL_HEADER
+from fibsem.api.headers import (
+    ARGUMENTS_HEADER,
+    CALL_HEADER,
+    EVIDENCE_HEADER,
+    TOOL_HEADER,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -31,7 +38,8 @@ class AgentCall:
     that describes it, and the level it was made at. ``run_id`` is the long
     command it started, whose own events then say how it went; ``recorded``,
     a route that puts the call on the record itself (a stop); ``evidence``, the
-    id of the evidence it cites."""
+    id of the evidence it cites; ``call_id``, the agent's own id for the tool
+    call, as its transcript names it."""
 
     tool: Optional[str] = None
     arguments: Dict[str, Any] = field(default_factory=dict)
@@ -40,6 +48,7 @@ class AgentCall:
     run_id: Optional[str] = None
     recorded: bool = False
     evidence: Optional[str] = None
+    call_id: Optional[str] = None
 
 
 _current: "ContextVar[Optional[AgentCall]]" = ContextVar(
@@ -107,9 +116,39 @@ def from_headers(headers: Mapping[str, str]) -> AgentCall:
             arguments = parsed
     evidence = headers.get(EVIDENCE_HEADER.lower()) or headers.get(EVIDENCE_HEADER)
     evidence = unquote(evidence) if evidence else None
+    call_id = headers.get(CALL_HEADER.lower()) or headers.get(CALL_HEADER)
     return AgentCall(
         tool=tool or None,
         arguments=arguments,
         action=describe(tool, arguments),
         evidence=evidence or None,
+        call_id=call_id or None,
     )
+
+
+# Which agent made each call, by the call's id, as the harness names it
+# (``POST /app/agent/calls``) just before the call: the lead, or a subagent and
+# its run. The MCP server can't tell; only the harness sees which agent called.
+CALLS_KEPT = 2000
+_agents: "OrderedDict[str, Dict[str, str]]" = OrderedDict()
+_agents_lock = threading.Lock()
+
+
+def name_agent(call_id: str, agent: Mapping[str, str]) -> None:
+    """Keep which *agent* (``name``, and ``id`` for a subagent's run) makes
+    call *call_id*; the oldest go past `CALLS_KEPT`."""
+    with _agents_lock:
+        _agents[call_id] = dict(agent)
+        _agents.move_to_end(call_id)
+        while len(_agents) > CALLS_KEPT:
+            _agents.popitem(last=False)
+
+
+def agent_of(call_id: Optional[str]) -> Optional[Dict[str, str]]:
+    """The agent that made call *call_id*, as the harness named it; None
+    when it named none."""
+    if not call_id:
+        return None
+    with _agents_lock:
+        found = _agents.get(call_id)
+    return dict(found) if found is not None else None
