@@ -387,6 +387,40 @@ def test_a_czi_without_metadata_still_reads(tmp_path, monkeypatch):
     assert source.channel_names == ["Channel-01"]
 
 
+def test_czifile_for_python_3_11_gives_the_first_scene(tmp_path, monkeypatch):
+    """czifile 2019.7.2.3 has no scenes: one array with every axis, scenes as S and
+    colour samples as 0."""
+    data = np.arange(2 * 1 * 3 * 4 * 5, dtype=np.uint8).reshape(2, 1, 3, 4, 5, 1)
+
+    class CziFile:
+        axes = "STZYX0"
+
+        def __init__(self, path):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def asarray(self):
+            return data
+
+        def metadata(self):
+            return _czi_xml(_czi_channel())
+
+    module = ModuleType("czifile")
+    module.CziFile = CziFile
+    monkeypatch.setitem(sys.modules, "czifile", module)
+
+    source = read_source(str(tmp_path / "old.czi"))
+
+    assert source.axes == "ZYX"
+    np.testing.assert_array_equal(source.data, data[0, 0, ..., 0])
+    assert source.channel_names == ["EGFP"]
+
+
 def test_a_czi_without_czifile_says_how_to_read_it(tmp_path, monkeypatch):
     monkeypatch.setitem(sys.modules, "czifile", None)
 

@@ -244,16 +244,20 @@ def _read_czi(path: str) -> ImportSource:
 
         raise ValueError(
             missing_extra_message("czi", "Reading .czi files")
-            or "Reading .czi files needs czifile, which needs Python 3.12 or later"
+            or "Reading .czi files needs czifile, which needs Python 3.11 or later"
         ) from None
     with czifile.CziFile(path) as czi:
-        scenes = czi.scenes
-        image = next(iter(scenes.values()))
-        data = image.asarray(fillvalue=0)
-        axes = "".join(image.dims).upper()
         xml = czi.metadata()
-        if len(scenes) > 1:
-            logger.info(f"{path} has {len(scenes)} scenes; importing the first")
+        if hasattr(czi, "scenes"):
+            scenes = czi.scenes
+            image = next(iter(scenes.values()))
+            data = image.asarray(fillvalue=0)
+            axes = "".join(image.dims).upper()
+            count = len(scenes)
+        else:
+            data, axes, count = _czi_first_scene(czi.asarray(), czi.axes)
+    if count > 1:
+        logger.info(f"{path} has {count} scenes; importing the first")
     source = ImportSource(path=path, data=data, axes=axes, roles=suggest_roles(axes))
     source.described_by = "CZI metadata"
     try:
@@ -267,6 +271,22 @@ def _read_czi(path: str) -> ImportSource:
             break
     _czi_channels(root, source)
     return source
+
+
+def _czi_first_scene(data: np.ndarray, axes: str) -> Tuple[np.ndarray, str, int]:
+    """czifile before 2026 (the release for Python 3.11) gives every axis, scenes
+    as `S` and colour samples as `0`: keep the first scene, call the samples `S`
+    as tifffile does, and drop the other axes of one."""
+    count = 1
+    if "S" in axes:
+        at = axes.index("S")
+        count = data.shape[at]
+        data = data.take(0, axis=at)
+        axes = axes[:at] + axes[at + 1 :]
+    axes = axes.replace("0", "S")
+    keep = [i for i, a in enumerate(axes) if a in "YX" or data.shape[i] > 1]
+    data = data.squeeze(tuple(i for i in range(data.ndim) if i not in keep))
+    return data, "".join(axes[i] for i in keep), count
 
 
 def _czi_channels(root, source: ImportSource) -> None:
