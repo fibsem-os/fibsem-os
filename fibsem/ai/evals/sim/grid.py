@@ -532,7 +532,7 @@ def write_cases(
     """The grid cases for one seed and beam, under ``out/<task>/sim-<seed>``
     (``sim-<seed>-fib`` for the FIB). The grid-squares case's ``reference/`` holds every square's measures and a
     preview of the key, for checking by eye; the agent sees neither. On the
-    FIB the grid is foreshortened, so its pitch and angle aren't scored.
+    FIB the grid is foreshortened, so the key holds both sides' pitch and angle.
     ``coated``: sputtered and GIS coated first (``COATED``), ``-gis`` cases."""
     out = Path(out)
     name = f"sim-{int(seed):04d}" + ("-fib" if beam == "FIB" else "")
@@ -616,7 +616,8 @@ def write_cases(
             + note
             + (
                 " The view is tilted, so the grid is foreshortened: give the pitch "
-                "and angle of the longer side of the squares."
+                "and angle of the longer side of the squares, and the shorter "
+                "side's as short_axis: {pitch_px, angle_deg}."
                 if beam == "FIB"
                 else ""
             ),
@@ -648,11 +649,9 @@ def write_cases(
                 ],
             },
             "scoring": {
-                "match_radius_px": 120,
                 "min_recall": 0.8,
                 "min_precision": 0.9,
                 "costly_if_called_good": ["broken", "thick"],
-                **({"lattice": False} if beam == "FIB" else {}),
             },
         },
     }

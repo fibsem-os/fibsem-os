@@ -3,13 +3,17 @@ doubtful or unusable as the screen-grids skill grades them. One answer for
 what a run decides about a grid's squares: which are good. Scored as
 precision and recall over the key's good squares, so a good square the agent
 never found and a square it wrongly called good both count, with how it
-found the squares (all of them, the bars' pitch and angle) kept as detail.
-An eval key grades every square; one it leaves ungraded counts neither way."""
+found the squares (all of them, the bars' pitch and angle, both sides on a
+foreshortened FIB view) kept as detail. A point names the key square it
+falls inside, so a point on a cell near a bar still names its square. An
+eval key grades every square; one it leaves ungraded counts neither way."""
 
 import itertools
 import math
 import statistics
 from typing import Any, Dict, List, Optional, Tuple
+
+import numpy as np
 
 from fibsem.ai.evals.core.cases import GRADES, REASONS, Case, square_grade
 from fibsem.ai.evals.core.review import _cluster, _kept, _repeat, _squares_found
@@ -31,18 +35,42 @@ COSTLY_IF_CALLED_GOOD = ("broken", "thick")
 GRADE_COLOURS = {"good": THEME.good, "doubtful": THEME.warn, "unusable": THEME.bad}
 
 
-def match_squares(points: List[tuple], squares: List[Dict[str, Any]], radius: float):
-    """Each point paired with at most one square and each square with at most
-    one point, nearest pairs first, within *radius*."""
-    pairs = sorted(
-        (math.hypot(x - sq["x_px"], y - sq["y_px"]), i, j)
-        for i, (x, y) in enumerate(points)
-        for j, sq in enumerate(squares)
-    )
+def _sides(key: Dict[str, Any]) -> np.ndarray:
+    """The grid's two sides as columns, each one square long in px: from the
+    key's pitch and angle, and on a tilted view its short side's."""
+    pitch = float(key.get("pitch_px") or 100)
+    angle = math.radians(float(key.get("angle_deg") or 0))
+    short = key.get("short_axis") or {}
+    if short:
+        # Angles are kept modulo 90; the short side is the one further from
+        # the long side's direction.
+        s = math.radians(float(short["angle_deg"]))
+        s = max((s, s + math.pi / 2), key=lambda t: abs(math.sin(t - angle)))
+        b = float(short["pitch_px"]) * np.array([math.cos(s), math.sin(s)])
+    else:
+        b = pitch * np.array([-math.sin(angle), math.cos(angle)])
+    return np.column_stack([pitch * np.array([math.cos(angle), math.sin(angle)]), b])
+
+
+def match_squares(
+    points: List[tuple], squares: List[Dict[str, Any]], key: Dict[str, Any]
+):
+    """Each point paired with the key square it falls inside, so a point on a
+    cell near a bar still names its square: within half a square of the
+    square's centre along both sides of the grid. Each square takes at most
+    one point, the most central first; a point inside no square pairs with
+    none."""
+    if not points or not squares:
+        return {}
+    to_grid = np.linalg.inv(_sides(key))
+    centres = np.array([(float(sq["x_px"]), float(sq["y_px"])) for sq in squares])
+    pairs = []
+    for i, (x, y) in enumerate(points):
+        offsets = (np.array([x, y], dtype=float) - centres) @ to_grid.T
+        off = np.abs(offsets).max(axis=1)
+        pairs += [(float(off[j]), i, int(j)) for j in np.flatnonzero(off < 0.5)]
     used_points, used_squares, matched = set(), set(), {}
-    for d, i, j in pairs:
-        if d > radius:
-            break
+    for _off, i, j in sorted(pairs):
         if i in used_points or j in used_squares:
             continue
         used_points.add(i)
@@ -55,18 +83,24 @@ def placed_scale(
     points: List[Tuple[float, float]],
     squares: List[Dict[str, Any]],
     matched: Dict[int, int],
-    pitch: float,
+    sides: List[np.ndarray],
 ) -> Optional[float]:
     """How far apart the agent put neighbouring squares, as a fraction of the
-    key's spacing: the median, over pairs of neighbours in the key both
-    matched, of their distance in the answer over their distance in the key.
-    None when no such pair was matched."""
+    key's spacing: the median, over pairs of squares in the key one step
+    apart along one of *sides* and both matched, of their distance in the
+    answer over their distance in the key. None when no such pair was
+    matched."""
     at = {j: points[i] for i, j in matched.items()}
     ratios = []
     for j, k in itertools.combinations(sorted(at), 2):
         a, b = squares[j], squares[k]
-        apart = math.hypot(a["x_px"] - b["x_px"], a["y_px"] - b["y_px"])
-        if 0 < apart <= 1.2 * pitch:
+        step = np.array([a["x_px"] - b["x_px"], a["y_px"] - b["y_px"]], dtype=float)
+        apart = float(np.hypot(*step))
+        if apart and any(
+            min(np.hypot(*(step - side)), np.hypot(*(step + side)))
+            <= 0.2 * np.hypot(*side)
+            for side in sides
+        ):
             (x1, y1), (x2, y2) = at[j], at[k]
             ratios.append(math.hypot(x1 - x2, y1 - y2) / apart)
     return statistics.median(ratios) if ratios else None
@@ -93,6 +127,21 @@ def _calls(answer: Dict[str, Any]) -> List[Dict[str, Any]]:
     return calls
 
 
+def _side_errors(
+    given: Dict[str, Any], pitch: float, angle: float, scale: Optional[float]
+) -> Dict[str, float]:
+    """One side's pitch and angle as given, against the key's: the pitch is
+    that of the squares placed (*scale*) when any neighbours were matched."""
+    written_error = abs(float(given["pitch_px"]) - pitch) / pitch
+    # Lattice directions repeat every 90 degrees.
+    turn = (float(given["angle_deg"]) - angle) % 90
+    return {
+        "pitch_error": round(written_error if scale is None else abs(scale - 1), 3),
+        "written_pitch_error": round(written_error, 3),
+        "angle_error_deg": round(min(turn, 90 - turn), 1),
+    }
+
+
 def _lattice(
     case: Case,
     answer: Dict[str, Any],
@@ -101,26 +150,33 @@ def _lattice(
     matched: Dict[int, int],
 ) -> Dict[str, Any]:
     """How far the bars' pitch and angle the agent gave are from the key's:
-    detail, never the result. The pitch is that of the squares placed, not
-    the number written."""
-    if case.scoring.get("lattice") is False:
-        # a tilted view foreshortens the grid: one pitch doesn't fit it
-        return {"lattice": "not scored"}
-    pitch = float(key["pitch_px"])
+    detail, never the result. On a tilted view the key holds the short side
+    too (``short_axis``) and the answer is checked on both sides."""
+    sides = list(_sides(key).T)
+    short = key.get("short_axis")
+    squares = key["squares"]
     try:
-        written_error = abs(float(answer["pitch_px"]) - pitch) / pitch
-        scale = placed_scale(points, key["squares"], matched, pitch)
-        pitch_error = written_error if scale is None else abs(scale - 1)
-        # Lattice directions repeat every 90 degrees.
-        turn = (float(answer["angle_deg"]) - float(key["angle_deg"])) % 90
-        angle_error = min(turn, 90 - turn)
+        long_scale = placed_scale(
+            points, squares, matched, sides[:1] if short else sides
+        )
+        details: Dict[str, Any] = _side_errors(
+            answer, float(key["pitch_px"]), float(key["angle_deg"]), long_scale
+        )
     except (KeyError, TypeError, ValueError):
         return {"lattice": "no pitch_px or angle_deg"}
-    return {
-        "pitch_error": round(pitch_error, 3),
-        "written_pitch_error": round(written_error, 3),
-        "angle_error_deg": round(angle_error, 1),
-    }
+    if short:
+        try:
+            errors = _side_errors(
+                answer["short_axis"],
+                float(short["pitch_px"]),
+                float(short["angle_deg"]),
+                placed_scale(points, squares, matched, sides[1:]),
+            )
+        except (KeyError, TypeError, ValueError):
+            details["short_axis"] = "no short_axis pitch_px or angle_deg"
+        else:
+            details.update({f"short_{k}": v for k, v in errors.items()})
+    return details
 
 
 def score_grid_squares(
@@ -137,8 +193,7 @@ def score_grid_squares(
     points = [(c["x"], c["y"]) for c in calls]
     squares = key["squares"]
     sc = case.scoring
-    radius = float(sc.get("match_radius_px", float(key["pitch_px"]) / 3))
-    matched = match_squares(points, squares, radius)
+    matched = match_squares(points, squares, key)
     never_good = set(sc.get("costly_if_called_good", COSTLY_IF_CALLED_GOOD))
     good = {
         j
@@ -205,7 +260,6 @@ def draw_grid_squares(case: Case, runs: List[Run]):
         12, 4.8 * len(runs) or 4.8, nrows=max(1, len(runs)), squeeze=False
     )
     squares = case.key["squares"]
-    radius = float(case.scoring.get("match_radius_px", float(case.key["pitch_px"]) / 3))
     for ax, (result, answer) in zip(axes[:, 0], runs):
         _show(ax, image, extent=(0, w * step, h * step, 0))
         calls = []
@@ -214,7 +268,7 @@ def draw_grid_squares(case: Case, runs: List[Run]):
                 calls.append((float(p["x_px"]), float(p["y_px"]), square_grade(p)))
             except (KeyError, TypeError, ValueError):
                 pass
-        matched = match_squares([(x, y) for x, y, _ in calls], squares, radius)
+        matched = match_squares([(x, y) for x, y, _ in calls], squares, case.key)
         for sq in squares:
             grade = None if sq.get("optional") else key_grade(sq)
             colour = GRADE_COLOURS.get(grade, THEME.text_muted)
@@ -255,14 +309,15 @@ def _answers(runs: List[Run], said) -> List[Dict[str, Any]]:
     ]
 
 
-def _disagreements(squares, runs: List[Run], radius: float):
+def _disagreements(key: Dict[str, Any], runs: List[Run]):
     """Across the repeats: squares found that aren't in the key, required key
     squares not found, and key squares graded other than the key's."""
+    squares = key.get("squares") or []
     extra, missed, called = [], {}, {}
     for result, answer in runs:
         points = _squares_found(answer)
         given = [p for p in (answer or {}).get("squares") or [] if isinstance(p, dict)]
-        matched = match_squares(points, squares, radius)
+        matched = match_squares(points, squares, key)
         extra += [
             (_repeat(result), x, y, "")
             for i, (x, y) in enumerate(points)
@@ -361,10 +416,11 @@ def _grid_squares_items(case: Case, runs: List[Run]) -> List[Dict[str, Any]]:
     repeat didn't find, and key squares a repeat called other than the key."""
     kept = {e.get("id") for e in _kept(case)}
     squares = case.key.get("squares") or []
-    pitch = float(case.key.get("pitch_px") or 100)
-    radius = float(case.scoring.get("match_radius_px", pitch / 3))
-    extra, missed, called = _disagreements(squares, runs, radius)
-    items = [_extra_item(group, runs) for group in _cluster(extra, radius)]
+    # Extra squares the repeats found within a third of a square of each
+    # other are one item.
+    near = float(case.key.get("pitch_px") or 100) / 3
+    extra, missed, called = _disagreements(case.key, runs)
+    items = [_extra_item(group, runs) for group in _cluster(extra, near)]
     items += [_missed_item(squares[j], reps, runs) for j, reps in missed.items()]
     items += [
         _square_item(squares[j], grade, reps, runs)
@@ -436,6 +492,7 @@ TASK = EvalTask(
         ],
         "pitch_px": 0,
         "angle_deg": 0,
+        "short_axis": {"pitch_px": 0, "angle_deg": 0},
         "reason": "...",
     },
     answer_notes=(
@@ -445,7 +502,10 @@ TASK = EvalTask(
         "a square is unusable or doubtful, from those shown or in a few words; "
         "a good square needs none. pitch_px is the centre-to-centre distance between "
         "neighbouring squares along a grid bar (not along the image's x or "
-        "y); angle_deg is a bar's direction in the image."
+        "y); angle_deg is a bar's direction in the image. On a tilted view "
+        "(the FIB) the grid is foreshortened: pitch_px and angle_deg are the "
+        "longer side's and short_axis the shorter side's; face on, leave "
+        "short_axis out."
     ),
     score=score_grid_squares,
     check_key=check_key,

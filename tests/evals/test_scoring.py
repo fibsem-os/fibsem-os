@@ -1,5 +1,6 @@
 """The eval scorers on made-up answers: right, early, late, costly, off and missing."""
 
+import itertools
 import json
 
 import numpy as np
@@ -399,6 +400,57 @@ def test_grid_squares_scores_precision_and_recall_over_the_good_squares(
     ]
 
 
+def test_a_point_anywhere_inside_a_square_names_it(squares_case):
+    # On a cell near a bar, 40 px off a 100 px square's centre: still its square.
+    near_bar = [{**c, "x_px": c["x_px"] + 35} for c in _calls(GOOD)]
+    hit = result(squares_case, {"squares": near_bar})
+    assert hit.result == "hit" and hit.details["extra"] == 0
+
+
+def test_squares_on_a_foreshortened_view_are_matched_along_each_side(tmp_path):
+    # A FIB view: 100 px along x, squashed to 40 px along y.
+    squares = [
+        {"square": n, "x_px": 100 * c, "y_px": 40 * r, "grade": "good"}
+        for n, (r, c) in enumerate(itertools.product(range(3), range(3)))
+    ]
+    case = make_case(
+        tmp_path,
+        "fib",
+        {
+            **BASE,
+            "id": "fib",
+            "task": "grid-squares",
+            "key": {
+                "squares": squares,
+                "pitch_px": 100,
+                "angle_deg": 0,
+                "short_axis": {"pitch_px": 40, "angle_deg": 0},
+            },
+        },
+    )
+    # 30 px off along x is inside; 30 px off along y is the next row's square.
+    along = [
+        {"x_px": s["x_px"] + 30, "y_px": s["y_px"], "grade": "good"} for s in squares
+    ]
+    lattice = {
+        "pitch_px": 100,
+        "angle_deg": 1,
+        "short_axis": {"pitch_px": 44, "angle_deg": 89},
+    }
+    fitted = result(case, {"squares": along, **lattice}).details
+    assert fitted["recall"] == 1.0 and fitted["angle_error_deg"] == 1.0
+    assert fitted["short_written_pitch_error"] == 0.1
+    assert fitted["short_angle_error_deg"] == 1.0
+    assert fitted["pitch_error"] == 0 and fitted["short_pitch_error"] == 0
+    one_side = result(case, {"squares": along, "pitch_px": 100, "angle_deg": 0})
+    assert one_side.details["short_axis"].startswith("no short_axis")
+    across = [
+        {"x_px": s["x_px"], "y_px": s["y_px"] + 30, "grade": "good"} for s in squares
+    ]
+    shifted = result(case, {"squares": across})
+    assert shifted.details["squares_found"] == 0.667 and shifted.details["extra"] == 3
+
+
 def test_grid_squares_key_problems(tmp_path):
     case = make_case(
         tmp_path,
@@ -453,8 +505,11 @@ def test_the_placed_spacing_is_measured_on_neighbours_in_the_key():
     # not neighbours, and an extra point matched to nothing is left out.
     points = [(0, 0), (110, 0), (220, 0), (55, 0)]
     matched = {0: 0, 1: 1, 2: 2}
-    assert placed_scale(points, squares, matched, 100) == pytest.approx(1.1)
-    assert placed_scale(points, squares, {0: 0}, 100) is None
+    sides = [np.array([100.0, 0.0]), np.array([0.0, 100.0])]
+    assert placed_scale(points, squares, matched, sides) == pytest.approx(1.1)
+    assert placed_scale(points, squares, {0: 0}, sides) is None
+    # along a side it isn't asked about, no pair counts
+    assert placed_scale(points, squares, matched, sides[1:]) is None
 
 
 @pytest.fixture

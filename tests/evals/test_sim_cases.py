@@ -199,19 +199,21 @@ def test_a_fib_overview_at_the_milling_angle_skips_the_lattice(tmp_path):
     case = load_case(tmp_path / "grid-squares" / "sim-0003-fib")
     assert check_case(case).ok, check_case(case).problems
     assert case.data["beam"] == "FIB"
-    assert case.scoring["lattice"] is False
     # foreshortened: the short side is shorter than the long one
     assert case.key["short_axis"]["pitch_px"] < 0.9 * case.key["pitch_px"]
     # every required square found and called as the key does scores a hit,
-    # whatever pitch is given
+    # whatever pitch is given; the pitch and angle of both sides are detail
     answer = {
         "squares": [s for s in case.key["squares"] if not s.get("optional")],
-        "pitch_px": 1,
-        "angle_deg": 0,
+        "pitch_px": case.key["pitch_px"],
+        "angle_deg": case.key["angle_deg"],
+        "short_axis": {**case.key["short_axis"], "pitch_px": 1},
     }
     (score,) = score_case(case, answer)
     assert score.result == "hit"
-    assert score.details["lattice"] == "not scored"
+    assert score.details["angle_error_deg"] == 0
+    assert score.details["short_angle_error_deg"] == 0
+    assert score.details["short_written_pitch_error"] > 0.9
 
 
 def test_a_coated_grid_keys_only_the_tears_its_coat_leaves_open(tmp_path):
