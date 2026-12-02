@@ -869,15 +869,21 @@ class DemoSimulator:
         self.sample_scene = SampleScene.from_config(
             {k: v for k, v in config.items() if k != "enabled"}
         )
+        # A beam served from elsewhere (a remote entry) has no simulated column here.
+        sim_beams = {
+            beam_type: beam.sim_beam
+            for beam_type, beam in self.microscope.beams.items()
+            if hasattr(beam, "sim_beam")
+        }
         for name, degrees in self.sample_scene.scan_rotation_at_start.items():
-            beam = self.microscope.beams.get(BeamType[name.upper()])
-            if beam is not None:
-                beam.sim_beam.scan_rotation = float(np.radians(degrees))
+            sim_beam = sim_beams.get(BeamType[name.upper()])
+            if sim_beam is not None:
+                sim_beam.scan_rotation = float(np.radians(degrees))
         if self.sample_scene.beam_optics:
             # a session starts in focus on a sample at the eucentric height,
             # near enough: the scene's own focus error is left for an autofocus
-            for beam_type in self.microscope.beams:
-                self.microscope.beams[beam_type].sim_beam.working_distance = float(
+            for beam_type, sim_beam in sim_beams.items():
+                sim_beam.working_distance = float(
                     self.microscope._beam_config(
                         "eucentric_height", beam_type
                     ).eucentric_height

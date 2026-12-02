@@ -160,26 +160,31 @@ def _isolate_user_configurations(tmp_path_factory):
 
 @pytest.fixture(autouse=True, scope="session")
 def _default_demo_images_noise():
-    """The shipped `microscope-configuration.yaml` connects without its sample scene.
+    """A Demo whose `sim.sample` block is the shipped default's connects without it.
 
     Users get the synthetic grid; the tests run on the noise images, which are
-    faster and hold no sample a test did not ask for. A test that wants the scene
-    switches it on, or connects with a configuration that has it on.
+    faster and hold no sample a test did not ask for. Tests reach the shipped
+    `microscope-configuration.yaml` by many routes, copies included, so the block
+    is recognised by its content when the Demo is built. A test that wants the
+    scene sets the block after connecting, or connects with a configuration whose
+    block says more.
     """
+    import yaml
+
     import fibsem.config as cfg
-    import fibsem.utils as utils
+    from fibsem.drivers.demo.microscope import DemoMicroscope
 
-    load = utils._load_configuration_file
-    shipped = os.path.normcase(os.path.abspath(cfg.MICROSCOPE_CONFIGURATION_PATH))
+    with open(cfg.MICROSCOPE_CONFIGURATION_PATH) as f:
+        shipped = yaml.safe_load(f)["sim"]["sample"]
+    build = DemoMicroscope.__init__
 
-    def load_with_noise(path):
-        config = load(path)
-        if os.path.normcase(os.path.abspath(path)) == shipped:
-            del config["sim"]["sample"]
-        return config
+    def build_without_the_shipped_scene(self, system_settings):
+        if system_settings.sim.get("sample") == shipped:
+            del system_settings.sim["sample"]
+        build(self, system_settings)
 
     with pytest.MonkeyPatch.context() as mp:
-        mp.setattr(utils, "_load_configuration_file", load_with_noise)
+        mp.setattr(DemoMicroscope, "__init__", build_without_the_shipped_scene)
         yield
 
 
