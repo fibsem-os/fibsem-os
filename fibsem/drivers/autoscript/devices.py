@@ -2024,33 +2024,10 @@ ARCTIS_CONFIGURATION = {
     "limit_position": 8.6e-3,  # 8600 microns
 }
 
-ARCTIS_LWD_CONFIGURATION = {
-    "name": "ARCTIS_LWD",
-    "magnification": 50.0,
-    "numerical_aperture": 0.75,
-    "working_distance": 4e-3,
-    "pixel_size": (2.74822695035461e-08 * 2, 2.74822695035461e-08 * 2),
-    "resolution": (4512, 4512),
-    "focus_position": 7.6e-3,  # 7600 microns
-    # Where the detector's own insert and retract put it; AutoScript can't say.
-    "insert_position": 6.0e-3,  # 6000 microns
-    "retract_position": -12.0e-3,  # -12000 microns
-    "limit_position": 8.6e-3,  # 8600 microns
-}
-
-IFLM_CONFIGURATION = {
-    "magnification": 20.0,
-    "numerical_aperture": 0.7,
-    "working_distance": 1.3e-3,
-    "pixel_size": (2.74822695035461e-08, 2.74822695035461e-08),
-    "resolution": (4512, 4512),
-}
-
 # 2.74822695035461e-08
 DEFAULT_CONFIGURATION = ARCTIS_CONFIGURATION
 
 HFW = 150e-6  # Horizontal field width for ARCTIS (diagonal)
-IFLM_HFW = 500e-6  # Horizontal field width for iFlm
 
 
 class AutoscriptFMChannel:
