@@ -141,6 +141,20 @@ def test_run_stops_an_agent_that_never_answers(home, case, tmp_path, monkeypatch
     assert [s["result"] for s in result["scores"]] == ["invalid"]
 
 
+def test_an_answer_written_before_the_time_limit_counts(
+    home, case, tmp_path, monkeypatch
+):
+    # The run waits for the agent's turn to end after its answer, so an
+    # agent checking its answer is not cut off; at the time limit the
+    # answer it wrote is its answer.
+    monkeypatch.setenv("EVAL_FAKE_ANSWER", json.dumps(STOP_AT_P3))
+    monkeypatch.setenv("EVAL_FAKE_KEEPS_GOING", "1")
+    result = run_case(case, 1, config(tmp_path, timeout_s=3))
+    assert result["status"] == "answered"
+    assert result["seconds"] >= 3
+    assert [s["result"] for s in result["scores"]] == ["hit"]
+
+
 def test_a_run_that_spends_its_cap_is_out_of_budget_and_fails(
     home, case, tmp_path, monkeypatch
 ):

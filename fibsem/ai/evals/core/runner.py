@@ -4,7 +4,8 @@ Each run gets its own state root (``FIBSEM_HOME``) holding a frozen copy of
 the lab's knowledge and a new experiment with the case's inputs in it, an App
 Server on the Demo microscope serving that experiment, and fibsem-agent at
 Watch with the case's task as its goal. The run ends when the agent writes
-``answer.json``, stops, or runs out of time; the answer is then scored and the
+``answer.json`` and its turn ends, stops, or runs out of time (an answer
+written by then still counts); the answer is then scored and the
 session's usage kept beside it.
 
 Each run's App Server has its own port and discovery file, so runs go
@@ -423,14 +424,18 @@ def run_case(case: Case, repeat: int, config: RunConfig) -> Dict[str, Any]:
             log_path = folder / "agent.log"
 
             def finished() -> bool:
-                # A live agent may write its answer as it goes, site by
-                # site: the run ends when the answer is there and its turn
-                # has ended, not at the first write.
+                # An agent may write its answer and then check it, or write
+                # it as it goes, site by site: the run ends when the answer
+                # is there and its turn has ended, not at the first write.
                 if _read_answer(work / ANSWER) is None:
                     return False
-                return not sim_run or agent.poll() is not None or _turn_ended(log_path)
+                return agent.poll() is not None or _turn_ended(log_path)
 
-            answered = _wait_for(finished, config.timeout_s, agent)
+            # At the time limit, the answer it has written is its answer.
+            answered = (
+                _wait_for(finished, config.timeout_s, agent)
+                or _read_answer(work / ANSWER) is not None
+            )
             timed_out = not answered and agent.poll() is None
             session = manager.session_folder(session_id, sessions)
             if agent.poll() is None:
