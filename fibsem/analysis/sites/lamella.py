@@ -110,9 +110,14 @@ class TargetingConfig:
     # ``max_pattern_on_bar`` of them land on a fitted bar or off the image.
     pattern_offsets_m: Optional[np.ndarray] = None
     max_pattern_on_bar: float = 0.2
-    # The least Dice overlap between the fitted grid and the mask's bars for
-    # the tile's sites to count; under it every site is POOR_GRID_FIT.
+    # The least fit for the tile's sites to count; under it every site is
+    # POOR_GRID_FIT. A grid fitted freely is judged by its Dice overlap with
+    # the mask's bars. One fitted at the grid's rotation (from all its tiles)
+    # is judged by how much of the mask's bars lie on it, as a tile showing
+    # few bars still places them well; it needs at least ``min_bar_fraction``
+    # of the tile to be bar.
     min_fit_dice: float = 0.6
+    min_bar_fraction: float = 0.01
 
 
 @dataclass
@@ -121,6 +126,8 @@ class Candidate:
     point: Point  # metres from the tile's centre, y up
     area_px: int
     square: Optional[int] = None
+    # The centre of the candidate's square in the tile (x = column, y = row).
+    square_pixel: Optional[Point] = None
     score: float = 0.0
     sub_scores: Dict[str, float] = field(default_factory=dict)
     rejection: Optional[str] = None
@@ -137,6 +144,9 @@ class TargetingResult:
     squares: np.ndarray  # label per pixel of the fitted squares, 0 on a bar
     fit_dice: float  # overlap of the fitted bars with the mask's bars
     fit_rotation_deg: float
+    # What the fit is judged by (see TargetingConfig.min_fit_dice): the Dice,
+    # or, for a grid fitted at a known rotation, the mask's bars on the grid.
+    fit_quality: float = 0.0
 
     @property
     def accepted(self) -> List[Candidate]:
@@ -208,11 +218,17 @@ def _result(
     squares: np.ndarray,
     rotation: float,
     config: TargetingConfig,
+    held: bool = False,
 ) -> TargetingResult:
     """The tile's result: every site dropped when the grid fits its bars too
-    poorly, and the best kept per square and in all."""
+    poorly, and the best kept per square and in all. ``held``: the grid was
+    fitted at a rotation it was given."""
     fit_dice = _dice(grid.astype(bool), bars)
-    if fit_dice < config.min_fit_dice:
+    quality = fit_dice
+    if held:
+        on = float(np.logical_and(grid, bars).sum() / max(int(bars.sum()), 1))
+        quality = on if bars.mean() >= config.min_bar_fraction else 0.0
+    if quality < config.min_fit_dice:
         for c in candidates:
             if c.rejection is None:
                 c.rejection = POOR_GRID_FIT
@@ -223,6 +239,7 @@ def _result(
         squares=squares,
         fit_dice=fit_dice,
         fit_rotation_deg=rotation,
+        fit_quality=quality,
     )
 
 
@@ -233,8 +250,11 @@ def find_targets(
     classes: ClassIds,
     config: Optional[TargetingConfig] = None,
     library: Optional[GridTemplateLibrary] = None,
+    rotation_deg: Optional[float] = None,
 ) -> TargetingResult:
-    """Lamella sites in one tile's class mask, best first in ``.accepted``."""
+    """Lamella sites in one tile's class mask, best first in ``.accepted``.
+    With ``rotation_deg`` (the grid's rotation, from all its tiles) the tile's
+    grid is fitted at that rotation, its offset only."""
     config = config or TargetingConfig()
     if mask.ndim != 2:
         raise ValueError(f"expected a 2D class mask, got shape {mask.shape}")
@@ -243,7 +263,7 @@ def find_targets(
     h, w = mask.shape
 
     bars = mask == classes.grid_bar
-    grid, rotation = library.fit(bars)
+    grid, rotation = library.fit(bars, rotation_deg=rotation_deg)
     squares = label(grid == 0, connectivity=1)
     centres = {int(r.label): r.centroid for r in regionprops(squares)}
     hole_radius_px = config.geometry.hole_width_m / pixel_size_m / 2
@@ -276,6 +296,9 @@ def find_targets(
             area_px=int(region.area),
             square=_square_of(squares, centres, min(int(r), h - 1), min(int(c), w - 1)),
         )
+        if cand.square in centres:
+            sr, sc = centres[cand.square]
+            cand.square_pixel = Point(x=float(sc), y=float(sr))
         candidates.append(cand)
         y0, x0 = int(r - box_h / 2), int(c - box_w / 2)
         y1, x1 = int(y0 + box_h), int(x0 + box_w)
@@ -318,7 +341,9 @@ def find_targets(
             else 1.0
         )
 
-    return _result(candidates, grid, bars, squares, rotation, config)
+    return _result(
+        candidates, grid, bars, squares, rotation, config, rotation_deg is not None
+    )
 
 
 def sites_overlay(
@@ -368,3 +393,50 @@ def sites_overlay(
             interpolation=cv2.INTER_AREA,
         )
     return rgb
+
+
+def bar_fit(
+    mask: np.ndarray,
+    pixel_size_m: float,
+    milling_angle_deg: float,
+    classes: ClassIds,
+    config: Optional[TargetingConfig] = None,
+) -> Tuple[float, float]:
+    """The rotation of the grid fitted freely to one tile's bars, and how well
+    it fits (Dice). A grid's tiles' fits give it one rotation (`grid_rotation`)."""
+    config = config or TargetingConfig()
+    library = template_library(pixel_size_m, config.geometry, milling_angle_deg)
+    bars = mask == classes.grid_bar
+    grid, rotation = library.fit(bars)
+    return rotation, _dice(grid.astype(bool), bars)
+
+
+def number_squares(
+    centres_m: Sequence[Optional[Tuple[float, float]]], pitch_m: float
+) -> List[Optional[int]]:
+    """One number per grid square across a grid's tiles: square centres (stage
+    x, y in metres) closer than half a pitch are one square, wherever they were
+    seen. Numbered from 1 in rows, top first, then left to right; None stays
+    None."""
+    clusters: List[List[Tuple[float, float]]] = []
+    member: List[Optional[int]] = []
+    for centre in centres_m:
+        if centre is None:
+            member.append(None)
+            continue
+        for i, points in enumerate(clusters):
+            cx, cy = np.mean(points, axis=0)
+            if math.hypot(centre[0] - cx, centre[1] - cy) < pitch_m / 2:
+                points.append(centre)
+                member.append(i)
+                break
+        else:
+            clusters.append([centre])
+            member.append(len(clusters) - 1)
+    means = [np.mean(points, axis=0) for points in clusters]
+    order = sorted(
+        range(len(clusters)),
+        key=lambda i: (round(-means[i][1] / pitch_m), means[i][0]),
+    )
+    number = {i: n + 1 for n, i in enumerate(order)}
+    return [None if m is None else number[m] for m in member]

@@ -34,10 +34,14 @@ sites.
 For each tile, the task:
 
 1. segments the tile with the model;
-2. fits the grid to the model's bars;
+2. fits the grid to the model's bars, at one rotation for the whole grid;
 3. checks each cell: its size, the lamella box clear of bars and the tile's edge, and
    the protocol's Rough Milling patterns not landing on a bar;
 4. scores the cells that pass, and keeps the best one per square.
+
+The grid's rotation comes from all its tiles together, so a tile where the model found
+few bars is still fitted at the right angle, and a square seen in two tiles is one
+square. A tile whose fit is much worse than the others has its sites dropped.
 
 The pictures below are from a run on the simulator, with the simulator's own labels
 standing in for the model ([render_lamella_sites_examples.py](developers/render_lamella_sites_examples.py)
@@ -72,7 +76,7 @@ The settings you are most likely to change:
 | Sites per grid | 0 (all) | best sites kept on the grid |
 | Lamella width, height | 11, 8 um | the box that must be clear of bars |
 | Smallest, largest cell | 5, 30 um | cells outside this range are refused |
-| Least grid fit | 0.6 | a tile whose fitted grid overlaps the model's bars less than this has its sites dropped (`poor_grid_fit`) |
+| Least grid fit | 0.6 | a tile with less than this share of the model's bars on its fitted grid has its sites dropped (`poor_grid_fit`) |
 | Hole width, pitch, bar width | 90, 125, 35 um | the grid's mesh |
 
 To go straight on to milling, start the grid run with the `lamellae_at_end` option. The
