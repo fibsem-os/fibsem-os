@@ -170,6 +170,16 @@ def _square_of(
     return min(centres, key=lambda k: math.hypot(r - centres[k][0], c - centres[k][1]))
 
 
+def _centre_point(
+    centres: Dict[int, Tuple[float, float]], square: Optional[int]
+) -> Optional[Point]:
+    """The centre of *square* as a point (x = column, y = row); None without one."""
+    if square not in centres:
+        return None
+    r, c = centres[square]
+    return Point(x=float(c), y=float(r))
+
+
 def _clear_of(box: np.ndarray, class_id: Optional[int]) -> float:
     """The fraction of the lamella box that is not ``class_id``."""
     if class_id is None or box.size == 0:
@@ -296,9 +306,7 @@ def find_targets(
             area_px=int(region.area),
             square=_square_of(squares, centres, min(int(r), h - 1), min(int(c), w - 1)),
         )
-        if cand.square in centres:
-            sr, sc = centres[cand.square]
-            cand.square_pixel = Point(x=float(sc), y=float(sr))
+        cand.square_pixel = _centre_point(centres, cand.square)
         candidates.append(cand)
         y0, x0 = int(r - box_h / 2), int(c - box_w / 2)
         y1, x1 = int(y0 + box_h), int(x0 + box_w)
