@@ -595,7 +595,10 @@ def cmd_key(args) -> int:
         else:
             stored = keystore.stored_secret(name) is not None
             print(f"{name}: {'stored' if stored else 'not stored'}.")
-    except (keystore.SecretStoreError, keystore.KeyNameRefused) as e:
+    except keystore.KeyNameRefused as e:
+        print(f"error: {e} (mcp.yaml here: {extra_mcp.path()})", file=sys.stderr)
+        return 1
+    except keystore.SecretStoreError as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
     if os.environ.get(name):
