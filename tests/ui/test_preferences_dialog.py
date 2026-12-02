@@ -122,6 +122,7 @@ def _every_field_changed() -> UserPreferences:
     prefs.qt.contact_email = "someone@example.com"
 
     prefs.install.update_check_enabled = True
+    prefs.install.json_logs = False
     prefs.install.app_server.enabled = True
     prefs.install.app_server.microscope = False
     prefs.install.app_server.allow_local_agents = True
