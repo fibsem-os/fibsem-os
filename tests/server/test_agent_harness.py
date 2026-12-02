@@ -990,7 +990,7 @@ def test_the_agent_s_wake_up_timer_is_the_one_its_run_binds(tmp_path, monkeypatc
             made.update(kwargs)
             super().__init__(*args, **kwargs)
 
-    monkeypatch.setattr(harness_mod, "Harness", Kept)
+    monkeypatch.setattr(harness_mod.cli, "Harness", Kept)
     monkeypatch.setattr(harness_mod.Path, "home", lambda: tmp_path)
     monkeypatch.delenv("FIBSEM_SERVER_TOKEN", raising=False)
     _main_kept_apart(
@@ -1017,7 +1017,7 @@ def test_with_no_api_key_it_refuses_to_start(tmp_path, monkeypatch, capsys):
     # Without the [agent] extra it stops earlier, on the missing extra.
     pytest.importorskip("claude_agent_sdk")
     monkeypatch.delenv(harness_mod.API_KEY, raising=False)
-    monkeypatch.setattr(harness_mod, "get_secret", lambda name: None)
+    monkeypatch.setattr(harness_mod.cli, "get_secret", lambda name: None)
     from fibsem.ai.agent import manager
 
     before = set(manager.sessions_dir().glob("*"))
@@ -2139,8 +2139,8 @@ def test_a_line_the_server_refuses_does_not_lose_a_subagent_runs_end():
 def test_the_transcript_goes_soon_after_a_line_not_on_the_ten_second_clock(
     monkeypatch,
 ):
-    monkeypatch.setattr(harness_mod, "TRANSCRIPT_SOON_S", 0.01)
-    monkeypatch.setattr(harness_mod, "TRANSCRIPT_EVERY_S", 3600)
+    monkeypatch.setattr(harness_mod.loop, "TRANSCRIPT_SOON_S", 0.01)
+    monkeypatch.setattr(harness_mod.loop, "TRANSCRIPT_EVERY_S", 3600)
 
     class Client:
         def __init__(self):
