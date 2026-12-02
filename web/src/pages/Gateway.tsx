@@ -35,6 +35,7 @@ interface Health {
     | "connecting"
     | "halted"
     | "fault"
+    | "shared"
     | "unknown";
   detail: string | null;
   checked_at: number | null;
@@ -55,6 +56,7 @@ const UNWELL: Health["status"][] = [
   "not_answering",
   "halted",
   "fault",
+  "shared",
   "unknown",
 ];
 
@@ -63,6 +65,7 @@ const HEALTH_WORDS: Partial<Record<Health["status"], string>> = {
   not_answering: "Not answering",
   halted: "Halted",
   fault: "Fault",
+  shared: "Shared",
   unknown: "Can't tell",
 };
 
