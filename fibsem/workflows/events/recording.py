@@ -590,7 +590,14 @@ class EventRecorder:
             raise
         # The first one open for a microscope is the one a run finds, and the
         # one that says where in the run each log line was written.
-        self._log_place = self._place_fields
+        # Weakly: the provider list must not keep a recorder nobody closed.
+        place = weakref.WeakMethod(self._place_fields)
+
+        def log_place() -> Optional[Dict[str, Any]]:
+            method = place()
+            return method() if method is not None else None
+
+        self._log_place = log_place
         if recorder_for(microscope) is None:
             _RECORDERS[id(microscope)] = self
             log_fields.provide("where", self._log_place)

@@ -26,6 +26,7 @@ import threading
 from pathlib import Path
 from typing import Any, Callable, Dict, Mapping, Optional, Union
 
+import fibsem.config as cfg
 from fibsem.acting import current_actor, current_call_id
 from fibsem.util import timestamps
 
@@ -136,9 +137,7 @@ def enabled() -> bool:
     """Whether to write JSON logs on this PC: the preferences'
     ``install.json_logs``, on when they can't be read."""
     try:
-        from fibsem.config import load_user_preferences
-
-        return bool(load_user_preferences().install.json_logs)
+        return bool(cfg.load_user_preferences().install.json_logs)
     except Exception:  # noqa: BLE001 - unreadable preferences are the default
         return True
 
