@@ -33,6 +33,7 @@ from fibsem.fm.structures import (
     FluorescenceImage,
     FluorescenceImageMetadata,
     _annotated_metadata,
+    emission_filter_for,
     open_tiff,
     safe_ome_from_tiff,
     to_czyx,
@@ -42,7 +43,8 @@ logger = logging.getLogger(__name__)
 
 TIFF_SUFFIXES = (".tif", ".tiff")
 RASTER_SUFFIXES = (".png", ".jpg", ".jpeg")
-SUFFIXES = TIFF_SUFFIXES + RASTER_SUFFIXES
+CZI_SUFFIXES = (".czi",)
+SUFFIXES = TIFF_SUFFIXES + RASTER_SUFFIXES + CZI_SUFFIXES
 
 # The roles an axis can be given. `T` is a time axis: its first point is imported.
 ROLES = ("C", "Z", "Y", "X", "T")
@@ -102,13 +104,16 @@ def read_source(path: str) -> ImportSource:
     """Read *path* for import: its pixels as stored and what it says about them.
 
     TIFF (plain, ImageJ, OME from any software) through tifffile; PNG and JPEG
-    through Pillow. Raises ValueError for any other kind of file.
+    through Pillow; Zeiss CZI through czifile, the [czi] extra. Raises ValueError
+    for any other kind of file.
     """
     suffix = os.path.splitext(path)[1].lower()
     if suffix in TIFF_SUFFIXES:
         source = _read_tiff(path)
     elif suffix in RASTER_SUFFIXES:
         source = _read_raster(path)
+    elif suffix in CZI_SUFFIXES:
+        source = _read_czi(path)
     else:
         raise ValueError(
             f"{os.path.basename(path)}: can import {', '.join(SUFFIXES)} files"
@@ -225,6 +230,119 @@ def _read_raster(path: str) -> ImportSource:
         source.channel_names = [n for n, _ in RGB_CHANNELS]
         source.channel_colors = [c for _, c in RGB_CHANNELS]
     return source
+
+
+def _read_czi(path: str) -> ImportSource:
+    """The first scene of a Zeiss CZI, its tiles stitched, and the pixel size and
+    channels its XML states."""
+    import xml.etree.ElementTree as ET
+
+    try:
+        import czifile
+    except ImportError:
+        from fibsem.extras import missing_extra_message
+
+        raise ValueError(
+            missing_extra_message("czi", "Reading .czi files")
+            or "Reading .czi files needs czifile, which needs Python 3.11 or later"
+        ) from None
+    with czifile.CziFile(path) as czi:
+        xml = czi.metadata()
+        if hasattr(czi, "scenes"):
+            scenes = czi.scenes
+            image = next(iter(scenes.values()))
+            data = image.asarray(fillvalue=0)
+            axes = "".join(image.dims).upper()
+            count = len(scenes)
+        else:
+            data, axes, count = _czi_first_scene(czi.asarray(), czi.axes)
+    if count > 1:
+        logger.info(f"{path} has {count} scenes; importing the first")
+    source = ImportSource(path=path, data=data, axes=axes, roles=suggest_roles(axes))
+    source.described_by = "CZI metadata"
+    try:
+        root = ET.fromstring(xml)
+    except ET.ParseError as e:
+        logger.debug(f"CZI metadata in {path} cannot be parsed: {e}")
+        return source
+    for distance in root.iter("Distance"):
+        if distance.get("Id") == "X":
+            source.pixel_size = _plausible(_float(distance.findtext("Value")))
+            break
+    _czi_channels(root, source)
+    return source
+
+
+def _czi_first_scene(data: np.ndarray, axes: str) -> Tuple[np.ndarray, str, int]:
+    """czifile before 2026 (the release for Python 3.11) gives every axis, scenes
+    as `S` and colour samples as `0`: keep the first scene, call the samples `S`
+    as tifffile does, and drop the other axes of one."""
+    count = 1
+    if "S" in axes:
+        at = axes.index("S")
+        count = data.shape[at]
+        data = data.take(0, axis=at)
+        axes = axes[:at] + axes[at + 1 :]
+    axes = axes.replace("0", "S")
+    keep = [i for i, a in enumerate(axes) if a in "YX" or data.shape[i] > 1]
+    data = data.squeeze(tuple(i for i in range(data.ndim) if i not in keep))
+    return data, "".join(axes[i] for i in keep), count
+
+
+def _czi_channels(root, source: ImportSource) -> None:
+    """Fill *source*'s channels from a CZI's channel records. A channel's
+    excitation is its laser line when it was lit by one: ZEN keeps the dye
+    template's wavelength on a channel imaged with a different laser."""
+    records = root.findall("./Metadata/Information/Image/Dimensions/Channels/Channel")
+    names, colours, metadata = [], [], []
+    for i, record in enumerate(records):
+        name = record.get("Name") or f"Channel-{i + 1:02d}"
+        lines = [
+            _float(w.text)
+            for w in record.findall(
+                "./LightSourcesSettings/LightSourceSettings/Wavelength"
+            )
+        ]
+        lines = [w for w in lines if w]
+        excitation = (
+            lines[0]
+            if len(lines) == 1
+            else _float(record.findtext("ExcitationWavelength"))
+        )
+        emission = _float(record.findtext("EmissionWavelength"))
+        names.append(name)
+        colours.append(_czi_colour(record.findtext("Color")))
+        metadata.append(
+            FluorescenceChannelMetadata(
+                name=name,
+                excitation_wavelength=excitation or 488.0,
+                emission_filter=emission_filter_for(emission, {}),
+                power=1.0,
+                exposure_time=0.1,
+                gain=1.0,
+                offset=0.0,
+            )
+        )
+    defaults = default_channels(len(records))[1]
+    source.channel_names = names
+    source.channel_colors = [
+        nearest_colour(c) if c else defaults[i] for i, c in enumerate(colours)
+    ]
+    source.channel_metadata = metadata
+
+
+def _czi_colour(value: Optional[str]) -> Optional[str]:
+    """ZEN's ``#AARRGGBB`` as ``#rrggbb``."""
+    if not value or not value.startswith("#") or len(value) not in (7, 9):
+        return None
+    return "#" + value[-6:].lower()
+
+
+def _float(text: Optional[str]) -> Optional[float]:
+    try:
+        return float(text) if text is not None else None
+    except ValueError:
+        return None
 
 
 def _tag_resolution(page) -> Optional[Tuple[float, int]]:

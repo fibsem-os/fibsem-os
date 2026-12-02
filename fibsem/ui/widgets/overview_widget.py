@@ -1500,10 +1500,12 @@ class FibsemOverviewWidget(OverviewWidgetBase):
         return record.overlay if record is not None else None
 
     def _prompt_for_aligned_image(self) -> None:
+        from fibsem.fm.reader import SUFFIXES
+
         path = ui_utils.open_existing_file_dialog(
             msg="Select a fluorescence image to lay over the overview",
             path=str(self._save_directory or os.getcwd()),
-            _filter="Images (*.ome.tiff *.ome.tif *.tiff *.tif *.png *.jpg *.jpeg)",
+            _filter=f"Images ({' '.join('*' + s for s in SUFFIXES)})",
             parent=self,
         )
         if not path:
@@ -1517,9 +1519,9 @@ class FibsemOverviewWidget(OverviewWidgetBase):
         :meth:`load_aligned_image` does. Any other -- a file from another microscope,
         a screenshot -- goes through the import dialog first. Returns its key.
         """
-        from fibsem.fm.reader import RASTER_SUFFIXES
+        from fibsem.fm.reader import TIFF_SUFFIXES
 
-        if not path.lower().endswith(RASTER_SUFFIXES):
+        if path.lower().endswith(TIFF_SUFFIXES):
             image = self._read_fluorescence_image(path)
             if image is not None and self._can_place(image):
                 return self.add_aligned_image(
@@ -1552,7 +1554,7 @@ class FibsemOverviewWidget(OverviewWidgetBase):
         except Exception as e:  # noqa: BLE001 - said, not fatal
             logger.error(f"Could not read {path} for import: {e}")
             notification_service.show_toast(
-                f"Could not read {os.path.basename(path)}.", "error"
+                f"Could not read {os.path.basename(path)}: {e}", "error"
             )
             return None
         dialog = ImportImageDialog(source, parent=self)
@@ -1602,10 +1604,12 @@ class FibsemOverviewWidget(OverviewWidgetBase):
     def _write_imported(self, image, name: str) -> str:
         """Save an imported image as our own OME-TIFF: a new file beside, never
         over, anything already there."""
+        from fibsem.fm.reader import SUFFIXES
+
         folder = self.aligned_image_folder()
         os.makedirs(folder, exist_ok=True)
         stem = name
-        for suffix in (".tiff", ".tif", ".png", ".jpeg", ".jpg", ".ome"):
+        for suffix in (*SUFFIXES, ".ome"):
             if stem.lower().endswith(suffix):
                 stem = stem[: -len(suffix)]
         path = os.path.join(folder, f"{stem}.ome.tiff")
