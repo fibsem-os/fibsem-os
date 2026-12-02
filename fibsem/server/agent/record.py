@@ -185,13 +185,9 @@ def _answered(result: Any) -> Any:
     return result
 
 
-def build_record_router(
-    source: RecordSource, route_class: Type[APIRoute] = APIRoute
-) -> APIRouter:
-    """``/events``, ``/experiment/notes``, ``/experiment/messages`` and
-    ``/experiment/evidence`` over
-    *source*, for the including router's prefix (``/app``) and gate."""
-    router = APIRouter(route_class=route_class)
+def _add_event_routes(router: APIRouter, source: RecordSource) -> None:
+    """``/events``, the long-poll, and ``/events/record/{event_id}`` over
+    *source*."""
 
     @router.get("/events", response_model=Events)
     async def events(
@@ -240,6 +236,17 @@ def build_record_router(
                 404, "not_found", f"No event {event_id} on this record."
             )
         return {"event": record}
+
+
+def build_record_router(
+    source: RecordSource, route_class: Type[APIRoute] = APIRoute
+) -> APIRouter:
+    """``/events``, ``/experiment/notes``, ``/experiment/messages`` and
+    ``/experiment/evidence`` over
+    *source*, for the including router's prefix (``/app``) and gate."""
+    router = APIRouter(route_class=route_class)
+
+    _add_event_routes(router, source)
 
     @router.get("/experiment/notes", response_model=TaggedNotes)
     def latest_notes(
