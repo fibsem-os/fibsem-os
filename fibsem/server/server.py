@@ -942,7 +942,7 @@ def build_server(
             build_app_suggest_router(app_context), dependencies=[Depends(_assist)]
         )
         # The agent's requests (run through the routes above), session,
-        # plan, transcript and library.
+        # plan and transcript. The library is the Agent Server's alone.
         mounted = (
             {"base", "app", "services"}
             | ({"microscope"} if serve_microscope else set())

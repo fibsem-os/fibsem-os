@@ -6,7 +6,6 @@ from fastapi import FastAPI
 
 from fibsem.ai.agent.files import AgentFiles
 from fibsem.server.agent.handoff import build_agent_handoff_router
-from fibsem.server.agent.library import build_library_router
 from fibsem.server.agent.plan import PlanStore, build_agent_plan_router
 from fibsem.server.agent.requests import RequestStore, build_request_router
 from fibsem.server.agent.review import (
@@ -29,7 +28,7 @@ def mount_agent_routes(
     mounted: FrozenSet[str],
     refused_path: Callable[[Mapping[str, Any]], Optional[str]],
 ) -> None:
-    """The agent's requests, session, plan, transcript and library, over
+    """The agent's requests, session, plan and transcript, over
     *app_context*. *mounted* are the server's parts a request may call;
     *refused_path* says why a request's path argument is refused."""
 
@@ -90,4 +89,3 @@ def mount_agent_routes(
     app.include_router(build_agent_transcript_router(experiment_path, emit))
     app.include_router(build_agent_handoff_router(experiment_path))
     # The agent's playbooks, skills and subagents: shipped and the lab's.
-    app.include_router(build_library_router())

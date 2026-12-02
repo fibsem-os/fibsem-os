@@ -1,15 +1,14 @@
-"""``/app/library``: the shipped playbooks, skills and subagents beside the
-lab's own; only the operator edits, an edit to a shipped one saving the lab's
-copy, and removes the lab's."""
+"""``/app/library`` on the Agent Server, its one server: the shipped
+playbooks, skills and subagents beside the lab's own; only the operator edits,
+an edit to a shipped one saving the lab's copy, and removes the lab's."""
 
 import pytest
 from fastapi.testclient import TestClient
 
 from fibsem.ai.agent import library, sources
-from fibsem.applications.autolamella.server import AutoLamellaAppContext
-from fibsem.server import AuthConfig, build_server
+from fibsem.server import AuthConfig
 from fibsem.server.access.levels import AgentLevel
-from tests.run_state import stub_session
+from fibsem.server.agent.host import build_agent_host
 
 AGENT, OPERATOR = "agent-token", "operator-token"
 OPERATOR_HEADERS = {"Authorization": f"Bearer {OPERATOR}"}
@@ -19,15 +18,26 @@ OPERATOR_HEADERS = {"Authorization": f"Bearer {OPERATOR}"}
 def client(tmp_path, monkeypatch):
     monkeypatch.setenv("FIBSEM_HOME", str(tmp_path / "state"))
     auth = AuthConfig(token=AGENT, operator_token=OPERATOR, level=AgentLevel.WATCH)
+    app = build_agent_host(auth, tmp_path / "host")
+    client = TestClient(app, raise_server_exceptions=False)
+    client.headers["Authorization"] = f"Bearer {AGENT}"
+    yield client
+    app.state.host.close()
+
+
+def test_the_app_server_doesn_t_serve_it(client):
+    from fibsem.applications.autolamella.server import AutoLamellaAppContext
+    from fibsem.server import build_server
+    from tests.run_state import stub_session
+
     app = build_server(
         None,
         app_context=AutoLamellaAppContext(stub_session()),
-        auth=auth,
+        auth=AuthConfig(token=AGENT, operator_token=OPERATOR),
         serve_microscope=False,
     )
-    client = TestClient(app, raise_server_exceptions=False)
-    client.headers["Authorization"] = f"Bearer {AGENT}"
-    return client
+    answer = TestClient(app).get("/app/library/playbooks", headers=OPERATOR_HEADERS)
+    assert answer.status_code == 404
 
 
 def _error(response):

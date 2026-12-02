@@ -19,7 +19,8 @@ ask (`fibsem.gateway.hub_remote`: reads, a message, an answer, Stop agent, and
 the level within this PC's limit) is passed on as the operator with the Hub's
 name beside it; anything else of a Hub's is refused here, 403.
 
-While no App Server runs, calls go to the Agent Server the gateway runs
+The agent's library (``/app/library``) always goes to the Agent Server, its
+one server. While no App Server runs, other calls go to the Agent Server the gateway runs
 (`fibsem.gateway.agent_process`), which serves the agent's own routes: its
 events, session, plan, transcript, messages, level and Stop. A route only the
 app serves (the microscope's, a workflow's) is answered 503 ``no_app`` then,
@@ -67,6 +68,13 @@ __all__ = [
 # its own; pairing and the web app are the gateway's alone.
 PASSED = ("app", "microscope", "services")
 ROOT_PASSED = ("capabilities",)
+# Served by the Agent Server alone, whether or not an app runs: the agent's
+# playbooks, skills and subagents.
+HOST_ONLY = ("/app/library",)
+
+
+def host_only(path: str) -> bool:
+    return any(path == prefix or path.startswith(prefix + "/") for prefix in HOST_ONLY)
 
 
 # Not passed on either way: they describe one hop, not the call (RFC 9110).
@@ -244,9 +252,12 @@ class PassThrough:
         await self._client.aclose()
         await self._stops.aclose()
 
-    def _url(self) -> Tuple[Optional[str], bool]:
-        """Where a call goes, and whether that is the Agent Server."""
-        for find, is_host in ((self._upstream, False), (self._host, True)):
+    def _url(self, path: str = "") -> Tuple[Optional[str], bool]:
+        """Where a call to *path* goes, and whether that is the Agent Server."""
+        servers = ((self._upstream, False), (self._host, True))
+        if host_only(path):
+            servers = ((self._host, True),)
+        for find, is_host in servers:
             if find is None:
                 continue
             try:
@@ -286,7 +297,9 @@ class PassThrough:
                 sets_level = remote.check(hub, request.method, path)
             except HubRefused as refusal:
                 return _hub_refused(refusal)
-        url, to_host = self._url()
+        url, to_host = self._url(path)
+        if url is None and host_only(path):
+            return _no_app(503, "The Agent Server isn't running on this PC.")
         if url is None:
             return _no_app(
                 503, "The app isn't running: start it on the gateway's page."

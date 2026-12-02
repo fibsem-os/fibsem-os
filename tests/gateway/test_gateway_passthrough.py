@@ -302,19 +302,57 @@ def test_with_no_app_the_agent_hosts_routes_go_to_it(tmp_path):
     assert seen[-1] == ("app.test", "app-secret")
 
 
-def test_a_library_save_through_the_gateway_goes_in_history(
-    app_server, tmp_path, monkeypatch
-):
+@pytest.fixture
+def agent_server(tmp_path, monkeypatch):
+    """A real Agent Server, on a port."""
     monkeypatch.setenv("FIBSEM_HOME", str(tmp_path / "home"))
+    from fibsem.server import AuthConfig
+    from fibsem.server.agent.host import build_agent_host
+
+    app = build_agent_host(
+        AuthConfig(token=AGENT, operator_token=OPERATOR_TOKEN), tmp_path / "host"
+    )
+    port = free_port()
+    server = uvicorn.Server(uvicorn.Config(app, port=port, log_level="warning"))
+    thread = threading.Thread(target=server.run, daemon=True)
+    thread.start()
+    url = f"http://127.0.0.1:{port}"
+
+    def up():
+        try:
+            return httpx.get(f"{url}/health", timeout=1).is_success
+        except httpx.HTTPError:
+            return False
+
+    assert wait_for(up)
+    yield url
+    server.should_exit = True
+    thread.join(5)
+    app.state.host.close()
+
+
+def test_the_library_goes_to_the_agent_server_and_a_save_goes_in_history(
+    app_server, agent_server, tmp_path
+):
     url, _ = app_server
-    app = _gateway_app(tmp_path, lambda: url)
+    passthrough = PassThrough(lambda: url, host=lambda: agent_server)
+    app = _gateway_app(tmp_path, None, passthrough)
     with TestClient(app) as gateway:
+        # The app runs, and the library still comes from the Agent Server.
         r = gateway.post(
             "/app/library/playbooks/my-lamellae", headers=_as(OPERATOR_TOKEN)
         )
         assert r.status_code == 200, r.text
         history = gateway.get("/gateway/history", headers=_as(OPERATOR_TOKEN))
     assert "made playbook my-lamellae" in history.text
+
+
+def test_the_library_says_when_the_agent_server_isn_t_running(tmp_path):
+    passthrough = PassThrough(lambda: "http://app.test", host=lambda: None)
+    with TestClient(_gateway_app(tmp_path, None, passthrough)) as gateway:
+        answer = gateway.get("/app/library/playbooks", headers=_as(OPERATOR_TOKEN))
+    assert answer.status_code == 503
+    assert "Agent Server" in answer.json()["detail"]["message"]
 
 
 def test_each_server_gets_its_own_secret(tmp_path):
