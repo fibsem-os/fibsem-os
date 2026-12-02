@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Optional
 
 import fibsem.config as cfg
+from fibsem.util import log_fields
 
 FOLDER = "app"
 # Checked when a program starts: a file past this is kept as ``<name>.1.log``.
@@ -24,6 +25,8 @@ FORMAT = (
 )
 
 _handler: Optional[logging.Handler] = None
+# The same lines as JSON, beside it (fibsem.util.log_fields); None when off.
+_json_handler: Optional[logging.Handler] = None
 
 
 def folder() -> Path:
@@ -42,9 +45,10 @@ def handler() -> Optional[logging.Handler]:
 
 
 def start(app: str) -> Optional[Path]:
-    """Log this process to the file of the program called *app*. Safe to call
-    again. Returns the file, or None when it could not be opened."""
-    global _handler
+    """Log this process to the file of the program called *app*, and its JSON
+    twin. Safe to call again. Returns the file, or None when it could not be
+    opened."""
+    global _handler, _json_handler
     if _handler is not None:
         return Path(_handler.baseFilename)
     path = path_for(app)
@@ -68,14 +72,20 @@ def start(app: str) -> Optional[Path]:
         root.setLevel(logging.INFO)
     root.addHandler(new)
     _handler = new
+    log_fields.set_fields(program=app)
+    _json_handler = log_fields.json_handler(path, logging.INFO)
+    if _json_handler is not None:
+        root.addHandler(_json_handler)
     return path
 
 
 def restart() -> None:
     """Put the program's log back on the root logger after something replaced
     its handlers. The file opens again at the next line written."""
-    if _handler is not None and _handler not in logging.getLogger().handlers:
-        logging.getLogger().addHandler(_handler)
+    root = logging.getLogger()
+    for kept in (_handler, _json_handler):
+        if kept is not None and kept not in root.handlers:
+            root.addHandler(kept)
 
 
 def _roll_over(path: Path) -> None:
