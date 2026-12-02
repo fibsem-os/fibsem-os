@@ -10,10 +10,10 @@ import json
 from collections import defaultdict
 from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import Any, Callable, Dict, Iterable, List, Optional
+from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 
 from fibsem.ai.evals import tasks
-from fibsem.ai.evals.core import trace, visual
+from fibsem.ai.evals.core import trace, variants, visual
 from fibsem.ai.evals.core.cases import Case
 from fibsem.ai.evals.core.runner import (
     RESULT,
@@ -130,7 +130,7 @@ def plan_text(cases: List[Case], out: Path, grid: List[Cell], base: RunConfig) -
             kept = len(runs) - len(left)
             row.append(f"{len(runs)} runs" + (f" ({kept} kept)" if kept else ""))
         rows.append([model, *row])
-    lines = _aligned(["Model", *heads], rows)
+    lines = visual.aligned(["Model", *heads], rows)
     playbook = columns[0][1] if one_playbook else None
     return "\n".join(
         [
@@ -148,18 +148,6 @@ def plan_text(cases: List[Case], out: Path, grid: List[Cell], base: RunConfig) -
     )
 
 
-def _aligned(head: List[str], rows: List[List[str]]) -> List[str]:
-    """A markdown table with its columns padded, so it reads in a terminal."""
-    widths = [max(len(r[i]) for r in [head, *rows]) for i in range(len(head))]
-
-    def line(cells):
-        return "| " + " | ".join(c.ljust(w) for c, w in zip(cells, widths)) + " |"
-
-    return [line(head), "|" + "|".join("-" * (w + 2) for w in widths) + "|"] + [
-        line(r) for r in rows
-    ]
-
-
 def _task_skills(case_id: str, items) -> List[str]:
     names = set()
     for _, (result, _) in items:
@@ -168,7 +156,7 @@ def _task_skills(case_id: str, items) -> List[str]:
     return sorted({tasks.get(n).skill for n in names if tasks.get(n)})
 
 
-def skills_table(folders: List[Path]) -> str:
+def skills_table(folders: List[Path], names: Optional[List[str]] = None) -> str:
     """For each case and cell, the repeats that read every skill the case's
     task is decided by."""
     cells_: Dict[str, Dict[int, str]] = defaultdict(dict)
@@ -180,18 +168,10 @@ def skills_table(folders: List[Path]) -> str:
                 for run_folder, _ in items
             ]
             cells_[case_id][n] = f"{sum(read)}/{len(read)}"
-    names = [Path(f).name for f in folders]
-    lines = [
-        "| Case: task skill read | " + " | ".join(names) + " |",
-        "|---" * (len(names) + 1) + "|",
-    ]
-    for case_id in sorted(cells_):
-        row = [cells_[case_id].get(n, "-") for n in range(len(folders))]
-        lines.append(f"| {case_id} | " + " | ".join(row) + " |")
-    return "\n".join(lines)
+    return _case_table("Case: task skill read", cells_, folders, names)
 
 
-def code_table(folders: List[Path]) -> str:
+def code_table(folders: List[Path], names: Optional[List[str]] = None) -> str:
     """For each case and cell, the repeats that ran code (a command or a
     script of their own), and how many commands they ran in all."""
     cells_: Dict[str, Dict[int, str]] = defaultdict(dict)
@@ -199,15 +179,16 @@ def code_table(folders: List[Path]) -> str:
         for case_id, items in visual.load_runs(folder).items():
             ran = [len(trace.read_run(run_folder).ran) for run_folder, _ in items]
             cells_[case_id][n] = f"{sum(r > 0 for r in ran)}/{len(ran)} ({sum(ran)})"
-    names = [Path(f).name for f in folders]
-    lines = [
-        "| Case: repeats that ran code (commands) | " + " | ".join(names) + " |",
-        "|---" * (len(names) + 1) + "|",
+    return _case_table("Case: ran code (commands)", cells_, folders, names)
+
+
+def _case_table(title, cells_, folders, names) -> str:
+    rows = [
+        [case_id] + [cells_[case_id].get(n, "-") for n in range(len(folders))]
+        for case_id in sorted(cells_)
     ]
-    for case_id in sorted(cells_):
-        row = [cells_[case_id].get(n, "-") for n in range(len(folders))]
-        lines.append(f"| {case_id} | " + " | ".join(row) + " |")
-    return "\n".join(lines)
+    head = [title, *(names or [Path(f).name for f in folders])]
+    return "\n".join(visual.aligned(head, rows))
 
 
 def matrix_markdown(out: Path, cases_root: Optional[Path] = None) -> str:
@@ -215,17 +196,48 @@ def matrix_markdown(out: Path, cases_root: Optional[Path] = None) -> str:
     each cell read the task's skill and ran code."""
     out = Path(out)
     record = json.loads((out / MATRIX).read_text())
-    folders = [out / name for name in record["cells"] if (out / name).is_dir()]
-    if not folders:
+    names = [n for n in record["cells"] if (out / n).is_dir()]
+    if not names:
         return f"# Matrix: {out.name}\n\nNo runs yet."
+    folders = [out / n for n in names]
+    labels = _labels(names)
     version = record.get("version") or {}
+    runs = [
+        r
+        for folder in folders
+        for items in visual.load_runs(folder).values()
+        for _, (r, _) in items
+    ]
+    spent = sum(float(r.get("spent_usd") or 0) for r in runs)
+    playbooks = {_split(n)[2] for n in names}
     return "\n\n".join(
         [
             f"# Matrix: {out.name}",
-            f"Commit {version.get('commit')}, skills {version.get('skills')}, "
-            f"knowledge {version.get('knowledge')}.",
-            visual.compare_table(folders, cases_root),
-            skills_table(folders),
-            code_table(folders),
+            f"{len(runs)} runs, ${spent:.2f} in all. Commit {version.get('commit')}, "
+            f"skills {version.get('skills')}"
+            + (f", playbook {next(iter(playbooks))}" if len(playbooks) == 1 else "")
+            + ".",
+            "Hits of repeats (mean cost of a run), scored on the keys as they are now:",
+            visual.compare_table(folders, cases_root, labels, with_ran=False),
+            skills_table(folders, labels),
+            code_table(folders, labels),
         ]
     )
+
+
+def _labels(names: List[str]) -> List[str]:
+    """Short column titles: "opus code", with the playbook only when the
+    matrix ran more than one."""
+    parts = [_split(n) for n in names]
+    one = len({p[2] for p in parts}) == 1
+    return [f"{m} {v}" if one else f"{m} {v}, {p}" for m, v, p in parts]
+
+
+def _split(name: str) -> Tuple[str, str, str]:
+    """A cell's name back into its model, variant and playbook; a variant's
+    name may hold a dash (no-verifier), a model's may not."""
+    model, rest = name.split("-", 1)
+    for variant in sorted(variants.VARIANTS, key=len, reverse=True):
+        if rest.startswith(variant + "-"):
+            return model, variant, rest[len(variant) + 1 :]
+    return model, rest, ""

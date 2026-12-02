@@ -45,13 +45,17 @@ def test_every_cell_runs_repeat_by_repeat(home, polish_case, tmp_path, monkeypat
     )
     assert session(out, "opus-base-fibsem-agent", 2)["playbook"] == "fibsem-agent"
     text = matrix.matrix_markdown(out)
-    assert "Commit abc" in text and "| opus-code-autolamella |" in text
+    print(text)
+    assert "16 runs, $4.00 in all. Commit abc" in text
+    assert "| opus code, autolamella " in text
     # results rows are grouped: real or sim, then static or live
-    assert "| Real static: polish | " + " | ".join(["2/2 ($0.25)"] * 8) + " |" in text
-    # The fake agent reads no skill.
-    assert "| polish | " + " | ".join(["0/2"] * 8) + " |" in text
+    row = next(line for line in text.splitlines() if "Real static: polish" in line)
+    assert row.count("2/2 ($0.25)") == 8
+    # The fake agent reads no skill ...
+    rows = [line for line in text.splitlines() if line.startswith("| polish ")]
+    assert rows[0].count("0/2 ") == 8
     # ... and runs no code.
-    assert "| polish | " + " | ".join(["0/2 (0)"] * 8) + " |" in text
+    assert rows[1].count("0/2 (0)") == 8
 
 
 def test_a_matrix_continues_only_on_the_same_code(tmp_path):
@@ -87,3 +91,15 @@ def test_a_matrix_runs_one_playbook_unless_asked():
 
     args = _parser().parse_args(["matrix", "cases", "--out", "x"])
     assert args.playbooks == "fibsem-agent"
+
+
+def test_cell_names_split_back_into_their_parts():
+    assert matrix._split("opus-no-verifier-autolamella-correlative") == (
+        "opus",
+        "no-verifier",
+        "autolamella-correlative",
+    )
+    assert matrix._labels(["opus-code-fibsem-agent", "sonnet-base-fibsem-agent"]) == [
+        "opus code",
+        "sonnet base",
+    ]

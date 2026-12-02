@@ -384,10 +384,28 @@ def _live_html(case: Case, rows: List[Dict[str, Any]]) -> str:
     return "\n".join(lines)
 
 
-def compare_table(outs: List[Path], cases_root: Optional[Path] = None) -> str:
+def aligned(head: List[str], rows: List[List[str]]) -> List[str]:
+    """A markdown table with its columns padded, so it reads in a terminal."""
+    widths = [max(len(r[i]) for r in [head, *rows]) for i in range(len(head))]
+
+    def line(cells):
+        return "| " + " | ".join(c.ljust(w) for c, w in zip(cells, widths)) + " |"
+
+    return [line(head), "|" + "|".join("-" * (w + 2) for w in widths) + "|"] + [
+        line(r) for r in rows
+    ]
+
+
+def compare_table(
+    outs: List[Path],
+    cases_root: Optional[Path] = None,
+    names: Optional[List[str]] = None,
+    with_ran: bool = True,
+) -> str:
     """A markdown table of each case (and part) against each run folder:
     hits of repeats, scored with the case's key as it is now, and the mean
-    cost of a run."""
+    cost of a run. *names* titles the columns (the folders' names by
+    default); *with_ran* adds what each folder ran with."""
     cases = {c.id: c for c in find_cases(cases_root)} if cases_root else {}
     columns = [load_runs(out) for out in outs]
     cells: Dict[str, Dict[int, str]] = defaultdict(dict)
@@ -407,19 +425,18 @@ def compare_table(outs: List[Path], cases_root: Optional[Path] = None) -> str:
             for part, got in hits.items():
                 name = f"{case_kind(case)}: {case_id}" + (f" ({part})" if part else "")
                 cells[name][n] = f"{sum(got)}/{len(got)} (${cost:.2f}{spent})"
-    names = [Path(out).name for out in outs]
-    lines = [
-        "| Case | " + " | ".join(names) + " |",
-        "|---" * (len(names) + 1) + "|",
+    folder_names = [Path(out).name for out in outs]
+    rows = [
+        [name] + [cells[name].get(n, "-") for n in range(len(outs))]
+        for name in sorted(cells, key=_row_order)
     ]
-    for name in sorted(cells, key=_row_order):
-        row = [cells[name].get(n, "-") for n in range(len(outs))]
-        lines.append(f"| {name} | " + " | ".join(row) + " |")
-    lines += ["", "Ran with:"]
-    for name, runs in zip(names, columns):
-        lines.append(
-            f"- {name}: {ran_with(r for items in runs.values() for _, (r, _) in items)}"
-        )
+    lines = aligned(["Case", *(names or folder_names)], rows)
+    if with_ran:
+        lines += ["", "Ran with:"]
+        for name, runs in zip(folder_names, columns):
+            lines.append(
+                f"- {name}: {ran_with(r for items in runs.values() for _, (r, _) in items)}"
+            )
     return "\n".join(lines)
 
 
