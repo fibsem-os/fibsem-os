@@ -14,12 +14,12 @@ import yaml
 from fibsem import paths
 from fibsem.ai.agent import playbooks, sources
 from fibsem.ai.evals import tasks as eval_tasks
+from fibsem.ai.evals.core import arms, visual
 from fibsem.ai.evals.core import matrix as matrix_mod
 from fibsem.ai.evals.core import replay as replay_mod
 from fibsem.ai.evals.core import report as report_mod
 from fibsem.ai.evals.core import serve as serve_mod
 from fibsem.ai.evals.core import trace as trace_mod
-from fibsem.ai.evals.core import visual
 from fibsem.ai.evals.core.cases import check_case, find_cases, load_case
 from fibsem.ai.evals.core.runner import (
     CASE_PLAYBOOK,
@@ -91,10 +91,11 @@ def _parser() -> argparse.ArgumentParser:
         help="run the agent on every keyed case under a folder, and score it",
     )
     run.add_argument(
-        "--code",
-        action="store_true",
-        help="code mode: the agent may also write and run code (sandboxed, "
-        "macOS and Linux only); files only when left out",
+        "--arm",
+        default=arms.BASE,
+        choices=list(arms.ARMS),
+        help="the ablation arm: the run's playbook with one thing taken out "
+        "(code: code mode on); base changes nothing",
     )
     run.add_argument(
         "--playbook",
@@ -111,11 +112,15 @@ def _parser() -> argparse.ArgumentParser:
     matrix = sub.add_parser(
         "matrix",
         parents=[common],
-        help="run the cases under every model x mode x playbook, each in its "
+        help="run the cases under every model x arm x playbook, each in its "
         "own folder, on one commit",
     )
     matrix.add_argument("--models", default="opus,sonnet")
-    matrix.add_argument("--modes", default=",".join(matrix_mod.MODES))
+    matrix.add_argument(
+        "--arms",
+        default=arms.BASE,
+        help=f"ablation arms, of {', '.join(arms.ARMS)}",
+    )
     matrix.add_argument(
         "--playbooks",
         default=",".join(matrix_mod.PLAYBOOKS),
@@ -329,15 +334,15 @@ def main(argv=None) -> int:
         results = ", ".join(s["result"] for s in result["scores"])
         where = ""
         if args.command == "matrix":
-            mode = "code" if result.get("code") else "files"
-            where = f"[{result.get('model')} {mode} {result.get('playbook')}] "
+            arm = (result.get("arm") or {}).get("arm")
+            where = f"[{result.get('model')} {arm} {result.get('playbook')}] "
         print(
             f"{where}{result['case']} r{result['repeat']}: {result['status']}, {results}"
         )
 
     if args.command == "matrix":
         return _matrix(args, config, keyed, said)
-    config.code = args.code
+    config.arm = args.arm
     config.playbook = args.playbook
     config.model = args.model
     if args.scripted:
@@ -381,9 +386,9 @@ def _missing_playbooks(cases, playbook) -> list:
 
 def _matrix(args, config, keyed, said) -> int:
     grid = matrix_mod.cells(
-        args.models.split(","), args.modes.split(","), args.playbooks.split(",")
+        args.models.split(","), args.arms.split(","), args.playbooks.split(",")
     )
-    bad = [c.mode for c in grid if c.mode not in matrix_mod.MODES] + [
+    bad = [c.arm for c in grid if c.arm not in arms.ARMS] + [
         c.playbook for c in grid if c.playbook not in matrix_mod.PLAYBOOKS
     ]
     if bad:

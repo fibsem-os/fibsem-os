@@ -441,13 +441,13 @@ def _row_order(name: str):
 
 
 def ran_with(results: Iterable[Dict[str, Any]]) -> str:
-    """The models, modes, commits and skills a run folder's runs used; more
+    """The models, arms, commits and skills a run folder's runs used; more
     than one of a kind means its runs are not alike."""
     seen: Dict[str, set] = defaultdict(set)
     for result in results:
         version = result.get("version") or {}
         seen["model"].add(result.get("model") or "?")
-        seen["mode"].add("code" if result.get("code") else "files")
+        seen["arm"].add((result.get("arm") or {}).get("arm") or "base")
         seen["commit"].add(
             (version.get("commit") or "?")
             + ("+changes" if version.get("changed") else "")

@@ -32,8 +32,9 @@ from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence
 import yaml
 
 from fibsem import __version__, paths
-from fibsem.ai.agent import files, manager, mirror, sources
+from fibsem.ai.agent import files, manager, mirror, playbooks, sources
 from fibsem.ai.evals import tasks
+from fibsem.ai.evals.core import arms
 from fibsem.ai.evals.core.cases import Case, input_paths
 from fibsem.ai.evals.core.scoring import score_case
 from fibsem.ai.evals.sim import live_runs as live
@@ -83,9 +84,9 @@ class RunConfig:
     server_wait_s: float = 120.0
     # Runs at once: each has its own App Server, on its own port.
     jobs: int = 1
-    # Code mode: the agent may also write and run code in the run's work
-    # folder (sandboxed, no network); else it reads and writes files only.
-    code: bool = False
+    # The ablation arm (`arms.ARMS`): the run's playbook with one thing
+    # taken out; ``base`` changes nothing. The playbook decides code mode.
+    arm: str = arms.BASE
     # The knowledge each run starts from; the lab's own when None.
     knowledge: Optional[Path] = None
     agent_command: List[str] = field(default_factory=lambda: agent_command())
@@ -95,6 +96,14 @@ class RunConfig:
 # ``RunConfig.playbook`` for each case's own (its ``playbook:``; the base
 # playbook for a case that names none).
 CASE_PLAYBOOK = "case"
+
+
+def checkout() -> Path:
+    """The fibsemOS checkout whose shipped playbooks the runs start from."""
+    found = sources.find_root()
+    if found is None:
+        raise RunnerError("No fibsemOS checkout with the shipped skills found.")
+    return found
 
 
 def run_playbook(case: Case, config: RunConfig) -> Optional[str]:
@@ -283,6 +292,44 @@ def run_answer(folder: Path) -> Optional[Dict[str, Any]]:
     return answer
 
 
+def agent_run(
+    case: Case,
+    config: RunConfig,
+    session_id: str,
+    home: Path,
+    folder: Path,
+    result: Dict[str, Any],
+) -> List[str]:
+    """The agent's command for a run: its playbook written for the run's arm
+    into *home* (`arms`), and what it runs with noted in *result*."""
+    playbook = run_playbook(case, config) or playbooks.DEFAULT
+    try:
+        arm = arms.write(config.arm, playbook, home, checkout(), folder / arms.KEPT)
+    except arms.ArmError as error:
+        raise RunnerError(str(error)) from None
+    command = config.agent_command + [
+        "--session-id",
+        session_id,
+        "--code" if arm["mode"] == "code" else "--files",
+        str(folder / "work"),
+        "--goal",
+        goal_text(case),
+        "--max-budget-usd",
+        str(case_budget(case, config)),
+        "--playbook",
+        playbook,
+    ]
+    for flag, value in (("--model", config.model), ("--effort", config.effort)):
+        if value:
+            command += [flag, value]
+    result["session_id"] = session_id
+    result["model"] = config.model or "default"
+    result["code"] = arm["mode"] == "code"
+    result["playbook"] = playbook
+    result["arm"] = arm
+    return command
+
+
 def run_case(case: Case, repeat: int, config: RunConfig) -> Dict[str, Any]:
     """One run of the agent on *case*; its result, also saved in the run's
     folder."""
@@ -357,27 +404,7 @@ def run_case(case: Case, repeat: int, config: RunConfig) -> Dict[str, Any]:
         (work / TASK).write_text(task_text(case, inputs))
 
         session_id = str(uuid.uuid4())
-        command = config.agent_command + [
-            "--session-id",
-            session_id,
-            "--code" if config.code else "--files",
-            str(work),
-            "--goal",
-            goal_text(case),
-            "--max-budget-usd",
-            str(case_budget(case, config)),
-        ]
-        for flag, value in (
-            ("--playbook", run_playbook(case, config)),
-            ("--model", config.model),
-            ("--effort", config.effort),
-        ):
-            if value:
-                command += [flag, value]
-        result["session_id"] = session_id
-        result["model"] = config.model or "default"
-        result["code"] = config.code
-        result["playbook"] = run_playbook(case, config) or "fibsem-agent"
+        command = agent_run(case, config, session_id, home, folder, result)
         result["version"] = code_version(home / "knowledge")
         with open(folder / "agent.log", "w") as agent_log:
             # The agent finds its own run's server, not this PC's.

@@ -3631,6 +3631,8 @@ def build_options(
         denied = [tool for tool in DENIED_TOOLS if tool not in given]
         settings = code_mode.settings_json(work, {**os.environ, **env}, code, grants)
     denied = denied + _hidden(extras, secrets)
+    if playbook is not None and playbook.session.knowledge == "off":
+        denied = denied + [f"mcp__{SERVER}__{t}" for t in playbooks.KNOWLEDGE_TOOLS]
     servers = {}
     lab = extra_mcp.definitions(extras)
     for name in names:
