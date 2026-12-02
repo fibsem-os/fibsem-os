@@ -40,7 +40,7 @@ __all__ = [
     "others",
 ]
 
-CONNECTIONS_DIR = paths.user_dir() / "connections"
+CONNECTIONS_DIR = paths.state_root() / "connections"
 # How often a connection looks for programs that connected beside it.
 EVERY_S = 15.0
 # Each has its own microscope (the Demo's is in memory), or isn't one (another

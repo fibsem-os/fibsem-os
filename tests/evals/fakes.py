@@ -26,7 +26,11 @@ def server(argv):
     args = parser.parse_args(argv)
     args.create.mkdir(parents=True)
     (args.create / "experiment.yaml").write_text("app: fake\n")
-    found = args.discovery or Path.home() / ".fibsem" / "app-server.json"
+    found = (
+        args.discovery
+        or Path(os.environ.get("FIBSEM_HOME") or Path.home() / ".fibsem")
+        / "app-server.json"
+    )
     found.parent.mkdir(parents=True, exist_ok=True)
     port = args.port
     if port == 0:
@@ -54,7 +58,13 @@ def agent(argv):
     code = args.code is not None
     args.files = args.code if code else args.files
     given = os.environ.get("FIBSEM_AGENT_SESSIONS")
-    sessions = Path(given) if given else Path.home() / ".fibsem" / "agent" / "sessions"
+    sessions = (
+        Path(given)
+        if given
+        else Path(os.environ.get("FIBSEM_HOME") or Path.home() / ".fibsem")
+        / "agent"
+        / "sessions"
+    )
     folder = sessions / f"2026-01-01-000000-{args.session_id}"
     folder.mkdir(parents=True)
     task = (args.files / "task.md").read_text()

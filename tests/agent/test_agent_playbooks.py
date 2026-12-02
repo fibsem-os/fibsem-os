@@ -207,6 +207,7 @@ def test_a_session_setting_that_cant_be_used_says_why(lab, checkout):
         ("session:\n  level: max\n", "level is one of"),
         ("session:\n  api_key: sk\n", "unknown session setting(s) api_key"),
         ("session:\n  mode: everything\n", "mode is one of"),
+        ("session:\n  knowledge: some\n", "knowledge is on or off"),
         ("session:\n  effort: huge\n", "effort is one of"),
         ("session:\n  max_budget_usd: -1\n", "above 0"),
         ("session: [a]\n", "a mapping"),
@@ -231,6 +232,21 @@ def test_session_settings_add_up_along_extends_the_child_winning(lab, checkout):
     base = playbooks.shipped_base(checkout).session
     assert summary["max_budget_usd"] == base.max_budget_usd
     assert summary["wake_max_min"] == base.wake_max_min
+
+
+def test_knowledge_off_takes_the_knowledge_tools_away(lab, checkout):
+    write(lab, "plain-off", "extends: fibsem-agent\nsession:\n  knowledge: off\n")
+    found = playbooks.load("plain-off", checkout)
+    assert found.session.knowledge == "off"
+    assert not set(found.tools) & set(playbooks.KNOWLEDGE_TOOLS)
+    # on by default
+    base = playbooks.load(playbooks.DEFAULT, checkout)
+    assert "knowledge_list" in base.tools
+    pytest.importorskip("claude_agent_sdk")
+    options = harness_mod.build_options(checkout, playbook=found)
+    assert f"mcp__{SERVER}__knowledge_get" in options.disallowed_tools
+    options = harness_mod.build_options(checkout, playbook=base)
+    assert f"mcp__{SERVER}__knowledge_get" not in options.disallowed_tools
 
 
 def test_a_finished_task_reminds_with_the_watchers_turn(lab, checkout):

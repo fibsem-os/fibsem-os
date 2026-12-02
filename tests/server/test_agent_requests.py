@@ -20,6 +20,7 @@ from fibsem.applications.autolamella.structures import (
 )
 from fibsem.server import AuthConfig, build_server
 from fibsem.server.access.levels import AgentLevel
+from fibsem.server.agent.part import agent_part
 from fibsem.server.agent.requests import RequestRefused, route_call
 from fibsem.server.app_context import AppContext
 from fibsem.structures.settings import MicroscopeState
@@ -76,7 +77,7 @@ def context(tmp_path, microscope):
 
 @pytest.fixture
 def app(microscope, context, auth):
-    return build_server(microscope, app_context=context, auth=auth)
+    return build_server(microscope, app_context=context, auth=auth, agent=agent_part())
 
 
 @pytest.fixture
@@ -221,7 +222,11 @@ def test_arguments_the_tool_does_not_take_are_refused_at_filing(
 
 def test_hardware_needs_the_devices_service(microscope, context, auth):
     app = build_server(
-        microscope, app_context=context, auth=auth, serve_microscope=False
+        microscope,
+        app_context=context,
+        auth=auth,
+        serve_microscope=False,
+        agent=agent_part(),
     )
     with TestClient(app, raise_server_exceptions=False) as client:
         refused = _file(client, NUDGE)
@@ -237,7 +242,9 @@ class _CoreOnly(AppContext):
 
 
 def test_a_part_the_app_lacks_is_refused_at_filing(microscope, auth):
-    app = build_server(microscope, app_context=_CoreOnly(), auth=auth)
+    app = build_server(
+        microscope, app_context=_CoreOnly(), auth=auth, agent=agent_part()
+    )
     with TestClient(app, raise_server_exceptions=False) as client:
         refused = _file(
             client, {"tool": "grid_remove", "arguments": {"grid_name": "g1"}}

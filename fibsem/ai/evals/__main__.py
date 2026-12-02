@@ -19,7 +19,7 @@ from fibsem.ai.evals.core import replay as replay_mod
 from fibsem.ai.evals.core import report as report_mod
 from fibsem.ai.evals.core import serve as serve_mod
 from fibsem.ai.evals.core import trace as trace_mod
-from fibsem.ai.evals.core import visual
+from fibsem.ai.evals.core import variants, visual
 from fibsem.ai.evals.core.cases import check_case, find_cases, load_case
 from fibsem.ai.evals.core.runner import (
     CASE_PLAYBOOK,
@@ -91,10 +91,11 @@ def _parser() -> argparse.ArgumentParser:
         help="run the agent on every keyed case under a folder, and score it",
     )
     run.add_argument(
-        "--code",
-        action="store_true",
-        help="code mode: the agent may also write and run code (sandboxed, "
-        "macOS and Linux only); files only when left out",
+        "--variant",
+        default=variants.BASE,
+        choices=list(variants.VARIANTS),
+        help="the ablation variant: the run's playbook with one thing taken out "
+        "(code: code mode on); base changes nothing",
     )
     run.add_argument(
         "--playbook",
@@ -111,11 +112,15 @@ def _parser() -> argparse.ArgumentParser:
     matrix = sub.add_parser(
         "matrix",
         parents=[common],
-        help="run the cases under every model x mode x playbook, each in its "
+        help="run the cases under every model x variant x playbook, each in its "
         "own folder, on one commit",
     )
     matrix.add_argument("--models", default="opus,sonnet")
-    matrix.add_argument("--modes", default=",".join(matrix_mod.MODES))
+    matrix.add_argument(
+        "--variants",
+        default=variants.BASE,
+        help=f"ablation variants, of {', '.join(variants.VARIANTS)}",
+    )
     matrix.add_argument(
         "--playbooks",
         default=",".join(matrix_mod.PLAYBOOKS),
@@ -160,14 +165,16 @@ def _parser() -> argparse.ArgumentParser:
         nargs="+",
         choices=["grid"] + sorted(sim.name for sim in _sims()),
         default=["grid"],
-        help="grid: squares, labels and sites from an overview; polishing: a "
-        "lamella milled pass by pass; correlation: spot burns round an FM "
-        "target, with the FIB image and FM stack; placement: where the lamella "
-        "goes on a FIB image at the milling angle; fm-target: whether an FM "
-        "stack has a target at the site, and where; rough: a lamella rough "
-        "milled step by step, some steps shallow or the lamella broken; "
-        "coincidence: a lamella polished through an FM target with a stack "
-        "each pass, is the target still there (default grid)",
+        help="grid: squares, labels and sites from an overview; "
+        "milling-polishing: a lamella milled pass by pass; site-correlation: "
+        "spot burns round an FM target, with the FIB image and FM stack; "
+        "site-placement: where the lamella goes on a FIB image at the milling "
+        "angle; site-fm-target: whether an FM stack has a target at the site, "
+        "and where; milling-rough: a lamella rough milled step by step, some "
+        "steps shallow or the lamella broken; milling-fm-check: a lamella "
+        "polished through an FM target with a stack each pass, is the target "
+        "still there; a -live task's case is run on the simulator (default "
+        "grid)",
     )
     make_sim.add_argument(
         "--set",
@@ -327,15 +334,15 @@ def main(argv=None) -> int:
         results = ", ".join(s["result"] for s in result["scores"])
         where = ""
         if args.command == "matrix":
-            mode = "code" if result.get("code") else "files"
-            where = f"[{result.get('model')} {mode} {result.get('playbook')}] "
+            variant = (result.get("variant") or {}).get("variant")
+            where = f"[{result.get('model')} {variant} {result.get('playbook')}] "
         print(
             f"{where}{result['case']} r{result['repeat']}: {result['status']}, {results}"
         )
 
     if args.command == "matrix":
         return _matrix(args, config, keyed, said)
-    config.code = args.code
+    config.variant = args.variant
     config.playbook = args.playbook
     config.model = args.model
     if args.scripted:
@@ -379,9 +386,9 @@ def _missing_playbooks(cases, playbook) -> list:
 
 def _matrix(args, config, keyed, said) -> int:
     grid = matrix_mod.cells(
-        args.models.split(","), args.modes.split(","), args.playbooks.split(",")
+        args.models.split(","), args.variants.split(","), args.playbooks.split(",")
     )
-    bad = [c.mode for c in grid if c.mode not in matrix_mod.MODES] + [
+    bad = [c.variant for c in grid if c.variant not in variants.VARIANTS] + [
         c.playbook for c in grid if c.playbook not in matrix_mod.PLAYBOOKS
     ]
     if bad:

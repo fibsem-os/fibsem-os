@@ -338,8 +338,27 @@ def test_a_playbook_names_its_scores_and_second_looks(lab, checkout):
     the agent's rules, so a playbook says them; one that extends it may
     change a kind by name."""
     shipped = playbooks.load("autolamella", checkout)
-    polishing = {k.name: k for k in shipped.scores}["polishing"]
-    assert polishing.task_types == ("MILL_POLISHING", "MILL_COINCIDENT")
+    kinds = {k.name: k for k in shipped.scores}
+    polishing = kinds["milling-polishing"]
+    assert (polishing.score, polishing.part) == ("milling", "polishing")
+    assert polishing.task_types == ("MILL_POLISHING",)
+    assert [k.score for k in shipped.scores] == [
+        "grid",
+        "grid",
+        "site",
+        "site",
+        "milling",
+        "milling",
+    ]
+    # The correlative playbook adds its FM parts to autolamella's.
+    correlative = [
+        k.name for k in playbooks.load("autolamella-correlative", checkout).scores
+    ]
+    assert correlative == list(kinds) + [
+        "site-fm-target",
+        "site-correlation",
+        "milling-fm-check",
+    ]
     assert [(look.task, look.kind) for look in shipped.second_look] == [
         ("setup", "alignment_area"),
         ("setup", "site_placement"),
@@ -347,21 +366,31 @@ def test_a_playbook_names_its_scores_and_second_looks(lab, checkout):
     assert shipped.second_look[0].wants("Setup Lamella Position", "alignment_area")
     assert not shipped.second_look[0].wants("Rough Milling", "alignment_area")
     (lab / "mine.yaml").write_text(
-        "extends: autolamella\nscores:\n  polishing: "
-        "{label: Thin, item: lamella, on_fail: Why.}\n"
+        "extends: autolamella\nscores:\n  milling-polishing: "
+        "{score: milling, label: Thin, item: lamella, on_fail: Why.}\n"
     )
     mine = {k.name: k for k in playbooks.load("mine", checkout).scores}
     assert list(mine) == [k.name for k in shipped.scores]
-    assert mine["polishing"].label == "Thin" and not mine["polishing"].task_types
+    thin = mine["milling-polishing"]
+    assert thin.label == "Thin" and not thin.task_types
     assert not playbooks.load(playbooks.DEFAULT, checkout).scores
 
 
 @pytest.mark.parametrize(
     "text, why",
     [
-        ("scores: {polishing: {label: L, item: lamella}}", "needs its on_fail"),
-        ("scores: {Polish: {label: L, item: x, on_fail: y}}", "lower case"),
-        ("scores: {p: {label: L, item: x, on_fail: y, gate: 1}}", "unknown gate"),
+        (
+            "scores: {milling-p: {score: milling, label: L, item: lamella}}",
+            "needs its on_fail",
+        ),
+        ("scores: {Polish: {score: m, label: L, item: x, on_fail: y}}", "lower case"),
+        (
+            "scores: {m-p: {score: m, label: L, item: x, on_fail: y, gate: 1}}",
+            "unknown gate",
+        ),
+        ("scores: {p: {label: L, item: x, on_fail: y}}", "needs its score"),
+        ("scores: {p: {score: m, label: L, item: x, on_fail: y}}", "m-<part>"),
+        ("scores: {m-p: {score: M, label: L, item: x, on_fail: y}}", "one lower case"),
         ("second_look: [{task: setup, kind: placement}]", "kind 'placement'"),
         ("second_look: [{task: '(', kind: alignment_area}]", "second_look task"),
         ("second_look: [setup]", "is {task, kind}"),

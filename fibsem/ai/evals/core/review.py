@@ -25,7 +25,6 @@ from fibsem.ai.evals.core.cases import (
     load_case,
     pass_names,
     pixel_size_um,
-    square_call,
     stop_passes,
 )
 from fibsem.ai.evals.core.scoring import score_case
@@ -138,7 +137,7 @@ def point_items(case: Case, runs: List[Run]) -> List[Dict[str, Any]]:
     key_xy = key_point(case)
     items = []
     usable_key = case.key.get("usable")
-    if case.task == "fm_target" and usable_key is not None:
+    if case.task == "site-fm-target" and usable_key is not None:
         # A call on whether there is a usable target at all.
         wanted = str(usable_key).lower() in ("true", "yes", "1")
         said = [
@@ -299,15 +298,13 @@ def _changed_key(
         key.setdefault(action, []).append(
             {"x_px": item["x_px"], "y_px": item["y_px"], "from": "review"}
         )
-    elif item["kind"] == "square" and action in ("accept", "replace"):
-        labels = key.setdefault("labels", {})
-        name = next((k for k in labels if str(k) == item["square"]), item["square"])
-        call = square_call(labels.get(name))
-        sites = call["sites"] + [item["site"]] if action == "accept" else [item["site"]]
-        labels[name] = {
-            "site": sites if len(sites) > 1 else sites[0],
-            "reasons": call["reasons"],
-        }
+    elif item["kind"] == "square" and action == "replace":
+        square = _key_square(key, item)
+        square["grade"] = item["grade"]
+        if item.get("reason"):
+            square["reason"] = item["reason"]
+        elif item["grade"] == "good":
+            square.pop("reason", None)
     elif item["kind"] == "stop" and action == "accept":
         names = pass_names(case)
         wanted = [names.index(s) for s in stop_passes(key)] + [

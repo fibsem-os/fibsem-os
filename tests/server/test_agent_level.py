@@ -20,6 +20,7 @@ from fibsem.applications.autolamella.structures import (
 )
 from fibsem.server import AuthConfig, build_server
 from fibsem.server.access.levels import AgentLevel
+from fibsem.server.agent.part import agent_part
 from fibsem.structures.settings import MicroscopeState
 from tests.run_state import stub_session
 
@@ -61,7 +62,12 @@ def client(tmp_path, microscope, auth):
     exp.add_new_lamella(MicroscopeState(), EventedDict())
     host.experiment = exp
     host.microscope = microscope
-    app = build_server(microscope, app_context=AutoLamellaAppContext(host), auth=auth)
+    app = build_server(
+        microscope,
+        app_context=AutoLamellaAppContext(host),
+        auth=auth,
+        agent=agent_part(),
+    )
     with TestClient(app, raise_server_exceptions=False) as client:
         yield client
 

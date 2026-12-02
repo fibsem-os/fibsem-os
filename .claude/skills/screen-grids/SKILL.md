@@ -136,31 +136,32 @@ the run a ranked list to fill from instead of a new search each time a site
 drops out. Give every readable square one grade, by the operator's
 placement rule where they gave one and these rules where they didn't:
 
-- **high**: intact film, a cell (or the target) in the clear middle, and
+- **good**: intact film, a cell (or the target) in the clear middle, and
   room for the cut footprint (*The cut footprint*);
-- **medium**: usable but questionable: the cell near a bar, uneven film, a
+- **doubtful**: usable but questionable: the cell near a bar, uneven film, a
   crack away from the footprint, a doubt the overview can't settle;
-- **low**: only to fill the count;
-- **none**: on a bar, broken, sheeted or no target; group these by reason.
+- **unusable**: never, with its reason: on_bar, broken, thick (ice or a
+  sheet over the film) or no_target; group these by reason.
 
-A square you couldn't read is unassessed, not none. List the squares with
+A square you couldn't read is unassessed, not unusable. List the squares with
 `analysis_find_grid_squares` where its fit holds (check its overlay);
 where it doesn't, grade the regions you can read and say the list is not
 the whole grid. Keep the list with `grid_set_sites`, the grid's site
 list in the experiment (every site considered, by name: S1, S2, ...): for
 each, its stage position (`analysis_map_pixel_to_stage`), its status (state
-waiting, visited, kept or dropped; a score that ranks it, 0.9 for high, 0.6
-for medium, 0.3 for low; a short reason), and in `metadata` its grade as
+waiting, visited, kept or dropped; a score that ranks it, 0.9 for good,
+0.6 for doubtful; a short reason), and in `metadata` its grade as
 written here, square, `overview` and `pixel`. The plan keeps only a count
 line per grid ("grid-02: 14 graded, 5 kept, 2 dropped"). Draw the grades on
-the overview (`analysis_draw_image`, one labelled mark per site) and put
+the overview (`analysis_draw_image`, one labelled mark per site, green
+good, amber doubtful, red unusable) and put
 that picture on the review list as the grid's grade map. A site-finding task
 may have written the list already (its sites carry its own scores and
 `finder: auto-targeting` in metadata): read it with `grid_get_sites` and
 grade on from there rather than starting again.
 
-Then visit in grade order, high first, doing both checks below at each,
-until the run's count is reached; take medium and low only as the intake's
+Then visit in grade order, good first, doing both checks below at each,
+until the run's count is reached; take doubtful ones only as the intake's
 fill rule allows. A visit can change a grade, since thin film or ice may
 only show up close: change its grade and score in the list and take the
 next. When a site is dropped, at the visit, the cut footprint or Setup, set

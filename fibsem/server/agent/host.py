@@ -73,14 +73,13 @@ from fibsem.keystore import get_secret
 from fibsem.server import gateway_secret
 from fibsem.server.agent.handoff import build_agent_handoff_router
 from fibsem.server.agent.library import build_library_router
-from fibsem.server.agent.notes import latest_notes
 from fibsem.server.agent.operator import build_operator_router
 from fibsem.server.agent.plan import (
     PlanStore,
     build_agent_plan_router,
     running_session,
 )
-from fibsem.server.agent.record import build_record_router
+from fibsem.server.agent.record import build_evidence_router, cited_evidence
 from fibsem.server.agent.review import build_agent_review_router
 from fibsem.server.agent.session import build_agent_session_router
 from fibsem.server.agent.transcript import build_agent_transcript_router
@@ -93,7 +92,9 @@ from fibsem.server.bodies import (
     refuse_invalid_requests,
 )
 from fibsem.server.gateway_secret import GatewayOnly
+from fibsem.server.notes import latest_notes
 from fibsem.server.pairing import PAIRED_FILE, ROLES, PairedTokens, Pairing
+from fibsem.server.record_routes import build_record_router
 from fibsem.workflows.actions import ACTION, NOTE, note_record
 from fibsem.workflows.events import EventBuffer, split_event_id
 from fibsem.workflows.events import kinds as event_kinds
@@ -311,7 +312,7 @@ class AgentHost:
 
     def notes(self, tags: List[str], each: int = 1) -> Dict[str, Any]:
         """The newest *each* notes of each tag, from the buffer and then the
-        host's record (`fibsem.server.agent.notes`)."""
+        host's record (`fibsem.server.notes`)."""
 
         held = self.buffer.events_since(0).get("events") or []
         return latest_notes(held, [self.events_file], tags, each)
@@ -341,7 +342,7 @@ class AgentHost:
             envelope={**record, "instrument": source},
         )
 
-    # --- the agent's notes and messages (`record.build_record_router`) -----------
+    # --- the agent's notes, messages and evidence (`fibsem.server.record_routes`) ---
 
     @property
     def experiment_path(self) -> Optional[str]:
@@ -557,13 +558,15 @@ def build_agent_host(
     # No pages and no pairing here: the gateway serves the web app and allows
     # agents, and passes their calls on.
 
-    # The agent's record: the events long-poll, its notes and messages. The
-    # App Server's own routes, over the host.
-    app.include_router(
-        build_record_router(host),
-        prefix="/app",
-        dependencies=[Depends(require_monitoring())],
-    )
+    # The agent's record: the events long-poll, its notes, messages and
+    # evidence. The App Server's own routes, over the host.
+    for router in (
+        build_record_router(host, cited=cited_evidence),
+        build_evidence_router(host),
+    ):
+        app.include_router(
+            router, prefix="/app", dependencies=[Depends(require_monitoring())]
+        )
     # The agent's session, plan and transcript: the App Server's own routes.
     app.include_router(build_agent_session_router(host.record))
     app.include_router(build_agent_plan_router(lambda: None, host.record))

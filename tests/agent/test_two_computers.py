@@ -101,9 +101,9 @@ class Tunnel:
 
 
 def _computer(folder: Path) -> dict:
-    """The environment of a computer whose home is *folder*: its own
-    ``~/.fibsem`` and state root, and nothing pointing at another server."""
-    state = folder / "state"
+    """The environment of a computer whose home is *folder*: its own state
+    root (``~/.fibsem``), and nothing pointing at another server."""
+    state = folder / ".fibsem"
     (state / "config").mkdir(parents=True)
     env = {
         k: v

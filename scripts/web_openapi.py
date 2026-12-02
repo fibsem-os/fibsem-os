@@ -1,6 +1,7 @@
 """Write web/openapi.json: the classes the App Server's routes take and answer,
 from its /openapi.json with every route the web app reads (/app, the agent's and the
-operator's) and no microscope connected. `bun run types` in web/ runs it and
+operator's) and no microscope connected, with the /app routes the gateway and the
+Agent Server serve themselves (`fibsem.gateway.server.routes_beside_the_app`). `bun run types` in web/ runs it and
 writes web/src/lib/schema.ts from it; CI fails when that file is stale."""
 
 import json
@@ -12,7 +13,9 @@ sys.path.insert(0, str(ROOT))
 
 from fibsem.applications.autolamella.server import AutoLamellaAppContext  # noqa: E402
 from fibsem.applications.session import AppSession  # noqa: E402
+from fibsem.gateway.server import routes_beside_the_app  # noqa: E402
 from fibsem.server import AuthConfig, build_server  # noqa: E402
+from fibsem.server.agent.part import agent_part  # noqa: E402
 
 OUT = ROOT / "web" / "openapi.json"
 
@@ -26,7 +29,10 @@ def schema() -> dict:
         # The operator's routes read their agent only when called.
         operator=object(),
         auth=AuthConfig(token="schema"),
+        agent=agent_part(),
     )
+    for router in routes_beside_the_app():
+        app.include_router(router)
     return app.openapi()
 
 

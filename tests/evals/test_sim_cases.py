@@ -12,12 +12,12 @@ from fibsem.ai.evals.core import report
 from fibsem.ai.evals.core.cases import check_case, load_case
 from fibsem.ai.evals.core.scoring import score_case
 from fibsem.ai.evals.sim import grid as sim_cases
-from fibsem.ai.evals.tasks.correlation import make as sim_correlation
-from fibsem.ai.evals.tasks.fm_target import make as sim_fm_target
-from fibsem.ai.evals.tasks.polishing import make as sim_polishing
-from fibsem.ai.evals.tasks.rough_milling import make as sim_rough
-from fibsem.ai.evals.tasks.setup_placement import make as sim_placement
-from fibsem.ai.evals.tasks.target_present import make as sim_coincidence
+from fibsem.ai.evals.tasks.milling_fm_check import make as sim_coincidence
+from fibsem.ai.evals.tasks.milling_polishing import make as sim_polishing
+from fibsem.ai.evals.tasks.milling_rough import make as sim_rough
+from fibsem.ai.evals.tasks.site_correlation import make as sim_correlation
+from fibsem.ai.evals.tasks.site_fm_target import make as sim_fm_target
+from fibsem.ai.evals.tasks.site_placement import make as sim_placement
 
 SMALL = {"resolution": (768, 512), "hfw": 520e-6}
 # a bare grid: film, bars and nothing else, so a pixel says which it is
@@ -84,7 +84,7 @@ def bare(tmp_path_factory):
     return out, folders
 
 
-def test_three_checked_cases_in_the_sim_tier(bare):
+def test_two_checked_cases_in_the_sim_tier(bare):
     out, folders = bare
     tasks = set()
     for folder in folders:
@@ -93,19 +93,19 @@ def test_three_checked_cases_in_the_sim_tier(bare):
         assert case.tier == "sim"
         tasks.add(case.task)
         # a bare grid has no good square to pick, so no site to key
-        expected = "unkeyed" if case.task == "site_selection" else "keyed"
+        expected = "unkeyed" if case.task == "grid-selection" else "keyed"
         assert case.status == expected
-    assert tasks == {"site_selection", "square_finding", "square_quality"}
-    reference = out / "square-finding" / "sim-0003" / "reference"
+    assert tasks == {"grid-selection", "grid-squares"}
+    reference = out / "grid-squares" / "sim-0003" / "reference"
     assert (reference / "preview-key.jpg").exists()
     assert json.loads((reference / "measures.json").read_text())
 
 
 def test_the_key_puts_each_square_on_film_and_its_pitch_on_the_bars(bare):
     out, _ = bare
-    case = load_case(out / "square-finding" / "sim-0003")
+    case = load_case(out / "grid-squares" / "sim-0003")
     image = tifffile.imread(
-        out / "site-selection" / "sim-0003" / "experiment" / "overview.tif"
+        out / "grid-selection" / "sim-0003" / "experiment" / "overview.tif"
     )
     key = case.key
     h, w = image.shape
@@ -130,9 +130,12 @@ def test_the_key_puts_each_square_on_film_and_its_pitch_on_the_bars(bare):
 
 def test_a_bare_grid_has_no_cells_anywhere(bare):
     out, _ = bare
-    case = load_case(out / "square-quality" / "sim-0003")
-    assert set(case.key["labels"].values()) == {"no_cells"}
-    assert not load_case(out / "site-selection" / "sim-0003").key["good"]
+    case = load_case(out / "grid-squares" / "sim-0003")
+    grades = {
+        (sq["grade"], sq.get("reason")) for sq in case.key["squares"] if "grade" in sq
+    }
+    assert grades == {("unusable", "no_target")}
+    assert not load_case(out / "grid-selection" / "sim-0003").key["good"]
 
 
 def _result(tier, result="hit"):
@@ -141,7 +144,7 @@ def _result(tier, result="hit"):
         "tier": tier,
         "spent_usd": 0.1,
         "seconds": 10,
-        "scores": [{"task": "square_finding", "result": result, "headline": True}],
+        "scores": [{"task": "grid-squares", "result": result, "headline": True}],
     }
 
 
@@ -152,7 +155,7 @@ def test_sim_scores_get_their_own_rows_after_the_real_ones():
         ("sim", 2, 2),
     ]
     table = report.table(rows)
-    assert "| real | square_finding" in table and "| sim | square_finding" in table
+    assert "| real | grid-squares" in table and "| sim | grid-squares" in table
 
 
 def test_results_from_before_tiers_count_as_real():
@@ -164,7 +167,7 @@ def test_results_from_before_tiers_count_as_real():
 
 def test_an_unknown_tier_is_a_problem(tmp_path):
     (tmp_path / "case.yaml").write_text(
-        "id: x\ntask: square_finding\nformat: 0\nbrief: b\ntier: fake\n"
+        "id: x\ntask: grid-squares\nformat: 0\nbrief: b\ntier: fake\n"
     )
     assert "unknown tier 'fake'" in check_case(load_case(tmp_path)).problems
 
@@ -185,36 +188,39 @@ def test_run_only_the_sim_tier(bare, tmp_path, capsys, monkeypatch):
     assert (
         main(["run", str(out), "--out", str(tmp_path / "runs2"), "--tier", "sim"]) == 0
     )
-    assert seen == ["sim"] * 2
+    assert seen == ["sim"]
 
 
 def test_a_fib_overview_at_the_milling_angle_skips_the_lattice(tmp_path):
     folders = sim_cases.write_cases(
         3, tmp_path, BARE, beam="FIB", milling_angle=38.0, **SMALL
     )
-    assert [f.name for f in folders] == ["sim-0003-fib"] * 3
-    case = load_case(tmp_path / "square-finding" / "sim-0003-fib")
+    assert [f.name for f in folders] == ["sim-0003-fib"] * 2
+    case = load_case(tmp_path / "grid-squares" / "sim-0003-fib")
     assert check_case(case).ok, check_case(case).problems
     assert case.data["beam"] == "FIB"
-    assert case.scoring["lattice"] is False
     # foreshortened: the short side is shorter than the long one
     assert case.key["short_axis"]["pitch_px"] < 0.9 * case.key["pitch_px"]
-    # every required square found scores a hit, whatever pitch is given
+    # every required square found and called as the key does scores a hit,
+    # whatever pitch is given; the pitch and angle of both sides are detail
     answer = {
         "squares": [s for s in case.key["squares"] if not s.get("optional")],
-        "pitch_px": 1,
-        "angle_deg": 0,
+        "pitch_px": case.key["pitch_px"],
+        "angle_deg": case.key["angle_deg"],
+        "short_axis": {**case.key["short_axis"], "pitch_px": 1},
     }
     (score,) = score_case(case, answer)
     assert score.result == "hit"
-    assert score.details["lattice"] == "not scored"
+    assert score.details["angle_error_deg"] == 0
+    assert score.details["short_angle_error_deg"] == 0
+    assert score.details["short_written_pitch_error"] > 0.9
 
 
 def test_a_coated_grid_keys_only_the_tears_its_coat_leaves_open(tmp_path):
     torn = {**BARE, "rip_fraction": 0.1}
     folders = sim_cases.write_cases(3, tmp_path, torn, coated=True, **SMALL)
-    assert [f.name for f in folders] == ["sim-0003-gis"] * 3
-    case = load_case(tmp_path / "site-selection" / "sim-0003-gis")
+    assert [f.name for f in folders] == ["sim-0003-gis"] * 2
+    case = load_case(tmp_path / "grid-selection" / "sim-0003-gis")
     assert check_case(case).ok, check_case(case).problems
     assert case.data["brief"].endswith(sim_cases.COATED_NOTE)
     gis = case.data["source"]["simulator"]["scene"]["gis_thickness"]
@@ -410,7 +416,7 @@ def test_a_coincidence_case_from_the_sim(tmp_path, seed, lost):
     )
     case = load_case(folder)
     assert check_case(case).ok, check_case(case).problems
-    assert case.task == "target_present" and case.tier == "sim"
+    assert case.task == "milling-fm-check" and case.tier == "sim"
     names = [p["name"] for p in case.data["passes"]]
     assert list(case.key) == names and case.key[names[0]] is True
     assert (False in case.key.values()) == lost
@@ -426,14 +432,14 @@ def test_a_coincidence_case_from_the_sim(tmp_path, seed, lost):
 
 def test_the_example_comes_with_a_crop_of_it(tmp_path):
     sim_cases.write_cases(2, tmp_path, None, **SMALL)
-    folder = tmp_path / "site-selection" / "sim-0002-example"
+    folder = tmp_path / "grid-selection" / "sim-0002-example"
     case = load_case(folder)
     example = case.key["example"]
     crop = folder / "experiment" / sim_cases.EXAMPLE_IMAGE
     assert crop.exists()
     # the crop is a piece of the overview, with the example's cell in it
     overview = tifffile.imread(
-        tmp_path / "site-selection" / "sim-0002" / "experiment" / "overview.tif"
+        tmp_path / "grid-selection" / "sim-0002" / "experiment" / "overview.tif"
     )
     image = tifffile.imread(crop)
     x0, y0, x1, y1 = example["crop_px"]

@@ -32,8 +32,9 @@ from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence
 import yaml
 
 from fibsem import __version__, paths
-from fibsem.ai.agent import manager, mirror, sources
+from fibsem.ai.agent import files, manager, mirror, playbooks, sources
 from fibsem.ai.evals import tasks
+from fibsem.ai.evals.core import variants
 from fibsem.ai.evals.core.cases import Case, input_paths
 from fibsem.ai.evals.core.scoring import score_case
 from fibsem.ai.evals.sim import live_runs as live
@@ -83,9 +84,9 @@ class RunConfig:
     server_wait_s: float = 120.0
     # Runs at once: each has its own App Server, on its own port.
     jobs: int = 1
-    # Code mode: the agent may also write and run code in the run's work
-    # folder (sandboxed, no network); else it reads and writes files only.
-    code: bool = False
+    # The ablation variant (`variants.VARIANTS`): the run's playbook with one thing
+    # taken out; ``base`` changes nothing. The playbook decides code mode.
+    variant: str = variants.BASE
     # The knowledge each run starts from; the lab's own when None.
     knowledge: Optional[Path] = None
     agent_command: List[str] = field(default_factory=lambda: agent_command())
@@ -95,6 +96,14 @@ class RunConfig:
 # ``RunConfig.playbook`` for each case's own (its ``playbook:``; the base
 # playbook for a case that names none).
 CASE_PLAYBOOK = "case"
+
+
+def checkout() -> Path:
+    """The fibsemOS checkout whose shipped playbooks the runs start from."""
+    found = sources.find_root()
+    if found is None:
+        raise RunnerError("No fibsemOS checkout with the shipped skills found.")
+    return found
 
 
 def run_playbook(case: Case, config: RunConfig) -> Optional[str]:
@@ -129,13 +138,6 @@ def task_text(case: Case, inputs: Iterable[str]) -> str:
     for name, value in (data.get("inputs") or {}).items():
         if isinstance(value, (int, float)) or name.endswith("_um"):
             lines.append(f"- {name}: {value}")
-    squares = data.get("squares") or []
-    if squares:
-        lines += ["", "## Squares, by number", ""]
-        for square in squares:
-            lines.append(
-                f"- {square['square']}: x_px {square['x_px']}, y_px {square['y_px']}"
-            )
     passes = data.get("passes") or []
     if passes:
         lines += ["", "## Passes, in order", ""]
@@ -290,6 +292,46 @@ def run_answer(folder: Path) -> Optional[Dict[str, Any]]:
     return answer
 
 
+def agent_run(
+    case: Case,
+    config: RunConfig,
+    session_id: str,
+    home: Path,
+    folder: Path,
+    result: Dict[str, Any],
+) -> List[str]:
+    """The agent's command for a run: its playbook written for the run's variant
+    into *home* (`variants`), and what it runs with noted in *result*."""
+    playbook = run_playbook(case, config) or playbooks.DEFAULT
+    try:
+        variant = variants.write(
+            config.variant, playbook, home, checkout(), folder / variants.KEPT
+        )
+    except variants.VariantError as error:
+        raise RunnerError(str(error)) from None
+    command = config.agent_command + [
+        "--session-id",
+        session_id,
+        "--code" if variant["mode"] == "code" else "--files",
+        str(folder / "work"),
+        "--goal",
+        goal_text(case),
+        "--max-budget-usd",
+        str(case_budget(case, config)),
+        "--playbook",
+        playbook,
+    ]
+    for flag, value in (("--model", config.model), ("--effort", config.effort)):
+        if value:
+            command += [flag, value]
+    result["session_id"] = session_id
+    result["model"] = config.model or "default"
+    result["code"] = variant["mode"] == "code"
+    result["playbook"] = playbook
+    result["variant"] = variant
+    return command
+
+
 def run_case(case: Case, repeat: int, config: RunConfig) -> Dict[str, Any]:
     """One run of the agent on *case*; its result, also saved in the run's
     folder."""
@@ -310,7 +352,7 @@ def run_case(case: Case, repeat: int, config: RunConfig) -> Dict[str, Any]:
         **os.environ,
         paths.STATE_ROOT_ENV: str(home),
         discovery.SERVER_TOKEN_ENV: secrets.token_urlsafe(32),
-        # the agent's sessions too, which otherwise stay in ~/.fibsem
+        # where the state root puts them anyway; named so a run never shares them
         manager.SESSIONS_ENV: str(sessions),
     }
 
@@ -364,27 +406,7 @@ def run_case(case: Case, repeat: int, config: RunConfig) -> Dict[str, Any]:
         (work / TASK).write_text(task_text(case, inputs))
 
         session_id = str(uuid.uuid4())
-        command = config.agent_command + [
-            "--session-id",
-            session_id,
-            "--code" if config.code else "--files",
-            str(work),
-            "--goal",
-            goal_text(case),
-            "--max-budget-usd",
-            str(case_budget(case, config)),
-        ]
-        for flag, value in (
-            ("--playbook", run_playbook(case, config)),
-            ("--model", config.model),
-            ("--effort", config.effort),
-        ):
-            if value:
-                command += [flag, value]
-        result["session_id"] = session_id
-        result["model"] = config.model or "default"
-        result["code"] = config.code
-        result["playbook"] = run_playbook(case, config) or "fibsem-agent"
+        command = agent_run(case, config, session_id, home, folder, result)
         result["version"] = code_version(home / "knowledge")
         with open(folder / "agent.log", "w") as agent_log:
             # The agent finds its own run's server, not this PC's.
@@ -433,6 +455,7 @@ def run_case(case: Case, repeat: int, config: RunConfig) -> Dict[str, Any]:
             record = live.record(
                 found_at, home, experiment, folder / live.SIM_RECORD, prepared
             )
+            record["review"] = live.review_items(folder / "session")
             (folder / live.RECORD).write_text(json.dumps(record, indent=2))
     finally:
         if agent is not None and agent.poll() is None:
@@ -462,6 +485,8 @@ def run_scores(case: Case, answer: Optional[Dict[str, Any]], result: Dict[str, A
     """The run's scores. A run that spent its cap fails every part, whatever
     it had saved by then: in real use the budget is part of the job."""
     scores = score_case(case, answer or {})
+    if case.data.get("sim_run"):
+        live.mark_recorded(scores, ((answer or {}).get("record") or {}).get("review"))
     if result.get("status") == OUT_OF_BUDGET:
         for score in scores:
             score.details["scored_as"] = score.result
@@ -479,6 +504,9 @@ def _collect_session(session: Path, into: Path) -> Dict[str, Any]:
             shutil.copy2(session / name, into / name)
     if (session / mirror.FOLDER).is_dir():
         shutil.copytree(session / mirror.FOLDER, into / mirror.FOLDER)
+    # The agent's review list: what it filed as each part of the run's score.
+    for path in (session / files.FOLDER).glob(f"{live.REVIEW_PREFIX}*.jsonl"):
+        shutil.copy2(path, into / path.name)
     runs = manager.read_json(session / manager.RECORD).get("runs") or [{}]
     last = runs[-1]
     return {

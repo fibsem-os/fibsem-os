@@ -35,7 +35,6 @@ from urllib.parse import urlencode
 
 import fibsem
 import fibsem.config as fibsem_cfg
-from fibsem.ai.agent import manager as agent_sessions
 from fibsem.util import app_log
 from fibsem.versioning import get_revision
 
@@ -137,7 +136,9 @@ class BugReportContent:
     # From this PC, whether or not an experiment is open.
     include_crash_records: bool = True
     include_settings: bool = True
-    include_agent_log: bool = False
+    # The agent's record and log to put in (`fibsem.ai.agent.manager.newest_files`),
+    # chosen by the caller: this module doesn't read the agent's sessions.
+    agent_files: List[str] = field(default_factory=list)
 
     system_context: Dict[str, str] = field(default_factory=dict)
 
@@ -384,11 +385,8 @@ def _files_from_this_pc(content: BugReportContent) -> List[Tuple[str, str]]:
     if content.include_settings:
         _add(fibsem_cfg.USER_PREFERENCES_PATH, "settings")
         _add(fibsem_cfg.DEFAULT_CONFIGURATION_PATH, "settings")
-    if content.include_agent_log:
-        sessions = agent_sessions.folders()
-        if sessions:
-            _add(sessions[0] / agent_sessions.RECORD, "agent")
-            _add(sessions[0] / agent_sessions.LOG, "agent")
+    for path in content.agent_files:
+        _add(path, "agent")
     return files
 
 

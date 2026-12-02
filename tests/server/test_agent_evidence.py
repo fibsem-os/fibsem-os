@@ -14,6 +14,7 @@ from fastapi.testclient import TestClient
 from PIL import Image
 from psygnal.containers import EventedDict
 
+from fibsem.ai.agent import evidence as evidence_record
 from fibsem.api.catalog import CATALOG
 from fibsem.api.headers import EVIDENCE_HEADER, headers_for
 from fibsem.applications.autolamella.server import AutoLamellaAppContext
@@ -25,6 +26,7 @@ from fibsem.imaging import evidence
 from fibsem.server import AuthConfig, build_server
 from fibsem.server.access.calls import from_headers
 from fibsem.server.access.levels import AgentLevel
+from fibsem.server.agent.part import agent_part
 from fibsem.structures.settings import MicroscopeState
 from fibsem.workflows.actions import ACTION, NOTE
 from fibsem.workflows.proposals import (
@@ -76,7 +78,7 @@ def context(tmp_path, microscope):
 def client(microscope, context):
     auth = AuthConfig(token="agent")
     auth.set_level(AgentLevel.DRIVE)
-    app = build_server(microscope, app_context=context, auth=auth)
+    app = build_server(microscope, app_context=context, auth=auth, agent=agent_part())
     with TestClient(app, raise_server_exceptions=False) as client:
         yield client
 
@@ -108,7 +110,7 @@ def test_an_upload_is_saved_into_the_experiment(client, context):
         os.path.join(root, record["evidence_id"])
     )
     assert record["evidence_id"].startswith("drawn/upload-")
-    assert not os.path.exists(evidence.folder(root))
+    assert not os.path.exists(evidence_record.folder(root))
     assert record["uploaded"] is True
     with Image.open(record["image"]) as saved:
         assert saved.format == "PNG" and saved.size == (40, 30)
@@ -130,7 +132,7 @@ def test_a_large_upload_is_saved_at_most_2048_px(client):
     resp = _keep(client, upload=_png(3000, 1000, "JPEG"))
     assert resp.status_code == 200, resp.text
     with Image.open(resp.json()["image"]) as saved:
-        assert saved.format == "PNG" and max(saved.size) == evidence.MAX_SIDE
+        assert saved.format == "PNG" and max(saved.size) == evidence_record.MAX_SIDE
 
 
 @pytest.mark.parametrize(
@@ -153,7 +155,9 @@ def test_evidence_that_cannot_be_kept_is_refused(client, body, status):
 
 
 def test_an_upload_over_4_mb_is_refused(client):
-    big = base64.b64encode(b"\x89PNG" + b"\0" * evidence.MAX_UPLOAD_BYTES).decode()
+    big = base64.b64encode(
+        b"\x89PNG" + b"\0" * evidence_record.MAX_UPLOAD_BYTES
+    ).decode()
     assert _keep(client, upload=big).status_code == 413
 
 
@@ -352,7 +356,7 @@ def test_marks_on_an_image_are_kept_as_a_drawn_picture_and_a_drawn_one_as_it_is(
     assert first["evidence_id"] != second["evidence_id"]
     assert first["evidence_id"].startswith("drawn/first-")
     assert first["image"] == image and first["marks"]["points"][0]["label"] == "edge"
-    loaded = evidence.load(lambda: root, first["evidence_id"])
+    loaded = evidence_record.load(lambda: root, first["evidence_id"])
     assert loaded == {k: v for k, v in first.items() if k != "recorded"}
     # Its note says what it was drawn on, as a draw tool's picture does.
     from fibsem.imaging.marks import drawn_from
@@ -388,8 +392,8 @@ def test_said_of_and_feedback_stay_inside_the_experiment(tmp_path, caplog):
     root.mkdir()
     outside = tmp_path / "other.json"
     outside.write_text('{"said": {"verdict": "good"}}')
-    assert evidence.said_of(str(root), "../other.png") is None
-    evidence._say_of(str(root), "../other.png", "bad", "now")
+    assert evidence_record.said_of(str(root), "../other.png") is None
+    evidence_record._say_of(str(root), "../other.png", "bad", "now")
     assert "good" in outside.read_text()
     assert "outside the experiment" in caplog.text
 
@@ -409,5 +413,30 @@ def test_a_picture_that_could_not_be_drawn_says_so(
     monkeypatch.setattr(evidence, "marked_picture", broken)
     failed = _keep(client, image="first.tif", marks=marks).json()
     assert failed["drawn"] is False
-    assert evidence.load(lambda: root, failed["evidence_id"])["drawn"] is False
+    assert evidence_record.load(lambda: root, failed["evidence_id"])["drawn"] is False
     assert "could not draw" in caplog.text
+
+
+def test_the_records_old_names_forward_with_a_warning():
+    import fibsem.imaging.evidence as old
+
+    with pytest.warns(DeprecationWarning, match="fibsem.ai.agent.evidence"):
+        assert old.save is evidence_record.save
+    with pytest.raises(AttributeError):
+        old.not_a_name  # noqa: B018
+
+
+def test_a_server_handed_no_agent_part_serves_no_agent(microscope, context):
+    auth = AuthConfig(token="agent")
+    auth.set_level(AgentLevel.DRIVE)
+    app = build_server(microscope, app_context=context, auth=auth)
+    with TestClient(app, raise_server_exceptions=False) as client:
+        # The agent's own routes are not there; the record's are.
+        assert client.get("/app/agent/session", headers=AGENT).status_code == 404
+        keep = client.post("/app/experiment/evidence", headers=AGENT, json={})
+        assert keep.status_code == 404
+        # A cited id is read by nobody: the note is kept, citing nothing.
+        cite = {**AGENT, EVIDENCE_HEADER: "00000000"}
+        note = client.post("/app/experiment/notes", headers=cite, json={"text": "x"})
+        assert note.status_code == 200
+        assert "evidence" not in _recorded(context, NOTE)[-1]

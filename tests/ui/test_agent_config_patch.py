@@ -28,6 +28,7 @@ from fibsem.applications.autolamella.workflows.tasks.rough import (
     MillRoughTaskConfig,
 )
 from fibsem.server import AuthConfig, build_server
+from fibsem.server.agent.part import agent_part
 from fibsem.structures.settings import MicroscopeState
 from fibsem.workflows.events.recording import EventRecorder
 from tests.fixtures.connecting import connect_and_wait
@@ -85,6 +86,7 @@ def _client(ui, buffer=None, arm_configure=True):
         auth=AuthConfig.generate(
             level="drive" if arm_configure else "watch", token=TOKEN
         ),
+        agent=agent_part(),
     )
     return TestClient(app, raise_server_exceptions=False)
 

@@ -18,7 +18,6 @@ import inspect
 import json
 import logging
 import os
-import tempfile
 from dataclasses import asdict
 from typing import (
     TYPE_CHECKING,
@@ -100,6 +99,7 @@ from fibsem.api.responses import (
     ReplayView,
     Requeued,
     RunEstimateView,
+    RunningApp,
     RunStarted,
     RunSummary,
     SavedExperiments,
@@ -118,9 +118,7 @@ from fibsem.api.responses import (
 )
 from fibsem.server import exports, files, planes
 from fibsem.server.access.calls import current_call
-from fibsem.server.agent.record import build_record_router, cited_evidence
-from fibsem.server.agent.record import described as _with_text
-from fibsem.server.agent.unchecked import flag_unchecked_decision, second_looks
+from fibsem.server.agent_part import AgentPart
 from fibsem.server.auth import (
     refusal_error,
     require_operator,
@@ -182,6 +180,8 @@ from fibsem.server.bodies import (
     UnloadModelsBody,
     WorkflowOptionsBody,
 )
+from fibsem.server.knowledge_routes import entry_source, request_instrument
+from fibsem.server.record_routes import build_record_router, described
 from fibsem.tools import bug_report
 from fibsem.util.timestamps import to_datetime
 from fibsem.workflows.history_rows import (
@@ -765,7 +765,7 @@ def build_models_router(models: "ModelTools") -> APIRouter:
     return router
 
 
-def build_app_router(context: "AppContext") -> APIRouter:
+def build_app_router(context: "AppContext", agent: AgentPart) -> APIRouter:
     context = cast("_WithParts", context)
     router = _router()
     router.include_router(build_analysis_router(context.images))
@@ -1094,34 +1094,22 @@ def build_app_router(context: "AppContext") -> APIRouter:
     )
     _files_answer = _files_over(context.experiment_root)
 
-    @router.post(
-        "/report",
-        responses={200: {"content": {"application/zip": {}}}},
-        dependencies=[Depends(require_operator())],
-    )
-    def bug_report_bundle(body: Optional[Dict[str, Any]] = None):
-        # The operator's Report an Issue from the web page: the bundle is
-        # theirs to save and email. Nothing is sent, and no image data goes in.
-        body = body or {}
-        content = bug_report.BugReportContent(
-            title=str(body.get("title") or ""),
-            description=str(body.get("description") or ""),
-            include_screenshots=bool(body.get("screenshots")),
-            include_agent_log=bool(body.get("agent_log")),
-            system_context=bug_report.collect_system_context(context._microscope),
-        )
+    @router.get("/context", response_model=RunningApp)
+    def running_app(request: Request):
+        # What the gateway builds this PC's bug report and knowledge entries
+        # with (`fibsem.gateway.report`, `fibsem.gateway.knowledge`).
         experiment = context.experiment_path
-        with tempfile.TemporaryDirectory() as folder:
-            path = bug_report.build_bug_report_bundle(
-                content, str(experiment) if experiment else None, folder
+        source = entry_source(request, None, None)
+        session = (request.app.state.auth.agent_session or {}).get("session_id")
+        return answer(
+            RunningApp(
+                bug_report.collect_system_context(context._microscope),
+                str(experiment) if experiment else None,
+                context.experiment_sample or None,
+                request_instrument(request),
+                source["instrument_serial"],
+                session,
             )
-            name = os.path.basename(path)
-            with open(path, "rb") as f:
-                data = f.read()
-        return Response(
-            data,
-            media_type="application/zip",
-            headers={"Content-Disposition": f'attachment; filename="{name}"'},
         )
 
     @router.post(
@@ -1212,9 +1200,14 @@ def build_app_router(context: "AppContext") -> APIRouter:
         task_names, grid_names, screen_all = _grid_run_body(body)
         return context.grid_workflow_plan(task_names, grid_names, screen_all)
 
-    # The agent's record: the events long-poll, its notes, messages and
-    # evidence, shared with the agent host (`fibsem.server.agent.record`).
-    router.include_router(build_record_router(context, _AsSentRoute))
+    # The record: the events long-poll, notes and messages, shared with the
+    # Agent Server (`fibsem.server.record_routes`); and the agent's evidence.
+    router.include_router(
+        build_record_router(context, _AsSentRoute, cited=agent.cited_evidence)
+    )
+    evidence_routes = agent.evidence_router(context, _AsSentRoute)
+    if evidence_routes is not None:
+        router.include_router(evidence_routes)
 
     @router.get("/events/history", response_model=EventHistory)
     def event_history(
@@ -1225,7 +1218,7 @@ def build_app_router(context: "AppContext") -> APIRouter:
         answer = context.event_history(before=before, limit=limit)
         # A refusal (no experiment) has no events to describe.
         if text and not isinstance(answer, Refusal):
-            return _with_text(answer)
+            return described(answer)
         return answer
 
     return _served(router, context)
@@ -1262,7 +1255,7 @@ def _applied(result: Any) -> bool:
     return not isinstance(result, Refusal) and bool(result.get("applied"))
 
 
-def build_app_control_router(context: "AppContext") -> APIRouter:
+def build_app_control_router(context: "AppContext", agent: AgentPart) -> APIRouter:
     """Routes that act on the session rather than observe it.
 
     Mounted (by build_server) at Drive: the operator raises the level from the
@@ -1289,10 +1282,10 @@ def build_app_control_router(context: "AppContext") -> APIRouter:
             )
         if body.outcome == "Rejected" and not body.reason.strip():
             raise _missing_field("A reject needs a reason; it is recorded on the item.")
-        cited = cited_evidence(context)
+        cited = agent.cited_evidence(context)
         # Only the agent's decision: the operator's wants no second look.
         agents = current_call() is not None
-        looks = second_looks(request.app.state.auth) if agents else []
+        looks = agent.second_looks(request.app.state.auth) if agents else []
         wanted = _second_look_asked(context, looks, body, proposal_id)
         result = context.decide(
             body.item_id,
@@ -1310,7 +1303,7 @@ def build_app_control_router(context: "AppContext") -> APIRouter:
         if wanted is not None and _applied(result):
             # The playbook wants a second look before this; a decision made
             # without one goes on the review list for the operator.
-            flag_unchecked_decision(
+            agent.flag_unchecked_decision(
                 request,
                 lambda: context.experiment_path,
                 wanted[0],
@@ -1363,7 +1356,7 @@ def build_app_control_router(context: "AppContext") -> APIRouter:
     return _served(router, context)
 
 
-def build_app_suggest_router(context: "AppContext") -> APIRouter:
+def build_app_suggest_router(context: "AppContext", agent: AgentPart) -> APIRouter:
     """Suggesting on a pending proposal. Mounted (by build_server) for Assist
     and Drive: a suggestion decides nothing, so it needs no request."""
     router = _router()
@@ -1380,7 +1373,7 @@ def build_app_suggest_router(context: "AppContext") -> APIRouter:
                 "Pass a reason: the operator reads it when deciding whether to "
                 "approve the suggestion."
             )
-        cited = cited_evidence(context)
+        cited = agent.cited_evidence(context)
         result = context.suggest(
             body.item_id,
             body.task_name,
@@ -1421,7 +1414,7 @@ def build_app_stop_router(context: "AppContext") -> APIRouter:
     return _served(router, context)
 
 
-def build_app_config_router(context: "AppContext") -> APIRouter:
+def build_app_config_router(context: "AppContext", agent: AgentPart) -> APIRouter:
     """Routes that edit configuration (protocols, item configs, schedules,
     run options). Mounted at Drive, like the control router."""
     context = cast("_WithParts", context)
@@ -1673,7 +1666,7 @@ def build_app_config_router(context: "AppContext") -> APIRouter:
             raise _missing_field(
                 "Pass note: text, at most 4000 characters ('' clears)."
             )
-        cited = cited_evidence(context)
+        cited = agent.cited_evidence(context)
         result = _answer_or_refusal(
             context.set_grid_note(
                 grid_name, note, **({"evidence": cited["evidence_id"]} if cited else {})

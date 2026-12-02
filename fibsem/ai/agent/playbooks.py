@@ -14,6 +14,7 @@
       max_budget_usd: 500
       max_turns: 40
       mode: files                    # none, files or code
+      knowledge: on                  # off: no knowledge_* tools, for an eval variant
       wake_max_min: 240              # the longest wake-up the agent can set
       deadline_warn_min: 30          # a deadline wakes it this long before
       quiet_min: 20                  # a quiet running workflow wakes it after
@@ -128,6 +129,7 @@ SESSION = (
     "max_budget_usd",
     "max_turns",
     "mode",
+    "knowledge",
     "folder",
     "wake_max_min",
     "deadline_warn_min",
@@ -160,6 +162,9 @@ NUMBERS = {
     "digest_lines": int,
 }
 MODES = ("none", "files", "code")
+# Whether the agent reads and writes the lab's knowledge (the knowledge_* tools).
+KNOWLEDGE = ("on", "off")
+KNOWLEDGE_TOOLS = ("knowledge_list", "knowledge_get", "knowledge_write")
 LEVELS = ("watch", "assist", "drive")
 
 
@@ -178,6 +183,9 @@ class SessionSettings:
     max_budget_usd: Optional[float] = None
     max_turns: Optional[int] = None
     mode: Optional[str] = None
+    knowledge: Optional[str] = None
+    """``off`` takes the knowledge_* tools away: an eval variant's, to measure
+    what the lab's knowledge is worth. None is on."""
     folder: Optional[str] = None
     wake_max_min: Optional[float] = None
     """The longest wake-up the agent can set, in minutes."""
@@ -442,6 +450,8 @@ def load(name: str, checkout: Optional[Path], efforts=()) -> Playbook:
             playbook.mcp = _merge(base.mcp, playbook.mcp)
             playbook.tools = _merge(base.tools, playbook.tools)
         playbook.session = base.session.merged(playbook.session)
+    if playbook.session.knowledge == "off":
+        playbook.tools = [t for t in playbook.tools if t not in KNOWLEDGE_TOOLS]
     if checkout is not None:
         kinds = instruments.kinds(checkout)
         if (playbook.instrument or instruments.DEFAULT) not in kinds:
@@ -641,10 +651,13 @@ def _session(value: Any, path: Path, efforts=()) -> SessionSettings:
     if unknown:
         raise PlaybookError(f"{path}: unknown session setting(s) {', '.join(unknown)}")
     found = {}
-    for key in ("level", "model", "effort", "mode", "folder", *WAKE_ON):
+    for key in ("level", "model", "effort", "mode", "knowledge", "folder", *WAKE_ON):
         given = value.get(key)
         if given is None:
             continue
+        if isinstance(given, bool) and key == "knowledge":
+            # YAML reads a bare on or off as true or false
+            given = "on" if given else "off"
         if not isinstance(given, str) or not given.strip():
             raise PlaybookError(f"{path}: session {key} must be text")
         found[key] = given.strip()
@@ -668,6 +681,8 @@ def _session(value: Any, path: Path, efforts=()) -> SessionSettings:
         raise PlaybookError(f"{path}: session level is one of {', '.join(LEVELS)}")
     if found.get("mode", "none") not in MODES:
         raise PlaybookError(f"{path}: session mode is one of {', '.join(MODES)}")
+    if found.get("knowledge", "on") not in KNOWLEDGE:
+        raise PlaybookError(f"{path}: session knowledge is on or off")
     for key in WAKE_ON:
         if found.get(key, "all") not in wake_lines.WAKE_MODES:
             raise PlaybookError(

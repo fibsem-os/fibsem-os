@@ -40,6 +40,7 @@ from urllib.parse import quote
 from fastapi import APIRouter, Depends, HTTPException, Request
 
 from fibsem.acting import AGENT, Actor, acting
+from fibsem.ai.agent.evidence import load as load_evidence
 from fibsem.api.catalog import CATALOG, ToolSpec, route_call
 from fibsem.api.catalog.describe import (
     Describer,
@@ -55,8 +56,13 @@ from fibsem.api.responses import (
 from fibsem.codec import encode
 from fibsem.devices.wire import command_body
 from fibsem.imaging.evidence import EvidenceRefused, frame_path
-from fibsem.imaging.evidence import load as load_evidence
-from fibsem.server.access.calls import AgentCall, calling, current_call, join_line
+from fibsem.server.access.calls import (
+    AgentCall,
+    calling,
+    current_call,
+    join_line,
+    turned_away,
+)
 from fibsem.server.access.levels import AgentLevel
 from fibsem.server.auth import AuthConfig, lending_drive, refusal_error, require_level
 from fibsem.server.bodies import AgentRequestBody, WithdrawBody
@@ -166,7 +172,7 @@ class AgentRequest:
     cancel_reason: str = ""
     # One per action run: tool, status_code, ok, and the route's answer.
     results: List[Dict[str, Any]] = field(default_factory=list)
-    # What the agent judged from (`fibsem.imaging.evidence`, its record), and
+    # What the agent judged from (`fibsem.ai.agent.evidence`, its record), and
     # the beam image of it the card draws the actions' values on.
     evidence: Optional[Dict[str, Any]] = None
     image: Optional[str] = None
@@ -301,33 +307,6 @@ def _cut_short(answer: Any) -> bool:
     if isinstance(result, dict):
         result = result.get("status") or result.get("state")
     return isinstance(result, str) and result.lower() == CANCELLED
-
-
-# The flags a route answers 2xx with to say whether it did what it was asked:
-# an edit that changed nothing ``applied: false``, a stop with nothing to stop
-# ``stopped: false``. A refusal is an HTTP error.
-_OUTCOME_FLAGS = ("ok", "applied", "stopped")
-
-
-def turned_away(answer: Any) -> Optional[Dict[str, Any]]:
-    """The refusal in an answer that came back 2xx but says the action did
-    nothing (one of its outcome flags is False), as a route's error detail;
-    None for an answer that did what it was asked. Such a step failed, with
-    its reason, rather than reading "applied"."""
-    if not isinstance(answer, dict):
-        return None
-    flag = next((name for name in _OUTCOME_FLAGS if answer.get(name) is False), None)
-    if flag is None:
-        return None
-    reason = next(
-        (
-            answer[key]
-            for key in ("reason", "error", "message")
-            if isinstance(answer.get(key), str) and answer[key].strip()
-        ),
-        f"Answered {flag}: false.",
-    )
-    return {"error_type": f"not_{flag}", "message": reason}
 
 
 class RequestStore:
