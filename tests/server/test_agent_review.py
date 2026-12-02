@@ -591,6 +591,14 @@ def test_an_items_pictures_carry_the_agents_marks(server):
     assert "evidence" not in item
     listed = operator.get("/app/agent/review").json()["items"][0]
     assert listed["marks"] == item["marks"]
+    # Marks on a plain image are kept as evidence, a drawn picture the item
+    # cites: the list's file holds no marks of its own.
+    file = session_folder("s1") / "review-s1.jsonl"
+    kept = [json.loads(line) for line in file.read_text().splitlines()]
+    cited = kept[0]["images"][0]
+    assert "marks" not in kept[0]
+    assert cited.startswith("lamella-01/drawn/after") and cited.endswith(".png")
+    assert (experiment / cited).is_file()
     bad = add(
         agent,
         title="x",
