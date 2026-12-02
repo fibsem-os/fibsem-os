@@ -57,6 +57,7 @@ from fibsem.instrument import Instrument
 from fibsem.microscope import FibsemMicroscope
 from fibsem.server.access import blocklist
 from fibsem.server.access.calls import (
+    agent_fields,
     agent_of,
     calling,
     current_call,
@@ -102,6 +103,7 @@ from fibsem.server.knowledge_routes import app_server_knowledge_router
 from fibsem.server.leases import LEASE_HEADER
 from fibsem.server.models import ControlRequest, MicroscopeStateRequest
 from fibsem.structures.settings import BeamType, MicroscopeState
+from fibsem.util import log_fields
 from fibsem.workflows.actions import ACTION, action_record
 
 if TYPE_CHECKING:
@@ -632,6 +634,8 @@ def build_server(
         auth = AuthConfig.generate()
 
     app = FastAPI(title="fibsem server", version=API_VERSION)
+    # Each log line written for an agent's call names the agent that made it.
+    log_fields.provide("agent", agent_fields)
     app.add_middleware(_AgentActs)
     # Outermost: a call that skipped the gateway that started this server
     # reaches nothing.

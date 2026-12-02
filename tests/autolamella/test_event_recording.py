@@ -7,6 +7,7 @@ rather than half-read.
 """
 
 import json
+import logging
 import os
 import threading
 import time
@@ -285,6 +286,30 @@ def test_each_event_says_where_in_the_run_it_happened(
     assert inside["actor"] is None
     assert answered["actor"] == "agent"
     assert inside["experiment"] == {"id": "E1", "name": "an-experiment"}
+
+
+def test_a_log_line_says_where_in_the_run_it_was_written(tmp_path, microscope):
+    from fibsem.util import log_fields
+
+    ref = microscope.experiment
+    recorder = EventRecorder(microscope, experiment_path=tmp_path)
+    try:
+        ref.set_workflow_metadata(
+            item_id="L1", item_name="01-lamella", task_id="T1", task_name="Mill"
+        )
+        line = log_fields.fields_of(
+            logging.LogRecord("fibsem.x", logging.INFO, __file__, 1, "m", (), None)
+        )
+    finally:
+        ref.clear_workflow_metadata()
+        recorder.close()
+    after = log_fields.fields_of(
+        logging.LogRecord("fibsem.x", logging.INFO, __file__, 1, "m", (), None)
+    )
+    assert line["item"] == {"id": "L1", "name": "01-lamella"}
+    assert line["task"] == {"id": "T1", "name": "Mill"}
+    # Closed, it says nothing about a run it no longer records.
+    assert "item" not in after and "task" not in after
 
 
 def test_an_agent_note_about_an_item_is_filed_under_that_item(tmp_path, microscope):

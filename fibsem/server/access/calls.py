@@ -22,6 +22,7 @@ from dataclasses import dataclass, field
 from typing import Any, Dict, Iterator, Mapping, Optional
 from urllib.parse import unquote
 
+from fibsem.acting import current_call_id
 from fibsem.api.headers import (
     ARGUMENTS_HEADER,
     CALL_HEADER,
@@ -144,6 +145,13 @@ def name_agent(call_id: str, agent: Mapping[str, str]) -> None:
         _agents.move_to_end(call_id)
         while len(_agents) > CALLS_KEPT:
             _agents.popitem(last=False)
+
+
+def agent_fields() -> Optional[Dict[str, Any]]:
+    """The agent that made the call this thread serves, for the log line being
+    written (a `fibsem.util.log_fields` provider); None outside a named call."""
+    found = agent_of(current_call_id())
+    return {"agent": found} if found is not None else None
 
 
 def agent_of(call_id: Optional[str]) -> Optional[Dict[str, str]]:

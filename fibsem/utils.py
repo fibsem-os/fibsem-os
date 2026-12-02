@@ -26,7 +26,7 @@ from fibsem.structures.system import (
     DeviceEntry,
     MicroscopeSettings,
 )
-from fibsem.util import app_log
+from fibsem.util import app_log, log_fields
 
 if TYPE_CHECKING:
     from fibsem.microscope import FibsemMicroscope
@@ -256,13 +256,16 @@ def configure_logging(
     file_handler = logging.FileHandler(logfile, encoding="utf-8")
     stream_handler = logging.StreamHandler(sys.stdout)
     stream_handler.setLevel(logging.INFO if _DEBUG is False else logging.DEBUG)
+    # The same lines as JSON, beside the text log (fibsem.util.log_fields).
+    json_handler = log_fields.json_handler(logfile)
 
     logging.basicConfig(
         format="%(asctime)s — %(name)s — %(levelname)s — %(funcName)s:%(lineno)d — %(message)s",
         level=log_level,
         # Multiple handlers can be added to your logging configuration.
         # By default log messages are appended to the file if it exists already
-        handlers=[file_handler, stream_handler],
+        handlers=[file_handler, stream_handler]
+        + ([json_handler] if json_handler is not None else []),
         force=True,
     )
     # force=True closed the program's own log with the rest: open it again.

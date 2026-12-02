@@ -382,6 +382,10 @@ class InstallPreferences:
     # unannounced connection is a compliance question. Skipped entirely for source
     # installs regardless of this setting (see fibsem.update_check.is_enabled).
     update_check_enabled: bool = False
+    # Write a JSON-lines file beside each text log (``fibsem.util.log_fields``):
+    # the same lines, with who acted, the call and the PC on each. Off for a PC
+    # short on disk; the text logs are written either way.
+    json_logs: bool = True
     app_server: AppServerPreferences = field(default_factory=AppServerPreferences)
     gateway: GatewayPreferences = field(default_factory=GatewayPreferences)
     notifications: NotificationPreferences = field(

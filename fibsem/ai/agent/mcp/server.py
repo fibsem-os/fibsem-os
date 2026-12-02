@@ -41,6 +41,7 @@ from typing import Annotated, Dict, List, Optional, Tuple, Union
 from urllib.parse import quote, unquote
 
 from fibsem import diagnostics
+from fibsem.acting import tagged
 from fibsem.ai.agent import instruments, sources
 from fibsem.ai.agent.mcp import agent_view
 from fibsem.api.catalog import (
@@ -421,12 +422,15 @@ def _name_the_client(mcp, client):
         return await call_next(ctx)
 
     async def tag_call(ctx, call_next):
-        # The tool call's id, for the server's record of it.
+        # The tool call's id, for the server's record of it, and on this
+        # process's log lines while the call runs (fibsem.util.log_fields).
         meta = getattr(ctx, "meta", None)
         found = meta.get(TOOL_USE_ID) if isinstance(meta, dict) else None
-        token = _call_id.set(found if isinstance(found, str) else None)
+        found = found if isinstance(found, str) else None
+        token = _call_id.set(found)
         try:
-            return await call_next(ctx)
+            with tagged(found):
+                return await call_next(ctx)
         finally:
             _call_id.reset(token)
 
