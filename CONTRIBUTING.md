@@ -25,6 +25,12 @@ stacking. More pull requests is the accepted cost.
 This bites hardest under format-on-touch (below), where editing a file forces a full
 reformat of it, so file count drives diff size far more than the change itself does.
 
+**Review your own branch before opening it.** Read every changed line, not only the
+risky ones, and ask of each new name, kind, route or setting where else that fact is
+written: a second copy, or a switch that just gained one more branch, is the change to
+make now. Search all of `tests/` for anything renamed or removed. The `review-pr` skill
+(`.claude/skills/review-pr`) is the full list, and a reviewer uses the same one.
+
 **Put the reasoning in the pull request body.** Design and planning documents stay local
 and untracked — write one if it helps, but do not add it to the tree. Anything a reviewer
 needs (the why, the key decisions, follow-ups deliberately excluded) gets inlined.
@@ -142,8 +148,9 @@ or a function over 50, without failing.
 The files and functions already over a limit are listed in
 `.github/scripts/size_baseline.json` with the size they had. Each may shrink, may grow by
 ten lines and no more, and nothing new may join the list. To add more than that to one of
-them, move something out first.
-After a split, lower the list:
+them, move something out first. The list is debt that only shrinks: when one of them gets
+shorter, or back inside its limit, the check fails until the list is lowered with it, so
+nothing grows back into the room a split made.
 
 ```bash
 python .github/scripts/check_sizes.py            # the check
