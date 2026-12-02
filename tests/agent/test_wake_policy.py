@@ -222,7 +222,7 @@ def test_a_digest_past_its_size_says_what_it_left_out():
     assert f"{len(held)} line(s)" in digest[0]
     assert digest[1] == (
         "(10 earlier held line(s) are not shown: 10 task_completed. "
-        "app_get_events has them.)"
+        "app_get_events with since or groups has them.)"
     )
     # The newest are each there.
     shown = digest[2]
