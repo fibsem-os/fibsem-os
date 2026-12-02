@@ -41,14 +41,17 @@ from typing import (
     Tuple,
 )
 
-from fibsem.acting import TASK, ActorKind, current_actor
+from fibsem.acting import TASK, ActorKind, current_actor, current_call_id
 from fibsem.workflows.actions import NOTE, is_session_record
 from fibsem.workflows.events import (
     EventBuffer,
     attach_microscope_taps,
     make_lifecycle_hook,
 )
-from fibsem.workflows.events.kinds import LIVE_KINDS  # noqa: F401 - read from here too
+from fibsem.workflows.events.kinds import (
+    LIVE_KINDS,  # noqa: F401 - read from here too
+    NUDGE_KINDS,
+)
 from fibsem.workflows.proposals import _encode_values
 
 logger = logging.getLogger(__name__)
@@ -133,7 +136,10 @@ class EventFileWriter:
         self._put((_PATH, find))
 
     def write(self, record: Dict[str, Any]) -> None:
-        """Queue ``record``. Never blocks; drops it if the disk is far behind."""
+        """Queue ``record``. Never blocks; drops it if the disk is far behind.
+        A nudge (`kinds.NUDGE_KINDS`) is for listening pages, never the file."""
+        if record.get("kind") in NUDGE_KINDS:
+            return
         self._put((_RECORD, record))
 
     def close(self, timeout: float = _CLOSE_TIMEOUT_S) -> None:
@@ -415,6 +421,30 @@ def _timestamp(record: Dict[str, Any]) -> float:
     return float(t) if isinstance(t, (int, float)) else 0.0
 
 
+def read_event(paths: Sequence[Path], event_id: str) -> Optional[Dict[str, Any]]:
+    """The record whose id is *event_id*, from the first of *paths* that holds
+    it; None when none does."""
+    needle = b'"id": ' + json.dumps(event_id).encode()
+    for path in paths:
+        try:
+            with open(path, "rb") as f:
+                data = f.read()
+        except OSError:
+            continue
+        at = data.find(needle)
+        while at >= 0:
+            start = data.rfind(b"\n", 0, at) + 1
+            end = data.find(b"\n", at)
+            if end < 0:
+                break  # a write in progress
+            record = _parse_line(data[start:end], [])
+            # The needle may be a payload's own "id".
+            if record is not None and record.get("id") == event_id:
+                return record
+            at = data.find(needle, end)
+    return None
+
+
 def _time_of_id(path: Path, event_id: str) -> Optional[float]:
     """The time of the record whose id is *event_id* in *path*; None when it
     is not there."""
@@ -639,7 +669,8 @@ class EventRecorder:
         cancelled, stalled, the experiment completed -- which the run reports,
         not whoever started it. A writer that names the *actor* -- an answer
         names whoever answered -- is taken at its word. An agent's note about a
-        named item is that item's.
+        named item is that item's. An event an agent's call caused names the
+        call (``call_id``).
         """
         ref = getattr(self._microscope, "experiment", None)
         if kind in _LIFECYCLE_EVENTS and isinstance(payload, dict):
@@ -679,13 +710,18 @@ class EventRecorder:
                 actor = TASK
             else:
                 actor = current_actor() or self.default_actor
-        return {
+        stamped = {
             "session": self.session_id,
             "actor": actor.value if isinstance(actor, ActorKind) else actor,
             "experiment": experiment,
             "item": item,
             "task": task,
         }
+        # The agent's call that caused it, when one did.
+        call_id = current_call_id()
+        if call_id:
+            stamped["call_id"] = call_id
+        return stamped
 
 
 # Who made a decision, as the stream names who acted: a person is the operator,

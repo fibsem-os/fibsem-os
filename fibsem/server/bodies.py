@@ -218,6 +218,18 @@ class PlanBody:
 
 
 @dataclass
+class CallNameBody:
+    """POST /app/agent/calls: the agent about to make tool call *call_id*:
+    ``lead``, or a subagent's name with its run's id."""
+
+    __pydantic_config__ = STRICT
+
+    call_id: str
+    agent: str
+    agent_id: Optional[str] = None
+
+
+@dataclass
 class TranscriptBody:
     """POST /app/agent/transcript: lines fibsem-agent printed."""
 

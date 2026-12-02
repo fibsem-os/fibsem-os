@@ -31,9 +31,8 @@ _QUESTION = re.compile(r"^\s*/btw(?:\s+|$)(.*)$", re.IGNORECASE | re.DOTALL)
 
 # The operator's message that cuts the agent's turn short: ``/now`` and what
 # to say. Any other message waits for the turn to end. It stops the turn, not
-# the run: the agent reads the message and carries on from there.
-INTERRUPT_PREFIX = "/now"
-# The payload key that marks it.
+# the run: the agent reads the message and carries on from there. This is the
+# payload key that marks it.
 INTERRUPT = "interrupt"
 _INTERRUPTION = re.compile(r"^\s*/now(?:\s+|$)(.*)$", re.IGNORECASE | re.DOTALL)
 

@@ -7,7 +7,6 @@ import os
 
 import cv2
 import numpy as np
-import onnx
 import onnxruntime
 import PIL.Image
 from onnxruntime import InferenceSession
@@ -55,57 +54,6 @@ class SegmentationModelONNX:
         if rgb:
             mask = decode_segmap_v2(mask)
         return mask
-
-
-def export_model_to_onnx(checkpoint: str, onnx_path: str):
-
-    import torch
-
-    from fibsem.segmentation.model import load_model
-
-    model = load_model(checkpoint)
-    model.model.to("cpu")
-    model.model.eval()
-
-    # From https://pytorch.org/tutorials/advanced/super_resolution_with_onnxruntime.html
-    batch_size = 1
-    x = torch.randn(batch_size, 1, 1024, 1536, requires_grad=True, dtype=torch.float)
-    torch_out = model.model(x)
-
-    torch.onnx.export(
-        model.model,
-        x,  # model input (or a tuple for multiple inputs)
-        onnx_path,
-        export_params=True,  # store the trained parameter weights inside the model file
-        do_constant_folding=True,  # whether to execute constant folding for optimization
-        input_names=["input"],
-        output_names=["output"],
-        dynamic_axes={
-            "input": {0: "batch_size"},  # variable length axes
-            "output": {0: "batch_size"},
-        },
-    )
-
-    onnx_model = onnx.load(onnx_path)
-    onnx.checker.check_model(onnx_model)
-
-    ort_session = onnxruntime.InferenceSession(
-        onnx_path, providers=["CPUExecutionProvider"]
-    )
-
-    def to_numpy(tensor):
-        return (
-            tensor.detach().cpu().numpy()
-            if tensor.requires_grad
-            else tensor.cpu().numpy()
-        )
-
-    ort_inputs = {ort_session.get_inputs()[0].name: to_numpy(x)}
-    ort_outs = ort_session.run(None, ort_inputs)
-
-    np.testing.assert_allclose(to_numpy(torch_out), ort_outs[0], rtol=1e-03, atol=1e-05)
-
-    print("Exported model has been tested with ONNXRuntime, and the result looks good!")
 
 
 ## PPLITESEG WINDOWED MODEL
