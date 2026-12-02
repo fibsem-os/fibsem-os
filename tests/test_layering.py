@@ -276,7 +276,6 @@ ALLOWED = {
     ("fibsem/server/agent/process.py", "fibsem.gateway.agent_process"),
     ("fibsem/records.py", "fibsem.gateway.records"),
     ("fibsem/server/headless.py", "fibsem.applications.headless"),
-    ("fibsem/server/microscope_server.py", "fibsem.applications.microscope_server"),
     ("fibsem/workflows/session.py", "fibsem.applications.session"),
 }
 
