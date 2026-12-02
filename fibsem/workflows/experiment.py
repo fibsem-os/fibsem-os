@@ -36,9 +36,7 @@ from fibsem.util import fast_yaml
 from fibsem.util.files import write_atomic
 from fibsem.util.timestamps import now, to_datetime, to_iso
 from fibsem.utils import configure_logging as _configure_logging
-from fibsem.workflows.proposals import (
-    EXPERIMENT_WRITE_LOCK,
-)
+from fibsem.workflows.proposals import EXPERIMENT_WRITE_LOCK, kept_proposals
 from fibsem.workflows.status import INTERRUPTED, TaskStatus, take_back_finish
 
 if TYPE_CHECKING:
@@ -231,6 +229,10 @@ class BaseExperiment:
             if self.read_only:
                 raise NewerFormat(self.name, self.read_format)
             with EXPERIMENT_WRITE_LOCK:
+                for item in self.items():
+                    proposals = getattr(item, "proposals", None)
+                    if proposals:
+                        proposals[:] = kept_proposals(proposals)
                 data = self.to_dict()
             # Serialised in full, then swapped in whole: a value the writer
             # can't represent, or a crash part way, leaves the last saved file.

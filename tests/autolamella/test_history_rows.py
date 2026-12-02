@@ -559,6 +559,45 @@ def test_decided_by_keeps_the_runs_whose_proposals_they_decided(tmp_path):
     assert HistoryFilter(decided_by="agent").active
 
 
+def _decided_event(item_id, actor, task_id=None, stamped=None):
+    record = {
+        "kind": "proposal_decided",
+        "actor": actor,
+        "payload": {"item": {"id": item_id}, "outcome": "Confirmed"},
+    }
+    if task_id:
+        record["payload"]["task_id"] = task_id
+    if stamped:
+        record["task"] = {"id": stamped}
+    return record
+
+
+def test_decided_by_reads_the_proposals_the_item_no_longer_holds_from_events(
+    tmp_path,
+):
+    lamella = _lamella(tmp_path)
+    lamella.task_history = [
+        _run(SETUP, "s", 0),
+        _run(ROUGH, "r1", 10),
+        _run(ROUGH, "r2", 20),
+    ]
+    lamella.proposals = [_decided("r2", "operator:pat")]
+    events = [
+        _decided_event(lamella.id, "agent", task_id="r1"),
+        # from before the payload named the run: the record's stamp
+        _decided_event(lamella.id, "operator", stamped="s"),
+        _decided_event("another", "agent", task_id="s"),
+        _decided_event(lamella.id, "task", task_id="r2"),
+    ]
+    runs = history_rows(lamella, events, history_images(lamella))
+
+    assert {r.task_id: r.decided_by for r in runs} == {
+        "s": ("operator",),
+        "r1": ("agent",),
+        "r2": ("operator",),
+    }
+
+
 def test_a_saved_filter_round_trips_and_refuses_what_it_does_not_have():
     flt = HistoryFilter(
         show="operations",
