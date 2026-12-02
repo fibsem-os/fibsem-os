@@ -310,7 +310,7 @@ def run_case(case: Case, repeat: int, config: RunConfig) -> Dict[str, Any]:
         **os.environ,
         paths.STATE_ROOT_ENV: str(home),
         discovery.SERVER_TOKEN_ENV: secrets.token_urlsafe(32),
-        # the agent's sessions too, which otherwise stay in ~/.fibsem
+        # where the state root puts them anyway; named so a run never shares them
         manager.SESSIONS_ENV: str(sessions),
     }
 

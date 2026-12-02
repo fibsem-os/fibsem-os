@@ -18,7 +18,6 @@ import inspect
 import json
 import logging
 import os
-import tempfile
 from dataclasses import asdict
 from typing import (
     TYPE_CHECKING,
@@ -100,6 +99,7 @@ from fibsem.api.responses import (
     ReplayView,
     Requeued,
     RunEstimateView,
+    RunningApp,
     RunStarted,
     RunSummary,
     SavedExperiments,
@@ -182,6 +182,7 @@ from fibsem.server.bodies import (
     UnloadModelsBody,
     WorkflowOptionsBody,
 )
+from fibsem.server.knowledge_routes import entry_source, request_instrument
 from fibsem.tools import bug_report
 from fibsem.util.timestamps import to_datetime
 from fibsem.workflows.history_rows import (
@@ -1094,34 +1095,22 @@ def build_app_router(context: "AppContext") -> APIRouter:
     )
     _files_answer = _files_over(context.experiment_root)
 
-    @router.post(
-        "/report",
-        responses={200: {"content": {"application/zip": {}}}},
-        dependencies=[Depends(require_operator())],
-    )
-    def bug_report_bundle(body: Optional[Dict[str, Any]] = None):
-        # The operator's Report an Issue from the web page: the bundle is
-        # theirs to save and email. Nothing is sent, and no image data goes in.
-        body = body or {}
-        content = bug_report.BugReportContent(
-            title=str(body.get("title") or ""),
-            description=str(body.get("description") or ""),
-            include_screenshots=bool(body.get("screenshots")),
-            include_agent_log=bool(body.get("agent_log")),
-            system_context=bug_report.collect_system_context(context._microscope),
-        )
+    @router.get("/context", response_model=RunningApp)
+    def running_app(request: Request):
+        # What the gateway builds this PC's bug report and knowledge entries
+        # with (`fibsem.gateway.report`, `fibsem.gateway.knowledge`).
         experiment = context.experiment_path
-        with tempfile.TemporaryDirectory() as folder:
-            path = bug_report.build_bug_report_bundle(
-                content, str(experiment) if experiment else None, folder
+        source = entry_source(request, None, None)
+        session = (request.app.state.auth.agent_session or {}).get("session_id")
+        return answer(
+            RunningApp(
+                bug_report.collect_system_context(context._microscope),
+                str(experiment) if experiment else None,
+                context.experiment_sample or None,
+                request_instrument(request),
+                source["instrument_serial"],
+                session,
             )
-            name = os.path.basename(path)
-            with open(path, "rb") as f:
-                data = f.read()
-        return Response(
-            data,
-            media_type="application/zip",
-            headers={"Content-Disposition": f'attachment; filename="{name}"'},
         )
 
     @router.post(

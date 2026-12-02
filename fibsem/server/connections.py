@@ -3,7 +3,7 @@
 The discovery file (`fibsem.api.discovery`) carries a connect token, not an
 agent's. It reaches ``POST /connect`` and nothing else, so a program on the PC
 that reads the file can only ask. The ask waits on the operator's card (the
-window's, or the web app's Agent page). **Allow** pairs it as an agent
+gateway's page, and the web app's Agent page through it). **Allow** pairs it as an agent
 (`PairedTokens.add`), listed with Unpair like a computer paired with a code;
 the asking program gets the token and keeps it (`fibsem.client.pairing`), so
 later connections don't ask. **Deny** refuses it, and the next ask waits a

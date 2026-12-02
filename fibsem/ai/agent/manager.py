@@ -82,7 +82,7 @@ SESSIONS_ENV = "FIBSEM_AGENT_SESSIONS"
 
 def sessions_dir() -> Path:
     given = os.environ.get(SESSIONS_ENV)
-    return Path(given) if given else paths.user_dir() / "agent" / "sessions"
+    return Path(given) if given else paths.state_root() / "agent" / "sessions"
 
 
 def folder_name(session_id: str, started: Optional[float] = None) -> str:
@@ -125,6 +125,12 @@ def folders(root: Optional[Path] = None) -> List[Path]:
         return []
     found = [path for path in root.iterdir() if (path / RECORD).is_file()]
     return sorted(found, key=lambda path: path.name, reverse=True)
+
+
+def newest_files() -> List[str]:
+    """The newest session's record and log, for a bug report; none without one."""
+    found = folders()
+    return [str(found[0] / RECORD), str(found[0] / LOG)] if found else []
 
 
 def last_session(

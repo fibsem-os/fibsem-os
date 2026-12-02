@@ -979,6 +979,7 @@ def _add_notify_parser(sub) -> None:
 
 def cmd_report(args) -> int:
     """Make a bug report bundle on this PC and say where it is. Nothing is sent."""
+    from fibsem.ai.agent import manager as agent_sessions
     from fibsem.tools import bug_report
 
     experiment = None
@@ -992,7 +993,7 @@ def cmd_report(args) -> int:
         description=args.description,
         include_screenshots=args.screenshots,
         include_images=args.images,
-        include_agent_log=args.agent_log,
+        agent_files=agent_sessions.newest_files() if args.agent_log else [],
         system_context=bug_report.collect_system_context(),
     )
     path = bug_report.build_bug_report_bundle(content, experiment, args.output)

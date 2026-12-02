@@ -34,7 +34,6 @@ class FakeAgent:
     def __init__(self):
         self.request = None
         self.suggested = None
-        self.asks = None
         self.pictures = {}
 
     def current(self):
@@ -42,9 +41,6 @@ class FakeAgent:
 
     def suggestion(self):
         return self.suggested
-
-    def asking(self):
-        return self.asks
 
     def picture(self, kind):
         return self.pictures.get(kind)

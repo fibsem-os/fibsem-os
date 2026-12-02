@@ -87,14 +87,6 @@ function askNotices(a: AgentState | undefined, rows?: RecentRow[]): Notice[] {
       text: `${a.suggestion.decision} · ${a.suggestion.proposal}`,
       link: "Open in Agent page",
     });
-  if (a?.asking)
-    out.push({
-      id: `connect|${a.asking.id}`,
-      kind: "ask",
-      title: "An agent asks to connect",
-      text: `${a.asking.name} (${a.asking.origin})`,
-      link: "Open in Agent page",
-    });
   return out;
 }
 

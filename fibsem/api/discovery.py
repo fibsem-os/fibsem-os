@@ -29,7 +29,7 @@ if TYPE_CHECKING:
     # read this file without the [server] extra.
     from fibsem.server.auth import AuthConfig
 
-DISCOVERY_DIR = paths.user_dir()
+DISCOVERY_DIR = paths.state_root()
 # Another App Server's file, for a client started beside a second host on
 # this PC (an eval run starts one per run).
 DISCOVERY_FILE_ENV = "FIBSEM_DISCOVERY_FILE"

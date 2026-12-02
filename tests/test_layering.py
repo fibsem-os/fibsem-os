@@ -248,17 +248,18 @@ LAYERS = {
     "fibsem.client": ("client", 3),
     "fibsem.ai": ("agent", 4),
     "fibsem.server.agent": ("agent server", 5),
-    "fibsem.gateway": ("gateway", 6),
-    "fibsem.hub": ("hub", 7),
-    # Sessions, alerts, apps, windows and launchers.
-    "fibsem.ai.evals": ("top", 8),
-    "fibsem.alerts": ("top", 8),
-    "fibsem.applications": ("top", 8),
-    "fibsem.cli": ("top", 8),
-    "fibsem.gateway.ui": ("top", 8),
-    "fibsem.hub.ui": ("top", 8),
-    "fibsem.tools.desktop_launch": ("top", 8),
-    "fibsem.ui": ("top", 8),
+    # Slack alerts: the session runs them, the gateway keeps their settings.
+    "fibsem.alerts": ("alerts", 6),
+    "fibsem.gateway": ("gateway", 7),
+    "fibsem.hub": ("hub", 8),
+    # Sessions, apps, windows and launchers.
+    "fibsem.ai.evals": ("top", 9),
+    "fibsem.applications": ("top", 9),
+    "fibsem.cli": ("top", 9),
+    "fibsem.gateway.ui": ("top", 9),
+    "fibsem.hub.ui": ("top", 9),
+    "fibsem.tools.desktop_launch": ("top", 9),
+    "fibsem.ui": ("top", 9),
 }
 
 # Upward imports that are the design.
@@ -275,6 +276,7 @@ ALLOWED = {
     # An old name forwards to where its module went, until 0.8.
     ("fibsem/server/agent/process.py", "fibsem.gateway.agent_process"),
     ("fibsem/records.py", "fibsem.gateway.records"),
+    ("fibsem/server/notifications.py", "fibsem.gateway.notifications"),
     ("fibsem/server/headless.py", "fibsem.applications.headless"),
     ("fibsem/workflows/session.py", "fibsem.applications.session"),
 }
@@ -285,13 +287,9 @@ ALLOWED = {
 _WHICH_SERVER = "design note: which server answers what"
 KNOWN = {
     ("fibsem/server/app_context.py", "fibsem.ai.agent.files"): _WHICH_SERVER,
-    ("fibsem/tools/bug_report.py", "fibsem.ai.agent.manager"): _WHICH_SERVER,
     ("fibsem/server/app_context.py", "fibsem.server.agent.notes"): _WHICH_SERVER,
     ("fibsem/server/app_routes.py", "fibsem.server.agent.record"): _WHICH_SERVER,
     ("fibsem/server/app_routes.py", "fibsem.server.agent.unchecked"): _WHICH_SERVER,
-    ("fibsem/server/notifications.py", "fibsem.alerts"): _WHICH_SERVER,
-    ("fibsem/server/notifications.py", "fibsem.alerts.service"): _WHICH_SERVER,
-    ("fibsem/server/notifications.py", "fibsem.alerts.slack"): _WHICH_SERVER,
     ("fibsem/server/server.py", "fibsem.server.agent.operator"): _WHICH_SERVER,
     ("fibsem/server/server.py", "fibsem.server.agent.requests"): _WHICH_SERVER,
     ("fibsem/server/server.py", "fibsem.server.agent.routes"): _WHICH_SERVER,

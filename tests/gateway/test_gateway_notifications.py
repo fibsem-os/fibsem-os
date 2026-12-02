@@ -1,24 +1,25 @@
-"""The operator's routes for Slack notifications, and ``fibsem-cli notify``:
-settings are this PC's, the token is never served or taken, and the agent
-can't reach them. Slack is faked; nothing reaches the network."""
+"""The operator's routes for Slack notifications on the gateway, and
+``fibsem-cli notify``: settings are this PC's, the token is never served or
+taken, and only the operator reaches them. Slack is faked; nothing reaches the
+network."""
+
+import json
 
 import pytest
 
 pytest.importorskip("fastapi")
 pytest.importorskip("httpx")
 
-from fastapi import FastAPI  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
 from fibsem import cli  # noqa: E402
 from fibsem import config as cfg  # noqa: E402
 from fibsem.alerts import service  # noqa: E402
 from fibsem.alerts.slack import SlackError  # noqa: E402
-from fibsem.server import AuthConfig  # noqa: E402
-from fibsem.server import notifications as routes  # noqa: E402
-from fibsem.server.access.levels import AgentLevel  # noqa: E402
+from fibsem.gateway import notifications as routes  # noqa: E402
+from fibsem.gateway.server import GatewayAuth, build_gateway_app  # noqa: E402
+from fibsem.server.pairing import HUB  # noqa: E402
 
-AGENT_TOKEN = "agent-token"
 OPERATOR_TOKEN = "operator-token"
 SLACK_TOKEN = "xoxb-test-token-not-real"
 
@@ -60,13 +61,12 @@ def slack(monkeypatch):
 
 
 @pytest.fixture
-def client():
-    auth = AuthConfig.generate(level=AgentLevel.DRIVE, token=AGENT_TOKEN)
-    auth.operator_token = OPERATOR_TOKEN
-    app = FastAPI()
-    app.state.auth = auth
-    app.include_router(routes.build_notifications_router())
-    with TestClient(app) as client:
+def client(tmp_path):
+    token_file = tmp_path / "operator-token.json"
+    token_file.write_text(json.dumps({"token": OPERATOR_TOKEN}))
+    auth = GatewayAuth.from_disk(token_file, tmp_path / "gateway-paired.json")
+    # The routes never reach the gateway's apps.
+    with TestClient(build_gateway_app(object(), auth)) as client:
         client.headers["Authorization"] = f"Bearer {OPERATOR_TOKEN}"
         yield client
 
@@ -140,8 +140,15 @@ def test_send_test_without_a_token_says_how_to_set_it(client, monkeypatch):
     assert "FIBSEM_SLACK_TOKEN" in answer.json()["detail"]["message"]
 
 
-@pytest.mark.parametrize("token", [AGENT_TOKEN, "nobody"])
-def test_only_the_operator_reaches_them(client, token):
+def _hub_token(client):
+    opened = client.post("/pairing", json={"role": HUB, "grants": []}).json()
+    paired = client.post("/pair", json={"code": opened["code"], "name": "mac-mini"})
+    return paired.json()["token"]
+
+
+@pytest.mark.parametrize("who", ["hub", "nobody"])
+def test_only_the_operator_reaches_them(client, who):
+    token = _hub_token(client) if who == "hub" else "nobody"
     headers = {"Authorization": f"Bearer {token}"}
     assert client.get("/app/notifications", headers=headers).status_code in (401, 403)
     assert client.put(
