@@ -20,7 +20,7 @@ still passes the argument it removed. This review asks both.
   its base the same way. Read its body: what it says it does is part of what you check.
 - With a path, narrow to it, and say in the report that the rest was not read.
 
-List the changed files. Generated files (`web/src/lib/schema.ts`, `web/openapi.json`) are
+List the changed files. Generated files (`web/src/lib/schema.ts`) are
 checked by regenerating them, not read line by line.
 
 ## 2. Read every changed line
