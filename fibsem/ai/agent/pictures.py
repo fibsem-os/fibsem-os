@@ -29,6 +29,7 @@ from fibsem.server.access.levels import suggests
 from fibsem.services.milling import parse_patterns
 from fibsem.structures.settings import BeamType, Point
 from fibsem.theme.tokens import ERROR_COLOR, ORANGE_COLOR, WHITE_ICON_COLOR
+from fibsem.workflows.proposals import _encode_values
 
 logger = logging.getLogger(__name__)
 
@@ -151,8 +152,6 @@ def config_edit_stages(
 
 def _proposed(proposal: object) -> Dict[str, Any]:
     """*proposal*'s values as a call would pass them, or none."""
-    from fibsem.workflows.proposals import _encode_values
-
     try:
         return _encode_values(getattr(proposal, "values", None) or {})
     except Exception:  # noqa: BLE001 - described, not drawn
