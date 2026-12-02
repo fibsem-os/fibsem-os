@@ -471,12 +471,12 @@ def test_evidence_names_its_image_for_the_files_panel(server):
 
     from PIL import Image
 
-    from fibsem.imaging import evidence
+    from fibsem.ai.agent import evidence as evidence_record
 
     root = str(server.session.experiment.path)
     buffer = io.BytesIO()
     Image.new("L", (32, 16)).save(buffer, "PNG")
-    record = evidence.save(
+    record = evidence_record.save(
         lambda: root, upload=base64.b64encode(buffer.getvalue()).decode()
     )
     answer = server.get(
@@ -487,7 +487,7 @@ def test_evidence_names_its_image_for_the_files_panel(server):
     # Drawn from no image: the picture itself is marked in reply.
     assert answer["source"] == answer["path"]
     image = _marked_image(server)
-    drawn = evidence.save(
+    drawn = evidence_record.save(
         lambda: root, upload=base64.b64encode(buffer.getvalue()).decode(), source=image
     )
     answer = server.get(
@@ -772,29 +772,17 @@ def test_a_cleared_lamella_verdict_names_nobody(server):
     assert lamella.defect.actor == ""
 
 
-def test_the_operator_downloads_a_bug_report_bundle(server):
-    import io
-    import zipfile
-
-    root = Path(server.session.experiment.path)
-    (root / "logfile.log").write_text("the run stopped")
-
-    answer = server.post(
-        "/app/report",
-        json={"title": "it stopped", "description": "after the second lamella"},
-        headers=server.operator,
-    )
+def test_the_app_answers_what_the_gateway_builds_with(server):
+    # The bug report and knowledge entries are the gateway's
+    # (`fibsem.gateway.report`, `fibsem.gateway.knowledge`).
+    answer = server.get("/app/context", headers=server.operator)
 
     assert answer.status_code == 200, answer.text
-    assert answer.headers["content-type"] == "application/zip"
-    assert "bug-report-fibsem-" in answer.headers["content-disposition"]
-    with zipfile.ZipFile(io.BytesIO(answer.content)) as bundle:
-        names = bundle.namelist()
-        report = bundle.read("report.md").decode()
-    assert "it stopped" in report and "after the second lamella" in report
-    assert f"{root.name}/logfile.log" in names
-    assert not any(name.endswith((".tif", ".tiff")) for name in names)
-    assert server.post("/app/report", headers=server.agent).status_code == 403
+    context = answer.json()
+    assert context["experiment"] == str(server.session.experiment.path)
+    assert "fibsem_version" in context["system"]
+    # At Watch, the agent's token too: a knowledge write asks with it.
+    assert server.get("/app/context", headers=server.agent).status_code == 200
 
 
 def test_the_operator_adds_a_file_to_the_experiment(server):
@@ -1198,14 +1186,14 @@ def test_evidence_is_read_by_its_picture_s_path_as_the_page_encodes_it(server):
     import numpy as np
     import tifffile
 
-    from fibsem.imaging import evidence
+    from fibsem.ai.agent import evidence as evidence_record
 
     root = str(server.session.experiment.path)
     os.makedirs(os.path.join(root, "Mill Fiducial"), exist_ok=True)
     tifffile.imwrite(
         os.path.join(root, "Mill Fiducial", "ref ib.tif"), np.zeros((16, 24), np.uint8)
     )
-    record = evidence.save(
+    record = evidence_record.save(
         lambda: root,
         image="Mill Fiducial/ref ib.tif",
         marks={"points": [{"x": 3, "y": 4}]},

@@ -187,7 +187,7 @@
     "fibsem/workflows/deciding.py::ProposalDecisions._decide": 281,
     "fibsem/workflows/events/__init__.py::attach_microscope_taps": 131,
     "fibsem/workflows/events/text.py::describe": 260,
-    "fibsem/imaging/evidence.py::save": 125,
+    "fibsem/ai/agent/evidence.py::save": 125,
     "fibsem/workflows/history_rows.py::history_rows": 102,
     "fibsem/workflows/task.py::BaseTask.ask": 139,
     "tests/autolamella/test_experiment_replay.py::test_a_decision_says_what_was_decided_by_whom_and_what_they_changed": 128,

@@ -42,6 +42,8 @@ MOVES = {
     "fibsem.workflows.session": "fibsem.applications.session",
     "fibsem.server.headless": "fibsem.applications.headless",
     "fibsem.records": "fibsem.gateway.records",
+    "fibsem.server.notifications": "fibsem.gateway.notifications",
+    "fibsem.server.agent.notes": "fibsem.server.notes",
 }
 SUFFIXES = {".py", ".md", ".json", ".txt", ".toml", ".yml", ".yaml"}
 SKIP_DIRS = {".git", "external", "node_modules", "build", "dist", ".venv", "venv"}

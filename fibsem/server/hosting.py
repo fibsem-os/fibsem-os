@@ -342,6 +342,7 @@ class AppServerHost:
             serve_microscope=self.serve_microscope,
             services=session.analysis_services,
             operator=getattr(session, "agent", None),
+            agent=session.agent_part,
         )
         self._app = app
         config = uvicorn.Config(

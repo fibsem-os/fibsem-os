@@ -99,7 +99,7 @@ You can start an offline demo microscope by setting `info.manufacturer: Demo` in
 
 ### Where fibsemOS keeps your files
 
-Everything fibsemOS writes goes under `~/.fibsem` (on Windows `C:\Users\<account>\.fibsem`); set `FIBSEM_HOME` to put it somewhere else, for example a folder shared by every account on a microscope PC. The installed package is never written, so upgrading or reinstalling does not touch your files.
+Everything fibsemOS writes goes under `~/.fibsem` (on Windows `C:\Users\<account>\.fibsem`). The installed package is never written, so upgrading or reinstalling does not touch your files.
 
 | Folder | Holds |
 |---|---|
@@ -108,7 +108,7 @@ Everything fibsemOS writes goes under `~/.fibsem` (on Windows `C:\Users\<account
 | `log/` | logs and data captured outside an experiment |
 | `autolamella/protocols/`, `autolamella/scripts/` | your AutoLamella protocols and scripts |
 
-The App Server's discovery file, pairing tokens and the agent's files stay in `~/.fibsem` even when `FIBSEM_HOME` is set. A release before this layout kept these files inside the package; the first start copies the settings out (leaving the originals) and moves the logs, experiments, protocols and scripts, logging each one and listing them in `~/.fibsem/MOVED-FROM.txt`.
+A release before this layout kept these files inside the package; the first start copies the settings out (leaving the originals) and moves the logs, experiments, protocols and scripts, logging each one and listing them in `~/.fibsem/MOVED-FROM.txt`.
 
 This example shows you how to connect to the microscope, take an image with both beams, and plot the results.
 

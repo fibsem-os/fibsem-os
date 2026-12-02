@@ -274,7 +274,7 @@ STACK_PARAMS = {
 }
 
 # The optional argument every acting tool takes (`ToolSpec.takes_evidence`):
-# what the agent judged from, kept in the experiment (fibsem.imaging.evidence).
+# what the agent judged from, kept in the experiment (fibsem.ai.agent.evidence).
 EVIDENCE_PARAM = (
     "optional: the image you judged from, kept in the experiment and shown to "
     "the operator as this call's picture; say what you saw in it in your reason. "

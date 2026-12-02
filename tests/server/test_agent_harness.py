@@ -936,6 +936,7 @@ def test_a_bare_resume_carries_on_the_last_session_in_the_same_folder(
 
     monkeypatch.setattr(harness_mod.Path, "home", lambda: tmp_path)
     monkeypatch.delenv(manager.SESSIONS_ENV, raising=False)
+    monkeypatch.delenv("FIBSEM_HOME", raising=False)
     work = tmp_path / "work"
     manager.SessionFolder.open("first", {"cwd": str(work)})
     assert manager.last_session(work) == "first"

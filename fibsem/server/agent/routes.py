@@ -1,4 +1,5 @@
-"""Mount the agent's routes on the App Server (`fibsem.server.server`)."""
+"""Mount the agent's routes on the App Server, through the part handed to it
+(`fibsem.server.agent.part`)."""
 
 from typing import TYPE_CHECKING, Any, Callable, FrozenSet, Mapping, Optional
 
@@ -7,7 +8,6 @@ from fastapi import FastAPI
 from fibsem.ai.agent.files import AgentFiles
 from fibsem.server.agent.call_names import build_call_names_router
 from fibsem.server.agent.handoff import build_agent_handoff_router
-from fibsem.server.agent.library import build_library_router
 from fibsem.server.agent.plan import PlanStore, build_agent_plan_router
 from fibsem.server.agent.requests import RequestStore, build_request_router
 from fibsem.server.agent.review import (
@@ -30,7 +30,7 @@ def mount_agent_routes(
     mounted: FrozenSet[str],
     refused_path: Callable[[Mapping[str, Any]], Optional[str]],
 ) -> None:
-    """The agent's requests, session, plan, transcript and library, over
+    """The agent's requests, session, plan and transcript, over
     *app_context*. *mounted* are the server's parts a request may call;
     *refused_path* says why a request's path argument is refused."""
 
@@ -93,4 +93,3 @@ def mount_agent_routes(
     # Which agent makes each call, for the record of it.
     app.include_router(build_call_names_router())
     # The agent's playbooks, skills and subagents: shipped and the lab's.
-    app.include_router(build_library_router())

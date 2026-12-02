@@ -7,7 +7,9 @@ from fastapi.testclient import TestClient
 from fibsem.api.catalog import CATALOG
 from fibsem.applications.autolamella.server import AutoLamellaAppContext
 from fibsem.codec import decode
+from fibsem.gateway.server import routes_beside_the_app
 from fibsem.server import AuthConfig, build_server
+from fibsem.server.agent.part import agent_part
 from fibsem.server.bodies import ConnectBody, PairBody
 from fibsem.server.device_auth import DeviceAuth
 from fibsem.server.devices import build_device_app
@@ -80,10 +82,15 @@ def client(microscope):
     session.microscope = microscope
     auth = AuthConfig(token="agent")
     app = build_server(
-        microscope, app_context=AutoLamellaAppContext(session), auth=auth
+        microscope,
+        app_context=AutoLamellaAppContext(session),
+        auth=auth,
+        agent=agent_part(),
     )
     # The pairing bodies are described where pairing is served.
     app.include_router(build_pairing_router(auth))
+    for router in routes_beside_the_app():
+        app.include_router(router)
     with TestClient(app, raise_server_exceptions=False) as client:
         client.headers["Authorization"] = "Bearer agent"
         yield client

@@ -5,14 +5,22 @@ which of them made it, from the caller's token. Keeping, resolving and removing
 an entry are the operator's only. Images a write cites are paths in the open
 experiment, copied in as it is written; the entry keeps the experiment's name
 as its session tag and the microscope's as its instrument tag, never a path.
+
+The gateway serves these routes on its port (`fibsem.gateway.knowledge`), so
+they answer with no app and no agent running; an App Server run alone (an eval
+run, a script) serves them itself (`app_server_knowledge_router`). Both build
+them here, each with its own checks and its own source for the tags. The
+helpers below also say where an entry comes from for the operator's "keep as
+an example", which the App Server writes itself.
 """
 
 import base64
 import os
-from typing import Any, Callable, Dict, List, Optional, cast
+from typing import Any, Awaitable, Callable, Dict, List, Optional, cast
 
 import numpy as np
 from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 from PIL import Image
 
@@ -38,6 +46,45 @@ from fibsem.server.bodies import KnowledgeBody
 # The width of a picture knowledge_get answers, as experiment_read_file's.
 PICTURE_PX = 768
 
+# What the running app says a write is tagged with: `RunningApp`'s fields
+# (experiment, sample, instrument, instrument_serial, agent_session), or {}.
+AppSaid = Callable[[Request], Awaitable[Dict[str, Any]]]
+
+
+def request_instrument(request: Request) -> Optional[str]:
+    """The connected microscope's configured name, if it has one."""
+    served = getattr(request.app.state, "served", None)
+    microscope = served.current if served is not None else None
+    try:
+        # No microscope is the AttributeError caught here, and below.
+        name = microscope.system.info.name  # pyright: ignore[reportOptionalMemberAccess]
+    except AttributeError:
+        return None
+    return name if isinstance(name, str) and name not in ("", "Unknown") else None
+
+
+def experiment_id(folder: Optional[str]) -> Optional[str]:
+    """The experiment's own id, from its experiment.yaml, if it reads."""
+    if not folder:
+        return None
+    return peek_experiment(os.path.join(folder, "experiment.yaml")).id
+
+
+def entry_source(request: Request, experiment: Optional[str], item: Optional[str]):
+    """Where an entry comes from: ids and names, never a path."""
+    microscope = getattr(getattr(request.app.state, "served", None), "current", None)
+    try:
+        serial = microscope.system.info.serial_number  # pyright: ignore[reportOptionalMemberAccess]
+    except AttributeError:
+        serial = None
+    agent = request.app.state.auth.agent_session or {}
+    return {
+        "experiment_id": experiment_id(experiment),
+        "instrument_serial": serial if serial not in ("", "Unknown") else None,
+        "agent_session": agent.get("session_id"),
+        "item": item,
+    }
+
 
 def _refused(error: knowledge.KnowledgeError) -> HTTPException:
     status = 404 if error.error_type == "not_found" else 422
@@ -59,56 +106,70 @@ def _picture(path: str) -> Dict[str, Any]:
     }
 
 
-def request_instrument(request: Request) -> Optional[str]:
-    """The connected microscope's configured name, if it has one."""
-    served = getattr(request.app.state, "served", None)
-    microscope = served.current if served is not None else None
+def _write(body: KnowledgeBody, by: str, app: Dict[str, Any]):
+    """Write *body*'s entry as *by*, tagged with what the running *app* said."""
+    section = body.section or None
+    sample = body.sample or app.get("sample") or None
+    entry_id = body.id or None
+    item = body.item or None
+    images = body.images
+    experiment = app.get("experiment") or None
+    if experiment and not os.path.isdir(experiment):
+        experiment = None
+    name = os.path.basename(os.path.normpath(experiment)) if experiment else None
+    if section == knowledge.EXPERIMENT and entry_id is None:
+        if name is None:
+            raise _invalid("No experiment is open: give the experiment's name as id.")
+        entry_id = name
+    if images and experiment is None:
+        raise refusal_error(
+            409,
+            "no_experiment",
+            "No experiment is open: images are paths in the open experiment.",
+        )
     try:
-        # No microscope is the AttributeError caught here, and below.
-        name = microscope.system.info.name  # pyright: ignore[reportOptionalMemberAccess]
-    except AttributeError:
-        return None
-    return name if isinstance(name, str) and name not in ("", "Unknown") else None
-
-
-def _experiment_id(folder: Optional[str]) -> Optional[str]:
-    """The open experiment's own id, from its experiment.yaml, if it reads."""
-    if not folder:
-        return None
-    return peek_experiment(os.path.join(folder, "experiment.yaml")).id
-
-
-def entry_source(request: Request, experiment: Optional[str], item: Optional[str]):
-    """Where an entry comes from: ids and names, never a path."""
-    microscope = getattr(getattr(request.app.state, "served", None), "current", None)
+        sources = [files.resolve(experiment, path) for path in images]
+    except files.FileRefusal as refusal:
+        raise HTTPException(
+            status_code=refusal.status, detail=refusal.detail
+        ) from refusal
     try:
-        serial = microscope.system.info.serial_number  # pyright: ignore[reportOptionalMemberAccess]
-    except AttributeError:
-        serial = None
-    agent = request.app.state.auth.agent_session or {}
-    return {
-        "experiment_id": _experiment_id(experiment),
-        "instrument_serial": serial if serial not in ("", "Unknown") else None,
-        "agent_session": agent.get("session_id"),
-        "item": item,
-    }
+        entry = knowledge.write(
+            # `write` refuses a missing section.
+            cast(str, section),
+            body.title,
+            body.text,
+            by,
+            sample=sample,
+            playbook=body.playbook or None,
+            id=entry_id,
+            lasts=body.lasts or None,
+            remind=body.remind,
+            instrument=app.get("instrument"),
+            session=name,
+            source={
+                "experiment_id": experiment_id(experiment),
+                "instrument_serial": app.get("instrument_serial"),
+                "agent_session": app.get("agent_session"),
+                "item": item,
+            },
+            images=sources,
+            image_names=images,
+        )
+    except knowledge.KnowledgeError as error:
+        raise _refused(error) from error
+    return answer(KnowledgeEntry(entry))
 
 
 def build_knowledge_router(
-    experiment_path: Callable[[], Optional[str]],
-    experiment_sample: Optional[Callable[[], Optional[str]]] = None,
+    reads: List[Any], writes: List[Any], operator: List[Any], app_said: AppSaid
 ) -> APIRouter:
-    """*experiment_sample* is the open experiment's sample: an entry written
-    without one is tagged with it."""
-    router = APIRouter(
-        prefix="/app/knowledge", dependencies=[Depends(require_monitoring())]
-    )
-    try:
-        knowledge.make_folders()
-    except OSError:
-        pass  # a read-only state root still serves what it has
+    """The routes, behind *reads*, *writes* and *operator* (FastAPI
+    dependencies). *app_said* answers what the running app says a write is
+    tagged with (`RunningApp`'s fields), or ``{}``."""
+    router = APIRouter(prefix="/app/knowledge")
 
-    @router.get("", response_model=KnowledgeIndex)
+    @router.get("", response_model=KnowledgeIndex, dependencies=reads)
     def knowledge_index(
         section: Optional[str] = None,
         sample: Optional[str] = None,
@@ -123,7 +184,7 @@ def build_knowledge_router(
             raise _refused(error) from error
         return answer(KnowledgeIndex(rows, knowledge.samples(), knowledge.playbooks()))
 
-    @router.get("/{section}/{id}", response_model=KnowledgeEntry)
+    @router.get("/{section}/{id}", response_model=KnowledgeEntry, dependencies=reads)
     def knowledge_entry(
         section: str,
         id: str,
@@ -145,7 +206,7 @@ def build_knowledge_router(
             raise _refused(error) from error
         return answer(KnowledgeEntry(entry, shown))
 
-    @router.get("/{section}/{id}/images/{name}")
+    @router.get("/{section}/{id}/images/{name}", dependencies=reads)
     def knowledge_image(
         section: str,
         id: str,
@@ -159,74 +220,26 @@ def build_knowledge_router(
             raise _refused(error) from error
         return FileResponse(str(path), media_type="image/png")
 
-    @router.post("", response_model=KnowledgeEntry)
-    def knowledge_write(request: Request, body: KnowledgeBody):
+    @router.post("", response_model=KnowledgeEntry, dependencies=writes)
+    async def knowledge_write(request: Request, body: KnowledgeBody):
+        authorization = request.headers.get("authorization")
         by = (
             knowledge.OPERATOR
-            if is_operator_token(
-                request.app.state.auth, request.headers.get("authorization")
-            )
+            if is_operator_token(request.app.state.auth, authorization)
             else knowledge.AGENT
         )
-        section = body.section or None
-        title, text = body.title, body.text
-        sample = body.sample or None
-        if sample is None and experiment_sample is not None:
-            sample = experiment_sample() or None
-        playbook = body.playbook or None
-        lasts = body.lasts or None
-        remind = body.remind
-        entry_id = body.id or None
-        item = body.item or None
-        images = body.images
-        experiment = experiment_path()
-        if experiment and not os.path.isdir(experiment):
-            experiment = None
-        name = os.path.basename(os.path.normpath(experiment)) if experiment else None
-        if section == knowledge.EXPERIMENT and entry_id is None:
-            if name is None:
-                raise _invalid(
-                    "No experiment is open: give the experiment's name as id."
-                )
-            entry_id = name
-        if images and experiment is None:
-            raise refusal_error(
-                409,
-                "no_experiment",
-                "No experiment is open: images are paths in the open experiment.",
-            )
-        try:
-            sources = [files.resolve(experiment, path) for path in images]
-        except files.FileRefusal as refusal:
-            raise HTTPException(
-                status_code=refusal.status, detail=refusal.detail
-            ) from refusal
-        try:
-            entry = knowledge.write(
-                # `write` refuses a missing section.
-                cast(str, section),
-                title,
-                text,
-                by,
-                sample=sample,
-                playbook=playbook,
-                id=entry_id,
-                lasts=lasts,
-                remind=remind,
-                instrument=request_instrument(request),
-                session=name,
-                source=entry_source(request, experiment, item),
-                images=sources,
-                image_names=images,
-            )
-        except knowledge.KnowledgeError as error:
-            raise _refused(error) from error
-        return answer(KnowledgeEntry(entry))
+        app = await app_said(request)
+        return await run_in_threadpool(_write, body, by, app or {})
+
+    _operator_routes(router, operator)
+    return router
+
+
+def _operator_routes(router: APIRouter, operator: list) -> None:
+    """Keeping, resolving and removing an entry: the operator's only."""
 
     @router.post(
-        "/{section}/{id}/keep",
-        response_model=KnowledgeEntry,
-        dependencies=[Depends(require_operator())],
+        "/{section}/{id}/keep", response_model=KnowledgeEntry, dependencies=operator
     )
     def knowledge_keep(
         section: str,
@@ -241,9 +254,7 @@ def build_knowledge_router(
         return answer(KnowledgeEntry(entry))
 
     @router.post(
-        "/{section}/{id}/resolve",
-        response_model=KnowledgeEntry,
-        dependencies=[Depends(require_operator())],
+        "/{section}/{id}/resolve", response_model=KnowledgeEntry, dependencies=operator
     )
     def knowledge_resolve(
         section: str,
@@ -258,9 +269,7 @@ def build_knowledge_router(
         return answer(KnowledgeEntry(entry))
 
     @router.delete(
-        "/{section}/{id}",
-        response_model=KnowledgeRemoved,
-        dependencies=[Depends(require_operator())],
+        "/{section}/{id}", response_model=KnowledgeRemoved, dependencies=operator
     )
     def knowledge_delete(
         section: str,
@@ -274,4 +283,33 @@ def build_knowledge_router(
             raise _refused(error) from error
         return answer(KnowledgeRemoved(True, entry))
 
-    return router
+
+def make_folders() -> None:
+    """The lab's own folders, made by the server that mounts the routes."""
+    try:
+        knowledge.make_folders()
+    except OSError:
+        pass  # a read-only state root still serves what it has
+
+
+def app_server_knowledge_router(
+    experiment_path: Callable[[], Optional[str]],
+    experiment_sample: Callable[[], Optional[str]],
+) -> APIRouter:
+    """The routes on an App Server run alone: its own token checks, and its
+    own open experiment and microscope for the tags."""
+
+    async def app_said(request: Request) -> Dict[str, Any]:
+        experiment = experiment_path()
+        source = entry_source(request, None, None)
+        return {
+            "experiment": str(experiment) if experiment else None,
+            "sample": experiment_sample(),
+            "instrument": request_instrument(request),
+            "instrument_serial": source["instrument_serial"],
+            "agent_session": source["agent_session"],
+        }
+
+    make_folders()
+    watch = [Depends(require_monitoring())]
+    return build_knowledge_router(watch, watch, [Depends(require_operator())], app_said)

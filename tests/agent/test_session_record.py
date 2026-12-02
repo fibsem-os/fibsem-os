@@ -197,7 +197,7 @@ def test_with_no_experiment_open_the_session_keeps_everything(microscope, tmp_pa
 
 
 def test_notes_are_read_from_both_records(tmp_path):
-    from fibsem.server.agent.notes import latest_notes
+    from fibsem.server.notes import latest_notes
 
     session = tmp_path / "s" / EVENTS_FILENAME
     experiment = tmp_path / "e" / EVENTS_FILENAME
@@ -229,7 +229,7 @@ def test_a_reconnected_instrument_keeps_the_running_session(microscope, tmp_path
     from fibsem.applications.session import AppSession
 
     session = AppSession()
-    session.set_agent_session("s1", lambda: agent_files.session_record_file("s1"))
+    session.set_agent_session("s1")
     session.microscope = microscope
     session.start_recording()
     _say(session.recorder, "after connecting")

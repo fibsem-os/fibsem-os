@@ -1191,7 +1191,7 @@ class LibraryIndex:
 @dataclass
 class TaggedNotes:
     """The newest notes of each tag asked for, from the whole record
-    (`fibsem.server.agent.notes`): each ``{tag, id, timestamp, text}``, with
+    (`fibsem.server.notes`): each ``{tag, id, timestamp, text}``, with
     ``item_name`` and ``evidence`` when it named them; by tag as asked,
     newest first. ``missing``: the tags with no note on the record."""
 
@@ -1202,7 +1202,7 @@ class TaggedNotes:
 @dataclass
 class Recorded:
     """A note, a message or evidence put on the record; for a message, its
-    ``id``; for evidence, its record (`fibsem.imaging.evidence.save`)."""
+    ``id``; for evidence, its record (`fibsem.ai.agent.evidence.save`)."""
 
     recorded: bool
     evidence_id: Optional[str] = None
@@ -1449,7 +1449,7 @@ class AgentRequestView:
     results: List[Dict[str, Any]] = field(default_factory=list)
     # the beam image the card draws the actions' values on
     image: Optional[str] = None
-    # what the agent judged from (`fibsem.imaging.evidence`, its record)
+    # what the agent judged from (`fibsem.ai.agent.evidence`, its record)
     evidence: Optional[Dict[str, Any]] = None
 
 
@@ -1495,34 +1495,6 @@ class Waiting:
 
 
 @dataclass
-class ConnectAskView:
-    """An agent on this PC asking to connect, as the card shows it."""
-
-    id: str
-    # as it names itself
-    client: str
-    # "this PC", or an address over SSH
-    origin: str
-    # the PC user it runs as
-    user: str
-    asked_at: float
-    # what the allowed agents' list will call it
-    name: str
-    # what allowing it means at the level now, in the card's words
-    if_allowed: str
-    # the allowed agent that allowing this one unpairs: one per microscope
-    replaces: Optional[str] = None
-
-
-@dataclass
-class ConnectionDecided:
-    id: str
-    allowed: bool
-    # the allowed agent's name in the list, None when denied
-    name: Optional[str] = None
-
-
-@dataclass
 class AgentView:
     """The agent as the chip and card show it."""
 
@@ -1539,8 +1511,6 @@ class AgentView:
     waiting: Optional[Waiting]
     pictures: Dict[str, PictureInfo]
     levels: List[LevelOption]
-    # an agent on this PC asking to connect
-    asking: Optional[ConnectAskView] = None
     # what it said it can do, as [name, value] rows
     facts: List[List[str]] = field(default_factory=list)
     # whether it has spent most of its budget: the card and the side panel warn
@@ -1682,6 +1652,24 @@ class NotificationSettings:
     token_set: bool
     # Where the token is read from: an environment variable on this PC.
     token_from: str
+
+
+@dataclass
+class RunningApp:
+    """What the gateway asks a running app for, to build what this PC serves
+    (the bug report, a knowledge entry): ids and names, and the open
+    experiment's folder on this PC."""
+
+    # the environment, with the microscope's part
+    system: Dict[str, str]
+    # the open experiment's folder, and its sample
+    experiment: Optional[str] = None
+    sample: Optional[str] = None
+    # the connected microscope's configured name and serial number
+    instrument: Optional[str] = None
+    instrument_serial: Optional[str] = None
+    # the agent session the app is serving
+    agent_session: Optional[str] = None
 
 
 @dataclass

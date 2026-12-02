@@ -7,6 +7,7 @@ import zipfile
 
 import pytest
 
+from fibsem.ai.agent import manager
 from fibsem.tools import bug_report
 from fibsem.tools.bug_report import BugReportContent
 
@@ -449,7 +450,7 @@ def test_a_bundle_without_an_experiment_still_holds_this_pcs_records(this_pc):
 
 def test_the_agent_log_goes_in_only_when_asked(this_pc):
     zip_path = bug_report.build_bug_report_bundle(
-        BugReportContent(title="t", include_agent_log=True),
+        BugReportContent(title="t", agent_files=manager.newest_files()),
         None,
         output_dir=str(this_pc),
     )

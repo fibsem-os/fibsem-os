@@ -83,7 +83,6 @@ export interface components {
         };
         /** @description The agent as the chip and card show it. */
         AgentView: {
-            asking: components["schemas"]["ConnectAskView"] | null;
             /** @default false */
             budget_low: boolean;
             /** @default  */
@@ -304,17 +303,6 @@ export interface components {
             default: boolean;
             name: string;
         };
-        /** @description An agent on this PC asking to connect, as the card shows it. */
-        ConnectAskView: {
-            asked_at: number;
-            client: string;
-            id: string;
-            if_allowed: string;
-            name: string;
-            origin: string;
-            replaces: string | null;
-            user: string;
-        };
         ConnectText: {
             text: string | null;
         };
@@ -329,11 +317,6 @@ export interface components {
             model: string | null;
             name: string | null;
             path: string | null;
-        };
-        ConnectionDecided: {
-            allowed: boolean;
-            id: string;
-            name: string | null;
         };
         /** @description Whether a microscope is connected, what a connect is doing now
          *     (``connecting``) or why the last one failed (``error``), and the
@@ -1464,7 +1447,7 @@ export interface components {
             y: number;
         };
         /** @description An image the operator marked for the agent, sent with a message
-         *     (`evidence.save`). ``keep`` keeps it as an example: True, or the
+         *     (`fibsem.ai.agent.evidence.save`). ``keep`` keeps it as an example: True, or the
          *     knowledge section (``sample``, ``playbook``, ``instrument``). */
         MarkedEvidence: {
             answers?: string | null;
@@ -2126,7 +2109,7 @@ export interface components {
             rows: components["schemas"]["RecentRow"][];
         };
         /** @description A note, a message or evidence put on the record; for a message, its
-         *     ``id``; for evidence, its record (`fibsem.imaging.evidence.save`). */
+         *     ``id``; for evidence, its record (`fibsem.ai.agent.evidence.save`). */
         Recorded: {
             by: string | null;
             channels: string[] | null;
@@ -2434,6 +2417,19 @@ export interface components {
             items: {
                 [key: string]: unknown;
             }[];
+        };
+        /** @description What the gateway asks a running app for, to build what this PC serves
+         *     (the bug report, a knowledge entry): ids and names, and the open
+         *     experiment's folder on this PC. */
+        RunningApp: {
+            agent_session: string | null;
+            experiment: string | null;
+            instrument: string | null;
+            instrument_serial: string | null;
+            sample: string | null;
+            system: {
+                [key: string]: string;
+            };
         };
         /** @description POST /app/experiment/protocol/save: a protocol folder's name. */
         SaveProtocolBody: {
@@ -2781,7 +2777,7 @@ export interface components {
             software_version: string;
         };
         /** @description The newest notes of each tag asked for, from the whole record
-         *     (`fibsem.server.agent.notes`): each ``{tag, id, timestamp, text}``, with
+         *     (`fibsem.server.notes`): each ``{tag, id, timestamp, text}``, with
          *     ``item_name`` and ``evidence`` when it named them; by tag as asked,
          *     newest first. ``missing``: the tags with no note on the record. */
         TaggedNotes: {

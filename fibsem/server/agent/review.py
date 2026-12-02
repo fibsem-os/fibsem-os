@@ -35,6 +35,7 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple, cast
 
 from fastapi import APIRouter, Depends, Request
 
+from fibsem.ai.agent import evidence as evidence_record
 from fibsem.ai.agent.files import AgentFiles
 from fibsem.ai.agent.review_rules import ScoreKind
 from fibsem.imaging import evidence
@@ -156,7 +157,7 @@ def _images(
 def _old_evidence(item: Dict[str, Any], root: Optional[str]) -> Dict[str, Any]:
     """An item saved with an evidence id, its marked picture first among its
     images with the marks on it, as items now keep them."""
-    found = evidence.find(root, item.get("evidence"))
+    found = evidence_record.find(root, item.get("evidence"))
     item = {k: v for k, v in item.items() if k != "evidence"}
     if found is None:
         return item

@@ -176,3 +176,65 @@ def test_the_transcript_nudge_keeps_only_its_newest_and_no_file_gets_it(tmp_path
     assert buffer.events_since(5)["events"][0]["kind"] == "agent_transcript"
     written = [json.loads(line)["kind"] for line in path.read_text().splitlines()]
     assert written == ["task_started", "task_completed"]
+
+
+def test_a_full_buffer_drops_live_progress_first():
+    buffer = EventBuffer(maxlen=4)
+    buffer.append("proposal_asked", {"proposal_id": "p1"})
+    for n in range(5):
+        buffer.append("fib_acquisition", {"n": n})
+    buffer.append("stage_position_changed", {"position": {"x": 0.0}})
+    held = buffer.events_since(0)["events"]
+    # The proposal stays, and the newest of each live kind.
+    assert [e["kind"] for e in held] == [
+        "proposal_asked",
+        "fib_acquisition",
+        "fib_acquisition",
+        "stage_position_changed",
+    ]
+    assert [e["payload"].get("n") for e in held[1:3]] == [3, 4]
+    # Then the last of each live kind, before any of the record.
+    for n in range(3):
+        buffer.append("note", {"text": str(n)})
+    kinds = [e["kind"] for e in buffer.events_since(0)["events"]]
+    assert kinds == ["proposal_asked", "note", "note", "note"]
+    # With nothing live left, the oldest goes.
+    buffer.append("note", {"text": "3"})
+    assert buffer.events_since(0)["events"][0]["kind"] == "note"
+
+
+def _a_proposal(item, task, pid):
+    names = {"item_name": item, "task_name": task}
+    asked = {"item": {"name": item}, "task": task, "proposal_id": pid}
+    return [
+        {"kind": "proposal_held", "payload": names},
+        {"kind": "proposal_asked", "payload": asked},
+        {"kind": "proposal_released", "payload": names},
+        {"kind": "proposal_decided", "payload": asked},
+    ]
+
+
+def test_folded_a_proposal_reads_as_asked_and_decided():
+    records = _a_proposal("01-a", "Setup", "p1") + _a_proposal("02-b", "Setup", "p2")
+    folded = select(records, EventFilter.of(fold=True))[0]
+    assert [r["kind"] for r in folded] == [
+        "proposal_asked",
+        "proposal_decided",
+    ] * 2
+    # A hold still waiting, and a release with no decision, stay.
+    waiting = _a_proposal("03-c", "Setup", "p3")
+    alone = [waiting[0], waiting[2]]
+    assert select(alone, EventFilter.of(fold=True))[0] == alone
+    # Unfolded, all four.
+    assert len(select(records, EventFilter())[0]) == 8
+
+
+def test_the_route_folds_when_asked(client, event_buffer):
+    for record in _a_proposal("01-a", "Setup", "p1"):
+        event_buffer.append(record["kind"], record["payload"], actor="task")
+    assert len(_get(client)["events"]) == 4
+    folded = _get(client, fold="true")
+    assert [e["kind"] for e in folded["events"]] == [
+        "proposal_asked",
+        "proposal_decided",
+    ]

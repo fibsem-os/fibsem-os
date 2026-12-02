@@ -139,13 +139,9 @@ def last_heard_text(seconds: Optional[float], client: Optional[str] = None) -> s
 def waiting_text(
     request: Optional[Dict[str, Any]],
     suggestion: Optional[Dict[str, Any]],
-    asking: Optional[Dict[str, Any]],
 ) -> Optional[tuple]:
     """``(word, what)`` for what waits for the operator, in the order the chip
     shows them, or None. A request being applied waits for no one."""
-    if asking is not None:
-        who = str(asking.get("client") or "An agent").split("/", 1)[0]
-        return "Connect", f"{who} asks to connect"
     if request is not None and request.get("status") == "pending":
         actions = request.get("actions") or []
         first = (
@@ -272,7 +268,6 @@ class AgentCard(QFrame):
         self.setStyleSheet(_CARD)
         self._request: Optional[Dict[str, Any]] = None
         self._suggestion: Optional[Dict[str, Any]] = None
-        self._asking: Optional[Dict[str, Any]] = None
         self._now: Optional[str] = None
 
         layout = QVBoxLayout(self)
@@ -374,12 +369,6 @@ class AgentCard(QFrame):
         self._request = dict(request) if request is not None else None
         self._render()
 
-    def set_asking(self, asking: Optional[Dict[str, Any]]) -> None:
-        """An agent on this PC asking to connect (``AgentControl.asking``),
-        or None for none."""
-        self._asking = dict(asking) if asking is not None else None
-        self._render()
-
     def set_suggestion(self, suggestion: Optional[Dict[str, Any]]) -> None:
         """The agent's suggestion on the pending proposal (``proposal`` and the
         ``decision`` approving it makes), or None for none."""
@@ -406,7 +395,7 @@ class AgentCard(QFrame):
         self.session_label.setVisible(bool(text))
 
     def _render(self) -> None:
-        waiting = waiting_text(self._request, self._suggestion, self._asking)
+        waiting = waiting_text(self._request, self._suggestion)
         self.waiting_row.setVisible(waiting is not None)
         if waiting is not None:
             self.waiting_word.setText(waiting[0])
