@@ -19,6 +19,9 @@ Work handed to another thread that is already running -- a Qt signal to the GUI
 thread -- does not take the mark with it. :func:`carried` wraps the work where
 it is handed over, so it runs there as whoever handed it over.
 
+An agent's call also carries its id, the one its harness gives the tool call
+(:func:`tagged`), so what the call causes says which call it was.
+
 Only the task and the agent mark their calls. In the app, the operator is
 everything else, and says so where the record is kept, not here.
 """
@@ -139,6 +142,25 @@ def current_actor() -> Optional[ActorKind]:
     return _actor.get()
 
 
+_call_id: "ContextVar[Optional[str]]" = ContextVar("fibsem_call_id", default=None)
+
+
+@contextmanager
+def tagged(call_id: Optional[str]) -> Iterator[None]:
+    """Mark what runs inside this block as caused by the agent's call
+    *call_id*; None clears the mark."""
+    token = _call_id.set(call_id or None)
+    try:
+        yield
+    finally:
+        _call_id.reset(token)
+
+
+def current_call_id() -> Optional[str]:
+    """The id of the agent's call this thread of control serves, or None."""
+    return _call_id.get()
+
+
 def signer(operator: Actor, agent: str = "remote") -> Actor:
     """Who signs what this call changes: *operator* for a call marked as the
     operator's, otherwise the agent *agent*. Read it on the calling thread."""
@@ -146,16 +168,17 @@ def signer(operator: Actor, agent: str = "remote") -> Actor:
 
 
 def carried(fn: Callable[..., T]) -> Callable[..., T]:
-    """*fn*, marked as whoever called this, on whatever thread it later runs.
+    """*fn*, marked as whoever called this, on whatever thread it later runs,
+    and tagged with the call it serves.
 
     The mark is read now, not when *fn* runs: hand the result to the other
     thread.
     """
-    actor = current_actor()
+    actor, call_id = current_actor(), current_call_id()
 
     @functools.wraps(fn)
     def run(*args, **kwargs) -> T:
-        with acting(actor):
+        with acting(actor), tagged(call_id):
             return fn(*args, **kwargs)
 
     return run

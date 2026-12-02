@@ -62,6 +62,7 @@ export const UNWELL: Record<string, string> = {
   not_answering: "Not answering",
   halted: "Halted",
   fault: "Fault",
+  shared: "Shared",
   unknown: "Can't tell",
 };
 export type Colour = "ok" | "warn" | "hold" | "off";

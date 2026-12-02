@@ -909,28 +909,66 @@ TOOLS: Tuple[ToolSpec, ...] = (
     ToolSpec(
         name="app_get_events",
         returns="Events",
-        description="Events after a sequence number or an event id: milling/acquisition progress, stage moves, task lifecycle. Each has an id that stays unique across restarts. Long-polls up to timeout seconds. Ask for what is new: after the last id you read, or since a recent seq. since=0 is every event held, hundreds of KB in a long run, too much to read at once.",
+        description="Look back over the record: what the run, the operator and the instrument did, one line each (id, time, who, item, what), newest last. The watcher already tells you what is new; use this to catch up or to check one item's story. By default it leaves out live progress (frames, stage readings) and your own calls, and gives the newest 100. Narrow it with groups (proposals, notes, requests, workflow, stage, images, milling, edits), kinds or item. app_get_event gives one line's record in full. Long-polls up to timeout seconds for the first event that matches.",
         method="GET",
         path="/app/events",
         level="watch",
         router="app",
         params={
             "since": arg(
-                "return events with seq greater than this (0 for all held)",
-                int,
-                default=0,
-            ),
-            "timeout": arg(
-                "seconds to wait for new events before returning (max 30)",
-                float,
-                default=0.0,
+                "events with seq greater than this (0 for all held)", int, default=0
             ),
             "after": arg(
                 "an event's id, in place of since: the events after it, across an "
                 "app restart too; resumed says whether all of them are here",
             ),
+            "groups": arg("only these groups", list),
+            "kinds": arg("only these event kinds", list),
+            "item": arg("only the events of this item or grid, by name"),
+            "exclude_actor": arg(
+                "leave out what this actor did (agent, operator, task); '' for none",
+                str,
+                default="agent",
+            ),
+            "include_live": arg(
+                "include live progress: frames, readings while moving",
+                bool,
+                default=False,
+            ),
+            "limit": arg("the newest this many (at most 1000)", int, default=100),
+            "format": arg(
+                "lines (one line each) or records (each in full, much longer)",
+                str,
+                default="lines",
+            ),
+            "timeout": arg(
+                "seconds to wait for a matching event before returning (max 30)",
+                float,
+                default=0.0,
+            ),
         },
-        optional=("since", "timeout", "after"),
+        optional=(
+            "since",
+            "after",
+            "groups",
+            "kinds",
+            "item",
+            "exclude_actor",
+            "include_live",
+            "limit",
+            "format",
+            "timeout",
+        ),
+    ),
+    ToolSpec(
+        name="app_get_event",
+        returns="OneEvent",
+        description="One event's record in full, by the id its line in app_get_events starts with: an alignment's scores, a proposal's values, an error's detail.",
+        method="GET",
+        path="/app/events/record/{event_id}",
+        level="watch",
+        router="app",
+        params={"event_id": "the event's id, from app_get_events"},
     ),
     ToolSpec(
         name="workflow_stop",

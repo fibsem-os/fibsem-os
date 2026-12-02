@@ -259,3 +259,24 @@ def test_from_another_machine_the_connected_line_compares_versions():
     older = {"fibsem": {"path": elsewhere, "version": "0.0.1"}}
     line, warning = mcp_server._connected_lines("http://h:1", older)
     assert "fibsem 0.0.1" in warning and __version__ in warning
+
+
+def test_a_tool_call_s_id_is_named_to_the_server():
+    import asyncio
+    from types import SimpleNamespace
+
+    from fibsem.api.headers import CALL_HEADER, headers_for
+
+    client = mcp_server._LazyClient(lambda: (_FakeClient([]), {"level": "watch"}))
+    mcp = mcp_server.build_mcp_server(client, {"routers": {}, "level": "watch"})
+    tag_call = mcp.middleware[-2]
+    ctx = SimpleNamespace(meta={mcp_server.TOOL_USE_ID: "toolu_1"})
+
+    async def call_next(ctx):
+        return mcp_server._call_id.get()
+
+    assert asyncio.run(tag_call(ctx, call_next)) == "toolu_1"
+    assert mcp_server._call_id.get() is None
+    assert asyncio.run(tag_call(SimpleNamespace(meta=None), call_next)) is None
+    assert headers_for("item_get", {}, call_id="toolu_1")[CALL_HEADER] == "toolu_1"
+    assert CALL_HEADER not in headers_for("item_get", {}, call_id="bad\nid")

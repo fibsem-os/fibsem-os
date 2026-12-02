@@ -48,6 +48,7 @@ from fibsem.devices.wire import to_wire
 from fibsem.structures.settings import BeamType
 from fibsem.structures.system import InsertableDeviceState
 from fibsem.util.timestamps import iso_from_posix
+from fibsem.workflows.events.kinds import NUDGE_KINDS
 
 logger = logging.getLogger(__name__)
 
@@ -174,6 +175,10 @@ class EventBuffer:
                 "kind": kind,
                 "payload": payload,
             }
+            if kind in NUDGE_KINDS:
+                # A nudge only says "look again": the newest one says it all.
+                for held in [e for e in self._events if e["kind"] == kind]:
+                    self._events.remove(held)
             self._events.append(record)
             # Under the lock, so every subscriber sees records in seq order.
             # Which is why a subscriber must only hand the record off.
@@ -216,6 +221,11 @@ class EventBuffer:
             # evicted events: re-snapshot state rather than assume continuity.
             "oldest_available": oldest,
         }
+
+    def find(self, event_id: str) -> Optional[Dict[str, Any]]:
+        """The held record whose id is *event_id*; None when it is not held."""
+        with self._cond:
+            return next((e for e in self._events if e["id"] == event_id), None)
 
     def wait_for(self, since: int = 0, timeout: float = 0.0) -> Dict[str, Any]:
         """events_since, but park up to ``timeout`` seconds for something new.

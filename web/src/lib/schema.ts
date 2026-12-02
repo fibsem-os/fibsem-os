@@ -193,6 +193,13 @@ export interface components {
             device: string;
             why: string;
         };
+        /** @description POST /app/agent/calls: the agent about to make tool call *call_id*:
+         *     ``lead``, or a subagent's name with its run's id. */
+        CallNameBody: {
+            agent: string;
+            agent_id?: string | null;
+            call_id: string;
+        };
         /** @description A call on a device running now (`fibsem.devices.heard`). */
         CallRunning: {
             call: string;
@@ -452,10 +459,12 @@ export interface components {
         };
         Events: {
             available: boolean;
+            cut: number | null;
             events: {
                 [key: string]: unknown;
             }[];
             latest_seq: number | null;
+            lines: string[] | null;
             oldest_available: number | null;
             resumed: boolean | null;
             stream: string | null;
@@ -1711,6 +1720,11 @@ export interface components {
         };
         NotificationTest: {
             channel_id: string;
+        };
+        OneEvent: {
+            event: {
+                [key: string]: unknown;
+            };
         };
         /** @description POST /app/experiment/messages: the agent's message to the operator,
          *     ``reply_to`` the message it answers; ``waits``, it has stopped until the

@@ -67,6 +67,7 @@ from fibsem.workflows.events import (
 from fibsem.workflows.events.recording import (
     EVENTS_FILENAME,
     LIVE_KINDS,
+    read_event,
     read_events_after_in,
     read_events_before,
     read_new_events,
@@ -698,6 +699,14 @@ class AppContext:
                 return {**answer, "resumed": True}
             return self._events_after(after)
         return buffer_or_unavailable(buffer, since=since, timeout=timeout)
+
+    def event(self, event_id: str) -> Optional[Dict[str, Any]]:
+        """The record whose id is *event_id*: held in the buffer, or from the
+        agent session's and the experiment's record files. None when neither
+        has it."""
+        buffer = self._event_buffer
+        held = buffer.find(event_id) if buffer is not None else None
+        return held or read_event(self._record_files(), event_id)
 
     def _events_after(self, after: str) -> Dict[str, Any]:
         """`events` after an id from an earlier stream."""

@@ -6,7 +6,7 @@ wakes the agent; under ``digest`` the routine ones (`wake_lines.NEEDS`) wait
 and arrive together, at the top of a later wake: with the next line that
 wakes it, once ``every_min`` has passed since the first was held, or once
 ``after_lines`` are held. Nothing is dropped: a held line always reaches the
-agent, and the full record stays in app_get_events.
+agent, and app_get_events gives the record, one line each, to look back.
 
 The playbook's ``session:`` block sets the policy for each level
 (``wake_on_watch`` and so on). The agent changes it with the harness's
@@ -520,14 +520,18 @@ DIGEST_ABOUT = (
 TOOL_HOW = (
     "Change it with wake_on: mode all or digest (default: the playbook's for "
     "your level), every_min, after_lines, and wake or hold to list routine "
-    "kinds that wake you or wait. app_get_events has the full record."
+    "kinds that wake you or wait. To look back, app_get_events gives the "
+    "record one line each (narrow it with groups or item)."
 )
 LEVEL_CHANGED = "What wakes you now: wake_on {policy}, the default at {level}."
 LEVEL_KEPT = (
     "What wakes you is still your own choice, wake_on {policy}: wake_on "
     "mode=default takes this level's."
 )
-CUT = "({n} earlier held line(s) are not shown: {counts}. app_get_events has them.)"
+CUT = (
+    "({n} earlier held line(s) are not shown: {counts}. app_get_events with "
+    "since or groups has them.)"
+)
 IDLE = (
     "Your context is {used} tokens, and every wake re-reads all of it; after "
     "a quiet spell of more than an hour it is read uncached, at full price. You "
