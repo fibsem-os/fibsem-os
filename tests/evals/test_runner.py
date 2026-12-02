@@ -112,7 +112,10 @@ def test_run_scores_the_answer(home, case, tmp_path, monkeypatch):
 
     (row,) = report.summarise(report.load_results(tmp_path / "out"))
     assert (row["runs"], row["hit"], row["all_repeats_right"]) == (1, 1, 1)
-    assert "| milling-polishing | yes | 1/1 | 0 | 0 | 0 | 0 | - | - | 1 of 1 |" in report.table([row])
+    assert (
+        "| milling-polishing | yes | 1/1 | 0 | 0 | 0 | 0 | - | - | 1 of 1 |"
+        in report.table([row])
+    )
 
 
 def test_code_mode_runs_the_agent_with_code_in_its_work_folder(
