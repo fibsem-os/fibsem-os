@@ -535,7 +535,7 @@ def test_a_run_start_that_started_nothing_is_recorded_as_failed(
     assert (call["ok"], call["error_type"], call["message"]) == (False, "invalid", why)
 
 
-def test_a_call_names_its_id_and_how_long_it_took(client, auth, microscope):
+def test_a_call_names_its_id_its_agent_and_how_long_it_took(client, auth, microscope):
     """The agent's id for a call and how long it took reach its record; a
     named read is recorded only when it goes wrong."""
     auth.set_level(AgentLevel.DRIVE)
@@ -546,6 +546,11 @@ def test_a_call_names_its_id_and_how_long_it_took(client, auth, microscope):
 
     named = {**AGENT, "X-Agent-Tool": "stage_move_relative", "X-Agent-Call": "tu_1"}
     read = {**AGENT, "X-Agent-Tool": "item_get", "X-Agent-Call": "tu_2"}
+    named_by = {"call_id": "tu_1", "agent": "autolamella-verifier", "agent_id": "a1"}
+    named_ok = client.post("/app/agent/calls", headers=AGENT, json=named_by)
+    assert named_ok.status_code == 200
+    bad = {"call_id": "tu 1\n", "agent": "lead"}
+    assert client.post("/app/agent/calls", headers=AGENT, json=bad).status_code == 422
     microscope.session.record_signal.connect(record)
     try:
         assert client.post(MOVE_RELATIVE, headers=named, json=_NUDGE).status_code == 200
@@ -556,5 +561,8 @@ def test_a_call_names_its_id_and_how_long_it_took(client, auth, microscope):
         microscope.session.record_signal.disconnect(record)
     calls = [p for kind, p in recorded if kind == "action"]
     assert [c.get("call_id") for c in calls] == ["tu_1", "tu_2"]
+    # The harness named the first call's agent; the second's it didn't.
+    assert calls[0]["agent"] == {"name": "autolamella-verifier", "id": "a1"}
+    assert "agent" not in calls[1]
     assert all(isinstance(c["duration_ms"], int) for c in calls)
     assert calls[1]["ok"] is False and calls[1]["route"].startswith("GET ")

@@ -14,6 +14,8 @@ from __future__ import annotations
 
 import json
 import logging
+import threading
+from collections import OrderedDict
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
@@ -122,3 +124,31 @@ def from_headers(headers: Mapping[str, str]) -> AgentCall:
         evidence=evidence or None,
         call_id=call_id or None,
     )
+
+
+# Which agent made each call, by the call's id, as the harness names it
+# (``POST /app/agent/calls``) just before the call: the lead, or a subagent and
+# its run. The MCP server can't tell; only the harness sees which agent called.
+CALLS_KEPT = 2000
+_agents: "OrderedDict[str, Dict[str, str]]" = OrderedDict()
+_agents_lock = threading.Lock()
+
+
+def name_agent(call_id: str, agent: Mapping[str, str]) -> None:
+    """Keep which *agent* (``name``, and ``id`` for a subagent's run) makes
+    call *call_id*; the oldest go past `CALLS_KEPT`."""
+    with _agents_lock:
+        _agents[call_id] = dict(agent)
+        _agents.move_to_end(call_id)
+        while len(_agents) > CALLS_KEPT:
+            _agents.popitem(last=False)
+
+
+def agent_of(call_id: Optional[str]) -> Optional[Dict[str, str]]:
+    """The agent that made call *call_id*, as the harness named it; None
+    when it named none."""
+    if not call_id:
+        return None
+    with _agents_lock:
+        found = _agents.get(call_id)
+    return dict(found) if found is not None else None

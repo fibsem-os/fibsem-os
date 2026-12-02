@@ -1,11 +1,13 @@
 """The SDK's options for a session: its MCP servers, the tools it is granted and the level gate."""
 
 import asyncio
+import json
 import os
 import re
 import shutil
 import sys
 import sysconfig
+import urllib.request
 from pathlib import Path
 from typing import Dict, List, Optional
 
@@ -174,6 +176,60 @@ def _with_level_gate(hooks: Optional[dict], extras, url, token) -> Optional[dict
     return hooks
 
 
+def _name_call(url: str, token: Optional[str], body: Dict[str, str]) -> None:
+    request = urllib.request.Request(
+        url.rstrip("/") + "/app/agent/calls",
+        data=json.dumps(body).encode("utf-8"),
+        headers={
+            "Content-Type": "application/json",
+            **({"Authorization": f"Bearer {token}"} if token else {}),
+        },
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=CALL_NAME_TIMEOUT_S):
+            pass
+    except Exception:  # noqa: BLE001 - the call goes ahead, unnamed
+        log.debug("could not name the agent of a call", exc_info=True)
+
+
+# How long a call waits to have its agent named before it goes ahead unnamed.
+CALL_NAME_TIMEOUT_S = 2.0
+
+
+def call_names_hook(url: Optional[str], token: Optional[str]):
+    """The PreToolUse hook on fibsem's tools that tells the App Server which
+    agent makes each call (``POST /app/agent/calls``): the lead, or a
+    subagent's name and its run's id. The MCP server names the call by the same
+    id, so the record of it names the agent."""
+
+    async def hook(hook_input, tool_use_id, context):
+        if not url or not tool_use_id:
+            return {}
+        agent_id = hook_input.get("agent_id")
+        name = hook_input.get("agent_type") or ("subagent" if agent_id else "lead")
+        body = {"call_id": str(tool_use_id), "agent": str(name)}
+        if agent_id:
+            body["agent_id"] = str(agent_id)
+        await asyncio.to_thread(_name_call, url, token, body)
+        return {}
+
+    return hook
+
+
+def _with_call_names(hooks: Optional[dict], url, token) -> Optional[dict]:
+    """*hooks* with `call_names_hook` on fibsem's tools."""
+    if not url:
+        return hooks
+    from claude_agent_sdk import HookMatcher
+
+    hooks = dict(hooks or {})
+    hooks["PreToolUse"] = [
+        HookMatcher(matcher=f"mcp__{SERVER}__.*", hooks=[call_names_hook(url, token)])
+    ] + list(hooks.get("PreToolUse", []))
+    return hooks
+
+
 def mcp_server_command() -> List[str]:
     """``fibsem-mcp`` of this environment, by absolute path. Failing that,
     ``python -I -m``, which keeps the current folder off the path, so another
@@ -336,15 +392,22 @@ def build_options(
         # and the lab servers' tools gated by the agent level.
         # And what the CLI's compaction keeps, should it run.
         # And which subagents may run in the background, and what they do there.
+        # And which agent makes each of fibsem's calls, for the record.
         hooks=handoff_mod.compact_hooks(
             background_mod.with_hooks(
-                _with_level_gate(
-                    control.reminders.sdk_hooks(SERVER)
-                    if control is not None
-                    else reminders.sdk_hooks(playbook.hooks, SERVER, playbook.defined)
-                    if playbook
-                    else None,
-                    extras,
+                _with_call_names(
+                    _with_level_gate(
+                        control.reminders.sdk_hooks(SERVER)
+                        if control is not None
+                        else reminders.sdk_hooks(
+                            playbook.hooks, SERVER, playbook.defined
+                        )
+                        if playbook
+                        else None,
+                        extras,
+                        url,
+                        token,
+                    ),
                     url,
                     token,
                 ),

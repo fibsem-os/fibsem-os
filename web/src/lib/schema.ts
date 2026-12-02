@@ -194,6 +194,13 @@ export interface components {
             device: string;
             why: string;
         };
+        /** @description POST /app/agent/calls: the agent about to make tool call *call_id*:
+         *     ``lead``, or a subagent's name with its run's id. */
+        CallNameBody: {
+            agent: string;
+            agent_id?: string | null;
+            call_id: string;
+        };
         /** @description A call on a device running now (`fibsem.devices.heard`). */
         CallRunning: {
             call: string;

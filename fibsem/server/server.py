@@ -56,7 +56,7 @@ from fibsem.devices.wire import type_path
 from fibsem.instrument import Instrument
 from fibsem.microscope import FibsemMicroscope
 from fibsem.server.access import blocklist
-from fibsem.server.access.calls import calling, current_call, from_headers
+from fibsem.server.access.calls import agent_of, calling, current_call, from_headers
 from fibsem.server.agent.operator import build_operator_router
 from fibsem.server.agent.requests import turned_away
 from fibsem.server.agent.routes import mount_agent_routes
@@ -427,7 +427,8 @@ class _AgentActs:
     An acting call is also the agent's call (`fibsem.server.access.calls`), named by
     the MCP server's headers, and once answered is recorded as ``agent_called``:
     what it did in the operator's words, how it ended, and at which
-    level, how long it took and the agent's own id for the call, which every
+    level, how long it took, which agent made it (the lead or a subagent, as
+    its harness names it) and the agent's own id for the call, which every
     event the call causes carries too (`fibsem.acting.tagged`). Not a read
     that was answered, an approved request's call (the request's own events
     say those), a refusal for the agent's permissions (``agent_refused``), a
@@ -554,6 +555,9 @@ class _AgentActs:
                 payload["tool"] = call.tool
             if call.call_id:
                 payload["call_id"] = call.call_id
+                agent = agent_of(call.call_id)
+                if agent is not None:
+                    payload["agent"] = agent
             if duration_ms is not None:
                 payload["duration_ms"] = duration_ms
             if call.arguments:
