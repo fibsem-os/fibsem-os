@@ -14,6 +14,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 from fibsem.gateway import report  # noqa: E402
 from fibsem.gateway.server import GatewayAuth, build_gateway_app  # noqa: E402
+from fibsem.server.pairing import AGENT, HUB  # noqa: E402
 
 OPERATOR_TOKEN = "operator-token"
 OPERATOR = {"Authorization": f"Bearer {OPERATOR_TOKEN}"}
@@ -77,8 +78,27 @@ def test_with_an_app_the_bundle_has_its_microscope_and_experiment(auth, tmp_path
     assert not any(name.endswith((".tif", ".tiff")) for name in names)
 
 
-@pytest.mark.parametrize("token", [None, "nobody"])
-def test_only_the_operator_gets_one(auth, token):
+def test_an_app_that_doesn_t_answer_is_said_in_the_report(auth):
+    async def ask_app(path, authorization):
+        return {}
+
+    from fastapi import FastAPI
+
+    app = FastAPI()
+    app.state.auth = auth
+    app.include_router(report.build_report_router(ask_app))
+    answer = TestClient(app).post("/app/report", json={}, headers=OPERATOR)
+
+    bundle, names = _bundle(answer)
+    assert report.NO_ANSWER in bundle.read("report.md").decode()
+    assert "fibsem_version" in json.loads(bundle.read("system_info.json"))
+
+
+@pytest.mark.parametrize("who", [None, "nobody", HUB, AGENT])
+def test_only_the_operator_gets_one(auth, who):
     client = TestClient(build_gateway_app(object(), auth))
+    token = who
+    if who in (HUB, AGENT):
+        _, token = auth.pairing.tokens.add(f"a {who}", who)
     headers = {"Authorization": f"Bearer {token}"} if token else {}
     assert client.post("/app/report", headers=headers).status_code in (401, 403)

@@ -390,9 +390,12 @@ class PassThrough:
                 logger.warning("could not record a passed call", exc_info=True)
         return streamed(answer)
 
-    async def ask_app(self, path: str, authorization: str) -> Optional[dict]:
+    async def ask_app(
+        self, path: str, authorization: str, timeout_s: float = 5.0
+    ) -> Optional[dict]:
         """GET *path* from the App Server with the caller's *authorization*:
-        its JSON answer, or None when no app runs or it doesn't answer it."""
+        its JSON answer; None when no app runs, and ``{}`` when one runs but
+        doesn't answer it within *timeout_s*."""
         try:
             url = self._upstream()
             secret = self._secret()
@@ -408,13 +411,13 @@ class PassThrough:
             answer = await self._client.get(
                 f"{url.rstrip('/')}{path}",
                 headers=headers,
-                timeout=httpx.Timeout(30.0, connect=CONNECT_TIMEOUT_S),
+                timeout=httpx.Timeout(timeout_s, connect=CONNECT_TIMEOUT_S),
             )
             found = answer.json() if answer.status_code == 200 else None
         except (httpx.HTTPError, ValueError):
             logger.warning("the App Server didn't answer %s", path, exc_info=True)
-            return None
-        return found if isinstance(found, dict) else None
+            return {}
+        return found if isinstance(found, dict) and found else {}
 
     async def _level_now(
         self, url: str, operator: Optional[str], secret: Optional[str]

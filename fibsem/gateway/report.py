@@ -19,15 +19,24 @@ from fibsem.ai.agent import manager as agent_sessions
 from fibsem.server.auth import require_operator
 from fibsem.tools import bug_report
 
-# The App Server's answer to GET *path* with the caller's authorization, or
-# None (`fibsem.gateway.passthrough.PassThrough.ask_app`).
+# The App Server's answer to GET *path* with the caller's authorization: None
+# with no app, {} when it didn't answer (`fibsem.gateway.passthrough.PassThrough.ask_app`).
 AskApp = Callable[[str, str], Awaitable[Optional[dict]]]
 
 CONTEXT = "/app/report/context"
+# Said in the report when an app runs but didn't answer for its part: a report
+# is often made because the app hangs.
+NO_ANSWER = (
+    "The app was running but didn't answer, so the microscope and the open "
+    "experiment are not in this report."
+)
 
 
 def _bundle(body: Dict[str, Any], app: Optional[dict]) -> tuple:
     """The bundle's file name and bytes."""
+    description = str(body.get("description") or "")
+    if app == {}:
+        description = f"{description}\n\n{NO_ANSWER}".strip()
     app = app or {}
     system = app.get("system")
     experiment = app.get("experiment")
@@ -35,7 +44,7 @@ def _bundle(body: Dict[str, Any], app: Optional[dict]) -> tuple:
         experiment = None
     content = bug_report.BugReportContent(
         title=str(body.get("title") or ""),
-        description=str(body.get("description") or ""),
+        description=description,
         include_screenshots=bool(body.get("screenshots")),
         agent_files=agent_sessions.newest_files() if body.get("agent_log") else [],
         system_context=(

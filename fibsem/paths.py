@@ -7,7 +7,9 @@ folder holds only shipped files and is never written.
 ``FIBSEM_HOME`` moves the whole root, for the test suite and eval runs, which
 keep each run's files apart from the account's. It is not a setting for a
 microscope PC: a process started without it looks in ``~/.fibsem``, so every
-process that must find another needs the same value.
+process that must find another needs the same value. Some modules read it at
+import (`fibsem.api.discovery.DISCOVERY_DIR`, the Device Server's default
+configuration), so set it before importing fibsem, as the test suite does.
 """
 
 import os
