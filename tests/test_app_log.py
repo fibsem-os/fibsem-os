@@ -13,6 +13,7 @@ from fibsem.util import app_log
 def log_folder(tmp_path, monkeypatch):
     monkeypatch.setattr(app_log.cfg, "LOG_PATH", str(tmp_path))
     monkeypatch.setattr(app_log, "_handler", None)
+    monkeypatch.setattr(app_log, "_json_handler", None)
     root = logging.getLogger()
     before, level = list(root.handlers), root.level
     yield tmp_path

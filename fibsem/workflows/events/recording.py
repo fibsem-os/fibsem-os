@@ -42,6 +42,7 @@ from typing import (
 )
 
 from fibsem.acting import TASK, ActorKind, current_actor, current_call_id
+from fibsem.util import log_fields
 from fibsem.workflows.actions import NOTE, is_session_record
 from fibsem.workflows.events import (
     EventBuffer,
@@ -529,6 +530,23 @@ class _HookRef:
         self.iteration = payload.get("iteration")
 
 
+def _place(ref: Any) -> Tuple[Optional[dict], Optional[dict], Optional[dict]]:
+    """The experiment, item and task *ref* (``microscope.experiment``) names,
+    each ``{"id", "name"}``, the task with its iteration; None where it names
+    none."""
+    experiment = item = task = None
+    if ref is not None:
+        if getattr(ref, "id", None) or getattr(ref, "name", None):
+            experiment = {"id": ref.id, "name": ref.name}
+        if getattr(ref, "item_id", None) or getattr(ref, "item_name", None):
+            item = {"id": ref.item_id, "name": ref.item_name}
+        if getattr(ref, "task_id", None) or getattr(ref, "task_name", None):
+            task = {"id": ref.task_id, "name": ref.task_name}
+            if getattr(ref, "iteration", None) is not None:
+                task["iteration"] = ref.iteration
+    return experiment, item, task
+
+
 class EventRecorder:
     """Records the event stream for one microscope connection: buffer, taps, file.
 
@@ -570,9 +588,19 @@ class EventRecorder:
             # running: nothing holds it to close it.
             self.close()
             raise
-        # The first one open for a microscope is the one a run finds.
+        # The first one open for a microscope is the one a run finds, and the
+        # one that says where in the run each log line was written.
+        # Weakly: the provider list must not keep a recorder nobody closed.
+        place = weakref.WeakMethod(self._place_fields)
+
+        def log_place() -> Optional[Dict[str, Any]]:
+            method = place()
+            return method() if method is not None else None
+
+        self._log_place = log_place
         if recorder_for(microscope) is None:
             _RECORDERS[id(microscope)] = self
+            log_fields.provide("where", self._log_place)
 
     @property
     def microscope(self):
@@ -634,6 +662,7 @@ class EventRecorder:
         """Detach every tap, write what is queued, and stop the writers."""
         if _RECORDERS.get(id(self._microscope)) is self:
             del _RECORDERS[id(self._microscope)]
+        log_fields.withdraw("where", getattr(self, "_log_place", None))
         if self._proposals is not None:
             self._proposals.dispose()
             self._proposals = None
@@ -646,6 +675,14 @@ class EventRecorder:
         self._disposers = []
         self.writer.close()
         self.session_writer.close()
+
+    def _place_fields(self) -> Optional[Dict[str, Any]]:
+        """The experiment, item and task running now, for a log line
+        (`fibsem.util.log_fields`). The app's, as for an event: a line the
+        operator's thread writes during a run names the running item too."""
+        experiment, item, task = _place(getattr(self._microscope, "experiment", None))
+        fields = {"experiment": experiment, "item": item, "task": task}
+        return {name: value for name, value in fields.items() if value is not None}
 
     def _stamp(
         self, kind: str, payload: Dict[str, Any], actor: Optional[str] = None
@@ -675,16 +712,7 @@ class EventRecorder:
         ref = getattr(self._microscope, "experiment", None)
         if kind in _LIFECYCLE_EVENTS and isinstance(payload, dict):
             ref = _HookRef(payload)
-        experiment = item = task = None
-        if ref is not None:
-            if getattr(ref, "id", None) or getattr(ref, "name", None):
-                experiment = {"id": ref.id, "name": ref.name}
-            if getattr(ref, "item_id", None) or getattr(ref, "item_name", None):
-                item = {"id": ref.item_id, "name": ref.item_name}
-            if getattr(ref, "task_id", None) or getattr(ref, "task_name", None):
-                task = {"id": ref.task_id, "name": ref.task_name}
-                if getattr(ref, "iteration", None) is not None:
-                    task["iteration"] = ref.iteration
+        experiment, item, task = _place(ref)
         if (
             kind in ("agent_note", NOTE)
             and isinstance(payload, dict)
