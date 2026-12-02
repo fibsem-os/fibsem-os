@@ -90,7 +90,7 @@ def test_a_folder_with_no_claude_folder_is_left_out(tmp_path, monkeypatch):
 
 
 def test_a_plugins_kind_is_offered_the_tools_on_its_devices(installed):
-    from fibsem.ai.agent.catalog import tools_for_capabilities
+    from fibsem.api.catalog import tools_for_capabilities
 
     checkout = harness.find_checkout()
     capabilities = {"routers": {"services": True, "app": False}}

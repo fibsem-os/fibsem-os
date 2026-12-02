@@ -29,10 +29,10 @@ from dataclasses import dataclass
 from typing import Any, Callable, Dict, Optional
 
 from fibsem import config
-from fibsem.ai.agent.levels import AgentLevel
 from fibsem.gateway import slot as slot_mod
 from fibsem.gateway.gateway import GatewayRefused
 from fibsem.gateway.host import call_host
+from fibsem.server.access.levels import AgentLevel
 from fibsem.server.pairing import AGENT, PairedTokens
 from fibsem.util import timestamps
 

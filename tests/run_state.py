@@ -9,6 +9,7 @@ from typing import Any, Callable, List, Optional
 
 from psygnal import Signal
 
+from fibsem.applications.session import AppSession
 from fibsem.workflows.queue import TaskQueue
 from fibsem.workflows.runner import (
     APP_RUNS,
@@ -18,7 +19,6 @@ from fibsem.workflows.runner import (
     WorkflowRunner,
     app_runs,
 )
-from fibsem.workflows.session import AppSession
 
 
 class StubRunner(WorkflowRunner):

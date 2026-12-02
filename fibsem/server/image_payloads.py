@@ -19,7 +19,7 @@ def _preview_b64(data) -> Optional[Dict[str, Any]]:
     if data is None:
         return None
     try:
-        from fibsem.server.images import preview_jpeg_bytes
+        from fibsem.api.images import preview_jpeg_bytes
 
         jpeg, width, height = preview_jpeg_bytes(data)
         return {
@@ -57,7 +57,7 @@ def image_payload(image) -> Optional[Dict[str, Any]]:
 
     if isinstance(image, FluorescenceImage):
         return _fluorescence_payload(image)
-    from fibsem.server.images import own_preview, own_summary, preview_payload
+    from fibsem.api.images import own_preview, own_summary, preview_payload
 
     own = own_summary(image)
     if own is not None:  # another instrument's image: its scale from its summary
@@ -171,8 +171,8 @@ def _fluorescence_payload(image) -> Optional[Dict[str, Any]]:
     """A fluorescence image as the FM canvas draws it: each channel's max
     projection in its colour, with its pixel size and when it was taken."""
     try:
+        from fibsem.api.images import array_preview_payload
         from fibsem.fm.preview import composite_projection
-        from fibsem.server.images import array_preview_payload
 
         md = image.metadata
         payload = array_preview_payload(

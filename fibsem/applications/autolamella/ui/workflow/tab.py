@@ -44,6 +44,7 @@ from fibsem.applications.autolamella.workflows.estimate import (
     task_schedule,
 )
 from fibsem.applications.autolamella.workflows.plan import plan_lamella_run
+from fibsem.structures.attention import Attention
 from fibsem.structures.settings import BeamType
 from fibsem.theme.tokens import SURFACE_COLOR
 from fibsem.ui import notification_service
@@ -52,7 +53,6 @@ from fibsem.ui.widgets.workflow.timeline import WorkflowProgressWidget
 from fibsem.workflows.attendance import (
     grid_run_attendance,
 )
-from fibsem.workflows.attention import Attention
 from fibsem.workflows.grid.manager import plan_grid_run
 from fibsem.workflows.grid.naming import grid_has_run
 from fibsem.workflows.queue import QUEUE_ACTIONS

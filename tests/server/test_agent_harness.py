@@ -26,19 +26,19 @@ from fibsem.ai.agent import harness as harness_mod
 from fibsem.ai.agent import instruments, playbooks, subagents, usage, wake_policy
 from fibsem.ai.agent import manager as sessions
 from fibsem.ai.agent import watch as watch_mod
-from fibsem.ai.agent.catalog import CATALOG
 from fibsem.ai.agent.harness import Harness, TurnEnd, Wakes, kickoff
-from fibsem.ai.agent.levels import AgentLevel
 from fibsem.ai.agent.session import AgentControl
 from fibsem.ai.agent.wake_lines import fibsem as fibsem_lines
+from fibsem.api.catalog import CATALOG
 from fibsem.applications.autolamella.server.context import (
     AutoLamellaAppContext,
 )
+from fibsem.applications.session import AppSession
 from fibsem.server import AuthConfig
+from fibsem.server.access.levels import AgentLevel
 from fibsem.server.hosting import AppServerHost
-from fibsem.workflows.attention import Attention
+from fibsem.structures.attention import Attention
 from fibsem.workflows.events import split_event_id
-from fibsem.workflows.session import AppSession
 from tests.autolamella.test_select_position_asks import (  # noqa: F401
     SETUP,
     _experiment,
@@ -484,7 +484,7 @@ def test_the_kickoff_reads_the_base_skill_then_the_task_skill_or_asks():
 
 def test_the_mcp_server_is_told_the_playbooks_instrument_kind():
     pytest.importorskip("claude_agent_sdk")
-    from fibsem.ai.agent.catalog import INSTRUMENT_ENV
+    from fibsem.api.catalog import INSTRUMENT_ENV
 
     checkout = harness_mod.find_checkout()
     playbook = harness_mod.playbooks.load(harness_mod.playbooks.DEFAULT, checkout)
@@ -935,6 +935,7 @@ def test_a_bare_resume_carries_on_the_last_session_in_the_same_folder(
     from fibsem.ai.agent import manager
 
     monkeypatch.setattr(harness_mod.Path, "home", lambda: tmp_path)
+    monkeypatch.delenv(manager.SESSIONS_ENV, raising=False)
     work = tmp_path / "work"
     manager.SessionFolder.open("first", {"cwd": str(work)})
     assert manager.last_session(work) == "first"
@@ -1229,7 +1230,7 @@ def test_the_harness_allows_the_specialists_the_checkout_defines():
 
 
 def test_a_specialist_has_only_tools_that_exist_and_the_harness_can_refuse():
-    from fibsem.ai.agent.catalog import CATALOG
+    from fibsem.api.catalog import CATALOG
 
     catalog = {spec.name for spec in CATALOG}
     for name, front in _specialists().items():
@@ -1248,7 +1249,7 @@ def test_a_specialist_has_only_tools_that_exist_and_the_harness_can_refuse():
 
 
 def test_only_the_run_lead_decides_and_its_agents_only_read():
-    from fibsem.ai.agent.catalog import CATALOG
+    from fibsem.api.catalog import CATALOG
 
     read_only = {spec.name for spec in CATALOG if spec.read_only}
     for name, front in _specialists().items():
@@ -1780,7 +1781,7 @@ def test_a_report_that_does_not_read_still_names_the_session(caplog):
         def request(self, method, path, json=None, timeout=None):
             self.bodies.append(json)
 
-    from fibsem.ai.agent.report import MAX_GOAL
+    from fibsem.api.report import MAX_GOAL
 
     agent = ScriptedAgent()
     agent.session_id = "s-long-goal"

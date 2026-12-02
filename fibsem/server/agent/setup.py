@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 from typing import Optional
 
-from fibsem.server.discovery import dev_checkout
+from fibsem.api.discovery import dev_checkout
 
 __all__ = ["agent_setup_text", "setup_text", "mcp_server_path"]
 
@@ -60,7 +60,7 @@ def agent_setup_text(
     covers only the current directory's. Claude Desktop can't edit its own
     config, so its line is for the person, and says to merge, not replace.
     ``pythonpath`` is the checkout the app runs from when it came from
-    ``PYTHONPATH`` (:func:`~fibsem.server.discovery.dev_checkout`): the MCP server
+    ``PYTHONPATH`` (:func:`~fibsem.api.discovery.dev_checkout`): the MCP server
     gets it too, or it imports the environment's own ``fibsem``.
     """
     platform = platform or sys.platform

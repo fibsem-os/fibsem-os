@@ -4,12 +4,12 @@ import os
 from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple
 
-from fibsem.ai.agent.catalog.spec import (
+from fibsem.api.catalog.spec import (
     STACK_PARAMS,
     ToolSpec,
     arg,
 )
-from fibsem.server.parts import GRIDS, LAMELLAE, MILLING_STAGES
+from fibsem.api.parts import GRIDS, LAMELLAE, MILLING_STAGES
 from fibsem.util import wording
 
 
@@ -85,7 +85,7 @@ def _request_create(a: Dict[str, Any], ctx: wording.ActionContext) -> Dict[str, 
     change = "Ask you to approve " + wording.plural(len(actions), "action")
     if actions:
         first = actions[0]
-        from fibsem.ai.agent.catalog.describe import describe_action
+        from fibsem.api.catalog.describe import describe_action
 
         line = describe_action(str(first.get("tool")), first.get("arguments") or {}, "")
         said = str(line.get("change") or "").split("\n", 1)[0]

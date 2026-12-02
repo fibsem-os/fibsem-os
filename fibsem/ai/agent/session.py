@@ -18,14 +18,14 @@ from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Tuple
 
 from fibsem.acting import AGENT, OPERATOR
 from fibsem.ai.agent import aside
-from fibsem.ai.agent.levels import AgentLevel, if_allowed
-from fibsem.server.agent.files import record_files
+from fibsem.ai.agent.files import record_files
+from fibsem.imaging.evidence import EVIDENCE
+from fibsem.server.access.levels import AgentLevel, if_allowed
 from fibsem.workflows.actions import ACTION, NOTE, action_record, note_record
-from fibsem.workflows.evidence import EVIDENCE
 from fibsem.workflows.proposals import DecisionResult
 
 if TYPE_CHECKING:
-    from fibsem.workflows.session import AppSession
+    from fibsem.applications.session import AppSession
 
 logger = logging.getLogger(__name__)
 
@@ -481,7 +481,7 @@ class AgentControl:
         """Put the operator's message to the agent on the session's record,
         where the agent's watch hears it as a ``MESSAGE`` line and answers with
         a message naming its id. *evidence*, the record of the
-        image the operator marked for it (`fibsem.workflows.evidence.save`),
+        image the operator marked for it (`fibsem.imaging.evidence.save`),
         goes on the record first and the message cites it. A message starting
         ``/btw`` is a side question, marked ``aside`` on the record: fibsem-agent
         answers it outside the agent's conversation (`fibsem.ai.agent.aside`).

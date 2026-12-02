@@ -15,13 +15,13 @@ from fastapi import APIRouter, Body, Depends, Request
 from fibsem.alerts import send_test
 from fibsem.alerts.service import TOKEN_ENV, slack_token
 from fibsem.alerts.slack import SlackError
+from fibsem.api.responses import NotificationSettings, NotificationTest, answer
 from fibsem.config import (
     NotificationPreferences,
     load_user_preferences,
     update_user_preferences,
 )
 from fibsem.server.auth import refusal_error, require_operator
-from fibsem.server.responses import NotificationSettings, NotificationTest, answer
 
 # Each setting's type by name; a string under postponed annotations.
 _FIELDS: Dict[str, Any] = {

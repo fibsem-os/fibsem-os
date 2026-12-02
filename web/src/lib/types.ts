@@ -20,7 +20,7 @@ export interface Capabilities {
   connected?: boolean;
   // the kind of each instrument served now, the microscope's first ("fibsem")
   instruments?: string[];
-  // the optional /app parts the app serves (fibsem.server.parts)
+  // the optional /app parts the app serves (fibsem.api.parts)
   parts?: string[];
   fibsem?: { version: string; path: string };
   // the gateway on this PC; given to this PC's operator only

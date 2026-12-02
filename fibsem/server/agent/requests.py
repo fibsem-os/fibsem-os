@@ -40,24 +40,26 @@ from urllib.parse import quote
 from fastapi import APIRouter, Depends, HTTPException, Request
 
 from fibsem.acting import AGENT, Actor, acting
-from fibsem.ai.agent.calls import AgentCall, calling, current_call, join_line
-from fibsem.ai.agent.catalog import CATALOG, ToolSpec, route_call
-from fibsem.ai.agent.catalog.describe import (
+from fibsem.api.catalog import CATALOG, ToolSpec, route_call
+from fibsem.api.catalog.describe import (
     Describer,
     describe_action,
     describe_actions,
 )
-from fibsem.ai.agent.levels import AgentLevel
-from fibsem.codec import encode
-from fibsem.devices.wire import command_body
-from fibsem.server.auth import AuthConfig, lending_drive, refusal_error, require_level
-from fibsem.server.bodies import AgentRequestBody, WithdrawBody
-from fibsem.server.responses import (
+from fibsem.api.responses import (
     ActionView,
     AgentRequestView,
     RequestList,
     answer,
 )
+from fibsem.codec import encode
+from fibsem.devices.wire import command_body
+from fibsem.imaging.evidence import EvidenceRefused, frame_path
+from fibsem.imaging.evidence import load as load_evidence
+from fibsem.server.access.calls import AgentCall, calling, current_call, join_line
+from fibsem.server.access.levels import AgentLevel
+from fibsem.server.auth import AuthConfig, lending_drive, refusal_error, require_level
+from fibsem.server.bodies import AgentRequestBody, WithdrawBody
 from fibsem.workflows.actions import ACTION, action_record
 from fibsem.workflows.events.kinds import (
     REQUEST_CANCELLED,
@@ -65,8 +67,6 @@ from fibsem.workflows.events.kinds import (
     REQUEST_FINISHED,
     REQUEST_RAISED,
 )
-from fibsem.workflows.evidence import EvidenceRefused, frame_path
-from fibsem.workflows.evidence import load as load_evidence
 
 logger = logging.getLogger(__name__)
 
@@ -166,7 +166,7 @@ class AgentRequest:
     cancel_reason: str = ""
     # One per action run: tool, status_code, ok, and the route's answer.
     results: List[Dict[str, Any]] = field(default_factory=list)
-    # What the agent judged from (`fibsem.workflows.evidence`, its record), and
+    # What the agent judged from (`fibsem.imaging.evidence`, its record), and
     # the beam image of it the card draws the actions' values on.
     evidence: Optional[Dict[str, Any]] = None
     image: Optional[str] = None

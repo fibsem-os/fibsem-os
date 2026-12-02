@@ -11,15 +11,15 @@ from psygnal.containers import EventedDict
 
 import fibsem.applications.autolamella
 from fibsem.acting import WORKFLOW, current_actor
-from fibsem.ai.agent.calls import EVIDENCE_HEADER
-from fibsem.ai.agent.catalog import CATALOG
-from fibsem.ai.agent.levels import AgentLevel
+from fibsem.api.catalog import CATALOG
+from fibsem.api.headers import EVIDENCE_HEADER
 from fibsem.applications.autolamella.server import AutoLamellaAppContext
 from fibsem.applications.autolamella.structures import (
     AutoLamellaTaskProtocol,
     Experiment,
 )
 from fibsem.server import AuthConfig, build_server
+from fibsem.server.access.levels import AgentLevel
 from fibsem.server.agent.requests import RequestRefused, route_call
 from fibsem.server.app_context import AppContext
 from fibsem.structures.settings import MicroscopeState
@@ -646,7 +646,7 @@ def test_a_config_edit_reads_as_its_form_names_it_in_display_units(client, conte
 
 
 def test_a_mill_reads_as_its_patterns_and_its_run_as_how_long():
-    from fibsem.ai.agent.catalog.describe import describe_actions
+    from fibsem.api.catalog.describe import describe_actions
     from fibsem.structures.settings import (
         FibsemMillingSettings,
         FibsemRectangleSettings,
@@ -691,7 +691,7 @@ def test_a_mill_reads_as_its_patterns_and_its_run_as_how_long():
 
 def test_a_mill_past_the_field_says_so_on_its_line():
     """The warning lived only in the picture's legend."""
-    from fibsem.ai.agent.catalog.describe import describe_action
+    from fibsem.api.catalog.describe import describe_action
     from fibsem.structures.settings import (
         FibsemMillingSettings,
         FibsemRectangleSettings,
@@ -755,14 +755,14 @@ def test_a_mill_past_the_field_says_so_on_its_line():
     ],
 )
 def test_an_action_reads_as_one_plain_line(tool, arguments, line):
-    from fibsem.ai.agent.catalog.describe import describe_action
+    from fibsem.api.catalog.describe import describe_action
 
     described = describe_action(tool, arguments, "/x")
     assert (described["what"], described["change"]) == line
 
 
 def test_a_long_argument_is_cut_in_the_line_and_whole_in_the_details():
-    from fibsem.ai.agent.catalog.describe import describe_action
+    from fibsem.api.catalog.describe import describe_action
 
     path = "/data/" + "a" * 80 + ".tif"
     described = describe_action(
@@ -776,7 +776,7 @@ def test_a_long_argument_is_cut_in_the_line_and_whole_in_the_details():
 
 
 def test_an_unknown_tool_in_the_describer_falls_back_to_its_name():
-    from fibsem.ai.agent.catalog.describe import describe_action
+    from fibsem.api.catalog.describe import describe_action
 
     assert describe_action("new_tool", {}, "/x") == {
         "what": "New tool",
@@ -790,7 +790,7 @@ def test_an_unknown_tool_in_the_describer_falls_back_to_its_name():
 def test_no_acting_tool_reads_as_its_name_or_as_json():
     """Every tool the agent can put in a request has a plain line:
     the subject as the header, never the tool's name, and no JSON."""
-    from fibsem.ai.agent.catalog.describe import describe_action
+    from fibsem.api.catalog.describe import describe_action
 
     for spec in CATALOG:
         if spec.level != "drive":
@@ -807,7 +807,7 @@ def test_no_acting_tool_reads_as_its_name_or_as_json():
 def test_no_acting_tool_reads_none_with_its_required_arguments():
     """Filing needs every required argument, so a line never shows a
     value left out as "None"."""
-    from fibsem.ai.agent.catalog.describe import describe_action
+    from fibsem.api.catalog.describe import describe_action
 
     for spec in CATALOG:
         if spec.level != "drive":
@@ -824,7 +824,7 @@ def _reader(answers):
 
 
 def test_a_run_task_reads_by_its_stages_with_whose_estimate_it_is():
-    from fibsem.ai.agent.catalog.describe import describe_action
+    from fibsem.api.catalog.describe import describe_action
     from fibsem.milling.tasks import FibsemMillingTaskConfig
 
     protocol = AutoLamellaTaskProtocol.load(_PROTOCOL)
@@ -1015,7 +1015,7 @@ def test_a_run_task_reads_by_its_stages_with_whose_estimate_it_is():
 def test_each_kind_reads_in_display_units_with_old_and_new(
     tool, arguments, answers, what, change
 ):
-    from fibsem.ai.agent.catalog.describe import describe_action
+    from fibsem.api.catalog.describe import describe_action
 
     path = "/microscope/devices/ion/current" if tool == "device_set_parameter" else "/x"
     described = describe_action(tool, arguments, path, read=_reader(answers))
@@ -1023,7 +1023,7 @@ def test_each_kind_reads_in_display_units_with_old_and_new(
 
 
 def test_a_new_experiment_says_what_it_replaces():
-    from fibsem.ai.agent.catalog.describe import describe_action
+    from fibsem.api.catalog.describe import describe_action
 
     described = describe_action(
         "experiment_create",
@@ -1180,7 +1180,7 @@ def test_a_waiting_request_is_described_again_with_the_values_now(
 def test_an_image_s_settings_read_in_display_units_now_and_new():
     """No raw SI in the details; the beam's settings now beside what
     the image sets them to. A setting left out stays as it is, so has no row."""
-    from fibsem.ai.agent.catalog.describe import describe_action
+    from fibsem.api.catalog.describe import describe_action
 
     answers = {
         "/microscope/devices/ion/hfw": {"value": 3e-4},
@@ -1202,7 +1202,7 @@ def test_an_image_s_settings_read_in_display_units_now_and_new():
 
 
 def test_an_overview_s_details_are_labelled_and_short():
-    from fibsem.ai.agent.catalog.describe import describe_action
+    from fibsem.api.catalog.describe import describe_action
 
     described = describe_action(
         "beam_acquire_overview",
@@ -1226,7 +1226,7 @@ def test_an_overview_s_details_are_labelled_and_short():
 
 
 def test_an_item_edit_with_no_old_value_says_none():
-    from fibsem.ai.agent.catalog.describe import describe_action
+    from fibsem.api.catalog.describe import describe_action
 
     described = describe_action(
         "item_update",
@@ -1238,7 +1238,7 @@ def test_an_item_edit_with_no_old_value_says_none():
 
 
 def test_no_details_table_has_blank_headers():
-    from fibsem.ai.agent.catalog.describe import describe_action
+    from fibsem.api.catalog.describe import describe_action
 
     for tool, arguments in (
         ("item_add", {"stage_position": {"x": 0.0, "coordinate_system": "RAW"}}),
@@ -1251,7 +1251,7 @@ def test_no_details_table_has_blank_headers():
 
 def test_fluorescence_channel_settings_read_in_the_fm_panel_s_units():
     """It read "power 0.05, exposure time 0.1"."""
-    from fibsem.ai.agent.catalog.describe import describe_action
+    from fibsem.api.catalog.describe import describe_action
 
     channel = {
         "name": "GFP",
@@ -1272,7 +1272,7 @@ def test_fluorescence_channel_settings_read_in_the_fm_panel_s_units():
 
 def test_a_filed_request_and_a_beam_switched_off_read_as_words():
     """It read "Request create · Run", "Electron · Set on to off"."""
-    from fibsem.ai.agent.catalog.describe import describe_action
+    from fibsem.api.catalog.describe import describe_action
 
     filed = describe_action(
         "request_create",
@@ -1307,7 +1307,7 @@ def test_a_protocol_s_re_alignment_reads_as_the_milling_panel_says_it():
 def test_a_lamella_added_on_an_overview_names_the_overview_not_its_file():
     """It read "Add on overview-04-58-45.tif of Grid-01, at 60%
     across, 62% down"."""
-    from fibsem.ai.agent.catalog.describe import describe_action
+    from fibsem.api.catalog.describe import describe_action
 
     overview = {
         "grid_name": "Grid-01",
@@ -1556,7 +1556,7 @@ def test_a_stop_s_reason_inside_kwargs_says_where_it_goes(client, auth):
 def test_a_spot_burn_and_an_overview_read_as_what_they_do_and_how_long():
     """Round 10: "Spot burn · Run: settings coordinates x 0.5, ...",
     and overviews with no time where mills say "about N min"."""
-    from fibsem.ai.agent.catalog.describe import describe_action
+    from fibsem.api.catalog.describe import describe_action
 
     asked = []
 
@@ -1644,7 +1644,7 @@ def test_applying_a_correlation_says_how_good_its_fit_is(monkeypatch):
     reason."""
     from types import SimpleNamespace
 
-    from fibsem.ai.agent.catalog.items import _fit_quality
+    from fibsem.api.catalog.items import _fit_quality
     from fibsem.correlation import verdict as verdicts
 
     bad = verdicts.Verdict("bad", "Poor fit (not recommended to continue).", [])
@@ -1664,7 +1664,7 @@ def test_applying_a_correlation_says_how_good_its_fit_is(monkeypatch):
 def test_an_action_line_keeps_every_line_of_its_change():
     """The record's one line for a config edit names every stage it changes,
     not only the first."""
-    from fibsem.ai.agent.calls import join_line
+    from fibsem.server.access.calls import join_line
 
     change = "Polish 01 · gap 300 nm → 250 nm\nPolish 02 · gap 300 nm → 250 nm"
     assert join_line("02-nice-dassie · Polishing", change) == (

@@ -8,12 +8,12 @@ from pathlib import Path
 import pytest
 
 from fibsem.applications.autolamella.structures import Experiment
+from fibsem.codec.saved_format import FORMAT_VERSION
 from fibsem.workflows.experiment import (
     EXPERIMENT_FILENAME,
     backup_path,
     load_experiment,
 )
-from fibsem.workflows.saved_format import FORMAT_VERSION
 from fibsem.workflows.status import TaskStatus
 
 RELEASES = Path(__file__).parent / "fixtures" / "experiments"

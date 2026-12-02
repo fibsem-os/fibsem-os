@@ -7,7 +7,7 @@ import pytest
 
 from fibsem.applications.volume.manager import VolumeTaskManager
 from fibsem.applications.volume.tasks import get_volume_tasks
-from fibsem.workflows.attention import Attention
+from fibsem.structures.attention import Attention
 from fibsem.workflows.site_tasks import BUILTIN_SITE_TASKS
 from fibsem.workflows.status import TaskStatus
 

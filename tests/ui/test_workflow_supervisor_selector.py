@@ -12,8 +12,8 @@ import pytest
 
 pytest.importorskip("qtpy.QtWidgets")
 
+from fibsem.structures.attention import Attention
 from fibsem.ui.widgets.workflow import task_list as module
-from fibsem.workflows.attention import Attention
 from fibsem.workflows.task_config import RunPlan, TaskPlan
 from tests.protocols import planned, task_protocol
 

@@ -12,11 +12,11 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 from fibsem import cli  # noqa: E402
 from fibsem import config as cfg  # noqa: E402
-from fibsem.ai.agent.levels import AgentLevel  # noqa: E402
 from fibsem.alerts import service  # noqa: E402
 from fibsem.alerts.slack import SlackError  # noqa: E402
 from fibsem.server import AuthConfig  # noqa: E402
 from fibsem.server import notifications as routes  # noqa: E402
+from fibsem.server.access.levels import AgentLevel  # noqa: E402
 
 AGENT_TOKEN = "agent-token"
 OPERATOR_TOKEN = "operator-token"

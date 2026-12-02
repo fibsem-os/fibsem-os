@@ -25,10 +25,10 @@ from __future__ import annotations
 import logging
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
+from fibsem.imaging.evidence import frame_path
 from fibsem.services.milling import parse_patterns
 from fibsem.structures.settings import BeamType, Point
 from fibsem.theme.tokens import ERROR_COLOR, ORANGE_COLOR, WHITE_ICON_COLOR
-from fibsem.workflows.evidence import frame_path
 
 logger = logging.getLogger(__name__)
 
@@ -119,7 +119,7 @@ def config_edit_stages(
     the edit is applied to a copy, by the same rules as the route."""
     from copy import deepcopy
 
-    from fibsem.workflows.config_patch import apply_patch
+    from fibsem.structures.config_patch import apply_patch
 
     before, after = [], []
     for action in request.get("actions", []):

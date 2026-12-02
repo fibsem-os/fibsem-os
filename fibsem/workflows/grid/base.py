@@ -21,7 +21,7 @@ from typing import (
 )
 
 from fibsem.services.sample_handling import uncalibrated_message
-from fibsem.workflows.attention import Attention
+from fibsem.structures.attention import Attention
 from fibsem.workflows.grids import GridRecord
 from fibsem.workflows.task import BaseTask, iteration_folder
 from fibsem.workflows.task_config import TaskConfig

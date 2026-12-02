@@ -5,9 +5,9 @@ operator, whatever the agent's level. The blocklist still applies.
 import pytest
 
 from fibsem.acting import OPERATOR, current_actor
-from fibsem.ai.agent.levels import AgentLevel
 from fibsem.client.remote_microscope import RemoteMicroscope
 from fibsem.server import AuthConfig, build_server
+from fibsem.server.access.levels import AgentLevel
 from fibsem.structures.settings import FibsemStagePosition
 from fibsem.workflows.actions import ACTION
 from tests.fixtures.app_server import serving

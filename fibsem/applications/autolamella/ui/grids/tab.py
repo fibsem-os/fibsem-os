@@ -57,7 +57,7 @@ from fibsem.workflows.grid.naming import grid_rename_refusal, rename_and_save_gr
 from fibsem.workflows.grids import GridRecord
 
 if TYPE_CHECKING:
-    from fibsem.workflows.session import AppSession
+    from fibsem.applications.session import AppSession
 
 logger = logging.getLogger(__name__)
 

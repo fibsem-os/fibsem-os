@@ -4,7 +4,7 @@ nothing anyone else is doing."""
 import pytest
 
 from fibsem.acting import AGENT, SCRIPT, WORKFLOW
-from fibsem.ai.agent.levels import AgentLevel
+from fibsem.server.access.levels import AgentLevel
 from fibsem.server.hosting import AppServerHost
 from tests.fixtures.microscopes import demo_microscope
 

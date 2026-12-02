@@ -8,18 +8,18 @@ import re
 import pytest
 
 from fibsem import utils
-from fibsem.ai.agent.catalog import (
+from fibsem.api.catalog import (
     CATALOG,
     GROUP_TITLES,
     NOT_TOOLS,
     route_call,
 )
-from fibsem.server import AuthConfig, build_server
-from fibsem.server.discovery import (
+from fibsem.api.discovery import (
     read_discovery_file,
     remove_discovery_file,
     write_discovery_file,
 )
+from fibsem.server import AuthConfig, build_server
 
 
 @pytest.fixture(scope="module")
@@ -29,7 +29,7 @@ def app():
     # Mounted with a real (empty-host) AutoLamellaAppContext so the contract test can
     # prove the app-router catalog entries dispatch too.
     from fibsem.applications.autolamella.server import AutoLamellaAppContext
-    from fibsem.workflows.session import AppSession
+    from fibsem.applications.session import AppSession
 
     return build_server(
         microscope,
@@ -96,7 +96,7 @@ def test_each_app_tool_names_the_part_its_route_is_served_by(app):
 
 
 def test_tools_of_a_part_the_app_lacks_are_not_offered():
-    from fibsem.ai.agent.catalog import tools_for_capabilities
+    from fibsem.api.catalog import tools_for_capabilities
 
     routers = {"microscope": True, "services": True, "app": True}
     every = {t.name for t in tools_for_capabilities({"routers": routers})}
@@ -111,7 +111,7 @@ def test_tools_of_a_part_the_app_lacks_are_not_offered():
 
 def test_tools_are_offered_for_the_instrument_kinds_devices():
     from fibsem.ai.agent import instruments, sources
-    from fibsem.ai.agent.catalog import Devices, tools_for_capabilities
+    from fibsem.api.catalog import Devices, tools_for_capabilities
 
     root = sources.find_root()
     capabilities = {"routers": {"services": True, "app": True}}
@@ -144,7 +144,7 @@ def test_tools_are_offered_for_the_instrument_kinds_devices():
 
 
 def test_what_each_tool_needs_is_its_route_or_its_own():
-    from fibsem.ai.agent.catalog import CATALOG, needs
+    from fibsem.api.catalog import CATALOG, needs
 
     by_name = {t.name: needs(t) for t in CATALOG}
     assert by_name["stage_get_position"] == {"device:stage"}
@@ -315,7 +315,7 @@ def test_discovery_rejects_stale_or_malformed(tmp_path):
 def test_discovery_finds_the_current_name_then_the_legacy_one(tmp_path, monkeypatch):
     # The App Server rename: the server writes app-server.json, and a
     # client still finds a server that wrote agent-server.json, for one release.
-    from fibsem.server import discovery
+    from fibsem.api import discovery
 
     current = tmp_path / "app-server.json"
     legacy = tmp_path / "agent-server.json"
@@ -402,7 +402,7 @@ def test_each_tool_s_level_is_its_route_s_gate(app, level):
     # calls). Drive tools are only ever called below Drive, so nothing runs.
     from fastapi.testclient import TestClient
 
-    from fibsem.ai.agent.levels import AgentLevel
+    from fibsem.server.access.levels import AgentLevel
 
     rank = {"watch": 0, "assist": 1, "drive": 2}
     auth = app.state.auth

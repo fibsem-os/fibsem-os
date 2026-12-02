@@ -27,8 +27,8 @@ from fibsem.applications.autolamella.structures import (
 from fibsem.applications.autolamella.ui import window as window_module
 from fibsem.applications.autolamella.ui.window import AutoLamellaWindow
 from fibsem.structures.settings import MicroscopeState
+from fibsem.workflows.changed import EXPERIMENT
 from fibsem.workflows.grids import GridRecord
-from fibsem.workflows.session import EXPERIMENT
 from tests.fixtures.main_window import close_window
 
 # What the window used to offer the context, and must not any more.

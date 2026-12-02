@@ -744,7 +744,7 @@ def _group(sub, conn, name: str, help: str):
 
 
 # Commands are named as the agent's tools are (`<group>_<verb>[_<object>]`,
-# fibsem.ai.agent.catalog), hyphenated: `stage move-absolute` is stage_move_absolute.
+# fibsem.api.catalog), hyphenated: `stage move-absolute` is stage_move_absolute.
 
 
 def _add_microscope_parsers(sub, conn) -> None:

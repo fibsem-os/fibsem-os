@@ -29,11 +29,11 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 
 import yaml
 
+from fibsem.api.discovery import GATEWAY_PORT
 from fibsem.client.pairing import device_server_token
 from fibsem.codec.upgrades.configuration import upgrade
 from fibsem.devices.wire import version_problem
 from fibsem.gateway import peers
-from fibsem.server.discovery import GATEWAY_PORT
 from fibsem.structures.system import (
     CONFIGURED_DEVICES,
     DEVICE_TYPES,

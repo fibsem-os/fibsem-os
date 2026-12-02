@@ -62,7 +62,7 @@ from fibsem.ai.agent.manager import (
     read_json,
     write_json,
 )
-from fibsem.ai.agent.report import MAX_GOAL
+from fibsem.api.report import MAX_GOAL
 from fibsem.client.transport import HOST_TOKEN_ENV
 from fibsem.gateway.gateway import GatewayRefused
 from fibsem.hub.agent_servers import AT as AGENT_SERVERS_AT

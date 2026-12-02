@@ -32,7 +32,7 @@ def main_window(
         Experiment,
     )
     from fibsem.applications.autolamella.ui import window as module
-    from fibsem.workflows.attention import Attention
+    from fibsem.structures.attention import Attention
 
     win = module.AutoLamellaWindow()
     ui = win

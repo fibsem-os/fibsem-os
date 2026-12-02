@@ -54,8 +54,8 @@ from fibsem.workflows.item import MILLING_POSE
 from fibsem.workflows.outputs import all_item_outputs
 
 if TYPE_CHECKING:
+    from fibsem.applications.session import AppSession
     from fibsem.applications.volume.experiment import VolumeExperiment
-    from fibsem.workflows.session import AppSession
 
 logger = logging.getLogger(__name__)
 

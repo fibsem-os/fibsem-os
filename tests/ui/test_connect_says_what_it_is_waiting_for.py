@@ -20,9 +20,9 @@ pytest.importorskip("qtpy.QtWidgets")
 from qtpy.QtWidgets import QApplication  # noqa: E402
 
 from fibsem import utils  # noqa: E402
+from fibsem.applications.session import AppSession  # noqa: E402
 from fibsem.ui import notification_service  # noqa: E402
 from fibsem.ui.FibsemSystemSetupWidget import FibsemSystemSetupWidget  # noqa: E402
-from fibsem.workflows.session import AppSession  # noqa: E402
 from tests.fixtures.connecting import wait_connected  # noqa: E402
 
 real_setup_session = utils.setup_session
@@ -194,7 +194,7 @@ def test_a_cancelled_session_connect_holds_nothing(monkeypatch):
 def test_cancel_goes_once_the_connect_is_done(tab, monkeypatch):
     """The tabs are built on the GUI thread right after; a Cancel still on
     screen then looked like one that did not answer."""
-    from fibsem.workflows.session import CONNECTED_STEP
+    from fibsem.applications.session import CONNECTED_STEP
 
     seen = []
     tab._connect_step.connect(
@@ -215,7 +215,7 @@ def test_cancel_goes_once_the_connect_is_done(tab, monkeypatch):
 
 
 def test_a_session_connect_ends_on_the_connected_step():
-    from fibsem.workflows.session import CONNECTED_STEP
+    from fibsem.applications.session import CONNECTED_STEP
 
     steps = []
     session = AppSession()

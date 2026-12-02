@@ -15,7 +15,7 @@ from fibsem.applications.autolamella.workflows.tasks.base import (
     AutoLamellaTask,
 )
 from fibsem.applications.autolamella.workflows.tasks.manager import TaskManager
-from fibsem.workflows.attention import Attention
+from fibsem.structures.attention import Attention
 from fibsem.workflows.site_task import get_task_supervision
 from tests.protocols import add_planned, planned
 

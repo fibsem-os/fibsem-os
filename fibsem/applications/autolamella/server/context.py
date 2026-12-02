@@ -19,7 +19,7 @@ instrument.
 
 Vocabulary: the surface speaks ``item_name`` throughout.
 
-The facade reads the session (``fibsem.workflows.session.AppSession``): the
+The facade reads the session (``fibsem.applications.session.AppSession``): the
 experiment, the microscope, the runner, the responder and the latest images,
 and starts and stops runs through its runner. It never talks to a window: an
 edit runs where the session edits the experiment, and a window redraws on the
@@ -36,6 +36,22 @@ from typing import Any, Dict, List, Optional
 
 from fibsem.acting import signer
 from fibsem.analysis.tools import ImageRefused
+from fibsem.api.responses import (
+    ExperimentSummary,
+    ItemDetail,
+    ItemMillingDrawn,
+    MillingOnOverview,
+    ProtocolView,
+    Refusal,
+    ReplayTimeline,
+    SummaryRow,
+    TaskOutputs,
+    invalid_patch,
+    no_experiment,
+    refusal_of,
+    refused,
+    stale_config,
+)
 from fibsem.applications.autolamella import experiment_setup
 from fibsem.applications.autolamella import task_outputs as _task_outputs
 from fibsem.applications.autolamella.config_edits import (
@@ -79,29 +95,14 @@ from fibsem.milling.patterning import footprints as fp
 from fibsem.milling.patterning.picture import milling_picture
 from fibsem.server.app_context import AppContext, find_item
 from fibsem.server.files import jpeg_preview
-from fibsem.server.responses import (
-    ExperimentSummary,
-    ItemDetail,
-    ItemMillingDrawn,
-    MillingOnOverview,
-    ProtocolView,
-    Refusal,
-    ReplayTimeline,
-    SummaryRow,
-    TaskOutputs,
-    invalid_patch,
-    no_experiment,
-    refusal_of,
-    refused,
-    stale_config,
-)
+from fibsem.structures.attention import Attention
+from fibsem.structures.config_patch import PatchError, apply_patch, check_patch
 from fibsem.structures.image import FibsemImage
 from fibsem.structures.settings import FibsemStagePosition
 from fibsem.util.records import content_hash
 from fibsem.util.wording import describe_patch
 from fibsem.workflows.actions import NOTE
-from fibsem.workflows.attention import Attention
-from fibsem.workflows.config_patch import PatchError, apply_patch, check_patch
+from fibsem.workflows.changed import CONFIG, GRID_RECORDS
 from fibsem.workflows.events import to_plain
 from fibsem.workflows.grid.edits import (
     assign_items_to_grid,
@@ -125,7 +126,6 @@ from fibsem.workflows.outputs import (
 )
 from fibsem.workflows.quality import Verdict
 from fibsem.workflows.runner import GRIDS, ITEMS, RunRequest
-from fibsem.workflows.session import CONFIG, GRID_RECORDS
 from fibsem.workflows.status import TaskStatus
 from fibsem.workflows.task_configs import config_version, workflow_field_refusal
 

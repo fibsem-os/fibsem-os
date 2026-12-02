@@ -60,6 +60,7 @@ from fibsem.fm.structures import ChannelSettings  # noqa: E402
 from fibsem.milling.base import FibsemMillingStage  # noqa: E402
 from fibsem.milling.patterning import get_pattern_names  # noqa: E402
 from fibsem.milling.strategy import get_strategy_names  # noqa: E402
+from fibsem.structures.attention import Attention
 from fibsem.ui import icon  # noqa: E402
 from fibsem.ui.correlation.widgets.coordinate_list_widget import (  # noqa: E402
     CoordinateRowWidget,
@@ -77,7 +78,6 @@ from fibsem.ui.widgets.milling_stage_list_widget import (  # noqa: E402
 from fibsem.ui.widgets.workflow.task_list import (
     WorkflowTaskRowWidget,  # noqa: E402
 )
-from fibsem.workflows.attention import Attention
 from fibsem.workflows.task_config import TaskPlan  # noqa: E402
 from tests.protocols import planned  # noqa: E402
 

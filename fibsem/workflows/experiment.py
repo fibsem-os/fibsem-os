@@ -26,6 +26,12 @@ from psygnal import Signal
 
 from fibsem.acting import Actor
 from fibsem.codec import encode
+from fibsem.codec.saved_format import (
+    FORMAT_VERSION,
+    check_app,
+    saved_app,
+    write_summary,
+)
 from fibsem.structures.system import FibsemUser, SessionInfo
 from fibsem.util import fast_yaml
 from fibsem.util.files import write_atomic
@@ -36,12 +42,6 @@ from fibsem.workflows.proposals import (
     Proposal,
     proposals_from_dict,
     proposals_to_dict,
-)
-from fibsem.workflows.saved_format import (
-    FORMAT_VERSION,
-    check_app,
-    saved_app,
-    write_summary,
 )
 from fibsem.workflows.status import INTERRUPTED, TaskStatus, take_back_finish
 

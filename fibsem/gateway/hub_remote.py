@@ -30,7 +30,7 @@ from typing import Any, Callable, Optional
 from urllib.parse import unquote
 
 from fibsem import config
-from fibsem.ai.agent.levels import AgentLevel
+from fibsem.server.access.levels import AgentLevel
 from fibsem.server.pairing import SWITCH_MODES
 
 logger = logging.getLogger(__name__)

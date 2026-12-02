@@ -11,8 +11,8 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from fibsem.applications.autolamella.server import AutoLamellaAppContext  # noqa: E402
+from fibsem.applications.session import AppSession  # noqa: E402
 from fibsem.server import AuthConfig, build_server  # noqa: E402
-from fibsem.workflows.session import AppSession  # noqa: E402
 
 OUT = ROOT / "web" / "openapi.json"
 

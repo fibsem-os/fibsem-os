@@ -11,15 +11,15 @@ from datetime import datetime
 import pytest
 from psygnal.containers import EventedDict
 
+from fibsem.api.responses import Refusal
 from fibsem.applications.autolamella.server import AutoLamellaAppContext
 from fibsem.applications.autolamella.structures import (
     AutoLamellaTaskProtocol,
     Experiment,
 )
 from fibsem.codec import encode
-from fibsem.server.responses import Refusal
+from fibsem.structures.attention import Attention
 from fibsem.structures.settings import MicroscopeState
-from fibsem.workflows.attention import Attention
 from fibsem.workflows.status import TaskStatus
 from tests.protocols import add_planned, planned
 from tests.run_state import stub_session

@@ -642,7 +642,7 @@ def test_with_no_wakes_every_line_wakes_the_agent():
 
 
 def test_every_shipped_playbook_reads_whole_as_a_session_report(lab, checkout):
-    from fibsem.ai.agent.report import SessionReport, plain
+    from fibsem.api.report import SessionReport, plain
     from fibsem.codec import decode
 
     for name in playbooks.available(checkout):

@@ -10,10 +10,11 @@ from types import SimpleNamespace
 
 import pytest
 
-from fibsem.ai.agent.levels import AgentLevel
 from fibsem.applications.autolamella.structures import Experiment
+from fibsem.applications.session import AppSession
+from fibsem.server.access.levels import AgentLevel
+from fibsem.workflows.changed import EXPERIMENT, MICROSCOPE
 from fibsem.workflows.events.recording import EVENTS_FILENAME, read_events, recorder_for
-from fibsem.workflows.session import EXPERIMENT, MICROSCOPE, AppSession
 from tests.protocols import add_planned, planned
 
 logger = logging.getLogger(__name__)
@@ -284,8 +285,8 @@ def test_edits_run_where_the_client_says():
 def test_letting_the_agent_act_with_nothing_open_makes_a_plain_experiment(
     session, microscope
 ):
-    from fibsem.ai.agent.levels import AgentLevel
     from fibsem.server import AuthConfig
+    from fibsem.server.access.levels import AgentLevel
     from fibsem.workflows.experiment import FibsemExperiment
 
     session.agent_auth = AuthConfig.generate()
@@ -306,9 +307,9 @@ def test_letting_the_agent_act_with_nothing_open_makes_a_plain_experiment(
 def test_the_level_is_refused_when_there_is_nowhere_to_record(
     session, monkeypatch, tmp_path
 ):
-    import fibsem.workflows.session as module
-    from fibsem.ai.agent.levels import AgentLevel
+    import fibsem.applications.session as module
     from fibsem.server import AuthConfig
+    from fibsem.server.access.levels import AgentLevel
 
     blocked = tmp_path / "a-file"
     blocked.write_text("")
@@ -322,8 +323,8 @@ def test_the_level_is_refused_when_there_is_nowhere_to_record(
 
 
 def test_an_open_experiment_is_what_the_agent_records_to(session, experiment):
-    from fibsem.ai.agent.levels import AgentLevel
     from fibsem.server import AuthConfig
+    from fibsem.server.access.levels import AgentLevel
 
     session.experiment = experiment
     session.agent_auth = AuthConfig.generate()
@@ -337,7 +338,7 @@ def test_who_can_answer_is_what_is_attached_and_the_agent_at_drive(fake_hosting)
     Server serves it at Drive and it is listening. Nobody, with neither: a
     supervised question still waits, for someone to come back."""
     from fibsem.acting import AGENT, OPERATOR
-    from fibsem.ai.agent.levels import AGENT_LISTENING_S, AgentLevel
+    from fibsem.server.access.levels import AGENT_LISTENING_S, AgentLevel
 
     session = AppSession()
     assert session.deciders() == ()

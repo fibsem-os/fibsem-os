@@ -5,8 +5,8 @@ import os
 import re
 from typing import Any, Dict, List, Optional, Tuple
 
-from fibsem.ai.agent.catalog.spec import RETRACT_FIRST_SAFE_MOVE, ToolSpec, arg
-from fibsem.server.parts import ITEMS, LAMELLAE, MILLING_STAGES, POSES
+from fibsem.api.catalog.spec import RETRACT_FIRST_SAFE_MOVE, ToolSpec, arg
+from fibsem.api.parts import ITEMS, LAMELLAE, MILLING_STAGES, POSES
 from fibsem.util import wording
 
 logger = logging.getLogger(__name__)

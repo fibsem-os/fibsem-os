@@ -11,10 +11,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
-from fibsem.server import operator_token
+from fibsem.api import operator_token
+from fibsem.api.discovery import DISCOVERY_DIR
+from fibsem.api.operator_token import load_operator_token
 from fibsem.server.auth import _matches
-from fibsem.server.discovery import DISCOVERY_DIR
-from fibsem.server.operator_token import load_operator_token
 from fibsem.server.pairing import PairedTokens, Pairing
 
 __all__ = ["DeviceAuth"]

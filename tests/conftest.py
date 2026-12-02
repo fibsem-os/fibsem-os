@@ -21,6 +21,11 @@ os.environ.setdefault("FIBSEM_SIM_NO_DELAY", "1")
 if "FIBSEM_HOME" not in os.environ:
     os.environ["FIBSEM_HOME"] = tempfile.mkdtemp(prefix="fibsem-home-")
     os.makedirs(os.path.join(os.environ["FIBSEM_HOME"], "config"))
+# The agent's sessions too, which otherwise stay in ~/.fibsem.
+os.environ.setdefault(
+    "FIBSEM_AGENT_SESSIONS",
+    os.path.join(os.environ["FIBSEM_HOME"], "agent", "sessions"),
+)
 
 # The Demo microscope on the default configuration, one per test module. A file
 # that needs another declares its own (tests/fixtures/microscopes.py).
@@ -198,7 +203,7 @@ def _isolate_session_state(tmp_path_factory, monkeypatch):
 def _isolate_plain_experiments(tmp_path_factory, monkeypatch):
     """A session's plain experiment (made when the agent is first let act with
     no experiment open) goes to a per-test directory, not the log folder."""
-    import fibsem.workflows.session as session
+    import fibsem.applications.session as session
 
     monkeypatch.setattr(
         session, "SESSIONS_PATH", str(tmp_path_factory.mktemp("sessions"))
@@ -377,8 +382,8 @@ def _isolate_device_server_token(tmp_path_factory):
     server and its client on one machine share the token file, and no
     test reads a developer's paired tokens. Session-scoped,
     as module-scoped fixtures start Device Servers."""
+    import fibsem.api.operator_token as operator_token
     import fibsem.client.pairing as client_pairing
-    import fibsem.server.operator_token as operator_token
 
     directory = tmp_path_factory.mktemp("fibsem-home")
     with pytest.MonkeyPatch.context() as mp:
@@ -451,7 +456,7 @@ def pytest_unconfigure(config):
 def _agent_sessions_of_the_test(tmp_path_factory, monkeypatch):
     """Each test's agent sessions keep their own record in a folder of its own:
     tests reuse session ids ("s1"), which would find another test's folder."""
-    import fibsem.server.agent.files as agent_files
+    import fibsem.ai.agent.files as agent_files
 
     root = tmp_path_factory.mktemp("agent-sessions")
     monkeypatch.setattr(agent_files, "sessions_root", lambda: root)

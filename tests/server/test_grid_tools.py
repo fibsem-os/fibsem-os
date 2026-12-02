@@ -13,10 +13,10 @@ import time
 import pytest
 from fastapi.testclient import TestClient
 
-from fibsem.ai.agent.catalog import CATALOG, route_call
-from fibsem.ai.agent.catalog.describe import describe_action
-from fibsem.ai.agent.levels import AgentLevel
+from fibsem.api.catalog import CATALOG, route_call
+from fibsem.api.catalog.describe import describe_action
 from fibsem.server import AuthConfig, build_server
+from fibsem.server.access.levels import AgentLevel
 from tests.fixtures.demo_stage import demo_grid_loader, demo_session
 from tests.run_state import stub_session
 from tests.server.test_agent_requests import RecordingContext
@@ -226,7 +226,7 @@ def test_a_grid_action_reads_as_what_the_loader_will_do(
 def test_a_load_after_an_unload_step_doesn_t_say_the_unload_again():
     """It read "(unloads 'Grid-01' first)" after a step that
     unloads it."""
-    from fibsem.ai.agent.catalog.describe import describe_actions
+    from fibsem.api.catalog.describe import describe_actions
 
     unload, load = describe_actions(
         [("grid_unload", {}, "/x"), ("grid_load", {"grid_name": "G2"}, "/x")],
@@ -499,7 +499,7 @@ def test_the_record_lines_say_which_grids_and_what_changes():
 def test_a_load_the_inventory_doesn_t_hold_is_refused_unless_a_scan_comes_first():
     """Round 10: the operator is never asked to approve a load that
     can only fail, unless an inventory scan before it may find the grid."""
-    from fibsem.ai.agent.catalog.describe import describe_actions
+    from fibsem.api.catalog.describe import describe_actions
 
     load = ("grid_load", {"grid_name": "G9"}, "/x")
     ((refused),) = describe_actions([load], read=EXCHANGE.get)

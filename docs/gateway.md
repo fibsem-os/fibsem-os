@@ -325,7 +325,7 @@ the session's folder, and an `agent_session_joined` event on the experiment's re
 History lists the latest sessions, each with its status (running, waiting for its app,
 ended, left unfinished when the gateway closed, or stopped without saying why) and the
 experiment it worked on, and the Agent card shows the last one with **Resume**. The list
-comes from `fibsem.records`, which reads the session folders and keeps no copy.
+comes from `fibsem.gateway.records`, which reads the session folders and keeps no copy.
 
 Running `fibsem-agent` by hand still works as before. The gateway doesn't need to be running
 for it.

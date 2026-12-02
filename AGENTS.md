@@ -44,6 +44,20 @@ the files the change touches, and nowhere else. Do not rewrite or reflow comment
 files a change does not otherwise need, and do not reword neighbouring comments in files
 it does.
 
+## Which layer code goes in
+
+The packages are layered, lowest first: the core, `fibsem.workflows`, `fibsem.api` (what
+both ends of the wire share), the server core and the client side by
+side, the agent (`fibsem.ai`), the Agent Server (`fibsem.server.agent`), the gateway, the
+Hub, then the app session (`fibsem.applications.session`), alerts, apps, windows and
+launchers. Code imports only its own layer or lower,
+and the server and the client import each other only through `fibsem.api`.
+`tests/test_layering.py` checks this, with each import that breaks it today listed in
+`KNOWN` next to the change that removes it; never add to that list.
+
+Each server answers for one thing: the App Server for the instrument and its experiment,
+the Agent Server for the agent's session, and the gateway for this PC.
+
 ## Attribution
 
 Do not add AI or assistant attribution to commit messages or pull request bodies.

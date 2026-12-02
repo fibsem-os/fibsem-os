@@ -107,7 +107,33 @@ from fastapi.responses import Response
 import fibsem
 from fibsem import config as fcfg
 from fibsem import diagnostics
-from fibsem.ai.agent.calls import current_call
+from fibsem.api import operator_token
+from fibsem.api.images import (
+    IMAGES_MEDIA_TYPE,
+    TIFF_MEDIA_TYPE,
+    image_answer,
+    image_list_bytes,
+    is_image_list,
+    is_image_result,
+    own_summary,
+    tiff_bytes,
+)
+from fibsem.api.operator_token import read_device_token
+from fibsem.api.responses import (
+    CommandDescription,
+    DeviceDescription,
+    DeviceHealth,
+    Health,
+    MetadataAnswer,
+    ParameterDescription,
+    QueryDescription,
+    ResultAnswer,
+    RunAnswer,
+    RunEnvelope,
+    ValueAnswer,
+    Values,
+    answer,
+)
 from fibsem.cancellation import NothingToStop, OperationCancelledError
 from fibsem.codec import decode, encode
 from fibsem.devices.core import (
@@ -147,7 +173,7 @@ from fibsem.drivers.registry import REMOTE_SERVICES, service_builders
 from fibsem.fm.microscope import FluorescenceMicroscope
 from fibsem.instrument import DeviceInstrument
 from fibsem.schema import arguments_schema
-from fibsem.server import operator_token
+from fibsem.server.access.calls import current_call
 from fibsem.server.auth import AuthConfig, refusal_error, require_operator
 from fibsem.server.bodies import refuse_invalid_requests
 from fibsem.server.device_auth import DeviceAuth
@@ -157,35 +183,9 @@ from fibsem.server.device_contact import (
     build_contact_router,
     contact_timeout,
 )
-from fibsem.server.images import (
-    IMAGES_MEDIA_TYPE,
-    TIFF_MEDIA_TYPE,
-    image_answer,
-    image_list_bytes,
-    is_image_list,
-    is_image_result,
-    own_summary,
-    tiff_bytes,
-)
 from fibsem.server.kept_reads import KeptReads, read_wait, with_age
-from fibsem.server.operator_token import read_device_token
 from fibsem.server.pairing import Pairing
 from fibsem.server.pairing_routes import build_pairing_router
-from fibsem.server.responses import (
-    CommandDescription,
-    DeviceDescription,
-    DeviceHealth,
-    Health,
-    MetadataAnswer,
-    ParameterDescription,
-    QueryDescription,
-    ResultAnswer,
-    RunAnswer,
-    RunEnvelope,
-    ValueAnswer,
-    Values,
-    answer,
-)
 from fibsem.server.uvicorn_server import Server
 from fibsem.structures.image import FibsemImage
 from fibsem.structures.params import Limits

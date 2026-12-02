@@ -12,16 +12,16 @@ import time
 import httpx
 import pytest
 
-from fibsem.ai.agent.levels import AgentLevel
 from fibsem.applications.autolamella.server.context import (
     AutoLamellaAppContext,
 )
+from fibsem.applications.session import AppSession
 from fibsem.server import AuthConfig
+from fibsem.server.access.levels import AgentLevel
 from fibsem.server.hosting import AppServerHost
+from fibsem.structures.attention import Attention
 from fibsem.structures.settings import BeamType
-from fibsem.workflows.attention import Attention
 from fibsem.workflows.proposals import SITE_PLACEMENT
-from fibsem.workflows.session import AppSession
 from tests.autolamella.test_select_position_asks import (  # noqa: F401
     SETUP,
     _experiment,

@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 from PIL import Image
 from psygnal.containers import EventedDict
 
+from fibsem.api.responses import AnimationFrames, ImageExportForm
 from fibsem.applications.autolamella.server import AutoLamellaAppContext
 from fibsem.applications.autolamella.structures import (
     AutoLamellaTaskProtocol,
@@ -20,7 +21,6 @@ from fibsem.imaging.export import (
     render_export,
 )
 from fibsem.server import AuthConfig, build_server
-from fibsem.server.responses import AnimationFrames, ImageExportForm
 from fibsem.structures.settings import (
     BeamType,
     ImageSettings,

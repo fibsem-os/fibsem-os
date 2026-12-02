@@ -11,7 +11,7 @@ import os
 import pytest
 from fastapi.testclient import TestClient
 
-from fibsem.ai.agent.catalog.describe import describe_action
+from fibsem.api.catalog.describe import describe_action
 from fibsem.server import AuthConfig, build_server
 from tests.run_state import stub_session
 from tests.server.test_agent_requests import RecordingContext
@@ -676,7 +676,7 @@ def test_the_operator_reads_each_new_action_plainly(tool, arguments, change):
 
 def test_a_grid_run_line_gives_its_time_and_overview_size():
     """The grid run's card says what the confirmation does."""
-    from fibsem.ai.agent.catalog.app import _workflow_start_grids
+    from fibsem.api.catalog.app import _workflow_start_grids
     from fibsem.util import wording
 
     plan = {
@@ -708,7 +708,7 @@ def test_a_grid_run_line_gives_its_time_and_overview_size():
 
 def test_a_masked_overview_line_counts_the_tiles_it_takes():
     """15 of 25 tiles, not a plain 5 × 5."""
-    from fibsem.ai.agent.catalog.imaging import _beam_acquire_overview
+    from fibsem.api.catalog.imaging import _beam_acquire_overview
     from fibsem.util import wording
 
     mask = [[r in (1, 2, 3) for _ in range(5)] for r in range(5)]

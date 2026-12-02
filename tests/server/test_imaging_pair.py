@@ -14,7 +14,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from fibsem.acting import WORKFLOW
-from fibsem.ai.agent.catalog import CATALOG, route_call
+from fibsem.api.catalog import CATALOG, route_call
 from fibsem.imaging.marks import without_time
 from fibsem.server import AuthConfig, build_server
 from fibsem.services.imaging import pair_picture

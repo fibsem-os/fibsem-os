@@ -148,7 +148,7 @@ def test_no_gis_and_no_coater_means_no_coating():
 
 
 def test_the_agent_may_coat_but_never_drive_the_devices_one_by_one(arctis):
-    from fibsem.ai.agent.blocklist import blocked
+    from fibsem.server.access.blocklist import blocked
 
     for command in ("deposit", "sputter", "stop"):
         assert blocked(arctis.coating, "command", command) is None

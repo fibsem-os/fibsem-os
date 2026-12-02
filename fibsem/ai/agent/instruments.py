@@ -36,7 +36,7 @@ from typing import Dict, List, Optional
 import yaml
 
 from fibsem.ai.agent import sources
-from fibsem.ai.agent.catalog import Devices
+from fibsem.api.catalog import Devices
 
 INSTRUMENT_DIR = Path(sources.CLAUDE) / "fibsem-agent" / "instruments"
 # The kind a playbook that names none is for: the only one there is.

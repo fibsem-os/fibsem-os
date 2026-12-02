@@ -10,7 +10,7 @@ import logging
 import pytest
 
 from fibsem.applications.autolamella.structures import AutoLamellaTaskProtocol
-from fibsem.workflows.attention import Attention, attention_from
+from fibsem.structures.attention import Attention, attention_from
 
 FIDUCIAL = "Mill Fiducial"
 

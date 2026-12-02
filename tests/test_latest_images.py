@@ -94,7 +94,7 @@ def test_images_shown_and_live_frames_are_kept_until_unfollowed():
 
 def test_the_session_keeps_the_microscope_s_images_without_a_window():
     from fibsem import utils
-    from fibsem.workflows.session import AppSession
+    from fibsem.applications.session import AppSession
 
     microscope, _ = utils.setup_session(manufacturer="Demo")
     session = AppSession()

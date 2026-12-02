@@ -20,7 +20,7 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 import yaml
 
 from fibsem.ai.agent import code_mode, extra_mcp, sources
-from fibsem.ai.agent.catalog import CATALOG
+from fibsem.api.catalog import CATALOG
 
 SERVER = "fibsem"
 # Front matter a subagent may set; the CLI reads the same names but

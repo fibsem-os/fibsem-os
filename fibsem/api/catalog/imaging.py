@@ -3,7 +3,7 @@
 import math
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
-from fibsem.ai.agent.catalog.spec import (
+from fibsem.api.catalog.spec import (
     NEAR_FOCUS,
     OVERVIEW_CENTRE,
     ToolSpec,
