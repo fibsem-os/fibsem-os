@@ -10,7 +10,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 import pytest
 
 from fibsem.applications.volume.experiment import VolumeExperiment
-from fibsem.workflows.attention import Attention
+from fibsem.structures.attention import Attention
 from fibsem.workflows.item import MILLING_POSE
 from fibsem.workflows.status import TaskState, TaskStatus
 from fibsem.workflows.task_config import TaskPlan

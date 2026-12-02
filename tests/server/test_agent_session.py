@@ -4,10 +4,10 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from fibsem.ai.agent.levels import AgentLevel
-from fibsem.ai.agent.report import MAX_GOAL
+from fibsem.api.report import MAX_GOAL
 from fibsem.instrument_id import instrument_id
 from fibsem.server import AuthConfig
+from fibsem.server.access.levels import AgentLevel
 from fibsem.server.agent.session import (
     CONTEXT_RESET_ASKED,
     SESSION_BUDGET,
@@ -211,7 +211,7 @@ def test_the_tokens_and_the_context_are_kept(server):
 
 
 def test_a_report_the_harness_writes_reads_and_unset_fields_stay_out(server):
-    from fibsem.ai.agent.report import SessionReport, Tokens, plain
+    from fibsem.api.report import SessionReport, Tokens, plain
 
     _, client, _ = server
     body = plain(SessionReport(session_id="s1", tokens=Tokens(input=3)))

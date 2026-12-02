@@ -6,8 +6,8 @@ it never may, and allows everything else.
 import pytest
 from fastapi.testclient import TestClient
 
-from fibsem.ai.agent.blocklist import blocked, path_outside, rules
 from fibsem.server import AuthConfig, build_server
+from fibsem.server.access.blocklist import blocked, path_outside, rules
 
 TOKEN = "test-token"
 AUTH = {"Authorization": f"Bearer {TOKEN}"}

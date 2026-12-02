@@ -5,7 +5,7 @@ import pytest
 pytest.importorskip("mcp")
 
 from fibsem.ai.agent.mcp import server as mcp_server  # noqa: E402
-from fibsem.server.discovery import API_VERSION  # noqa: E402
+from fibsem.api.discovery import API_VERSION  # noqa: E402
 
 
 class _FakeResponse:
@@ -93,11 +93,9 @@ def test_retry_times_out_with_guidance():
 def test_no_server_at_all_times_out_with_the_setup_message(monkeypatch, tmp_path):
     monkeypatch.delenv("FIBSEM_SERVER_URL", raising=False)
     monkeypatch.delenv("FIBSEM_SERVER_TOKEN", raising=False)
+    monkeypatch.setattr("fibsem.api.discovery.DISCOVERY_FILE", tmp_path / "absent.json")
     monkeypatch.setattr(
-        "fibsem.server.discovery.DISCOVERY_FILE", tmp_path / "absent.json"
-    )
-    monkeypatch.setattr(
-        "fibsem.server.discovery.LEGACY_DISCOVERY_FILE", tmp_path / "absent.json"
+        "fibsem.api.discovery.LEGACY_DISCOVERY_FILE", tmp_path / "absent.json"
     )
     with pytest.raises(mcp_server.ServerUnreachable) as excinfo:
         mcp_server._connect_with_retry(None, None, wait_s=0, sleep_fn=lambda s: None)
@@ -236,7 +234,7 @@ def test_the_connected_line_leaves_out_what_the_server_does_not_say():
 def test_the_connected_line_warns_when_the_app_runs_other_code(tmp_path):
     """An MCP server registered bare imports the environment's fibsem, not the
     worktree on the app's PYTHONPATH: say so, and how to fix it."""
-    from fibsem.server.discovery import fibsem_folder
+    from fibsem.api.discovery import fibsem_folder
 
     same = {"level": "assist", "fibsem": {"path": fibsem_folder()}}
     assert len(mcp_server._connected_lines("http://h:1", same)) == 1

@@ -561,7 +561,7 @@ def test_what_a_structure_writes_it_reads_back(read_client):
 
 
 def _tool(client, name, arguments):
-    from fibsem.ai.agent.catalog import CATALOG, route_call
+    from fibsem.api.catalog import CATALOG, route_call
 
     spec = next(spec for spec in CATALOG if spec.name == name)
     method, path, body = route_call(spec, arguments)
@@ -656,7 +656,7 @@ def test_milling_answers_the_current_and_warns_on_one_the_beam_does_not_list(
 def test_a_post_with_no_arguments_sends_an_empty_object():
     """An item_add with no arguments sent no body, which its route
     refused. A GET still sends none."""
-    from fibsem.ai.agent.catalog import CATALOG, route_call
+    from fibsem.api.catalog import CATALOG, route_call
 
     tools = {spec.name: spec for spec in CATALOG}
     assert route_call(tools["item_add"], {}) == ("POST", "/app/experiment/items", {})

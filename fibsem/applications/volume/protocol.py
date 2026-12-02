@@ -14,7 +14,7 @@ from fibsem.applications.volume.tasks import (
     get_volume_tasks,
     load_volume_task_configs,
 )
-from fibsem.workflows.attention import Attention
+from fibsem.structures.attention import Attention
 from fibsem.workflows.task_config import TaskConfig, TaskProtocol, WorkflowOptions
 
 # Where volume protocol files are saved and listed, by name.

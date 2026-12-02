@@ -79,7 +79,7 @@ class ToolSpec:
     # experiment or an agent host's data folder; "services" (the analysis
     # services) and "base" always. /capabilities reports which.
     router: str = "microscope"
-    # The optional /app part that serves it (fibsem.server.parts); "" for the
+    # The optional /app part that serves it (fibsem.api.parts); "" for the
     # core. /capabilities lists the parts the app serves.
     part: str = ""
     # What an instrument must serve for it to be offered, where its path
@@ -113,7 +113,7 @@ class ToolSpec:
     timeout: Optional[
         Callable[[Dict[str, Any], Callable[[str], Any]], Optional[float]]
     ] = field(default=None, compare=False)
-    # The class its route answers, by its name in `fibsem.server.responses`
+    # The class its route answers, by its name in `fibsem.api.responses`
     # (`answer_class` writes it as the app's); "" for an image.
     returns: str = ""
     # The name the MCP server answers its route's ``result`` under; "" answers
@@ -163,7 +163,7 @@ class ToolSpec:
         """The class named by ``returns``, or None for an image."""
         if not self.returns:
             return None
-        from fibsem.server import responses
+        from fibsem.api import responses
 
         return getattr(responses, self.returns)
 
@@ -228,7 +228,7 @@ class ToolSpec:
 
 
 # Marks on an image, as evidence and the draw tools take them
-# (fibsem.workflows.evidence._marks).
+# (fibsem.imaging.evidence._marks).
 MARKS_PARAM = (
     "{points: [{x, y, shape?, label?}], areas: [{x, y, width, height, label?}], "
     "circles: [{x, y, radius, label?}], lines: [{x1, y1, x2, y2, arrow?, measure?, "
@@ -274,7 +274,7 @@ STACK_PARAMS = {
 }
 
 # The optional argument every acting tool takes (`ToolSpec.takes_evidence`):
-# what the agent judged from, kept in the experiment (fibsem.workflows.evidence).
+# what the agent judged from, kept in the experiment (fibsem.imaging.evidence).
 EVIDENCE_PARAM = (
     "optional: the image you judged from, kept in the experiment and shown to "
     "the operator as this call's picture; say what you saw in it in your reason. "

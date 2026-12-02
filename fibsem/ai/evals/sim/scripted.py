@@ -28,7 +28,7 @@ import numpy as np
 from fibsem.ai.evals import tasks
 from fibsem.ai.evals.sim.live_client import LiveClient
 from fibsem.ai.evals.sim.live_runs import CASE_ENV, TASK_ENV
-from fibsem.server import discovery
+from fibsem.api import discovery
 
 log = logging.getLogger(__name__)
 

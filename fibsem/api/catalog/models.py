@@ -4,7 +4,7 @@ saves its pictures beside them, and moves nothing."""
 
 from typing import Tuple
 
-from fibsem.ai.agent.catalog.spec import ToolSpec
+from fibsem.api.catalog.spec import ToolSpec
 
 TOOLS: Tuple[ToolSpec, ...] = (
     ToolSpec(

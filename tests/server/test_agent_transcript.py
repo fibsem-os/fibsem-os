@@ -10,10 +10,10 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from fibsem.ai.agent.levels import AgentLevel
+from fibsem.ai.agent.files import session_folder
 from fibsem.ai.agent.session import session_facts, session_line
 from fibsem.server import AuthConfig
-from fibsem.server.agent.files import session_folder
+from fibsem.server.access.levels import AgentLevel
 from fibsem.server.agent.session import report
 from fibsem.server.agent.transcript import build_agent_transcript_router
 

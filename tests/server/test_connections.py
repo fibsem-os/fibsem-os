@@ -289,9 +289,9 @@ def discovered(gateway, monkeypatch):
     """Clients find the gateway by its file, as on the microscope PC."""
     monkeypatch.delenv("FIBSEM_SERVER_URL", raising=False)
     monkeypatch.delenv("FIBSEM_SERVER_TOKEN", raising=False)
-    monkeypatch.setattr("fibsem.server.discovery.GATEWAY_FILE", gateway.found)
+    monkeypatch.setattr("fibsem.api.discovery.GATEWAY_FILE", gateway.found)
     monkeypatch.setattr(
-        "fibsem.server.discovery.DISCOVERY_FILE",
+        "fibsem.api.discovery.DISCOVERY_FILE",
         gateway.server.session.app_server._discovery_path,
     )
     return gateway
@@ -341,11 +341,11 @@ def test_with_no_gateway_an_app_server_alone_takes_the_launchers_token(
     server, monkeypatch
 ):
     monkeypatch.setattr(
-        "fibsem.server.discovery.GATEWAY_FILE",
+        "fibsem.api.discovery.GATEWAY_FILE",
         server.session.app_server._discovery_path.parent / "none.json",
     )
     monkeypatch.setattr(
-        "fibsem.server.discovery.DISCOVERY_FILE",
+        "fibsem.api.discovery.DISCOVERY_FILE",
         server.session.app_server._discovery_path,
     )
     monkeypatch.setenv("FIBSEM_SERVER_TOKEN", server.config.token)

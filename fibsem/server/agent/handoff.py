@@ -15,8 +15,8 @@ from typing import Callable, Optional, cast
 
 from fastapi import APIRouter, Depends, Request
 
-from fibsem.ai.agent.levels import AgentLevel
-from fibsem.server.agent.files import AgentFiles
+from fibsem.ai.agent.files import AgentFiles
+from fibsem.server.access.levels import AgentLevel
 from fibsem.server.auth import AuthConfig, refusal_error, require_level
 from fibsem.server.bodies import HandoffBody
 

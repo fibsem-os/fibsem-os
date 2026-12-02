@@ -95,9 +95,9 @@ from fibsem.workflows.image_positions import (
 )
 
 if TYPE_CHECKING:
+    from fibsem.applications.session import AppSession
     from fibsem.correlation.structures import CorrelationResult
     from fibsem.imaging.spot import SpotBurnSettings
-    from fibsem.workflows.session import AppSession
 
 logger = logging.getLogger(__name__)
 

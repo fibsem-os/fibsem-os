@@ -30,6 +30,7 @@ from fibsem.applications.autolamella.workflows.estimate import (
     exchanges_for,
 )
 from fibsem.services.sample_handling import bind_sample_handling
+from fibsem.structures.attention import Attention
 from fibsem.structures.settings import (
     BeamType,
     FibsemStagePosition,
@@ -38,7 +39,6 @@ from fibsem.structures.settings import (
     SampleGrid,
     SlotCalibration,
 )
-from fibsem.workflows.attention import Attention
 from fibsem.workflows.grid import (
     BeamOverviewGridTaskConfig,
     FluorescenceOverviewGridTaskConfig,

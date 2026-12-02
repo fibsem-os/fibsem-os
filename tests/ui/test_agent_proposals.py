@@ -26,6 +26,7 @@ from fibsem.applications.autolamella.workflows.tasks.rough import (  # noqa: E40
     MillRoughTaskConfig,
 )
 from fibsem.server import AuthConfig, build_server  # noqa: E402
+from fibsem.structures.attention import Attention
 from fibsem.structures.image import FibsemImage, FibsemImageMetadata  # noqa: E402
 from fibsem.structures.settings import (  # noqa: E402
     BeamType,
@@ -34,7 +35,6 @@ from fibsem.structures.settings import (  # noqa: E402
     MicroscopeState,
     Point,
 )
-from fibsem.workflows.attention import Attention
 from fibsem.workflows.events import EventBuffer  # noqa: E402
 from fibsem.workflows.proposals import (  # noqa: E402
     POINT_OF_INTEREST,  # noqa: E402

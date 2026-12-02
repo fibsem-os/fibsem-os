@@ -41,7 +41,7 @@ from fibsem.ui.widgets.custom_widgets import scrollable
 from fibsem.ui.widgets.fluorescence_control_widget import FMControlWidget
 from fibsem.ui.widgets.milling_task_viewer_widget import MillingTaskViewerWidget
 from fibsem.ui.widgets.workflow.prompt_bar import PromptBar
-from fibsem.workflows.session import EXPERIMENT, MICROSCOPE
+from fibsem.workflows.changed import EXPERIMENT, MICROSCOPE
 
 logger = logging.getLogger(__name__)
 
@@ -55,7 +55,7 @@ except ImportError:
     DETECTION_AVAILABLE = False
 
 if TYPE_CHECKING:
-    from fibsem.workflows.session import AppSession
+    from fibsem.applications.session import AppSession
     from fibsem.workflows.status import WorkflowStatusEvent
 
 __all__ = ["ItemTab", "MicroscopeControls", "MicroscopePanel", "add_microscope_tab"]

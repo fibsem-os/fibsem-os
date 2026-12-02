@@ -37,10 +37,10 @@ from typing import Any, Callable, Dict, List, Optional, Tuple, cast
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 
-from fibsem.ai.agent.levels import AgentLevel
+from fibsem.ai.agent.files import AgentFiles
 from fibsem.ai.agent.progress import Counts
-from fibsem.ai.agent.report import MAX_CHECKLIST, MAX_ITEM
-from fibsem.server.agent.files import AgentFiles
+from fibsem.api.report import MAX_CHECKLIST, MAX_ITEM
+from fibsem.server.access.levels import AgentLevel
 from fibsem.server.auth import (
     AuthConfig,
     is_operator_token,

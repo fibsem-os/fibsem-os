@@ -1,4 +1,4 @@
-from fibsem.ai.agent.catalog import CATALOG, GROUP_TITLES
+from fibsem.api.catalog import CATALOG, GROUP_TITLES
 from fibsem.server.agent.customisation import CATEGORIES, description
 
 

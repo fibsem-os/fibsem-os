@@ -15,10 +15,10 @@ pytest.importorskip("mcp")
 from fastapi.testclient import TestClient  # noqa: E402
 
 from fibsem import utils  # noqa: E402
-from fibsem.ai.agent.catalog import CATALOG  # noqa: E402
-from fibsem.ai.agent.levels import AgentLevel  # noqa: E402
 from fibsem.ai.agent.mcp.server import build_mcp_server  # noqa: E402
+from fibsem.api.catalog import CATALOG  # noqa: E402
 from fibsem.server import AuthConfig, build_server  # noqa: E402
+from fibsem.server.access.levels import AgentLevel  # noqa: E402
 
 TOKEN = "test-token"
 

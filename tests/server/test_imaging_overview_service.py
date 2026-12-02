@@ -297,7 +297,7 @@ def test_an_agent_image_is_saved_inside_the_experiment_when_asked(client, experi
     """beam_acquire_image with a path: saved under the open experiment (a
     relative folder is read inside it) and named in the answer; a path
     outside it, or a file name that is a path, is refused."""
-    from fibsem.ai.agent.catalog import CATALOG, route_call
+    from fibsem.api.catalog import CATALOG, route_call
 
     spec = next(t for t in CATALOG if t.name == "beam_acquire_image")
     settings = {"hfw": 50e-6, "resolution": [64, 64]}

@@ -38,11 +38,11 @@ from fibsem.ui.run.run_refusal import refused_during_run
 from fibsem.ui.run.view import RunView
 from fibsem.ui.widgets.canvas.quad_view import MicroscopeViewController
 from fibsem.ui.widgets.microscope_panel import MicroscopePanel, add_microscope_tab
+from fibsem.workflows.changed import EXPERIMENT, MICROSCOPE, PROTOCOL
 from fibsem.workflows.experiment import EXPERIMENT_FILENAME
 from fibsem.workflows.experiments import default_experiment_directory
 from fibsem.workflows.protocol_files import record_recent
 from fibsem.workflows.runner import ITEMS, RunRequest
-from fibsem.workflows.session import EXPERIMENT, MICROSCOPE, PROTOCOL
 
 if TYPE_CHECKING:
     from fibsem.tools.desktop_launch import Splash

@@ -15,18 +15,9 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple, Union, cast
 
 from fibsem.acting import OPERATOR, WORKFLOW, Actor, current_actor, signer
+from fibsem.ai.agent.files import record_files, session_record_file
 from fibsem.analysis.tools import ImageRefused, ImageTools
-from fibsem.codec import decode, encode
-from fibsem.config import get_recent_experiments, load_user_preferences
-from fibsem.inference.library import models_folder
-from fibsem.inference.tools import ModelTools
-from fibsem.instrument import needs_microscope
-from fibsem.server import log_tail
-from fibsem.server.agent.files import record_files, session_record_file
-from fibsem.server.agent.notes import latest_notes
-from fibsem.server.files import FileRefusal
-from fibsem.server.image_payloads import image_info, image_payload
-from fibsem.server.responses import (
+from fibsem.api.responses import (
     AppStatus,
     Asking,
     DisplayImages,
@@ -49,11 +40,25 @@ from fibsem.server.responses import (
     refusal_of,
     refused,
 )
+from fibsem.codec import decode, encode
+from fibsem.config import get_recent_experiments, load_user_preferences
+from fibsem.imaging.evidence import (
+    EVIDENCE,
+    frame_path,
+)
+from fibsem.inference.library import models_folder
+from fibsem.inference.tools import ModelTools
+from fibsem.instrument import needs_microscope
+from fibsem.server import log_tail
+from fibsem.server.agent.notes import latest_notes
+from fibsem.server.files import FileRefusal
+from fibsem.server.image_payloads import image_info, image_payload
 from fibsem.structures.settings import BeamType
 from fibsem.util.records import dataframe_records
 from fibsem.util.timestamps import to_iso, wall_time_of
 from fibsem.workflows import workflow_edits
 from fibsem.workflows.actions import NOTE, note_record
+from fibsem.workflows.changed import CONFIG, PROTOCOL
 from fibsem.workflows.events import (
     buffer_or_unavailable,
     iso_time,
@@ -66,10 +71,6 @@ from fibsem.workflows.events.recording import (
     read_events_after_in,
     read_events_before,
     read_new_events,
-)
-from fibsem.workflows.evidence import (
-    EVIDENCE,
-    frame_path,
 )
 from fibsem.workflows.experiment import EXPERIMENT_FILENAME
 from fibsem.workflows.experiment import find_item as find_experiment_item
@@ -105,7 +106,6 @@ from fibsem.workflows.protocol_files import (
 )
 from fibsem.workflows.reference_images import load_reference_image, preview_of
 from fibsem.workflows.runner import FAILED, ITEMS, RunRequest, stop_message
-from fibsem.workflows.session import CONFIG, PROTOCOL
 from fibsem.workflows.status import TaskStatus
 from fibsem.workflows.task_configs import agent_patch_task_config, config_version
 from fibsem.workflows.workflow_edits import set_supervision

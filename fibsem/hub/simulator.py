@@ -23,10 +23,10 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
 from fibsem import unreleased
+from fibsem.api.discovery import gateway_port, read_gateway_file
 from fibsem.gateway.gateway import GatewayRefused
 from fibsem.gateway.main import call
 from fibsem.hub.hub import Hub
-from fibsem.server.discovery import gateway_port, read_gateway_file
 from fibsem.util.process import end
 
 __all__ = ["CONNECTION", "NAME", "Simulator"]

@@ -11,11 +11,11 @@ from fibsem.applications.volume.tasks import (
     VolumeFIBMillingTaskConfig,
     VolumeSetupMillingTaskConfig,
 )
+from fibsem.codec.saved_format import WrongApplication
+from fibsem.structures.attention import Attention
 from fibsem.structures.settings import FibsemStagePosition, MicroscopeState, Point
-from fibsem.workflows.attention import Attention
 from fibsem.workflows.experiment import load_experiment
 from fibsem.workflows.item import MILLING_POSE
-from fibsem.workflows.saved_format import WrongApplication
 from fibsem.workflows.status import TaskState, TaskStatus
 
 SETUP = ["Setup FIB Milling Position", "Setup SEM Acquisition"]

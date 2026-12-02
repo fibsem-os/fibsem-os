@@ -76,7 +76,7 @@ def _valid_resolution(resolution) -> Tuple[int, int]:
 
 if TYPE_CHECKING:
     from fibsem.applications.autolamella.structures import Experiment
-    from fibsem.workflows.session import AppSession
+    from fibsem.applications.session import AppSession
 
 
 def _task_tooltips(protocol: AutoLamellaTaskProtocol) -> Dict[str, str]:

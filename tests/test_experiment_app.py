@@ -8,14 +8,14 @@ import pytest
 import yaml
 
 from fibsem.applications.autolamella.structures import Experiment
-from fibsem.config import peek_experiment
-from fibsem.workflows.experiment import EXPERIMENT_FILENAME, load_experiment
-from fibsem.workflows.saved_format import (
+from fibsem.codec.saved_format import (
     FORMAT_VERSION,
     SUMMARY_FILE,
     WrongApplication,
     read_summary,
 )
+from fibsem.config import peek_experiment
+from fibsem.workflows.experiment import EXPERIMENT_FILENAME, load_experiment
 
 
 @pytest.fixture

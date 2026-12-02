@@ -462,8 +462,8 @@ def test_each_app_tool_returns_its_route_s_class(client):
     writes it (`answer_class`)."""
     import re
 
-    from fibsem.ai.agent.catalog import CATALOG
-    from fibsem.server.responses import answer_class
+    from fibsem.api.catalog import CATALOG
+    from fibsem.api.responses import answer_class
 
     def shape(path):
         return re.sub(r"\{[^}]*\}", "{}", path)

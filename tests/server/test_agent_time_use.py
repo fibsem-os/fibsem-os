@@ -7,8 +7,8 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from fibsem.ai.agent.levels import AgentLevel
 from fibsem.server import AuthConfig
+from fibsem.server.access.levels import AgentLevel
 from fibsem.server.agent import time_use
 from fibsem.server.agent.transcript import build_agent_transcript_router
 

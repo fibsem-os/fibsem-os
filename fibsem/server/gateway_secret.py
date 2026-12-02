@@ -22,7 +22,7 @@ import os
 import re
 from typing import Optional
 
-from fibsem.server.discovery import read_gateway_file
+from fibsem.api.discovery import read_gateway_file
 
 __all__ = ["ENV", "HEADER", "GatewayOnly", "is_stop", "take"]
 

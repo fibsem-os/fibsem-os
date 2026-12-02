@@ -3,6 +3,7 @@
 import pytest
 
 from fibsem import utils
+from fibsem.applications.session import AppSession
 from fibsem.imaging.overview_session import (
     BEAM,
     FLUORESCENCE,
@@ -12,7 +13,6 @@ from fibsem.imaging.overview_session import (
     OverviewSession,
 )
 from fibsem.structures.settings import FibsemStagePosition
-from fibsem.workflows.session import AppSession
 
 
 def test_each_change_says_which_part_changed(microscope):

@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 import fibsem
-from fibsem.server.responses import Refusal, refusal_of
+from fibsem.api.responses import Refusal, refusal_of
 
 ROOT = Path(fibsem.__file__).parent
 CONTEXTS = [

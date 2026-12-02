@@ -21,9 +21,9 @@ from fibsem.applications.autolamella.structures import (
 from fibsem.applications.autolamella.ui.workflow.lamella_run import (
     LamellaWorkflowWidget,
 )
+from fibsem.structures.attention import Attention
 from fibsem.ui.stylesheets import NAPARI_STYLE
 from fibsem.util.timestamps import now
-from fibsem.workflows.attention import Attention
 from fibsem.workflows.quality import QualityRecord, Verdict
 from fibsem.workflows.site_tasks.reference_image import (
     AcquireReferenceImageConfig,

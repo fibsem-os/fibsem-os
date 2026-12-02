@@ -3,7 +3,7 @@ images when a program asks for the data, its shape and Nones kept."""
 
 import numpy as np
 
-from fibsem.server.images import image_list_bytes, image_list_from_bytes
+from fibsem.api.images import image_list_bytes, image_list_from_bytes
 from fibsem.structures.image import FibsemImage
 
 

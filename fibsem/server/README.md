@@ -49,7 +49,7 @@ Each is marked where it is declared, with the reason the refusal gives:
 `link` and raw `move_absolute` (stage_movement's too: the agent moves with
 `safe_absolute_stage_movement`); milling's bare `start`; the objective's
 `limit_position`; every chamber, manipulator, GIS and sputter coater write and
-command. `fibsem/ai/agent/blocklist.py` reads the marks, and the Customisation
+command. `fibsem/server/access/blocklist.py` reads the marks, and the Customisation
 dialog lists them. `GET /microscope/devices` and `/microscope/services` mark those
 `agent: false`. A command's `path` argument must be inside the open experiment. A hardware
 command takes control of the microscope while it runs: when a workflow, a script or
@@ -140,7 +140,7 @@ The `/app` routes sort by what they act on:
 - `/app/experiment`: the open experiment. `GET /app/experiment` summarises it;
   under it are `recent`, `protocol` (with `supervision`), `items/{item}` (with
   its `task_config` and `outputs`), `grids/{grid}`, `images`, `notes`,
-  `evidence` and `task_history`. Evidence (`fibsem/workflows/evidence.py`) is
+  `evidence` and `task_history`. Evidence (`fibsem/imaging/evidence.py`) is
   kept as a drawn picture (`drawn/<name>-<time>.png` with its note); a call
   cites it by that path in the `X-Agent-Evidence` header.
 - `/app/workflow`: the workflow. `status`, `queue`, `summary`, `start`,

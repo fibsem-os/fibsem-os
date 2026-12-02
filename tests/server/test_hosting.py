@@ -8,8 +8,8 @@ import pytest
 from fibsem.applications.autolamella.server.context import (
     AutoLamellaAppContext,
 )
+from fibsem.applications.session import AppSession
 from fibsem.server.hosting import AppServerHost
-from fibsem.workflows.session import AppSession
 from tests.waiting import free_port
 
 
@@ -55,7 +55,7 @@ def test_start_serves_read_only_with_the_app_router(host, microscope):
 
 
 def test_discovery_file_lives_and_dies_with_the_server(host, microscope, tmp_path):
-    from fibsem.server.discovery import read_discovery_file
+    from fibsem.api.discovery import read_discovery_file
 
     path = tmp_path / "agent-server.json"
     host.start()
@@ -72,7 +72,7 @@ def test_discovery_file_lives_and_dies_with_the_server(host, microscope, tmp_pat
 def test_port_0_binds_a_free_port_and_names_it(tmp_path, microscope):
     # Runs side by side each take a port 0: the OS hands each its own as it
     # binds, so none can take another's, and the discovery file names it.
-    from fibsem.server.discovery import read_discovery_file
+    from fibsem.api.discovery import read_discovery_file
 
     sessions = [_session(microscope) for _ in range(2)]
     hosts = [
@@ -94,8 +94,8 @@ def test_port_0_binds_a_free_port_and_names_it(tmp_path, microscope):
 
 
 def test_refuses_to_start_beside_a_live_server(host, microscope, tmp_path):
+    from fibsem.api.discovery import write_discovery_file
     from fibsem.server import AuthConfig
-    from fibsem.server.discovery import write_discovery_file
 
     # A live "other server" (this pid, so the liveness check passes).
     write_discovery_file(
@@ -172,7 +172,7 @@ def test_a_restart_keeps_the_token_and_the_level(microscope, tmp_path):
     """A microscope toggle restarts the server; the
     agent's token, the level the operator set and the analysis services (a
     loaded model) survive it, for the app session only."""
-    from fibsem.ai.agent.levels import AgentLevel
+    from fibsem.server.access.levels import AgentLevel
 
     session = _session(microscope)
     first = _host(

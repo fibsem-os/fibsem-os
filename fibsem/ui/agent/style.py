@@ -4,16 +4,16 @@ set wherever they show."""
 
 from __future__ import annotations
 
-from fibsem.ai.agent.levels import (
+from fibsem.server.access.levels import (
     LEVEL_NAMES as LEVEL_NAMES,
 )
-from fibsem.ai.agent.levels import (
+from fibsem.server.access.levels import (
     LEVEL_TIPS as LEVEL_TIPS,
 )
-from fibsem.ai.agent.levels import (
+from fibsem.server.access.levels import (
     LEVEL_WORDS as LEVEL_WORDS,
 )
-from fibsem.ai.agent.levels import (
+from fibsem.server.access.levels import (
     AgentLevel,
 )
 from fibsem.theme.tokens import (

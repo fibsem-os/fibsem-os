@@ -3,7 +3,7 @@ instrument whose agent keeps its record on a host."""
 
 import pytest
 
-from fibsem.ai.agent.catalog import RECORD_TOOLS
+from fibsem.api.catalog import RECORD_TOOLS
 
 pytest.importorskip("mcp")
 

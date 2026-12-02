@@ -194,7 +194,7 @@ def _in_progress():
 def test_a_patch_naming_attention_or_requires_is_refused(tmp_path):
     """Both say how a task takes part in the workflow, and have their own
     verbs; a config patch naming either changes nothing."""
-    from fibsem.workflows.attention import Attention
+    from fibsem.structures.attention import Attention
 
     context, experiment, scope = _context(tmp_path)
     protocol_config = experiment.task_protocol.task_config[TASK]

@@ -9,10 +9,10 @@ from typing import Any, Dict
 
 import httpx
 
+from fibsem.api.discovery import SERVER_TOKEN_ENV
+from fibsem.api.operator_token import read_operator_token
 from fibsem.client.tools import send
 from fibsem.client.transport import Transport
-from fibsem.server.discovery import SERVER_TOKEN_ENV
-from fibsem.server.operator_token import read_operator_token
 
 RUN_WAIT_S = 30.0
 RUN_TIMEOUT_S = 1800.0

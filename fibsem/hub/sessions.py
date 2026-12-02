@@ -17,8 +17,8 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-from fibsem import records
 from fibsem.ai.agent.manager import MANAGED, RECORD, read_json
+from fibsem.gateway import records
 from fibsem.gateway.gateway import GatewayRefused
 from fibsem.hub.agents import instrument_of
 from fibsem.hub.hub import Hub

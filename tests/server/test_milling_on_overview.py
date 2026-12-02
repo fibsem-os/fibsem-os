@@ -15,7 +15,7 @@ from fastapi.testclient import TestClient
 from psygnal.containers import EventedDict
 
 import fibsem.applications.autolamella as autolamella
-from fibsem.ai.agent.catalog import CATALOG, route_call
+from fibsem.api.catalog import CATALOG, route_call
 from fibsem.applications.autolamella.server import AutoLamellaAppContext
 from fibsem.applications.autolamella.structures import (
     AutoLamellaTaskProtocol,

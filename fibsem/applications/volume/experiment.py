@@ -12,11 +12,11 @@ import yaml
 
 from fibsem.applications.volume.position import VolumePosition
 from fibsem.applications.volume.protocol import VolumeProtocol
+from fibsem.codec.saved_format import check_app
 from fibsem.structures.settings import FibsemRectangle, MicroscopeState, Point
 from fibsem.workflows.deciding import ProposalDecisions
 from fibsem.workflows.experiment import EXPERIMENT_FILENAME, BaseExperiment
 from fibsem.workflows.item import MILLING_POSE
-from fibsem.workflows.saved_format import check_app
 from fibsem.workflows.status import INTERRUPTED, TaskStatus
 from fibsem.workflows.task_config import TaskConfig
 

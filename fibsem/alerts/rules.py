@@ -22,7 +22,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from fibsem.ai.agent.drawing import evidence_png
 from fibsem.ai.agent.recent import ACTION, MESSAGE, RecentActions
-from fibsem.workflows import evidence
+from fibsem.imaging import evidence
 from fibsem.workflows.events import kinds as event_kinds
 
 # What an alert is about, and the setting that turns it on.

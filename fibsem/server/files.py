@@ -2,7 +2,7 @@
 
 One folder listed at a time; a text file (yaml, json, log, md, csv) as text; an
 image as a preview with its metadata, the shape every image answer has
-(:func:`fibsem.server.images.image_answer`), or one region of it at native
+(:func:`fibsem.api.images.image_answer`), or one region of it at native
 resolution. A file's raw bytes too (:func:`raw_file`), for an agent whose code
 runs on another machine.
 
@@ -21,7 +21,7 @@ import numpy as np
 from pypdf import PdfReader
 
 from fibsem.analysis.root import FileRefusal, resolve
-from fibsem.server.responses import Refusal, refused
+from fibsem.api.responses import Refusal, refused
 
 TEXT_SUFFIXES = (".yaml", ".yml", ".json", ".jsonl", ".log", ".md", ".csv", ".txt")
 # Read as the text on its pages (pypdf); figures and scanned pages carry none.
@@ -207,7 +207,7 @@ def jpeg_preview(
     """One saved image as downscaled JPEG bytes with its metadata block, or the
     reason it is not: the outputs routes' answer, served as image/jpeg. With
     *cells*, the image's cells drawn on it and listed in its metadata."""
-    from fibsem.server.images import image_metadata, preview_jpeg_bytes
+    from fibsem.api.images import image_metadata, preview_jpeg_bytes
 
     try:
         data, image, pixel_size, fm, full = load_image(path, max_px=max_width)
@@ -273,7 +273,7 @@ def _region(
 def _region_preview(data, metadata, region, pixel_size, max_width) -> Dict[str, Any]:
     """The preview of *region* (source pixels) of *data*, its field width the
     region's, not the image's."""
-    from fibsem.server.images import array_preview_payload
+    from fibsem.api.images import array_preview_payload
 
     x, y, width, height = (region[k] for k in ("x", "y", "width", "height"))
     preview = array_preview_payload(
@@ -339,7 +339,7 @@ def _image_answer(
     cells: bool = False,
     crops: Optional[Sequence[str]] = None,
 ) -> Dict[str, Any]:
-    from fibsem.server.images import array_preview_payload, image_metadata
+    from fibsem.api.images import array_preview_payload, image_metadata
 
     cropping = box is not None or fraction is not None
     # a crop is in source pixels, so it reads the full image

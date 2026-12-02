@@ -18,6 +18,20 @@ import httpx
 import numpy as np
 
 from fibsem import __version__, unreleased
+from fibsem.api.discovery import (
+    DISCOVERY_DIR,
+    DISCOVERY_FILE_ENV,
+    SERVER_TOKEN_ENV,
+    read_discovery_file,
+    read_gateway_file,
+)
+from fibsem.api.headers import LEASE_HEADER
+from fibsem.api.images import (
+    IMAGES_MEDIA_TYPE,
+    TIFF_MEDIA_TYPE,
+    image_list_from_bytes,
+)
+from fibsem.api.operator_token import read_operator_token
 from fibsem.client.pairing import (
     DEFAULT_URL,
     agent_token,
@@ -32,20 +46,6 @@ from fibsem.devices.wire import (
     Frame,
     frames_from_bytes,
 )
-from fibsem.server.discovery import (
-    DISCOVERY_DIR,
-    DISCOVERY_FILE_ENV,
-    SERVER_TOKEN_ENV,
-    read_discovery_file,
-    read_gateway_file,
-)
-from fibsem.server.images import (
-    IMAGES_MEDIA_TYPE,
-    TIFF_MEDIA_TYPE,
-    image_list_from_bytes,
-)
-from fibsem.server.leases import LEASE_HEADER
-from fibsem.server.operator_token import read_operator_token
 from fibsem.structures.image import FibsemImage
 
 logger = logging.getLogger(__name__)

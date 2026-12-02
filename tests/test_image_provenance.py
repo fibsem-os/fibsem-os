@@ -5,12 +5,12 @@ import numpy as np
 import pytest
 
 from fibsem import acquire, utils
+from fibsem.api.images import image_metadata
 from fibsem.fm.preview import _facts
 from fibsem.fm.structures import (
     FluorescenceChannelMetadata,
     FluorescenceImageMetadata,
 )
-from fibsem.server.images import image_metadata
 from fibsem.structures.image import FibsemImageMetadata
 from fibsem.structures.provenance import ImageProvenance, InstrumentRef
 from fibsem.structures.settings import BeamType, FibsemStagePosition, ImageSettings

@@ -36,7 +36,7 @@ class PixelPoint:
 @dataclass
 class SavedImagePixels:
     path: str
-    # the image's scale block (`fibsem.server.images.image_metadata`)
+    # the image's scale block (`fibsem.api.images.image_metadata`)
     image: Dict[str, Any]
     points: List[PixelPoint]
 

@@ -8,10 +8,10 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from fibsem.ai.agent import watch
-from fibsem.ai.agent.levels import AgentLevel
-from fibsem.ai.agent.report import MAX_CHECKLIST, MAX_ITEM
+from fibsem.ai.agent.files import JOINED, LINK, AgentFiles, session_folder
+from fibsem.api.report import MAX_CHECKLIST, MAX_ITEM
 from fibsem.server import AuthConfig
-from fibsem.server.agent.files import JOINED, LINK, AgentFiles, session_folder
+from fibsem.server.access.levels import AgentLevel
 from fibsem.server.agent.plan import (
     PLAN_EDITED,
     SAMPLE_SET,
@@ -462,7 +462,7 @@ def test_a_session_and_its_experiment_name_each_other_and_nothing_is_copied(
 
 
 def test_a_box_naming_a_task_reads_with_the_records_count_of_it(server):
-    from fibsem.server.responses import (
+    from fibsem.api.responses import (
         ExperimentSummary,
         HistoryRow,
         SummaryRow,

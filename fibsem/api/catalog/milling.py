@@ -2,7 +2,7 @@
 
 from typing import Tuple
 
-from fibsem.ai.agent.catalog.spec import ToolSpec, arg, command_body, kwargs_body
+from fibsem.api.catalog.spec import ToolSpec, arg, command_body, kwargs_body
 
 _HOLD_NOTE = (
     "As milling_stop: a mill the agent started itself it can pause and resume at "

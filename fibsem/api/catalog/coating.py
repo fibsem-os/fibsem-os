@@ -2,7 +2,7 @@
 
 from typing import List, Tuple
 
-from fibsem.ai.agent.catalog.spec import ToolSpec, arg, kwargs_body
+from fibsem.api.catalog.spec import ToolSpec, arg, kwargs_body
 
 TOOLS: Tuple[ToolSpec, ...] = (
     ToolSpec(

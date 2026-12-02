@@ -41,6 +41,7 @@ from fibsem.geometry.saved_images import (
     stage_projector,
 )
 from fibsem.imaging.cells import from_crop
+from fibsem.imaging.evidence import EvidenceRefused, checked_marks
 from fibsem.imaging.marks import (
     draw,
     draw_pair,
@@ -53,7 +54,6 @@ from fibsem.imaging.marks import (
 from fibsem.imaging.thickness import DEFAULT_WINDOW, measure_lamella_band
 from fibsem.structures.image import FibsemImage
 from fibsem.structures.settings import BeamType, FibsemStagePosition, Point
-from fibsem.workflows.evidence import EvidenceRefused, checked_marks
 
 logger = logging.getLogger(__name__)
 

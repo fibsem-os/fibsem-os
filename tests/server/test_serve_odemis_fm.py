@@ -8,9 +8,9 @@ import sys
 
 import pytest
 
+from fibsem.api.responses import DeviceHealth
 from fibsem.server import devices as server_devices
 from fibsem.server.devices import device_health
-from fibsem.server.responses import DeviceHealth
 from tests.fm import _odemis_stubs as stubs
 
 

@@ -16,12 +16,12 @@ from fibsem.applications.autolamella.structures import (
     Experiment,
     Lamella,
 )
+from fibsem.structures.attention import Attention
 from fibsem.structures.settings import (
     BeamType,
     ImageSettings,
     OverviewAcquisitionSettings,
 )
-from fibsem.workflows.attention import Attention
 from fibsem.workflows.grid import (
     BeamOverviewGridTaskConfig,
 )

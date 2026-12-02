@@ -13,15 +13,15 @@ from fastapi.testclient import TestClient
 
 import fibsem.config as cfg
 from fibsem import cli
-from fibsem.ai.agent.levels import AgentLevel
 from fibsem.applications.autolamella.server.context import AutoLamellaAppContext
+from fibsem.applications.session import AppSession
 from fibsem.devices.entries import disconnect_devices
 from fibsem.instrument import DeviceInstrument, configured_kind
 from fibsem.server import AuthConfig, build_server
+from fibsem.server.access.levels import AgentLevel
 from fibsem.server.device_auth import DeviceAuth
 from fibsem.server.devices import DeviceServer, configured_devices, served_fm_settings
 from fibsem.server.pairing import PairedTokens, Pairing
-from fibsem.workflows.session import AppSession
 from tests.waiting import free_port
 
 AGENT = "agent-token"
@@ -159,7 +159,7 @@ def fm_pc(tmp_path, monkeypatch):
     auth = DeviceAuth("cryo-fm", Pairing(PairedTokens(tmp_path / "paired.json")))
     port = free_port()
     monkeypatch.setattr(
-        "fibsem.server.operator_token.DEVICE_TOKEN_FILE", tmp_path / "none.json"
+        "fibsem.api.operator_token.DEVICE_TOKEN_FILE", tmp_path / "none.json"
     )
     # A pairing kept here would outlive the test and match a later server on this port.
     monkeypatch.setattr("fibsem.client.pairing.REMOTE_DIR", tmp_path / "remote")

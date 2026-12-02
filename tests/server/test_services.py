@@ -3,7 +3,7 @@ instrument is registered; on, everything is."""
 
 from fastapi.testclient import TestClient
 
-from fibsem.ai.agent.catalog import tools_for_capabilities
+from fibsem.api.catalog import tools_for_capabilities
 from fibsem.server import AuthConfig, build_server
 
 TOKEN = "test-token"

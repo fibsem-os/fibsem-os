@@ -9,11 +9,11 @@ from pathlib import Path
 from typing import Callable, List, Optional
 
 import fibsem.config as fibsem_cfg
+from fibsem.applications import headless
+from fibsem.applications.session import AppSession
 from fibsem.applications.volume.experiment import VolumeExperiment
 from fibsem.applications.volume.server import serve
-from fibsem.server import headless
 from fibsem.workflows.experiment import EXPERIMENT_FILENAME
-from fibsem.workflows.session import AppSession
 
 __all__ = ["main", "open_session"]
 

@@ -25,7 +25,8 @@ pytest.importorskip("qtpy.QtWidgets")
 
 from fibsem.applications.autolamella.structures import Experiment  # noqa: E402
 from fibsem.applications.autolamella.ui.window import AutoLamellaWindow  # noqa: E402
-from fibsem.workflows.session import EXPERIMENT, AppSession  # noqa: E402
+from fibsem.applications.session import AppSession  # noqa: E402
+from fibsem.workflows.changed import EXPERIMENT
 
 
 class _StubUI:

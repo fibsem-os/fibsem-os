@@ -30,10 +30,10 @@ from psygnal import evented
 
 from fibsem.codec import Timestamp, decode, encode
 from fibsem.codec.upgrades import protocol as upgrade
+from fibsem.structures.attention import Attention
 from fibsem.structures.params import Configurable, param
 from fibsem.util.files import write_atomic
 from fibsem.util.timestamps import now
-from fibsem.workflows.attention import Attention
 
 if TYPE_CHECKING:
     from fibsem.plugins.loader import PluginRegistry

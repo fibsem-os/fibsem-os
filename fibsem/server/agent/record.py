@@ -18,12 +18,12 @@ from typing import Any, Callable, Dict, List, Optional, Protocol, Tuple, Type
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.routing import APIRoute
 
-from fibsem.ai.agent.calls import current_call, from_headers
+from fibsem.api.responses import Events, Recorded, Refusal, TaggedNotes
+from fibsem.imaging import evidence
+from fibsem.server.access.calls import current_call, from_headers
 from fibsem.server.agent.notes import MAX_EACH, NotesRefused
 from fibsem.server.auth import refusal_error
 from fibsem.server.bodies import EvidenceBody, NoteBody, OperatorMessageBody
-from fibsem.server.responses import Events, Recorded, Refusal, TaggedNotes
-from fibsem.workflows import evidence
 from fibsem.workflows.events.text import note_asked, with_text
 
 # The long-poll's ceiling: a parked poll holds a threadpool worker, so the
@@ -85,7 +85,7 @@ def cited_evidence(
     source: Any, request: Optional[Request] = None
 ) -> Optional[Dict[str, Any]]:
     """The record of the evidence the agent's call cites
-    (`calls.EVIDENCE_HEADER`); None when it cites none. The App Server names
+    (`fibsem.api.headers.EVIDENCE_HEADER`); None when it cites none. The App Server names
     the call for every route; a server that doesn't (the agent host) passes
     the *request*, whose headers name it."""
     call = current_call()

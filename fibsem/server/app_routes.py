@@ -8,7 +8,7 @@ whoever hosts the server inside the app.
 Every route is a thin pass-through: the context returns plain JSON-able
 snapshots and owns all app knowledge; nothing here touches domain objects.
 The level each router needs is applied where it is included, so auth stays in
-one place (build_server). A route of an optional part (fibsem.server.parts) is
+one place (build_server). A route of an optional part (fibsem.api.parts) is
 tagged with it and served only when the context implements that part.
 """
 
@@ -38,74 +38,8 @@ from fastapi.encoders import jsonable_encoder
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.routing import APIRoute
 
-from fibsem.ai.agent.calls import current_call
 from fibsem.analysis.tools import ImageRefused, ImageTools
-from fibsem.server import exports, files, planes
-from fibsem.server.agent.record import build_record_router, cited_evidence
-from fibsem.server.agent.record import described as _with_text
-from fibsem.server.agent.unchecked import flag_unchecked_decision, second_looks
-from fibsem.server.auth import (
-    refusal_error,
-    require_operator,
-    take_control,
-)
-from fibsem.server.bodies import (
-    AnimationExportBody,
-    ApplyProtocolBody,
-    CoincidenceOffsetBody,
-    CorrelationRunBody,
-    DecideBody,
-    DrawBody,
-    DrawOptions,
-    ExperimentPathBody,
-    FindSitesBody,
-    GridItemsBody,
-    GridNoteBody,
-    GridPlanBody,
-    GridQualityBody,
-    GridRequirementsBody,
-    GridRunBody,
-    GridSitesBody,
-    GridSquaresBody,
-    HistogramBody,
-    ImageExportBody,
-    ImagePairBody,
-    IntensityBody,
-    MarkersBody,
-    MillingDrawnBody,
-    MillingOverviewBody,
-    NameBody,
-    NewExperimentBody,
-    NewItemBody,
-    NewTaskBody,
-    PatchBody,
-    PixelsBody,
-    PlaceBody,
-    PoseBody,
-    ProfileBody,
-    ProtocolNameBody,
-    QueueEditBody,
-    QueueGridsBody,
-    RequeueBody,
-    RequirementsBody,
-    RunBody,
-    RunPlanBody,
-    SaveProtocolBody,
-    ScheduleBody,
-    SegmentImageBody,
-    ShiftBody,
-    SpectrumBody,
-    StageOrderBody,
-    StopBody,
-    StopTaskBody,
-    SuggestBody,
-    SupervisionBody,
-    TaskOrderBody,
-    ThicknessBody,
-    UnloadModelsBody,
-    WorkflowOptionsBody,
-)
-from fibsem.server.parts import (
+from fibsem.api.parts import (
     GRIDS,
     ITEMS,
     LAMELLAE,
@@ -114,7 +48,7 @@ from fibsem.server.parts import (
     REPLAY,
     served_parts,
 )
-from fibsem.server.responses import (
+from fibsem.api.responses import (
     AnimationFrames,
     AppStatus,
     ConfigEdit,
@@ -182,6 +116,72 @@ from fibsem.server.responses import (
     answer,
     refused,
 )
+from fibsem.server import exports, files, planes
+from fibsem.server.access.calls import current_call
+from fibsem.server.agent.record import build_record_router, cited_evidence
+from fibsem.server.agent.record import described as _with_text
+from fibsem.server.agent.unchecked import flag_unchecked_decision, second_looks
+from fibsem.server.auth import (
+    refusal_error,
+    require_operator,
+    take_control,
+)
+from fibsem.server.bodies import (
+    AnimationExportBody,
+    ApplyProtocolBody,
+    CoincidenceOffsetBody,
+    CorrelationRunBody,
+    DecideBody,
+    DrawBody,
+    DrawOptions,
+    ExperimentPathBody,
+    FindSitesBody,
+    GridItemsBody,
+    GridNoteBody,
+    GridPlanBody,
+    GridQualityBody,
+    GridRequirementsBody,
+    GridRunBody,
+    GridSitesBody,
+    GridSquaresBody,
+    HistogramBody,
+    ImageExportBody,
+    ImagePairBody,
+    IntensityBody,
+    MarkersBody,
+    MillingDrawnBody,
+    MillingOverviewBody,
+    NameBody,
+    NewExperimentBody,
+    NewItemBody,
+    NewTaskBody,
+    PatchBody,
+    PixelsBody,
+    PlaceBody,
+    PoseBody,
+    ProfileBody,
+    ProtocolNameBody,
+    QueueEditBody,
+    QueueGridsBody,
+    RequeueBody,
+    RequirementsBody,
+    RunBody,
+    RunPlanBody,
+    SaveProtocolBody,
+    ScheduleBody,
+    SegmentImageBody,
+    ShiftBody,
+    SpectrumBody,
+    StageOrderBody,
+    StopBody,
+    StopTaskBody,
+    SuggestBody,
+    SupervisionBody,
+    TaskOrderBody,
+    ThicknessBody,
+    UnloadModelsBody,
+    WorkflowOptionsBody,
+)
 from fibsem.tools import bug_report
 from fibsem.util.timestamps import to_datetime
 from fibsem.workflows.history_rows import (
@@ -192,9 +192,7 @@ from fibsem.workflows.history_rows import (
 )
 
 if TYPE_CHECKING:
-    from fibsem.inference.tools import ModelTools
-    from fibsem.server.app_context import AppContext
-    from fibsem.server.parts import (
+    from fibsem.api.parts import (
         Grids,
         Items,
         Lamellae,
@@ -202,6 +200,8 @@ if TYPE_CHECKING:
         Poses,
         Replay,
     )
+    from fibsem.inference.tools import ModelTools
+    from fibsem.server.app_context import AppContext
 
     class _WithParts(AppContext, Items, Poses, Grids, MillingStages, Lamellae, Replay):
         """A context as the routes of the optional parts call it: a part's

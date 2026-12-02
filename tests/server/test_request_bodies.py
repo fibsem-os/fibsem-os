@@ -4,7 +4,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from fibsem.ai.agent.catalog import CATALOG
+from fibsem.api.catalog import CATALOG
 from fibsem.applications.autolamella.server import AutoLamellaAppContext
 from fibsem.codec import decode
 from fibsem.server import AuthConfig, build_server
@@ -195,7 +195,8 @@ def test_no_body_shares_a_name_with_an_answer():
     # describe one of them wrongly.
     import dataclasses
 
-    from fibsem.server import bodies, responses
+    from fibsem.api import responses
+    from fibsem.server import bodies
 
     def names(module):
         return {

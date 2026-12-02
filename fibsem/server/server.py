@@ -37,12 +37,25 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from fibsem import __version__
 from fibsem.acting import AGENT, OPERATOR, acting, current_actor
-from fibsem.ai.agent import blocklist
-from fibsem.ai.agent.calls import calling, current_call, from_headers
+from fibsem.api.discovery import API_VERSION, fibsem_folder, health_answer
+from fibsem.api.parts import served_parts
+from fibsem.api.responses import (
+    ControlView,
+    Fitted,
+    LeaseTaken,
+    LendEnded,
+    MicroscopeInfo,
+    Released,
+    StateAnswer,
+    Status,
+    answer,
+)
 from fibsem.control import HOLD_COMMANDS, STOP_COMMANDS, MicroscopeBusy
 from fibsem.devices.wire import type_path
 from fibsem.instrument import Instrument
 from fibsem.microscope import FibsemMicroscope
+from fibsem.server.access import blocklist
+from fibsem.server.access.calls import calling, current_call, from_headers
 from fibsem.server.agent.operator import build_operator_router
 from fibsem.server.agent.requests import turned_away
 from fibsem.server.agent.routes import mount_agent_routes
@@ -79,7 +92,6 @@ from fibsem.server.devices import (
     stream_events,
     stream_live,
 )
-from fibsem.server.discovery import API_VERSION, fibsem_folder, health_answer
 from fibsem.server.gateway_secret import GatewayOnly
 from fibsem.server.kept_reads import KeptReads, read_wait, with_age
 from fibsem.server.knowledge_routes import build_knowledge_router
@@ -87,18 +99,6 @@ from fibsem.server.leases import LEASE_HEADER
 from fibsem.server.models import ControlRequest, MicroscopeStateRequest
 from fibsem.server.notifications import build_notifications_router
 from fibsem.server.pairing_routes import build_pairing_router
-from fibsem.server.parts import served_parts
-from fibsem.server.responses import (
-    ControlView,
-    Fitted,
-    LeaseTaken,
-    LendEnded,
-    MicroscopeInfo,
-    Released,
-    StateAnswer,
-    Status,
-    answer,
-)
 from fibsem.structures.settings import BeamType, MicroscopeState
 from fibsem.workflows.actions import ACTION, action_record
 
@@ -152,7 +152,7 @@ _drive = require_level(AgentLevel.DRIVE)
 def _refuse(
     app_context: Optional["AppContext"],
 ) -> Callable[[Any, str, str, Mapping[str, Any]], Optional[str]]:
-    """The App Server's blocklist (`fibsem.ai.agent.blocklist`): what the agent may
+    """The App Server's blocklist (`fibsem.server.access.blocklist`): what the agent may
     never touch, and a path it may only give inside the open experiment, to a
     command or a query."""
 
@@ -423,7 +423,7 @@ class _AgentActs:
     a sync function, which FastAPI runs in a worker thread -- runs with a copy
     of the request's context, so the mark reaches whatever the handler calls.
 
-    An acting call is also the agent's call (`fibsem.ai.agent.calls`), named by
+    An acting call is also the agent's call (`fibsem.server.access.calls`), named by
     the MCP server's headers, and once answered is recorded as ``agent_called``:
     what it did in the operator's words, how it ended, and at which
     level. Not a read, an approved request's call (the request's own events say
@@ -553,7 +553,7 @@ class _AgentActs:
 
 def _gateway_url() -> Optional[str]:
     """The running gateway's address on this PC, or None."""
-    from fibsem.gateway.gateway import read_gateway_file
+    from fibsem.api.discovery import read_gateway_file
 
     found = read_gateway_file()
     return found["url"] if found else None
@@ -676,7 +676,7 @@ def build_server(
             # The app the operator works in: where they set the level and
             # decide requests.
             "app_name": app.state.app_name,
-            # The optional /app parts this app serves (fibsem.server.parts).
+            # The optional /app parts this app serves (fibsem.api.parts).
             "parts": served_parts(app_context),
             # The app's own answer classes, by the base class each stands for
             # (`AppContext.answer_types`), so a client decodes the app's facts.

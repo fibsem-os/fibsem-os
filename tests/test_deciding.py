@@ -100,7 +100,7 @@ def test_a_reject_needs_a_reason(tmp_path):
 def test_a_decision_runs_where_the_session_edits_the_experiment(tmp_path):
     """No Qt hop: once a session adopts the experiment, the decision goes
     through the session's executor."""
-    from fibsem.workflows.session import AppSession, LockedExecutor
+    from fibsem.applications.session import AppSession, LockedExecutor
 
     experiment, position, proposal = _finished(tmp_path)
     ran = []

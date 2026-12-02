@@ -6,6 +6,10 @@ checked from source: no module in the core packages imports ``fibsem.ui``, an ap
 ``ui`` package, Qt or napari. Two more edges are kept as they are today: the UI reaches
 hardware through the microscope, never a driver, an app's App Server routes never
 import the UI, and the shared UI (``fibsem.ui``) never imports an app. Imports under ``if TYPE_CHECKING:`` don't run, so they are allowed.
+
+Above that, the packages are layered (``LAYERS``), and no import points up them.
+Only ``import`` statements are read: a module named in a string and loaded with
+``importlib`` is not seen here (``test_app_words.py`` covers the app registries).
 """
 
 import ast
@@ -17,7 +21,7 @@ import fibsem
 
 FIBSEM = Path(fibsem.__file__).parent
 
-CORE = [
+HEADLESS = [
     "ai",
     "alignment",
     "autofunctions",
@@ -47,8 +51,10 @@ UI_MODULES = (
 
 
 def _core_files():
-    for package in CORE:
+    for package in HEADLESS:
         yield from sorted((FIBSEM / package).rglob("*.py"))
+    # The session the apps share and its start-up code, beside the apps.
+    yield from sorted((FIBSEM / "applications").glob("*.py"))
     for app in sorted((FIBSEM / "applications").iterdir()):
         if app.is_dir():
             yield from sorted(
@@ -75,14 +81,19 @@ def _is_driver(module: str) -> bool:
     return module == "fibsem.drivers" or module.startswith("fibsem.drivers.")
 
 
-def _imports(path: Path, banned):
-    tree = ast.parse(path.read_text(encoding="utf-8"))
-    type_checking = {
+def _type_checking_only(tree: ast.AST) -> set:
+    """The ids of the nodes under ``if TYPE_CHECKING:``, which never run."""
+    return {
         id(child)
         for node in ast.walk(tree)
         if isinstance(node, ast.If) and "TYPE_CHECKING" in ast.dump(node.test)
         for child in ast.walk(node)
     }
+
+
+def _imports(path: Path, banned):
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    type_checking = _type_checking_only(tree)
     for node in ast.walk(tree):
         if id(node) in type_checking:
             continue
@@ -108,7 +119,26 @@ def test_the_ui_imports_no_driver():
 
 
 def _is_app(module: str) -> bool:
-    return module == "fibsem.applications" or module.startswith("fibsem.applications.")
+    """An app's own package. The modules beside the apps (the session every app
+    runs in and its start-up code) are shared, not an app."""
+    parts = module.split(".")
+    if parts[:2] != ["fibsem", "applications"]:
+        return False
+    return len(parts) == 2 or (FIBSEM / "applications" / parts[2]).is_dir()
+
+
+@pytest.mark.parametrize(
+    "module, app",
+    [
+        ("fibsem.applications.autolamella.workflow", True),
+        ("fibsem.applications.volume", True),
+        ("fibsem.applications.session", False),
+        ("fibsem.applications.headless", False),
+        ("fibsem.ui.app_window", False),
+    ],
+)
+def test_what_counts_as_an_app(module, app):
+    assert _is_app(module) is app
 
 
 def test_the_shared_ui_imports_no_app():
@@ -137,11 +167,9 @@ def test_app_servers_import_no_ui():
 _NOT_DOMAIN = ("ai", "client", "gateway", "hub", "server", "ui", "applications")
 _APP_HOSTING = ("server", "server.py", "ui", "launch.py")
 
-# Who may import ``fibsem.server``, and why.
-SERVER_IMPORTERS = {
-    # AppSession is the composition root: it starts the server it hosts.
-    "fibsem/workflows/session.py",
-}
+# Who in the domain code may import ``fibsem.server``, and why. None today: the
+# session that hosts the server (``fibsem.applications.session``) is above it.
+SERVER_IMPORTERS = set()
 
 
 def _domain_files():
@@ -159,6 +187,10 @@ def _domain_files():
 
 
 def _is_server(module: str) -> bool:
+    # The access rules (the agent's level) import without FastAPI: the windows
+    # read them.
+    if module == "fibsem.server.access" or module.startswith("fibsem.server.access."):
+        return False
     return module == "fibsem.server" or module.startswith("fibsem.server.")
 
 
@@ -201,3 +233,187 @@ def test_every_listed_server_importer_still_imports_it():
 )
 def test_what_counts_as_ui(module, ui):
     assert _is_ui(module) is ui
+
+
+# The layer order. A module may import its own group or a lower rank, never a
+# higher one, and never another group of the same rank (the server and the
+# client meet only in what both use, ``fibsem.api``). The longest matching
+# prefix names a module's layer; anything unlisted is core. The agent may
+# import the server core, which sits below it.
+LAYERS = {
+    "fibsem": ("core", 0),
+    "fibsem.workflows": ("workflows", 1),
+    "fibsem.api": ("api", 2),
+    "fibsem.server": ("server", 3),
+    "fibsem.client": ("client", 3),
+    "fibsem.ai": ("agent", 4),
+    "fibsem.server.agent": ("agent server", 5),
+    "fibsem.gateway": ("gateway", 6),
+    "fibsem.hub": ("hub", 7),
+    # Sessions, alerts, apps, windows and launchers.
+    "fibsem.ai.evals": ("top", 8),
+    "fibsem.alerts": ("top", 8),
+    "fibsem.applications": ("top", 8),
+    "fibsem.cli": ("top", 8),
+    "fibsem.gateway.ui": ("top", 8),
+    "fibsem.hub.ui": ("top", 8),
+    "fibsem.tools.desktop_launch": ("top", 8),
+    "fibsem.ui": ("top", 8),
+}
+
+# Upward imports that are the design.
+ALLOWED = {
+    # A remote driver is a client of the Device Server it drives.
+    ("fibsem/drivers/remote/devices.py", "fibsem.client.events"),
+    ("fibsem/drivers/remote/devices.py", "fibsem.client.pairing"),
+    ("fibsem/drivers/remote/devices.py", "fibsem.client.transport"),
+    ("fibsem/drivers/remote/services.py", "fibsem.client.microscope"),
+    # A program's entry point opens its own window when it has one.
+    ("fibsem/gateway/launch.py", "fibsem.tools.desktop_launch"),
+    ("fibsem/gateway/main.py", "fibsem.gateway.ui.window"),
+    ("fibsem/hub/main.py", "fibsem.hub.ui.window"),
+    # An old name forwards to where its module went, until 0.8.
+    ("fibsem/server/agent/process.py", "fibsem.gateway.agent_process"),
+    ("fibsem/records.py", "fibsem.gateway.records"),
+    ("fibsem/server/headless.py", "fibsem.applications.headless"),
+    ("fibsem/server/microscope_server.py", "fibsem.applications.microscope_server"),
+    ("fibsem/workflows/session.py", "fibsem.applications.session"),
+}
+
+# Upward imports that exist today, each with the planned change that removes
+# it. Remove an entry with the import; a stale entry fails. An entry is per
+# file and module, so it also lets that file import more from that module.
+_WHICH_SERVER = "design note: which server answers what"
+KNOWN = {
+    ("fibsem/server/app_context.py", "fibsem.ai.agent.files"): _WHICH_SERVER,
+    ("fibsem/tools/bug_report.py", "fibsem.ai.agent.manager"): _WHICH_SERVER,
+    ("fibsem/server/app_context.py", "fibsem.server.agent.notes"): _WHICH_SERVER,
+    ("fibsem/server/app_routes.py", "fibsem.server.agent.record"): _WHICH_SERVER,
+    ("fibsem/server/app_routes.py", "fibsem.server.agent.unchecked"): _WHICH_SERVER,
+    ("fibsem/server/notifications.py", "fibsem.alerts"): _WHICH_SERVER,
+    ("fibsem/server/notifications.py", "fibsem.alerts.service"): _WHICH_SERVER,
+    ("fibsem/server/notifications.py", "fibsem.alerts.slack"): _WHICH_SERVER,
+    ("fibsem/server/server.py", "fibsem.server.agent.operator"): _WHICH_SERVER,
+    ("fibsem/server/server.py", "fibsem.server.agent.requests"): _WHICH_SERVER,
+    ("fibsem/server/server.py", "fibsem.server.agent.routes"): _WHICH_SERVER,
+}
+
+
+def layer_of(module: str):
+    """The (group, rank) of *module*, by its longest listed prefix."""
+    parts = module.split(".")
+    for end in range(len(parts), 0, -1):
+        found = LAYERS.get(".".join(parts[:end]))
+        if found is not None:
+            return found
+    return None
+
+
+def _module_of(path: Path) -> str:
+    parts = list(path.relative_to(FIBSEM.parent).with_suffix("").parts)
+    if parts[-1] == "__init__":
+        parts.pop()
+    return ".".join(parts)
+
+
+def _is_module(name: str) -> bool:
+    base = FIBSEM.parent.joinpath(*name.split("."))
+    return base.with_suffix(".py").is_file() or (base / "__init__.py").is_file()
+
+
+def _imported(path: Path):
+    """``(line, module)`` for each fibsem import in *path* that runs, inside
+    functions too, with relative imports resolved and ``from a import b`` read
+    as ``a.b`` when ``b`` is a module."""
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    type_checking = _type_checking_only(tree)
+    module = _module_of(path)
+    package = module if path.name == "__init__.py" else module.rpartition(".")[0]
+    for node in ast.walk(tree):
+        if id(node) in type_checking:
+            continue
+        if isinstance(node, ast.Import):
+            names = [alias.name for alias in node.names]
+        elif isinstance(node, ast.ImportFrom):
+            base = node.module or ""
+            if node.level:
+                up = package.split(".")[: len(package.split(".")) - node.level + 1]
+                base = ".".join(up + ([base] if base else []))
+            names = [
+                f"{base}.{alias.name}" if _is_module(f"{base}.{alias.name}") else base
+                for alias in node.names
+            ]
+        else:
+            continue
+        for name in dict.fromkeys(names):
+            if name == "fibsem" or name.startswith("fibsem."):
+                yield node.lineno, name
+
+
+def _upward_imports():
+    """``(file, module, line)`` for each import that points up the layers."""
+    for path in sorted(FIBSEM.rglob("*.py")):
+        source = layer_of(_module_of(path))
+        name = path.relative_to(FIBSEM.parent).as_posix()
+        for line, module in _imported(path):
+            target = layer_of(module)
+            if target[0] == source[0]:
+                continue
+            if target[1] < source[1]:
+                continue
+            yield name, module, line
+
+
+def test_no_import_points_up_the_layers():
+    found = sorted(
+        f"{name}:{line} imports {module}"
+        for name, module, line in _upward_imports()
+        if (name, module) not in KNOWN and (name, module) not in ALLOWED
+    )
+    assert found == [], "\n".join(found)
+
+
+def test_every_known_upward_import_is_still_there():
+    seen = {(name, module) for name, module, _ in _upward_imports()}
+    stale = sorted(
+        f"{name} -> {module}" for name, module in KNOWN if (name, module) not in seen
+    )
+    stale += sorted(
+        f"{name} -> {module}" for name, module in ALLOWED if (name, module) not in seen
+    )
+    assert stale == [], (
+        "no longer imported; remove from KNOWN or ALLOWED:\n" + "\n".join(stale)
+    )
+
+
+@pytest.mark.parametrize(
+    "module, group",
+    [
+        ("fibsem.microscope", "core"),
+        ("fibsem.workflows.runner", "workflows"),
+        ("fibsem.server.auth", "server"),
+        ("fibsem.server.agent.routes", "agent server"),
+        ("fibsem.ai.agent.harness", "agent"),
+        ("fibsem.server.access.levels", "server"),
+        ("fibsem.ai.evals.core.runner", "top"),
+        ("fibsem.gateway.server", "gateway"),
+        ("fibsem.gateway.ui.window", "top"),
+        ("fibsem.applications.autolamella.workflow", "top"),
+    ],
+)
+def test_what_layer_a_module_is_in(module, group):
+    assert layer_of(module)[0] == group
+
+
+def test_the_levels_import_without_fastapi():
+    """The windows read the agent's levels, and core installs have no server extra."""
+    import subprocess
+    import sys
+
+    code = (
+        "import sys; import fibsem.server.access.levels; "
+        "sys.exit(1 if 'fastapi' in sys.modules else 0)"
+    )
+    assert (
+        subprocess.run([sys.executable, "-c", code], cwd=FIBSEM.parent).returncode == 0
+    )

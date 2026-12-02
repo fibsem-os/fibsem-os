@@ -49,7 +49,7 @@ def meteor_pc(tmp_path, monkeypatch):
 
     # The host is another computer: no Device Server token of its own to fall back on.
     monkeypatch.setattr(
-        "fibsem.server.operator_token.DEVICE_TOKEN_FILE", tmp_path / "none.json"
+        "fibsem.api.operator_token.DEVICE_TOKEN_FILE", tmp_path / "none.json"
     )
     # A pairing kept here would outlive the test and match a later server on this port.
     monkeypatch.setattr("fibsem.client.pairing.REMOTE_DIR", tmp_path / "remote")
