@@ -14,6 +14,7 @@ import statistics
 from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
+from matplotlib import patheffects
 
 from fibsem.ai.evals.core.cases import GRADES, REASONS, Case, square_grade
 from fibsem.ai.evals.core.review import _cluster, _kept, _repeat, _squares_found
@@ -31,8 +32,13 @@ from fibsem.ai.evals.tasks.base import EvalTask, Run
 # An unusable square for these reasons, called good, sends a lamella to a
 # square that can't hold one.
 COSTLY_IF_CALLED_GOOD = ("broken", "thick")
-# Each grade's colour on the figures: green, amber, red.
+# Each grade's colour on the figures: green, amber, red, each mark outlined
+# in black so it stands out on a grey image.
 GRADE_COLOURS = {"good": THEME.good, "doubtful": THEME.warn, "unusable": THEME.bad}
+OUTLINE = [
+    patheffects.withStroke(linewidth=4, foreground="black"),
+    patheffects.Normal(),
+]
 
 
 def _sides(key: Dict[str, Any]) -> np.ndarray:
@@ -272,15 +278,25 @@ def draw_grid_squares(case: Case, runs: List[Run]):
         for sq in squares:
             grade = None if sq.get("optional") else key_grade(sq)
             colour = GRADE_COLOURS.get(grade, THEME.text_muted)
-            ax.plot(sq["x_px"], sq["y_px"], "o", mfc="none", mec=colour, ms=9, mew=1.5)
+            ax.plot(
+                sq["x_px"],
+                sq["y_px"],
+                "+",
+                color=colour,
+                ms=12,
+                mew=2,
+                path_effects=OUTLINE,
+            )
         for i, (x, y, call) in enumerate(calls):
             ax.plot(
                 x,
                 y,
-                "+" if i in matched else "x",
+                "o" if i in matched else "x",
                 color=GRADE_COLOURS.get(call["grade"], THEME.text_muted),
+                mfc="none",
                 ms=8,
                 mew=2,
+                path_effects=OUTLINE,
             )
         score = (result.get("scores") or [{}])[0]
         d = score.get("details", {})
@@ -293,7 +309,7 @@ def draw_grid_squares(case: Case, runs: List[Run]):
     axes[0, 0].text(
         0.01,
         0.01,
-        "circles: key, marks: agent (+ a key square, x not one); green good, "
+        "crosshairs: key, marks: agent (o a key square, x not one); green good, "
         "amber doubtful, red unusable, grey ungraded or cut by the edge",
         transform=axes[0, 0].transAxes,
         fontsize=8,

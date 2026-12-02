@@ -39,6 +39,7 @@ from fibsem.drivers.demo.sim.scene import (
 from fibsem.geometry.projection import BeamStageProjection
 from fibsem.structures.image import FibsemImage
 from fibsem.structures.settings import BeamType, ImageSettings
+from fibsem.theme.tokens import ERROR_COLOR, OK_COLOR, TEXT_MUTED_COLOR, WARN_COLOR
 
 logger = logging.getLogger(__name__)
 
@@ -735,12 +736,12 @@ def write_cases(
 
 
 # Each grade's colour on the preview: green, amber, red; grey when cut by
-# the edge.
+# the edge. Marks are outlined in black to stand out on a grey image.
 GRADE_COLOURS = {
-    "good": "#2ca02c",
-    "doubtful": "#ff9f1c",
-    "unusable": "#d62728",
-    None: "#9e9e9e",
+    "good": OK_COLOR,
+    "doubtful": WARN_COLOR,
+    "unusable": ERROR_COLOR,
+    None: TEXT_MUTED_COLOR,
 }
 
 
@@ -752,7 +753,12 @@ def write_preview(image: np.ndarray, squares: List[Square], path: Path) -> Path:
 
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
+    from matplotlib import patheffects
 
+    outline = [
+        patheffects.withStroke(linewidth=4, foreground="black"),
+        patheffects.Normal(),
+    ]
     h, w = image.shape[:2]
     fig, ax = plt.subplots(figsize=(16, 16 * h / w))
     ax.imshow(image[::2, ::2], cmap="gray", extent=(0, w, h, 0))
@@ -760,7 +766,7 @@ def write_preview(image: np.ndarray, squares: List[Square], path: Path) -> Path:
         keyed = q.in_view and q.label
         grade = square_grade(q.label, q.certain) if keyed else {}
         colour = GRADE_COLOURS[grade.get("grade")]
-        ax.plot(q.x_px, q.y_px, "o", ms=14, mfc="none", mec=colour, mew=2.5)
+        ax.plot(q.x_px, q.y_px, "+", ms=16, color=colour, mew=2.5, path_effects=outline)
         ax.annotate(
             " ".join(str(t) for t in (q.number, grade.get("reason", "")) if t),
             (q.x_px, q.y_px),
@@ -768,15 +774,15 @@ def write_preview(image: np.ndarray, squares: List[Square], path: Path) -> Path:
             textcoords="offset points",
             color=colour,
             fontsize=8,
+            path_effects=outline,
         )
     handles = [
         plt.Line2D(
             [],
             [],
-            marker="o",
+            marker="+",
             ls="",
-            mfc="none",
-            mec=c,
+            color=c,
             mew=2,
             label=str(k or "cut by the edge"),
         )
