@@ -734,19 +734,20 @@ def write_cases(
     return written
 
 
-LABEL_COLOURS = {
+# Each grade's colour on the preview: green, amber, red; grey when cut by
+# the edge.
+GRADE_COLOURS = {
     "good": "#2ca02c",
-    "no_cells": "#e040fb",
-    "damaged": "#d62728",
-    "thick": "#1f77b4",
-    "cell_near_bar": "#ff7f0e",
-    None: "#ffd600",
+    "doubtful": "#ff9f1c",
+    "unusable": "#d62728",
+    None: "#9e9e9e",
 }
 
 
 def write_preview(image: np.ndarray, squares: List[Square], path: Path) -> Path:
     """The overview with every keyed square numbered and coloured by its
-    label (pale: too close to call, or cut by the edge), for checking by eye."""
+    grade, with the reason beside a square that isn't good, for checking by
+    eye."""
     import matplotlib
 
     matplotlib.use("Agg")
@@ -756,26 +757,17 @@ def write_preview(image: np.ndarray, squares: List[Square], path: Path) -> Path:
     fig, ax = plt.subplots(figsize=(16, 16 * h / w))
     ax.imshow(image[::2, ::2], cmap="gray", extent=(0, w, h, 0))
     for q in squares:
-        colour = LABEL_COLOURS.get(q.label, LABEL_COLOURS[None])
-        faint = not (q.in_view and q.certain)
-        ax.plot(
-            q.x_px,
-            q.y_px,
-            "o",
-            ms=14,
-            mfc="none",
-            mec=colour,
-            mew=1.5 if faint else 2.5,
-            alpha=0.7 if faint else 1.0,
-        )
+        keyed = q.in_view and q.label
+        grade = square_grade(q.label, q.certain) if keyed else {}
+        colour = GRADE_COLOURS[grade.get("grade")]
+        ax.plot(q.x_px, q.y_px, "o", ms=14, mfc="none", mec=colour, mew=2.5)
         ax.annotate(
-            str(q.number),
+            " ".join(str(t) for t in (q.number, grade.get("reason", "")) if t),
             (q.x_px, q.y_px),
             (9, 9),
             textcoords="offset points",
             color=colour,
             fontsize=8,
-            alpha=0.7 if faint else 1.0,
         )
     handles = [
         plt.Line2D(
@@ -786,9 +778,9 @@ def write_preview(image: np.ndarray, squares: List[Square], path: Path) -> Path:
             mfc="none",
             mec=c,
             mew=2,
-            label=str(k or "no label (cut by the edge)"),
+            label=str(k or "cut by the edge"),
         )
-        for k, c in LABEL_COLOURS.items()
+        for k, c in GRADE_COLOURS.items()
     ]
     ax.legend(handles=handles, loc="lower left", fontsize=8, framealpha=0.8)
     ax.set_axis_off()
