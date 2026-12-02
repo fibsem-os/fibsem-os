@@ -213,6 +213,19 @@ def routes_beside_the_app() -> List[APIRouter]:
     ]
 
 
+def _own_app_routes(passthrough: Optional[PassThrough]) -> List[APIRouter]:
+    """The ``/app`` routes the gateway answers itself, before the pass-through:
+    this PC's Slack settings, its knowledge base (up with no app and no agent)
+    and its bug report, which the running app adds its part to."""
+    refusal = passthrough.refusal if passthrough is not None else None
+    ask_app = passthrough.ask_app if passthrough is not None else None
+    return [
+        build_notifications_router(),
+        build_knowledge_router(refusal, ask_app),
+        build_report_router(ask_app),
+    ]
+
+
 def build_gateway_app(
     gateway: Gateway,
     auth: GatewayAuth,
@@ -985,19 +998,8 @@ def build_gateway_app(
     # GatewayAuth has what the pairing routes read from an AuthConfig.
     app.include_router(build_pairing_router(cast(AuthConfig, auth)))
     app.include_router(web_app_router())
-    # Slack notifications are this PC's settings, the operator's only.
-    app.include_router(build_notifications_router())
-    # What was learned on this microscope: up with no app and no agent.
-    app.include_router(
-        build_knowledge_router(
-            passthrough.refusal if passthrough is not None else None,
-            passthrough.ask_app if passthrough is not None else None,
-        )
-    )
-    # The bug report describes this PC; the app adds its part when it runs.
-    app.include_router(
-        build_report_router(passthrough.ask_app if passthrough is not None else None)
-    )
+    for router in _own_app_routes(passthrough):
+        app.include_router(router)
     if mcp is not None:
         # The fibsem MCP, for an agent with nothing installed (`fibsem.gateway.mcp`).
         app.include_router(mcp.router())

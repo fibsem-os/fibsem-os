@@ -77,6 +77,61 @@ def _picture(path: str) -> Dict[str, Any]:
     }
 
 
+def _write(body: KnowledgeBody, by: str, app: Dict[str, Any]):
+    """Write *body*'s entry as *by*, tagged with what the running *app* said."""
+    section = body.section or None
+    sample = body.sample or app.get("sample") or None
+    entry_id = body.id or None
+    item = body.item or None
+    images = body.images
+    experiment = app.get("experiment") or None
+    if experiment and not os.path.isdir(experiment):
+        experiment = None
+    name = os.path.basename(os.path.normpath(experiment)) if experiment else None
+    if section == knowledge.EXPERIMENT and entry_id is None:
+        if name is None:
+            raise _invalid("No experiment is open: give the experiment's name as id.")
+        entry_id = name
+    if images and experiment is None:
+        raise refusal_error(
+            409,
+            "no_experiment",
+            "No experiment is open: images are paths in the open experiment.",
+        )
+    try:
+        sources = [files.resolve(experiment, path) for path in images]
+    except files.FileRefusal as refusal:
+        raise HTTPException(
+            status_code=refusal.status, detail=refusal.detail
+        ) from refusal
+    try:
+        entry = knowledge.write(
+            # `write` refuses a missing section.
+            cast(str, section),
+            body.title,
+            body.text,
+            by,
+            sample=sample,
+            playbook=body.playbook or None,
+            id=entry_id,
+            lasts=body.lasts or None,
+            remind=body.remind,
+            instrument=app.get("instrument"),
+            session=name,
+            source={
+                "experiment_id": experiment_id(experiment),
+                "instrument_serial": app.get("instrument_serial"),
+                "agent_session": app.get("agent_session"),
+                "item": item,
+            },
+            images=sources,
+            image_names=images,
+        )
+    except knowledge.KnowledgeError as error:
+        raise _refused(error) from error
+    return answer(KnowledgeEntry(entry))
+
+
 def _caller(accepts: Optional[Accepts], hub_reads: bool):
     """The dependency: the operator; a paired Hub when *hub_reads*; or an
     agent whose server accepts its token at Watch."""
@@ -198,60 +253,12 @@ def build_knowledge_router(
             app = await ask_app(CONTEXT, authorization or "")
         return await run_in_threadpool(_write, body, by, app or {})
 
-    def _write(body: KnowledgeBody, by: str, app: Dict[str, Any]):
-        section = body.section or None
-        sample = body.sample or app.get("sample") or None
-        entry_id = body.id or None
-        item = body.item or None
-        images = body.images
-        experiment = app.get("experiment") or None
-        if experiment and not os.path.isdir(experiment):
-            experiment = None
-        name = os.path.basename(os.path.normpath(experiment)) if experiment else None
-        if section == knowledge.EXPERIMENT and entry_id is None:
-            if name is None:
-                raise _invalid(
-                    "No experiment is open: give the experiment's name as id."
-                )
-            entry_id = name
-        if images and experiment is None:
-            raise refusal_error(
-                409,
-                "no_experiment",
-                "No experiment is open: images are paths in the open experiment.",
-            )
-        try:
-            sources = [files.resolve(experiment, path) for path in images]
-        except files.FileRefusal as refusal:
-            raise HTTPException(
-                status_code=refusal.status, detail=refusal.detail
-            ) from refusal
-        try:
-            entry = knowledge.write(
-                # `write` refuses a missing section.
-                cast(str, section),
-                body.title,
-                body.text,
-                by,
-                sample=sample,
-                playbook=body.playbook or None,
-                id=entry_id,
-                lasts=body.lasts or None,
-                remind=body.remind,
-                instrument=app.get("instrument"),
-                session=name,
-                source={
-                    "experiment_id": experiment_id(experiment),
-                    "instrument_serial": app.get("instrument_serial"),
-                    "agent_session": app.get("agent_session"),
-                    "item": item,
-                },
-                images=sources,
-                image_names=images,
-            )
-        except knowledge.KnowledgeError as error:
-            raise _refused(error) from error
-        return answer(KnowledgeEntry(entry))
+    _operator_routes(router, operator)
+    return router
+
+
+def _operator_routes(router: APIRouter, operator: list) -> None:
+    """Keeping, resolving and removing an entry: the operator's only."""
 
     @router.post(
         "/{section}/{id}/keep", response_model=KnowledgeEntry, dependencies=operator
@@ -297,5 +304,3 @@ def build_knowledge_router(
         except knowledge.KnowledgeError as error:
             raise _refused(error) from error
         return answer(KnowledgeRemoved(True, entry))
-
-    return router
