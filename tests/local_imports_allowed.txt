@@ -121,7 +121,6 @@ fibsem/milling/strategy/coincidence.py 1
 fibsem/plugins/report.py 1
 fibsem/schema.py 2
 fibsem/segmentation/model.py 1
-fibsem/segmentation/onnx_model.py 1
 fibsem/segmentation/utils.py 1
 fibsem/server/devices.py 7
 fibsem/api/discovery.py 3

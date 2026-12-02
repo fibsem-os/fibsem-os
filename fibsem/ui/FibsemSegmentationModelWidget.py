@@ -9,7 +9,6 @@ from qtpy import QtWidgets
 from qtpy.QtCore import Signal
 from qtpy.QtGui import QFont
 
-from fibsem.detection.detection import DetectedFeatures
 from fibsem.segmentation.model import SegmentationModel, load_model
 from fibsem.ui import stylesheets
 from fibsem.ui.qt.threading import thread_worker
@@ -32,7 +31,6 @@ RECOMMENDED_SAM_CHECKPOINTS = ["facebook/sam-vit-base", "Zigeng/SlimSAM-uniform-
 
 
 class FibsemSegmentationModelWidget(QtWidgets.QDialog):
-    continue_signal = Signal(DetectedFeatures)
     model_loaded = Signal()
 
     def __init__(

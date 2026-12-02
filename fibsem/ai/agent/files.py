@@ -32,7 +32,6 @@ from fibsem.ai.agent import manager
 logger = logging.getLogger(__name__)
 
 FOLDER = "agent"
-PREFIXES = ("plan-", "transcript-", "handoff-", "review-")
 # The pictures its transcript shows, ``pictures/<session id>-<line>.<ext>``.
 PICTURES = "pictures"
 # In the session's agent/ folder: the experiment the session works on.

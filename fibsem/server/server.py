@@ -97,7 +97,6 @@ from fibsem.server.kept_reads import KeptReads, read_wait, with_age
 from fibsem.server.knowledge_routes import app_server_knowledge_router
 from fibsem.server.leases import LEASE_HEADER
 from fibsem.server.models import ControlRequest, MicroscopeStateRequest
-from fibsem.server.pairing_routes import build_pairing_router
 from fibsem.structures.settings import BeamType, MicroscopeState
 from fibsem.workflows.actions import ACTION, action_record
 
@@ -567,7 +566,6 @@ def build_server(
     operator=None,
     session=None,
     instruments: Sequence[Instrument] = (),
-    pairs: bool = False,
 ) -> FastAPI:
     """Build the server app around a connected microscope, or around
     ``session`` (an ``AppSession``), whose microscope every route reads when it
@@ -595,11 +593,9 @@ def build_server(
     ``operator`` is the session's ``AgentControl``: passing one mounts the
     operator's routes (`fibsem.server.agent.operator`), behind the operator token.
 
-    ``pairs`` serves pairing's own routes (`fibsem.server.pairing_routes`): the
-    microscope server's, until the gateway pairs for it. The App Server pairs
-    nothing and serves no pages: the gateway pairs every computer and agent into
-    the ``paired.json`` the App Server checks tokens against, and serves the web
-    app on its own port (`fibsem.gateway`).
+    The App Server pairs nothing and serves no pages: the gateway pairs every
+    computer and agent into the ``paired.json`` the App Server checks tokens
+    against, and serves the web app on its own port (`fibsem.gateway`).
     """
     if auth is None:
         auth = AuthConfig.generate()
@@ -841,8 +837,6 @@ def build_server(
         return answer(Status())
 
     app.include_router(base)
-    if pairs:
-        app.include_router(build_pairing_router(auth))
     if session is not None:
         # Before the /microscope routes: connecting is the operator's whether
         # or not the microscope is served.

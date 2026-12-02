@@ -195,10 +195,6 @@ PAYLOADS: Dict[str, Type[Payload]] = {
 }
 
 
-def payload_type(kind: str) -> Optional[Type[Payload]]:
-    return PAYLOADS.get(kind)
-
-
 def read_payload(record: Mapping[str, Any]) -> Optional[Payload]:
     """The typed payload of *record*, or None for a kind not typed here."""
     cls = PAYLOADS.get(record.get("kind", ""))
