@@ -868,3 +868,17 @@ def test_a_coincidence_check_is_recorded_and_still_acquires_as_given(
     assert [r["payload"]["beam_type"] for r in pair] == ["ELECTRON", "ION"]
     assert all(r["payload"]["path"] is None for r in pair)
     assert autocontrasted == [] and not list(tmp_path.glob("*.tif"))
+
+
+def test_an_event_an_agent_s_call_caused_names_the_call(tmp_path, microscope):
+    from fibsem.acting import tagged
+
+    recorder = EventRecorder(microscope, experiment_path=tmp_path)
+    try:
+        with tagged("tu_1"):
+            recorder.buffer.append("note", {"text": "caused"})
+        recorder.buffer.append("note", {"text": "after"})
+    finally:
+        recorder.close()
+    caused, after = _written(tmp_path / EVENTS_FILENAME)
+    assert caused["call_id"] == "tu_1" and "call_id" not in after

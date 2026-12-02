@@ -41,7 +41,7 @@ from typing import (
     Tuple,
 )
 
-from fibsem.acting import TASK, ActorKind, current_actor
+from fibsem.acting import TASK, ActorKind, current_actor, current_call_id
 from fibsem.workflows.actions import NOTE, is_session_record
 from fibsem.workflows.events import (
     EventBuffer,
@@ -639,7 +639,8 @@ class EventRecorder:
         cancelled, stalled, the experiment completed -- which the run reports,
         not whoever started it. A writer that names the *actor* -- an answer
         names whoever answered -- is taken at its word. An agent's note about a
-        named item is that item's.
+        named item is that item's. An event an agent's call caused names the
+        call (``call_id``).
         """
         ref = getattr(self._microscope, "experiment", None)
         if kind in _LIFECYCLE_EVENTS and isinstance(payload, dict):
@@ -679,13 +680,18 @@ class EventRecorder:
                 actor = TASK
             else:
                 actor = current_actor() or self.default_actor
-        return {
+        stamped = {
             "session": self.session_id,
             "actor": actor.value if isinstance(actor, ActorKind) else actor,
             "experiment": experiment,
             "item": item,
             "task": task,
         }
+        # The agent's call that caused it, when one did.
+        call_id = current_call_id()
+        if call_id:
+            stamped["call_id"] = call_id
+        return stamped
 
 
 # Who made a decision, as the stream names who acted: a person is the operator,

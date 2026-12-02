@@ -21,11 +21,16 @@ def send(
 ) -> httpx.Response:
     """The server's answer to *tool* with *arguments*, whatever its status.
     An acting call names its tool, and the *evidence* it cites, to the server,
-    or sends *headers* in their place. Raises ValueError for arguments its route
-    cannot take."""
+    or sends *headers* in their place; a read sends only the *headers* given,
+    so a refused one is the agent's call on the record. Raises ValueError for
+    arguments its route cannot take."""
     method, path, body = route(tool, arguments)
     if method == "GET":  # a read's other arguments are its query
         query = {k: v for k, v in (body or {}).items() if v is not None}
+        if headers:
+            return transport.request(
+                method, path, params=query or None, headers=headers
+            )
         return transport.request(method, path, params=query or None)
     if headers is None:
         headers = headers_for(tool, arguments, evidence=evidence)
