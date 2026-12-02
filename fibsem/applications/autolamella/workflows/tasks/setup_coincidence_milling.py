@@ -39,8 +39,6 @@ from fibsem.structures.system import InsertableDeviceState
 
 logger = logging.getLogger(__name__)
 
-SETUP_COINCIDENCE_MILLING_KEY = "SETUP_COINCIDENCE_MILLING"
-
 # The FIB image the boxes are drawn against. The mill task beam-shift aligns to
 # this file before applying them, so they land where they were placed. Written by
 # ``_acquire_channels`` under this stem with the beam suffix appended.

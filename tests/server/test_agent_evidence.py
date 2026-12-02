@@ -424,3 +424,19 @@ def test_the_records_old_names_forward_with_a_warning():
         assert old.save is evidence_record.save
     with pytest.raises(AttributeError):
         old.not_a_name  # noqa: B018
+
+
+def test_a_server_handed_no_agent_part_serves_no_agent(microscope, context):
+    auth = AuthConfig(token="agent")
+    auth.set_level(AgentLevel.DRIVE)
+    app = build_server(microscope, app_context=context, auth=auth)
+    with TestClient(app, raise_server_exceptions=False) as client:
+        # The agent's own routes are not there; the record's are.
+        assert client.get("/app/agent/session", headers=AGENT).status_code == 404
+        keep = client.post("/app/experiment/evidence", headers=AGENT, json={})
+        assert keep.status_code == 404
+        # A cited id is read by nobody: the note is kept, citing nothing.
+        cite = {**AGENT, EVIDENCE_HEADER: "00000000"}
+        note = client.post("/app/experiment/notes", headers=cite, json={"text": "x"})
+        assert note.status_code == 200
+        assert "evidence" not in _recorded(context, NOTE)[-1]

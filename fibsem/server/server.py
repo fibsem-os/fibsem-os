@@ -95,7 +95,6 @@ from fibsem.server.kept_reads import KeptReads, read_wait, with_age
 from fibsem.server.knowledge_routes import app_server_knowledge_router
 from fibsem.server.leases import LEASE_HEADER
 from fibsem.server.models import ControlRequest, MicroscopeStateRequest
-from fibsem.server.pairing_routes import build_pairing_router
 from fibsem.structures.settings import BeamType, MicroscopeState
 from fibsem.workflows.actions import ACTION, action_record
 
@@ -565,7 +564,6 @@ def build_server(
     operator=None,
     session=None,
     instruments: Sequence[Instrument] = (),
-    pairs: bool = False,
     agent: Optional[AgentPart] = None,
 ) -> FastAPI:
     """Build the server app around a connected microscope, or around
@@ -597,11 +595,9 @@ def build_server(
     no agent. ``operator`` is the session's ``AgentControl``: passing one with
     an ``agent`` mounts the operator's routes, behind the operator token.
 
-    ``pairs`` serves pairing's own routes (`fibsem.server.pairing_routes`): the
-    microscope server's, until the gateway pairs for it. The App Server pairs
-    nothing and serves no pages: the gateway pairs every computer and agent into
-    the ``paired.json`` the App Server checks tokens against, and serves the web
-    app on its own port (`fibsem.gateway`).
+    The App Server pairs nothing and serves no pages: the gateway pairs every
+    computer and agent into the ``paired.json`` the App Server checks tokens
+    against, and serves the web app on its own port (`fibsem.gateway`).
     """
     if auth is None:
         auth = AuthConfig.generate()
@@ -621,6 +617,8 @@ def build_server(
     # The app the operator works in, as the agent's refusals name it.
     app.state.app_name = app_context.app_name if app_context else "fibsemOS"
     app.state.app_context = app_context
+    if operator is not None and agent is None:
+        logger.warning("operator given with no agent part: no operator routes")
     agent = app.state.agent = agent or NO_AGENT
     if services is None:
         from fibsem.services.analysis import analysis_services
@@ -844,8 +842,6 @@ def build_server(
         return answer(Status())
 
     app.include_router(base)
-    if pairs:
-        app.include_router(build_pairing_router(auth))
     if session is not None:
         # Before the /microscope routes: connecting is the operator's whether
         # or not the microscope is served.

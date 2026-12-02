@@ -22,6 +22,7 @@ from fibsem.server.pairing import (
     Pairing,
     PairingRefused,
 )
+from fibsem.server.pairing_routes import build_pairing_router
 from tests.fixtures.app_server import serving
 
 TOKEN = "agent-token"
@@ -171,9 +172,15 @@ def auth(tmp_path):
     return auth
 
 
+def _with_pairing(app, auth):
+    """The app with pairing's routes beside its own, as the gateway serves them."""
+    app.include_router(build_pairing_router(auth))
+    return app
+
+
 @pytest.fixture
 def http(microscope, auth):
-    return TestClient(build_server(microscope, auth=auth, pairs=True))
+    return TestClient(_with_pairing(build_server(microscope, auth=auth), auth))
 
 
 def _as(token):
@@ -242,7 +249,7 @@ def test_a_browser_asks_the_headless_server_for_a_code(http, auth):
 
 @pytest.fixture
 def url(microscope, auth):
-    with serving(build_server(microscope, auth=auth, pairs=True)) as url:
+    with serving(_with_pairing(build_server(microscope, auth=auth), auth)) as url:
         yield url
 
 

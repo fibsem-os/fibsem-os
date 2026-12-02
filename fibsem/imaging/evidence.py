@@ -3,8 +3,8 @@ checked, placed in the image's pixels and on the stage, and drawn.
 
 The record of each piece of evidence, kept in the open experiment (who marked
 which image, what was said of it), is the agent's: `fibsem.ai.agent.evidence`.
-Its old names here (``save``, ``load``, ``find``, ``said_of``, ``folder``)
-forward there until 0.8.
+Its old names here (``save``, ``load``, ``find``, ``said_of``, ``folder``
+and the upload limits) forward there until 0.8.
 """
 
 from __future__ import annotations
@@ -510,7 +510,16 @@ def frame_path(evidence: Optional[Dict[str, Any]]) -> Optional[str]:
 
 
 # Moved to the agent's record of evidence (`fibsem.ai.agent.evidence`).
-_MOVED = ("save", "load", "find", "said_of", "folder", "FOLDER")
+_MOVED = (
+    "save",
+    "load",
+    "find",
+    "said_of",
+    "folder",
+    "FOLDER",
+    "MAX_UPLOAD_BYTES",
+    "MAX_SIDE",
+)
 
 
 def __getattr__(name: str) -> Any:

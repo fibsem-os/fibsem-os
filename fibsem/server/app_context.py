@@ -725,8 +725,9 @@ class AppContext:
     def _record_files(self) -> List[Path]:
         """The files the agent's events are read from after a restart: the
         agent session's own record (the conversation) and the experiment's,
-        as the app's session finds them; the experiment's alone without
-        one."""
+        as the app's session finds them. A session that isn't an
+        ``AppSession`` gives the experiment's alone, without looking for the
+        last agent session that worked on it."""
         files = getattr(self._session, "record_files", None)
         if files is not None:
             return files(self.experiment_path)

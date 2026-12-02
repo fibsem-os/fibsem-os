@@ -210,12 +210,6 @@ class FibsemDualBeamWidget(QWidget):
     # Public API — delegates to the active sub-widget
     # ------------------------------------------------------------------
 
-    @property
-    def active_widget(self) -> FibsemBeamWidget:
-        return (
-            self.sem_widget if self.beam_type is BeamType.ELECTRON else self.fib_widget
-        )
-
     def populate_combos(self):
         """Populate all comboboxes from the microscope for both beam types."""
         self.sem_widget.populate_combos()

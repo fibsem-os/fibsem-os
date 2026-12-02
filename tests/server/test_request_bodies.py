@@ -14,6 +14,7 @@ from fibsem.server.bodies import ConnectBody, PairBody
 from fibsem.server.device_auth import DeviceAuth
 from fibsem.server.devices import build_device_app
 from fibsem.server.pairing import PairedTokens, Pairing
+from fibsem.server.pairing_routes import build_pairing_router
 from tests.run_state import stub_session
 
 # The routes with a typed body, by method and path (the operator's are
@@ -79,13 +80,15 @@ TYPED = [
 def client(microscope):
     session = stub_session()
     session.microscope = microscope
+    auth = AuthConfig(token="agent")
     app = build_server(
         microscope,
         app_context=AutoLamellaAppContext(session),
-        auth=AuthConfig(token="agent"),
-        pairs=True,  # the pairing bodies are described where pairing is served
+        auth=auth,
         agent=agent_part(),
     )
+    # The pairing bodies are described where pairing is served.
+    app.include_router(build_pairing_router(auth))
     for router in routes_beside_the_app():
         app.include_router(router)
     with TestClient(app, raise_server_exceptions=False) as client:

@@ -159,7 +159,6 @@ class AgentControl:
         # caption and version. Drawn on a thread of their own (`keep_pictures`).
         self._pictures: Dict[str, Dict[str, Any]] = {}
         self._picture_version = 0
-        self._picture_listeners: List[Callable[[], None]] = []
         self._drawer: Optional[Any] = None
         self._drawer_context: Optional[Any] = None
         self._drawing: Optional[threading.Thread] = None
@@ -506,18 +505,10 @@ class AgentControl:
                 "caption": caption,
                 "version": self._picture_version,
             }
-        for listener in list(self._picture_listeners):
-            listener()
 
     def picture(self, kind: str) -> Optional[Dict[str, Any]]:
         """The *kind* picture (`set_picture`), or None."""
         return self._pictures.get(kind)
-
-    def on_picture(self, listener: Callable[[], None]) -> Callable[[], None]:
-        """Call *listener* when a picture is drawn or taken down, on the
-        drawing thread. Returns how to stop."""
-        self._picture_listeners.append(listener)
-        return lambda: self._picture_listeners.remove(listener)
 
     def draw_pictures(self) -> None:
         """Draw the waiting request and the suggestion, each once, on the

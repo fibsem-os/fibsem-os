@@ -31,7 +31,6 @@ from fibsem.devices.runs import Runs
 from fibsem.imaging.latest import LatestImages
 from fibsem.imaging.overview_session import OverviewSession
 from fibsem.instrument import CONNECTED_MESSAGE, DeviceInstrument, configured_kind
-from fibsem.server.agent.part import agent_part
 
 # All five, so the module's old name (in workflows) still offers them until 0.8.
 from fibsem.workflows.changed import (  # noqa: F401
@@ -146,8 +145,6 @@ class AppSession:
         # for another host beside this PC's own (an eval run).
         self.app_server_port: Optional[int] = None
         self.app_server_discovery: Optional[str] = None
-        # False for the microscope server, which serves no agent.
-        self.serve_agent = True
         # The window hosts it whatever the preference, until the operator
         # turns it off in Tools → App Server (``--host``: the gateway's starts).
         self.host_app_server = False
@@ -157,9 +154,8 @@ class AppSession:
         # The agent as the operator meets it: its level, its requests and the
         # operator's messages.
         self.agent = AgentControl(self)
-        # What the App Server serves for the agent, handed to it at start
-        # (`fibsem.server.agent_part`).
-        self.agent_part = agent_part()
+        # What the App Server serves for the agent (`agent_part`).
+        self._agent_part: Optional[Any] = None
         # Slack messages for someone away from the instrument, while the App
         # Server is hosted (its web app is where they are answered).
         self.alerts: Optional[Alerts] = None
@@ -563,6 +559,17 @@ class AppSession:
             self.recorder.close()
             self.recorder = None
 
+    @property
+    def agent_part(self) -> Any:
+        """What the App Server serves for the agent, handed to it when it
+        starts (`fibsem.server.agent_part.AgentPart`). Made on first use, so
+        a session that never hosts a server never loads the server's code."""
+        if self._agent_part is None:
+            from fibsem.server.agent.part import agent_part
+
+            self._agent_part = agent_part()
+        return self._agent_part
+
     def start_app_server(self, app_context: Callable[[], Any]) -> bool:
         """Host the App Server over this session, or keep the one running.
 
@@ -581,7 +588,6 @@ class AppSession:
                 self,
                 app_context,
                 serve_microscope=self.serve_microscope is not False,
-                agent=self.serve_agent,
                 **where,
             )
         started = self.app_server.start()
