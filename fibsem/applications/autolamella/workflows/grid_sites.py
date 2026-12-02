@@ -33,17 +33,23 @@ import numpy as np
 
 from fibsem.alignment.area import box_avoid_mask, grown, suggest_area
 from fibsem.alignment.references import crop_reference
+from fibsem.analysis.grid.fit import grid_rotation
 from fibsem.analysis.sites.lamella import (
     OVER_TOTAL,
+    POOR_GRID_FIT,
+    SUPERSEDED,
     ClassIds,
     GridGeometry,
     TargetingConfig,
     TargetingResult,
+    bar_fit,
     find_targets,
+    number_squares,
     pattern_offsets,
     sites_overlay,
 )
 from fibsem.applications.autolamella.poses import add_lamella
+from fibsem.conversions import image_to_microscope_image_coordinates2
 from fibsem.inference.runtime import default_runtime
 from fibsem.milling.patterning.utils import milling_footprint_mask
 from fibsem.structures.image import FibsemImage
@@ -71,6 +77,9 @@ SITE_REFERENCE_FILENAME = "ref_site_ib.tif"
 # Two sites closer than this are one cell seen in two overlapping tiles, and a
 # site this close to a lamella already on the grid is that lamella.
 SAME_SITE_M = 10e-6
+# A tile whose grid fits its bars this much worse than the grid's median tile
+# has its sites dropped as poor_grid_fit, however well it fits on its own.
+FIT_BELOW_MEDIAN = 0.15
 # Who the grid's site list says found these sites.
 SITES_SOURCE = "auto-targeting"
 # A new site's name: site-01, site-02, ...
@@ -196,9 +205,11 @@ class FindLamellaSitesGridTaskConfig(GridTaskConfig):
     min_grid_fit: float = param(
         0.6,
         limits=RangeLimit(0.0, 1.0),
-        doc="The least overlap (Dice) between the fitted grid and the model's "
-        "bars for a tile's sites to count. A tile under it (no bars, or another "
-        "mesh) has its sites dropped as poor_grid_fit.",
+        doc="The least grid fit for a tile's sites to count: the share of the "
+        "model's bars on the grid fitted at the grid's rotation (or, when no "
+        "tile gives the rotation, the Dice overlap of a tile's own fit). A tile "
+        "under it (another mesh, or too few bars) has its sites dropped as "
+        "poor_grid_fit.",
         display=Display("Least grid fit", advanced=True),
     )
 
@@ -239,6 +250,21 @@ class _Found:
     square: Optional[int]
     rejection: Optional[str] = None
     lamella: Optional[str] = None
+    # Where the centre of the site's grid square is: one number per square
+    # across the grid's tiles comes from these.
+    square_position: Optional[FibsemStagePosition] = None
+
+
+@dataclass
+class _Tile:
+    """One FIB tile, segmented: what fitting the grid and finding its sites
+    needs."""
+
+    name: str
+    mask: np.ndarray
+    pixel_size: float
+    base: FibsemStagePosition
+    milling_angle: float
 
 
 class FindLamellaSitesGridTask(GridTask):
@@ -275,9 +301,23 @@ class FindLamellaSitesGridTask(GridTask):
         with default_runtime().lease(self.config.model) as model:
             classes = ClassIds.from_card(model.card)
             self._model = f"{model.card.label} (sha256 {model.sha256[:12]})"
+            segmented = []
             for path in tiles:
                 self._check_for_abort()
-                sites += self._sites_in(path, model, classes, targeting)
+                segmented.append(self._segment(path, model))
+        # One grid: its rotation from every tile, then each tile fitted at it.
+        rotation = self._grid_rotation(segmented, classes, targeting)
+        for tile in segmented:
+            self._check_for_abort()
+            sites += self._sites_in(tile, classes, targeting, rotation)
+        self._drop_poor_tiles(sites)
+        for site, number in zip(
+            sites,
+            number_squares(
+                [_xy(s.square_position) for s in sites], targeting.geometry.pitch_m
+            ),
+        ):
+            site.square = number
         kept = self._select(sites)
         # The record first: every site goes on the list before any lamella is
         # made, and the kept ones are marked with their lamella after.
@@ -300,57 +340,124 @@ class FindLamellaSitesGridTask(GridTask):
             note += f" (model outside its trained range: {warned})"
         self.completion_note = note
 
-    def _sites_in(
-        self, path: str, model: Any, classes: ClassIds, targeting: TargetingConfig
-    ) -> List[_Found]:
+    def _segment(self, path: str, model: Any) -> _Tile:
         tile = FibsemImage.load(path)
+        name = os.path.basename(path)
         meta = tile.metadata
         if meta is None or meta.pixel_size is None or meta.microscope_state is None:
-            raise RuntimeError(
-                f"{os.path.basename(path)} has no pixel size or stage position"
-            )
+            raise RuntimeError(f"{name} has no pixel size or stage position")
         if meta.image_settings.beam_type is not BeamType.ION:
-            raise RuntimeError(f"{os.path.basename(path)} is not a FIB image")
-        px = float(meta.pixel_size.x)
+            raise RuntimeError(f"{name} is not a FIB image")
         base = meta.microscope_state.stage_position
-        angle = self.microscope.stage_movement.current_milling_angle(base)
         seg = model.segment(tile)
         self._warnings += seg.warnings
-        offsets = self._pattern_offsets(tile.data.shape, px)
-        self._offsets[os.path.basename(path)] = offsets
+        return _Tile(
+            name=name,
+            mask=seg.mask,
+            pixel_size=float(meta.pixel_size.x),
+            base=base,
+            milling_angle=self.microscope.stage_movement.current_milling_angle(base),
+        )
+
+    def _grid_rotation(
+        self, tiles: List[_Tile], classes: ClassIds, targeting: TargetingConfig
+    ) -> Optional[float]:
+        """The grid's rotation, from the tiles whose own fit is good enough to
+        trust; None when none is, and each tile is fitted on its own."""
+        fits = [
+            bar_fit(t.mask, t.pixel_size, t.milling_angle, classes, targeting)
+            for t in tiles
+        ]
+        good = [(r, d) for r, d in fits if d >= targeting.min_fit_dice]
+        rotation = grid_rotation([r for r, _ in good], [d for _, d in good])
+        if rotation is None:
+            logger.warning("No tile fits the grid well; each is fitted on its own")
+        else:
+            self.log_status_message(
+                "FIT",
+                f"Grid at {rotation:.1f} deg from {len(good)} of {len(tiles)} tiles",
+            )
+        return rotation
+
+    def _sites_in(
+        self,
+        tile: _Tile,
+        classes: ClassIds,
+        targeting: TargetingConfig,
+        rotation: Optional[float],
+    ) -> List[_Found]:
+        px, base = tile.pixel_size, tile.base
+        offsets = self._pattern_offsets(tile.mask.shape, px)
+        self._offsets[tile.name] = offsets
+        # Squares are capped across the whole grid (`_select`), not per tile.
+        targeting = replace(targeting, max_per_square=0)
         if self.config.check_milling_patterns:
             targeting = replace(targeting, pattern_offsets_m=offsets)
-        result = find_targets(seg.mask, px, angle, classes, targeting)
+        result = find_targets(
+            tile.mask, px, tile.milling_angle, classes, targeting, rotation_deg=rotation
+        )
+        h, w = tile.mask.shape
+
+        def stage(dx: float, dy: float) -> FibsemStagePosition:
+            return self.microscope.stage_movement.project_stable_move(
+                dx=dx, dy=dy, beam_type=BeamType.ION, base_position=base
+            )
+
         found = []
         for c in result.candidates:
-            position = self.microscope.stage_movement.project_stable_move(
-                dx=c.point.x, dy=c.point.y, beam_type=BeamType.ION, base_position=base
-            )
+            square = None
+            if c.square_pixel is not None:
+                p = image_to_microscope_image_coordinates2(c.square_pixel, (h, w), px)
+                square = stage(p.x, p.y)
             found.append(
                 _Found(
-                    tile=os.path.basename(path),
+                    tile=tile.name,
                     pixel=(c.pixel.x, c.pixel.y),
-                    stage_position=position,
+                    stage_position=stage(c.point.x, c.point.y),
                     score=c.score,
                     sub_scores=dict(c.sub_scores),
                     square=c.square,
                     rejection=c.rejection,
+                    square_position=square,
                 )
             )
-        if result.fit_dice < targeting.min_fit_dice:
+        if result.fit_quality < targeting.min_fit_dice:
             logger.warning(
-                "%s: the grid fits the model's bars poorly (Dice %.2f); its sites "
+                "%s: the grid fits the model's bars poorly (fit %.2f); its sites "
                 "are dropped",
-                os.path.basename(path),
-                result.fit_dice,
+                tile.name,
+                result.fit_quality,
             )
-        stem = os.path.splitext(os.path.basename(path))[0]
+        stem = os.path.splitext(tile.name)[0]
         bars = os.path.join(str(self.output_dir), f"{stem}_bars.png")
         _save_png(bars, (result.grid_mask > 0).astype(np.uint8) * 255)
         self.record_output(BARS_ROLE, bars)
-        self._results[os.path.basename(path)] = result
-        self._px[os.path.basename(path)] = px
+        self._results[tile.name] = result
+        self._px[tile.name] = px
         return found
+
+    def _drop_poor_tiles(self, sites: List[_Found]) -> None:
+        """Drop the sites of a tile whose grid fits far worse than the grid's
+        other tiles: the grid is one, so a tile that disagrees is suspect."""
+        if len(self._results) < 3:
+            return
+        median = float(np.median([r.fit_quality for r in self._results.values()]))
+        for name, result in self._results.items():
+            if result.fit_quality >= median - FIT_BELOW_MEDIAN:
+                continue
+            logger.warning(
+                "%s: the grid fits it much worse than the other tiles (fit %.2f, "
+                "median %.2f); its sites are dropped",
+                name,
+                result.fit_quality,
+                median,
+            )
+            for c in result.candidates:
+                if c.rejection is None:
+                    c.rejection = POOR_GRID_FIT
+            for s in sites:
+                if s.tile == name and s.rejection is None:
+                    s.rejection = POOR_GRID_FIT
 
     def _draw(self, sites: List[_Found], targeting: TargetingConfig) -> None:
         """Each tile's picture: its sites over it, a kept one labelled with its
@@ -367,9 +474,11 @@ class FindLamellaSitesGridTask(GridTask):
             self.record_output(OVERLAY_ROLE, overlay)
 
     def _select(self, sites: List[_Found]) -> List[_Found]:
-        """Best first: drop a site seen again in an overlapping tile, then keep
-        up to ``max_total``."""
+        """Best first: drop a site seen again in an overlapping tile, keep up
+        to ``max_per_square`` in each grid square, then up to ``max_total``."""
         kept: List[_Found] = []
+        per_square: Dict[Optional[int], int] = {}
+        cap = self.config.max_per_square
         for s in sorted(
             (s for s in sites if s.rejection is None), key=lambda s: -s.score
         ):
@@ -378,10 +487,13 @@ class FindLamellaSitesGridTask(GridTask):
                 for k in kept
             ):
                 s.rejection = "seen_in_another_tile"
+            elif cap and s.square is not None and per_square.get(s.square, 0) >= cap:
+                s.rejection = SUPERSEDED
             elif self.config.max_total and len(kept) >= self.config.max_total:
                 s.rejection = OVER_TOTAL
             else:
                 kept.append(s)
+                per_square[s.square] = per_square.get(s.square, 0) + 1
         return kept
 
     def _add(self, kept: List[_Found]) -> int:
@@ -593,6 +705,10 @@ def _is_mine(site: SiteCandidate) -> bool:
 def _save_png(path: str, picture: np.ndarray) -> None:
     if not cv2.imwrite(path, picture):
         raise RuntimeError(f"Could not save {path}")
+
+
+def _xy(p: Optional[FibsemStagePosition]) -> Optional[Tuple[float, float]]:
+    return None if p is None else (float(p.x), float(p.y))
 
 
 def _distance(a: FibsemStagePosition, b: FibsemStagePosition) -> float:

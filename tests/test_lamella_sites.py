@@ -189,3 +189,43 @@ def test_the_alignment_point_is_on_a_bar_near_the_site(lib):
     assert (patch > 0).mean() >= 0.5
     # Nothing on a bar fits in a view smaller than the square.
     assert suggest_area(grid, Point(x=cx, y=cy), box, window_px=(40, 20)) is None
+
+
+def test_the_grid_s_rotation_is_the_one_most_tiles_agree_on():
+    from fibsem.analysis.grid.fit import grid_rotation
+
+    assert grid_rotation([12, 13, 12, 40], [1, 1, 1, 1]) == pytest.approx(12.333, 1e-3)
+    # 89 and 1 are both 1 degree from 0: a square grid repeats every 90
+    assert grid_rotation([89, 0, 1], [1, 1, 1]) == pytest.approx(0)
+    assert grid_rotation([], []) is None
+
+
+def test_a_tile_fitted_at_the_grid_s_rotation_fits_its_offset_only(lib):
+    mask, _ = _tile(lib, rotation=23)
+    free = find_targets(mask, PX, ANGLE, CLASSES, library=lib)
+    held = find_targets(mask, PX, ANGLE, CLASSES, library=lib, rotation_deg=40)
+    assert free.fit_rotation_deg == pytest.approx(23)
+    assert held.fit_rotation_deg == pytest.approx(40, abs=1)
+    assert held.fit_dice < free.fit_dice
+
+
+def test_a_square_seen_in_two_tiles_has_one_number():
+    from fibsem.analysis.sites.lamella import number_squares
+
+    pitch = 125e-6
+    centres = [(0.0, 0.0), (pitch, 0.0), (2e-6, -1e-6), None, (0.0, -pitch)]
+    # top row first (stage y up), then left to right
+    assert number_squares(centres, pitch) == [1, 2, 1, None, 3]
+
+
+def test_a_tile_showing_few_bars_keeps_its_sites_at_the_grid_s_rotation(lib):
+    mask, centres = _tile(lib, rotation=23)
+    for c in centres:
+        _disc(mask, c, 8)
+    bars = mask == 2
+    few = mask.copy()
+    few[bars & (np.arange(mask.shape[1]) > mask.shape[1] // 4)[None, :]] = 0
+    free = find_targets(few, PX, ANGLE, CLASSES, library=lib)
+    held = find_targets(few, PX, ANGLE, CLASSES, library=lib, rotation_deg=23)
+    assert free.fit_quality < 0.6 and not free.accepted
+    assert held.fit_quality > 0.9 and held.accepted
