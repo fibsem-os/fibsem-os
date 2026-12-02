@@ -1,7 +1,7 @@
 # A microscope served by another computer's App Server (the support PC, say): this
 # computer's App Server, web app and agent use it like a local microscope, and the
-# experiment is saved here. On that computer, `fibsem-microscope-server --pair` serves
-# the microscope alone and prints a code; pair once with
+# experiment is saved here. That computer runs its own App Server, and its gateway's
+# page gives a code (Pairing, Pair a computer, as an Operator); pair once with
 # `fibsem-cli pair <ip_address>:<port> <code>`. The instrument's own configuration
 # stays on that computer.
 version: 2                                                  # configuration schema version

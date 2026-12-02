@@ -49,6 +49,7 @@ from typing import (
     Type,
 )
 
+from fibsem.drivers import sharing
 from fibsem.plugins.loader import PluginRegistry, PluginRejected
 
 if TYPE_CHECKING:
@@ -427,6 +428,7 @@ def connect_microscope(
         port = driver.port
     if port is not None:
         microscope.connect_to_microscope(ip_address=system.info.ip_address, port=port)
+        sharing.follow(microscope, driver.manufacturer, system.info.ip_address, port)
     return microscope
 
 

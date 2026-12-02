@@ -13,7 +13,7 @@ from __future__ import annotations
 import math
 import threading
 from dataclasses import dataclass
-from typing import Dict, Optional, Tuple
+from typing import Dict, List, Optional, Sequence, Tuple
 
 import cv2
 import numpy as np
@@ -26,6 +26,8 @@ BAR_OUTLINE_PX = 30
 DOWNSAMPLE = 10
 ROTATION_MAX_DEG = 90
 ROTATION_STEP_DEG = 1
+# With the grid's rotation known, a tile tries only rotations this close to it.
+ROTATION_WINDOW_DEG = 1
 # Pixels trimmed from each rendered grid before matching, beyond the
 # perspective's own compression (rows) and distortion (columns).
 CROP_ROWS_PX = 50
@@ -84,6 +86,37 @@ def _perspective(
     return cv2.getPerspectiveTransform(src, dst), compression, distortion
 
 
+def rotation_difference(a: float, b: float) -> float:
+    """Degrees between two grid rotations; a square grid repeats every 90."""
+    d = (a - b) % ROTATION_MAX_DEG
+    return min(d, ROTATION_MAX_DEG - d)
+
+
+def grid_rotation(
+    rotations: Sequence[float], weights: Sequence[float], outlier_deg: float = 3.0
+) -> Optional[float]:
+    """One rotation for a grid from its tiles' own fits: the rotation most of
+    the weight agrees on (within ``outlier_deg``), averaged over the tiles
+    that agree, on the 90 degree circle. None with no tiles."""
+    pairs = [(float(r), max(float(w), 0.0)) for r, w in zip(rotations, weights)]
+    if not pairs:
+        return None
+
+    def near(centre: float) -> List[Tuple[float, float]]:
+        return [p for p in pairs if rotation_difference(p[0], centre) <= outlier_deg]
+
+    centre = max((r for r, _ in pairs), key=lambda r: sum(w for _, w in near(r)))
+    agree = near(centre)
+    total = sum(w for _, w in agree)
+    if total == 0:
+        return centre
+    # Each rotation as its nearest turn to the centre, so 89 and 1 average to 0.
+    offset = (
+        sum(w * (((r - centre + 45) % ROTATION_MAX_DEG) - 45) for r, w in agree) / total
+    )
+    return round(centre + offset, 6) % ROTATION_MAX_DEG
+
+
 class GridTemplateLibrary:
     """The grid rendered at every rotation, in the view at one milling angle.
 
@@ -126,9 +159,15 @@ class GridTemplateLibrary:
         rotated = cv2.warpAffine(flat, rot, (w, h))
         return cv2.warpPerspective(rotated, self._warp, (w, h))[self._rows, self._cols]
 
-    def fit(self, bars: np.ndarray) -> Tuple[np.ndarray, float]:
+    def fit(
+        self,
+        bars: np.ndarray,
+        rotation_deg: Optional[float] = None,
+        window_deg: float = ROTATION_WINDOW_DEG,
+    ) -> Tuple[np.ndarray, float]:
         """The rendered grid that best matches ``bars`` (1 on a bar), at the
-        image's size, and its rotation."""
+        image's size, and its rotation. With ``rotation_deg`` only rotations
+        within ``window_deg`` of it are tried, so only the offset is fitted."""
         mask = np.ascontiguousarray(bars[::DOWNSAMPLE, ::DOWNSAMPLE].astype(np.uint8))
         th, tw = self.small[0].shape
         if mask.shape[0] > th or mask.shape[1] > tw:
@@ -139,6 +178,11 @@ class GridTemplateLibrary:
             )
         best = (-np.inf, 0, (0, 0))
         for i, small in enumerate(self.small):
+            if (
+                rotation_deg is not None
+                and rotation_difference(self.angles[i], rotation_deg) > window_deg
+            ):
+                continue
             res = cv2.matchTemplate(small, mask, cv2.TM_CCOEFF)
             _, score, _, loc = cv2.minMaxLoc(res)
             if score > best[0]:

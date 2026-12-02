@@ -43,12 +43,6 @@ class GatewayDefaults:
     settings: Dict[str, str] = field(default_factory=dict)
     apps: Dict[str, "GatewayDefaults"] = field(default_factory=dict)
 
-    def for_app(self, key: str) -> "GatewayDefaults":
-        """*key*'s own choices: its saved ones, else these when they are its."""
-        if key in self.apps:
-            return self.apps[key]
-        return replace(self, apps={}) if self.app == key else GatewayDefaults(app=key)
-
     def merged(self, saved: "GatewayDefaults") -> "GatewayDefaults":
         """These, saved over *saved*: its other apps' choices kept, and these
         kept as their app's own."""

@@ -215,3 +215,33 @@ def test_the_watch_keeps_what_each_device_said():
     app.answers["/microscope/health"] = (200, {"connected": True, "devices": 5})
     w.check_microscope()
     assert w.state().microscope.status == h.UNKNOWN
+
+
+def test_a_microscope_another_program_is_also_connected_to_is_shared():
+    clock, timer = Clock(), Clock()
+    app = FakeApp(timer)
+    app.answers["/microscope/health"] = (200, HEALTHY)
+    asked = []
+
+    def beside(pid):
+        asked.append(pid)
+        return [{"pid": 977, "program": "python"}]
+
+    w = h.HealthWatch(
+        lambda: GatewayState(mode="running", version="test"),
+        discovery=lambda: {"url": URL, "pid": 4812},
+        get=app,
+        clock=clock,
+        timer=timer,
+        beside=beside,
+    )
+    w.check_app()
+    w.check_microscope()
+    found = w.state().microscope
+    assert found.status == h.SHARED
+    assert found.detail == "Also connected from this PC: python (pid 977)."
+    assert asked == [4812]
+    # A halt says more than a second connection.
+    app.answers["/microscope/health"] = (200, {**HEALTHY, "halted": "door open"})
+    w.check_microscope()
+    assert w.state().microscope.status == h.HALTED

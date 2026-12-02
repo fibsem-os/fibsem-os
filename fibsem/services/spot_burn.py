@@ -42,6 +42,7 @@ from typing import (
     Type,
     TypeVar,
     Union,
+    cast,
 )
 
 # At import, not under TYPE_CHECKING: the App Server decodes a command's arguments
@@ -274,7 +275,7 @@ class SpotBurn(Service):
         """
         # A driver that ignores the requested current records none.
         if "milling_current" not in self.setting_names:
-            current = None
+            current = cast(Any, None)
         field_of_view = None
         try:
             if "hfw" in self.ion.parameters:
@@ -324,7 +325,8 @@ class SpotBurn(Service):
         stop = (
             self._stop_requested
             if stop_event is None
-            else AnyStopEvent(self._stop_requested, stop_event)
+            # A stop is only asked `is_set()`, which the composite answers.
+            else AnyStopEvent(self._stop_requested, cast(threading.Event, stop_event))
         )
         alignment.multi_step_alignment_v2(
             microscope=self.parent,
@@ -332,7 +334,7 @@ class SpotBurn(Service):
             steps=steps,
             use_autocontrast=True,
             run_name="spot_burn",
-            stop_event=stop,
+            stop_event=cast(threading.Event, stop),
             path=os.path.join(path or fcfg.DATA_CC_PATH, alignment.ALIGNMENT_SUBDIR),
         )
 

@@ -26,7 +26,7 @@ import threading
 from contextlib import contextmanager
 from copy import deepcopy
 from dataclasses import dataclass
-from typing import Any, Dict, Iterator, List, Optional, Tuple, Type, TypeVar
+from typing import Any, Dict, Iterator, List, Optional, Tuple, Type, TypeVar, cast
 
 import numpy as np
 
@@ -157,7 +157,8 @@ class RouteStep:
         if self.step == "turn":
             values.update(orientation=self.orientation, r=self.r, t=self.t)
         if self.step == "travel":
-            values.update(device=self.device, translation=self.translation.to_dict())
+            translation = cast(Any, self.translation)  # a travel step has one
+            values.update(device=self.device, translation=translation.to_dict())
         if self.position is not None:
             values["position"] = self.position.to_dict()
         return values
@@ -228,7 +229,7 @@ class StageMovement(Service):
         compustage."""
         if self._orientations is None:
             self.update_orientations()
-        return self._orientations
+        return cast(Dict[str, FibsemStagePosition], self._orientations)  # filled above
 
     @orientations.setter
     def orientations(self, table: Dict[str, FibsemStagePosition]) -> None:
@@ -362,7 +363,7 @@ class StageMovement(Service):
                 turned_over=self.turned_over(position.t),
             )
         return milling_angle_at(
-            position.r,
+            cast(float, position.r),  # None counted as the reference, above
             position.t,
             model=StageModel.from_geometry(geometry),
             column_tilt=self.parent.system.ion.column_tilt,
@@ -462,7 +463,8 @@ class StageMovement(Service):
 
         def stage_move(dx: float, dy: float) -> Dict[str, float]:
             ux, uy = undo_scan_rotation(dx, dy, scan_rotation)
-            delta = self._view_stage_delta(ux, uy, view_tilt=view_tilt)
+            # The delta has x, y and z.
+            delta = cast(Any, self._view_stage_delta(ux, uy, view_tilt=view_tilt))
             return {"x": float(delta.x), "y": float(delta.y), "z": float(delta.z)}
 
         handled = bool(
@@ -1030,7 +1032,8 @@ class StageMovement(Service):
 
     def _beam(self, beam_type: BeamType) -> Optional[Beam]:
         role = _BEAM_ROLES.get(beam_type)
-        return None if role is None else self._roles.get(role)
+        # The beam roles are filled with beams.
+        return None if role is None else cast(Optional[Beam], self._roles.get(role))
 
     def _beam_value(self, beam_type: BeamType, name: str) -> Any:
         """A beam parameter's value, or None where there is no such beam or
@@ -1088,8 +1091,9 @@ class StageMovement(Service):
             dy,
             view_tilt=view_tilt,
             geometry=self.parent.hardware_geometry(),
-            stage_rotation=position.r,
-            stage_tilt=position.t,
+            # A position read from the stage has a number on every axis.
+            stage_rotation=cast(float, position.r),
+            stage_tilt=cast(float, position.t),
         )
 
     # -- a displacement seen in a view, as a stage movement, and back ------------------
@@ -1292,7 +1296,7 @@ class StageMovement(Service):
         wd = self._beam_value(BeamType.ELECTRON, "working_distance")
 
         scan_rotation = self._beam_value(BeamType.ION, "scan_rotation")
-        stage_tilt = self._position().t
+        stage_tilt = cast(float, self._position().t)  # read from the stage: a number
         stage_position = vertical_move_delta(
             dx=dx,
             dy=dy,
@@ -1309,7 +1313,7 @@ class StageMovement(Service):
         # their focus. For a large correction, snap the FIB working distance to
         # eucentric; small corrections keep the current FIB focus.
         self._set_working_distance(BeamType.ELECTRON, wd)
-        if abs(stage_position.z) > EUCENTRIC_RESET_THRESHOLD:
+        if abs(cast(float, stage_position.z)) > EUCENTRIC_RESET_THRESHOLD:  # z is set
             self._set_working_distance(
                 BeamType.ION, self.parent.system.ion.eucentric_height
             )
@@ -1341,7 +1345,8 @@ class StageMovement(Service):
             milling_angle = self.current_milling_angle()  # deg
 
         dy = fib_offset_after_sem_move(
-            stage_dy=position_after_sem_move.y - base_position.y,
+            # A position read from the stage has a number on every axis.
+            stage_dy=cast(Any, position_after_sem_move.y) - cast(Any, base_position.y),
             ion_scan_rotation=self._beam_value(BeamType.ION, "scan_rotation"),
             milling_angle=milling_angle,
         )
@@ -1358,7 +1363,7 @@ class StageMovement(Service):
         if fm is None and getattr(self.parent, "fm", None) is not None:
             fm = self.parent.fm.devices["fm"]
             self.fill_roles(fm=fm)
-        return fm
+        return cast(Optional[FM], fm)  # the fm role is filled with an FM
 
     def _require_fm(self, message: str) -> FM:
         fm = self._fm_device()
@@ -1386,7 +1391,7 @@ class StageMovement(Service):
         objective = fm._roles.get("objective")
         if objective is None:
             return None
-        return objective.state.get_value()
+        return cast(Any, objective).state.get_value()  # an insertable device
 
     def _fm_stage_delta(self, fm: FM, dx: float, dy: float) -> FibsemStagePosition:
         """Relative stage movement for a displacement seen in the displayed FM image.
@@ -1554,7 +1559,10 @@ class StageMovement(Service):
         # The same 5 degrees `stage_orientation` classifies within, so a caller asking
         # for the pose the stage is already in does not trip this on the slop a real
         # stage always carries.
-        if rotation_angle_is_smaller(stage_position.r, current_position.r, atol=5):
+        # A position read from the stage has a number on every axis.
+        if rotation_angle_is_smaller(
+            stage_position.r, cast(float, current_position.r), atol=5
+        ):
             return
 
         raise ValueError(
@@ -1778,7 +1786,8 @@ class StageMovement(Service):
             return
 
         current_position = self._position()
-        if rotation_angle_is_larger(stage_position.r, current_position.r):
+        # A position read from the stage has a number on every axis.
+        if rotation_angle_is_larger(stage_position.r, cast(float, current_position.r)):
             self._move_stage(FibsemStagePosition(t=0))
             logger.info("tilting to flat for large rotation.")
 
@@ -1858,7 +1867,7 @@ class StageMovement(Service):
                 microscope, np.radians(milling_angle)
             )
             stage_tilt = self._tilt_for_milling_angle(
-                milling_angle, np.radians(rotation), stage_tilt
+                milling_angle, float(np.radians(rotation)), stage_tilt
             )
             self.safe_absolute_stage_movement(
                 FibsemStagePosition(t=stage_tilt, r=float(np.radians(rotation)))
@@ -2137,7 +2146,8 @@ class StageMovement(Service):
                 if step.step == "retract":
                     self._retract_objective_to_move(device)
                 elif step.step == "travel":
-                    self._move_stage(step.translation, relative=True)
+                    # A travel step carries its translation.
+                    self._move_stage(cast(Any, step.translation), relative=True)
                 elif step.step == "turn":
                     if step.position is not None:
                         self.safe_absolute_stage_movement(step.position)
