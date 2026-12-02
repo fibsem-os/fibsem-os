@@ -379,3 +379,23 @@ def describe(record: Mapping[str, Any], asked: Optional[Asked] = None) -> Text:
         if value is None or isinstance(value, (str, int, float, bool))
     ][:4]
     return _text(kind.replace("_", " "), note=" · ".join(brief))
+
+
+def line(record: Mapping[str, Any], asked: Optional[Asked] = None) -> str:
+    """*record* as one line for an agent: its id, time, who acted, the item and
+    what `describe` says, e.g.
+    ``ab12-40 14:03:19 task 01-lamella · milling ended · Rough Mill``."""
+    said = describe(record, asked)
+    t = str(record.get("t") or "")
+    clock = t[11:19] if len(t) >= 19 else t
+    item = record.get("item")
+    item_name = item.get("name") if isinstance(item, dict) else None
+    words = _join(
+        said.get("label"), said.get("detail"), said.get("note"), said.get("error")
+    )
+    head = " ".join(
+        str(part)
+        for part in (record.get("id"), clock, record.get("actor"), item_name)
+        if part
+    )
+    return f"{head} · {words}" if words else head

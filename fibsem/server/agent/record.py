@@ -6,6 +6,8 @@ One router over a *source*: the App Server's app context
 (`fibsem.server.agent.host.AgentHost`). Each source answers
 
 - ``events(since, timeout, after=None)``: the long-poll's answer;
+- ``event(event_id)``: one record, held or from the record's files; None when
+  neither has it;
 - ``add_note(text, item_name=None, evidence=None)``,
   ``add_message(text, item_name=None, reply_to=None, evidence=None, waits=False)`` and
   ``add_evidence(item_name, save)``: the record, or a `Refusal`;
@@ -13,22 +15,32 @@ One router over a *source*: the App Server's app context
 - ``notes(tags, each)``: the newest notes of each tag (`notes.latest_notes`).
 """
 
+import functools
+import time
 from typing import Any, Callable, Dict, List, Optional, Protocol, Tuple, Type
 
+import anyio
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.routing import APIRoute
 
-from fibsem.api.responses import Events, Recorded, Refusal, TaggedNotes
+from fibsem.api.responses import Events, OneEvent, Recorded, Refusal, TaggedNotes
 from fibsem.imaging import evidence
 from fibsem.server.access.calls import current_call, from_headers
 from fibsem.server.agent.notes import MAX_EACH, NotesRefused
 from fibsem.server.auth import refusal_error
 from fibsem.server.bodies import EvidenceBody, NoteBody, OperatorMessageBody
-from fibsem.workflows.events.text import note_asked, with_text
+from fibsem.workflows.events.query import EventFilter, FilterRefused, select
+from fibsem.workflows.events.text import line, note_asked, with_text
 
-# The long-poll's ceiling: a parked poll holds a threadpool worker, so the
-# transport owns it.
+# The long-poll's ceiling: a parked poll holds a thread while it waits.
 MAX_POLL_S = 30.0
+# The most events one answer gives when the reader sets a limit.
+MAX_LIMIT = 1000
+# The threads parked polls wait on: their own, so polls that wait can never
+# take the threads every other route (a Stop among them) runs on.
+_POLLS = anyio.CapacityLimiter(64)
+# The forms an answer takes: the records, or one line each.
+FORMATS = ("records", "lines")
 # A note's or a message's longest text.
 MAX_NOTE = 4000
 
@@ -40,6 +52,8 @@ class RecordSource(Protocol):
     def events(
         self, since: int = 0, timeout: float = 0.0, after: Optional[str] = None
     ) -> Dict[str, Any]: ...
+
+    def event(self, event_id: str) -> Optional[Dict[str, Any]]: ...
 
     def add_note(
         self,
@@ -75,6 +89,58 @@ def described(answer: Dict[str, Any]) -> Dict[str, Any]:
         note_asked(asked, record)
         rows.append(with_text(record, asked))
     return {**answer, "events": rows}
+
+
+def as_lines(answer: Dict[str, Any]) -> Dict[str, Any]:
+    """*answer* with each record as one line (`events.text.line`) in place of
+    the records."""
+    asked: Dict[str, Any] = {}
+    lines = []
+    for record in answer.get("events") or []:
+        note_asked(asked, record)
+        lines.append(line(record, asked))
+    return {**answer, "events": [], "lines": lines}
+
+
+async def _read(
+    source: "RecordSource",
+    since: int,
+    timeout: float,
+    after: Optional[str],
+    chosen: EventFilter,
+) -> Dict[str, Any]:
+    """The long-poll's answer, with only the events *chosen* lets through. A
+    filter that leaves nothing of what came keeps waiting, from the latest,
+    until something it wants comes or *timeout* runs out: the reader is not
+    woken for what it asked to leave out."""
+    deadline = time.monotonic() + timeout
+    first: Optional[Dict[str, Any]] = None
+    while True:
+        remaining = max(0.0, deadline - time.monotonic())
+        call = (
+            functools.partial(
+                source.events, since=since, timeout=remaining, after=after
+            )
+            if after
+            else functools.partial(source.events, since=since, timeout=remaining)
+        )
+        answer = await anyio.to_thread.run_sync(call, limiter=_POLLS)
+        if first is None:
+            first = answer
+        kept = [r for r in answer.get("events") or [] if chosen.matches(r)]
+        latest = answer.get("latest_seq")
+        oldest = answer.get("oldest_available")
+        gap = isinstance(oldest, int) and since < oldest - 1 and not after
+        if kept or remaining <= 0 or chosen.everything or gap:
+            break
+        if not isinstance(latest, int) or (latest <= since and not after):
+            break  # nothing new came: no stream, or no wait left in it
+        since, after = latest, None
+    out = {**answer, "events": kept}
+    # Whether the reader's `after` was found is the first answer's to say.
+    if first is not None and "resumed" in first:
+        out["resumed"] = first["resumed"]
+    return out
 
 
 def evidence_refused(refusal: evidence.EvidenceRefused) -> HTTPException:
@@ -128,21 +194,52 @@ def build_record_router(
     router = APIRouter(route_class=route_class)
 
     @router.get("/events", response_model=Events)
-    def events(
+    async def events(
         since: int = 0,
         timeout: float = 0.0,
         after: Optional[str] = None,
         text: bool = False,
+        kinds: Optional[List[str]] = Query(None),
+        groups: Optional[List[str]] = Query(None),
+        item: Optional[str] = None,
+        exclude_actor: Optional[str] = None,
+        include_live: bool = True,
+        limit: Optional[int] = Query(None, ge=1, le=MAX_LIMIT),
+        format: str = "records",
     ):
         # A long-poll: parks up to `timeout` seconds waiting for news.
         # `after` is an event id, in place of `since`, and reaches back past
         # a restart. `text` adds what each record says, in words, for a page.
+        # The filters keep only the events a reader wants (`EventFilter`),
+        # and it waits on until one comes; `limit` keeps the newest that
+        # many; `format=lines` answers one line each.
+        if format not in FORMATS:
+            raise refusal_error(
+                422, "invalid", f"format is one of {', '.join(FORMATS)}."
+            )
+        try:
+            chosen = EventFilter.of(kinds, groups, item, exclude_actor, include_live)
+        except FilterRefused as refused:
+            raise refusal_error(422, "invalid", str(refused)) from None
         timeout = min(max(timeout, 0.0), MAX_POLL_S)
-        if after:
-            answer = source.events(since=since, timeout=timeout, after=after)
-        else:
-            answer = source.events(since=since, timeout=timeout)
+        answer = await _read(source, since, timeout, after, chosen)
+        kept, cut = select(answer["events"], EventFilter(), limit)
+        answer = {**answer, "events": kept}
+        if cut:
+            answer["cut"] = cut
+        if format == "lines":
+            return as_lines(answer)
         return described(answer) if text else answer
+
+    @router.get("/events/record/{event_id}", response_model=OneEvent)
+    def event(event_id: str):
+        # One record in full, by its id: the detail a line leaves out.
+        record = source.event(event_id)
+        if record is None:
+            raise refusal_error(
+                404, "not_found", f"No event {event_id} on this record."
+            )
+        return {"event": record}
 
     @router.get("/experiment/notes", response_model=TaggedNotes)
     def latest_notes(

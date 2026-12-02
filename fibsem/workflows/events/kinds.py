@@ -40,6 +40,9 @@ class EventKind:
     live: bool = False
     # Written by an older version only; still read from its files.
     legacy: bool = False
+    # A nudge for listening pages, saying nothing about the run: never
+    # written to an events file, and the buffer holds only the newest.
+    nudge: bool = False
 
 
 KINDS: Dict[str, EventKind] = {}
@@ -234,7 +237,12 @@ STAGE_POSITION_CHANGED = _kind(
 SEM_ACQUISITION = _kind("sem_acquisition", LIVE, "A live SEM frame.", live=True)
 FIB_ACQUISITION = _kind("fib_acquisition", LIVE, "A live FIB frame.", live=True)
 AGENT_TRANSCRIPT = _kind(
-    "agent_transcript", LIVE, "fibsem-agent sent transcript lines.", live=True
+    "agent_transcript",
+    LIVE,
+    "fibsem-agent sent transcript lines.",
+    live=True,
+    nudge=True,
 )
 
 LIVE_KINDS: FrozenSet[str] = frozenset(k.name for k in KINDS.values() if k.live)
+NUDGE_KINDS: FrozenSet[str] = frozenset(k.name for k in KINDS.values() if k.nudge)

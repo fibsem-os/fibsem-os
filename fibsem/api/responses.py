@@ -1035,6 +1035,16 @@ class Events:
     oldest_available: Optional[int] = None
     # asked with `after`: whether every event after that one is here
     resumed: Optional[bool] = None
+    # asked with format=lines: each event as one line, in place of events
+    lines: Optional[List[str]] = None
+    # asked with a limit: how many more events matched that it left out
+    cut: Optional[int] = None
+
+
+@dataclass
+class OneEvent:
+    # the event record in full (`fibsem.workflows.events`)
+    event: Dict[str, Any]
 
 
 @dataclass

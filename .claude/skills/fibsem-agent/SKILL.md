@@ -288,7 +288,8 @@ Watch and all at Assist and Drive; once you set your own it holds until you
 change it. Choose by your job: leading a run you check every result as it
 comes, so keep `all`; watching the operator's run, a digest tells you what
 went well and you still hear what didn't. A digest cut at its size says
-so; `app_get_events` has the full record.
+so; `app_get_events` has the record, one line per event (narrow it with
+`groups` or `item`, and `app_get_event` gives one in full).
 
 If your harness can't keep a background process alive while you are idle
 (spawned subagents usually can't: the watcher dies with your turn), don't go
