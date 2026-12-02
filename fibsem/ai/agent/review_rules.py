@@ -7,7 +7,8 @@ the server reads them from the running session's playbook
 In a playbook::
 
     scores:
-      polishing:
+      milling-polishing:
+        score: milling                   # the score it is a part of
         label: Polishing                 # its short name on the review page
         item: lamella                    # what one item of it scores
         on_fail: "Say why in the note: too thick, too thin, damaged."
@@ -15,10 +16,15 @@ In a playbook::
     second_look:
       - {task: setup, kind: alignment_area}
 
+Each kind is one part of a score (``grid``, ``site``, ``milling``): its name
+is the score, a dash, and the part (``milling-polishing``), the same name the
+eval task that measures it has (`fibsem.ai.evals.tasks`). A score fails on a
+grid or lamella when any of its parts due there fails (`fibsem.server.agent.review.by_score`).
 A kind scored per grid says ``per_grid: true`` (its grid in ``about``); one
 due for every item new in the session says ``new_items: true``; one whose
-item's ``about`` names the item's grid says ``grid_in_about: true``;
-``old_names`` are what older review files called it. A second look's
+item's ``about`` names the item's grid says ``grid_in_about: true``. A kind
+with neither ``new_items`` nor ``task_types`` is never due: it counts only
+where the agent files it. A second look's
 ``task`` is a pattern found in the task's name, case aside (as a hook's
 ``arguments``), and ``kind`` the question's proposal kind.
 """
@@ -30,6 +36,7 @@ from typing import Any, Dict, List, Sequence, Tuple
 from fibsem.workflows.proposals import PROPOSAL_KINDS
 
 SCORE_FIELDS = (
+    "score",
     "label",
     "item",
     "on_fail",
@@ -37,9 +44,9 @@ SCORE_FIELDS = (
     "grid_in_about",
     "new_items",
     "task_types",
-    "old_names",
 )
 _KIND = re.compile(r"[a-z][a-z0-9-]*")
+_SCORE = re.compile(r"[a-z]+")
 
 
 class RuleError(ValueError):
@@ -51,8 +58,10 @@ class ScoreKind:
     """One kind of result a run is scored on. Accept is a pass, Reject a
     fail."""
 
-    # As the agent names it in ``score``.
+    # As the agent names it in ``score``: the score, a dash, the part.
     name: str
+    # The score it is a part of ("grid", "site", "milling").
+    score: str
     # Its short name on the review page.
     label: str
     # What one item of it scores, as the agent is told ("lamella", "site picked").
@@ -70,13 +79,24 @@ class ScoreKind:
     # Due for each item whose run of one of these task types finished or
     # failed in the session; the latest is the run an item names by default.
     task_types: Tuple[str, ...] = ()
-    # The names older review files gave it.
-    old_names: Tuple[str, ...] = ()
+
+    @property
+    def part(self) -> str:
+        """Its name within its score ("polishing" of "milling-polishing")."""
+        return self.name[len(self.score) + 1 :]
+
+    @property
+    def grid_unit(self) -> bool:
+        """Its score is rolled up per grid: scored per grid, or its item names
+        the grid in about."""
+        return self.per_grid or self.grid_in_about
 
     def view(self) -> Dict[str, Any]:
         """As the review page reads it."""
         return {
             "name": self.name,
+            "score": self.score,
+            "part": self.part,
             "label": self.label,
             "on_fail": self.on_fail,
             "per_grid": self.per_grid,
@@ -123,11 +143,18 @@ def scores(value: Any) -> List[ScoreKind]:
         if unknown:
             raise RuleError(f"score kind {name}: unknown {', '.join(unknown)}")
         texts = {}
-        for key in ("label", "item", "on_fail"):
+        for key in ("score", "label", "item", "on_fail"):
             text = entry.get(key)
             if not isinstance(text, str) or not text.strip():
                 raise RuleError(f"score kind {name} needs its {key}")
             texts[key] = text.strip()
+        if not _SCORE.fullmatch(texts["score"]):
+            raise RuleError(f"score kind {name}: score is one lower case word")
+        if not name.startswith(texts["score"] + "-"):
+            raise RuleError(
+                f"score kind {name} is named for its score and part: "
+                f"{texts['score']}-<part>"
+            )
         flags = {}
         for key in ("per_grid", "grid_in_about", "new_items"):
             flag = entry.get(key, False)
@@ -140,7 +167,6 @@ def scores(value: Any) -> List[ScoreKind]:
                 **texts,
                 **flags,
                 task_types=_texts(entry.get("task_types"), "task_types"),
-                old_names=_texts(entry.get("old_names"), "old_names"),
             )
         )
     return found

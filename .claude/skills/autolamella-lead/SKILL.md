@@ -140,8 +140,8 @@ from one list.
    site it flags. Replacements get no second call: their Setup placement is
    checked in full, and their review item says they weren't second-checked. Then write the
    sites in the plan's Steps, add the list to the review list with the
-   marked overview as its picture (score `site-coverage`), and one scored
-   item per site (`site-selection`; autolamella, *Scored results*).
+   marked overview as its picture (score `grid-squares`), and one scored
+   item per site (`grid-selection`; autolamella, *Scored results*).
 2. **Setup** is always supervised. At each position question, check focus,
    contrast and coincidence (autolamella, *Before a position or a POI*). If Setup's
    autofocus moved the working distance badly (its `AUTOFOCUS` line says

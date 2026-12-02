@@ -289,7 +289,12 @@ export interface ReviewItem {
 
 /** A kind of result the session's playbook scores its runs on, in the run's order. */
 export interface ScoreKind {
+  /** Its score, a dash and its part ("milling-polishing"). */
   name: string;
+  /** The score it is a part of: grid, site or milling. */
+  score: string;
+  /** Its name within its score ("polishing"). */
+  part: string;
   /** Its short name on the review page. */
   label: string;
   /** What a fail asks the operator to mark, so the right answer is kept with it. */
@@ -326,6 +331,9 @@ export interface ReviewList {
         closed?: string[];
       }
     >;
+    /** Per score (grid, site, milling), one per grid or lamella: failed when any
+     * part there failed, open while one waits, passed when all passed. */
+    by_score?: Record<string, { passed: number; failed: number; open: number }>;
   };
 }
 
