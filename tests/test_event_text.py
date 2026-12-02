@@ -1,6 +1,8 @@
 """What an event record says (fibsem.workflows.events.text), and the App Server
 sending it with each record."""
 
+import math
+
 from fibsem.workflows.events.text import describe, note_asked, with_text
 
 
@@ -31,6 +33,19 @@ def test_a_stable_move_says_how_far():
         "detail": "stable move · ION",
         "note": "+2.00 µm · −1.00 µm",
     }
+
+
+def test_a_move_to_the_milling_angle_shows_degrees():
+    record = {
+        "kind": "stage_moved",
+        "payload": {
+            "move": "move_to_milling_angle",
+            "request": {"milling_angle": math.radians(15.0)},
+        },
+    }
+    assert describe(record)["detail"] == "to milling angle 15.0°"
+    record["payload"]["request"] = {}
+    assert describe(record)["detail"] == "to milling angle"
 
 
 def test_an_answer_says_what_was_asked_and_which_button():
