@@ -736,7 +736,7 @@ def write_cases(
 
 
 # Each grade's colour on the preview: green, amber, red; grey when cut by
-# the edge. Marks are outlined in black to stand out on a grey image.
+# the edge. Marks are outlined in white to stand out on a grey image.
 GRADE_COLOURS = {
     "good": OK_COLOR,
     "doubtful": WARN_COLOR,
@@ -755,7 +755,7 @@ def write_preview(image: np.ndarray, squares: List[Square], path: Path) -> Path:
     from matplotlib import patheffects
 
     outline = [
-        patheffects.withStroke(linewidth=4, foreground="black"),
+        patheffects.withStroke(linewidth=4, foreground="white"),
         patheffects.Normal(),
     ]
     h, w = image.shape[:2]

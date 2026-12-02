@@ -33,10 +33,10 @@ from fibsem.ai.evals.tasks.base import EvalTask, Run
 # square that can't hold one.
 COSTLY_IF_CALLED_GOOD = ("broken", "thick")
 # Each grade's colour on the figures: green, amber, red, each mark outlined
-# in black so it stands out on a grey image.
+# in white so it stands out on a grey image.
 GRADE_COLOURS = {"good": THEME.good, "doubtful": THEME.warn, "unusable": THEME.bad}
 OUTLINE = [
-    patheffects.withStroke(linewidth=4, foreground="black"),
+    patheffects.withStroke(linewidth=4, foreground="white"),
     patheffects.Normal(),
 ]
 
