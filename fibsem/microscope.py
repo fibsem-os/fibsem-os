@@ -67,6 +67,8 @@ if TYPE_CHECKING:
     from fibsem.services.spot_burn import SpotBurn
     from fibsem.services.stage_movement import StageMovement
 
+from fibsem.util.trace import TRACE
+
 logger = logging.getLogger(__name__)
 
 
@@ -356,7 +358,7 @@ class FibsemMicroscope(Instrument):
     ) -> Optional[Point]:
         """Moved: `microscope.beams[beam_type].shift_by`."""
         if self._beam_parameter("shift", beam_type) is None:
-            logger.debug(f"shift is not supported here ({beam_type}).")
+            logger.log(TRACE, f"shift is not supported here ({beam_type}).")
             return None
         return self.beams[beam_type].shift_by(dx, dy)
 
@@ -370,7 +372,10 @@ class FibsemMicroscope(Instrument):
         if not isinstance(stage_position, FibsemStagePosition):
             raise TypeError(f"Expected FibsemStagePosition, got {type(stage_position)}")
 
-        logger.debug({"msg": "get_stage_position", "pos": stage_position.to_dict()})
+        if logger.isEnabledFor(TRACE):
+            logger.log(
+                TRACE, {"msg": "get_stage_position", "pos": stage_position.to_dict()}
+            )
         return deepcopy(stage_position)
 
     def _read_stage_capabilities(self) -> None:
@@ -1250,7 +1255,7 @@ class FibsemMicroscope(Instrument):
     def get_beam_settings(self, beam_type: BeamType) -> BeamSettings:
         """Get the current beam settings for the specified beam type."""
 
-        logger.debug(f"Getting {beam_type.name} beam settings...")
+        logger.log(TRACE, f"Getting {beam_type.name} beam settings...")
         beam_settings = BeamSettings(
             beam_type=beam_type,
             working_distance=self.get_working_distance(beam_type),
@@ -1264,13 +1269,15 @@ class FibsemMicroscope(Instrument):
             scan_rotation=self.get_scan_rotation(beam_type),
             preset=self.get_preset(beam_type),
         )
-        logger.debug(
-            {
-                "msg": "get_beam_settings",
-                "beam_settings": beam_settings.to_dict(),
-                "beam_type": beam_type.name,
-            }
-        )
+        if logger.isEnabledFor(TRACE):
+            logger.log(
+                TRACE,
+                {
+                    "msg": "get_beam_settings",
+                    "beam_settings": beam_settings.to_dict(),
+                    "beam_type": beam_type.name,
+                },
+            )
 
         return beam_settings
 
@@ -1372,7 +1379,7 @@ class FibsemMicroscope(Instrument):
         """Get the current detector settings for the specified beam type: the four
         reads under one hold of the imaging channel, so they describe one detector.
         The lock is re-entrant, so the reads inside take it freely."""
-        logger.debug(f"Getting {beam_type.name} detector settings...")
+        logger.log(TRACE, f"Getting {beam_type.name} detector settings...")
         with self._threading_lock:
             detector_settings = FibsemDetectorSettings(
                 type=self.get_detector_type(beam_type),
@@ -1380,13 +1387,15 @@ class FibsemMicroscope(Instrument):
                 brightness=self.get_detector_brightness(beam_type),
                 contrast=self.get_detector_contrast(beam_type),
             )
-        logger.debug(
-            {
-                "msg": "get_detector_settings",
-                "detector_settings": detector_settings.to_dict(),
-                "beam_type": beam_type.name,
-            }
-        )
+        if logger.isEnabledFor(TRACE):
+            logger.log(
+                TRACE,
+                {
+                    "msg": "get_detector_settings",
+                    "detector_settings": detector_settings.to_dict(),
+                    "beam_type": beam_type.name,
+                },
+            )
         return detector_settings
 
     def _set_detector_settings(
@@ -1440,9 +1449,14 @@ class FibsemMicroscope(Instrument):
             ion_detector=ion_detector,
         )
 
-        logger.debug(
-            {"msg": "get_microscope_state", "state": current_microscope_state.to_dict()}
-        )
+        if logger.isEnabledFor(TRACE):
+            logger.log(
+                TRACE,
+                {
+                    "msg": "get_microscope_state",
+                    "state": current_microscope_state.to_dict(),
+                },
+            )
 
         return deepcopy(current_microscope_state)
 
@@ -1555,7 +1569,7 @@ class FibsemMicroscope(Instrument):
         unsupported)."""
         param = self._beam_parameter(name, beam_type)
         if param is None:
-            logger.debug(f"{name} is not supported here ({beam_type}).")
+            logger.log(TRACE, f"{name} is not supported here ({beam_type}).")
             return None
         return _plain_value(param.get_value())
 
@@ -1567,7 +1581,7 @@ class FibsemMicroscope(Instrument):
         is still written as given, with a warning saying what that API would do."""
         param = self._beam_parameter(name, beam_type)
         if param is None:
-            logger.debug(f"{name} is not supported here ({beam_type}).")
+            logger.log(TRACE, f"{name} is not supported here ({beam_type}).")
             return
         _warn_unchecked(param, value)
         param.write_through(value)
