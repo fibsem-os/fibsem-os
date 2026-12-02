@@ -250,8 +250,8 @@ export function useGatewayAsk(): ConnectAsk | null {
 }
 
 /** An agent on this PC asking to connect: until it is allowed it reaches nothing.
- * *decide* is where Allow and Deny go: the gateway's, or an agent host's. */
-export function ConnectCard({ ask, decide = "/gateway/connections" }: { ask: ConnectAsk; decide?: string }) {
+ * Allow and Deny go to the gateway, which holds the door. */
+export function ConnectCard({ ask }: { ask: ConnectAsk }) {
   const { act, busy, error } = useAct();
   const client = useQueryClient();
   const id = encodeURIComponent(ask.id);
@@ -280,10 +280,10 @@ export function ConnectCard({ ask, decide = "/gateway/connections" }: { ask: Con
         approveWord="Allow"
         refuseWord="Deny"
         approve={() =>
-          act(`${decide}/${id}/allow`).then(() => client.invalidateQueries({ queryKey: ["gateway/connections"] }))
+          act(`/gateway/connections/${id}/allow`).then(() => client.invalidateQueries({ queryKey: ["gateway/connections"] }))
         }
         refuse={(reason) =>
-          act(`${decide}/${id}/deny`, {
+          act(`/gateway/connections/${id}/deny`, {
             method: "POST",
             body: JSON.stringify({ reason }),
           }).then(() => client.invalidateQueries({ queryKey: ["gateway/connections"] }))

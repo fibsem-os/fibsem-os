@@ -62,9 +62,6 @@ class AgentChipHost(QObject):
         self.activity.now_changed.connect(self.chip.set_now)
 
         self._experiment = None
-        # The asks to connect followed, and how to stop following them.
-        self._connections = None
-        self._unfollow_connections: Optional[Callable[[], None]] = None
 
         self._timer = QTimer(self)
         self._timer.setInterval(1000)
@@ -82,10 +79,8 @@ class AgentChipHost(QObject):
         agent = self._agent
         level = agent.level if unreleased.enabled() else None
         self._follow_requests()
-        self._follow_connections()
         if level is None:
             self.chip.set_request(None)
-            self.chip.set_asking(None)
             self.chip.hide()
             self._on_driving(False)
             return
@@ -93,7 +88,6 @@ class AgentChipHost(QObject):
             self.chip.set_level(level)
         self._on_driving(level is AgentLevel.DRIVE)
         self._show_request()
-        self.chip.set_asking(agent.asking())
         self.chip.show()
 
     def listen(self, experiment) -> None:
@@ -143,26 +137,6 @@ class AgentChipHost(QObject):
                 pass
 
         self._agent.follow(changed)
-
-    def _follow_connections(self) -> None:
-        """Show an agent asking to connect as it asks, not on the next poll."""
-        connections = self._agent.connections
-        if connections is self._connections:
-            return
-        if self._unfollow_connections is not None:
-            self._unfollow_connections()
-            self._unfollow_connections = None
-        self._connections = connections
-        if connections is None:
-            return
-
-        def changed(signal=self.request_changed):
-            try:
-                signal.emit()
-            except RuntimeError:  # the window has gone
-                pass
-
-        self._unfollow_connections = connections.on_change(changed)
 
     def _show_request(self) -> None:
         """The chip shows a request waiting or being applied."""

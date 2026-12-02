@@ -134,7 +134,6 @@ def test_the_card_has_no_way_to_answer_or_message_the_agent(qapp):
     card = AgentCard()
     card.set_request(_request())
     card.set_suggestion(_SUGGESTION)
-    card.set_asking(_ASKING)
     assert not card.findChildren(QLineEdit)
     assert not card.findChildren(QPlainTextEdit)
     words = {button.text().strip() for button in card.findChildren(QPushButton)}
@@ -320,34 +319,6 @@ def test_a_request_shows_before_a_suggestion(qapp):
     chip.deleteLater()
 
 
-_ASKING = {
-    "id": "a1b2",
-    "client": "claude-code 2.1.3",
-    "origin": "this PC",
-    "user": "microscope",
-    "asked_at": 0.0,
-    "name": "claude-code on this PC",
-    "if_allowed": "It can read the session, and acts only at the level you set: "
-    "now Watch, so it can look but not act.",
-}
-
-
-def test_an_agent_asking_to_connect_turns_the_chip_and_shows_first(qapp):
-    chip = AgentLevelChip()
-    chip.set_request(_request())
-    chip.set_asking(_ASKING)
-    card = chip.card
-    # Before anything else: nothing else reaches it until it is allowed.
-    assert chip.text() == "Agent asks"
-    assert (card.waiting_word.text(), card.waiting_label.text()) == (
-        "Connect",
-        "claude-code 2.1.3 asks to connect",
-    )
-    chip.set_asking(None)
-    assert card.waiting_word.text() == "Asks"
-    chip.deleteLater()
-
-
 # --- in the window ----------------------------------------------------------
 
 
@@ -492,22 +463,6 @@ def test_the_window_shows_the_request_as_it_changes(main_ui, host):
     host.requests.requests[0]["status"] = "rejected"
     main_ui.agent_host.refresh()
     assert chip.text() == "Agent: Assisting"
-
-
-def test_the_window_shows_an_agent_asking_to_connect(main_ui, host, tmp_path):
-    from fibsem.server.connections import Connections
-    from fibsem.server.pairing import PairedTokens
-
-    host.auth.connections = Connections(PairedTokens(tmp_path / "paired.json"))
-    waiting = host.auth.connections.ask("claude-code 2.1.3", "this PC", "lab", 0)
-    main_ui.agent_host.refresh()
-    chip = main_ui.agent_host.chip
-    assert chip.text() == "Agent asks"
-    assert chip.asking["id"] == waiting["id"]
-    host.auth.connections.deny(waiting["id"], "not now")
-    main_ui.agent_host.refresh()
-    assert chip.asking is None
-    assert chip.text() == "Agent: Watching"
 
 
 def test_how_a_request_ended_is_no_toast(main_ui, host, monkeypatch):

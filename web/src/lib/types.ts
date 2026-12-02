@@ -125,8 +125,23 @@ export type AgentRequest = Narrow<
 
 export type Suggestion = Narrow<S["SuggestionCard"], { evidence: Evidence | null }>;
 
-/** An agent on this PC asking to connect, on GET /app/agent. */
-export type ConnectAsk = S["ConnectAskView"];
+/** An agent on this PC asking to connect, on the gateway's GET /gateway/connections. */
+export type ConnectAsk = {
+  id: string;
+  /** as it names itself */
+  client: string;
+  /** "this PC", or an address over SSH */
+  origin: string;
+  /** the PC user it runs as */
+  user: string;
+  asked_at: number;
+  /** what the allowed agents' list will call it */
+  name: string;
+  /** what allowing it means at the level now, in the card's words */
+  if_allowed: string;
+  /** the allowed agent that allowing this one unpairs: one per microscope */
+  replaces: string | null;
+};
 
 /** GET /app/agent: the agent as the chip and card show it. */
 export type AgentState = Narrow<

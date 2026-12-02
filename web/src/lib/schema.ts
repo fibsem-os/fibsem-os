@@ -83,7 +83,6 @@ export interface components {
         };
         /** @description The agent as the chip and card show it. */
         AgentView: {
-            asking: components["schemas"]["ConnectAskView"] | null;
             /** @default false */
             budget_low: boolean;
             /** @default  */
@@ -297,17 +296,6 @@ export interface components {
             default: boolean;
             name: string;
         };
-        /** @description An agent on this PC asking to connect, as the card shows it. */
-        ConnectAskView: {
-            asked_at: number;
-            client: string;
-            id: string;
-            if_allowed: string;
-            name: string;
-            origin: string;
-            replaces: string | null;
-            user: string;
-        };
         ConnectText: {
             text: string | null;
         };
@@ -322,11 +310,6 @@ export interface components {
             model: string | null;
             name: string | null;
             path: string | null;
-        };
-        ConnectionDecided: {
-            allowed: boolean;
-            id: string;
-            name: string | null;
         };
         /** @description Whether a microscope is connected, what a connect is doing now
          *     (``connecting``) or why the last one failed (``error``), and the
@@ -2203,6 +2186,12 @@ export interface components {
             stage_position: {
                 [key: string]: unknown;
             } | null;
+        };
+        ReportContext: {
+            experiment: string | null;
+            system: {
+                [key: string]: string;
+            };
         };
         /** @description The session as the server holds it. */
         ReportedSession: {

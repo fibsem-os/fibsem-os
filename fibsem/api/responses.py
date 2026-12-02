@@ -1486,7 +1486,7 @@ class Waiting:
 
 @dataclass
 class ConnectAskView:
-    """An agent on this PC asking to connect, as the card shows it."""
+    """An agent on this PC asking to connect, as the gateway's card shows it."""
 
     id: str
     # as it names itself
@@ -1502,14 +1502,6 @@ class ConnectAskView:
     if_allowed: str
     # the allowed agent that allowing this one unpairs: one per microscope
     replaces: Optional[str] = None
-
-
-@dataclass
-class ConnectionDecided:
-    id: str
-    allowed: bool
-    # the allowed agent's name in the list, None when denied
-    name: Optional[str] = None
 
 
 @dataclass
@@ -1529,8 +1521,6 @@ class AgentView:
     waiting: Optional[Waiting]
     pictures: Dict[str, PictureInfo]
     levels: List[LevelOption]
-    # an agent on this PC asking to connect
-    asking: Optional[ConnectAskView] = None
     # what it said it can do, as [name, value] rows
     facts: List[List[str]] = field(default_factory=list)
     # whether it has spent most of its budget: the card and the side panel warn
