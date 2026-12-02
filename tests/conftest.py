@@ -124,7 +124,8 @@ def _isolate_sample_holder_config(tmp_path_factory, monkeypatch):
 
 @pytest.fixture(autouse=True, scope="session")
 def _isolate_user_configurations(tmp_path_factory):
-    """Pin the default configuration to the shipped `microscope-configuration.yaml`.
+    """Pin the default configuration to the copy of the shipped
+    `microscope-configuration.yaml`.
 
     ``fibsem/config/user-configurations.yaml`` is the operator's list of
     configurations and which one is the default, ignored by git and read once at
@@ -141,9 +142,8 @@ def _isolate_user_configurations(tmp_path_factory):
     """
     import fibsem.config as cfg
 
-    configurations = {
-        "default-configuration": {"path": cfg.MICROSCOPE_CONFIGURATION_PATH}
-    }
+    default = cfg.home_configuration(cfg.MICROSCOPE_CONFIGURATION_PATH)
+    configurations = {"default-configuration": {"path": default}}
     yaml_state = {"configurations": configurations, "default": "default-configuration"}
     # Absent until written, as in a fresh checkout.
     directory = tmp_path_factory.mktemp("user-configurations")
@@ -151,7 +151,7 @@ def _isolate_user_configurations(tmp_path_factory):
         mp.setattr(cfg, "USER_CONFIGURATIONS_YAML", yaml_state)
         mp.setattr(cfg, "USER_CONFIGURATIONS", configurations)
         mp.setattr(cfg, "DEFAULT_CONFIGURATION_NAME", "default-configuration")
-        mp.setattr(cfg, "DEFAULT_CONFIGURATION_PATH", cfg.MICROSCOPE_CONFIGURATION_PATH)
+        mp.setattr(cfg, "DEFAULT_CONFIGURATION_PATH", default)
         mp.setattr(
             cfg, "USER_CONFIGURATIONS_PATH", str(directory / "user-configurations.yaml")
         )
