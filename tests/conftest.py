@@ -158,6 +158,31 @@ def _isolate_user_configurations(tmp_path_factory):
         yield
 
 
+@pytest.fixture(autouse=True, scope="session")
+def _default_demo_images_noise():
+    """The shipped `microscope-configuration.yaml` connects without its sample scene.
+
+    Users get the synthetic grid; the tests run on the noise images, which are
+    faster and hold no sample a test did not ask for. A test that wants the scene
+    switches it on, or connects with a configuration that has it on.
+    """
+    import fibsem.config as cfg
+    import fibsem.utils as utils
+
+    load = utils._load_configuration_file
+    shipped = os.path.normcase(os.path.abspath(cfg.MICROSCOPE_CONFIGURATION_PATH))
+
+    def load_with_noise(path):
+        config = load(path)
+        if os.path.normcase(os.path.abspath(path)) == shipped:
+            del config["sim"]["sample"]
+        return config
+
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(utils, "_load_configuration_file", load_with_noise)
+        yield
+
+
 def _point_session_state_at(monkeypatch, directory):
     import fibsem.config as cfg
     import fibsem.session_state as session_state

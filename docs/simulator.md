@@ -21,11 +21,12 @@ sim:
         coincidence_offset: 8.0e-6      # height error at boot (m)
 ```
 
-Everything else has a default. The two development configurations that ship,
-[sim-arctis](../fibsem/config/sim-arctis-configuration.yaml) (compustage, with FM) and
-[sim-iflm](../fibsem/config/sim-iflm-configuration.yaml), have the scene on with the
-common keys spelled out; `microscope-configuration.yaml` (the shuttle Demo the tests run
-on) leaves it off, so its beams return noise.
+Everything else has a default. The three FIB-SEM simulator configurations that ship have it on:
+`microscope-configuration.yaml` (the default Demo, a shuttle) with every key at its default,
+and [sim-arctis](../fibsem/config/sim-arctis-configuration.yaml) (compustage, with FM) and
+[sim-iflm](../fibsem/config/sim-iflm-configuration.yaml) with the common keys spelled out.
+With `enabled: false` the beams return noise images instead, which is what the tests run on
+unless they ask for the scene.
 
 ## What the beams see
 
