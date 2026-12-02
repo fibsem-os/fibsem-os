@@ -68,6 +68,9 @@ def made(tmp_path):
         lambda: "http://app",
         transport=httpx.MockTransport(app_server),
         secret=lambda: None,
+        # The Agent Server, which alone serves the library.
+        host=lambda: "http://host",
+        host_secret=lambda: None,
         hub_remote=HubRemote(
             auth.hub, lambda: OPERATOR_TOKEN, limit=lambda: state.limit
         ),
