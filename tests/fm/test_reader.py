@@ -6,7 +6,8 @@ channel names and colours. The builder must then turn confirmed answers into an 
 that saves and loads back as it was built. No Qt, no network.
 """
 
-from types import SimpleNamespace
+import sys
+from types import ModuleType, SimpleNamespace
 
 import numpy as np
 import pytest
@@ -256,10 +257,141 @@ def test_a_16_bit_grey_png_keeps_its_depth(tmp_path):
 
 
 def test_other_files_are_refused(tmp_path):
-    path = tmp_path / "image.czi"
-    path.write_bytes(b"ZISRAWFILE")
+    path = tmp_path / "image.nd2"
+    path.write_bytes(b"ND2")
     with pytest.raises(ValueError, match="can import"):
         read_source(str(path))
+
+
+# ── Zeiss CZI ─────────────────────────────────────────────────────────────────
+# czifile cannot write a CZI and a real one is megabytes, so these stand a module
+# in for czifile that hands back pixels and the XML ZEN writes.
+
+
+def _czi_channel(name="EGFP", lasers=(488,), colour="#FF00FF5B"):
+    lit = "".join(
+        f"<LightSourceSettings><Wavelength>{w}</Wavelength></LightSourceSettings>"
+        for w in lasers
+    )
+    return (
+        f'<Channel Id="Channel:0" Name="{name}">'
+        "<ExcitationWavelength>488</ExcitationWavelength>"
+        "<EmissionWavelength>509</EmissionWavelength>"
+        f"<Color>{colour}</Color>"
+        "<DetectionWavelength><Ranges>465-649</Ranges></DetectionWavelength>"
+        f"<LightSourcesSettings>{lit}</LightSourcesSettings></Channel>"
+    )
+
+
+def _czi_xml(*channels, pixel_size="1.2478515625E-06"):
+    return (
+        "<ImageDocument><Metadata>"
+        "<Scaling><Items>"
+        f'<Distance Id="X"><Value>{pixel_size}</Value></Distance>'
+        f'<Distance Id="Y"><Value>{pixel_size}</Value></Distance>'
+        "</Items></Scaling>"
+        "<Information><Image><Dimensions><Channels>"
+        + "".join(channels)
+        + "</Channels></Dimensions></Image></Information>"
+        "</Metadata></ImageDocument>"
+    )
+
+
+def _czifile(monkeypatch, data, dims, xml, scenes=1):
+    image = SimpleNamespace(dims=tuple(dims), asarray=lambda fillvalue=0: data)
+
+    class CziFile:
+        def __init__(self, path):
+            self.scenes = {i: image for i in range(scenes)}
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def metadata(self):
+            return xml
+
+    module = ModuleType("czifile")
+    module.CziFile = CziFile
+    monkeypatch.setitem(sys.modules, "czifile", module)
+
+
+def test_a_czi_states_its_pixel_size_and_channel(tmp_path, monkeypatch):
+    data = np.arange(5 * 6 * 7, dtype=np.uint8).reshape(5, 6, 7)
+    _czifile(monkeypatch, data, "ZYX", _czi_xml(_czi_channel()))
+
+    source = read_source(str(tmp_path / "stack.czi"))
+
+    assert source.axes == "ZYX" and source.roles == "ZYX"
+    np.testing.assert_array_equal(source.data, data)
+    assert source.pixel_size == pytest.approx(1.2478515625e-06)
+    assert source.channel_names == ["EGFP"]
+    assert source.channel_colors == ["green"]
+    assert source.described_by == "CZI metadata"
+    (channel,) = source.channel_metadata
+    assert channel.excitation_wavelength == 488
+
+
+def test_a_czi_channel_lit_by_one_laser_is_excited_by_it(tmp_path, monkeypatch):
+    """ZEN keeps the dye template's 488 nm on a channel imaged with the 405 laser."""
+    xml = _czi_xml(_czi_channel(lasers=(405,)))
+    _czifile(monkeypatch, np.zeros((4, 4), np.uint8), "YX", xml)
+
+    (channel,) = read_source(str(tmp_path / "a.czi")).channel_metadata
+
+    assert channel.excitation_wavelength == 405
+
+
+def test_a_czi_channel_lit_by_several_lasers_keeps_its_stated_excitation(
+    tmp_path, monkeypatch
+):
+    xml = _czi_xml(_czi_channel(lasers=(405, 488, 561)))
+    _czifile(monkeypatch, np.zeros((4, 4), np.uint8), "YX", xml)
+
+    (channel,) = read_source(str(tmp_path / "a.czi")).channel_metadata
+
+    assert channel.excitation_wavelength == 488
+
+
+def test_czi_channels_name_their_axis(tmp_path, monkeypatch):
+    data = np.zeros((2, 3, 4, 5), np.uint16)
+    xml = _czi_xml(
+        _czi_channel("DAPI", (405,), "#FF0000FF"),
+        _czi_channel("mCherry", (561,), "#FFFF0000"),
+    )
+    _czifile(monkeypatch, data, "CZYX", xml)
+
+    source = read_source(str(tmp_path / "two.czi"))
+    image = build_image(
+        source,
+        source.roles,
+        source.pixel_size,
+        source.channel_names,
+        source.channel_colors,
+    )
+
+    assert source.channel_names == ["DAPI", "mCherry"]
+    assert source.channel_colors == ["blue", "red"]
+    assert image.data.shape == (2, 3, 4, 5)
+    assert [c.excitation_wavelength for c in image.metadata.channels] == [405, 561]
+
+
+def test_a_czi_without_metadata_still_reads(tmp_path, monkeypatch):
+    _czifile(monkeypatch, np.zeros((4, 4), np.uint8), "YX", "not xml")
+
+    source = read_source(str(tmp_path / "bare.czi"))
+
+    assert source.pixel_size is None
+    assert source.channel_names == ["Channel-01"]
+
+
+def test_a_czi_without_czifile_says_how_to_read_it(tmp_path, monkeypatch):
+    monkeypatch.setitem(sys.modules, "czifile", None)
+
+    with pytest.raises(ValueError, match="czi"):
+        read_source(str(tmp_path / "image.czi"))
 
 
 # ── colours ───────────────────────────────────────────────────────────────────
