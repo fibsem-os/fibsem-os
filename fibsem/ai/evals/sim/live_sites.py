@@ -6,7 +6,7 @@ The case holds the microscope configuration its App Server connects (the
 simulated Arctis imaging a seeded grid) and a key worked out from that
 grid: every square near the grid's centre with its label, and every cell
 body on it, in stage coordinates at the SEM orientation. The run's saved
-sites are scored against it (``fibsem.ai.evals.tasks.site_selection.task_live``).
+sites are scored against it (``fibsem.ai.evals.tasks.grid_selection.task_live``).
 """
 
 import math
@@ -34,7 +34,7 @@ from fibsem.drivers.demo.sim.scene import SampleScene
 from fibsem.geometry.projection import BeamStageProjection
 from fibsem.structures.settings import BeamType, FibsemStagePosition
 
-TASK = "live_site_selection"
+TASK = "grid-selection-live"
 ARCTIS = Path(cfg.SHIPPED_CONFIG_PATH) / "sim-arctis-configuration.yaml"
 MICROSCOPE = "microscope.yaml"
 GRID = "Grid-01"
@@ -329,17 +329,17 @@ def write_case(
     **_: Any,
 ) -> Path:
     """The live site selection case for one seed under
-    ``out/live-site-selection/``: its overview with the SEM, or with the FIB
+    ``out/grid-selection-live/``: its overview with the SEM, or with the FIB
     (*beam* FIB, ``sim-NNNN-fib``), at the SEM orientation either way."""
     suffix = "" if beam == "SEM" else "-fib"
-    folder = Path(out) / "live-site-selection" / f"sim-{int(seed):04d}{suffix}"
+    folder = Path(out) / "grid-selection-live" / f"sim-{int(seed):04d}{suffix}"
     folder.mkdir(parents=True, exist_ok=True)
     config = microscope_config(seed, overrides)
     (folder / MICROSCOPE).write_text(yaml.safe_dump(config, sort_keys=False))
     key = build_key(folder / MICROSCOPE)
     good = sum(1 for q in key["squares"] if q["label"] == "good")
     case = {
-        "id": f"sim-{int(seed):04d}{suffix}-live-site-selection",
+        "id": f"sim-{int(seed):04d}{suffix}-grid-selection-live",
         "task": TASK,
         "tier": TIER,
         "playbook": "autolamella",

@@ -32,7 +32,7 @@ from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence
 import yaml
 
 from fibsem import __version__, paths
-from fibsem.ai.agent import manager, mirror, sources
+from fibsem.ai.agent import files, manager, mirror, sources
 from fibsem.ai.evals import tasks
 from fibsem.ai.evals.core.cases import Case, input_paths
 from fibsem.ai.evals.core.scoring import score_case
@@ -129,13 +129,6 @@ def task_text(case: Case, inputs: Iterable[str]) -> str:
     for name, value in (data.get("inputs") or {}).items():
         if isinstance(value, (int, float)) or name.endswith("_um"):
             lines.append(f"- {name}: {value}")
-    squares = data.get("squares") or []
-    if squares:
-        lines += ["", "## Squares, by number", ""]
-        for square in squares:
-            lines.append(
-                f"- {square['square']}: x_px {square['x_px']}, y_px {square['y_px']}"
-            )
     passes = data.get("passes") or []
     if passes:
         lines += ["", "## Passes, in order", ""]
@@ -433,6 +426,7 @@ def run_case(case: Case, repeat: int, config: RunConfig) -> Dict[str, Any]:
             record = live.record(
                 found_at, home, experiment, folder / live.SIM_RECORD, prepared
             )
+            record["review"] = live.review_items(folder / "session")
             (folder / live.RECORD).write_text(json.dumps(record, indent=2))
     finally:
         if agent is not None and agent.poll() is None:
@@ -462,6 +456,8 @@ def run_scores(case: Case, answer: Optional[Dict[str, Any]], result: Dict[str, A
     """The run's scores. A run that spent its cap fails every part, whatever
     it had saved by then: in real use the budget is part of the job."""
     scores = score_case(case, answer or {})
+    if case.data.get("sim_run"):
+        live.mark_recorded(scores, ((answer or {}).get("record") or {}).get("review"))
     if result.get("status") == OUT_OF_BUDGET:
         for score in scores:
             score.details["scored_as"] = score.result
@@ -479,6 +475,9 @@ def _collect_session(session: Path, into: Path) -> Dict[str, Any]:
             shutil.copy2(session / name, into / name)
     if (session / mirror.FOLDER).is_dir():
         shutil.copytree(session / mirror.FOLDER, into / mirror.FOLDER)
+    # The agent's review list: what it filed as each part of the run's score.
+    for path in (session / files.FOLDER).glob(f"{live.REVIEW_PREFIX}*.jsonl"):
+        shutil.copy2(path, into / path.name)
     runs = manager.read_json(session / manager.RECORD).get("runs") or [{}]
     last = runs[-1]
     return {

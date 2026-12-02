@@ -160,14 +160,16 @@ def _parser() -> argparse.ArgumentParser:
         nargs="+",
         choices=["grid"] + sorted(sim.name for sim in _sims()),
         default=["grid"],
-        help="grid: squares, labels and sites from an overview; polishing: a "
-        "lamella milled pass by pass; correlation: spot burns round an FM "
-        "target, with the FIB image and FM stack; placement: where the lamella "
-        "goes on a FIB image at the milling angle; fm-target: whether an FM "
-        "stack has a target at the site, and where; rough: a lamella rough "
-        "milled step by step, some steps shallow or the lamella broken; "
-        "coincidence: a lamella polished through an FM target with a stack "
-        "each pass, is the target still there (default grid)",
+        help="grid: squares, labels and sites from an overview; "
+        "milling-polishing: a lamella milled pass by pass; site-correlation: "
+        "spot burns round an FM target, with the FIB image and FM stack; "
+        "site-placement: where the lamella goes on a FIB image at the milling "
+        "angle; site-fm-target: whether an FM stack has a target at the site, "
+        "and where; milling-rough: a lamella rough milled step by step, some "
+        "steps shallow or the lamella broken; milling-fm-check: a lamella "
+        "polished through an FM target with a stack each pass, is the target "
+        "still there; a -live task's case is run on the simulator (default "
+        "grid)",
     )
     make_sim.add_argument(
         "--set",

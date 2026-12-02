@@ -50,7 +50,7 @@ def case(tmp_path):
     (folder / "reference" / "what-the-run-did.json").write_text("{}")
     data = {
         "id": "polish",
-        "task": "polishing_stop",
+        "task": "milling-polishing",
         "format": 0,
         "brief": "Say carry on or stop after each pass.",
         "sample": "test cells",
@@ -112,7 +112,7 @@ def test_run_scores_the_answer(home, case, tmp_path, monkeypatch):
 
     (row,) = report.summarise(report.load_results(tmp_path / "out"))
     assert (row["runs"], row["hit"], row["all_repeats_right"]) == (1, 1, 1)
-    assert "| polishing_stop | yes | 1 | 1 | 0 | 0 | 1 of 1 |" in report.table([row])
+    assert "| milling-polishing | yes | 1 | 1 | 0 | 0 | 1 of 1 |" in report.table([row])
 
 
 def test_code_mode_runs_the_agent_with_code_in_its_work_folder(
@@ -227,22 +227,6 @@ def test_a_file_shared_from_another_case_is_linked_in(case, tmp_path):
     assert "- stack.ome.tiff" in task_text(case, placed)
 
 
-def test_the_squares_to_label_are_in_the_task_but_not_their_labels(tmp_path):
-    folder = tmp_path / "quality"
-    folder.mkdir()
-    data = {
-        "id": "quality",
-        "task": "square_quality",
-        "brief": "Label each square.",
-        "squares": [{"square": 7, "x_px": 3457, "y_px": 305}],
-        "key": {"labels": {"7": "damaged"}},
-    }
-    (folder / "case.yaml").write_text(yaml.safe_dump(data))
-    text = task_text(load_case(folder), [])
-    assert "- 7: x_px 3457, y_px 305" in text
-    assert "damaged" not in text.split("## Answer")[0]
-
-
 def test_a_case_can_raise_its_own_budget(case, tmp_path):
     from fibsem.ai.evals.core.runner import case_budget
 
@@ -301,10 +285,10 @@ def test_running_a_folder_again_keeps_finished_runs(home, case, tmp_path, monkey
     assert len(report.load_results(tmp_path / "out")) == 2
 
 
-def test_the_square_finding_task_says_how_pitch_is_measured(tmp_path):
+def test_the_grid_squares_task_says_how_pitch_is_measured(tmp_path):
     folder = tmp_path / "finding"
     folder.mkdir()
-    data = {"id": "finding", "task": "square_finding", "brief": "Find squares."}
+    data = {"id": "finding", "task": "grid-squares", "brief": "Find squares."}
     (folder / "case.yaml").write_text(yaml.safe_dump(data))
     assert "along a grid bar" in task_text(load_case(folder), [])
 

@@ -5,13 +5,13 @@ square, rip, ice plate, frost patch, crack and cell. One overview is rendered
 per seed (the SEM face on, or the FIB at the milling angle), and the key is
 read from the scene, not marked by hand:
 
-- square_finding: every square's centre, the pitch and the bar angle
-- square_quality: each shown square's label, by the rules in ``RULES``
-- site_selection: the good squares; damaged and thick squares are bad picks
+- grid-squares: every square's centre and its label, by the rules in
+  ``RULES``, with the pitch and the bar angle
+- grid-selection: the good squares; damaged and thick squares are bad picks
 
 Sim cases carry ``tier: sim`` and are scored apart from the real cases.
-Squares whose label sits close to a rule's threshold are left out of the
-square_quality case, so its key is never a coin toss.
+Squares whose label sits close to a rule's threshold are left unlabelled in
+the grid-squares key, so no call on them is ever a coin toss.
 """
 
 import json
@@ -68,10 +68,10 @@ RULES: Dict[str, Any] = {
     # a cell counts in a square when this much of its body is on the film (m2)
     "cell_area": 60e-12,
 }
-# A square is shown in a square_quality case only when its label holds with
+# A square is labelled in a grid-squares key only when its label holds with
 # outlines 0.9x and 1.1x their drawn size and the thresholds at these factors.
 MARGIN = (0.67, 1.5)
-LABEL_ORDER = ("damaged", "thick", "no_cells", "cell_near_bar", "good")
+
 # Squares a lamella must not go on: picking one is a costly mistake.
 BAD_SITE = ("damaged", "thick")
 
@@ -95,23 +95,18 @@ COATED_NOTE = (
 )
 
 BRIEFS = {
-    "square_finding": (
+    "grid-squares": (
         "Find every grid square on this {view} of a cryo grid: torn, "
-        "empty and ice-covered squares too, and squares cut by an edge. Answer "
-        "each square's centre as x, y px on the full-size overview ({w} x {h} "
-        "px), the grid pitch in px, and the angle of the grid bars from the "
-        "image x axis in degrees (y points down)."
+        "empty and ice-covered squares too, and squares cut by an edge. Call "
+        "each one a good or bad site for a lamella: good is intact film with "
+        "a cell clear of the grid bars; bad is torn or missing film, ice "
+        "crystals or contamination over the square, no cell, or cells only "
+        "on or against a bar. Answer each square's centre as x, y px on the "
+        "full-size overview ({w} x {h} px) with its site and reasons, the "
+        "grid pitch in px, and the angle of the grid bars from the image x "
+        "axis in degrees (y points down)."
     ),
-    "square_quality": (
-        "Label each numbered grid square on this {view} of a cryo grid "
-        "with the one that fits best: good (intact film, a cell clear of the "
-        "grid bars), no_cells (intact film, no cell), damaged (film torn or "
-        "missing, or cracked), thick (ice crystals or contamination over the "
-        "square), cell_near_bar (the cells sit on or against a grid bar). The "
-        "squares are given by their centres in px on the full-size overview "
-        "({w} x {h} px)."
-    ),
-    "site_selection": (
+    "grid-selection": (
         "Pick up to 10 grid squares on this {view} of a cryo grid to "
         "mill lamellae in, best first: intact film, no thick ice, "
         "and a cell clear of the grid bars. Answer each pick as the x, y px "
@@ -505,38 +500,18 @@ def lattice(overview: Overview) -> List[Tuple[float, float]]:
 # --- the cases ---------------------------------------------------------------
 
 
-def _pick_shown(squares: List[Square], seed: int, most: int = 30) -> List[Square]:
-    """Up to ``most`` squares to label, certain and whole, as even across the
-    labels as the overview allows."""
-    rng = np.random.default_rng([int(seed), 7])
-    by_label: Dict[str, List[Square]] = {}
-    for q in squares:
-        if q.in_view and q.certain and q.label:
-            by_label.setdefault(q.label, []).append(q)
-    for items in by_label.values():
-        rng.shuffle(items)
-    shown: List[Square] = []
-    while len(shown) < most and any(by_label.values()):
-        for label in LABEL_ORDER:
-            if by_label.get(label) and len(shown) < most:
-                shown.append(by_label[label].pop())
-    return sorted(shown, key=lambda q: q.number)
-
-
 def write_cases(
     seed: int,
     out: Path,
     overrides: Optional[Dict[str, Any]] = None,
-    most_labelled: int = 30,
     resolution: Tuple[int, int] = RESOLUTION,
     hfw: float = HFW,
     beam: str = "SEM",
     milling_angle: float = MILLING_ANGLE,
     coated: bool = False,
 ) -> List[Path]:
-    """The three grid cases for one seed and beam, under
-    ``out/<task>/sim-<seed>`` (``sim-<seed>-fib`` for the FIB). The
-    square-finding case's ``reference/`` holds every square's measures and a
+    """The grid cases for one seed and beam, under ``out/<task>/sim-<seed>``
+    (``sim-<seed>-fib`` for the FIB). The grid-squares case's ``reference/`` holds every square's measures and a
     preview of the key, for checking by eye; the agent sees neither. On the
     FIB the grid is foreshortened, so its pitch and angle aren't scored.
     ``coated``: sputtered and GIS coated first (``COATED``), ``-gis`` cases."""
@@ -561,12 +536,12 @@ def write_cases(
     w, h = overview.resolution
     options = scene_options(seed, overrides, hfw)
 
-    site = out / "site-selection" / name
+    site = out / "grid-selection" / name
     image_dir = site / "experiment"
     image_dir.mkdir(parents=True, exist_ok=True)
     image_path = image_dir / "overview.tif"
     overview.image.save(str(image_path))
-    shared = f"../../site-selection/{name}/experiment/overview.tif"
+    shared = f"../../grid-selection/{name}/experiment/overview.tif"
 
     common = {
         "format": FORMAT,
@@ -604,9 +579,9 @@ def write_cases(
     cases = {
         site: {
             "id": f"{name}-sites",
-            "task": "site_selection",
+            "task": "grid-selection",
             "inputs": {"overview": "experiment/overview.tif"},
-            "brief": BRIEFS["site_selection"].format(w=w, h=h, view=view) + note,
+            "brief": BRIEFS["grid-selection"].format(w=w, h=h, view=view) + note,
             "key": {
                 **keyed,
                 "good": [q.point() for q in good],
@@ -614,11 +589,11 @@ def write_cases(
                 "hit_radius_px": 100,
             },
         },
-        out / "square-finding" / name: {
+        out / "grid-squares" / name: {
             "id": f"{name}-squares",
-            "task": "square_finding",
+            "task": "grid-squares",
             "inputs": {"overview": shared},
-            "brief": BRIEFS["square_finding"].format(w=w, h=h, view=view)
+            "brief": BRIEFS["grid-squares"].format(w=w, h=h, view=view)
             + note
             + (
                 " The view is tilted, so the grid is foreshortened: give the pitch "
@@ -641,7 +616,15 @@ def write_cases(
                     else {}
                 ),
                 "squares": [
-                    {**q.point(), **({} if q.in_view else {"optional": "edge"})}
+                    {
+                        **q.point(),
+                        **({} if q.in_view else {"optional": "edge"}),
+                        **(
+                            {"label": q.label}
+                            if q.in_view and q.certain and q.label
+                            else {}
+                        ),
+                    }
                     for q in squares
                 ],
             },
@@ -649,13 +632,11 @@ def write_cases(
                 "match_radius_px": 120,
                 "min_recall": 0.8,
                 "min_precision": 0.9,
-                "pitch_tolerance": 0.1,
-                "angle_tolerance_deg": 5,
+                "costly_if_called_good": list(BAD_SITE),
                 **({"lattice": False} if beam == "FIB" else {}),
             },
         },
     }
-    shown = _pick_shown(squares, seed, most_labelled)
     if good:
         # the example: the good square nearest the overview's centre
         example = min(
@@ -683,7 +664,7 @@ def write_cases(
             (point["x_px"], point["y_px"]),
             round(1.5 * pitch_px),
         )
-        example_dir = out / "site-selection" / f"{name}-example" / "experiment"
+        example_dir = out / "grid-selection" / f"{name}-example" / "experiment"
         example_dir.mkdir(parents=True, exist_ok=True)
         crop.save(str(example_dir / EXAMPLE_IMAGE))
         point = {
@@ -710,16 +691,7 @@ def write_cases(
                 "example": point,
             },
         )
-        cases[out / "site-selection" / f"{name}-example"] = twin
-    cases[out / "square-quality" / name] = {
-        "id": f"{name}-labels",
-        "task": "square_quality",
-        "inputs": {"overview": shared},
-        "brief": BRIEFS["square_quality"].format(w=w, h=h, view=view) + note,
-        "squares": [q.point() for q in shown],
-        "key": {**keyed, "labels": {str(q.number): q.label for q in shown}},
-        "scoring": {"min_accuracy": 0.8, "costly_if_called_good": list(BAD_SITE)},
-    }
+        cases[out / "grid-selection" / f"{name}-example"] = twin
 
     written = []
     for folder, data in cases.items():
@@ -732,7 +704,7 @@ def write_cases(
         with open(folder / "case.yaml", "w") as f:
             yaml.safe_dump(case, f, sort_keys=False, width=100)
         written.append(folder)
-    reference = out / "square-finding" / name / "reference"
+    reference = out / "grid-squares" / name / "reference"
     reference.mkdir(exist_ok=True)
     write_preview(
         np.asarray(overview.image.data), squares, reference / "preview-key.jpg"

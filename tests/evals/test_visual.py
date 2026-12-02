@@ -13,7 +13,7 @@ from fibsem.ai.evals.__main__ import main
 from fibsem.ai.evals.core import visual
 from fibsem.ai.evals.core.cases import load_case
 from fibsem.ai.evals.core.scoring import score_case, score_live
-from fibsem.ai.evals.tasks.correlation import task as correlation
+from fibsem.ai.evals.tasks.site_correlation import task as correlation
 
 rng = np.random.default_rng(0)
 
@@ -32,11 +32,15 @@ PASSES = [
     for n, m in (("p1", 400), ("p2", 300), ("p3", 290))
 ]
 SQUARES = [{"square": n, "x_px": 100 * n, "y_px": 200} for n in (1, 2, 3)]
+LABELLED = [
+    {**square, "label": label}
+    for square, label in zip(SQUARES, ("good", "damaged", "thick"))
+]
 
 CASES = {
     "site": (
         {
-            "task": "site_selection",
+            "task": "grid-selection",
             "inputs": {"overview": "experiment/overview.tif"},
             "key": {"good": [{"square": 1, "x_px": 100, "y_px": 200}]},
         },
@@ -44,24 +48,35 @@ CASES = {
     ),
     "find": (
         {
-            "task": "square_finding",
+            "task": "grid-squares",
             "inputs": {"overview": "experiment/overview.tif"},
-            "key": {"squares": SQUARES, "pitch_px": 100, "angle_deg": 0},
+            "key": {"squares": LABELLED, "pitch_px": 100, "angle_deg": 0},
         },
-        {"squares": [{"x_px": 100, "y_px": 200}], "pitch_px": 100, "angle_deg": 0},
+        {
+            "squares": [{"x_px": 100, "y_px": 200, "site": "good"}],
+            "pitch_px": 100,
+            "angle_deg": 0,
+        },
     ),
     "quality": (
         {
-            "task": "square_quality",
+            "task": "grid-squares",
             "inputs": {"overview": "experiment/overview.tif"},
-            "squares": SQUARES,
-            "key": {"labels": {"1": "good", "2": "damaged", "3": "thick"}},
+            "key": {"squares": LABELLED, "pitch_px": 100, "angle_deg": 0},
         },
-        {"labels": {"1": "good", "2": {"label": "good"}}},
+        {
+            "squares": [
+                {"x_px": 100, "y_px": 200, "site": "good"},
+                {"x_px": 200, "y_px": 200, "site": "good"},
+                {"x_px": 300, "y_px": 200, "site": "bad"},
+            ],
+            "pitch_px": 100,
+            "angle_deg": 0,
+        },
     ),
     "fm": (
         {
-            "task": "fm_target",
+            "task": "site-fm-target",
             "stack": {
                 "file": "experiment/stack.ome.tiff",
                 "shape": [2, 3, 300, 300],
@@ -78,7 +93,7 @@ CASES = {
     ),
     "corr": (
         {
-            "task": "correlation",
+            "task": "site-correlation",
             "inputs": {
                 "fib_image": "experiment/fib.tif",
                 "fib_pixel_size_um": 0.05,
@@ -99,7 +114,7 @@ CASES = {
     ),
     "polish": (
         {
-            "task": "polishing_stop",
+            "task": "milling-polishing",
             "passes": PASSES,
             "key": {"stop_after": "p2"},
             "live": {
@@ -116,15 +131,15 @@ CASES = {
     ),
     "parts": (
         {
-            "task": "polishing_stop",
+            "task": "milling-polishing",
             "passes": PASSES,
             "key": {"stop_after": "p2"},
             "parts": {
                 "a": {
-                    "task": "target_present",
+                    "task": "milling-fm-check",
                     "key": {"p1": "yes", "p2": "yes", "p3": "no"},
                 },
-                "b": {"task": "polishing_stop", "headline": False},
+                "b": {"task": "milling-polishing", "headline": False},
             },
         },
         {
@@ -196,8 +211,8 @@ def test_a_figure_that_fails_leaves_the_rest(run, monkeypatch):
     def broken(case, runs, **kw):
         raise OSError("no such file")
 
-    task = replace(tasks.get("correlation"), draw=broken)
-    monkeypatch.setitem(tasks.all_tasks(), "correlation", task)
+    task = replace(tasks.get("site-correlation"), draw=broken)
+    monkeypatch.setitem(tasks.all_tasks(), "site-correlation", task)
     page = visual.write_html(out, cases_root).read_text()
     assert "correlation: no figure (no such file)" in page
     assert page.count("data:image/png;base64,") == len(CASES)

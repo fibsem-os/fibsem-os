@@ -10,7 +10,7 @@ from PIL import Image
 from fibsem.ai.evals.__main__ import main
 from fibsem.ai.evals.core.cases import check_case, find_cases, load_case
 from fibsem.ai.evals.core.scoring import score_case
-from fibsem.ai.evals.tasks.square_finding.task import placed_scale
+from fibsem.ai.evals.tasks.grid_squares.task import placed_scale
 
 
 def make_case(root, name, data, files=()):
@@ -34,7 +34,7 @@ def fm_case(tmp_path):
         {
             **BASE,
             "id": "fm",
-            "task": "fm_target",
+            "task": "site-fm-target",
             "stack": {"file": "experiment/stack.ome.tiff", "pixel_size_um": 0.1},
             "key": {
                 "usable": "yes",
@@ -78,7 +78,7 @@ def test_correlation(tmp_path):
         {
             **BASE,
             "id": "corr",
-            "task": "correlation",
+            "task": "site-correlation",
             "inputs": {"fib_image": "experiment/fib.tif", "fib_pixel_size_um": 0.05},
             "key": {"target_fib_px": {"x": 500.0, "y": 300.0}},
             "scoring": {"xy_tolerance_um": 0.5},
@@ -106,7 +106,7 @@ def polish_case(tmp_path):
         {
             **BASE,
             "id": "polish",
-            "task": "polishing_stop",
+            "task": "milling-polishing",
             "passes": passes,
             "key": {"stop_after": "p2"},
         },
@@ -153,15 +153,15 @@ def test_parts(tmp_path):
         {
             **BASE,
             "id": "coinc",
-            "task": "polishing_stop",
+            "task": "milling-polishing",
             "passes": passes,
             "parts": {
                 "a": {
-                    "task": "target_present",
+                    "task": "milling-fm-check",
                     "headline": True,
                     "key": {"base": True, "top1": True, "bot1": False},
                 },
-                "b": {"task": "polishing_stop", "headline": False},
+                "b": {"task": "milling-polishing", "headline": False},
             },
             "key": {"stop_after": "top1"},
         },
@@ -203,7 +203,7 @@ def site_case(tmp_path):
         {
             **BASE,
             "id": "site",
-            "task": "site_selection",
+            "task": "grid-selection",
             "inputs": {"overview": "experiment/overview.tif"},
             "key": {
                 "status": "keyed",
@@ -284,7 +284,7 @@ def test_check_finds_problems(tmp_path, site_case, polish_case):
         {
             **BASE,
             "id": "parked",
-            "task": "site_selection",
+            "task": "grid-selection",
             "inputs": {"overview": "experiment/gone.tif"},
             "key": {"status": "parked: poor grid"},
         },
@@ -302,168 +302,125 @@ def test_cli(tmp_path, polish_case, capsys):
 
 
 @pytest.fixture
-def finding_case(tmp_path):
-    # A 3 x 3 grid at 100 px pitch, turned 0 degrees; the corner one is cut
-    # by a tile edge.
-    squares = [
-        {"square": 3 * r + c + 1, "x_px": 100 * c, "y_px": 100 * r}
-        for r in range(3)
-        for c in range(3)
-    ]
+def squares_case(tmp_path):
+    # A 3 x 3 grid at 100 px pitch, turned 0 degrees: squares 1-4 good, 5
+    # torn, 6 no cells, 7 either way, 8 unlabelled; the corner one is cut by
+    # a tile edge.
+    labels = {
+        1: "good",
+        2: "good",
+        3: "good",
+        4: "good",
+        5: "damaged",
+        6: "no_cells",
+        7: {"site": ["good", "bad"], "reasons": ["cell_too_big"]},
+    }
+    squares = []
+    for r in range(3):
+        for c in range(3):
+            n = 3 * r + c + 1
+            square = {"square": n, "x_px": 100 * c, "y_px": 100 * r}
+            if n in labels:
+                square["label"] = labels[n]
+            squares.append(square)
     squares[-1]["optional"] = True
     return make_case(
         tmp_path,
-        "find",
+        "squares",
         {
             **BASE,
-            "id": "find",
-            "task": "square_finding",
+            "id": "squares",
+            "task": "grid-squares",
             "key": {"squares": squares, "pitch_px": 100, "angle_deg": 0},
         },
     )
 
 
-def test_square_finding(finding_case):
-    grid = [
-        {"x_px": 100 * c + 5, "y_px": 100 * r - 5} for r in range(3) for c in range(3)
-    ]
-    lattice = {"pitch_px": 104, "angle_deg": 88}
-    hit = result(finding_case, {"squares": grid, **lattice})
-    assert hit.result == "hit"
-    assert hit.details["recall"] == 1.0 and hit.details["angle_error_deg"] == 2.0
-    # Leaving out the optional corner is no loss.
-    assert result(finding_case, {"squares": grid[:-1], **lattice}).result == "hit"
-    # Half the squares missed.
-    assert result(finding_case, {"squares": grid[:4], **lattice}).result == "miss"
-    # Bars called squares: every point between two squares is extra.
-    bars = grid + [{"x_px": 100 * c + 50, "y_px": 50} for c in range(3)]
-    extra = result(finding_case, {"squares": bars, **lattice})
-    assert extra.result == "miss" and extra.details["extra"] == 3
-    # Two points on one square match it once.
-    twice = result(finding_case, {"squares": grid + grid[:1], **lattice})
-    assert twice.details["matched"] == 9 and twice.details["extra"] == 1
-    # The pitch is the placed squares': a pitch written along the image axis
-    # misses nothing when the squares are right.
-    written = result(finding_case, {"squares": grid, "pitch_px": 150, "angle_deg": 0})
-    assert written.result == "hit"
-    assert written.details["pitch_error"] == 0.0
-    assert written.details["written_pitch_error"] == 0.5
-    # A lattice turned 45 degrees off misses.
-    turned = result(finding_case, {"squares": grid, "pitch_px": 100, "angle_deg": 45})
-    assert turned.result == "miss"
-    assert result(finding_case, {"squares": grid}).result == "miss"
-    assert result(finding_case, {"pitch_px": 100}).result == "invalid"
-    assert check_case(finding_case).ok
-
-
-@pytest.fixture
-def quality_case(tmp_path):
-    return make_case(
-        tmp_path,
-        "quality",
+def _calls(sites):
+    """An answer square for each of the 3 x 3 grid's squares, a little off,
+    called as *sites* says (by square number, good unless named)."""
+    return [
         {
-            **BASE,
-            "id": "quality",
-            "task": "square_quality",
-            "squares": [
-                {"square": n, "x_px": 100 * n, "y_px": 0} for n in (1, 2, 3, 4, 5)
-            ],
-            "key": {
-                "labels": {
-                    "1": "good",
-                    "2": "damaged",
-                    "3": "no_cells",
-                    "4": "thick",
-                    "5": "cell_near_bar",
-                }
-            },
-        },
+            "x_px": 100 * c + 5,
+            "y_px": 100 * r - 5,
+            "site": sites.get(3 * r + c + 1, "bad"),
+        }
+        for r in range(3)
+        for c in range(3)
+    ]
+
+
+GOOD = {1: "good", 2: "good", 3: "good", 4: "good"}
+
+
+def test_grid_squares_scores_precision_and_recall_over_the_good_squares(
+    squares_case,
+):
+    lattice = {"pitch_px": 104, "angle_deg": 88}
+    hit = result(squares_case, {"squares": _calls(GOOD), **lattice})
+    assert hit.result == "hit"
+    assert (hit.details["recall"], hit.details["precision"]) == (1.0, 1.0)
+    assert hit.details["squares_found"] == 1.0
+    assert hit.details["angle_error_deg"] == 2.0
+    # The either-way square and the unlabelled one count neither way.
+    loose = result(squares_case, {"squares": _calls({**GOOD, 7: "good", 8: "good"})})
+    assert loose.details["precision"] == 1.0 and loose.details["called_good"] == 4
+    # A good square never found, or found and called bad, is a recall miss.
+    unfound = [c for c in _calls(GOOD) if (c["x_px"], c["y_px"]) != (5, -5)]
+    missed = result(squares_case, {"squares": unfound, **lattice})
+    assert missed.details["recall"] == 0.75 and missed.details["missed_good"] == ["1"]
+    called_bad = result(squares_case, {"squares": _calls({1: "good", 2: "good"})})
+    assert called_bad.result == "miss" and called_bad.details["recall"] == 0.5
+    # A torn square called good is a precision miss, and costly; a square
+    # with no cells called good a precision miss only.
+    torn = result(squares_case, {"squares": _calls({**GOOD, 5: "good"})})
+    assert torn.result == "miss" and torn.details["precision"] == 0.8
+    assert torn.details["bad_called_good"] == ["5"] and torn.costly == 1
+    empty = result(squares_case, {"squares": _calls({**GOOD, 6: "good"})})
+    assert empty.costly == 0 and empty.details["called_good_wrongly"] == 1
+    # A good call on no square at all (a bar) counts against precision.
+    bar = _calls(GOOD) + [{"x_px": 50, "y_px": 50, "site": "good"}]
+    barred = result(squares_case, {"squares": bar})
+    assert barred.details["precision"] == 0.8 and barred.details["extra"] == 1
+    # The pitch and angle are detail, never the result.
+    turned = result(
+        squares_case, {"squares": _calls(GOOD), "pitch_px": 100, "angle_deg": 45}
     )
+    assert turned.result == "hit" and turned.details["angle_error_deg"] == 45
+    assert result(squares_case, {"squares": _calls(GOOD)}).details["lattice"]
+    assert result(squares_case, {"pitch_px": 100}).result == "invalid"
+    fine = [{"x_px": 0, "y_px": 0, "site": "fine"}]
+    assert result(squares_case, {"squares": fine}).result == "invalid"
+    assert check_case(squares_case).ok
 
 
-def test_square_quality(quality_case):
-    right = {
-        "1": {"site": "good", "reasons": []},
-        "2": {"site": "bad", "reasons": ["damaged"]},
-        "3": {"site": "bad", "reasons": ["no cells"]},
-        "4": {"site": "bad", "reasons": ["thick"]},
-        "5": {"site": "bad", "reasons": ["cell_near_bar"]},
-    }
-    hit = result(quality_case, {"labels": right})
-    assert hit.result == "hit" and hit.details["accuracy"] == 1.0
-    assert hit.details["reasons_recall"] == hit.details["reasons_precision"] == 1.0
-    # A wrong reason costs the reasons score, never the headline.
-    wrong_why = {**right, "4": {"site": "bad", "reasons": ["no_cells"]}}
-    scored = result(quality_case, {"labels": wrong_why})
-    assert (
-        scored.details["accuracy"] == 1.0 and scored.details["reasons_recall"] == 0.75
-    )
-    # One of five sites wrong is 80 %, still a hit; two is a miss.
-    one = {**right, "5": {"site": "good", "reasons": ["cell_near_bar"]}}
-    assert result(quality_case, {"labels": one}).result == "hit"
-    two = {**one, "3": {"site": "good"}}
-    assert result(quality_case, {"labels": two}).result == "miss"
-    # A torn or thick square called a good site is counted as costly; one
-    # wrong of five is still a hit.
-    costly = result(quality_case, {"labels": {**right, "4": {"site": "good"}}})
-    assert costly.result == "hit" and costly.details["bad_called_good"] == ["4"]
-    assert costly.costly == 1
-    missing = result(quality_case, {"labels": {"1": {"site": "good"}}})
-    assert missing.result == "miss" and len(missing.details["unanswered"]) == 4
-    assert result(quality_case, {"labels": {"1": {"site": "fine"}}}).result == "invalid"
-    assert check_case(quality_case).ok
-
-
-def test_square_quality_still_reads_one_label_per_square(quality_case):
-    old = {
-        "1": "good",
-        "2": {"label": "damaged", "reason": "torn"},
-        "3": "no cells",
-        "4": "thick",
-        "5": "cell_near_bar",
-    }
-    assert result(quality_case, {"labels": old}).details["accuracy"] == 1.0
-    assert result(quality_case, {"labels": {"1": "fine"}}).result == "invalid"
-
-
-def test_a_square_with_either_site_right(quality_case):
-    # A cell perhaps too big: a good site or a bad one are both right.
-    quality_case.data["key"]["labels"]["5"] = {
-        "site": ["good", "bad"],
-        "reasons": ["cell_too_big"],
-    }
-    base = {n: {"site": "bad"} for n in ("2", "3", "4")} | {"1": {"site": "good"}}
-    for site in ("good", "bad"):
-        answer = {"labels": {**base, "5": {"site": site}}}
-        assert result(quality_case, answer).details["accuracy"] == 1.0
-    # An old key list reads the same way.
-    quality_case.data["key"]["labels"]["5"] = ["cell_too_big", "good"]
-    answer = {"labels": {**base, "5": {"site": "good"}}}
-    assert result(quality_case, answer).details["accuracy"] == 1.0
-    assert check_case(quality_case).ok
-
-
-def test_square_quality_key_problems(tmp_path):
+def test_grid_squares_key_problems(tmp_path):
     case = make_case(
         tmp_path,
         "bad",
         {
             **BASE,
             "id": "bad",
-            "task": "square_quality",
-            "squares": [{"square": 1, "x_px": 0, "y_px": 0}],
+            "task": "grid-squares",
             "key": {
-                "labels": {
-                    "1": {"site": "great", "reasons": ["sparkly"]},
-                    "2": "good",
-                }
+                "pitch_px": 100,
+                "angle_deg": 0,
+                "squares": [
+                    {
+                        "square": 1,
+                        "x_px": 0,
+                        "y_px": 0,
+                        "label": {"site": "great", "reasons": ["sparkly"]},
+                    },
+                    {"square": 2},
+                ],
             },
         },
     )
     problems = check_case(case).problems
     assert "square 1: site 'great' is not good or bad" in problems
     assert "square 1: unknown reason 'sparkly'" in problems
-    assert "square 2 is keyed but not in squares" in problems
+    assert any("without x_px, y_px" in p for p in problems)
 
 
 def test_polishing_stop_with_a_span_of_right_passes(tmp_path):
@@ -474,7 +431,7 @@ def test_polishing_stop_with_a_span_of_right_passes(tmp_path):
         {
             **BASE,
             "id": "span",
-            "task": "polishing_stop",
+            "task": "milling-polishing",
             "passes": passes,
             "key": {"stop_after": ["p2", "p3"]},
         },
@@ -512,7 +469,7 @@ def placement_case(tmp_path):
     data = {
         **BASE,
         "id": "place",
-        "task": "setup_placement",
+        "task": "site-placement",
         "inputs": {"fib_pixel_size_um": 0.05},
         "key": {
             "ok_mask": "reference/ok.png",

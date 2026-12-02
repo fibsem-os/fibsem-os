@@ -13,7 +13,7 @@ FILE = "case.yaml"
 # Where a case's images come from: a real session, or the simulator. Sim
 # cases are scored apart and never count towards the real scores.
 TIERS = ("real", "sim")
-# What a square is, in a square_quality case. A key may accept more than one.
+# What a square is, in a grid-squares key. A key may accept more than one.
 SQUARE_LABELS = (
     "good",
     "no_cells",
@@ -24,8 +24,8 @@ SQUARE_LABELS = (
 )
 
 
-# A square_quality square is a good or bad site, with reasons beside it (a
-# good site can have some): the old single label is still read.
+# A grid-squares square is a good or bad site, with reasons beside it (a
+# good site can have some); a single label (the simulator's) reads as one.
 SITES = ("good", "bad")
 SQUARE_REASONS = tuple(label for label in SQUARE_LABELS if label != "good")
 
@@ -92,7 +92,7 @@ class Case:
             return "parked"
         if status.startswith("todo") or not self.key:
             return "unkeyed"
-        if self.task == "site_selection" and not self.key.get("good"):
+        if self.task == "grid-selection" and not self.key.get("good"):
             return "unkeyed"
         return "keyed"
 

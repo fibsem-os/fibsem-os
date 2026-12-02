@@ -138,7 +138,7 @@ def point_items(case: Case, runs: List[Run]) -> List[Dict[str, Any]]:
     key_xy = key_point(case)
     items = []
     usable_key = case.key.get("usable")
-    if case.task == "fm_target" and usable_key is not None:
+    if case.task == "site-fm-target" and usable_key is not None:
         # A call on whether there is a usable target at all.
         wanted = str(usable_key).lower() in ("true", "yes", "1")
         said = [
@@ -300,11 +300,10 @@ def _changed_key(
             {"x_px": item["x_px"], "y_px": item["y_px"], "from": "review"}
         )
     elif item["kind"] == "square" and action in ("accept", "replace"):
-        labels = key.setdefault("labels", {})
-        name = next((k for k in labels if str(k) == item["square"]), item["square"])
-        call = square_call(labels.get(name))
+        square = _key_square(key, item)
+        call = square_call(square.get("label"))
         sites = call["sites"] + [item["site"]] if action == "accept" else [item["site"]]
-        labels[name] = {
+        square["label"] = {
             "site": sites if len(sites) > 1 else sites[0],
             "reasons": call["reasons"],
         }

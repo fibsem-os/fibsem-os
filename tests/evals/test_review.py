@@ -48,7 +48,7 @@ def test_adding_a_site_as_good_changes_the_key_and_logs_the_old_one(run):  # noq
     assert len(entry["key_before"]["good"]) == 1
     # The rest of the case is as it was.
     data = yaml.safe_load((cases_root / "site" / "case.yaml").read_text())
-    assert data["brief"] == "site brief" and data["task"] == "site_selection"
+    assert data["brief"] == "site brief" and data["task"] == "grid-selection"
 
 
 def test_keeping_the_key_changes_nothing_and_is_not_asked_again(run):  # noqa: F811
@@ -68,10 +68,11 @@ def test_a_square_site_can_be_accepted_as_well(run):  # noqa: F811
     case = load_case(cases_root / "quality")
     runs = _runs(out, "quality")
     (item,) = review.disagreements(case, runs)
-    # The old label "damaged" reads as a bad site with that reason.
-    assert item["id"] == "square:2:good" and item["key"] == ["bad"]
+    # The simulator's label "damaged" reads as a bad site with that reason.
+    assert item["id"] == "square:200,200:good" and item["key"] == ["bad"]
     after = review.settle(case, runs, item["id"], "accept")
-    assert after.key["labels"]["2"] == {"site": ["bad", "good"], "reasons": ["damaged"]}
+    label = after.key["squares"][1]["label"]
+    assert label == {"site": ["bad", "good"], "reasons": ["damaged"]}
     assert review.disagreements(after, runs) == []
 
 
@@ -81,7 +82,8 @@ def test_a_square_site_can_be_changed(run):  # noqa: F811
     runs = _runs(out, "quality")
     (item,) = review.disagreements(case, runs)
     after = review.settle(case, runs, item["id"], "replace")
-    assert after.key["labels"]["2"] == {"site": "good", "reasons": ["damaged"]}
+    label = after.key["squares"][1]["label"]
+    assert label == {"site": "good", "reasons": ["damaged"]}
 
 
 def test_a_late_stop_widens_the_span(run):  # noqa: F811
