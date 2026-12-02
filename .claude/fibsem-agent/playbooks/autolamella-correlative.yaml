@@ -9,3 +9,22 @@ reminders:
   before_milling: Check where the target sits in depth on the last FM stack.
 rules:
   - Correlate again, with a surface point, after rough milling and before polishing.
+# The FM parts, on top of autolamella's: the target picked on the FM, the
+# correlation that places it in the FIB image, and the target still there
+# after milling. No task marks these done, so each counts where it is filed.
+scores:
+  site-fm-target:
+    score: site
+    label: FM target
+    item: lamella
+    on_fail: Mark the right target.
+  site-correlation:
+    score: site
+    label: Correlation
+    item: lamella
+    on_fail: Mark where the target is in the FIB image.
+  milling-fm-check:
+    score: milling
+    label: FM check
+    item: lamella
+    on_fail: Say whether the target is still in the lamella, and where.

@@ -135,6 +135,11 @@ def test_the_agent_adds_finished_work_checks_and_waits_beside_the_plan(server):
         "rejected": 0,
         "all": 3,
         "scores": {},
+        "by_score": {
+            "grid": {"passed": 0, "failed": 0, "open": 0},
+            "site": {"passed": 0, "failed": 0, "open": 0},
+            "milling": {"passed": 0, "failed": 0, "open": 0},
+        },
     }
     waiting = agent.get("/app/agent/review", params={"show": "waiting"}).json()
     assert [i["id"] for i in waiting["items"]] == ["r3"]
@@ -279,15 +284,20 @@ def test_accepting_done_work_with_nothing_to_add_is_not_told(server):
 def test_scored_items_count_a_pass_or_a_fail_per_kind(server):
     agent, operator, recorded, *_ = server
     sites = add(
-        agent, title="Site 1 on Grid 1", item_name="Lamella 01", score="site-selection"
+        agent, title="Site 1 on Grid 1", item_name="Lamella 01", score="grid-selection"
     ).json()
-    assert sites["score"] == "site-selection"
+    assert sites["score"] == "grid-selection"
     assert sites["options"] == ["Accept", "Reject"]
-    add(agent, title="Target found", item_name="Lamella 01", score="target")
-    add(agent, title="Target found", item_name="Lamella 02", score="target")
-    add(agent, title="Polished to 190 nm", item_name="Lamella 01", score="polishing")
+    add(agent, title="Target found", item_name="Lamella 01", score="site-coincidence")
+    add(agent, title="Target found", item_name="Lamella 02", score="site-coincidence")
+    add(
+        agent,
+        title="Polished to 190 nm",
+        item_name="Lamella 01",
+        score="milling-polishing",
+    )
     add(agent, title="Rough mill done", about="Lamella 01")
-    assert recorded[0][1]["score"] == "site-selection"
+    assert recorded[0][1]["score"] == "grid-selection"
     operator.post("/app/agent/review/r1/answer", json={"choice": "Accept"})
     operator.post(
         "/app/agent/review/r2/answer",
@@ -296,7 +306,7 @@ def test_scored_items_count_a_pass_or_a_fail_per_kind(server):
     operator.post("/app/agent/review/r3/answer", json={"choice": "Accept"})
     counts = agent.get("/app/agent/review").json()["counts"]
     assert counts["scores"] == {
-        "site-selection": {
+        "grid-selection": {
             "passed": 1,
             "failed": 0,
             "open": 0,
@@ -304,7 +314,7 @@ def test_scored_items_count_a_pass_or_a_fail_per_kind(server):
             "missing": [],
             "closed": [],
         },
-        "target": {
+        "site-coincidence": {
             "passed": 1,
             "failed": 1,
             "open": 0,
@@ -312,7 +322,7 @@ def test_scored_items_count_a_pass_or_a_fail_per_kind(server):
             "missing": [],
             "closed": [],
         },
-        "polishing": {
+        "milling-polishing": {
             "passed": 0,
             "failed": 0,
             "open": 1,
@@ -323,18 +333,69 @@ def test_scored_items_count_a_pass_or_a_fail_per_kind(server):
     }
 
 
+def test_a_score_fails_where_any_of_its_parts_failed(server):
+    agent, operator, _, _, fake = server
+    fake.reached = {
+        "milling-polishing": [{"item_id": "id-02", "item_name": "Lamella 02"}]
+    }
+    # Lamella 01: placement passed, coincidence failed; Lamella 02: placed,
+    # its coincidence still to answer.
+    add(agent, title="Placed", item_name="Lamella 01", score="site-placement")
+    add(agent, title="Coincident", item_name="Lamella 01", score="site-coincidence")
+    add(agent, title="Placed", item_name="Lamella 02", score="site-placement")
+    add(agent, title="Coincident", item_name="Lamella 02", score="site-coincidence")
+    # Grid 1: its squares and both its sites passed.
+    add(agent, title="Squares", about="Grid 1", score="grid-squares")
+    add(
+        agent,
+        title="Site 1",
+        item_name="Lamella 01",
+        about="Grid 1",
+        score="grid-selection",
+    )
+    add(
+        agent,
+        title="Site 2",
+        item_name="Lamella 02",
+        about="Grid 1",
+        score="grid-selection",
+    )
+    for n, choice in [(1, "Accept"), (2, "Reject"), (3, "Accept"), (5, "Accept")]:
+        operator.post(f"/app/agent/review/r{n}/answer", json={"choice": choice})
+    for n in (6, 7):
+        operator.post(f"/app/agent/review/r{n}/answer", json={"choice": "Accept"})
+    # A redo of the failed part passes, but the lamella's first answer stays.
+    add(
+        agent,
+        title="Coincident again",
+        item_name="Lamella 01",
+        score="site-coincidence",
+    )
+    operator.post("/app/agent/review/r8/answer", json={"choice": "Accept"})
+    counts = agent.get("/app/agent/review").json()["counts"]
+    assert counts["by_score"] == {
+        "grid": {"passed": 1, "failed": 0, "open": 0},
+        "site": {"passed": 0, "failed": 1, "open": 1},
+        # Lamella 02 polished with no item: missing, a fail.
+        "milling": {"passed": 0, "failed": 1, "open": 0},
+    }
+    assert counts["scores"]["site-coincidence"]["after_help"] == 1
+
+
 def test_a_changed_score_counts_its_new_answer(server):
     agent, operator, *_ = server
-    add(agent, title="Target found", item_name="Lamella 01", score="target")
+    add(agent, title="Target found", item_name="Lamella 01", score="site-coincidence")
     operator.post("/app/agent/review/r1/answer", json={"choice": "Reject"})
     operator.post("/app/agent/review/r1/answer", json={"choice": "Accept"})
-    target = agent.get("/app/agent/review").json()["counts"]["scores"]["target"]
+    target = agent.get("/app/agent/review").json()["counts"]["scores"][
+        "site-coincidence"
+    ]
     assert (target["passed"], target["failed"]) == (1, 0)
 
 
 def test_a_redo_after_a_reject_keeps_one_score_per_lamella(server):
     agent, operator, *_ = server
-    add(agent, title="Target found", item_name="Lamella 01", score="target")
+    add(agent, title="Target found", item_name="Lamella 01", score="site-coincidence")
     operator.post("/app/agent/review/r1/answer", json={"choice": "Reject"})
     # The agent tries again on the same lamella, with its own label.
     add(
@@ -342,24 +403,33 @@ def test_a_redo_after_a_reject_keeps_one_score_per_lamella(server):
         title="Target found again",
         item_name="Lamella 01",
         about="L01 redo",
-        score="target",
+        score="site-coincidence",
     )
     operator.post("/app/agent/review/r2/answer", json={"choice": "Accept"})
-    target = agent.get("/app/agent/review").json()["counts"]["scores"]["target"]
+    target = agent.get("/app/agent/review").json()["counts"]["scores"][
+        "site-coincidence"
+    ]
     assert (target["passed"], target["failed"], target["after_help"]) == (0, 1, 1)
 
 
 def test_a_lamella_polished_with_no_scored_item_counts_as_a_fail(server):
     agent, operator, _, _, fake = server
     fake.reached = {
-        "polishing": [
+        "milling-polishing": [
             {"item_id": "id-01", "item_name": "Lamella 01"},
             {"item_id": "id-02", "item_name": "Lamella 02"},
         ]
     }
-    add(agent, title="Polished to 190 nm", item_name="Lamella 01", score="polishing")
+    add(
+        agent,
+        title="Polished to 190 nm",
+        item_name="Lamella 01",
+        score="milling-polishing",
+    )
     operator.post("/app/agent/review/r1/answer", json={"choice": "Accept"})
-    polishing = agent.get("/app/agent/review").json()["counts"]["scores"]["polishing"]
+    polishing = agent.get("/app/agent/review").json()["counts"]["scores"][
+        "milling-polishing"
+    ]
     assert polishing["passed"] == 1
     assert polishing["failed"] == 1
     assert polishing["missing"] == ["Lamella 02"]
@@ -391,39 +461,42 @@ def test_which_lamellae_reached_polishing_is_read_from_their_tasks():
         return [r["item_name"] for r in found[kind]]
 
     def names(found):
-        return names_of(found, "polishing")
+        return names_of(found, "milling-polishing")
 
-    assert names(reached_in(positions, SCORE_KINDS, since)) == ["L1", "L2"]
-    assert names(reached_in(positions, SCORE_KINDS)) == ["L1", "L2", "L6"]
+    assert names(reached_in(positions, SCORE_KINDS, since)) == ["L1"]
+    assert names(reached_in(positions, SCORE_KINDS)) == ["L1", "L6"]
+    # Polishing with the FM between passes is its own part.
+    coincident = reached_in(positions, SCORE_KINDS, since)
+    assert names_of(coincident, "milling-coincident") == ["L2"]
     # Each site picked in the session: any position but one run before it.
     setup = NS(name="L7", task_history=[run("SELECT_MILLING_POSITION", "Completed")])
-    assert names_of(reached_in([setup], SCORE_KINDS, since), "site-setup") == ["L7"]
+    assert names_of(reached_in([setup], SCORE_KINDS, since), "site-placement") == ["L7"]
     picked = [
         r["item_name"]
-        for r in reached_in(positions, SCORE_KINDS, since)["site-selection"]
+        for r in reached_in(positions, SCORE_KINDS, since)["grid-selection"]
     ]
     assert picked == ["L1", "L2", "L3", "L4", "L5"]
-    assert len(reached_in(positions, SCORE_KINDS)["site-selection"]) == 6
+    assert len(reached_in(positions, SCORE_KINDS)["grid-selection"]) == 6
 
 
 def test_each_site_picked_is_scored_on_its_own_and_the_grid_for_coverage(server):
     agent, operator, _, _, fake = server
     fake.reached = {
-        "site-selection": [
+        "grid-selection": [
             {"item_id": "id-01", "item_name": "Lamella 01"},
             {"item_id": "id-02", "item_name": "Lamella 02"},
         ]
     }
     # The grid's overview scores whether good squares were missed.
-    grid = add(agent, title="Sites on Grid 1: 2 picked", score="site-coverage")
+    grid = add(agent, title="Sites on Grid 1: 2 picked", score="grid-squares")
     assert grid.status_code == 422
-    add(agent, title="Sites on Grid 1: 2 picked", about="Grid 1", score="site-coverage")
-    add(agent, title="Site 1", item_name="Lamella 01", score="site-selection")
+    add(agent, title="Sites on Grid 1: 2 picked", about="Grid 1", score="grid-squares")
+    add(agent, title="Site 1", item_name="Lamella 01", score="grid-selection")
     operator.post("/app/agent/review/r1/answer", json={"choice": "Reject"})
     operator.post("/app/agent/review/r2/answer", json={"choice": "Accept"})
     scores = agent.get("/app/agent/review").json()["counts"]["scores"]
-    assert scores["site-coverage"]["failed"] == 1
-    sites = scores["site-selection"]
+    assert scores["grid-squares"]["failed"] == 1
+    sites = scores["grid-selection"]
     assert (sites["passed"], sites["failed"], sites["missing"]) == (
         1,
         1,
@@ -439,11 +512,15 @@ def test_missing_lamellae_are_counted_from_the_session_start(server):
 
 def test_a_scored_item_names_a_lamella_the_experiment_has(server):
     agent, _, recorded, *_ = server
-    refused = add(agent, title="x", score="polishing", item_name="Lamella 01 polish")
+    refused = add(
+        agent, title="x", score="milling-polishing", item_name="Lamella 01 polish"
+    )
     assert refused.status_code == 404
     assert refused.json()["detail"]["item_names"] == ["Lamella 01", "Lamella 02"]
     # The server fills in the ids, and the latest polishing run.
-    added = add(agent, title="x", score="polishing", item_name="Lamella 01").json()
+    added = add(
+        agent, title="x", score="milling-polishing", item_name="Lamella 01"
+    ).json()
     assert (added["item_id"], added["item_name"], added["about"]) == (
         "id-01",
         "Lamella 01",
@@ -453,11 +530,13 @@ def test_a_scored_item_names_a_lamella_the_experiment_has(server):
     assert recorded[-1][1]["item_id"] == "id-01"
     assert recorded[-1][1]["task_id"] == "t-polish-1"
     # A placement takes the lamella's Setup run.
-    placed = add(agent, title="x", score="site-setup", item_name="Lamella 01").json()
+    placed = add(
+        agent, title="x", score="site-placement", item_name="Lamella 01"
+    ).json()
     assert placed["task_id"] == "t-setup-1"
     # A site is scored on its own position, about free for the grid.
     site = add(
-        agent, title="x", score="site-selection", item_name="Lamella 02", about="Grid 1"
+        agent, title="x", score="grid-selection", item_name="Lamella 02", about="Grid 1"
     )
     assert (site.json()["item_id"], site.json()["about"]) == ("id-02", "Grid 1")
 
@@ -479,9 +558,11 @@ def test_item_and_task_names_are_optional_but_checked(server):
 def test_a_scored_item_the_agent_closed_unanswered_is_a_closed_fail(server):
     agent, _, _, _, fake = server
     fake.reached = {"polishing": [{"item_id": "id-01", "item_name": "Lamella 01"}]}
-    add(agent, title="Polished", item_name="Lamella 01", score="polishing")
+    add(agent, title="Polished", item_name="Lamella 01", score="milling-polishing")
     agent.post("/app/agent/review/r1/close", json={"reason": "Asked in the chat."})
-    polishing = agent.get("/app/agent/review").json()["counts"]["scores"]["polishing"]
+    polishing = agent.get("/app/agent/review").json()["counts"]["scores"][
+        "milling-polishing"
+    ]
     assert polishing["failed"] == 1
     assert polishing["closed"] == ["Lamella 01"]
     assert polishing["missing"] == []
@@ -529,13 +610,15 @@ def test_a_scored_item_names_what_it_scores_and_keeps_accept_or_reject(server):
     agent, *_ = server
     assert add(agent, title="x", score="speed", about="L1").status_code == 422
     # The lamella it scores goes in item_name; the grid in about.
-    assert add(agent, title="x", score="target", about="L1").status_code == 422
-    assert add(agent, title="x", score="site-selection").status_code == 422
+    assert (
+        add(agent, title="x", score="site-coincidence", about="L1").status_code == 422
+    )
+    assert add(agent, title="x", score="grid-selection").status_code == 422
     assert (
         add(
             agent,
             title="x",
-            score="target",
+            score="site-coincidence",
             item_name="Lamella 01",
             options=["Good", "Bad"],
         ).status_code
@@ -641,10 +724,14 @@ def test_the_kinds_scored_are_the_apps(server, tmp_path):
     agent, *_ = server
     listed = agent.get("/app/agent/review").json()["kinds"]
     assert [k["name"] for k in listed] == [k.name for k in SCORE_KINDS]
-    assert listed[1] == {
-        "name": "site-coverage",
-        "label": "Coverage",
-        "on_fail": "Mark the good squares it missed.",
+    assert listed[0] == {
+        "name": "grid-squares",
+        "score": "grid",
+        "part": "squares",
+        "label": "Squares",
+        "on_fail": (
+            "Mark the good squares it missed, and say which squares it called wrong."
+        ),
         "per_grid": True,
         "grid_in_about": False,
     }
@@ -655,7 +742,7 @@ def test_the_kinds_scored_are_the_apps(server, tmp_path):
     app.include_router(build_agent_review_router(lambda: str(tmp_path)))
     plain = TestClient(app, headers={"Authorization": f"Bearer {app.state.auth.token}"})
     plain.post("/app/agent/session", json={"session_id": "s2"})
-    refused = add(plain, title="x", score="polishing", item_name="Lamella 01")
+    refused = add(plain, title="x", score="milling-polishing", item_name="Lamella 01")
     assert refused.status_code == 422
     assert "scores nothing" in refused.text
     assert plain.get("/app/agent/review").json()["kinds"] == []

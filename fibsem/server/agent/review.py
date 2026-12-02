@@ -70,10 +70,6 @@ MAX_FACTS = 4
 MAX_NOTE = 4000
 
 
-def _renamed(kinds: Sequence[ScoreKind]) -> Dict[str, str]:
-    return {old: kind.name for kind in kinds for old in kind.old_names}
-
-
 def _invalid(message: str) -> Exception:
     return refusal_error(422, "invalid", message)
 
@@ -338,7 +334,8 @@ class ReviewStore:
             "to_check": 0,
             "rejected": 0,
             "all": len(self.items),
-            "scores": scores(self.items, reached, _renamed(kinds)),
+            "scores": scores(self.items, reached),
+            "by_score": by_score(self.items, reached, kinds),
         }
         for item in self.items:
             said = state(item)
@@ -449,58 +446,117 @@ def _key(item: Dict[str, Any]) -> str:
     return item.get("item_id") or same(item.get("about", ""))
 
 
-def scores(
+def _results(
     items: List[Dict[str, Any]],
     reached: Optional[Dict[str, List[Dict[str, Any]]]] = None,
-    renamed: Optional[Dict[str, str]] = None,
-) -> Dict[str, Dict[str, Any]]:
-    """Per kind scored: passed, failed and still open, one score per grid or
-    item. Its first answered item is the score; a later item for the same
-    one (a redo after a Reject) is counted as after_help, not again. A name in
-    *reached* (per kind, the grids or items the run took through that step)
-    with no item is missing, and counts as a fail. One whose items were all
-    closed by the agent unanswered is closed, and a fail too. *renamed* maps
-    a kind's older names to its name."""
+) -> Dict[tuple, Dict[str, Any]]:
+    """Per (kind, what it scores): its result (passed, failed, open, closed
+    or missing), the redos after its first answer, its items and its name.
+    Its first answered item is the result; a later answered one for the same
+    (a redo after a Reject) is after_help. A name in *reached* (per kind, the
+    grids or items the run took through that step) with no item is missing.
+    One whose items the agent all closed unanswered is closed."""
     groups: Dict[tuple, List[Dict[str, Any]]] = {}
     for item in items:
         if item.get("score"):
-            kind = (renamed or {}).get(item["score"], item["score"])
-            groups.setdefault((kind, _key(item)), []).append(item)
-    found: Dict[str, Dict[str, Any]] = {}
-
-    def tally(kind: str) -> Dict[str, Any]:
-        return found.setdefault(
-            kind,
-            {
-                "passed": 0,
-                "failed": 0,
-                "open": 0,
-                "after_help": 0,
-                "missing": [],
-                "closed": [],
-            },
-        )
-
-    for (kind, _), group in groups.items():
+            groups.setdefault((item["score"], _key(item)), []).append(item)
+    found: Dict[tuple, Dict[str, Any]] = {}
+    for at, group in groups.items():
         answered = [i for i in group if i.get("answer")]
-        counts = tally(kind)
         if answered:
             choice = answered[0]["answer"].get("choice")
-            counts["passed" if choice == "Accept" else "failed"] += 1
-            counts["after_help"] += len(answered) - 1
+            result = "passed" if choice == "Accept" else "failed"
         elif any(not i.get("closed") for i in group):
-            counts["open"] += 1
+            result = "open"
         else:
-            counts["failed"] += 1
-            counts["closed"].append(group[0].get("about", ""))
+            result = "closed"
+        found[at] = {
+            "result": result,
+            "after_help": max(len(answered) - 1, 0),
+            "items": group,
+            "name": group[0].get("about", ""),
+        }
     for kind, runs in (reached or {}).items():
         for run in runs:
             name = run.get("item_name") or ""
             if (kind, run.get("item_id")) in groups or (kind, same(name)) in groups:
                 continue
-            counts = tally(kind)
-            counts["missing"].append(name)
+            key = run.get("item_id") or same(name)
+            found[(kind, key)] = {
+                "result": "missing",
+                "after_help": 0,
+                "items": [],
+                "name": name,
+            }
+    return found
+
+
+def _tally() -> Dict[str, Any]:
+    return {
+        "passed": 0,
+        "failed": 0,
+        "open": 0,
+        "after_help": 0,
+        "missing": [],
+        "closed": [],
+    }
+
+
+def scores(
+    items: List[Dict[str, Any]],
+    reached: Optional[Dict[str, List[Dict[str, Any]]]] = None,
+) -> Dict[str, Dict[str, Any]]:
+    """Per kind (part) scored: passed, failed and still open, one per grid or
+    item (`_results`). A missing one and a closed one each count as a fail."""
+    found: Dict[str, Dict[str, Any]] = {}
+    for (kind, _), one in _results(items, reached).items():
+        counts = found.setdefault(kind, _tally())
+        result = one["result"]
+        counts["after_help"] += one["after_help"]
+        if result in ("missing", "closed"):
+            counts[result].append(one["name"])
             counts["failed"] += 1
+        else:
+            counts[result] += 1
+    return found
+
+
+def _unit(kind: Optional[ScoreKind], key: str, one: Dict[str, Any]) -> str:
+    """What a part's result is rolled up on: its grid for a score per grid
+    (the grid its items name in about), else the item it scores."""
+    if kind is not None and kind.grid_unit and one["items"]:
+        return same(one["items"][0].get("about", "")) or key
+    return key
+
+
+def by_score(
+    items: List[Dict[str, Any]],
+    reached: Optional[Dict[str, List[Dict[str, Any]]]] = None,
+    kinds: Sequence[ScoreKind] = (),
+) -> Dict[str, Dict[str, int]]:
+    """Per score of *kinds* (grid, site, milling): passed, failed and open,
+    one per grid or lamella. A grid or lamella fails its score when any part
+    of it there failed (a Reject, missing or closed), is open while any part
+    waits for an answer, and passes when every part there passed. Parts are
+    counted on their own first answer, so a redo of one part never hides
+    another's fail."""
+    known = {kind.name: kind for kind in kinds}
+    units: Dict[tuple, List[str]] = {}
+    for (name, key), one in _results(items, reached).items():
+        kind = known.get(name)
+        if kind is None:
+            continue
+        units.setdefault((kind.score, _unit(kind, key, one)), []).append(one["result"])
+    found: Dict[str, Dict[str, int]] = {}
+    for kind in kinds:
+        found.setdefault(kind.score, {"passed": 0, "failed": 0, "open": 0})
+    for (score, _), results in units.items():
+        if any(r in ("failed", "missing", "closed") for r in results):
+            found[score]["failed"] += 1
+        elif "open" in results:
+            found[score]["open"] += 1
+        else:
+            found[score]["passed"] += 1
     return found
 
 
