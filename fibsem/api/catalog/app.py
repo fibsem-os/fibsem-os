@@ -935,6 +935,11 @@ TOOLS: Tuple[ToolSpec, ...] = (
                 bool,
                 default=False,
             ),
+            "fold": arg(
+                "leave out a proposal's hold and release beside its ask and decision",
+                bool,
+                default=True,
+            ),
             "limit": arg("the newest this many (at most 1000)", int, default=100),
             "format": arg(
                 "lines (one line each) or records (each in full, much longer)",
@@ -955,6 +960,7 @@ TOOLS: Tuple[ToolSpec, ...] = (
             "item",
             "exclude_actor",
             "include_live",
+            "fold",
             "limit",
             "format",
             "timeout",

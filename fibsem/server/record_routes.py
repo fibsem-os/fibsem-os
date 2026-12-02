@@ -185,6 +185,7 @@ def _add_event_routes(router: APIRouter, source: RecordSource) -> None:
         item: Optional[str] = None,
         exclude_actor: Optional[str] = None,
         include_live: bool = True,
+        fold: bool = False,
         limit: Optional[int] = Query(None, ge=1, le=MAX_LIMIT),
         format: str = "records",
     ):
@@ -193,7 +194,8 @@ def _add_event_routes(router: APIRouter, source: RecordSource) -> None:
         # a restart. `text` adds what each record says, in words, for a page.
         # The filters keep only the events a reader wants (`EventFilter`),
         # and it waits on until one comes; `limit` keeps the newest that
-        # many; `format=lines` answers one line each.
+        # many; `fold` leaves out a proposal's hold and release beside its
+        # ask and decision; `format=lines` answers one line each.
         if format not in FORMATS:
             raise refusal_error(
                 422, "invalid", f"format is one of {', '.join(FORMATS)}."
@@ -204,7 +206,7 @@ def _add_event_routes(router: APIRouter, source: RecordSource) -> None:
             raise refusal_error(422, "invalid", str(refused)) from None
         timeout = min(max(timeout, 0.0), MAX_POLL_S)
         answer = await _read(source, since, timeout, after, chosen)
-        kept, cut = select(answer["events"], EventFilter(), limit)
+        kept, cut = select(answer["events"], EventFilter(fold=fold), limit)
         answer = {**answer, "events": kept}
         if cut:
             answer["cut"] = cut

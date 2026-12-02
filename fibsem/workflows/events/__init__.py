@@ -25,6 +25,13 @@ Sequence numbers make polling honest: a client asks for everything after seq
 N, and if eviction has eaten past N the response's ``oldest_available`` says
 so — a visible gap instead of silent continuity.
 
+A full buffer drops live progress first (frames, stage readings while moving):
+the oldest live event goes, keeping the newest of each live kind while it can.
+An event of the record goes only when no live one is left, so frames never
+push out a proposal. The live events dropped this way leave holes after
+``oldest_available``; the record's events never do. The events file keeps
+every one.
+
 Each record also has an ``id``, ``<stream>-<seq>``, unique for good: seqs start
 again with every buffer, ids do not. A record can point at another by its id,
 and a reader can carry on after the last one it saw across an app restart.
@@ -48,7 +55,7 @@ from fibsem.devices.wire import to_wire
 from fibsem.structures.settings import BeamType
 from fibsem.structures.system import InsertableDeviceState
 from fibsem.util.timestamps import iso_from_posix
-from fibsem.workflows.events.kinds import NUDGE_KINDS
+from fibsem.workflows.events.kinds import LIVE_KINDS, NUDGE_KINDS
 
 logger = logging.getLogger(__name__)
 
@@ -125,7 +132,10 @@ class EventBuffer:
         stamp: Optional[Stamp] = None,
         stream: Optional[str] = None,
     ):
-        self._events: "deque[Dict[str, Any]]" = deque(maxlen=maxlen)
+        self._events: "deque[Dict[str, Any]]" = deque()
+        self._maxlen = max(1, maxlen)
+        # How many of each live kind are held: the newest of each is kept.
+        self._live: Dict[str, int] = {}
         self._seq = 0
         # Names this buffer, so a reader can tell a restarted app's stream,
         # whose seqs start again, from this one.
@@ -178,8 +188,12 @@ class EventBuffer:
             if kind in NUDGE_KINDS:
                 # A nudge only says "look again": the newest one says it all.
                 for held in [e for e in self._events if e["kind"] == kind]:
-                    self._events.remove(held)
+                    self._remove(held)
+            if len(self._events) >= self._maxlen:
+                self._evict()
             self._events.append(record)
+            if kind in LIVE_KINDS:
+                self._live[kind] = self._live.get(kind, 0) + 1
             # Under the lock, so every subscriber sees records in seq order.
             # Which is why a subscriber must only hand the record off.
             for subscriber in self._subscribers:
@@ -189,6 +203,26 @@ class EventBuffer:
                     logger.debug("event subscriber failed", exc_info=True)
             self._cond.notify_all()
             return self._seq
+
+    def _remove(self, record: Dict[str, Any]) -> None:
+        self._events.remove(record)
+        kind = record["kind"]
+        if kind in self._live:
+            self._live[kind] -= 1
+            if not self._live[kind]:
+                del self._live[kind]
+
+    def _evict(self) -> None:
+        """Make room for one: the oldest live event that is not the newest of
+        its kind, else the oldest live one, else the oldest of all. Under the
+        lock."""
+        if self._live:
+            least = 2 if any(count > 1 for count in self._live.values()) else 1
+            for held in self._events:
+                if self._live.get(held["kind"], 0) >= least:
+                    self._remove(held)
+                    return
+        self._remove(self._events[0])
 
     def subscribe(
         self, callback: Callable[[Dict[str, Any]], None]
