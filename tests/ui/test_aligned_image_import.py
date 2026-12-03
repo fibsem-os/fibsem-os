@@ -353,6 +353,36 @@ class TestTheAssumedCamera:
         finally:
             scope.disconnect()
 
+    def test_an_fm_position_without_an_fm_fitted_is_not_a_camera(self, tmp_path):
+        """An FM position declared with its own pose, the fluorescence microscope
+        not fitted: the straight-down camera goes with the SEM pose. Paired with the
+        FM pose instead, a round grid landed as a tall ellipse."""
+        from fibsem import config as cfg
+        from fibsem import utils
+        from tests.fixtures.microscopes import demo_session
+
+        data = utils.load_yaml(
+            os.path.join(cfg.SHIPPED_CONFIG_PATH, "tfs-hydra-meteor-configuration.yaml")
+        )
+        for device in data["hardware"]["devices"]:
+            if device["name"] == "fm":
+                device["driver"] = "demo"
+                device.pop("address", None)
+                device.pop("port", None)
+                device["enabled"] = False
+                device["available_orientations"] = ["FM"]
+                device["pose"] = {"r": 0.0, "t": 0.0}
+        path = str(tmp_path / "no-fm-fitted.yaml")
+        utils.save_yaml(path, data)
+        scope = demo_session(path)
+        try:
+            assert scope.fm is None
+            assert scope.stage_movement.orientation("FM") is not None
+            assert assumed_pose(scope) == scope.stage_movement.orientation("SEM")
+            assert assumed_geometry(scope).camera_tilt == 0.0
+        finally:
+            scope.disconnect()
+
     def test_without_an_fm_the_sem_pose_and_a_straight_down_camera(self):
         from tests.fixtures.microscopes import demo_session
 

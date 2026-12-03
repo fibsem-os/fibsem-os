@@ -546,7 +546,13 @@ def assumed_pose(microscope, own_camera: bool = True):
     `assumed_geometry`: with this system's FM camera, the pose the FM images from
     -- its own orientation where the stage re-poses for it, else the first its
     device names (an offset FM beside the FIB images in the FIB pose); otherwise
-    the SEM's."""
+    the SEM's. An FM position with no FM fitted is not a camera: its pose with the
+    straight-down camera would foreshorten the image by the angle between them."""
+    if own_camera:
+        try:
+            microscope.fm_image_geometry()
+        except (ValueError, AttributeError):
+            own_camera = False
     orientations = []
     if own_camera:
         try:
@@ -554,10 +560,9 @@ def assumed_pose(microscope, own_camera: bool = True):
         except ValueError:
             pass
         try:
-            microscope.fm_image_geometry()
             devices = microscope.system.stage.devices
             orientations = list(devices["FM"].available_orientations or [])[:1]
-        except (ValueError, AttributeError, KeyError):
+        except (AttributeError, KeyError):
             orientations = []
     for name in [*orientations, "SEM"]:
         try:
