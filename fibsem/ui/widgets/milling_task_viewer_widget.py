@@ -396,6 +396,20 @@ class MillingTaskViewerWidget(QWidget):
         if sw._selected_stage is not None:
             sw._sync_panels_from_stage(sw._selected_stage)
         self._schedule_pattern_update()
+        self._flash_size(resized, drag.part)
+
+    def _flash_size(self, pattern, part: str) -> None:
+        """Show the size a drag is setting on the canvas, e.g. "Width: 10.50 µm",
+        until shortly after the drag stops."""
+        canvas = self._fib_canvas
+        names = edge_handles.shared_sizes(pattern, part)
+        if canvas is None or not names or not hasattr(canvas, "flash_message"):
+            return
+        text = ", ".join(
+            f"{name.replace('_', ' ').capitalize()}: {getattr(pattern, name) * 1e6:.2f} µm"
+            for name in names
+        )
+        canvas.flash_message(text, duration_ms=1500)
 
     def _on_canvas_right_click(self, x: float, y: float, modifiers) -> None:
         """FIB canvas right-click → pattern reposition menu.

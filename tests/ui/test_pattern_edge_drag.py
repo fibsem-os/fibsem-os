@@ -228,3 +228,21 @@ def test_ctrl_z_and_ctrl_shift_z_on_the_canvas(widget):
     assert key(Qt.Key.Key_Y, Qt.KeyboardModifier.ControlModifier)
     assert _patterns(widget)[0].width == pytest.approx(12 * UM)
     assert not key(Qt.Key.Key_A, Qt.KeyboardModifier.ControlModifier)
+
+
+def test_an_edge_drag_shows_the_size_it_sets_on_the_canvas(widget):
+    class Canvas:
+        flashed: list = []
+
+        def flash_message(self, text, duration_ms=1200):
+            self.flashed.append(text)
+
+    widget._fib_canvas = Canvas()
+    _edge_drag(widget, 0, "right", 0.25 * UM, 0.0)
+    assert Canvas.flashed[-1] == "Width: 10.50 µm"
+    _edge_drag(widget, 0, "spacing_top", 0.0, 0.5 * UM)
+    assert Canvas.flashed[-1] == "Spacing: 3.00 µm"
+    count = len(Canvas.flashed)
+    _body_drag(widget, 0, 1 * UM, 0.0)  # a move shows nothing
+    assert len(Canvas.flashed) == count
+    widget._fib_canvas = None
