@@ -119,3 +119,9 @@ SpotBurnFiducialTaskConfig.related_tasks = [
     MillRoughTaskConfig,
     MillPolishingTaskConfig,
 ]
+# Setup places the lamella: show what will be milled there
+SelectMillingPositionTaskConfig.related_tasks = [
+    MillFiducialTaskConfig,
+    MillRoughTaskConfig,
+    MillPolishingTaskConfig,
+]

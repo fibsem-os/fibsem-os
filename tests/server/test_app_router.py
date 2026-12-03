@@ -1621,7 +1621,14 @@ def test_the_lamella_editor_s_related_tasks_are_the_lamella_s(host):
         "Rough Mill 02",
         "Stress Relief Feature",
     ]
-    assert item.related_milling_stages("Setup Lamella Position") == []
+    # Setup places the lamella, so it shows all of its milling
+    setup = [s.name for s in item.related_milling_stages("Setup Lamella Position")]
+    polishing = [
+        s.name
+        for m in item.task_config["Polishing"].milling.values()
+        for s in m.enabled_stages
+    ]
+    assert setup == related + polishing
 
 
 def test_fm_overview_previews_in_colour_and_places_markers(
