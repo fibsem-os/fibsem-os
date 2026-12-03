@@ -484,6 +484,7 @@ class MillingTaskViewerWidget(QWidget):
                 logger.warning(msg)
                 notification_service.show_toast(msg, "warning")
                 return
+        self._history.record(self.config_widget.milling_stages_widget.get_stages())
         for stage in stages:
             _apply_diff_to_pattern(stage.pattern, point - stage.pattern.point)
         sw = self.config_widget.milling_stages_widget

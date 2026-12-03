@@ -125,6 +125,12 @@ def test_reset_patterns_to_point_of_interest_puts_every_pattern_on_it():
             (10e-6, 5e-6)
         )
 
+    assert milling.undo_pattern_change()  # one undo step
+    stages = milling.config_widget.milling_stages_widget.get_enabled_stages()
+    assert (stages[1].pattern.point.x, stages[1].pattern.point.y) == pytest.approx(
+        (2e-6, -1e-6)
+    )
+
 
 def test_the_selected_stage_is_marked_on_the_canvas():
     editor, _ = _editor()
