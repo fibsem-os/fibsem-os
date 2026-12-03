@@ -1336,7 +1336,7 @@ class FMOverviewWidget(OverviewWidgetBase):
         """Where canvas zero goes when nothing has said: the FM device's origin.
 
         This canvas is the FM's view of the sample, so its zero is the place the
-        objective looks at when the stage is at the FM -- `stage.devices.FM.origin`,
+        objective looks at when the stage is at the FM -- `stage.devices.FM.offset`,
         which is configured, and the same every session, rather than wherever the stage
         was standing the first time anything drew, which on an offset mount is almost
         always the beams, far from anything this canvas shows. On a compustage the
@@ -1366,7 +1366,7 @@ class FMOverviewWidget(OverviewWidgetBase):
         """
         current = position or self._current_stage_position()
         try:
-            origin = self.microscope.system.stage.devices["FM"].origin
+            origin = self.microscope.system.stage.devices["FM"].offset
         except (AttributeError, KeyError, TypeError):
             return current
         if current is None:

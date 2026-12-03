@@ -883,13 +883,14 @@ def write_device_calibration(
 
 def write_fm_placement(
     path: Union[str, Path],
-    origin: Tuple[float, float],
+    offset: Tuple[float, float],
     pose: Optional[Tuple[float, float]],
 ) -> None:
     """Record where an offset FM is from the beams and the pose it images in, on the
     ``fm`` entry of the configuration at *path*.
 
-    *origin* is (x, y) in metres; a z the entry states is kept. *pose* is (r, t) in
+    *offset* is (x, y) in metres, the stage travel from the beams; a z the entry
+    states is kept. *pose* is (r, t) in
     degrees, or None for the FIB pose (``available_orientations: [FIB]``).
 
     Raises:
@@ -900,9 +901,9 @@ def write_fm_placement(
     entry = next((d for d in devices if d.get("name") == "fm"), None)
     if entry is None:
         raise ValueError(f"{path} has no fm device to write the FM's place into.")
-    origin_dict = dict(entry.get("origin") or {})
-    origin_dict["x"], origin_dict["y"] = float(origin[0]), float(origin[1])
-    entry["origin"] = origin_dict
+    offset_dict = dict(entry.get("offset") or {})
+    offset_dict["x"], offset_dict["y"] = float(offset[0]), float(offset[1])
+    entry["offset"] = offset_dict
     if pose is None:
         entry.pop("pose", None)
         entry["available_orientations"] = ["FIB"]

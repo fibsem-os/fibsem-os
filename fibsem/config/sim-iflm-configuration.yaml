@@ -41,9 +41,9 @@ hardware:                                                   # what the instrumen
       - name: fm
         type: fm
         enabled:                    true                        # this site has a fluorescence microscope                       [USER]
-        origin:                     {x: 48.8e-3}                # the FM: offset along x from the beams                [metres][SPECIFIED]
+        offset:                     {x: 48.8e-3}                # the FM: offset along x from the beams                [metres][SPECIFIED]
         available_orientations:     [FIB]                       # the objective images the sample in the FIB pose              [SPECIFIED]
-        range:                      {x: 20.0e-3}                # the FM's window, a half-width from its origin         [metres][SPECIFIED]
+        range:                      {x: 20.0e-3}                # the FM's window, a half-width from its offset         [metres][SPECIFIED]
 calibration:                                                # measured at this instrument
     shuttle_pre_tilt:           35.0                        # the pre-tilt of the shuttle                                   [SPECIFIED]
     devices:                                                # Fluorescence Microscope Travel: slot 1 at the beams and under the objective        [MEASURED]

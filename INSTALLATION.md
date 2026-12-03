@@ -280,8 +280,8 @@ Once, on the support PC:
            driver:     remote
            address:    127.0.0.1         # through the tunnel
            port:       8765
-           origin:     {x: 50.63e-3, y: 4.98e-3}   # the FM from the beams: odemis's CALIB dx, dy
-           range:      {x: 10.0e-3, y: 30.0e-3}   # the FM's window, a half-width from its origin
+           offset:     {x: 50.63e-3, y: 4.98e-3}   # stage travel from the beams to the FM: odemis's CALIB dx, dy
+           range:      {x: 10.0e-3, y: 30.0e-3}   # the FM's window, a half-width from its offset
            available_orientations: [FIB] # the objective images in the FIB pose
    ```
 

@@ -2135,8 +2135,8 @@ class FibsemMicroscope(Instrument):
         if not self._fm_is_a_pose() and devices == DEFAULT_STAGE_DEVICES:
             logger.warning(
                 "A fluorescence microscope is enabled but its device entry declares "
-                "no `origin`, so the FM defaults to the beams' origin. An FM on an "
-                "offset mount must declare where it is, as the `origin` of its "
+                "no `offset`, so the FM defaults to the beams' place. An FM on an "
+                "offset mount must declare where it is, as the `offset` of its "
                 "stage device entry."
             )
 

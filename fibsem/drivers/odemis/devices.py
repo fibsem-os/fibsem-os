@@ -1065,14 +1065,14 @@ class OdemisFM(FM):
 
     @query
     def vendor_placement(self) -> Dict[str, Optional[List[float]]]:
-        """stage-bare's CALIB dx, dy (metres) as ``origin`` and its FM posture rz,
+        """stage-bare's CALIB dx, dy (metres) as ``offset`` and its FM posture rz,
         rx (degrees) as ``pose``, each None where odemis states none. It moves
         nothing."""
         if self._vendor_stage is None:
-            return {"origin": None, "pose": None}
+            return {"offset": None, "pose": None}
         origin, pose = fm_placement_from_metadata(self._vendor_stage.getMetadata())
         return {
-            "origin": list(origin) if origin is not None else None,
+            "offset": list(origin) if origin is not None else None,
             "pose": list(pose) if pose is not None else None,
         }
 

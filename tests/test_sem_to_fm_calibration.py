@@ -173,8 +173,8 @@ def test_the_record_is_written_under_calibration_devices():
     assert record.fm.x == pytest.approx(50.0e-3)
     assert record.holder == "Slot holder"
     assert record.translation().x == pytest.approx(50.0e-3)
-    # the FM entry keeps its nominal origin, for the calibration's first trip
-    assert again.stage.devices["FM"].origin.x == pytest.approx(NOMINAL_X)
+    # the FM entry keeps its nominal offset, for the calibration's first trip
+    assert again.stage.devices["FM"].offset.x == pytest.approx(NOMINAL_X)
 
 
 # ── the steps ────────────────────────────────────────────────────────────

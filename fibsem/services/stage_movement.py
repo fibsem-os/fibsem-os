@@ -449,8 +449,8 @@ class StageMovement(Service):
         devices = self.parent.system.stage.devices or {}
         answer["devices"] = {
             name: None
-            if device.origin is None
-            else {"x": device.origin.x, "y": device.origin.y, "z": device.origin.z}
+            if device.offset is None
+            else {"x": device.offset.x, "y": device.offset.y, "z": device.offset.z}
             for name, device in devices.items()
         }
         return answer
@@ -508,7 +508,7 @@ class StageMovement(Service):
         Partial: an offset fluorescence microscope is an x location and leaves y, z, r
         and t free, so the axes it does not constrain come back `None`.
         """
-        return deepcopy(self._device(device).origin)
+        return deepcopy(self._device(device).offset)
 
     @query
     def device_position(
@@ -529,7 +529,7 @@ class StageMovement(Service):
         """
         target = self._device(device)
         reference = stage_position if stage_position is not None else self._position()
-        origin = deepcopy(target.origin)
+        origin = deepcopy(target.offset)
         position = FibsemStagePosition(name=device, coordinate_system="RAW")
         for axis in DEVICE_AXES:
             value = getattr(origin, axis)
@@ -574,10 +574,10 @@ class StageMovement(Service):
         pose decides and no range is checked.
         """
         target = self._device(device)
-        if all(getattr(target.origin, axis) is None for axis in DEVICE_AXES):
+        if all(getattr(target.offset, axis) is None for axis in DEVICE_AXES):
             raise ValueError(
                 f"The {device} device has no stage position (its entry gives no "
-                "origin), so the stage cannot be at it."
+                "offset), so the stage cannot be at it."
             )
         if self._is_the_only_place(target):
             return True
@@ -594,7 +594,7 @@ class StageMovement(Service):
 
     def _is_the_only_place(self, target: StageDeviceSettings) -> bool:
         """Does every device sit at *target*'s origin, so there is nowhere to travel?"""
-        if all(getattr(target.origin, axis) is None for axis in DEVICE_AXES):
+        if all(getattr(target.offset, axis) is None for axis in DEVICE_AXES):
             return False
         origin = self._resolved_origin(target)
         return all(
@@ -611,12 +611,12 @@ class StageMovement(Service):
         device is travelled along from it rather than skipped.
         """
         beams = self.parent.system.stage.devices.get(BEAMS_STAGE_DEVICE)
-        origin = deepcopy(device.origin)
+        origin = deepcopy(device.offset)
         if beams is None:
             return origin
         for axis in DEVICE_AXES:
             if getattr(origin, axis) is None:
-                setattr(origin, axis, getattr(beams.origin, axis))
+                setattr(origin, axis, getattr(beams.offset, axis))
         return origin
 
     @query
@@ -2203,7 +2203,7 @@ class StageMovement(Service):
             raise ValueError(
                 f"Travelling to {device} from here would arrive at {arrival}, outside "
                 f"its range {self._device(device).range} of its origin "
-                f"{self._device(device).origin}. Move the stage nearer the "
+                f"{self._device(device).offset}. Move the stage nearer the "
                 "source's origin first."
             )
 

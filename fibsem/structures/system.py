@@ -175,20 +175,22 @@ class StageDeviceSettings:
 
     An offset fluorescence microscope is not under the grid; the stage travels to it.
     So the FM is a *place* on the stage rather than a pose the stage is held in, and
-    `origin` is that place, in stage coordinates.
+    `offset` is that place: the stage travel from the beams (the stage's zero on x
+    and y) to it. Being a travel, it reads the same on any PC that drives the stage,
+    whatever zero that PC's stage coordinates have.
 
     It is a reference point, not a destination. The stage does not land on it: it
     travels by the difference between two origins and arrives wherever that puts it.
     Partial, too -- an offset FM is an x location and leaves y, z, r and t free, so an
     axis that is absent does not decide anything.
 
-    A device is therefore described along **both** axes: `origin` says where the stage
+    A device is therefore described along **both** axes: `offset` says where the stage
     goes, `available_orientations` says which poses the instrument can see the sample
     in once it is there. Neither answers on its own -- see `FibsemMicroscope` and
     and which of the two does the discriminating is a fact about the
     mounting rather than about the code:
 
-    | | origin | available_orientations |
+    | | offset | available_orientations |
     | -- | -- | -- |
     | compustage | shared with the beams, so the term is true everywhere | `["FM"]` -- carries it |
     | offset mount | 48.8 mm away -- carries it | `["FIB"]`, true wherever the objective reaches |
@@ -197,7 +199,7 @@ class StageDeviceSettings:
     remedy: a wrong place means travel, a wrong pose means re-pose.
     """
 
-    origin: FibsemStagePosition
+    offset: FibsemStagePosition
 
     # Named orientations, not poses. The poses themselves stay derived in code from
     # physical parameters -- pre-tilt, column tilt, milling angle -- so a site cannot
@@ -253,7 +255,7 @@ class StageDeviceSettings:
         `True` skips one that was.
         """
         constrained = [
-            axis for axis in DEVICE_AXES if getattr(self.origin, axis) is not None
+            axis for axis in DEVICE_AXES if getattr(self.offset, axis) is not None
         ]
         if not constrained:
             return False
@@ -267,14 +269,14 @@ class StageDeviceSettings:
             extent = getattr(self.range, axis)
             if extent is None:
                 return False
-            if abs(value - getattr(self.origin, axis)) > extent:
+            if abs(value - getattr(self.offset, axis)) > extent:
                 return False
         return True
 
     def to_dict(self) -> dict:
         """The keys a device entry carries for its stage position."""
         ddict = {
-            "origin": device_axes_to_dict(self.origin),
+            "offset": device_axes_to_dict(self.offset),
             "available_orientations": list(self.available_orientations),
         }
         if self.range is not None:
@@ -297,7 +299,7 @@ class StageDeviceSettings:
         `available_orientations` missing is the device type's default; stated empty is
         an error. `range` missing is 1 mm on each axis the origin sets.
         """
-        origin = device_axes_from_dict(ddict.get("origin"), "device origin")
+        origin = device_axes_from_dict(ddict.get("offset"), "device offset")
         if "available_orientations" in ddict:
             orientations = [str(o) for o in ddict["available_orientations"] or []]
             if not orientations:
@@ -336,7 +338,7 @@ class StageDeviceSettings:
             if getattr(origin, axis) is not None and getattr(range_, axis) is None:
                 setattr(range_, axis, DEFAULT_DEVICE_RANGE_EXTENT)
         return StageDeviceSettings(
-            origin=origin, available_orientations=orientations, range=range_, pose=pose
+            offset=origin, available_orientations=orientations, range=range_, pose=pose
         )
 
 
@@ -366,7 +368,7 @@ class DeviceCalibration:
     Both origins are the centre of the holder's slot 1: ``fibsem`` with it at the
     beams' coincidence point, in the pose the FM images from, and ``fm`` with it
     under the objective, read at the FM. The stage travels by ``fm - fibsem``, in
-    place of the FM entry's nominal ``origin``, which stays for the calibration's
+    place of the FM entry's nominal ``offset``, which stays for the calibration's
     own first trip. ``holder`` is the holder it was measured on (None: any, as
     the simulator's file states); ``sites`` are each site's measurements, and
     ``checked`` is False when one site measured it, with none to agree.
@@ -480,9 +482,9 @@ DEFAULT_STAGE_DEVICES: Dict[str, StageDeviceSettings] = {
     # The beams: the implicit zero, imaging from SEM, FIB and MILLING, and unbounded --
     # the stage is at the beams wherever no other device claims it. Never configured;
     # no device entry describes them.
-    "FIBSEM": StageDeviceSettings(origin=deepcopy(BEAMS_ORIGIN)),
+    "FIBSEM": StageDeviceSettings(offset=deepcopy(BEAMS_ORIGIN)),
     "FM": StageDeviceSettings(
-        origin=FibsemStagePosition(x=0.0),
+        offset=FibsemStagePosition(x=0.0),
         available_orientations=["FM"],
         range=default_device_range(FibsemStagePosition(x=0.0)),
     ),
@@ -588,7 +590,7 @@ class StageSystemSettings(Configurable):
     # name -- "FIBSEM" and "FM" today -- and separate from `orientations`, which says
     # what pose the sample is held in once the stage is there.
     #
-    # Configured on each device's entry (`origin`, `available_orientations`, `range`)
+    # Configured on each device's entry (`offset`, `available_orientations`, `range`)
     # rather than on the stage; `SystemSettings.from_dict` fills this from them. Each
     # device's `range` is how far from it the stage can be and still count as having
     # travelled to it. Not to be confused with the stage device's `position.limits`, which is
@@ -631,13 +633,13 @@ class StageSystemSettings(Configurable):
             return device
         beams = self.devices.get(BEAMS_STAGE_DEVICE)
         travel = self.device_calibration.translation()
-        origin = deepcopy(device.origin)
+        origin = deepcopy(device.offset)
         for axis in DEVICE_AXES:
-            start = None if beams is None else getattr(beams.origin, axis)
+            start = None if beams is None else getattr(beams.offset, axis)
             if getattr(origin, axis) is None or getattr(travel, axis) is None:
                 continue
             setattr(origin, axis, (start or 0.0) + getattr(travel, axis))
-        return replace(device, origin=origin)
+        return replace(device, offset=origin)
 
     @property
     def rotation_180(self) -> float:
@@ -1224,8 +1226,15 @@ class DeviceEntry:
         )
 
 
+def offset_from_origin(entry: Dict[str, Any], name: Any = None) -> None:
+    """Read an entry's ``origin`` (the older name) as ``offset``, which wins if both."""
+    if "origin" in entry:
+        logger.info(f"'{name or entry.get('name')}': `origin` is read as `offset`.")
+        entry.setdefault("offset", entry.pop("origin"))
+
+
 # The keys a device entry carries for where the stage travels for it to see the sample.
-STAGE_POSITION_KEYS = ("origin", "available_orientations", "range", "pose")
+STAGE_POSITION_KEYS = ("offset", "available_orientations", "range", "pose")
 
 
 def read_device_entries(settings: Mapping[str, Any]) -> Dict[str, DeviceEntry]:
@@ -1417,10 +1426,11 @@ class SystemSettings:
         electron["beam_type"] = BeamType.ELECTRON.name
         ion["beam_type"] = BeamType.ION.name
 
-        # Device positions are on each device's entry (`origin`,
+        # Device positions are on each device's entry (`offset`,
         # `available_orientations`, `range`), over the defaults.
         stage_settings = StageSystemSettings.from_dict(stage)
         for name, entry in entries.items():
+            offset_from_origin(entry.options, name)
             position = {
                 key: entry.options.pop(key)
                 for key in STAGE_POSITION_KEYS
@@ -1428,10 +1438,10 @@ class SystemSettings:
             }
             if not position or name == BEAMS_STAGE_DEVICE:
                 continue
-            if "origin" not in position:
+            if "offset" not in position:
                 raise ValueError(
                     f"hardware.devices: '{name}' states "
-                    f"{sorted(position)} but no origin."
+                    f"{sorted(position)} but no offset."
                 )
             stage_settings.devices[stage_device_key(name)] = (
                 StageDeviceSettings.from_dict(

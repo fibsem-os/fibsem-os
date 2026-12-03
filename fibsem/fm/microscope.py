@@ -640,13 +640,13 @@ class FluorescenceMicroscope:
     def vendor_placement(
         self,
     ) -> Tuple[Optional[Tuple[float, float]], Optional[Tuple[float, float]]]:
-        """The FM's origin (x, y, metres) and pose (r, t, degrees) as its vendor
+        """The FM's offset from the beams (x, y, metres) and pose (r, t, degrees) as its vendor
         software states them, each None where it states none."""
         group = self._group
         if group is None or group.placement_source is None:
             return None, None
         answer = group.vendor_placement()
-        origin, pose = answer.get("origin"), answer.get("pose")
+        origin, pose = answer.get("offset"), answer.get("pose")
         return (
             (float(origin[0]), float(origin[1])) if origin else None,
             (float(pose[0]), float(pose[1])) if pose else None,

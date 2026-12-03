@@ -319,10 +319,10 @@ class FM(Device):
     read."""
 
     def vendor_placement(self) -> Dict[str, Optional[List[float]]]:
-        """Where the vendor software puts this FM: ``origin`` [x, y] in metres from
+        """Where the vendor software puts this FM: ``offset`` [x, y] in metres from
         the beams and ``pose`` [r, t] in degrees, each None where it states none.
         Read for an operator to review and save; nothing uses them unsaved."""
-        return {"origin": None, "pose": None}
+        return {"offset": None, "pose": None}
 
     def __init__(self, *args: Any, **kwargs: Any):
         super().__init__(*args, **kwargs)

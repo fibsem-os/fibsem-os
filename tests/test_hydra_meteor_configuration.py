@@ -36,7 +36,7 @@ def test_the_fm_is_served_from_the_meteor_pc():
 
 def test_the_fm_sits_at_calib_dx_dy_and_images_in_the_fib_pose():
     fm = MicroscopeSettings.from_dict(upgrade(_load())).system.stage.devices["FM"]
-    assert (fm.origin.x, fm.origin.y) == (50.6252e-3, 4.9832e-3)
+    assert (fm.offset.x, fm.offset.y) == (50.6252e-3, 4.9832e-3)
     assert fm.available_orientations == ["FIB"]
     # The window must cover y too, or the FM is lost off-centre in y.
     assert fm.range.x and fm.range.y
@@ -51,7 +51,7 @@ def microscope(tmp_path):
     entry = _fm_entry(data)
     for key in ("driver", "address", "port"):
         del entry[key]
-    origin = entry["origin"]
+    origin = entry["offset"]
     data["calibration"]["devices"] = {
         "fibsem": {"origin": {"x": 0.0, "y": 0.0}},
         "fm": {"origin": dict(origin)},

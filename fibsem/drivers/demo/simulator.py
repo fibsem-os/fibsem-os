@@ -930,8 +930,8 @@ class DemoSimulator:
         if movement is None or movement.fm_is_a_pose() or "FM" not in devices:
             return position
         error = (self.microscope.system.sim or {}).get("fm_origin_error") or {}
-        beams = devices[BEAMS_STAGE_DEVICE].origin
-        fm = devices["FM"].origin
+        beams = devices[BEAMS_STAGE_DEVICE].offset
+        fm = devices["FM"].offset
         position = copy.deepcopy(position)
         for axis in ("x", "y"):
             start = getattr(beams, axis) or 0.0

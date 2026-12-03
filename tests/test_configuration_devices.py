@@ -365,8 +365,20 @@ OFFSET_FM = os.path.join(cfg.SHIPPED_CONFIG_PATH, "sim-iflm-configuration.yaml")
 
 def _offset_fm_entry(**keys) -> dict:
     return {
-        "hardware": {"devices": [dict({"name": "fm", "origin": {"x": 0.05}}, **keys)]}
+        "hardware": {"devices": [dict({"name": "fm", "offset": {"x": 0.05}}, **keys)]}
     }
+
+
+def test_a_device_s_origin_is_read_as_its_offset():
+    """`origin` is the older name of a device's offset: a file that still says it
+    reads the same, and is upgraded to say `offset`."""
+    old = {"hardware": {"devices": [{"name": "fm", "origin": {"x": 0.05}}]}}
+
+    system = SystemSettings.from_dict(old)
+    (entry,) = upgrade(old)["hardware"]["devices"]
+
+    assert system.stage.devices["FM"].offset.x == pytest.approx(0.05)
+    assert entry["offset"] == {"x": 0.05} and "origin" not in entry
 
 
 def test_a_version_1_stage_devices_block_is_not_read_and_is_reported():

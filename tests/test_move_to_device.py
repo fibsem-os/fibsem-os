@@ -364,7 +364,7 @@ def test_the_thermo_compustage_says_the_same_as_the_demo_one():
 def test_a_device_with_no_stage_position_is_refused_not_false():
     """`False` would read as "not there yet", for a place that does not exist."""
     microscope = _microscope()
-    microscope.system.stage.devices["FM"].origin = FibsemStagePosition()
+    microscope.system.stage.devices["FM"].offset = FibsemStagePosition()
 
     with pytest.raises(ValueError, match="no stage position"):
         microscope.stage_movement.is_at_device("FM")
