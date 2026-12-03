@@ -9,6 +9,7 @@ tests/fm/_odemis_stubs.py.
 """
 
 import sys
+from types import SimpleNamespace
 
 import pytest
 
@@ -18,6 +19,7 @@ from fibsem.fm.structures import (
     REFLECTION,
     ChannelSettings,
 )
+from fibsem.microscope import FibsemMicroscope
 from fibsem.server.devices import DeviceServer
 from tests.fm import _odemis_stubs as stubs
 from tests.waiting import wait_for
@@ -81,3 +83,48 @@ def test_a_channel_set_up_from_the_client_matches_a_local_one(served):
 
     assert far.filter_set.excitation_wavelength == pytest.approx(450)
     assert far.filter_set.emission_filter == REFLECTION
+
+
+class _StageBare:
+    """odemis's stage-bare, stating where a METEOR's FM is."""
+
+    def getMetadata(self):
+        return {
+            stubs.MD_CALIB: {"version": "tfs_3", "dx": 0.0487852, "dy": -8.7e-05},
+            stubs.MD_FAV_FM_POS_ACTIVE: {"rx": 0.3543018, "rz": 1.8675},
+        }
+
+
+@pytest.fixture
+def served_with_stage(odemis_fm_module):
+    drivers = odemis_fm_module
+    stubs.use_components({**stubs.default_components(), "stage-bare": _StageBare()})
+    devices = drivers.bind_odemis_fm()
+    server = DeviceServer(devices.values()).start()
+    client = DeviceClient("127.0.0.1", server.port, heartbeat=0.5)
+    fm = RemoteFluorescenceMicroscope.connect("127.0.0.1", server.port, client=client)
+    yield fm
+    client.close()
+    server.stop()
+
+
+def test_the_support_pc_reads_the_fm_place_from_odemis_on_the_meteor_pc(
+    served_with_stage,
+):
+    # The support PC's microscope: only its FM matters here.
+    microscope = SimpleNamespace(fm=served_with_stage)
+
+    source = FibsemMicroscope.fm_placement_source.fget(microscope)
+    origin, pose = FibsemMicroscope.vendor_fm_placement(microscope)
+
+    assert source == "odemis"
+    assert origin == pytest.approx((0.0487852, -8.7e-05))
+    assert pose == pytest.approx((107.0, 20.3), abs=0.01)
+
+
+def test_an_fm_with_no_stage_bare_offers_nothing_to_read(served):
+    _, _, fm = served
+    microscope = SimpleNamespace(fm=fm)
+
+    assert FibsemMicroscope.fm_placement_source.fget(microscope) is None
+    assert FibsemMicroscope.vendor_fm_placement(microscope) == (None, None)

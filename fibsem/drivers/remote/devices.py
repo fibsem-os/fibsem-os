@@ -716,6 +716,13 @@ class RemoteFM(RemoteDevice, FM):
     # when this process stops asking, which the server notices anyway.
     live_timeout = None
 
+    def _apply_facts(self, facts: Dict[str, Any]) -> None:
+        self.placement_source = facts.get("placement_source")
+
+    def vendor_placement(self) -> Dict[str, Optional[List[float]]]:
+        """Asked of the FM on its own computer, where the vendor software runs."""
+        return self.call_query("vendor_placement")
+
     def _start_live(self, channel: Optional[Dict[str, Any]]) -> None:
         # A server from before live view: frames are still pulled, each one a whole
         # acquisition, as before.

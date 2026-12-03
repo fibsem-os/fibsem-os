@@ -490,8 +490,10 @@ def test_use_the_stage_s_pose_takes_r_and_t_from_the_stage(qapp, site, toasts):
     )
 
 
-def test_read_from_the_vendor_fills_the_origin_and_pose(qapp, site, toasts):
-    site.fm_placement_source = "odemis"
+def test_read_from_the_vendor_fills_the_origin_and_pose(
+    qapp, site, toasts, monkeypatch
+):
+    monkeypatch.setattr(type(site), "fm_placement_source", "odemis")
     site.vendor_fm_placement = lambda: ((0.0487852, -8.7e-05), (107.0, 20.3))
     window = MicroscopeConfigurationWindow(site)
     form = window.fm_place

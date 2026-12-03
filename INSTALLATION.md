@@ -258,7 +258,9 @@ Once, on the METEOR's Linux PC:
 
 4. **Note the stage calibration** for the support PC's configuration:
    `odemis-cli --list-prop stage-bare` shows `CALIB` (dx, dy: where the FM is
-   from the beams).
+   from the beams). Once the support PC is connected, **Read from odemis** under
+   Configuration > Geometry > FM fills the same values (and the FM's pose) from
+   this PC, so they need not be typed in.
 
 Once, on the support PC:
 
