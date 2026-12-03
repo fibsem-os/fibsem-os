@@ -201,6 +201,18 @@ fibsem-agent
   `tools: all`, every tool the server offers is allowed, at the server's
   level, including tools it adds later.
 
+  The agent has no shell to send a file to the link `request_upload` (or
+  `request_paper_upload`) answers with, so fibsem-agent sends it: the agent
+  calls `upload_to_link` with the link's id and the file's path in its
+  folder (an experiment file is fetched there first, with
+  `experiment_fetch_file`). The harness keeps the link's key as the answer
+  comes back, in memory only: the agent, the Agent page and the transcript
+  see the answer without it. It sends only to a link this session asked for,
+  at the server's address in `mcp.yaml` (`/mcp` replaced by `/api/uploads/…`),
+  a file of at most 50 MB under the session's folder, following no redirect,
+  and only while the level still allows `request_upload`. The notebook
+  token and the App Server's are never sent. Specialists don't get the tool.
+
   A server that is set up wrong (no `url` or `command`, a file that isn't
   YAML, a token not set) is left off, not a reason to stop: the agent
   starts without it, the log says why, and `--show-config` lists it under
