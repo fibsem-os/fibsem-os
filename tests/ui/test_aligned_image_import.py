@@ -195,6 +195,43 @@ class TestTheStartingPlacement:
         finally:
             microscope.electron.scan_rotation.value = before
 
+    def test_upright_keeps_its_shape_on_a_pre_tilted_stage(self, tmp_path):
+        """A 40 degree pre-tilt shuttle and a 180 degree SEM scan rotation: half a
+        turn at the same tilt tips the sample 80 degrees off face-on, stretching a
+        round grid nearly 6x. The opposite tilt keeps it face-on."""
+        import math
+
+        from fibsem import config as cfg
+        from fibsem import utils
+        from tests.fixtures.microscopes import demo_session
+
+        data = utils.load_yaml(
+            os.path.join(cfg.SHIPPED_CONFIG_PATH, "tfs-hydra-configuration.yaml")
+        )
+        data["calibration"]["shuttle_pre_tilt"] = 40.0
+        path = str(tmp_path / "pre-tilted.yaml")
+        utils.save_yaml(path, data)
+        scope = demo_session(path)
+        try:
+            scope.electron.scan_rotation.value = math.pi
+            w = FibsemOverviewWidget(OverviewSession(scope))
+            w.resize(900, 700)
+            w.set_image(_beam_image(scope, *SQUARE))
+            frame = w._frame()
+            w.aligned_images.refresh(frame)
+            projection = FMStageProjection(
+                geometry=assumed_geometry(scope), pixel_size=1e-6, shape=(40, 60)
+            )
+            pose = assumed_pose(scope)
+            base = w.aligned_images.base_at(projection, pose, (0.0, 0.0))
+            a, _ = image_map(projection, base, frame.projection, frame.origin)
+            singular = np.linalg.svd(a, compute_uv=False)
+            assert singular[0] == pytest.approx(singular[1], rel=1e-3)
+            assert abs(decompose(a)[1]) == pytest.approx(0.0, abs=1e-6)
+            w.close()
+        finally:
+            scope.disconnect()
+
 
 class TestLoadAsksOnlyWhenItMustAndKeepsACopy:
     def test_our_own_image_is_placed_without_asking(
