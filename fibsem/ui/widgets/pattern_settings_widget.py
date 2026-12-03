@@ -15,6 +15,7 @@ from fibsem.microscope import FibsemMicroscope
 from fibsem.milling.patterning import get_pattern, get_pattern_names
 from fibsem.milling.patterning.base import BasePattern
 from fibsem.ui.widgets.custom_widgets import FormGrid, ValueComboBox, align_form
+from fibsem.ui.widgets.drawn_shapes_panel import DrawnShapesPanel
 from fibsem.ui.widgets.form_builder import AdvancedRows, Row, build_control
 
 logger = logging.getLogger(__name__)
@@ -66,6 +67,11 @@ class FibsemPatternSettingsWidget(AdvancedRows, QWidget):
         self._fields_form.setContentsMargins(0, 0, 0, 0)
         outer.addLayout(self._fields_form)
 
+        # The draw tools and shape list, for a pattern made of drawn shapes
+        self.drawn_panel = DrawnShapesPanel()
+        self.drawn_panel.shape_removed.connect(self._on_shape_removed)
+        outer.addWidget(self.drawn_panel)
+
     def _connect_signals(self) -> None:
         self._type_combo.currentIndexChanged.connect(self._on_type_changed)
 
@@ -115,6 +121,24 @@ class FibsemPatternSettingsWidget(AdvancedRows, QWidget):
 
         align_form(self._fields_form)
         self._update_visibility()
+        self._sync_drawn_panel(pattern)
+
+    def _sync_drawn_panel(self, pattern: BasePattern) -> None:
+        shapes = getattr(pattern, "drawn", None)
+        self.drawn_panel.setVisible(shapes is not None)
+        if shapes is None:
+            self.drawn_panel.set_tool(None)
+            return
+        self.drawn_panel.set_shapes(shapes)
+
+    def _on_shape_removed(self, index: int) -> None:
+        shapes = getattr(self._pattern, "drawn", None)
+        if shapes is None or not 0 <= index < len(shapes):
+            return
+        del shapes[index]
+        self.drawn_panel.select(None)
+        self.drawn_panel.set_shapes(shapes)
+        self.pattern_changed.emit(self.get_pattern())
 
     def _instrument_choices(self, parameter: str):
         """The choices of a field the instrument decides: the milling service's for
@@ -183,3 +207,4 @@ class FibsemPatternSettingsWidget(AdvancedRows, QWidget):
         finally:
             for row in self._rows:
                 row.control.set_blocked(False)
+        self._sync_drawn_panel(pattern)

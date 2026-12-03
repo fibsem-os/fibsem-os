@@ -1332,6 +1332,8 @@ class MicroscopeViewController(QObject):
                 stage_styles=spec.stage_styles,
                 stage_colours=spec.stage_colours,
                 draggable=spec.draggable,
+                draw_kind=spec.draw_kind,
+                selected_item=spec.selected_item,
             )
         elif isinstance(spec, AlignmentSpec):
             if spec.rect is not None:
