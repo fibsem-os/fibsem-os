@@ -21,6 +21,7 @@ from fibsem.milling.patterning.patterns import (
     RectanglePattern,
     TrenchPattern,
 )
+from fibsem.milling.patterning.shapes import COLOURS
 from fibsem.milling.tasks import FibsemMillingTaskConfig
 from fibsem.structures.image import FibsemImage, FibsemImageMetadata
 from fibsem.structures.settings import BeamType, ImageSettings, MicroscopeState, Point
@@ -228,3 +229,27 @@ def test_ctrl_z_and_ctrl_shift_z_on_the_canvas(widget):
     assert key(Qt.Key.Key_Y, Qt.KeyboardModifier.ControlModifier)
     assert _patterns(widget)[0].width == pytest.approx(12 * UM)
     assert not key(Qt.Key.Key_A, Qt.KeyboardModifier.ControlModifier)
+
+
+def test_an_edge_drag_shows_the_size_it_sets_on_the_canvas(widget):
+    from qtpy.QtWidgets import QWidget
+
+    canvas = QWidget()
+    canvas.resize(800, 600)
+    widget._fib_canvas = canvas
+
+    def shown():
+        return widget._size_flash.text if widget._size_flash else ""
+
+    _edge_drag(widget, 0, "right", 0.25 * UM, 0.0)
+    assert shown() == "Width: 10.50 µm"
+    label = widget._size_flash._label
+    assert label.x() + label.width() / 2 == pytest.approx(400, abs=1)  # top centre
+    assert COLOURS[0] in label.styleSheet()  # framed in the stage's colour
+    _edge_drag(widget, 0, "spacing_top", 0.0, 0.5 * UM)
+    assert shown() == "Spacing: 3.00 µm"
+    label.hide()
+    _body_drag(widget, 0, 1 * UM, 0.0)  # a move shows nothing
+    assert shown() == ""
+    widget._fib_canvas = None
+    canvas.deleteLater()

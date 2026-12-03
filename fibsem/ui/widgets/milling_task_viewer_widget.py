@@ -3,7 +3,7 @@ from __future__ import annotations
 import copy
 import dataclasses
 import logging
-from typing import TYPE_CHECKING, Callable, List, Optional
+from typing import TYPE_CHECKING, Callable, List, Optional, Sequence
 
 from qtpy.QtCore import QEvent, Qt, QTimer, Signal
 from qtpy.QtGui import QKeySequence
@@ -14,12 +14,13 @@ from fibsem.microscope import FibsemMicroscope
 from fibsem.milling.base import FibsemMillingStage
 from fibsem.milling.patterning import handles as edge_handles
 from fibsem.milling.patterning.patterns import LinePattern
-from fibsem.milling.patterning.shapes import is_pattern_placement_valid
+from fibsem.milling.patterning.shapes import COLOURS, is_pattern_placement_valid
 from fibsem.milling.tasks import FibsemMillingTaskConfig
 from fibsem.structures.image import FibsemImage
 from fibsem.structures.settings import BeamType, Point
 from fibsem.ui import notification_service
 from fibsem.ui.widgets.canvas.canvas_state import MillingSpec
+from fibsem.ui.widgets.canvas.centre_flash import CentreFlash
 from fibsem.ui.widgets.canvas.overlays.milling_overlay import PatternDrag
 from fibsem.ui.widgets.custom_widgets import ContextMenu, ContextMenuConfig
 from fibsem.ui.widgets.milling_task_config_widget import MillingTaskConfigWidget
@@ -86,7 +87,10 @@ class MillingTaskViewerWidget(QWidget):
         self._controller = None
         self._fib_canvas = None
         self._history = PatternHistory()  # Ctrl+Z on the canvas
+        self._size_flash: Optional[CentreFlash] = None  # an edge drag's size
         self._background_milling_stages: List[FibsemMillingStage] = []
+        # while the point of interest is dragged: where the patterns would go
+        self._poi_preview: Optional[tuple] = None
         self._patterns_visible = (
             True  # eye-toggle state (mirrored onto MillingSpec.visible)
         )
@@ -396,6 +400,26 @@ class MillingTaskViewerWidget(QWidget):
         if sw._selected_stage is not None:
             sw._sync_panels_from_stage(sw._selected_stage)
         self._schedule_pattern_update()
+        self._flash_size(resized, drag.part, drag.index)
+
+    def _flash_size(self, pattern, part: str, index: int) -> None:
+        """Show the size a drag is setting at the top centre of the canvas, e.g.
+        "Width: 10.50 µm", until shortly after the drag stops; framed in the
+        stage's colour on the canvas (the overlay's, by index)."""
+        canvas = self._fib_canvas
+        names = edge_handles.shared_sizes(pattern, part)
+        if canvas is None or not names:
+            return
+        if self._size_flash is None or self._size_flash.parent() is not canvas:
+            self._size_flash = CentreFlash(canvas)
+        self._size_flash.show(
+            ", ".join(
+                f"{name.replace('_', ' ').capitalize()}: "
+                f"{getattr(pattern, name) * 1e6:.2f} µm"
+                for name in names
+            ),
+            border=COLOURS[index % len(COLOURS)],
+        )
 
     def _on_canvas_right_click(self, x: float, y: float, modifiers) -> None:
         """FIB canvas right-click → pattern reposition menu.
@@ -582,16 +606,19 @@ class MillingTaskViewerWidget(QWidget):
             return
         config = self.config_widget.get_settings()
         stages = config.enabled_stages
+        background = self._background_milling_stages
+        if self._poi_preview is not None:
+            background = self._preview_moves(config, background)
         if not stages:
             self._update_canvas_alignment(None)  # no patterns → no alignment
-            if not self._background_milling_stages:
+            if not background:
                 self._controller.remove_overlay(BeamType.ION, "milling")
                 return
             # only the background: drawn for context, with nothing to drag
             self._controller.set_overlay(
                 BeamType.ION,
                 MillingSpec(
-                    background_stages=self._background_milling_stages,
+                    background_stages=background,
                     visible=self._patterns_visible,
                     draggable=False,
                 ),
@@ -613,7 +640,7 @@ class MillingTaskViewerWidget(QWidget):
             BeamType.ION,
             MillingSpec(
                 stages=stages,
-                background_stages=self._background_milling_stages,
+                background_stages=background,
                 selected_index=selected_index,
                 visible=self._patterns_visible,
                 # Disabled with this widget, and by the run controls while milling.
@@ -710,6 +737,46 @@ class MillingTaskViewerWidget(QWidget):
         self._history.clear()
         self.config_widget.clear()
         self._schedule_pattern_update()
+
+    def preview_point_of_interest(
+        self,
+        point: Optional[Point],
+        background: Sequence[Optional[Point]] = (),
+    ) -> None:
+        """Draw the patterns where moving the point of interest would put them,
+        changing none (while it is dragged): this config's stages follow
+        *point* (the first stage's point onto it, the rest keeping their
+        offsets; None: they stay), and each background stage goes to its point
+        in *background* (None: it stays). No point and no background point ends
+        the preview."""
+        if point is None and not any(p is not None for p in background):
+            preview = None
+        else:
+            preview = (point, list(background))
+        if preview is None and self._poi_preview is None:
+            return
+        self._poi_preview = preview
+        self._schedule_pattern_update()
+
+    def _preview_moves(
+        self, config: FibsemMillingTaskConfig, background: List[FibsemMillingStage]
+    ) -> List[FibsemMillingStage]:
+        """Move *config*'s stages (copies, here) as the preview says, and return
+        copies of *background* moved as it says."""
+        point, moved = self._poi_preview
+        if point is not None and config.stages:
+            diff = point - config.stages[0].pattern.point
+            for stage in config.stages:
+                stage.pattern.point = stage.pattern.point + diff
+        if len(moved) != len(background):
+            return background
+        shifted = []
+        for stage, to in zip(background, moved):
+            if to is not None:
+                stage = copy.deepcopy(stage)
+                stage.pattern.point = to
+            shifted.append(stage)
+        return shifted
 
     def set_background_milling_stages(self, stages: List[FibsemMillingStage]) -> None:
         self._background_milling_stages = stages

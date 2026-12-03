@@ -10,7 +10,7 @@ from typing import Any, Callable, Dict, List, Optional
 import yaml
 
 import fibsem.util.numpy_yaml  # noqa: F401  numpy scalars dump as numbers
-from fibsem import paths, state_move
+from fibsem import paths, shipped_copies, state_move
 from fibsem.codec.saved_format import read_summary, saved_app, summary_of
 from fibsem.util import fast_yaml
 from fibsem.util.files import read_whole, write_atomic
@@ -80,6 +80,8 @@ USER_PREFERENCES_PATH = os.path.join(CONFIG_PATH, "user-preferences.yaml")
 MICROSCOPE_CONFIGURATION_PATH = os.path.join(
     SHIPPED_CONFIG_PATH, "microscope-configuration.yaml"
 )
+# The shipped configurations, copied here; the copy is what loads.
+HOME_MICROSCOPE_CONFIG_PATH = os.path.join(CONFIG_PATH, "microscope")
 # fluorescence settings persistence
 FM_RECENT_CHANNELS_PATH = os.path.join(
     CONFIG_PATH, "fm-recent-channels.yaml"
@@ -102,6 +104,22 @@ except OSError as e:
         f"fibsemOS cannot write to its settings folder {STATE_PATH} ({e}). "
         f"Set {paths.STATE_ROOT_ENV} to a folder this account can write."
     ) from e
+
+
+try:
+    shipped_copies.copy_shipped(SHIPPED_CONFIG_PATH, HOME_MICROSCOPE_CONFIG_PATH)
+except Exception:
+    logging.getLogger(__name__).exception(
+        "Could not copy the shipped configurations into the settings folder."
+    )
+
+
+def home_configuration(path: Optional[str]) -> Optional[str]:
+    """A shipped configuration's copy in the settings folder when there is
+    one, else *path*."""
+    return shipped_copies.home_copy(
+        path, SHIPPED_CONFIG_PATH, HOME_MICROSCOPE_CONFIG_PATH
+    )
 
 
 DEFAULT_IP_ADDRESS = "192.168.0.1"
@@ -134,6 +152,9 @@ if not os.path.exists(DEFAULT_CONFIGURATION_PATH):
     )
     DEFAULT_CONFIGURATION_PATH = MICROSCOPE_CONFIGURATION_PATH
 
+DEFAULT_CONFIGURATION_PATH = home_configuration(DEFAULT_CONFIGURATION_PATH)
+USER_CONFIGURATIONS[DEFAULT_CONFIGURATION_NAME]["path"] = DEFAULT_CONFIGURATION_PATH
+
 
 def saved_configurations() -> List[Dict[str, Any]]:
     """The registered configurations as ``{name, path, default}``, read from
@@ -150,7 +171,11 @@ def saved_configurations() -> List[Dict[str, Any]]:
         default = DEFAULT_CONFIGURATION_NAME
         configurations[default] = {"path": DEFAULT_CONFIGURATION_PATH}
     return [
-        {"name": name, "path": entry["path"], "default": name == default}
+        {
+            "name": name,
+            "path": home_configuration(entry["path"]),
+            "default": name == default,
+        }
         for name, entry in configurations.items()
         if (entry or {}).get("path")
     ]

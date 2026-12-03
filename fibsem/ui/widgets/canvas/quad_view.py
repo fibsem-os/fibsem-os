@@ -530,6 +530,10 @@ class MicroscopeViewController(QObject):
     # (beam, overlay_id, index). Producers subscribe to mirror selection (e.g. a table).
     overlay_point_selected = Signal(object, str, int)
 
+    # Emitted at each step of a point's drag on a PointsSpec overlay, before it is
+    # dropped: (beam, overlay_id, index, x, y). For showing what the drop would do.
+    overlay_point_dragging = Signal(object, str, int, float, float)
+
     # Emitted on any selection change the user makes on a PointsSpec overlay, including
     # clearing it: (beam, overlay_id, indices). The multi-select counterpart of
     # overlay_point_selected; producers mirroring a multi-selection subscribe to this.
@@ -1284,6 +1288,11 @@ class MicroscopeViewController(QObject):
             obj.point_selected.connect(
                 lambda idx, x, y, b=beam, i=overlay_id: (
                     self.overlay_point_selected.emit(b, i, idx)
+                )
+            )
+            obj.point_dragging.connect(
+                lambda idx, x, y, b=beam, i=overlay_id: (
+                    self.overlay_point_dragging.emit(b, i, idx, x, y)
                 )
             )
             obj.selection_changed.connect(

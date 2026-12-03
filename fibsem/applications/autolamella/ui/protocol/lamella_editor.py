@@ -501,6 +501,9 @@ class AutoLamellaProtocolEditorWidget(QWidget):
             self.view_controller.overlay_edited.connect(
                 self._on_controller_overlay_edited
             )
+            self.view_controller.overlay_point_dragging.connect(
+                self._on_point_of_interest_dragging
+            )
             self._overlay_wired = True
 
         # Built after the host selected a lamella: show it now.
@@ -951,6 +954,7 @@ class AutoLamellaProtocolEditorWidget(QWidget):
         )
         if task_config.milling or background_milling_stages:
             self.task_editor.milling.set_fib_image(self.image)
+        self.task_editor.milling.preview_point_of_interest(None)
         self.task_editor.milling.set_background_milling_stages(
             background_milling_stages
         )
@@ -1129,8 +1133,39 @@ class AutoLamellaProtocolEditorWidget(QWidget):
         elif beam == BeamType.ION and overlay_id == POI_OVERLAY_ID and value:
             self._on_point_of_interest_dragged(value[0])
 
+    def _on_point_of_interest_dragging(self, beam, overlay_id, index, x, y) -> None:
+        """While the POI marker is dragged, show the patterns where dropping it
+        at (x, y) would put them: those of the tasks that follow it. Nothing
+        changes until the drop."""
+        lamella = self._selected_lamella
+        if beam != BeamType.ION or overlay_id != POI_OVERLAY_ID or lamella is None:
+            return
+        if self.image is None or self.image.metadata is None:
+            return
+        if self._is_editing_locked():
+            return
+        point = conversions.image_to_microscope_image_coordinates(
+            Point(x, y),
+            self.image.data,
+            self.image.metadata.pixel_size.x,
+            subpixel_precision=True,
+        )
+        synced_tasks, moves = lamella.poi_sync_plan(point)
+        moved = {id(pattern): to for pattern, to in moves}
+        task_name = self.listWidget_selected_task.selected_task
+        background = (
+            lamella.related_milling_stages(task_name)
+            if self.show_related_milling_tasks and task_name
+            else []
+        )
+        self.task_editor.milling.preview_point_of_interest(
+            point if task_name in synced_tasks else None,
+            [moved.get(id(stage.pattern)) for stage in background],
+        )
+
     def _on_point_of_interest_dragged(self, pixel) -> None:
         """The POI marker dropped at *pixel* (x, y) on the FIB image."""
+        self.task_editor.milling.preview_point_of_interest(None)
         lamella = self._selected_lamella
         if lamella is None or self.image is None or self.image.metadata is None:
             return
