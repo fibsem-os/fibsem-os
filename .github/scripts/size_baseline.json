@@ -39,7 +39,7 @@
     "fibsem/ai/agent/harness/show.py::_show": 166,
     "fibsem/ai/agent/harness/show_config.py::show_config": 101,
     "fibsem/ai/agent/mcp/served.py::build_app": 206,
-    "fibsem/ai/agent/mcp/server.py::build_mcp_server": 968,
+    "fibsem/ai/agent/mcp/server.py::build_mcp_server": 720,
     "fibsem/ai/agent/mcp/server.py::main": 107,
     "fibsem/ai/agent/playbooks.py::_read": 107,
     "fibsem/ai/agent/watch.py::_print_events": 134,
