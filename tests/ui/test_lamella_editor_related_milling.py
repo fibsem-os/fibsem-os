@@ -1,6 +1,6 @@
-"""The Lamella tab's milling context: the spot burn task shows the lamella's
-milling behind it, a click on a pattern selects its stage (another task's
-shows that task), and the Milling Stages reset button puts the shown task's
+"""The Lamella tab's milling context: the setup and spot burn tasks show the
+lamella's milling behind them, a click on a pattern selects its stage
+(another task's shows that task), and the Milling Stages reset button puts the shown task's
 patterns back on the point of interest."""
 
 from __future__ import annotations
@@ -31,6 +31,7 @@ from fibsem.applications.autolamella.ui.protocol.lamella_editor import (
 from fibsem.applications.autolamella.workflows.tasks.tasks import (
     MillPolishingTaskConfig,
     MillRoughTaskConfig,
+    SelectMillingPositionTaskConfig,
     SpotBurnFiducialTaskConfig,
 )
 from fibsem.milling.patterning.utils import stage_at
@@ -92,6 +93,23 @@ def test_the_spot_burn_task_shows_the_lamella_milling_behind_it():
     assert list(spec.stages) == []
     assert spec.draggable is False
     expected = lamella.related_milling_stages(SPOT_BURN)
+    assert expected and list(spec.background_stages) == expected
+
+
+def test_the_setup_task_shows_the_lamella_milling_behind_it():
+    editor, lamella = _editor()
+    setup = next(
+        name
+        for name, config in lamella.task_config.items()
+        if isinstance(config, SelectMillingPositionTaskConfig)
+    )
+    _show(editor, setup)
+
+    spec = _milling_overlay(editor)
+    assert spec is not None, "no milling drawn for the setup task"
+    assert list(spec.stages) == []
+    assert spec.draggable is False
+    expected = lamella.related_milling_stages(setup)
     assert expected and list(spec.background_stages) == expected
 
 
