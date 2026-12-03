@@ -465,6 +465,8 @@ class PointOverlay(QObject):
         self._blit_bg = None
 
         self._cids: List[int] = []
+        # another overlay that shows this one's legend rows in its own legend
+        self._legend_host = None
 
     # ── overlay protocol ──────────────────────────────────────────────────
 
@@ -480,6 +482,7 @@ class PointOverlay(QObject):
         ]
 
     def detach(self) -> None:
+        self.set_legend_host(None)
         if self._canvas is not None:
             for cid in self._cids:
                 try:
@@ -735,12 +738,26 @@ class PointOverlay(QObject):
         )
         return [handle], [self._legend_label]
 
-    def _draw_legend(self) -> None:
-        """Opt-in legend (top-left), styled like the milling-stage legend."""
-        self._remove_legend()
-        if self._ax is None or not self._visible:
+    def set_legend_host(self, host) -> None:
+        """Show this overlay's legend rows in *host*'s legend (the milling
+        patterns', on the same canvas), not in a box of its own; None draws
+        its own again."""
+        if host is self._legend_host:
             return
-        handles, labels = self._legend_entries()
+        if self._legend_host is not None:
+            self._legend_host.set_extra_legend_entries(id(self), [], [])
+        self._legend_host = host
+        self._draw_legend()
+
+    def _draw_legend(self) -> None:
+        """Opt-in legend (top-left), styled like the milling-stage legend, or
+        rows in the host's legend."""
+        self._remove_legend()
+        shown = self._ax is not None and self._visible
+        handles, labels = self._legend_entries() if shown else ([], [])
+        if self._legend_host is not None:
+            self._legend_host.set_extra_legend_entries(id(self), handles, labels)
+            return
         if not handles:
             return
         from matplotlib.legend import Legend

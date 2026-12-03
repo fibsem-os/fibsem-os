@@ -281,6 +281,7 @@ class SpotBurnCoordinatesWidget(QWidget):
             numbered=True,
             multi_select=True,
             selection=tuple(self._selection),
+            legend_label="Spot Burn",
         )
 
     def _sync_overlay(self):

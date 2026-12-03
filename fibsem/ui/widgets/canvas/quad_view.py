@@ -1229,6 +1229,13 @@ class MicroscopeViewController(QObject):
                 objs[oid] = obj
                 canvas.add_overlay(obj)
             self._drive_overlay(obj, spec, image)
+        # one legend: the points' rows go in the milling patterns' legend
+        host = next(
+            (o for o in objs.values() if isinstance(o, MillingPatternOverlay)), None
+        )
+        for obj in objs.values():
+            if isinstance(obj, PointOverlay):
+                obj.set_legend_host(host)
         self._apply_arming(canvas, state, objs)
         info_text = "\n".join(text for _, text in state.info if text)
         if (canvas._info_text or "") != info_text:
