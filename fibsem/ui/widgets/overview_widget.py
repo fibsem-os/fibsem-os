@@ -1605,14 +1605,11 @@ class FibsemOverviewWidget(OverviewWidgetBase):
     def _write_imported(self, image, name: str) -> str:
         """Save an imported image as our own OME-TIFF: a new file beside, never
         over, anything already there."""
-        from fibsem.fm.reader import SUFFIXES
-
         folder = self.aligned_image_folder()
         os.makedirs(folder, exist_ok=True)
-        stem = name
-        for suffix in (*SUFFIXES, ".ome"):
-            if stem.lower().endswith(suffix):
-                stem = stem[: -len(suffix)]
+        stem = os.path.splitext(name)[0]
+        if stem.lower().endswith(".ome"):
+            stem = stem[: -len(".ome")]
         path = os.path.join(folder, f"{stem}.ome.tiff")
         count = 1
         while os.path.exists(path):
