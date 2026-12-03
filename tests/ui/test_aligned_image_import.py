@@ -363,6 +363,46 @@ class TestTheAssumedCamera:
         finally:
             scope.disconnect()
 
+    def test_a_czi_lands_face_on_beside_a_tilted_fm_camera(self, tmp_path, monkeypatch):
+        """A CZI comes from another microscope, looking straight down at the grid.
+        Taken as this system's iFLM camera, 52 degrees off the sample, it stretched
+        a round grid into an ellipse about 3x as long as it was wide."""
+        from fibsem.ui.widgets.canvas.aligned_images import image_map
+        from tests.fixtures.microscopes import demo_session
+        from tests.fm.test_reader import _czi_channel, _czi_xml, _czifile
+
+        monkeypatch.setattr(
+            ImportImageDialog, "exec", lambda dialog: QDialog.DialogCode.Accepted
+        )
+        _czifile(
+            monkeypatch,
+            np.zeros((32, 40), np.uint8),
+            "YX",
+            _czi_xml(_czi_channel(), pixel_size="1E-06"),
+        )
+        scope = demo_session("sim-iflm-configuration.yaml")
+        try:
+            assert scope.fm_image_geometry().camera_tilt != 0.0
+            w = FibsemOverviewWidget(OverviewSession(scope))
+            w.resize(900, 700)
+            w.set_save_directory(str(tmp_path / "experiment"))
+            w.set_image(_beam_image(scope, *SQUARE))
+            key = w.open_aligned_image(str(tmp_path / "grid.czi"))
+            copy = FluorescenceImage.load(w.aligned_images.get(key).path)
+            frame = w._frame()
+            a, _ = image_map(
+                FMStageProjection.from_image(copy),
+                copy.metadata.stage_position,
+                frame.projection,
+                frame.origin,
+            )
+            assert copy.metadata.geometry.camera_tilt == 0.0
+            singular = np.linalg.svd(a, compute_uv=False)
+            assert singular[0] == pytest.approx(singular[1], rel=1e-3)
+            w.close()
+        finally:
+            scope.disconnect()
+
 
 class TestTheHostPointsImportsAtTheGrid:
     def test_the_folder_is_the_grid_under_the_stage(self, tmp_path):

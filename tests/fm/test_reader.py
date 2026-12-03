@@ -330,6 +330,7 @@ def test_a_czi_states_its_pixel_size_and_channel(tmp_path, monkeypatch):
     assert source.channel_names == ["EGFP"]
     assert source.channel_colors == ["green"]
     assert source.described_by == "CZI metadata"
+    assert source.from_other_microscope
     (channel,) = source.channel_metadata
     assert channel.excitation_wavelength == 488
 
