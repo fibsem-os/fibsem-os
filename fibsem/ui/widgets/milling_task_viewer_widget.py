@@ -10,6 +10,7 @@ from qtpy.QtGui import QKeySequence
 from qtpy.QtWidgets import QVBoxLayout, QWidget
 
 from fibsem import conversions
+from fibsem.geometry import drawn
 from fibsem.microscope import FibsemMicroscope
 from fibsem.milling.base import FibsemMillingStage
 from fibsem.milling.patterning import handles as edge_handles
@@ -374,9 +375,7 @@ class MillingTaskViewerWidget(QWidget):
         if not self._drawn.remove_selected(stage.pattern):
             self._history.drop_if_unchanged(sw.get_stages())
             return False
-        sw._sync_panels_from_stage(stage)
-        panel.select(None)
-        self._on_settings_changed(self.config_widget.get_settings())
+        self._after_drawn_change(stage)
         return True
 
     def _on_canvas_key(self, event) -> bool:
@@ -547,7 +546,86 @@ class MillingTaskViewerWidget(QWidget):
             f"Move '{selected_name}' Here",
             callback=lambda: self._move_patterns(point_clicked, move_all=False),
         )
+        self._add_drawn_actions(cfg, point_clicked, selected)
         ContextMenu(cfg, parent=self).show_at_cursor()
+
+    def _add_drawn_actions(self, cfg, point: Point, stage) -> None:
+        """For a stage of drawn shapes: add a shape where the menu was opened, or
+        remove the shape it was opened on."""
+        pattern = stage.pattern
+        if getattr(pattern, "drawn", None) is None or self._fib_image is None:
+            return
+        if cfg.actions:
+            cfg.actions[-1].separator_after = True
+        for kind in drawn.KINDS:
+            cfg.add_action(
+                f"Add {kind.capitalize()} Here",
+                callback=lambda k=kind: self._add_drawn_shape(stage, k, point),
+            )
+        pixel = self._fib_image.metadata.pixel_size.x
+        index = drawn.pick(
+            pattern.drawn,
+            point.x - pattern.point.x,
+            point.y - pattern.point.y,
+            6 * pixel,
+        )
+        if index is not None:
+            kind = drawn.kind_of(pattern.drawn[index]).capitalize()
+            cfg.add_action(
+                f"Duplicate This {kind}",
+                callback=lambda: self._duplicate_drawn_shape(stage, index),
+            )
+            cfg.add_action(
+                f"Remove This {kind}",
+                callback=lambda: self._remove_drawn_shape(stage, index),
+            )
+
+    def _add_drawn_shape(self, stage, kind: str, point: Point) -> None:
+        """Add a *kind* shape centred on *point*, a twentieth of the image wide."""
+        if self.is_milling or self._fib_image is None:
+            return
+        sw = self.config_widget.milling_stages_widget
+        width = self._fib_image.data.shape[1] * self._fib_image.metadata.pixel_size.x
+        pattern = stage.pattern
+        shape = drawn.placed(
+            kind, point.x - pattern.point.x, point.y - pattern.point.y, width / 20
+        )
+        self._history.record(sw.get_stages())
+        pattern.drawn.append(shape)
+        self._drawn.follow(stage)
+        self._drawn.selected = len(pattern.drawn) - 1
+        self._after_drawn_change(stage)
+
+    def _duplicate_drawn_shape(self, stage, index: int) -> None:
+        """Add a copy of shape *index*, a little below and to the right of it."""
+        if self.is_milling or self._fib_image is None:
+            return
+        if not 0 <= index < len(stage.pattern.drawn):
+            return
+        width = self._fib_image.data.shape[1] * self._fib_image.metadata.pixel_size.x
+        step = width / 40
+        self._history.record(self.config_widget.milling_stages_widget.get_stages())
+        stage.pattern.drawn.append(drawn.moved(stage.pattern.drawn[index], step, -step))
+        self._drawn.follow(stage)
+        self._drawn.selected = len(stage.pattern.drawn) - 1
+        self._after_drawn_change(stage)
+
+    def _remove_drawn_shape(self, stage, index: int) -> None:
+        if self.is_milling or not 0 <= index < len(stage.pattern.drawn):
+            return
+        self._history.record(self.config_widget.milling_stages_widget.get_stages())
+        del stage.pattern.drawn[index]
+        self._drawn.follow(stage)
+        self._drawn.selected = None
+        self._after_drawn_change(stage)
+
+    def _after_drawn_change(self, stage) -> None:
+        sw = self.config_widget.milling_stages_widget
+        sw._list.refresh_all()
+        if sw._selected_stage is stage:
+            sw._sync_panels_from_stage(stage)
+            self._drawn_panel().select(self._drawn.selected)
+        self._on_settings_changed(self.config_widget.get_settings())
 
     def set_point_of_interest(
         self, point_of_interest: Optional[Callable[[], Optional[Point]]]

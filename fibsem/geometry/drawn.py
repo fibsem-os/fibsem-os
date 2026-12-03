@@ -5,7 +5,8 @@ milling pattern turns them into milled shapes; a region of interest or a site bo
 could use them the same way. The canvas tools that draw, select, move and resize
 them work only through the functions here:
 
-- :func:`from_drag` builds a shape from a press and a release.
+- :func:`from_drag` builds a shape from a press and a release, :func:`placed`
+  one of a given size at a point.
 - :func:`contains` says whether a point picks a shape.
 - :func:`handles` and :func:`drag_handle` resize a shape from one of its parts.
 - :func:`moved` shifts a shape, and :func:`size_text` describes its size.
@@ -98,6 +99,18 @@ def from_drag(
         if math.hypot(x1 - x0, y1 - y0) < MIN_SIZE:
             return None
         return DrawnLine(x0, y0, x1, y1)
+    raise ValueError(f"no drawn shape kind {kind!r}")
+
+
+def placed(kind: str, x: float, y: float, size: float) -> DrawnShape:
+    """A *kind* shape centred on (x, y), *size* metres across: a rectangle
+    *size* by half that, a circle *size* wide, a level line *size* long."""
+    if kind == "rectangle":
+        return DrawnRectangle(x, y, size, size / 2)
+    if kind == "circle":
+        return DrawnCircle(x, y, size / 2)
+    if kind == "line":
+        return DrawnLine(x - size / 2, y, x + size / 2, y)
     raise ValueError(f"no drawn shape kind {kind!r}")
 
 

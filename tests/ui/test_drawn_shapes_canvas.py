@@ -19,7 +19,7 @@ from qtpy.QtWidgets import QApplication
 from fibsem import utils
 from fibsem.geometry.drawn import DrawnCircle, DrawnLine, DrawnRectangle
 from fibsem.milling.base import FibsemMillingStage
-from fibsem.milling.patterning.patterns import DrawnShapesPattern
+from fibsem.milling.patterning.patterns import CustomPattern
 from fibsem.milling.tasks import FibsemMillingTaskConfig
 from fibsem.structures.image import FibsemImage, FibsemImageMetadata
 from fibsem.structures.settings import BeamType, ImageSettings, MicroscopeState, Point
@@ -53,7 +53,7 @@ def fib_image() -> FibsemImage:
 
 
 def _pattern():
-    return DrawnShapesPattern(
+    return CustomPattern(
         drawn=[
             DrawnRectangle(0.0, 0.0, 4 * UM, 2 * UM),
             DrawnCircle(10 * UM, 0.0, 1 * UM),
@@ -231,3 +231,39 @@ def test_the_overlay_reports_draws_shapes_and_their_handles(fib_image):
     assert drags[-1].x == pytest.approx(POINT.x + 30 * UM)
     overlay.release()
     canvas.deleteLater()
+
+
+def test_the_right_click_menu_adds_and_removes_shapes(widget):
+    from fibsem.ui.widgets.custom_widgets import ContextMenuConfig
+
+    stage = widget.config_widget.milling_stages_widget.get_enabled_stages()[0]
+
+    def menu(x, y):
+        cfg = ContextMenuConfig()
+        widget._add_drawn_actions(cfg, Point(x, y), stage)
+        return {a.label: a.callback for a in cfg.actions}
+
+    actions = menu(POINT.x + 30 * UM, POINT.y)  # on no shape
+    assert list(actions) == ["Add Rectangle Here", "Add Circle Here", "Add Line Here"]
+    actions["Add Circle Here"]()
+    added = _drawn(widget).drawn[-1]
+    assert isinstance(added, DrawnCircle)
+    assert (added.x, added.y) == pytest.approx((30 * UM, 0.0))
+    assert added.radius == pytest.approx(SIZE * PIXEL / 40)
+    assert widget._drawn.selected == 2
+    assert _panel(widget).selected() == 2
+
+    actions = menu(POINT.x + 10 * UM, POINT.y)  # on the first circle
+    assert "Remove This Circle" in actions
+    actions["Duplicate This Circle"]()
+    copy = _drawn(widget).drawn[-1]
+    step = SIZE * PIXEL / 40
+    assert (copy.x, copy.y, copy.radius) == pytest.approx(
+        (10 * UM + step, -step, 1 * UM)
+    )
+    assert widget._drawn.selected == 3
+    assert widget.undo_pattern_change()
+    actions["Remove This Circle"]()
+    assert [type(s) for s in _drawn(widget).drawn] == [DrawnRectangle, DrawnCircle]
+    assert widget.undo_pattern_change()
+    assert len(_drawn(widget).drawn) == 3

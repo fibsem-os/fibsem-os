@@ -6,7 +6,7 @@ from fibsem.geometry import drawn
 from fibsem.geometry.drawn import DrawnCircle, DrawnLine, DrawnRectangle
 from fibsem.milling.patterning import get_patterns
 from fibsem.milling.patterning.base import BasePattern
-from fibsem.milling.patterning.patterns import DrawnShapesPattern
+from fibsem.milling.patterning.patterns import CustomPattern
 from fibsem.structures.settings import (
     FibsemCircleSettings,
     FibsemLineSettings,
@@ -90,7 +90,7 @@ def test_moved_and_size_text():
 
 
 def test_the_pattern_mills_each_shape_at_the_point_plus_its_offset():
-    pattern = DrawnShapesPattern(
+    pattern = CustomPattern(
         drawn=[
             DrawnRectangle(1 * UM, 0.0, 4 * UM, 2 * UM),
             DrawnCircle(0.0, 2 * UM, 1 * UM),
@@ -116,8 +116,8 @@ def test_the_pattern_mills_each_shape_at_the_point_plus_its_offset():
 
 
 def test_it_is_offered_and_round_trips_through_a_protocol():
-    assert get_patterns()["Drawn Shapes"] is DrawnShapesPattern
-    pattern = DrawnShapesPattern(
+    assert get_patterns()["Custom"] is CustomPattern
+    pattern = CustomPattern(
         drawn=[
             DrawnCircle(1 * UM, 2 * UM, 3 * UM),
             DrawnLine(0.0, 0.0, 1 * UM, 1 * UM),

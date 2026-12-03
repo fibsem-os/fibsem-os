@@ -74,7 +74,7 @@ class DrawnShapesPanel(QWidget):
         self.hint = QLabel(
             "Drag on the ion image to draw. Click a shape to select it, "
             "drag to move it, Shift+drag to move all. Delete removes it; Esc "
-            "stops drawing."
+            "stops drawing. Right-click to add, duplicate or remove a shape."
         )
         self.hint.setWordWrap(True)
         self.hint.setStyleSheet("color: gray;")

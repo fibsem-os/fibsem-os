@@ -21,7 +21,7 @@ def _one_rectangle() -> List[DrawnShape]:
 
 
 @dataclass
-class DrawnShapesPattern(BasePattern[Milled]):
+class CustomPattern(BasePattern[Milled]):
     """Rectangles, circles and lines drawn on the image, all milled to one depth.
 
     Each shape is saved as an offset from the pattern's point, so the shapes move
@@ -34,7 +34,7 @@ class DrawnShapesPattern(BasePattern[Milled]):
     )
     depth: float = param(1.0e-6, distance_param("Depth", "Depth of every shape."))
 
-    name: ClassVar[str] = "Drawn Shapes"
+    name: ClassVar[str] = "Custom"
 
     def define(self) -> List[Milled]:
         """One milled shape per drawn shape, placed at the point plus its offset."""
