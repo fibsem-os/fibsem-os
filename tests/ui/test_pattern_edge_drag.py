@@ -21,6 +21,7 @@ from fibsem.milling.patterning.patterns import (
     RectanglePattern,
     TrenchPattern,
 )
+from fibsem.milling.patterning.shapes import COLOURS
 from fibsem.milling.tasks import FibsemMillingTaskConfig
 from fibsem.structures.image import FibsemImage, FibsemImageMetadata
 from fibsem.structures.settings import BeamType, ImageSettings, MicroscopeState, Point
@@ -244,6 +245,7 @@ def test_an_edge_drag_shows_the_size_it_sets_on_the_canvas(widget):
     assert shown() == "Width: 10.50 µm"
     label = widget._size_flash._label
     assert label.x() + label.width() / 2 == pytest.approx(400, abs=1)  # top centre
+    assert COLOURS[0] in label.styleSheet()  # framed in the stage's colour
     _edge_drag(widget, 0, "spacing_top", 0.0, 0.5 * UM)
     assert shown() == "Spacing: 3.00 µm"
     label.hide()

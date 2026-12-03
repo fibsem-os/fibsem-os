@@ -14,7 +14,7 @@ from fibsem.microscope import FibsemMicroscope
 from fibsem.milling.base import FibsemMillingStage
 from fibsem.milling.patterning import handles as edge_handles
 from fibsem.milling.patterning.patterns import LinePattern
-from fibsem.milling.patterning.shapes import is_pattern_placement_valid
+from fibsem.milling.patterning.shapes import COLOURS, is_pattern_placement_valid
 from fibsem.milling.tasks import FibsemMillingTaskConfig
 from fibsem.structures.image import FibsemImage
 from fibsem.structures.settings import BeamType, Point
@@ -398,11 +398,12 @@ class MillingTaskViewerWidget(QWidget):
         if sw._selected_stage is not None:
             sw._sync_panels_from_stage(sw._selected_stage)
         self._schedule_pattern_update()
-        self._flash_size(resized, drag.part)
+        self._flash_size(resized, drag.part, drag.index)
 
-    def _flash_size(self, pattern, part: str) -> None:
+    def _flash_size(self, pattern, part: str, index: int) -> None:
         """Show the size a drag is setting at the top centre of the canvas, e.g.
-        "Width: 10.50 µm", until shortly after the drag stops."""
+        "Width: 10.50 µm", until shortly after the drag stops; framed in the
+        stage's colour on the canvas (the overlay's, by index)."""
         canvas = self._fib_canvas
         names = edge_handles.shared_sizes(pattern, part)
         if canvas is None or not names:
@@ -414,7 +415,8 @@ class MillingTaskViewerWidget(QWidget):
                 f"{name.replace('_', ' ').capitalize()}: "
                 f"{getattr(pattern, name) * 1e6:.2f} µm"
                 for name in names
-            )
+            ),
+            border=COLOURS[index % len(COLOURS)],
         )
 
     def _on_canvas_right_click(self, x: float, y: float, modifiers) -> None:

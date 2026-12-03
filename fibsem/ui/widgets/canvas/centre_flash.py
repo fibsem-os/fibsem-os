@@ -14,9 +14,9 @@ from qtpy.QtWidgets import QLabel, QWidget
 from fibsem.theme.tokens import CANVAS_BG, PRIMARY_ACCENT
 
 _STYLE = (
-    f"QLabel {{ background: {CANVAS_BG}; color: #f2f2f2;"
-    f" border: 1px solid {PRIMARY_ACCENT}; border-radius: 4px;"
-    " padding: 4px 12px; font-size: 16px; font-weight: 600; }"
+    f"QLabel {{{{ background: {CANVAS_BG}; color: #f2f2f2;"
+    " border: 2px solid {border}; border-radius: 4px;"
+    " padding: 4px 12px; font-size: 16px; font-weight: 600; }}"
 )
 _TOP = 44  # below the canvas's toolbar row, logical pixels
 
@@ -28,7 +28,7 @@ class CentreFlash(QObject):
         super().__init__(canvas)
         self._canvas = canvas
         self._label = QLabel("", canvas)
-        self._label.setStyleSheet(_STYLE)
+        self._label.setStyleSheet(_STYLE.format(border=PRIMARY_ACCENT))
         self._label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         # read, not operated: a click there reaches the canvas underneath
         self._label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
@@ -42,7 +42,11 @@ class CentreFlash(QObject):
     def text(self) -> str:
         return "" if self._label.isHidden() else self._label.text()
 
-    def show(self, text: str, duration_ms: int = 1500) -> None:
+    def show(
+        self, text: str, duration_ms: int = 1500, border: str = PRIMARY_ACCENT
+    ) -> None:
+        """Show *text*, framed in *border* (the colour of what it is about)."""
+        self._label.setStyleSheet(_STYLE.format(border=border))
         self._label.setText(text)
         self._label.adjustSize()
         self._place()
