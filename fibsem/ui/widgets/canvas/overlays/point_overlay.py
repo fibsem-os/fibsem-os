@@ -22,6 +22,39 @@ if TYPE_CHECKING:
     from fibsem.ui.widgets.canvas.image_canvas import FibsemImageCanvas
 
 
+def _crosshair_circle():
+    """A ring with a crosshair through it, open at the centre so the spot under
+    it stays visible."""
+    from matplotlib.path import Path
+
+    ring = Path.circle((0, 0), 0.55)
+    arms = [
+        (-1, 0),
+        (-0.25, 0),
+        (0.25, 0),
+        (1, 0),
+        (0, -1),
+        (0, -0.25),
+        (0, 0.25),
+        (0, 1),
+    ]
+    return Path(
+        list(ring.vertices) + arms,
+        list(ring.codes) + [Path.MOVETO, Path.LINETO] * 4,
+    )
+
+
+# Marker names of the canvas's own, beside matplotlib's ("o", "+", ...); all
+# unfilled, drawn in their colour.
+GLYPHS = {"crosshair-circle": _crosshair_circle}
+
+
+def glyph(marker: str):
+    """What matplotlib draws for *marker*: one of GLYPHS, or the name itself."""
+    make = GLYPHS.get(marker)
+    return make() if make is not None else marker
+
+
 class PointsOverlay(CanvasOverlay):
     """Non-interactive scatter points.  Call set_points() to update."""
 
@@ -730,8 +763,9 @@ class PointOverlay(QObject):
             [],
             [],
             linestyle="None",
-            marker=self._marker,
-            markersize=9,
+            marker=glyph(self._marker),
+            markerfacecolor="none" if self._marker in GLYPHS else self._color,
+            markersize=min(9, self._size),  # no bigger than the points it names
             color=self._color,
             markeredgewidth=(self._edge_width if self._edge_width is not None else 2.0),
             label=self._legend_label,
@@ -846,12 +880,14 @@ class PointOverlay(QObject):
         color = self._point_color(idx, selected)
         ms = self._size * 1.4 if selected else self._size
         edge_color, mew = self._marker_edge(idx, color, selected)
+        marker = self._point_marker(idx)
         (line,) = self._ax.plot(
             x,
             y,
-            marker=self._point_marker(idx),
+            marker=glyph(marker),
             markersize=ms,
             color=color,
+            markerfacecolor="none" if marker in GLYPHS else color,
             markeredgecolor=edge_color,
             markeredgewidth=mew,
             linestyle="none",
