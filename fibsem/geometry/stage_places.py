@@ -22,22 +22,20 @@ from typing import List, Optional, Sequence, Tuple
 
 from fibsem.geometry.angles import wrap_degrees
 from fibsem.geometry.projection import BeamStageProjection, surface_foreshortening
-from fibsem.structures.settings import BeamType, FibsemStagePosition
+from fibsem.structures.settings import GRID_RADIUS, BeamType, FibsemStagePosition
 
 logger = logging.getLogger(__name__)
 
-# The specimen grid's radius in metres, for the boundary drawn around each slot.
-#
-# A constant only because nothing currently reports it; `SampleGrid.radius` would
-# replace it: a holder knows how big its grids are, and a fixed 1 mm is right for the
-# common case and wrong for anything else.
-GRID_BOUNDARY_RADIUS_M = 1000e-6
+# The specimen grid's radius in metres, for the boundary drawn around each slot: the
+# default `SampleGrid.radius`, a standard 3 mm grid. A constant only because the
+# drawings do not yet read each slot's grid; a grid of another size is drawn wrong.
+GRID_BOUNDARY_RADIUS_M = GRID_RADIUS
 
 # The device holder places are written against.
 BEAMS_DEVICE = "FIBSEM"
 
 # The holder, drawn as a square around its slots: their extent padded by this much,
-# the grid's 1 mm radius and 2 mm of clearance. Holder files state slots, not an
+# the grid's 1.5 mm radius and 1.5 mm of clearance. Holder files state slots, not an
 # outline, so this is schematic, not measured.
 HOLDER_PAD_M = 3e-3
 

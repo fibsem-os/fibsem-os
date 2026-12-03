@@ -1597,7 +1597,7 @@ class TestTheHolderIsDrawnOnEveryStage:
     And the boundary was one circle at the stage origin, which is a compustage's
     holder: a single grid, at zero. A 2-slot shuttle has grids either side of it -- at
     x = -5 mm and +5 mm once calibrated -- where a circle at the origin marks a place
-    no grid is. A grid is 1 mm in radius whatever holds it, so
+    no grid is. A grid is 1.5 mm in radius whatever holds it, so
     what the boundary needs is where the grids are, and the holder already says.
     """
 
