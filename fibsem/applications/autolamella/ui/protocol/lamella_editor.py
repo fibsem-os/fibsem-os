@@ -1053,8 +1053,8 @@ class AutoLamellaProtocolEditorWidget(QWidget):
     def _draw_point_of_interest(self, point: Point):
         """Draw the point-of-interest marker on the FIB canvas.
 
-        Display-only (``modal`` + never armed → inert): the POI is moved via the milling
-        editor's right-click "Move Point of Interest Here", not by dragging.
+        A drag moves it (as the right-click "Move Point of Interest Here" does) while
+        no other overlay owns the canvas: not while spot burns are being placed.
         """
         if getattr(self, "image", None) is None or self.image.metadata is None:
             return
@@ -1074,7 +1074,6 @@ class AutoLamellaProtocolEditorWidget(QWidget):
                 edge_width=1.2,
                 add_on_right_click=False,
                 removable=False,
-                modal=True,
                 legend_label="Point of Interest",
             ),
         )
@@ -1123,9 +1122,30 @@ class AutoLamellaProtocolEditorWidget(QWidget):
         )
 
     def _on_controller_overlay_edited(self, beam, overlay_id: str, value) -> None:
-        """Fold a committed alignment-area edit on the FIB canvas back to the lamella."""
+        """Fold a committed alignment-area or POI edit on the FIB canvas back to the
+        lamella."""
         if beam == BeamType.ION and overlay_id == ALIGNMENT_OVERLAY_ID:
             self._on_alignment_area_updated(value)
+        elif beam == BeamType.ION and overlay_id == POI_OVERLAY_ID and value:
+            self._on_point_of_interest_dragged(value[0])
+
+    def _on_point_of_interest_dragged(self, pixel) -> None:
+        """The POI marker dropped at *pixel* (x, y) on the FIB image."""
+        lamella = self._selected_lamella
+        if lamella is None or self.image is None or self.image.metadata is None:
+            return
+        if self._is_editing_locked():  # back where it was
+            self._draw_point_of_interest(lamella.poi)
+            return
+        point = conversions.image_to_microscope_image_coordinates(
+            Point(pixel[0], pixel[1]),
+            self.image.data,
+            self.image.metadata.pixel_size.x,
+            subpixel_precision=True,
+        )
+        result = self._on_point_of_interest_updated(point)
+        if not result.get("applied"):
+            self._draw_point_of_interest(lamella.poi)
 
     def _on_alignment_area_updated(self, rect: FibsemRectangle):
         """Callback when the user drags/resizes the alignment area."""

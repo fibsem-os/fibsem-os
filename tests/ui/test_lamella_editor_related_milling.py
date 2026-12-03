@@ -169,3 +169,19 @@ def test_clicking_a_background_pattern_shows_its_task_and_stage():
     assert editor.listWidget_selected_task.selected_task == owner
     selected = editor.task_editor.milling.config_widget.milling_stages_widget
     assert selected._list._selected_stage.name == clicked.name
+
+
+def test_dragging_the_point_of_interest_moves_it():
+    editor, lamella = _editor()
+    _show(editor, ROUGH)
+    canvas = editor.view_controller.get_canvas(BeamType.ION)
+    poi = editor.view_controller._overlay_objs[canvas]["poi"]
+    assert not poi._modal  # draggable while no other overlay owns the canvas
+    width, height = _RESOLUTION
+    pixel = _HFW / width
+    target = (width / 2 + 20, height / 2 - 10)  # 20 px right, 10 px up
+    editor.view_controller.overlay_edited.emit(BeamType.ION, "poi", [target])
+    _app.processEvents()
+    assert (lamella.poi.x, lamella.poi.y) == pytest.approx(
+        (20 * pixel, 10 * pixel), abs=pixel
+    )
