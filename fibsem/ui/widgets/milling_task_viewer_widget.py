@@ -298,8 +298,8 @@ class MillingTaskViewerWidget(QWidget):
             self._on_settings_changed(self.config_widget.get_settings())
 
     def _resize_from_edge(self, stages: list, stage, drag: PatternDrag) -> None:
-        """One step of a drag on *stage*'s edge handle. Both opposite edges move
-        unless Alt is held; with Shift, every enabled pattern of the same type
+        """One step of a drag on *stage*'s edge handle, which resizes it evenly;
+        with Shift, every enabled pattern of the same type
         takes the sizes this one is given (each keeps its own place). A size
         that would put a pattern outside the image is not taken."""
         if drag.phase == "press":
@@ -317,9 +317,7 @@ class MillingTaskViewerWidget(QWidget):
         if handle is None or self._fib_image is None:
             return
         distance = drag.dx * handle.ux + drag.dy * handle.uy
-        edge_handles.resize(
-            resized, drag.part, distance, symmetric="Alt" not in drag.modifiers
-        )
+        edge_handles.resize(resized, drag.part, distance)
         updates = {drag.index: resized}
         if "Shift" in drag.modifiers:
             names = edge_handles.shared_sizes(resized, drag.part)

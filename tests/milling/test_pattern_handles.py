@@ -9,6 +9,7 @@ from fibsem.milling.patterning.patterns import (
     CirclePattern,
     FiducialPattern,
     LinePattern,
+    MicroExpansionPattern,
     RectanglePattern,
     TrenchPattern,
 )
@@ -45,8 +46,9 @@ def _on_an_edge(pattern, handle) -> bool:
         RectanglePattern(width=10 * UM, height=4 * UM, rotation=30.0),
         TrenchPattern(width=12 * UM, spacing=2 * UM, point=Point(0, 3 * UM)),
         CirclePattern(radius=3 * UM, point=Point(-1 * UM, 0)),
+        MicroExpansionPattern(width=1 * UM, distance=8 * UM, point=Point(1 * UM, 0)),
     ],
-    ids=["rectangle", "rotated-rectangle", "trench", "circle"],
+    ids=["rectangle", "rotated-rectangle", "trench", "circle", "microexpansion"],
 )
 def test_every_handle_sits_on_an_edge(pattern):
     found = h.handles(pattern)
@@ -64,12 +66,12 @@ def test_a_fiducial_handle_is_at_the_end_of_an_arm():
     assert f.height == pytest.approx(12 * UM)
 
 
-def test_a_rectangle_widens_evenly_or_from_one_edge():
+def test_a_rectangle_resizes_evenly():
     r = RectanglePattern(width=10 * UM, height=4 * UM)
     h.resize(r, "right", 1 * UM)
     assert (r.width, r.point.x) == pytest.approx((12 * UM, 0.0))
-    h.resize(r, "left", 1 * UM, symmetric=False)
-    assert (r.width, r.point.x) == pytest.approx((13 * UM, -0.5 * UM))
+    h.resize(r, "left", 1 * UM)
+    assert (r.width, r.point.x) == pytest.approx((14 * UM, 0.0))
     h.resize(r, "top", -1 * UM)
     assert r.height == pytest.approx(2 * UM)
 
@@ -100,10 +102,10 @@ def test_a_trench_inner_edge_changes_the_lamella_and_keeps_the_outer_edges():
     assert outer(t) == pytest.approx(before)
     assert t.point.y == pytest.approx(0.0)
 
-    h.resize(t, "spacing_bottom", 1 * UM, symmetric=False)
+    h.resize(t, "spacing_bottom", 0.5 * UM)
     assert t.spacing == pytest.approx(4 * UM)
     assert outer(t) == pytest.approx(before)
-    assert t.point.y == pytest.approx(-0.5 * UM)
+    assert t.point.y == pytest.approx(0.0)
 
 
 def test_a_trench_outer_edge_changes_only_its_trench():
@@ -125,3 +127,25 @@ def test_the_sizes_others_follow():
     assert h.shared_sizes(TrenchPattern(), "left") == ("width",)
     assert h.shared_sizes(TrenchPattern(), "spacing_top") == ("spacing",)
     assert h.shared_sizes(RectanglePattern(), "top") == ()
+
+
+def test_microexpansion_joints_move_apart_evenly():
+    m = MicroExpansionPattern(width=1 * UM, distance=8 * UM)
+    assert h.resize(m, "right", 2 * UM)
+    assert (m.distance, m.point.x) == pytest.approx((10 * UM, 0.0))
+    h.resize(m, "left", -50 * UM)  # never onto each other
+    assert m.distance > m.width / 2
+
+
+def test_a_microexpansion_joint_widens_about_its_own_centre():
+    m = MicroExpansionPattern(width=1 * UM, distance=8 * UM)
+    assert h.resize(m, "joint_width", 0.5 * UM)  # inner side, toward the centre
+    assert (m.width, m.distance) == pytest.approx((2 * UM, 8 * UM))
+    h.resize(m, "joint_width", 50 * UM)  # never past the centre
+    assert m.width < 2 * m.distance
+
+
+def test_microexpansion_height_grows_evenly():
+    m = MicroExpansionPattern(height=10 * UM)
+    h.resize(m, "top", 1 * UM)
+    assert m.height == pytest.approx(12 * UM)

@@ -16,10 +16,10 @@ from fibsem.milling.patterning.base import BasePattern
 from fibsem.milling.patterning.patterns import (
     CirclePattern,
     FiducialPattern,
+    MicroExpansionPattern,
     RectanglePattern,
     TrenchPattern,
 )
-from fibsem.structures.settings import Point
 
 # The smallest a dragged size may become, metres.
 MIN_SIZE = 50e-9
@@ -57,20 +57,13 @@ def _rectangle_handles(p: RectanglePattern) -> List[Handle]:
     return handles
 
 
-def _shift_point(p: BasePattern, handle: Handle, distance: float) -> None:
-    p.point = Point(p.point.x + handle.ux * distance, p.point.y + handle.uy * distance)
+def _grow(p: BasePattern, attr: str, by: float) -> None:
+    setattr(p, attr, max(getattr(p, attr) + by, MIN_SIZE))
 
 
-def _rectangle_resize(
-    p: RectanglePattern, handle: Handle, distance: float, symmetric: bool
-) -> None:
-    attr = "width" if handle.part in ("right", "left") else "height"
-    old = getattr(p, attr)
-    grow = 2 * distance if symmetric else distance
-    new = max(old + grow, MIN_SIZE)
-    setattr(p, attr, new)
-    if not symmetric:
-        _shift_point(p, handle, (new - old) / 2)
+def _rectangle_resize(p: RectanglePattern, handle: Handle, distance: float) -> None:
+    # both opposite edges move: the centre stays
+    _grow(p, "width" if handle.part in ("right", "left") else "height", 2 * distance)
 
 
 def _trench_handles(p: TrenchPattern) -> List[Handle]:
@@ -86,48 +79,59 @@ def _trench_handles(p: TrenchPattern) -> List[Handle]:
     ]
 
 
-def _trench_resize(
-    p: TrenchPattern, handle: Handle, distance: float, symmetric: bool
+def _trench_resize(p: TrenchPattern, handle: Handle, distance: float) -> None:
+    part = handle.part
+    if part in ("right", "left"):
+        _grow(p, "width", 2 * distance)
+    elif part == "top":
+        _grow(p, "upper_trench_height", distance)
+    elif part == "bottom":
+        _grow(p, "lower_trench_height", distance)
+    else:
+        # an inner edge: both inner edges move, the lamella between the trenches
+        # growing into them, whose outer edges stay where they are
+        step = min(distance, p.upper_trench_height - MIN_SIZE)
+        step = min(step, p.lower_trench_height - MIN_SIZE)
+        step = max(step, -p.spacing / 2)
+        p.upper_trench_height -= step
+        p.lower_trench_height -= step
+        p.spacing += 2 * step
+
+
+def _microexpansion_handles(p: MicroExpansionPattern) -> List[Handle]:
+    x, y = p.point.x, p.point.y
+    outer = p.distance + p.width / 2
+    inner = p.distance - p.width / 2
+    return [
+        Handle("right", x + outer, y, 1.0, 0.0),  # the joints' distance apart
+        Handle("left", x - outer, y, -1.0, 0.0),
+        Handle("top", x + p.distance, y + p.height / 2, 0.0, 1.0),
+        Handle("bottom", x + p.distance, y - p.height / 2, 0.0, -1.0),
+        # a joint's own width: its inner side, a quarter of the way up, clear
+        # of the distance handle beside it
+        Handle("joint_width", x + inner, y + p.height / 4, -1.0, 0.0),
+    ]
+
+
+def _microexpansion_resize(
+    p: MicroExpansionPattern, handle: Handle, distance: float
 ) -> None:
     part = handle.part
     if part in ("right", "left"):
-        old = p.width
-        p.width = max(old + (2 * distance if symmetric else distance), MIN_SIZE)
-        if not symmetric:
-            _shift_point(p, handle, (p.width - old) / 2)
-        return
-    if part == "top":
-        p.upper_trench_height = max(p.upper_trench_height + distance, MIN_SIZE)
-        return
-    if part == "bottom":
-        p.lower_trench_height = max(p.lower_trench_height + distance, MIN_SIZE)
-        return
-    # An inner edge: the lamella between the trenches grows into the trench,
-    # whose outer edge stays where it is; both inner edges unless one-sided.
-    upper = part == "spacing_top"
-    near = "upper_trench_height" if upper else "lower_trench_height"
-    far = "lower_trench_height" if upper else "upper_trench_height"
-    step = min(distance, getattr(p, near) - MIN_SIZE)
-    if symmetric:
-        step = min(step, getattr(p, far) - MIN_SIZE)
-    step = max(step, -p.spacing / (2 if symmetric else 1))
-    setattr(p, near, getattr(p, near) - step)
-    if symmetric:
-        setattr(p, far, getattr(p, far) - step)
-        p.spacing += 2 * step
+        p.distance = max(p.distance + distance, p.width / 2 + MIN_SIZE)
+    elif part in ("top", "bottom"):
+        _grow(p, "height", 2 * distance)
     else:
-        p.spacing += step
-        _shift_point(p, handle, step / 2)
+        # each joint widens about its own centre, never into the other
+        p.width = min(max(p.width + 2 * distance, MIN_SIZE), 2 * p.distance - MIN_SIZE)
 
 
 def _circle_handles(p: CirclePattern) -> List[Handle]:
     return [Handle("radius", p.point.x + p.radius, p.point.y, 1.0, 0.0)]
 
 
-def _circle_resize(
-    p: CirclePattern, handle: Handle, distance: float, symmetric: bool
-) -> None:
-    p.radius = max(p.radius + distance, MIN_SIZE)
+def _circle_resize(p: CirclePattern, handle: Handle, distance: float) -> None:
+    _grow(p, "radius", distance)
 
 
 def _fiducial_handles(p: FiducialPattern) -> List[Handle]:
@@ -138,10 +142,8 @@ def _fiducial_handles(p: FiducialPattern) -> List[Handle]:
     return [Handle("size", p.point.x + ox, p.point.y + oy, ox / n, oy / n)]
 
 
-def _fiducial_resize(
-    p: FiducialPattern, handle: Handle, distance: float, symmetric: bool
-) -> None:
-    p.height = max(p.height + 2 * distance, MIN_SIZE)
+def _fiducial_resize(p: FiducialPattern, handle: Handle, distance: float) -> None:
+    _grow(p, "height", 2 * distance)
 
 
 _HANDLES: Dict[
@@ -165,6 +167,17 @@ _HANDLES: Dict[
             "spacing_bottom": ("spacing",),
         },
     ),
+    MicroExpansionPattern: (
+        _microexpansion_handles,
+        _microexpansion_resize,
+        {
+            "right": ("distance",),
+            "left": ("distance",),
+            "top": ("height",),
+            "bottom": ("height",),
+            "joint_width": ("width",),
+        },
+    ),
     CirclePattern: (_circle_handles, _circle_resize, {"radius": ("radius",)}),
     FiducialPattern: (_fiducial_handles, _fiducial_resize, {"size": ("height",)}),
 }
@@ -181,23 +194,23 @@ def handle(pattern: BasePattern, part: str) -> Handle | None:
     return next((h for h in handles(pattern) if h.part == part), None)
 
 
-def resize(
-    pattern: BasePattern, part: str, distance: float, symmetric: bool = True
-) -> bool:
+def resize(pattern: BasePattern, part: str, distance: float) -> bool:
     """Drag *pattern*'s *part* edge *distance* metres outward (negative is
-    inward), changing its size: both opposite edges move unless not
-    *symmetric*. False, and nothing changed, for a part it has no handle on."""
+    inward), changing its size evenly about its centre; a trench's top or
+    bottom changes only that trench. False, and nothing changed, for a part it
+    has no handle on."""
     entry = _HANDLES.get(type(pattern))
     found = handle(pattern, part)
     if entry is None or found is None:
         return False
-    entry[1](pattern, found, distance, symmetric)
+    entry[1](pattern, found, distance)
     return True
 
 
 def shared_sizes(pattern: BasePattern, part: str) -> Tuple[str, ...]:
     """The sizes a drag on *part* sets that patterns of the same type follow,
     when the drag is applied to all of them: a trench's width and the lamella
-    between, a rectangle's width, a radius, a fiducial's size."""
+    between, a rectangle's width, microexpansion joints' distance, width and
+    height, a radius, a fiducial's size."""
     entry = _HANDLES.get(type(pattern))
     return entry[2].get(part, ()) if entry is not None else ()

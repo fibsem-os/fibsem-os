@@ -1,5 +1,5 @@
-"""A drag on a pattern's edge handle resizes it: both sides by default, one
-with Alt, and with Shift every pattern of the same type takes the size."""
+"""A drag on a pattern's edge handle resizes it evenly, and with Shift every
+pattern of the same type takes the size."""
 
 import os
 
@@ -102,12 +102,6 @@ def test_an_edge_drag_widens_the_pattern_on_both_sides(widget):
     assert first.width == pytest.approx(12 * UM)
     assert first.point.x == pytest.approx(0.0)
     assert second.width == pytest.approx(8 * UM)
-
-
-def test_alt_moves_only_the_dragged_edge(widget):
-    _edge_drag(widget, 0, "right", 1 * UM, 0.0, ("Alt",))
-    first = _patterns(widget)[0]
-    assert (first.width, first.point.x) == pytest.approx((11 * UM, 0.5 * UM))
 
 
 def test_shift_gives_every_pattern_of_the_type_the_size(widget):
