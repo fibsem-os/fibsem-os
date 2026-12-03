@@ -297,6 +297,22 @@ def test_the_page_adds_and_removes_an_entry(routes):
     assert r.status_code == 422 and "1 to 65535" in r.json()["detail"]["message"]
 
 
+def test_the_page_reaches_each_entry_by_the_url_it_is_listed_with(config, tmp_path):
+    token_file = tmp_path / "operator-token.json"
+    token_file.write_text(json.dumps({"token": OPERATOR_TOKEN}))
+    auth = GatewayAuth.from_disk(token_file, tmp_path / "gateway-paired.json")
+    servers, _ = _watcher(config)
+    servers.check()
+    client = TestClient(build_gateway_app(FakeGateway(), auth, remote_servers=servers))
+    fm = next(s for s in servers.state() if s["serves"] == ["fm"])
+    assert (fm["url"], fm["key"]) == ("http://127.0.0.1:8765", "127.0.0.1:8765")
+    # the page's own address for Start: the url without its scheme
+    key = fm["url"].removeprefix("http://")
+    r = client.post(f"/gateway/device-servers/{key}/start", headers=_as(OPERATOR_TOKEN))
+    assert r.status_code == 409
+    assert "Pair with it first" in r.json()["detail"]["message"]
+
+
 def test_a_hub_cannot_edit_the_configuration(routes):
     client, _, config = routes
     hub = _pair_hub(client, [])
