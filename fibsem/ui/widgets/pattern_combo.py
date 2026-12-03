@@ -13,7 +13,7 @@ from typing import Dict, Iterable, List, Optional, Sequence, Tuple
 
 from qtpy.QtCore import QStringListModel, Qt
 from qtpy.QtGui import QBrush, QColor
-from qtpy.QtWidgets import QCompleter
+from qtpy.QtWidgets import QCompleter, QStyledItemDelegate
 
 from fibsem.theme import tokens
 from fibsem.ui.widgets.custom_widgets import ValueComboBox
@@ -74,6 +74,17 @@ def grouped(names: Iterable[str]) -> List[Tuple[str, List[str]]]:
     return out
 
 
+class _IndentDelegate(QStyledItemDelegate):
+    """Patterns sit indented under their heading."""
+
+    INDENT = 14
+
+    def initStyleOption(self, option, index) -> None:  # noqa: N802 (Qt)
+        super().initStyleOption(option, index)
+        if index.data(Qt.ItemDataRole.UserRole) is not None:
+            option.rect.adjust(self.INDENT, 0, 0, 0)
+
+
 class PatternComboBox(ValueComboBox):
     """A combobox of pattern names under headings; with *filterable*, typing
     in it lists the patterns whose name contains what was typed."""
@@ -87,7 +98,9 @@ class PatternComboBox(ValueComboBox):
     ) -> None:
         super().__init__(parent=parent)
         self._labels: Dict[str, str] = {}
-        for heading, members in grouped(names):
+        for i, (heading, members) in enumerate(grouped(names)):
+            if i:
+                self.insertSeparator(self.count())
             self.addItem(heading.upper(), None)
             item = self.model().item(self.count() - 1)
             item.setFlags(Qt.ItemFlag.NoItemFlags)
@@ -95,11 +108,13 @@ class PatternComboBox(ValueComboBox):
             font.setBold(True)
             font.setPointSizeF(font.pointSizeF() * 0.85)
             item.setFont(font)
-            item.setForeground(QBrush(QColor(tokens.TEXT_MUTED_COLOR)))
+            item.setForeground(QBrush(QColor(tokens.ACCENT_COLOR)))
+            item.setBackground(QBrush(QColor(tokens.ROW_ALT_COLOR)))
             for name in members:
                 self.addItem(label(name), name)
                 self._labels[label(name)] = name
-        self.setMaxVisibleItems(30)
+        self.setItemDelegate(_IndentDelegate(self))
+        self.setMaxVisibleItems(40)
         if filterable:
             self._make_filterable()
         if value is not None:

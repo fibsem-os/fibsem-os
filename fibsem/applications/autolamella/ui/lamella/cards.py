@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import os
-from typing import Optional
+from typing import Optional, Sequence
 
 from qtpy.QtCore import Qt, Signal
 from qtpy.QtGui import QPixmap
@@ -75,6 +75,7 @@ class LamellaCardWidget(RecordCard):
         super().__init__(lamella, "LamellaCard", mode, parent)
         self.lamella = lamella
         self._grid_context: Optional[GridContext] = None
+        self._workflow: Sequence[str] = ()
 
         # ── thumbnail ───────────────────────────────────────────────────
         self._thumb_label = QLabel()
@@ -312,6 +313,11 @@ class LamellaCardWidget(RecordCard):
         self._grid_context = context
         self.refresh()
 
+    def set_workflow(self, workflow: Sequence[str]) -> None:
+        """The workflow's required tasks: all completed reads "Done"."""
+        self._workflow = tuple(workflow)
+        self.refresh()
+
     @ensure_main_thread
     def refresh(self) -> None:
         """Re-read all display fields from the stored Lamella."""
@@ -333,7 +339,7 @@ class LamellaCardWidget(RecordCard):
         # the magazine would act on whatever grid *is* on the stage, so both are
         # withheld with the reason in the menu.
         grid = grid_of(self.lamella, self._grid_context)
-        status_text, status_style = status_look(self.lamella)
+        status_text, status_style = status_look(self.lamella, self._workflow)
         if self._mode == MODE_COMPACT:
             status_text = short_status(status_text)  # no room for the time
         apply_grid_label(
@@ -423,9 +429,17 @@ class LamellaCardContainer(CardContainer):
         for card in self._cards.values():
             card.set_grid_context(context)
 
+    def set_workflow(self, workflow: Sequence[str]) -> None:
+        """The workflow's required tasks, for each card's "Done". Kept for
+        cards added later."""
+        self._workflow = tuple(workflow)
+        for card in self._cards.values():
+            card.set_workflow(self._workflow)
+
     def add_lamella(self, lamella: Lamella) -> LamellaCardWidget:
         card = LamellaCardWidget(lamella, mode=self._mode)
         card.set_grid_context(getattr(self, "_grid_context", None))
+        card.set_workflow(getattr(self, "_workflow", ()))
         card.defect_changed.connect(self.defect_changed)
         card.clicked.connect(self._on_card_clicked)
         card.move_to_requested.connect(self.move_to_requested)
