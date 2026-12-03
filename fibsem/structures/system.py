@@ -999,6 +999,10 @@ class FluorescenceSystemSettings:
     # ``<address>:<port>`` of the Device Server it runs behind, where `driver` is
     # the FM's own (`DeviceEntry.is_remote`).
     remote: Optional[str] = None
+    # The SSH destination (``user@host``) the gateway opens a tunnel to for that
+    # Device Server (`fibsem.gateway.device_servers`). Read by the gateway only;
+    # kept here so a save writes it back.
+    tunnel: Optional[str] = None
 
     # A remote FM whose server isn't answering at connect is built offline and comes
     # online by itself, so the beams are never held up by the FM's PC.
@@ -1047,6 +1051,8 @@ class FluorescenceSystemSettings:
             del data["camera_tilt"]
         if self.remote is None:
             del data["remote"]
+        if self.tunnel is None:
+            del data["tunnel"]
         return data
 
     def objective_to_dict(self) -> dict:

@@ -592,6 +592,7 @@ def written_configuration_keys() -> Set[str]:
                         keys.add(f"{device}.mount_transform")
                         keys.add(f"{device}.camera_tilt")
                         keys.add(f"{device}.remote")
+                        keys.add(f"{device}.tunnel")
                     keys.update(
                         f"{device}.{k}"
                         for k in entry
