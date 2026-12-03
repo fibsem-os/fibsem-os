@@ -505,3 +505,23 @@ def test_remote_is_kept_on_save_with_or_without_a_driver():
     assert "remote" not in utils.configuration_device(written, "ion")
     assert utils.unrecognised_configuration_keys(written) == []
     assert SystemSettings.from_dict(written).to_dict() == written
+
+
+def test_the_fm_s_tunnel_is_kept_on_save():
+    """The gateway opens its SSH tunnel to a remote FM's PC from the entry's
+    `tunnel:`; a full save must write it back, and loading it reports nothing."""
+    fm_entry = {
+        "name": "fm",
+        "driver": "Odemis",
+        "remote": "127.0.0.1:8765",
+        "tunnel": "user@meteor-pc",
+    }
+    config = {"hardware": {"devices": [fm_entry]}}
+
+    assert utils.unrecognised_configuration_keys(config) == []
+    written = SystemSettings.from_dict(config).to_dict()
+
+    assert utils.configuration_device(written, "fm")["tunnel"] == "user@meteor-pc"
+    assert SystemSettings.from_dict(written).to_dict() == written
+    no_tunnel = SystemSettings.from_dict({}).to_dict()
+    assert "tunnel" not in utils.configuration_device(no_tunnel, "fm")

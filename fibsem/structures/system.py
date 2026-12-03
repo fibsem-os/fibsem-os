@@ -997,8 +997,9 @@ class FluorescenceSystemSettings:
     address: Optional[str] = None
     port: Optional[int] = None
     # ``<address>:<port>`` of the Device Server it runs behind, where `driver` is
-    # the FM's own (`DeviceEntry.is_remote`).
+    # the FM's own (`DeviceEntry.is_remote`); `tunnel`, the gateway's ssh to it.
     remote: Optional[str] = None
+    tunnel: Optional[str] = None
 
     # A remote FM whose server isn't answering at connect is built offline and comes
     # online by itself, so the beams are never held up by the FM's PC.
@@ -1043,10 +1044,9 @@ class FluorescenceSystemSettings:
             del data["mount_transform"]
         else:
             data["mount_transform"] = self.mount_transform.value
-        if self.camera_tilt is None:
-            del data["camera_tilt"]
-        if self.remote is None:
-            del data["remote"]
+        for key in ("camera_tilt", "remote", "tunnel"):
+            if data[key] is None:
+                del data[key]
         return data
 
     def objective_to_dict(self) -> dict:

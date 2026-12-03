@@ -108,7 +108,14 @@ class RemoteDeviceServer:
         return f"http://{self.address}:{self.port}"
 
     def to_dict(self) -> dict:
-        return {"kind": "remote", "name": self.tunnel or self.key, **asdict(self)}
+        # url is a property, which asdict leaves out; the page builds its
+        # Pair, Start and Stop addresses from it.
+        return {
+            "kind": "remote",
+            "name": self.tunnel or self.key,
+            "url": self.url,
+            **asdict(self),
+        }
 
 
 def configuration_file(
