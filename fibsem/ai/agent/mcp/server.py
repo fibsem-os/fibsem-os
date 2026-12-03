@@ -1302,33 +1302,6 @@ def build_mcp_server(
             body["patch"] = dict(patch)
         return _tool("proposal_decide", **body)
 
-    def proposal_suggest(
-        item_id: str,
-        task_name: str,
-        proposal_id: str,
-        reason: str,
-        outcome: str = "Confirmed",
-        values: Optional[dict] = None,
-        patch: Optional[dict] = None,
-        action: str = "",
-        actor: str = "",
-    ):
-        body = {
-            "item_id": str(item_id),
-            "task_name": str(task_name),
-            "proposal_id": str(proposal_id),
-            "reason": str(reason),
-            "outcome": str(outcome),
-            "actor": str(actor),
-        }
-        if values is not None:
-            body["values"] = dict(values)
-        if patch is not None:
-            body["patch"] = dict(patch)
-        if action:
-            body["action"] = str(action)
-        return _tool("proposal_suggest", **body)
-
     def _answered(spec):
         """A tool that answers its route's answer as it stands, or its
         ``result`` under `ToolSpec.result_key`, as `ToolSpec.shape` shapes
@@ -1403,7 +1376,6 @@ def build_mcp_server(
             app_get_display_images,
             proposal_list,
             proposal_decide,
-            proposal_suggest,
             workflow_plan,
             workflow_plan_grids,
             workflow_start_grids,

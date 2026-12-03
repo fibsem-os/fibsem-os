@@ -365,15 +365,6 @@ def _proposal_decide(a: Dict[str, Any], ctx: wording.ActionContext) -> Dict[str,
     return {"what": f"{name or a.get('item_id')} · {task}", "change": change}
 
 
-def _proposal_suggest(a: Dict[str, Any], ctx: wording.ActionContext) -> Dict[str, Any]:
-    task = a.get("task_name")
-    name = _proposal_item(ctx.get("/app/workflow/proposals"), a.get("item_id"))
-    return {
-        "what": f"{name or a.get('item_id')} · {task}",
-        "change": f"Suggest a decision: {a.get('reason', '')}".rstrip(": "),
-    }
-
-
 def _experiment_create(a: Dict[str, Any], ctx: wording.ActionContext) -> Dict[str, Any]:
     protocol = a.get("protocol")
     replaces = _open_experiment(ctx.get)
@@ -648,7 +639,7 @@ TOOLS: Tuple[ToolSpec, ...] = (
     ToolSpec(
         name="request_create",
         returns="AgentRequestView",
-        description="At Assist, ask the operator to approve one or more actions: each is {tool, arguments}, the tool you would call and the arguments you would give it, run in order once approved. Give the reason the operator reads before deciding. One request waits at a time (409 request_pending names it): to change it, withdraw it (request_withdraw) and file again. Answers the request, status pending; follow it with request_get or the events (request_decided, an action record per action, request_finished, or request_cancelled). Each request is on the experiment's event record; with no experiment open it is refused (409 no_experiment). Approved actions run through their own routes, so each is checked and can be refused as a direct call would be; the first refusal stops the batch. A rejection carries the operator's reason. An action the agent may never use (agent_false in device_list) is refused at filing (403 not_allowed). Changing the level or Stop agent cancels a waiting request. Reads need no request, nor does stopping your own mill (milling_stop): call those directly. Stopping anything else (workflow_stop, someone else's mill) goes in a request.",
+        description="At Assist, ask the operator to approve one or more actions: each is {tool, arguments}, the tool you would call and the arguments you would give it, run in order once approved. Give the reason the operator reads before deciding. One request waits at a time (409 request_pending names it): to change it, withdraw it (request_withdraw) and file again. Answers the request, status pending; follow it with request_get or the events (request_decided, an action record per action, request_finished, or request_cancelled). Each request is on the experiment's event record; with no experiment open it is refused (409 no_experiment). Approved actions run through their own routes, so each is checked and can be refused as a direct call would be; the first refusal stops the batch. A rejection carries the operator's reason. An action the agent may never use (agent_false in device_list) is refused at filing (403 not_allowed). Changing the level or Stop agent cancels a waiting request. A decision on a pending proposal (proposal_decide) goes in a request too, after any actions it needs first (a move to check coincidence). Filed alone it is your suggestion: the card says 'Agent suggests', with the value drawn on the proposal's image, and Approve decides it as you asked, as your decision approved by the operator; deciding the proposal any other way cancels it. A suggestion may be filed at Drive too, for a decision that is the operator's to make. Reads need no request, nor does stopping your own mill (milling_stop): call those directly. Stopping anything else (workflow_stop, someone else's mill) goes in a request.",
         method="POST",
         path="/app/agent/requests",
         level="watch",
@@ -657,7 +648,7 @@ TOOLS: Tuple[ToolSpec, ...] = (
             "actions": arg("list of {tool, arguments}, at most 20", list),
             "reason": "why, for the operator, in two or three short sentences: what you saw, then why these actions follow. The card already says what each action does: don't restate it. Attach the image you judged from as evidence: it is the card's picture, with the actions' points, areas and patterns drawn on it when it is a beam image; without it, the card draws them on the image the values were measured on",
         },
-        note="Works at Assist only: at Drive make the calls yourself; refused (403 level) at Drive and Watch.",
+        note="Works at Assist; at Drive only for a lone proposal_decide, and make any other call yourself; refused (403 level) otherwise and at Watch.",
         line=_request_create,
     ),
     ToolSpec(
@@ -1192,7 +1183,7 @@ TOOLS: Tuple[ToolSpec, ...] = (
     ToolSpec(
         name="proposal_decide",
         returns="Decided",
-        description="Decide a proposal a task is stopped on (confirm or reject it), as the operator's Continue would. Pass the proposal_id proposal_list gave for it: the decision is on that proposal, and is refused (409 stale_proposal) if it is no longer the one on the record -- the task re-ran, or asked again in the same run -- so re-read and decide the current one. (task_id, the run, is accepted in its place but cannot tell two proposals from one run apart.) Confirming needs all its values (e.g. {'poi': {'x','y'}} metres, milling frame), as proposed or adjusted; the task carries on with them, so pass the values you actually judge right. A proposal already decided (by anyone, or recorded Unreviewed when nobody was asked) is refused (422 invalid_value); to change a value, re-run the task. A wrong, missing or foreign value is refused (422 invalid_value) with nothing written. A site_placement carries both poi and alignment_area, confirmed together (both or neither). An alignment_area (or a site_placement's) confirmed at Setup also moves the fiducial to the area's centre when Setup's sync_fiducial_position is on. Rejected needs a reason, and what it does depends on the kind: detection, alignment_area, site_placement, and a milling or spot_burn pass fail the task, so nothing that requires it runs (the lamella itself is not marked defective); state at a tilt means don't tilt, and the task carries on; any other state and point_of_interest are recorded and the task carries on as if confirmed. Refused (409) when the item has a task running -- stop it instead -- unless that task is the one stopped on this very proposal, which a decision releases. Also refused when there is no proposal for that item and task. A milling or spot_burn proposal is one pass of a loop the task runs: Confirm it with action, one of the pass's provenance.actions -- run (mill or burn the value as decided, then the task asks again), edit (take the value as decided and ask again; nothing runs), skip (go on without running it; before any pass), accept (go on with what was run; after a pass) -- and with no values to run it as proposed. values.milling_config is a whole config document (for adding, removing or reordering stages); patch then sets fields by dotted path, SI units, a stage named by its name or index (e.g. {'stages.Polish 1.pattern.depth': 1e-6}); values.spot_burn is {coordinates: [{x, y}] fractions of the frame, origin top-left, milling_current A, exposure_time s}. The decision is recorded with the agent as its actor and the experiment saved; save_error is set when it landed but could not be saved (it is in the app, not yet on disk).",
+        description="Decide a proposal a task is stopped on (confirm or reject it), as the operator's Continue would. Pass the proposal_id proposal_list gave for it: the decision is on that proposal, and is refused (409 stale_proposal) if it is no longer the one on the record -- the task re-ran, or asked again in the same run -- so re-read and decide the current one. To put the decision to the operator instead, file it in request_create. (task_id, the run, is accepted in its place but cannot tell two proposals from one run apart.) Confirming needs all its values (e.g. {'poi': {'x','y'}} metres, milling frame), as proposed or adjusted; the task carries on with them, so pass the values you actually judge right. A proposal already decided (by anyone, or recorded Unreviewed when nobody was asked) is refused (422 invalid_value); to change a value, re-run the task. A wrong, missing or foreign value is refused (422 invalid_value) with nothing written. A site_placement carries both poi and alignment_area, confirmed together (both or neither). An alignment_area (or a site_placement's) confirmed at Setup also moves the fiducial to the area's centre when Setup's sync_fiducial_position is on. Rejected needs a reason, and what it does depends on the kind: detection, alignment_area, site_placement, and a milling or spot_burn pass fail the task, so nothing that requires it runs (the lamella itself is not marked defective); state at a tilt means don't tilt, and the task carries on; any other state and point_of_interest are recorded and the task carries on as if confirmed. Refused (409) when the item has a task running -- stop it instead -- unless that task is the one stopped on this very proposal, which a decision releases. Also refused when there is no proposal for that item and task. A milling or spot_burn proposal is one pass of a loop the task runs: Confirm it with action, one of the pass's provenance.actions -- run (mill or burn the value as decided, then the task asks again), edit (take the value as decided and ask again; nothing runs), skip (go on without running it; before any pass), accept (go on with what was run; after a pass) -- and with no values to run it as proposed. values.milling_config is a whole config document (for adding, removing or reordering stages); patch then sets fields by dotted path, SI units, a stage named by its name or index (e.g. {'stages.Polish 1.pattern.depth': 1e-6}); values.spot_burn is {coordinates: [{x, y}] fractions of the frame, origin top-left, milling_current A, exposure_time s}. The decision is recorded with the agent as its actor and the experiment saved; save_error is set when it landed but could not be saved (it is in the app, not yet on disk).",
         method="POST",
         path="/app/workflow/decide",
         level="drive",
@@ -1236,42 +1227,6 @@ TOOLS: Tuple[ToolSpec, ...] = (
             "patch",
         ),
         line=_proposal_decide,
-    ),
-    ToolSpec(
-        name="proposal_suggest",
-        returns="Suggested",
-        description="Suggest a decision on a pending proposal, for the operator to approve or decline in the window. Nothing is decided: the operator sees 'Agent suggests' with your reason and the suggested value drawn on the proposal's image, and Approve decides it as you suggested, as the operator's decision, recorded with your suggestion_id (proposal_suggested, then proposal_decided with suggested_by). Decline drops it, with the operator's optional reason (suggestion_declined); deciding any other way leaves it unapproved. One suggestion per proposal: a new one replaces yours. Checked as proposal_decide checks the decision it would make (outcome, values or patch, action, all as there), so one that could not be approved is refused now (422 invalid_value); a proposal no longer pending is 409 stale_proposal. proposal_list shows the suggestion on each proposal, declined and why when it was.",
-        method="POST",
-        path="/app/workflow/proposals/suggest",
-        level="assist",
-        router="app",
-        params={
-            "item_id": "the item id from proposal_list (by id, never name)",
-            "task_name": "the task name from proposal_list",
-            "proposal_id": "the proposal_id from proposal_list",
-            "reason": "why: the operator reads it when deciding",
-            "outcome": arg(
-                "Confirmed (default) or Rejected, as for proposal_decide",
-                default="Confirmed",
-            ),
-            "values": arg(
-                "optional: the values you suggest, as for proposal_decide", dict
-            ),
-            "patch": arg(
-                "optional, on a milling pass: {dotted path: value} set on the proposed config",
-                dict,
-            ),
-            "action": arg(
-                "on a milling or spot_burn pass: one of its provenance.actions",
-                default="",
-            ),
-            "actor": arg(
-                "optional agent/model name, recorded as agent:<name>", default=""
-            ),
-        },
-        optional=("outcome", "values", "patch", "action", "actor"),
-        note="Works at Assist and Drive; refused (403) at Watch. At Drive you may proposal_decide directly instead.",
-        line=_proposal_suggest,
     ),
     ToolSpec(
         name="experiment_list_recent",

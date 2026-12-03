@@ -67,7 +67,7 @@ class AgentPart(Protocol):
         """``/experiment/evidence`` over *source*; None for none."""
         ...
 
-    # What the App Server's own routes (a decision, a suggestion, a note)
+    # What the App Server's own routes (a decision, a note)
     # ask of the agent.
 
     def cited_evidence(

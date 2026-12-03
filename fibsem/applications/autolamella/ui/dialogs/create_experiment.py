@@ -18,6 +18,7 @@ from fibsem.applications.autolamella.structures import (
 )
 from fibsem.applications.autolamella.ui.protocol.picker import (
     ProtocolSummary,
+    RecentProtocolsButton,
     pick_protocol,
 )
 from fibsem.config import load_user_preferences
@@ -213,6 +214,7 @@ class AutoLamellaCreateExperimentWidget(QtWidgets.QDialog):
         # Select Protocol button (added to the header)
         self.btn_select_protocol = QtWidgets.QPushButton("Select")
         self.btn_select_protocol.setStyleSheet(PRIMARY_BUTTON_STYLESHEET)
+        self.btn_recent_protocols = RecentProtocolsButton()
 
         self.protocol_summary = ProtocolSummary()
         protocol_layout.addWidget(self.protocol_summary)
@@ -229,6 +231,7 @@ class AutoLamellaCreateExperimentWidget(QtWidgets.QDialog):
         protocol_group = TitledPanel(
             "Protocol Information", content=protocol_content, collapsible=False
         )
+        protocol_group.add_header_widget(self.btn_recent_protocols)
         protocol_group.add_header_widget(self.btn_select_protocol)
         main_layout.addWidget(protocol_group)
 
@@ -272,6 +275,7 @@ class AutoLamellaCreateExperimentWidget(QtWidgets.QDialog):
             self._disk_probe_timer.start
         )
         self.btn_select_protocol.clicked.connect(self._select_protocol)
+        self.btn_recent_protocols.picked.connect(self._use_protocol)
         self.lineEdit_experiment_name.textChanged.connect(
             self._validate_experiment_path
         )
@@ -395,7 +399,10 @@ class AutoLamellaCreateExperimentWidget(QtWidgets.QDialog):
         picked = pick_protocol(self, str(start_path))
         if picked is None:
             return
-        self.protocol_path, self.protocol = picked
+        self._use_protocol(*picked)
+
+    def _use_protocol(self, path: str, protocol: AutoLamellaTaskProtocol) -> None:
+        self.protocol_path, self.protocol = path, protocol
         self._update_protocol_display()
 
     def _update_protocol_display(self):

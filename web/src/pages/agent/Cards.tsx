@@ -3,7 +3,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api } from "@/lib/api";
 import { Button } from "@/components/ui/button";
-import type { AgentRequest, AgentState, ConnectAsk, RequestAction, Suggestion } from "@/lib/types";
+import { suggests } from "@/lib/requests";
+import type { AgentRequest, AgentState, ConnectAsk, RequestAction } from "@/lib/types";
 import { useAct } from "./act";
 import { CardPicture, EvidenceImage } from "./Pictures";
 
@@ -109,7 +110,8 @@ function Why({ reason }: { reason: string }) {
   );
 }
 
-/** The agent's request, each action a numbered step; while it runs, how far each got. */
+/** The agent's request, each action a numbered step; while it runs, how far each
+ * got. A lone decision is its suggestion: Approve decides the proposal so. */
 export function RequestCard({ request, agent }: { request: AgentRequest; agent: AgentState }) {
   const { act, busy, error } = useAct();
   const [details, setDetails] = useState(false);
@@ -122,7 +124,12 @@ export function RequestCard({ request, agent }: { request: AgentRequest; agent: 
   const summary = request.actions.map((a) => a.what || a.tool).join(", ");
   return (
     <article aria-label="Waiting on you" className={card}>
-      <Header text="Agent asks" summary={summary} folded={folded} fold={() => setFolded(!folded)} />
+      <Header
+        text={suggests(request) ? "Agent suggests" : "Agent asks"}
+        summary={summary}
+        folded={folded}
+        fold={() => setFolded(!folded)}
+      />
       {!folded && (
         <>
           <ol className="m-0 flex list-none flex-col gap-2 p-0">
@@ -191,47 +198,6 @@ export function RequestCard({ request, agent }: { request: AgentRequest; agent: 
           }
         />
       )}
-      {error && <div className="text-[13px] text-destructive">{error}</div>}
-    </article>
-  );
-}
-
-/** The agent's suggestion on a pending proposal: Approve decides it as suggested. */
-export function SuggestionCard({ suggestion, agent }: { suggestion: Suggestion; agent: AgentState }) {
-  const { act, busy, error } = useAct();
-  const id = encodeURIComponent(suggestion.proposal_id);
-  const picture = agent.pictures.suggestion;
-  const [folded, setFolded] = useState(false);
-  return (
-    <article aria-label="Waiting on you" className={card}>
-      <Header text="Agent suggests" summary={suggestion.decision} folded={folded} fold={() => setFolded(!folded)} />
-      {!folded && (
-        <>
-          <div className="text-[13px] text-muted-foreground">{suggestion.proposal}</div>
-          <div className="font-semibold">{suggestion.decision}</div>
-          <Why reason={suggestion.reason} />
-          {!suggestion.evidence && (
-            <div className="text-[12px] text-muted-foreground">{suggestion.no_evidence || "No evidence"}</div>
-          )}
-          {suggestion.evidence ? (
-            <EvidenceImage id={suggestion.evidence.evidence_id} />
-          ) : picture?.image ? (
-            <CardPicture kind="suggestion" version={picture.version} />
-          ) : null}
-          {picture?.caption && <div className="text-[12px] text-muted-foreground">{picture.caption}</div>}
-        </>
-      )}
-      <Decide
-        busy={busy}
-        refuseWord="Decline"
-        approve={() => act(`/app/agent/suggestions/${id}/approve`)}
-        refuse={(reason) =>
-          act(`/app/agent/suggestions/${id}/decline`, {
-            method: "POST",
-            body: JSON.stringify({ reason }),
-          })
-        }
-      />
       {error && <div className="text-[13px] text-destructive">{error}</div>}
     </article>
   );

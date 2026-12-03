@@ -61,8 +61,6 @@ class AgentChipHost(QObject):
         )
         self.activity.now_changed.connect(self.chip.set_now)
 
-        self._experiment = None
-
         self._timer = QTimer(self)
         self._timer.setInterval(1000)
         self._timer.timeout.connect(self.refresh)
@@ -89,42 +87,6 @@ class AgentChipHost(QObject):
         self._on_driving(level is AgentLevel.DRIVE)
         self._show_request()
         self.chip.show()
-
-    def listen(self, experiment) -> None:
-        """Show that the agent suggests a decision on *experiment*'s pending
-        proposals; the previous experiment's are dropped."""
-        previous = self._experiment
-        if previous is experiment:
-            return
-        if previous is not None:
-            try:
-                previous.suggested.disconnect(self._on_suggestion_changed)
-                previous.decided.disconnect(self._on_suggestion_changed)
-            except Exception:
-                pass
-        self._experiment = experiment
-        if experiment is not None:
-            experiment.suggested.connect(self._on_suggestion_changed)
-            experiment.decided.connect(self._on_suggestion_changed)
-        self._show_suggestion()
-
-    def _on_suggestion_changed(self, item_id: str, task_name: str) -> None:
-        self._show_suggestion()
-
-    def _show_suggestion(self) -> None:
-        """The chip shows the agent's suggestion on a pending proposal, until
-        it is approved, declined or the proposal is decided otherwise."""
-        from fibsem.ai.agent.suggestions import front_suggestion, suggestion_card
-
-        experiment = self._experiment
-        front = front_suggestion(experiment) if experiment is not None else None
-        if front is None:
-            self.chip.set_suggestion(None)
-            return
-        item, task_name, proposal = front
-        self.chip.set_suggestion(
-            suggestion_card(item, task_name, proposal, str(experiment.path))
-        )
 
     def _follow_requests(self) -> None:
         """Move the chip as a request is filed and applied rather than on the

@@ -1,4 +1,4 @@
-"""What the agent's waiting request or suggestion would do, drawn where the
+"""What the agent's waiting request would do, drawn where the
 operator decides: the window's card and the web app.
 The session draws them, window or none.
 
@@ -7,13 +7,12 @@ the app's own styles, with a legend, an agent chip, a scalebar and the image's
 metadata bar. A decision's or an item's point of interest on that item's image;
 an item edit's alignment area; the patterns a mill would draw, a config edit's as
 it would leave them (the current ones dashed grey) and any reaching past the edge
-of the field in red, on the FIB image; where a move would go. A suggestion on a
-pending proposal is drawn as the decision it would make.
+of the field in red, on the FIB image; where a move would go; the decision a
+suggestion would make, on the proposal's image.
 
 Nothing is drawn on the live views: they show what the microscope does, and the
 agent's real patterns only once its mill runs (`agent_activity`). The picture
-comes down when the request is decided, or the suggestion is approved,
-declined or dropped.
+comes down when the request is decided or cancelled.
 
 A value on the sample is kept with the frame it was measured on and re-projected
 through the stage onto the frame it is drawn on. Patterns are places
@@ -26,9 +25,11 @@ import logging
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from fibsem.imaging.evidence import frame_path
+from fibsem.server.access.levels import suggests
 from fibsem.services.milling import parse_patterns
 from fibsem.structures.settings import BeamType, Point
 from fibsem.theme.tokens import ERROR_COLOR, ORANGE_COLOR, WHITE_ICON_COLOR
+from fibsem.workflows.proposals import _encode_values
 
 logger = logging.getLogger(__name__)
 
@@ -147,6 +148,15 @@ def config_edit_stages(
                 milling = dict(getattr(source, "milling", None) or {}).get(name)
                 stages.extend(s for s in getattr(milling, "stages", []) if s.enabled)
     return before, after
+
+
+def _proposed(proposal: object) -> Dict[str, Any]:
+    """*proposal*'s values as a call would pass them, or none."""
+    try:
+        return _encode_values(getattr(proposal, "values", None) or {})
+    except Exception:  # noqa: BLE001 - described, not drawn
+        logger.debug("could not read a proposal's values", exc_info=True)
+        return {}
 
 
 def decided_passes(
@@ -539,9 +549,9 @@ def _key_past_field(frame, layer: "_Layer") -> None:
         layer.key(OUTLINE, "past the field", layer.patterns)
 
 
-def _chip(suggestion: bool) -> str:
+def _chip(request: Dict[str, Any]) -> str:
     """Whose the picture is, on it."""
-    return "Agent's suggestion" if suggestion else "Agent's request"
+    return "Agent's suggestion" if suggests(request) else "Agent's request"
 
 
 def stage_colour(index: int) -> str:
@@ -578,9 +588,8 @@ def _stage_patterns(stages) -> List:
 
 
 class AgentPictures:
-    """Draws the agent's waiting request and suggestion on the image their
-    values were measured on, for the card and the web app. Nothing on the
-    views."""
+    """Draws the agent's waiting request on the image its values were
+    measured on, for the card and the web app. Nothing on the views."""
 
     def __init__(
         self,
@@ -620,45 +629,37 @@ class AgentPictures:
         self._item_overview = item_overview or (lambda item: None)
         # A request's own image, by path (the agent's evidence).
         self._load_image = load_image or _load_beam_image
-        # The picture: (PNG or None, caption, suggestion=bool).
+        # The picture: (PNG or None, caption).
         self._show_picture = show_picture or (lambda *args, **kwargs: None)
-        self._shown_ids: Dict[bool, Optional[str]] = {False: None, True: None}
-        # The card's pictures, as drawn: (frame, layers), for tests and reading.
+        self._shown_id: Optional[str] = None
+        # The card's picture, as drawn: (frame, layers), for tests and reading.
         self.request_picture: Optional[Tuple[object, List[_Layer]]] = None
-        self.suggestion_picture: Optional[Tuple[object, List[_Layer]]] = None
 
     # --- requests ---------------------------------------------------------------
 
     def show_request(self, request: Optional[Dict[str, Any]]) -> None:
         """Draw what *request* would do while it waits; anything else (None, or a
         request being applied or ended) takes the previews down."""
-        self._draw(request, suggestion=False)
-
-    def show_suggestion(self, suggestion: Optional[Dict[str, Any]]) -> None:
-        """Draw the agent's suggestion on a pending proposal, given as the
-        request that would decide it (``suggestion_request``); None takes it
-        down."""
-        self._draw(suggestion, suggestion=True)
-
-    def _draw(self, request: Optional[Dict[str, Any]], suggestion: bool) -> None:
         waiting = request is not None and request.get("status") == "pending"
         request_id = request.get("request_id") if waiting else None
-        picture = self.suggestion_picture if suggestion else self.request_picture
         # Once drawn, a request's picture stays; one that had nothing to draw on
         # tries again, as the views take images.
-        shown = self._shown_ids[suggestion]
-        if request_id == shown and (request_id is None or picture is not None):
+        shown = self._shown_id
+        if request_id == shown and (
+            request_id is None or self.request_picture is not None
+        ):
             return
         again = request_id == shown
-        self._shown_ids[suggestion] = request_id
+        self._shown_id = request_id
         if not again:
-            self._picture(None, None, [], suggestion=suggestion)
+            self._picture(None, None, [])
         if not waiting:
             return
+        chip = _chip(request)
         cited = request.get("evidence") or {}
         if cited.get("image") and frame_path(cited) is None:
             # An image the agent made: shown as it is, its marks on it.
-            self._evidence_only(cited, suggestion)
+            self._evidence_only(cited, chip)
             return
         patterns = request_patterns(request)
         before, after = config_edit_stages(request, self._task_config)
@@ -690,22 +691,7 @@ class AgentPictures:
                 frame, beam = self._pose_overview(marks, frame, beam)
         # The card: the image the values were measured on, every value on it.
         if frame is None:
-            if missing:
-                # Not the live view: an item's values are in its own frame.
-                self._show_picture(
-                    None,
-                    f"No FIB image of {missing[0]} yet to draw on",
-                    suggestion=suggestion,
-                )
-            elif marks:
-                # Say so, rather than show nothing (headless round 12).
-                mark = next(iter(marks.values()))
-                beam_name = "SEM" if mark.beam is BeamType.ELECTRON else "FIB"
-                self._show_picture(
-                    None,
-                    f"No {beam_name} image yet to draw the {mark.legend} on",
-                    suggestion=suggestion,
-                )
+            self._nothing_to_draw_on(marks, missing)
             return
         current = _Layer(CURRENT_COLOUR, dashed=True)
         milling = _Layer(stage_colour(0), fill=True)
@@ -738,22 +724,31 @@ class AgentPictures:
             frame,
             beam,
             layers,
-            suggestion=suggestion,
+            chip=chip,
             agent_image=evidence is not None,
             title="" if evidence is not None else title,
             marks=cited.get("marks") if evidence is not None else None,
         )
 
-    def _evidence_only(self, evidence: Dict[str, Any], suggestion: bool) -> None:
+    def _nothing_to_draw_on(self, marks: Dict[str, "_Mark"], missing: List[str]):
+        """Say there is no image to draw on, rather than show nothing (headless
+        round 12)."""
+        if missing:
+            # Not the live view: an item's values are in its own frame.
+            self._show_picture(None, f"No FIB image of {missing[0]} yet to draw on")
+        elif marks:
+            mark = next(iter(marks.values()))
+            beam_name = "SEM" if mark.beam is BeamType.ELECTRON else "FIB"
+            self._show_picture(
+                None, f"No {beam_name} image yet to draw the {mark.legend} on"
+            )
+
+    def _evidence_only(self, evidence: Dict[str, Any], chip: str) -> None:
         from fibsem.ai.agent.drawing import evidence_png
 
-        png = evidence_png(evidence, _chip(suggestion))
-        drawn = (evidence, []) if png is not None else None
-        if suggestion:
-            self.suggestion_picture = drawn
-        else:
-            self.request_picture = drawn
-        self._show_picture(png, "The agent's image", suggestion=suggestion)
+        png = evidence_png(evidence, chip)
+        self.request_picture = (evidence, []) if png is not None else None
+        self._show_picture(png, "The agent's image")
 
     def _pass_frame(self, request: Dict[str, Any]):
         """``(image, ION, what)``: the image the first pass a request decides
@@ -886,8 +881,11 @@ class AgentPictures:
 
     def _decision_marks(self, request, action, arguments, add) -> None:
         """A decision's values on the image its proposal sits on: a point of
-        interest, an alignment area, detected features, a spot burn's points."""
+        interest, an alignment area, detected features, a spot burn's points.
+        Confirmed with no values, the proposal's own are what is decided."""
         values = arguments.get("values") or {}
+        if not values and arguments.get("outcome") == "Confirmed":
+            values = _proposed(self._pending_proposal(arguments))
         poi = _point(values.get("poi"))
         area = _area(values) if values.get("alignment_area") else None
         features = [
@@ -1035,7 +1033,7 @@ class AgentPictures:
         frame,
         beam: Optional[BeamType],
         layers: List[_Layer],
-        suggestion: bool = False,
+        chip: str = "",
         agent_image: bool = False,
         title: str = "",
         marks: Optional[Dict[str, Any]] = None,
@@ -1044,12 +1042,9 @@ class AgentPictures:
         # The agent's own image shows with nothing drawn on it, too.
         if frame is not None and (agent_image or any(layers)):
             drawn = (frame, layers)
-        if suggestion:
-            self.suggestion_picture = drawn
-        else:
-            self.request_picture = drawn
+        self.request_picture = drawn
         if drawn is None:
-            self._show_picture(None, "", suggestion=suggestion)
+            self._show_picture(None, "")
             return
         caption = picture_caption(frame, beam)
         if title:
@@ -1057,7 +1052,6 @@ class AgentPictures:
         from fibsem.ai.agent.drawing import picture_png
 
         self._show_picture(
-            picture_png(frame, layers, marks, chip=_chip(suggestion)),
+            picture_png(frame, layers, marks, chip=chip),
             f"The agent's image · {caption}" if agent_image else caption,
-            suggestion=suggestion,
         )

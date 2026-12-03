@@ -114,3 +114,14 @@ from fibsem.workflows.task import (
 MillFiducialTaskConfig.related_tasks = [MillRoughTaskConfig, MillPolishingTaskConfig]
 MillRoughTaskConfig.related_tasks = [MillFiducialTaskConfig, MillPolishingTaskConfig]
 MillPolishingTaskConfig.related_tasks = [MillFiducialTaskConfig, MillRoughTaskConfig]
+SpotBurnFiducialTaskConfig.related_tasks = [
+    MillFiducialTaskConfig,
+    MillRoughTaskConfig,
+    MillPolishingTaskConfig,
+]
+# Setup places the lamella: show what will be milled there
+SelectMillingPositionTaskConfig.related_tasks = [
+    MillFiducialTaskConfig,
+    MillRoughTaskConfig,
+    MillPolishingTaskConfig,
+]

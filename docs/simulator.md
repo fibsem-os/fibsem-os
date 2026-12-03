@@ -21,11 +21,12 @@ sim:
         coincidence_offset: 8.0e-6      # height error at boot (m)
 ```
 
-Everything else has a default. The two development configurations that ship,
-[sim-arctis](../fibsem/config/sim-arctis-configuration.yaml) (compustage, with FM) and
-[sim-iflm](../fibsem/config/sim-iflm-configuration.yaml), have the scene on with the
-common keys spelled out; `microscope-configuration.yaml` (the shuttle Demo the tests run
-on) leaves it off, so its beams return noise.
+Everything else has a default. The three FIB-SEM simulator configurations that ship have it on:
+`microscope-configuration.yaml` (the default Demo, a shuttle) with yeast and every other key at its default,
+and [sim-arctis](../fibsem/config/sim-arctis-configuration.yaml) (compustage, with FM) and
+[sim-iflm](../fibsem/config/sim-iflm-configuration.yaml) with the common keys spelled out.
+With `enabled: false` the beams return noise images instead, which is what the tests run on
+unless they ask for the scene.
 
 ## What the beams see
 
@@ -551,7 +552,7 @@ are in degrees, ranges are two-element lists, lengths in metres.
 | `grid_bar_width` | 3.5e-05 | bar width (m) |
 | `grid_mesh` | square | `square`, or `hexagonal` for a honeycomb of hexagons `grid_pitch` across their flats |
 | `grid_intensity` | 90 | how much reflected light from the bars leaks into a fluorescence channel |
-| `grid_radius` | 0.0014 | usable film radius (m); past it the rim, then the holder |
+| `grid_radius` | 0.00135 | usable film radius (m); past it the rim, then the holder; with the default rim a 3 mm grid |
 | `grid_rim_width` | 0.00015 | the metal rim's width (m) |
 | `grid_rotation` | unset | the grid's rotation (deg); random within the range when unset |
 | `grid_rotation_range` | 45 | the random rotation's range (deg) |

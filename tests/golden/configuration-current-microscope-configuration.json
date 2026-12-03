@@ -111,6 +111,10 @@
   },
   "sim": {
     "fib": null,
+    "sample": {
+      "cell_type": "yeast",
+      "enabled": true
+    },
     "sem": null,
     "use_cycle": true
   },

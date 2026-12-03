@@ -476,6 +476,7 @@ class PointOverlay(QObject):
             canvas.mpl_connect("motion_notify_event", self._on_motion),
             canvas.mpl_connect("button_release_event", self._on_release),
             canvas.mpl_connect("key_press_event", self._on_key),
+            canvas.mpl_connect("draw_event", self._on_draw),
         ]
 
     def detach(self) -> None:
@@ -949,6 +950,16 @@ class PointOverlay(QObject):
             if ann is not None:
                 artists.append(ann)
         return artists
+
+    def _on_draw(self, event) -> None:
+        """A whole redraw during a drag (what is under the point changed, such as
+        patterns following it): keep the new background for the drag's steps,
+        so they don't put the old one back, and draw the dragged point on it."""
+        if self._blit_bg is None or self._drag_idx is None or self._ax is None:
+            return
+        self._blit_bg = self._canvas.copy_from_bbox(self._ax.bbox)
+        for artist in self._blit_artists():
+            self._ax.draw_artist(artist)
 
     def _blit(self):
         if self._canvas is None or self._ax is None:

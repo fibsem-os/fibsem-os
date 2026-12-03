@@ -1236,11 +1236,6 @@ class Decided(Edit):
 
 
 @dataclass
-class Suggested(Edit):
-    suggestion_id: Optional[str] = None
-
-
-@dataclass
 class RunStarted:
     started: bool
     grid_names: Optional[List[str]] = None
@@ -1474,17 +1469,6 @@ class PictureInfo:
 
 
 @dataclass
-class SuggestionCard:
-    proposal_id: str
-    proposal: str
-    decision: str
-    reason: str
-    evidence: Optional[Dict[str, Any]] = None
-    # what the picture is, when no evidence is cited
-    no_evidence: Optional[str] = None
-
-
-@dataclass
 class Waiting:
     """The decision a run waits on, and who can make it."""
 
@@ -1506,7 +1490,6 @@ class AgentView:
     # its model, mode and start, as the Agent page's session line shows them
     session: Optional[str]
     request: Optional[AgentRequestView]
-    suggestion: Optional[SuggestionCard]
     now: Optional[str]
     waiting: Optional[Waiting]
     pictures: Dict[str, PictureInfo]
@@ -1515,7 +1498,7 @@ class AgentView:
     facts: List[List[str]] = field(default_factory=list)
     # whether it has spent most of its budget: the card and the side panel warn
     budget_low: bool = False
-    # the chip's word: what it asks for or is applying, or its level
+    # the chip's word: what it asks for, suggests or is applying, or its level
     chip: str = ""
 
 
@@ -1723,9 +1706,3 @@ class AgentPlaybookFile:
     name: Optional[str] = None
     hash: Optional[str] = None
     edited: bool = False
-
-
-@dataclass
-class SuggestionDecided:
-    proposal_id: str
-    applied: bool

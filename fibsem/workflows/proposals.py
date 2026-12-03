@@ -29,7 +29,7 @@ from typing import Annotated, Any, Callable, Dict, List, Optional, Tuple, Union
 from pydantic import Field, PlainSerializer, PlainValidator
 from typing_extensions import TypedDict
 
-from fibsem.acting import Actor, SavedActor
+from fibsem.acting import Actor, ActorKind, SavedActor
 from fibsem.codec import NamedEnum, Timestamp, decode, encode, saved
 from fibsem.codec.upgrades import records as upgrade
 from fibsem.structures.settings import (
@@ -684,8 +684,6 @@ class Decision:
     # What was decided, for a kind with actions (a loop's pass: run, edit,
     # skip, accept). Empty for a yes/no kind.
     action: str = ""
-    # The suggestion this decision approved; empty when it approved none.
-    suggestion_id: str = ""
     # The evidence the decider cited (`fibsem.ai.agent.evidence`), by id.
     evidence: str = ""
 
@@ -699,53 +697,6 @@ class Decision:
     @classmethod
     def from_dict(cls, data: dict) -> "Decision":
         return decode(cls, upgrade.decision(data))
-
-
-# A record with no time has an unknown one, not the time it was read.
-@saved(absent={"timestamp": None})
-@dataclass
-class Suggestion:
-    """What someone other than the decider (an agent, at Assist) puts forward
-    on a pending proposal: the decision they would make, and why. Nothing is
-    decided by it; the decider approves it, declines it, or decides otherwise.
-
-    ``patch`` is kept as sent when the suggester edited fields of the proposed
-    value (a milling config's depth); ``values`` when it sent whole values.
-    ``evidence`` is the id of the evidence it cites; ``image``, the beam image
-    (inside the experiment) its value is drawn on.
-    """
-
-    actor: SavedActor
-    reason: str
-    outcome: DecisionOutcome = DecisionOutcome.Confirmed
-    values: Values = field(default_factory=dict)
-    patch: Dict[str, Any] = field(default_factory=dict)
-    action: str = ""
-    image: str = ""
-    evidence: str = ""
-    timestamp: Optional[Timestamp] = field(default_factory=now)
-    id: str = field(default_factory=lambda: uuid.uuid4().hex)
-    declined: bool = False
-    declined_reason: str = ""
-
-    def __post_init__(self) -> None:
-        self.actor = Actor.parse(self.actor)
-
-    def values_for(self, proposal: "Proposal") -> Dict[str, Any]:
-        """The values a decision approving this carries: ``values``, or the
-        proposed ones with ``patch`` set on them."""
-        if self.patch:
-            return patch_values(
-                proposal.kind, dict(self.values or proposal.values), self.patch
-            )
-        return dict(self.values)
-
-    def to_dict(self) -> dict:
-        return encode(self)
-
-    @classmethod
-    def from_dict(cls, data: dict) -> "Suggestion":
-        return decode(cls, data)
 
 
 @saved(absent={"created_at": None})
@@ -789,8 +740,6 @@ class Proposal:
     # Who asked: the task that made it, an agent or a model. None for one that
     # nothing asked yet; the item's record stamps it when it is recorded.
     asked_by: Optional[SavedActor] = None
-    # The latest suggestion on it, while pending; a new one replaces it.
-    suggestion: Optional[Suggestion] = None
 
     def asked_by_task(self, task_name: str) -> bool:
         """Whether *task_name* asked this: what a task's view of an item reads."""
@@ -857,9 +806,9 @@ class Proposal:
 def record(proposals: List[Proposal], proposal: Proposal) -> Proposal:
     """Append ``proposal`` to an item's list, and return it.
 
-    The list is the record of everything proposed on the item, oldest first;
-    a re-run leaves the old proposal and its decision on the record and puts
-    the new one after it. The previous proposal of the same kind and asker is
+    The list is oldest first; a re-run leaves the old proposal and its
+    decision in memory and puts the new one after it. A save keeps only the
+    current ones (`kept_proposals`); the event file has the rest. The previous proposal of the same kind and asker is
     dropped first if nobody decided it: there is nothing to keep, and two
     pending proposals of one kind would be two asks where only one was made.
     """
@@ -911,6 +860,26 @@ def current_proposals(proposals: Optional[List[Proposal]]) -> List[Proposal]:
         for p in proposals
         if p is latest[p.kind]
         or (p.task_id and p.task_id == latest[p.kind].task_id and not p.withdrawn)
+    ]
+
+
+def kept_proposals(proposals: List[Proposal]) -> List[Proposal]:
+    """What an item keeps of its proposals, in the order they were made: each
+    asking task's current ones, and any still pending. A replaced proposal and
+    its decisions are in the event file, which the run history reads; the
+    experiment holds only what is still acted on. One no task asked is kept."""
+    by_task: Dict[str, List[Proposal]] = {}
+    for p in proposals:
+        if p.asked_by is not None and p.asked_by.kind is ActorKind.task:
+            by_task.setdefault(p.asked_by.name, []).append(p)
+    current = {id(p) for asked in by_task.values() for p in current_proposals(asked)}
+    return [
+        p
+        for p in proposals
+        if id(p) in current
+        or p.pending
+        or p.asked_by is None
+        or p.asked_by.kind is not ActorKind.task
     ]
 
 

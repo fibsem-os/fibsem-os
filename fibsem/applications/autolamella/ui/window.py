@@ -419,7 +419,6 @@ class AutoLamellaWindow(AppWindow):
         experiment = self.experiment
         self.quad_overview_page.set_experiment(experiment)
         self.attention.listen(experiment)
-        self.agent_host.listen(experiment)
         if experiment is not None and experiment.task_protocol is not None:
             self.workflow_tab.lamella_workflow_widget.set_experiment(experiment)
             self.workflow_tab.lamella_workflow_widget.set_workflow_config(
@@ -840,6 +839,11 @@ class AutoLamellaWindow(AppWindow):
             # this they sat stale for the whole run.
             for lamella_list in self.overview_tab.lamella_lists():
                 lamella_list.refresh_lamella(lamella)
+            # A task writes the lamella's pose in place on the workflow's thread
+            # (Setup stores where the operator left it), which emits nothing, so
+            # the canvases that mark the lamellae re-mark them once it is done.
+            if status is TaskStatus.Completed:
+                self._refresh_overview_positions()
         else:
             self.workflow_tab.lamella_workflow_widget.lamella_list.refresh_all()
             self.panel.experiment_tab.lamella_list.refresh_all()

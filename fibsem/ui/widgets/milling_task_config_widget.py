@@ -193,6 +193,13 @@ class MillingTaskConfigWidget(QWidget):
             "Milling Stages", content=self.milling_stages_widget
         )
         milling_panel.add_header_widget(self._stage_count_chip)
+        # Shown only where the host has a point of interest to reset to.
+        self.btn_reset_to_poi = IconToolButton(
+            icon="mdi:crosshairs-gps",
+            tooltip="Reset every pattern to the point of interest",
+        )
+        self.btn_reset_to_poi.setVisible(False)
+        milling_panel.add_header_widget(self.btn_reset_to_poi)
         # One advanced switch for the stage detail below, where there were three,
         # one per panel, all meaning the same thing.
         self._btn_advanced_stages = IconToolButton(

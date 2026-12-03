@@ -48,6 +48,7 @@ def mount_agent_routes(
         emit=emit,
         describe=app_context.describe_action,
         check=app_context.check_action,
+        proposal_pending=app_context.proposal_pending,
         not_allowed=app.state.blocked_route,
         experiment_path=experiment_path,
         experiment=app_context.recording_experiment,

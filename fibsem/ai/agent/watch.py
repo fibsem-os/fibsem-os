@@ -10,10 +10,10 @@ it would block the agent from acting on what it prints.
     fibsem-mcp watch --since 42          # resume after event 42
     python -m fibsem.ai.agent.mcp.server watch   # where fibsem-mcp is not on PATH
 
-The lines: ``PROPOSAL``, ``PROPOSAL RELEASED``, ``SUGGESTION APPROVED`` and
-``DECLINED``, ``REQUEST`` (the agent's request decided, finished or
-cancelled), ``COMMAND ENDED`` (unless a caller was waiting for it
-with ``service_wait_for_run``, so has the end), the instrument kind's own
+The lines: ``PROPOSAL``, ``PROPOSAL RELEASED``, ``REQUEST`` (the agent's
+request decided, finished or cancelled, its suggestions among them),
+``COMMAND ENDED`` (unless a caller was waiting for it with
+``service_wait_for_run``, so has the end), the instrument kind's own
 (`wake_lines`: a FIB-SEM's ``MILL STAGE STARTED``, ``MILL ENDED`` and
 ``MILL READING``), ``AUTOFOCUS`` and ``ALIGNMENT`` (every one, with
 its check: passed, doubtful and why, or unchecked), task ``EVENT`` lines,
@@ -124,7 +124,6 @@ def kinds(lines) -> set:
 
 PROPOSAL = "proposal"
 PROPOSAL_RELEASED = "proposal_released"
-SUGGESTION = "suggestion"
 REQUEST = "request"
 COMMAND_ENDED = "command_ended"
 COMMAND_FAILED = "command_failed"
@@ -282,20 +281,6 @@ def _proposal_released(event, data, p, marked):
     return Wake(
         PROPOSAL_RELEASED, f"PROPOSAL RELEASED item={p.item_name} task={p.task_name}"
     )
-
-
-@_on(event_kinds.SUGGESTION_DECLINED)
-def _suggestion_declined(event, data, p, marked):
-    reason = " ".join(str(p.reason or "").split())
-    line = f"SUGGESTION DECLINED{item_of(data)} task={p.task}"
-    return Wake(SUGGESTION, f"{line}: {reason}" if reason else line)
-
-
-@_on(event_kinds.PROPOSAL_DECIDED)
-def _proposal_decided(event, data, p, marked):
-    if p.suggestion_id:
-        return Wake(SUGGESTION, f"SUGGESTION APPROVED{item_of(data)} task={p.task}")
-    return None
 
 
 @_on(
@@ -838,7 +823,7 @@ def _proposal_line(item_name, task_name):
         PROPOSAL,
         f"PROPOSAL item={item_name} task={task_name} "
         "-- the run is stopped on a proposal: find it in proposal_list; "
-        "decide it at Drive, suggest a decision at Assist",
+        "decide it at Drive, suggest a decision in a request at Assist",
     )
 
 

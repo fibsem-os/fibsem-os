@@ -123,8 +123,6 @@ export type AgentRequest = Narrow<
   { actions: RequestAction[]; results: { ok?: boolean }[]; evidence: Evidence | null }
 >;
 
-export type Suggestion = Narrow<S["SuggestionCard"], { evidence: Evidence | null }>;
-
 /** An agent on this PC asking to connect, on the gateway's GET /gateway/connections. */
 export type ConnectAsk = {
   id: string;
@@ -149,8 +147,7 @@ export type AgentState = Narrow<
   {
     level: AgentLevel | null;
     request: AgentRequest | null;
-    suggestion: Suggestion | null;
-    pictures: Partial<Record<"request" | "suggestion", S["PictureInfo"]>>;
+    pictures: Partial<Record<"request", S["PictureInfo"]>>;
     levels: LevelChoice[];
     /** What the agent said it can do, as [name, value] rows. */
     facts: [string, string][];

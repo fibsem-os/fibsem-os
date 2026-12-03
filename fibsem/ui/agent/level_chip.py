@@ -8,8 +8,9 @@ the way to the web Agent page, where the operator answers the agent.
 
 At Assist the agent acts by asking. While its request waits, the chip
 turns amber, "Agent asks". Only one request waits at a time, so the chip carries
-no count. A suggestion on the pending proposal says "Agent suggests" in its
-level's look, not amber (the run's Attention Required already is). Either one
+no count. A suggestion (a request that only decides the pending proposal) says
+"Agent suggests" in its level's look, not amber (the run's Attention Required
+already is). Either one
 asks the system for the operator's attention (a dock bounce or taskbar flash)
 and opens nothing: the window never comes forward on its own.
 
@@ -27,7 +28,7 @@ from typing import Any, Callable, Dict, Optional
 from qtpy.QtCore import QPoint, Qt, QTimer, Signal
 from qtpy.QtWidgets import QApplication, QFrame, QPushButton, QVBoxLayout, QWidget
 
-from fibsem.server.access.levels import AgentLevel, chip_request_text
+from fibsem.server.access.levels import AgentLevel, chip_request_text, suggests
 from fibsem.theme.tokens import BORDER_COLOR
 from fibsem.ui.agent.card import (
     AgentCard,
@@ -110,7 +111,6 @@ class AgentLevelChip(QPushButton):
         self._agent_budget_low = agent_budget_low
         self._level: Optional[AgentLevel] = None
         self._request: Optional[Dict[str, Any]] = None
-        self._suggestion: Optional[Dict[str, str]] = None
         self.setCursor(Qt.CursorShape.PointingHandCursor)  # type: ignore
         self._acting = False
         self._pulse_ms = 0
@@ -169,21 +169,6 @@ class AgentLevelChip(QPushButton):
         if arrived:
             self._ask_for_attention()
 
-    @property
-    def suggestion(self) -> Optional[Dict[str, str]]:
-        return self._suggestion
-
-    def set_suggestion(self, suggestion: Optional[Dict[str, Any]]) -> None:
-        """Show the agent's suggestion (see `AgentCard.set_suggestion`),
-        or None for none. Does not emit: this is the window telling the chip."""
-        arrived = suggestion is not None and dict(suggestion) != self._suggestion
-        self._suggestion = dict(suggestion) if suggestion is not None else None
-        self.card.set_suggestion(self._suggestion)
-        self._paint()
-        self._fit_popup()
-        if arrived:
-            self._ask_for_attention()
-
     def set_now(self, action: Optional[str]) -> None:
         """What the agent is doing on the microscope, for the card; the chip
         pulses while it does something."""
@@ -211,13 +196,14 @@ class AgentLevelChip(QPushButton):
             return
         text, style, tooltip = _LEVELS[self._level]
         if self._request is not None:
-            text, style = chip_request_text(self._request), REQUEST_CHIP
-            tooltip = "The agent is asking: decide on the Agent page"
-        elif self._suggestion is not None:
-            # Not amber: the run's Attention Required already is, for the same
-            # proposal.
-            text = "Agent suggests"
-            tooltip = "The agent suggests a decision on the proposal: see it on the Agent page"
+            text = chip_request_text(self._request)
+            if suggests(self._request) and self._request.get("status") == "pending":
+                # Not amber: the run's Attention Required already is, for the
+                # same proposal.
+                tooltip = "The agent suggests a decision on the proposal: see it on the Agent page"
+            else:
+                style = REQUEST_CHIP
+                tooltip = "The agent is asking: decide on the Agent page"
         elif self._pulse.isActive():
             # Full at the start and end of a cycle, faintest halfway.
             phase = 2 * math.pi * self._pulse_ms / PULSE_MS

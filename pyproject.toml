@@ -116,8 +116,12 @@ agent = [
     "claude-agent-sdk>=0.2.168",
 ]
 
+# Importing Zeiss .czi images onto the Overview tab. Python 3.11 takes czifile
+# 2019.7.2.3, and so does a numpy 1 install; the reader reads both APIs.
+czi = ["czifile>=2019.7.2.3; python_version >= '3.11'"]
+
 # Everything a development machine runs except the METEOR's odemis packages.
-all = ["fibsem[labelling,agent]"]
+all = ["fibsem[labelling,agent,czi]"]
 
 # Test tooling. Install with `pip install .[test]` (CI does this).
 test = [

@@ -47,9 +47,8 @@ WORKER = "fibsem-worker"
 # The tools that are the lead's job, not a worker's: the record (the plan,
 # notes, the review list, the session's report, the knowledge base), the
 # operator (messages and requests), the run as a whole (the workflow, the
-# protocol, the experiment, grids, coating, every item at once) and
-# suggesting at lower levels. A worker may decide a proposal on its own
-# item when its brief says so. Every catalog tool is either the worker's or
+# protocol, the experiment, grids, coating, every item at once). A worker may
+# decide a proposal on its own item when its brief says so. Every catalog tool is either the worker's or
 # here (`tests/agent/test_agent_subagents.py`), so a new one is a choice.
 LEAD_ONLY = frozenset(
     {
@@ -65,7 +64,6 @@ LEAD_ONLY = frozenset(
         "request_create",
         "request_withdraw",
         "knowledge_write",
-        "proposal_suggest",
         "workflow_start",
         "workflow_stop",
         "workflow_stop_task",

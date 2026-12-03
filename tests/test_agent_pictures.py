@@ -139,8 +139,7 @@ class _Card:
         self.shown = None
         self.notes = ""
 
-    def __call__(self, image, caption, suggestion=False):
-        self.suggestion = suggestion
+    def __call__(self, image, caption):
         self.shown = (image, caption) if image is not None else None
         self.notes = caption if image is None else ""
 
@@ -373,10 +372,29 @@ def test_a_review_decision_s_point_is_drawn_on_the_card_on_its_own_image():
     assert previews.request_picture is None and card.shown is None
 
 
-def test_a_suggestion_is_drawn_on_its_proposal_s_image_in_its_own_picture():
-    from fibsem.ai.agent.suggestions import suggestion_request
-    from fibsem.structures.settings import FibsemRectangle
-    from fibsem.workflows.proposals import ALIGNMENT_AREA, Proposal, Suggestion
+def _suggestion(**arguments):
+    """The agent's suggestion: a waiting request that only decides a proposal."""
+    return {
+        "request_id": "sg12",
+        "status": "pending",
+        "actions": [
+            {
+                "tool": "proposal_decide",
+                "what": "01-full-magpie · Setup",
+                "arguments": {
+                    "item_id": "01",
+                    "task_name": "Setup",
+                    "proposal_id": "p1",
+                    "outcome": "Confirmed",
+                    **arguments,
+                },
+            }
+        ],
+    }
+
+
+def test_a_suggestion_is_drawn_on_its_proposal_s_image_as_a_suggestion():
+    from fibsem.ai.agent.pictures import _chip
 
     reference = FibsemImage.generate_blank_image(resolution=(200, 100), hfw=200e-6)
     card = _Card()
@@ -385,54 +403,43 @@ def test_a_suggestion_is_drawn_on_its_proposal_s_image_in_its_own_picture():
         reference_image=lambda arguments: reference,
         show_picture=card,
     )
-    proposal = Proposal(kind=ALIGNMENT_AREA, provenance={"task_id": "run-1"})
-    proposal.suggestion = Suggestion(
-        actor="agent:claude",
-        reason="around the lamella",
-        values={"alignment_area": FibsemRectangle(0.25, 0.25, 0.5, 0.5)},
-    )
+    area = {"left": 0.25, "top": 0.25, "width": 0.5, "height": 0.5}
+    suggestion = _suggestion(values={"alignment_area": area})
 
-    class _Item:
-        id, name = "01", "01-full-magpie"
+    previews.show_request(suggestion)
 
-    previews.show_suggestion(suggestion_request(_Item(), "Setup", proposal, None))
-
-    frame, layers = previews.suggestion_picture
-    assert frame is reference and previews.request_picture is None
-    assert card.suggestion is True
-    (area,) = [m for layer in layers for m in layer.areas]
-    assert area == [pytest.approx((50.0, 25.0)), pytest.approx((150.0, 75.0))]
-    previews.show_suggestion(None)
-    assert previews.suggestion_picture is None and card.shown is None
+    frame, layers = previews.request_picture
+    assert frame is reference
+    (drawn,) = [m for layer in layers for m in layer.areas]
+    assert drawn == [pytest.approx((50.0, 25.0)), pytest.approx((150.0, 75.0))]
+    assert _chip(suggestion) == "Agent's suggestion"
+    previews.show_request(None)
+    assert previews.request_picture is None and card.shown is None
 
 
 def test_a_suggestion_to_confirm_as_proposed_draws_the_proposal_s_own_values():
     """Round 12: approving "confirm it" on an alignment area showed no area,
     and the image it was asked on was captioned the agent's."""
-    from fibsem.ai.agent.suggestions import suggestion_request
     from fibsem.structures.settings import FibsemRectangle
-    from fibsem.workflows.proposals import ALIGNMENT_AREA, Proposal, Suggestion
+    from fibsem.workflows.proposals import ALIGNMENT_AREA, Proposal
 
     reference = FibsemImage.generate_blank_image(resolution=(200, 100), hfw=200e-6)
     card = _Card()
-    previews = AgentPictures(
-        _Controller().image,
-        reference_image=lambda arguments: reference,
-        show_picture=card,
-    )
     proposal = Proposal(
         kind=ALIGNMENT_AREA,
         provenance={"task_id": "run-1"},
         values={"alignment_area": FibsemRectangle(0.25, 0.25, 0.5, 0.5)},
     )
-    proposal.suggestion = Suggestion(actor="agent:claude", reason="looks right")
+    previews = AgentPictures(
+        _Controller().image,
+        reference_image=lambda arguments: reference,
+        pending_proposal=lambda arguments: proposal,
+        show_picture=card,
+    )
 
-    class _Item:
-        id, name = "01", "01-full-magpie"
+    previews.show_request(_suggestion())
 
-    previews.show_suggestion(suggestion_request(_Item(), "Setup", proposal, None))
-
-    frame, layers = previews.suggestion_picture
+    frame, layers = previews.request_picture
     assert frame is reference
     (area,) = [m for layer in layers for m in layer.areas]
     assert area == [pytest.approx((50.0, 25.0)), pytest.approx((150.0, 75.0))]

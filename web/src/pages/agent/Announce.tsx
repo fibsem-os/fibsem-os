@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { plain } from "@/lib/markdown";
-import type { AgentRequest, RecentRow, Suggestion } from "@/lib/types";
+import { suggests } from "@/lib/requests";
+import type { AgentRequest, RecentRow } from "@/lib/types";
 
 const LONGEST = 300;
 const TOGETHER_MS = 1000;
@@ -11,17 +12,15 @@ const cut = (text: string) => {
 };
 
 /** What a screen reader says as the agent writes or asks: its newest message,
- * and each request or suggestion as it arrives. The rows there when the page
+ * and each request (its suggestions among them) as it arrives. The rows there when the page
  * opened are history, so they are not read out. Hidden from sight: the chat
  * shows the same. */
 export function Announce({
   rows,
   request,
-  suggestion,
 }: {
   rows: RecentRow[] | undefined;
   request: AgentRequest | null;
-  suggestion: Suggestion | null;
 }) {
   const [said, setSaid] = useState("");
   const heard = useRef<Set<string> | null>(null);
@@ -40,9 +39,8 @@ export function Announce({
     if (rows && !heard.current) {
       heard.current = new Set(rows.map((r) => `row:${r.message_id || r.at}`));
       if (request) heard.current.add(`request:${request.request_id}`);
-      if (suggestion) heard.current.add(`suggestion:${suggestion.proposal_id}`);
     }
-  }, [rows, request, suggestion]);
+  }, [rows, request]);
   useEffect(() => {
     if (newest) say(`row:${newest.message_id || newest.at}`, `Agent: ${cut(newest.text)}`);
   }, [newest]);
@@ -50,12 +48,9 @@ export function Announce({
     if (request)
       say(
         `request:${request.request_id}`,
-        `Agent asks: ${request.actions.map((a) => a.what || a.tool).join(", ")}. Approve or refuse below.`,
+        `Agent ${suggests(request) ? "suggests" : "asks"}: ${request.actions.map((a) => a.what || a.tool).join(", ")}. Approve or refuse below.`,
       );
   }, [request]);
-  useEffect(() => {
-    if (suggestion) say(`suggestion:${suggestion.proposal_id}`, `Agent suggests: ${cut(suggestion.proposal)}`);
-  }, [suggestion]);
   return (
     <div role="status" className="sr-only">
       {said}

@@ -30,7 +30,7 @@ from qtpy.QtWidgets import (
     QWidgetAction,
 )
 
-from fibsem.server.access.levels import AgentLevel
+from fibsem.server.access.levels import AgentLevel, suggests
 from fibsem.theme.tokens import (
     ACCENT_COLOR,
     BORDER_COLOR,
@@ -136,12 +136,10 @@ def last_heard_text(seconds: Optional[float], client: Optional[str] = None) -> s
     return f"{who} · last heard {int(seconds // 60)} min ago"
 
 
-def waiting_text(
-    request: Optional[Dict[str, Any]],
-    suggestion: Optional[Dict[str, Any]],
-) -> Optional[tuple]:
-    """``(word, what)`` for what waits for the operator, in the order the chip
-    shows them, or None. A request being applied waits for no one."""
+def waiting_text(request: Optional[Dict[str, Any]]) -> Optional[tuple]:
+    """``(word, what)`` for what waits for the operator, or None: the agent's
+    request, or its suggestion (a lone decision). A request being applied
+    waits for no one."""
     if request is not None and request.get("status") == "pending":
         actions = request.get("actions") or []
         first = (
@@ -149,9 +147,7 @@ def waiting_text(
         )
         first = str(first).split("\n", 1)[0]
         more = f", and {len(actions) - 1} more" if len(actions) > 1 else ""
-        return "Asks", f"{first}{more}"
-    if suggestion is not None:
-        return "Suggests", str(suggestion.get("decision") or suggestion.get("proposal"))
+        return ("Suggests" if suggests(request) else "Asks"), f"{first}{more}"
     return None
 
 
@@ -267,7 +263,6 @@ class AgentCard(QFrame):
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)  # type: ignore
         self.setStyleSheet(_CARD)
         self._request: Optional[Dict[str, Any]] = None
-        self._suggestion: Optional[Dict[str, Any]] = None
         self._now: Optional[str] = None
 
         layout = QVBoxLayout(self)
@@ -369,12 +364,6 @@ class AgentCard(QFrame):
         self._request = dict(request) if request is not None else None
         self._render()
 
-    def set_suggestion(self, suggestion: Optional[Dict[str, Any]]) -> None:
-        """The agent's suggestion on the pending proposal (``proposal`` and the
-        ``decision`` approving it makes), or None for none."""
-        self._suggestion = dict(suggestion) if suggestion is not None else None
-        self._render()
-
     def set_now(self, action: Optional[str]) -> None:
         """What the agent is doing on the microscope, or None."""
         self._now = action
@@ -395,7 +384,7 @@ class AgentCard(QFrame):
         self.session_label.setVisible(bool(text))
 
     def _render(self) -> None:
-        waiting = waiting_text(self._request, self._suggestion)
+        waiting = waiting_text(self._request)
         self.waiting_row.setVisible(waiting is not None)
         if waiting is not None:
             self.waiting_word.setText(waiting[0])
