@@ -10,6 +10,7 @@ from qtpy.QtGui import QKeySequence
 from qtpy.QtWidgets import QVBoxLayout, QWidget
 
 from fibsem import conversions
+from fibsem.geometry import drawn
 from fibsem.microscope import FibsemMicroscope
 from fibsem.milling.base import FibsemMillingStage
 from fibsem.milling.patterning import handles as edge_handles
@@ -23,6 +24,7 @@ from fibsem.ui.widgets.canvas.canvas_state import MillingSpec
 from fibsem.ui.widgets.canvas.centre_flash import CentreFlash
 from fibsem.ui.widgets.canvas.overlays.milling_overlay import PatternDrag
 from fibsem.ui.widgets.custom_widgets import ContextMenu, ContextMenuConfig
+from fibsem.ui.widgets.drawn_shapes_edit import DrawnShapesEdit
 from fibsem.ui.widgets.milling_task_config_widget import MillingTaskConfigWidget
 from fibsem.ui.widgets.milling_widget import FibsemMillingWidget
 from fibsem.ui.widgets.pattern_history import PatternHistory
@@ -88,6 +90,7 @@ class MillingTaskViewerWidget(QWidget):
         self._fib_canvas = None
         self._history = PatternHistory()  # Ctrl+Z on the canvas
         self._size_flash: Optional[CentreFlash] = None  # an edge drag's size
+        self._drawn = DrawnShapesEdit()  # a pattern of drawn shapes, on the canvas
         self._background_milling_stages: List[FibsemMillingStage] = []
         # while the point of interest is dragged: where the patterns would go
         self._poi_preview: Optional[tuple] = None
@@ -140,6 +143,26 @@ class MillingTaskViewerWidget(QWidget):
         )
         self.config_widget.btn_reset_to_poi.clicked.connect(self._reset_to_poi)
         self.config_widget.installEventFilter(self)
+        panel = self._drawn_panel()
+        panel.tool_changed.connect(lambda _: self._schedule_pattern_update())
+        panel.selection_changed.connect(self._on_drawn_selected)
+        panel.add_requested.connect(self._on_drawn_add_requested)
+
+    def _drawn_panel(self):
+        return self.config_widget.milling_stages_widget._pattern_widget.drawn_panel
+
+    def _on_drawn_add_requested(self, kind: str) -> None:
+        """The panel's + menu: a *kind* shape at the selected pattern's point."""
+        stage = self.config_widget.milling_stages_widget._selected_stage
+        if stage is not None and getattr(stage.pattern, "drawn", None) is not None:
+            self._add_drawn_shape(stage, kind, stage.pattern.point)
+
+    def _on_drawn_selected(self, index: Optional[int]) -> None:
+        stage = self.config_widget.milling_stages_widget._selected_stage
+        if stage is not None:
+            self._drawn.follow(stage)
+        self._drawn.selected = index
+        self._schedule_pattern_update()
 
     # ------------------------------------------------------------------
     # Section visibility API
@@ -294,7 +317,11 @@ class MillingTaskViewerWidget(QWidget):
         stage = stages[drag.index]
         if drag.phase == "press":
             self._history.record(stages_widget.get_stages())
-        if drag.part != "body":
+        if getattr(stage.pattern, "drawn", None) is not None and self._drawn.handles(
+            drag
+        ):
+            self._edit_drawn(stage, drag)
+        elif drag.part != "body":
             self._resize_from_edge(stages, stage, drag)
         elif drag.phase == "press":
             self._drag_origin = stage.pattern.point
@@ -312,9 +339,58 @@ class MillingTaskViewerWidget(QWidget):
         if drag.phase == "release":
             self._history.drop_if_unchanged(stages_widget.get_stages())
 
+    def _edit_drawn(self, stage, drag: PatternDrag) -> None:
+        """One step of a draw, a shape move or a shape resize on *stage*'s drawn
+        shapes; the size label follows a draw or a resize."""
+        sw = self.config_widget.milling_stages_widget
+        if drag.phase == "press" and sw._list._selected_stage is not stage:
+            sw._list.select_stage(stage)
+        self._drawn.follow(stage)
+        size = self._drawn.apply(stage.pattern, drag, self._drawn_panel().tool())
+        if drag.phase == "release":
+            self._on_settings_changed(self.config_widget.get_settings())
+        sw._list.refresh_all()
+        if sw._selected_stage is stage:
+            sw._sync_panels_from_stage(stage)
+            self._drawn_panel().select(self._drawn.selected)
+        self._schedule_pattern_update()
+        if size and self._fib_canvas is not None:
+            if (
+                self._size_flash is None
+                or self._size_flash.parent() is not self._fib_canvas
+            ):
+                self._size_flash = CentreFlash(self._fib_canvas)
+            index = sw.get_enabled_stages().index(stage)
+            self._size_flash.show(size, border=COLOURS[index % len(COLOURS)])
+
+    def _on_drawn_key(self, event) -> bool:
+        """Esc stops drawing; Delete removes the selected drawn shape."""
+        panel = self._drawn_panel()
+        if event.key() == Qt.Key.Key_Escape and panel.tool() is not None:
+            panel.set_tool(None)
+            return True
+        if event.key() not in (Qt.Key.Key_Delete, Qt.Key.Key_Backspace):
+            return False
+        sw = self.config_widget.milling_stages_widget
+        stage = sw._selected_stage
+        if stage is None or getattr(stage.pattern, "drawn", None) is None:
+            return False
+        if self.is_milling or not self.config_widget.isEnabled():
+            return False
+        self._drawn.follow(stage)
+        self._history.record(sw.get_stages())
+        if not self._drawn.remove_selected(stage.pattern):
+            self._history.drop_if_unchanged(sw.get_stages())
+            return False
+        self._after_drawn_change(stage)
+        return True
+
     def _on_canvas_key(self, event) -> bool:
         """Ctrl+Z undoes the last pattern change made on the canvas; Ctrl+Shift+Z
-        or Ctrl+Y redoes it. True when the key was one of those."""
+        or Ctrl+Y redoes it. Esc and Delete act on drawn shapes. True when the key
+        was one of those."""
+        if self._on_drawn_key(event):
+            return True
         ctrl = bool(event.modifiers() & Qt.KeyboardModifier.ControlModifier)
         shift = bool(event.modifiers() & Qt.KeyboardModifier.ShiftModifier)
         if event.matches(QKeySequence.StandardKey.Redo) or (
@@ -414,7 +490,7 @@ class MillingTaskViewerWidget(QWidget):
             self._size_flash = CentreFlash(canvas)
         self._size_flash.show(
             ", ".join(
-                f"{name.replace('_', ' ').capitalize()}: "
+                f"{edge_handles.size_name(pattern, name)}: "
                 f"{getattr(pattern, name) * 1e6:.2f} µm"
                 for name in names
             ),
@@ -477,7 +553,95 @@ class MillingTaskViewerWidget(QWidget):
             f"Move '{selected_name}' Here",
             callback=lambda: self._move_patterns(point_clicked, move_all=False),
         )
+        self._add_drawn_actions(cfg, point_clicked, selected)
         ContextMenu(cfg, parent=self).show_at_cursor()
+
+    def _add_drawn_actions(self, cfg, point: Point, stage) -> None:
+        """For a stage of drawn shapes: add a shape where the menu was opened, or
+        remove the shape it was opened on."""
+        pattern = stage.pattern
+        if getattr(pattern, "drawn", None) is None or self._fib_image is None:
+            return
+        if cfg.actions:
+            cfg.actions[-1].separator_after = True
+        cfg.add_submenu(
+            "Add Shape",
+            [
+                (
+                    f"Add {kind.capitalize()}",
+                    lambda k=kind: self._add_drawn_shape(stage, k, point),
+                )
+                for kind in drawn.KINDS
+            ],
+        )
+        pixel = self._fib_image.metadata.pixel_size.x
+        index = drawn.pick(
+            pattern.drawn,
+            point.x - pattern.point.x,
+            point.y - pattern.point.y,
+            6 * pixel,
+        )
+        if index is not None:
+            kind = drawn.kind_of(pattern.drawn[index]).capitalize()
+            cfg.add_action(
+                f"Duplicate This {kind}",
+                callback=lambda: self._duplicate_drawn_shape(stage, index),
+            )
+            cfg.add_action(
+                f"Remove This {kind}",
+                callback=lambda: self._remove_drawn_shape(stage, index),
+            )
+
+    def _add_drawn_shape(self, stage, kind: str, point: Point) -> None:
+        """Add a *kind* shape centred on *point*, a twentieth of the image wide
+        (5 µm with no image)."""
+        if self.is_milling or not self.config_widget.isEnabled():
+            return
+        sw = self.config_widget.milling_stages_widget
+        width = 100e-6
+        image = self._fib_image
+        if image is not None and image.metadata is not None:
+            width = image.data.shape[1] * image.metadata.pixel_size.x
+        pattern = stage.pattern
+        shape = drawn.placed(
+            kind, point.x - pattern.point.x, point.y - pattern.point.y, width / 20
+        )
+        self._history.record(sw.get_stages())
+        pattern.drawn.append(shape)
+        self._drawn.follow(stage)
+        self._drawn.selected = len(pattern.drawn) - 1
+        self._after_drawn_change(stage)
+
+    def _duplicate_drawn_shape(self, stage, index: int) -> None:
+        """Add a copy of shape *index*, a little below and to the right of it."""
+        if self.is_milling or self._fib_image is None:
+            return
+        if not 0 <= index < len(stage.pattern.drawn):
+            return
+        width = self._fib_image.data.shape[1] * self._fib_image.metadata.pixel_size.x
+        step = width / 40
+        self._history.record(self.config_widget.milling_stages_widget.get_stages())
+        stage.pattern.drawn.append(drawn.moved(stage.pattern.drawn[index], step, -step))
+        self._drawn.follow(stage)
+        self._drawn.selected = len(stage.pattern.drawn) - 1
+        self._after_drawn_change(stage)
+
+    def _remove_drawn_shape(self, stage, index: int) -> None:
+        if self.is_milling or not 0 <= index < len(stage.pattern.drawn):
+            return
+        self._history.record(self.config_widget.milling_stages_widget.get_stages())
+        del stage.pattern.drawn[index]
+        self._drawn.follow(stage)
+        self._drawn.selected = None
+        self._after_drawn_change(stage)
+
+    def _after_drawn_change(self, stage) -> None:
+        sw = self.config_widget.milling_stages_widget
+        sw._list.refresh_all()
+        if sw._selected_stage is stage:
+            sw._sync_panels_from_stage(stage)
+            self._drawn_panel().select(self._drawn.selected)
+        self._on_settings_changed(self.config_widget.get_settings())
 
     def set_point_of_interest(
         self, point_of_interest: Optional[Callable[[], Optional[Point]]]
@@ -645,8 +809,20 @@ class MillingTaskViewerWidget(QWidget):
                 visible=self._patterns_visible,
                 # Disabled with this widget, and by the run controls while milling.
                 draggable=self.config_widget.isEnabled(),
+                **self._drawn_spec(selected),
             ),
         )
+
+    def _drawn_spec(self, selected) -> dict:
+        """The draw tool and selected shape, for a selected pattern of drawn
+        shapes."""
+        if selected is None or getattr(selected.pattern, "drawn", None) is None:
+            return {}
+        self._drawn.follow(selected)
+        return {
+            "draw_kind": self._drawn_panel().tool(),
+            "selected_item": self._drawn.selected,
+        }
 
     def _update_canvas_alignment(self, config) -> None:
         """Push the read-only alignment-area display to the controller (quad-view).

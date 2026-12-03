@@ -199,3 +199,46 @@ def test_the_status_says_when_after_a_dot():
         f"Rough Milling \u00b7 {earlier:%b} {earlier.day}, 1:44PM"
     )
     assert completed_text(TaskState(name="Polishing")) == "Polishing"
+
+
+def test_a_lamella_that_finished_its_workflow_reads_done(tmp_path):
+    """Done once every required task completed, with the last one's time; not
+    while one is missing or failed, and never for a lamella judged failed."""
+    from fibsem.applications.autolamella.ui.common.lamella_display import status_look
+    from fibsem.workflows.quality import Verdict
+    from fibsem.workflows.status import TaskStatus
+
+    lamella = Lamella(petname="01-done", path=str(tmp_path / "01-done"), number=1)
+    at = datetime.now().replace(hour=13, minute=44, second=0, microsecond=0)
+    workflow = ["Setup", "Rough Milling"]
+
+    def run(name, status):
+        lamella.task_history.append(
+            TaskState(name=name, status=status, end_timestamp=at.astimezone())
+        )
+
+    run("Setup", TaskStatus.Completed)
+    assert status_look(lamella, workflow)[0] == "Setup · 1:44PM"
+    run("Rough Milling", TaskStatus.Failed)
+    assert status_look(lamella, workflow)[0] == "Setup · 1:44PM"
+    run("Rough Milling", TaskStatus.Completed)
+    text, style = status_look(lamella, workflow)
+    assert text == "✓ Done · 1:44PM"
+    assert "color" in style
+    assert status_look(lamella)[0] == "Rough Milling · 1:44PM"  # no workflow
+    lamella.defect.verdict = Verdict.FAILED
+    assert status_look(lamella, workflow)[0] == "Rough Milling · 1:44PM"
+
+
+def test_the_list_passes_the_workflow_to_its_rows(tmp_path):
+    from fibsem.workflows.status import TaskStatus
+
+    widget = LamellaListWidget()
+    lamella = Lamella(petname="01-row", path=str(tmp_path / "01-row"), number=1)
+    lamella.task_history.append(TaskState(name="Setup", status=TaskStatus.Completed))
+    widget.set_workflow(["Setup"])
+    widget.set_lamellae([lamella])
+    assert widget._row(0).status_label.text().startswith("✓ Done")
+    widget.set_workflow(["Setup", "Polishing"])
+    assert widget._row(0).status_label.text() == "Setup"
+    widget.deleteLater()

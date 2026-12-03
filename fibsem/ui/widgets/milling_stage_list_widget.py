@@ -34,6 +34,7 @@ from fibsem.ui.icon import DRAG_HANDLE_HEIGHT, DRAG_HANDLE_WIDTH, drag_handle_pi
 from fibsem.ui.widgets.custom_widgets import IconToolButton, ValueComboBox, ValueSpinBox
 from fibsem.ui.widgets.form_builder import configure_spinbox
 from fibsem.ui.widgets.lists import ReorderableListWidget, sync_select_all
+from fibsem.ui.widgets.pattern_combo import PatternComboBox
 
 # Columns are flexible: each is (minimum_width, stretch). The header and every row
 # consume the SAME spec so their column boundaries stay aligned as the panel resizes,
@@ -138,7 +139,7 @@ class MillingStageRowWidget(QWidget):
         self.name_edit.setToolTip("Stage name")
         _add_flex_column(layout, self.name_edit, _COL_NAME)
 
-        self.pattern_combo = ValueComboBox(items=pattern_names)
+        self.pattern_combo = PatternComboBox(pattern_names)
         self.pattern_combo.setToolTip("Pattern type")
         _add_flex_column(layout, self.pattern_combo, _COL_PATTERN)
 

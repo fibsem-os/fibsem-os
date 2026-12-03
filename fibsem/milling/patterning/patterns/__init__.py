@@ -7,6 +7,7 @@ from fibsem.milling.patterning.patterns.circular_suspension import (
     CircularSuspensionPattern,
 )
 from fibsem.milling.patterning.patterns.clover import CloverPattern
+from fibsem.milling.patterning.patterns.custom import CustomPattern
 from fibsem.milling.patterning.patterns.dotted_fiducial import DottedFiducialPattern
 from fibsem.milling.patterning.patterns.fiducial import FiducialPattern
 from fibsem.milling.patterning.patterns.horseshoe import (
@@ -37,6 +38,7 @@ __all__ = [
     "CirclePattern",
     "CircularSuspensionPattern",
     "CloverPattern",
+    "CustomPattern",
     "DottedFiducialPattern",
     "FiducialPattern",
     "HorseshoePattern",

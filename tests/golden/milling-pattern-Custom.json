@@ -1,0 +1,18 @@
+{
+  "depth": 1e-06,
+  "drawn": [
+    {
+      "height": 2e-06,
+      "type": "rectangle",
+      "width": 4e-06,
+      "x": 0.0,
+      "y": 0.0
+    }
+  ],
+  "name": "Custom",
+  "point": {
+    "name": null,
+    "x": 0.0,
+    "y": 0.0
+  }
+}

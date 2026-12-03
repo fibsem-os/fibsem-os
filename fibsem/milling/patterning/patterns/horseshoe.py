@@ -39,6 +39,21 @@ class HorseshoePattern(BasePattern[FibsemRectangleSettings]):
         doc="If true, the side trench will be milled on the opposite side",
         display=Display("Inverted"),
     )
+    closing_trench_width: float = param(
+        0.0,
+        distance_param(
+            "Closing Trench Width",
+            "Width of a trench across the open side, beside the trenches' ends; "
+            "0 leaves the side open.",
+        ),
+    )
+    closing_trench_height: float = param(
+        30.0e-6,
+        distance_param(
+            "Closing Trench Height",
+            "Height of the trench across the open side, centred on the side trench.",
+        ),
+    )
     scan_direction: str = param("TopToBottom", scan_direction_param())
     cross_section: CrossSectionPattern = param(
         CrossSectionPattern.Rectangle, cross_section_param()
@@ -101,6 +116,22 @@ class HorseshoePattern(BasePattern[FibsemRectangleSettings]):
         )
 
         self.shapes = [upper_pattern, lower_pattern, side_pattern]
+        if self.closing_trench_width > 0 and self.closing_trench_height > 0:
+            # across the open side, flush with the trenches' ends, milled
+            # towards them
+            open_offset = (width / 2) + (self.closing_trench_width / 2)
+            open_x = point.x + (open_offset if self.inverted else -open_offset)
+            self.shapes.append(
+                FibsemRectangleSettings(
+                    width=self.closing_trench_width,
+                    height=self.closing_trench_height,
+                    depth=depth,
+                    centre_x=open_x,
+                    centre_y=side_y,
+                    scan_direction="RightToLeft" if self.inverted else "LeftToRight",
+                    cross_section=cross_section,
+                )
+            )
         return self.shapes
 
 
@@ -124,6 +155,21 @@ class HorseshoePatternVertical(BasePattern):
         False,
         doc="If true, the top trench will be milled below the point.",
         display=Display("Inverted"),
+    )
+    closing_trench_width: float = param(
+        30.0e-6,
+        distance_param(
+            "Closing Trench Width",
+            "Width of the trench across the open end, centred on the point.",
+        ),
+    )
+    closing_trench_height: float = param(
+        0.0,
+        distance_param(
+            "Closing Trench Height",
+            "Height of a trench across the open end, beside the side trenches' "
+            "ends; 0 leaves the end open.",
+        ),
     )
     cross_section: CrossSectionPattern = param(
         CrossSectionPattern.Rectangle, cross_section_param()
@@ -178,4 +224,19 @@ class HorseshoePatternVertical(BasePattern):
         )
 
         self.shapes = [upper_pattern, left_pattern, right_pattern]
+        if self.closing_trench_width > 0 and self.closing_trench_height > 0:
+            # across the open end, flush with the side trenches' ends, milled
+            # towards them
+            closing_y = (height / 2) + (self.closing_trench_height / 2)
+            self.shapes.append(
+                FibsemRectangleSettings(
+                    width=self.closing_trench_width,
+                    height=self.closing_trench_height,
+                    depth=depth,
+                    centre_x=point.x,
+                    centre_y=point.y + (closing_y if inverted else -closing_y),
+                    scan_direction="TopToBottom" if inverted else "BottomToTop",
+                    cross_section=cross_section,
+                )
+            )
         return self.shapes

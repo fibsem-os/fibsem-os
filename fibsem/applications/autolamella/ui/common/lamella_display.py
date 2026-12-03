@@ -4,7 +4,7 @@ text, its defect icon and menu, and its grid label."""
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Dict, Optional, Tuple
+from typing import Dict, Optional, Sequence, Tuple
 
 from qtpy.QtWidgets import QAction, QLabel, QMenu
 
@@ -203,8 +203,20 @@ def completed_text(task: TaskState) -> str:
     return f"{task.name} \u00b7 {format_clock(when, datetime.now(when.tzinfo))}"
 
 
-def status_look(lamella: Lamella) -> tuple[str, str]:
-    """Return (text, stylesheet) for the status column."""
+def is_done(lamella: Lamella, workflow: Sequence[str]) -> bool:
+    """Whether every task in *workflow* (the names of the workflow's required
+    tasks) has completed on *lamella*; never for one judged failed, whose mark
+    says more, or with no workflow."""
+    if not workflow or lamella.is_failure:
+        return False
+    done = set(lamella.completed_tasks)
+    return all(name in done for name in workflow)
+
+
+def status_look(lamella: Lamella, workflow: Sequence[str] = ()) -> tuple[str, str]:
+    """Return (text, stylesheet) for the status column: the task running, else
+    "Done" once every task in *workflow* has completed, else the last task
+    done."""
     ts = lamella.task_state
     if ts and ts.status == TaskStatus.InProgress:
         return (
@@ -212,6 +224,10 @@ def status_look(lamella: Lamella) -> tuple[str, str]:
             f"color: {tokens.PRIMARY_COLOR}; background: transparent;",
         )
     last = lamella.last_completed_task
+    if last and is_done(lamella, workflow):
+        when = completed_text(last).split(" \u00b7 ", 1)
+        text = "\u2713 Done" + (f" \u00b7 {when[1]}" if len(when) > 1 else "")
+        return text, f"color: {tokens.GREEN_COLOR}; background: transparent;"
     if last:
         return completed_text(last), f"color: {NEUTRAL_550}; background: transparent;"
     return "", "background: transparent;"

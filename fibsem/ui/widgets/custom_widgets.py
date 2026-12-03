@@ -391,6 +391,8 @@ class ContextMenuAction:
     enabled: bool = True
     separator_after: bool = False
     data: Optional[Any] = None
+    # A submenu's entries; a label with these opens them rather than acting.
+    children: list["ContextMenuAction"] = field(default_factory=list)
 
 
 @dataclass
@@ -419,6 +421,18 @@ class ContextMenuConfig:
                 enabled=enabled,
                 separator_after=separator_after,
                 data=data,
+            )
+        )
+        return self
+
+    def add_submenu(
+        self, label: str, entries: list[tuple[str, Callable]]
+    ) -> "ContextMenuConfig":
+        """Add a submenu *label* whose entries are (label, callback) pairs."""
+        self.actions.append(
+            ContextMenuAction(
+                label=label,
+                children=[ContextMenuAction(text, callback=cb) for text, cb in entries],
             )
         )
         return self
@@ -455,6 +469,14 @@ class ContextMenu(QMenu):
     def _build_menu(self) -> None:
         """Build the menu from the configuration."""
         for menu_action in self._config.actions:
+            if menu_action.children:
+                submenu = self.addMenu(menu_action.label)
+                submenu.setEnabled(menu_action.enabled)
+                for child in menu_action.children:
+                    self._action_map[submenu.addAction(child.label)] = child
+                if menu_action.separator_after:
+                    self.addSeparator()
+                continue
             if menu_action.icon:
                 action = self.addAction(menu_action.icon, menu_action.label)
             else:

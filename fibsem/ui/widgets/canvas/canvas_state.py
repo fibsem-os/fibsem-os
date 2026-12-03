@@ -58,6 +58,10 @@ class MillingSpec(OverlaySpec):
     stage_colours: Sequence[str] = ()
     # Whether a left-drag on a pattern moves it; a drag elsewhere pans as ever.
     draggable: bool = True
+    # For a selected stage of drawn shapes: the kind a press draws (None: no
+    # drawing), and the shape whose handles are shown.
+    draw_kind: Optional[str] = None
+    selected_item: Optional[int] = None
 
 
 @dataclass
