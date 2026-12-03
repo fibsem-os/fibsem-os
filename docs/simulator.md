@@ -552,7 +552,7 @@ are in degrees, ranges are two-element lists, lengths in metres.
 | `grid_bar_width` | 3.5e-05 | bar width (m) |
 | `grid_mesh` | square | `square`, or `hexagonal` for a honeycomb of hexagons `grid_pitch` across their flats |
 | `grid_intensity` | 90 | how much reflected light from the bars leaks into a fluorescence channel |
-| `grid_radius` | 0.0014 | usable film radius (m); past it the rim, then the holder |
+| `grid_radius` | 0.00135 | usable film radius (m); past it the rim, then the holder; with the default rim a 3 mm grid |
 | `grid_rim_width` | 0.00015 | the metal rim's width (m) |
 | `grid_rotation` | unset | the grid's rotation (deg); random within the range when unset |
 | `grid_rotation_range` | 45 | the random rotation's range (deg) |
