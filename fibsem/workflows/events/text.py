@@ -8,7 +8,7 @@ web Events page shows it rather than reading payloads itself.
 from __future__ import annotations
 
 import math
-from typing import Any, Dict, Mapping, Optional
+from typing import Any, Callable, Dict, Mapping, Optional
 
 from fibsem.workflows.events import kinds as k
 
@@ -118,266 +118,389 @@ def _plain(value: Any) -> str:
     return str(value)
 
 
-def describe(record: Mapping[str, Any], asked: Optional[Asked] = None) -> Text:
-    """What *record* says: ``label``, and when it has them ``detail``, ``note``,
-    ``error`` and ``failed``."""
-    kind = str(record.get("kind") or "")
-    p = record.get("payload")
-    p = p if isinstance(p, dict) else {}
-    asked = asked or {}
+Payload = Mapping[str, Any]
+Say = Callable[[Payload, Payload, Asked], Text]
+# What each kind says, from its payload, the record and the questions asked so
+# far. A kind missing here says its plain fields (`_fields`).
+_SAYS: Dict[str, Say] = {}
 
-    if kind == k.PROMPT_RAISED:
-        positive, negative = p.get("positive"), p.get("negative")
-        choice = (
-            f"{positive}{f' or {negative}' if negative else ''}" if positive else None
-        )
-        return _text("asked", detail=p.get("message") or p.get("type"), note=choice)
-    if kind == k.PROMPT_ANSWERED:
-        q = asked.get(f"{record.get('session') or ''}:{p.get('question_id')}") or {}
-        yes = p.get("response")
-        button = (q.get("positive") if yes else q.get("negative")) or (
-            "yes" if yes else "no"
-        )
-        return _text(
-            "answered",
-            detail=_join(q.get("message") or p.get("type"), button),
-            note=_join(
-                p.get("adjusted") and "adjusted",
-                p.get("suggested_by") and f"suggested by {p.get('suggested_by')}",
-            ),
-        )
-    if kind == k.PROMPT_SUGGESTED:
-        return _text(
-            "suggested",
-            detail=_join(p.get("type"), "yes" if p.get("response") else "no"),
-            note=p.get("reason"),
-        )
-    if kind == k.PROMPT_CANCELLED:
-        return _text("withdrawn", detail=p.get("type"))
-    if kind == k.PROMPT_SUGGESTION_DISMISSED:
-        return _text("suggestion dismissed", detail=p.get("type"), note=p.get("reason"))
-    if kind in (k.PROPOSAL_HELD, k.QUESTION_ASKED):
-        return _text("proposal held", detail="the run waits on a proposal")
-    if kind in (k.PROPOSAL_RELEASED, k.QUESTION_RELEASED):
-        return _text("proposal released")
-    if kind == k.PROPOSAL_ASKED:
-        return _text(
-            "proposed",
-            detail=p.get("field") or p.get("kind") or p.get("type"),
-            note=_cites(p),
-        )
-    if kind == k.PROPOSAL_DECIDED:
-        return _text(
-            "decided", detail=_join(p.get("field") or p.get("kind"), p.get("outcome"))
-        )
-    if kind == k.REVIEW_DECIDED:
-        return _text(
-            "reviewed",
-            detail=_join(p.get("field"), p.get("outcome") or p.get("decision")),
-        )
-    if kind == k.ACTION:
-        if p.get("stops"):
-            return _text(
-                "stopped",
-                detail=f"{p.get('target') or p.get('what')}{' (its own)' if p.get('own') else ''}",
-                note=p.get("reason") or p.get("via"),
-            )
-        if p.get("refused"):
-            return _text(
-                "refused",
-                detail=p.get("what"),
-                note=f"{p.get('error_type')} at {p.get('level')}",
-            )
-        ok = bool(p.get("ok"))
-        return _text(
-            "did" if ok else "failed",
-            detail=p.get("what"),
-            note=_join(
-                p.get("request_id") and f"request {p.get('request_id')}", _cites(p)
-            ),
-            error=None if ok else (p.get("error_type") or p.get("status")),
-            failed=not ok,
-        )
-    if kind == k.NOTE:
-        message = (
-            p.get("to")
-            or p.get("reply_to")
-            or (record.get("actor") == "operator" and p.get("id"))
-        )
-        return _text(
-            "message" if message else "note",
-            detail=_join(p.get("text"), p.get("item_name")),
-            note=_cites(p),
-        )
-    if kind == k.EVIDENCE:
-        own = " (the agent's own)" if p.get("uploaded") else ""
-        return _text(
-            "evidence",
-            detail=f"{_file_name(p.get('image'))}{own}",
-            note=p.get("evidence_id"),
-        )
-    if kind == k.AGENT_NOTE:
-        return _text("message" if p.get("reply_to") else "note", detail=p.get("text"))
-    if kind == k.OPERATOR_MESSAGE:
-        return _text("message", detail=p.get("text"))
-    if kind == k.AGENT_MESSAGES_READ:
-        ids = p.get("ids") or []
-        many = isinstance(ids, list) and len(ids) > 1
-        return _text(
-            "read",
-            detail="The agent read your messages"
-            if many
-            else "The agent read your message",
-        )
-    if kind == k.AGENT_PLAN_EDITED:
-        sections = p.get("sections") or []
-        return _text("plan edited", detail=", ".join(map(str, sections)) or None)
-    if kind == k.AGENT_CONTEXT_RESET_ASKED:
-        return _text("context reset", detail="You asked the agent for a fresh context")
-    if kind == k.AGENT_SAMPLE_SET:
-        was, sample = p.get("was"), p.get("sample")
-        return _text("sample", detail=f"{was} → {sample}" if was else sample)
-    if kind == k.AGENT_STOP:
-        own = " (its own)" if p.get("own") else ""
+
+def _says(*kinds: str) -> Callable[[Say], Say]:
+    def register(say: Say) -> Say:
+        for kind in kinds:
+            if kind in _SAYS:
+                raise ValueError(f"{kind} already has a describer")
+            _SAYS[kind] = say
+        return say
+
+    return register
+
+
+def _label(label: str, **fields: Any) -> Say:
+    """A describer that always says *label*, with *fields* named from the payload."""
+
+    def say(p: Payload, record: Payload, asked: Asked) -> Text:
+        return _text(label, **{name: p.get(key) for name, key in fields.items()})
+
+    return say
+
+
+@_says(k.PROMPT_RAISED)
+def _prompt_raised(p: Payload, record: Payload, asked: Asked) -> Text:
+    positive, negative = p.get("positive"), p.get("negative")
+    choice = f"{positive}{f' or {negative}' if negative else ''}" if positive else None
+    return _text("asked", detail=p.get("message") or p.get("type"), note=choice)
+
+
+@_says(k.PROMPT_ANSWERED)
+def _prompt_answered(p: Payload, record: Payload, asked: Asked) -> Text:
+    q = asked.get(f"{record.get('session') or ''}:{p.get('question_id')}") or {}
+    yes = p.get("response")
+    button = (q.get("positive") if yes else q.get("negative")) or (
+        "yes" if yes else "no"
+    )
+    return _text(
+        "answered",
+        detail=_join(q.get("message") or p.get("type"), button),
+        note=_join(
+            p.get("adjusted") and "adjusted",
+            p.get("suggested_by") and f"suggested by {p.get('suggested_by')}",
+        ),
+    )
+
+
+@_says(k.PROMPT_SUGGESTED)
+def _prompt_suggested(p: Payload, record: Payload, asked: Asked) -> Text:
+    return _text(
+        "suggested",
+        detail=_join(p.get("type"), "yes" if p.get("response") else "no"),
+        note=p.get("reason"),
+    )
+
+
+_says(k.PROMPT_CANCELLED)(_label("withdrawn", detail="type"))
+_says(k.PROMPT_SUGGESTION_DISMISSED)(
+    _label("suggestion dismissed", detail="type", note="reason")
+)
+
+
+@_says(k.PROPOSAL_HELD, k.QUESTION_ASKED)
+def _proposal_held(p: Payload, record: Payload, asked: Asked) -> Text:
+    return _text("proposal held", detail="the run waits on a proposal")
+
+
+_says(k.PROPOSAL_RELEASED, k.QUESTION_RELEASED)(_label("proposal released"))
+
+
+@_says(k.PROPOSAL_ASKED)
+def _proposal_asked(p: Payload, record: Payload, asked: Asked) -> Text:
+    return _text(
+        "proposed",
+        detail=p.get("field") or p.get("kind") or p.get("type"),
+        note=_cites(p),
+    )
+
+
+@_says(k.PROPOSAL_DECIDED)
+def _proposal_decided(p: Payload, record: Payload, asked: Asked) -> Text:
+    return _text(
+        "decided", detail=_join(p.get("field") or p.get("kind"), p.get("outcome"))
+    )
+
+
+@_says(k.REVIEW_DECIDED)
+def _review_decided(p: Payload, record: Payload, asked: Asked) -> Text:
+    return _text(
+        "reviewed",
+        detail=_join(p.get("field"), p.get("outcome") or p.get("decision")),
+    )
+
+
+@_says(k.ACTION)
+def _action(p: Payload, record: Payload, asked: Asked) -> Text:
+    if p.get("stops"):
         return _text(
             "stopped",
-            detail=f"{p.get('what') or p.get('action')}{own}",
-            note=p.get("reason"),
+            detail=f"{p.get('target') or p.get('what')}{' (its own)' if p.get('own') else ''}",
+            note=p.get("reason") or p.get("via"),
         )
-    if kind == k.AGENT_SESSION_BUDGET:
-        budget, spent = p.get("budget_usd"), p.get("spent_usd")
-        used = (
-            round(100 * spent / budget)
-            if _num(budget) and budget and _num(spent)
-            else 0
-        )
-        shown = budget if isinstance(budget, int) else f"{float(budget or 0):.2f}"
-        return _text(
-            "budget", detail=f"The agent has used {used}% of its ${shown} budget"
-        )
-    if kind == k.AGENT_CALLED:
-        if p.get("ok"):
-            return _text("called", detail=p.get("action"), note=f"at {p.get('level')}")
-        return _text(
-            "call failed",
-            detail=p.get("action"),
-            note=f"at {p.get('level')}",
-            error=p.get("error_type") or p.get("status"),
-            failed=True,
-        )
-    if kind == k.AGENT_REFUSED:
+    if p.get("refused"):
         return _text(
             "refused",
-            detail=p.get("action"),
+            detail=p.get("what"),
             note=f"{p.get('error_type')} at {p.get('level')}",
         )
-    if kind == k.REQUEST_RAISED:
-        tools = ", ".join(
-            str(a.get("tool")) for a in p.get("actions") or [] if isinstance(a, dict)
-        )
-        return _text("requested", detail=tools, note=p.get("reason"))
-    if kind == k.REQUEST_DECIDED:
-        return _text(
-            "rejected" if p.get("outcome") == "rejected" else "approved",
-            detail=f"request {p.get('request_id')}",
-            note=p.get("reason"),
-        )
-    if kind == k.REQUEST_APPLIED:
-        return _text("applied", detail=f"request {p.get('request_id')}")
-    if kind == k.REQUEST_FINISHED:
-        return _text(
-            "finished",
-            detail=f"request {p.get('request_id')} · {p.get('status')}",
-            note=f"{p.get('applied')} of {p.get('of')} applied",
-        )
-    if kind == k.REQUEST_CANCELLED:
-        return _text(
-            "cancelled", detail=f"request {p.get('request_id')}", note=p.get("why")
-        )
-    if kind == k.TASK_STARTED:
-        return _text("started", detail=p.get("task_name"))
-    if kind == k.TASK_COMPLETED:
-        return _text("completed", detail=p.get("task_name"))
-    if kind == k.TASK_FAILED:
-        return _text(
-            "failed", detail=p.get("task_name"), error=p.get("error"), failed=True
-        )
-    if kind == k.TASK_CANCELLED:
-        return _text("stopped", detail=p.get("task_name"))
-    if kind == k.TASK_SKIPPED:
-        missing = p.get("missing_prereqs")
-        reason = p.get("skip_reason")
-        note = f"{reason}: {', '.join(map(str, missing))}" if missing else reason
-        return _text("skipped", detail=p.get("task_name"), note=note)
-    if kind == k.TASK_STEP:
-        return _text("step", detail=p.get("display_message") or p.get("step"))
-    if kind == k.WORKFLOW_STARTED:
-        return _text("run started")
-    if kind == k.WORKFLOW_COMPLETED:
-        return _text("run completed")
-    if kind == k.WORKFLOW_CANCELLED:
-        return _text("run stopped")
-    if kind == k.WORKFLOW_STALLED:
-        return _text("run stalled", error=p.get("error"), failed=True)
-    if kind == k.WORKFLOW_FAILED:
-        return _text("run failed", error=p.get("error"), failed=True)
-    if kind == k.ITEM_COMPLETED:
-        return _text("item done")
-    if kind == k.EXPERIMENT_COMPLETED:
-        return _text("experiment done")
-    if kind == k.WORKFLOW_CHANGED:
-        return _text("setting", detail=f"{p.get('field')} → {_plain(p.get('value'))}")
-    if kind == k.EDIT:
-        item = p.get("item")
-        name = item.get("name") if isinstance(item, dict) else None
-        return _text(
-            "edited",
-            detail=_join(name, p.get("task"), p.get("target")),
-            note=p.get("via"),
-        )
-    if kind == k.STAGE_MOVED:
-        return _stage_move(p)
-    if kind == k.BEAM_SHIFTED:
-        return _text("beam shift", detail=p.get("beam_type"))
-    if kind in (k.IMAGE_ACQUIRED, k.FM_IMAGE_ACQUIRED):
-        hfw = p.get("hfw")
-        return _text(
-            "image",
-            detail=_join(
-                p.get("beam_type") or ("FM" if kind == k.FM_IMAGE_ACQUIRED else ""),
-                f"{hfw * 1e6:.0f} µm" if _num(hfw) else None,
-            ),
-            note=_file_name(p.get("path")) if p.get("path") else None,
-        )
-    if kind == k.MILLING:
-        failed = p.get("status") == "failed"
-        return _text(
-            "milling",
-            detail=_join(
-                p.get("milling_task_name"), None if failed else p.get("status")
-            ),
-            note=p.get("reason"),
-            error="failed" if failed else None,
-            failed=failed,
-        )
-    if kind == k.MILLING_STAGE_STARTED:
-        stage = p.get("stage")
-        stage_name = stage.get("name") if isinstance(stage, dict) else None
-        return _text(
-            "milling stage", detail=p.get("name") or p.get("stage_name") or stage_name
-        )
-    if kind == k.AUTOFOCUS:
-        return _text("autofocus", detail=_join(p.get("beam_type"), p.get("method")))
-    if kind == k.ALIGNMENT:
-        return _text("alignment", detail=p.get("status"))
+    ok = bool(p.get("ok"))
+    return _text(
+        "did" if ok else "failed",
+        detail=p.get("what"),
+        note=_join(p.get("request_id") and f"request {p.get('request_id')}", _cites(p)),
+        error=None if ok else (p.get("error_type") or p.get("status")),
+        failed=not ok,
+    )
 
-    # Anything else: its plain fields, briefly.
+
+@_says(k.NOTE)
+def _note(p: Payload, record: Payload, asked: Asked) -> Text:
+    message = (
+        p.get("to")
+        or p.get("reply_to")
+        or (record.get("actor") == "operator" and p.get("id"))
+    )
+    return _text(
+        "message" if message else "note",
+        detail=_join(p.get("text"), p.get("item_name")),
+        note=_cites(p),
+    )
+
+
+@_says(k.EVIDENCE)
+def _evidence(p: Payload, record: Payload, asked: Asked) -> Text:
+    own = " (the agent's own)" if p.get("uploaded") else ""
+    return _text(
+        "evidence",
+        detail=f"{_file_name(p.get('image'))}{own}",
+        note=p.get("evidence_id"),
+    )
+
+
+@_says(k.AGENT_NOTE)
+def _agent_note(p: Payload, record: Payload, asked: Asked) -> Text:
+    return _text("message" if p.get("reply_to") else "note", detail=p.get("text"))
+
+
+_says(k.OPERATOR_MESSAGE)(_label("message", detail="text"))
+
+
+@_says(k.AGENT_MESSAGES_READ)
+def _messages_read(p: Payload, record: Payload, asked: Asked) -> Text:
+    ids = p.get("ids") or []
+    many = isinstance(ids, list) and len(ids) > 1
+    return _text(
+        "read",
+        detail="The agent read your messages"
+        if many
+        else "The agent read your message",
+    )
+
+
+@_says(k.AGENT_PLAN_EDITED)
+def _plan_edited(p: Payload, record: Payload, asked: Asked) -> Text:
+    sections = p.get("sections") or []
+    return _text("plan edited", detail=", ".join(map(str, sections)) or None)
+
+
+@_says(k.AGENT_CONTEXT_RESET_ASKED)
+def _context_reset(p: Payload, record: Payload, asked: Asked) -> Text:
+    return _text("context reset", detail="You asked the agent for a fresh context")
+
+
+@_says(k.AGENT_SAMPLE_SET)
+def _sample_set(p: Payload, record: Payload, asked: Asked) -> Text:
+    was, sample = p.get("was"), p.get("sample")
+    return _text("sample", detail=f"{was} → {sample}" if was else sample)
+
+
+@_says(k.AGENT_STOP)
+def _agent_stop(p: Payload, record: Payload, asked: Asked) -> Text:
+    own = " (its own)" if p.get("own") else ""
+    return _text(
+        "stopped",
+        detail=f"{p.get('what') or p.get('action')}{own}",
+        note=p.get("reason"),
+    )
+
+
+@_says(k.AGENT_SESSION_BUDGET)
+def _budget(p: Payload, record: Payload, asked: Asked) -> Text:
+    budget, spent = p.get("budget_usd"), p.get("spent_usd")
+    used = round(100 * spent / budget) if _num(budget) and budget and _num(spent) else 0
+    shown = budget if isinstance(budget, int) else f"{float(budget or 0):.2f}"
+    return _text("budget", detail=f"The agent has used {used}% of its ${shown} budget")
+
+
+@_says(k.AGENT_CALLED)
+def _agent_called(p: Payload, record: Payload, asked: Asked) -> Text:
+    if p.get("ok"):
+        return _text("called", detail=p.get("action"), note=f"at {p.get('level')}")
+    return _text(
+        "call failed",
+        detail=p.get("action"),
+        note=f"at {p.get('level')}",
+        error=p.get("error_type") or p.get("status"),
+        failed=True,
+    )
+
+
+@_says(k.AGENT_REFUSED)
+def _agent_refused(p: Payload, record: Payload, asked: Asked) -> Text:
+    return _text(
+        "refused",
+        detail=p.get("action"),
+        note=f"{p.get('error_type')} at {p.get('level')}",
+    )
+
+
+@_says(k.REQUEST_RAISED)
+def _request_raised(p: Payload, record: Payload, asked: Asked) -> Text:
+    tools = ", ".join(
+        str(a.get("tool")) for a in p.get("actions") or [] if isinstance(a, dict)
+    )
+    return _text("requested", detail=tools, note=p.get("reason"))
+
+
+@_says(k.REQUEST_DECIDED)
+def _request_decided(p: Payload, record: Payload, asked: Asked) -> Text:
+    return _text(
+        "rejected" if p.get("outcome") == "rejected" else "approved",
+        detail=f"request {p.get('request_id')}",
+        note=p.get("reason"),
+    )
+
+
+@_says(k.REQUEST_APPLIED)
+def _request_applied(p: Payload, record: Payload, asked: Asked) -> Text:
+    return _text("applied", detail=f"request {p.get('request_id')}")
+
+
+@_says(k.REQUEST_FINISHED)
+def _request_finished(p: Payload, record: Payload, asked: Asked) -> Text:
+    return _text(
+        "finished",
+        detail=f"request {p.get('request_id')} · {p.get('status')}",
+        note=f"{p.get('applied')} of {p.get('of')} applied",
+    )
+
+
+@_says(k.REQUEST_CANCELLED)
+def _request_cancelled(p: Payload, record: Payload, asked: Asked) -> Text:
+    return _text(
+        "cancelled", detail=f"request {p.get('request_id')}", note=p.get("why")
+    )
+
+
+_says(k.TASK_STARTED)(_label("started", detail="task_name"))
+_says(k.TASK_COMPLETED)(_label("completed", detail="task_name"))
+_says(k.TASK_CANCELLED)(_label("stopped", detail="task_name"))
+
+
+@_says(k.TASK_FAILED)
+def _task_failed(p: Payload, record: Payload, asked: Asked) -> Text:
+    return _text("failed", detail=p.get("task_name"), error=p.get("error"), failed=True)
+
+
+@_says(k.TASK_SKIPPED)
+def _task_skipped(p: Payload, record: Payload, asked: Asked) -> Text:
+    missing = p.get("missing_prereqs")
+    reason = p.get("skip_reason")
+    note = f"{reason}: {', '.join(map(str, missing))}" if missing else reason
+    return _text("skipped", detail=p.get("task_name"), note=note)
+
+
+@_says(k.TASK_STEP)
+def _task_step(p: Payload, record: Payload, asked: Asked) -> Text:
+    return _text("step", detail=p.get("display_message") or p.get("step"))
+
+
+_says(k.WORKFLOW_STARTED)(_label("run started"))
+_says(k.WORKFLOW_COMPLETED)(_label("run completed"))
+_says(k.WORKFLOW_CANCELLED)(_label("run stopped"))
+_says(k.ITEM_COMPLETED)(_label("item done"))
+_says(k.EXPERIMENT_COMPLETED)(_label("experiment done"))
+
+
+@_says(k.WORKFLOW_STALLED)
+def _workflow_stalled(p: Payload, record: Payload, asked: Asked) -> Text:
+    return _text("run stalled", error=p.get("error"), failed=True)
+
+
+@_says(k.WORKFLOW_FAILED)
+def _workflow_failed(p: Payload, record: Payload, asked: Asked) -> Text:
+    return _text("run failed", error=p.get("error"), failed=True)
+
+
+@_says(k.WORKFLOW_CHANGED)
+def _workflow_changed(p: Payload, record: Payload, asked: Asked) -> Text:
+    return _text("setting", detail=f"{p.get('field')} → {_plain(p.get('value'))}")
+
+
+@_says(k.EDIT)
+def _edit(p: Payload, record: Payload, asked: Asked) -> Text:
+    item = p.get("item")
+    name = item.get("name") if isinstance(item, dict) else None
+    return _text(
+        "edited",
+        detail=_join(name, p.get("task"), p.get("target")),
+        note=p.get("via"),
+    )
+
+
+@_says(k.STAGE_MOVED)
+def _stage_moved(p: Payload, record: Payload, asked: Asked) -> Text:
+    return _stage_move(p)
+
+
+_says(k.BEAM_SHIFTED)(_label("beam shift", detail="beam_type"))
+_says(k.ALIGNMENT)(_label("alignment", detail="status"))
+
+
+@_says(k.IMAGE_ACQUIRED, k.FM_IMAGE_ACQUIRED)
+def _image(p: Payload, record: Payload, asked: Asked) -> Text:
+    hfw = p.get("hfw")
+    fm = "FM" if record.get("kind") == k.FM_IMAGE_ACQUIRED else ""
+    return _text(
+        "image",
+        detail=_join(
+            p.get("beam_type") or fm, f"{hfw * 1e6:.0f} µm" if _num(hfw) else None
+        ),
+        note=_file_name(p.get("path")) if p.get("path") else None,
+    )
+
+
+@_says(k.MILLING)
+def _milling(p: Payload, record: Payload, asked: Asked) -> Text:
+    failed = p.get("status") == "failed"
+    return _text(
+        "milling",
+        detail=_join(p.get("milling_task_name"), None if failed else p.get("status")),
+        note=p.get("reason"),
+        error="failed" if failed else None,
+        failed=failed,
+    )
+
+
+@_says(k.MILLING_STAGE_STARTED)
+def _milling_stage(p: Payload, record: Payload, asked: Asked) -> Text:
+    stage = p.get("stage")
+    stage_name = stage.get("name") if isinstance(stage, dict) else None
+    return _text(
+        "milling stage", detail=p.get("name") or p.get("stage_name") or stage_name
+    )
+
+
+@_says(k.AUTOFOCUS)
+def _autofocus(p: Payload, record: Payload, asked: Asked) -> Text:
+    return _text("autofocus", detail=_join(p.get("beam_type"), p.get("method")))
+
+
+def _fields(kind: str, p: Mapping[str, Any]) -> Text:
+    """A kind with no describer: its plain fields, briefly."""
     brief = [
         f"{key} {_plain(value)}"
         for key, value in p.items()
         if value is None or isinstance(value, (str, int, float, bool))
     ][:4]
     return _text(kind.replace("_", " "), note=" · ".join(brief))
+
+
+def describe(record: Mapping[str, Any], asked: Optional[Asked] = None) -> Text:
+    """What *record* says: ``label``, and when it has them ``detail``, ``note``,
+    ``error`` and ``failed``."""
+    kind = str(record.get("kind") or "")
+    p = record.get("payload")
+    p = p if isinstance(p, dict) else {}
+    say = _SAYS.get(kind)
+    return say(p, record, asked or {}) if say else _fields(kind, p)
 
 
 def line(record: Mapping[str, Any], asked: Optional[Asked] = None) -> str:

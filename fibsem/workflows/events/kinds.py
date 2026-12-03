@@ -8,6 +8,9 @@ experiment still knows it.
 
 A kind written anywhere must be registered here; the tests fail on one that is
 not.
+A new kind also gets its words (`events.text`) and its wake-up line for the
+agent (`fibsem.ai.agent.watch`), or is listed as having none
+(tests/test_event_kinds_handled.py).
 """
 
 from __future__ import annotations
