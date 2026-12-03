@@ -24,7 +24,7 @@ _app = QApplication.instance() or QApplication(sys.argv)
 def test_every_built_in_pattern_has_a_heading():
     names = get_pattern_names()
     groups = pattern_combo.grouped(names)
-    assert [g for g, _ in groups] == ["Basic", "Lamella", "Fiducial", "Other"]
+    assert [g for g, _ in groups] == ["Basic", "Lamella", "Liftout", "Fiducial", "Other"]
     listed = [n for _, members in groups for n in members]
     assert sorted(listed) == sorted(names)
 

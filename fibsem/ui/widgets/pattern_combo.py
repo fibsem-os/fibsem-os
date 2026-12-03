@@ -26,14 +26,12 @@ GROUPS: Tuple[Tuple[str, Tuple[str, ...]], ...] = (
         (
             "Trench",
             "TrapezoidTrench",
-            "Horseshoe",
-            "HorseshoeVertical",
             "Undercut",
             "MicroExpansion",
             "WaffleNotch",
-            "SerialSection",
         ),
     ),
+    ("Liftout", ("Horseshoe", "HorseshoeVertical", "SerialSection")),
     ("Fiducial", ("Fiducial", "Dotted Fiducial")),
     (
         "Other",
