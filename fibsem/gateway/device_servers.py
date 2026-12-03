@@ -673,7 +673,9 @@ class DeviceServers:
         if not server.tunnel:
             raise PairRefused(
                 "Pairing goes through the device PC's gateway, which only its own PC "
-                "reaches: give this Device Server an SSH tunnel (user@host) first."
+                "reaches: give this Device Server an SSH tunnel (user@host) first, "
+                "or pair by hand: start it with --pair and run fibsem-cli "
+                "pair-device <address>:<port> <code> here."
             )
         try:
             tunnel = self._tunnels.ensure(
