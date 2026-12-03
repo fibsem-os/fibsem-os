@@ -1,4 +1,6 @@
 {
+  "closing_trench_height": 3e-05,
+  "closing_trench_width": 0.0,
   "cross_section": "Rectangle",
   "depth": 1e-05,
   "inverted": false,

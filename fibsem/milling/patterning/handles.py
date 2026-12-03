@@ -168,19 +168,41 @@ def _dotted_fiducial_resize(
 
 
 def _horseshoe_handles(p: HorseshoePattern) -> List[Handle]:
-    # the trenches as a trench's, except on the side the side trench closes,
-    # where the side trench's outer edge is the edge
+    # the trenches as a trench's, except on a side a trench closes, where
+    # that trench's outer edge is the edge
     s = -1.0 if p.inverted else 1.0
-    closed = "left" if p.inverted else "right"
+    x = p.point.x
     side_y = p.point.y + (p.upper_trench_height - p.lower_trench_height) / 2
-    return [h for h in _trench_handles(p) if h.part != closed] + [
-        Handle("side", p.point.x + s * (p.width / 2 + p.side_width), side_y, s, 0.0)
-    ]
+    closed = {"left" if p.inverted else "right"}
+    found = [Handle("side", x + s * (p.width / 2 + p.side_width), side_y, s, 0.0)]
+    if _closed(p):
+        closed.add("right" if p.inverted else "left")
+        cw, ch = p.closing_trench_width, p.closing_trench_height
+        found += [
+            Handle("closing", x - s * (p.width / 2 + cw), side_y, -s, 0.0),
+            Handle(
+                "closing_height",
+                x - s * (p.width / 2 + cw / 2),
+                side_y + ch / 2,
+                0.0,
+                1.0,
+            ),
+        ]
+    return [h for h in _trench_handles(p) if h.part not in closed] + found
+
+
+def _closed(p) -> bool:
+    """Whether a horseshoe mills a trench across its open end."""
+    return p.closing_trench_width > 0 and p.closing_trench_height > 0
 
 
 def _horseshoe_resize(p: HorseshoePattern, handle: Handle, distance: float) -> None:
     if handle.part == "side":
         _grow(p, "side_width", distance)  # its inner edge stays on the trenches
+    elif handle.part == "closing":
+        _grow(p, "closing_trench_width", distance)  # flush with the trenches
+    elif handle.part == "closing_height":
+        _grow(p, "closing_trench_height", 2 * distance)
     else:
         _trench_resize(p, handle, distance)
 
@@ -189,14 +211,22 @@ def _horseshoe_vertical_handles(p: HorseshoePatternVertical) -> List[Handle]:
     x, y = p.point.x, p.point.y
     s = -1.0 if p.inverted else 1.0  # which way the cross trench lies
     half, trench = p.width / 2, p.side_trench_width
-    return [
+    found = [
         Handle("right", x + half + trench, y, 1.0, 0.0),
         Handle("left", x - half - trench, y, -1.0, 0.0),
         Handle("spacing_right", x + half, y, 1.0, 0.0),
         Handle("spacing_left", x - half, y, -1.0, 0.0),
         Handle("top", x, y + s * (p.height / 2 + p.top_trench_height), 0.0, s),
+    ]
+    if not _closed(p):
         # the side trenches' open ends, on the right one
-        Handle("bottom", x + half + trench / 2, y - s * p.height / 2, 0.0, -s),
+        return found + [
+            Handle("bottom", x + half + trench / 2, y - s * p.height / 2, 0.0, -s)
+        ]
+    cw, ch = p.closing_trench_width, p.closing_trench_height
+    return found + [
+        Handle("closing", x, y - s * (p.height / 2 + ch), 0.0, -s),
+        Handle("closing_width", x + cw / 2, y - s * (p.height / 2 + ch / 2), 1.0, 0.0),
     ]
 
 
@@ -210,6 +240,10 @@ def _horseshoe_vertical_resize(
         _grow(p, "top_trench_height", distance)
     elif part == "bottom":
         _grow(p, "height", 2 * distance)
+    elif part == "closing":
+        _grow(p, "closing_trench_height", distance)  # flush with the side trenches
+    elif part == "closing_width":
+        _grow(p, "closing_trench_width", 2 * distance)
     else:
         # an inner edge: the gap between the side trenches grows into them,
         # their outer edges staying where they are
@@ -375,6 +409,8 @@ _HANDLES: Dict[
             "spacing_top": ("spacing",),
             "spacing_bottom": ("spacing",),
             "side": ("side_width",),
+            "closing": ("closing_trench_width",),
+            "closing_height": ("closing_trench_height",),
         },
     ),
     HorseshoePatternVertical: (
@@ -387,6 +423,8 @@ _HANDLES: Dict[
             "spacing_left": ("width", "side_trench_width"),
             "top": ("top_trench_height",),
             "bottom": ("height",),
+            "closing": ("closing_trench_height",),
+            "closing_width": ("closing_trench_width",),
         },
     ),
     UndercutPattern: (

@@ -167,6 +167,10 @@ def test_microexpansion_height_grows_evenly():
         HorseshoePattern(inverted=True),
         HorseshoePatternVertical(point=Point(-1 * UM, 0)),
         HorseshoePatternVertical(inverted=True),
+        HorseshoePattern(closing_trench_width=4 * UM),
+        HorseshoePattern(closing_trench_width=4 * UM, inverted=True),
+        HorseshoePatternVertical(closing_trench_height=4 * UM),
+        HorseshoePatternVertical(closing_trench_height=4 * UM, inverted=True),
         UndercutPattern(point=Point(0, 1 * UM)),
         WaffleNotchPattern(point=Point(1 * UM, 0)),
         WaffleNotchPattern(inverted=True),
@@ -176,6 +180,10 @@ def test_microexpansion_height_grows_evenly():
         "horseshoe-inverted",
         "horseshoe-vertical",
         "horseshoe-vertical-inverted",
+        "horseshoe-closed",
+        "horseshoe-closed-inverted",
+        "horseshoe-vertical-closed",
+        "horseshoe-vertical-closed-inverted",
         "undercut",
         "notch",
         "notch-inverted",
@@ -295,3 +303,29 @@ def test_a_dotted_fiducial_handle_is_its_last_dot():
     assert h.resize(p, "size", 1 * UM)
     assert p.size == pytest.approx(12 * UM)
     assert h.shared_sizes(p, "size") == ("size",)
+
+
+@pytest.mark.parametrize("inverted", [False, True])
+def test_a_closing_trench_sits_flush_across_the_open_end(inverted):
+    p = HorseshoePattern(closing_trench_width=4 * UM, inverted=inverted)
+    upper, _, side, closing = p.define()
+    open_end = upper.centre_x + (upper.width / 2 if inverted else -upper.width / 2)
+    inner = closing.centre_x + (-closing.width / 2 if inverted else closing.width / 2)
+    assert inner == pytest.approx(open_end)
+    assert closing.height == pytest.approx(30 * UM)
+    assert h.resize(p, "closing", 1 * UM)
+    assert p.closing_trench_width == pytest.approx(5 * UM)
+    v = HorseshoePatternVertical(closing_trench_height=4 * UM, inverted=inverted)
+    top, left, _, closing = v.define()
+    end = left.centre_y + (left.height / 2 if inverted else -left.height / 2)
+    inner = closing.centre_y + (-closing.height / 2 if inverted else closing.height / 2)
+    assert inner == pytest.approx(end)
+    assert (top.centre_y > 0) != inverted and (closing.centre_y < 0) != inverted
+    assert h.resize(v, "closing_width", 1 * UM)
+    assert v.closing_trench_width == pytest.approx(32 * UM)
+
+
+def test_a_horseshoe_end_is_open_by_default():
+    assert len(HorseshoePattern().define()) == 3
+    assert len(HorseshoePatternVertical().define()) == 3
+    assert h.handle(HorseshoePatternVertical(), "closing") is None
