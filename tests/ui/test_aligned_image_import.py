@@ -195,10 +195,18 @@ class TestTheStartingPlacement:
         finally:
             microscope.electron.scan_rotation.value = before
 
-    def test_upright_keeps_its_shape_on_a_pre_tilted_stage(self, tmp_path):
-        """A 40 degree pre-tilt shuttle and a 180 degree SEM scan rotation: half a
-        turn at the same tilt tips the sample 80 degrees off face-on, stretching a
-        round grid nearly 6x. The opposite tilt keeps it face-on."""
+    @pytest.mark.parametrize(
+        "view, turned",
+        [(SQUARE, True), (("FIB", BeamType.ION), False), (FORESHORTENED, True)],
+    )
+    def test_upright_keeps_its_shape_on_a_pre_tilted_stage(
+        self, tmp_path, view, turned
+    ):
+        """A 40 degree pre-tilt shuttle, in a view that needs the half turn: at the
+        same tilt it tips the sample 80 degrees off face-on, stretching a round grid
+        nearly 6x in the SEM view. The opposite tilt keeps it as a face-on sample
+        looks in that view."""
+        import copy
         import math
 
         from fibsem import config as cfg
@@ -213,21 +221,31 @@ class TestTheStartingPlacement:
         utils.save_yaml(path, data)
         scope = demo_session(path)
         try:
-            scope.electron.scan_rotation.value = math.pi
+            beam = scope.electron if view[1] is BeamType.ELECTRON else scope.ion
+            beam.scan_rotation.value = math.pi if turned else 0.0
             w = FibsemOverviewWidget(OverviewSession(scope))
             w.resize(900, 700)
-            w.set_image(_beam_image(scope, *SQUARE))
+            w.set_image(_beam_image(scope, *view))
             frame = w._frame()
             w.aligned_images.refresh(frame)
             projection = FMStageProjection(
                 geometry=assumed_geometry(scope), pixel_size=1e-6, shape=(40, 60)
             )
             pose = assumed_pose(scope)
+            face_on = copy.deepcopy(frame.origin)
+            face_on.r, face_on.t = pose.r, pose.t
+            expected, _ = image_map(projection, face_on, frame.projection, frame.origin)
             base = w.aligned_images.base_at(projection, pose, (0.0, 0.0))
             a, _ = image_map(projection, base, frame.projection, frame.origin)
-            singular = np.linalg.svd(a, compute_uv=False)
-            assert singular[0] == pytest.approx(singular[1], rel=1e-3)
+            np.testing.assert_allclose(
+                np.linalg.svd(a, compute_uv=False),
+                np.linalg.svd(expected, compute_uv=False),
+                rtol=1e-3,
+            )
             assert abs(decompose(a)[1]) == pytest.approx(0.0, abs=1e-6)
+            assert base.r % (2 * math.pi) == pytest.approx(
+                (pose.r + math.pi) % (2 * math.pi)
+            )
             w.close()
         finally:
             scope.disconnect()
