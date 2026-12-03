@@ -1568,8 +1568,9 @@ class FibsemOverviewWidget(OverviewWidgetBase):
 
         source = dialog.source
         try:
-            geometry = assumed_geometry(self.microscope)
-            pose = assumed_pose(self.microscope)
+            own_camera = not source.from_other_microscope
+            geometry = assumed_geometry(self.microscope, own_camera)
+            pose = assumed_pose(self.microscope, own_camera)
             roles, shape = dialog.roles, source.data.shape
             height, width = shape[roles.index("Y")], shape[roles.index("X")]
             projection = FMStageProjection(

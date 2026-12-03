@@ -87,6 +87,9 @@ class ImportSource:
     # carried into the imported copy rather than made up.
     channel_metadata: Optional[List[FluorescenceChannelMetadata]] = None
     described_by: str = "no metadata"  # where the suggestions came from
+    # A file only another microscope writes (a CZI): placed as a camera looking
+    # straight down at the sample, never as this system's FM camera sees.
+    from_other_microscope: bool = False
 
     @property
     def is_rgb(self) -> bool:
@@ -260,6 +263,7 @@ def _read_czi(path: str) -> ImportSource:
         logger.info(f"{path} has {count} scenes; importing the first")
     source = ImportSource(path=path, data=data, axes=axes, roles=suggest_roles(axes))
     source.described_by = "CZI metadata"
+    source.from_other_microscope = True
     try:
         root = ET.fromstring(xml)
     except ET.ParseError as e:
@@ -517,39 +521,50 @@ def build_image(
 # ── how an imported image is assumed to have been taken ────────────────────────
 
 
-def assumed_geometry(microscope):
+def assumed_geometry(microscope, own_camera: bool = True):
     """The camera an imported image is taken to have come from: this system's FM
-    camera when it has one -- so an image exported from it without metadata lands
-    as its own acquisitions do -- else one looking straight down the stage, with no
-    flips. The file cannot say; Fit from points corrects the turn, and a mirror is
-    the import dialog's to set."""
+    camera when it has one and *own_camera* -- so an image exported from it
+    without metadata lands as its own acquisitions do -- else one looking straight
+    down the stage, with no flips. The file cannot say; Fit from points corrects
+    the turn, and a mirror is the import dialog's to set."""
     from fibsem.structures.system import CameraImageTransform
 
-    try:
-        return microscope.fm_image_geometry()
-    except (ValueError, AttributeError):
-        return replace(
-            microscope.hardware_geometry(),
-            transform=CameraImageTransform.NONE,
-            camera_tilt=0.0,
-        )
+    if own_camera:
+        try:
+            return microscope.fm_image_geometry()
+        except (ValueError, AttributeError):
+            pass
+    return replace(
+        microscope.hardware_geometry(),
+        transform=CameraImageTransform.NONE,
+        camera_tilt=0.0,
+    )
 
 
-def assumed_pose(microscope):
+def assumed_pose(microscope, own_camera: bool = True):
     """The stage rotation and tilt an imported image is taken at, matching
-    `assumed_geometry`: with an FM camera, the pose the FM images from -- its own
-    orientation where the stage re-poses for it, else the first its device names
-    (an offset FM beside the FIB images in the FIB pose); without one, the SEM's."""
-    try:
-        return microscope.stage_movement.orientation("FM")
-    except ValueError:
-        pass
-    try:
-        microscope.fm_image_geometry()
-        orientations = microscope.system.stage.devices["FM"].available_orientations
-    except (ValueError, AttributeError, KeyError):
-        orientations = None
-    for name in [*(orientations or [])[:1], "SEM"]:
+    `assumed_geometry`: with this system's FM camera, the pose the FM images from
+    -- its own orientation where the stage re-poses for it, else the first its
+    device names (an offset FM beside the FIB images in the FIB pose); otherwise
+    the SEM's. An FM position with no FM fitted is not a camera: its pose with the
+    straight-down camera would foreshorten the image by the angle between them."""
+    if own_camera:
+        try:
+            microscope.fm_image_geometry()
+        except (ValueError, AttributeError):
+            own_camera = False
+    orientations = []
+    if own_camera:
+        try:
+            return microscope.stage_movement.orientation("FM")
+        except ValueError:
+            pass
+        try:
+            devices = microscope.system.stage.devices
+            orientations = list(devices["FM"].available_orientations or [])[:1]
+        except (AttributeError, KeyError):
+            orientations = []
+    for name in [*orientations, "SEM"]:
         try:
             return microscope.stage_movement.orientation(name)
         except ValueError:
