@@ -231,18 +231,23 @@ def test_ctrl_z_and_ctrl_shift_z_on_the_canvas(widget):
 
 
 def test_an_edge_drag_shows_the_size_it_sets_on_the_canvas(widget):
-    class Canvas:
-        flashed: list = []
+    from qtpy.QtWidgets import QWidget
 
-        def flash_message(self, text, duration_ms=1200):
-            self.flashed.append(text)
+    canvas = QWidget()
+    canvas.resize(800, 600)
+    widget._fib_canvas = canvas
 
-    widget._fib_canvas = Canvas()
+    def shown():
+        return widget._size_flash.text if widget._size_flash else ""
+
     _edge_drag(widget, 0, "right", 0.25 * UM, 0.0)
-    assert Canvas.flashed[-1] == "Width: 10.50 µm"
+    assert shown() == "Width: 10.50 µm"
+    label = widget._size_flash._label
+    assert label.x() + label.width() / 2 == pytest.approx(400, abs=1)  # top centre
     _edge_drag(widget, 0, "spacing_top", 0.0, 0.5 * UM)
-    assert Canvas.flashed[-1] == "Spacing: 3.00 µm"
-    count = len(Canvas.flashed)
+    assert shown() == "Spacing: 3.00 µm"
+    label.hide()
     _body_drag(widget, 0, 1 * UM, 0.0)  # a move shows nothing
-    assert len(Canvas.flashed) == count
+    assert shown() == ""
     widget._fib_canvas = None
+    canvas.deleteLater()

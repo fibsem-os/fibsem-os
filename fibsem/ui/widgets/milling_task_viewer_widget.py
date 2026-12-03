@@ -20,6 +20,7 @@ from fibsem.structures.image import FibsemImage
 from fibsem.structures.settings import BeamType, Point
 from fibsem.ui import notification_service
 from fibsem.ui.widgets.canvas.canvas_state import MillingSpec
+from fibsem.ui.widgets.canvas.centre_flash import CentreFlash
 from fibsem.ui.widgets.canvas.overlays.milling_overlay import PatternDrag
 from fibsem.ui.widgets.custom_widgets import ContextMenu, ContextMenuConfig
 from fibsem.ui.widgets.milling_task_config_widget import MillingTaskConfigWidget
@@ -86,6 +87,7 @@ class MillingTaskViewerWidget(QWidget):
         self._controller = None
         self._fib_canvas = None
         self._history = PatternHistory()  # Ctrl+Z on the canvas
+        self._size_flash: Optional[CentreFlash] = None  # an edge drag's size
         self._background_milling_stages: List[FibsemMillingStage] = []
         self._patterns_visible = (
             True  # eye-toggle state (mirrored onto MillingSpec.visible)
@@ -399,17 +401,21 @@ class MillingTaskViewerWidget(QWidget):
         self._flash_size(resized, drag.part)
 
     def _flash_size(self, pattern, part: str) -> None:
-        """Show the size a drag is setting on the canvas, e.g. "Width: 10.50 µm",
-        until shortly after the drag stops."""
+        """Show the size a drag is setting at the top centre of the canvas, e.g.
+        "Width: 10.50 µm", until shortly after the drag stops."""
         canvas = self._fib_canvas
         names = edge_handles.shared_sizes(pattern, part)
-        if canvas is None or not names or not hasattr(canvas, "flash_message"):
+        if canvas is None or not names:
             return
-        text = ", ".join(
-            f"{name.replace('_', ' ').capitalize()}: {getattr(pattern, name) * 1e6:.2f} µm"
-            for name in names
+        if self._size_flash is None or self._size_flash.parent() is not canvas:
+            self._size_flash = CentreFlash(canvas)
+        self._size_flash.show(
+            ", ".join(
+                f"{name.replace('_', ' ').capitalize()}: "
+                f"{getattr(pattern, name) * 1e6:.2f} µm"
+                for name in names
+            )
         )
-        canvas.flash_message(text, duration_ms=1500)
 
     def _on_canvas_right_click(self, x: float, y: float, modifiers) -> None:
         """FIB canvas right-click → pattern reposition menu.
