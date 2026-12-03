@@ -241,11 +241,16 @@ def test_the_right_click_menu_adds_and_removes_shapes(widget):
     def menu(x, y):
         cfg = ContextMenuConfig()
         widget._add_drawn_actions(cfg, Point(x, y), stage)
-        return {a.label: a.callback for a in cfg.actions}
+        return {
+            a.label: a.callback or {c.label: c.callback for c in a.children}
+            for a in cfg.actions
+        }
 
     actions = menu(POINT.x + 30 * UM, POINT.y)  # on no shape
-    assert list(actions) == ["Add Rectangle Here", "Add Circle Here", "Add Line Here"]
-    actions["Add Circle Here"]()
+    assert list(actions) == ["Add Shape"]
+    add = actions["Add Shape"]
+    assert list(add) == ["Add Rectangle", "Add Circle", "Add Line"]
+    add["Add Circle"]()
     added = _drawn(widget).drawn[-1]
     assert isinstance(added, DrawnCircle)
     assert (added.x, added.y) == pytest.approx((30 * UM, 0.0))
@@ -267,3 +272,20 @@ def test_the_right_click_menu_adds_and_removes_shapes(widget):
     assert [type(s) for s in _drawn(widget).drawn] == [DrawnRectangle, DrawnCircle]
     assert widget.undo_pattern_change()
     assert len(_drawn(widget).drawn) == 3
+
+
+def test_a_submenu_shows_its_entries_one_level_down():
+    from fibsem.ui.widgets.custom_widgets import ContextMenu, ContextMenuConfig
+
+    picked = []
+    cfg = ContextMenuConfig()
+    cfg.add_action("Move Here", callback=lambda: picked.append("move"))
+    cfg.add_submenu("Add Shape", [("Add Circle", lambda: picked.append("circle"))])
+    menu = ContextMenu(cfg)
+    top = [a.text() for a in menu.actions()]
+    assert top == ["Move Here", "Add Shape"]
+    sub = menu.actions()[1].menu()
+    assert [a.text() for a in sub.actions()] == ["Add Circle"]
+    child = menu._action_map[sub.actions()[0]]
+    menu._invoke_action_callback(child)
+    assert picked == ["circle"]

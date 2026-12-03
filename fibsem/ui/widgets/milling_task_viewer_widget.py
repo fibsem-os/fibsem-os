@@ -557,11 +557,16 @@ class MillingTaskViewerWidget(QWidget):
             return
         if cfg.actions:
             cfg.actions[-1].separator_after = True
-        for kind in drawn.KINDS:
-            cfg.add_action(
-                f"Add {kind.capitalize()} Here",
-                callback=lambda k=kind: self._add_drawn_shape(stage, k, point),
-            )
+        cfg.add_submenu(
+            "Add Shape",
+            [
+                (
+                    f"Add {kind.capitalize()}",
+                    lambda k=kind: self._add_drawn_shape(stage, k, point),
+                )
+                for kind in drawn.KINDS
+            ],
+        )
         pixel = self._fib_image.metadata.pixel_size.x
         index = drawn.pick(
             pattern.drawn,
