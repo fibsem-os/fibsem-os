@@ -14,9 +14,10 @@ from qtpy.QtWidgets import (
 from fibsem.microscope import FibsemMicroscope
 from fibsem.milling.patterning import get_pattern, get_pattern_names
 from fibsem.milling.patterning.base import BasePattern
-from fibsem.ui.widgets.custom_widgets import FormGrid, ValueComboBox, align_form
+from fibsem.ui.widgets.custom_widgets import FormGrid, align_form
 from fibsem.ui.widgets.drawn_shapes_panel import DrawnShapesPanel
 from fibsem.ui.widgets.form_builder import AdvancedRows, Row, build_control
+from fibsem.ui.widgets.pattern_combo import PatternComboBox
 
 logger = logging.getLogger(__name__)
 
@@ -57,7 +58,9 @@ class FibsemPatternSettingsWidget(AdvancedRows, QWidget):
         # Pattern type selector — fixed row, not rebuilt
         type_form = FormGrid()
         type_form.setContentsMargins(0, 0, 0, 0)
-        self._type_combo = ValueComboBox(get_pattern_names(), value=self._pattern.name)
+        self._type_combo = PatternComboBox(
+            get_pattern_names(), value=self._pattern.name, filterable=True
+        )
         type_form.addRow("Pattern", self._type_combo)
         align_form(type_form)
         outer.addLayout(type_form)
