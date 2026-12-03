@@ -96,7 +96,7 @@ function MicroscopeLine({ instrument }: { instrument: Instrument }) {
               !microscope
                 ? "off"
                 : microscope.status in UNWELL
-                  ? "warn"
+                  ? "bad"
                   : microscope.status === "ok"
                     ? "ok"
                     : "off"
@@ -215,7 +215,7 @@ function PairCard({ instrument, simulated }: { instrument: Instrument; simulated
   return (
     <Card className="flex flex-col gap-3">
       <div className="flex items-center gap-2">
-        <Dot colour="warn" />
+        <Dot colour="off" />
         <CardTitle>Not paired</CardTitle>
         <Hint>
           {simulated

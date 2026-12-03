@@ -65,7 +65,7 @@ export const UNWELL: Record<string, string> = {
   shared: "Shared",
   unknown: "Can't tell",
 };
-export type Colour = "ok" | "warn" | "hold" | "off";
+export type Colour = "ok" | "warn" | "bad" | "hold" | "off";
 
 export function Dot({ colour }: { colour: Colour }) {
   return (
@@ -77,9 +77,11 @@ export function Dot({ colour }: { colour: Colour }) {
           ? "bg-[var(--fibsem-ok-color)]"
           : colour === "warn"
             ? "bg-[var(--fibsem-semantic-warning-color)]"
-            : colour === "hold"
-              ? "border border-[var(--fibsem-ok-color)]"
-              : "bg-[var(--fibsem-pending-color)]",
+            : colour === "bad"
+              ? "bg-[var(--fibsem-error-color)]"
+              : colour === "hold"
+                ? "border border-[var(--fibsem-ok-color)]"
+                : "bg-[var(--fibsem-pending-color)]",
       )}
     />
   );
@@ -88,12 +90,13 @@ export function Dot({ colour }: { colour: Colour }) {
 export const unwell = (i: Instrument) =>
   [i.health?.app, i.health?.microscope].some((p) => p && p.status in UNWELL);
 
-/** An instrument in one dot: grey while it can't be read, amber when it needs
- * someone, a ring while its agent is paused (waiting for its app, not for a
- * person), green otherwise. */
+/** An instrument in one dot: grey while it can't be used (not read, or not
+ * paired), red when a part of it is unwell, a ring while its agent is paused
+ * (waiting for its app, not for a person), green otherwise. Amber is kept for
+ * an agent that waits on a person. */
 export function colour(i: Instrument): Colour {
-  if (!i.reachable) return "off";
-  if (!i.paired || unwell(i)) return "warn";
+  if (!i.reachable || !i.paired) return "off";
+  if (unwell(i)) return "bad";
   if (i.agent?.state === "waiting") return "hold";
   return "ok";
 }

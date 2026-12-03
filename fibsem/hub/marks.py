@@ -9,12 +9,12 @@ and the agent never see them.
 from __future__ import annotations
 
 import json
-import os
 import threading
 from pathlib import Path
 from typing import Any, Dict, Optional
 
 from fibsem.ai.agent.manager import read_json
+from fibsem.util.files import write_atomic
 
 __all__ = ["FILE", "TITLE_MAX", "Marks"]
 
@@ -65,7 +65,5 @@ class Marks:
             else:
                 rows.pop(session_id, None)
             self._path.parent.mkdir(parents=True, exist_ok=True)
-            partial = self._path.with_suffix(".json.partial")
-            partial.write_text(json.dumps(rows, indent=1), encoding="utf-8")
-            os.replace(partial, self._path)
+            write_atomic(self._path, json.dumps(rows, indent=1))
         return self.of(session_id)

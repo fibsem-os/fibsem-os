@@ -688,3 +688,80 @@ def test_only_someone_signed_in_tests_an_instrument(served):
     )
     listed = client.post("/hub/instruments/Scope 1/test", headers=operator).json()
     assert [step["key"] for step in listed["steps"]] == ["gateway", "version", "paired"]
+
+
+def test_two_changes_to_the_list_at_once_both_stay(hub):
+    import threading
+    import time
+
+    write = hub._write
+
+    def slowly(instruments):
+        time.sleep(0.05)
+        write(instruments)
+
+    hub._write = slowly
+    threads = [
+        threading.Thread(target=hub.add, args=(name, f"http://{name}:8010"))
+        for name in ("scope-1", "scope-2", "scope-3")
+    ]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(10)
+    assert sorted(i.name for i in hub.instruments()) == [
+        "scope-1",
+        "scope-2",
+        "scope-3",
+    ]
+
+
+def test_two_addresses_tested_at_once_never_share_a_tunnel(hub, instruments, ssh):
+    import threading
+
+    instruments.up = {"http://127.0.0.1:50000", "http://127.0.0.1:50001"}
+    fetch, asked, carry_on = hub._fetch, threading.Event(), threading.Event()
+
+    def held(url, route, token, timeout):
+        # The first test waits here with its tunnel open.
+        if not asked.is_set():
+            asked.set()
+            assert carry_on.wait(10)
+        assert any(
+            process.poll() is None
+            and url.rsplit(":", 1)[1] in " ".join(process.command)
+            for process in ssh.started
+        ), "its tunnel was closed under it"
+        return fetch(url, route, token, timeout)
+
+    hub._fetch = held
+    results = {}
+    first = threading.Thread(
+        target=lambda: results.update(a=hub.test(ssh="user@scope-1"))
+    )
+    second = threading.Thread(
+        target=lambda: results.update(b=hub.test(ssh="user@scope-2"))
+    )
+    first.start()
+    assert asked.wait(10)
+    second.start()
+    second.join(0.2)
+    # The second waits its turn: no second ssh while the first is in use.
+    assert len(ssh.started) == 1 and ssh.started[0].poll() is None
+    carry_on.set()
+    first.join(10)
+    second.join(10)
+    assert results["a"]["ok"] is True and results["b"]["ok"] is True
+    assert all(process.poll() is not None for process in ssh.started)
+
+
+def test_ssh_is_asked_for_its_words_in_english(monkeypatch):
+    import sys
+
+    from fibsem.util.tunnels import _said, _spawn
+
+    monkeypatch.setenv("LC_ALL", "de_DE.UTF-8")
+    says = "import os, sys\nsys.stderr.write(os.environ['LC_ALL'] + chr(10))\n"
+    process = _spawn([sys.executable, "-c", says])
+    assert process.wait(timeout=30) == 0
+    assert _said(process, "user@host") == "ssh to user@host failed: C"

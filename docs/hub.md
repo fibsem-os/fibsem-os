@@ -44,8 +44,9 @@ paired computers.
 
 `agent-hub open` opens the Hub's page (`/ui/hub`), signed in as this PC's operator. The
 sidebar is one list of everything that runs. **Instruments** come first and are always
-shown, each with a dot (green when it is read and well, amber when it needs someone: not
-paired, a microscope or app that is unwell, an agent waiting; grey when it can't be reached)
+shown, each with a dot (green when it is read and well; red when its microscope or app is
+unwell; grey when it can't be used: not reached, or not paired; a ring while its agent is
+paused. Amber is only ever an agent waiting on a person)
 and its agent in one line, or "No agent". **+** adds one, by name and where ssh connects to
 its PC. **Agents** under them are the agents with no instrument on this hub PC: the ones
 you pinned, one that waits on you, the running ones, then the last ten. **+** there starts

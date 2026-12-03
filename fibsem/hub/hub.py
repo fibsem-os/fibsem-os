@@ -323,6 +323,7 @@ class Hub:
         self._tunnels = tunnels or Tunnels()
         self._lock = threading.Lock()
         self._settings_lock = threading.Lock()
+        self._trial_lock = threading.Lock()
         self._read: Dict[str, InstrumentState] = {}
         self._stop = threading.Event()
         self._thread: Optional[threading.Thread] = None
@@ -432,44 +433,48 @@ class Hub:
             raise GatewayRefused(
                 422, "bad_url", "Give its gateway's address, such as http://host:8010."
             )
-        instruments = self.instruments()
-        kept = [i for i in instruments if i.name != name]
-        for other in kept:
-            # Each instrument's token is kept under its name in this form,
-            # so two names that come to the same one would share a token.
-            if _slug(other.name) == _slug(name):
+        # One change to the file at a time: each reads it, then writes it whole.
+        with self._settings_lock:
+            instruments = self.instruments()
+            kept = [i for i in instruments if i.name != name]
+            for other in kept:
+                # Each instrument's token is kept under its name in this form,
+                # so two names that come to the same one would share a token.
+                if _slug(other.name) == _slug(name):
+                    raise GatewayRefused(
+                        409,
+                        "name_taken",
+                        f"That name is too close to {other.name}: pick another.",
+                    )
+            if len(kept) >= MAX_INSTRUMENTS:
                 raise GatewayRefused(
-                    409,
-                    "name_taken",
-                    f"That name is too close to {other.name}: pick another.",
+                    409, "too_many", f"A hub lists up to {MAX_INSTRUMENTS} instruments."
                 )
-        if len(kept) >= MAX_INSTRUMENTS:
-            raise GatewayRefused(
-                409, "too_many", f"A hub lists up to {MAX_INSTRUMENTS} instruments."
-            )
-        if len(kept) == len(instruments):
-            kept.append(Instrument(name, url, ssh))
-        else:
-            before = next(i for i in instruments if i.name == name)
-            if _address(before) != _address(Instrument(name, url, ssh)):
-                # Its token was issued at the old address, and stays there.
-                try:
-                    self._token_file(name).unlink()
-                except OSError:
-                    pass
-                log.info("%s is reached somewhere new: pair with it again.", name)
-            kept = [
-                Instrument(name, url, ssh) if i.name == name else i for i in instruments
-            ]
-        self._write(kept)
+            if len(kept) == len(instruments):
+                kept.append(Instrument(name, url, ssh))
+            else:
+                before = next(i for i in instruments if i.name == name)
+                if _address(before) != _address(Instrument(name, url, ssh)):
+                    # Its token was issued at the old address, and stays there.
+                    try:
+                        self._token_file(name).unlink()
+                    except OSError:
+                        pass
+                    log.info("%s is reached somewhere new: pair with it again.", name)
+                kept = [
+                    Instrument(name, url, ssh) if i.name == name else i
+                    for i in instruments
+                ]
+            self._write(kept)
         with self._lock:
             self._read.pop(name, None)
         return self.state()
 
     def remove(self, name: str) -> HubState:
         """Take *name* off the list, and drop this hub's token for it."""
-        self._instrument(name)
-        self._write([i for i in self.instruments() if i.name != name])
+        with self._settings_lock:
+            self._instrument(name)
+            self._write([i for i in self.instruments() if i.name != name])
         try:
             self._token_file(name).unlink()
         except OSError:
@@ -739,11 +744,16 @@ class Hub:
             instrument = Instrument(_TRIAL, None if ssh else url, ssh)
         listed = instrument.name != _TRIAL
         found: Dict[str, Tuple[Optional[bool], Optional[str]]] = {}
-        try:
+        if listed:
             self._test(instrument, listed, found)
-        finally:
-            if not listed:
-                self._tunnels.close(_TRIAL)
+        else:
+            # One at a time: they share a tunnel name, and a second would
+            # close the first's tunnel under it.
+            with self._trial_lock:
+                try:
+                    self._test(instrument, listed, found)
+                finally:
+                    self._tunnels.close(_TRIAL)
         if listed:
             self._safely(instrument)
         steps = [
