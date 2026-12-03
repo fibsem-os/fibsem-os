@@ -278,7 +278,7 @@ class SpotBurnCoordinatesWidget(QWidget):
             # full-frame zoom. Picking is unaffected — PointOverlay hit-tests
             # against a fixed screen-space radius, not the marker size — and the
             # selected point still stands out at size * 1.4.
-            size=11,
+            size=9,
             edge_width=1.2,
             add_on_right_click=True,
             removable=True,
