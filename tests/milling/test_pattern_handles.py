@@ -242,6 +242,13 @@ def test_a_notch_handles_set_its_sizes():
     hwidth = p.hwidth
     assert h.resize(p, "reach", 1 * UM)
     assert p.hwidth == pytest.approx(hwidth + 1 * UM)
+    p = WaffleNotchPattern(vwidth=0.5 * UM, hheight=0.5 * UM, vheight=2 * UM)
+    assert h.resize(p, "vwidth", 0.25 * UM)
+    assert p.vwidth == pytest.approx(1 * UM)
+    assert h.resize(p, "hheight", 0.25 * UM)
+    assert p.hheight == pytest.approx(1 * UM)
+    assert h.resize(p, "hheight", 10 * UM)  # never taller than the outer bars
+    assert p.hheight == pytest.approx(p.vheight - h.MIN_SIZE)
     assert h.size_name(p, "vheight") == "Vertical Height"
 
 

@@ -254,7 +254,23 @@ def _waffle_notch_handles(p: WaffleNotchPattern) -> List[Handle]:
         Handle("top", x, y + tip, 0.0, 1.0),  # the outer bars' ends
         Handle("bottom", x, y - tip, 0.0, -1.0),
         Handle("distance", reach, y + p.distance / 2 + p.hheight / 2, 0.0, 1.0),
-        Handle("reach", reach + s * p.vwidth / 2, y, s, 0.0),
+        Handle("reach", reach + s * p.vwidth / 2, y, s, 0.0),  # hwidth
+        # an outer bar's width, on its back, halfway along the upper one
+        Handle(
+            "vwidth",
+            x - s * p.vwidth / 2,
+            y + p.distance / 2 + p.vheight / 2 - p.hheight / 2,
+            -s,
+            0.0,
+        ),
+        # a cross bar's height, on top of the upper one, halfway along it
+        Handle(
+            "hheight",
+            x + s * (p.vwidth + p.hwidth) / 2,
+            y + p.distance / 2 + p.hheight / 2,
+            0.0,
+            1.0,
+        ),
     ]
 
 
@@ -268,6 +284,11 @@ def _waffle_notch_resize(
         p.vheight = max(p.vheight + distance, p.hheight + MIN_SIZE)
     elif part == "distance":
         _grow(p, "distance", 2 * distance)
+    elif part == "vwidth":
+        _grow(p, "vwidth", 2 * distance)
+    elif part == "hheight":
+        # evenly about the cross bar's middle, never taller than the outer bars
+        p.hheight = min(max(p.hheight + 2 * distance, MIN_SIZE), p.vheight - MIN_SIZE)
     else:
         _grow(p, "hwidth", distance)
 
@@ -386,6 +407,8 @@ _HANDLES: Dict[
             "bottom": ("vheight",),
             "distance": ("distance",),
             "reach": ("hwidth",),
+            "vwidth": ("vwidth",),
+            "hheight": ("hheight",),
         },
     ),
     SerialSectionPattern: (
