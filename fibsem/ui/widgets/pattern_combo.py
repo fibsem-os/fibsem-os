@@ -21,24 +21,15 @@ from fibsem.ui.widgets.custom_widgets import ValueComboBox
 # Each group's patterns in the order shown: the common ones first.
 GROUPS: Tuple[Tuple[str, Tuple[str, ...]], ...] = (
     ("Basic", ("Rectangle", "Circle", "Line", "Custom")),
-    (
-        "Lamella",
-        (
-            "Trench",
-            "TrapezoidTrench",
-            "Undercut",
-            "MicroExpansion",
-            "WaffleNotch",
-        ),
-    ),
-    ("Liftout", ("Horseshoe", "HorseshoeVertical", "SerialSection")),
+    ("Lamella", ("Trench", "TrapezoidTrench")),
+    ("Stress Relief", ("MicroExpansion", "WaffleNotch", "CircularSuspension")),
+    ("Liftout", ("Horseshoe", "HorseshoeVertical", "SerialSection", "Undercut")),
     ("Fiducial", ("Fiducial", "Dotted Fiducial")),
     (
         "Other",
         (
             "ArrayPattern",
             "Bitmap",
-            "CircularSuspension",
             "Clover",
             "Ruler",
             "TrenchBitmap",

@@ -15,10 +15,16 @@ from typing import Callable, Dict, List, Tuple, Type
 from fibsem.milling.patterning.base import BasePattern
 from fibsem.milling.patterning.patterns import (
     CirclePattern,
+    DottedFiducialPattern,
     FiducialPattern,
+    HorseshoePattern,
+    HorseshoePatternVertical,
     MicroExpansionPattern,
     RectanglePattern,
+    SerialSectionPattern,
     TrenchPattern,
+    UndercutPattern,
+    WaffleNotchPattern,
 )
 
 # The smallest a dragged size may become, metres.
@@ -146,6 +152,158 @@ def _fiducial_resize(p: FiducialPattern, handle: Handle, distance: float) -> Non
     _grow(p, "height", 2 * distance)
 
 
+def _dotted_fiducial_handles(p: DottedFiducialPattern) -> List[Handle]:
+    # the last dot of the first arm, along the rotation
+    theta = math.radians(p.rotation)
+    ux, uy = math.cos(theta), math.sin(theta)
+    return [
+        Handle("size", p.point.x + ux * p.size / 2, p.point.y + uy * p.size / 2, ux, uy)
+    ]
+
+
+def _dotted_fiducial_resize(
+    p: DottedFiducialPattern, handle: Handle, distance: float
+) -> None:
+    _grow(p, "size", 2 * distance)
+
+
+def _horseshoe_handles(p: HorseshoePattern) -> List[Handle]:
+    # the trenches as a trench's, except on the side the side trench closes,
+    # where the side trench's outer edge is the edge
+    s = -1.0 if p.inverted else 1.0
+    closed = "left" if p.inverted else "right"
+    side_y = p.point.y + (p.upper_trench_height - p.lower_trench_height) / 2
+    return [h for h in _trench_handles(p) if h.part != closed] + [
+        Handle("side", p.point.x + s * (p.width / 2 + p.side_width), side_y, s, 0.0)
+    ]
+
+
+def _horseshoe_resize(p: HorseshoePattern, handle: Handle, distance: float) -> None:
+    if handle.part == "side":
+        _grow(p, "side_width", distance)  # its inner edge stays on the trenches
+    else:
+        _trench_resize(p, handle, distance)
+
+
+def _horseshoe_vertical_handles(p: HorseshoePatternVertical) -> List[Handle]:
+    x, y = p.point.x, p.point.y
+    s = -1.0 if p.inverted else 1.0  # which way the cross trench lies
+    half, trench = p.width / 2, p.side_trench_width
+    return [
+        Handle("right", x + half + trench, y, 1.0, 0.0),
+        Handle("left", x - half - trench, y, -1.0, 0.0),
+        Handle("spacing_right", x + half, y, 1.0, 0.0),
+        Handle("spacing_left", x - half, y, -1.0, 0.0),
+        Handle("top", x, y + s * (p.height / 2 + p.top_trench_height), 0.0, s),
+        # the side trenches' open ends, on the right one
+        Handle("bottom", x + half + trench / 2, y - s * p.height / 2, 0.0, -s),
+    ]
+
+
+def _horseshoe_vertical_resize(
+    p: HorseshoePatternVertical, handle: Handle, distance: float
+) -> None:
+    part = handle.part
+    if part in ("right", "left"):
+        _grow(p, "width", 2 * distance)
+    elif part == "top":
+        _grow(p, "top_trench_height", distance)
+    elif part == "bottom":
+        _grow(p, "height", 2 * distance)
+    else:
+        # an inner edge: the gap between the side trenches grows into them,
+        # their outer edges staying where they are
+        step = min(distance, p.side_trench_width - MIN_SIZE)
+        step = max(step, -p.width / 2 + MIN_SIZE / 2)
+        p.side_trench_width -= step
+        p.width += 2 * step
+
+
+def _undercut_handles(p: UndercutPattern) -> List[Handle]:
+    x, y, t = p.point.x, p.point.y, p.trench_width
+    rhs_x = x + p.width / 2 - t / 2
+    return [
+        Handle("left", x - p.width / 2, y, -1.0, 0.0),
+        Handle("right", x + p.width / 2, y + t / 2 - p.rhs_height / 2, 1.0, 0.0),
+        Handle("top", x, y + t / 2, 0.0, 1.0),
+        Handle("bottom", rhs_x, y + t / 2 - p.rhs_height, 0.0, -1.0),
+    ]
+
+
+def _undercut_resize(p: UndercutPattern, handle: Handle, distance: float) -> None:
+    part = handle.part
+    if part in ("right", "left"):
+        _grow(p, "width", 2 * distance)
+    elif part == "top":
+        # the cut's thickness, evenly about the top cut's centre
+        p.trench_width = min(
+            max(p.trench_width + 2 * distance, MIN_SIZE),
+            p.width - MIN_SIZE,
+            p.rhs_height - MIN_SIZE,
+        )
+    else:
+        _grow(p, "rhs_height", distance)  # its top stays on the top cut
+
+
+def _waffle_notch_handles(p: WaffleNotchPattern) -> List[Handle]:
+    x, y = p.point.x, p.point.y
+    s = -1.0 if p.inverted else 1.0  # which way the notch reaches
+    reach = x + s * (p.hwidth + p.vwidth)  # the centre bar's middle
+    tip = p.distance / 2 + p.vheight - p.hheight / 2
+    return [
+        Handle("top", x, y + tip, 0.0, 1.0),  # the outer bars' ends
+        Handle("bottom", x, y - tip, 0.0, -1.0),
+        Handle("distance", reach, y + p.distance / 2 + p.hheight / 2, 0.0, 1.0),
+        Handle("reach", reach + s * p.vwidth / 2, y, s, 0.0),
+    ]
+
+
+def _waffle_notch_resize(
+    p: WaffleNotchPattern, handle: Handle, distance: float
+) -> None:
+    part = handle.part
+    if part in ("top", "bottom"):
+        # both outer bars, so the notch stays even; at least as long as the
+        # cross bars they meet are tall
+        p.vheight = max(p.vheight + distance, p.hheight + MIN_SIZE)
+    elif part == "distance":
+        _grow(p, "distance", 2 * distance)
+    else:
+        _grow(p, "hwidth", distance)
+
+
+def _serial_section_handles(p: SerialSectionPattern) -> List[Handle]:
+    x, y = p.point.x, p.point.y
+    s = -1.0 if p.inverted else 1.0  # which side of the point the section is
+    half = p.section_width / 2
+    line_y = y + s * p.section_thickness
+    found = [
+        Handle("right", x + half, line_y, 1.0, 0.0),
+        Handle("left", x - half, line_y, -1.0, 0.0),
+        Handle("thickness", x, line_y, 0.0, s),
+    ]
+    if p.use_side_patterns:
+        found += [
+            Handle("side_width", x + half + p.side_width / 2, line_y, 1.0, 0.0),
+            Handle("side_height", x - half, line_y + s * p.side_height, 0.0, s),
+        ]
+    return found
+
+
+def _serial_section_resize(
+    p: SerialSectionPattern, handle: Handle, distance: float
+) -> None:
+    part = handle.part
+    if part in ("right", "left"):
+        _grow(p, "section_width", 2 * distance)
+    elif part == "thickness":
+        _grow(p, "section_thickness", distance)
+    elif part == "side_width":
+        _grow(p, "side_width", 2 * distance)
+    else:
+        _grow(p, "side_height", distance)
+
+
 _HANDLES: Dict[
     Type[BasePattern],
     Tuple[Callable[..., List[Handle]], Callable[..., None], Dict[str, Tuple[str, ...]]],
@@ -180,6 +338,67 @@ _HANDLES: Dict[
     ),
     CirclePattern: (_circle_handles, _circle_resize, {"radius": ("radius",)}),
     FiducialPattern: (_fiducial_handles, _fiducial_resize, {"size": ("height",)}),
+    DottedFiducialPattern: (
+        _dotted_fiducial_handles,
+        _dotted_fiducial_resize,
+        {"size": ("size",)},
+    ),
+    HorseshoePattern: (
+        _horseshoe_handles,
+        _horseshoe_resize,
+        {
+            "right": ("width",),
+            "left": ("width",),
+            "top": ("upper_trench_height",),
+            "bottom": ("lower_trench_height",),
+            "spacing_top": ("spacing",),
+            "spacing_bottom": ("spacing",),
+            "side": ("side_width",),
+        },
+    ),
+    HorseshoePatternVertical: (
+        _horseshoe_vertical_handles,
+        _horseshoe_vertical_resize,
+        {
+            "right": ("width",),
+            "left": ("width",),
+            "spacing_right": ("width", "side_trench_width"),
+            "spacing_left": ("width", "side_trench_width"),
+            "top": ("top_trench_height",),
+            "bottom": ("height",),
+        },
+    ),
+    UndercutPattern: (
+        _undercut_handles,
+        _undercut_resize,
+        {
+            "right": ("width",),
+            "left": ("width",),
+            "top": ("trench_width",),
+            "bottom": ("rhs_height",),
+        },
+    ),
+    WaffleNotchPattern: (
+        _waffle_notch_handles,
+        _waffle_notch_resize,
+        {
+            "top": ("vheight",),
+            "bottom": ("vheight",),
+            "distance": ("distance",),
+            "reach": ("hwidth",),
+        },
+    ),
+    SerialSectionPattern: (
+        _serial_section_handles,
+        _serial_section_resize,
+        {
+            "right": ("section_width",),
+            "left": ("section_width",),
+            "thickness": ("section_thickness",),
+            "side_width": ("side_width",),
+            "side_height": ("side_height",),
+        },
+    ),
 }
 
 
@@ -209,8 +428,17 @@ def resize(pattern: BasePattern, part: str, distance: float) -> bool:
 
 def shared_sizes(pattern: BasePattern, part: str) -> Tuple[str, ...]:
     """The sizes a drag on *part* sets that patterns of the same type follow,
-    when the drag is applied to all of them: a trench's width and the lamella
-    between, a rectangle's width, microexpansion joints' distance, width and
-    height, a radius, a fiducial's size."""
+    when the drag is applied to all of them, and that the size label names: a
+    trench's width and the lamella between, a rectangle's width, microexpansion
+    joints' distance, width and height, a radius, a fiducial's size, and every
+    size a liftout pattern's handles set."""
     entry = _HANDLES.get(type(pattern))
     return entry[2].get(part, ()) if entry is not None else ()
+
+
+def size_name(pattern: BasePattern, name: str) -> str:
+    """The name the pattern's settings give the size *name*: "Vertical
+    Height" for a notch's ``vheight``."""
+    spec = pattern.params.get(name)
+    label = getattr(spec, "label", None)
+    return label or name.replace("_", " ").capitalize()

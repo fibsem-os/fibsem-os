@@ -7,11 +7,17 @@ import pytest
 from fibsem.milling.patterning import handles as h
 from fibsem.milling.patterning.patterns import (
     CirclePattern,
+    DottedFiducialPattern,
     FiducialPattern,
+    HorseshoePattern,
+    HorseshoePatternVertical,
     LinePattern,
     MicroExpansionPattern,
     RectanglePattern,
+    SerialSectionPattern,
     TrenchPattern,
+    UndercutPattern,
+    WaffleNotchPattern,
 )
 from fibsem.milling.patterning.utils import shape_contains
 from fibsem.structures.settings import Point
@@ -149,3 +155,136 @@ def test_microexpansion_height_grows_evenly():
     m = MicroExpansionPattern(height=10 * UM)
     h.resize(m, "top", 1 * UM)
     assert m.height == pytest.approx(12 * UM)
+
+
+# ── the liftout patterns, the notch and the dotted fiducial ────────────────
+
+
+@pytest.mark.parametrize(
+    "pattern",
+    [
+        HorseshoePattern(point=Point(1 * UM, 2 * UM)),
+        HorseshoePattern(inverted=True),
+        HorseshoePatternVertical(point=Point(-1 * UM, 0)),
+        HorseshoePatternVertical(inverted=True),
+        UndercutPattern(point=Point(0, 1 * UM)),
+        WaffleNotchPattern(point=Point(1 * UM, 0)),
+        WaffleNotchPattern(inverted=True),
+    ],
+    ids=[
+        "horseshoe",
+        "horseshoe-inverted",
+        "horseshoe-vertical",
+        "horseshoe-vertical-inverted",
+        "undercut",
+        "notch",
+        "notch-inverted",
+    ],
+)
+def test_every_liftout_handle_sits_on_an_edge(pattern):
+    found = h.handles(pattern)
+    assert found
+    for handle in found:
+        assert math.hypot(handle.ux, handle.uy) == pytest.approx(1.0)
+        assert _on_an_edge(pattern, handle), handle.part
+        assert h.shared_sizes(pattern, handle.part), handle.part
+
+
+@pytest.mark.parametrize("inverted", [False, True])
+def test_a_horseshoe_side_trench_widens_outward(inverted):
+    p = HorseshoePattern(side_width=2 * UM, inverted=inverted)
+    side = h.handle(p, "side")
+    assert side.ux == (-1.0 if inverted else 1.0)
+    assert h.resize(p, "side", 1 * UM)
+    assert p.side_width == pytest.approx(3 * UM)
+    spacing = p.spacing
+    assert h.resize(p, "spacing_top", 0.5 * UM)  # the trenches as a trench's
+    assert p.spacing == pytest.approx(spacing + 1 * UM)
+
+
+def test_a_vertical_horseshoe_inner_edge_keeps_the_outer_edges():
+    p = HorseshoePatternVertical(width=6 * UM, side_trench_width=2 * UM)
+    outer = h.handle(p, "right").x
+    assert h.resize(p, "spacing_right", 0.5 * UM)
+    assert (p.width, p.side_trench_width) == pytest.approx((7 * UM, 1.5 * UM))
+    assert h.handle(p, "right").x == pytest.approx(outer)
+    assert h.resize(p, "spacing_right", 10 * UM)  # never past the trench
+    assert p.side_trench_width == pytest.approx(h.MIN_SIZE)
+    assert h.handle(p, "right").x == pytest.approx(outer)
+
+
+def test_a_vertical_horseshoe_cross_trench_follows_inverted():
+    p = HorseshoePatternVertical(top_trench_height=1 * UM, inverted=True)
+    top = h.handle(p, "top")
+    assert top.uy == -1.0 and top.y < p.point.y
+    assert h.resize(p, "top", 1 * UM)
+    assert p.top_trench_height == pytest.approx(2 * UM)
+
+
+def test_an_undercut_side_cut_grows_down_and_its_top_stays():
+    p = UndercutPattern(rhs_height=8 * UM, trench_width=1 * UM)
+    assert h.resize(p, "bottom", 2 * UM)
+    assert p.rhs_height == pytest.approx(10 * UM)
+    assert h.resize(p, "top", 0.5 * UM)
+    assert p.trench_width == pytest.approx(2 * UM)
+    assert h.resize(p, "left", 1 * UM)
+    assert p.width == pytest.approx(UndercutPattern().width + 2 * UM)
+
+
+def test_a_notch_handles_set_its_sizes():
+    p = WaffleNotchPattern(vheight=2 * UM, hheight=0.5 * UM, distance=2 * UM)
+    assert h.resize(p, "top", 1 * UM)
+    assert p.vheight == pytest.approx(3 * UM)
+    assert h.resize(p, "bottom", -10 * UM)  # never shorter than the cross bars
+    assert p.vheight == pytest.approx(0.5 * UM + h.MIN_SIZE)
+    assert h.resize(p, "distance", 1 * UM)
+    assert p.distance == pytest.approx(4 * UM)
+    hwidth = p.hwidth
+    assert h.resize(p, "reach", 1 * UM)
+    assert p.hwidth == pytest.approx(hwidth + 1 * UM)
+    assert h.size_name(p, "vheight") == "Vertical Height"
+
+
+@pytest.mark.parametrize("inverted", [False, True])
+def test_a_serial_section_handles_sit_on_its_lines(inverted):
+    p = SerialSectionPattern(inverted=inverted, use_side_patterns=True)
+    lines = p.define()
+    for handle in h.handles(p):
+        assert any(shape_contains(s, handle.x, handle.y, 1e-12) for s in lines), (
+            handle.part
+        )
+    assert {x.part for x in h.handles(p)} == {
+        "right",
+        "left",
+        "thickness",
+        "side_width",
+        "side_height",
+    }
+    p.use_side_patterns = False
+    assert {x.part for x in h.handles(p)} == {"right", "left", "thickness"}
+
+
+def test_a_serial_section_handles_set_its_sizes():
+    p = SerialSectionPattern(
+        section_thickness=4 * UM, section_width=10 * UM, use_side_patterns=True
+    )
+    assert h.resize(p, "right", 1 * UM)
+    assert p.section_width == pytest.approx(12 * UM)
+    assert h.resize(p, "thickness", 1 * UM)
+    assert p.section_thickness == pytest.approx(5 * UM)
+    side_width, side_height = p.side_width, p.side_height
+    assert h.resize(p, "side_width", 1 * UM)
+    assert h.resize(p, "side_height", 1 * UM)
+    assert (p.side_width, p.side_height) == pytest.approx(
+        (side_width + 2 * UM, side_height + 1 * UM)
+    )
+
+
+def test_a_dotted_fiducial_handle_is_its_last_dot():
+    p = DottedFiducialPattern(size=10 * UM, rotation=45.0, point=Point(1 * UM, 0))
+    (handle,) = h.handles(p)
+    dots = [(s.centre_x, s.centre_y) for s in p.define()]
+    assert any((x, y) == pytest.approx((handle.x, handle.y)) for x, y in dots)
+    assert h.resize(p, "size", 1 * UM)
+    assert p.size == pytest.approx(12 * UM)
+    assert h.shared_sizes(p, "size") == ("size",)

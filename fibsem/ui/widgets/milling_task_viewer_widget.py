@@ -490,7 +490,7 @@ class MillingTaskViewerWidget(QWidget):
             self._size_flash = CentreFlash(canvas)
         self._size_flash.show(
             ", ".join(
-                f"{name.replace('_', ' ').capitalize()}: "
+                f"{edge_handles.size_name(pattern, name)}: "
                 f"{getattr(pattern, name) * 1e6:.2f} µm"
                 for name in names
             ),
