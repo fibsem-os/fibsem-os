@@ -146,9 +146,16 @@ class MillingTaskViewerWidget(QWidget):
         panel = self._drawn_panel()
         panel.tool_changed.connect(lambda _: self._schedule_pattern_update())
         panel.selection_changed.connect(self._on_drawn_selected)
+        panel.add_requested.connect(self._on_drawn_add_requested)
 
     def _drawn_panel(self):
         return self.config_widget.milling_stages_widget._pattern_widget.drawn_panel
+
+    def _on_drawn_add_requested(self, kind: str) -> None:
+        """The panel's + menu: a *kind* shape at the selected pattern's point."""
+        stage = self.config_widget.milling_stages_widget._selected_stage
+        if stage is not None and getattr(stage.pattern, "drawn", None) is not None:
+            self._add_drawn_shape(stage, kind, stage.pattern.point)
 
     def _on_drawn_selected(self, index: Optional[int]) -> None:
         stage = self.config_widget.milling_stages_widget._selected_stage
@@ -586,11 +593,15 @@ class MillingTaskViewerWidget(QWidget):
             )
 
     def _add_drawn_shape(self, stage, kind: str, point: Point) -> None:
-        """Add a *kind* shape centred on *point*, a twentieth of the image wide."""
-        if self.is_milling or self._fib_image is None:
+        """Add a *kind* shape centred on *point*, a twentieth of the image wide
+        (5 µm with no image)."""
+        if self.is_milling or not self.config_widget.isEnabled():
             return
         sw = self.config_widget.milling_stages_widget
-        width = self._fib_image.data.shape[1] * self._fib_image.metadata.pixel_size.x
+        width = 100e-6
+        image = self._fib_image
+        if image is not None and image.metadata is not None:
+            width = image.data.shape[1] * image.metadata.pixel_size.x
         pattern = stage.pattern
         shape = drawn.placed(
             kind, point.x - pattern.point.x, point.y - pattern.point.y, width / 20

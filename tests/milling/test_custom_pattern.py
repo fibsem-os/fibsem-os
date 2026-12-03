@@ -83,8 +83,7 @@ def test_moved_and_size_text():
     assert line == DrawnLine(1 * UM, 1 * UM, 4 * UM, 5 * UM)
     assert drawn.size_text(line) == "5.00 µm"
     assert (
-        drawn.size_text(DrawnRectangle(width=4 * UM, height=2 * UM))
-        == "4.00 µm × 2.00 µm"
+        drawn.size_text(DrawnRectangle(width=4 * UM, height=2 * UM)) == "4.00 × 2.00 µm"
     )
     assert drawn.size_text(DrawnCircle(radius=1.5 * UM)) == "r 1.50 µm"
 

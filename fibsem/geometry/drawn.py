@@ -216,9 +216,10 @@ def _um(metres: float) -> str:
 
 
 def size_text(shape: DrawnShape) -> str:
-    """The shape's size for a label: width × height, the radius, the length."""
+    """The shape's size for a label: width × height, the radius, the length,
+    in µm."""
     if isinstance(shape, DrawnRectangle):
-        return f"{_um(shape.width)} × {_um(shape.height)}"
+        return f"{shape.width * 1e6:.2f} × {_um(shape.height)}"
     if isinstance(shape, DrawnCircle):
         return f"r {_um(shape.radius)}"
     if isinstance(shape, DrawnLine):

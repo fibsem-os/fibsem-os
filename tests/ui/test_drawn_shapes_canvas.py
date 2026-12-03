@@ -104,8 +104,8 @@ def test_the_panel_lists_the_shapes(widget):
     panel = _panel(widget)
     assert not panel.isHidden()
     assert panel.row_texts() == [
-        "Rectangle  4.00 µm × 2.00 µm",
-        "Circle  r 1.00 µm",
+        ("Rectangle", "4.00 × 2.00 µm"),
+        ("Circle", "r 1.00 µm"),
     ]
 
 
@@ -162,7 +162,7 @@ def test_a_handle_resizes_the_selected_shape(widget):
     _drag(widget, "shape:right", right, POINT.y, 2 * UM, 0.0, item=0)
     rect = _drawn(widget).drawn[0]
     assert (rect.x, rect.width) == pytest.approx((1 * UM, 6 * UM))
-    assert _panel(widget).row_texts()[0] == "Rectangle  6.00 µm × 2.00 µm"
+    assert _panel(widget).row_texts()[0] == ("Rectangle", "6.00 × 2.00 µm")
 
 
 def test_delete_removes_the_selected_shape_and_ctrl_z_brings_it_back(widget):
@@ -176,8 +176,7 @@ def test_delete_removes_the_selected_shape_and_ctrl_z_brings_it_back(widget):
 
 def test_the_trash_button_removes_a_shape(widget):
     panel = _panel(widget)
-    row = panel.list.itemWidget(panel.list.item(0))
-    row.btn_remove.click()
+    panel.list.cellWidget(0, panel.COL_REMOVE).click()
     _app.processEvents()
     assert [type(s) for s in _drawn(widget).drawn] == [DrawnCircle]
 
@@ -198,7 +197,7 @@ class _Controller:
 def test_the_canvas_is_told_the_tool_and_the_selected_shape(widget):
     widget._controller = _Controller()
     _panel(widget).set_tool("circle")
-    _panel(widget).list.setCurrentRow(1)
+    _panel(widget).list.selectRow(1)
     for _ in range(3):
         _app.processEvents()
     spec = widget._controller.spec
@@ -289,3 +288,21 @@ def test_a_submenu_shows_its_entries_one_level_down():
     child = menu._action_map[sub.actions()[0]]
     menu._invoke_action_callback(child)
     assert picked == ["circle"]
+
+
+def test_the_plus_menu_adds_at_the_point_or_arms_a_draw_tool(widget):
+    panel = _panel(widget)
+    menu = panel.add_menu()
+    labels = [a.text() for a in menu.actions() if not a.isSeparator()]
+    assert labels == ["Rectangle", "Circle", "Line", "Draw on Image"]
+    menu.actions()[2].trigger()  # Line
+    line = _drawn(widget).drawn[-1]
+    assert isinstance(line, DrawnLine)
+    assert (line.x0 + line.x1, line.y0) == pytest.approx((0.0, 0.0))  # on the point
+    assert panel.selected() == 2
+    draw = menu.actions()[-1].menu()
+    draw.actions()[1].trigger()  # Draw on Image > Circle
+    assert panel.tool() == "circle"
+    assert not panel.drawing.isHidden()
+    assert _key(widget, Qt.Key.Key_Escape)
+    assert panel.tool() is None and panel.drawing.isHidden()
