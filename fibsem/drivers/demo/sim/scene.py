@@ -188,6 +188,9 @@ SPUTTER_DISCHARGE = 5e-9  # m
 GIS_DISCHARGE = 1e-6  # m
 
 FIDUCIAL_ARM_LENGTH = 8e-6  # m, half-length of each fiducial cross arm
+# m, the square the default grid's content is drawn over whatever its radius, so a
+# seed keeps its scene when the grid's size changes; what falls off the disc is not seen
+DEFAULT_GRID_EXTENT = 2.8e-3
 FIDUCIAL_CLEARING = 34e-6  # m, no cell body centre nearer the cross than this
 FIDUCIAL_POINT_SPACING = 0.5e-6  # m
 # a cell's and a nucleus's radius, in the size of the feature that draws it
@@ -696,7 +699,7 @@ class SampleScene:
                 rotation=float(self.grid_rotation or 0.0),
                 radius=self.grid_radius,
                 seed=self.seed,
-                extent=self.extent or 2 * self.grid_radius,
+                extent=self.extent or DEFAULT_GRID_EXTENT,
             ),
             0,
         )
