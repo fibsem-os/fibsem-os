@@ -290,7 +290,7 @@ export function AgentSettingsPart() {
       />
       <Listed
         label="Allowed sites"
-        hint="The sites the code sandbox may reach when Allow Network Access is ticked, by host name. A local address is never allowed."
+        hint="The sites the code sandbox may reach when Allow Network Access is ticked, by host name. Only the name is checked, not where it leads. A local address is never allowed."
         entries={s.allowed_sites}
         placeholder="pypi.org"
         here={here}

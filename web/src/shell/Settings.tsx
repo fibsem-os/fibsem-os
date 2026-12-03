@@ -103,7 +103,14 @@ export function Connections({ roles = ["operator", "agent", "hub"] }: { roles?: 
           </div>
           <div className="flex flex-col gap-0.5">
             <span className="text-[32px] font-semibold tracking-[0.2em] tabular-nums">{data.code}</span>
-            <span className="text-xs text-muted-foreground">
+            <span
+              className="text-xs text-muted-foreground"
+              title={
+                data.role === "hub"
+                  ? "A paired Hub reads this PC's agent, and may message it, stop it and raise its level as far as Remote control from a Hub allows in Settings: up to Drive unless that is set lower."
+                  : undefined
+              }
+            >
               {data.role === "agent"
                 ? `Run fibsem-mcp pair ${data.code} on the agent's computer${pairedAgent ? `. It replaces ${pairedAgent.name}` : ""}`
                 : data.role === "hub"

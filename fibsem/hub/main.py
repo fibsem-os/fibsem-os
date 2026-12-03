@@ -39,6 +39,7 @@ from fibsem.hub.simulator import Simulator
 from fibsem.server.uvicorn_server import Server
 from fibsem.tools.apps import HUB
 from fibsem.tools.desktop_shortcut import create_desktop_shortcut
+from fibsem.util.files import write_atomic
 from fibsem.util.process import pid_alive
 
 logger = logging.getLogger(__name__)
@@ -162,8 +163,9 @@ def run(port: int, window: bool = True, minimised: bool = False) -> int:
     thread = threading.Thread(target=server.run, name="hub-http", daemon=True)
     thread.start()
     RUNNING_FILE.parent.mkdir(parents=True, exist_ok=True)
-    RUNNING_FILE.write_text(
-        json.dumps({"url": f"http://127.0.0.1:{port}", "pid": os.getpid()})
+    write_atomic(
+        RUNNING_FILE,
+        json.dumps({"url": f"http://127.0.0.1:{port}", "pid": os.getpid()}),
     )
     hub.start()
     agents.start_keeping()
