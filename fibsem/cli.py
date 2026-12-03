@@ -550,10 +550,11 @@ def _print_experiments(experiments) -> None:
 
 
 def cmd_pair_device(args) -> int:
-    """Pair this computer with a Device Server, by the code its --pair shows, or
-    with another computer's App Server, by the code its Computers list shows; keep
-    the token where a remote entry's (or ``info.driver: remote``'s) connect reads
-    it."""
+    """Pair this computer with a server by the code it shows, and keep the token
+    where a remote entry's (or ``info.driver: remote``'s) connect reads it.
+    ``pair-device``: a Device Server reached with no SSH tunnel, by the code its
+    ``--pair`` shows (one with a tunnel pairs by Pair on this PC's gateway
+    instead). ``pair``: another computer's App Server."""
     from fibsem.client.pairing import pair
 
     address, _, port = args.server.rpartition(":")
@@ -940,8 +941,10 @@ def _add_pair_device_parser(sub) -> None:
         "pair-device",
         help="Pair this computer with a Device Server (a METEOR PC's, say)",
         description="Pair with the Device Server at ADDRESS:PORT using the code its "
-        "--pair shows (5 minutes, works once). The token is kept for every later "
-        "connect, so the remote entry names only address and port.",
+        "--pair shows (5 minutes, works once): the way for a Device Server reached "
+        "with no SSH tunnel. One with a tunnel: press Pair on this PC's gateway "
+        "instead. The token is kept for every later connect, so the remote entry "
+        "names only address and port.",
     )
     p.add_argument("server", metavar="ADDRESS:PORT")
     p.add_argument("code")
