@@ -185,3 +185,41 @@ def test_dragging_the_point_of_interest_moves_it():
     assert (lamella.poi.x, lamella.poi.y) == pytest.approx(
         (20 * pixel, 10 * pixel), abs=pixel
     )
+
+
+def test_the_patterns_follow_the_point_of_interest_while_it_is_dragged():
+    editor, lamella = _editor()
+    _show(editor, ROUGH)
+    canvas = editor.view_controller.get_canvas(BeamType.ION)
+    poi = editor.view_controller._overlay_objs[canvas]["poi"]
+    width, height = _RESOLUTION
+    pixel = _HFW / width
+    target = Point(20 * pixel, 10 * pixel)  # 20 px right, 10 px up
+    shown = lamella.task_config[ROUGH].milling
+    before = [copy.deepcopy(s.pattern.point) for m in shown.values() for s in m.stages]
+    poi.point_dragging.emit(0, width / 2 + 20, height / 2 - 10)  # a step, no drop
+    _app.processEvents()
+
+    spec = _milling_overlay(editor)
+    first = spec.stages[0].pattern.point
+    assert (first.x, first.y) == pytest.approx((target.x, target.y), abs=pixel)
+    moved = dict((id(p), to) for p, to in lamella.poi_sync_plan(target)[1])
+    background = lamella.related_milling_stages(ROUGH)
+    assert len(spec.background_stages) == len(background)
+    for drawn, own in zip(spec.background_stages, background):
+        to = moved.get(id(own.pattern), own.pattern.point)
+        assert (drawn.pattern.point.x, drawn.pattern.point.y) == pytest.approx(
+            (to.x, to.y), abs=pixel
+        )
+    after = [s.pattern.point for m in shown.values() for s in m.stages]
+    assert after == before  # nothing changes before the drop
+    assert (lamella.poi.x, lamella.poi.y) == (0, 0)
+
+    editor.view_controller.overlay_edited.emit(
+        BeamType.ION, "poi", [(width / 2 + 20, height / 2 - 10)]
+    )
+    _app.processEvents()
+    assert editor.task_editor.milling._poi_preview is None
+    assert (lamella.poi.x, lamella.poi.y) == pytest.approx(
+        (target.x, target.y), abs=pixel
+    )
