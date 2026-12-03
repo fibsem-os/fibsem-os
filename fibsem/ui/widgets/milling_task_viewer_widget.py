@@ -5,7 +5,8 @@ import dataclasses
 import logging
 from typing import TYPE_CHECKING, Callable, List, Optional
 
-from qtpy.QtCore import QEvent, QTimer, Signal
+from qtpy.QtCore import QEvent, Qt, QTimer, Signal
+from qtpy.QtGui import QKeySequence
 from qtpy.QtWidgets import QVBoxLayout, QWidget
 
 from fibsem import conversions
@@ -23,6 +24,7 @@ from fibsem.ui.widgets.canvas.overlays.milling_overlay import PatternDrag
 from fibsem.ui.widgets.custom_widgets import ContextMenu, ContextMenuConfig
 from fibsem.ui.widgets.milling_task_config_widget import MillingTaskConfigWidget
 from fibsem.ui.widgets.milling_widget import FibsemMillingWidget
+from fibsem.ui.widgets.pattern_history import PatternHistory
 
 if TYPE_CHECKING:
     from fibsem.ui.FibsemImageSettingsWidget import FibsemImageSettingsWidget
@@ -83,6 +85,7 @@ class MillingTaskViewerWidget(QWidget):
         # Quad-view path (set in _init_canvas_overlay when a controller exists)
         self._controller = None
         self._fib_canvas = None
+        self._history = PatternHistory()  # Ctrl+Z on the canvas
         self._background_milling_stages: List[FibsemMillingStage] = []
         self._patterns_visible = (
             True  # eye-toggle state (mirrored onto MillingSpec.visible)
@@ -210,9 +213,13 @@ class MillingTaskViewerWidget(QWidget):
         if self._fib_canvas is not None:
             self._fib_canvas.canvas_right_clicked.connect(self._on_canvas_right_click)
             controller.overlay_edited.connect(self._on_overlay_edited)
+            self._fib_canvas.installEventFilter(self)
         self._schedule_pattern_update()
 
     def eventFilter(self, obj, event) -> bool:
+        if obj is self._fib_canvas and event.type() == QEvent.KeyPress:
+            if self._on_canvas_key(event):
+                return True
         if event.type() == QEvent.EnabledChange:  # a locked editor's patterns stay put
             self._schedule_pattern_update()
         return super().eventFilter(obj, event)
@@ -260,6 +267,7 @@ class MillingTaskViewerWidget(QWidget):
         # quad-view: reposition via the FIB canvas right-click signal
         self._fib_canvas.canvas_right_clicked.connect(self._on_canvas_right_click)
         self._controller.overlay_edited.connect(self._on_overlay_edited)
+        self._fib_canvas.installEventFilter(self)
 
     def _on_overlay_edited(self, beam, overlay_id: str, drag) -> None:
         """A drag on a pattern in the FIB view moves it, and with Shift held every
@@ -280,10 +288,11 @@ class MillingTaskViewerWidget(QWidget):
         if drag.index >= len(stages):
             return
         stage = stages[drag.index]
+        if drag.phase == "press":
+            self._history.record(stages_widget.get_stages())
         if drag.part != "body":
             self._resize_from_edge(stages, stage, drag)
-            return
-        if drag.phase == "press":
+        elif drag.phase == "press":
             self._drag_origin = stage.pattern.point
             if stages_widget._list._selected_stage is not stage:
                 stages_widget._list.select_stage(stage)
@@ -296,6 +305,52 @@ class MillingTaskViewerWidget(QWidget):
             )
         else:
             self._on_settings_changed(self.config_widget.get_settings())
+        if drag.phase == "release":
+            self._history.drop_if_unchanged(stages_widget.get_stages())
+
+    def _on_canvas_key(self, event) -> bool:
+        """Ctrl+Z undoes the last pattern change made on the canvas; Ctrl+Shift+Z
+        or Ctrl+Y redoes it. True when the key was one of those."""
+        ctrl = bool(event.modifiers() & Qt.KeyboardModifier.ControlModifier)
+        shift = bool(event.modifiers() & Qt.KeyboardModifier.ShiftModifier)
+        if event.matches(QKeySequence.StandardKey.Redo) or (
+            ctrl
+            and (event.key() == Qt.Key.Key_Y or (shift and event.key() == Qt.Key.Key_Z))
+        ):
+            self.redo_pattern_change()
+            return True
+        if event.matches(QKeySequence.StandardKey.Undo):
+            self.undo_pattern_change()
+            return True
+        return False
+
+    def undo_pattern_change(self) -> bool:
+        """Put the patterns back as they were before the last canvas change."""
+        return self._restore(self._history.undo)
+
+    def redo_pattern_change(self) -> bool:
+        return self._restore(self._history.redo)
+
+    def _restore(self, step) -> bool:
+        if self.is_milling or not self.config_widget.isEnabled():
+            return False
+        sw = self.config_widget.milling_stages_widget
+        stages = sw.get_stages()
+        patterns = step(stages)
+        if patterns is None:
+            return False
+        for stage, pattern in zip(stages, patterns):
+            if type(stage.pattern) is type(pattern):
+                # in place, as a move is: the panels hold these pattern objects
+                for field in dataclasses.fields(pattern):
+                    setattr(stage.pattern, field.name, getattr(pattern, field.name))
+            else:
+                stage.pattern = pattern
+        sw._list.refresh_all()
+        if sw._selected_stage is not None:
+            sw._sync_panels_from_stage(sw._selected_stage)
+        self._on_settings_changed(self.config_widget.get_settings())
+        return True
 
     def _resize_from_edge(self, stages: list, stage, drag: PatternDrag) -> None:
         """One step of a drag on *stage*'s edge handle, which resizes it evenly;
@@ -471,6 +526,8 @@ class MillingTaskViewerWidget(QWidget):
                     notification_service.show_toast(msg, "warning")
                 return
 
+        if not live:  # a drag recorded its start when it pressed
+            self._history.record(self.config_widget.milling_stages_widget.get_stages())
         for idx, stage in enumerate(stages):
             if not move_all and idx != ref_idx:
                 continue
@@ -639,14 +696,17 @@ class MillingTaskViewerWidget(QWidget):
         return self.config_widget.get_settings()
 
     def set_config(self, config: FibsemMillingTaskConfig) -> None:
+        self._history.clear()  # another task's stages: nothing of theirs to undo
         self.config_widget.set_config(config)
         self._schedule_pattern_update()
 
     def update_from_settings(self, settings: FibsemMillingTaskConfig) -> None:
+        self._history.clear()
         self.config_widget.update_from_settings(settings)
         self._schedule_pattern_update()
 
     def clear(self) -> None:
+        self._history.clear()
         self.config_widget.clear()
         self._schedule_pattern_update()
 

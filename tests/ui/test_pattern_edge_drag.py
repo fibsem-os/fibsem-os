@@ -172,3 +172,59 @@ def test_choosing_a_stage_in_the_list_marks_it_on_the_canvas(widget):
         for _ in range(3):
             _app.processEvents()
         assert widget._controller.spec.selected_index == index
+
+
+def _body_drag(widget, index, dx, dy):
+    _edge_drag(widget, index, "body", dx, dy)
+
+
+def test_undo_puts_a_resize_back_and_redo_does_it_again(widget):
+    _edge_drag(widget, 0, "right", 1 * UM, 0.0)
+    assert _patterns(widget)[0].width == pytest.approx(12 * UM)
+    assert widget.undo_pattern_change()
+    assert _patterns(widget)[0].width == pytest.approx(10 * UM)
+    assert widget.redo_pattern_change()
+    assert _patterns(widget)[0].width == pytest.approx(12 * UM)
+    assert not widget.redo_pattern_change()  # nothing more to redo
+
+
+def test_undo_steps_back_through_moves_and_a_shift_resize(widget):
+    _body_drag(widget, 1, 2 * UM, 1 * UM)
+    _edge_drag(widget, 0, "right", 1 * UM, 0.0, ("Shift",))
+    assert _patterns(widget)[1].width == pytest.approx(12 * UM)
+    widget.undo_pattern_change()
+    first, second, _ = _patterns(widget)
+    assert (first.width, second.width) == pytest.approx((10 * UM, 8 * UM))
+    assert second.point.x == pytest.approx(2 * UM)
+    widget.undo_pattern_change()
+    assert _patterns(widget)[1].point.x == pytest.approx(0.0)
+
+
+def test_a_click_that_changes_nothing_leaves_nothing_to_undo(widget):
+    _body_drag(widget, 0, 0.0, 0.0)
+    assert not widget.undo_pattern_change()
+
+
+def test_showing_other_stages_clears_the_history(widget):
+    _edge_drag(widget, 0, "right", 1 * UM, 0.0)
+    widget.set_config(FibsemMillingTaskConfig(stages=_stages()))
+    assert not widget.undo_pattern_change()
+
+
+def test_ctrl_z_and_ctrl_shift_z_on_the_canvas(widget):
+    from qtpy.QtCore import QEvent, Qt
+    from qtpy.QtGui import QKeyEvent
+
+    def key(k, mods):
+        return widget._on_canvas_key(QKeyEvent(QEvent.KeyPress, k, mods))
+
+    _edge_drag(widget, 0, "right", 1 * UM, 0.0)
+    assert key(Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier)
+    assert _patterns(widget)[0].width == pytest.approx(10 * UM)
+    shift = Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.ShiftModifier
+    assert key(Qt.Key.Key_Z, shift)
+    assert _patterns(widget)[0].width == pytest.approx(12 * UM)
+    assert key(Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier)
+    assert key(Qt.Key.Key_Y, Qt.KeyboardModifier.ControlModifier)
+    assert _patterns(widget)[0].width == pytest.approx(12 * UM)
+    assert not key(Qt.Key.Key_A, Qt.KeyboardModifier.ControlModifier)
