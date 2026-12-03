@@ -32,6 +32,7 @@ from fibsem.conversions import (
     image_to_microscope_image_coordinates,
     microscope_image_to_image_coordinates,
 )
+from fibsem.milling.patterning import handles as edge_handles
 from fibsem.milling.patterning.plotting import bitmap_to_rgba
 from fibsem.milling.patterning.shapes import (
     COLOURS,
@@ -70,6 +71,7 @@ _BACKGROUND_COLOUR = "black"  # background milling stages
 _EXCLUSION_COLOUR = "black"  # exclusion shapes, whatever their stage's colour
 _DASHED_FILL_ALPHA = 0.15  # a preview's fill: there, but not milled yet
 _LINE_GRAB_PX = 6  # how near a line pattern a press grabs it, pixels
+_HANDLE_PX = 7  # an edge handle's square, pixels; a press this near grabs it
 # A stage's own style, over the spec's: (linestyle, fill alpha).
 STAGE_STYLES = {
     "filled": ("-", _FILL_ALPHA),
@@ -88,8 +90,8 @@ class PatternDrag:
     dy: float = 0.0
     phase: str = "press"  # then "move"s, then one "release"
     modifiers: Tuple[str, ...] = ()
-    part: str = "body"  # what was grabbed; the body moves the pattern, and
-    # "background" is a press on a background stage (index into those), never dragged
+    part: str = "body"  # what was grabbed: the body moves it, an edge resizes it,
+    # and "background" is a press on a background stage (index into those)
 
 
 class MillingPatternOverlay(CanvasOverlay):
@@ -217,7 +219,16 @@ class MillingPatternOverlay(CanvasOverlay):
         stages) and no drag: a click there picks that stage, it does not move it."""
         if self._image is None:
             return False
-        tolerance = _LINE_GRAB_PX * self._image.metadata.pixel_size.x
+        pixel = self._image.metadata.pixel_size.x
+        part = self._handle_at(x, y, _HANDLE_PX * pixel)
+        if part is not None:
+            assert self._selected_index is not None  # handles are the selected's
+            self._drag_from = (x, y)
+            self._report(
+                PatternDrag(self._selected_index, modifiers=tuple(modifiers), part=part)
+            )
+            return True
+        tolerance = _LINE_GRAB_PX * pixel
         index = None
         if self._draggable:
             index = stage_at(self._stages, x, y, tolerance, prefer=self._selected_index)
@@ -233,6 +244,24 @@ class MillingPatternOverlay(CanvasOverlay):
             return False
         self.on_drag(PatternDrag(index, part="background"))
         return True
+
+    def _selected_handles(self) -> list:
+        """The selected stage's edge handles, when its patterns can be dragged."""
+        if not self._draggable or self._selected_index is None:
+            return []
+        if not 0 <= self._selected_index < len(self._stages):
+            return []
+        pattern = getattr(self._stages[self._selected_index], "pattern", None)
+        return edge_handles.handles(pattern) if pattern is not None else []
+
+    def _handle_at(self, x: float, y: float, tolerance: float) -> Optional[str]:
+        """The selected stage's handle under (x, y), the nearest, or None."""
+        near = [
+            (math.hypot(h.x - x, h.y - y), h.part)
+            for h in self._selected_handles()
+            if abs(h.x - x) <= tolerance and abs(h.y - y) <= tolerance
+        ]
+        return min(near)[1] if near else None
 
     def move(self, x: float, y: float) -> None:
         if self._drag is not None:
@@ -345,7 +374,28 @@ class MillingPatternOverlay(CanvasOverlay):
                     getattr(stage, "name", i),
                 )
         self._style_index = None
+        self._draw_handles(shape, pixelsize)
         self._draw_legend()
+
+    def _draw_handles(self, shape, pixelsize: float) -> None:
+        """A small square on each resizable edge of the selected stage."""
+        if self._ax is None:
+            return
+        for h in self._selected_handles():
+            centre = microscope_image_to_image_coordinates(
+                Point(h.x, h.y), shape, pixelsize
+            )
+            artist = mpatches.Rectangle(
+                (centre.x - _HANDLE_PX / 2, centre.y - _HANDLE_PX / 2),
+                _HANDLE_PX,
+                _HANDLE_PX,
+                facecolor="white",
+                edgecolor=self._stage_colour(self._selected_index or 0),
+                linewidth=1.0,
+                zorder=_PATTERN_ZORDER + 4,
+            )
+            self._ax.add_artist(artist)
+            self._artists.append(artist)
 
     def _stage_colour(self, index: int) -> str:
         if index < len(self._stage_colours):

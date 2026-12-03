@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import copy
+import dataclasses
 import logging
 from typing import TYPE_CHECKING, Callable, List, Optional
 
@@ -10,6 +11,7 @@ from qtpy.QtWidgets import QVBoxLayout, QWidget
 from fibsem import conversions
 from fibsem.microscope import FibsemMicroscope
 from fibsem.milling.base import FibsemMillingStage
+from fibsem.milling.patterning import handles as edge_handles
 from fibsem.milling.patterning.patterns import LinePattern
 from fibsem.milling.patterning.shapes import is_pattern_placement_valid
 from fibsem.milling.tasks import FibsemMillingTaskConfig
@@ -92,6 +94,8 @@ class MillingTaskViewerWidget(QWidget):
             Callable[[ContextMenuConfig, Point], None]
         ] = None
         self._point_of_interest: Optional[Callable[[], Optional[Point]]] = None
+        # each stage's pattern as an edge drag found it
+        self._resize_origin: Optional[list] = None
 
         self._setup_ui(milling_task_config)
         self._connect_signals()
@@ -259,7 +263,8 @@ class MillingTaskViewerWidget(QWidget):
 
     def _on_overlay_edited(self, beam, overlay_id: str, drag) -> None:
         """A drag on a pattern in the FIB view moves it, and with Shift held every
-        pattern with it, by changing the point each is placed at."""
+        pattern with it, by changing the point each is placed at. A drag on one
+        of its edge handles resizes it instead."""
         if overlay_id != "milling" or not isinstance(drag, PatternDrag):
             return
         if drag.part == "background":
@@ -275,6 +280,9 @@ class MillingTaskViewerWidget(QWidget):
         if drag.index >= len(stages):
             return
         stage = stages[drag.index]
+        if drag.part != "body":
+            self._resize_from_edge(stages, stage, drag)
+            return
         if drag.phase == "press":
             self._drag_origin = stage.pattern.point
             if stages_widget._list._selected_stage is not stage:
@@ -288,6 +296,53 @@ class MillingTaskViewerWidget(QWidget):
             )
         else:
             self._on_settings_changed(self.config_widget.get_settings())
+
+    def _resize_from_edge(self, stages: list, stage, drag: PatternDrag) -> None:
+        """One step of a drag on *stage*'s edge handle. Both opposite edges move
+        unless Alt is held; with Shift, every enabled pattern of the same type
+        takes the sizes this one is given (each keeps its own place). A size
+        that would put a pattern outside the image is not taken."""
+        if drag.phase == "press":
+            self._resize_origin = [copy.deepcopy(s.pattern) for s in stages]
+            return
+        if drag.phase != "move":
+            self._resize_origin = None
+            self._on_settings_changed(self.config_widget.get_settings())
+            return
+        origins = self._resize_origin
+        if origins is None or len(origins) != len(stages):
+            return
+        resized = copy.deepcopy(origins[drag.index])
+        handle = edge_handles.handle(resized, drag.part)
+        if handle is None or self._fib_image is None:
+            return
+        distance = drag.dx * handle.ux + drag.dy * handle.uy
+        edge_handles.resize(
+            resized, drag.part, distance, symmetric="Alt" not in drag.modifiers
+        )
+        updates = {drag.index: resized}
+        if "Shift" in drag.modifiers:
+            names = edge_handles.shared_sizes(resized, drag.part)
+            for i, origin in enumerate(origins):
+                if i == drag.index or type(origin) is not type(resized):
+                    continue
+                follower = copy.deepcopy(origin)
+                for name in names:
+                    setattr(follower, name, getattr(resized, name))
+                updates[i] = follower
+        if not all(
+            is_pattern_placement_valid(p, self._fib_image) for p in updates.values()
+        ):
+            return
+        # in place, as a move is: the panels hold these pattern objects
+        for i, pattern in updates.items():
+            for field in dataclasses.fields(pattern):
+                setattr(stages[i].pattern, field.name, getattr(pattern, field.name))
+        sw = self.config_widget.milling_stages_widget
+        sw._list.refresh_all()
+        if sw._selected_stage is not None:
+            sw._sync_panels_from_stage(sw._selected_stage)
+        self._schedule_pattern_update()
 
     def _on_canvas_right_click(self, x: float, y: float, modifiers) -> None:
         """FIB canvas right-click → pattern reposition menu.
