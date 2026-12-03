@@ -358,6 +358,40 @@ refused, and websockets (which the gateway doesn't pass on yet) aren't checked. 
 running as this user can read the file, so the secret guards against a mistake (an old
 address or token), not against a program set on getting around the gateway.
 
+### Who is trusted on this PC
+
+The gateway guards the agent's way in. It does not guard the PC against its own user.
+Anything that runs as the operator's account on the microscope PC is trusted as the
+operator: it can read the files in `~/.fibsem` (the operator token, the Device Server token,
+an allowed agent's token, `gateway.json`), and with them reach everything the operator can.
+It can also start a second App Server with its own discovery file and port, which the
+gateway doesn't see, or use the vendor's SDK directly. None of this is a hole in the
+gateway: it is the boundary the design draws.
+
+What the gateway does enforce, for every program that comes in through it:
+
+- **One agent at a time.** Allowing, starting or giving a hub the slot pairs a new agent
+  token and unpairs the one before; Start refuses while another agent runs.
+- **Through the gateway only.** A server the gateway started refuses calls that skip it.
+- **The level.** Every agent call is checked against the level the operator set.
+- **One controller per App Server.** Control of the microscope is a lease, one holder at a
+  time.
+
+So keep anything that is not the operator out of that account:
+
+- **The gateway's own agent** is already kept out: its code sandbox reads nothing outside its
+  working folder, so it never sees `~/.fibsem`.
+- **An agent on another computer**, the hub's included, holds only its own token. Give its
+  SSH key port forwarding only, or its own Windows account: a key that logs in as the
+  operator's account is a shell as the operator.
+- **A tool someone runs at the PC** (Claude Code, a script) is the operator as far as fibsem
+  can tell. Run it under another Windows account to keep it apart.
+
+Another program on this PC connected to the same microscope is never refused, because
+secondary connections are normal. It is shown instead: the gateway page reads the microscope
+as **Shared**, with who else is connected, and the agent is told (`microscope_shared`). Only
+programs under this account are seen, and the Demo is never counted.
+
 The gateway runs the Agent Server (`fibsem-agent-server`) itself, with no window, from its start until it closes,
 and starts it again if it ends (its log is in `~/.fibsem/logs/gateway/agent-host-*.log`). An
 Agent Server already started by hand is used as it is and never stopped by the gateway. It

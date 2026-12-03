@@ -304,9 +304,12 @@ bearer token — the MCP server is convenience, not a requirement.
   config file that raises it.
 - **Localhost by default.** Out of the box, only processes on the same
   machine — running as someone who can read your files anyway — can even
-  attempt to connect.
+  attempt to connect. A program running as the operator's own account is
+  trusted as the operator (see [Who is trusted on this PC](gateway.md#who-is-trusted-on-this-pc)).
 - **One server per machine.** A second AutoLamella refuses
-  to start its own while one is alive.
+  to start its own while one is alive. A program set on it can still start
+  one with another discovery file; another program connected to the same
+  microscope shows as **Shared** on the gateway page.
 - **Everything is attributed.** Decisions carry who made them; the event stream
   and the log keep the record.
 
