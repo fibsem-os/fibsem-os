@@ -311,7 +311,7 @@ class FMTilePreviewWidget(QWidget):
 
         Worth asking here rather than leaving to `raise_if_outside_stage_limits`, which
         refuses at acquire time. On a compustage the travel is +/-999.9 um in x and only
-        +/-377.8 um in y, against a grid boundary of 1000 um radius, so a selection can
+        +/-377.8 um in y, against a grid boundary of 1500 um radius, so a selection can
         sit well inside the grid and still be unreachable -- and it is a great deal
         cheaper to hear that while the region is still under the cursor.
 

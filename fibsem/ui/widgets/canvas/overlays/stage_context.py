@@ -338,7 +338,7 @@ def boundary_shapes(
 ) -> List[ShapeSpec]:
     """A grid boundary around every slot the holder carries.
 
-    One per slot rather than one at the stage origin. A grid is 1 mm in radius whatever
+    One per slot rather than one at the stage origin. A grid is 1.5 mm in radius whatever
     holds it, so what the boundary needs is *where the grids are* -- and the holder
     already says, in the same slot positions `slot_shapes` draws crosshairs at. A
     compustage carries a single slot at the origin, so it goes on drawing the one circle
