@@ -39,7 +39,6 @@ ALLOWED: Dict[Tuple[str, str], str] = {
     ("api/parts.py", "lamellae"): LAMELLAE_PART,
     ("server/app_routes.py", "/experiment/protocol/lamella_defaults"): LAMELLAE_PART,
     ("server/app_routes.py", "the lamella to animate"): LAMELLAE_PART,
-    ("ai/agent/mcp/server.py", "protocol_set_lamella_defaults"): LAMELLAE_PART,
     ("ai/agent/subagents.py", "protocol_set_lamella_defaults"): LAMELLAE_PART,
     ("workflows/experiment.py", "autolamella"): REGISTRY,
     (
