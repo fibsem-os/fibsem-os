@@ -2176,6 +2176,7 @@ class _StubHost(OverviewHost):
     # The rebuild pushes the grid context to the lamella displays first.
     _grid_context = _Real._grid_context
     _refresh_grid_context = _Real._refresh_grid_context
+    _refresh_workflow_done = _Real._refresh_workflow_done
 
     def __init__(self, microscope=None, experiment=None):
         from qtpy.QtWidgets import QTabWidget
