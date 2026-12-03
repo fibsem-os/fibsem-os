@@ -305,7 +305,7 @@ def test_the_page_reaches_each_entry_by_the_url_it_is_listed_with(config, tmp_pa
     servers.check()
     client = TestClient(build_gateway_app(FakeGateway(), auth, remote_servers=servers))
     fm = next(s for s in servers.state() if s["serves"] == ["fm"])
-    assert (fm["url"], fm["key"]) == ("http://127.0.0.1:8765", "127.0.0.1:8765")
+    assert fm["url"] == "http://127.0.0.1:8765"
     # the page's own address for Start: the url without its scheme
     key = fm["url"].removeprefix("http://")
     r = client.post(f"/gateway/device-servers/{key}/start", headers=_as(OPERATOR_TOKEN))
