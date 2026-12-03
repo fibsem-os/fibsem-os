@@ -26,7 +26,7 @@ def test_every_built_in_pattern_has_a_heading():
     groups = pattern_combo.grouped(names)
     assert [g for g, _ in groups] == [
         "Basic",
-        "Lamella",
+        "Trench",
         "Stress Relief",
         "Liftout",
         "Fiducial",

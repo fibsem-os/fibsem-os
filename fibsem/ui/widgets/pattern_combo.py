@@ -2,7 +2,7 @@
 typing to filter.
 
 The value is the pattern's saved name (``SerialSection``); only what is shown
-changes (``Serial Section``, under "Lamella"). Patterns not in a group here, a
+changes (``Serial Section``, under "Liftout"). Patterns not in a group here, a
 plugin's for one, are listed last under "More".
 """
 
@@ -21,7 +21,7 @@ from fibsem.ui.widgets.custom_widgets import ValueComboBox
 # Each group's patterns in the order shown: the common ones first.
 GROUPS: Tuple[Tuple[str, Tuple[str, ...]], ...] = (
     ("Basic", ("Rectangle", "Circle", "Line", "Custom")),
-    ("Lamella", ("Trench", "TrapezoidTrench")),
+    ("Trench", ("Trench", "TrapezoidTrench", "TrenchBitmap")),
     ("Stress Relief", ("MicroExpansion", "WaffleNotch", "CircularSuspension")),
     ("Liftout", ("Horseshoe", "HorseshoeVertical", "SerialSection", "Undercut")),
     ("Fiducial", ("Fiducial", "Dotted Fiducial")),
@@ -32,7 +32,6 @@ GROUPS: Tuple[Tuple[str, Tuple[str, ...]], ...] = (
             "Bitmap",
             "Clover",
             "Ruler",
-            "TrenchBitmap",
             "TriForce",
         ),
     ),
