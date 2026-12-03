@@ -527,7 +527,7 @@ class SampleScene:
     gis_thickness: float = 0.0
     sputter_thickness: float = 0.0
     # the grid's usable radius; beyond it the metal rim, then the holder
-    grid_radius: float = 1.4e-3  # m
+    grid_radius: float = 1.35e-3  # m, with the rim a 3 mm disc
     grid_rim_width: float = 150e-6  # m
     noise_sigma: float = 12.0  # gaussian noise layer over the final image
     # blend of full-range uniform noise, like the simulator's default
