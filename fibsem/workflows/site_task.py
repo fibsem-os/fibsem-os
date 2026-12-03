@@ -58,6 +58,9 @@ class SiteTaskConfig(TaskConfig, ABC):
     """Configuration for a task at a site: the engine's, with the task's milling
     and the reference images it acquires when it finishes."""
 
+    # The task types whose milling an editor draws behind this task's own.
+    related_tasks: ClassVar[List[Type["SiteTaskConfig"]]] = []
+
     milling: Dict[str, FibsemMillingTaskConfig] = param(
         doc="The task's milling, by key (trench, rough, polishing, ...): each one's patterns, strategy and alignment.",
         default_factory=dict,

@@ -13,6 +13,7 @@ from fibsem.applications.autolamella.structures import (
 )
 from fibsem.applications.autolamella.ui.protocol.picker import (
     ProtocolSummary,
+    RecentProtocolsButton,
     pick_protocol,
 )
 from fibsem.ui.stylesheets import (
@@ -112,6 +113,8 @@ class AutoLamellaLoadTaskProtocolWidget(QtWidgets.QDialog):
 
         self.btn_select_protocol = QtWidgets.QPushButton("Select Protocol")
         self.btn_select_protocol.setStyleSheet(SECONDARY_BUTTON_STYLESHEET)
+        self.btn_recent_protocols = RecentProtocolsButton()
+        protocol_button_layout.addWidget(self.btn_recent_protocols)
         protocol_button_layout.addWidget(self.btn_select_protocol)
 
         protocol_layout.addLayout(protocol_button_layout)
@@ -168,6 +171,7 @@ class AutoLamellaLoadTaskProtocolWidget(QtWidgets.QDialog):
     def _connect_signals(self):
         """Connect UI signals."""
         self.btn_select_protocol.clicked.connect(self._select_protocol)
+        self.btn_recent_protocols.picked.connect(self._use_protocol)
         self.btn_ok.clicked.connect(self._on_ok_clicked)
         self.btn_cancel.clicked.connect(self.reject)
 
@@ -209,7 +213,11 @@ class AutoLamellaLoadTaskProtocolWidget(QtWidgets.QDialog):
         picked = pick_protocol(self, str(cfg.USER_PROTOCOL_PATH))
         if picked is None:
             return
-        protocol_path, loaded_protocol = picked
+        self._use_protocol(*picked)
+
+    def _use_protocol(
+        self, protocol_path: str, loaded_protocol: AutoLamellaTaskProtocol
+    ) -> None:
         self.protocol = loaded_protocol
         self.protocol_path = protocol_path
         self._protocol_changed = not self._is_protocol_same_as_initial(loaded_protocol)

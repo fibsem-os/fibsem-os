@@ -1,15 +1,18 @@
 from __future__ import annotations
 
 import copy
+import dataclasses
 import logging
 from typing import TYPE_CHECKING, Callable, List, Optional
 
-from qtpy.QtCore import QEvent, QTimer, Signal
+from qtpy.QtCore import QEvent, Qt, QTimer, Signal
+from qtpy.QtGui import QKeySequence
 from qtpy.QtWidgets import QVBoxLayout, QWidget
 
 from fibsem import conversions
 from fibsem.microscope import FibsemMicroscope
 from fibsem.milling.base import FibsemMillingStage
+from fibsem.milling.patterning import handles as edge_handles
 from fibsem.milling.patterning.patterns import LinePattern
 from fibsem.milling.patterning.shapes import is_pattern_placement_valid
 from fibsem.milling.tasks import FibsemMillingTaskConfig
@@ -21,6 +24,7 @@ from fibsem.ui.widgets.canvas.overlays.milling_overlay import PatternDrag
 from fibsem.ui.widgets.custom_widgets import ContextMenu, ContextMenuConfig
 from fibsem.ui.widgets.milling_task_config_widget import MillingTaskConfigWidget
 from fibsem.ui.widgets.milling_widget import FibsemMillingWidget
+from fibsem.ui.widgets.pattern_history import PatternHistory
 
 if TYPE_CHECKING:
     from fibsem.ui.FibsemImageSettingsWidget import FibsemImageSettingsWidget
@@ -60,6 +64,8 @@ class MillingTaskViewerWidget(QWidget):
     """
 
     settings_changed = Signal(FibsemMillingTaskConfig)
+    # a click on a background stage (another task's, drawn for context): the stage
+    background_stage_clicked = Signal(object)
 
     def __init__(
         self,
@@ -79,6 +85,7 @@ class MillingTaskViewerWidget(QWidget):
         # Quad-view path (set in _init_canvas_overlay when a controller exists)
         self._controller = None
         self._fib_canvas = None
+        self._history = PatternHistory()  # Ctrl+Z on the canvas
         self._background_milling_stages: List[FibsemMillingStage] = []
         self._patterns_visible = (
             True  # eye-toggle state (mirrored onto MillingSpec.visible)
@@ -89,6 +96,9 @@ class MillingTaskViewerWidget(QWidget):
         self._right_click_menu_action_provider: Optional[
             Callable[[ContextMenuConfig, Point], None]
         ] = None
+        self._point_of_interest: Optional[Callable[[], Optional[Point]]] = None
+        # each stage's pattern as an edge drag found it
+        self._resize_origin: Optional[list] = None
 
         self._setup_ui(milling_task_config)
         self._connect_signals()
@@ -120,6 +130,11 @@ class MillingTaskViewerWidget(QWidget):
     def _connect_signals(self) -> None:
         self.config_widget.settings_changed.connect(self._on_settings_changed)
         self.config_widget.eye_toggled.connect(self._on_eye_toggled)
+        # the selected pattern is drawn thicker
+        self.config_widget.milling_stages_widget._list.stage_selected.connect(
+            lambda _: self._schedule_pattern_update()
+        )
+        self.config_widget.btn_reset_to_poi.clicked.connect(self._reset_to_poi)
         self.config_widget.installEventFilter(self)
 
     # ------------------------------------------------------------------
@@ -198,9 +213,13 @@ class MillingTaskViewerWidget(QWidget):
         if self._fib_canvas is not None:
             self._fib_canvas.canvas_right_clicked.connect(self._on_canvas_right_click)
             controller.overlay_edited.connect(self._on_overlay_edited)
+            self._fib_canvas.installEventFilter(self)
         self._schedule_pattern_update()
 
     def eventFilter(self, obj, event) -> bool:
+        if obj is self._fib_canvas and event.type() == QEvent.KeyPress:
+            if self._on_canvas_key(event):
+                return True
         if event.type() == QEvent.EnabledChange:  # a locked editor's patterns stay put
             self._schedule_pattern_update()
         return super().eventFilter(obj, event)
@@ -248,11 +267,19 @@ class MillingTaskViewerWidget(QWidget):
         # quad-view: reposition via the FIB canvas right-click signal
         self._fib_canvas.canvas_right_clicked.connect(self._on_canvas_right_click)
         self._controller.overlay_edited.connect(self._on_overlay_edited)
+        self._fib_canvas.installEventFilter(self)
 
     def _on_overlay_edited(self, beam, overlay_id: str, drag) -> None:
         """A drag on a pattern in the FIB view moves it, and with Shift held every
-        pattern with it, by changing the point each is placed at."""
+        pattern with it, by changing the point each is placed at. A drag on one
+        of its edge handles resizes it instead."""
         if overlay_id != "milling" or not isinstance(drag, PatternDrag):
+            return
+        if drag.part == "background":
+            if drag.index < len(self._background_milling_stages):
+                self.background_stage_clicked.emit(
+                    self._background_milling_stages[drag.index]
+                )
             return
         if self.is_milling:
             return
@@ -262,6 +289,10 @@ class MillingTaskViewerWidget(QWidget):
             return
         stage = stages[drag.index]
         if drag.phase == "press":
+            self._history.record(stages_widget.get_stages())
+        if drag.part != "body":
+            self._resize_from_edge(stages, stage, drag)
+        elif drag.phase == "press":
             self._drag_origin = stage.pattern.point
             if stages_widget._list._selected_stage is not stage:
                 stages_widget._list.select_stage(stage)
@@ -274,6 +305,97 @@ class MillingTaskViewerWidget(QWidget):
             )
         else:
             self._on_settings_changed(self.config_widget.get_settings())
+        if drag.phase == "release":
+            self._history.drop_if_unchanged(stages_widget.get_stages())
+
+    def _on_canvas_key(self, event) -> bool:
+        """Ctrl+Z undoes the last pattern change made on the canvas; Ctrl+Shift+Z
+        or Ctrl+Y redoes it. True when the key was one of those."""
+        ctrl = bool(event.modifiers() & Qt.KeyboardModifier.ControlModifier)
+        shift = bool(event.modifiers() & Qt.KeyboardModifier.ShiftModifier)
+        if event.matches(QKeySequence.StandardKey.Redo) or (
+            ctrl
+            and (event.key() == Qt.Key.Key_Y or (shift and event.key() == Qt.Key.Key_Z))
+        ):
+            self.redo_pattern_change()
+            return True
+        if event.matches(QKeySequence.StandardKey.Undo):
+            self.undo_pattern_change()
+            return True
+        return False
+
+    def undo_pattern_change(self) -> bool:
+        """Put the patterns back as they were before the last canvas change."""
+        return self._restore(self._history.undo)
+
+    def redo_pattern_change(self) -> bool:
+        return self._restore(self._history.redo)
+
+    def _restore(self, step) -> bool:
+        if self.is_milling or not self.config_widget.isEnabled():
+            return False
+        sw = self.config_widget.milling_stages_widget
+        stages = sw.get_stages()
+        patterns = step(stages)
+        if patterns is None:
+            return False
+        for stage, pattern in zip(stages, patterns):
+            if type(stage.pattern) is type(pattern):
+                # in place, as a move is: the panels hold these pattern objects
+                for field in dataclasses.fields(pattern):
+                    setattr(stage.pattern, field.name, getattr(pattern, field.name))
+            else:
+                stage.pattern = pattern
+        sw._list.refresh_all()
+        if sw._selected_stage is not None:
+            sw._sync_panels_from_stage(sw._selected_stage)
+        self._on_settings_changed(self.config_widget.get_settings())
+        return True
+
+    def _resize_from_edge(self, stages: list, stage, drag: PatternDrag) -> None:
+        """One step of a drag on *stage*'s edge handle, which resizes it evenly;
+        with Shift, every enabled pattern of the same type
+        takes the sizes this one is given (each keeps its own place). A size
+        that would put a pattern outside the image is not taken."""
+        if drag.phase == "press":
+            self._resize_origin = [copy.deepcopy(s.pattern) for s in stages]
+            return
+        if drag.phase != "move":
+            self._resize_origin = None
+            self._on_settings_changed(self.config_widget.get_settings())
+            return
+        origins = self._resize_origin
+        if origins is None or len(origins) != len(stages):
+            return
+        resized = copy.deepcopy(origins[drag.index])
+        handle = edge_handles.handle(resized, drag.part)
+        if handle is None or self._fib_image is None:
+            return
+        distance = drag.dx * handle.ux + drag.dy * handle.uy
+        edge_handles.resize(resized, drag.part, distance)
+        updates = {drag.index: resized}
+        if "Shift" in drag.modifiers:
+            names = edge_handles.shared_sizes(resized, drag.part)
+            for i, origin in enumerate(origins):
+                if i == drag.index or type(origin) is not type(resized):
+                    continue
+                follower = copy.deepcopy(origin)
+                for name in names:
+                    setattr(follower, name, getattr(resized, name))
+                updates[i] = follower
+        if not all(
+            is_pattern_placement_valid(p, self._fib_image) for p in updates.values()
+        ):
+            return
+        # in place, as a move is: the panels hold these pattern objects
+        for i, pattern in updates.items():
+            for field in dataclasses.fields(pattern):
+                setattr(stages[i].pattern, field.name, getattr(pattern, field.name))
+        sw = self.config_widget.milling_stages_widget
+        sw._list.refresh_all()
+        if sw._selected_stage is not None:
+            sw._sync_panels_from_stage(sw._selected_stage)
+        self._schedule_pattern_update()
 
     def _on_canvas_right_click(self, x: float, y: float, modifiers) -> None:
         """FIB canvas right-click → pattern reposition menu.
@@ -333,6 +455,44 @@ class MillingTaskViewerWidget(QWidget):
         )
         ContextMenu(cfg, parent=self).show_at_cursor()
 
+    def set_point_of_interest(
+        self, point_of_interest: Optional[Callable[[], Optional[Point]]]
+    ) -> None:
+        """Give the host's point of interest, read when asked, and show the
+        Milling Stages button that resets every pattern to it. None hides it."""
+        self._point_of_interest = point_of_interest
+        self.config_widget.btn_reset_to_poi.setVisible(point_of_interest is not None)
+
+    def _reset_to_poi(self) -> None:
+        point = self._point_of_interest() if self._point_of_interest else None
+        if point is not None:
+            self.reset_patterns_to(point)
+
+    def reset_patterns_to(self, point: Point) -> None:
+        """Put every enabled pattern's point on *point*, so all of them are
+        centred there again. Nothing moves when one would leave the image."""
+        if self.is_milling:
+            return
+        stages = self.config_widget.milling_stages_widget.get_enabled_stages()
+        if not stages or self._fib_image is None:
+            return
+        for stage in stages:
+            moved = copy.deepcopy(stage.pattern)
+            _apply_diff_to_pattern(moved, point - stage.pattern.point)
+            if not is_pattern_placement_valid(moved, self._fib_image):
+                msg = f"'{stage.name}' pattern would be outside the FIB image."
+                logger.warning(msg)
+                notification_service.show_toast(msg, "warning")
+                return
+        self._history.record(self.config_widget.milling_stages_widget.get_stages())
+        for stage in stages:
+            _apply_diff_to_pattern(stage.pattern, point - stage.pattern.point)
+        sw = self.config_widget.milling_stages_widget
+        sw._list.refresh_all()
+        if sw._selected_stage is not None:
+            sw._sync_panels_from_stage(sw._selected_stage)
+        self._on_settings_changed(self.config_widget.get_settings())
+
     def _move_patterns(self, point: Point, move_all: bool, live: bool = False) -> None:
         """Move patterns to point. move_all=True shifts all relative to selected; False
         moves only selected. live=True is one step of a drag: a step off the image is
@@ -367,6 +527,8 @@ class MillingTaskViewerWidget(QWidget):
                     notification_service.show_toast(msg, "warning")
                 return
 
+        if not live:  # a drag recorded its start when it pressed
+            self._history.record(self.config_widget.milling_stages_widget.get_stages())
         for idx, stage in enumerate(stages):
             if not move_all and idx != ref_idx:
                 continue
@@ -421,12 +583,32 @@ class MillingTaskViewerWidget(QWidget):
         config = self.config_widget.get_settings()
         stages = config.enabled_stages
         if not stages:
-            self._controller.remove_overlay(BeamType.ION, "milling")
             self._update_canvas_alignment(None)  # no patterns → no alignment
+            if not self._background_milling_stages:
+                self._controller.remove_overlay(BeamType.ION, "milling")
+                return
+            # only the background: drawn for context, with nothing to drag
+            self._controller.set_overlay(
+                BeamType.ION,
+                MillingSpec(
+                    background_stages=self._background_milling_stages,
+                    visible=self._patterns_visible,
+                    draggable=False,
+                ),
+            )
             return
         self._update_canvas_alignment(config)
-        selected = self.config_widget.milling_stages_widget._list._selected_stage
-        selected_index = next((i for i, s in enumerate(stages) if s is selected), None)
+        # the list's own stages: the config's are copies, so never the selected one
+        stages_widget = self.config_widget.milling_stages_widget
+        selected = stages_widget._list._selected_stage
+        selected_index = next(
+            (
+                i
+                for i, s in enumerate(stages_widget.get_enabled_stages())
+                if s is selected
+            ),
+            None,
+        )
         self._controller.set_overlay(
             BeamType.ION,
             MillingSpec(
@@ -515,14 +697,17 @@ class MillingTaskViewerWidget(QWidget):
         return self.config_widget.get_settings()
 
     def set_config(self, config: FibsemMillingTaskConfig) -> None:
+        self._history.clear()  # another task's stages: nothing of theirs to undo
         self.config_widget.set_config(config)
         self._schedule_pattern_update()
 
     def update_from_settings(self, settings: FibsemMillingTaskConfig) -> None:
+        self._history.clear()
         self.config_widget.update_from_settings(settings)
         self._schedule_pattern_update()
 
     def clear(self) -> None:
+        self._history.clear()
         self.config_widget.clear()
         self._schedule_pattern_update()
 

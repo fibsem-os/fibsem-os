@@ -4,10 +4,13 @@ read-only summary of the chosen protocol, and the file pick that loads one."""
 from __future__ import annotations
 
 import logging
+import os
 from typing import Optional, Tuple
 
 from qtpy import QtWidgets
+from qtpy.QtCore import Signal
 
+from fibsem import config as fcfg
 from fibsem.applications.autolamella.structures import AutoLamellaTaskProtocol
 from fibsem.ui import utils as fui
 
@@ -32,6 +35,14 @@ def pick_protocol(
     )
     if not path:
         return None
+    return load_protocol_file(parent, path)
+
+
+def load_protocol_file(
+    parent: QtWidgets.QWidget, path: str
+) -> Optional[Tuple[str, AutoLamellaTaskProtocol]]:
+    """Load the protocol at *path* and put it first in the recent protocols.
+    None when it does not load (after saying why)."""
     try:
         protocol = AutoLamellaTaskProtocol.load(path)
     except Exception as e:
@@ -43,7 +54,49 @@ def pick_protocol(
         )
         return None
     logger.info(f"Protocol loaded from {path}")
+    try:
+        fcfg.record_recent_protocol(path)
+    except Exception:
+        logger.exception("Could not record the recent protocol.")
     return path, protocol
+
+
+class RecentProtocolsButton(QtWidgets.QToolButton):
+    """A drop-down of the protocol files chosen most recently. Choosing one
+    loads it and emits ``picked(path, protocol)``."""
+
+    picked = Signal(str, object)
+
+    def __init__(self, parent: Optional[QtWidgets.QWidget] = None) -> None:
+        super().__init__(parent)
+        self.setText("Recent")
+        self.setToolTip("Load a protocol chosen recently")
+        self.setPopupMode(QtWidgets.QToolButton.ToolButtonPopupMode.InstantPopup)
+        self.setMenu(QtWidgets.QMenu(self))
+        self.menu().aboutToShow.connect(self.refresh)
+        self.refresh()
+
+    def refresh(self) -> None:
+        """List the recent protocols again."""
+        menu = self.menu()
+        menu.clear()
+        try:
+            paths = fcfg.recent_protocol_paths()
+        except Exception:
+            logger.exception("Could not read the recent protocols.")
+            paths = []
+        for path in paths:
+            action = menu.addAction(os.path.basename(path))
+            action.setToolTip(path)
+            action.triggered.connect(lambda _=False, p=path: self._load(p))
+        if not paths:
+            menu.addAction("No recent protocols").setEnabled(False)
+        menu.setToolTipsVisible(True)
+
+    def _load(self, path: str) -> None:
+        loaded = load_protocol_file(self, path)
+        if loaded is not None:
+            self.picked.emit(*loaded)
 
 
 class ProtocolSummary(QtWidgets.QWidget):
