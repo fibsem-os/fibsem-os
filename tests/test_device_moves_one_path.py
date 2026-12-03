@@ -24,7 +24,7 @@ OFFSET = FibsemStagePosition(x=50e-6, y=-30e-6)
 
 def _offset_arctis():
     microscope = pinned._microscope("arctis")
-    microscope.system.stage.devices["FM"].origin = FibsemStagePosition(
+    microscope.system.stage.devices["FM"].offset = FibsemStagePosition(
         x=OFFSET.x, y=OFFSET.y
     )
     return microscope

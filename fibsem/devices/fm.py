@@ -313,6 +313,17 @@ class FM(Device):
     itself, switching the light off: the viewer has gone (a closed window, a crashed
     or disconnected client). None never stops it."""
 
+    placement_source: Optional[str] = None
+    """The vendor software that states where this FM is beside the beams, for the
+    configuration window's "Read from ..." (`vendor_placement`). None: nothing to
+    read."""
+
+    def vendor_placement(self) -> Dict[str, Optional[List[float]]]:
+        """Where the vendor software puts this FM: ``offset`` [x, y] in metres from
+        the beams and ``pose`` [r, t] in degrees, each None where it states none.
+        Read for an operator to review and save; nothing uses them unsaved."""
+        return {"offset": None, "pose": None}
+
     def __init__(self, *args: Any, **kwargs: Any):
         super().__init__(*args, **kwargs)
         self._live_lock = threading.Lock()

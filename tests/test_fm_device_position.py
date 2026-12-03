@@ -105,7 +105,7 @@ def test_a_device_is_a_place_and_leaves_the_pose_alone():
     assert (position.y, position.z, position.r, position.t) == (None, None, None, None)
 
     with pytest.raises(ValueError, match="Unsupported device"):
-        StageDeviceSettings.from_dict({"origin": {"x": 48.8e-3, "r": 3.14}})
+        StageDeviceSettings.from_dict({"offset": {"x": 48.8e-3, "r": 3.14}})
 
 
 def test_the_configuration_survives_a_round_trip():
@@ -178,7 +178,7 @@ def test_a_misspelt_orientation_is_refused_at_load():
     """
     with pytest.raises(ValueError, match=r"Unknown orientation.*FIBB"):
         StageDeviceSettings.from_dict(
-            {"origin": {"x": 48.8e-3}, "available_orientations": ["FIBB"]}
+            {"offset": {"x": 48.8e-3}, "available_orientations": ["FIBB"]}
         )
 
 
@@ -360,14 +360,14 @@ def test_a_device_the_range_cannot_decide_is_never_arrived_at():
     travelled to looks like -- a needle or a knife inserts, and position is simply not
     the question for it.
     """
-    device = StageDeviceSettings(origin=FibsemStagePosition(x=48.8e-3))
+    device = StageDeviceSettings(offset=FibsemStagePosition(x=48.8e-3))
     here = FibsemStagePosition(x=48.8e-3, y=0.0, z=0.0)
 
     device.range = FibsemStagePosition(y=1.0e-3)
     assert device.contains(here) is False
     assert (
         StageDeviceSettings(
-            origin=FibsemStagePosition(), range=FibsemStagePosition(x=20.0e-3)
+            offset=FibsemStagePosition(), range=FibsemStagePosition(x=20.0e-3)
         ).contains(here)
         is False
     )
@@ -432,7 +432,7 @@ def test_the_traverse_is_the_gap_between_the_devices_not_a_constant():
     """
     microscope = _at_fib(_nominal(_microscope()))
     microscope.system.stage.devices["FM"] = StageDeviceSettings(
-        origin=FibsemStagePosition(x=30.0e-3)
+        offset=FibsemStagePosition(x=30.0e-3)
     )
 
     with microscope.stage_movement.calibrating():
@@ -657,7 +657,7 @@ def test_devices_are_allowed_to_overlap():
     """
     microscope = _nominal(_microscope())
     microscope.system.stage.devices["FM"] = StageDeviceSettings(
-        origin=FibsemStagePosition(x=0.0)
+        offset=FibsemStagePosition(x=0.0)
     )
 
     assert microscope.stage_movement.is_at_device("FIBSEM") is True
@@ -759,7 +759,7 @@ def test_an_axis_a_device_leaves_unset_is_the_beams():
     """The beams' origin is zero on x and y, so a y on the FM is travelled along."""
     microscope = _at_beam_x(_nominal(_microscope()), 0.0)
     microscope.system.stage.devices["FM"] = StageDeviceSettings(
-        origin=FibsemStagePosition(x=48.8e-3, y=2.0e-3),
+        offset=FibsemStagePosition(x=48.8e-3, y=2.0e-3),
         available_orientations=["FIB"],
         range=FibsemStagePosition(x=20.0e-3, y=1.0e-3),
     )
@@ -778,7 +778,7 @@ def test_a_range_covers_every_axis_its_origin_sets():
     """A `{x: 20 mm}` range on an origin that also sets y gets 1 mm on y; left out,
     `contains` would answer no on y and the device could not be reached."""
     device = StageDeviceSettings.from_dict(
-        {"origin": {"x": 48.8e-3, "y": 2.0e-3}, "range": {"x": 20.0e-3}}
+        {"offset": {"x": 48.8e-3, "y": 2.0e-3}, "range": {"x": 20.0e-3}}
     )
 
     assert (device.range.x, device.range.y) == (20.0e-3, 1.0e-3)

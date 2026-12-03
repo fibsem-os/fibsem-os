@@ -939,7 +939,7 @@ listen, `127.0.0.1` by default: its own computer only, reached through an SSH tu
 or over a private cable at its address on that link. Not `0.0.0.0`: that listens on
 every network and nothing is encrypted (INSTALLATION.md, "Delmic METEOR"). An entry
 the server can't serve (a remote one, or an `fm` entry stating keys the host's entry
-owns, such as `origin`) is refused at start-up.
+owns, such as `offset`) is refused at start-up.
 
 On the microscope's computer, the `fm` entry gives the server as
 `remote: <address>:<port>`, as in the example under

@@ -1156,7 +1156,8 @@ SERVED_FM_DRIVERS = {"fm": "Demo"}
 HOST_FM_KEYS = (
     "address",
     "port",
-    "origin",
+    "offset",
+    "origin",  # its older name
     "range",
     "available_orientations",
     "pose",

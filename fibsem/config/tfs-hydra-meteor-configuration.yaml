@@ -3,7 +3,7 @@
 # METEOR's own Linux PC. See INSTALLATION.md, METEOR.
 #
 # The FM entry assumes odemis's tfs_3 geometry: the FM images in the FIB pose
-# (r 180, t 17 here) and sits a pure translation from the beams. Its origin is
+# (r 180, t 17 here) and sits a pure translation from the beams. Its offset is
 # odemis's CALIB dx, dy for this stage (`odemis-cli --list-prop stage-bare` on the
 # METEOR PC); the values below are the meteor-tfs3-sim's, so replace them with this
 # site's. They are nominal: the Fluorescence Microscope Travel calibration measures the real offset, and
@@ -36,9 +36,9 @@ hardware:                                                   # what the instrumen
         driver:                     remote                      # served from the METEOR PC by a Device Server                  [SPECIFIED]
         address:                    127.0.0.1                   # through the SSH tunnel, else the METEOR PC's address         [USER]
         port:                       8765                        # the Device Server's port                                      [USER]
-        origin:                     {x: 50.6252e-3, y: 4.9832e-3}  # the FM from the beams: odemis's CALIB dx, dy      [metres][SPECIFIED]
+        offset:                     {x: 50.6252e-3, y: 4.9832e-3}  # the FM from the beams: odemis's CALIB dx, dy      [metres][SPECIFIED]
         available_orientations:     [FIB]                       # the objective images the sample in the FIB pose              [SPECIFIED]
-        range:                      {x: 10.0e-3, y: 30.0e-3}    # the FM's window, a half-width from its origin         [metres][SPECIFIED]
+        range:                      {x: 10.0e-3, y: 30.0e-3}    # the FM's window, a half-width from its offset         [metres][SPECIFIED]
 calibration:                                                # measured at this instrument
     shuttle_pre_tilt:           35.0                        # the pre-tilt of the shuttle                                   [SPECIFIED]
 defaults:                                                   # what a session starts from
