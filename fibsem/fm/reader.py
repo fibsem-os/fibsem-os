@@ -27,6 +27,7 @@ from typing import List, Optional, Sequence, Tuple
 
 import numpy as np
 
+from fibsem.extras import missing_extra_message
 from fibsem.fm.composite import AVAILABLE_COLORS
 from fibsem.fm.structures import (
     FluorescenceChannelMetadata,
@@ -243,8 +244,6 @@ def _read_czi(path: str) -> ImportSource:
     try:
         import czifile
     except ImportError:
-        from fibsem.extras import missing_extra_message
-
         raise ValueError(
             missing_extra_message("czi", "Reading .czi files")
             or "Reading .czi files needs czifile, which needs Python 3.11 or later"
