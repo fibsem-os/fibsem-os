@@ -241,3 +241,35 @@ def test_the_patterns_follow_the_point_of_interest_while_it_is_dragged():
     assert (lamella.poi.x, lamella.poi.y) == pytest.approx(
         (target.x, target.y), abs=pixel
     )
+
+
+def _legend_rows(editor):
+    canvas = editor.view_controller.get_canvas(BeamType.ION)
+    objs = editor.view_controller._overlay_objs[canvas]
+    legend = objs["milling"]._legend
+    assert objs["poi"]._legend is None  # no box of its own
+    return [t.get_text() for t in legend.get_texts()] if legend else []
+
+
+def test_the_point_of_interest_is_a_row_of_the_milling_legend():
+    editor, lamella = _editor()
+    _show(editor, ROUGH)
+    stages = [
+        s.name
+        for m in lamella.task_config[ROUGH].milling.values()
+        for s in m.enabled_stages
+    ]
+    assert _legend_rows(editor) == ["Point of Interest", *stages]
+
+
+def test_the_spot_burns_are_a_row_of_the_milling_legend():
+    editor, _ = _editor()
+    _show(editor, SPOT_BURN)
+    if editor.listWidget_selected_task.selected_task != SPOT_BURN:
+        pytest.skip("the task list does not list the spot burn task here")
+    spots = editor.spot_burn_coordinates_widget
+    spots.set_active(True)  # as when shown
+    spots._coordinates = [Point(0.4, 0.4), Point(0.6, 0.4)]
+    spots._sync_overlay()
+    _app.processEvents()
+    assert _legend_rows(editor) == ["Point of Interest", "Spot Burn"]

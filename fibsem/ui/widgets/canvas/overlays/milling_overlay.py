@@ -21,7 +21,7 @@ from __future__ import annotations
 import logging
 import math
 from dataclasses import dataclass, replace
-from typing import TYPE_CHECKING, Callable, List, Optional, Sequence, Tuple
+from typing import TYPE_CHECKING, Callable, Dict, List, Optional, Sequence, Tuple
 
 import matplotlib.lines as mlines
 import matplotlib.patches as mpatches
@@ -111,6 +111,8 @@ class MillingPatternOverlay(CanvasOverlay):
         self._selected_index: Optional[int] = None
         self._image: Optional[FibsemImage] = None
         self._legend = None
+        # rows other overlays on this canvas show in this legend, by source
+        self._extra_legend: Dict[int, Tuple[list, list]] = {}
         self._colour: Optional[str] = None
         self._dashed = False
         self._stage_styles: List[str] = []
@@ -150,12 +152,11 @@ class MillingPatternOverlay(CanvasOverlay):
     def on_content_changed(self, rect: "ContentRect") -> None:
         # ax was cleared + new content drawn; re-create artists from cached stages
         self._remove_artists()
-        if (
-            not rect.is_empty
-            and (self._stages or self._background_stages)
-            and self._image is not None
-        ):
-            self._draw()
+        if rect.is_empty:
+            return
+        if (self._stages or self._background_stages) and self._image is not None:
+            self._draw_patterns()
+        self._draw_legend()
 
     # ── public API ────────────────────────────────────────────────────────
 
@@ -205,6 +206,21 @@ class MillingPatternOverlay(CanvasOverlay):
         self._background_stages = []
         self._selected_index = None
         self._remove_artists()
+        self._draw_legend()  # rows from other overlays stay
+        if self._canvas is not None:
+            self._canvas.draw_idle()
+
+    def set_extra_legend_entries(
+        self, source: int, handles: Sequence, labels: Sequence[str]
+    ) -> None:
+        """Show another overlay's legend rows (*source* names it) above the
+        stages, so the canvas has one legend: the point of interest, the spot
+        burns. Empty rows take them out."""
+        if handles:
+            self._extra_legend[source] = (list(handles), list(labels))
+        elif self._extra_legend.pop(source, None) is None:
+            return
+        self._draw_legend()
         if self._canvas is not None:
             self._canvas.draw_idle()
 
@@ -324,6 +340,9 @@ class MillingPatternOverlay(CanvasOverlay):
             except Exception:
                 pass
         self._artists.clear()
+        self._remove_legend()
+
+    def _remove_legend(self) -> None:
         if self._legend is not None:
             try:
                 self._legend.remove()
@@ -332,6 +351,10 @@ class MillingPatternOverlay(CanvasOverlay):
             self._legend = None
 
     def _draw(self) -> None:
+        self._draw_patterns()
+        self._draw_legend()
+
+    def _draw_patterns(self) -> None:
         if self._ax is None or self._image is None:
             return
         if not self._stages and not self._background_stages:
@@ -375,7 +398,6 @@ class MillingPatternOverlay(CanvasOverlay):
                 )
         self._style_index = None
         self._draw_handles(shape, pixelsize)
-        self._draw_legend()
 
     def _draw_handles(self, shape, pixelsize: float) -> None:
         """A small square on each resizable edge of the selected stage."""
@@ -420,8 +442,13 @@ class MillingPatternOverlay(CanvasOverlay):
         return "--" if self._dashed else "-"
 
     def _draw_legend(self) -> None:
-        """Colour-keyed legend of stage names, top-right."""
-        handles = [
+        """Colour-keyed legend of stage names, top-right, below the rows of
+        the other overlays that share it."""
+        self._remove_legend()
+        if self._ax is None:
+            return
+        extra = [h for rows, _ in self._extra_legend.values() for h in rows]
+        handles = extra + [
             mpatches.Patch(
                 facecolor=to_rgba(self._stage_colour(i), self._fill_alpha(i)),
                 edgecolor=self._stage_colour(i),
