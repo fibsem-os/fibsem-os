@@ -15,6 +15,12 @@ def _centres(pattern):
     )
 
 
+def _flat(points):
+    """(x, y) pairs as one flat list: pytest.approx takes no nesting on every
+    supported pytest."""
+    return [v for point in points for v in point]
+
+
 def test_three_dots_a_line_make_five_dots_in_an_x():
     pattern = DottedFiducialPattern(
         size=10e-6, dots=3, dot_radius=0.5e-6, depth=1e-6, point=Point(1e-6, 2e-6)
@@ -28,7 +34,7 @@ def test_three_dots_a_line_make_five_dots_in_an_x():
         (round(1e-6 + dx, 12), round(2e-6 + dy, 12))
         for dx, dy in ((0, 0), (h, h), (-h, -h), (-h, h), (h, -h))
     )
-    assert _centres(pattern) == pytest.approx(expected)
+    assert _flat(_centres(pattern)) == pytest.approx(_flat(expected))
 
 
 def test_an_even_count_has_no_middle_dot():
@@ -40,10 +46,10 @@ def test_an_even_count_has_no_middle_dot():
 
 def test_no_rotation_gives_a_plus():
     pattern = DottedFiducialPattern(size=10e-6, dots=3, rotation=0.0)
-    assert _centres(pattern) == pytest.approx(
-        sorted([(0.0, 0.0), (5e-6, 0.0), (-5e-6, 0.0), (0.0, 5e-6), (0.0, -5e-6)]),
-        abs=1e-12,
+    expected = sorted(
+        [(0.0, 0.0), (5e-6, 0.0), (-5e-6, 0.0), (0.0, 5e-6), (0.0, -5e-6)]
     )
+    assert _flat(_centres(pattern)) == pytest.approx(_flat(expected), abs=1e-12)
 
 
 def test_it_is_offered_and_round_trips():
