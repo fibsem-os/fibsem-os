@@ -88,7 +88,8 @@ class PatternDrag:
     dy: float = 0.0
     phase: str = "press"  # then "move"s, then one "release"
     modifiers: Tuple[str, ...] = ()
-    part: str = "body"  # what was grabbed; the body moves the pattern
+    part: str = "body"  # what was grabbed; the body moves the pattern, and
+    # "background" is a press on a background stage (index into those), never dragged
 
 
 class MillingPatternOverlay(CanvasOverlay):
@@ -209,15 +210,28 @@ class MillingPatternOverlay(CanvasOverlay):
 
     def press(self, x: float, y: float, modifiers: Sequence[str] = ()) -> bool:
         """Grab the pattern under (x, y), the selected stage's first. False, and
-        nothing grabbed, where there is none to move."""
-        if not self._draggable or self._image is None:
+        nothing grabbed, where there is none to move.
+
+        A press on a background stage only, with nothing of this task's under it,
+        reports one ``part="background"`` press (its index into the background
+        stages) and no drag: a click there picks that stage, it does not move it."""
+        if self._image is None:
             return False
         tolerance = _LINE_GRAB_PX * self._image.metadata.pixel_size.x
-        index = stage_at(self._stages, x, y, tolerance, prefer=self._selected_index)
+        index = None
+        if self._draggable:
+            index = stage_at(self._stages, x, y, tolerance, prefer=self._selected_index)
         if index is None or getattr(self._stages[index], "pattern", None) is None:
-            return False
+            return self._press_background(x, y, tolerance)
         self._drag_from = (x, y)
         self._report(PatternDrag(index, modifiers=tuple(modifiers)))
+        return True
+
+    def _press_background(self, x: float, y: float, tolerance: float) -> bool:
+        index = stage_at(self._background_stages, x, y, tolerance)
+        if index is None or self.on_drag is None:
+            return False
+        self.on_drag(PatternDrag(index, part="background"))
         return True
 
     def move(self, x: float, y: float) -> None:

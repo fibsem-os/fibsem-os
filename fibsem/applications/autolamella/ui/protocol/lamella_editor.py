@@ -84,6 +84,7 @@ from fibsem.ui.widgets.custom_widgets import (
 from fibsem.ui.widgets.spot_burn_coordinates_widget import (
     SpotBurnCoordinatesWidget,
 )
+from fibsem.ui.widgets.workflow.task_config_editor import milling_paths
 from fibsem.utils import format_value
 from fibsem.workflows.image_positions import (
     ImagePosition,
@@ -487,6 +488,10 @@ class AutoLamellaProtocolEditorWidget(QWidget):
         self.task_editor.edited.connect(lambda _: self._refresh_milling_fov_warning())
         self.task_editor.milling.set_right_click_menu_actions(
             self._add_poi_context_menu_action
+        )
+        self.task_editor.milling.set_point_of_interest(self._point_of_interest)
+        self.task_editor.milling.background_stage_clicked.connect(
+            self._on_background_stage_clicked
         )
         self._correlation_open = False
         self.spot_burn_coordinates_widget.settings_changed.connect(
@@ -1149,24 +1154,35 @@ class AutoLamellaProtocolEditorWidget(QWidget):
     def _add_poi_context_menu_action(
         self, config: ContextMenuConfig, point: Point
     ) -> None:
-        """Add the point of interest actions to the right-click context menu."""
+        """Add POI movement action to the right-click context menu."""
         if self._correlation_open:
             return
         config.add_action(
             "Move Point of Interest Here",
             callback=lambda: self._on_point_of_interest_updated(point),
         )
+
+    def _on_background_stage_clicked(self, stage) -> None:
+        """A click on a related task's pattern: show that task, with the stage
+        selected."""
         lamella = self._selected_lamella
-        if lamella is not None and lamella.poi is not None:
-            poi = Point(lamella.poi.x, lamella.poi.y)
-            # the shown task's patterns move together, keeping their offsets
-            # from the selected one, as "Move All Patterns Here" does
-            config.add_action(
-                "Move Patterns to Point of Interest",
-                callback=lambda: self.task_editor.milling._move_patterns(
-                    poi, move_all=True
-                ),
-            )
+        if lamella is None:
+            return
+        for task_name, config in lamella.task_config.items():
+            for path, milling in milling_paths(config).items():
+                enabled = milling.enabled_stages
+                index = next((i for i, s in enumerate(enabled) if s is stage), None)
+                if index is not None:
+                    self.listWidget_selected_task.select(task_name)
+                    self.task_editor.select_milling_stage(path, index)
+                    return
+
+    def _point_of_interest(self) -> Optional[Point]:
+        """The selected lamella's point of interest, for the milling editor."""
+        lamella = self._selected_lamella
+        if lamella is None or lamella.poi is None:
+            return None
+        return Point(lamella.poi.x, lamella.poi.y)
 
     def _open_correlation_dialog(self) -> None:
         """Open CorrelationTabWidget in a modal dialog."""

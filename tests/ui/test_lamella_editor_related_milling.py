@@ -1,6 +1,7 @@
 """The Lamella tab's milling context: the spot burn task shows the lamella's
-milling behind it, and the right-click menu brings the shown task's patterns
-back to the point of interest."""
+milling behind it, a click on a pattern selects its stage (another task's
+shows that task), and the Milling Stages reset button puts the shown task's
+patterns back on the point of interest."""
 
 from __future__ import annotations
 
@@ -32,9 +33,9 @@ from fibsem.applications.autolamella.workflows.tasks.tasks import (
     MillRoughTaskConfig,
     SpotBurnFiducialTaskConfig,
 )
+from fibsem.milling.patterning.utils import stage_at
 from fibsem.structures.image import FibsemImage
 from fibsem.structures.settings import BeamType, MicroscopeState, Point
-from fibsem.ui.widgets.custom_widgets import ContextMenuConfig
 from tests.fixtures.app_session import app_session
 
 _app = QApplication.instance() or QApplication(sys.argv)
@@ -103,13 +104,7 @@ def test_related_milling_hidden_leaves_the_spot_burn_task_without_milling():
     assert _milling_overlay(editor) is None
 
 
-def _menu_actions(editor, point: Point) -> dict:
-    config = ContextMenuConfig()
-    editor._add_poi_context_menu_action(config, point)
-    return {action.label: action.callback for action in config.actions}
-
-
-def test_move_patterns_to_point_of_interest_keeps_their_offsets():
+def test_reset_patterns_to_point_of_interest_puts_every_pattern_on_it():
     editor, lamella = _editor()
     _show(editor, ROUGH)
     if editor.task_editor.task_name != ROUGH:
@@ -118,17 +113,53 @@ def test_move_patterns_to_point_of_interest_keeps_their_offsets():
     stages = milling.config_widget.milling_stages_widget.get_enabled_stages()
     assert len(stages) > 1
     stages[1].pattern.point = Point(2e-6, -1e-6)
-    offsets = [s.pattern.point - stages[0].pattern.point for s in stages]
-    milling.config_widget.milling_stages_widget._list.select_stage(stages[0])
 
     lamella.poi = Point(10e-6, 5e-6)
-    actions = _menu_actions(editor, Point(0.0, 0.0))
-    actions["Move Patterns to Point of Interest"]()
+    button = milling.config_widget.btn_reset_to_poi
+    assert not button.isHidden()
+    button.click()
 
     stages = milling.config_widget.milling_stages_widget.get_enabled_stages()
-    assert (stages[0].pattern.point.x, stages[0].pattern.point.y) == pytest.approx(
-        (10e-6, 5e-6)
+    for stage in stages:
+        assert (stage.pattern.point.x, stage.pattern.point.y) == pytest.approx(
+            (10e-6, 5e-6)
+        )
+
+
+def test_the_selected_stage_is_marked_on_the_canvas():
+    editor, _ = _editor()
+    _show(editor, ROUGH)
+    if editor.task_editor.task_name != ROUGH:
+        pytest.skip("the task list does not list rough milling here")
+    stages_widget = editor.task_editor.milling.config_widget.milling_stages_widget
+    stages = stages_widget.get_enabled_stages()
+    assert len(stages) > 1
+    stages_widget._list.select_stage(stages[1])
+    _app.processEvents()
+    assert _milling_overlay(editor).selected_index == 1
+
+
+def test_clicking_a_background_pattern_shows_its_task_and_stage():
+    editor, lamella = _editor()
+    _show(editor, SPOT_BURN)
+    if editor.listWidget_selected_task.selected_task != SPOT_BURN:
+        pytest.skip("the task list does not list the spot burn task here")
+    background = lamella.related_milling_stages(SPOT_BURN)
+    shape = background[-1].define_patterns()[0]  # a point on a shape, not a gap
+    point = Point(shape.centre_x, shape.centre_y)
+    clicked = background[stage_at(background, point.x, point.y)]
+    owner = next(
+        name
+        for name, config in lamella.task_config.items()
+        for milling in (config.milling or {}).values()
+        if any(s is clicked for s in milling.enabled_stages)
     )
-    for stage, offset in zip(stages, offsets):
-        moved = stage.pattern.point - stages[0].pattern.point
-        assert (moved.x, moved.y) == pytest.approx((offset.x, offset.y))
+
+    canvas = editor.view_controller.get_canvas(BeamType.ION)
+    overlay = editor.view_controller._overlay_objs[canvas]["milling"]
+    assert overlay.press(point.x, point.y)
+    _app.processEvents()
+
+    assert editor.listWidget_selected_task.selected_task == owner
+    selected = editor.task_editor.milling.config_widget.milling_stages_widget
+    assert selected._list._selected_stage.name == clicked.name

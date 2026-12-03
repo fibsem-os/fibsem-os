@@ -60,6 +60,8 @@ class MillingTaskViewerWidget(QWidget):
     """
 
     settings_changed = Signal(FibsemMillingTaskConfig)
+    # a click on a background stage (another task's, drawn for context): the stage
+    background_stage_clicked = Signal(object)
 
     def __init__(
         self,
@@ -89,6 +91,7 @@ class MillingTaskViewerWidget(QWidget):
         self._right_click_menu_action_provider: Optional[
             Callable[[ContextMenuConfig, Point], None]
         ] = None
+        self._point_of_interest: Optional[Callable[[], Optional[Point]]] = None
 
         self._setup_ui(milling_task_config)
         self._connect_signals()
@@ -120,6 +123,11 @@ class MillingTaskViewerWidget(QWidget):
     def _connect_signals(self) -> None:
         self.config_widget.settings_changed.connect(self._on_settings_changed)
         self.config_widget.eye_toggled.connect(self._on_eye_toggled)
+        # the selected pattern is drawn thicker
+        self.config_widget.milling_stages_widget._list.stage_selected.connect(
+            lambda _: self._schedule_pattern_update()
+        )
+        self.config_widget.btn_reset_to_poi.clicked.connect(self._reset_to_poi)
         self.config_widget.installEventFilter(self)
 
     # ------------------------------------------------------------------
@@ -254,6 +262,12 @@ class MillingTaskViewerWidget(QWidget):
         pattern with it, by changing the point each is placed at."""
         if overlay_id != "milling" or not isinstance(drag, PatternDrag):
             return
+        if drag.part == "background":
+            if drag.index < len(self._background_milling_stages):
+                self.background_stage_clicked.emit(
+                    self._background_milling_stages[drag.index]
+                )
+            return
         if self.is_milling:
             return
         stages_widget = self.config_widget.milling_stages_widget
@@ -332,6 +346,43 @@ class MillingTaskViewerWidget(QWidget):
             callback=lambda: self._move_patterns(point_clicked, move_all=False),
         )
         ContextMenu(cfg, parent=self).show_at_cursor()
+
+    def set_point_of_interest(
+        self, point_of_interest: Optional[Callable[[], Optional[Point]]]
+    ) -> None:
+        """Give the host's point of interest, read when asked, and show the
+        Milling Stages button that resets every pattern to it. None hides it."""
+        self._point_of_interest = point_of_interest
+        self.config_widget.btn_reset_to_poi.setVisible(point_of_interest is not None)
+
+    def _reset_to_poi(self) -> None:
+        point = self._point_of_interest() if self._point_of_interest else None
+        if point is not None:
+            self.reset_patterns_to(point)
+
+    def reset_patterns_to(self, point: Point) -> None:
+        """Put every enabled pattern's point on *point*, so all of them are
+        centred there again. Nothing moves when one would leave the image."""
+        if self.is_milling:
+            return
+        stages = self.config_widget.milling_stages_widget.get_enabled_stages()
+        if not stages or self._fib_image is None:
+            return
+        for stage in stages:
+            moved = copy.deepcopy(stage.pattern)
+            _apply_diff_to_pattern(moved, point - stage.pattern.point)
+            if not is_pattern_placement_valid(moved, self._fib_image):
+                msg = f"'{stage.name}' pattern would be outside the FIB image."
+                logger.warning(msg)
+                notification_service.show_toast(msg, "warning")
+                return
+        for stage in stages:
+            _apply_diff_to_pattern(stage.pattern, point - stage.pattern.point)
+        sw = self.config_widget.milling_stages_widget
+        sw._list.refresh_all()
+        if sw._selected_stage is not None:
+            sw._sync_panels_from_stage(sw._selected_stage)
+        self._on_settings_changed(self.config_widget.get_settings())
 
     def _move_patterns(self, point: Point, move_all: bool, live: bool = False) -> None:
         """Move patterns to point. move_all=True shifts all relative to selected; False
@@ -436,8 +487,17 @@ class MillingTaskViewerWidget(QWidget):
             )
             return
         self._update_canvas_alignment(config)
-        selected = self.config_widget.milling_stages_widget._list._selected_stage
-        selected_index = next((i for i, s in enumerate(stages) if s is selected), None)
+        # the list's own stages: the config's are copies, so never the selected one
+        stages_widget = self.config_widget.milling_stages_widget
+        selected = stages_widget._list._selected_stage
+        selected_index = next(
+            (
+                i
+                for i, s in enumerate(stages_widget.get_enabled_stages())
+                if s is selected
+            ),
+            None,
+        )
         self._controller.set_overlay(
             BeamType.ION,
             MillingSpec(
