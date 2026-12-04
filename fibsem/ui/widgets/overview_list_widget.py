@@ -29,7 +29,12 @@ from qtpy.QtWidgets import (
     QWidgetAction,
 )
 
-from fibsem.theme.tokens import SEMANTIC_WARNING_COLOR, TEXT_MUTED_COLOR
+from fibsem.theme.tokens import (
+    BORDER_COLOR,
+    SEMANTIC_WARNING_COLOR,
+    SURFACE_COLOR,
+    TEXT_MUTED_COLOR,
+)
 from fibsem.ui import stylesheets
 from fibsem.ui.widgets.custom_widgets import IconToolButton
 
@@ -41,6 +46,11 @@ if TYPE_CHECKING:
 # fields it reads.
 
 _BTN_SIZE = 26
+# The opacity menu, as a canvas panel: dark surface, rounded border, shared slider.
+_OPACITY_MENU_STYLE = (
+    f"QMenu {{ background: {SURFACE_COLOR}; border: 1px solid {BORDER_COLOR};"
+    " border-radius: 8px; }" + stylesheets.CANVAS_CONTROLS_QSS
+)
 _ROW_HEIGHT = 30
 
 
@@ -130,13 +140,32 @@ class OverviewRowWidget(QWidget):
         self.refresh(record)
 
     def _open_opacity(self) -> None:
-        """The opacity slider, in a small menu under the button."""
+        """The opacity slider, in a small menu under the button, styled as the
+        canvas panels are."""
         menu = QMenu(self)
+        menu.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        menu.setStyleSheet(_OPACITY_MENU_STYLE)
         holder = QWidget()
         row = QHBoxLayout(holder)
-        row.setContentsMargins(10, 6, 10, 6)
-        row.addWidget(QLabel("Opacity"))
+        row.setContentsMargins(12, 8, 12, 8)
+        row.setSpacing(10)
+        title = QLabel("Opacity")
+        title.setObjectName("ctrlLbl")
+        row.addWidget(title)
         row.addWidget(self.opacity_slider)
+        value = QLabel(f"{self.opacity_slider.value()}%")
+        value.setObjectName("valLbl")
+        value.setFixedWidth(34)
+        value.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        row.addWidget(value)
+
+        def show_value(v: int) -> None:
+            value.setText(f"{v}%")
+
+        self.opacity_slider.valueChanged.connect(show_value)
+        menu.aboutToHide.connect(
+            lambda: self.opacity_slider.valueChanged.disconnect(show_value)
+        )
         action = QWidgetAction(menu)
         action.setDefaultWidget(holder)
         menu.addAction(action)
