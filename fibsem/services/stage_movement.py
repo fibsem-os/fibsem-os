@@ -978,6 +978,9 @@ class StageMovement(Service):
         # *poses* is a half turn (fibsem.geometry.orientations.repose says why).
         # Relocating alone changes no rotation, so with no pose asked for the bracket
         # collapses to a plain translation from one device to the other.
+        # Into or out of an offset FM's own pose, x and y turn by the poses' exact
+        # rotation (a few degrees from FIB's on a METEOR); every other pair keeps the
+        # half turn or nothing.
         if orientation is not None:
             stage_position = repose(
                 stage_position,
@@ -985,6 +988,8 @@ class StageMovement(Service):
                 target=orientation,
                 rotation_centre=self.parent._compucentric_centre(),
                 has_rotation=bool(self.parent.system.stage.rotation),
+                exact_rotation="FM" in (currrent_orientation, target_orientation)
+                and not self.fm_is_a_pose(),
             )
 
         # ... and back out, to whichever device was asked for. `target_device` of None
