@@ -268,6 +268,10 @@ class FMCanvasWidget(QWidget):
             self.canvas.pixel_readout = self._channel_readout
             self.canvas.profile_frame = self._selected_channel
             self.canvas.cursor_moved.connect(self._on_cursor_left)
+        # C opens the channels panel and A switches the selected channel's Auto:
+        # contrast lives there on this canvas.
+        self.canvas.contrast_button = self._btn_layers
+        self.canvas.contrast_auto = lambda: self._panel.section.auto
         self._panel.changed.connect(self._on_layers_edited)
         self._panel.moved.connect(self._on_panel_moved)
         self._panel.close_requested.connect(self._close_layers_panel)

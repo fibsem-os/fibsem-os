@@ -33,7 +33,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, List, Optional, Tuple
+from typing import TYPE_CHECKING, Callable, List, Optional, Tuple
 
 import numpy as np
 from matplotlib.backend_bases import MouseEvent
@@ -56,6 +56,7 @@ from fibsem.theme.tokens import CANVAS_BG as _BG
 from fibsem.theme.tokens import PRIMARY_ACCENT as _ACCENT
 from fibsem.ui.icon import fibsem_icon
 from fibsem.ui.widgets.canvas.contrast_panel import ContrastPanel
+from fibsem.ui.widgets.canvas.measure_menu import MeasureMenu
 from fibsem.ui.widgets.canvas.overlays.base import _modifiers_from_event
 from fibsem.ui.widgets.canvas.overlays.ruler_overlay import RulerOverlay
 
@@ -373,9 +374,17 @@ class FibsemCanvasBase(FigureCanvasQTAgg):
         self.btn_contrast = self._add_overlay_button(
             "mdi:contrast-box", "Contrast / Gamma", self.toggle_contrast, checkable=True
         )
-        self.btn_toggle_ruler = self._add_overlay_button(
-            "mdi:ruler", "Measure (ruler)", self.toggle_ruler, checkable=True
+        # One button for the tools that read the picture: the ruler here, and the
+        # loupe and image stats on an image canvas. A host takes one away by hiding
+        # its row (``btn_toggle_ruler.hide()``); with none left the button goes too.
+        self._measure = MeasureMenu(self)
+        self.btn_measure = self._add_overlay_button(
+            "mdi:ruler", "Measure", self.toggle_measure, checkable=True
         )
+        self.btn_toggle_ruler = self._measure.add_tool(
+            "mdi:ruler", "Ruler", "M", self.toggle_ruler
+        )
+        self._measure.changed.connect(self._sync_measure_button)
         # Contextual mode toggle — shown only while an overlay owns input
         # (enter_overlay_mode). Checked = active; unchecking returns to Move.
         self.btn_mode = self._add_overlay_button(
@@ -890,10 +899,16 @@ class FibsemCanvasBase(FigureCanvasQTAgg):
         or back to the fit."""
         self._contrast = ContrastPanel(self)
         self._contrast.changed.connect(self._apply_contrast)
+        # What C opens and A switches: the contrast panel here; replaced by a host
+        # with its own contrast controls (the FM canvas's channels panel).
+        self.contrast_button: QPushButton = self.btn_contrast
+        self.contrast_auto: Callable[[], QPushButton] = lambda: (
+            self._contrast.section.auto
+        )
         self.btn_zoom = QPushButton("", self)
         self.btn_zoom.setFixedHeight(_OVERLAY_BTN_SIZE)
         self.btn_zoom.setStyleSheet(_OVERLAY_BTN_STYLE + _ZOOM_CHIP_STYLE)
-        self.btn_zoom.setToolTip("Zoom: click for 1:1 pixels (1) or to fit (F)")
+        self.btn_zoom.setToolTip("Zoom: click for 1:1 pixels, or back to the fit")
         self.btn_zoom.clicked.connect(self._on_zoom_chip)
         self.btn_zoom.hide()
 
@@ -948,24 +963,23 @@ class FibsemCanvasBase(FigureCanvasQTAgg):
             self._reposition_overlay_buttons()
 
     def keyPressEvent(self, event) -> None:
-        """F fits the view, 1 zooms to 1:1 pixels, C opens contrast, A switches
-        its Auto, M the ruler, and Esc leaves whichever of those is on. Only
-        without modifiers, so an overlay's own keys (Ctrl+Z, Delete) pass by."""
+        """F fits the view, C opens contrast (or the host's own contrast controls),
+        A switches its Auto, M the ruler, and Esc leaves whichever of those is on
+        (the Measure panel too). Only without modifiers, so an overlay's own keys
+        (Ctrl+Z, Delete) pass by."""
         if event.modifiers() & ~Qt.KeyboardModifier.KeypadModifier:
             super().keyPressEvent(event)
             return
         key = event.key()
-        contrast = self.btn_contrast
+        contrast = self.contrast_button
         handled = True
         if key == Qt.Key.Key_F:
             self.reset_view()
-        elif key == Qt.Key.Key_1 and self.zoom_percent() is not None:
-            self.zoom_to_pixels()
         elif key == Qt.Key.Key_C and contrast.isVisibleTo(self):
             contrast.click()
         elif key == Qt.Key.Key_A and contrast.isChecked():
-            self._contrast.section.auto.click()
-        elif key == Qt.Key.Key_M and self.btn_toggle_ruler.isVisibleTo(self):
+            self.contrast_auto().click()
+        elif key == Qt.Key.Key_M and self._tool_ready(self.btn_toggle_ruler):
             self.btn_toggle_ruler.click()
         elif key == Qt.Key.Key_Escape:
             handled = self._escape()
@@ -977,12 +991,50 @@ class FibsemCanvasBase(FigureCanvasQTAgg):
             super().keyPressEvent(event)
 
     def _escape(self) -> bool:
-        """Close the first tool found on: contrast, then the ruler. True if one was."""
-        for button in (self.btn_contrast, self.btn_toggle_ruler):
-            if button.isChecked():
-                button.click()
-                return True
+        """Close the first found open: contrast, the Measure panel, then the ruler.
+        True if one was."""
+        if self.contrast_button.isChecked():
+            self.contrast_button.click()
+            return True
+        if self._measure.isVisible():
+            self._measure.set_open(False)
+            return True
+        if self.btn_toggle_ruler.isChecked():
+            self.btn_toggle_ruler.click()
+            return True
         return False
+
+    # ── measure ───────────────────────────────────────────────────────────
+
+    def toggle_measure(self) -> None:
+        """Open or close the Measure panel, closing contrast so the two never
+        stack in the same corner."""
+        opening = self._measure.isHidden()
+        if opening and self.contrast_button.isChecked():
+            self.contrast_button.click()
+        self._measure.set_open(opening, self.btn_measure)
+
+    def _sync_measure_button(self) -> None:
+        """Lit while the panel is open or a tool is on; gone with no tool left."""
+        button = self.btn_measure
+        lit = self._measure.isVisible() or self._measure.any_on()
+        if button.isChecked() != lit:
+            button.setChecked(lit)
+        shown = self._measure.any_shown() and self._toolbar_visible
+        if button.isHidden() == shown:
+            button.setVisible(shown)
+            self._reposition_overlay_buttons()
+
+    def hide_measure_tools(self) -> None:
+        """Offer no measuring here: every Measure row goes, and the button with
+        them."""
+        for row in self._measure.tools():
+            row.hide()
+
+    def _tool_ready(self, row: QPushButton) -> bool:
+        """Whether a Measure row's key may switch it: the row is offered and the
+        toolbar is showing."""
+        return not row.isHidden() and not self.btn_measure.isHidden()
 
     def _reposition_overlay_buttons(self) -> None:
         """Place overlay buttons right-to-left in the top-right corner.
@@ -1032,13 +1084,15 @@ class FibsemCanvasBase(FigureCanvasQTAgg):
         padding = max(
             label.sizeHint().width() - metrics.width(self._status_full_text), 0
         )
-        label.setText(
-            metrics.elidedText(
-                self._status_full_text,
-                Qt.TextElideMode.ElideRight,
-                max(available - padding, 0),
-            )
+        elided = metrics.elidedText(
+            self._status_full_text,
+            Qt.TextElideMode.ElideRight,
+            max(available - padding, 0),
         )
+        if not elided:
+            label.hide()  # not even room for the ellipsis; the controls win
+            return
+        label.setText(elided)
         label.adjustSize()
         label.resize(min(label.width(), available), _OVERLAY_BTN_SIZE)
         label.move(_OVERLAY_MARGIN, _OVERLAY_MARGIN)
@@ -1064,11 +1118,13 @@ class FibsemCanvasBase(FigureCanvasQTAgg):
             for b in self._toolbar_hidden:
                 b.hide()
             self.btn_zoom.hide()
+            self._measure.set_open(False)
         else:
             for b in self._toolbar_hidden:
                 b.show()
             self._toolbar_hidden = []
             self._refresh_zoom_chip()
+            self._sync_measure_button()
         self._reposition_overlay_buttons()
 
     def resizeEvent(self, event) -> None:
@@ -1079,9 +1135,12 @@ class FibsemCanvasBase(FigureCanvasQTAgg):
         # be recomputed when the figure changes size or it drifts across the toolbar row.
         if self._title_text:
             self._refresh_title()  # still an artist: the caption belongs over the image
-        contrast = getattr(self, "_contrast", None)
-        if contrast is not None and contrast.isVisible():
-            contrast.reposition()
+        for panel in (
+            getattr(self, "_contrast", None),
+            getattr(self, "_measure", None),
+        ):
+            if panel is not None and panel.isVisible():
+                panel.reposition()
 
     def _content_rect(self) -> ContentRect:
         """The rectangle overlays clamp and anchor to.
@@ -1356,7 +1415,6 @@ class FibsemCanvasBase(FigureCanvasQTAgg):
                 self.add_overlay(self._ruler_overlay)
             self._ruler_overlay.set_visible(True)
             self.set_active_overlay(self._ruler_overlay)
-            self.btn_toggle_ruler.setToolTip("Hide ruler")
         else:
             if self._ruler_overlay is not None:
                 self._ruler_overlay.set_visible(False)
@@ -1366,12 +1424,13 @@ class FibsemCanvasBase(FigureCanvasQTAgg):
             # arm, or re-activate a now-detached overlay and suppress input permanently.
             restore = self._mode_overlay if self.btn_mode.isChecked() else None
             self.set_active_overlay(restore)
-            self.btn_toggle_ruler.setToolTip("Measure (ruler)")
 
     # ── contrast / gamma ──────────────────────────────────────────────────
 
     def toggle_contrast(self) -> None:
         """Show or hide the floating contrast panel."""
+        if self.btn_contrast.isChecked() and self._measure.isVisible():
+            self._measure.set_open(False)
         self._contrast.set_open(self.btn_contrast.isChecked(), self.btn_contrast)
 
     def _contrast_display(
