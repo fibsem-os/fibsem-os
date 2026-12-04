@@ -70,9 +70,47 @@ def test_the_shortcut_opens_the_gateway(tmp_path, monkeypatch):
     )
     assert gateway_main.gateway_shortcut() == 0
     shortcut = next(tmp_path.iterdir()) if not written else written[0][0]
-    assert "Agent Gateway" in shortcut.name
+    assert "fibsemOS Gateway" in shortcut.name
     if not written:
         assert "fibsem-gateway-open" in shortcut.read_text()
+
+
+def test_the_shortcut_replaces_the_one_under_the_old_name(tmp_path, monkeypatch):
+    from dataclasses import replace
+
+    from fibsem.tools import desktop_shortcut
+    from fibsem.tools.apps import GATEWAY
+
+    monkeypatch.setattr(desktop_shortcut, "get_desktop_directory", lambda: tmp_path)
+    monkeypatch.setattr(
+        desktop_shortcut, "find_entry_point", lambda name: tmp_path / name
+    )
+    monkeypatch.setattr(
+        desktop_shortcut,
+        "_write_windows_lnk",
+        lambda destination, *a: destination.write_text("lnk"),
+    )
+    old = desktop_shortcut.shortcut_path(
+        tmp_path, replace(GATEWAY, name="Agent Gateway")
+    )
+    old.write_text("old")
+    assert gateway_main.gateway_shortcut() == 0
+    assert not old.exists()
+    assert [p.name for p in tmp_path.iterdir()] == [
+        desktop_shortcut.shortcut_path(tmp_path, GATEWAY).name
+    ]
+
+
+def test_uninstall_removes_the_logon_shortcut_under_either_name(
+    tmp_path, monkeypatch, capsys
+):
+    monkeypatch.setattr(gateway_main, "_startup_folder", lambda: tmp_path)
+    (tmp_path / "Agent Gateway.lnk").write_text("old")
+    (tmp_path / "fibsemOS Gateway.lnk").write_text("new")
+    assert gateway_main.uninstall() == 0
+    assert list(tmp_path.iterdir()) == []
+    assert gateway_main.uninstall() == 0
+    assert "isn't set to start at logon" in capsys.readouterr().out
 
 
 class ShowGateway(FakeGateway):

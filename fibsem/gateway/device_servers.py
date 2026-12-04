@@ -69,6 +69,8 @@ TOO_OLD_OR_NEW = "version_mismatch"
 NOT_CHECKED = "not_checked"
 # A pairing asked from here, waiting for the operator at the device PC.
 ASKING = "asking"
+# How long the way a pairing ended stays on its row.
+OUTCOME_SHOWN_S = 120.0
 
 
 @dataclass
@@ -518,8 +520,11 @@ class DeviceServers:
         self._post = post
         self._name = name
         self._pair_lapse_s = pair_lapse_s
-        # How each pairing asked from here stands, by Device Server.
-        self._pairings: Dict[str, str] = {}
+        # How each pairing asked from here stands, and since when, by Device
+        # Server.
+        self._pairings: Dict[str, Tuple[str, float]] = {}
+        # The saved configuration the page shows, when it has said one.
+        self.shown: Optional[str] = None
         self._tunnels = tunnels if tunnels is not None else Tunnels()
         self._get = get
         self._token = token
@@ -575,7 +580,7 @@ class DeviceServers:
     def _ask(self, server: RemoteDeviceServer) -> None:
         server.checked = self._clock()
         server.paired = peers.kept(server.url) is not None
-        server.pairing = self._pairings.get(server.key)
+        server.pairing = self.pairing(server.key)
         to_gateway = self._tunnels.get(f"{server.key} gateway")
         server.gateway_tunnel = to_gateway is not None and to_gateway.open
         if server.tunnel:
@@ -698,10 +703,10 @@ class DeviceServers:
         """Ask the Device Server's gateway to pair, in the background: the
         operator there allows it, and both tokens are kept here."""
         server = self._server(key)
-        if self._pairings.get(key) == ASKING:
+        if self.pairing(key) == ASKING:
             return
         url = self._gateway_url(server)
-        self._pairings[key] = ASKING
+        self._pairings[key] = (ASKING, self._clock())
         threading.Thread(target=self._pairing, args=(server, url), daemon=True).start()
         self._again()
 
@@ -740,8 +745,28 @@ class DeviceServers:
             else:
                 outcome = answer.get("message") or f"Not paired ({state})."
             break
-        self._pairings[key] = outcome
+        self._pairings[key] = (outcome, self._clock())
         self._check_quietly()
+
+    def pairing(self, key: str) -> Optional[str]:
+        """How the pairing asked from here stands: `ASKING`, or how it ended
+        while that is newer than `OUTCOME_SHOWN_S`; None otherwise."""
+        with self._lock:
+            found = self._pairings.get(key)
+            if found is None:
+                return None
+            said, at = found
+            if said != ASKING and self._clock() - at > OUTCOME_SHOWN_S:
+                del self._pairings[key]
+                return None
+            return said
+
+    def show(self, name: Optional[str]) -> None:
+        """The saved configuration the page shows now: the list follows it
+        while the app isn't running, and is asked again at once."""
+        if name != self.shown:
+            self.shown = name or None
+            self._again()
 
     def switch(self, key: str, act: str) -> dict:
         """Start or stop the Device Server through its PC's gateway, with

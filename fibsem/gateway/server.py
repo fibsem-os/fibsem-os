@@ -242,6 +242,10 @@ def build_gateway_app(
     peers: Optional[PeerAsks] = None,
     mcp: Optional[GatewayMcp] = None,
 ) -> FastAPI:
+    def operator_only(found: Caller, what: str) -> None:
+        if not found.operator:
+            raise _refused(403, "operator_only", f"Only the operator {what}.")
+
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
         yield
@@ -603,10 +607,7 @@ def build_gateway_app(
             if peer is not None and START_DEVICE_SERVER in peer.grants:
                 return Caller(who=peer.name, operator=False, may_switch=False)
             found = caller(request)
-            if not found.operator:
-                raise _refused(
-                    403, "operator_only", "Only the operator starts and stops it."
-                )
+            operator_only(found, "starts and stops it")
             return found
 
         def device_server_act(found: Caller, act: str) -> dict:
@@ -659,10 +660,7 @@ def build_gateway_app(
             return [ask.to_dict() for ask in peers.asking()]
 
         def answer_ask(found: Caller, ask: str, allow: bool) -> dict:
-            if not found.operator:
-                raise _refused(
-                    403, "operator_only", "Only the operator allows a pairing."
-                )
+            operator_only(found, "allows a pairing")
             try:
                 if allow:
                     computer = peers.allow(ask)
@@ -688,10 +686,7 @@ def build_gateway_app(
     if remote_servers is not None:
 
         def edit_entry(found: Caller, what: str, edit) -> GatewayState:
-            if not found.operator:
-                raise _refused(
-                    403, "operator_only", "Only the operator adds Device Servers."
-                )
+            operator_only(found, "adds Device Servers")
             try:
                 path = edit()
             except EntryRefused as refused:
@@ -720,11 +715,20 @@ def build_gateway_app(
                 ),
             )
 
+        @app.put("/gateway/device-servers/configuration")
+        def show_device_servers_of(
+            body: Dict[str, Any], found: Caller = Depends(caller)
+        ) -> Dict[str, Any]:
+            """``{name}``: the saved configuration the Overview shows, so the
+            Device Servers listed while the app isn't running are its; None
+            for the default. The operator only."""
+            operator_only(found, "picks the configuration shown")
+            name = body.get("name")
+            remote_servers.show(str(name) if name else None)
+            return {"name": remote_servers.shown}
+
         def remote_act(found: Caller, key: str, act: str):
-            if not found.operator:
-                raise _refused(
-                    403, "operator_only", "Only the operator pairs, starts and stops."
-                )
+            operator_only(found, "pairs, starts and stops")
             try:
                 if act == "pair":
                     remote_servers.pair(key)
@@ -826,10 +830,6 @@ def build_gateway_app(
             raise _refused(refused.status, refused.error_type, str(refused)) from None
         gateway.record_access(found.who, "page", f"removed key {name}")
         return {**row, "can_set": True}
-
-    def operator_only(found: Caller, what: str) -> None:
-        if not found.operator:
-            raise _refused(403, "operator_only", f"Only the operator {what}.")
 
     def _connector_refused(refused: gateway_settings.KeyRefused):
         return _refused(refused.status, refused.error_type, str(refused))

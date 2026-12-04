@@ -331,6 +331,51 @@ def test_a_hub_cannot_edit_the_configuration(routes):
     assert config.read_text() == CONFIG
 
 
+def test_the_page_says_which_configuration_it_shows(routes):
+    client, _, _ = routes
+    r = client.put(
+        "/gateway/device-servers/configuration",
+        json={"name": "b"},
+        headers=_as(OPERATOR_TOKEN),
+    )
+    assert r.status_code == 200 and r.json() == {"name": "b"}
+    r = client.put(
+        "/gateway/device-servers/configuration",
+        json={"name": None},
+        headers=_as(OPERATOR_TOKEN),
+    )
+    assert r.json() == {"name": None}
+    hub = _pair_hub(client, [])
+    r = client.put(
+        "/gateway/device-servers/configuration",
+        json={"name": "b"},
+        headers=_as(hub["token"]),
+    )
+    assert r.status_code == 403
+
+
+def test_the_list_follows_the_configuration_shown(tmp_path):
+    a, b = tmp_path / "a.yaml", tmp_path / "b.yaml"
+    a.write_text(CONFIG)
+    b.write_text("")
+    saved = [
+        {"name": "a", "path": str(a), "default": True},
+        {"name": "b", "path": str(b), "default": False},
+    ]
+    servers = DeviceServers(
+        lambda: configuration_file([], servers.shown, saved),
+        tunnels=FakeTunnels(),
+        get=lambda url, token: (200, HEALTH),
+        token=lambda url: None,
+        accepts=lambda port: False,
+    )
+    servers.check()
+    assert servers.state() and servers.file() == str(a)
+    servers.shown = "b"
+    servers.check()
+    assert servers.state() == [] and servers.file() == str(b)
+
+
 def test_an_edit_keeps_every_other_line_and_comment(tmp_path):
     """The repo's own sample: comments, aligned values, four-space indents."""
     sample = Path(fibsem.__file__).parent / "config" / "microscope-configuration.yaml"

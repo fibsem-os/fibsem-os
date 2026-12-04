@@ -9,7 +9,9 @@ A start or stop can take a minute, so it runs off the Qt thread too."""
 
 from __future__ import annotations
 
+import logging
 import os
+import subprocess
 import sys
 import threading
 import time
@@ -64,12 +66,15 @@ from fibsem.ui.stylesheets import (
 )
 from fibsem.ui.widgets.custom_widgets import ElidedLabel
 
+logger = logging.getLogger(__name__)
+
 __all__ = [
     "GatewayWindow",
     "Section",
     "app_line",
     "gateway_pixmap",
     "has_display",
+    "qt_starts",
     "mode_colour",
     "run_window",
 ]
@@ -541,15 +546,44 @@ class GatewayWindow(QWidget):
         QApplication.instance().quit()
 
 
+# Long enough for Qt's first import on a slow computer.
+QT_TRY_S = 30.0
+_QT_TRY = (
+    "import sys\nfrom qtpy.QtWidgets import QApplication\nQApplication(sys.argv[:1])\n"
+)
+
+
 def has_display() -> bool:
-    """Whether a window can open: Qt aborts the process on Linux with no
-    display."""
+    """Whether a window can open. On Linux Qt aborts the whole process when it
+    can't reach a display or misses a library (libxcb-cursor0, say), so a
+    short-lived Python opens Qt first; a gateway that can't runs on without a
+    window. A set ``QT_QPA_PLATFORM`` is taken as it is."""
     if sys.platform in ("win32", "darwin"):
         return True
-    return any(
-        os.environ.get(name)
-        for name in ("DISPLAY", "WAYLAND_DISPLAY", "QT_QPA_PLATFORM")
-    )
+    if os.environ.get("QT_QPA_PLATFORM"):
+        return True
+    if not any(os.environ.get(name) for name in ("DISPLAY", "WAYLAND_DISPLAY")):
+        return False
+    return qt_starts()
+
+
+def qt_starts(run: Callable[..., subprocess.CompletedProcess] = subprocess.run) -> bool:
+    """Whether Qt starts here, tried in another process; why not is logged."""
+    try:
+        done = run(
+            [sys.executable, "-c", _QT_TRY],
+            capture_output=True,
+            text=True,
+            timeout=QT_TRY_S,
+        )
+    except (OSError, subprocess.TimeoutExpired) as error:
+        logger.warning("No window: Qt didn't start (%s).", error)
+        return False
+    if done.returncode != 0:
+        why = " | ".join((done.stderr or "").strip().splitlines()[-3:])
+        logger.warning("No window: Qt can't start here: %s", why or done.returncode)
+        return False
+    return True
 
 
 def run_window(

@@ -170,6 +170,8 @@ class GatewayState:
     how it answered (`fibsem.gateway.device_servers`): what a hub reads."""
     device_servers_file: Optional[str] = None
     """The configuration they are read from, which the page's Add edits."""
+    started: Optional[float] = None
+    """When this gateway started: a page sees a restart by it changing."""
 
 
 @dataclass
@@ -431,6 +433,7 @@ class Gateway:
         self._stop_file: Optional[Path] = None
         self._log: Optional[Path] = None
         self._state = GatewayState(mode=OFF, version=fibsem.__version__)
+        self._started = time.time()
         self._watcher: Optional[threading.Thread] = None
         # Asked on its own thread from `start`; the state carries its last.
         self.health = health or HealthWatch(self.mode, discovery)
@@ -493,6 +496,7 @@ class Gateway:
         state.health = self.health.state()
         state.device_servers = self.device_servers()
         state.device_servers_file = self.device_servers_file()
+        state.started = self._started
         return state
 
     def refresh_facts(self) -> dict:

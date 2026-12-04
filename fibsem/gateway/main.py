@@ -57,7 +57,9 @@ logger = logging.getLogger(__name__)
 
 __all__ = ["call", "main", "shortcut_command", "start_gateway", "stop"]
 
-SHORTCUT_NAME = "Agent Gateway"
+SHORTCUT_NAME = "fibsemOS Gateway"
+# Its names before: install and uninstall remove these logon shortcuts too.
+FORMER_SHORTCUT_NAMES = ("Agent Gateway",)
 
 
 def call(method: str, route: str, body: Optional[dict] = None, timeout: float = 3.0):
@@ -130,7 +132,7 @@ def _parser() -> argparse.ArgumentParser:
     )
     commands.add_parser(
         "shortcut",
-        help='Put a "Agent Gateway" shortcut on the Desktop that opens it.',
+        help='Put a "fibsemOS Gateway" shortcut on the Desktop that opens it.',
     )
     return parser
 
@@ -195,12 +197,13 @@ def run(port: int, window: bool, connection: List[str], minimised: bool = False)
     agent_host = AgentHostProcess(_python())
     # This PC's devices, when it has a device-server.yaml (a device PC).
     device_server = DeviceServerProcess(_python())
-    # The Device Servers the microscope reaches, from its configuration's
-    # remote entries; this PC's own first.
+    # The Device Servers the microscope reaches, from the remote entries of
+    # the configuration the running app connects with, else of the one the
+    # page's Overview shows, else of the Defaults' one; this PC's own first.
     remote_servers = DeviceServers(
         lambda: configuration_file(
             gateway.connection_flags(),
-            read_defaults().configuration,
+            remote_servers.shown or read_defaults().configuration,
             saved_configurations(),
         )
     )
@@ -307,6 +310,8 @@ def run(port: int, window: bool, connection: List[str], minimised: bool = False)
                 lambda: on_quit(True),
             )
         ):
+            if window:
+                print("No window here (the log says why): use the gateway's page.")
             # in short waits: Ctrl-C does not break a bare wait on Windows
             while not stopping.wait(0.5):
                 pass
@@ -435,22 +440,27 @@ def install(connection: List[str]) -> int:
         return 0
     path = _startup_folder() / f"{SHORTCUT_NAME}.lnk"
     subprocess.run(shortcut_command(path, connection), check=True)
+    for name in FORMER_SHORTCUT_NAMES:
+        (_startup_folder() / f"{name}.lnk").unlink(missing_ok=True)
     print(f"The gateway starts at logon: {path}")
     return 0
 
 
 def uninstall() -> int:
-    path = _startup_folder() / f"{SHORTCUT_NAME}.lnk"
-    if path.exists():
-        path.unlink()
-        print(f"Removed {path}")
-    else:
+    removed = False
+    for name in (SHORTCUT_NAME, *FORMER_SHORTCUT_NAMES):
+        path = _startup_folder() / f"{name}.lnk"
+        if path.exists():
+            path.unlink()
+            print(f"Removed {path}")
+            removed = True
+    if not removed:
         print("The gateway isn't set to start at logon.")
     return 0
 
 
 def gateway_shortcut() -> int:
-    """The "Agent Gateway" desktop shortcut, running ``fibsem-gateway-open``."""
+    """The "fibsemOS Gateway" desktop shortcut, running ``fibsem-gateway-open``."""
     from fibsem.tools.apps import GATEWAY
     from fibsem.tools.desktop_shortcut import create_desktop_shortcut
 
