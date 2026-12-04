@@ -112,6 +112,9 @@ class PairedTokens:
             logger.warning("Paired computers file %s unreadable", self._path)
             self._raw = None
         self._computers: Dict[str, PairedComputer] = self._parse(self._raw)
+        # When each paired computer's token last made a call here, by id: in
+        # memory only, so "connected now" can be told from "paired".
+        self._seen: Dict[str, float] = {}
 
     def _read(self) -> Optional[bytes]:
         """The file's bytes, or None when there is no file."""
@@ -240,8 +243,13 @@ class PairedTokens:
             computers = list(self._computers.values())
         for computer in computers:
             if hmac.compare_digest(hashed, computer.token_hash):
+                self._seen[computer.id] = time.time()
                 return computer
         return None
+
+    def seen(self, computer_id: str) -> Optional[float]:
+        """When that computer's token last made a call to this process."""
+        return self._seen.get(computer_id)
 
     def computers(self) -> List[PairedComputer]:
         with self._lock:

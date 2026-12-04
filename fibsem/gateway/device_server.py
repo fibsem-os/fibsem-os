@@ -250,6 +250,21 @@ class DeviceServerProcess:
             return []
         return [{"kind": "here", "name": "This computer", **asdict(state)}]
 
+    def paired(self) -> List[Dict[str, Any]]:
+        """The computers paired with it, each with when it last called
+        (``seen_at``), as its ``/pairing`` lists them; none while it isn't
+        answering."""
+        state = self.state()
+        if state.status != RUNNING or state.url is None:
+            return []
+        try:
+            listing = self._get(state.url, "/pairing", self._token())
+        except Exception:  # noqa: BLE001 - not answering lists none
+            logger.debug("The Device Server's pairing list wasn't read")
+            return []
+        computers = listing.get("computers") if isinstance(listing, dict) else None
+        return computers if isinstance(computers, list) else []
+
     def state(self) -> DeviceServerState:
         with self._lock:
             return self._state_locked()

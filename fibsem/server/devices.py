@@ -186,6 +186,7 @@ from fibsem.server.device_contact import (
     build_contact_router,
     contact_timeout,
 )
+from fibsem.server.device_pair_ask import build_pair_ask_router
 from fibsem.server.kept_reads import KeptReads, read_wait, with_age
 from fibsem.server.pairing import Pairing
 from fibsem.server.pairing_routes import build_pairing_router
@@ -1066,6 +1067,8 @@ def build_device_app(
     token = Depends(require_operator())
     # DeviceAuth has what the pairing routes read from an AuthConfig.
     app.include_router(build_pairing_router(cast(AuthConfig, auth)))
+    # Asking to pair goes on to this computer's gateway, where it is allowed.
+    app.include_router(build_pair_ask_router(auth.token))
     app.include_router(build_contact_router(contact), dependencies=[token])
 
     @app.get("/health", dependencies=[token], response_model=Health)

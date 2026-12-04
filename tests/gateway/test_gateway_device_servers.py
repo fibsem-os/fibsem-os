@@ -310,7 +310,7 @@ def test_the_page_reaches_each_entry_by_the_url_it_is_listed_with(config, tmp_pa
     key = fm["url"].removeprefix("http://")
     r = client.post(f"/gateway/device-servers/{key}/start", headers=_as(OPERATOR_TOKEN))
     assert r.status_code == 409
-    assert "Pair with it first" in r.json()["detail"]["message"]
+    assert "needs Pair, then Allow" in r.json()["detail"]["message"]
 
 
 def test_a_hub_cannot_edit_the_configuration(routes):

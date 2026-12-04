@@ -110,7 +110,7 @@
     "fibsem/fm/timing.py::estimate_tileset_acquisition_time": 148,
     "fibsem/gateway/main.py::run": 153,
     "fibsem/gateway/passthrough.py::PassThrough.forward": 118,
-    "fibsem/gateway/server.py::build_gateway_app": 784,
+    "fibsem/gateway/server.py::build_gateway_app": 717,
     "fibsem/hub/agents.py::HubAgents._run_session": 109,
     "fibsem/hub/server.py::build_hub_app": 589,
     "fibsem/image_format.py::beam_image_ome": 106,

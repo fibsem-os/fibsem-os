@@ -276,21 +276,46 @@ device's entry in the configuration (its `remote:` and `tunnel:`), keeping the f
 beside it the first time (`<name>.yaml.bak`), and counts from the app's next connect. Only the
 operator adds and removes them.
 
-#### Pairing through the gateways
+#### Pairing a Device Server
 
-A Device Server with a tunnel can be paired from Overview, with no token copied by hand.
-Pair on its row asks the gateway on the device computer (through a second tunnel to that computer's
-gateway port: it listens on its own computer only, so pairing needs the entry's `tunnel:`). Nothing
-comes back until the operator at the device computer allows it on its gateway's page: Overview there
-shows "sem-pc asks to pair" with Allow and Deny under Waiting for you, and the ask lapses after
-10 minutes. Allow pairs this computer twice there: with the Device Server (as `--pair` would), and
-with that gateway, which then lets this computer start and stop its Device Server and nothing else.
-Both tokens go only to the gateway that asked, and this computer keeps them in `~/.fibsem/remote/`
-(user-only files, where `fibsem-cli pair-device` keeps its own), so the app's remote driver
-uses the first as it is. Start and Stop then appear on the row. How a pairing ended (paired,
-denied, lapsed) stays on the row for 2 minutes. Unpairing that gateway in the
-device computer's Pairing ends its Device Server pairing too, and Remove of the Device Server's last
-device here forgets both tokens.
+Every Device Server row has **Pair**, with a tunnel or without one. Pair asks the Device
+Server itself, the way its devices are reached: through its SSH tunnel, or on the lab
+network when its `device-server.yaml` listens there. The Device Server passes the ask to the
+gateway on its own computer (`POST /pair/ask`, then `/gateway/peers/ask` with the Device
+Server's token), so nothing new listens on the network. Nothing comes back until the
+operator at the device computer allows it: the ask shows there under **Waiting for you**,
+with Allow and Deny, and lapses after 10 minutes. Meanwhile the row says "Asking… Allow it
+at the device computer", with how long is left, and **Cancel** stops asking.
+
+Allow pairs this computer twice there: with the Device Server (as `--pair` would), and with
+that gateway, which then lets this computer start and stop its Device Server and nothing
+else. Both tokens go only to the gateway that asked, and this computer keeps them in
+`~/.fibsem/remote/` (user-only files, where `fibsem-cli pair-device` keeps its own). The
+Device Server's token is the one the row's health is read with and the one that makes the
+row **Paired**, so the two never disagree. How a pairing ended (paired, denied, lapsed)
+stays on the row for 2 minutes and goes into Recent events.
+
+**Pair with a code instead**, under the row, is the fallback when nobody can allow it at
+the device computer, or no gateway runs there: start the Device Server with `--pair` and
+type the code it shows. A code pairs the devices only, so Start and Stop stay off for that
+row. Start and Stop go through the device computer's gateway, which listens on its own
+computer only, so they need the entry's `tunnel:`; a direct row that doesn't answer says to
+start its Device Server at the device computer.
+
+Unpairing that gateway in the device computer's Pairing ends its Device Server pairing too,
+and Remove of the Device Server's last device here forgets both tokens.
+
+#### Connections
+
+**Connections**, at the top of the Overview, draws this computer and everything it is
+connected to: the microscope, each Device Server (through a tunnel or direct, paired or
+asking, up or down), the agent, and each paired hub or gateway. Beside it, **Who can reach
+this computer** lists each paired browser, agent, hub and gateway with its role and grants,
+when it paired and whether it is connected now (it called in the last 30 seconds) or when it
+was last seen, with Unpair; the microscope computers paired with this computer's own Device
+Server are listed there too. **What this computer is paired with** lists the Device Servers
+and whether it can start them. "Last seen" is kept in memory, so it starts empty when the
+gateway starts.
 
 ## The agent
 

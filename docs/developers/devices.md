@@ -1008,7 +1008,10 @@ Every route and stream needs a token: the one the server keeps for its install
 (`~/.fibsem/device-server-token.json`, made on first start), which a client on the
 same computer reads by itself, or one paired by command: `--pair` prints a code, and
 `fibsem-cli pair-device ADDRESS:PORT CODE` on the other computer keeps the token for
-every later connect. A remote entry names only where the server is. Keep the server
+every later connect. With a gateway on both computers, Pair on the microscope
+computer's gateway asks instead (`POST /pair/ask`, unauthenticated, passed on to the
+gateway on the server's computer, where the operator allows it), so no code is copied.
+A remote entry names only where the server is. Keep the server
 on the microscope's private network all the same: the traffic is not encrypted.
 
 ### A service on the device computer

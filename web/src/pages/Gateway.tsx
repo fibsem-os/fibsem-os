@@ -15,6 +15,8 @@ import {
   notReady,
 } from "@/pages/gateway/AgentCard";
 import { useGatewayAsk } from "@/pages/agent/Cards";
+import { PairingLine, RemoteActions } from "@/pages/gateway/RemotePair";
+import { ConnectionsButton } from "@/pages/gateway/Connections";
 import { History } from "@/pages/gateway/History";
 import { Customise } from "@/pages/gateway/Customise";
 import { type AppFacts, type Defaults, forApp, Settings } from "@/pages/gateway/Settings";
@@ -117,7 +119,7 @@ export interface GatewayState {
 
 /** Drops *mutation*'s error once *about* changes: a red line never outlives
  * the state it was about. */
-function useErrorClearsWhen(
+export function useErrorClearsWhen(
   mutation: { isError: boolean; reset: () => void },
   about: string,
 ) {
@@ -128,6 +130,15 @@ function useErrorClearsWhen(
     seen.current = about;
     if (isError) reset();
   }, [about, isError, reset]);
+}
+
+/** The microscope as the Connections view names it: its make and model when
+ * connected, "" when not, null when no app runs to connect it. */
+function microscopeName(running: boolean, c: Connection | undefined): string | null {
+  if (!running) return null;
+  if (!c?.connected) return "";
+  const m = c.configuration;
+  return [m?.manufacturer, m?.model].filter(Boolean).join(" ") || "connected";
 }
 
 /** The configuration the start form shows: the one picked, else the default
@@ -939,7 +950,7 @@ export function AppCard({
 }
 
 /** This computer's Device Server, as the gateway runs it from device-server.yaml. */
-interface DeviceServerState {
+export interface DeviceServerState {
   /** "here": this computer's, which the gateway runs; "remote": one the
    * configuration names on another computer (or in another environment). */
   kind: "here" | "remote";
@@ -953,8 +964,12 @@ interface DeviceServerState {
   /** Whether the tunnel to its computer's gateway (pairing, Start, Stop) is open. */
   gateway_tunnel?: boolean;
   serves?: string[];
-  /** Paired through the gateways: Start and Stop reach its computer's gateway. */
+  /** Paired: its token is kept here, the one its health is asked with. */
   paired?: boolean;
+  /** Paired by Allow, not a code: Start and Stop reach its computer's gateway. */
+  starts?: boolean;
+  /** When the ask waiting now was made (seconds). */
+  asked_at?: number | null;
   /** "asking" while the device computer's operator hasn't answered; else how the
    * last pairing ended. */
   pairing?: string | null;
@@ -1171,61 +1186,6 @@ function AddDeviceServer({
   );
 }
 
-/** Pair, then Start or Stop, on a Device Server on another computer: each goes
- * through that computer's gateway, over the entry's SSH tunnel. */
-function RemoteActions({
-  s,
-  changed,
-}: {
-  s: DeviceServerState;
-  changed: () => void;
-}) {
-  const key = (s.url ?? "").replace(/^https?:\/\//, "");
-  const act = useMutation({
-    mutationFn: (what: "pair" | "start" | "stop") =>
-      api<GatewayState>(
-        `/gateway/device-servers/${encodeURIComponent(key)}/${what}`,
-        { method: "POST" },
-      ),
-    onSuccess: changed,
-  });
-  useErrorClearsWhen(act, `${s.paired}|${s.status}|${s.pairing}`);
-  if (!s.tunnel) return null;
-  if (!s.paired)
-    return (
-      <span className="flex flex-col items-end gap-1">
-        <Button
-          disabled={act.isPending || s.pairing === "asking"}
-          onClick={() => act.mutate("pair")}
-        >
-          {s.pairing === "asking" ? "Asked…" : "Pair"}
-        </Button>
-        {act.error && (
-          <span className="text-xs text-destructive">
-            {(act.error as Error).message}
-          </span>
-        )}
-      </span>
-    );
-  const up = s.status === "running";
-  return (
-    <span className="flex flex-col items-end gap-1">
-      <Button
-        variant={up ? "danger" : "default"}
-        disabled={act.isPending}
-        onClick={() => act.mutate(up ? "stop" : "start")}
-      >
-        {up ? "Stop" : "Start"}
-      </Button>
-      {act.error && (
-        <span className="text-xs text-destructive">
-          {(act.error as Error).message}
-        </span>
-      )}
-    </span>
-  );
-}
-
 /** Remove one device's Device Server from the configuration, after a yes. */
 function RemoveDeviceServer({
   device,
@@ -1381,14 +1341,8 @@ function DeviceServerRow({
           {d.detail && <span className="text-muted-foreground">{d.detail}</span>}
         </div>
       ))}
-      {s.pairing && (
-        <p className="m-0 py-1 text-[13px] text-muted-foreground">
-          {s.pairing === "asking"
-            ? "Asked to pair: waiting for Allow on the device computer's gateway page."
-            : s.pairing}
-        </p>
-      )}
-      {s.status !== "running" && s.detail && (
+      {!here && <PairingLine s={s} changed={changed} />}
+      {s.status !== "running" && s.detail && s.pairing !== "asking" && (
         <p className="m-0 py-1 text-[13px] text-muted-foreground">
           {s.detail}
           {s.exit_code != null && ` (exit ${s.exit_code})`}
@@ -1630,9 +1584,18 @@ function Gateway({
             tab === "overview" ? "max-w-[1200px]" : "max-w-[860px]",
           )}
         >
-          <h1 className="m-0 text-[17px] font-semibold">
-            {TABS.find(([key]) => key === tab)?.[1]}
-          </h1>
+          <div className="flex items-center justify-between gap-3">
+            <h1 className="m-0 text-[17px] font-semibold">
+              {TABS.find(([key]) => key === tab)?.[1]}
+            </h1>
+            {tab === "overview" && state && (
+              <ConnectionsButton
+                state={state}
+                microscope={microscopeName(running, connection.data)}
+                agentOn={agentOn}
+              />
+            )}
+          </div>
           {gateway.error && (
             <p className="m-0 text-[13px] text-destructive">
               {(gateway.error as Error).message}

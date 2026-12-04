@@ -30,10 +30,11 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 import yaml
 
 from fibsem.api.discovery import GATEWAY_PORT
-from fibsem.client.pairing import device_server_token
+from fibsem.client.pairing import device_server_token, pair
 from fibsem.codec.upgrades.configuration import upgrade
 from fibsem.devices.wire import version_problem
 from fibsem.gateway import peers
+from fibsem.server.device_pair_ask import ASK_ROUTE
 from fibsem.structures.system import (
     CONFIGURED_DEVICES,
     DEVICE_TYPES,
@@ -101,9 +102,13 @@ class RemoteDeviceServer:
     health: Optional[Dict[str, Any]] = None
     devices: List[Dict[str, Any]] = field(default_factory=list)
     checked: Optional[float] = None
-    # Paired through the gateways: its gateway's token is kept here, so
-    # Start and Stop work (`fibsem.gateway.peers`).
+    # Paired: its token is kept here, the one its health is asked with.
     paired: bool = False
+    # Its computer's gateway's token is kept here too (paired by Allow, not
+    # by a code), so Start and Stop work (`fibsem.gateway.peers`).
+    starts: bool = False
+    # When the ask waiting now was made, for how long it has left.
+    asked_at: Optional[float] = None
     # Pairing now: "asking" while its gateway waits for the operator there,
     # else how the last pairing ended; None when none was asked.
     pairing: Optional[str] = None
@@ -523,6 +528,7 @@ class DeviceServers:
         name: Callable[[], str] = socket.gethostname,
         pair_lapse_s: float = peers.ASK_LAPSE_S,
         said: Callable[[str], None] = lambda what: None,
+        pair_code: Optional[Callable[[str, str], Any]] = None,
     ) -> None:
         self._configuration = configuration
         # Hears what changed (a Device Server came up or went down, a pairing
@@ -536,6 +542,12 @@ class DeviceServers:
         # How each pairing asked from here stands, and since when, by Device
         # Server.
         self._pairings: Dict[str, Tuple[str, float]] = {}
+        # The asks waiting now, each stopped by Cancel.
+        self._cancels: Dict[str, threading.Event] = {}
+        # Pairing by the code ``--pair`` shows, kept where Allow keeps it.
+        self._pair_code = pair_code or (
+            lambda code, url: pair(code, url, folder=peers.REMOTE_DIR)
+        )
         # The saved configuration the page shows, when it has said one.
         self.shown: Optional[str] = None
         self._tunnels = tunnels if tunnels is not None else Tunnels()
@@ -621,7 +633,9 @@ class DeviceServers:
 
     def _ask(self, server: RemoteDeviceServer) -> None:
         server.checked = self._clock()
-        server.paired = peers.kept(server.url) is not None
+        server.paired = peers.paired(server.url)
+        server.starts = peers.kept(server.url) is not None
+        server.asked_at = self._asked_at(server.key)
         server.pairing = self.pairing(server.key)
         to_gateway = self._tunnels.get(f"{server.key} gateway")
         server.gateway_tunnel = to_gateway is not None and to_gateway.open
@@ -722,14 +736,14 @@ class DeviceServers:
         return found
 
     def _gateway_url(self, server: RemoteDeviceServer) -> str:
-        """The device computer's gateway, through a tunnel of its own: it listens on
-        its own computer only, so there is no reaching it without one."""
+        """The device computer's gateway, through a tunnel of its own, for
+        Start and Stop: it listens on its own computer only, so there is no
+        reaching it without one."""
         if not server.tunnel:
             raise PairRefused(
-                "Pairing goes through the device computer's gateway, which only its own computer "
-                "reaches: give this Device Server an SSH tunnel (user@host) first, "
-                "or pair by hand: start it with --pair and run fibsem-cli "
-                "pair-device <address>:<port> <code> here."
+                "Start and Stop go through the device computer's gateway, which "
+                "only its own computer reaches: give this Device Server an SSH "
+                "tunnel (user@host), or start it at the device computer."
             )
         try:
             tunnel = self._tunnels.ensure(
@@ -742,31 +756,65 @@ class DeviceServers:
         return tunnel.url
 
     def pair(self, key: str) -> None:
-        """Ask the Device Server's gateway to pair, in the background: the
-        operator there allows it, and both tokens are kept here."""
+        """Ask the Device Server to pair, in the background, through its
+        tunnel or on the lab network: it passes the ask to its computer's
+        gateway, the operator there allows it, and the tokens are kept here."""
         server = self._server(key)
         if self.pairing(key) == ASKING:
             return
-        url = self._gateway_url(server)
+        stop = threading.Event()
+        self._cancels[key] = stop
         self._pairings[key] = (ASKING, self._clock())
-        threading.Thread(target=self._pairing, args=(server, url), daemon=True).start()
+        threading.Thread(
+            target=self._pairing, args=(server, server.url, stop), daemon=True
+        ).start()
         self._again()
 
-    def _pairing(self, server: RemoteDeviceServer, url: str) -> None:
+    def cancel(self, key: str) -> None:
+        """Stop asking: the ask lapses at the device computer."""
+        stop = self._cancels.pop(key, None)
+        if stop is not None:
+            stop.set()
+        with self._lock:
+            if self._pairings.get(key, ("",))[0] == ASKING:
+                del self._pairings[key]
+        self._again()
+
+    def pair_with_code(self, key: str, code: str) -> None:
+        """Pair by the code the Device Server's ``--pair`` shows, the way
+        when nobody can allow it at the device computer."""
+        server = self._server(key)
+        try:
+            self._pair_code(str(code).strip(), server.url)
+        except Exception as error:  # noqa: BLE001 - said on the row
+            raise PairRefused(f"Not paired: {error}") from None
+        self._said(f"Paired with the Device Server at {key} by its code")
+        self._pairings[key] = ("Paired.", self._clock())
+        self._again()
+
+    def _pairing(
+        self, server: RemoteDeviceServer, url: str, stop: threading.Event
+    ) -> None:
         key, ask_id = server.key, None
         until = self._clock() + self._pair_lapse_s
         outcome = "It lapsed: nobody allowed it at the device computer."
-        while not self._stop.is_set() and self._clock() < until:
+        while not (self._stop.is_set() or stop.is_set()) and self._clock() < until:
             try:
                 status, answer = self._post(
                     url,
-                    "/gateway/peers/ask",
+                    ASK_ROUTE,
                     {"name": self._name(), "id": ask_id, "wait_s": 20},
                     None,
                     30.0,
                 )
             except Exception as error:  # noqa: BLE001 - said on the row
-                outcome = f"Its gateway didn't answer: {type(error).__name__}."
+                outcome = f"It didn't answer: {type(error).__name__}."
+                break
+            if status == 404:
+                outcome = (
+                    "That Device Server is older and can't be asked: update "
+                    "fibsemOS there, or pair with a code."
+                )
                 break
             if status != 200 or not isinstance(answer, dict):
                 message = (
@@ -774,7 +822,7 @@ class DeviceServers:
                 )
                 outcome = (
                     message.get("message") if isinstance(message, dict) else None
-                ) or f"Its gateway answered {status}."
+                ) or f"It answered {status}."
                 break
             state = answer.get("state")
             if state == "waiting":
@@ -787,9 +835,17 @@ class DeviceServers:
             else:
                 outcome = answer.get("message") or f"Not paired ({state})."
             break
+        if stop.is_set():
+            return
+        self._cancels.pop(key, None)
         self._pairings[key] = (outcome, self._clock())
         self._said(f"Pairing with the Device Server at {key}: {outcome}")
         self._check_quietly()
+
+    def _asked_at(self, key: str) -> Optional[float]:
+        with self._lock:
+            found = self._pairings.get(key)
+        return found[1] if found is not None and found[0] == ASKING else None
 
     def pairing(self, key: str) -> Optional[str]:
         """How the pairing asked from here stands: `ASKING`, or how it ended
@@ -820,7 +876,8 @@ class DeviceServers:
         token = peers.kept(server.url)
         if token is None:
             raise PairRefused(
-                "Pair with it first: Pair, then Allow at the device computer."
+                "Starting and stopping it from here needs Pair, then Allow at "
+                "the device computer: a code pairs its devices only."
             )
         url = self._gateway_url(server)
         try:

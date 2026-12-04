@@ -37,6 +37,7 @@ __all__ = [
     "forget",
     "keep",
     "kept",
+    "paired",
 ]
 
 # The role a paired gateway has here, and its one grant.
@@ -219,6 +220,12 @@ def keep(device_server_url: str, device_token: str, gateway_token: str) -> None:
     and its gateway's beside it (both ``0600``)."""
     _keep(device_server_url, device_token, REMOTE_DIR)
     _keep(device_server_url, gateway_token, GATEWAY_TOKENS)
+
+
+def paired(device_server_url: str) -> bool:
+    """Whether the Device Server's own token is kept here, by Allow or by
+    its code: the one its health is asked with."""
+    return paired_token(device_server_url, REMOTE_DIR) is not None
 
 
 def kept(device_server_url: str) -> Optional[str]:
