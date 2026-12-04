@@ -700,7 +700,7 @@ def slot_where(orientation: Optional[str], device: Optional[str]) -> str:
     if orientation:
         text += f", in the {str(orientation).upper()} orientation"
     if device:
-        text += f" at the {device}" if device != "FIBSEM" else " at the beams"
+        text += f" at the {device}" if device != "FIBSEM" else " at the FIB/SEM"
     return text
 
 

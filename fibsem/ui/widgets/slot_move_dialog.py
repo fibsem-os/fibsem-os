@@ -50,7 +50,7 @@ def slot_orientations(microscope, device: str) -> List[Tuple[str, str]]:
 
 def slot_devices(microscope) -> List[Tuple[str, str]]:
     """(label, device): the beams, and the FM where there is one."""
-    choices = [("Beams", BEAMS)]
+    choices = [("FIB/SEM", BEAMS)]
     if getattr(microscope, "fm", None) is not None and (
         "FM" in microscope.system.stage.devices
     ):
@@ -82,9 +82,9 @@ def slot_route(
         return [where]
     steps = ["Retract the objective"]
     if here == "FM":
-        steps.append("Travel back to the beams")
+        steps.append("Travel back to the FIB/SEM")
     if move.device == "FM":
-        steps += [where + " at the beams", "Travel to the FM", "Insert the objective"]
+        steps += [where + " at the FIB/SEM", "Travel to the FM", "Insert the objective"]
     else:
         steps.append(where)
     return steps
