@@ -28,7 +28,7 @@ from fibsem.drivers.registry import (
     normalize_name,
     registered_manufacturers,
 )
-from fibsem.gateway import configuration_parameters
+from fibsem.gateway import configuration_parameters, configuration_scene
 from fibsem.gateway.device_servers import (
     _HOST,
     _NAME,
@@ -140,6 +140,8 @@ def describe(path: Path) -> Dict[str, Any]:
         "manufacturers": _manufacturers(),
         "device_types": list(DEVICE_TYPES),
         "parameters": configuration_parameters.read(path),
+        "scene": configuration_scene.read(path),
+        "scene_choices": configuration_scene.choices(),
         "editable": editable,
     }
 
@@ -232,8 +234,8 @@ def _device_values(
 
 
 def save(path: Path, body: Dict[str, Any]) -> None:
-    """Write the window's ``{microscope, computers, devices, parameters}``
-    to *path*.
+    """Write the window's ``{microscope, computers, devices, parameters,
+    scene}`` to *path*.
     ``computers`` are ``{key, address, port, tunnel}``, each device's
     ``served_from`` naming one by its key; a computer no device is served
     from is not kept, since the file lists computers only through devices."""
@@ -279,6 +281,8 @@ def save(path: Path, body: Dict[str, Any]) -> None:
         _write(path, text)
     if body.get("parameters"):
         configuration_parameters.save(path, body["parameters"])
+    if body.get("scene"):
+        configuration_scene.save(path, body["scene"])
 
 
 def _tcp(address: str, port: int, timeout: float) -> Tuple[bool, str]:

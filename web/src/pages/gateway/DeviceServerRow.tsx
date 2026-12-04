@@ -87,7 +87,7 @@ export function rowStatus(
 }
 
 /** What the row is called: the devices it serves, and where. */
-function title(s: DeviceServerState): { what: string; where: string } {
+export function title(s: DeviceServerState): { what: string; where: string } {
   const names = s.devices.length ? s.devices.map((d) => d.name) : (s.serves ?? []);
   const what = names.join(", ") || s.name;
   if (s.kind === "here") return { what, where: "on this computer" };

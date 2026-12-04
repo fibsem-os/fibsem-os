@@ -11,7 +11,7 @@ import {
 /** How long an ask waits at the device computer (`peers.ASK_LAPSE_S`). */
 const ASK_LAPSE_S = 600;
 
-const keyOf = (s: DeviceServerState) => (s.url ?? "").replace(/^https?:\/\//, "");
+export const keyOf = (s: DeviceServerState) => (s.url ?? "").replace(/^https?:\/\//, "");
 
 /** Whether the row needs pairing: no token kept, or the one kept refused. */
 export const needsPair = (s: DeviceServerState) => !s.paired || s.status === "not_paired";
