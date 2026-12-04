@@ -673,8 +673,35 @@ def _to_grid_line(kwargs: Dict[str, Any], ctx: wording.ActionContext) -> Dict[st
 def _to_slot_line(kwargs: Dict[str, Any], ctx: wording.ActionContext) -> Dict[str, Any]:
     name = str(kwargs.get("slot_name"))
     slot = next((s for s in _slots(ctx) if s.get("name") == name), None)
-    change = _slot_move(f"Move to slot '{name}'", slot, ctx.stage_now())
+    orientation, device = kwargs.get("orientation"), kwargs.get("device")
+    if not orientation and not device:
+        change = _slot_move(f"Move to slot '{name}'", slot, ctx.stage_now())
+        return {"what": "Stage", "change": change}
+    change = f"Move to slot '{name}'" + slot_where(orientation, device)
+    target = wording.result_of(
+        ctx.get(
+            "/microscope/services/sample_handling/queries/slot_target",
+            {"slot_name": name, "orientation": orientation, "device": device},
+        )
+    )
+    if isinstance(target, dict):
+        change += f": {wording.position_text(target)}"
+    elif slot is not None and not slot.get("position"):
+        change += ": the slot is not calibrated, so it will be refused"
+    now = ctx.stage_now()
+    if isinstance(target, dict) and now:
+        change += f"\nfrom {wording.position_text(now)}"
     return {"what": "Stage", "change": change}
+
+
+def slot_where(orientation: Optional[str], device: Optional[str]) -> str:
+    """', in the FIB orientation', ' at the FM', or both, for a slot move."""
+    text = ""
+    if orientation:
+        text += f", in the {str(orientation).upper()} orientation"
+    if device:
+        text += f" at the {device}" if device != "FIBSEM" else " at the beams"
+    return text
 
 
 def _slot_position_line(
@@ -883,9 +910,22 @@ class SampleHandling(Service):
             )
         return entries
 
-    @command(line=_to_slot_line)
-    def move_to_slot(self, slot_name: str) -> FibsemStagePosition:
-        """Move the stage to a specific slot. Refuses a slot that is not calibrated."""
+    @query
+    def slot_target(
+        self,
+        slot_name: str,
+        orientation: Optional[str] = None,
+        device: Optional[str] = None,
+    ) -> FibsemStagePosition:
+        """Where `move_to_slot` would go: the slot's calibrated position, carried to
+        *orientation* (SEM, FIB, MILLING), to *device* (FIBSEM, FM), or both.
+
+        With neither, the calibrated position as it is. The conversion is the stage
+        movement's own (`target_position`, `to_device`), the one the grid canvas
+        draws a slot at the FM with, so the stage arrives on the slot as drawn.
+        Refuses a slot that is not calibrated, and a conversion the stage cannot
+        make (an orientation the FM is not, on an FM the stage travels to).
+        """
         if self.holder is None:
             raise ValueError("No sample holder defined.")
         slot_name = self._holder_slot_name(slot_name)
@@ -894,7 +934,31 @@ class SampleHandling(Service):
         slot = self.holder.slots[slot_name]
         if slot.position is None:
             raise ValueError(uncalibrated_message(slot_name))
-        return self.parent.stage_movement.safe_absolute_stage_movement(slot.position)
+        orientation = orientation.upper() if orientation else None
+        movement = self.parent.stage_movement
+        if device:
+            target = movement.to_device(slot.position, device, orientation)
+        elif orientation:
+            target = movement.target_position(slot.position, orientation)
+        else:
+            return slot.position
+        target.name = slot.position.name
+        return target
+
+    @command(line=_to_slot_line)
+    def move_to_slot(
+        self,
+        slot_name: str,
+        orientation: Optional[str] = None,
+        device: Optional[str] = None,
+    ) -> FibsemStagePosition:
+        """Move the stage to a slot, as calibrated or in a chosen orientation or at a
+        chosen device ("slot 1 in the FIB orientation", "slot 1 at the FM"). Where
+        the move crosses to another device it goes by the safe route: objective out,
+        re-pose at the beams, travel, objective in. Refuses what `slot_target`
+        refuses."""
+        target = self.slot_target(slot_name, orientation, device)
+        return self.parent.stage_movement.safe_absolute_stage_movement(target)
 
     def _holder_slot_name(self, slot_name: str) -> str:
         """The shuttle's slot under the name a script written before it had its

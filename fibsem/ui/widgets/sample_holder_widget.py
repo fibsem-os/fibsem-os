@@ -13,7 +13,7 @@ rotation come from the system configuration and are shown as facts, not as input
 from __future__ import annotations
 
 import logging
-from typing import Callable, List, Optional
+from typing import Callable, List, NamedTuple, Optional
 
 from qtpy.QtCore import QSize, Qt, Signal
 from qtpy.QtWidgets import (
@@ -22,6 +22,8 @@ from qtpy.QtWidgets import (
     QLineEdit,
     QListWidget,
     QListWidgetItem,
+    QMenu,
+    QMessageBox,
     QToolButton,
     QToolTip,
     QVBoxLayout,
@@ -35,6 +37,7 @@ from fibsem.structures.settings import (
     SampleGrid,
     SampleHolder,
 )
+from fibsem.structures.system import BEAM_ORIENTATIONS
 from fibsem.theme import tokens
 from fibsem.theme.tokens import (
     NEUTRAL_700,
@@ -143,10 +146,44 @@ def _calibration_text(slot: GridSlot) -> str:
     )
 
 
-class _SlotRow(QWidget):
-    """One slot: name, the grid in it (editable inline), calibration, and Move."""
+class SlotMove(NamedTuple):
+    """One way to arrive at a slot: the menu's label, and `move_to_slot`'s
+    orientation and device (None for "as calibrated")."""
 
-    move_clicked = Signal(object)  # GridSlot
+    label: str
+    orientation: Optional[str] = None
+    device: Optional[str] = None
+
+
+AS_CALIBRATED = SlotMove("As calibrated (SEM)")
+
+
+def slot_moves(microscope) -> List[SlotMove]:
+    """The ways this stage can arrive at a slot: as calibrated, in each other
+    beam orientation it declares, and at the FM where there is one. Slots are
+    calibrated at SEM, so "as calibrated" is the SEM entry."""
+    if microscope is None:
+        return [AS_CALIBRATED]
+    movement = microscope.stage_movement
+    moves = [AS_CALIBRATED]
+    for name in BEAM_ORIENTATIONS:
+        if name != "SEM" and name in movement.orientations:
+            label = "milling" if name == "MILLING" else name
+            moves.append(SlotMove(f"In the {label} orientation", name))
+    if getattr(microscope, "fm", None) is not None and (
+        "FM" in microscope.system.stage.devices
+    ):
+        moves.append(SlotMove("At the FM", device="FM"))
+    return moves
+
+
+class _SlotRow(QWidget):
+    """One slot: name, the grid in it (editable inline), calibration, and Move.
+
+    Move goes to the slot as calibrated; its arrow lists the other ways to arrive
+    (another orientation, the FM)."""
+
+    move_clicked = Signal(object, object)  # GridSlot, SlotMove
     grid_named = Signal(object, str)  # GridSlot, new name ("" clears it)
 
     def __init__(
@@ -154,6 +191,7 @@ class _SlotRow(QWidget):
         slot: GridSlot,
         has_microscope: bool,
         names_editable: bool = True,
+        moves: Optional[List[SlotMove]] = None,
         parent=None,
     ) -> None:
         super().__init__(parent)
@@ -197,7 +235,23 @@ class _SlotRow(QWidget):
         self.btn_move.setIcon(
             fibsem_icon(ICON_MOVE_TO_POSITION, color=tokens.GRAY_ICON_COLOR)
         )
-        self.btn_move.clicked.connect(lambda: self.move_clicked.emit(self.slot))
+        self.btn_move.clicked.connect(
+            lambda: self.move_clicked.emit(self.slot, AS_CALIBRATED)
+        )
+        # The other ways to arrive sit behind the button's arrow; the plain click
+        # goes as calibrated.
+        self.move_menu: Optional[QMenu] = None
+        others = [m for m in (moves or []) if m != AS_CALIBRATED]
+        if others:
+            self.move_menu = QMenu(self)
+            for move in [AS_CALIBRATED, *others]:
+                action = self.move_menu.addAction(move.label)
+                action.triggered.connect(
+                    lambda _=False, m=move: self.move_clicked.emit(self.slot, m)
+                )
+            self.btn_move.setMenu(self.move_menu)
+            self.btn_move.setPopupMode(QToolButton.ToolButtonPopupMode.MenuButtonPopup)
+            self.btn_move.setFixedSize(_ICON_BTN + 14, _ICON_BTN)
         layout.addWidget(self.btn_move)
 
         self.refresh()
@@ -232,6 +286,8 @@ class _SlotRow(QWidget):
         self.btn_move.setEnabled(movable)
         if movable:
             tip = f"Move to {slot.name}\n{slot.position.pretty}"
+            if self.move_menu is not None:
+                tip += "\nThe arrow: another orientation, or the FM"
         elif self._has_microscope:
             tip = f"{slot.name} is not calibrated: nothing to move to"
         else:
@@ -380,11 +436,13 @@ class SampleHolderWidget(QWidget):
         )
 
         has_microscope = self._microscope is not None
+        moves = slot_moves(self._microscope)
         for slot in slots:
             row = _SlotRow(
                 slot,
                 has_microscope=has_microscope,
                 names_editable=not self._has_loader,
+                moves=moves,
             )
             row.move_clicked.connect(self._on_move_slot)
             row.grid_named.connect(self._on_grid_named)
@@ -450,17 +508,68 @@ class SampleHolderWidget(QWidget):
                 )
         logger.info(f"Rename of {slot.name} refused: {reason}")
 
-    def _on_move_slot(self, slot: GridSlot) -> None:
+    def _on_move_slot(self, slot: GridSlot, move: SlotMove = AS_CALIBRATED) -> None:
         if self._microscope is None or slot.position is None:
             return
-        position: FibsemStagePosition = slot.position
+        handling = self._microscope.sample_handling
+        try:
+            position: FibsemStagePosition = handling.slot_target(
+                slot.name, move.orientation, move.device
+            )
+        except Exception as e:  # noqa: BLE001 - a refused conversion is reported
+            self._say_refused(slot, f"Cannot move to {slot.name}: {e}")
+            return
+        if not self._confirm_slot_travel(slot, move, position):
+            return
         if self._move_directly:
             try:
-                self._microscope.sample_handling.move_to_slot(slot.name)
+                handling.move_to_slot(slot.name, move.orientation, move.device)
             except Exception as e:  # noqa: BLE001 - a refused or failed move is reported
                 logger.warning(f"Failed to move to slot '{slot.name}': {e}")
             return
         self.move_to_requested.emit(position)
+
+    def _confirm_slot_travel(
+        self, slot: GridSlot, move: SlotMove, position: FibsemStagePosition
+    ) -> bool:
+        """Ask first when the move travels to another device, as a move to the FM
+        does from the beams; any other slot move goes without asking."""
+        if self._microscope is None:
+            return False
+        movement = self._microscope.stage_movement
+        if move.device is None or not movement.travels_to_fm():
+            return True
+        try:
+            here = movement.current_device()
+        except Exception:  # noqa: BLE001 - unknown: ask
+            here = None
+        if here == move.device:
+            return True
+        text = (
+            f"Move to {slot.name} at the {move.device}.\n\n"
+            "The stage retracts the objective, turns at the beams if it has to, "
+            f"travels to the {move.device} and inserts the objective there.\n\n"
+            f"Arrives at {position.pretty}"
+        )
+        return self._ask(text)
+
+    def _ask(self, text: str) -> bool:
+        answer = QMessageBox.question(
+            self,
+            "Move the stage",
+            text,
+            QMessageBox.StandardButton.Ok | QMessageBox.StandardButton.Cancel,
+        )
+        return answer == QMessageBox.StandardButton.Ok
+
+    def _say_refused(self, slot: GridSlot, reason: str) -> None:
+        logger.warning(reason)
+        for row in self._rows:
+            if row.slot is slot:
+                button = row.btn_move
+                QToolTip.showText(
+                    button.mapToGlobal(button.rect().bottomLeft()), reason, button
+                )
 
     # -- calibration -----------------------------------------------------------
 
