@@ -66,6 +66,7 @@ from fibsem.geometry.projection import (
     posed_like,
     scan_rotation_flips,
 )
+from fibsem.geometry.stage_places import at_the_beams
 from fibsem.imaging import tiled
 from fibsem.imaging.overview_session import OverviewSession
 from fibsem.imaging.reduce import downsample, downsample_mask
@@ -1630,7 +1631,6 @@ class FibsemOverviewWidget(OverviewWidgetBase):
         """Whether *image* can be placed from its own metadata: not one taken at an
         offset FM's station, tens of millimetres off, which is imported instead."""
         from fibsem.geometry.projection import FMStageProjection
-        from fibsem.geometry.stage_places import at_the_beams
 
         position = getattr(image.metadata, "stage_position", None)
         return (
