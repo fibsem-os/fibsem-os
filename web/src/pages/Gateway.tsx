@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { ChevronDown, ChevronRight, Loader, Square } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardTitle } from "@/components/ui/card";
@@ -72,6 +72,8 @@ const HEALTH_WORDS: Partial<Record<Health["status"], string>> = {
 export interface GatewayState {
   device_servers?: DeviceServerState[];
   device_servers_file?: string | null;
+  /** When this gateway started: it changes when the gateway restarts. */
+  started?: number | null;
   mode: Mode;
   version: string;
   app: string | null;
@@ -106,6 +108,32 @@ export interface GatewayState {
     behind: number | null;
     branch: string;
   } | null;
+}
+
+/** Drops *mutation*'s error once *about* changes: a red line never outlives
+ * the state it was about. */
+function useErrorClearsWhen(
+  mutation: { isError: boolean; reset: () => void },
+  about: string,
+) {
+  const { isError, reset } = mutation;
+  const seen = useRef(about);
+  useEffect(() => {
+    if (seen.current === about) return;
+    seen.current = about;
+    if (isError) reset();
+  }, [about, isError, reset]);
+}
+
+/** The configuration the start form shows: the one picked, else the default
+ * saved one, else the first. */
+function shownConfiguration(state: GatewayState, picked: string): string {
+  return (
+    picked ||
+    state.configurations.find((c) => c.default)?.name ||
+    state.configurations[0]?.name ||
+    ""
+  );
 }
 
 /** What the next start connects: the page's choice, or the gateway's own
@@ -424,11 +452,7 @@ function MicroscopeStart({
   choice: MicroscopeChoice;
   setChoice: (choice: MicroscopeChoice) => void;
 }) {
-  const fallback =
-    state.configurations.find((c) => c.default)?.name ??
-    state.configurations[0]?.name ??
-    "";
-  const configuration = choice.configuration || fallback;
+  const configuration = shownConfiguration(state, choice.configuration);
   if (ownFlagsOnly(state))
     return (
       <p className="m-0 text-[13px] text-muted-foreground">
@@ -534,6 +558,7 @@ function MicroscopeRow({
         queryKey: ["/gateway/microscope/connection"],
       }),
   });
+  useErrorClearsWhen(act, `${connection?.connected}`);
   const c = connection?.configuration;
   const busy =
     act.isPending ||
@@ -775,6 +800,7 @@ export function AppCard({
       client.invalidateQueries({ queryKey: ["gateway/history"] });
     },
   });
+  useErrorClearsWhen(act, `${state.mode}|${state.pid}`);
   const busy = state.switching || act.isPending;
   const [app, setApp] = useState(
     state.apps.find((a) => a.key === defaults?.app)?.key ?? state.apps[0]?.key ?? "",
@@ -810,6 +836,19 @@ export function AppCard({
           }
         : { connect: false };
   const off = state.mode === "off";
+  // The Devices row lists the Device Servers of the configuration shown
+  // here; the gateway keeps the running app's while it runs.
+  const shown = shownConfiguration(state, choice.configuration);
+  useEffect(() => {
+    if (remote || !off || !shown) return;
+    api("/gateway/device-servers/configuration", {
+      method: "PUT",
+      body: JSON.stringify({ name: shown }),
+    })
+      .then(() => client.invalidateQueries({ queryKey: ["gateway"] }))
+      // An older gateway has no such route: its list stays on the default.
+      .catch(() => {});
+  }, [remote, off, shown, client]);
   return (
     <Card className={cn("flex flex-col", off ? "gap-3" : "gap-0 py-1")}>
       {off ? (
@@ -1131,6 +1170,7 @@ function RemoteActions({
       ),
     onSuccess: changed,
   });
+  useErrorClearsWhen(act, `${s.paired}|${s.status}|${s.pairing}`);
   if (!s.tunnel) return null;
   if (!s.paired)
     return (
@@ -1336,6 +1376,7 @@ function DeviceServerRow({
       api<DeviceServerState>(`/gateway/device-server/${what}`, { method: "POST" }),
     onSuccess: changed,
   });
+  useErrorClearsWhen(act, s.status);
   const here = s.kind === "here";
   const up = s.status !== "stopped";
   return (
@@ -1495,7 +1536,7 @@ const TABS: [Tab, string][] = [
  * app's. */
 function useGatewayTab() {
   useEffect(() => {
-    document.title = "Agent Gateway";
+    document.title = "fibsemOS Gateway";
     let icon = document.querySelector<HTMLLinkElement>("link[rel='icon']");
     if (!icon) {
       icon = document.createElement("link");
@@ -1575,7 +1616,7 @@ function Gateway({
     <div className="flex h-full flex-col overflow-hidden sm:flex-row">
       <nav className="flex shrink-0 flex-col gap-0.5 border-b border-border px-3 py-3 sm:w-52 sm:border-r sm:border-b-0 sm:py-5">
         <div className="px-3 pb-3">
-          <div className="text-[15px] font-semibold">Agent Gateway</div>
+          <div className="text-[15px] font-semibold">fibsemOS Gateway</div>
           <div className="text-xs text-muted-foreground">{location.host}</div>
         </div>
         <div className="flex gap-0.5 overflow-x-auto sm:flex-col">
@@ -1608,7 +1649,12 @@ function Gateway({
         </div>
       </nav>
       <main className="min-w-0 flex-1 overflow-auto">
-        <div className="flex max-w-[860px] flex-col gap-3 px-4 py-5 sm:px-6">
+        {/* A restarted gateway draws the tab afresh: nothing it said before
+            stays on it. */}
+        <div
+          key={state?.started ?? 0}
+          className="flex max-w-[860px] flex-col gap-3 px-4 py-5 sm:px-6"
+        >
           <h1 className="m-0 text-[17px] font-semibold">
             {TABS.find(([key]) => key === tab)?.[1]}
           </h1>

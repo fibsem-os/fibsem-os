@@ -11,7 +11,12 @@ from fastapi.testclient import TestClient
 
 from fibsem.gateway import peers
 from fibsem.gateway.device_server import NOT_SET_UP, DeviceServerProcess
-from fibsem.gateway.device_servers import ASKING, DeviceServers, PairRefused
+from fibsem.gateway.device_servers import (
+    ASKING,
+    OUTCOME_SHOWN_S,
+    DeviceServers,
+    PairRefused,
+)
 from fibsem.gateway.peers import GATEWAY, MARK, START_DEVICE_SERVER, PeerAsks
 from fibsem.gateway.server import GatewayAuth, build_gateway_app
 from fibsem.server.pairing import OPERATOR, PairedTokens
@@ -286,11 +291,11 @@ def test_pair_keeps_both_tokens_and_switch_uses_the_gateways(sem_pc):
     )
     servers.check()
     assert servers.state()[0]["gateway_tunnel"] is False  # fakes are never open
-    servers._pairings[server.key] = ASKING
+    servers._pairings[server.key] = (ASKING, 0.0)
     servers._pairing(server, url)
     assert [p[2]["id"] for p in posted] == [None, "the-id"]
     assert posted[0][2]["name"] == "sem-pc" and posted[0][3] is None
-    assert servers._pairings[server.key] == "Paired."
+    assert servers.pairing(server.key) == "Paired."
     assert peers.kept(server.url) == "gw-tok"
     device_file = tmp_path / "remote" / "127.0.0.1_8765.json"
     assert json.loads(device_file.read_text())["token"] == "dev-tok"
@@ -307,8 +312,24 @@ def test_a_denied_pairing_is_said(sem_pc):
     answers.append((200, {"state": "denied", "message": "The operator denied it."}))
     server = servers._server("127.0.0.1:8765")
     servers._pairing(server, "http://127.0.0.1:18010")
-    assert servers._pairings[server.key] == "The operator denied it."
+    assert servers.pairing(server.key) == "The operator denied it."
     assert peers.kept(server.url) is None
+
+
+def test_how_a_pairing_ended_is_said_for_a_while_only(sem_pc):
+    servers, _, _, answers, _ = sem_pc
+    now = [1000.0]
+    servers._clock = lambda: now[0]
+    answers.append((200, {"state": "denied", "message": "The operator denied it."}))
+    server = servers._server("127.0.0.1:8765")
+    servers._pairing(server, "http://127.0.0.1:18010")
+    now[0] += OUTCOME_SHOWN_S - 1
+    assert servers.pairing(server.key) == "The operator denied it."
+    now[0] += 2
+    assert servers.pairing(server.key) is None
+    # an ask still waiting is never dropped
+    servers._pairings[server.key] = (ASKING, 0.0)
+    assert servers.pairing(server.key) == ASKING
 
 
 def test_pairing_needs_a_tunnel_and_switching_needs_pairing(sem_pc):

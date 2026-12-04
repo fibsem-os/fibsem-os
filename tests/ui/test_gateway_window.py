@@ -227,3 +227,42 @@ def test_a_long_goal_stays_on_one_line_with_the_rest_in_the_tooltip(made):
     drawn = QLabel.text(detail)
     assert drawn != goal and drawn.endswith("…")
     assert detail.height() <= detail.fontMetrics().lineSpacing() + 4
+
+
+def test_a_linux_display_counts_only_once_qt_starts_there(monkeypatch):
+    monkeypatch.setattr(module.sys, "platform", "linux")
+    monkeypatch.delenv("QT_QPA_PLATFORM", raising=False)
+    monkeypatch.delenv("WAYLAND_DISPLAY", raising=False)
+    monkeypatch.setenv("DISPLAY", ":0")
+    monkeypatch.setattr(module, "qt_starts", lambda: False)
+    assert module.has_display() is False
+    monkeypatch.setattr(module, "qt_starts", lambda: True)
+    assert module.has_display() is True
+
+
+def test_qt_that_fails_to_start_is_logged(caplog):
+    import subprocess
+
+    def fails(args, **kwargs):
+        return subprocess.CompletedProcess(
+            args, -6, "", "qt.qpa.plugin: Could not load the Qt platform plugin xcb"
+        )
+
+    def hangs(args, **kwargs):
+        raise subprocess.TimeoutExpired(args, kwargs["timeout"])
+
+    def starts(args, **kwargs):
+        return subprocess.CompletedProcess(args, 0, "", "")
+
+    assert module.qt_starts(fails) is False
+    assert "platform plugin xcb" in caplog.text
+    assert module.qt_starts(hangs) is False
+    assert module.qt_starts(starts) is True
+
+
+def test_no_display_variable_means_no_window_without_trying_qt(monkeypatch):
+    monkeypatch.setattr(module.sys, "platform", "linux")
+    for name in ("QT_QPA_PLATFORM", "DISPLAY", "WAYLAND_DISPLAY"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr(module, "qt_starts", lambda: pytest.fail("tried Qt"))
+    assert module.has_display() is False

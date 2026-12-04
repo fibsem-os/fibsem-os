@@ -159,7 +159,7 @@ fibsem-gateway = "fibsem.gateway.main:main"
 fibsem-device-server = "fibsem.server.devices:main"
 agent-hub = "fibsem.hub.main:main"
 
-# No console: the "Agent Gateway" desktop shortcut runs it.
+# No console: the "fibsemOS Gateway" desktop shortcut runs it.
 [project.gui-scripts]
 fibsem-gateway-open = "fibsem.gateway.launch:open_gateway_page"
 agent-hub-open = "fibsem.hub.main:open_hub_command"

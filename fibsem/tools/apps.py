@@ -77,6 +77,9 @@ class App:
     """Whether it takes a FIB-SEM microscope connection as it starts (the
     gateway's ``--config`` or ``--no-connect``); an app for an instrument that
     connects its own way takes none."""
+    former_names: Tuple[str, ...] = ()
+    """Names it was shown under before: writing its shortcut removes the
+    shortcuts with these names beside it."""
     has_window: bool = True
     """Whether it has a desktop window. One that hasn't runs its headless
     command when started "with its window", and its pages are its window."""
@@ -146,7 +149,8 @@ VOLUME = App(
 # (fibsem.gateway.launch), starting the gateway when none runs.
 GATEWAY = replace(
     FIBSEM_UI,
-    name="Agent Gateway",
+    name="fibsemOS Gateway",
+    former_names=("Agent Gateway",),
     app_id="fibsemOS.AgentGateway",
     command="fibsem-gateway-open",
     icon=ICONS_DIR / "gateway.svg",
@@ -158,6 +162,7 @@ HUB = replace(
     GATEWAY,
     name="Agent Hub",
     app_id="fibsemOS.AgentHub",
+    former_names=(),
     command="agent-hub-open",
 )
 

@@ -20,7 +20,7 @@ refused while a live one runs, and says which one (its pid and address).
 fibsem-gateway install
 ```
 
-On Windows this puts a "Agent Gateway" shortcut in your Startup folder, so the gateway
+On Windows this puts a "fibsemOS Gateway" shortcut in your Startup folder, so the gateway
 starts when you log on, with its window minimised and no console. It needs no admin rights.
 `fibsem-gateway uninstall` removes it. To run it once by hand: `fibsem-gateway run`.
 
@@ -93,7 +93,9 @@ Its icon's badge shows the app: grey for off, blue with its window, purple witho
 then stops the gateway. Stopping it also stops an app without its window that isn't running a
 workflow; an app with its window keeps running. A restart leaves the app running, and the
 new gateway takes it back as it starts, so Stop and the app's state work again.
-`--no-window` runs the gateway without it.
+`--no-window` runs the gateway without it. On Linux the gateway first checks that Qt can open a
+window there (a display, and libraries such as `libxcb-cursor0`); where it can't, the gateway
+runs without a window, says so, and its log says why. Use its page instead.
 
 The page (`/ui/gateway`) is a launcher: it starts and stops the app and the agent on this
 PC. What a running agent is doing, and its questions, are on the app's Agent page. The list
@@ -254,7 +256,8 @@ shows "sem-pc asks to pair" with Allow and Deny, one ask at a time, and the ask 
 with that gateway, which then lets this PC start and stop its Device Server and nothing else.
 Both tokens go only to the gateway that asked, and this PC keeps them in `~/.fibsem/remote/`
 (user-only files, where `fibsem-cli pair-device` keeps its own), so the app's remote driver
-uses the first as it is. Start and Stop then appear on the row. Unpairing that gateway in the
+uses the first as it is. Start and Stop then appear on the row. How a pairing ended (paired,
+denied, lapsed) stays on the row for 2 minutes. Unpairing that gateway in the
 device PC's Pairing ends its Device Server pairing too, and Remove of the Device Server's last
 device here forgets both tokens.
 
@@ -469,8 +472,8 @@ tested (`mcp>=2.3,<3`), and an SDK that changes what it relies on fails at the f
 fibsem-gateway shortcut
 ```
 
-This puts a "Agent Gateway" shortcut on the desktop; AutoLamella's **Tools → Create Desktop
-Shortcut → Agent Gateway...** makes the same one. It starts the gateway if it isn't running
+This puts a "fibsemOS Gateway" shortcut on the desktop; AutoLamella's **Tools → Create Desktop
+Shortcut → fibsemOS Gateway...** makes the same one. It starts the gateway if it isn't running
 and opens its page signed in as the operator, so this browser needs no pairing. Nothing else
 starts: pick the microscope, the app and the agent on the page. `fibsem-gateway open` does the
 same from a terminal.
