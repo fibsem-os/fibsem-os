@@ -57,6 +57,12 @@ class FibsemImageCanvas(FibsemCanvasBase):
         # canvas's pixels; None for none. Replaced by the FM canvas, whose frame is a
         # colour composite.
         self.profile_frame: Callable[[], Optional[np.ndarray]] = lambda: self._frame
+        # The value a pixel of that frame saturates at, for the image stats'
+        # clipping and range; the contrast histogram's, so the two agree. Replaced
+        # by the FM canvas, whose histogram is its channels panel's.
+        self.full_scale: Callable[[np.ndarray], Optional[float]] = lambda data: (
+            self._contrast.section.histogram.full_scale(data)
+        )
         # The loupe, at the bottom left while on.
         self._loupe = Loupe(self)
         self._loupe_at: Optional[Tuple[int, int]] = None  # the image pixel it shows
@@ -207,7 +213,7 @@ class FibsemImageCanvas(FibsemCanvasBase):
             self._stats_box = RectOverlay(
                 color=ACCENT_COLOR, linestyle="--", linewidth=1, alpha=0.9
             )
-            self._stats_box.rect_changed.connect(self._refresh_stats)
+            self._stats_box.rect_changed.connect(self._on_stats_box_moved)
             if self._img_w and self._img_h:  # above the ruler, which sits mid-height
                 w, h = self._img_w, self._img_h
                 self._stats_box.set_rect(w * 0.375, h * 0.15, w * 0.25, h * 0.25)
@@ -240,20 +246,28 @@ class FibsemImageCanvas(FibsemCanvasBase):
                 self._mode_overlay if self.btn_mode.isChecked() else None
             )
 
-    def _refresh_stats(self, *_args) -> None:
+    def _on_stats_box_moved(self, *_args) -> None:
+        self._stats.reset_trend()  # the recent frames read somewhere else
+        self._refresh_stats()
+
+    def _refresh_stats(self, new_frame: bool = False) -> None:
+        """Measure the frame and the box. *new_frame*: a frame just arrived, so
+        the box's figures join its trend lines."""
         if not self.btn_stats.isChecked():
             return
         frame = self.profile_frame()
         if frame is None:
             self._stats.show_stats(None, None, "Box")
             return
+        full = self.full_scale(frame) if frame.ndim == 2 else None
         box_stats, name = None, "Box"
         if self._stats_box is not None and self._stats_box._patch is not None:
             r = self._stats_box.get_rect()
             box = (r["x0"], r["y0"], r["x1"], r["y1"])
-            box_stats = region_stats(frame, box)
+            box_stats = region_stats(frame, box, full, focus=True)
             name = f"Box {r['width']}×{r['height']}"
-        self._stats.show_stats(region_stats(frame), box_stats, name)
+        image_stats = region_stats(frame, None, full, focus=True)
+        self._stats.show_stats(image_stats, box_stats, name, new_frame)
 
     # ── keys ──────────────────────────────────────────────────────────────
 
@@ -371,7 +385,7 @@ class FibsemImageCanvas(FibsemCanvasBase):
         self._notify_overlays(self._content_rect())
         self._refresh_zoom_chip()
         self._refresh_loupe()
-        self._refresh_stats()
+        self._refresh_stats(new_frame=True)
         self._refresh_thumbnail()
         self.draw_idle()
 
@@ -409,6 +423,6 @@ class FibsemImageCanvas(FibsemCanvasBase):
         if self._ruler_overlay is not None:
             self._ruler_overlay.refresh_profile()  # the new frame's intensities
         self._refresh_loupe()
-        self._refresh_stats()
+        self._refresh_stats(new_frame=True)
         self._refresh_thumbnail()
         self.draw_idle()

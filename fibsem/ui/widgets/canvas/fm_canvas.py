@@ -267,6 +267,7 @@ class FMCanvasWidget(QWidget):
         if isinstance(self.canvas, FibsemImageCanvas):
             self.canvas.pixel_readout = self._channel_readout
             self.canvas.profile_frame = self._selected_channel
+            self.canvas.full_scale = self._panel.histogram.full_scale
             self.canvas.cursor_moved.connect(self._on_cursor_left)
         # C opens the channels panel and A switches the selected channel's Auto:
         # contrast lives there on this canvas.
