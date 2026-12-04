@@ -421,7 +421,7 @@ def test_an_existing_entry_keeps_its_comments(tmp_path):
         "  devices:\n"
         "    - name: fm   # the METEOR\n"
         "      driver: Odemis   # its own driver\n"
-        "      remote: new-pc:8765\n"
+        "      remote: new-pc:8765   # where it was\n"
         "    - name: stage\n"
         "      rotation_reference: 0\n"
         "calibration: {}\n"
