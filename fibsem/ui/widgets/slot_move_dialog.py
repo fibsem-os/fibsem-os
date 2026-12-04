@@ -15,7 +15,7 @@ from qtpy.QtWidgets import (
     QComboBox,
     QDialog,
     QDialogButtonBox,
-    QHBoxLayout,
+    QGridLayout,
     QLabel,
     QPushButton,
     QVBoxLayout,
@@ -104,19 +104,23 @@ class SlotMoveDialog(QDialog):
         self.setWindowTitle(f"Move to {slot.name}")
 
         layout = QVBoxLayout(self)
-        choices = QHBoxLayout()
+        # Labels above their selectors, the two side by side.
+        choices = QGridLayout()
+        choices.setHorizontalSpacing(12)
         self.label_device = QLabel("Device")
-        choices.addWidget(self.label_device)
+        choices.addWidget(self.label_device, 0, 0)
         self.combo_device = QComboBox()
         for label, device in slot_devices(microscope):
             self.combo_device.addItem(label, device)
-        choices.addWidget(self.combo_device, 1)
+        choices.addWidget(self.combo_device, 1, 0)
         has_fm = self.combo_device.count() > 1
         self.label_device.setVisible(has_fm)
         self.combo_device.setVisible(has_fm)
-        choices.addWidget(QLabel("Orientation"))
+        choices.addWidget(QLabel("Orientation"), 0, 1)
         self.combo_orientation = QComboBox()
-        choices.addWidget(self.combo_orientation, 1)
+        choices.addWidget(self.combo_orientation, 1, 1)
+        choices.setColumnStretch(0, 1)
+        choices.setColumnStretch(1, 1)
         layout.addLayout(choices)
 
         self.route_label = QLabel()
