@@ -464,7 +464,7 @@ TOOLS: Tuple[ToolSpec, ...] = (
                 default=200,
             ),
             "call_id": "only the lines one agent call caused (its tool use id, as on its agent_called event)",
-            "agent": "only the lines from one agent's calls: its name (fibsem-worker, autolamella-verifier) or run id",
+            "agent": "only the lines from one agent's calls: its name (the lead's, or a subagent's as on its agent_called event) or run id",
             "actor": "only lines written for: agent, task, workflow, or none (nobody marked it: the operator, or the app on its own)",
             "item": "only lines written while this item (name or id) was running",
             "logger": "only lines from this module and those under it, e.g. fibsem.milling",
