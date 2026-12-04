@@ -1944,10 +1944,15 @@ class FMOverviewWidget(OverviewWidgetBase):
         if frame is None:
             return
         try:
-            self._target = frame.to_stage(x, y)
+            target = frame.to_stage(x, y)
         except Exception as e:
             logger.debug(f"Could not resolve the dragged grid position: {e}")
             return
+        # The overview goes there with the objective in, so the same height check
+        # as a double-click.
+        if not self._within_click_height(target):
+            return
+        self._target = target
         self.tile_grid_panel.set_centre_enabled(True)
         self._refresh_tile_grid()
         self._update_grid_summary()

@@ -198,3 +198,28 @@ def test_before_the_move_the_anchor_is_where_the_sample_will_be(qapp):
         assert widget.origin.y == pytest.approx(expected.y, abs=1e-9)
     finally:
         widget.close()
+
+
+def test_a_dragged_grid_centres_at_the_stage_height(meteor_widget):
+    here = meteor_widget.microscope.stage.position.get_value()
+    frame = meteor_widget._frame(fresh=True)
+    cx, cy = frame.to_canvas(here)
+
+    meteor_widget._on_grid_move(cx, cy - 200)
+
+    target = meteor_widget._target
+    assert target is not None, meteor_widget.toasts
+    assert abs(target.z - here.z) < module.MAX_CLICK_DZ / 2
+
+
+def test_a_dragged_grid_far_off_in_height_is_refused(meteor_widget, monkeypatch):
+    far = deepcopy(meteor_widget.microscope.stage.position.get_value())
+    far.z -= 21e-3
+    frame = meteor_widget._frame(fresh=True)
+    monkeypatch.setattr(frame, "to_stage", lambda x, y: far)
+    monkeypatch.setattr(meteor_widget, "_frame", lambda *a, **k: frame)
+
+    meteor_widget._on_grid_move(0.0, 0.0)
+
+    assert meteor_widget._target is None
+    assert meteor_widget.toasts and "Refused" in meteor_widget.toasts[-1]
