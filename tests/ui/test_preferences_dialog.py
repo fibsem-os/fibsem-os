@@ -131,6 +131,11 @@ def _every_field_changed() -> UserPreferences:
     prefs.install.gateway.port = 8020
     prefs.install.gateway.hub_agent_grace_s = 300.0
     prefs.install.gateway.hub_remote = "watch"
+    prefs.install.gateway.role = "device"
+    prefs.install.gateway.app = False
+    prefs.install.gateway.agent = False
+    prefs.install.gateway.devices = False
+    prefs.install.gateway.device_computers = False
     n = prefs.install.notifications
     n.enabled = True
     n.channel = "#microscope-alerts"

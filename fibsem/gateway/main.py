@@ -30,6 +30,7 @@ from fibsem.api.discovery import (
     read_discovery_file,
 )
 from fibsem.api.operator_token import read_operator_token
+from fibsem.gateway import roles
 from fibsem.gateway.agent import GatewayAgent
 from fibsem.gateway.agent_process import AgentHostProcess
 from fibsem.gateway.defaults import read_defaults
@@ -210,10 +211,8 @@ def run(port: int, window: bool, connection: List[str], minimised: bool = False)
     # A SEM PC's gateway asking to pair with this PC's Device Server.
     peer_asks = PeerAsks(auth.pairing.tokens, lambda: PairedTokens(DEVICE_PAIRED_FILE))
     gateway.device_servers_file = remote_servers.file
-    gateway.device_servers = lambda: [
-        *device_server.listed(),
-        *remote_servers.state(),
-    ]
+    gateway.device_servers = lambda: _device_servers(device_server, remote_servers)
+    gateway.role = lambda: roles.state(saved_configurations)
     agent = GatewayAgent(
         gateway,
         auth.pairing.tokens,
@@ -289,9 +288,9 @@ def run(port: int, window: bool, connection: List[str], minimised: bool = False)
         return 1
     write_gateway_file(f"http://127.0.0.1:{port}", auth.connect_token)
     # Started once the gateway listens: it passes the host's calls on.
-    gateway.watchers.append(agent_host.ensure)
-    gateway.watchers.append(device_server.ensure)
-    gateway.watchers.append(remote_servers.ensure)
+    gateway.watchers.append(
+        lambda: _run_parts(agent_host, device_server, remote_servers)
+    )
     gateway.watchers.append(mcp.ensure)
     # Unpairing a SEM PC's gateway in Pairing ends its Device Server pairing.
     gateway.watchers.append(peer_asks.forget_orphans)
@@ -310,6 +309,7 @@ def run(port: int, window: bool, connection: List[str], minimised: bool = False)
                 microscope,
                 (has_window, bring_forward),
                 lambda: on_quit(True),
+                lambda: _waiting(peer_asks, auth),
             )
         ):
             if window:
@@ -388,6 +388,33 @@ def _stop_on_console_close(stop) -> None:
         logger.debug("The console's close can't be caught here")
 
 
+def _device_servers(device_server, remote_servers) -> List[Dict[str, Any]]:
+    """The Device Servers the page lists: this computer's own, then the ones
+    on other computers, each while its part is on."""
+    on = roles.parts()
+    return [
+        *(device_server.listed() if on["devices"] else []),
+        *(remote_servers.state() if on["device_computers"] else []),
+    ]
+
+
+def _run_parts(agent_host, device_server, remote_servers) -> None:
+    """Start the parts that are on (`fibsem.gateway.roles`), and stop the
+    Device Server and the watching of other computers once theirs is off.
+    An Agent Server already running is left to end with the gateway."""
+    on = roles.parts()
+    if on["agent"]:
+        agent_host.ensure()
+    if on["devices"]:
+        device_server.ensure()
+    else:
+        device_server.turn_off()
+    if on["device_computers"]:
+        remote_servers.ensure()
+    else:
+        remote_servers.pause()
+
+
 def quit_gateway(gateway: Gateway) -> None:
     """Stop an app without its window that isn't running a workflow, so
     nothing is left holding the microscope without a gateway; a window, or
@@ -408,6 +435,7 @@ def _run_window(
     microscope,
     shown,
     restart,
+    waiting,
 ) -> bool:
     """The window until it closes (or *stopping*); False when Qt or a display
     isn't there."""
@@ -416,7 +444,27 @@ def _run_window(
     except ImportError:
         return False
     return run_window(
-        gateway, auth, port, agent, stopping, minimised, microscope, shown, restart
+        gateway,
+        auth,
+        port,
+        agent,
+        stopping,
+        minimised,
+        microscope,
+        shown,
+        restart,
+        waiting,
+    )
+
+
+def _waiting(peer_asks: PeerAsks, auth) -> int:
+    """How many asks wait for the operator: computers asking to pair, agents
+    on this computer asking to connect, and the role question."""
+    connections = auth.connections
+    return (
+        len(peer_asks.asking())
+        + (len(connections.asking()) if connections is not None else 0)
+        + (0 if roles.state(saved_configurations)["role"] else 1)
     )
 
 

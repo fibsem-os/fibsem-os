@@ -18,6 +18,7 @@ import { ConnectCard, useGatewayAsk } from "@/pages/agent/Cards";
 import { History } from "@/pages/gateway/History";
 import { Customise } from "@/pages/gateway/Customise";
 import { type AppFacts, type Defaults, forApp, Settings } from "@/pages/gateway/Settings";
+import { HubCard, RoleChooser, type RoleState } from "@/pages/gateway/Roles";
 // The same icon as the gateway's window and its Desktop shortcut.
 import gatewayIcon from "../../../fibsem/ui/icons/gateway.svg?raw";
 
@@ -74,6 +75,9 @@ export interface GatewayState {
   device_servers_file?: string | null;
   /** When this gateway started: it changes when the gateway restarts. */
   started?: number | null;
+  /** What this computer is for and the parts it runs; none from an older
+   * gateway, which runs every part. */
+  role?: RoleState | null;
   mode: Mode;
   version: string;
   app: string | null;
@@ -963,6 +967,20 @@ interface DeviceServerState {
   detail: string | null;
 }
 
+/** The Device Servers alone, on a computer that runs no app (a device
+ * computer). */
+function DevicesCard({ state }: { state: GatewayState }) {
+  return (
+    <Card className="flex flex-col gap-0 py-1">
+      <CardTitle className="py-2">Devices</CardTitle>
+      <DeviceRows
+        servers={state.device_servers ?? []}
+        file={state.device_servers_file ?? null}
+      />
+    </Card>
+  );
+}
+
 /** The Microscope section's Devices row: how many Device Servers and devices,
  * expanding to each Device Server with its devices. Shown only when there is
  * one (this PC's, from its device-server.yaml). */
@@ -1612,6 +1630,13 @@ function Gateway({
     : null;
   const agentOn = !!agent.data?.running;
   const settled = !defaults.isPending;
+  // An older gateway sends no role: every part is on.
+  const parts = state?.role?.parts ?? {
+    app: true,
+    agent: true,
+    devices: true,
+    device_computers: true,
+  };
   return (
     <div className="flex h-full flex-col overflow-hidden sm:flex-row">
       <nav className="flex shrink-0 flex-col gap-0.5 border-b border-border px-3 py-3 sm:w-52 sm:border-r sm:border-b-0 sm:py-5">
@@ -1665,21 +1690,32 @@ function Gateway({
           )}
           {tab === "overview" && state && settled && (
             <>
-              <AppCard
-                key={state.mode}
-                state={state}
-                defaults={defaults.data}
-                connection={connection.data}
-                starting={appStarting}
-                up={appUp}
-              />
+              {state.role && state.role.role === null && (
+                <RoleChooser state={state.role} />
+              )}
+              {state.role?.role === "hub" && <HubCard />}
+              {(parts.app || running) && (
+                <AppCard
+                  key={state.mode}
+                  state={state}
+                  defaults={defaults.data}
+                  connection={connection.data}
+                  starting={appStarting}
+                  up={appUp}
+                />
+              )}
+              {!parts.app && !running && (parts.devices || parts.device_computers) && (
+                <DevicesCard state={state} />
+              )}
               <PeerAskCard />
               {gatewayAsk && <ConnectCard key={gatewayAsk.id} ask={gatewayAsk} />}
-              <AgentCard
-                appRunning={appUp}
-                appStarting={appStarting}
-                defaults={forApp(defaults.data, state.app) ?? defaults.data}
-              />
+              {(parts.agent || agentOn) && (
+                <AgentCard
+                  appRunning={appUp}
+                  appStarting={appStarting}
+                  defaults={forApp(defaults.data, state.app) ?? defaults.data}
+                />
+              )}
             </>
           )}
           {tab === "history" && (
@@ -1696,6 +1732,7 @@ function Gateway({
           {tab === "customise" && <Customise />}
           {tab === "settings" && state && (
             <Settings
+              role={state.role ?? null}
               apps={state.apps}
               configurations={state.configurations}
               version={state.version}
