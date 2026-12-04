@@ -157,7 +157,8 @@ def test_ctrl_drag_shifts_the_beam_so_the_image_follows(monkeypatch):
 
     # as an alignment measures a shift: the image moved right and up, so the
     # beam shifts by minus that, in two steps that add up
-    assert steps == pytest.approx([(-100e-9, 40e-9), (-200e-9, 0.0)])
+    flat = [value for step in steps for value in step]
+    assert flat == pytest.approx([-100e-9, 40e-9, -200e-9, 0.0])
 
 
 def test_a_refused_write_ends_the_drag(monkeypatch):
