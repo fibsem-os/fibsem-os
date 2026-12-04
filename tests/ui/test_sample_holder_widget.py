@@ -241,17 +241,15 @@ def test_a_calibration_with_an_offset_shows_in_the_viewers_zone(qapp, microscope
     assert f"Calibrated {expected}" in widget._row_widget(0).toolTip()
 
 
-def test_the_move_arrow_lists_other_orientations(qapp, microscope):
-    holder = microscope.sample_handling.holder
-    _calibrate(holder.slots["Slot-01"])
+def test_the_picker_lists_orientations_and_no_fm_without_one(qapp, microscope):
     widget = SampleHolderWidget(microscope=microscope)
-    widget.set_holder(holder)
-    row = widget._row_widget(0)
-    labels = [a.text() for a in row.move_menu.actions()]
-    assert labels[0] == "As calibrated (SEM)"
-    assert "In the SEM orientation" not in labels
-    assert "In the FIB orientation" in labels
-    assert "At the FM" not in labels  # no FM on this stage
+    widget.set_holder(microscope.sample_handling.holder)
+    combo = widget.combo_orientation
+    labels = [combo.itemText(i) for i in range(combo.count())]
+    assert labels[0] == "SEM (as calibrated)"
+    assert "FIB" in labels and "Milling" in labels
+    assert not widget.combo_device.isVisibleTo(widget)  # no FM on this stage
+    assert widget.slot_move() == (None, None)
 
 
 def test_moving_to_a_slot_in_the_fib_orientation_asks_for_the_converted_position(
@@ -263,11 +261,8 @@ def test_moving_to_a_slot_in_the_fib_orientation_asks_for_the_converted_position
     widget.set_holder(holder)
     requested = []
     widget.move_to_requested.connect(requested.append)
-    row = widget._row_widget(0)
-    action = next(
-        a for a in row.move_menu.actions() if a.text() == "In the FIB orientation"
-    )
-    action.trigger()
+    widget.combo_orientation.setCurrentText("FIB")
+    widget._row_widget(0).btn_move.click()
     fib = microscope.stage_movement.orientation("FIB")
     expected = microscope.sample_handling.slot_target("Slot-01", "FIB")
     assert len(requested) == 1
@@ -298,12 +293,13 @@ def test_a_slot_at_the_fm_asks_before_travelling_and_can_be_cancelled(qapp):
     widget.set_holder(microscope.sample_handling.holder)
     asked = []
     widget._ask = lambda text: asked.append(text) or False
-    row = widget._row_widget(0)
-    action = next(a for a in row.move_menu.actions() if a.text() == "At the FM")
-    action.trigger()
+    assert widget.combo_device.isVisibleTo(widget)
+    widget.combo_device.setCurrentText("FM")
+    button = widget._row_widget(0).btn_move
+    button.click()
     assert asked and "at the FM" in asked[0]
     assert microscope.stage_movement.current_device() != "FM"  # cancelled
 
     widget._ask = lambda text: True
-    action.trigger()
+    button.click()
     assert microscope.stage_movement.current_device() == "FM"

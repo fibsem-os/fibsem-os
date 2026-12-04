@@ -13,16 +13,16 @@ rotation come from the system configuration and are shown as facts, not as input
 from __future__ import annotations
 
 import logging
-from typing import Callable, List, NamedTuple, Optional
+from typing import Callable, List, NamedTuple, Optional, Tuple
 
 from qtpy.QtCore import QSize, Qt, Signal
 from qtpy.QtWidgets import (
+    QComboBox,
     QHBoxLayout,
     QLabel,
     QLineEdit,
     QListWidget,
     QListWidgetItem,
-    QMenu,
     QMessageBox,
     QToolButton,
     QToolTip,
@@ -147,43 +147,41 @@ def _calibration_text(slot: GridSlot) -> str:
 
 
 class SlotMove(NamedTuple):
-    """One way to arrive at a slot: the menu's label, and `move_to_slot`'s
-    orientation and device (None for "as calibrated")."""
+    """How to arrive at a slot: `move_to_slot`'s orientation and device, None for
+    each meaning as calibrated (SEM) and at the beams."""
 
-    label: str
     orientation: Optional[str] = None
     device: Optional[str] = None
 
 
-AS_CALIBRATED = SlotMove("As calibrated (SEM)")
-
-
-def slot_moves(microscope) -> List[SlotMove]:
-    """The ways this stage can arrive at a slot: as calibrated, in each other
-    beam orientation it declares, and at the FM where there is one. Slots are
-    calibrated at SEM, so "as calibrated" is the SEM entry."""
+def slot_orientations(microscope) -> List[Tuple[str, Optional[str]]]:
+    """The picker's orientations, (label, orientation): as calibrated, then each
+    other beam orientation the stage declares. Slots are calibrated at SEM, so
+    "as calibrated" is the SEM entry."""
+    choices: List[Tuple[str, Optional[str]]] = [("SEM (as calibrated)", None)]
     if microscope is None:
-        return [AS_CALIBRATED]
-    movement = microscope.stage_movement
-    moves = [AS_CALIBRATED]
+        return choices
     for name in BEAM_ORIENTATIONS:
-        if name != "SEM" and name in movement.orientations:
-            label = "milling" if name == "MILLING" else name
-            moves.append(SlotMove(f"In the {label} orientation", name))
+        if name != "SEM" and name in microscope.stage_movement.orientations:
+            choices.append(("Milling" if name == "MILLING" else name, name))
+    return choices
+
+
+def slot_devices(microscope) -> List[Tuple[str, Optional[str]]]:
+    """The picker's devices, (label, device): the beams, and the FM where there
+    is one."""
+    choices: List[Tuple[str, Optional[str]]] = [("Beams", None)]
     if getattr(microscope, "fm", None) is not None and (
         "FM" in microscope.system.stage.devices
     ):
-        moves.append(SlotMove("At the FM", device="FM"))
-    return moves
+        choices.append(("FM", "FM"))
+    return choices
 
 
 class _SlotRow(QWidget):
-    """One slot: name, the grid in it (editable inline), calibration, and Move.
+    """One slot: name, the grid in it (editable inline), calibration, and Move."""
 
-    Move goes to the slot as calibrated; its arrow lists the other ways to arrive
-    (another orientation, the FM)."""
-
-    move_clicked = Signal(object, object)  # GridSlot, SlotMove
+    move_clicked = Signal(object)  # GridSlot
     grid_named = Signal(object, str)  # GridSlot, new name ("" clears it)
 
     def __init__(
@@ -191,7 +189,6 @@ class _SlotRow(QWidget):
         slot: GridSlot,
         has_microscope: bool,
         names_editable: bool = True,
-        moves: Optional[List[SlotMove]] = None,
         parent=None,
     ) -> None:
         super().__init__(parent)
@@ -235,23 +232,7 @@ class _SlotRow(QWidget):
         self.btn_move.setIcon(
             fibsem_icon(ICON_MOVE_TO_POSITION, color=tokens.GRAY_ICON_COLOR)
         )
-        self.btn_move.clicked.connect(
-            lambda: self.move_clicked.emit(self.slot, AS_CALIBRATED)
-        )
-        # The other ways to arrive sit behind the button's arrow; the plain click
-        # goes as calibrated.
-        self.move_menu: Optional[QMenu] = None
-        others = [m for m in (moves or []) if m != AS_CALIBRATED]
-        if others:
-            self.move_menu = QMenu(self)
-            for move in [AS_CALIBRATED, *others]:
-                action = self.move_menu.addAction(move.label)
-                action.triggered.connect(
-                    lambda _=False, m=move: self.move_clicked.emit(self.slot, m)
-                )
-            self.btn_move.setMenu(self.move_menu)
-            self.btn_move.setPopupMode(QToolButton.ToolButtonPopupMode.MenuButtonPopup)
-            self.btn_move.setFixedSize(_ICON_BTN + 14, _ICON_BTN)
+        self.btn_move.clicked.connect(lambda: self.move_clicked.emit(self.slot))
         layout.addWidget(self.btn_move)
 
         self.refresh()
@@ -285,9 +266,7 @@ class _SlotRow(QWidget):
         movable = self._has_microscope and slot.is_calibrated
         self.btn_move.setEnabled(movable)
         if movable:
-            tip = f"Move to {slot.name}\n{slot.position.pretty}"
-            if self.move_menu is not None:
-                tip += "\nThe arrow: another orientation, or the FM"
+            tip = f"Move to {slot.name}, as chosen above the list"
         elif self._has_microscope:
             tip = f"{slot.name} is not calibrated: nothing to move to"
         else:
@@ -375,6 +354,36 @@ class SampleHolderWidget(QWidget):
         )
         inner_layout.addWidget(self.facts_label)
 
+        # Where a slot's Move goes: one choice for every row, shown at once.
+        self.picker = QWidget()
+        picker_layout = QHBoxLayout(self.picker)
+        picker_layout.setContentsMargins(0, 0, 0, 0)
+        picker_layout.setSpacing(6)
+        picker_layout.addWidget(QLabel("Move to slots in"))
+        self.combo_orientation = QComboBox()
+        for label, orientation in slot_orientations(self._microscope):
+            self.combo_orientation.addItem(label, orientation)
+        self.combo_orientation.setToolTip(
+            "The orientation a slot's Move arrives in. Slots are calibrated at SEM; "
+            "another orientation carries the slot centre across."
+        )
+        picker_layout.addWidget(self.combo_orientation)
+        self.label_at = QLabel("at")
+        picker_layout.addWidget(self.label_at)
+        self.combo_device = QComboBox()
+        for label, device in slot_devices(self._microscope):
+            self.combo_device.addItem(label, device)
+        self.combo_device.setToolTip(
+            "Where a slot's Move arrives: under the beams, or under the FM."
+        )
+        picker_layout.addWidget(self.combo_device)
+        picker_layout.addStretch(1)
+        has_fm = self.combo_device.count() > 1
+        self.label_at.setVisible(has_fm)
+        self.combo_device.setVisible(has_fm)
+        self.picker.setVisible(self._microscope is not None)
+        inner_layout.addWidget(self.picker)
+
         self._list = QListWidget()
         self._list.setStyleSheet(stylesheets.LIST_WIDGET_STYLESHEET)
         self._list.setSelectionMode(QListWidget.SelectionMode.NoSelection)
@@ -436,13 +445,11 @@ class SampleHolderWidget(QWidget):
         )
 
         has_microscope = self._microscope is not None
-        moves = slot_moves(self._microscope)
         for slot in slots:
             row = _SlotRow(
                 slot,
                 has_microscope=has_microscope,
                 names_editable=not self._has_loader,
-                moves=moves,
             )
             row.move_clicked.connect(self._on_move_slot)
             row.grid_named.connect(self._on_grid_named)
@@ -508,9 +515,16 @@ class SampleHolderWidget(QWidget):
                 )
         logger.info(f"Rename of {slot.name} refused: {reason}")
 
-    def _on_move_slot(self, slot: GridSlot, move: SlotMove = AS_CALIBRATED) -> None:
+    def slot_move(self) -> SlotMove:
+        """The orientation and device the picker above the list says."""
+        return SlotMove(
+            self.combo_orientation.currentData(), self.combo_device.currentData()
+        )
+
+    def _on_move_slot(self, slot: GridSlot) -> None:
         if self._microscope is None or slot.position is None:
             return
+        move = self.slot_move()
         handling = self._microscope.sample_handling
         try:
             position: FibsemStagePosition = handling.slot_target(
