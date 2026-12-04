@@ -40,11 +40,12 @@ from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request
 from fastapi.requests import HTTPConnection
 from fastapi.responses import RedirectResponse
 
+from fibsem import config
 from fibsem.ai.agent.playbooks import DEFAULT as DEFAULT_PLAYBOOK
 from fibsem.api.discovery import health_answer
 from fibsem.api.operator_token import load_operator_token, read_device_token
 from fibsem.api.report import MAX_GOAL
-from fibsem.gateway import roles
+from fibsem.gateway import configurations, roles
 from fibsem.gateway import settings as gateway_settings
 from fibsem.gateway.agent import (
     SESSIONS_MAX,
@@ -364,8 +365,6 @@ def _remote_device_server_acts(
 
 def _configuration_path(name: str) -> Path:
     """The file of the saved configuration *name*, or 404."""
-    from fibsem import config
-
     found = next((c for c in config.saved_configurations() if c["name"] == name), None)
     if found is None:
         raise _refused(404, "no_configuration", f"No configuration named {name}.")
@@ -381,7 +380,6 @@ def _configuration_routes(
 ) -> None:
     """One saved configuration's file, as the Configurations window reads,
     saves and tests it. The operator only."""
-    from fibsem.gateway import configurations
 
     @app.get("/gateway/configurations/{name}")
     def get_configuration(name: str, found: Caller = Depends(caller)) -> dict:
@@ -437,7 +435,6 @@ def _configuration_list_routes(
 ) -> None:
     """The saved configurations list: add a file, rename, duplicate, make
     default, take off. The operator only; each edit is in the history."""
-    from fibsem import config
 
     def listing(found: Caller, what: str, change) -> GatewayState:
         operator_only(found, "edits the configurations")

@@ -23,6 +23,11 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 import yaml
 
 from fibsem.codec.upgrades.configuration import upgrade
+from fibsem.drivers.registry import (
+    get_driver,
+    normalize_name,
+    registered_manufacturers,
+)
 from fibsem.gateway.device_servers import (
     _HOST,
     _NAME,
@@ -62,14 +67,11 @@ def _on(type_: str, enabled: Optional[bool]) -> bool:
 
 
 def _manufacturers() -> List[str]:
-    from fibsem.drivers.registry import registered_manufacturers
-
     return registered_manufacturers()
 
 
 def _maker(name: Any) -> Optional[str]:
     """*name* as the drivers spell it ("Thermo" is ThermoFisher)."""
-    from fibsem.drivers.registry import normalize_name
 
     return normalize_name(str(name)) if name else None
 
@@ -337,7 +339,6 @@ def test(
     {ok, detail}, computers: {key: {ok, detail}}}``. A device computer the
     gateway already watches through its tunnel (*watched*) answers as it
     last did; another tunnel is tried with ssh, a direct link by its health."""
-    from fibsem.drivers.registry import get_driver, normalize_name
 
     microscope = body.get("microscope") or {}
     jobs: Dict[str, Callable[[], Tuple[Optional[bool], str]]] = {}
