@@ -231,6 +231,15 @@ class DeviceServerProcess:
 
     close = stop
 
+    def turn_off(self) -> None:
+        """Its part is off (`fibsem.gateway.roles`): stop the one the gateway
+        started, and start it again by `ensure` once the part is back on."""
+        with self._lock:
+            running = self._proc is not None and self._proc.poll() is None
+        if running:
+            self.stop()
+        self._tried = False
+
     # -- what the page shows -------------------------------------------------
 
     def listed(self) -> List[Dict[str, Any]]:

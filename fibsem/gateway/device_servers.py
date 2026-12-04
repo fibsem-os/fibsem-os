@@ -551,16 +551,30 @@ class DeviceServers:
             self._thread.start()
 
     def _run(self) -> None:
-        while not self._stop.is_set():
+        # Its own stop: a pause gives the next watcher a new one.
+        stop = self._stop
+        while not stop.is_set():
             try:
                 self.check()
             except Exception:  # noqa: BLE001 - watching never ends the gateway
                 logger.exception("Checking the Device Servers failed")
-            self._stop.wait(self._every_s)
+            stop.wait(self._every_s)
 
     def close(self) -> None:
         self._stop.set()
         self._tunnels.close_all()
+
+    def pause(self) -> None:
+        """Its part is off (`fibsem.gateway.roles`): stop watching and close
+        the tunnels; `ensure` watches again once the part is back on."""
+        thread = self._thread
+        if thread is None:
+            return
+        self.close()
+        thread.join(5.0)
+        with self._lock:
+            self._servers, self._problem = [], None
+        self._thread, self._stop = None, threading.Event()
 
     def check(self) -> List[RemoteDeviceServer]:
         """Read the configuration again and ask each Device Server now."""

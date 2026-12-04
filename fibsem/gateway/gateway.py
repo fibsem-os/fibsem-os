@@ -172,6 +172,8 @@ class GatewayState:
     """The configuration they are read from, which the page's Add edits."""
     started: Optional[float] = None
     """When this gateway started: a page sees a restart by it changing."""
+    role: Optional[Dict[str, Any]] = None
+    """``{role, suggested, parts}`` (`fibsem.gateway.roles.state`)."""
 
 
 @dataclass
@@ -444,6 +446,8 @@ class Gateway:
         self.watchers: List[Callable[[], Any]] = []
         # The Device Servers for `GatewayState.device_servers`, set by the run.
         self.device_servers: Callable[[], List[Dict[str, Any]]] = list
+        # What this computer is for and the parts it runs (fibsem.gateway.roles).
+        self.role: Callable[[], Optional[Dict[str, Any]]] = lambda: None
         self.device_servers_file: Callable[[], Optional[str]] = lambda: None
 
     @property
@@ -497,6 +501,7 @@ class Gateway:
         state.device_servers = self.device_servers()
         state.device_servers_file = self.device_servers_file()
         state.started = self._started
+        state.role = self.role()
         return state
 
     def refresh_facts(self) -> dict:

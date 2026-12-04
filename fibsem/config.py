@@ -374,6 +374,16 @@ class GatewayPreferences:
     # answer and stop the agent, and raise its level as far as this one
     # ("watch", "assist" or "drive"). Lowering is never limited.
     hub_remote: str = "drive"
+    # What this computer is for (fibsem.gateway.roles): "microscope",
+    # "device" or "hub"; empty until someone at this computer picks one.
+    role: str = ""
+    # The gateway's parts, which a role sets and the operator at this
+    # computer may change. A part that is off isn't started and its section
+    # is hidden. All on is how a gateway ran before roles.
+    app: bool = True
+    agent: bool = True
+    devices: bool = True
+    device_computers: bool = True
 
 
 @dataclass

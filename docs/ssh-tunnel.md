@@ -157,8 +157,8 @@ tells a repeated move from a new one. An answer lost mid-stream, with the sessio
 open, comes back by itself when the client resumes.
 
 The web app is at `http://localhost:8010/ui/agent` and the gateway's page at
-`http://localhost:8010/ui/gateway`, paired once with a code (**Pair a computer** in the
-gateway's window).
+`http://localhost:8010/ui/gateway`, paired once with a code (**Pairing → Pair a computer…**
+on the gateway's page at the microscope computer).
 
 ## When the tunnel drops
 

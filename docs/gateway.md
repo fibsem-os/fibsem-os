@@ -53,8 +53,8 @@ stays for now, for a program on this PC that names it.
 ### Pairing
 
 Every browser, computer, agent and hub pairs at the gateway, with a 4-digit code from
-**Pairing → Pair a computer…** on its page (or **Pair a computer** in its window, or Tools →
-Host in AutoLamella, which opens the page). Pick what pairs: **Operator** (a browser or
+**Pairing → Pair a computer…** on its page (or Tools → Host in AutoLamella, which opens the
+page). Pick what pairs: **Operator** (a browser or
 another computer, which acts as you), **Agent** (`fibsem-mcp pair <code>` on the agent's
 computer; one agent per microscope, so it replaces the one paired before) or **Hub**. The
 same list unpairs one.
@@ -84,11 +84,12 @@ same way.
 
 ## The window and the page
 
-The gateway runs in a small window, on the taskbar (the Dock on a Mac). It shows the app, with
-**Start** and **Stop**; the microscope's connection; and the agent, with **End**. **Pair a
-computer** shows a code to pair another computer, an agent or a hub. **Open page** opens the gateway's page,
-and **Restart** and **Stop** at the bottom restart or stop the gateway. The desktop shortcut brings the window to
-the front, starting the gateway first if none runs.
+The gateway runs in a small window, on the taskbar (the Dock on a Mac). The window only says
+that it runs and how: one line each for the app, the microscope, the Device Servers and the
+agent, and how many asks wait on the page (a computer asking to pair, an agent asking to
+connect, the role question). Starting, stopping, pairing and answering are all on the page:
+**Open page** opens it, and **Restart** and **Stop** restart or stop the gateway. The desktop
+shortcut brings the window to the front, starting the gateway first if none runs.
 Its icon's badge shows the app: grey for off, blue with its window, purple without one. Closing the window asks,
 then stops the gateway. Stopping it also stops an app without its window that isn't running a
 workflow; an app with its window keeps running. A restart leaves the app running, and the
@@ -96,6 +97,31 @@ new gateway takes it back as it starts, so Stop and the app's state work again.
 `--no-window` runs the gateway without it. On Linux the gateway first checks that Qt can open a
 window there (a display, and libraries such as `libxcb-cursor0`); where it can't, the gateway
 runs without a window, says so, and its log says why. Use its page instead.
+
+### What this computer is for
+
+The first time the page opens, it asks **What is this computer for?**: a microscope computer,
+a device computer, or a lab hub. The likely one is picked to start with (a device computer
+when it has a `device-server.yaml` and no microscope configuration). Until someone answers,
+the gateway runs as it did before roles, with every part on, and the question waits on the
+page.
+
+The role is a starting point for four switches in **Settings → This computer**:
+
+- **App**: start and stop the apps, and connect the microscope.
+- **Agent**: the Agent Server, and agents started here or by a hub.
+- **Device computers**: watch, pair with and start the Device Servers the microscope
+  configuration names on other computers.
+- **Devices**: this computer's own Device Server, from its `device-server.yaml`.
+
+A microscope computer turns on App, Agent and Device computers (and Devices when it has a
+`device-server.yaml`); a device computer only Devices; a lab hub none, and its page offers
+**Open the Hub** instead. A part that is off isn't started, its section is hidden, and its
+starts are refused (409 `part_off`). Turning Devices or Device computers off stops that Device
+Server or that watching (closing its SSH tunnels) at once; an app or an agent already running
+carries on until it ends. Only the operator at this computer changes the role and the
+switches (`PUT /gateway/role`, `PUT /gateway/parts`); they are kept in the install
+preferences.
 
 The page (`/ui/gateway`) is a launcher: it starts and stops the app and the agent on this
 PC. What a running agent is doing, and its questions, are on the app's Agent page. The list

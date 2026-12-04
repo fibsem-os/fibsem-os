@@ -25,7 +25,6 @@ from qtpy.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QLabel,
-    QMenu,
     QMessageBox,
     QPushButton,
     QVBoxLayout,
@@ -40,14 +39,12 @@ from fibsem.gateway.gateway import (
     GatewayRefused,
     GatewayState,
 )
-from fibsem.server.pairing import CODE_TTL_S, OPERATOR
 from fibsem.theme.tokens import (
     BODY_MUTED_STYLE,
     BODY_STYLE,
     BORDER_COLOR,
     CAPTION_STYLE,
     GRAY_SECONDARY_COLOR,
-    NUMBER_FONT,
     OK_COLOR,
     PANEL_COLOR,
     PRIMARY_COLOR,
@@ -72,6 +69,7 @@ __all__ = [
     "GatewayWindow",
     "Section",
     "app_line",
+    "devices_line",
     "gateway_pixmap",
     "has_display",
     "qt_starts",
@@ -132,6 +130,30 @@ def agent_line(running: Optional[dict], connected: Optional[dict] = None) -> tup
         return "Waiting for the app", running.get("goal") or "", WARN_COLOR
     text = f"Running at {level}" if level else "Running"
     return text, running.get("goal") or "", OK_COLOR
+
+
+ROLE_WORDS = {
+    "microscope": "Microscope computer",
+    "device": "Device computer",
+    "hub": "Lab hub",
+}
+
+
+def devices_line(servers: list) -> tuple:
+    """``(text, colour)`` for the Device Servers: how many answer."""
+    if not servers:
+        return "None", GRAY_SECONDARY_COLOR
+    well = sum(
+        1
+        for s in servers
+        if s.get("status") == "running"
+        and all(d.get("ok") for d in s.get("devices") or [])
+    )
+    if well == len(servers):
+        return (
+            "1 Device Server answering" if well == 1 else f"All {well} answering"
+        ), OK_COLOR
+    return f"{well} of {len(servers)} Device Servers answering", WARN_COLOR
 
 
 def gateway_icon(colour: str, size: int = 128) -> QIcon:
@@ -209,9 +231,8 @@ class Section(QFrame):
 
 class _Reports(QObject):
     # The agent's running row, the microscope's connection, an agent
-    # connected from elsewhere.
-    read = Signal(object, object, object)
-    done = Signal(str, str)  # title, refusal ("" when it worked)
+    # connected from elsewhere, the Device Servers, and how many asks wait.
+    read = Signal(object, object, object, object, int)
 
 
 class GatewayWindow(QWidget):
@@ -226,6 +247,7 @@ class GatewayWindow(QWidget):
         clock: Callable[[], float] = time.monotonic,
         shown: Optional[tuple] = None,
         restart: Optional[Callable[[], None]] = None,
+        waiting: Callable[[], int] = lambda: 0,
     ):
         super().__init__()
         self._gateway = gateway
@@ -241,15 +263,16 @@ class GatewayWindow(QWidget):
         self._stopping = stopping
         # Asks the gateway to stop and start again (it then sets *stopping*).
         self._restart = restart
+        # How many asks wait for the operator on the page.
+        self._waiting = waiting
         self._quitting = False
         self._closed = threading.Event()
         self._colour: Optional[str] = None
         self._state: Optional[GatewayState] = None
-        self._busy = False
-        self._code_until = 0.0
+        # What this computer is for, read with the rest off the Qt thread.
+        self._role: Optional[dict] = gateway.role()
         self._reports = _Reports()
         self._reports.read.connect(self._show_read)
-        self._reports.done.connect(self._finished)
         self.setWindowTitle(GATEWAY.name)
         self.setStyleSheet(
             NAPARI_STYLE
@@ -262,7 +285,7 @@ class GatewayWindow(QWidget):
         self._timer.timeout.connect(self.refresh)
         self._timer.start(1000)
         self.refresh()
-        self._show_read(None, None)
+        self._show_read(None, None, None, [], 0)
         threading.Thread(
             target=self._read_loop, name="gateway-window", daemon=True
         ).start()
@@ -275,12 +298,18 @@ class GatewayWindow(QWidget):
         title.setStyleSheet(
             f"color: {TEXT_STRONG_COLOR}; font-size: 16px; font-weight: 600;"
         )
-        where = QLabel(f"Running on this PC · 127.0.0.1:{self._port}")
-        where.setStyleSheet(CAPTION_STYLE)
+        self.where = QLabel(f"Running · 127.0.0.1:{self._port}")
+        self.where.setStyleSheet(CAPTION_STYLE)
+        self.waiting = QLabel()
+        self.waiting.setStyleSheet(
+            f"background: {SEMANTIC_WARNING_COLOR}; color: white; border-radius: 9px;"
+            " padding: 1px 8px; font-size: 12px; font-weight: 600;"
+        )
+        self.waiting.hide()
         names = QVBoxLayout()
         names.setSpacing(0)
         names.addWidget(title)
-        names.addWidget(where)
+        names.addWidget(self.where)
         self.open_button = QPushButton("Open page")
         self.open_button.setStyleSheet(PRIMARY_BUTTON_STYLESHEET)
         self.open_button.setDefault(True)
@@ -289,22 +318,13 @@ class GatewayWindow(QWidget):
         header.setSpacing(10)
         header.addWidget(self.icon_label)
         header.addLayout(names, 1)
-        header.addWidget(self.open_button, 0, Qt.AlignmentFlag.AlignTop)
+        header.addWidget(self.waiting, 0, Qt.AlignmentFlag.AlignTop)
 
+        # What runs, one line each: everything else is on the page.
         self.app = Section("App")
-        self.app.button.clicked.connect(self._app_button)
         self.microscope = Section("Microscope")
+        self.devices = Section("Devices")
         self.agent = Section("Agent")
-        self.agent.button.setText("End")
-        self.agent.button.clicked.connect(self._end_agent)
-
-        # Pair shows a code here; the button then hides it again.
-        self.code_box = Section("Pair a computer")
-        self.code_box.line.setTextFormat(Qt.TextFormat.PlainText)
-        self.pair_button = self.code_box.button
-        self.pair_button.show()
-        self.pair_button.clicked.connect(self._pair_button)
-        self._hide_code()
 
         self.restart_button = QPushButton("Restart")
         self.restart_button.setStyleSheet(SECONDARY_BUTTON_STYLESHEET)
@@ -314,6 +334,7 @@ class GatewayWindow(QWidget):
         self.stop_button.setStyleSheet(SECONDARY_BUTTON_STYLESHEET)
         self.stop_button.clicked.connect(self.close)
         buttons = QHBoxLayout()
+        buttons.addWidget(self.open_button)
         buttons.addStretch()
         buttons.addWidget(self.restart_button)
         buttons.addWidget(self.stop_button)
@@ -325,8 +346,8 @@ class GatewayWindow(QWidget):
         layout.addSpacing(4)
         layout.addWidget(self.app)
         layout.addWidget(self.microscope)
+        layout.addWidget(self.devices)
         layout.addWidget(self.agent)
-        layout.addWidget(self.code_box)
         layout.addStretch()
         layout.addLayout(buttons)
         self.setMinimumWidth(420)
@@ -348,36 +369,30 @@ class GatewayWindow(QWidget):
             mode_colour(state),
             os.path.basename(folder) if folder else "",
         )
-        button = self.app.button
-        if state.mode == OFF:
-            button.setText("Start")
-            button.setStyleSheet(PRIMARY_BUTTON_STYLESHEET)
-        else:
-            button.setText("Stop")
-            button.setStyleSheet(SECONDARY_BUTTON_STYLESHEET)
-        button.setVisible(True)
-        button.setEnabled(not state.switching and not self._busy)
+        self._show_parts(state)
         colour = mode_colour(state)
         if colour != self._colour:
             self._colour = colour
             self.setWindowIcon(gateway_icon(colour))
             self.icon_label.setPixmap(gateway_pixmap(colour, 40))
             QApplication.instance().setWindowIcon(gateway_icon(colour))
-        if self._code_until and self._clock() >= self._code_until:
-            self._hide_code()
 
-    def _pair_button(self) -> None:
-        if self._code_until:
-            self._hide_code()
-        else:
-            self.show_pairing_code()
-
-    def _hide_code(self) -> None:
-        self._code_until = 0.0
-        self.code_box.line.setStyleSheet(BODY_MUTED_STYLE)
-        self.code_box.line.setText("A browser on another computer")
-        self.code_box.detail.hide()
-        self.pair_button.setText("Pair")
+    def _show_parts(self, state: GatewayState) -> None:
+        """Only the parts this computer runs (`fibsem.gateway.roles`), and
+        what it is for."""
+        role = self._role or {}
+        parts = role.get("parts") or {}
+        app = parts.get("app", True) or state.mode != OFF
+        self.app.setVisible(app)
+        self.microscope.setVisible(app)
+        self.devices.setVisible(
+            parts.get("devices", True) or parts.get("device_computers", True)
+        )
+        self.agent.setVisible(parts.get("agent", True))
+        said = ROLE_WORDS.get(role.get("role") or "", "")
+        self.where.setText(
+            f"Running{f' · {said}' if said else ''} · 127.0.0.1:{self._port}"
+        )
 
     def bring_to_front(self) -> None:
         self.showNormal()
@@ -389,6 +404,8 @@ class GatewayWindow(QWidget):
         """The agent's row and the microscope's connection, every few seconds."""
         while not self._closed.is_set():
             running = connection = connected = None
+            devices: list = []
+            waiting = 0
             try:
                 if self._agent is not None:
                     state = self._agent.state()
@@ -400,9 +417,15 @@ class GatewayWindow(QWidget):
                     connection = self._microscope.connection()
             except (GatewayRefused, OSError, ValueError, KeyError):
                 connection = None
+            try:
+                self._role = self._gateway.role()
+                devices = self._gateway.device_servers()
+                waiting = self._waiting()
+            except Exception:  # noqa: BLE001 - shown as none until next read
+                devices, waiting = [], 0
             if self._closed.is_set():
                 return
-            self._reports.read.emit(running, connection, connected)
+            self._reports.read.emit(running, connection, connected, devices, waiting)
             self._closed.wait(READ_EVERY_S)
 
     def _show_read(
@@ -410,102 +433,20 @@ class GatewayWindow(QWidget):
         running: Optional[dict],
         connection: Optional[dict],
         connected: Optional[dict] = None,
+        devices: Optional[list] = None,
+        waiting: int = 0,
     ) -> None:
         text, colour = microscope_line(connection)
         self.microscope.show_line(text, colour)
         text, detail, colour = agent_line(running, connected)
         self.agent.show_line(text, colour, detail)
-        self.agent.button.setVisible(bool(running))
-        if not running and not connected:
-            self.agent.detail.setText("Start one on the page.")
-            self.agent.detail.show()
+        text, colour = devices_line(devices or [])
+        self.devices.show_line(text, colour)
+        self.waiting.setText(f"{waiting} waiting")
+        self.waiting.setVisible(waiting > 0)
+        self.waiting.setToolTip("Open the page to answer.")
 
     # -- acting ------------------------------------------------------------
-
-    def _in_background(self, title: str, act: Callable[[], object]) -> None:
-        self._busy = True
-
-        def work():
-            try:
-                act()
-            except GatewayRefused as refusal:
-                kind = ASK_FORCE if refusal.error_type == "run_in_progress" else title
-                self._reports.done.emit(kind, str(refusal))
-                return
-            self._reports.done.emit(title, "")
-
-        threading.Thread(target=work, name="gateway-window-act", daemon=True).start()
-        self.refresh()
-
-    def _finished(self, title: str, message: str) -> None:
-        self._busy = False
-        self.refresh()
-        if title == ASK_FORCE:
-            if self._ask(
-                "Stop the app", f"{message}\n\nStop it anyway? The workflow stops too."
-            ):
-                self._stop_app(force=True)
-        elif message:
-            box = QMessageBox(QMessageBox.Icon.Warning, title, message, parent=self)
-            box.exec()
-
-    def _app_button(self) -> None:
-        state = self._state or self._gateway.mode()
-        if state.mode == OFF:
-            self._start_menu()
-        else:
-            self._stop_app()
-
-    def _start_menu(self) -> None:
-        apps = [a for a in self._gateway.state().apps]
-        if len(apps) == 1:
-            self._start(apps[0].key, apps[0].name)
-            return
-        menu = QMenu(self)
-        for app in apps:
-            menu.addAction(app.name, lambda k=app.key, n=app.name: self._start(k, n))
-        menu.exec(self.app.button.mapToGlobal(self.app.button.rect().bottomLeft()))
-
-    def _start(self, key: str, name: str) -> None:
-        self._in_background(
-            f"Start {name}",
-            lambda: self._gateway.start_app("operator", VIA, app=key),
-        )
-
-    def _stop_app(self, force: bool = False) -> None:
-        state = self._state or self._gateway.mode()
-        if (
-            not force
-            and state.window
-            and not self._ask("Stop the app", "Close the app's window? It saves first.")
-        ):
-            return
-        self._in_background(
-            "Stop the app",
-            lambda: self._gateway.stop("operator", VIA, force, window=True),
-        )
-
-    def _end_agent(self) -> None:
-        if self._agent is None or not self._ask(
-            "End the agent", "End the agent? The app keeps running."
-        ):
-            return
-        self._in_background("End the agent", lambda: self._agent.end("operator", VIA))
-
-    def show_pairing_code(self) -> None:
-        """A code another computer's browser types to pair as the operator."""
-        code = self._auth.pairing.open(OPERATOR, ())
-        self.code_box.line.setStyleSheet(
-            f"font-family: {NUMBER_FONT}; font-size: 22px; letter-spacing: 6px;"
-            f" color: {TEXT_STRONG_COLOR};"
-        )
-        self.code_box.line.setText(code)
-        self.code_box.detail.setText(
-            f"Type it on the other computer within {int(CODE_TTL_S // 60)} minutes."
-        )
-        self.code_box.detail.show()
-        self.pair_button.setText("Hide")
-        self._code_until = self._clock() + CODE_TTL_S
 
     def open_page(self) -> None:
         QDesktopServices.openUrl(
@@ -596,6 +537,7 @@ def run_window(
     microscope=None,
     shown: Optional[tuple] = None,
     restart: Optional[Callable[[], None]] = None,
+    waiting: Callable[[], int] = lambda: 0,
 ) -> bool:
     """The window until it closes (or *stopping* is set); False when there is
     no display to show it on."""
@@ -605,7 +547,15 @@ def run_window(
     app = QApplication.instance() or QApplication(sys.argv)
     app.setApplicationName(GATEWAY.name)
     window = GatewayWindow(
-        gateway, auth, port, agent, stopping, microscope, shown=shown, restart=restart
+        gateway,
+        auth,
+        port,
+        agent,
+        stopping,
+        microscope,
+        shown=shown,
+        restart=restart,
+        waiting=waiting,
     )
     if minimised:
         window.showMinimized()

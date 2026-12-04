@@ -44,6 +44,7 @@ from fibsem.ai.agent.playbooks import DEFAULT as DEFAULT_PLAYBOOK
 from fibsem.api.discovery import health_answer
 from fibsem.api.operator_token import load_operator_token
 from fibsem.api.report import MAX_GOAL
+from fibsem.gateway import roles
 from fibsem.gateway import settings as gateway_settings
 from fibsem.gateway.agent import (
     SESSIONS_MAX,
@@ -62,6 +63,7 @@ from fibsem.gateway.gateway import (
     GatewayRefused,
     GatewayState,
     History,
+    saved_configurations,
 )
 from fibsem.gateway.health import ServersHealth
 from fibsem.gateway.host import HostMicroscope
@@ -201,6 +203,11 @@ def _refused(status: int, error_type: str, message: str) -> HTTPException:
     return HTTPException(status, detail={"error_type": error_type, "message": message})
 
 
+def _said(gateway: Gateway) -> Callable[[Any, str], None]:
+    """What the role routes changed, in the gateway's history."""
+    return lambda found, what: gateway.record_access(found.who, "page", what)
+
+
 def routes_beside_the_app() -> List[APIRouter]:
     """The ``/app`` routes served on the gateway's port beside the App Server's
     own: the gateway's (Slack settings, the bug report) and the Agent Server's
@@ -331,6 +338,7 @@ def build_gateway_app(
         stop the running app and start this one, with its window at this PC
         (the default) or without, connecting *configuration* (the default one)
         as it starts when *connect*."""
+        roles.require("app", "Starting apps")
         return _act(
             found,
             body,
@@ -456,6 +464,7 @@ def build_gateway_app(
             """``{playbook, goal, level, budget_usd, replace}``: pair the agent,
             set the level, start it. ``replace`` disconnects an agent paired
             some other way."""
+            roles.require("agent", "The agent")
             budget = _budget(body)
             playbook = str(body.get("playbook") or DEFAULT_PLAYBOOK)
             return _act(
@@ -476,6 +485,7 @@ def build_gateway_app(
         def resume_agent(body: Dict[str, Any], found: Caller = Depends(switcher)):
             """``{session_id, level, budget_usd, replace}``: carry on an ended
             session as its record says, with Start's checks."""
+            roles.require("agent", "The agent")
             budget = _budget(body)
             session_id = str(body.get("session_id") or "")
             if not session_id:
@@ -536,6 +546,7 @@ def build_gateway_app(
             after it was restarted. Answers ``{token, lease_s, grace_s,
             state}``."""
             hub = hub_caller(found)
+            roles.require("agent", "The agent")
             if body.get("rejoin"):
                 token = body.get("token")
                 return _hub(
@@ -1000,6 +1011,7 @@ def build_gateway_app(
     # GatewayAuth has what the pairing routes read from an AuthConfig.
     app.include_router(build_pairing_router(cast(AuthConfig, auth)))
     app.include_router(web_app_router())
+    app.include_router(roles.router(caller, saved_configurations, _said(gateway)))
     for router in _own_app_routes(passthrough):
         app.include_router(router)
     if mcp is not None:

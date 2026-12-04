@@ -8,6 +8,7 @@ import { HoverCard } from "@/components/ui/hover-card";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { FIELD, LEVELS, type Playbook, title } from "@/pages/gateway/AgentCard";
+import { PartsCard, type RoleState } from "@/pages/gateway/Roles";
 
 /** What the page fills in for the next start; unset is the page's own
  * choice. */
@@ -820,6 +821,7 @@ function GatewayCard({
 }
 
 export function Settings({
+  role,
   apps,
   configurations,
   version,
@@ -827,6 +829,7 @@ export function Settings({
   running,
   onQuit,
 }: {
+  role: RoleState | null;
   apps: AppFacts[];
   configurations: { name: string; default: boolean }[];
   version: string;
@@ -836,6 +839,7 @@ export function Settings({
 }) {
   return (
     <div className="flex flex-col gap-3">
+      {role && <PartsCard state={role} />}
       <Secrets />
       <ThisPcCard />
       <DefaultsCard apps={apps} configurations={configurations} />
