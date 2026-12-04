@@ -136,9 +136,14 @@ on the left has four pages:
   `--<name> <value>`. While it
   runs: one row for the microscope, with Connect or Disconnect, and one for the app, with
   **Open the app** and **Stop** (Stop asks first in a dialog; with its window, it closes the window).
-  Under them, the **Agent** card (below).
-- **History.** Every start and stop of the app, with who made it and from where, and the
-  agent sessions, newest first. **All**, **App** and **Agent** filter it, and **Show older**
+  Under them, the **Agent** card (below). Beside them, on the right (on top in a narrow
+  window): **Waiting for you**, every ask that waits for someone at this computer in one
+  list (what this computer is for, until someone picks; a computer asking to pair with
+  its Device Server; an agent asking to connect), and **Recent events**, the last lines of
+  History with a link to all of it. The count of what waits shows beside Overview.
+- **History.** Every start and stop of the app, with who made it and from where, the
+  agent sessions, and what the gateway noticed itself (a Device Server coming up or going
+  down, a pairing ending), newest first. **All**, **App**, **Agent** and **Gateway** filter it, and **Show older**
   reads further back, so every session on this computer can be opened and resumed. A session
   opens to show its playbook, spend, how it ended and what it last said, and **Resume**.
 - **Pairing.** The paired computers, agents and hubs, and a code to pair another
@@ -277,7 +282,7 @@ A Device Server with a tunnel can be paired from Overview, with no token copied 
 Pair on its row asks the gateway on the device computer (through a second tunnel to that computer's
 gateway port: it listens on its own computer only, so pairing needs the entry's `tunnel:`). Nothing
 comes back until the operator at the device computer allows it on its gateway's page: Overview there
-shows "sem-pc asks to pair" with Allow and Deny, one ask at a time, and the ask lapses after
+shows "sem-pc asks to pair" with Allow and Deny under Waiting for you, and the ask lapses after
 10 minutes. Allow pairs this computer twice there: with the Device Server (as `--pair` would), and
 with that gateway, which then lets this computer start and stop its Device Server and nothing else.
 Both tokens go only to the gateway that asked, and this computer keeps them in `~/.fibsem/remote/`

@@ -206,7 +206,8 @@ def run(port: int, window: bool, connection: List[str], minimised: bool = False)
             gateway.connection_flags(),
             remote_servers.shown or read_defaults().configuration,
             saved_configurations(),
-        )
+        ),
+        said=lambda what: gateway.record_event(what),
     )
     # A microscope computer's gateway asking to pair with this computer's Device Server.
     peer_asks = PeerAsks(auth.pairing.tokens, lambda: PairedTokens(DEVICE_PAIRED_FILE))

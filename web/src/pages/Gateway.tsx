@@ -14,11 +14,12 @@ import {
   type AgentState,
   notReady,
 } from "@/pages/gateway/AgentCard";
-import { ConnectCard, useGatewayAsk } from "@/pages/agent/Cards";
+import { useGatewayAsk } from "@/pages/agent/Cards";
 import { History } from "@/pages/gateway/History";
 import { Customise } from "@/pages/gateway/Customise";
 import { type AppFacts, type Defaults, forApp, Settings } from "@/pages/gateway/Settings";
-import { HubCard, RoleChooser, type RoleState } from "@/pages/gateway/Roles";
+import { HubCard, type RoleState } from "@/pages/gateway/Roles";
+import { Count, RecentEvents, useWaitingCount, Waiting } from "@/pages/gateway/Waiting";
 // The same icon as the gateway's window and its Desktop shortcut.
 import gatewayIcon from "../../../fibsem/ui/icons/gateway.svg?raw";
 
@@ -1225,64 +1226,6 @@ function RemoteActions({
   );
 }
 
-/** On the device computer: another computer's gateway asking to pair with this computer's
- * Device Server, with Allow and Deny. */
-function PeerAskCard() {
-  const client = useQueryClient();
-  const asks = useQuery({
-    queryKey: ["gateway/peers/asks"],
-    queryFn: () => api<PeerAsk[]>("/gateway/peers/asks"),
-    refetchInterval: 2000,
-    retry: false,
-  });
-  const answer = useMutation({
-    mutationFn: ({ ask, allow }: { ask: string; allow: boolean }) =>
-      api(`/gateway/peers/asks/${ask}/${allow ? "allow" : "deny"}`, {
-        method: "POST",
-      }),
-    onSuccess: () => client.invalidateQueries({ queryKey: ["gateway/peers/asks"] }),
-  });
-  const ask = asks.data?.[0];
-  if (!ask) return null;
-  return (
-    <Card className="flex flex-col gap-2">
-      <CardTitle>{ask.name} asks to pair with this computer's Device Server</CardTitle>
-      <p className="m-0 text-[13px]">
-        From {ask.origin}. Allowing lets that computer use the devices this computer serves, and
-        start and stop its Device Server. It is listed in Pairing, where Unpair ends
-        both.
-      </p>
-      {answer.error && (
-        <p className="m-0 text-[13px] text-destructive">
-          {(answer.error as Error).message}
-        </p>
-      )}
-      <div className="flex justify-end gap-2.5">
-        <Button
-          disabled={answer.isPending}
-          onClick={() => answer.mutate({ ask: ask.ask, allow: false })}
-        >
-          Deny
-        </Button>
-        <Button
-          variant="primary"
-          disabled={answer.isPending}
-          onClick={() => answer.mutate({ ask: ask.ask, allow: true })}
-        >
-          Allow
-        </Button>
-      </div>
-    </Card>
-  );
-}
-
-interface PeerAsk {
-  ask: string;
-  name: string;
-  origin: string;
-  asked_at: number;
-}
-
 /** Remove one device's Device Server from the configuration, after a yes. */
 function RemoveDeviceServer({
   device,
@@ -1637,6 +1580,7 @@ function Gateway({
     devices: true,
     device_computers: true,
   };
+  const waiting = useWaitingCount(state?.role, gatewayAsk);
   return (
     <div className="flex h-full flex-col overflow-hidden sm:flex-row">
       <nav className="flex shrink-0 flex-col gap-0.5 border-b border-border px-3 py-3 sm:w-52 sm:border-r sm:border-b-0 sm:py-5">
@@ -1659,7 +1603,10 @@ function Gateway({
             >
               {label}
               {key === "overview" && (
-                <Dot colour={running || agentOn ? "ok" : "off"} />
+                <span className="flex items-center gap-1.5">
+                  <Count n={waiting} />
+                  <Dot colour={running || agentOn ? "ok" : "off"} />
+                </span>
               )}
             </button>
           ))}
@@ -1678,7 +1625,10 @@ function Gateway({
             stays on it. */}
         <div
           key={state?.started ?? 0}
-          className="flex max-w-[860px] flex-col gap-3 px-4 py-5 sm:px-6"
+          className={cn(
+            "flex flex-col gap-3 px-4 py-5 sm:px-6",
+            tab === "overview" ? "max-w-[1200px]" : "max-w-[860px]",
+          )}
         >
           <h1 className="m-0 text-[17px] font-semibold">
             {TABS.find(([key]) => key === tab)?.[1]}
@@ -1689,34 +1639,40 @@ function Gateway({
             </p>
           )}
           {tab === "overview" && state && settled && (
-            <>
-              {state.role && state.role.role === null && (
-                <RoleChooser state={state.role} />
-              )}
-              {state.role?.role === "hub" && <HubCard />}
-              {(parts.app || running) && (
-                <AppCard
-                  key={state.mode}
-                  state={state}
-                  defaults={defaults.data}
-                  connection={connection.data}
-                  starting={appStarting}
-                  up={appUp}
-                />
-              )}
-              {!parts.app && !running && (parts.devices || parts.device_computers) && (
-                <DevicesCard state={state} />
-              )}
-              <PeerAskCard />
-              {gatewayAsk && <ConnectCard key={gatewayAsk.id} ask={gatewayAsk} />}
-              {(parts.agent || agentOn) && (
-                <AgentCard
-                  appRunning={appUp}
-                  appStarting={appStarting}
-                  defaults={forApp(defaults.data, state.app) ?? defaults.data}
-                />
-              )}
-            </>
+            // Two columns, what waits for you and Recent events on the right;
+            // on a narrow window what waits for you comes first and Recent
+            // events last.
+            <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_320px] lg:grid-rows-[auto_1fr]">
+              <div className="min-w-0 lg:col-start-2 lg:row-start-1">
+                <Waiting role={state.role} agentAsk={gatewayAsk} />
+              </div>
+              <div className="flex min-w-0 flex-col gap-3 lg:col-start-1 lg:row-span-2 lg:row-start-1">
+                {state.role?.role === "hub" && <HubCard />}
+                {(parts.app || running) && (
+                  <AppCard
+                    key={state.mode}
+                    state={state}
+                    defaults={defaults.data}
+                    connection={connection.data}
+                    starting={appStarting}
+                    up={appUp}
+                  />
+                )}
+                {!parts.app && !running && (parts.devices || parts.device_computers) && (
+                  <DevicesCard state={state} />
+                )}
+                {(parts.agent || agentOn) && (
+                  <AgentCard
+                    appRunning={appUp}
+                    appStarting={appStarting}
+                    defaults={forApp(defaults.data, state.app) ?? defaults.data}
+                  />
+                )}
+              </div>
+              <div className="min-w-0 lg:col-start-2 lg:row-start-2">
+                <RecentEvents apps={state.apps} showAll={() => setTab("history")} />
+              </div>
+            </div>
           )}
           {tab === "history" && (
             <History

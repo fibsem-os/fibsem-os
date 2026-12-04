@@ -433,3 +433,30 @@ def test_an_existing_entry_keeps_its_comments(tmp_path):
 def test_a_name_that_is_no_device_is_refused(config):
     with pytest.raises(EntryRefused, match="no device type"):
         add_entry(config, "toaster", "pc", 8765)
+
+
+def test_a_device_server_coming_up_or_going_down_is_said_once(config):
+    said, answer = [], [(200, HEALTH)]
+    servers = DeviceServers(
+        lambda: config,
+        tunnels=FakeTunnels(),
+        get=lambda url, token: answer[0],
+        token=lambda url: None,
+        accepts=lambda port: False,
+        clock=lambda: 1000.0,
+        said=said.append,
+    )
+    servers.check()  # how each stands the first time is not news
+    servers.check()
+    assert said == []
+    answer[0] = (401, {})
+    servers.check()
+    servers.check()
+    assert said == [
+        "The Device Server at 127.0.0.1:8765 no longer takes this computer's pairing",
+        "The Device Server at 192.168.0.30:8766 no longer takes this computer's "
+        "pairing",
+    ]
+    answer[0] = (200, HEALTH)
+    servers.check()
+    assert said[-1].endswith("is up") and len(said) == 4

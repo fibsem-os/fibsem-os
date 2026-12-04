@@ -66,6 +66,13 @@ NOT_ANSWERING = "not_answering"
 NOT_PAIRED = "not_paired"
 TUNNEL_DOWN = "tunnel_down"
 TOO_OLD_OR_NEW = "version_mismatch"
+# What went wrong with a Device Server that was up, as Recent events says it.
+STATUS_EVENT = {
+    NOT_ANSWERING: "stopped answering",
+    NOT_PAIRED: "no longer takes this computer's pairing",
+    TUNNEL_DOWN: "is out of reach: its tunnel is down",
+    TOO_OLD_OR_NEW: "now runs a version this one can't use",
+}
 NOT_CHECKED = "not_checked"
 # A pairing asked from here, waiting for the operator at the device computer.
 ASKING = "asking"
@@ -515,8 +522,14 @@ class DeviceServers:
         post: Callable[..., Tuple[int, Any]] = _post,
         name: Callable[[], str] = socket.gethostname,
         pair_lapse_s: float = peers.ASK_LAPSE_S,
+        said: Callable[[str], None] = lambda what: None,
     ) -> None:
         self._configuration = configuration
+        # Hears what changed (a Device Server came up or went down, a pairing
+        # ended), for the gateway's Recent events.
+        self._said = said
+        # How each Device Server stood when last asked, by key.
+        self._last: Dict[str, str] = {}
         self._post = post
         self._name = name
         self._pair_lapse_s = pair_lapse_s
@@ -574,6 +587,7 @@ class DeviceServers:
         thread.join(5.0)
         with self._lock:
             self._servers, self._problem = [], None
+        self._last.clear()
         self._thread, self._stop = None, threading.Event()
 
     def check(self) -> List[RemoteDeviceServer]:
@@ -587,9 +601,23 @@ class DeviceServers:
                 self._up_since.pop(old.key, None)
         for server in servers:
             self._ask(server)
+            self._tell(server)
         with self._lock:
             self._servers, self._problem, self._file = servers, problem, path
         return servers
+
+    def _tell(self, server: RemoteDeviceServer) -> None:
+        """Say when a Device Server comes up or goes down: a change from
+        how it stood when last asked, not how it stands the first time."""
+        before = self._last.get(server.key)
+        self._last[server.key] = server.status
+        if before is None or before == server.status:
+            return
+        if server.status == RUNNING:
+            self._said(f"The Device Server at {server.key} is up")
+        elif before == RUNNING:
+            words = STATUS_EVENT.get(server.status, server.status)
+            self._said(f"The Device Server at {server.key} {words}")
 
     def _ask(self, server: RemoteDeviceServer) -> None:
         server.checked = self._clock()
@@ -760,6 +788,7 @@ class DeviceServers:
                 outcome = answer.get("message") or f"Not paired ({state})."
             break
         self._pairings[key] = (outcome, self._clock())
+        self._said(f"Pairing with the Device Server at {key}: {outcome}")
         self._check_quietly()
 
     def pairing(self, key: str) -> Optional[str]:

@@ -186,8 +186,9 @@ class GatewayConfiguration:
 
 @dataclass
 class Switch:
-    """One line of the gateway's history: a start or stop of the app, or
-    (*kind* ``agent``) an agent the operator allowed or denied."""
+    """One line of the gateway's history: a start or stop of the app,
+    (*kind* ``agent``) an agent the operator allowed or denied or a setting
+    changed, or (*kind* ``event``) something the gateway noticed itself."""
 
     at: float
     to_mode: str
@@ -1017,6 +1018,21 @@ class Gateway:
                 via=via,
                 result=result,
                 kind="agent",
+            )
+        )
+
+    def record_event(self, what: str) -> None:
+        """Something the gateway noticed itself (a Device Server came up or
+        went down), in the history as *kind* ``event``."""
+        self._write(
+            Switch(
+                at=time.time(),
+                to_mode="",
+                from_mode="",
+                who="gateway",
+                via="",
+                result=what,
+                kind="event",
             )
         )
 
