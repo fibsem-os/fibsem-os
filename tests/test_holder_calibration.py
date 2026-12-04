@@ -143,3 +143,41 @@ class TestLoadingAnOldFile:
         assert slot.position is None  # the number is gone
         assert slot.loaded_grid.name == "grid-a"  # the name is not
         assert path.read_text().count("-5.0e-3") == 1  # the file is untouched
+
+
+class TestSlotMoveLine:
+    """The confirmation line for a slot move names the orientation or device and
+    shows where the stage arrives, not the calibrated SEM position."""
+
+    def _ctx(self, target):
+        from fibsem.util import wording
+
+        def read(route, kwargs=None):
+            if route.endswith("slot_target"):
+                assert kwargs["orientation"] == "FIB"
+                return {"result": target}
+            if route.endswith("holder_slots"):
+                return {"result": [{"name": "Slot-01", "position": {"x": -5e-3}}]}
+            return None
+
+        return wording.ActionContext(read=read)
+
+    def test_the_line_shows_the_converted_target(self):
+        from fibsem.services.sample_handling import _to_slot_line
+
+        target = {"x": 1e-3, "y": 2e-3, "z": 3e-3, "r": 0.0, "t": 0.3}
+        line = _to_slot_line(
+            {"slot_name": "Slot-01", "orientation": "FIB"}, self._ctx(target)
+        )
+        assert line["change"].startswith(
+            "Move to slot 'Slot-01', in the FIB orientation:"
+        )
+        assert line["change"].endswith(
+            "x 1 mm, y 2 mm, z 3 mm, tilt 17.2°, rotation 0°"
+        )
+
+    def test_slot_where_names_the_device(self):
+        from fibsem.services.sample_handling import slot_where
+
+        assert slot_where(None, "FM") == " at the FM"
+        assert slot_where("fib", "FM") == ", in the FIB orientation at the FM"

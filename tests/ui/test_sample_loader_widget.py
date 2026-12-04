@@ -12,6 +12,7 @@ import fibsem.config as cfg
 from fibsem import utils
 from fibsem.ui.FibsemSampleWidget import FibsemSampleWidget
 from fibsem.ui.widgets.sample_loader_widget import SampleLoaderWidget
+from fibsem.ui.widgets.slot_move_dialog import SlotMove
 
 
 @pytest.fixture
@@ -157,7 +158,10 @@ class TestSampleView:
         view = FibsemSampleWidget(microscope=arctis)
         received = []
         view.move_to_requested.connect(received.append)
-        view.holder_widget._row_widget(0).btn_move.click()
+        holder = view.holder_widget
+        # Accept the slot move dialog as it opens: SEM at the FIB/SEM.
+        holder._choose_move = lambda s: (SlotMove("SEM"), s.position)
+        holder._row_widget(0).btn_move.click()
         assert (
             len(received) == 1
         )  # the compustage working slot is calibrated by construction
