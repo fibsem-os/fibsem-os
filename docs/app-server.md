@@ -236,7 +236,7 @@ app's Events page in your browser: what the agent, the operator and the run
 did, as one filterable table that follows the event stream live. The page is
 also under Events in the web app's rail.
 
-The web app is served by the gateway (`fibsem-gateway`, on this PC's port 8010),
+The web app is served by the gateway (`fibsem-gateway`, on this computer's port 8010),
 which passes the page's calls to the App Server; the button starts the gateway
 first if it isn't running. It hands the page the operator's token in the URL
 fragment, which stays in the browser (fragments are never sent over the network
@@ -249,17 +249,17 @@ paste the text into Claude Code. The agent
 registers the MCP server by its absolute path, checks the connection with
 `fibsem-mcp --check`, and reports its level. For Claude Desktop the text says
 which entry to merge into `mcpServers` in its config file. The agent connects
-through the gateway (`fibsem-gateway`), which pairs every agent on this PC
+through the gateway (`fibsem-gateway`), which pairs every agent on this computer
 ([Pairing](gateway.md#pairing)). The token isn't in the text: the gateway writes
 `~/.fibsem/gateway.json`, which the `fibsem-mcp` MCP server finds by itself. Its token
 only asks to connect: the first time, the gateway's Overview and the Agent page show
 **Agent wants to connect**, naming the
-client, where it connects from and the PC user it runs as. **Allow** gives it a
+client, where it connects from and the computer user it runs as. **Allow** gives it a
 token of its own, kept in `~/.fibsem/agent/`, so later connections don't ask;
 it is listed under **Pairing** on the gateway's page with Unpair. **Deny…**
 refuses it, with your reason, and it can ask again after a minute. With
-**Always allow agents logged in to this PC** ticked under **Pairing**, an ask
-that reaches the gateway from the PC itself, over SSH too, is
+**Always allow agents logged in to this computer** ticked under **Pairing**, an ask
+that reaches the gateway from the computer itself, over SSH too, is
 allowed without asking; it still acts only at the level you set. An ask from
 another computer's address still asks. One agent per microscope: allowing or
 pairing a new agent unpairs the one before. By hand, registering the MCP server is:
@@ -271,7 +271,7 @@ claude mcp add -s user fibsem -- fibsem-mcp
 `-s user` registers it for all your projects; without it, `claude mcp add`
 covers only the current directory's project.
 
-**From another machine**, go through an SSH tunnel to the microscope PC:
+**From another machine**, go through an SSH tunnel to the microscope computer:
 [Running the agent on another computer](ssh-tunnel.md) sets it up. Show a code
 for an **Agent** under **Pairing** on the gateway's page, run `fibsem-mcp pair <code>`
 on that machine, and point the MCP server at the tunnel's end, the gateway's port:
@@ -289,7 +289,7 @@ bearer token — the MCP server is convenience, not a requirement.
 
 ## The security model, briefly
 
-- **A token per agent.** An agent on this PC asks to connect and you allow it;
+- **A token per agent.** An agent on this computer asks to connect and you allow it;
   one on another computer pairs with a code. Either gets a token of its own,
   listed with Unpair, all at the gateway. `gateway.json`'s token only asks. The event log has
   its own token, which reads the monitoring routes and nothing else. No
@@ -305,7 +305,7 @@ bearer token — the MCP server is convenience, not a requirement.
 - **Localhost by default.** Out of the box, only processes on the same
   machine — running as someone who can read your files anyway — can even
   attempt to connect. A program running as the operator's own account is
-  trusted as the operator (see [Who is trusted on this PC](gateway.md#who-is-trusted-on-this-pc)).
+  trusted as the operator (see [Who is trusted on this computer](gateway.md#who-is-trusted-on-this-pc)).
 - **One server per machine.** A second AutoLamella refuses
   to start its own while one is alive. A program set on it can still start
   one with another discovery file; another program connected to the same

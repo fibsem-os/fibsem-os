@@ -239,7 +239,7 @@ def test_a_microscope_another_program_is_also_connected_to_is_shared():
     w.check_microscope()
     found = w.state().microscope
     assert found.status == h.SHARED
-    assert found.detail == "Also connected from this PC: python (pid 977)."
+    assert found.detail == "Also connected from this computer: python (pid 977)."
     assert asked == [4812]
     # A halt says more than a second connection.
     app.answers["/microscope/health"] = (200, {**HEALTHY, "halted": "door open"})

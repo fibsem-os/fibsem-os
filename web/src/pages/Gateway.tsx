@@ -14,11 +14,14 @@ import {
   type AgentState,
   notReady,
 } from "@/pages/gateway/AgentCard";
-import { ConnectCard, useGatewayAsk } from "@/pages/agent/Cards";
+import { useGatewayAsk } from "@/pages/agent/Cards";
+import { DeviceServerRow } from "@/pages/gateway/DeviceServerRow";
+import { ConnectionsButton } from "@/pages/gateway/Connections";
 import { History } from "@/pages/gateway/History";
 import { Customise } from "@/pages/gateway/Customise";
 import { type AppFacts, type Defaults, forApp, Settings } from "@/pages/gateway/Settings";
-import { HubCard, RoleChooser, type RoleState } from "@/pages/gateway/Roles";
+import { HubCard, type RoleState } from "@/pages/gateway/Roles";
+import { Count, RecentEvents, useWaitingCount, Waiting } from "@/pages/gateway/Waiting";
 // The same icon as the gateway's window and its Desktop shortcut.
 import gatewayIcon from "../../../fibsem/ui/icons/gateway.svg?raw";
 
@@ -116,7 +119,7 @@ export interface GatewayState {
 
 /** Drops *mutation*'s error once *about* changes: a red line never outlives
  * the state it was about. */
-function useErrorClearsWhen(
+export function useErrorClearsWhen(
   mutation: { isError: boolean; reset: () => void },
   about: string,
 ) {
@@ -127,6 +130,15 @@ function useErrorClearsWhen(
     seen.current = about;
     if (isError) reset();
   }, [about, isError, reset]);
+}
+
+/** The microscope as the Connections view names it: its make and model when
+ * connected, "" when not, null when no app runs to connect it. */
+function microscopeName(running: boolean, c: Connection | undefined): string | null {
+  if (!running) return null;
+  if (!c?.connected) return "";
+  const m = c.configuration;
+  return [m?.manufacturer, m?.model].filter(Boolean).join(" ") || "connected";
 }
 
 /** The configuration the start form shows: the one picked, else the default
@@ -195,7 +207,7 @@ function Starting({
   setApp: (app: string) => void;
 }) {
   // From the Hub, an app that can run without its window starts without:
-  // a window is closed only at its own PC.
+  // a window is closed only at its own computer.
   const { prefix, pc } = useReached();
   const remote = prefix !== "";
   const shown = (key: string) =>
@@ -334,7 +346,7 @@ function Starting({
           className="flex items-center gap-2 text-[13px]"
           title={
             remote
-              ? "With its window, the app is closed only at that PC, never from the Hub."
+              ? "With its window, the app is closed only at that computer, never from the Hub."
               : undefined
           }
         >
@@ -666,7 +678,7 @@ function AppRow({
     return () => clearInterval(tick);
   }, []);
   const [confirm, setConfirm] = useState(false);
-  // Through the Hub: the app's own page is on its PC, and its gateway lets
+  // Through the Hub: the app's own page is on its computer, and its gateway lets
   // no hub close a window.
   const { prefix, pc } = useReached();
   const remote = prefix !== "";
@@ -746,12 +758,12 @@ function AppRow({
           <div className="flex flex-col gap-2 px-4 py-3.5 text-[13px]">
             <p className="m-0">
               {state.window
-                ? "This closes the app's window on this PC, and anything it is running stops with it."
+                ? "This closes the app's window on this computer, and anything it is running stops with it."
                 : `This stops the app on ${pc}, and anything it is running stops with it.`}
             </p>
             {state.window && (
               <p className={cn("m-0", WARN)}>
-                Anyone at the PC sees the window close.
+                Anyone at the computer sees the window close.
               </p>
             )}
             <div className="flex justify-end gap-2.5 pt-2">
@@ -915,7 +927,7 @@ export function AppCard({
       {state.other_host && (
         <p className={cn("m-0 pb-2 text-[13px]", WARN)}>
           Another App Server runs {remote ? "there" : "here"} (pid {state.other_host.pid}) that the
-          gateway didn't start: close it at the PC before starting the app.
+          gateway didn't start: close it at the computer before starting the app.
         </p>
       )}
       {act.error && (
@@ -937,10 +949,10 @@ export function AppCard({
   );
 }
 
-/** This PC's Device Server, as the gateway runs it from device-server.yaml. */
-interface DeviceServerState {
-  /** "here": this PC's, which the gateway runs; "remote": one the
-   * configuration names on another PC (or in another environment). */
+/** This computer's Device Server, as the gateway runs it from device-server.yaml. */
+export interface DeviceServerState {
+  /** "here": this computer's, which the gateway runs; "remote": one the
+   * configuration names on another computer (or in another environment). */
   kind: "here" | "remote";
   name: string;
   status: string;
@@ -949,12 +961,16 @@ interface DeviceServerState {
   /** "open", "by_hand" or "down", and since when it has been up. */
   tunnel_state?: string | null;
   tunnel_since?: number | null;
-  /** Whether the tunnel to its PC's gateway (pairing, Start, Stop) is open. */
+  /** Whether the tunnel to its computer's gateway (pairing, Start, Stop) is open. */
   gateway_tunnel?: boolean;
   serves?: string[];
-  /** Paired through the gateways: Start and Stop reach its PC's gateway. */
+  /** Paired: its token is kept here, the one its health is asked with. */
   paired?: boolean;
-  /** "asking" while the device PC's operator hasn't answered; else how the
+  /** Paired by Allow, not a code: Start and Stop reach its computer's gateway. */
+  starts?: boolean;
+  /** When the ask waiting now was made (seconds). */
+  asked_at?: number | null;
+  /** "asking" while the device computer's operator hasn't answered; else how the
    * last pairing ended. */
   pairing?: string | null;
   python?: string | null;
@@ -983,7 +999,7 @@ function DevicesCard({ state }: { state: GatewayState }) {
 
 /** The Microscope section's Devices row: how many Device Servers and devices,
  * expanding to each Device Server with its devices. Shown only when there is
- * one (this PC's, from its device-server.yaml). */
+ * one (this computer's, from its device-server.yaml). */
 function DeviceRows({
   servers,
   file,
@@ -1035,7 +1051,11 @@ function DeviceRows({
             </>
           )}
         </button>
-        <Button onClick={() => setAdding(true)} disabled={!file}>
+        <Button
+          className="w-20 justify-center"
+          onClick={() => setAdding(true)}
+          disabled={!file}
+        >
           New
         </Button>
       </div>
@@ -1170,304 +1190,6 @@ function AddDeviceServer({
   );
 }
 
-/** Pair, then Start or Stop, on a Device Server on another PC: each goes
- * through that PC's gateway, over the entry's SSH tunnel. */
-function RemoteActions({
-  s,
-  changed,
-}: {
-  s: DeviceServerState;
-  changed: () => void;
-}) {
-  const key = (s.url ?? "").replace(/^https?:\/\//, "");
-  const act = useMutation({
-    mutationFn: (what: "pair" | "start" | "stop") =>
-      api<GatewayState>(
-        `/gateway/device-servers/${encodeURIComponent(key)}/${what}`,
-        { method: "POST" },
-      ),
-    onSuccess: changed,
-  });
-  useErrorClearsWhen(act, `${s.paired}|${s.status}|${s.pairing}`);
-  if (!s.tunnel) return null;
-  if (!s.paired)
-    return (
-      <span className="flex flex-col items-end gap-1">
-        <Button
-          disabled={act.isPending || s.pairing === "asking"}
-          onClick={() => act.mutate("pair")}
-        >
-          {s.pairing === "asking" ? "Asked…" : "Pair"}
-        </Button>
-        {act.error && (
-          <span className="text-xs text-destructive">
-            {(act.error as Error).message}
-          </span>
-        )}
-      </span>
-    );
-  const up = s.status === "running";
-  return (
-    <span className="flex flex-col items-end gap-1">
-      <Button
-        variant={up ? "danger" : "default"}
-        disabled={act.isPending}
-        onClick={() => act.mutate(up ? "stop" : "start")}
-      >
-        {up ? "Stop" : "Start"}
-      </Button>
-      {act.error && (
-        <span className="text-xs text-destructive">
-          {(act.error as Error).message}
-        </span>
-      )}
-    </span>
-  );
-}
-
-/** On the device PC: another PC's gateway asking to pair with this PC's
- * Device Server, with Allow and Deny. */
-function PeerAskCard() {
-  const client = useQueryClient();
-  const asks = useQuery({
-    queryKey: ["gateway/peers/asks"],
-    queryFn: () => api<PeerAsk[]>("/gateway/peers/asks"),
-    refetchInterval: 2000,
-    retry: false,
-  });
-  const answer = useMutation({
-    mutationFn: ({ ask, allow }: { ask: string; allow: boolean }) =>
-      api(`/gateway/peers/asks/${ask}/${allow ? "allow" : "deny"}`, {
-        method: "POST",
-      }),
-    onSuccess: () => client.invalidateQueries({ queryKey: ["gateway/peers/asks"] }),
-  });
-  const ask = asks.data?.[0];
-  if (!ask) return null;
-  return (
-    <Card className="flex flex-col gap-2">
-      <CardTitle>{ask.name} asks to pair with this PC's Device Server</CardTitle>
-      <p className="m-0 text-[13px]">
-        From {ask.origin}. Allowing lets that PC use the devices this PC serves, and
-        start and stop its Device Server. It is listed in Pairing, where Unpair ends
-        both.
-      </p>
-      {answer.error && (
-        <p className="m-0 text-[13px] text-destructive">
-          {(answer.error as Error).message}
-        </p>
-      )}
-      <div className="flex justify-end gap-2.5">
-        <Button
-          disabled={answer.isPending}
-          onClick={() => answer.mutate({ ask: ask.ask, allow: false })}
-        >
-          Deny
-        </Button>
-        <Button
-          variant="primary"
-          disabled={answer.isPending}
-          onClick={() => answer.mutate({ ask: ask.ask, allow: true })}
-        >
-          Allow
-        </Button>
-      </div>
-    </Card>
-  );
-}
-
-interface PeerAsk {
-  ask: string;
-  name: string;
-  origin: string;
-  asked_at: number;
-}
-
-/** Remove one device's Device Server from the configuration, after a yes. */
-function RemoveDeviceServer({
-  device,
-  changed,
-}: {
-  device: string;
-  changed: () => void;
-}) {
-  const [ask, setAsk] = useState(false);
-  const remove = useMutation({
-    mutationFn: () =>
-      api<GatewayState>(`/gateway/device-servers/${encodeURIComponent(device)}`, {
-        method: "DELETE",
-      }),
-    onSuccess: () => {
-      setAsk(false);
-      changed();
-    },
-  });
-  return (
-    <>
-      <Button variant="danger" onClick={() => setAsk(true)}>
-        Remove
-      </Button>
-      <Dialog open={ask} onOpenChange={setAsk}>
-        <DialogContent
-          title={`Remove ${device}'s Device Server?`}
-          className="w-[min(460px,calc(100vw-32px))]"
-        >
-          <div className="flex flex-col gap-2 px-4 py-3.5 text-[13px]">
-            <p className="m-0">
-              The configuration stops pointing {device} at this Device Server, from
-              the app's next connect. Nothing changes on the device's PC.
-            </p>
-            {remove.error && (
-              <p className="m-0 text-destructive">
-                {(remove.error as Error).message}
-              </p>
-            )}
-            <div className="flex justify-end gap-2.5 pt-2">
-              <Button onClick={() => setAsk(false)}>Cancel</Button>
-              <Button
-                variant="danger"
-                disabled={remove.isPending}
-                onClick={() => remove.mutate()}
-              >
-                Remove
-              </Button>
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
-    </>
-  );
-}
-
-/** A Device Server's SSH tunnel: open (and since when), opened by hand, or down. */
-function TunnelLine({ s }: { s: DeviceServerState }) {
-  const up = s.tunnel_state === "open" || s.tunnel_state === "by_hand";
-  const since = s.tunnel_since
-    ? new Date(s.tunnel_since * 1000).toLocaleTimeString([], {
-        hour: "2-digit",
-        minute: "2-digit",
-      })
-    : null;
-  const words =
-    s.tunnel_state === "open"
-      ? `open${since ? ` since ${since}` : ""}`
-      : s.tunnel_state === "by_hand"
-        ? "opened by hand"
-        : s.tunnel_state === "down"
-          ? "down"
-          : "not opened yet";
-  return (
-    <div className="flex items-center gap-2 py-1 pl-4 text-[13px]">
-      <Dot colour={up ? "ok" : s.tunnel_state === "down" ? "warn" : "off"} />
-      <span>SSH tunnel to {s.tunnel}</span>
-      <span className="text-muted-foreground">
-        {words}
-        {s.gateway_tunnel && " · and one to its gateway"}
-      </span>
-    </div>
-  );
-}
-
-/** Each Device Server's state in words. */
-const STATUS_WORDS: Record<string, string> = {
-  running: "running",
-  starting: "starting",
-  stopped: "stopped",
-  not_answering: "not answering",
-  not_paired: "not paired",
-  tunnel_down: "tunnel down",
-  version_mismatch: "another version",
-  not_checked: "not checked yet",
-};
-
-/** One Device Server in the expanded list: its state, Start/Stop, its
- * devices, and its last log lines once stopped. */
-function DeviceServerRow({
-  s,
-  changed,
-}: {
-  s: DeviceServerState;
-  changed: () => void;
-}) {
-  const act = useMutation({
-    mutationFn: (what: "start" | "stop") =>
-      api<DeviceServerState>(`/gateway/device-server/${what}`, { method: "POST" }),
-    onSuccess: changed,
-  });
-  useErrorClearsWhen(act, s.status);
-  const here = s.kind === "here";
-  const up = s.status !== "stopped";
-  return (
-    <div className="flex flex-col border-t border-border sm:ml-[108px]">
-      <div className="flex items-center gap-2 py-2 text-[13px]">
-        <Dot colour={s.status === "running" ? "ok" : up ? "warn" : "off"} />
-        <span className="min-w-0 flex-1 break-words">
-          {s.name}
-          <span className="text-muted-foreground" title={s.python ?? ""}>
-            {" "}
-            · {STATUS_WORDS[s.status] ?? s.status}
-            {s.url && ` · ${s.url}`}
-            {s.health?.version && ` · ${s.health.version}`}
-          </span>
-        </span>
-        {!here && <RemoteActions s={s} changed={changed} />}
-        {!here &&
-          (s.serves ?? []).map((device) => (
-            <RemoveDeviceServer key={device} device={device} changed={changed} />
-          ))}
-        {here && (
-          <Button
-            variant={up ? "danger" : "default"}
-            disabled={act.isPending}
-            onClick={() => act.mutate(up ? "stop" : "start")}
-          >
-            {act.isPending ? (up ? "Stopping…" : "Starting…") : up ? "Stop" : "Start"}
-          </Button>
-        )}
-      </div>
-      {s.tunnel && <TunnelLine s={s} />}
-      {s.devices.length === 0 && (s.serves ?? []).length > 0 && (
-        <div className="py-1 pl-4 text-[13px] text-muted-foreground">
-          Serves {(s.serves ?? []).join(", ")}
-        </div>
-      )}
-      {s.devices.map((d) => (
-        <div key={d.name} className="flex items-center gap-2 py-1 pl-4 text-[13px]">
-          <Dot colour={d.ok ? "ok" : "warn"} />
-          <span>{d.name}</span>
-          {d.detail && <span className="text-muted-foreground">{d.detail}</span>}
-        </div>
-      ))}
-      {s.pairing && (
-        <p className="m-0 py-1 text-[13px] text-muted-foreground">
-          {s.pairing === "asking"
-            ? "Asked to pair: waiting for Allow on the device PC's gateway page."
-            : s.pairing}
-        </p>
-      )}
-      {s.status !== "running" && s.detail && (
-        <p className="m-0 py-1 text-[13px] text-muted-foreground">
-          {s.detail}
-          {s.exit_code != null && ` (exit ${s.exit_code})`}
-        </p>
-      )}
-      {s.status !== "running" && (s.log_tail ?? []).length > 0 && (
-        <pre
-          className="m-0 mb-2 max-h-48 overflow-auto rounded bg-muted p-2 text-xs"
-          title={s.log ?? ""}
-        >
-          {(s.log_tail ?? []).join("\n")}
-        </pre>
-      )}
-      {act.error && (
-        <p className="m-0 pb-2 text-[13px] text-destructive">
-          {(act.error as Error).message}
-        </p>
-      )}
-    </div>
-  );
-}
-
 /** After Stop: the page still shows, but the gateway is gone. */
 function Stopped({ at }: { at: number }) {
   return (
@@ -1547,7 +1269,7 @@ const TABS: [Tab, string][] = [
   ["settings", "Settings"],
 ];
 
-/** The gateway's own page: a launcher for the app and the agent on this PC,
+/** The gateway's own page: a launcher for the app and the agent on this computer,
  * what happened, who is paired, and its settings. What a running agent is
  * doing is on the app's Agent page. */
 /** The tab says which page this is: the gateway's name and icon, not the
@@ -1637,6 +1359,7 @@ function Gateway({
     devices: true,
     device_computers: true,
   };
+  const waiting = useWaitingCount(state?.role, gatewayAsk);
   return (
     <div className="flex h-full flex-col overflow-hidden sm:flex-row">
       <nav className="flex shrink-0 flex-col gap-0.5 border-b border-border px-3 py-3 sm:w-52 sm:border-r sm:border-b-0 sm:py-5">
@@ -1659,7 +1382,10 @@ function Gateway({
             >
               {label}
               {key === "overview" && (
-                <Dot colour={running || agentOn ? "ok" : "off"} />
+                <span className="flex items-center gap-1.5">
+                  <Count n={waiting} />
+                  <Dot colour={running || agentOn ? "ok" : "off"} />
+                </span>
               )}
             </button>
           ))}
@@ -1678,45 +1404,63 @@ function Gateway({
             stays on it. */}
         <div
           key={state?.started ?? 0}
-          className="flex max-w-[860px] flex-col gap-3 px-4 py-5 sm:px-6"
+          className={cn(
+            "flex flex-col gap-3 px-4 py-5 sm:px-6",
+            tab === "overview" ? "max-w-[1200px]" : "max-w-[860px]",
+          )}
         >
-          <h1 className="m-0 text-[17px] font-semibold">
-            {TABS.find(([key]) => key === tab)?.[1]}
-          </h1>
+          <div className="flex items-center justify-between gap-3">
+            <h1 className="m-0 text-[17px] font-semibold">
+              {TABS.find(([key]) => key === tab)?.[1]}
+            </h1>
+            {tab === "overview" && state && (
+              <ConnectionsButton
+                state={state}
+                microscope={microscopeName(running, connection.data)}
+                agentOn={agentOn}
+              />
+            )}
+          </div>
           {gateway.error && (
             <p className="m-0 text-[13px] text-destructive">
               {(gateway.error as Error).message}
             </p>
           )}
           {tab === "overview" && state && settled && (
-            <>
-              {state.role && state.role.role === null && (
-                <RoleChooser state={state.role} />
-              )}
-              {state.role?.role === "hub" && <HubCard />}
-              {(parts.app || running) && (
-                <AppCard
-                  key={state.mode}
-                  state={state}
-                  defaults={defaults.data}
-                  connection={connection.data}
-                  starting={appStarting}
-                  up={appUp}
-                />
-              )}
-              {!parts.app && !running && (parts.devices || parts.device_computers) && (
-                <DevicesCard state={state} />
-              )}
-              <PeerAskCard />
-              {gatewayAsk && <ConnectCard key={gatewayAsk.id} ask={gatewayAsk} />}
-              {(parts.agent || agentOn) && (
-                <AgentCard
-                  appRunning={appUp}
-                  appStarting={appStarting}
-                  defaults={forApp(defaults.data, state.app) ?? defaults.data}
-                />
-              )}
-            </>
+            // Two columns, what waits for you and Recent events on the right;
+            // on a narrow window what waits for you comes first and Recent
+            // events last.
+            <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_320px] lg:grid-rows-[auto_1fr]">
+              <div className="min-w-0 lg:col-start-2 lg:row-start-1">
+                <Waiting role={state.role} agentAsk={gatewayAsk} />
+              </div>
+              <div className="flex min-w-0 flex-col gap-3 lg:col-start-1 lg:row-span-2 lg:row-start-1">
+                {state.role?.role === "hub" && <HubCard />}
+                {(parts.app || running) && (
+                  <AppCard
+                    key={state.mode}
+                    state={state}
+                    defaults={defaults.data}
+                    connection={connection.data}
+                    starting={appStarting}
+                    up={appUp}
+                  />
+                )}
+                {!parts.app && !running && (parts.devices || parts.device_computers) && (
+                  <DevicesCard state={state} />
+                )}
+                {(parts.agent || agentOn) && (
+                  <AgentCard
+                    appRunning={appUp}
+                    appStarting={appStarting}
+                    defaults={forApp(defaults.data, state.app) ?? defaults.data}
+                  />
+                )}
+              </div>
+              <div className="min-w-0 lg:col-start-2 lg:row-start-2">
+                <RecentEvents apps={state.apps} showAll={() => setTab("history")} />
+              </div>
+            </div>
           )}
           {tab === "history" && (
             <History

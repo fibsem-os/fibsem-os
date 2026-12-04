@@ -1,16 +1,16 @@
 # The Gateway
 
-The gateway (`fibsem-gateway`) is a small, always-on program on a microscope PC. It starts
+The gateway (`fibsem-gateway`) is a small, always-on program on a microscope computer. It starts
 and stops the app there, so a hub on another computer, or a browser, can do it without
-anyone at the PC. The app is either **off** (nothing holds the microscope) or **running**:
-the app's host, with its window at this PC (as a desktop launch opens it) or without one
+anyone at the computer. The app is either **off** (nothing holds the microscope) or **running**:
+the app's host, with its window at this computer (as a desktop launch opens it) or without one
 (as `fibsem-autolamella-server` runs it).
 
 It never touches the microscope itself; the app it starts does. Without the gateway
 installed, nothing changes: desktop launches work as they always have.
 
-A PC runs one App Server at a time, and the gateway runs one app at a time. Clients on the
-PC (`fibsem-agent`, `fibsem-cli`, the `fibsem-mcp` MCP server program, the gateway itself) find it
+A computer runs one App Server at a time, and the gateway runs one app at a time. Clients on the
+computer (`fibsem-agent`, `fibsem-cli`, the `fibsem-mcp` MCP server program, the gateway itself) find it
 through its discovery file, `~/.fibsem/app-server.json`. A second app's App Server is
 refused while a live one runs, and says which one (its pid and address).
 
@@ -28,16 +28,16 @@ To stop the gateway, close its window, or run `fibsem-gateway stop`.
 `fibsem-gateway restart` stops it and starts it again with the same flags. A gateway that doesn't answer is ended by its process id.
 
 The app starts with no microscope. Connect one in the window, or on the gateway's page once
-the app is up (**Connection**, with the configurations saved on this PC). To have the app
+the app is up (**Connection**, with the configurations saved on this computer). To have the app
 connect as it starts, give connection flags to `install` or `run` (`--manufacturer`,
 `--ip-address`, `--config`): every start then connects with them.
 
-The gateway listens on this PC only (`http://127.0.0.1:8010`). Another computer reaches it
+The gateway listens on this computer only (`http://127.0.0.1:8010`). Another computer reaches it
 over an SSH tunnel: see [Running the agent on another computer](ssh-tunnel.md).
 
 The gateway's port also serves the App Server's routes: a call to `/app/...`,
 `/microscope/...`, `/services/...` or `/capabilities` on 8010 goes to the App Server running
-on this PC, and its answer comes back unchanged (status, headers and body, streamed). The
+on this computer, and its answer comes back unchanged (status, headers and body, streamed). The
 caller's token goes on as it came and the App Server checks it as ever, so one tunnel to 8010
 is enough for a client. With no app running the gateway answers 503 `no_app`; a client reads
 that, and an app that stops answering mid-call (504 `app_lost`), as the App Server not
@@ -45,10 +45,10 @@ answering, as it would calling the App Server directly. A stop (the workflow's, 
 agent's, or a device's stop or halt command) goes through connections of its own, so it never
 waits behind other calls.
 
-The gateway is the one place this PC pairs, and it serves the web app (`/ui`). The App
+The gateway is the one place this computer pairs, and it serves the web app (`/ui`). The App
 Server serves neither: it checks each call's token against the paired computers the gateway
 keeps (`~/.fibsem/paired.json`) and the operator's token, and nothing else. Its own port
-stays for now, for a program on this PC that names it.
+stays for now, for a program on this computer that names it.
 
 ### Pairing
 
@@ -59,11 +59,11 @@ another computer, which acts as you), **Agent** (`fibsem-mcp pair <code>` on the
 computer; one agent per microscope, so it replaces the one paired before) or **Hub**. The
 same list unpairs one.
 
-An agent on this PC asks instead: a program here reads the connect token in the gateway's
-`gateway.json` (readable by this PC's user only) and asks to connect. The ask shows on the
+An agent on this computer asks instead: a program here reads the connect token in the gateway's
+`gateway.json` (readable by this computer's user only) and asks to connect. The ask shows on the
 gateway's Overview and on the Agent page, with **Allow** and **Deny**; Allow pairs it as the
-agent, listed with the rest. **Always allow agents logged in to this PC**, under Pairing,
-allows an ask from this PC at once.
+agent, listed with the rest. **Always allow agents logged in to this computer**, under Pairing,
+allows an ask from this computer at once.
 
 One agent holds the microscope's slot at a time: the one the gateway started, or one paired
 another way. Taking the slot from an agent in use is always the operator's choice. Start
@@ -124,22 +124,27 @@ switches (`PUT /gateway/role`, `PUT /gateway/parts`); they are kept in the insta
 preferences.
 
 The page (`/ui/gateway`) is a launcher: it starts and stops the app and the agent on this
-PC. What a running agent is doing, and its questions, are on the app's Agent page. The list
+computer. What a running agent is doing, and its questions, are on the app's Agent page. The list
 on the left has four pages:
 
-- **Overview.** While nothing runs: the **Microscope** (a configuration saved on this PC,
+- **Overview.** While nothing runs: the **Microscope** (a configuration saved on this computer,
   the default first, and **Connect when the app starts**) and the **App** (an app, an
-  experiment folder and **Show the window on this PC**), with **Start the app**. An app
+  experiment folder and **Show the window on this computer**), with **Start the app**. An app
   shows only what its start takes: an app for an instrument that isn't a FIB-SEM may open
   no experiment, take no microscope connection, have no window of its own (it then runs
   without one), and have settings of its own (its server, a folder), passed to it as
   `--<name> <value>`. While it
   runs: one row for the microscope, with Connect or Disconnect, and one for the app, with
   **Open the app** and **Stop** (Stop asks first in a dialog; with its window, it closes the window).
-  Under them, the **Agent** card (below).
-- **History.** Every start and stop of the app, with who made it and from where, and the
-  agent sessions, newest first. **All**, **App** and **Agent** filter it, and **Show older**
-  reads further back, so every session on this PC can be opened and resumed. A session
+  Under them, the **Agent** card (below). Beside them, on the right (on top in a narrow
+  window): **Waiting for you**, every ask that waits for someone at this computer in one
+  list (what this computer is for, until someone picks; a computer asking to pair with
+  its Device Server; an agent asking to connect), and **Recent events**, the last lines of
+  History with a link to all of it. The count of what waits shows beside Overview.
+- **History.** Every start and stop of the app, with who made it and from where, the
+  agent sessions, and what the gateway noticed itself (a Device Server coming up or going
+  down, a pairing ending), newest first. **All**, **App**, **Agent** and **Gateway** filter it, and **Show older**
+  reads further back, so every session on this computer can be opened and resumed. A session
   opens to show its playbook, spend, how it ended and what it last said, and **Resume**.
 - **Pairing.** The paired computers, agents and hubs, and a code to pair another
   (see [Pairing](#pairing)).
@@ -153,23 +158,23 @@ on the left has four pages:
     **Test** (the tools it offers, asked as the agent asks), **Edit** and **Remove**, and
     its token's key. A connector is checked as the agent reads it, so one that wouldn't
     load can't be saved; the file before is kept as `mcp.yaml.bak`. A command connector
-    runs a program on this PC at each agent start: it is added, changed, removed and
-    tested only at this PC, and a new or changed command is saved only once you confirm
+    runs a program on this computer at each agent start: it is added, changed, removed and
+    tested only at this computer, and a new or changed command is saved only once you confirm
     its command line.
 - **Settings.**
   - **Keys:** whether each key fibsemOS reads (and each connector's token) is set on this
-    PC, and where from (the environment or the key store). Keys are write-only: the
-    operator at this PC sets, replaces or removes one, and the page never shows it back.
+    computer, and where from (the environment or the key store). Keys are write-only: the
+    operator at this computer sets, replaces or removes one, and the page never shows it back.
     A computer paired as operator, a hub or an agent never changes a key; it gets
-    **Copy command** (the `fibsem-cli key set` command to run on the PC). A connector's
+    **Copy command** (the `fibsem-cli key set` command to run on the computer). A connector's
     token is stored with where it may go (the scheme and host of its address, or its
     command line), and is sent nowhere else: edit a connector's address and its token
     must be set again. Add the connector before its token: until a connector names it,
     `fibsem-cli key set` refuses the name and says how to add one. A `fibsem-cli` that
     answers `invalid choice` for a connector's token is from before connectors could
     hold tokens (the 0.6 release, or main before 25 Nov 2026): update fibsemOS first.
-  - **This PC:** whether a new app session lets agents use the microscope, whether an
-    agent on this PC connects without your click (set at this PC only), the gateway's
+  - **This computer:** whether a new app session lets agents use the microscope, whether an
+    agent on this computer connects without your click (set at this computer only), the gateway's
     port (used from its next start), and the update check.
   - **Defaults:** what Overview fills in for the microscope, the app and the agent, kept in
     `~/.fibsem/gateway-defaults.json`, for each app: choosing an app shows its own, so one
@@ -212,10 +217,10 @@ was never pushed, it shows nothing.
 
 ### The Device Server
 
-On a PC with a `~/.fibsem/device-server.yaml` (a METEOR's or an AFM's PC, or a microscope PC
-whose device needs a vendor's Python), the gateway also runs that PC's Device Server, as it
+On a computer with a `~/.fibsem/device-server.yaml` (a METEOR's or an AFM's computer, or a microscope computer
+whose device needs a vendor's Python), the gateway also runs that computer's Device Server, as it
 starts. It runs it with the Python the file names under `server.python` (another environment
-on this PC, for a vendor's SDK), else its own:
+on this computer, for a vendor's SDK), else its own:
 
 ```yaml
 server:
@@ -234,19 +239,19 @@ Its log is in `~/.fibsem/logs/gateway/device-server-<time>.log`. Without the fil
 changes.
 
 
-### Device Servers on other PCs
+### Device Servers on other computers
 
-The microscope reaches a device on another PC (a METEOR's FM, an AFM) through that PC's
+The microscope reaches a device on another computer (a METEOR's FM, an AFM) through that computer's
 Device Server, named by a `remote: <address>:<port>` entry in the microscope configuration.
 The gateway reads those entries from the configuration the app connects with (the app's own,
 else the one chosen on Overview, else the default), so there is no second list, and asks
-each Device Server how it is every 10 seconds, with the token this PC was paired with there.
-Overview lists them under Microscope, in Devices, beside this PC's own: running, not
+each Device Server how it is every 10 seconds, with the token this computer was paired with there.
+Overview lists them under Microscope, in Devices, beside this computer's own: running, not
 answering, not paired, another version (its routes are another minor version's), or tunnel
 down, and whether each of its devices answers. `GET /gateway` has the same list in
 `device_servers`, which is what a hub reads.
 
-An entry can name an SSH tunnel to its PC, and the gateway opens and keeps it open:
+An entry can name an SSH tunnel to its computer, and the gateway opens and keeps it open:
 
 ```yaml
 hardware:
@@ -257,8 +262,8 @@ hardware:
       tunnel: meteor@meteor-pc
 ```
 
-The Device Server then stays on its own PC's 127.0.0.1, and the gateway brings its port to
-the same port here. The gateway runs this PC's own `ssh` as the same user, with their SSH key
+The Device Server then stays on its own computer's 127.0.0.1, and the gateway brings its port to
+the same port here. The gateway runs this computer's own `ssh` as the same user, with their SSH key
 and settings, and never asks for a password: setting the key up is a one-time step by a
 person (`ssh-keygen`, then `ssh-copy-id meteor@meteor-pc`, then `ssh meteor@meteor-pc` once to
 accept its host key). The gateway stores no secret and makes no key; when ssh can't connect,
@@ -266,30 +271,60 @@ the row says what ssh said. A port that already answers here, such as a tunnel o
 hand, is used as it is.
 
 New, beside Devices, points one device at a Device Server (its name, the address and port, and
-the tunnel if any), and Remove on a Device Server's row takes it off. Each changes only that
+the tunnel if any), and Remove, in a Device Server row's menu (**…**), takes it off. Each changes only that
 device's entry in the configuration (its `remote:` and `tunnel:`), keeping the file as it was
 beside it the first time (`<name>.yaml.bak`), and counts from the app's next connect. Only the
 operator adds and removes them.
 
-#### Pairing through the gateways
+Each Device Server row is named by the devices it serves and where they are, with one
+status line whose dot matches it (green up, amber waiting, red down, grey not paired) and
+one action beside it: Start, Stop, Pair or Cancel. Errors and the last log lines are under
+**Details**.
 
-A Device Server with a tunnel can be paired from Overview, with no token copied by hand.
-Pair on its row asks the gateway on the device PC (through a second tunnel to that PC's
-gateway port: it listens on its own PC only, so pairing needs the entry's `tunnel:`). Nothing
-comes back until the operator at the device PC allows it on its gateway's page: Overview there
-shows "sem-pc asks to pair" with Allow and Deny, one ask at a time, and the ask lapses after
-10 minutes. Allow pairs this PC twice there: with the Device Server (as `--pair` would), and
-with that gateway, which then lets this PC start and stop its Device Server and nothing else.
-Both tokens go only to the gateway that asked, and this PC keeps them in `~/.fibsem/remote/`
-(user-only files, where `fibsem-cli pair-device` keeps its own), so the app's remote driver
-uses the first as it is. Start and Stop then appear on the row. How a pairing ended (paired,
-denied, lapsed) stays on the row for 2 minutes. Unpairing that gateway in the
-device PC's Pairing ends its Device Server pairing too, and Remove of the Device Server's last
-device here forgets both tokens.
+#### Pairing a Device Server
+
+Every Device Server row has **Pair**, with a tunnel or without one. Pair asks the Device
+Server itself, the way its devices are reached: through its SSH tunnel, or on the lab
+network when its `device-server.yaml` listens there. The Device Server passes the ask to the
+gateway on its own computer (`POST /pair/ask`, then `/gateway/peers/ask` with the Device
+Server's token), so nothing new listens on the network. Nothing comes back until the
+operator at the device computer allows it: the ask shows there under **Waiting for you**,
+with Allow and Deny, and lapses after 10 minutes. Meanwhile the row says "Asking… Allow it
+at the device computer", with how long is left, and **Cancel** stops asking.
+
+Allow pairs this computer twice there: with the Device Server (as `--pair` would), and with
+that gateway, which then lets this computer start and stop its Device Server and nothing
+else. Both tokens go only to the gateway that asked, and this computer keeps them in
+`~/.fibsem/remote/` (user-only files, where `fibsem-cli pair-device` keeps its own). The
+Device Server's token is the one the row's health is read with and the one that makes the
+row **Paired**, so the two never disagree. How a pairing ended (paired, denied, lapsed)
+stays on the row for 2 minutes and goes into Recent events.
+
+**Pair with a code instead**, in the row's menu, is the fallback when nobody can allow it at
+the device computer, or no gateway runs there: start the Device Server with `--pair` and
+type the code it shows. A code pairs the devices only, so Start and Stop stay off for that
+row. Start and Stop go through the device computer's gateway, which listens on its own
+computer only, so they need the entry's `tunnel:`; a direct row that doesn't answer says to
+start its Device Server at the device computer.
+
+Unpairing that gateway in the device computer's Pairing ends its Device Server pairing too,
+and Remove of the Device Server's last device here forgets both tokens.
+
+#### Connections
+
+**Connections**, at the top of the Overview, draws this computer and everything it is
+connected to: the microscope, each Device Server (through a tunnel or direct, paired or
+asking, up or down), the agent, and each paired hub or gateway. Beside it, **Who can reach
+this computer** lists each paired browser, agent, hub and gateway with its role and grants,
+when it paired and whether it is connected now (it called in the last 30 seconds) or when it
+was last seen, with Unpair; the microscope computers paired with this computer's own Device
+Server are listed there too. **What this computer is paired with** lists the Device Servers
+and whether it can start them. "Last seen" is kept in memory, so it starts empty when the
+gateway starts.
 
 ## The agent
 
-The gateway can run the agent on this PC, next to the app. The agent reaches the app
+The gateway can run the agent on this computer, next to the app. The agent reaches the app
 through the gateway's port. The **Agent** card on the page
 starts it with:
 
@@ -381,16 +416,16 @@ An App Server the gateway didn't start (its window opened by hand) makes its own
 writes it into its `app-server.json` (this user's alone); the gateway adds that to the calls
 it passes on, and while a gateway runs an agent's call without it is refused. The operator's
 token and the App Server's own (an App Server run alone: tests, evals, scripts) never need
-it, and giving control up is never refused. Only the App Server with this PC's usual
+it, and giving control up is never refused. Only the App Server with this computer's usual
 `app-server.json` makes one, so a second App Server with its own file (an eval) is never
 refused, and websockets (which the gateway doesn't pass on yet) aren't checked. Any program
 running as this user can read the file, so the secret guards against a mistake (an old
 address or token), not against a program set on getting around the gateway.
 
-### Who is trusted on this PC
+### Who is trusted on this computer
 
-The gateway guards the agent's way in. It does not guard the PC against its own user.
-Anything that runs as the operator's account on the microscope PC is trusted as the
+The gateway guards the agent's way in. It does not guard the computer against its own user.
+Anything that runs as the operator's account on the microscope computer is trusted as the
 operator: it can read the files in `~/.fibsem` (the operator token, the Device Server token,
 an allowed agent's token, `gateway.json`), and with them reach everything the operator can.
 It can also start a second App Server with its own discovery file and port, which the
@@ -413,10 +448,10 @@ So keep anything that is not the operator out of that account:
 - **An agent on another computer**, the hub's included, holds only its own token. Give its
   SSH key port forwarding only, or its own Windows account: a key that logs in as the
   operator's account is a shell as the operator.
-- **A tool someone runs at the PC** (Claude Code, a script) is the operator as far as fibsem
+- **A tool someone runs at the computer** (Claude Code, a script) is the operator as far as fibsem
   can tell. Run it under another Windows account to keep it apart.
 
-Another program on this PC connected to the same microscope is never refused, because
+Another program on this computer connected to the same microscope is never refused, because
 secondary connections are normal. It is shown instead: the gateway page reads the microscope
 as **Shared**, with who else is connected, and the agent is told (`microscope_shared`). Only
 programs under this account are seen, and the Demo is never counted.
@@ -439,7 +474,7 @@ ask again.
 
 ### The API key
 
-Store it once on this PC, on the gateway's page (**Settings**, **Keys**, **Set…**) or with:
+Store it once on this computer, on the gateway's page (**Settings**, **Keys**, **Set…**) or with:
 
 ```
 fibsem-cli key set ANTHROPIC_API_KEY
@@ -465,14 +500,14 @@ so an agent on another computer needs only an MCP client and the SSH tunnel, not
 installed ([Running the agent on another computer](ssh-tunnel.md)). It is the same MCP server
 `fibsem-mcp` runs, in a child process of the gateway (`fibsem.ai.agent.mcp.served`),
 started the first time something calls `/mcp` and stopped with the gateway. Its log is in
-`logs/gateway/mcp-*.log`. Without the `mcp` extra on this PC, `/mcp` answers 503
+`logs/gateway/mcp-*.log`. Without the `mcp` extra on this computer, `/mcp` answers 503
 `no_mcp`.
 
 It takes the tokens the gateway already takes: an agent paired with a code, or the
 operator's. Each MCP session calls the gateway's own port with its caller's token, so every
 tool call meets the same checks as any agent's call: the slot, the level, and a connect
 token's 403 `connect_first`. The child holds no token of its own, and it refuses any call
-that didn't come through the gateway. Nothing is read or written on this PC for a caller: a
+that didn't come through the gateway. Nothing is read or written on this computer for a caller: a
 fetched file comes back in the answer.
 
 `/mcp/fibsem/watch` streams the lines `fibsem-mcp watch` prints, for an agent to run in the
@@ -506,19 +541,19 @@ same from a terminal.
 
 ## Pairing a hub
 
-A hub is a separate program on another PC, [`agent-hub`](hub.md). The gateway is the door
-to this microscope PC: a hub reaches it only after it is paired here.
+A hub is a separate program on another computer, [`agent-hub`](hub.md). The gateway is the door
+to this microscope computer: a hub reaches it only after it is paired here.
 
 Pair a hub with a 4-digit code from `fibsem-gateway pair --hub --may-switch`, or pick
 **Hub** under **Pairing → Pair a computer…** on the page. With **May start and stop apps** a
 hub can also connect and disconnect the microscope. Without that grant a hub can only read
 the gateway. Untick **May start and stop apps** on the page to take it back, or unpair the
-hub. A hub can never force a stop past a running workflow; only the operator at the PC
+hub. A hub can never force a stop past a running workflow; only the operator at the computer
 can.
 
 ### An agent the hub runs
 
-A hub with **May start and stop apps** can run an agent on its own PC for this instrument. It
+A hub with **May start and stop apps** can run an agent on its own computer for this instrument. It
 asks the gateway for the instrument's one agent slot (`POST /gateway/agent/slot` with the
 session, playbook, goal and level). The gateway runs the instrument's checks: the level, an
 App Server or Agent Server to act through, and no other agent holding the slot. It then makes
@@ -534,17 +569,17 @@ level it last ran at. A hub that was restarted no longer has that token: the sam
 gets the slot back for the same session without it, and a new token. It doesn't come back if the level was changed here since, if the agent
 was stopped here, or if another agent took the slot. A different session never gets the old
 level. A restarted gateway ends a hub's slot it doesn't know. The API key and the playbook's
-code mode are the hub PC's concern, not this PC's.
+code mode are the hub computer's concern, not this computer's.
 
-A paired hub can also serve this PC's Agent page to a person at the hub PC. The hub's calls
+A paired hub can also serve this computer's Agent page to a person at the hub computer. The hub's calls
 for it come here with the hub's token, and the gateway passes on what a hub may ask as the
 operator, with the hub's name beside it: a read of what the Agent page shows (the agent and
 its record, the experiment, the workflow, events, knowledge, the library, and the microscope's
 devices and services; never the text that connects an agent, and no other route),
 and from a hub with "May start and stop apps" a message to the agent, an answer to it, Stop
 agent, and a level change. The level is lowered freely and raised only as far as **Remote
-control from a Hub** allows (Settings, This PC; `install.gateway.hub_remote`: `off`, `watch`,
-`assist` or `drive`, set only at this PC). `off` leaves a hub its reads. Everything else a
+control from a Hub** allows (Settings, This computer; `install.gateway.hub_remote`: `off`, `watch`,
+`assist` or `drive`, set only at this computer). `off` leaves a hub its reads. Everything else a
 hub asks of the app is refused, 403 `not_from_a_hub`. Each thing a hub does is in History
 with its name.
 
@@ -557,9 +592,9 @@ Double-click the AutoLamella desktop shortcut as usual.
 - With the app running without its window, you're asked first: **Take over** stops it (and
   any workflow it is running), then opens the window; **Cancel** leaves it running.
 
-Only the operator closes a window: on the gateway's page, or at the PC. A hub
+Only the operator closes a window: on the gateway's page, or at the computer. A hub
 can't. The window closes as its own close button does, so it saves and disconnects first. If
-it asks a question as it closes, the gateway leaves it open to be answered at the PC and says
+it asks a question as it closes, the gateway leaves it open to be answered at the computer and says
 so. It is never killed.
 
 Two things never hold the microscope at once: while a host the gateway didn't start is

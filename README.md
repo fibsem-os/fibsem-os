@@ -52,7 +52,7 @@ pip install -e ".[ui,labelling]"
 ```
 
 The GUI runs on Qt 6 (PySide6), which needs Windows 10 build 1809 or later. On an older
-PC use fibsemOS 0.6, the last release on PyQt5.
+computer use fibsemOS 0.6, the last release on PyQt5.
 
 To run:
 ```bash
@@ -70,7 +70,7 @@ fibsem-autolamella-ui --quickload
 ### Offline Installation
 For computers with no internet connection, you can download the dependencies on a separate internet connected computer and transfer it to the Support PC (e.g. via USB).
 
-On internet connected PC (Environment should match python version): 
+On internet connected computer (Environment should match python version): 
 ```bash
 mkdir pkg
 cd pkg

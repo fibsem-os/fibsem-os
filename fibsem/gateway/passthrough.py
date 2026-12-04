@@ -1,7 +1,7 @@
 """The gateway's one port: the App Server's routes, passed through.
 
 A call to ``/app/...``, ``/microscope/...``, ``/services/...`` or
-``/capabilities`` on the gateway goes to the App Server running on this PC and
+``/capabilities`` on the gateway goes to the App Server running on this computer and
 its answer comes back unchanged: the status, the headers and the body,
 streamed both ways, so a long-poll, an image or a file read arrives as it
 would from the App Server itself. The caller's token goes on as it came, and
@@ -16,7 +16,7 @@ not answering (`fibsem.client.transport`), as it would reading it directly.
 
 A paired Hub's token is neither the operator's nor an agent's. What a Hub may
 ask (`fibsem.gateway.hub_remote`: reads, a message, an answer, Stop agent, and
-the level within this PC's limit) is passed on as the operator with the Hub's
+the level within this computer's limit) is passed on as the operator with the Hub's
 name beside it; anything else of a Hub's is refused here, 403.
 
 The agent's library (``/app/library``) always goes to the Agent Server, its
@@ -190,7 +190,7 @@ def _found(path) -> Optional[dict]:
 
 
 def app_server_secret() -> Optional[str]:
-    """This PC's App Server's secret: the one the gateway started it with,
+    """This computer's App Server's secret: the one the gateway started it with,
     else the one in its discovery file (`fibsem.server.auth`); None while
     none runs or it has none."""
     return child_secrets.for_server(_found(discovery.DISCOVERY_FILE))
@@ -299,7 +299,7 @@ class PassThrough:
                 return _hub_refused(refusal)
         url, to_host = self._url(path)
         if url is None and host_only(path):
-            return _no_app(503, "The Agent Server isn't running on this PC.")
+            return _no_app(503, "The Agent Server isn't running on this computer.")
         if url is None:
             return _no_app(
                 503, "The app isn't running: start it on the gateway's page."
@@ -460,7 +460,7 @@ class PassThrough:
         self, url: str, operator: Optional[str], secret: Optional[str]
     ) -> Optional[str]:
         """The agent's level now, as the server at *url* says; None when it
-        doesn't say, and a Hub's raise is then held to this PC's limit."""
+        doesn't say, and a Hub's raise is then held to this computer's limit."""
         headers = {"authorization": f"Bearer {operator}"}
         if secret:
             headers[HEADER] = secret

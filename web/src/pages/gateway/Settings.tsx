@@ -51,7 +51,7 @@ export interface Secret {
   about: string;
   set: boolean;
   source: string | null;
-  /** Whether this caller may set it: the operator at this PC only. */
+  /** Whether this caller may set it: the operator at this computer only. */
   can_set?: boolean;
   /** The connectors that use it, for a connector's token. */
   connectors?: string[];
@@ -112,7 +112,7 @@ function CopyCommand({ command }: { command: string }) {
 }
 
 /** One key: whether it is set and where from, and for the operator at this
- * PC, Set or Replace (pasted once, never shown again) and Remove. */
+ * computer, Set or Replace (pasted once, never shown again) and Remove. */
 /** One key: its state and Set/Replace/Remove. *inline* is the short form
  * that sits beside a connector's token name in its editor. */
 export function KeyRow({
@@ -123,7 +123,7 @@ export function KeyRow({
 }: {
   s: Secret;
   inline?: boolean;
-  /** Where this PC's keys are read and set: the Hub has its own. */
+  /** Where this computer's keys are read and set: the Hub has its own. */
   path?: string;
   page?: string;
 }) {
@@ -247,7 +247,7 @@ export function KeyRow({
                 }
               >
                 <p className="m-0 text-[13px]">
-                  Keys are set only at this PC: on {page} there, or with <span className="font-mono text-xs">{command}</span>.
+                  Keys are set only at this computer: on {page} there, or with <span className="font-mono text-xs">{command}</span>.
                 </p>
               </HoverCard>
             </>
@@ -256,7 +256,7 @@ export function KeyRow({
       </div>
       {confirm && (
         <p className="m-0 text-xs text-muted-foreground">
-          This PC stops using it. Turn it off where it was issued too.{" "}
+          This computer stops using it. Turn it off where it was issued too.{" "}
           <button
             type="button"
             className="cursor-pointer border-0 bg-transparent p-0 underline"
@@ -304,7 +304,7 @@ export function KeyRow({
             Cancel
           </Button>
           <span className="w-full text-xs text-muted-foreground">
-            Stored in this PC's key store; it isn't shown again.
+            Stored in this computer's key store; it isn't shown again.
             {s.goes_to?.length
               ? ` It is sent only to ${s.goes_to.join(", ")}.`
               : ""}
@@ -316,7 +316,7 @@ export function KeyRow({
   );
 }
 
-/** This PC's keys: the ones fibsemOS reads, and each connector's token.
+/** This computer's keys: the ones fibsemOS reads, and each connector's token.
  * Write-only: whether each is set and where from, never the key. */
 function Secrets() {
   const secrets = useQuery({
@@ -474,12 +474,12 @@ function DefaultsCard({
         )}
       </Row>
       {facts?.has_window !== false && (
-        <Row label="Show the window on this PC">
+        <Row label="Show the window on this computer">
           <input
             type="checkbox"
             checked={d.window}
             onChange={(event) => set({ window: event.target.checked })}
-            aria-label="Show the window on this PC"
+            aria-label="Show the window on this computer"
           />
         </Row>
       )}
@@ -567,16 +567,16 @@ interface ThisPc {
   allow_local_agents: boolean;
   port: number;
   update_check: boolean;
-  /** What a paired Hub may do to this PC's agent: off, or the highest level
+  /** What a paired Hub may do to this computer's agent: off, or the highest level
    * it may raise the agent to. */
   hub_remote: "off" | "watch" | "assist" | "drive";
-  /** Whether this caller is the operator at this PC. */
+  /** Whether this caller is the operator at this computer. */
   at_this_pc: boolean;
 }
 
-/** This PC's install settings. Each switch saves at once; the port is used
+/** This computer's install settings. Each switch saves at once; the port is used
  * from the gateway's next start. Agents connecting without a click is the
- * operator's at this PC only. */
+ * operator's at this computer only. */
 function ThisPcCard() {
   const client = useQueryClient();
   const shown = useQuery({
@@ -618,7 +618,7 @@ function ThisPcCard() {
   const portChanged = port !== null && port.trim() !== String(d.port);
   return (
     <Card className="flex flex-col gap-1">
-      <CardTitle className="mb-1.5">This PC</CardTitle>
+      <CardTitle className="mb-1.5">This computer</CardTitle>
       <Row label="Agents may use the microscope">
         {toggle("microscope", "Agents may use the microscope")}
       </Row>
@@ -627,7 +627,7 @@ function ThisPcCard() {
         milling. Used from the app's next start; the agent's level still decides
         what it may do.
       </p>
-      <Row label="Agents on this PC connect without a click">
+      <Row label="Agents on this computer connect without a click">
         <span className="flex items-center gap-2">
           <input
             type="checkbox"
@@ -638,11 +638,11 @@ function ThisPcCard() {
                 ? setAskAgents(true)
                 : save.mutate({ allow_local_agents: false })
             }
-            aria-label="Agents on this PC connect without a click"
+            aria-label="Agents on this computer connect without a click"
           />
           {!d.at_this_pc && (
             <span className="text-xs text-muted-foreground">
-              Set at this PC only
+              Set at this computer only
             </span>
           )}
         </span>
@@ -650,7 +650,7 @@ function ThisPcCard() {
       {askAgents && (
         <div className="flex flex-col gap-2 rounded-md border border-border px-3 py-2 text-[13px]">
           <p className={cn("m-0", WARN)}>
-            Any program on this PC that asks to connect is then let in at once,
+            Any program on this computer that asks to connect is then let in at once,
             with no Allow from you.
           </p>
           <div className="flex justify-end gap-2.5">
@@ -674,7 +674,7 @@ function ThisPcCard() {
               save.mutate({ hub_remote: event.target.value as ThisPc["hub_remote"] })
             }
             aria-label="Remote control from a Hub"
-            title="What a person at a paired Hub may do to this PC's agent from the Hub's Agent page. They can always read it, and lower the level when remote control is on."
+            title="What a person at a paired Hub may do to this computer's agent from the Hub's Agent page. They can always read it, and lower the level when remote control is on."
             className={cn(FIELD, "w-auto")}
           >
             <option value="off">Off: read only</option>
@@ -684,7 +684,7 @@ function ThisPcCard() {
           </select>
           {!d.at_this_pc && (
             <span className="text-xs text-muted-foreground">
-              Set at this PC only
+              Set at this computer only
             </span>
           )}
         </span>

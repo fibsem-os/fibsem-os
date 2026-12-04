@@ -1643,15 +1643,15 @@ class NotificationSettings:
 
     settings: NotificationPreferences
     token_set: bool
-    # Where the token is read from: an environment variable on this PC.
+    # Where the token is read from: an environment variable on this computer.
     token_from: str
 
 
 @dataclass
 class RunningApp:
-    """What the gateway asks a running app for, to build what this PC serves
+    """What the gateway asks a running app for, to build what this computer serves
     (the bug report, a knowledge entry): ids and names, and the open
-    experiment's folder on this PC."""
+    experiment's folder on this computer."""
 
     # the environment, with the microscope's part
     system: Dict[str, str]

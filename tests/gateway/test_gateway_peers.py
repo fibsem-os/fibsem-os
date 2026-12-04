@@ -5,6 +5,7 @@ the Device Server and nothing else, and the SEM PC keeps both tokens."""
 
 import json
 import sys
+import threading
 
 import pytest
 from fastapi.testclient import TestClient
@@ -19,6 +20,7 @@ from fibsem.gateway.device_servers import (
 )
 from fibsem.gateway.peers import GATEWAY, MARK, START_DEVICE_SERVER, PeerAsks
 from fibsem.gateway.server import GatewayAuth, build_gateway_app
+from fibsem.server.device_pair_ask import ASK_ROUTE
 from fibsem.server.pairing import OPERATOR, PairedTokens
 from fibsem.util.tunnels import Tunnel
 from tests.gateway.test_gateway_device_server import Proc
@@ -282,7 +284,7 @@ def test_pair_keeps_both_tokens_and_switch_uses_the_gateways(sem_pc):
         ),
     ]
     server = servers._server("127.0.0.1:8765")
-    url = servers._gateway_url(server)
+    servers._gateway_url(server)
     assert tunnels.opened[-1] == (
         "127.0.0.1:8765 gateway",
         "meteor@meteor-pc",
@@ -292,9 +294,14 @@ def test_pair_keeps_both_tokens_and_switch_uses_the_gateways(sem_pc):
     servers.check()
     assert servers.state()[0]["gateway_tunnel"] is False  # fakes are never open
     servers._pairings[server.key] = (ASKING, 0.0)
-    servers._pairing(server, url)
+    servers._pairing(server, server.url, threading.Event())
+    # The ask goes to the Device Server itself, not its gateway.
+    assert {p[:2] for p in posted} == {(server.url, ASK_ROUTE)}
     assert [p[2]["id"] for p in posted] == [None, "the-id"]
     assert posted[0][2]["name"] == "sem-pc" and posted[0][3] is None
+    servers.check()
+    row = servers.state()[0]
+    assert row["paired"] is True and row["starts"] is True
     assert servers.pairing(server.key) == "Paired."
     assert peers.kept(server.url) == "gw-tok"
     device_file = tmp_path / "remote" / "127.0.0.1_8765.json"
@@ -311,7 +318,7 @@ def test_a_denied_pairing_is_said(sem_pc):
     servers, _, _, answers, _ = sem_pc
     answers.append((200, {"state": "denied", "message": "The operator denied it."}))
     server = servers._server("127.0.0.1:8765")
-    servers._pairing(server, "http://127.0.0.1:18010")
+    servers._pairing(server, server.url, threading.Event())
     assert servers.pairing(server.key) == "The operator denied it."
     assert peers.kept(server.url) is None
 
@@ -322,7 +329,7 @@ def test_how_a_pairing_ended_is_said_for_a_while_only(sem_pc):
     servers._clock = lambda: now[0]
     answers.append((200, {"state": "denied", "message": "The operator denied it."}))
     server = servers._server("127.0.0.1:8765")
-    servers._pairing(server, "http://127.0.0.1:18010")
+    servers._pairing(server, server.url, threading.Event())
     now[0] += OUTCOME_SHOWN_S - 1
     assert servers.pairing(server.key) == "The operator denied it."
     now[0] += 2
@@ -332,15 +339,69 @@ def test_how_a_pairing_ended_is_said_for_a_while_only(sem_pc):
     assert servers.pairing(server.key) == ASKING
 
 
-def test_pairing_needs_a_tunnel_and_switching_needs_pairing(sem_pc):
-    servers, _, _, _, _ = sem_pc
+def test_a_direct_entry_pairs_too_but_only_a_tunnel_starts_it(sem_pc):
+    servers, _, posted, answers, _ = sem_pc
+    answers.append(
+        (200, {"state": "allowed", "device_token": "d", "gateway_token": "g"})
+    )
+    server = servers._server("192.168.0.30:8766")
+    servers._pairing(server, server.url, threading.Event())
+    assert posted[-1][:2] == ("http://192.168.0.30:8766", ASK_ROUTE)
+    assert servers.pairing(server.key) == "Paired."
     with pytest.raises(PairRefused, match="SSH tunnel"):
-        servers.pair("192.168.0.30:8766")
-    with pytest.raises(PairRefused, match="Pair with it first"):
+        servers.switch("192.168.0.30:8766", "start")
+    with pytest.raises(PairRefused, match="needs Pair, then Allow"):
         servers.switch("127.0.0.1:8765", "start")
     with pytest.raises(PairRefused) as missing:
         servers.pair("10.0.0.1:1")
     assert missing.value.status == 404
+
+
+def test_an_older_device_server_is_said(sem_pc):
+    servers, _, _, answers, _ = sem_pc
+    answers.append((404, {"detail": "Not Found"}))
+    server = servers._server("127.0.0.1:8765")
+    servers._pairing(server, server.url, threading.Event())
+    assert "older" in servers.pairing(server.key)
+
+
+def test_cancel_stops_asking_and_says_nothing(sem_pc):
+    servers, _, _, answers, _ = sem_pc
+    stop = threading.Event()
+    server = servers._server("127.0.0.1:8765")
+    servers._pairings[server.key] = (ASKING, 0.0)
+    servers._cancels[server.key] = stop
+    answers.append((200, {"state": "waiting", "id": "x"}))
+
+    def post(*args):
+        servers.cancel(server.key)  # pressed while the first ask waits
+        return answers.pop(0)
+
+    servers._post = post
+    servers._pairing(server, server.url, stop)
+    assert servers.pairing(server.key) is None
+    assert server.key not in servers._cancels
+
+
+def test_a_code_pairs_its_devices_only(sem_pc):
+    servers, _, _, _, tmp_path = sem_pc
+    asked = []
+
+    def by_code(code, url):
+        asked.append((code, url))
+        peers._keep(url, "dev-tok", peers.REMOTE_DIR)
+
+    servers._pair_code = by_code
+    servers.pair_with_code("192.168.0.30:8766", " 4821 ")
+    assert asked == [("4821", "http://192.168.0.30:8766")]
+    servers.check()
+    row = next(r for r in servers.state() if r["url"] == "http://192.168.0.30:8766")
+    assert row["paired"] is True and row["starts"] is False
+    servers._pair_code = lambda code, url: (_ for _ in ()).throw(
+        PermissionError("That code is wrong.")
+    )
+    with pytest.raises(PairRefused, match="code is wrong"):
+        servers.pair_with_code("192.168.0.30:8766", "0000")
 
 
 def test_a_gateway_that_unpaired_it_is_said(sem_pc):
@@ -350,3 +411,62 @@ def test_a_gateway_that_unpaired_it_is_said(sem_pc):
     with pytest.raises(PairRefused, match="Pair again") as refused:
         servers.switch("127.0.0.1:8765", "stop")
     assert refused.value.status == 403
+
+
+def test_the_device_server_passes_an_ask_to_its_gateway(device_pc, monkeypatch):
+    from fastapi import FastAPI
+
+    from fibsem.server.device_pair_ask import build_pair_ask_router
+
+    client, _, _ = device_pc
+    monkeypatch.setattr(
+        "fibsem.gateway.server.read_device_token", lambda: "device-token"
+    )
+
+    def post(url, body, token, timeout):
+        r = client.post(url.removeprefix("http://gw"), json=body, headers=_as(token))
+        return r.status_code, r.json()
+
+    app = FastAPI()
+    app.include_router(
+        build_pair_ask_router(
+            "device-token", gateway_url=lambda: "http://gw", post=post
+        )
+    )
+    device = TestClient(app, client=("192.168.6.2", 5000))
+    r = device.post(ASK_ROUTE, json={"name": "sem-pc", "wait_s": 0})
+    assert r.status_code == 200 and r.json()["state"] == "waiting"
+    shown = client.get("/gateway/peers/asks", headers=_as(OPERATOR_TOKEN)).json()
+    # The address the ask came from, as the Device Server saw it.
+    assert shown[0]["origin"] == "192.168.6.2"
+
+
+def test_only_the_device_servers_own_token_says_where_an_ask_came_from(
+    device_pc, monkeypatch
+):
+    client, _, _ = device_pc
+    monkeypatch.setattr(
+        "fibsem.gateway.server.read_device_token", lambda: "device-token"
+    )
+    client.post(
+        "/gateway/peers/ask",
+        json={"name": "sem-pc", "wait_s": 0, "origin": "10.9.9.9"},
+        headers=_as("not-it"),
+    )
+    shown = client.get("/gateway/peers/asks", headers=_as(OPERATOR_TOKEN)).json()
+    assert shown[0]["origin"] != "10.9.9.9"
+
+
+def test_no_gateway_at_the_device_computer_is_said():
+    from fastapi import FastAPI
+
+    from fibsem.server.device_pair_ask import build_pair_ask_router
+
+    def post(*args):
+        raise ConnectionError("refused")
+
+    app = FastAPI()
+    app.include_router(build_pair_ask_router("t", gateway_url=lambda: "x", post=post))
+    r = TestClient(app).post(ASK_ROUTE, json={"name": "sem-pc"})
+    assert r.status_code == 503
+    assert "pair with the code" in r.json()["detail"]["message"]

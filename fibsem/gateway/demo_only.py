@@ -49,7 +49,7 @@ def beyond_demo(path: str) -> Optional[str]:
         if entry.enabled is False:
             continue
         if entry.is_remote:
-            return f"'{entry.name}' is on a Device Server on another PC"
+            return f"'{entry.name}' is on a Device Server on another computer"
         driver = entry.driver or own
         if driver and normalize_name(driver) != normalize_name(DEMO):
             return f"'{entry.name}' uses the {driver} driver"

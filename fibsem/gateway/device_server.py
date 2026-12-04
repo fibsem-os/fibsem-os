@@ -1,9 +1,9 @@
-"""The Device Server the gateway runs on a device PC (a METEOR's Linux PC, an
-AFM PC), from ``~/.fibsem/device-server.yaml``.
+"""The Device Server the gateway runs on a device computer (a METEOR's Linux computer, an
+AFM computer), from ``~/.fibsem/device-server.yaml``.
 
 When the file exists the gateway starts the Device Server as it starts
 (``python -m fibsem.gateway.child``, stopped by its stop file), with the
-Python the file names under ``server.python`` (another environment on this PC,
+Python the file names under ``server.python`` (another environment on this computer,
 for a vendor's SDK), else its own. A Device Server that ends is shown stopped
 with its last log lines and is not started again by itself: Start on the
 gateway's page starts it. The gateway reads its health with
@@ -96,7 +96,7 @@ def _get(url: str, route: str, token: Optional[str]) -> Any:
 
 
 class DeviceServerProcess:
-    """The device PC's Device Server, run by the gateway: `ensure` starts it
+    """The device computer's Device Server, run by the gateway: `ensure` starts it
     once when its file exists; `start` and `stop` are the page's buttons;
     `state` is what the page shows."""
 
@@ -243,12 +243,27 @@ class DeviceServerProcess:
     # -- what the page shows -------------------------------------------------
 
     def listed(self) -> List[Dict[str, Any]]:
-        """This PC's Device Server as one row of ``GET /gateway``'s
-        ``device_servers``: none when this PC has no file."""
+        """This computer's Device Server as one row of ``GET /gateway``'s
+        ``device_servers``: none when this computer has no file."""
         state = self.state()
         if state.status == NOT_SET_UP:
             return []
-        return [{"kind": "here", "name": "This PC", **asdict(state)}]
+        return [{"kind": "here", "name": "This computer", **asdict(state)}]
+
+    def paired(self) -> List[Dict[str, Any]]:
+        """The computers paired with it, each with when it last called
+        (``seen_at``), as its ``/pairing`` lists them; none while it isn't
+        answering."""
+        state = self.state()
+        if state.status != RUNNING or state.url is None:
+            return []
+        try:
+            listing = self._get(state.url, "/pairing", self._token())
+        except Exception:  # noqa: BLE001 - not answering lists none
+            logger.debug("The Device Server's pairing list wasn't read")
+            return []
+        computers = listing.get("computers") if isinstance(listing, dict) else None
+        return computers if isinstance(computers, list) else []
 
     def state(self) -> DeviceServerState:
         with self._lock:
@@ -260,7 +275,7 @@ class DeviceServerProcess:
             return DeviceServerState(
                 status=NOT_SET_UP,
                 config=str(self._config),
-                detail=f"No {self._config.name}: this PC serves no devices.",
+                detail=f"No {self._config.name}: this computer serves no devices.",
             )
         url = self._url(server)
         python = str(server.get("python") or self._python)

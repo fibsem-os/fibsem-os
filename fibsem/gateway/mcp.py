@@ -16,7 +16,7 @@ with the secret the gateway started it with. A connect token is answered
 here, 403 ``connect_first``. The MCP calls the gateway's own port with the
 caller's token, so each tool call is checked as any agent's call is.
 
-Without the ``mcp`` extra installed on this PC, ``/mcp`` answers 503
+Without the ``mcp`` extra installed on this computer, ``/mcp`` answers 503
 ``no_mcp``.
 """
 
@@ -50,7 +50,7 @@ def _found() -> Optional[dict]:
 
 
 def mcp_installed() -> bool:
-    """Whether this PC has the ``mcp`` extra the served MCP needs."""
+    """Whether this computer has the ``mcp`` extra the served MCP needs."""
     return importlib.util.find_spec("mcp") is not None
 
 
@@ -174,7 +174,7 @@ class GatewayMcp:
         if not self._installed():
             return _refused(
                 503,
-                "This PC has no MCP: install fibsem with the mcp extra "
+                "This computer has no MCP: install fibsem with the mcp extra "
                 '(pip install "fibsem[mcp]") and restart the gateway.',
             )
         if not await self._started():

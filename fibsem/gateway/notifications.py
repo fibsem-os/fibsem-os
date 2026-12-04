@@ -1,10 +1,10 @@
 """The operator's routes for Slack notifications (``fibsem.alerts``): read and
-change this PC's settings, and send a test. The gateway serves them, so they
+change this computer's settings, and send a test. The gateway serves them, so they
 work with no app running; the session's alerts read the settings on each pass.
 
 Behind the operator token only: the agent can't turn notifications on, change
 where they go, or post. The bot token is never served or taken here; it is
-``FIBSEM_SLACK_TOKEN`` on this PC (`fibsem.keystore`).
+``FIBSEM_SLACK_TOKEN`` on this computer (`fibsem.keystore`).
 """
 
 import dataclasses

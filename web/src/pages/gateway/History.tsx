@@ -25,24 +25,25 @@ export interface Switch {
   app: string | null;
   experiment: string | null;
   window?: boolean | null;
-  /** "agent": an agent the operator allowed or denied, not a start or stop. */
+  /** "agent": an agent the operator allowed or denied, or a setting changed;
+   * "event": something the gateway noticed itself. Else a start or stop. */
   kind?: string | null;
 }
 
-type Kind = "app" | "agent";
+type Kind = "app" | "agent" | "event";
 type Entry =
   | { kind: "app"; at: number; switch: Switch }
   | { kind: "agent"; at: number; session: Session; running: boolean };
 
 /** One line of the history in words: what happened to which app. */
-function happened(s: Switch, name: string): string {
+export function happened(s: Switch, name: string): string {
   if (s.result.startsWith("refused"))
     return `Refused: ${s.result.replace(/^refused:\s*/, "")}`;
   if (s.result === "started")
     return `Started ${name}${s.window === true ? " with its window" : s.window === false ? " without a window" : ""}`;
   if (s.result === "stopped")
     return s.window ? `Closed ${name}'s window` : `Stopped ${name}`;
-  if (s.result === "closed") return `${name}'s window was closed at the PC`;
+  if (s.result === "closed") return `${name}'s window was closed at the computer`;
   const exit = s.result.match(/^exited \((.*)\)$/);
   if (exit) return `${name} ended on its own (exit ${exit[1]})`;
   return s.result;
@@ -76,6 +77,18 @@ export const stopped = (s: Session) =>
 const ROW =
   "grid grid-cols-1 gap-0.5 border-t border-border py-2 text-[13px] sm:grid-cols-[170px_52px_minmax(0,1fr)_fit-content(40%)] sm:gap-3";
 
+const TAG: Record<Kind, string> = { app: "App", agent: "Agent", event: "Gateway" };
+
+/** Which filter a history line is under: an agent allowed or denied is an
+ * Agent line, something the gateway noticed a Gateway line. */
+export const lineKind = (s: Switch): Kind =>
+  s.kind === "agent" ? "agent" : s.kind === "event" ? "event" : "app";
+
+/** A history line in words: a start or stop as `happened` says it, else
+ * the line's own words. */
+export const lineWords = (s: Switch, name: string): string =>
+  lineKind(s) === "app" ? happened(s, name) : s.result;
+
 function Tag({ kind }: { kind: Kind }) {
   return (
     <span
@@ -85,19 +98,19 @@ function Tag({ kind }: { kind: Kind }) {
           : "text-muted-foreground"
       }
     >
-      {kind === "agent" ? "Agent" : "App"}
+      {TAG[kind]}
     </span>
   );
 }
 
 function AppRow({ s, name }: { s: Switch; name: string }) {
-  const access = s.kind === "agent";
+  const kind = lineKind(s);
   return (
     <div className={ROW}>
       <span className="text-muted-foreground tabular-nums">
         {fmt.when(s.at)}
       </span>
-      <Tag kind={access ? "agent" : "app"} />
+      <Tag kind={kind} />
       <span
         className={cn(
           "min-w-0 break-words",
@@ -105,7 +118,7 @@ function AppRow({ s, name }: { s: Switch; name: string }) {
             "text-[var(--fibsem-semantic-warning-color)]",
         )}
       >
-        {access ? s.result : happened(s, name)}
+        {lineWords(s, name)}
         {s.experiment && (
           <span className="text-muted-foreground" title={s.experiment}>
             {" "}
@@ -114,7 +127,7 @@ function AppRow({ s, name }: { s: Switch; name: string }) {
         )}
       </span>
       <span className="text-muted-foreground">
-        {s.who} · {s.via}
+        {s.via ? `${s.who} · ${s.via}` : s.who}
       </span>
     </div>
   );
@@ -134,7 +147,7 @@ export function AgentRow({
   canResume: boolean;
   ready: string | null;
   /** The row's last column, in place of how it was started: on the Hub's
-   * page, which instrument and which PC. */
+   * page, which instrument and which computer. */
   where?: ReactNode;
   resumePath?: string;
   /** A session with no instrument: resumed with no level. */
@@ -166,7 +179,7 @@ export function AgentRow({
       <span title={session.experiment.path}>
         {session.experiment.name ?? lastPart(session.experiment.path)}
         {session.experiment.on_this_pc === false && (
-          <span className="text-muted-foreground"> · not on this PC</span>
+          <span className="text-muted-foreground"> · not on this computer</span>
         )}
       </span>,
     ]);
@@ -250,7 +263,7 @@ export function AgentRow({
 const APP_PAGE = 50;
 const AGENT_PAGE = 20;
 
-/** Starts and stops of the app and this PC's agent sessions, newest first. */
+/** Starts and stops of the app and this computer's agent sessions, newest first. */
 export function History({
   apps,
   ready,
@@ -293,9 +306,8 @@ export function History({
   const appEntries = (history.data?.switches ?? []).map(
     (s): Entry => ({ kind: "app", at: s.at * 1000, switch: s }),
   );
-  // An agent allowed or denied is filed under Agent.
   const shownAs = (e: Entry): Kind =>
-    e.kind === "app" && e.switch.kind === "agent" ? "agent" : e.kind;
+    e.kind === "app" ? lineKind(e.switch) : e.kind;
   const agentEntries = [...(state?.running ? [state.running] : []), ...listed]
     .filter((s) => s.started)
     .map(
@@ -320,18 +332,18 @@ export function History({
     .filter((e) => shown === "all" || shownAs(e) === shown)
     .filter((e) => e.at >= floor)
     .sort((a, b) => b.at - a.at);
-  const more = shown === "app" ? appMore : shown === "agent" ? agentMore : appMore || agentMore;
+  const more = shown === "agent" ? agentMore : shown === "all" ? appMore || agentMore : appMore;
   const error = (history.error ?? agent.error ?? sessions.error) as Error | null;
   return (
     <Card className="flex flex-col gap-2">
       <div className="flex gap-1.5 pb-1">
-        {(["all", "app", "agent"] as const).map((k) => (
+        {(["all", "app", "agent", "event"] as const).map((k) => (
           <Button
             key={k}
             variant={shown === k ? "default" : "ghost"}
             onClick={() => setShown(k)}
           >
-            {k === "all" ? "All" : k === "app" ? "App" : "Agent"}
+            {k === "all" ? "All" : TAG[k]}
           </Button>
         ))}
       </div>

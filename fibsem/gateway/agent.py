@@ -1,4 +1,4 @@
-"""The gateway's agent: one ``fibsem-agent`` for this PC's microscope, started
+"""The gateway's agent: one ``fibsem-agent`` for this computer's microscope, started
 and ended from the gateway's page or window, kept by an `AgentSessionManager`.
 
 Start works with the app running, with or without a microscope connected,
@@ -91,7 +91,7 @@ class AgentState:
 
 @dataclass
 class SessionsPage:
-    """The newest sessions run on this PC, newest first, and whether there
+    """The newest sessions run on this computer, newest first, and whether there
     are older ones."""
 
     sessions: List[Dict[str, Any]] = field(default_factory=list)
@@ -251,8 +251,8 @@ def _row(record: dict, platform: str = sys.platform) -> Dict[str, Any]:
 
 
 class GatewayAgent:
-    """Start, end and show this PC's agent. One per gateway: the microscope
-    is this PC. The App Server is found by its discovery file."""
+    """Start, end and show this computer's agent. One per gateway: the microscope
+    is this computer. The App Server is found by its discovery file."""
 
     def __init__(
         self,
@@ -561,7 +561,7 @@ class GatewayAgent:
             record = read_json(folder / RECORD) if folder else {}
             if folder is None or not record:
                 raise GatewayRefused(
-                    404, "no_session", f"No session {session_id} on this PC."
+                    404, "no_session", f"No session {session_id} on this computer."
                 )
             why = _why_not(record, self._platform)
             if why:
@@ -648,7 +648,7 @@ class GatewayAgent:
         and the App Server's url. *mode* is a resumed session's own. With
         *wait* (Start), no app is no refusal: the url is None and the agent
         waits for the app. With *hub* (an agent a Hub runs), only the
-        instrument's checks: the API key and code mode are the hub PC's."""
+        instrument's checks: the API key and code mode are the hub computer's."""
         try:
             level = AgentLevel(str(level).lower()).value
         except ValueError as exc:
@@ -687,7 +687,7 @@ class GatewayAgent:
             raise GatewayRefused(
                 409,
                 "no_api_key",
-                f"No API key: run fibsem-cli key set {API_KEY} on this PC.",
+                f"No API key: run fibsem-cli key set {API_KEY} on this computer.",
             )
         config = self.configuration(playbook) if playbook and not hub else {}
         if "code" in (config.get("mode"), mode) and self._platform == "win32":

@@ -456,7 +456,7 @@ curl -s -o out.jpg -H "Authorization: Bearer $TOKEN" \
 ```
 
 `app_get_status` gives the experiment's folder (`experiment.path`). On the
-microscope PC, the offline reader (*Reading a finished experiment offline*) reads
+microscope computer, the offline reader (*Reading a finished experiment offline*) reads
 the record from there
 while the run is going.
 

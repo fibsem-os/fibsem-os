@@ -64,7 +64,7 @@ FORMER_SHORTCUT_NAMES = ("Agent Gateway",)
 
 
 def call(method: str, route: str, body: Optional[dict] = None, timeout: float = 3.0):
-    """Call the gateway on this PC as the operator: its answer, or None when no
+    """Call the gateway on this computer as the operator: its answer, or None when no
     gateway runs. Raises `urllib.error.HTTPError` for a refusal. Standard
     library only, so a desktop launch stays cheap to import."""
     found = read_gateway_file()
@@ -86,7 +86,7 @@ def call(method: str, route: str, body: Optional[dict] = None, timeout: float = 
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="fibsem-gateway",
-        description="Start and stop the app on this microscope PC, here or for a hub.",
+        description="Start and stop the app on this microscope computer, here or for a hub.",
     )
     commands = parser.add_subparsers(dest="command")
     run = commands.add_parser("run", help="Run the gateway (the default).")
@@ -147,7 +147,7 @@ def _connection(extra: List[str]) -> List[str]:
 
 
 def _app_url() -> Optional[str]:
-    """The App Server running on this PC, whoever started it: the gateway
+    """The App Server running on this computer, whoever started it: the gateway
     passes calls to it, else to the Agent Server (`AgentHostProcess`)."""
     found = read_discovery_file()
     return found.get("url") if found else None
@@ -196,19 +196,20 @@ def run(port: int, window: bool, connection: List[str], minimised: bool = False)
     auth = GatewayAuth.from_disk()
     # The agent's routes while no app runs: the agent works with no app.
     agent_host = AgentHostProcess(_python())
-    # This PC's devices, when it has a device-server.yaml (a device PC).
+    # This computer's devices, when it has a device-server.yaml (a device computer).
     device_server = DeviceServerProcess(_python())
     # The Device Servers the microscope reaches, from the remote entries of
     # the configuration the running app connects with, else of the one the
-    # page's Overview shows, else of the Defaults' one; this PC's own first.
+    # page's Overview shows, else of the Defaults' one; this computer's own first.
     remote_servers = DeviceServers(
         lambda: configuration_file(
             gateway.connection_flags(),
             remote_servers.shown or read_defaults().configuration,
             saved_configurations(),
-        )
+        ),
+        said=lambda what: gateway.record_event(what),
     )
-    # A SEM PC's gateway asking to pair with this PC's Device Server.
+    # A microscope computer's gateway asking to pair with this computer's Device Server.
     peer_asks = PeerAsks(auth.pairing.tokens, lambda: PairedTokens(DEVICE_PAIRED_FILE))
     gateway.device_servers_file = remote_servers.file
     gateway.device_servers = lambda: _device_servers(device_server, remote_servers)
@@ -292,7 +293,7 @@ def run(port: int, window: bool, connection: List[str], minimised: bool = False)
         lambda: _run_parts(agent_host, device_server, remote_servers)
     )
     gateway.watchers.append(mcp.ensure)
-    # Unpairing a SEM PC's gateway in Pairing ends its Device Server pairing.
+    # Unpairing a microscope computer's gateway in Pairing ends its Device Server pairing.
     gateway.watchers.append(peer_asks.forget_orphans)
     gateway.start()
     print(f"Gateway at http://127.0.0.1:{port}/ui/gateway")
@@ -340,7 +341,7 @@ def run(port: int, window: bool, connection: List[str], minimised: bool = False)
 
 def _close_all(restarting: bool, agent, gateway: Gateway, parts) -> None:
     """Close what the gateway runs, the tunnels last (*parts*: the agent host,
-    MCP, this PC's Device Server, the remote Device Servers' tunnels)."""
+    MCP, this computer's Device Server, the remote Device Servers' tunnels)."""
     agent_host, mcp, device_server, remote_servers = parts
     # A restart leaves the app running for the next gateway to take back;
     # closed on purpose, an agent left unfinished waits for Resume.
@@ -355,7 +356,7 @@ def _close_all(restarting: bool, agent, gateway: Gateway, parts) -> None:
             ("the gateway", gateway.close),
             ("the agent host", agent_host.close),
             ("MCP", mcp.close),
-            ("this PC's Device Server", device_server.close),
+            ("this computer's Device Server", device_server.close),
             ("the tunnels", remote_servers.close),
         ]
     )
@@ -523,7 +524,7 @@ def shortcut_command(path: Path, connection: List[str]) -> List[str]:
         f"$s.TargetPath = {quoted(str(pythonw()))}; "
         f"$s.Arguments = {quoted(arguments)}; "
         f"$s.WorkingDirectory = {quoted(str(Path.home()))}; "
-        f"$s.Description = {quoted('Runs apps on this microscope PC for a hub')}; "
+        f"$s.Description = {quoted('Runs apps on this microscope computer for a hub')}; "
         "$s.Save()"
     )
     return ["powershell", "-NoProfile", "-NonInteractive", "-Command", script]

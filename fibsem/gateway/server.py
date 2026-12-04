@@ -4,25 +4,25 @@
 paired but an agent (an agent's token is refused on the gateway's own routes); ``POST /gateway/start`` and ``/gateway/stop`` for the operator, or a
 hub the operator granted "may start and stop apps" (`SWITCH_MODES`); forcing
 past a running workflow, and ``/gateway/claim`` (a desktop launch on this
-PC), for the operator only. ``/gateway/microscope/...`` connects and
+computer), for the operator only. ``/gateway/microscope/...`` connects and
 disconnects the running host's microscope, ``/gateway/app/agent-page`` links the operator to
 its Agent page, ``/gateway/show`` brings the gateway's window to the front,
 ``/gateway/quit`` stops (or restarts) the gateway for the
 operator, and ``/gateway/agent`` reads, starts and ends this
-PC's agent (`fibsem.gateway.agent`), resuming an ended session too, with
+computer's agent (`fibsem.gateway.agent`), resuming an ended session too, with
 the same rules as starting the app. ``/gateway/defaults`` is what the page
 fills in for the next start (the operator saves it), and ``/gateway/secrets``
-says which keys this PC has, never what they are. ``/app/notifications`` is
-this PC's Slack settings, and ``POST /app/report`` its bug report, both the
+says which keys this computer has, never what they are. ``/app/notifications`` is
+this computer's Slack settings, and ``POST /app/report`` its bug report, both the
 operator's only (`fibsem.gateway.notifications`, `fibsem.gateway.report`).
 ``/app/knowledge`` is this microscope's knowledge base, the one route where the
 gateway takes an agent's token (`fibsem.gateway.knowledge`).
 With *passthrough*, the App Server's ``/app``, ``/microscope``, ``/services``
 and ``/capabilities`` are served on the gateway's port too
 (`fibsem.gateway.passthrough`), its token checks as ever.
-The gateway alone pairs, for every server on this PC: the pairing routes
+The gateway alone pairs, for every server on this computer: the pairing routes
 (`fibsem.server.pairing_routes`) with the operator, agent and hub roles, an
-agent on this PC asking to connect (``POST /connect``, with ``gateway.json``'s
+agent on this computer asking to connect (``POST /connect``, with ``gateway.json``'s
 token) and ``/gateway/connections``, where the operator allows or denies it.
 It serves the web app (``/ui``); the page is ``/ui/gateway``.
 """
@@ -42,7 +42,7 @@ from fastapi.responses import RedirectResponse
 
 from fibsem.ai.agent.playbooks import DEFAULT as DEFAULT_PLAYBOOK
 from fibsem.api.discovery import health_answer
-from fibsem.api.operator_token import load_operator_token
+from fibsem.api.operator_token import load_operator_token, read_device_token
 from fibsem.api.report import MAX_GOAL
 from fibsem.gateway import roles
 from fibsem.gateway import settings as gateway_settings
@@ -98,10 +98,10 @@ __all__ = ["GatewayAuth", "build_gateway_app"]
 
 @dataclass
 class GatewayAuth:
-    """The install's operator token and this PC's paired computers: the one
+    """The install's operator token and this computer's paired computers: the one
     ``paired.json`` every server here checks tokens against. The gateway alone
     pairs: browsers and other computers as the operator, agents, and hubs; and
-    an agent on this PC asks to connect with *connect_token* (in
+    an agent on this computer asks to connect with *connect_token* (in
     ``gateway.json``), which the operator allows (*connections*). Shaped as the
     App Server's `AuthConfig` where the pairing routes look."""
 
@@ -128,8 +128,8 @@ class GatewayAuth:
         return computer if computer is not None and computer.role == HUB else None
 
     def peer(self, token: Optional[str]) -> Optional[PairedComputer]:
-        """A SEM PC's gateway paired through the gateways (`fibsem.gateway.peers`):
-        it may start and stop this PC's Device Server, and nothing else."""
+        """A microscope computer's gateway paired through the gateways (`fibsem.gateway.peers`):
+        it may start and stop this computer's Device Server, and nothing else."""
         computer = self.pairing.tokens.match(token)
         return computer if computer is not None and computer.role == GATEWAY else None
 
@@ -145,7 +145,7 @@ class GatewayAuth:
         cls, token_file: Optional[Path] = None, paired_file: Optional[Path] = None
     ) -> "GatewayAuth":
         """The install's tokens, and asks to connect with a fresh connect
-        token, allowed at once from this PC while the operator's setting says
+        token, allowed at once from this computer while the operator's setting says
         so (``install.app_server.allow_local_agents``)."""
         tokens = PairedTokens(paired_file)
         return cls(
@@ -161,7 +161,7 @@ class Caller:
     who: str
     operator: bool
     may_switch: bool
-    # This install's own operator token: the operator at this PC (the
+    # This install's own operator token: the operator at this computer (the
     # gateway's window, or the page it opens), never a paired computer.
     local: bool = False
 
@@ -203,6 +203,17 @@ def _refused(status: int, error_type: str, message: str) -> HTTPException:
     return HTTPException(status, detail={"error_type": error_type, "message": message})
 
 
+def _asked_from(request: Request, body: Dict[str, Any]) -> str:
+    """Where a pairing ask came from: the address the Device Server here
+    says, when it passes the ask on with its own token; else the caller's."""
+    origin = request.client.host if request.client else "unknown"
+    own = read_device_token()
+    said = body.get("origin")
+    if own and isinstance(said, str) and _matches(_bearer_token(request), own):
+        origin = said
+    return origin
+
+
 def _said(gateway: Gateway) -> Callable[[Any, str], None]:
     """What the role routes changed, in the gateway's history."""
     return lambda found, what: gateway.record_access(found.who, "page", what)
@@ -223,7 +234,7 @@ def routes_beside_the_app() -> List[APIRouter]:
 
 def _own_app_routes(passthrough: Optional[PassThrough]) -> List[APIRouter]:
     """The ``/app`` routes the gateway answers itself, before the pass-through:
-    this PC's Slack settings, its knowledge base (up with no app and no agent)
+    this computer's Slack settings, its knowledge base (up with no app and no agent)
     and its bug report, which the running app adds its part to."""
     refusal = passthrough.refusal if passthrough is not None else None
     ask_app = passthrough.ask_app if passthrough is not None else None
@@ -233,6 +244,122 @@ def _own_app_routes(passthrough: Optional[PassThrough]) -> List[APIRouter]:
         gateway_knowledge_router(refusal, ask_app),
         build_report_router(ask_app),
     ]
+
+
+def _remote_device_server_routes(
+    app: FastAPI,
+    caller: Callable[..., Any],
+    gateway: Gateway,
+    remote_servers: DeviceServers,
+    operator_only: Callable[[Caller, str], None],
+) -> None:
+    """The routes over the Device Servers the configuration names on other
+    computers: add, remove, pair, start and stop, the operator only."""
+
+    def edit_entry(found: Caller, what: str, edit) -> GatewayState:
+        operator_only(found, "adds Device Servers")
+        try:
+            path = edit()
+        except EntryRefused as refused:
+            raise _refused(refused.status, "bad_entry", str(refused)) from None
+        name = path.name if path is not None else "the configuration"
+        gateway.record_access(found.who, "page", f"{what} in {name}")
+        return gateway.state()
+
+    @app.post("/gateway/device-servers", response_model=GatewayState)
+    def add_device_server(
+        body: Dict[str, Any], found: Caller = Depends(caller)
+    ) -> GatewayState:
+        """``{device, address, port, tunnel}``: point *device* at a Device
+        Server in the configuration the app connects with (one entry's
+        ``remote:``, and ``tunnel: user@host`` for an SSH tunnel). It
+        counts from the app's next connect. The operator only."""
+        device = str(body.get("device") or "")
+        return edit_entry(
+            found,
+            f"added a Device Server for {device}",
+            lambda: remote_servers.add(
+                device,
+                str(body.get("address") or ""),
+                body.get("port"),
+                body.get("tunnel"),
+            ),
+        )
+
+    @app.put("/gateway/device-servers/configuration")
+    def show_device_servers_of(
+        body: Dict[str, Any], found: Caller = Depends(caller)
+    ) -> Dict[str, Any]:
+        """``{name}``: the saved configuration the Overview shows, so the
+        Device Servers listed while the app isn't running are its; None
+        for the default. The operator only."""
+        operator_only(found, "picks the configuration shown")
+        name = body.get("name")
+        remote_servers.show(str(name) if name else None)
+        return {"name": remote_servers.shown}
+
+    @app.delete("/gateway/device-servers/{device}", response_model=GatewayState)
+    def remove_device_server(
+        device: str, found: Caller = Depends(caller)
+    ) -> GatewayState:
+        """Take *device* off its Device Server in that configuration. The
+        operator only."""
+        return edit_entry(
+            found,
+            f"removed the Device Server for {device}",
+            lambda: remote_servers.remove(device),
+        )
+
+
+def _remote_device_server_acts(
+    app: FastAPI,
+    caller: Callable[..., Any],
+    gateway: Gateway,
+    remote_servers: DeviceServers,
+    operator_only: Callable[[Caller, str], None],
+) -> None:
+    """Pair, cancel, start and stop a Device Server on another computer."""
+
+    def remote_act(found: Caller, key: str, act: str, code: str = ""):
+        operator_only(found, "pairs, starts and stops")
+        try:
+            if act == "pair":
+                remote_servers.pair(key)
+            elif act == "cancel pairing with":
+                remote_servers.cancel(key)
+            elif act == "pair by code":
+                remote_servers.pair_with_code(key, code)
+            else:
+                remote_servers.switch(key, act)
+        except PairRefused as refused:
+            raise _refused(refused.status, "device_server", str(refused)) from None
+        gateway.record_access(found.who, "page", f"{act} the Device Server at {key}")
+        return gateway.state()
+
+    @app.post("/gateway/device-servers/{key}/pair", response_model=GatewayState)
+    def pair_device_server(
+        key: str, found: Caller = Depends(caller), body: Optional[dict] = None
+    ):
+        """Ask the Device Server to pair, through its tunnel or on the lab
+        network; the operator at its computer allows it. ``{code}``
+        pairs by the code its ``--pair`` shows instead. The operator only."""
+        code = str((body or {}).get("code") or "")
+        return remote_act(found, key, "pair by code" if code else "pair", code)
+
+    @app.post("/gateway/device-servers/{key}/pair/cancel", response_model=GatewayState)
+    def cancel_device_server_pairing(key: str, found: Caller = Depends(caller)):
+        """Stop asking. The operator only."""
+        return remote_act(found, key, "cancel pairing with")
+
+    @app.post("/gateway/device-servers/{key}/start", response_model=GatewayState)
+    def start_remote_device_server(key: str, found: Caller = Depends(caller)):
+        """Start it through its computer's gateway, once paired. The operator only."""
+        return remote_act(found, key, "start")
+
+    @app.post("/gateway/device-servers/{key}/stop", response_model=GatewayState)
+    def stop_remote_device_server(key: str, found: Caller = Depends(caller)):
+        """Stop it through its computer's gateway, once paired. The operator only."""
+        return remote_act(found, key, "stop")
 
 
 def build_gateway_app(
@@ -335,7 +462,7 @@ def build_gateway_app(
     def start(body: Dict[str, Any], found: Caller = Depends(switcher)):
         """``{app, window, experiment | last, create, force, connect,
         configuration, settings}``:
-        stop the running app and start this one, with its window at this PC
+        stop the running app and start this one, with its window at this computer
         (the default) or without, connecting *configuration* (the default one)
         as it starts when *connect*."""
         roles.require("app", "Starting apps")
@@ -372,9 +499,11 @@ def build_gateway_app(
 
     @app.post("/gateway/claim", response_model=GatewayState)
     def claim(body: Dict[str, Any], found: Caller = Depends(caller)):
-        """``{pid, app}``: a desktop launch on this PC takes the app's place."""
+        """``{pid, app}``: a desktop launch on this computer takes the app's place."""
         if not found.operator:
-            raise _refused(403, "operator_only", "Only a launch at the PC claims.")
+            raise _refused(
+                403, "operator_only", "Only a launch at the computer claims."
+            )
         try:
             pid = int(body["pid"])
         except (KeyError, TypeError, ValueError):
@@ -432,14 +561,14 @@ def build_gateway_app(
             limit: int = Query(SESSIONS_PAGE, ge=1, le=SESSIONS_MAX),
             found: Caller = Depends(caller),
         ):
-            """This PC's newest *limit* agent sessions, newest first, each
+            """This computer's newest *limit* agent sessions, newest first, each
             as `/gateway/agent` lists one; ``more`` says whether older ones
             are kept."""
             return agent.sessions(limit)
 
         @app.get("/gateway/agent/playbooks")
         def get_playbooks(found: Caller = Depends(caller)) -> List[dict]:
-            """The playbooks on this PC, as ``fibsem-agent --list-playbooks``."""
+            """The playbooks on this computer, as ``fibsem-agent --list-playbooks``."""
             return _act(found, {}, lambda force, via: agent.playbooks())
 
         @app.get("/gateway/agent/playbooks/{name}")
@@ -538,7 +667,7 @@ def build_gateway_app(
 
         @app.post("/gateway/agent/slot")
         def take_slot(body: Dict[str, Any], found: Caller = Depends(switcher)):
-            """For an agent a paired Hub runs on its own PC.
+            """For an agent a paired Hub runs on its own computer.
             ``{session_id, playbook, goal, level, budget_usd, replace}``: the
             instrument's checks, the agent's token (in this answer only), the
             level. ``{session_id, rejoin: true, token}``: the same session
@@ -606,13 +735,20 @@ def build_gateway_app(
 
         @app.get("/gateway/device-server")
         def get_device_server(found: Caller = Depends(caller)) -> dict:
-            """This PC's Device Server (from ``device-server.yaml``): stopped,
+            """This computer's Device Server (from ``device-server.yaml``): stopped,
             starting, running or not set up, its devices and its last log
             lines."""
             return asdict(device_server.state())
 
+        @app.get("/gateway/device-server/paired")
+        def get_device_server_paired(found: Caller = Depends(caller)) -> List[dict]:
+            """The computers paired with this computer's Device Server, each
+            with when it last called. The operator only."""
+            operator_only(found, "sees who uses this computer's devices")
+            return device_server.paired()
+
         def starter(request: HTTPConnection) -> Caller:
-            """The operator, or a SEM PC's gateway paired to start and stop
+            """The operator, or a microscope computer's gateway paired to start and stop
             the Device Server (`fibsem.gateway.peers`); no one else."""
             peer = auth.peer(_bearer_token(request))
             if peer is not None and START_DEVICE_SERVER in peer.grants:
@@ -630,35 +766,38 @@ def build_gateway_app(
         @app.post("/gateway/device-server/start")
         def start_device_server(found: Caller = Depends(starter)) -> dict:
             """Start it; a running one is left as it is. The operator, or a
-            paired SEM PC's gateway."""
+            paired microscope computer's gateway."""
             return device_server_act(found, "start")
 
         @app.post("/gateway/device-server/stop")
         def stop_device_server(found: Caller = Depends(starter)) -> dict:
             """Stop it: it switches its devices off as it ends. The operator,
-            or a paired SEM PC's gateway."""
+            or a paired microscope computer's gateway."""
             return device_server_act(found, "stop")
 
     if device_server is not None and peers is not None:
 
         @app.post("/gateway/peers/ask")
         def ask_to_pair(request: Request, body: Optional[Dict[str, Any]] = None):
-            """Unauthenticated: a SEM PC's gateway asks to pair with this PC's
-            Device Server, ``{name, id?, wait_s?}``. Nothing comes back until
+            """Unauthenticated: a microscope computer's gateway asks to pair with this computer's
+            Device Server, ``{name, id?, wait_s?}``, most often passed on by
+            the Device Server itself (`fibsem.server.device_pair_ask`). Nothing comes back until
             the operator here allows it: ``{state: waiting, id}``, then
             ``allowed`` with the two tokens, to that id only, or ``denied``.
-            Only on a PC that serves devices."""
+            Only on a computer that serves devices."""
             if device_server.state().status == NOT_SET_UP:
-                raise _refused(404, "no_devices", "This PC serves no devices.")
+                raise _refused(404, "no_devices", "This computer serves no devices.")
             body = body or {}
             try:
                 wait_s = float(body.get("wait_s", 20.0))
             except (TypeError, ValueError):
                 wait_s = 20.0
-            origin = request.client.host if request.client else "unknown"
+            origin = _asked_from(request, body)
             return peers.ask(
                 str(body.get("name") or ""),
-                "this PC's SSH tunnel" if origin in ("127.0.0.1", "::1") else origin,
+                "this computer's SSH tunnel"
+                if origin in ("127.0.0.1", "::1")
+                else origin,
                 ask_id=str(body.get("id") or "") or None,
                 wait_s=wait_s,
             )
@@ -695,90 +834,10 @@ def build_gateway_app(
             return answer_ask(found, ask, False)
 
     if remote_servers is not None:
-
-        def edit_entry(found: Caller, what: str, edit) -> GatewayState:
-            operator_only(found, "adds Device Servers")
-            try:
-                path = edit()
-            except EntryRefused as refused:
-                raise _refused(refused.status, "bad_entry", str(refused)) from None
-            name = path.name if path is not None else "the configuration"
-            gateway.record_access(found.who, "page", f"{what} in {name}")
-            return gateway.state()
-
-        @app.post("/gateway/device-servers", response_model=GatewayState)
-        def add_device_server(
-            body: Dict[str, Any], found: Caller = Depends(caller)
-        ) -> GatewayState:
-            """``{device, address, port, tunnel}``: point *device* at a Device
-            Server in the configuration the app connects with (one entry's
-            ``remote:``, and ``tunnel: user@host`` for an SSH tunnel). It
-            counts from the app's next connect. The operator only."""
-            device = str(body.get("device") or "")
-            return edit_entry(
-                found,
-                f"added a Device Server for {device}",
-                lambda: remote_servers.add(
-                    device,
-                    str(body.get("address") or ""),
-                    body.get("port"),
-                    body.get("tunnel"),
-                ),
-            )
-
-        @app.put("/gateway/device-servers/configuration")
-        def show_device_servers_of(
-            body: Dict[str, Any], found: Caller = Depends(caller)
-        ) -> Dict[str, Any]:
-            """``{name}``: the saved configuration the Overview shows, so the
-            Device Servers listed while the app isn't running are its; None
-            for the default. The operator only."""
-            operator_only(found, "picks the configuration shown")
-            name = body.get("name")
-            remote_servers.show(str(name) if name else None)
-            return {"name": remote_servers.shown}
-
-        def remote_act(found: Caller, key: str, act: str):
-            operator_only(found, "pairs, starts and stops")
-            try:
-                if act == "pair":
-                    remote_servers.pair(key)
-                else:
-                    remote_servers.switch(key, act)
-            except PairRefused as refused:
-                raise _refused(refused.status, "device_server", str(refused)) from None
-            gateway.record_access(
-                found.who, "page", f"{act} the Device Server at {key}"
-            )
-            return gateway.state()
-
-        @app.post("/gateway/device-servers/{key}/pair", response_model=GatewayState)
-        def pair_device_server(key: str, found: Caller = Depends(caller)):
-            """Ask the Device Server's PC gateway to pair (through its SSH
-            tunnel); the operator there allows it. The operator only."""
-            return remote_act(found, key, "pair")
-
-        @app.post("/gateway/device-servers/{key}/start", response_model=GatewayState)
-        def start_remote_device_server(key: str, found: Caller = Depends(caller)):
-            """Start it through its PC's gateway, once paired. The operator only."""
-            return remote_act(found, key, "start")
-
-        @app.post("/gateway/device-servers/{key}/stop", response_model=GatewayState)
-        def stop_remote_device_server(key: str, found: Caller = Depends(caller)):
-            """Stop it through its PC's gateway, once paired. The operator only."""
-            return remote_act(found, key, "stop")
-
-        @app.delete("/gateway/device-servers/{device}", response_model=GatewayState)
-        def remove_device_server(
-            device: str, found: Caller = Depends(caller)
-        ) -> GatewayState:
-            """Take *device* off its Device Server in that configuration. The
-            operator only."""
-            return edit_entry(
-                found,
-                f"removed the Device Server for {device}",
-                lambda: remote_servers.remove(device),
-            )
+        _remote_device_server_routes(
+            app, caller, gateway, remote_servers, operator_only
+        )
+        _remote_device_server_acts(app, caller, gateway, remote_servers, operator_only)
 
     @app.get("/gateway/defaults", response_model=GatewayDefaults)
     def get_defaults(found: Caller = Depends(caller)):
@@ -804,18 +863,18 @@ def build_gateway_app(
     def get_secrets(found: Caller = Depends(caller)) -> List[dict]:
         """Each key fibsemOS reads, and each connector's token: whether it is
         set here and where from, and whether this caller may change it (the
-        operator at this PC). The key itself never leaves this PC."""
+        operator at this computer). The key itself never leaves this computer."""
         here = found.local
         return [{**row, "can_set": here} for row in gateway_settings.key_rows()]
 
     def at_this_pc(found: Caller) -> None:
-        """Keys are set only by the operator at this PC: this install's own
+        """Keys are set only by the operator at this computer: this install's own
         token, never a paired computer, a hub or an agent."""
         if not found.local:
             raise _refused(
                 403,
                 "at_this_pc_only",
-                "Keys are set only at this PC, on the gateway's own page.",
+                "Keys are set only at this computer, on the gateway's own page.",
             )
 
     @app.put("/gateway/secrets/{name}")
@@ -832,7 +891,7 @@ def build_gateway_app(
 
     @app.delete("/gateway/secrets/{name}")
     def delete_secret(name: str, found: Caller = Depends(caller)):
-        """Remove a stored key: this PC stops using it (turn it off where it
+        """Remove a stored key: this computer stops using it (turn it off where it
         was issued too)."""
         at_this_pc(found)
         try:
@@ -849,14 +908,14 @@ def build_gateway_app(
     def get_connectors(found: Caller = Depends(caller)) -> dict:
         """The lab's connectors (``mcp.yaml``) as the file has them, each
         with why it can't be used, if it can't; and whether this caller may
-        change a command connector (the operator at this PC)."""
+        change a command connector (the operator at this computer)."""
         operator_only(found, "reads the connectors")
         return {**gateway_settings.connectors(), "at_this_pc": found.local}
 
     @app.put("/gateway/connectors/{name}")
     def put_connector(name: str, body: Dict[str, Any], found: Caller = Depends(caller)):
         """``{entry, confirm?}``: add or replace a connector, checked as the
-        agent reads it. A command connector: at this PC only, a new or
+        agent reads it. A command connector: at this computer only, a new or
         changed command once *confirm* repeats it (428 until then)."""
         operator_only(found, "changes the connectors")
         body = body or {}
@@ -890,16 +949,16 @@ def build_gateway_app(
 
     @app.get("/gateway/this-pc")
     def get_this_pc(found: Caller = Depends(caller)) -> dict:
-        """This PC's install settings, and whether this caller may change the
-        ones kept to the operator at this PC."""
-        operator_only(found, "reads this PC's settings")
+        """This computer's install settings, and whether this caller may change the
+        ones kept to the operator at this computer."""
+        operator_only(found, "reads this computer's settings")
         return {**gateway_settings.this_pc(), "at_this_pc": found.local}
 
     @app.put("/gateway/this-pc")
     def put_this_pc(body: Dict[str, Any], found: Caller = Depends(caller)) -> dict:
         """The fields to change: ``microscope``, ``allow_local_agents`` (at
-        this PC only), ``port`` (from the next start), ``update_check``."""
-        operator_only(found, "changes this PC's settings")
+        this computer only), ``port`` (from the next start), ``update_check``."""
+        operator_only(found, "changes this computer's settings")
         try:
             saved = gateway_settings.save_this_pc(body, found.local)
         except gateway_settings.KeyRefused as refused:
@@ -947,7 +1006,7 @@ def build_gateway_app(
 
     @app.get("/gateway/connections")
     def get_connections(found: Caller = Depends(caller)) -> dict:
-        """``{asking, always_allow_local}``: the agent on this PC asking to
+        """``{asking, always_allow_local}``: the agent on this computer asking to
         connect, as its card shows it, or none."""
         _operator(found)
         connections = _connections()
@@ -1037,7 +1096,7 @@ _LIBRARY_VERBS = {"PUT": "saved", "POST": "made", "DELETE": "removed"}
 def _record_hub_act(
     gateway, auth: GatewayAuth, method: str, path: str, status: int, token: str
 ) -> None:
-    """What a paired Hub did to this PC's agent from its own Agent page (a
+    """What a paired Hub did to this computer's agent from its own Agent page (a
     message, an answer, Stop agent, the level) goes in History, with its name."""
     hub = auth.hub(token)
     name = act_name(method, path) if hub is not None else None
