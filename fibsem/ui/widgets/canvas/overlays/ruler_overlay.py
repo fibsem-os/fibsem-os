@@ -10,6 +10,7 @@ from fibsem.theme.tokens import (
     WHITE_ICON_COLOR,
 )
 from fibsem.ui.widgets.canvas.overlays.base import CanvasOverlay
+from fibsem.ui.widgets.canvas.overlays.ruler_profile import RulerProfile, line_profile
 from fibsem.utils import format_distance
 
 if TYPE_CHECKING:
@@ -30,7 +31,8 @@ class RulerOverlay(CanvasOverlay):
     Drag either endpoint — or the line body — to measure; the label shows the
     distance using the canvas pixel size (SI-formatted), or pixels when the
     pixel size is unknown.  Endpoints live in data (image-pixel) coordinates, so
-    the ruler survives zoom / pan and image swaps.
+    the ruler survives zoom / pan and image swaps. The intensity along it is
+    plotted at the canvas's bottom left (:class:`RulerProfile`).
 
     Inert until :meth:`set_visible(True)` (driven by the canvas ruler button):
     it builds no artists and captures no input while hidden, so canvases that
@@ -59,12 +61,14 @@ class RulerOverlay(CanvasOverlay):
         self._drag_start_pts = None
         self._blit_bg = None
         self._cids: List[int] = []
+        self._profile: Optional[RulerProfile] = None
 
     # ── overlay protocol ──────────────────────────────────────────────────
 
     def attach(self, ax, canvas: "FibsemImageCanvas") -> None:
         self._ax = ax
         self._canvas = canvas
+        self._profile = RulerProfile(self._color, canvas)
         self._cids = [
             canvas.mpl_connect("button_press_event", self._on_press),
             canvas.mpl_connect("motion_notify_event", self._on_motion),
@@ -80,6 +84,9 @@ class RulerOverlay(CanvasOverlay):
                     pass
         self._cids = []
         self._remove_artists()
+        if self._profile is not None:
+            self._profile.deleteLater()
+            self._profile = None
         self._ax = None
         self._canvas = None
 
@@ -109,6 +116,19 @@ class RulerOverlay(CanvasOverlay):
             self._rebuild()
         if self._canvas is not None:
             self._canvas.draw_idle()
+
+    def refresh_profile(self) -> None:
+        """Re-read the intensity along the ruler, as after a new frame."""
+        profile = self._profile
+        if profile is None:
+            return
+        source = getattr(self._canvas, "profile_frame", None)
+        frame = None if source is None else source()
+        values = None
+        p1, p2 = self._p1, self._p2
+        if self._line is not None and frame is not None and p1 and p2:
+            values = line_profile(frame, p1, p2)
+        profile.show_profile(values)
 
     def measurement(self) -> Optional[float]:
         """Current distance in metres (or pixels when no pixel size), or None."""
@@ -143,6 +163,8 @@ class RulerOverlay(CanvasOverlay):
                 except Exception:
                     pass
         self._line = self._dots = self._label = None
+        if self._profile is not None:
+            self._profile.show_profile(None)
 
     def _xs_ys(self) -> Tuple[List[float], List[float]]:
         return [self._p1[0], self._p2[0]], [self._p1[1], self._p2[1]]
@@ -190,6 +212,7 @@ class RulerOverlay(CanvasOverlay):
                 linewidth=0.8,
             ),
         )
+        self.refresh_profile()
 
     def _text(self) -> str:
         d = math.hypot(self._p2[0] - self._p1[0], self._p2[1] - self._p1[1])
@@ -203,6 +226,7 @@ class RulerOverlay(CanvasOverlay):
         self._dots.set_data(xs, ys)
         self._label.xy = ((xs[0] + xs[1]) / 2.0, (ys[0] + ys[1]) / 2.0)
         self._label.set_text(self._text())
+        self.refresh_profile()
 
     # ── hit testing (screen space) ────────────────────────────────────────
 

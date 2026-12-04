@@ -2717,11 +2717,11 @@ class TestThePlanHoldsStillWhileTheRunWalksTheGrid:
         a preview refreshed it as a side effect."""
         base = microscope.stage.position.get_value()
         widget._set_running(True)
-        before = widget.canvas._info_text
+        before = widget.stage_bar.live_text()
 
         widget._on_stage_moved(_at(base, dx=750e-6, dy=-300e-6))
 
-        assert widget.canvas._info_text != before, (
+        assert widget.stage_bar.live_text() != before, (
             "the stage readout froze for the length of the run"
         )
 
@@ -3515,16 +3515,16 @@ class TestTheMillingAngleIsOnTheBeamTab:
         expected = microscope.stage_movement.current_milling_angle(
             position=widget.session.stage_position
         )
-        assert f"milling {expected:.1f}°" in widget.canvas._info_text
+        assert f"MA {expected:.1f}°" in widget.stage_bar.live_text()
 
     def test_it_follows_the_stage(self, widget, microscope):
-        before = widget.canvas._info_text
+        before = widget.stage_bar.live_text()
         pose = microscope.stage_movement.orientation("MILLING")
         widget._on_stage_moved(
             FibsemStagePosition(x=0.0, y=0.0, z=0.0, r=pose.r, t=pose.t)
         )
-        assert widget.canvas._info_text != before
-        assert "milling" in widget.canvas._info_text
+        assert widget.stage_bar.live_text() != before
+        assert "MA " in widget.stage_bar.live_text()
 
     def test_a_pose_with_no_tilt_drops_the_angle_not_the_line(
         self, widget, monkeypatch
@@ -3536,8 +3536,8 @@ class TestTheMillingAngleIsOnTheBeamTab:
             lambda **kwargs: (_ for _ in ()).throw(ValueError("no tilt")),
         )
         widget._refresh_stage_info()
-        assert widget.canvas._info_text, "the whole info bar went with the angle"
-        assert "milling" not in widget.canvas._info_text
+        assert widget.stage_bar.live_text(), "the whole info bar went with the angle"
+        assert "MA " not in widget.stage_bar.live_text()
 
     def test_it_costs_no_hardware_read(self, widget, microscope, monkeypatch):
         """This runs on every overlay refresh. `get_current_milling_angle` is arithmetic
@@ -4896,15 +4896,15 @@ class TestTheOverlaySwitchesAreOnTheCanvas:
         assert not widget.align_popover.isVisibleTo(widget.canvas)
 
     def test_every_canvas_panel_wears_the_one_style(self, widget):
-        """Overlays, align and the tile grid are the same kind of thing in the same
-        corner; they looked alike only by coincidence while each carried its own
-        greys. The contrast panel wears the FM channels panel's look instead, the
-        same controls on every canvas."""
+        """Contrast, overlays, align and the tile grid are the same kind of thing in
+        the same corner; they looked alike only by coincidence while each carried
+        its own greys."""
         from fibsem.ui.stylesheets import CANVAS_PANEL_STYLE
 
         for panel in (
             widget.overlay_popover,
             widget.align_popover,
+            widget.contrast_control,
             widget.tile_grid_panel,
         ):
             assert panel.styleSheet() == CANVAS_PANEL_STYLE

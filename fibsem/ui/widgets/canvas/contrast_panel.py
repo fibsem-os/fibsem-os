@@ -29,14 +29,8 @@ from qtpy.QtWidgets import QLabel, QPushButton, QVBoxLayout, QWidget
 
 from fibsem.fm.composite import auto_clim
 from fibsem.imaging.export import adjust_contrast
-from fibsem.theme.tokens import BORDER_COLOR, SURFACE_COLOR
-from fibsem.ui.widgets.canvas.contrast_section import CONTROLS_QSS, ContrastSection
+from fibsem.ui.widgets.canvas.contrast_section import ContrastSection
 from fibsem.ui.widgets.canvas.overlay_controls import CanvasPopover
-
-_QSS = (
-    f"QFrame#contrastPanel {{ background: {SURFACE_COLOR}; "
-    f"border: 1px solid {BORDER_COLOR}; border-radius: 10px; }}" + CONTROLS_QSS
-)
 
 Limits = Tuple[float, float]
 
@@ -54,13 +48,6 @@ class ContrastPanel(CanvasPopover):
         an image as acquired, drawn at its own minimum and maximum."""
         body = QWidget()
         super().__init__(body, parent)
-        # The FM channels panel's look rather than the small canvas panels': the
-        # same controls, so they read the same on every canvas.
-        self.setObjectName("contrastPanel")
-        self.setStyleSheet(_QSS)
-        frame = self.layout()  # the popover's, around *body*
-        if frame is not None:
-            frame.setContentsMargins(14, 12, 14, 14)
         self.setFixedWidth(268)
         self._value_range = value_range
         self._data: Optional[np.ndarray] = None

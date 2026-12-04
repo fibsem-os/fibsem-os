@@ -264,10 +264,53 @@ class FMCanvasWidget(QWidget):
         self.canvas._reposition_overlay_buttons()
 
         self._panel = FMLayersPanel(self)
+        if isinstance(self.canvas, FibsemImageCanvas):
+            self.canvas.pixel_readout = self._channel_readout
+            self.canvas.profile_frame = self._selected_channel
+            self.canvas.cursor_moved.connect(self._on_cursor_left)
         self._panel.changed.connect(self._on_layers_edited)
         self._panel.moved.connect(self._on_panel_moved)
         self._panel.close_requested.connect(self._close_layers_panel)
         self._panel.hide()
+
+    def _selected_channel(self) -> Optional[np.ndarray]:
+        """The selected channel, for the ruler's profile, when it is drawn at the
+        composite's size (a reduced composite would put the ruler elsewhere on it)."""
+        layer = self._panel._current()
+        data = None if layer is None else layer.data
+        shape = (self.canvas.img_height, self.canvas.img_width)
+        if data is None or data.ndim != 2 or data.shape != shape:
+            return None
+        return data
+
+    def _on_cursor_left(self, x: Optional[float], _y: Optional[float]) -> None:
+        if x is None:
+            self._panel.histogram.set_marker(None)
+
+    def _channel_readout(
+        self, col: int, row: int
+    ) -> Optional[Tuple[str, Optional[float]]]:
+        """Each shown channel's value at a pixel of the composite; the selected
+        channel's is marked on its histogram."""
+        shape = self.canvas.img_width, self.canvas.img_height
+        if None in shape:
+            return None
+        parts, marked = [], None
+        selected = self._panel._current()
+        for layer in self._layers:
+            data = layer.data
+            if data is None or data.ndim != 2 or not layer.visible:
+                continue
+            r = min(row * data.shape[0] // shape[1], data.shape[0] - 1)
+            c = min(col * data.shape[1] // shape[0], data.shape[1] - 1)
+            value = float(data[r, c])
+            parts.append(f"{layer.name} {value:.0f}")
+            if layer is selected:
+                marked = value
+        if not parts:
+            return None
+        self._panel.histogram.set_marker(marked)
+        return "  ".join(parts), None
 
     # ── public API ────────────────────────────────────────────────────────
 

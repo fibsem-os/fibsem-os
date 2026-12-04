@@ -11,9 +11,9 @@
     "fibsem/structures/settings.py": 2192,
     "fibsem/structures/system.py": 2050,
     "fibsem/ui/correlation/widgets/correlation_tab_widget.py": 4669,
-    "fibsem/ui/fm/widgets/fm_overview_widget.py": 2657,
+    "fibsem/ui/fm/widgets/fm_overview_widget.py": 2654,
     "fibsem/ui/widgets/guided_setup_dialog.py": 2108,
-    "fibsem/ui/widgets/overview_widget.py": 3848,
+    "fibsem/ui/widgets/overview_widget.py": 3835,
     "tests/ui/test_fm_overview_widget.py": 6245,
     "tests/ui/test_overview_widget.py": 5400
   },

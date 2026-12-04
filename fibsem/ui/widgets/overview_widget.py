@@ -129,6 +129,7 @@ from fibsem.ui.widgets.canvas.real_space_canvas import (
     ImageRegion,
 )
 from fibsem.ui.widgets.canvas.stage_frame import StageFrame
+from fibsem.ui.widgets.canvas.view_info_bar import ViewInfoBar, show_stage
 from fibsem.ui.widgets.custom_widgets import (
     IconToolButton,
     ValueSpinBox,
@@ -650,6 +651,8 @@ class FibsemOverviewWidget(OverviewWidgetBase):
         )
         # In each tile's stretched values, 0 to 1: tiles are stretched one by one.
         self.contrast_control = ContrastPanel(self.canvas, value_range=(0.0, 1.0))
+        # Under the canvas, as under the chamber view: the same stage bar.
+        self.stage_bar = ViewInfoBar("Stage", choosable=False, highlight_changes=True)
         self.contrast_control.changed.connect(self._reapply_contrast)
 
         # The grid's bars, where they should be. Off by default: it is a reference you
@@ -1044,6 +1047,7 @@ class FibsemOverviewWidget(OverviewWidgetBase):
         pane_layout.setSpacing(0)
         pane_layout.addWidget(self.view_strip)
         pane_layout.addWidget(self.canvas, stretch=1)
+        pane_layout.addWidget(self.stage_bar)
 
         # A splitter rather than a fixed column, so a user can give the canvas the whole
         # window on a small screen. The canvas takes the extra room as the window grows.
@@ -3213,39 +3217,22 @@ class FibsemOverviewWidget(OverviewWidgetBase):
         self._target = self._lifted(frame, deepcopy(sent_to), sign=-1.0)
 
     def _refresh_stage_info(self) -> None:
-        """Say where the stage is, in the canvas's bottom-left info bar.
+        """Say where the stage is, on the stage bar under the canvas, as the chamber
+        view does: the view the stage is in (the canvas can be showing another), the
+        axes, and the milling angle, which is what the tilt means on the beam side.
 
-        The marker shows *where*; this says the numbers, which is what you need to write
-        one down, or to check you are where you meant to be. On the canvas rather than
-        in the settings column because it describes what is being looked at.
-
-        The view rides along because on this tab it is not a given: the canvas can be
-        showing one view while the stage sits in another, and a position without the
-        direction it was read from is half an answer.
-
-        So does the milling angle, which is what the stage tilt *means* on the beam
-        side -- the angle the ion beam makes with the sample surface, and the number a
-        milling pose is actually chosen for. The fluorescence tab deliberately leaves it
-        out, on the grounds that it is meaningless through a camera and belongs here if
-        anywhere.
-
-        No hardware: `get_current_milling_angle` is arithmetic over the pose it is
-        given, the same as `get_stage_orientation`. It can refuse -- a position with no
-        tilt has no angle -- and is dropped on its own rather than taking the rest of
-        the line with it.
+        No hardware: `current_milling_angle` is arithmetic over the pose it is given.
+        It can refuse -- a position with no tilt has no angle -- and is dropped on its
+        own rather than taking the rest of the bar with it.
         """
         position = self.session.stage_position
-        if position is None:
-            self.canvas.set_info_text(None)
-            return
-        parts = [position.pretty]
         view = self.acquisition_view
-        if view is not None:
-            parts.append(view.label)
-        angle = self._milling_angle()
-        if angle is not None:
-            parts.append(f"milling {angle:.1f}°")
-        self.canvas.set_info_text("   |   ".join(parts))
+        show_stage(
+            self.stage_bar,
+            position,
+            orientation=None if view is None or position is None else view.label,
+            milling_angle=self._milling_angle(),
+        )
 
     def _milling_angle(self) -> Optional[float]:
         """The milling angle for the cached pose, in degrees, or None if it has none."""

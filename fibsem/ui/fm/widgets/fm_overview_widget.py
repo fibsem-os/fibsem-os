@@ -90,6 +90,7 @@ from fibsem.ui.widgets.canvas.overlays.tile_grid_options_panel import (
 )
 from fibsem.ui.widgets.canvas.overlays.tile_grid_overlay import TileGridOverlay
 from fibsem.ui.widgets.canvas.stage_frame import FMStageProjection, StageFrame
+from fibsem.ui.widgets.canvas.view_info_bar import ViewInfoBar, show_stage
 from fibsem.ui.widgets.custom_widgets import (
     ElidedLabel,
     IconToolButton,
@@ -274,7 +275,7 @@ class FMOverviewWidget(OverviewWidgetBase):
         # The last answer to "can the FM image from here" -- see `_on_stage_moved`,
         # which re-derives the gate and banner only when this changes.
         self._last_imaging_state: Optional[DeviceImagingState] = None
-        # The objective half of the canvas info bar, cached. Read from hardware only
+        # The objective on the stage bar, cached. Read from hardware only
         # when something may have moved it -- see `_refresh_objective_info`.
         self._objective_info: Optional[str] = None
         # Where the next overview will be centred, once a user has dragged the grid
@@ -497,8 +498,16 @@ class FMOverviewWidget(OverviewWidgetBase):
         # and scrolling sideways to reach a spinbox is worse than a cramped one.
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
 
+        # Under the canvas, as under the chamber view: the same stage bar.
+        self.stage_bar = ViewInfoBar("Stage", choosable=False, highlight_changes=True)
+        canvas_pane = QWidget()
+        pane_layout = QVBoxLayout(canvas_pane)
+        pane_layout.setContentsMargins(0, 0, 0, 0)
+        pane_layout.setSpacing(0)
+        pane_layout.addWidget(self.canvas, stretch=1)
+        pane_layout.addWidget(self.stage_bar)
         splitter = QSplitter(Qt.Orientation.Horizontal)
-        splitter.addWidget(self.canvas)
+        splitter.addWidget(canvas_pane)
 
         # Two bars: across the grid, and within the tile being acquired. Both are
         # `FibsemProgressWidget`, which distinguishes finished from failed.
@@ -1470,31 +1479,18 @@ class FMOverviewWidget(OverviewWidgetBase):
         self._refresh_stage_info()
 
     def _refresh_stage_info(self) -> None:
-        """Say where the stage is, in the canvas's bottom-left info bar.
-
-        The marker shows *where*; this says the numbers, which is what you need to
-        write one down or check you are where you meant to be. On the canvas rather
-        than in the settings column because it describes what is being looked at.
-
-        The objective position rides along because on a fluorescence system it is part
-        of the pose -- focus depends on it, and it is not visible anywhere else on this
-        tab. The milling angle deliberately does not: it is a beam-side quantity,
-        meaningless while looking through the camera, and it belongs on the FIB/SEM
-        overview if anywhere.
+        """Say where the stage is, on the stage bar under the canvas, as the chamber
+        view does, with the objective after it: on a fluorescence system it is part of
+        the pose, and focus depends on it. The milling angle deliberately not: it is a
+        beam-side quantity, meaningless while looking through the camera.
 
         The objective may be unavailable -- a microscope with none, or one that will not
         answer -- and is dropped on its own rather than losing the stage position with it.
         """
-        position = self._current_stage_position()
-        if position is None:
-            self.canvas.canvas.set_info_text(None)
-            return
-
-        parts = [position.pretty]
-        if self._objective_info is not None:
-            parts.append(self._objective_info)
-
-        self.canvas.canvas.set_info_text("   |   ".join(parts))
+        show_stage(self.stage_bar, self._current_stage_position())
+        self.stage_bar.set_live_field(
+            "objective", "OBJ", self._objective_info, "Objective position"
+        )
 
     def _set_objective_info(
         self, position: float, state: InsertableDeviceState
@@ -1504,8 +1500,9 @@ class FMOverviewWidget(OverviewWidgetBase):
         The path the signal takes. Split out of `_refresh_objective_info` so a move can
         update the bar from what it announced rather than by asking again.
         """
+        # `OBJ` and µm, as the chamber view's FM bar and the canvas's focus flash.
         self._objective_info = (
-            f"objective {position * constants.SI_TO_MILLI:.3f} mm ({state.value})"
+            f"{position * constants.METRE_TO_MICRON:.1f} µm ({state.value})"
         )
         self._refresh_stage_info()
         self.settings_widget.set_objective_positions(
