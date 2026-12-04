@@ -7,6 +7,7 @@ import { MENU_ITEM, MenuAt } from "@/components/ui/menu";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { FIELD } from "@/pages/gateway/AgentCard";
+import { ParametersTab, type Values } from "@/pages/gateway/ConfigurationParameters";
 import type { GatewayState } from "@/pages/Gateway";
 import { Dot } from "@/pages/hub/Sidebar";
 
@@ -30,6 +31,7 @@ interface Draft {
   microscope: { ip_address: string; manufacturer: string };
   computers: Computer[];
   devices: Device[];
+  parameters: Values;
 }
 
 interface Described extends Draft {
@@ -65,6 +67,7 @@ const draftOf = (d: Described): Draft => ({
   },
   computers: d.computers.map(({ key, address, port, tunnel }) => ({ key, address, port, tunnel })),
   devices: d.devices.map(({ name, type, on, served_from }) => ({ name, type, on, served_from })),
+  parameters: { ...d.parameters },
 });
 
 const computerName = (c: Computer) => c.tunnel || `${c.address}:${c.port}`;
@@ -314,7 +317,8 @@ function Ask({
   );
 }
 
-type Tab = "connection" | "devices";
+type Tab = "connection" | "devices" | "parameters";
+const TABS: Record<Tab, string> = { connection: "Connection", devices: "Devices", parameters: "Parameters" };
 
 function Editor({
   name,
@@ -354,7 +358,7 @@ function Editor({
           </span>
         </div>
         <div role="tablist" className="flex gap-5 border-b border-border">
-          {(["connection", "devices"] as Tab[]).map((t) => (
+          {(Object.keys(TABS) as Tab[]).map((t) => (
             <button
               key={t}
               role="tab"
@@ -365,7 +369,7 @@ function Editor({
                 tab === t ? "border-primary font-semibold text-foreground" : "border-transparent text-muted-foreground",
               )}
             >
-              {t === "connection" ? "Connection" : "Devices"}
+              {TABS[t]}
             </button>
           ))}
         </div>
@@ -373,8 +377,14 @@ function Editor({
         <fieldset disabled={!!locked} className="m-0 min-w-0 border-0 p-0">
           {tab === "connection" ? (
             <ConnectionTab name={name} described={described} draft={draft} setDraft={setDraft} />
-          ) : (
+          ) : tab === "devices" ? (
             <DevicesTab described={described} draft={draft} setDraft={setDraft} />
+          ) : (
+            <ParametersTab
+              name={name}
+              values={draft.parameters}
+              setValues={(parameters) => setDraft({ ...draft, parameters })}
+            />
           )}
         </fieldset>
       </div>
