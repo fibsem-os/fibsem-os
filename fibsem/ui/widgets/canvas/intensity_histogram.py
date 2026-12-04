@@ -6,7 +6,8 @@ much of the range an exposure uses; a click zooms it to the image's own range, w
 sharpening image's bright tail is easier to see. Counts are on a log scale, so the few
 bright pixels of a sharp feature still show beside the dark background. Two dashed
 lines mark the contrast limits, and a curve between them how intensity maps to
-brightness under the gamma.
+brightness under the gamma. Amber lines at either edge, and a readout under it, give
+the share of pixels clipped at black or at saturation.
 """
 
 from __future__ import annotations
@@ -22,9 +23,9 @@ from qtpy.QtWidgets import QSizePolicy, QWidget
 from fibsem.theme.tokens import (
     ACCENT_COLOR,
     BORDER_COLOR,
-    ERROR_COLOR,
     TEXT_MUTED_COLOR,
     TEXT_STRONG_COLOR,
+    WARN_COLOR,
 )
 
 BINS = 128
@@ -35,14 +36,16 @@ MAX_SAMPLES = 250_000
 
 @dataclass(frozen=True)
 class Histogram:
-    """An image's counts over *span*, with its minimum and maximum (of every pixel)
-    and the share of pixels at or above the saturation value."""
+    """An image's counts over *span*, with its minimum and maximum (of every pixel),
+    the share of pixels at or above the saturation value, and the share at or below
+    black (the lowest value its type holds)."""
 
     counts: np.ndarray
     span: Tuple[float, float]
     minimum: float
     maximum: float
     saturated: float = 0.0
+    black: float = 0.0
 
 
 def full_scale_of(data: np.ndarray) -> Optional[float]:
@@ -54,16 +57,26 @@ def full_scale_of(data: np.ndarray) -> Optional[float]:
     return None
 
 
+def black_of(data: np.ndarray) -> Optional[float]:
+    """The lowest value *data*'s integer type holds, where a detector clips dark
+    pixels; None for a float image, whose values say nothing of the detector."""
+    dtype = np.asarray(data).dtype
+    if np.issubdtype(dtype, np.integer):
+        return float(np.iinfo(dtype).min)
+    return None
+
+
 def histogram(
     data: np.ndarray,
     span: Optional[Tuple[float, float]] = None,
     saturation: Optional[float] = None,
+    black: Optional[float] = None,
     bins: int = BINS,
     max_samples: int = MAX_SAMPLES,
 ) -> Histogram:
     """*data*'s counts in *bins* even bins over *span*, its minimum to its maximum
     when None. A large 2-D image is strided down to about *max_samples* pixels for
-    the counts and the saturated share; the minimum and maximum are of every pixel."""
+    the counts and the clipped shares; the minimum and maximum are of every pixel."""
     data = np.asarray(data)
     lo, hi = float(np.min(data)), float(np.max(data))
     if data.ndim == 2 and data.size > max_samples:
@@ -76,7 +89,33 @@ def histogram(
     saturated = 0.0
     if saturation is not None and hi >= saturation:
         saturated = float(np.count_nonzero(data >= saturation)) / data.size
-    return Histogram(counts, (start, stop), lo, hi, saturated)
+    clipped = 0.0
+    if black is not None and lo <= black:
+        clipped = float(np.count_nonzero(data <= black)) / data.size
+    return Histogram(counts, (start, stop), lo, hi, saturated, clipped)
+
+
+def stats_text(hist: Histogram) -> str:
+    """The image's minimum and maximum, then, on a line of their own, its black and
+    saturated shares in amber when any, as rich text."""
+    gap = "&nbsp;" * 4
+    width = hist.span[1] - hist.span[0]
+    lo, hi = value_text(hist.minimum, width), value_text(hist.maximum, width)
+    clipped = [
+        f"{label} {share * 100:.2g}%"
+        for label, share in (("Black", hist.black), ("Saturated", hist.saturated))
+        if share > 0
+    ]
+    text = f"Min {lo}{gap}Max {hi}"
+    if clipped:
+        text += f"<br><span style='color:{WARN_COLOR}'>{gap.join(clipped)}</span>"
+    return text
+
+
+def value_text(value: float, span: float) -> str:
+    """An intensity as it reads on a range *span* wide: whole counts, or two
+    decimals on a [0, 1] image."""
+    return f"{value:.2f}" if span <= 10 else f"{int(round(value))}"
 
 
 class IntensityHistogram(QWidget):
@@ -139,7 +178,9 @@ class IntensityHistogram(QWidget):
         else:
             top = self.full_scale(data)
             span = None if self.zoomed or top is None else (0.0, top)
-            self._hist = histogram(data, span=span, saturation=top)
+            self._hist = histogram(
+                data, span=span, saturation=top, black=black_of(data)
+            )
         self._clim = clim
         self._gamma = gamma
         self.update()
@@ -172,10 +213,13 @@ class IntensityHistogram(QWidget):
 
         area = rect.adjusted(2, 3, -2, -2)
         self._draw_counts(painter, area, hist.counts)
-        if hist.saturated > 0:
-            painter.setPen(QPen(QColor(ERROR_COLOR), 2))
-            x = area.right() - 1
-            painter.drawLine(QPointF(x, area.top()), QPointF(x, area.bottom()))
+        painter.setPen(QPen(QColor(WARN_COLOR), 2))
+        for share, x in (
+            (hist.black, area.left() + 1),
+            (hist.saturated, area.right() - 1),
+        ):
+            if share > 0:
+                painter.drawLine(QPointF(x, area.top()), QPointF(x, area.bottom()))
         if self._clim is not None:
             painter.setPen(QPen(QColor(TEXT_MUTED_COLOR), 1, Qt.PenStyle.DashLine))
             for value in self._clim:

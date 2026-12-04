@@ -59,7 +59,6 @@ from fibsem.config import (
     POSITION_FOV_HEIGHT,
     POSITION_FOV_WIDTH,
 )
-from fibsem.fm.composite import auto_clim
 from fibsem.geometry.projection import (
     BeamStageProjection,
     lifted,
@@ -102,7 +101,7 @@ from fibsem.ui.control import control_of
 from fibsem.ui.qt.threading import FunctionWorker
 from fibsem.ui.widgets.aligned_image_panel import AlignedImagePanel
 from fibsem.ui.widgets.canvas.aligned_images import AlignedImages
-from fibsem.ui.widgets.canvas.contrast_gamma_control import ContrastGammaControl
+from fibsem.ui.widgets.canvas.contrast_panel import ContrastPanel
 from fibsem.ui.widgets.canvas.overlay_controls import (
     CanvasOverlayControls,
     CanvasPopover,
@@ -139,6 +138,7 @@ from fibsem.ui.widgets.fibsem_overview_settings_widget import (
 )
 from fibsem.ui.widgets.overview_base import OverviewWidgetBase
 from fibsem.ui.widgets.overview_confirmation_dialog import OverviewConfirmationDialog
+from fibsem.ui.widgets.overview_contrast import contrast_limits, stretched_sample
 from fibsem.ui.widgets.overview_list_widget import OverviewListWidget
 from fibsem.ui.widgets.progress_widget import FibsemProgressWidget, ProgressUpdate
 from fibsem.ui.widgets.stage_control_widget import beam_move_refusal
@@ -248,36 +248,6 @@ DEFAULT_GRIDBAR_WIDTH_UM = 20.0
 # How much ground the working area gives the planned grid, as a multiple of its size:
 # a quarter of the grid spare on each side. See `_declare_working_area`.
 _PLAN_FRAMING = 1.5
-
-
-# How many pixels the contrast limits are taken from. `auto_clim`'s own cap, and for
-# the same reason: the percentile over a full mosaic is the expensive part, and it is
-# visually identical on a subsample.
-_CLIM_SAMPLES = 250_000
-
-
-def _contrast_limits(values: np.ndarray, acquired: np.ndarray) -> Tuple[float, float]:
-    """Where to put black and white, taken from the acquired pixels only.
-
-    The unacquired zeros are most of a part-finished mosaic and are not drawn, so letting
-    them win the minimum squeezes what *is* there into the top of the range -- which
-    renders a half-done overview visibly bleached.
-
-    Percentiles rather than min/max, and the same 1st/99th `fibsem.fm.composite.auto_clim`
-    picks: the boundary between an acquired tile and the nothing beside it is not
-    perfectly sharp once a display filter has run over it, and a handful of pixels should
-    not decide the whole stretch.
-    """
-    sample = values[acquired]
-    if sample.size == 0:
-        # Nothing acquired. Any limits will do -- every pixel is about to be transparent
-        # -- but they have to be finite, and `auto_clim` indexes into what it is given.
-        return 0.0, 1.0
-    if sample.size > _CLIM_SAMPLES:
-        # `auto_clim` strides a 2-D frame down before taking percentiles, for the same
-        # reason; masking has already flattened this one, so it is done here.
-        sample = sample[:: int(np.ceil(sample.size / _CLIM_SAMPLES))]
-    return auto_clim(sample)
 
 
 def _as_colour_and_coverage(
@@ -678,7 +648,8 @@ class FibsemOverviewWidget(OverviewWidgetBase):
             self._toggle_contrast,
             checkable=True,
         )
-        self.contrast_control = ContrastGammaControl(self.canvas)
+        # In each tile's stretched values, 0 to 1: tiles are stretched one by one.
+        self.contrast_control = ContrastPanel(self.canvas, value_range=(0.0, 1.0))
         self.contrast_control.changed.connect(self._reapply_contrast)
 
         # The grid's bars, where they should be. Off by default: it is a reference you
@@ -2431,8 +2402,23 @@ class FibsemOverviewWidget(OverviewWidgetBase):
     # ── contrast and gamma ────────────────────────────────────────────────
 
     def _toggle_contrast(self) -> None:
-        """Show or hide the floating contrast popover, anchored under its button."""
+        """Show or hide the floating contrast panel, anchored under its button."""
         self.contrast_control.set_open(self.btn_contrast.isChecked(), self.btn_contrast)
+        self._feed_contrast()
+
+    def _feed_contrast(self) -> None:
+        """Give the contrast panel the shown mosaic's stretched values, for its
+        histogram and Auto. Only while it is open or on Auto: the sample is a pass
+        over every shown tile."""
+        panel = self.contrast_control
+        if not (panel.isVisible() or panel.auto):
+            return
+        shown = (
+            r
+            for r in self._records.values()
+            if r.visible and r.view == self._current_view
+        )
+        panel.set_data(stretched_sample(t for r in shown for t in r.images))
 
     def _patch(
         self, tile: "_PlacedTile", region: ImageRegion, max_px: int
@@ -2609,7 +2595,7 @@ class FibsemOverviewWidget(OverviewWidgetBase):
         source = np.asarray(image.data)
         raw = downsample(source, max_px)
         acquired = downsample_mask(source > 0, max_px)
-        clim = _contrast_limits(raw, acquired)
+        clim = contrast_limits(raw, acquired)
         return _PlacedTile(
             grey=downsample(data, max_px),
             acquired=acquired,
@@ -2721,8 +2707,10 @@ class FibsemOverviewWidget(OverviewWidgetBase):
         """Rebuild the list from the records.
 
         Called wherever a record appears, disappears or gains a tile -- the row shows a
-        tile count, so a run in progress has to keep up with itself.
+        tile count, so a run in progress has to keep up with itself. The contrast
+        panel's histogram follows the mosaic for the same reason.
         """
+        self._feed_contrast()
         for record in self._records.values():
             self._flag_scan_rotation(record)
         self.overview_list.set_records(self.overviews)

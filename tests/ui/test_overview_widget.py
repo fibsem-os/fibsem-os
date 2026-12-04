@@ -4069,14 +4069,12 @@ class TestAnOverviewDoesNotPaintOverTheOneBeneathIt:
         return data
 
     def test_an_unacquired_region_is_transparent_and_the_rest_is_not(self):
-        from fibsem.ui.widgets.overview_widget import (
-            _as_colour_and_coverage,
-            _contrast_limits,
-        )
+        from fibsem.ui.widgets.overview_contrast import contrast_limits
+        from fibsem.ui.widgets.overview_widget import _as_colour_and_coverage
 
         data = self._partial()
         rgba = _as_colour_and_coverage(
-            data, data > 0, _contrast_limits(data.astype(float), data > 0)
+            data, data > 0, contrast_limits(data.astype(float), data > 0)
         )
         alpha = rgba[..., 3]
         assert (alpha[: data.shape[0] // 3] == 255).all(), (
@@ -4090,14 +4088,12 @@ class TestAnOverviewDoesNotPaintOverTheOneBeneathIt:
         """The distinction that makes this correct over another image. A dark *acquired*
         pixel has to stay opaque, or the overview beneath shows through it and the
         result is neither picture."""
-        from fibsem.ui.widgets.overview_widget import (
-            _as_colour_and_coverage,
-            _contrast_limits,
-        )
+        from fibsem.ui.widgets.overview_contrast import contrast_limits
+        from fibsem.ui.widgets.overview_widget import _as_colour_and_coverage
 
         data = np.array([[1, 40, 128, 255]], dtype=np.uint8)
         rgba = _as_colour_and_coverage(
-            data, data > 0, _contrast_limits(data.astype(float), data > 0)
+            data, data > 0, contrast_limits(data.astype(float), data > 0)
         )
         assert (rgba[..., 3] == 255).all(), (
             f"alpha followed intensity: {rgba[..., 3].tolist()}"
@@ -4105,15 +4101,13 @@ class TestAnOverviewDoesNotPaintOverTheOneBeneathIt:
 
     def test_nothing_acquired_is_wholly_transparent(self):
         """A run that has not produced a tile yet, and a cancelled one that never did."""
-        from fibsem.ui.widgets.overview_widget import (
-            _as_colour_and_coverage,
-            _contrast_limits,
-        )
+        from fibsem.ui.widgets.overview_contrast import contrast_limits
+        from fibsem.ui.widgets.overview_widget import _as_colour_and_coverage
 
         data = np.zeros((16, 16), dtype=np.uint8)
         assert (
             _as_colour_and_coverage(
-                data, data > 0, _contrast_limits(data.astype(float), data > 0)
+                data, data > 0, contrast_limits(data.astype(float), data > 0)
             )[..., 3]
             == 0
         ).all()
@@ -4122,15 +4116,13 @@ class TestAnOverviewDoesNotPaintOverTheOneBeneathIt:
         """They are most of a part-finished mosaic and they are not drawn, so letting
         them win the minimum squeezes what *is* there into the top of the range. That
         renders a half-done overview visibly bleached."""
-        from fibsem.ui.widgets.overview_widget import (
-            _as_colour_and_coverage,
-            _contrast_limits,
-        )
+        from fibsem.ui.widgets.overview_contrast import contrast_limits
+        from fibsem.ui.widgets.overview_widget import _as_colour_and_coverage
 
         data = self._partial()
         acquired = data > 0
         grey = _as_colour_and_coverage(
-            data, acquired, _contrast_limits(data.astype(float), acquired)
+            data, acquired, contrast_limits(data.astype(float), acquired)
         )[..., 0][acquired]
         assert grey.mean() == pytest.approx(128, abs=25), (
             f"the acquired tiles render at a mean of {grey.mean():.0f}/255"
@@ -4140,17 +4132,15 @@ class TestAnOverviewDoesNotPaintOverTheOneBeneathIt:
     def test_a_complete_overview_uses_the_whole_range_too(self):
         """The common case must not change: with nothing to exclude, this is the same
         stretch the canvas applied before."""
-        from fibsem.ui.widgets.overview_widget import (
-            _as_colour_and_coverage,
-            _contrast_limits,
-        )
+        from fibsem.ui.widgets.overview_contrast import contrast_limits
+        from fibsem.ui.widgets.overview_widget import _as_colour_and_coverage
 
         rng = np.random.default_rng(11)
         data = (rng.random((64, 64)) * 110 + 90).astype(np.uint8)
         rgba = _as_colour_and_coverage(
             data,
             np.ones_like(data, dtype=bool),
-            _contrast_limits(data.astype(float), np.ones_like(data, dtype=bool)),
+            contrast_limits(data.astype(float), np.ones_like(data, dtype=bool)),
         )
         assert (rgba[..., 3] == 255).all()
         assert rgba[..., 0].min() == 0 and rgba[..., 0].max() == 255
@@ -4335,9 +4325,7 @@ class TestContrastActsOnEveryOverview:
 
     def _narrow(self, widget):
         """A window well inside the data, so the stretch has something to do."""
-        control = widget.contrast_control
-        control._min, control._max, control._gamma = 0.3, 0.7, 1.0
-        control.changed.emit()
+        widget.contrast_control._on_range(0.3, 0.7)
 
     def test_narrowing_the_window_increases_contrast(self, widget, microscope):
         key = self._place(widget, microscope)
@@ -4908,15 +4896,15 @@ class TestTheOverlaySwitchesAreOnTheCanvas:
         assert not widget.align_popover.isVisibleTo(widget.canvas)
 
     def test_every_canvas_panel_wears_the_one_style(self, widget):
-        """Contrast, overlays, align and the tile grid are the same kind of thing in
-        the same corner; they looked alike only by coincidence while each carried
-        its own greys."""
+        """Overlays, align and the tile grid are the same kind of thing in the same
+        corner; they looked alike only by coincidence while each carried its own
+        greys. The contrast panel wears the FM channels panel's look instead, the
+        same controls on every canvas."""
         from fibsem.ui.stylesheets import CANVAS_PANEL_STYLE
 
         for panel in (
             widget.overlay_popover,
             widget.align_popover,
-            widget.contrast_control,
             widget.tile_grid_panel,
         ):
             assert panel.styleSheet() == CANVAS_PANEL_STYLE

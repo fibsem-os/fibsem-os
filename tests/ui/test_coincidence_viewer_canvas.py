@@ -146,7 +146,7 @@ def test_contrast_changes_the_displayed_array():
     widget = _FibImageCanvas()
     widget.set_image(_fib_image())
     before = widget.canvas._ax.get_images()[0].get_array().copy()
-    widget.canvas._contrast.sld_gamma.setValue(2.5)
+    widget.canvas._contrast.section.gamma.setValue(250)
     after = widget.canvas._ax.get_images()[0].get_array()
     assert not np.allclose(before, after), "gamma had no effect on the display"
     widget.canvas._contrast.reset()

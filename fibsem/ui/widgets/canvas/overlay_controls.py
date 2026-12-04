@@ -111,11 +111,8 @@ class CanvasPopover(QFrame):
     Takes any content widget, so what it holds is the caller's business -- overlay
     checkboxes here, but the lattice pitch spinners ride along with them, because a
     control for the gridbars belongs with the switch that draws them and not several
-    panels away.
-
-    `ContrastGammaControl` has this same positioning code inside it, written before
-    there was a second popover to share it with. It should end up here; leaving that
-    for its own change rather than editing a shipped widget on the way past.
+    panels away. The contrast panel (`contrast_panel.ContrastPanel`) is one too,
+    with its own look.
     """
 
     def __init__(self, content: QWidget, parent: Optional[QWidget] = None):

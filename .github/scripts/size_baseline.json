@@ -13,9 +13,9 @@
     "fibsem/ui/correlation/widgets/correlation_tab_widget.py": 4669,
     "fibsem/ui/fm/widgets/fm_overview_widget.py": 2657,
     "fibsem/ui/widgets/guided_setup_dialog.py": 2108,
-    "fibsem/ui/widgets/overview_widget.py": 3858,
+    "fibsem/ui/widgets/overview_widget.py": 3848,
     "tests/ui/test_fm_overview_widget.py": 6245,
-    "tests/ui/test_overview_widget.py": 5412
+    "tests/ui/test_overview_widget.py": 5400
   },
   "functions": {
     "demos/milling/demo_milling_task_viewer_widget.py::main": 122,
@@ -162,7 +162,7 @@
     "fibsem/ui/widgets/beam_settings_widget.py::FibsemBeamSettingsWidget._setup_ui": 104,
     "fibsem/ui/widgets/bug_report_widget.py::BugReportDialog._create_widgets": 128,
     "fibsem/ui/widgets/canvas/canvas_base.py::FibsemCanvasBase.__init__": 146,
-    "fibsem/ui/widgets/canvas/fm_canvas.py::FMLayersPanel.__init__": 148,
+    "fibsem/ui/widgets/canvas/fm_canvas.py::FMLayersPanel.__init__": 111,
     "fibsem/ui/widgets/fluorescence_control_widget.py::FMControlWidget.initUI": 112,
     "fibsem/ui/widgets/fm_import_dialog.py::ImportImageDialog.__init__": 133,
     "fibsem/ui/widgets/form_builder.py::build_control": 130,

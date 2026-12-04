@@ -141,24 +141,19 @@ def test_open_image_export_cancelled(qapp, monkeypatch):
 
 
 def test_contrast_is_the_canvas_contrast(qapp):
-    """The renderer copies ContrastGammaControl.apply; the two must give one image."""
-    from fibsem.ui.widgets.canvas.contrast_gamma_control import ContrastGammaControl
+    """The canvases' contrast panel draws through the export's arithmetic, so the
+    two give one image."""
+    from fibsem.ui.widgets.canvas.contrast_panel import ContrastPanel
 
     norm = np.random.default_rng(0).random((64, 64)).astype(np.float32)
-    control = ContrastGammaControl()
-    for lo, hi, gamma in [
-        (0.0, 1.0, 1.0),
-        (0.2, 0.7, 1.0),
-        (0.1, 0.9, 0.5),
-        (0.3, 0.6, 2.4),
-    ]:
-        control.sld_min.setValue(lo)
-        control.sld_max.setValue(hi)
-        control.sld_gamma.setValue(gamma)
+    panel = ContrastPanel(value_range=(0.0, 1.0))
+    for lo, hi, gamma in [(0.2, 0.7, 1.0), (0.1, 0.9, 0.5), (0.3, 0.6, 2.4)]:
+        panel._on_range(lo, hi)
+        panel._on_gamma(gamma)
         assert np.allclose(
-            ex.adjust_contrast(norm, lo, hi, gamma), control.apply(norm), atol=1e-6
+            ex.adjust_contrast(norm, lo, hi, gamma), panel.apply(norm), atol=1e-6
         )
-    control.deleteLater()
+    panel.deleteLater()
 
 
 def test_detector_abbreviations_are_the_state_panels():

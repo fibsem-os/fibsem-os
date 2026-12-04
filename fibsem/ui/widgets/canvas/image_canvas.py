@@ -80,7 +80,8 @@ class FibsemImageCanvas(FibsemCanvasBase):
 
         self._display_base = downsample(arr, _MAX_DISPLAY_PX)
         self._is_gray = arr.ndim == 2
-        self._norm = None  # recomputed lazily when contrast is engaged
+        # the full frame: its histogram and Auto count every pixel, not the reduced
+        self._contrast.set_data(arr if self._is_gray else None)
         extent = (-0.5, w - 0.5, h - 0.5, -0.5)
         kw = dict(
             origin="upper", aspect="equal", interpolation="nearest", extent=extent
@@ -134,7 +135,7 @@ class FibsemImageCanvas(FibsemCanvasBase):
             return
         self._display_base = downsample(arr, _MAX_DISPLAY_PX)
         self._is_gray = arr.ndim == 2
-        self._norm = None
+        self._contrast.set_data(arr if self._is_gray else None)
         to_show, clim = self._contrast_display()
         imgs[0].set_data(to_show)
         if clim is not None:
