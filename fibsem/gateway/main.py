@@ -237,8 +237,6 @@ def run(port: int, window: bool, connection: List[str], minimised: bool = False)
             again.set()
         stopping.set()
 
-    _stop_on_console_close(lambda: on_quit(False))
-
     server = Server(
         uvicorn.Config(
             build_gateway_app(
@@ -315,12 +313,16 @@ def run(port: int, window: bool, connection: List[str], minimised: bool = False)
     except KeyboardInterrupt:
         pass
     finally:
-        _close_all(
-            again.is_set(),
-            agent,
-            gateway,
-            [agent_host, mcp, device_server, remote_servers],
-        )
+        # A restart leaves the app running for the next gateway to take back.
+        if not again.is_set():
+            # Closed on purpose: an agent left unfinished waits for Resume.
+            agent.left()
+            quit_gateway(gateway)
+        gateway.close()
+        agent_host.close()
+        mcp.close()
+        device_server.close()
+        remote_servers.close()
         server.should_exit = True
         GATEWAY_FILE.unlink(missing_ok=True)
         # the port is free for the next gateway once the server has stopped
@@ -331,56 +333,6 @@ def run(port: int, window: bool, connection: List[str], minimised: bool = False)
             flags += ["--port", str(port)]
         start_gateway([*flags, *connection])
     return 0
-
-
-def _close_all(restarting: bool, agent, gateway: Gateway, parts) -> None:
-    """Close what the gateway runs, the tunnels last (*parts*: the agent host,
-    MCP, this PC's Device Server, the remote Device Servers' tunnels)."""
-    agent_host, mcp, device_server, remote_servers = parts
-    # A restart leaves the app running for the next gateway to take back;
-    # closed on purpose, an agent left unfinished waits for Resume.
-    steps = (
-        []
-        if restarting
-        else [("the agent", agent.left), ("the app", lambda: quit_gateway(gateway))]
-    )
-    _shut_down(
-        [
-            *steps,
-            ("the gateway", gateway.close),
-            ("the agent host", agent_host.close),
-            ("MCP", mcp.close),
-            ("this PC's Device Server", device_server.close),
-            ("the tunnels", remote_servers.close),
-        ]
-    )
-
-
-def _shut_down(steps) -> None:
-    """Run each (name, step) in turn; one that fails is logged and the rest
-    still run, so a failure early on never leaves the tunnels open."""
-    for name, step in steps:
-        try:
-            step()
-        except Exception:  # noqa: BLE001 - every later step must still run
-            logger.exception(f"Stopping the gateway: closing {name} failed")
-        else:
-            logger.info(f"Stopping the gateway: closed {name}")
-
-
-def _stop_on_console_close(stop) -> None:
-    """On Windows, run *stop* on Ctrl-Break or the console window's close.
-
-    Both reach Python as SIGBREAK, not KeyboardInterrupt, so the shutdown
-    never ran. Windows may end the process before it finishes after a close;
-    the ssh tunnels end with it anyway (`ends_with_this_process`)."""
-    sigbreak = getattr(signal, "SIGBREAK", None)
-    if sigbreak is None:
-        return
-    try:
-        signal.signal(sigbreak, lambda *_: stop())
-    except ValueError:  # not the main thread
-        logger.debug("The console's close can't be caught here")
 
 
 def quit_gateway(gateway: Gateway) -> None:
