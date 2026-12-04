@@ -103,11 +103,14 @@ from fastapi import (
 )
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import Response
+from starlette.datastructures import Headers
 
 import fibsem
 from fibsem import config as fcfg
 from fibsem import diagnostics, paths
+from fibsem.acting import tagged
 from fibsem.api import operator_token
+from fibsem.api.headers import CALL_HEADER
 from fibsem.api.images import (
     IMAGES_MEDIA_TYPE,
     TIFF_MEDIA_TYPE,
@@ -1018,6 +1021,25 @@ def live_source(devices: Mapping[str, Device], name: str) -> Any:
     return device
 
 
+class _TagsCall:
+    """The agent's call a request serves, as the App Server names it
+    (``X-Agent-Call``), on everything the request causes here: this program's
+    log lines (`fibsem.util.log_fields`), and a long command's run, which
+    starts with the request's context. Pure ASGI middleware, as the App
+    Server's: a sync route runs in a worker thread with a copy of the context."""
+
+    def __init__(self, app: Any) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Any, receive: Any, send: Any) -> None:
+        call_id = None
+        if scope["type"] == "http":
+            call_id = Headers(scope=scope).get(CALL_HEADER)
+        # A tool call's id is short; anything else is not one.
+        with tagged(call_id if call_id and len(call_id) <= 128 else None):
+            await self.app(scope, receive, send)
+
+
 def build_device_app(
     devices: Iterable[Device],
     auth: Optional[DeviceAuth] = None,
@@ -1037,6 +1059,7 @@ def build_device_app(
     ).start()
     auth = auth if auth is not None else DeviceAuth.from_disk()
     app = FastAPI(title="fibsem devices")
+    app.add_middleware(_TagsCall)
     refuse_invalid_requests(app)
     app.state.auth = auth
     app.state.contact = contact
