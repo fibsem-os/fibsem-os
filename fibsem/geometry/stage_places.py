@@ -106,6 +106,20 @@ def sample_at_fm(microscope, stage: FibsemStagePosition) -> FibsemStagePosition:
         return deepcopy(stage)
 
 
+def at_the_beams(microscope, position: FibsemStagePosition) -> bool:
+    """Whether *position* is at the beams, so a beam overview's frame places it: True
+    with no microscope to ask, False when the question cannot be answered."""
+    if microscope is None:
+        return True
+    try:
+        return bool(microscope.stage_movement.is_at_device(BEAMS_DEVICE, position))
+    except Exception:
+        logger.warning(
+            "Could not tell whether a position is at the beams", exc_info=True
+        )
+        return False
+
+
 def slot_landmark(microscope, slot: object) -> Optional[FibsemStagePosition]:
     """Where a holder slot sits, as a position that can be drawn in any view.
 
@@ -224,16 +238,22 @@ def holder_square(points: Sequence[Point]) -> Optional[Tuple[Point, float]]:
 
 
 def device_stations(
-    microscope, plane: StagePlane, rotation: Optional[float]
+    microscope, plane: StagePlane, rotation: Optional[float] = None
 ) -> List[Tuple[str, FibsemStagePosition]]:
     """The places the stage travels to for a device other than the beams: an offset
     fluorescence microscope's station, say. Not the beams' own, which is where the
     holder already is, and not a device that sits at the beams' origin (an Arctis FM),
     which has nowhere separate to draw.
 
-    A station is a place in the chamber, so it is stated at the stage's *rotation*: the
-    map is the holder's frame, and with the stage turned a half turn the station is on
-    the other side of the holder.
+    A station is where the holder's first calibrated slot sits at the device: the slot
+    carried there by `to_device`, the same way the stage arrives. A device's origin is
+    the travel from the beams, not a place, so drawing it alone put the station a slot's
+    offset away from where the stage goes. With no calibrated slot, the plane's origin
+    is carried instead.
+
+    The map is the holder's frame, so a station is drawn for the stage's *rotation*:
+    the slot arrives in the device's pose at that rotation when it has one, and with
+    the stage turned a half turn the station is on the other side of the holder.
     """
     try:
         devices = microscope.system.stage.devices
@@ -241,8 +261,7 @@ def device_stations(
     except Exception:
         logger.debug("could not read the stage's devices", exc_info=True)
         return []
-    if rotation is None:
-        rotation = plane.origin.r
+    anchor = _station_anchor(microscope, plane, beams)
     stations = []
     for name in devices:
         if name == BEAMS_DEVICE:
@@ -256,15 +275,43 @@ def device_stations(
         y = origin.y if origin.y is not None else beams.y
         if x is None or y is None or (x == beams.x and y == beams.y):
             continue
-        stations.append(
-            (
-                name,
-                FibsemStagePosition(
-                    x=x, y=y, z=plane.origin.z, r=rotation, t=plane.origin.t
-                ),
-            )
-        )
+        try:
+            stations.append((name, _carry(microscope, anchor, name, rotation)))
+        except Exception:
+            logger.debug("could not carry the holder to a device", exc_info=True)
     return stations
+
+
+def _carry(microscope, anchor: FibsemStagePosition, device: str, rotation):
+    """*anchor* at *device*, in a pose at the stage's *rotation* when one is configured
+    (the device's own first), else as `to_device` arrives."""
+    movement = microscope.stage_movement
+    if rotation is not None:
+        allowed = list(movement._device(device).available_orientations)
+        for name in allowed + [n for n in movement.orientations if n not in allowed]:
+            r = movement.orientation(name).r
+            if r is not None and abs(math.remainder(r - rotation, 2 * math.pi)) < 0.2:
+                return movement.target_position(
+                    deepcopy(anchor), target_orientation=name, target_device=device
+                )
+    return movement.to_device(anchor, device)
+
+
+def _station_anchor(microscope, plane: StagePlane, beams) -> FibsemStagePosition:
+    """What a station is drawn for: the first calibrated slot at the beams, or the
+    plane's origin at the beams' place."""
+    for slot in holder_slots(microscope):
+        if getattr(slot, "is_calibrated", False):
+            place = slot_landmark(microscope, slot)
+            if place is not None:
+                return place
+    return FibsemStagePosition(
+        x=beams.x if beams.x is not None else plane.origin.x,
+        y=beams.y if beams.y is not None else plane.origin.y,
+        z=plane.origin.z,
+        r=plane.origin.r,
+        t=plane.origin.t,
+    )
 
 
 def limit_corners(microscope, plane: StagePlane) -> Optional[Tuple[Point, Point]]:
