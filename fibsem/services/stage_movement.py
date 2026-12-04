@@ -511,39 +511,6 @@ class StageMovement(Service):
         return deepcopy(self._device(device).offset)
 
     @query
-    def device_position(
-        self, device: str, stage_position: Optional[FibsemStagePosition] = None
-    ) -> FibsemStagePosition:
-        """A real stage position at `device`: *stage_position*'s sample there (kept if
-        already there, else carried by the travel from where it is, the beams if
-        nowhere), z the sample's. Without one: a calibrated FM's ``fm`` origin at the
-        stage's z, else the stage's sample there. Never the origin alone, which on an
-        offset FM is the travel (CALIB dx, dy), not a place. r, t: the imaging pose.
-        """
-        target = self._device(device)
-        current = self._position()
-        stage = self.parent.system.stage
-        if stage_position is None and device == "FM" and stage.fm_calibrated():
-            position = deepcopy(stage.device_calibration.fm)
-            position.z = current.z
-        else:
-            position = deepcopy(stage_position or current)
-            source = self.current_device(position) or BEAMS_STAGE_DEVICE
-            if source != device:
-                self._apply_device_translation(position, source, device)
-        position.name = device
-        position.coordinate_system = "RAW"
-        orientations = target.available_orientations or []
-        pose = (
-            self.orientations.get(orientations[0])
-            if orientations and orientations[0] in self.orientations
-            else None
-        )
-        position.r = current.r if pose is None else pose.r
-        position.t = current.t if pose is None else pose.t
-        return position
-
-    @query
     def is_at_device(
         self, device: str, stage_position: Optional[FibsemStagePosition] = None
     ) -> bool:

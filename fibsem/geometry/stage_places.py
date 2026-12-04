@@ -82,8 +82,8 @@ def sample_height(microscope) -> Optional[float]:
 def sample_at_fm(microscope, stage: FibsemStagePosition) -> FibsemStagePosition:
     """Where *stage*'s sample sits with the stage at an offset FM, as a real stage
     position: the stage itself when it is there, else where its sample lands
-    (`StageMovement.device_position`), at the holder's slot height when the holder
-    is calibrated.
+    (`StageMovement.to_device`: re-posed, then carried by the travel, as the move
+    would arrive), at the holder's slot height when the holder is calibrated.
 
     Never the FM's origin, which is the *travel* from the beams (odemis's CALIB dx,
     dy on a METEOR). The FM overview anchored on it put canvas zero millimetres
@@ -98,7 +98,12 @@ def sample_at_fm(microscope, stage: FibsemStagePosition) -> FibsemStagePosition:
     height = sample_height(microscope)
     if height is not None:
         sample.z = height
-    return movement.device_position("FM", sample)
+    try:
+        return movement.to_device(sample, "FM")
+    except ValueError as e:
+        # A pose with no conversion: the stage's own position is the nearer guess.
+        logger.debug(f"The sample at the FM is the stage's own position: {e}")
+        return deepcopy(stage)
 
 
 def slot_landmark(microscope, slot: object) -> Optional[FibsemStagePosition]:

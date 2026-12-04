@@ -7,7 +7,7 @@
     "fibsem/drivers/demo/sim/scene.py": 4002,
     "fibsem/drivers/demo/sim/solid.py": 2055,
     "fibsem/microscope.py": 2170,
-    "fibsem/services/stage_movement.py": 2239,
+    "fibsem/services/stage_movement.py": 2213,
     "fibsem/structures/settings.py": 2192,
     "fibsem/structures/system.py": 2050,
     "fibsem/ui/correlation/widgets/correlation_tab_widget.py": 4669,
