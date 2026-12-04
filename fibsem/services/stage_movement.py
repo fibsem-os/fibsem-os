@@ -514,36 +514,33 @@ class StageMovement(Service):
     def device_position(
         self, device: str, stage_position: Optional[FibsemStagePosition] = None
     ) -> FibsemStagePosition:
-        """Where *stage_position*'s sample sits when the stage is at `device`: the
-        device's origin as a whole position, for drawing or anchoring at it.
-
-        The origin is partial on purpose (`device_origin`): a METEOR's FM is odemis's
-        CALIB dx, dy and nothing more, as odemis keeps it. What it leaves out is the
-        sample's, as odemis takes z from each grid's SAMPLE_CENTERS: x, y and z the
-        origin does not set come from *stage_position* (a holder slot for "where is this
-        grid at the FM", the stage for "where am I"; the current stage when omitted).
-        r and t are the device's imaging pose, its first available orientation.
-
-        Reading a missing axis as 0 instead put the FM overview's sample plane 32 mm
-        below the sample on a METEOR (odemis simulator, 2026-10-26).
+        """A real stage position at `device`: *stage_position*'s sample there (kept if
+        already there, else carried by the travel from where it is, the beams if
+        nowhere), z the sample's. Without one: a calibrated FM's ``fm`` origin at the
+        stage's z, else the stage's sample there. Never the origin alone, which on an
+        offset FM is the travel (CALIB dx, dy), not a place. r, t: the imaging pose.
         """
         target = self._device(device)
-        reference = stage_position if stage_position is not None else self._position()
-        origin = deepcopy(target.offset)
-        position = FibsemStagePosition(name=device, coordinate_system="RAW")
-        for axis in DEVICE_AXES:
-            value = getattr(origin, axis)
-            setattr(
-                position, axis, getattr(reference, axis) if value is None else value
-            )
+        current = self._position()
+        stage = self.parent.system.stage
+        if stage_position is None and device == "FM" and stage.fm_calibrated():
+            position = deepcopy(stage.device_calibration.fm)
+            position.z = current.z
+        else:
+            position = deepcopy(stage_position or current)
+            source = self.current_device(position) or BEAMS_STAGE_DEVICE
+            if source != device:
+                self._apply_device_translation(position, source, device)
+        position.name = device
+        position.coordinate_system = "RAW"
         orientations = target.available_orientations or []
         pose = (
             self.orientations.get(orientations[0])
             if orientations and orientations[0] in self.orientations
             else None
         )
-        position.r = reference.r if pose is None else pose.r
-        position.t = reference.t if pose is None else pose.t
+        position.r = current.r if pose is None else pose.r
+        position.t = current.t if pose is None else pose.t
         return position
 
     @query
