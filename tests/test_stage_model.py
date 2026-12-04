@@ -25,6 +25,7 @@ from fibsem.geometry.frames import (
     image_y_shift,
     in_plane_move,
     in_plane_slide,
+    off_surface,
     vertical_move,
     views_back,
 )
@@ -318,3 +319,12 @@ def test_an_fm_x_step_at_a_re_posed_fm_keeps_focus():
     # Before, z stayed 0 and the surface left the focal plane by 3.6 um.
     assert abs(delta.z) > 1e-6
     assert move @ METEOR.surface_normal(r, t) == pytest.approx(0.0, abs=1e-12)
+
+
+def test_off_surface_is_zero_along_the_surface_and_not_up_it():
+    r = np.deg2rad(107)
+    x, y, z = in_plane_slide(METEOR, 300e-6, 1e-3, np.deg2rad(55.26), r, 0.3)
+
+    assert abs(z) > 0.5e-3  # far away in z, and still on the surface
+    assert off_surface(METEOR, x, y, z, r) == pytest.approx(0.0, abs=1e-12)
+    assert abs(off_surface(METEOR, 0.0, 0.0, -1.3e-3, r)) > 1e-3

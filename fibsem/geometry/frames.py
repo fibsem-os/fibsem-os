@@ -158,6 +158,12 @@ def in_plane_move(
     return y, z
 
 
+def off_surface(model: StageModel, dx: float, dy: float, dz: float, r: float) -> float:
+    """How far a stage (x, y, z) move takes the sample off its own surface plane, at
+    rotation r: the move's component along the surface normal, in the stage's axes."""
+    return float((model.shuttle(r) @ UP) @ np.array([dx, dy, dz]))
+
+
 def in_plane_slide(
     model: StageModel,
     dx: float,
