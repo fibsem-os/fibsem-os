@@ -68,3 +68,48 @@ def test_the_stop_file_calls_stop_once_it_appears(tmp_path):
     assert not stopped.wait(0.1)
     stop_file.touch()
     assert stopped.wait(5)
+
+
+def test_off_windows_a_child_is_left_to_the_process_group(monkeypatch):
+    monkeypatch.setattr(process.sys, "platform", "linux")
+    child = subprocess.Popen([sys.executable, "-c", "pass"])
+    try:
+        assert process.ends_with_this_process(child) is False
+    finally:
+        child.wait()
+
+
+# A parent that starts a long child, puts it in the job, says its pid and waits.
+_PARENT = """
+import subprocess, sys, time
+from fibsem.util import process
+child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+assert process.ends_with_this_process(child)
+print(child.pid, flush=True)
+time.sleep(60)
+"""
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows job objects")
+def test_a_child_ends_when_its_parent_is_killed():
+    """A gateway killed without its shutdown left its ssh tunnels running and
+    the port held; in the job they end with it."""
+    import time
+
+    parent = subprocess.Popen(
+        [sys.executable, "-c", _PARENT], stdout=subprocess.PIPE, text=True
+    )
+    with parent.stdout:
+        child = int(parent.stdout.readline())
+    assert process.pid_alive(child)
+
+    parent.kill()  # TerminateProcess: no finally, no shutdown
+    parent.wait()
+
+    deadline = time.monotonic() + 10
+    while process.pid_alive(child) and time.monotonic() < deadline:
+        time.sleep(0.1)
+    alive = process.pid_alive(child)
+    if alive:
+        process.kill_pid(child)
+    assert not alive

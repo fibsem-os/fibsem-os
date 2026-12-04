@@ -4,6 +4,8 @@ platform, where a signal to a process with no console doesn't on Windows."""
 
 from __future__ import annotations
 
+import ctypes
+import logging
 import os
 import signal
 import subprocess
@@ -14,6 +16,52 @@ from pathlib import Path
 from typing import Callable, Dict, Optional, Tuple
 
 STOP_POLL_S = 0.5
+
+_log = logging.getLogger(__name__)
+
+# JobObjectExtendedLimitInformation, and its limit that ends the job's
+# processes when its last handle closes.
+_EXTENDED_LIMIT_INFORMATION = 9
+_KILL_ON_JOB_CLOSE = 0x2000
+
+
+class _BasicLimits(ctypes.Structure):
+    _fields_ = [
+        ("PerProcessUserTimeLimit", ctypes.c_int64),
+        ("PerJobUserTimeLimit", ctypes.c_int64),
+        ("LimitFlags", ctypes.c_uint32),
+        ("MinimumWorkingSetSize", ctypes.c_size_t),
+        ("MaximumWorkingSetSize", ctypes.c_size_t),
+        ("ActiveProcessLimit", ctypes.c_uint32),
+        ("Affinity", ctypes.c_size_t),
+        ("PriorityClass", ctypes.c_uint32),
+        ("SchedulingClass", ctypes.c_uint32),
+    ]
+
+
+class _IoCounters(ctypes.Structure):
+    _fields_ = [
+        (name, ctypes.c_uint64)
+        for name in (
+            "ReadOperationCount",
+            "WriteOperationCount",
+            "OtherOperationCount",
+            "ReadTransferCount",
+            "WriteTransferCount",
+            "OtherTransferCount",
+        )
+    ]
+
+
+class _JobLimits(ctypes.Structure):
+    _fields_ = [
+        ("BasicLimitInformation", _BasicLimits),
+        ("IoInfo", _IoCounters),
+        ("ProcessMemoryLimit", ctypes.c_size_t),
+        ("JobMemoryLimit", ctypes.c_size_t),
+        ("PeakProcessMemoryUsed", ctypes.c_size_t),
+        ("PeakJobMemoryUsed", ctypes.c_size_t),
+    ]
 
 
 def pid_alive(pid) -> bool:
@@ -60,6 +108,70 @@ def _windows_pid_alive(pid: int) -> bool:
         return code.value == still_active
     finally:
         kernel32.CloseHandle(handle)
+
+
+# The job every child given to `ends_with_this_process` joins, made once. Its
+# handle is never closed: Windows closes it when this process ends, however it
+# ends, and then ends every process in the job.
+_job = None
+_job_lock = threading.Lock()
+
+
+def ends_with_this_process(proc: subprocess.Popen) -> bool:
+    """Make *proc* end when this process does, however this process ends.
+
+    On Windows a child outlives its parent: an ssh tunnel opened by a gateway
+    whose console window was closed kept its port held, and the next gateway's
+    tunnel then failed. There the child joins a job object that ends its
+    processes when the job's last handle closes, which is when this process
+    ends. Elsewhere nothing is needed for a console's close (the terminal's
+    hangup reaches the whole process group), and nothing is done. Whether it
+    was done; a failure is logged, not raised."""
+    if sys.platform != "win32":
+        return False
+    try:
+        return _windows_join_job(proc)
+    except OSError as error:
+        _log.warning(f"Process {proc.pid} may outlive this one: {error}")
+        return False
+
+
+def _windows_join_job(proc: subprocess.Popen) -> bool:
+    import ctypes
+    from ctypes import wintypes
+
+    global _job
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.CreateJobObjectW.argtypes = (wintypes.LPVOID, wintypes.LPCWSTR)
+    kernel32.CreateJobObjectW.restype = wintypes.HANDLE
+    kernel32.SetInformationJobObject.argtypes = (
+        wintypes.HANDLE,
+        ctypes.c_int,
+        wintypes.LPVOID,
+        wintypes.DWORD,
+    )
+    kernel32.SetInformationJobObject.restype = wintypes.BOOL
+    kernel32.AssignProcessToJobObject.argtypes = (wintypes.HANDLE, wintypes.HANDLE)
+    kernel32.AssignProcessToJobObject.restype = wintypes.BOOL
+    with _job_lock:
+        if _job is None:
+            job = kernel32.CreateJobObjectW(None, None)
+            if not job:
+                raise ctypes.WinError(ctypes.get_last_error())
+            limits = _JobLimits()
+            limits.BasicLimitInformation.LimitFlags = _KILL_ON_JOB_CLOSE
+            if not kernel32.SetInformationJobObject(
+                job,
+                _EXTENDED_LIMIT_INFORMATION,
+                ctypes.byref(limits),
+                ctypes.sizeof(limits),
+            ):
+                raise ctypes.WinError(ctypes.get_last_error())
+            _job = job
+        handle = int(proc._handle)  # type: ignore[attr-defined]
+        if not kernel32.AssignProcessToJobObject(_job, handle):
+            raise ctypes.WinError(ctypes.get_last_error())
+    return True
 
 
 def kill_pid(pid: int) -> None:
