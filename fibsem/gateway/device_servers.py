@@ -102,6 +102,8 @@ class RemoteDeviceServer:
     health: Optional[Dict[str, Any]] = None
     devices: List[Dict[str, Any]] = field(default_factory=list)
     checked: Optional[float] = None
+    # Since when it has stood as ``status`` says, as this gateway saw it.
+    since: Optional[float] = None
     # Paired: its token is kept here, the one its health is asked with.
     paired: bool = False
     # Its computer's gateway's token is kept here too (paired by Allow, not
@@ -534,8 +536,8 @@ class DeviceServers:
         # Hears what changed (a Device Server came up or went down, a pairing
         # ended), for the gateway's Recent events.
         self._said = said
-        # How each Device Server stood when last asked, by key.
-        self._last: Dict[str, str] = {}
+        # How each Device Server stood when last asked, and since when, by key.
+        self._last: Dict[str, Tuple[str, float]] = {}
         self._post = post
         self._name = name
         self._pair_lapse_s = pair_lapse_s
@@ -619,10 +621,14 @@ class DeviceServers:
         return servers
 
     def _tell(self, server: RemoteDeviceServer) -> None:
-        """Say when a Device Server comes up or goes down: a change from
-        how it stood when last asked, not how it stands the first time."""
-        before = self._last.get(server.key)
-        self._last[server.key] = server.status
+        """Note since when a Device Server has stood as it does, and say when
+        it comes up or goes down: a change from how it stood when last asked,
+        not how it stands the first time."""
+        last = self._last.get(server.key)
+        before = last[0] if last is not None else None
+        if before != server.status:
+            self._last[server.key] = (server.status, self._clock())
+        server.since = self._last[server.key][1]
         if before is None or before == server.status:
             return
         if server.status == RUNNING:
@@ -667,7 +673,8 @@ class DeviceServers:
             server.detail = f"It answered {status} at {server.key}."
             return
         server.health = {
-            k: body.get(k) for k in ("ok", "program", "version", "api_version")
+            k: body.get(k)
+            for k in ("ok", "program", "version", "api_version", "computer")
         }
         server.devices = _devices(body)
         refused, why = version_problem(body, server.key)

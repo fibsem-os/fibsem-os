@@ -2,6 +2,7 @@
 do: each answer on the Demo is checked against its route's declared schema."""
 
 import os
+import socket
 
 import jsonschema
 import pytest
@@ -88,4 +89,9 @@ def test_the_device_servers_health_answers_its_schema():
     app = build_device_app(demo_devices())
     with TestClient(app) as client:
         client.headers["Authorization"] = f"Bearer {app.state.auth.token}"
-        assert _matches(client, "GET", "/health", "/health")["ok"]
+        health = _matches(client, "GET", "/health", "/health")
+        assert health["ok"] and health["computer"] == socket.gethostname()
+    named = build_device_app(demo_devices(), computer="METEOR computer")
+    with TestClient(named) as client:
+        client.headers["Authorization"] = f"Bearer {named.state.auth.token}"
+        assert client.get("/health").json()["computer"] == "METEOR computer"
