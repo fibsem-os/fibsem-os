@@ -229,13 +229,20 @@ class FibsemImageSettingsWidget(QtWidgets.QWidget):
             checked_tooltip="Hide advanced settings",
         )
 
-        self.image_group = TitledPanel("Image", content=self.image_settings_widget)
-        # Named imaging settings to switch between, kept for this instrument.
+        # Named imaging settings to switch between, kept for this instrument: the
+        # first row of the panel, above the settings they set.
         self.imaging_presets = ImagingPresetsWidget(
             self.image_settings_widget,
             lambda writable: session_state_for(self.microscope, writable=writable),
         )
-        self.image_group.add_header_widget(self.imaging_presets)
+        image_body = QtWidgets.QWidget()
+        image_layout = QtWidgets.QVBoxLayout(image_body)
+        image_layout.setContentsMargins(0, 0, 0, 0)
+        image_layout.setSpacing(4)
+        image_layout.addWidget(self.imaging_presets)
+        image_layout.addWidget(self.image_settings_widget)
+        image_layout.addStretch()
+        self.image_group = TitledPanel("Image", content=image_body)
         self.image_group.add_header_widget(self._btn_advanced_image)
         self.image_group._btn_collapse.setChecked(True)  # expanded by default
 

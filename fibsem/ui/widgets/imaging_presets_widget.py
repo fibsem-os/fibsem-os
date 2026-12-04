@@ -1,9 +1,9 @@
 """The imaging presets control: a list to switch presets with, and a menu to save,
-update, rename and remove them, in the Image panel's header.
+update, rename and remove them, as the first row of the Image panel.
 
 Picking a preset puts its values in the image settings and leaves the rest (the
 field of view, where the image is saved) as they are. The list names the preset
-the settings match, and shows "Preset" when they match none. Presets are kept per
+the settings match, and shows "None" when they match none. Presets are kept per
 instrument (`fibsem.imaging.presets`).
 """
 
@@ -16,8 +16,10 @@ from typing import Callable, List, Optional
 from qtpy.QtCore import Qt
 from qtpy.QtWidgets import (
     QComboBox,
+    QGridLayout,
     QHBoxLayout,
     QInputDialog,
+    QLabel,
     QMenu,
     QWidget,
 )
@@ -31,7 +33,8 @@ from fibsem.imaging.presets import (
 )
 from fibsem.session_state import SessionState
 from fibsem.ui import notification_service
-from fibsem.ui.widgets.custom_widgets import IconToolButton
+from fibsem.ui.utils import install_wheel_blocker
+from fibsem.ui.widgets.custom_widgets import IconToolButton, align_form
 from fibsem.ui.widgets.image_settings_widget import ImageSettingsWidget
 
 # The session state to use: called with writable=True to save.
@@ -70,24 +73,26 @@ class ImagingPresetsWidget(QWidget):
         # removes, still after a setting is changed away from it.
         self._last: Optional[str] = None
 
-        layout = QHBoxLayout(self)
+        # A form row, lined up with the image settings below it.
+        layout = QGridLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(2)
+        align_form(layout)
+        layout.addWidget(QLabel("Preset"), 0, 0)
+        field = QHBoxLayout()
+        field.setContentsMargins(0, 0, 0, 0)
+        field.setSpacing(4)
         self.combo = QComboBox()
-        self.combo.setPlaceholderText("Preset")
-        self.combo.setMinimumContentsLength(10)
-        self.combo.setSizeAdjustPolicy(
-            QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
-        )
+        self.combo.setPlaceholderText("None")
         self.combo.setToolTip("Imaging preset: pick one to use its settings")
         self.combo.activated.connect(self._on_picked)
-        layout.addWidget(self.combo)
-
+        install_wheel_blocker(self.combo)
+        field.addWidget(self.combo, 1)
         self.btn_menu = IconToolButton(
-            icon="mdi:bookmark-plus-outline", tooltip="Save or edit presets", size=22
+            icon="mdi:dots-horizontal", tooltip="Save, update, rename or remove presets"
         )
         self.btn_menu.clicked.connect(self._show_menu)
-        layout.addWidget(self.btn_menu)
+        field.addWidget(self.btn_menu)
+        layout.addLayout(field, 0, 1)
 
         image_settings.settings_changed.connect(lambda _s: self.sync())
         self.refresh()
