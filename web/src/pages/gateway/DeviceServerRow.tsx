@@ -34,9 +34,7 @@ function ToneDot({ tone }: { tone: Tone }) {
 function route(s: DeviceServerState): string {
   if (!s.tunnel) return "Direct link";
   if (s.tunnel_state === "open")
-    return s.tunnel_since
-      ? `SSH tunnel to ${s.tunnel}, open since ${fmt.clock(s.tunnel_since)}`
-      : `SSH tunnel to ${s.tunnel}, open`;
+    return `SSH tunnel to ${s.tunnel}, open${since(s.tunnel_since)}`;
   if (s.tunnel_state === "by_hand") return `SSH tunnel to ${s.tunnel}, opened by hand`;
   return `SSH tunnel to ${s.tunnel}, not open`;
 }
@@ -107,17 +105,20 @@ function title(s: DeviceServerState): { what: string; where: string } {
   return { what, where: `at ${(s.url ?? s.name).replace(/^https?:\/\//, "")}` };
 }
 
-/** What a click on Details shows: how it is reached, what answers there, and
- * why it is not well, with its last log lines. */
-function detailLines(s: DeviceServerState): string[] {
-  const lines: string[] = [];
-  if (s.kind === "here" && s.python) lines.push(`Python: ${s.python}`);
-  if (s.kind === "remote") lines.push(`${route(s)} · ${(s.url ?? "").replace(/^https?:\/\//, "")}`);
+/** What a click on the row shows, one fact a row: how it is reached, what
+ * answers there, its devices, and why it is down. */
+function detailRows(s: DeviceServerState): [string, string][] {
+  const rows: [string, string][] = [];
+  if (s.kind === "remote") {
+    rows.push(["Route", route(s)]);
+    rows.push(["Address", (s.url ?? s.name).replace(/^https?:\/\//, "")]);
+  }
+  if (s.kind === "here" && s.python) rows.push(["Python", s.python]);
   if (s.health?.version)
-    lines.push(`${s.health.program ?? "Device Server"} ${s.health.version}`);
-  if (s.detail && s.status !== "running" && s.pairing !== "asking") lines.push(s.detail);
-  if (s.status !== "running") lines.push(...(s.log_tail ?? []));
-  return lines;
+    rows.push(["Version", `${s.health.program ?? "Device Server"} ${s.health.version}`]);
+  for (const d of s.devices) rows.push([d.name, d.ok ? "OK" : (d.detail ?? "not ready")]);
+  if (s.detail && s.status !== "running" && s.pairing !== "asking") rows.push(["Problem", s.detail]);
+  return rows;
 }
 
 /** One Device Server: its devices and the computer they are on, one status
@@ -145,7 +146,8 @@ export function DeviceServerRow({
   const { tone, words } = rowStatus(s, left);
   const { what, where } = title(s);
   const canCode = !here && needsPair(s) && s.pairing !== "asking";
-  const details = detailLines(s);
+  const details = detailRows(s);
+  const log = s.status !== "running" ? (s.log_tail ?? []) : [];
   return (
     <div className="flex flex-col border-t border-border py-2 sm:ml-[108px]">
       <div className="flex items-start gap-2.5 text-[13px]">
@@ -227,13 +229,25 @@ export function DeviceServerRow({
           <CodeForm s={s} changed={changed} done={() => setCoding(false)} />
         </div>
       )}
-      {open && details.length > 0 && (
-        <pre
-          className="m-0 mt-1.5 ml-[18px] max-h-48 overflow-auto rounded bg-muted p-2 text-xs whitespace-pre-wrap text-muted-foreground"
-          title={s.log ?? ""}
-        >
-          {details.join("\n")}
-        </pre>
+      {open && (
+        <div className="mt-1.5 ml-[18px] flex flex-col gap-1.5 text-[12px]">
+          <dl className="m-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1">
+            {details.map(([label, value]) => (
+              <div key={label} className="contents">
+                <dt className="text-muted-foreground">{label}</dt>
+                <dd className="m-0 break-words">{value}</dd>
+              </div>
+            ))}
+          </dl>
+          {log.length > 0 && (
+            <pre
+              className="m-0 max-h-48 overflow-auto rounded bg-muted p-2 text-xs whitespace-pre-wrap text-muted-foreground"
+              title={s.log ?? ""}
+            >
+              {log.join("\n")}
+            </pre>
+          )}
+        </div>
       )}
       {act.error && (
         <p className="m-0 pl-[18px] text-[13px] text-destructive">{(act.error as Error).message}</p>
