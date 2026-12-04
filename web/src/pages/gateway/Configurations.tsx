@@ -8,6 +8,7 @@ import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { FIELD } from "@/pages/gateway/AgentCard";
 import { ParametersTab, type Values } from "@/pages/gateway/ConfigurationParameters";
+import { SceneTab } from "@/pages/gateway/ConfigurationScene";
 import type { GatewayState } from "@/pages/Gateway";
 import { Dot } from "@/pages/hub/Sidebar";
 
@@ -32,6 +33,7 @@ interface Draft {
   computers: Computer[];
   devices: Device[];
   parameters: Values;
+  scene: Values;
 }
 
 interface Described extends Draft {
@@ -39,6 +41,7 @@ interface Described extends Draft {
   microscope: Draft["microscope"] & { simulator: boolean };
   manufacturers: string[];
   device_types: string[];
+  scene_choices: Record<string, string[]>;
   editable: string | null;
 }
 
@@ -68,6 +71,7 @@ const draftOf = (d: Described): Draft => ({
   computers: d.computers.map(({ key, address, port, tunnel }) => ({ key, address, port, tunnel })),
   devices: d.devices.map(({ name, type, on, served_from }) => ({ name, type, on, served_from })),
   parameters: { ...d.parameters },
+  scene: { ...d.scene },
 });
 
 const computerName = (c: Computer) => c.tunnel || `${c.address}:${c.port}`;
@@ -317,8 +321,13 @@ function Ask({
   );
 }
 
-type Tab = "connection" | "devices" | "parameters";
-const TABS: Record<Tab, string> = { connection: "Connection", devices: "Devices", parameters: "Parameters" };
+type Tab = "connection" | "devices" | "parameters" | "scene";
+const TABS: Record<Tab, string> = {
+  connection: "Connection",
+  devices: "Devices",
+  parameters: "Parameters",
+  scene: "Scene",
+};
 
 function Editor({
   name,
@@ -338,7 +347,9 @@ function Editor({
   leave: (go: boolean) => void;
 }) {
   const client = useQueryClient();
-  const [tab, setTab] = useState<Tab>("connection");
+  const [picked, setTab] = useState<Tab>("connection");
+  // A configuration that isn't a simulator has no Scene.
+  const tab = picked === "scene" && !described.microscope.simulator ? "connection" : picked;
   const save = useMutation({
     mutationFn: () => api<Described>(at(name), { method: "PUT", body: JSON.stringify(draft) }),
     onSuccess: (answer) => {
@@ -358,7 +369,9 @@ function Editor({
           </span>
         </div>
         <div role="tablist" className="flex gap-5 border-b border-border">
-          {(Object.keys(TABS) as Tab[]).map((t) => (
+          {(Object.keys(TABS) as Tab[])
+            .filter((t) => t !== "scene" || described.microscope.simulator)
+            .map((t) => (
             <button
               key={t}
               role="tab"
@@ -379,11 +392,17 @@ function Editor({
             <ConnectionTab name={name} described={described} draft={draft} setDraft={setDraft} />
           ) : tab === "devices" ? (
             <DevicesTab described={described} draft={draft} setDraft={setDraft} />
-          ) : (
+          ) : tab === "parameters" ? (
             <ParametersTab
               name={name}
               values={draft.parameters}
               setValues={(parameters) => setDraft({ ...draft, parameters })}
+            />
+          ) : (
+            <SceneTab
+              values={draft.scene}
+              choices={described.scene_choices}
+              setValues={(scene) => setDraft({ ...draft, scene })}
             />
           )}
         </fieldset>

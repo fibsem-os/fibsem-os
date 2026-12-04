@@ -13,7 +13,7 @@ interface Choices {
 }
 
 /** How a number shows in its box: the unit inside it and the scale from SI. */
-interface Shown {
+export interface Shown {
   label: string;
   unit?: string;
   scale?: number;
@@ -121,29 +121,40 @@ export function ParametersTab({
   );
 }
 
-function Switch({ name, values, set }: { name: string; values: Values; set: (key: string, value: unknown) => void }) {
+export function Switch({
+  name,
+  values,
+  set,
+  words = SWITCH_WORDS[name],
+}: {
+  name: string;
+  values: Values;
+  set: (key: string, value: unknown) => void;
+  words?: string;
+}) {
   return (
     <label className="flex items-center gap-2 text-[13px] text-foreground">
       <input type="checkbox" checked={values[name] === true} onChange={(e) => set(name, e.target.checked)} />
-      {SWITCH_WORDS[name]}
+      {words}
     </label>
   );
 }
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
-function Field({
+export function Field({
   name,
   value,
   options,
   set,
+  shown = FIELDS[name],
 }: {
   name: string;
   value: unknown;
   options?: Choices["fields"][string];
   set: (value: unknown) => void;
+  shown?: Shown;
 }) {
-  const shown = FIELDS[name];
   const list = options?.choices ?? null;
   const words = shown.words ?? ((v: unknown) => String(v ?? ""));
   return (
@@ -215,7 +226,8 @@ function Box({
   const n = typeof parsed === "number" ? parsed : null;
   const outside =
     n !== null && limits && ((limits.min != null && n < limits.min) || (limits.max != null && n > limits.max));
-  const bad = parsed === undefined || outside;
+  // An empty box is "not set", not a mistake.
+  const bad = (parsed === undefined && typed.trim() !== "") || outside;
   return (
     <span
       className={cn(FIELD, "flex items-center gap-1 py-0 pr-2 pl-0", bad && "border-destructive")}
