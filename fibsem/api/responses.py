@@ -678,6 +678,13 @@ class LogRecord:
     # one line, or a record's lines with what was logged under it
     text: Optional[str] = None
     lines: Optional[List[str]] = None
+    # From the JSON log, when it was read: the agent's call that caused the
+    # line, who acted, the agent's name, and the item and task running.
+    call_id: Optional[str] = None
+    actor: Optional[str] = None
+    agent: Optional[str] = None
+    item: Optional[str] = None
+    task: Optional[str] = None
 
 
 @dataclass

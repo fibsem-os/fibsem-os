@@ -1435,8 +1435,13 @@ export interface components {
             until: string | null;
         };
         LogRecord: {
+            actor: string | null;
+            agent: string | null;
+            call_id: string | null;
+            item: string | null;
             level: string;
             lines: string[] | null;
+            task: string | null;
             text: string | null;
             time: string;
         };
