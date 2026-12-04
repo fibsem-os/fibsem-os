@@ -228,6 +228,143 @@ def set_default_configuration(configuration_name: str):
     write_atomic(USER_CONFIGURATIONS_PATH, yaml.dump(USER_CONFIGURATIONS_YAML))
 
 
+def _edit_user_configurations(change: Callable[[Dict[str, Any], str], str]) -> None:
+    """Apply *change* to the configurations list as the file holds it now, and
+    write it: another process (the app, the gateway) may have changed it since
+    this one imported the module. *change* gets the ``{name: {path}}`` dict and
+    the default's name, edits the dict in place and returns the default's name.
+    This process's own copy follows."""
+    data: Dict[str, Any] = {}
+    if os.path.exists(USER_CONFIGURATIONS_PATH):
+        data = yaml.safe_load(read_whole(USER_CONFIGURATIONS_PATH)) or {}
+    configurations = dict(data.get("configurations") or USER_CONFIGURATIONS)
+    default = str(data.get("default") or USER_CONFIGURATIONS_YAML.get("default") or "")
+    default = change(configurations, default)
+    write_atomic(
+        USER_CONFIGURATIONS_PATH,
+        yaml.dump({"configurations": configurations, "default": default}),
+    )
+    USER_CONFIGURATIONS.clear()
+    USER_CONFIGURATIONS.update(configurations)
+    USER_CONFIGURATIONS_YAML["configurations"] = USER_CONFIGURATIONS
+    USER_CONFIGURATIONS_YAML["default"] = default
+
+
+def _check_new_name(configurations: Dict[str, Any], name: str) -> str:
+    name = (name or "").strip()
+    if not name or len(name) > 64 or any(c in name for c in "\n\r\t"):
+        raise ValueError("A configuration's name is 1 to 64 characters on one line.")
+    if name in configurations:
+        raise ValueError(f"A configuration named '{name}' is already listed.")
+    return name
+
+
+def _listed(configurations: Dict[str, Any], name: str) -> Dict[str, Any]:
+    entry = configurations.get(name)
+    if not entry or not entry.get("path"):
+        raise ValueError(f"No configuration named '{name}' is listed.")
+    return entry
+
+
+def rename_configuration(name: str, new_name: str) -> None:
+    """List *name* as *new_name*: the file and its path stay as they are."""
+
+    def change(configurations: Dict[str, Any], default: str) -> str:
+        _listed(configurations, name)
+        new = _check_new_name(configurations, new_name)
+        renamed = {
+            (new if key == name else key): value
+            for key, value in configurations.items()
+        }
+        configurations.clear()
+        configurations.update(renamed)
+        return new if default == name else default
+
+    _edit_user_configurations(change)
+
+
+def make_default_configuration(name: str) -> None:
+    """Make *name* the configuration a start connects when none is picked."""
+
+    def change(configurations: Dict[str, Any], default: str) -> str:
+        _listed(configurations, name)
+        return name
+
+    _edit_user_configurations(change)
+
+
+def remove_configuration(name: str) -> None:
+    """Take *name* off the list. Its file stays on disk; the default can't
+    be removed until another is the default."""
+
+    def change(configurations: Dict[str, Any], default: str) -> str:
+        _listed(configurations, name)
+        if name == default:
+            raise ValueError(
+                f"'{name}' is the default: make another one the default first."
+            )
+        del configurations[name]
+        return default
+
+    _edit_user_configurations(change)
+
+
+def duplicate_configuration(name: str, new_name: str) -> str:
+    """Copy *name*'s file beside it as ``<new_name>.yaml`` and list the copy
+    as *new_name*. Returns the copy's path; an existing file is never
+    overwritten."""
+    copied: List[str] = []
+
+    def change(configurations: Dict[str, Any], default: str) -> str:
+        entry = _listed(configurations, name)
+        new = _check_new_name(configurations, new_name)
+        source = home_configuration(entry["path"]) or entry["path"]
+        stem = "".join(c if c.isalnum() or c in "-_" else "-" for c in new)
+        target = os.path.join(os.path.dirname(source), f"{stem}.yaml")
+        if os.path.exists(target):
+            raise ValueError(f"{target} already exists: pick another name.")
+        write_atomic(target, read_whole(source))
+        configurations[new] = {"path": target}
+        copied.append(target)
+        return default
+
+    _edit_user_configurations(change)
+    return copied[0]
+
+
+def add_configuration_file(path: str, name: Optional[str] = None) -> str:
+    """List the configuration file at *path* (under *name*, else its file
+    name), and return the name it is listed under. A path already listed
+    keeps its name."""
+    path = os.path.abspath(os.path.expanduser((path or "").strip()))
+    if not path.endswith((".yaml", ".yml")) or not os.path.isfile(path):
+        raise ValueError(f"{path} is no configuration file (.yaml) on this computer.")
+    try:
+        settings = yaml.safe_load(read_whole(path))
+    except (OSError, yaml.YAMLError) as error:
+        raise ValueError(f"{path} can't be read: {error}") from None
+    if not isinstance(settings, dict) or not ({"info", "hardware"} & set(settings)):
+        raise ValueError(f"{path} is no microscope configuration.")
+    listed: List[str] = []
+
+    def change(configurations: Dict[str, Any], default: str) -> str:
+        for key, entry in configurations.items():
+            if _is_same_path((entry or {}).get("path"), path):
+                listed.append(key)
+                return default
+        wanted = (name or "").strip() or os.path.splitext(os.path.basename(path))[0]
+        new, index = wanted, 2
+        while new in configurations:
+            new = f"{wanted} ({index})"
+            index += 1
+        configurations[_check_new_name(configurations, new)] = {"path": path}
+        listed.append(new)
+        return default
+
+    _edit_user_configurations(change)
+    return listed[0]
+
+
 # machine learning
 HUGGINFACE_REPO = "patrickcleeve/autolamella"
 DEFAULT_CHECKPOINT = "autolamella-mega-20240107.pt"
