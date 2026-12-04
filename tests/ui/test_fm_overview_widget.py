@@ -4757,28 +4757,6 @@ def test_hiding_an_overview_takes_it_out_of_the_drawing(qapp, blank_canvas):
     assert widget.canvas.canvas._placed[record.id].artist.get_visible() is True
 
 
-def test_an_overview_fades_so_one_under_it_shows_through(qapp, blank_canvas):
-    """Its opacity survives a reshaped frame, which is placed as a new artist."""
-    widget = blank_canvas
-    stamp = "2026-08-07T09:00:00"
-    widget.set_image(_acquire(widget, stamp))
-    qapp.processEvents()
-    record = widget.overviews()[0]
-
-    assert widget.set_overview_opacity(record.id, 0.4)
-    assert widget.canvas.canvas._placed[record.id].artist.get_alpha() == 0.4
-
-    smaller = _acquire(widget, stamp)
-    smaller.data = smaller.data[..., :64, :64]
-    widget.set_image(smaller)
-    qapp.processEvents()
-    assert widget.canvas.canvas._placed[record.id].artist.get_alpha() == 0.4
-
-    widget.set_overview_opacity(record.id, 1.0)
-    assert widget.canvas.canvas._placed[record.id].artist.get_alpha() is None
-    assert widget.set_overview_opacity("overview-404", 0.5) is False
-
-
 def test_a_hidden_overview_stays_hidden_when_its_frame_is_replaced(qapp, blank_canvas):
     """A *reshaped* frame is placed as a new artist, and a new artist starts visible.
 

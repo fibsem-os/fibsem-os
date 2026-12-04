@@ -2689,18 +2689,6 @@ class FibsemOverviewWidget(OverviewWidgetBase):
         self._refresh_overview_list()
         return True
 
-    def set_overview_opacity(self, record_id: str, opacity: float) -> bool:
-        """Fade every tile of one overview, 0 to 1, so one under it shows through.
-        False if the id is unknown."""
-        record = self._records.get(record_id)
-        if record is None:
-            return False
-        record.opacity = min(max(float(opacity), 0.0), 1.0)
-        for key in record.keys:
-            self.canvas.set_image_opacity(key, record.opacity)
-        self.overview_list.refresh(self.overviews)
-        return True
-
     def remove_overview(self, record_id: str) -> bool:
         """Take one overview off the canvas entirely. False if the id is unknown.
 

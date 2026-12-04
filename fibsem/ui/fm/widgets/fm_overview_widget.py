@@ -1056,17 +1056,6 @@ class FMOverviewWidget(OverviewWidgetBase):
         self.overview_list.refresh(self.overviews())
         return True
 
-    def set_overview_opacity(self, record_id: str, opacity: float) -> bool:
-        """Fade one overview, 0 to 1, so one under it shows through. False if there
-        is no such record. In place, as `set_overview_visible`."""
-        record = self._records.get(record_id)
-        if record is None:
-            return False
-        record.opacity = min(max(float(opacity), 0.0), 1.0)
-        self.canvas.canvas.set_image_opacity(record_id, record.opacity)
-        self.overview_list.refresh(self.overviews())
-        return True
-
     def remove_overview(self, record_id: str) -> bool:
         """Drop one overview from the canvas for good. False if there is no such record.
 

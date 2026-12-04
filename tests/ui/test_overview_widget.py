@@ -728,20 +728,6 @@ class TestTheHostContract:
         assert widget.canvas.placed_keys == []
         assert widget.remove_overview(record_id) is False
 
-    def test_an_overview_fades_as_one_thing(self, widget, microscope):
-        """Every tile of a run, so one under it shows through."""
-        base = microscope.stage.position.get_value()
-        widget.set_image(_tile(microscope, _at(base)))
-        record = widget.overviews[0]
-
-        assert widget.set_overview_opacity(record.id, 0.3)
-        assert record.opacity == 0.3
-        assert all(
-            widget.canvas._placed[k].artist.get_alpha() == 0.3
-            for k in widget.canvas.placed_keys
-        )
-        assert widget.set_overview_opacity("nope", 0.5) is False
-
 
 class TestThingsOnlyRunningItFound:
     """Three defects that a green test run said nothing about.
