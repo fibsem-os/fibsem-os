@@ -24,14 +24,17 @@ from fibsem.geometry.frames import (
     StageModel,
     image_y_shift,
     in_plane_move,
+    in_plane_slide,
     vertical_move,
     views_back,
 )
 from fibsem.geometry.movement import (
+    image_to_stage_delta,
     inverse_view_corrected_dy,
     vertical_move_delta,
     view_corrected_stage_movement,
 )
+from fibsem.structures.system import FibsemHardwareGeometry
 from tests.test_stage_poses_pinned import STAGE_TYPES, _microscope
 
 TILTS_DEG = (-180, -160, -128, -100, -90, -60, -23, -10, 0, 10, 20, 38, 52)
@@ -279,3 +282,39 @@ def test_turned_round_is_the_half_turn_from_the_reference():
     assert not model.turned_round(np.deg2rad(90.0))
     assert model.turned_round(np.deg2rad(85.0))
     assert model.turned_round(0.0)
+
+
+# A rotation away from the reference and its half turn leans the pre-tilted surface
+# along x. An offset FM re-posed to correct its image rotation sits there (r 107
+# against a half turn of 110), and a tiled overview's x steps went out of focus.
+METEOR = StageModel(shuttle_pre_tilt=np.deg2rad(35), rotation_reference=np.deg2rad(-70))
+
+
+@pytest.mark.parametrize("r_deg", (107.0, 110.0, 125.0, -70.0, -60.0))
+def test_an_x_slide_stays_on_the_surface(r_deg):
+    r, t, view_tilt = np.deg2rad(r_deg), np.deg2rad(20.3), np.deg2rad(55.26)
+    x, y, z = in_plane_slide(METEOR, 120e-6, 50e-6, view_tilt, r, t)
+    move = METEOR.stage_axes(t) @ np.array([x, y, z])
+
+    assert x == pytest.approx(120e-6)
+    assert move @ METEOR.surface_normal(r, t) == pytest.approx(0.0, abs=1e-12)
+    assert image_y_shift(METEOR, y, z, view_tilt, t) == pytest.approx(50e-6)
+
+
+def test_an_x_slide_at_the_half_turn_is_x_alone():
+    x, y, z = in_plane_slide(
+        METEOR, 120e-6, 0.0, np.deg2rad(52), np.deg2rad(110), np.deg2rad(17)
+    )
+
+    assert (x, y, z) == pytest.approx((120e-6, 0.0, 0.0), abs=1e-15)
+
+
+def test_an_fm_x_step_at_a_re_posed_fm_keeps_focus():
+    geometry = FibsemHardwareGeometry(shuttle_pre_tilt=35, rotation_reference=-70)
+    r, t = np.deg2rad(107), np.deg2rad(20.3)
+    delta = image_to_stage_delta(120e-6, 0.0, np.deg2rad(55.26), geometry, r, t)
+    move = METEOR.stage_axes(t) @ np.array([delta.x, delta.y, delta.z])
+
+    # Before, z stayed 0 and the surface left the focal plane by 3.6 um.
+    assert abs(delta.z) > 1e-6
+    assert move @ METEOR.surface_normal(r, t) == pytest.approx(0.0, abs=1e-12)

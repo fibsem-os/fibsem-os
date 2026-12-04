@@ -154,10 +154,35 @@ def in_plane_move(
 
     The geometric form of `fibsem.geometry.movement.view_corrected_stage_movement`.
     """
-    direction_y, direction_z = model.in_plane_direction(r)
-    per_unit = image_y_shift(model, direction_y, direction_z, view_tilt, t)
-    length = expected_y / per_unit
-    return float(length * direction_y), float(length * direction_z)
+    _, y, z = in_plane_slide(model, 0.0, expected_y, view_tilt, r, t)
+    return y, z
+
+
+def in_plane_slide(
+    model: StageModel,
+    dx: float,
+    expected_y: float,
+    view_tilt: float,
+    r: float,
+    t: float,
+) -> Tuple[float, float, float]:
+    """The stage (x, y, z) move along the sample surface that shifts the image by
+    (dx, expected_y).
+
+    The image x-axis is the stage x-axis, so x is dx. Away from the reference rotation
+    and its half turn the shuttle's pre-tilt also leans the surface along x, and an x
+    move alone would leave the surface plane by dx times that lean: out of focus in a
+    view with little depth of field. y and z take it up, solved together with the image
+    y shift so the slide stays on the surface and lands where it was asked to.
+    """
+    normal = model.shuttle(r) @ UP
+    per_y = image_y_shift(model, 1.0, 0.0, view_tilt, t)
+    per_z = image_y_shift(model, 0.0, 1.0, view_tilt, t)
+    y, z = np.linalg.solve(
+        np.array([[normal[1], normal[2]], [per_y, per_z]]),
+        np.array([-normal[0] * dx, expected_y]),
+    )
+    return float(dx), float(y), float(z)
 
 
 def vertical_move(
