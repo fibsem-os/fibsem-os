@@ -55,7 +55,7 @@ from fibsem.theme.tokens import (
 from fibsem.theme.tokens import CANVAS_BG as _BG
 from fibsem.theme.tokens import PRIMARY_ACCENT as _ACCENT
 from fibsem.ui.icon import fibsem_icon
-from fibsem.ui.widgets.canvas.contrast_gamma_control import ContrastGammaControl
+from fibsem.ui.widgets.canvas.contrast_panel import ContrastPanel
 from fibsem.ui.widgets.canvas.overlays.base import _modifiers_from_event
 from fibsem.ui.widgets.canvas.overlays.ruler_overlay import RulerOverlay
 
@@ -326,7 +326,6 @@ class FibsemCanvasBase(FigureCanvasQTAgg):
 
         # Contrast / gamma (display-only; applied to the downsampled grayscale frame)
         self._display_base: Optional[np.ndarray] = None
-        self._norm: Optional[np.ndarray] = None  # normalized base, computed lazily
         self._is_gray: bool = True
 
         self._redraw_timer = QTimer(self)
@@ -379,8 +378,8 @@ class FibsemCanvasBase(FigureCanvasQTAgg):
         )
         self.btn_mode.hide()
 
-        # Floating contrast / gamma popover, anchored under btn_contrast
-        self._contrast = ContrastGammaControl(self)
+        # Floating contrast panel, anchored under btn_contrast
+        self._contrast = ContrastPanel(self)
         self._contrast.changed.connect(self._apply_contrast)
 
         self._plot_empty()
@@ -818,7 +817,6 @@ class FibsemCanvasBase(FigureCanvasQTAgg):
         """Clear the image and show placeholder text."""
         self._img_w = self._img_h = None
         self._display_base = None
-        self._norm = None
         self._ax.cla()
         self._scalebar_artist = None
         self._crosshair_artists = []
@@ -1262,7 +1260,7 @@ class FibsemCanvasBase(FigureCanvasQTAgg):
     # ── contrast / gamma ──────────────────────────────────────────────────
 
     def toggle_contrast(self) -> None:
-        """Show or hide the floating contrast / gamma popover."""
+        """Show or hide the floating contrast panel."""
         self._contrast.set_open(self.btn_contrast.isChecked(), self.btn_contrast)
 
     def _contrast_display(
@@ -1270,17 +1268,13 @@ class FibsemCanvasBase(FigureCanvasQTAgg):
     ) -> Tuple[Optional[np.ndarray], Optional[Tuple[float, float]]]:
         """Return (array_to_show, clim) for the current contrast state.
 
-        When the control is at its defaults (or the image is RGB) the raw
-        downsampled frame is returned with ``clim=None`` — i.e. no change.
+        When nothing is adjusted (or the image is RGB) the raw downsampled frame
+        is returned with ``clim=None`` — i.e. no change.
         """
         base = self._display_base
-        if base is None:
-            return None, None
-        if self._is_gray and not self._contrast.is_default():
-            if self._norm is None:
-                self._norm = ContrastGammaControl.normalize(base)
-            return self._contrast.apply(self._norm), (0.0, 1.0)
-        return base, None
+        if base is None or not self._is_gray:
+            return base, None
+        return self._contrast.display(base)
 
     def _apply_contrast(self) -> None:
         """Re-apply contrast/gamma to the live image without a full redraw."""
