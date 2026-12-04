@@ -767,6 +767,7 @@ def test_the_drivers_are_the_fm_devices(odemis):
         "display_transform",
         "exposure_time",
         "gain",
+        "max_value",
         "mount_transform",
         "offset",
         "pixel_size",
@@ -787,6 +788,17 @@ def test_a_camera_without_gain_has_no_gain_parameter(odemis):
     finally:
         _CURRENT.pop()
     assert "gain" not in devices["camera"].parameters
+
+
+def test_the_cameras_max_value_comes_from_its_bit_depth(odemis):
+    world = _World(_components("retracted"))
+    _CURRENT.append(world)
+    try:
+        camera = odemis.bind_odemis_fm()["camera"]
+    finally:
+        _CURRENT.pop()
+    assert camera.max_value.get_value() == 4095  # a 12-bit sensor
+    assert not camera.max_value.settable
 
 
 def _camera_with_gain(drivers, va):

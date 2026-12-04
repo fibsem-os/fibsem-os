@@ -611,6 +611,11 @@ class OdemisFMCamera(Camera):
         # not all cameras publish a baseline (only some drivers set MD_BASELINE)
         self._offset = camera_md.get(model.MD_BASELINE, 0)
 
+    def read_max_value(self) -> int:
+        # odemis gives a detector's depth as the last entry of its shape: 4096
+        # for a 12-bit camera
+        return int(self._camera.shape[-1]) - 1
+
     def read_exposure_time(self) -> float:
         return self._camera.exposureTime.value
 

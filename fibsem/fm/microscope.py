@@ -381,6 +381,14 @@ class Camera:
         return _native_scale(self._device, "gain")
 
     @property
+    def max_value(self) -> Optional[int]:
+        """The largest value a pixel can hold, when the driver knows."""
+        device = self._device
+        if device is None or "max_value" not in device.parameters:
+            return None
+        return int(_param(device, "max_value").get_value())
+
+    @property
     def offset(self) -> float:
         return _param(self._device, "offset").get_value()
 

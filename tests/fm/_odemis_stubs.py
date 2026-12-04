@@ -187,6 +187,7 @@ class FakeCamera:
         self.exposureTime = FakeVA(0.1, range=(1e-3, 10.0), unit="s")
         self.binning = FakeVA((1, 1), range=((1, 1), (16, 16)), setter=self._on_binning)
         self.pixelSize = FakeVA(tuple(sensor_pixel_size), unit="m")  # sensor
+        self.shape = (*resolution, 4096)  # a 12-bit sensor: depth comes last
         self._metadata = {
             MD_PIXEL_SIZE: tuple(pixel_size),
             MD_BASELINE: baseline,

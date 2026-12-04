@@ -380,6 +380,7 @@ class FMControlWidget(QWidget):
             self._fm_canvas.canvas_scrolled.connect(
                 self.objectiveControlWidget._on_canvas_scroll
             )
+            controller.fm_widget.set_full_scale(self._camera_max_value())
 
         # Update checkbox text when the selected item changes
         if self._item_selection is not None:
@@ -660,6 +661,15 @@ class FMControlWidget(QWidget):
         controller = self._view_controller()
         if controller is not None:
             controller.set_fm_image(image)
+
+    def _camera_max_value(self):
+        """The camera's saturation value, for the histogram's full range; None when
+        the FM can't say."""
+        try:
+            return self.fm.camera.max_value
+        except Exception as e:  # a display help, never a reason to fail
+            logger.debug(f"No camera maximum for the histogram: {e}")
+            return None
 
     def _view_controller(self):
         """The host's quad-view ``MicroscopeViewController``, or ``None``."""
