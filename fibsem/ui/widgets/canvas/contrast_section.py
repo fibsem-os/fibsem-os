@@ -1,5 +1,6 @@
 """The contrast controls an image panel shows: gamma, an Auto pill, the image's
-intensity histogram with its readout, and a two-handle slider for the limits.
+intensity histogram with its readout, and a two-handle slider for the limits. The
+limits can also be dragged on the histogram itself.
 
 One copy, used by the FM channels panel (per channel) and by the contrast panel of
 every other image canvas. The section holds no state of its own: its host owns the
@@ -23,55 +24,16 @@ from qtpy.QtWidgets import (
 )
 from superqt import QRangeSlider
 
-from fibsem.theme.tokens import (
-    ACCENT_COLOR,
-    BORDER_COLOR,
-    GRAY_FOREGROUND_COLOR,
-    GRAY_HIGHLIGHT_COLOR,
-    GRAY_PRIMARY_COLOR,
-    PRIMARY_ACCENT,
-    TEXT_COLOR,
-    TEXT_MUTED_COLOR,
-    TEXT_STRONG_COLOR,
-)
+from fibsem.theme.tokens import ACCENT_COLOR, BORDER_COLOR
+from fibsem.ui.stylesheets import CANVAS_CONTROLS_QSS
 from fibsem.ui.widgets.canvas.intensity_histogram import (
     IntensityHistogram,
     stats_text,
     value_text,
 )
 
-# The checked Auto pill needs a dark tinted-blue *surface*, which the palette has
-# no token for. Deriving it as a low-alpha wash of the accent means a retune of
-# ACCENT_COLOR carries the pill with it; a hand-picked hex would silently fall
-# out of step.
-ACCENT_WASH = "rgba({}, {}, {}, 0.16)".format(
-    *(int(ACCENT_COLOR[i : i + 2], 16) for i in (1, 3, 5))
-)
-
-# The section's look, for the stylesheet of the panel that holds it. An f-string,
-# so every literal QSS brace is doubled -- Qt discards a malformed rule silently, so
-# a missed pair shows up as an unstyled widget rather than an error.
-CONTROLS_QSS = f"""
-QLabel {{ color: {TEXT_STRONG_COLOR}; background: transparent; }}
-#panelTitle {{ color: {TEXT_MUTED_COLOR}; font-size: 12px; font-weight: 500; letter-spacing: 1px; }}
-#ctrlLbl {{ color: {TEXT_MUTED_COLOR}; font-size: 12px; }}
-#valLbl {{ color: {TEXT_COLOR}; font-size: 12px; }}
-#valSm {{ color: {GRAY_HIGHLIGHT_COLOR}; font-size: 11px; }}
-QPushButton#autoPill {{ color: {ACCENT_COLOR}; background: {ACCENT_WASH}; border: 1px solid {PRIMARY_ACCENT};
-            border-radius: 11px; padding: 3px 11px; font-size: 11px; }}
-QPushButton#autoPill:!checked {{ color: {TEXT_MUTED_COLOR}; background: transparent; border: 1px solid {BORDER_COLOR}; }}
-QPushButton#resetBtn {{ background: transparent; color: {TEXT_COLOR}; border: 1px solid {BORDER_COLOR};
-            border-radius: 6px; padding: 8px; font-size: 12px; }}
-QPushButton#resetBtn:hover {{ background: {BORDER_COLOR}; }}
-QSlider {{ background: transparent; }}
-QSlider::groove:horizontal {{ height: 4px; background: {BORDER_COLOR}; border-radius: 2px; }}
-QSlider::sub-page:horizontal {{ background: {ACCENT_COLOR}; border-radius: 2px; }}
-QSlider::add-page:horizontal {{ background: {BORDER_COLOR}; border-radius: 2px; }}
-QSlider::handle:horizontal {{ width: 13px; height: 13px; margin: -5px 0; border-radius: 7px;
-            background: {TEXT_STRONG_COLOR}; border: 1px solid {ACCENT_COLOR}; }}
-QSlider::handle:horizontal:disabled {{ background: {GRAY_PRIMARY_COLOR}; border-color: {GRAY_PRIMARY_COLOR}; }}
-QSlider::sub-page:horizontal:disabled {{ background: {GRAY_FOREGROUND_COLOR}; }}
-"""
+# The section's look, for the stylesheet of the panel that holds it.
+CONTROLS_QSS = CANVAS_CONTROLS_QSS
 
 # Steps on the limits slider's track, which spans the histogram.
 STEPS = 1000
@@ -146,6 +108,7 @@ class ContrastSection(QWidget):
         self.histogram = IntensityHistogram()
         self.histogram.setToolTip(histogram_tip)
         self.histogram.span_changed.connect(self._redraw)
+        self.histogram.limits_dragged.connect(self._on_histogram_limits)
         root.addWidget(self.histogram)
         root.addSpacing(4)
         self.stats = QLabel("")
@@ -184,8 +147,12 @@ class ContrastSection(QWidget):
         self.gamma.setValue(int(round(gamma * 100)))
         self.gamma_val.setText(f"{gamma:.2f}")
         self.auto.setChecked(auto)
-        self.limits.setEnabled(not auto)
+        self._set_limits_enabled(not auto)
         self._updating = prev
+
+    def _set_limits_enabled(self, enabled: bool) -> None:
+        self.limits.setEnabled(enabled)
+        self.histogram.limits_draggable = enabled
 
     def show_image(
         self,
@@ -211,9 +178,11 @@ class ContrastSection(QWidget):
             self.stats.setText("")
             return
         self.stats.setText(stats_text(result))
-        if clim is None:
+        if clim is None:  # drawn as it comes: from its minimum to its maximum
             clim = (result.minimum, result.maximum)
-        if not self.limits.isSliderDown():  # never move a handle being dragged
+            self.histogram.set_clim(clim)
+        # never move a handle being dragged, on the slider or the histogram
+        if not (self.limits.isSliderDown() or self.histogram.dragging):
             self._sync_limits(*self.histogram.span, clim)
 
     def _sync_limits(self, lo: float, hi: float, clim: Tuple[float, float]) -> None:
@@ -235,8 +204,15 @@ class ContrastSection(QWidget):
         if not self._updating:
             self.gamma_edited.emit(value / 100.0)
 
+    def _on_histogram_limits(self, lo: float, hi: float) -> None:
+        """A dashed limit dragged on the histogram: the slider follows, and the
+        host hears it as any other edit."""
+        self._sync_limits(self._data_lo, self._data_lo + self._data_span, (lo, hi))
+        if not self._updating:
+            self.range_edited.emit(lo, hi)
+
     def _on_auto(self, checked: bool) -> None:
-        self.limits.setEnabled(not checked)
+        self._set_limits_enabled(not checked)
         if not self._updating:
             self.auto_toggled.emit(checked)
 

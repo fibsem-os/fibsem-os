@@ -126,6 +126,11 @@ _OVERLAY_BTN_STYLE = (
     "QPushButton:pressed { background: rgba(30,30,30,220); }"
     f"QPushButton:checked {{ background: rgba(90,92,100,200); border-color: {GRAY_WHITE_COLOR}; }}"
 )
+# The zoom chip: a toolbar button that reads as a value, not an icon.
+_ZOOM_CHIP_STYLE = (
+    "QPushButton { color: #d0d0d0; font-size: 10px; font-family: monospace;"
+    " padding: 0px 4px; }"
+)
 _OVERLAY_ICON_SIZE = QSize(14, 14)
 _OVERLAY_BTN_SIZE = 22
 _OVERLAY_MARGIN = 4
@@ -378,10 +383,7 @@ class FibsemCanvasBase(FigureCanvasQTAgg):
         )
         self.btn_mode.hide()
 
-        # Floating contrast panel, anchored under btn_contrast
-        self._contrast = ContrastPanel(self)
-        self._contrast.changed.connect(self._apply_contrast)
-
+        self._add_view_tools()
         self._plot_empty()
 
     # ── properties ────────────────────────────────────────────────────────
@@ -817,6 +819,7 @@ class FibsemCanvasBase(FigureCanvasQTAgg):
         """Clear the image and show placeholder text."""
         self._img_w = self._img_h = None
         self._display_base = None
+        self._refresh_zoom_chip()
         self._ax.cla()
         self._scalebar_artist = None
         self._crosshair_artists = []
@@ -881,6 +884,106 @@ class FibsemCanvasBase(FigureCanvasQTAgg):
         self._reposition_overlay_buttons()
         return btn
 
+    def _add_view_tools(self) -> None:
+        """The floating contrast panel, anchored under btn_contrast, and the zoom
+        chip left of the toolbar: how far in the view is, a click for 1:1 pixels
+        or back to the fit."""
+        self._contrast = ContrastPanel(self)
+        self._contrast.changed.connect(self._apply_contrast)
+        self.btn_zoom = QPushButton("", self)
+        self.btn_zoom.setFixedHeight(_OVERLAY_BTN_SIZE)
+        self.btn_zoom.setStyleSheet(_OVERLAY_BTN_STYLE + _ZOOM_CHIP_STYLE)
+        self.btn_zoom.setToolTip("Zoom: click for 1:1 pixels (1) or to fit (F)")
+        self.btn_zoom.clicked.connect(self._on_zoom_chip)
+        self.btn_zoom.hide()
+
+    def zoom_percent(self) -> Optional[float]:
+        """Screen pixels per image pixel, as a percentage; None on a canvas that
+        does not hold one image."""
+        if self._img_w is None:
+            return None
+        span = abs(self._ax.get_xlim()[1] - self._ax.get_xlim()[0])
+        return 100.0 * self._ax.bbox.width / span if span > 0 else None
+
+    def zoom_to_pixels(self) -> None:
+        """One image pixel to one screen pixel, about the view's centre."""
+        percent = self.zoom_percent()
+        if not percent:
+            return
+        factor = percent / 100.0
+        for get, set_ in (
+            (self._ax.get_xlim, self._ax.set_xlim),
+            (self._ax.get_ylim, self._ax.set_ylim),
+        ):
+            a, b = get()
+            mid, half = (a + b) / 2, (b - a) / 2 * factor
+            set_(mid - half, mid + half)
+        self._view_moved_by_user()
+        self._schedule_redraw()
+
+    def _on_zoom_chip(self) -> None:
+        percent = self.zoom_percent()
+        if percent is not None and abs(percent - 100.0) < 0.5:
+            self.reset_view()
+        else:
+            self.zoom_to_pixels()
+
+    def _refresh_zoom_chip(self) -> None:
+        chip = getattr(self, "btn_zoom", None)
+        if chip is None:  # still being built
+            return
+        percent = self.zoom_percent()
+        shown = percent is not None and self._toolbar_visible
+        if not shown:
+            if not chip.isHidden():
+                chip.hide()
+                self._reposition_overlay_buttons()
+            return
+        assert percent is not None
+        text = f"{percent:.0f}%" if percent >= 10 else f"{percent:.1f}%"
+        if chip.text() != text or chip.isHidden():
+            chip.setText(text)
+            chip.setFixedWidth(QFontMetrics(chip.font()).horizontalAdvance(text) + 14)
+            chip.show()
+            self._reposition_overlay_buttons()
+
+    def keyPressEvent(self, event) -> None:
+        """F fits the view, 1 zooms to 1:1 pixels, C opens contrast, A switches
+        its Auto, M the ruler, and Esc leaves whichever of those is on. Only
+        without modifiers, so an overlay's own keys (Ctrl+Z, Delete) pass by."""
+        if event.modifiers() & ~Qt.KeyboardModifier.KeypadModifier:
+            super().keyPressEvent(event)
+            return
+        key = event.key()
+        contrast = self.btn_contrast
+        handled = True
+        if key == Qt.Key.Key_F:
+            self.reset_view()
+        elif key == Qt.Key.Key_1 and self.zoom_percent() is not None:
+            self.zoom_to_pixels()
+        elif key == Qt.Key.Key_C and contrast.isVisibleTo(self):
+            contrast.click()
+        elif key == Qt.Key.Key_A and contrast.isChecked():
+            self._contrast.section.auto.click()
+        elif key == Qt.Key.Key_M and self.btn_toggle_ruler.isVisibleTo(self):
+            self.btn_toggle_ruler.click()
+        elif key == Qt.Key.Key_Escape:
+            handled = self._escape()
+        else:
+            handled = False
+        if handled:
+            event.accept()
+        else:
+            super().keyPressEvent(event)
+
+    def _escape(self) -> bool:
+        """Close the first tool found on: contrast, then the ruler. True if one was."""
+        for button in (self.btn_contrast, self.btn_toggle_ruler):
+            if button.isChecked():
+                button.click()
+                return True
+        return False
+
     def _reposition_overlay_buttons(self) -> None:
         """Place overlay buttons right-to-left in the top-right corner.
 
@@ -894,6 +997,11 @@ class FibsemCanvasBase(FigureCanvasQTAgg):
                 continue
             x -= btn.width()
             btn.move(x, _OVERLAY_MARGIN)
+            x -= _OVERLAY_GAP
+        zoom = getattr(self, "btn_zoom", None)  # placed before it exists, once
+        if zoom is not None and not zoom.isHidden():
+            x -= zoom.width()
+            zoom.move(x, _OVERLAY_MARGIN)
             x -= _OVERLAY_GAP
         badge = self._live_badge
         if badge is not None and not badge.isHidden():
@@ -955,14 +1063,17 @@ class FibsemCanvasBase(FigureCanvasQTAgg):
             ]
             for b in self._toolbar_hidden:
                 b.hide()
+            self.btn_zoom.hide()
         else:
             for b in self._toolbar_hidden:
                 b.show()
             self._toolbar_hidden = []
+            self._refresh_zoom_chip()
         self._reposition_overlay_buttons()
 
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)
+        self._refresh_zoom_chip()
         self._reposition_overlay_buttons()
         # The top-centre chrome is inset by a pixel count, so its figure fraction has to
         # be recomputed when the figure changes size or it drifts across the toolbar row.
@@ -1345,6 +1456,7 @@ class FibsemCanvasBase(FigureCanvasQTAgg):
         self._crosshair_artists = [h_line, v_line]
 
     def _schedule_redraw(self):
+        self._refresh_zoom_chip()
         if not self._redraw_timer.isActive():
             self._redraw_timer.start()
 

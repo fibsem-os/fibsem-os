@@ -5,8 +5,9 @@ It spans the camera's full range, 0 to the value a pixel saturates at, so it sho
 much of the range an exposure uses; a click zooms it to the image's own range, where a
 sharpening image's bright tail is easier to see. Counts are on a log scale, so the few
 bright pixels of a sharp feature still show beside the dark background. Two dashed
-lines mark the contrast limits, and a curve between them how intensity maps to
-brightness under the gamma. Amber lines at either edge, and a readout under it, give
+lines mark the contrast limits, which can be dragged, and a curve between them how
+intensity maps to brightness under the gamma. A solid line marks the value under the
+canvas's cursor. Amber lines at either edge, and a readout under it, give
 the share of pixels clipped at black or at saturation.
 """
 
@@ -118,12 +119,17 @@ def value_text(value: float, span: float) -> str:
     return f"{value:.2f}" if span <= 10 else f"{int(round(value))}"
 
 
+# How near, in pixels, a press must be to a dashed limit to drag it.
+_GRAB_PX = 5
+
+
 class IntensityHistogram(QWidget):
     """One image's intensity histogram, with its contrast limits and gamma. Emits
     :attr:`span_changed` when a click switches between the full and the image's own
-    range."""
+    range, and :attr:`limits_dragged` while a dashed limit is dragged."""
 
     span_changed = Signal()
+    limits_dragged = Signal(float, float)
 
     def __init__(self, parent: Optional[QWidget] = None) -> None:
         super().__init__(parent)
@@ -134,7 +140,11 @@ class IntensityHistogram(QWidget):
         self._clim: Optional[Tuple[float, float]] = None
         self._gamma = 1.0
         self._full_scale: Optional[float] = None
+        self._marker: Optional[float] = None  # the value under the canvas's cursor
+        self._dragging: Optional[int] = None  # which limit: 0 low, 1 high
+        self.limits_draggable = True  # off under Auto, as the slider is
         self.zoomed = False  # True: the image's own range, not the full one
+        self.setMouseTracking(True)
 
     @property
     def result(self) -> Optional[Histogram]:
@@ -185,13 +195,78 @@ class IntensityHistogram(QWidget):
         self._gamma = gamma
         self.update()
 
+    def set_clim(self, clim: Optional[Tuple[float, float]]) -> None:
+        """Move the dashed limits without recounting the image."""
+        self._clim = clim
+        self.update()
+
+    def set_marker(self, value: Optional[float]) -> None:
+        """Mark *value* (the pixel under the canvas's cursor), or clear with None."""
+        if value != self._marker:
+            self._marker = value
+            self.update()
+
+    # ── mouse: drag a limit, or click to zoom ─────────────────────────────
+
+    def _area(self) -> QRectF:
+        """The plot inside the frame, as painted and as clicked."""
+        return QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5).adjusted(2, 3, -2, -2)
+
+    def _value(self, x: float) -> float:
+        area = self._area()
+        start, stop = self.span
+        t = min(max((x - area.left()) / max(area.width(), 1.0), 0.0), 1.0)
+        return start + t * (stop - start)
+
+    def _limit_near(self, x: float) -> Optional[int]:
+        """Which dashed limit is within reach of *x*, the nearer one when both."""
+        if self._clim is None or not self.limits_draggable or self._hist is None:
+            return None
+        area = self._area()
+        gaps = [abs(self._x(v, area) - x) for v in self._clim]
+        best = int(np.argmin(gaps))
+        return best if gaps[best] <= _GRAB_PX else None
+
     def mousePressEvent(self, event) -> None:
-        if event.button() == Qt.MouseButton.LeftButton:
+        if event.button() != Qt.MouseButton.LeftButton:
+            super().mousePressEvent(event)
+            return
+        self._dragging = self._limit_near(event.pos().x())
+        if self._dragging is None:
             self.zoomed = not self.zoomed
             self.span_changed.emit()
-            event.accept()
+        event.accept()
+
+    def mouseMoveEvent(self, event) -> None:
+        x = event.pos().x()
+        if self._dragging is None:
+            near = self._limit_near(x) is not None
+            self.setCursor(
+                Qt.CursorShape.SizeHorCursor
+                if near
+                else Qt.CursorShape.PointingHandCursor
+            )
             return
-        super().mousePressEvent(event)
+        assert self._clim is not None
+        lo, hi = self._clim
+        value = self._value(x)
+        # A limit never crosses the other: a step of the span apart at least.
+        step = (self.span[1] - self.span[0]) / 1000.0
+        if self._dragging == 0:
+            lo = min(value, hi - step)
+        else:
+            hi = max(value, lo + step)
+        self._clim = (lo, hi)
+        self.update()
+        self.limits_dragged.emit(lo, hi)
+
+    def mouseReleaseEvent(self, event) -> None:
+        self._dragging = None
+        super().mouseReleaseEvent(event)
+
+    @property
+    def dragging(self) -> bool:
+        return self._dragging is not None
 
     def _x(self, value: float, area: QRectF) -> float:
         start, stop = self.span
@@ -211,7 +286,7 @@ class IntensityHistogram(QWidget):
             painter.end()
             return
 
-        area = rect.adjusted(2, 3, -2, -2)
+        area = self._area()
         self._draw_counts(painter, area, hist.counts)
         painter.setPen(QPen(QColor(WARN_COLOR), 2))
         for share, x in (
@@ -226,6 +301,10 @@ class IntensityHistogram(QWidget):
                 x = self._x(value, area)
                 painter.drawLine(QPointF(x, area.top()), QPointF(x, area.bottom()))
             self._draw_gamma(painter, area)
+        if self._marker is not None:
+            x = self._x(self._marker, area)
+            painter.setPen(QPen(QColor(TEXT_STRONG_COLOR), 1.5))
+            painter.drawLine(QPointF(x, area.top()), QPointF(x, area.bottom()))
         painter.end()
 
     def _draw_counts(self, painter: QPainter, area: QRectF, counts: np.ndarray) -> None:
