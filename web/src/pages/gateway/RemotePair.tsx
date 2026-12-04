@@ -14,7 +14,7 @@ const ASK_LAPSE_S = 600;
 const keyOf = (s: DeviceServerState) => (s.url ?? "").replace(/^https?:\/\//, "");
 
 /** Whether the row needs pairing: no token kept, or the one kept refused. */
-const needsPair = (s: DeviceServerState) => !s.paired || s.status === "not_paired";
+export const needsPair = (s: DeviceServerState) => !s.paired || s.status === "not_paired";
 
 function usePairAct(s: DeviceServerState, changed: () => void) {
   const key = encodeURIComponent(keyOf(s));
@@ -31,7 +31,7 @@ function usePairAct(s: DeviceServerState, changed: () => void) {
 }
 
 /** Minutes an ask has left, counted down while it waits. */
-function useLeft(askedAt: number | null | undefined): number | null {
+export function useLeft(askedAt: number | null | undefined): number | null {
   const [now, setNow] = useState(() => Date.now() / 1000);
   useEffect(() => {
     if (!askedAt) return;
@@ -61,11 +61,12 @@ export function RemoteActions({
     return (
       <span className="flex flex-col items-end gap-1">
         {s.pairing === "asking" ? (
-          <Button disabled={act.isPending} onClick={() => act.mutate({ what: "pair/cancel" })}>
+          <Button className="w-20 justify-center" disabled={act.isPending} onClick={() => act.mutate({ what: "pair/cancel" })}>
             Cancel
           </Button>
         ) : (
           <Button
+            className="w-20 justify-center"
             variant="primary"
             disabled={act.isPending}
             onClick={() => act.mutate({ what: "pair" })}
@@ -81,6 +82,7 @@ export function RemoteActions({
   return (
     <span className="flex flex-col items-end gap-1">
       <Button
+            className="w-20 justify-center"
         variant={up ? "danger" : "default"}
         disabled={act.isPending}
         onClick={() => act.mutate({ what: up ? "stop" : "start" })}
@@ -92,77 +94,46 @@ export function RemoteActions({
   );
 }
 
-/** Under the row: how pairing stands, the code fallback, and what to do
- * about a Device Server that doesn't answer and can't be started from here. */
-export function PairingLine({
+/** Pair with the code `--pair` shows at the device computer: the fallback
+ * when nobody can Allow there. Pairs the devices only. */
+export function CodeForm({
   s,
   changed,
+  done,
 }: {
   s: DeviceServerState;
   changed: () => void;
+  done: () => void;
 }) {
-  const [code, setCode] = useState<string | null>(null);
+  const [code, setCode] = useState("");
   const act = usePairAct(s, changed);
-  const left = useLeft(s.pairing === "asking" ? s.asked_at : null);
-  const line = "m-0 py-1 text-[13px] text-muted-foreground";
-  const cantStart =
-    !needsPair(s) && !(s.tunnel && s.starts) && s.status === "not_answering";
   return (
-    <>
-      {s.pairing === "asking" && (
-        <p className={line}>
-          Asking… Allow it at the device computer, under Waiting for you.
-          {left !== null && ` Lapses in ${left} min.`}
-        </p>
-      )}
-      {s.pairing && s.pairing !== "asking" && <p className={line}>{s.pairing}</p>}
-      {cantStart && (
-        <p className={line}>Start its Device Server at the device computer.</p>
-      )}
-      {needsPair(s) && s.pairing !== "asking" && code === null && (
-        <button
-          className="cursor-pointer self-start border-0 bg-transparent p-0 py-1 text-[12px] text-link"
-          onClick={() => setCode("")}
+    <div className="flex flex-col gap-1.5 py-1.5 text-[13px]">
+      <span className="text-muted-foreground">
+        Run the Device Server with --pair at the device computer, and type the
+        code it shows.
+      </span>
+      <span className="flex flex-wrap items-center gap-2">
+        <label htmlFor={`code-${keyOf(s)}`}>Code</label>
+        <input
+          id={`code-${keyOf(s)}`}
+          autoFocus
+          value={code}
+          onChange={(e) => setCode(e.target.value)}
+          className="w-24 rounded border border-input bg-background px-2 py-1 text-[13px] text-foreground"
+        />
+        <Button
+          variant="primary"
+          disabled={!code.trim() || act.isPending}
+          onClick={() => act.mutate({ what: "pair", code: code.trim() }, { onSuccess: done })}
         >
-          Pair with a code instead
-        </button>
+          Pair
+        </Button>
+        <Button onClick={done}>Cancel</Button>
+      </span>
+      {act.error && (
+        <span className="text-xs text-destructive">{(act.error as Error).message}</span>
       )}
-      {code !== null && (
-        <div className="flex flex-col gap-1.5 py-1.5 text-[13px]">
-          <span className="text-muted-foreground">
-            Run the Device Server with --pair at the device computer, and type
-            the code it shows.
-          </span>
-          <span className="flex flex-wrap items-center gap-2">
-            <label htmlFor={`code-${keyOf(s)}`}>Code</label>
-            <input
-              id={`code-${keyOf(s)}`}
-              autoFocus
-              value={code}
-              onChange={(e) => setCode(e.target.value)}
-              className="w-24 rounded border border-input bg-background px-2 py-1 text-[13px] text-foreground"
-            />
-            <Button
-              variant="primary"
-              disabled={!code.trim() || act.isPending}
-              onClick={() =>
-                act.mutate(
-                  { what: "pair", code: code.trim() },
-                  { onSuccess: () => setCode(null) },
-                )
-              }
-            >
-              Pair
-            </Button>
-            <Button onClick={() => setCode(null)}>Cancel</Button>
-          </span>
-          {act.error && (
-            <span className="text-xs text-destructive">
-              {(act.error as Error).message}
-            </span>
-          )}
-        </div>
-      )}
-    </>
+    </div>
   );
 }

@@ -15,7 +15,7 @@ import {
   notReady,
 } from "@/pages/gateway/AgentCard";
 import { useGatewayAsk } from "@/pages/agent/Cards";
-import { PairingLine, RemoteActions } from "@/pages/gateway/RemotePair";
+import { DeviceServerRow } from "@/pages/gateway/DeviceServerRow";
 import { ConnectionsButton } from "@/pages/gateway/Connections";
 import { History } from "@/pages/gateway/History";
 import { Customise } from "@/pages/gateway/Customise";
@@ -1051,7 +1051,11 @@ function DeviceRows({
             </>
           )}
         </button>
-        <Button onClick={() => setAdding(true)} disabled={!file}>
+        <Button
+          className="w-20 justify-center"
+          onClick={() => setAdding(true)}
+          disabled={!file}
+        >
           New
         </Button>
       </div>
@@ -1183,185 +1187,6 @@ function AddDeviceServer({
         </form>
       </DialogContent>
     </Dialog>
-  );
-}
-
-/** Remove one device's Device Server from the configuration, after a yes. */
-function RemoveDeviceServer({
-  device,
-  changed,
-}: {
-  device: string;
-  changed: () => void;
-}) {
-  const [ask, setAsk] = useState(false);
-  const remove = useMutation({
-    mutationFn: () =>
-      api<GatewayState>(`/gateway/device-servers/${encodeURIComponent(device)}`, {
-        method: "DELETE",
-      }),
-    onSuccess: () => {
-      setAsk(false);
-      changed();
-    },
-  });
-  return (
-    <>
-      <Button variant="danger" onClick={() => setAsk(true)}>
-        Remove
-      </Button>
-      <Dialog open={ask} onOpenChange={setAsk}>
-        <DialogContent
-          title={`Remove ${device}'s Device Server?`}
-          className="w-[min(460px,calc(100vw-32px))]"
-        >
-          <div className="flex flex-col gap-2 px-4 py-3.5 text-[13px]">
-            <p className="m-0">
-              The configuration stops pointing {device} at this Device Server, from
-              the app's next connect. Nothing changes on the device's computer.
-            </p>
-            {remove.error && (
-              <p className="m-0 text-destructive">
-                {(remove.error as Error).message}
-              </p>
-            )}
-            <div className="flex justify-end gap-2.5 pt-2">
-              <Button onClick={() => setAsk(false)}>Cancel</Button>
-              <Button
-                variant="danger"
-                disabled={remove.isPending}
-                onClick={() => remove.mutate()}
-              >
-                Remove
-              </Button>
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
-    </>
-  );
-}
-
-/** A Device Server's SSH tunnel: open (and since when), opened by hand, or down. */
-function TunnelLine({ s }: { s: DeviceServerState }) {
-  const up = s.tunnel_state === "open" || s.tunnel_state === "by_hand";
-  const since = s.tunnel_since
-    ? new Date(s.tunnel_since * 1000).toLocaleTimeString([], {
-        hour: "2-digit",
-        minute: "2-digit",
-      })
-    : null;
-  const words =
-    s.tunnel_state === "open"
-      ? `open${since ? ` since ${since}` : ""}`
-      : s.tunnel_state === "by_hand"
-        ? "opened by hand"
-        : s.tunnel_state === "down"
-          ? "down"
-          : "not opened yet";
-  return (
-    <div className="flex items-center gap-2 py-1 pl-4 text-[13px]">
-      <Dot colour={up ? "ok" : s.tunnel_state === "down" ? "warn" : "off"} />
-      <span>SSH tunnel to {s.tunnel}</span>
-      <span className="text-muted-foreground">
-        {words}
-        {s.gateway_tunnel && " · and one to its gateway"}
-      </span>
-    </div>
-  );
-}
-
-/** Each Device Server's state in words. */
-const STATUS_WORDS: Record<string, string> = {
-  running: "running",
-  starting: "starting",
-  stopped: "stopped",
-  not_answering: "not answering",
-  not_paired: "not paired",
-  tunnel_down: "tunnel down",
-  version_mismatch: "another version",
-  not_checked: "not checked yet",
-};
-
-/** One Device Server in the expanded list: its state, Start/Stop, its
- * devices, and its last log lines once stopped. */
-function DeviceServerRow({
-  s,
-  changed,
-}: {
-  s: DeviceServerState;
-  changed: () => void;
-}) {
-  const act = useMutation({
-    mutationFn: (what: "start" | "stop") =>
-      api<DeviceServerState>(`/gateway/device-server/${what}`, { method: "POST" }),
-    onSuccess: changed,
-  });
-  useErrorClearsWhen(act, s.status);
-  const here = s.kind === "here";
-  const up = s.status !== "stopped";
-  return (
-    <div className="flex flex-col border-t border-border sm:ml-[108px]">
-      <div className="flex items-center gap-2 py-2 text-[13px]">
-        <Dot colour={s.status === "running" ? "ok" : up ? "warn" : "off"} />
-        <span className="min-w-0 flex-1 break-words">
-          {s.name}
-          <span className="text-muted-foreground" title={s.python ?? ""}>
-            {" "}
-            · {STATUS_WORDS[s.status] ?? s.status}
-            {s.url && ` · ${s.url}`}
-            {s.health?.version && ` · ${s.health.version}`}
-          </span>
-        </span>
-        {!here && <RemoteActions s={s} changed={changed} />}
-        {!here &&
-          (s.serves ?? []).map((device) => (
-            <RemoveDeviceServer key={device} device={device} changed={changed} />
-          ))}
-        {here && (
-          <Button
-            variant={up ? "danger" : "default"}
-            disabled={act.isPending}
-            onClick={() => act.mutate(up ? "stop" : "start")}
-          >
-            {act.isPending ? (up ? "Stopping…" : "Starting…") : up ? "Stop" : "Start"}
-          </Button>
-        )}
-      </div>
-      {s.tunnel && <TunnelLine s={s} />}
-      {s.devices.length === 0 && (s.serves ?? []).length > 0 && (
-        <div className="py-1 pl-4 text-[13px] text-muted-foreground">
-          Serves {(s.serves ?? []).join(", ")}
-        </div>
-      )}
-      {s.devices.map((d) => (
-        <div key={d.name} className="flex items-center gap-2 py-1 pl-4 text-[13px]">
-          <Dot colour={d.ok ? "ok" : "warn"} />
-          <span>{d.name}</span>
-          {d.detail && <span className="text-muted-foreground">{d.detail}</span>}
-        </div>
-      ))}
-      {!here && <PairingLine s={s} changed={changed} />}
-      {s.status !== "running" && s.detail && s.pairing !== "asking" && (
-        <p className="m-0 py-1 text-[13px] text-muted-foreground">
-          {s.detail}
-          {s.exit_code != null && ` (exit ${s.exit_code})`}
-        </p>
-      )}
-      {s.status !== "running" && (s.log_tail ?? []).length > 0 && (
-        <pre
-          className="m-0 mb-2 max-h-48 overflow-auto rounded bg-muted p-2 text-xs"
-          title={s.log ?? ""}
-        >
-          {(s.log_tail ?? []).join("\n")}
-        </pre>
-      )}
-      {act.error && (
-        <p className="m-0 pb-2 text-[13px] text-destructive">
-          {(act.error as Error).message}
-        </p>
-      )}
-    </div>
   );
 }
 

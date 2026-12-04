@@ -271,10 +271,15 @@ the row says what ssh said. A port that already answers here, such as a tunnel o
 hand, is used as it is.
 
 New, beside Devices, points one device at a Device Server (its name, the address and port, and
-the tunnel if any), and Remove on a Device Server's row takes it off. Each changes only that
+the tunnel if any), and Remove, in a Device Server row's menu (**…**), takes it off. Each changes only that
 device's entry in the configuration (its `remote:` and `tunnel:`), keeping the file as it was
 beside it the first time (`<name>.yaml.bak`), and counts from the app's next connect. Only the
 operator adds and removes them.
+
+Each Device Server row is named by the devices it serves and where they are, with one
+status line whose dot matches it (green up, amber waiting, red down, grey not paired) and
+one action beside it: Start, Stop, Pair or Cancel. Errors and the last log lines are under
+**Details**.
 
 #### Pairing a Device Server
 
@@ -295,7 +300,7 @@ Device Server's token is the one the row's health is read with and the one that 
 row **Paired**, so the two never disagree. How a pairing ended (paired, denied, lapsed)
 stays on the row for 2 minutes and goes into Recent events.
 
-**Pair with a code instead**, under the row, is the fallback when nobody can allow it at
+**Pair with a code instead**, in the row's menu, is the fallback when nobody can allow it at
 the device computer, or no gateway runs there: start the Device Server with `--pair` and
 type the code it shows. A code pairs the devices only, so Start and Stop stay off for that
 row. Start and Stop go through the device computer's gateway, which listens on its own
