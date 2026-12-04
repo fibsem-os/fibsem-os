@@ -168,6 +168,7 @@ class PlacedOverviewImageRecord:
     label: str
     metadata: "FluorescenceImageMetadata"
     visible: bool = True
+    opacity: float = 1.0  # 0 to 1: how much of an overview under it shows through
     # A warning chip for the list row, and its tooltip. None on this side: a camera
     # has no scan rotation to disagree about.
     flag: Optional[str] = None
@@ -464,6 +465,7 @@ class FMOverviewWidget(OverviewWidgetBase):
         self.overview_list = OverviewListWidget()
         self.overview_list.visibility_toggled.connect(self.set_overview_visible)
         self.overview_list.remove_requested.connect(self.remove_overview)
+        self.overview_list.opacity_changed.connect(self.set_overview_opacity)
         overviews_panel = self._section("Overviews", self.overview_list)
         # In the panel header rather than under the list: loading acts on the section
         # as a whole, not on any row in it, and a full-width button below the rows read
@@ -925,6 +927,7 @@ class FMOverviewWidget(OverviewWidgetBase):
         # starts visible. Re-showing a hidden overview would otherwise bring it back
         # while its row still said it was hidden.
         self.canvas.canvas.set_image_visible(record.id, record.visible)
+        self.canvas.canvas.set_image_opacity(record.id, record.opacity)
         self.overview_list.set_records(self.overviews())
         self._refresh_positions()
         self._refresh_stage_metadata()
@@ -1050,6 +1053,17 @@ class FMOverviewWidget(OverviewWidgetBase):
         # own click, and replacing the row under the cursor mid-click would drop the
         # hover the buttons are showing for. The rows ignore a value they already have,
         # so the click that started this does not come back round.
+        self.overview_list.refresh(self.overviews())
+        return True
+
+    def set_overview_opacity(self, record_id: str, opacity: float) -> bool:
+        """Fade one overview, 0 to 1, so one under it shows through. False if there
+        is no such record. In place, as `set_overview_visible`."""
+        record = self._records.get(record_id)
+        if record is None:
+            return False
+        record.opacity = min(max(float(opacity), 0.0), 1.0)
+        self.canvas.canvas.set_image_opacity(record_id, record.opacity)
         self.overview_list.refresh(self.overviews())
         return True
 

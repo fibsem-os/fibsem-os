@@ -418,7 +418,7 @@ class OverviewRecord:
     the run, because that is the thing a user acquired and the thing they mean.
 
     Structurally compatible with the fluorescence side's `PlacedOverviewImageRecord`:
-    `OverviewListWidget` reads `id`, `label`, `detail`, `visible` and `flag` off
+    `OverviewListWidget` reads `id`, `label`, `detail`, `visible`, `opacity` and `flag` off
     whatever it is given, and both overviews use the same list.
     """
 
@@ -433,6 +433,7 @@ class OverviewRecord:
         self.label = label
         self.keys = list(keys)
         self.visible = True
+        self.opacity = 1.0  # 0 to 1: how much of an overview under it shows through
         self.pixel_size: Optional[float] = None
         # Which way of looking at the sample this was acquired in. Records outlive the
         # canvas's contents -- switching view clears the images and re-places only the
@@ -985,6 +986,7 @@ class FibsemOverviewWidget(OverviewWidgetBase):
         self.overview_list = OverviewListWidget()
         self.overview_list.visibility_toggled.connect(self.set_overview_visible)
         self.overview_list.remove_requested.connect(self.remove_overview)
+        self.overview_list.opacity_changed.connect(self.set_overview_opacity)
         overviews_panel = self._section("Overviews", self.overview_list)
         # In the panel header rather than under the list: loading acts on the section
         # as a whole, not on any row in it, and a full-width button below the rows read
@@ -2298,6 +2300,7 @@ class FibsemOverviewWidget(OverviewWidgetBase):
                     record.keys.append(key)
             for key in record.keys:
                 self.canvas.set_image_visible(key, record.visible)
+                self.canvas.set_image_opacity(key, record.opacity)
         self._refresh_view_selector()
         self._refresh_context_overlays()
         self._refresh_overview_list()
@@ -2684,6 +2687,18 @@ class FibsemOverviewWidget(OverviewWidgetBase):
         for key in record.keys:
             self.canvas.set_image_visible(key, record.visible)
         self._refresh_overview_list()
+        return True
+
+    def set_overview_opacity(self, record_id: str, opacity: float) -> bool:
+        """Fade every tile of one overview, 0 to 1, so one under it shows through.
+        False if the id is unknown."""
+        record = self._records.get(record_id)
+        if record is None:
+            return False
+        record.opacity = min(max(float(opacity), 0.0), 1.0)
+        for key in record.keys:
+            self.canvas.set_image_opacity(key, record.opacity)
+        self.overview_list.refresh(self.overviews)
         return True
 
     def remove_overview(self, record_id: str) -> bool:
