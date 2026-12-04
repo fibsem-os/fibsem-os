@@ -581,10 +581,12 @@ class AppContext:
         task_id: Optional[str] = None,
         level: Optional[str] = None,
         lines: int = 200,
+        keep: Optional[log_tail.LogFilter] = None,
     ) -> Union[Dict[str, Any], Refusal]:
         """The session's log in a time window: ``since``/``until``, or the run
         ``task_id`` (from its start to its end, a few seconds either side), or
-        the tail when neither is given. See ``log_tail`` for what is served."""
+        the tail when neither is given; only the lines *keep* keeps, read from
+        the JSON log, when given. See ``log_tail`` for what is served."""
         from pathlib import Path
 
         experiment = self._experiment
@@ -615,10 +617,23 @@ class AppContext:
             # A run's window at DEBUG is mostly noise, and the cap keeps its
             # end: the start of the run would be the part dropped.
             level = level or "INFO"
-        path = Path(experiment.path) / log_tail.LOG_FILENAME
-        if not path.is_file():
-            return {"records": []}
-        result = log_tail.read_log(path, level=level, lines=lines, **window)
+        if keep is not None and not keep.empty:
+            path = Path(experiment.path) / log_tail.JSON_LOG_FILENAME
+            if not path.is_file():
+                return refused(
+                    "not_found",
+                    "This experiment has no JSON log (logfile.jsonl): it was made "
+                    "before there was one, or JSON logs are off on this PC. Read "
+                    "the log by time and level instead.",
+                )
+            result = log_tail.read_json_log(
+                path, level=level, lines=lines, keep=keep, **window
+            )
+        else:
+            path = Path(experiment.path) / log_tail.LOG_FILENAME
+            if not path.is_file():
+                return {"records": []}
+            result = log_tail.read_log(path, level=level, lines=lines, **window)
         start, end = window.get("since"), window.get("until")
         return {
             "since": start.isoformat() if start is not None else None,
