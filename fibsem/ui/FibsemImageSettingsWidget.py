@@ -213,6 +213,23 @@ class FibsemImageSettingsWidget(QtWidgets.QWidget):
         self.gridLayout.addWidget(self.pushButton_acquire_fib_image, 5, 1)
         self.gridLayout.addWidget(self.pushButton_take_all_images, 6, 0, 1, 2)
 
+        self._build_image_panel()
+
+        # --- FibsemDualBeamWidget (SEM + FIB beam & detector settings) ---
+        self.dual_beam_widget = FibsemDualBeamWidget(
+            microscope=self.microscope,
+            initial_beam_type=BeamType.ELECTRON,
+            parent=self.scrollAreaWidgetContents,
+        )
+        self.dual_beam_widget.populate_combos()
+        self.dual_beam_widget.sync_from_microscope()
+        self._use_selected_beam()
+
+        self.gridLayout_2.addWidget(self.dual_beam_widget, 2, 0, 1, 3)
+        self.gridLayout_2.addWidget(self.image_group, 3, 0, 1, 3)
+
+    def _build_image_panel(self) -> None:
+        """The Image panel: its presets row, then the image settings."""
         # --- ImageSettingsWidget (resolution, dwell, hfw, integration, save) ---
         self.image_settings_widget = ImageSettingsWidget(
             parent=self.scrollAreaWidgetContents,
@@ -245,19 +262,6 @@ class FibsemImageSettingsWidget(QtWidgets.QWidget):
         self.image_group = TitledPanel("Image", content=image_body)
         self.image_group.add_header_widget(self._btn_advanced_image)
         self.image_group._btn_collapse.setChecked(True)  # expanded by default
-
-        # --- FibsemDualBeamWidget (SEM + FIB beam & detector settings) ---
-        self.dual_beam_widget = FibsemDualBeamWidget(
-            microscope=self.microscope,
-            initial_beam_type=BeamType.ELECTRON,
-            parent=self.scrollAreaWidgetContents,
-        )
-        self.dual_beam_widget.populate_combos()
-        self.dual_beam_widget.sync_from_microscope()
-        self._use_selected_beam()
-
-        self.gridLayout_2.addWidget(self.dual_beam_widget, 2, 0, 1, 3)
-        self.gridLayout_2.addWidget(self.image_group, 3, 0, 1, 3)
 
     def _use_selected_beam(self, *_) -> None:
         self.image_settings_widget.use_beam(
