@@ -1,4 +1,4 @@
-"""An agent with no instrument on the hub PC: its start, its own Agent
+"""An agent with no instrument on the hub computer: its start, its own Agent
 Server under the Hub, the limit, its end and resume, and being ended when the
 Hub restarted."""
 
@@ -139,7 +139,7 @@ def test_start_runs_a_plain_agent_against_its_own_agent_server(made):
     assert args.count("--files") == 1 and "--code" not in args
     assert run["key"] == "key" and run["token"]
     said = [e["what"] for e in made.history.read(10)["events"]]
-    assert "Started an agent on this hub PC with no instrument" in said
+    assert "Started an agent on this hub computer with no instrument" in said
 
 
 def test_the_agents_token_is_never_written_down_or_answered(made):
@@ -171,7 +171,7 @@ def test_each_session_has_its_own_agent_server_under_the_hub(made):
     paired = {"Authorization": f"Bearer {laptop}"}
     assert client.get(f"{AT}/{one}/capabilities", headers=paired).status_code == 200
     assert client.get(f"{AT}/{two}/capabilities", headers=mine).status_code == 401
-    # Its plan and transcript go in the session's own folder on this hub PC.
+    # Its plan and transcript go in the session's own folder on this hub computer.
     files = made.agents.servers.get(one).state.host.files.folder(one)
     assert files == made.agents._manager.folder(one) / "agent"
     missing = client.get(f"{AT}/no-such-session/capabilities", headers=OPERATOR)
@@ -195,7 +195,7 @@ def test_a_message_from_the_hubs_page_reaches_the_sessions_agent(made):
     assert "Start with 2024" in json.dumps(events)
     other = client.get(f"{AT}/{two}/app/events?since=0", headers=OPERATOR).json()
     assert "Start with 2024" not in json.dumps(other)
-    # Its chat is kept in the session's own folder on this hub PC.
+    # Its chat is kept in the session's own folder on this hub computer.
     folder = made.agents._manager.folder(one)
     _wait(
         lambda: "Start with 2024" in (folder / "host" / "events.jsonl").read_text(),

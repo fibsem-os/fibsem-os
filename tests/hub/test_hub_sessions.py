@@ -1,5 +1,5 @@
 """The Hub's sessions list and history, resuming a session that ended on the
-hub PC, and carrying an agent on after the Hub was restarted."""
+hub computer, and carrying an agent on after the Hub was restarted."""
 
 import json
 from types import SimpleNamespace
@@ -376,14 +376,14 @@ def test_the_routes_list_resume_and_keep_a_history(made, page):
     events = page.get("/hub/history", headers=OPERATOR).json()["events"]
     said = [(e["kind"], e["what"], e["ok"]) for e in reversed(events)]
     assert said == [
-        ("agent", "Resumed a session on this hub PC (fibsem-agent, watch)", True),
+        ("agent", "Resumed a session on this hub computer (fibsem-agent, watch)", True),
         ("app", "Stopped the app", True),
         (
             "app",
             "Started autolamella (no window): refused. Refused: no_grant.",
             False,
         ),
-        ("agent", "The agent on this hub PC ended: ended by operator", True),
+        ("agent", "The agent on this hub computer ended: ended by operator", True),
         ("instrument", "Added the instrument", True),
         ("instrument", "Removed the instrument", True),
     ]

@@ -1,4 +1,4 @@
-"""What a person calls a session on this hub PC, and which they pinned.
+"""What a person calls a session on this hub computer, and which they pinned.
 
 The Hub's sidebar lists the recent agents; a person may give one a name of
 their own and pin it to the top. Both are the Hub's own notes about a session,

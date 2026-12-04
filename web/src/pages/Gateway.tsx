@@ -195,7 +195,7 @@ function Starting({
   setApp: (app: string) => void;
 }) {
   // From the Hub, an app that can run without its window starts without:
-  // a window is closed only at its own PC.
+  // a window is closed only at its own computer.
   const { prefix, pc } = useReached();
   const remote = prefix !== "";
   const shown = (key: string) =>
@@ -334,7 +334,7 @@ function Starting({
           className="flex items-center gap-2 text-[13px]"
           title={
             remote
-              ? "With its window, the app is closed only at that PC, never from the Hub."
+              ? "With its window, the app is closed only at that computer, never from the Hub."
               : undefined
           }
         >
@@ -666,7 +666,7 @@ function AppRow({
     return () => clearInterval(tick);
   }, []);
   const [confirm, setConfirm] = useState(false);
-  // Through the Hub: the app's own page is on its PC, and its gateway lets
+  // Through the Hub: the app's own page is on its computer, and its gateway lets
   // no hub close a window.
   const { prefix, pc } = useReached();
   const remote = prefix !== "";
@@ -746,12 +746,12 @@ function AppRow({
           <div className="flex flex-col gap-2 px-4 py-3.5 text-[13px]">
             <p className="m-0">
               {state.window
-                ? "This closes the app's window on this PC, and anything it is running stops with it."
+                ? "This closes the app's window on this computer, and anything it is running stops with it."
                 : `This stops the app on ${pc}, and anything it is running stops with it.`}
             </p>
             {state.window && (
               <p className={cn("m-0", WARN)}>
-                Anyone at the PC sees the window close.
+                Anyone at the computer sees the window close.
               </p>
             )}
             <div className="flex justify-end gap-2.5 pt-2">
@@ -915,7 +915,7 @@ export function AppCard({
       {state.other_host && (
         <p className={cn("m-0 pb-2 text-[13px]", WARN)}>
           Another App Server runs {remote ? "there" : "here"} (pid {state.other_host.pid}) that the
-          gateway didn't start: close it at the PC before starting the app.
+          gateway didn't start: close it at the computer before starting the app.
         </p>
       )}
       {act.error && (
@@ -937,10 +937,10 @@ export function AppCard({
   );
 }
 
-/** This PC's Device Server, as the gateway runs it from device-server.yaml. */
+/** This computer's Device Server, as the gateway runs it from device-server.yaml. */
 interface DeviceServerState {
-  /** "here": this PC's, which the gateway runs; "remote": one the
-   * configuration names on another PC (or in another environment). */
+  /** "here": this computer's, which the gateway runs; "remote": one the
+   * configuration names on another computer (or in another environment). */
   kind: "here" | "remote";
   name: string;
   status: string;
@@ -949,12 +949,12 @@ interface DeviceServerState {
   /** "open", "by_hand" or "down", and since when it has been up. */
   tunnel_state?: string | null;
   tunnel_since?: number | null;
-  /** Whether the tunnel to its PC's gateway (pairing, Start, Stop) is open. */
+  /** Whether the tunnel to its computer's gateway (pairing, Start, Stop) is open. */
   gateway_tunnel?: boolean;
   serves?: string[];
-  /** Paired through the gateways: Start and Stop reach its PC's gateway. */
+  /** Paired through the gateways: Start and Stop reach its computer's gateway. */
   paired?: boolean;
-  /** "asking" while the device PC's operator hasn't answered; else how the
+  /** "asking" while the device computer's operator hasn't answered; else how the
    * last pairing ended. */
   pairing?: string | null;
   python?: string | null;
@@ -983,7 +983,7 @@ function DevicesCard({ state }: { state: GatewayState }) {
 
 /** The Microscope section's Devices row: how many Device Servers and devices,
  * expanding to each Device Server with its devices. Shown only when there is
- * one (this PC's, from its device-server.yaml). */
+ * one (this computer's, from its device-server.yaml). */
 function DeviceRows({
   servers,
   file,
@@ -1170,8 +1170,8 @@ function AddDeviceServer({
   );
 }
 
-/** Pair, then Start or Stop, on a Device Server on another PC: each goes
- * through that PC's gateway, over the entry's SSH tunnel. */
+/** Pair, then Start or Stop, on a Device Server on another computer: each goes
+ * through that computer's gateway, over the entry's SSH tunnel. */
 function RemoteActions({
   s,
   changed,
@@ -1225,7 +1225,7 @@ function RemoteActions({
   );
 }
 
-/** On the device PC: another PC's gateway asking to pair with this PC's
+/** On the device computer: another computer's gateway asking to pair with this computer's
  * Device Server, with Allow and Deny. */
 function PeerAskCard() {
   const client = useQueryClient();
@@ -1246,9 +1246,9 @@ function PeerAskCard() {
   if (!ask) return null;
   return (
     <Card className="flex flex-col gap-2">
-      <CardTitle>{ask.name} asks to pair with this PC's Device Server</CardTitle>
+      <CardTitle>{ask.name} asks to pair with this computer's Device Server</CardTitle>
       <p className="m-0 text-[13px]">
-        From {ask.origin}. Allowing lets that PC use the devices this PC serves, and
+        From {ask.origin}. Allowing lets that computer use the devices this computer serves, and
         start and stop its Device Server. It is listed in Pairing, where Unpair ends
         both.
       </p>
@@ -1315,7 +1315,7 @@ function RemoveDeviceServer({
           <div className="flex flex-col gap-2 px-4 py-3.5 text-[13px]">
             <p className="m-0">
               The configuration stops pointing {device} at this Device Server, from
-              the app's next connect. Nothing changes on the device's PC.
+              the app's next connect. Nothing changes on the device's computer.
             </p>
             {remove.error && (
               <p className="m-0 text-destructive">
@@ -1441,7 +1441,7 @@ function DeviceServerRow({
       {s.pairing && (
         <p className="m-0 py-1 text-[13px] text-muted-foreground">
           {s.pairing === "asking"
-            ? "Asked to pair: waiting for Allow on the device PC's gateway page."
+            ? "Asked to pair: waiting for Allow on the device computer's gateway page."
             : s.pairing}
         </p>
       )}
@@ -1547,7 +1547,7 @@ const TABS: [Tab, string][] = [
   ["settings", "Settings"],
 ];
 
-/** The gateway's own page: a launcher for the app and the agent on this PC,
+/** The gateway's own page: a launcher for the app and the agent on this computer,
  * what happened, who is paired, and its settings. What a running agent is
  * doing is on the app's Agent page. */
 /** The tab says which page this is: the gateway's name and icon, not the

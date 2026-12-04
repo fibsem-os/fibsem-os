@@ -60,7 +60,7 @@ def _find_site() -> Path:
 
 DEFAULT_SITE = _find_site()
 IMG_SUBDIR = Path("public") / "doc" / "img"
-# A typical microscope-PC window; there is no screen to clamp it. The control
+# A typical microscope-computer window; there is no screen to clamp it. The control
 # panel's tab bar clips at this size, as it does for real users.
 WINDOW_SIZE = (1600, 1000)
 
@@ -646,7 +646,7 @@ def render_getting_started(h: Harness) -> None:
     # (compustage) and a pre-tilted-shuttle instrument. The folders are the
     # example's, not this machine's: the defaults would show the checkout and
     # the home directory of whoever ran the harness.
-    # The Arctis example runs on the microscope PC (the usual arrangement,
+    # The Arctis example runs on the microscope computer (the usual arrangement,
     # address localhost); the shuttle example on a support PC.
     for prefix, model, location, config_name in (
         ("standard", "tfs-hydra", LOCATION_SUPPORT, "Hydra Bay 1"),

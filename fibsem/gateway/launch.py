@@ -1,4 +1,4 @@
-"""Show the gateway at this PC: the "fibsemOS Gateway" desktop shortcut and
+"""Show the gateway at this computer: the "fibsemOS Gateway" desktop shortcut and
 ``fibsem-gateway open`` run it.
 
 It starts the gateway when none runs, then brings the gateway's window to the

@@ -1,15 +1,15 @@
 """Pairing through the gateways (C1 in the Device Server design).
 
-**On the device PC** (`PeerAsks`): the SEM PC's gateway asks this PC's gateway
+**On the device computer** (`PeerAsks`): the microscope computer's gateway asks this computer's gateway
 to pair, giving only its name. Nothing comes back until the operator here
-allows it on the gateway's page. Allow pairs the SEM PC twice: with this PC's
+allows it on the gateway's page. Allow pairs the microscope computer twice: with this computer's
 Device Server (a token in ``device-server-paired.json``, the file ``--pair``
 writes), and with this gateway as a "gateway", whose one grant starts and
 stops the Device Server. One ask waits at a time and lapses after 10 minutes;
 the tokens go only to whoever holds that ask's id. Unpairing the gateway row
 in Pairing ends its Device Server pairing too (`forget_orphans`).
 
-**On the SEM PC** (`keep`, `kept`, `forget`): the Device Server's token is
+**On the microscope computer** (`keep`, `kept`, `forget`): the Device Server's token is
 kept where ``fibsem-cli pair-device`` keeps it, so the app's remote driver
 uses it as it is, and the gateway's token beside it in its own ``0600`` file.
 No token is printed or sent anywhere else.
@@ -79,7 +79,7 @@ class PeerAsk:
 
 
 class PeerAsks:
-    """The one ask waiting on this PC's gateway, and how the last ended."""
+    """The one ask waiting on this computer's gateway, and how the last ended."""
 
     def __init__(
         self,
@@ -144,7 +144,7 @@ class PeerAsks:
                 )
                 self._since = self._clock()
                 logger.info(
-                    "%s asks to pair with this PC's Device Server", self._ask.name
+                    "%s asks to pair with this computer's Device Server", self._ask.name
                 )
             current = self._ask.id
             self._cond.wait_for(
@@ -181,7 +181,7 @@ class PeerAsks:
                 "until": self._clock() + HAND_S,
             }
             self._cond.notify_all()
-        logger.info("Paired %s with this PC's Device Server", ask.name)
+        logger.info("Paired %s with this computer's Device Server", ask.name)
         return computer
 
     def deny(self, short: str) -> PeerAsk:
@@ -189,7 +189,7 @@ class PeerAsks:
             ask = self._take(short)
             self._answers[ask.id] = {
                 "state": "denied",
-                "message": "The operator at the device PC denied it.",
+                "message": "The operator at the device computer denied it.",
                 "until": self._clock() + DENIED_S,
             }
             self._cond.notify_all()
@@ -211,7 +211,7 @@ class PeerAsks:
         return gone
 
 
-# -- the SEM PC's side ---------------------------------------------------------
+# -- the microscope computer's side ---------------------------------------------------------
 
 
 def keep(device_server_url: str, device_token: str, gateway_token: str) -> None:
@@ -222,7 +222,7 @@ def keep(device_server_url: str, device_token: str, gateway_token: str) -> None:
 
 
 def kept(device_server_url: str) -> Optional[str]:
-    """The device PC gateway's token for the Device Server at that url."""
+    """The device computer gateway's token for the Device Server at that url."""
     return paired_token(device_server_url, GATEWAY_TOKENS)
 
 

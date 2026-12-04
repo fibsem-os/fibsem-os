@@ -26,7 +26,7 @@ export function useAgentReleased(): boolean {
   return caps.data?.agent === true;
 }
 
-/** The gateway on this PC, for its page; only this PC's operator is told. */
+/** The gateway on this computer, for its page; only this computer's operator is told. */
 export function useGateway(): string | null {
   const caps = useQuery({ queryKey: ["capabilities"], queryFn: () => api<Capabilities>("/capabilities") });
   return caps.data?.gateway ?? null;

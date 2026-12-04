@@ -1,21 +1,21 @@
 # Running the agent on another computer
 
-The agent can run on a laptop or a server instead of the microscope PC. It reaches the
-microscope PC's gateway through an SSH tunnel, and the gateway passes its calls to the App
-Server. The gateway stays bound to `127.0.0.1` on the microscope PC, the tunnel carries its
+The agent can run on a laptop or a server instead of the microscope computer. It reaches the
+microscope computer's gateway through an SSH tunnel, and the gateway passes its calls to the App
+Server. The gateway stays bound to `127.0.0.1` on the microscope computer, the tunnel carries its
 traffic encrypted, and nothing is opened to the lab network except SSH. One port carries
 everything: the agent's calls, the web app and pairing.
 
 ```
-your computer                               microscope PC
+your computer                               microscope computer
 fibsem-agent ─┐
 browser      ─┴► localhost:8010 ══ ssh ══►  127.0.0.1:8010  gateway ──► App Server
 ```
 
 Both computers need the same fibsemOS version. Your computer needs
-`pip install "fibsem[agent]"` and an API key; the microscope PC needs no internet.
+`pip install "fibsem[agent]"` and an API key; the microscope computer needs no internet.
 
-## On the microscope PC (once, as an administrator)
+## On the microscope computer (once, as an administrator)
 
 Turn on Windows' built-in SSH server. In PowerShell, run as administrator:
 
@@ -26,7 +26,7 @@ Set-Service -Name sshd -StartupType Automatic
 ```
 
 This also opens port 22 in Windows Firewall. If the lab network has its own firewall,
-ask for port 22 from your computer to the microscope PC.
+ask for port 22 from your computer to the microscope computer.
 
 Make a standard (not administrator) Windows account for the tunnel, such as `fibsem-tunnel`.
 It needs nothing but the login. Don't use an administrator account: their keys go in one
@@ -49,13 +49,13 @@ unpair it on the gateway's page, **Pairing**.
 
 ## On your computer (once)
 
-Make a key, and give the `.pub` file to whoever set up the microscope PC:
+Make a key, and give the `.pub` file to whoever set up the microscope computer:
 
 ```bash
 ssh-keygen -t ed25519 -f ~/.ssh/microscope
 ```
 
-Add the microscope PC to `~/.ssh/config`:
+Add the microscope computer to `~/.ssh/config`:
 
 ```
 Host microscope
@@ -112,7 +112,7 @@ claude mcp add fibsem -- fibsem-mcp --url http://localhost:8010
 
 The gateway also serves the fibsem MCP itself, at `/mcp/fibsem`. Claude Code (or any MCP
 client that speaks streamable HTTP) can use it through the tunnel with no fibsem on your
-computer. The microscope PC needs the `mcp` extra (`pip install "fibsem[mcp]"`).
+computer. The microscope computer needs the `mcp` extra (`pip install "fibsem[mcp]"`).
 
 Pair once with the code from **Pairing → Pair a computer… → Agent**, and keep the token
 it answers (it is the agent's; keep it to yourself):
@@ -167,6 +167,6 @@ waits up to 10 minutes for the gateway to answer again (`--server-wait`, in seco
 then stops. Restart the tunnel within that time and the agent watches again, and is told it
 missed events in between.
 
-The tunnel's requests reach the gateway from the PC itself. With **Always allow agents
-logged in to this PC** ticked, the agent is still paired by its code: only a program on the
-PC can read the connect token in the gateway's `gateway.json`.
+The tunnel's requests reach the gateway from the computer itself. With **Always allow agents
+logged in to this computer** ticked, the agent is still paired by its code: only a program on the
+computer can read the connect token in the gateway's `gateway.json`.

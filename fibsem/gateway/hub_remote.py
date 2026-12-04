@@ -1,10 +1,10 @@
-"""What a paired Hub may ask of this PC's app and agent through the gateway.
+"""What a paired Hub may ask of this computer's app and agent through the gateway.
 
 A person at the Hub sees an instrument's Agent page there (`fibsem.hub`), so
 the Hub's calls for it come here with the Hub's own pairing token. The App
 Server and the Agent Server know only the operator and the agent, so the
 gateway decides, and passes on what it allows as the operator, with the Hub's
-name beside it. This PC keeps the final say:
+name beside it. This computer keeps the final say:
 
 - **Reads** (GET) of what the Agent page shows: any paired Hub. The agent
   and its record, the experiment, the workflow, events, knowledge, the
@@ -13,12 +13,12 @@ name beside it. This PC keeps the final say:
   Hub until it is listed here.
 - **Message, answer, Stop**: sending the agent a message (and interrupting it
   for one), answering a review item, and Stop agent. A Hub that was given
-  "may start and stop apps", while remote control is on at this PC.
-- **The level**: lowered freely, raised only as far as this PC allows
+  "may start and stop apps", while remote control is on at this computer.
+- **The level**: lowered freely, raised only as far as this computer allows
   (``install.gateway.hub_remote``: ``off``, ``watch``, ``assist`` or
   ``drive``). ``off`` switches remote control off: reads only.
 
-Everything else is refused: it is the operator's, at this PC or from a browser
+Everything else is refused: it is the operator's, at this computer or from a browser
 paired with it.
 """
 
@@ -46,7 +46,7 @@ LIMITS = (OFF, "watch", "assist", "drive")
 _RANK = {level.value: rank for rank, level in enumerate(AgentLevel)}
 
 _READS = ("GET", "HEAD")
-# Never read by a Hub: it holds what connects an agent to this PC.
+# Never read by a Hub: it holds what connects an agent to this computer.
 _NOT_READ = re.compile(r"^/app/agent/connect/?$")
 # What a Hub reads: the Agent page's own. Anything else is the operator's.
 _READ = re.compile(
@@ -95,7 +95,7 @@ def remote_limit() -> str:
 
 
 def act_name(method: str, path: str) -> Optional[str]:
-    """What a Hub's call did, for this PC's History; None for a read."""
+    """What a Hub's call did, for this computer's History; None for a read."""
     if (method, path) == LEVEL:
         return "Changed the agent's level"
     for verb, route, name in _ACTS:
@@ -141,14 +141,16 @@ class HubRemote:
         if method in _READS:
             if _NOT_READ.match(path):
                 raise HubRefused(
-                    403, "at_this_pc_only", "An agent is connected at this PC only."
+                    403,
+                    "at_this_pc_only",
+                    "An agent is connected at this computer only.",
                 )
             if not _READ.match(path):
                 raise HubRefused(
                     403,
                     "not_from_a_hub",
                     "A Hub reads the agent, its experiment and the microscope's "
-                    "devices. This is read at the microscope PC.",
+                    "devices. This is read at the microscope computer.",
                 )
             return False
         if act_name(method, path) is None:
@@ -156,27 +158,27 @@ class HubRemote:
                 403,
                 "not_from_a_hub",
                 "A Hub may message the agent, answer it, stop it and change its "
-                "level. This is done at the microscope PC.",
+                "level. This is done at the microscope computer.",
             )
         if SWITCH_MODES not in tuple(getattr(hub, "grants", ()) or ()):
             raise HubRefused(
                 403,
                 "no_grant",
-                "This Hub may read this PC but not act on it: the operator "
+                "This Hub may read this computer but not act on it: the operator "
                 "grants that on the gateway's page.",
             )
         if self._limit() == OFF:
             raise HubRefused(
                 403,
                 "remote_off",
-                "Remote control from a Hub is switched off at the microscope PC "
-                "(Settings, This PC, on its gateway's page).",
+                "Remote control from a Hub is switched off at the microscope computer "
+                "(Settings, This computer, on its gateway's page).",
             )
         return (method, path) == LEVEL
 
     def may_set(self, level: Any, now: Optional[str]) -> None:
         """Whether a Hub may set *level* while the level is *now*: lowered
-        freely, raised as far as this PC allows. Raises `HubRefused`."""
+        freely, raised as far as this computer allows. Raises `HubRefused`."""
         level = str(level or "").lower()
         if level not in _RANK:
             names = ", ".join(_RANK)
@@ -189,6 +191,6 @@ class HubRemote:
                 403,
                 "level_limit",
                 f"From a Hub the level goes up to {limit.title()} at most: "
-                "raise it at the microscope PC, or change what a Hub may do in "
+                "raise it at the microscope computer, or change what a Hub may do in "
                 "its gateway's settings.",
             )

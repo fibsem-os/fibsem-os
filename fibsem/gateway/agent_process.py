@@ -1,12 +1,12 @@
 """The Agent Server as a child process (`fibsem.server.agent.host`), started by
-the gateway on the microscope PC. There it lets the agent work with no app: it
+the gateway on the microscope computer. There it lets the agent work with no app: it
 talks, plans and keeps its review list while the app is off, and reaches the
 microscope once the app answers.
 
 The gateway starts ``fibsem-agent-server`` beside itself, with no window
 (``python -m fibsem.gateway.child``, stopped by its stop file), and starts it
 again if it ends. It passes calls to it while no App Server answers
-(`fibsem.gateway.passthrough`). A host already running on this PC, started by
+(`fibsem.gateway.passthrough`). A host already running on this computer, started by
 hand, is used as it is and never stopped here. The gateway stops its own when
 it closes.
 """
@@ -44,7 +44,7 @@ def _host_file() -> Optional[dict]:
 
 class AgentHostProcess:
     """The gateway's Agent Server: started by `ensure` (a gateway watcher) while
-    none runs on this PC, stopped by `close`."""
+    none runs on this computer, stopped by `close`."""
 
     def __init__(
         self,
@@ -88,7 +88,7 @@ class AgentHostProcess:
         return found.get("url") if found else None
 
     def ensure(self) -> None:
-        """Start a host when none runs on this PC and the last start was
+        """Start a host when none runs on this computer and the last start was
         `RETRY_S` ago."""
         if self._found() is not None:
             return

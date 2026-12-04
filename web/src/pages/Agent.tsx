@@ -1398,7 +1398,7 @@ function paletteEntries(p: {
 }
 
 /** *extraTabs* go at the end of the side column: what the page's host adds
- * (the Hub's Files, for an agent on the hub PC). */
+ * (the Hub's Files, for an agent on the hub computer). */
 export function AgentPage({
   extraTabs,
   noInstrument = false,

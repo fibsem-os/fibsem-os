@@ -1,17 +1,17 @@
-"""The Device Servers the microscope reaches, as the SEM PC's gateway watches
+"""The Device Servers the microscope reaches, as the microscope computer's gateway watches
 them: read from the ``remote:`` entries of the configuration the app connects
 with, so there is no second list to keep in step.
 
 For each Device Server the gateway asks its ``/health`` (with the token this
-PC was paired with there) and says whether it answers, its version and
+computer was paired with there) and says whether it answers, its version and
 api_version, and whether each of its devices answers. An entry that names a
 ``tunnel: user@host`` is reached through an SSH tunnel the gateway opens and
-keeps open (`fibsem.util.tunnels`), as this PC's user with their own SSH key:
+keeps open (`fibsem.util.tunnels`), as this computer's user with their own SSH key:
 the gateway stores no secret and makes no key, and one that is missing shows
 ssh's own words. A port that already answers, such as a
 tunnel opened by hand, is used as it is.
 
-Nothing here connects the microscope or starts anything on the device PC: it
+Nothing here connects the microscope or starts anything on the device computer: it
 only watches, in the background, and the answer is in ``GET /gateway``.
 """
 
@@ -67,7 +67,7 @@ NOT_PAIRED = "not_paired"
 TUNNEL_DOWN = "tunnel_down"
 TOO_OLD_OR_NEW = "version_mismatch"
 NOT_CHECKED = "not_checked"
-# A pairing asked from here, waiting for the operator at the device PC.
+# A pairing asked from here, waiting for the operator at the device computer.
 ASKING = "asking"
 # How long the way a pairing ended stays on its row.
 OUTCOME_SHOWN_S = 120.0
@@ -87,7 +87,7 @@ class RemoteDeviceServer:
     # answered here) or "down"; and since when it has been up.
     tunnel_state: Optional[str] = None
     tunnel_since: Optional[float] = None
-    # Whether the tunnel to its PC's gateway (for pairing, Start, Stop) is open.
+    # Whether the tunnel to its computer's gateway (for pairing, Start, Stop) is open.
     gateway_tunnel: bool = False
     status: str = NOT_CHECKED
     detail: Optional[str] = None
@@ -402,7 +402,7 @@ def add_entry(
         address = address or "127.0.0.1"
         if address not in LOCAL:
             raise EntryRefused(
-                "Through a tunnel the Device Server is reached on this PC: leave the "
+                "Through a tunnel the Device Server is reached on this computer: leave the "
                 "address as 127.0.0.1."
             )
     if not _HOST.match(address):
@@ -617,7 +617,7 @@ class DeviceServers:
         if status in (401, 403):
             server.status = NOT_PAIRED
             server.detail = (
-                f"This PC is not paired with the Device Server at {server.key}."
+                f"This computer is not paired with the Device Server at {server.key}."
             )
             return
         if status not in (200, 503) or not isinstance(body, dict):
@@ -638,7 +638,7 @@ class DeviceServers:
         destination = server.tunnel or ""
         if server.address not in LOCAL:
             return (
-                f"A tunnel reaches its Device Server on this PC's own port: write "
+                f"A tunnel reaches its Device Server on this computer's own port: write "
                 f"remote: 127.0.0.1:{server.port}, not {server.key}."
             )
         if not valid_destination(destination):
@@ -694,11 +694,11 @@ class DeviceServers:
         return found
 
     def _gateway_url(self, server: RemoteDeviceServer) -> str:
-        """The device PC's gateway, through a tunnel of its own: it listens on
-        its own PC only, so there is no reaching it without one."""
+        """The device computer's gateway, through a tunnel of its own: it listens on
+        its own computer only, so there is no reaching it without one."""
         if not server.tunnel:
             raise PairRefused(
-                "Pairing goes through the device PC's gateway, which only its own PC "
+                "Pairing goes through the device computer's gateway, which only its own computer "
                 "reaches: give this Device Server an SSH tunnel (user@host) first, "
                 "or pair by hand: start it with --pair and run fibsem-cli "
                 "pair-device <address>:<port> <code> here."
@@ -727,7 +727,7 @@ class DeviceServers:
     def _pairing(self, server: RemoteDeviceServer, url: str) -> None:
         key, ask_id = server.key, None
         until = self._clock() + self._pair_lapse_s
-        outcome = "It lapsed: nobody allowed it at the device PC."
+        outcome = "It lapsed: nobody allowed it at the device computer."
         while not self._stop.is_set() and self._clock() < until:
             try:
                 status, answer = self._post(
@@ -783,14 +783,16 @@ class DeviceServers:
             self._again()
 
     def switch(self, key: str, act: str) -> dict:
-        """Start or stop the Device Server through its PC's gateway, with
+        """Start or stop the Device Server through its computer's gateway, with
         the token pairing kept. Its answer, as that gateway gives it."""
         if act not in ("start", "stop"):
             raise PairRefused(f"Start or stop, not {act!r}.", 422)
         server = self._server(key)
         token = peers.kept(server.url)
         if token is None:
-            raise PairRefused("Pair with it first: Pair, then Allow at the device PC.")
+            raise PairRefused(
+                "Pair with it first: Pair, then Allow at the device computer."
+            )
         url = self._gateway_url(server)
         try:
             status, answer = self._post(

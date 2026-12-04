@@ -7,7 +7,7 @@ import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { Field, FIELD } from "@/pages/gateway/AgentCard";
 
-/** What an agent on the hub PC is given beyond its own folder, as its
+/** What an agent on the hub computer is given beyond its own folder, as its
  * session's record has it (`fibsem.hub.agent_settings`). */
 export interface Given {
   folder?: string;
@@ -20,7 +20,7 @@ export interface Given {
 }
 
 /** The Hub's settings for it: the two lists, the usable connectors, whether
- * this hub PC has a sandbox, and whether the start form offers any of it. */
+ * this hub computer has a sandbox, and whether the start form offers any of it. */
 interface AgentSettings {
   offered: boolean;
   data_folders: string[];
@@ -83,7 +83,7 @@ function Tick({
 }
 
 /** The start form's Folder, Connectors, Allow Code Execution and Allow Network Access, for an agent
- * that runs on the hub PC. Nothing until the hub PC has switched them on. */
+ * that runs on the hub computer. Nothing until the hub computer has switched them on. */
 export function GivenFields({ value, onChange }: { value: Given; onChange: (value: Given) => void }) {
   const settings = useAgentSettings();
   const s = settings.data;
@@ -93,7 +93,7 @@ export function GivenFields({ value, onChange }: { value: Given; onChange: (valu
     <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
       <Field
         label={
-          <span title="One data folder on the hub PC the agent is given, from the folders listed in the Hub's Settings. It reads it, and writes there only if the Hub's Settings say that folder may be written. What it makes otherwise stays in its own work folder, in its session.">
+          <span title="One data folder on the hub computer the agent is given, from the folders listed in the Hub's Settings. It reads it, and writes there only if the Hub's Settings say that folder may be written. What it makes otherwise stays in its own work folder, in its session.">
             Folder
           </span>
         }
@@ -112,11 +112,11 @@ export function GivenFields({ value, onChange }: { value: Given; onChange: (valu
         </select>
       </Field>
       <div className="flex flex-col gap-1 text-xs text-muted-foreground sm:col-span-2">
-        <span title="Which of this Hub's connectors the agent may use. Their tokens stay in the hub PC's key store and are never shown to the agent or on this page.">
+        <span title="Which of this Hub's connectors the agent may use. Their tokens stay in the hub computer's key store and are never shown to the agent or on this page.">
           Connectors
         </span>
         <div className="flex min-h-[31px] flex-wrap items-center gap-x-4 gap-y-1">
-          {s.connectors.length === 0 && <span className="text-[13px]">None set up on this hub PC.</span>}
+          {s.connectors.length === 0 && <span className="text-[13px]">None set up on this hub computer.</span>}
           {s.connectors.map((name) => (
             <Tick
               key={name}
@@ -141,8 +141,8 @@ export function GivenFields({ value, onChange }: { value: Given; onChange: (valu
           onChange={(code) => onChange({ ...value, code, network: code && value.network })}
           hint={
             s.code_mode
-              ? "The agent writes and runs its own code on the hub PC, always inside the sandbox: it writes only in its own work folder. There is no unsandboxed choice."
-              : "Code execution needs the sandbox, which Windows doesn't have: the hub PC must run macOS or Linux."
+              ? "The agent writes and runs its own code on the hub computer, always inside the sandbox: it writes only in its own work folder. There is no unsandboxed choice."
+              : "Code execution needs the sandbox, which Windows doesn't have: the hub computer must run macOS or Linux."
           }
         >
           Allow Code Execution
@@ -155,7 +155,7 @@ export function GivenFields({ value, onChange }: { value: Given; onChange: (valu
           hint={
             s.allowed_sites.length
               ? `Off, the sandbox has no network. Ticked, its code reaches the Hub's allowed sites and nothing else, never a local address: ${s.allowed_sites.join(", ")}.`
-              : "No site is allowed yet. The allowed sites are listed in the Hub's Settings, at the hub PC."
+              : "No site is allowed yet. The allowed sites are listed in the Hub's Settings, at the hub computer."
           }
         >
           Allow Network Access
@@ -237,9 +237,9 @@ function Listed({
   );
 }
 
-/** The Hub's settings for what an agent on this hub PC may be given: changed
- * only at the hub PC, on the Hub's own page. */
-/** What an agent on this hub PC may be given, as a part of the Agents card. */
+/** The Hub's settings for what an agent on this hub computer may be given: changed
+ * only at the hub computer, on the Hub's own page. */
+/** What an agent on this hub computer may be given, as a part of the Agents card. */
 export function AgentSettingsPart() {
   const client = useQueryClient();
   const settings = useAgentSettings();
@@ -259,7 +259,7 @@ export function AgentSettingsPart() {
         on={s.offered}
         disabled={!here || save.isPending}
         onChange={(offered) => save.mutate({ offered })}
-        hint="A data folder to read, connectors, and code execution in the sandbox. Each start is checked against the lists below. Off, the start form offers none of it and a start that asks for it is refused. Changed only at this PC, on the Hub's own page."
+        hint="A data folder to read, connectors, and code execution in the sandbox. Each start is checked against the lists below. Off, the start form offers none of it and a start that asks for it is refused. Changed only at this computer, on the Hub's own page."
       >
         Offer a folder, connectors and code execution in the start form
       </Tick>
@@ -270,7 +270,7 @@ export function AgentSettingsPart() {
       )}
       <Listed
         label="Data folders"
-        hint="The folders on this hub PC an agent may be given, one per start. An agent reads the folder and never writes there, unless Allow Write is ticked for it: then it may also change and remove what is in it."
+        hint="The folders on this hub computer an agent may be given, one per start. An agent reads the folder and never writes there, unless Allow Write is ticked for it: then it may also change and remove what is in it."
         entries={s.data_folders}
         placeholder="/data/papers"
         here={here}

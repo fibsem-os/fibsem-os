@@ -2424,9 +2424,9 @@ export interface components {
                 [key: string]: unknown;
             }[];
         };
-        /** @description What the gateway asks a running app for, to build what this PC serves
+        /** @description What the gateway asks a running app for, to build what this computer serves
          *     (the bug report, a knowledge entry): ids and names, and the open
-         *     experiment's folder on this PC. */
+         *     experiment's folder on this computer. */
         RunningApp: {
             agent_session: string | null;
             experiment: string | null;

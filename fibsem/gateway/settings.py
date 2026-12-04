@@ -1,10 +1,10 @@
-"""The gateway page's Settings and Customise: this PC's keys and its
+"""The gateway page's Settings and Customise: this computer's keys and its
 connectors (``mcp.yaml``), and (to come) its install preferences and
 playbooks.
 
 Keys are write-only here. The page sets or removes one and reads whether it
 is set and where from, never its value: no route answers with a key, and
-none is logged. Only the operator at this PC (this install's own operator
+none is logged. Only the operator at this computer (this install's own operator
 token, the gateway's window or the page it opens) changes a key; a computer
 paired as operator, a hub or an agent never does.
 
@@ -13,10 +13,10 @@ of each connector in ``mcp.yaml`` (`keystore.check_name`). A connector's
 token is stored with where it may go (`extra_mcp.pin_token`), so editing the
 connector's address can't send it somewhere new.
 
-Connectors are edited by any operator, at this PC or paired, and checked as
+Connectors are edited by any operator, at this computer or paired, and checked as
 the agent reads them, so a connector that wouldn't load can't be saved. A
-command connector runs a program on this PC at each agent start: it is
-added, changed, removed and tested only at this PC, and a new or changed
+command connector runs a program on this computer at each agent start: it is
+added, changed, removed and tested only at this computer, and a new or changed
 command is saved only once the operator confirms its command line.
 """
 
@@ -205,7 +205,7 @@ def _at_this_pc(name: str, local: bool, what: str) -> None:
         raise ConnectorRefused(
             403,
             "at_this_pc_only",
-            f"{name} runs a program on this PC: {what} only at this PC, on the "
+            f"{name} runs a program on this computer: {what} only at this computer, on the "
             "gateway's own page.",
         )
 
@@ -218,7 +218,7 @@ def save_connector(
     file: Optional[Path] = None,
 ) -> dict:
     """Add or replace connector *name* with *entry*, checked as the agent
-    reads it. A command connector is saved only at this PC (*local*), and a
+    reads it. A command connector is saved only at this computer (*local*), and a
     new or changed command only once *confirm* repeats its command line.
     The file before is kept as ``mcp.yaml.bak``. Raises `ConnectorRefused`."""
     file = file or extra_mcp.path()
@@ -235,7 +235,7 @@ def save_connector(
         raise ConnectorRefused(
             428,
             "confirm_command",
-            f"Saving {name} runs this on this PC at each agent start: {line}",
+            f"Saving {name} runs this on this computer at each agent start: {line}",
         )
     raw[name] = entry
     _write(file, raw)
@@ -383,7 +383,7 @@ def _said(error: BaseException) -> str:
     return f"{type(error).__name__}: {words}" if words else type(error).__name__
 
 
-# -- this PC (install preferences) --------------------------------------------
+# -- this computer (install preferences) --------------------------------------------
 
 THIS_PC_FIELDS = (
     "microscope",
@@ -396,7 +396,7 @@ THIS_PC_FIELDS = (
 
 def this_pc() -> dict:
     """The install preferences the page shows: whether a new app session
-    serves the microscope, whether an agent on this PC connects without a
+    serves the microscope, whether an agent on this computer connects without a
     click, the gateway's port, and the update check."""
 
     install = config.load_user_preferences().install
@@ -405,7 +405,7 @@ def this_pc() -> dict:
         "allow_local_agents": bool(install.app_server.allow_local_agents),
         "port": int(install.gateway.port),
         "update_check": bool(install.update_check_enabled),
-        # What a paired Hub may do to this PC's agent (fibsem.gateway.hub_remote).
+        # What a paired Hub may do to this computer's agent (fibsem.gateway.hub_remote).
         "hub_remote": hub_remote.remote_limit(),
     }
 
@@ -413,7 +413,7 @@ def this_pc() -> dict:
 def save_this_pc(body: Any, local: bool) -> dict:
     """Change the fields *body* names, read and saved over the file as it
     is now. Any operator, except an agent connecting without a click, which
-    only the operator at this PC (*local*) turns on or off. A new port is
+    only the operator at this computer (*local*) turns on or off. A new port is
     used from the gateway's next start. Raises `KeyRefused`."""
 
     if not isinstance(body, dict) or not body:
@@ -428,8 +428,8 @@ def save_this_pc(body: Any, local: bool) -> dict:
         raise KeyRefused(
             403,
             "at_this_pc_only",
-            "Whether agents on this PC connect without a click is set only "
-            "at this PC, on the gateway's own page.",
+            "Whether agents on this computer connect without a click is set only "
+            "at this computer, on the gateway's own page.",
         )
     if "hub_remote" in body:
         if body["hub_remote"] not in hub_remote.LIMITS:
@@ -439,7 +439,7 @@ def save_this_pc(body: Any, local: bool) -> dict:
             raise KeyRefused(
                 403,
                 "at_this_pc_only",
-                "What a Hub may do to this PC's agent is set only at this PC, "
+                "What a Hub may do to this computer's agent is set only at this computer, "
                 "on the gateway's own page.",
             )
     port = body.get("port")

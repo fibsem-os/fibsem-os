@@ -11,17 +11,17 @@ import { HubSidebar, useHubAgents } from "@/pages/hub/Sidebar";
 
 export { agentInstrument, agentPagePath, agentSession, sessionApiBase, sessionPagePath } from "@/pages/hub/paths";
 
-/** An Agent page served by the Hub: the same page a microscope PC shows,
+/** An Agent page served by the Hub: the same page a microscope computer shows,
  * with every call sent where `setApiBase` says (set before this renders),
  * and the Hub's sidebar beside it, to go to another agent in one click.
  * With *name*, an instrument's, passed through the Hub to its gateway, which
  * decides what is done from here. Without, a session with no instrument,
- * served by its own Agent Server on the hub PC. An agent that runs on the
- * hub PC also gets a Files tab: what is in its own work folder. */
+ * served by its own Agent Server on the hub computer. An agent that runs on the
+ * hub computer also gets a Files tab: what is in its own work folder. */
 export function InstrumentAgentPage({ name, session }: { name?: string; session?: string }) {
   useEventLoop();
   const agents = useHubAgents();
-  // The session on this hub PC, whose files the Hub can show.
+  // The session on this hub computer, whose files the Hub can show.
   const onHubPc =
     session ?? agents.data?.agents.find((a) => a.instrument === name && a.state !== "ended")?.session_id;
   const here = name !== undefined ? agentPagePath(name) : sessionPagePath(session ?? "");

@@ -42,7 +42,7 @@ function happened(s: Switch, name: string): string {
     return `Started ${name}${s.window === true ? " with its window" : s.window === false ? " without a window" : ""}`;
   if (s.result === "stopped")
     return s.window ? `Closed ${name}'s window` : `Stopped ${name}`;
-  if (s.result === "closed") return `${name}'s window was closed at the PC`;
+  if (s.result === "closed") return `${name}'s window was closed at the computer`;
   const exit = s.result.match(/^exited \((.*)\)$/);
   if (exit) return `${name} ended on its own (exit ${exit[1]})`;
   return s.result;
@@ -134,7 +134,7 @@ export function AgentRow({
   canResume: boolean;
   ready: string | null;
   /** The row's last column, in place of how it was started: on the Hub's
-   * page, which instrument and which PC. */
+   * page, which instrument and which computer. */
   where?: ReactNode;
   resumePath?: string;
   /** A session with no instrument: resumed with no level. */
@@ -166,7 +166,7 @@ export function AgentRow({
       <span title={session.experiment.path}>
         {session.experiment.name ?? lastPart(session.experiment.path)}
         {session.experiment.on_this_pc === false && (
-          <span className="text-muted-foreground"> · not on this PC</span>
+          <span className="text-muted-foreground"> · not on this computer</span>
         )}
       </span>,
     ]);
@@ -250,7 +250,7 @@ export function AgentRow({
 const APP_PAGE = 50;
 const AGENT_PAGE = 20;
 
-/** Starts and stops of the app and this PC's agent sessions, newest first. */
+/** Starts and stops of the app and this computer's agent sessions, newest first. */
 export function History({
   apps,
   ready,
