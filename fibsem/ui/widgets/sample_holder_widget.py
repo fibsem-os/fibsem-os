@@ -13,17 +13,16 @@ rotation come from the system configuration and are shown as facts, not as input
 from __future__ import annotations
 
 import logging
-from typing import Callable, List, NamedTuple, Optional, Tuple
+from typing import Callable, List, Optional, Tuple
 
 from qtpy.QtCore import QSize, Qt, Signal
 from qtpy.QtWidgets import (
-    QComboBox,
+    QDialog,
     QHBoxLayout,
     QLabel,
     QLineEdit,
     QListWidget,
     QListWidgetItem,
-    QMessageBox,
     QToolButton,
     QToolTip,
     QVBoxLayout,
@@ -37,7 +36,6 @@ from fibsem.structures.settings import (
     SampleGrid,
     SampleHolder,
 )
-from fibsem.structures.system import BEAM_ORIENTATIONS
 from fibsem.theme import tokens
 from fibsem.theme.tokens import (
     NEUTRAL_700,
@@ -49,6 +47,7 @@ from fibsem.theme.tokens import (
 from fibsem.ui import stylesheets
 from fibsem.ui.icon import ICON_MOVE_TO_POSITION, fibsem_icon
 from fibsem.ui.widgets.custom_widgets import TitledPanel, style_with_tooltip
+from fibsem.ui.widgets.slot_move_dialog import SlotMove, SlotMoveDialog
 from fibsem.util.timestamps import to_datetime
 
 logger = logging.getLogger(__name__)
@@ -146,38 +145,6 @@ def _calibration_text(slot: GridSlot) -> str:
     )
 
 
-class SlotMove(NamedTuple):
-    """How to arrive at a slot: `move_to_slot`'s orientation and device, None for
-    each meaning as calibrated (SEM) and at the beams."""
-
-    orientation: Optional[str] = None
-    device: Optional[str] = None
-
-
-def slot_orientations(microscope) -> List[Tuple[str, Optional[str]]]:
-    """The picker's orientations, (label, orientation): as calibrated, then each
-    other beam orientation the stage declares. Slots are calibrated at SEM, so
-    "as calibrated" is the SEM entry."""
-    choices: List[Tuple[str, Optional[str]]] = [("SEM (as calibrated)", None)]
-    if microscope is None:
-        return choices
-    for name in BEAM_ORIENTATIONS:
-        if name != "SEM" and name in microscope.stage_movement.orientations:
-            choices.append(("Milling" if name == "MILLING" else name, name))
-    return choices
-
-
-def slot_devices(microscope) -> List[Tuple[str, Optional[str]]]:
-    """The picker's devices, (label, device): the beams, and the FM where there
-    is one."""
-    choices: List[Tuple[str, Optional[str]]] = [("Beams", None)]
-    if getattr(microscope, "fm", None) is not None and (
-        "FM" in microscope.system.stage.devices
-    ):
-        choices.append(("FM", "FM"))
-    return choices
-
-
 class _SlotRow(QWidget):
     """One slot: name, the grid in it (editable inline), calibration, and Move."""
 
@@ -266,7 +233,7 @@ class _SlotRow(QWidget):
         movable = self._has_microscope and slot.is_calibrated
         self.btn_move.setEnabled(movable)
         if movable:
-            tip = f"Move to {slot.name}, as chosen above the list"
+            tip = f"Move to {slot.name}: choose the orientation and device"
         elif self._has_microscope:
             tip = f"{slot.name} is not calibrated: nothing to move to"
         else:
@@ -353,36 +320,6 @@ class SampleHolderWidget(QWidget):
             f"color: {TEXT_MUTED_COLOR}; font-size: 11px; background: transparent;"
         )
         inner_layout.addWidget(self.facts_label)
-
-        # Where a slot's Move goes: one choice for every row, shown at once.
-        self.picker = QWidget()
-        picker_layout = QHBoxLayout(self.picker)
-        picker_layout.setContentsMargins(0, 0, 0, 0)
-        picker_layout.setSpacing(6)
-        picker_layout.addWidget(QLabel("Move to slots in"))
-        self.combo_orientation = QComboBox()
-        for label, orientation in slot_orientations(self._microscope):
-            self.combo_orientation.addItem(label, orientation)
-        self.combo_orientation.setToolTip(
-            "The orientation a slot's Move arrives in. Slots are calibrated at SEM; "
-            "another orientation carries the slot centre across."
-        )
-        picker_layout.addWidget(self.combo_orientation)
-        self.label_at = QLabel("at")
-        picker_layout.addWidget(self.label_at)
-        self.combo_device = QComboBox()
-        for label, device in slot_devices(self._microscope):
-            self.combo_device.addItem(label, device)
-        self.combo_device.setToolTip(
-            "Where a slot's Move arrives: under the beams, or under the FM."
-        )
-        picker_layout.addWidget(self.combo_device)
-        picker_layout.addStretch(1)
-        has_fm = self.combo_device.count() > 1
-        self.label_at.setVisible(has_fm)
-        self.combo_device.setVisible(has_fm)
-        self.picker.setVisible(self._microscope is not None)
-        inner_layout.addWidget(self.picker)
 
         self._list = QListWidget()
         self._list.setStyleSheet(stylesheets.LIST_WIDGET_STYLESHEET)
@@ -515,66 +452,32 @@ class SampleHolderWidget(QWidget):
                 )
         logger.info(f"Rename of {slot.name} refused: {reason}")
 
-    def slot_move(self) -> SlotMove:
-        """The orientation and device the picker above the list says."""
-        return SlotMove(
-            self.combo_orientation.currentData(), self.combo_device.currentData()
-        )
-
     def _on_move_slot(self, slot: GridSlot) -> None:
         if self._microscope is None or slot.position is None:
             return
-        move = self.slot_move()
-        handling = self._microscope.sample_handling
-        try:
-            position: FibsemStagePosition = handling.slot_target(
-                slot.name, move.orientation, move.device
-            )
-        except Exception as e:  # noqa: BLE001 - a refused conversion is reported
-            self._say_refused(slot, f"Cannot move to {slot.name}: {e}")
+        chosen = self._choose_move(slot)
+        if chosen is None:
             return
-        if not self._confirm_slot_travel(slot, move, position):
-            return
+        move, position = chosen
         if self._move_directly:
             try:
-                handling.move_to_slot(slot.name, move.orientation, move.device)
+                self._microscope.sample_handling.move_to_slot(
+                    slot.name, move.orientation, move.device
+                )
             except Exception as e:  # noqa: BLE001 - a refused or failed move is reported
                 logger.warning(f"Failed to move to slot '{slot.name}': {e}")
             return
         self.move_to_requested.emit(position)
 
-    def _confirm_slot_travel(
-        self, slot: GridSlot, move: SlotMove, position: FibsemStagePosition
-    ) -> bool:
-        """Ask first when the move travels to another device, as a move to the FM
-        does from the beams; any other slot move goes without asking."""
-        if self._microscope is None:
-            return False
-        movement = self._microscope.stage_movement
-        if move.device is None or not movement.travels_to_fm():
-            return True
-        try:
-            here = movement.current_device()
-        except Exception:  # noqa: BLE001 - unknown: ask
-            here = None
-        if here == move.device:
-            return True
-        text = (
-            f"Move to {slot.name} at the {move.device}.\n\n"
-            "The stage retracts the objective, turns at the beams if it has to, "
-            f"travels to the {move.device} and inserts the objective there.\n\n"
-            f"Arrives at {position.pretty}"
-        )
-        return self._ask(text)
-
-    def _ask(self, text: str) -> bool:
-        answer = QMessageBox.question(
-            self,
-            "Move the stage",
-            text,
-            QMessageBox.StandardButton.Ok | QMessageBox.StandardButton.Cancel,
-        )
-        return answer == QMessageBox.StandardButton.Ok
+    def _choose_move(
+        self, slot: GridSlot
+    ) -> Optional[Tuple[SlotMove, FibsemStagePosition]]:
+        """The orientation and device to arrive in, and where that is, from the
+        dialog; None when cancelled."""
+        dialog = SlotMoveDialog(self._microscope, slot, parent=self)
+        if dialog.exec() != QDialog.DialogCode.Accepted or dialog.target is None:
+            return None
+        return dialog.move, dialog.target
 
     def _say_refused(self, slot: GridSlot, reason: str) -> None:
         logger.warning(reason)
