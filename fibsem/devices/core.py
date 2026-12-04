@@ -58,6 +58,7 @@ from fibsem.structures.params import (
     Parameter,
     ParameterMetadata,
     RangeLimit,
+    band_maxes_to_wire,
     display_to_dict,
 )
 from fibsem.structures.settings import FibsemAxesPosition
@@ -1535,6 +1536,10 @@ def _describe(p: BoundParameter) -> Dict[str, Any]:
     if p.metadata.native_max is not None:
         described["native_max"] = p.metadata.native_max
         described["native_unit"] = p.metadata.native_unit
+    if p.metadata.native_max_by_band is not None:
+        described["native_max_by_band"] = band_maxes_to_wire(
+            p.metadata.native_max_by_band
+        )
     return described
 
 

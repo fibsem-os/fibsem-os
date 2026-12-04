@@ -19,10 +19,11 @@ from fibsem.fm.microscope import FluorescenceMicroscope
 from fibsem.fm.structures import ChannelSettings
 from fibsem.ui.fm.widgets.emission_filter_combo import EmissionFilterComboBox
 from fibsem.ui.fm.widgets.fm_limits import (
+    PowerBox,
     channel_range,
     channel_spinbox,
     gain_scale,
-    power_scale,
+    power_scales,
     show_native_units,
     shown_channel_value,
     stored_channel_value,
@@ -102,9 +103,10 @@ class ChannelSettingsWidget(QWidget):
         self.exposure_spin.setToolTip("Exposure time (ms)")
         form.addRow("Exposure", self.exposure_spin)
 
-        self.power_spin = channel_spinbox("power", channel_range(self._fm, "power"))
+        power_range = channel_range(self._fm, "power")
+        self.power_spin = channel_spinbox("power", power_range)
         self.power_spin.setToolTip("Light source power (%)")
-        show_native_units(self.power_spin, power_scale(self._fm))
+        self.power_box = PowerBox(self.power_spin, power_scales(self._fm), power_range)
         form.addRow("Power", self.power_spin)
 
         self.gain_spin = channel_spinbox("gain", channel_range(self._fm, "gain"))
@@ -155,6 +157,7 @@ class ChannelSettingsWidget(QWidget):
             else []
         )
 
+        self.power_box.set_scales(power_scales(fm), channel_range(fm, "power"))
         blocked = self.blockSignals(True)
         try:
             self.excitation_combo.set_values(self._excitation_items)
@@ -177,10 +180,11 @@ class ChannelSettingsWidget(QWidget):
         self.emission_combo.setCurrentIndex(idx if idx >= 0 else 0)
         for name, spin in (
             ("exposure_time", self.exposure_spin),
-            ("power", self.power_spin),
             ("gain", self.gain_spin),
         ):
             spin.setValue(shown_channel_value(self._channel, name))
+        self.power_box.set_band(self._channel.excitation_wavelength)
+        self.power_box.show(self._channel.power)
         self._block_all(False)
 
     # ------------------------------------------------------------------
@@ -208,6 +212,7 @@ class ChannelSettingsWidget(QWidget):
         if value is None or value == self._channel.excitation_wavelength:
             return
         self._channel.excitation_wavelength = value
+        self.power_box.set_band(self._channel.excitation_wavelength)
         self.channel_field_changed.emit(self._channel, "excitation_wavelength", value)
         self.channel_changed.emit(self._channel)
 
@@ -234,7 +239,7 @@ class ChannelSettingsWidget(QWidget):
     def _on_power_changed(self) -> None:
         if self._channel is None:
             return
-        value = stored_channel_value(self.power_spin, "power")
+        value = self.power_box.fraction()
         if value == self._channel.power:
             return
         self._channel.power = value

@@ -319,6 +319,9 @@ class QtPreferences:
     acquire_fib_after_stage_movement: bool = True
     # Pre-filled into Help -> Report an Issue.
     contact_email: str = ""
+    # Show and enter FM light power in mW rather than % of full power, where the
+    # light reports its full power in watts.
+    fm_power_in_mw: bool = False
 
 
 # Maximum number of recent experiments to remember for quick-select

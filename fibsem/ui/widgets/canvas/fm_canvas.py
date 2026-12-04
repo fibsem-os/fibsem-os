@@ -34,6 +34,7 @@ from fibsem.theme.tokens import (
     ACCENT_COLOR,
     BORDER_COLOR,
     DISABLED_TEXT_COLOR,
+    ERROR_TEXT_COLOR,
     GRAY_FOREGROUND_COLOR,
     GRAY_HIGHLIGHT_COLOR,
     GRAY_PRIMARY_COLOR,
@@ -55,6 +56,10 @@ from fibsem.ui.widgets.canvas.fm_composite import (
     to_rgba,
 )
 from fibsem.ui.widgets.canvas.image_canvas import FibsemImageCanvas
+from fibsem.ui.widgets.canvas.intensity_histogram import (
+    Histogram,
+    IntensityHistogram,
+)
 from fibsem.ui.widgets.canvas.real_space_canvas import (
     FibsemRealSpaceCanvas,
     ImageRegion,
@@ -368,6 +373,12 @@ class FMCanvasWidget(QWidget):
         """
         return False
 
+    def set_full_scale(self, value: Optional[float]) -> None:
+        """The value a camera pixel saturates at, for the histogram's full range;
+        None leaves it to the image's 8- or 16-bit type."""
+        self._panel.histogram.set_full_scale(value)
+        self._panel.refresh_histogram()
+
     def set_channel(
         self, name: str, data: np.ndarray, color: Optional[str] = None
     ) -> None:
@@ -486,6 +497,7 @@ class FMCanvasWidget(QWidget):
         reshaped = self._canvas_shape != (h, w)
         self._canvas_shape = (h, w)
         self._show_composite(rgb, reshaped)
+        self._panel.refresh_histogram()
 
     def _restyle(self) -> None:
         """Redraw under the current layer settings, the pixels being unchanged.
@@ -654,6 +666,7 @@ class FMCanvasWidget(QWidget):
             self._position_panel()
             self._panel.show()
             self._panel.raise_()
+            self._panel.refresh_histogram()
         else:
             self._panel.hide()
 
@@ -1068,9 +1081,34 @@ def _clamp_to_screen(pos: QPoint, size: QSize, near: QPoint) -> QPoint:
     return QPoint(x, y)
 
 
+def _hist_stats_text(hist: Histogram) -> str:
+    """The image's minimum and maximum, and its saturated share in red when any."""
+    text = f"Min {hist.minimum:.0f}&nbsp;&nbsp;&nbsp;&nbsp;Max {hist.maximum:.0f}"
+    if hist.saturated > 0:
+        share = f"{hist.saturated * 100:.2g}%"
+        text += (
+            f"&nbsp;&nbsp;&nbsp;&nbsp;<span style='color:{ERROR_TEXT_COLOR}'>"
+            f"Saturated {share}</span>"
+        )
+    return text
+
+
+def _shown_clim(layer: FMLayer) -> Tuple[float, float]:
+    """The contrast limits *layer* is drawn at: its own when set by hand, else the
+    auto limits the composite worked out for these pixels."""
+    if not layer.autocontrast and layer.clim is not None:
+        return layer.clim
+    cache = layer._clim_cache
+    if cache is not None and cache[0] is layer.data:
+        return cache[1]
+    # no float copy of the whole frame: auto_clim samples it first
+    return auto_clim(np.asarray(layer.data))
+
+
 class FMLayersPanel(QFrame):
     """Floating per-channel controls — a dark channel list (eye toggle + colour chip
-    + name) over a detail panel (colormap / opacity / gamma / contrast) for the
+    + name) over a detail panel (colormap / opacity / gamma / contrast, with the
+    channel's intensity histogram, redrawn on every frame for focusing) for the
     selected channel. Emits :attr:`changed` whenever an edit needs a re-composite."""
 
     changed = Signal()
@@ -1202,6 +1240,8 @@ class FMLayersPanel(QFrame):
         root.addLayout(ch)
         root.addSpacing(8)
 
+        self._add_histogram(root)
+
         self.contrast = _ContrastSlider(Qt.Orientation.Horizontal)
         self.contrast.setRange(0, 1000)
         self.contrast.setValue((0, 1000))
@@ -1254,6 +1294,21 @@ class FMLayersPanel(QFrame):
             event.accept()
             return
         super().mouseReleaseEvent(event)
+
+    def _add_histogram(self, root: QVBoxLayout) -> None:
+        self.histogram = IntensityHistogram()
+        self.histogram.setToolTip(
+            "The channel's intensities (log scale) over the camera's full range, "
+            "with its contrast limits dashed. Click to zoom to the image's range."
+        )
+        self.histogram.span_changed.connect(self.refresh_histogram)
+        root.addWidget(self.histogram)
+        root.addSpacing(4)
+        self.hist_stats = QLabel("")
+        self.hist_stats.setObjectName("valSm")
+        self.hist_stats.setTextFormat(Qt.TextFormat.RichText)
+        root.addWidget(self.hist_stats)
+        root.addSpacing(8)
 
     def _slider_row(self, root, label: str, lo: int, hi: int, val: int):
         head = QHBoxLayout()
@@ -1332,23 +1387,41 @@ class FMLayersPanel(QFrame):
             # one clim across planes, and that is still Auto.
             self.autocontrast_cb.setChecked(not layer.manual)
             self.contrast.setEnabled(layer.manual)  # manual edits only when off
-            if layer.data is not None:
-                d = np.asarray(layer.data, dtype=np.float32)
-                lo_d, hi_d = float(d.min()), float(d.max())
-                span = max(hi_d - lo_d, 1.0)
-                if layer.autocontrast or layer.clim is None:
-                    clo, chi = auto_clim(d)
-                else:
-                    clo, chi = layer.clim
-                self._data_lo, self._data_span = lo_d, span
-                self.contrast.setValue(
-                    (
-                        int((clo - lo_d) / span * 1000),
-                        int((chi - lo_d) / span * 1000),
-                    )
-                )
-                self.cmin_val.setText(f"{int(round(clo))}")
-                self.cmax_val.setText(f"{int(round(chi))}")
+        self._updating = prev_updating
+        self.refresh_histogram()
+
+    def refresh_histogram(self) -> None:
+        """Redraw the selected channel's histogram from its pixels now. Only while
+        the panel is open: the canvas calls this on every frame."""
+        if not self.isVisible():
+            return
+        layer = self._current()
+        data = None if layer is None else layer.data
+        if layer is None or data is None:
+            self.histogram.set_image(None)
+            self.hist_stats.setText("")
+            return
+        clim = _shown_clim(layer)
+        self.histogram.set_image(data, clim, layer.gamma)
+        result = self.histogram.result
+        assert result is not None
+        self.hist_stats.setText(_hist_stats_text(result))
+        if not self.contrast.isSliderDown():  # never move a handle being dragged
+            self._sync_contrast(*self.histogram.span, clim)
+
+    def _sync_contrast(self, lo: float, hi: float, clim: Tuple[float, float]) -> None:
+        """Put the contrast handles at *clim* on a track from *lo* to *hi*, the
+        histogram's span, so they stay under its dashed lines."""
+        prev_updating = self._updating
+        self._updating = True
+        span = max(hi - lo, 1.0)
+        self._data_lo, self._data_span = lo, span
+        clo, chi = clim
+        self.contrast.setValue(
+            (int((clo - lo) / span * 1000), int((chi - lo) / span * 1000))
+        )
+        self.cmin_val.setText(f"{int(round(clo))}")
+        self.cmax_val.setText(f"{int(round(chi))}")
         self._updating = prev_updating
 
     # ── edits ─────────────────────────────────────────────────────────────
@@ -1384,6 +1457,7 @@ class FMLayersPanel(QFrame):
             return
         layer.gamma = value / 100.0
         self.changed.emit()
+        self.refresh_histogram()
 
     def _on_reset(self) -> None:
         """Reset the selected channel's display adjustments (opacity / gamma /
@@ -1428,3 +1502,4 @@ class FMLayersPanel(QFrame):
             layer.manual = True
             layer.clim = (lo, hi)
             self.changed.emit()
+            self.refresh_histogram()

@@ -493,8 +493,15 @@ GAIN_TOP = 1.0
 
 # Each source has its own full power and the stream's power range follows the
 # excitation, so the power's scale is read again after an excitation change; the old
-# class read it only to convert a power.
-POWER_SCALE_READS = {"stream.power.range", "stream.power.unit"}
+# class read it only to convert a power. Each source's own full power is read from the
+# light with it, for a display to show a channel's power on another band in mW.
+POWER_SCALE_READS = {
+    "stream.power.range",
+    "stream.power.unit",
+    "stream.emitter",
+    "light.power.range",
+    "light.spectra.value",
+}
 
 # A relative move reads where the objective is first, to hold the user-defined limit,
 # which the old one didn't apply to a relative move.
@@ -600,6 +607,8 @@ def test_connecting_makes_the_old_calls_and_reads_the_limits(odemis):
         "stream.emission.value",
         "stream.power.range",
         "stream.power.unit",  # the watts the power fraction is of, for display
+        "stream.emitter",  # each source's full power, to show mW per band
+        "light.spectra.value",
         "stream.power.value",
         "ccd.exposureTime.value",
         "ccd.binning.value",
@@ -758,6 +767,7 @@ def test_the_drivers_are_the_fm_devices(odemis):
         "display_transform",
         "exposure_time",
         "gain",
+        "max_value",
         "mount_transform",
         "offset",
         "pixel_size",
@@ -778,6 +788,17 @@ def test_a_camera_without_gain_has_no_gain_parameter(odemis):
     finally:
         _CURRENT.pop()
     assert "gain" not in devices["camera"].parameters
+
+
+def test_the_cameras_max_value_comes_from_its_bit_depth(odemis):
+    world = _World(_components("retracted"))
+    _CURRENT.append(world)
+    try:
+        camera = odemis.bind_odemis_fm()["camera"]
+    finally:
+        _CURRENT.pop()
+    assert camera.max_value.get_value() == 4095  # a 12-bit sensor
+    assert not camera.max_value.settable
 
 
 def _camera_with_gain(drivers, va):
