@@ -99,7 +99,8 @@ def test_a_child_ends_when_its_parent_is_killed():
     parent = subprocess.Popen(
         [sys.executable, "-c", _PARENT], stdout=subprocess.PIPE, text=True
     )
-    child = int(parent.stdout.readline())
+    with parent.stdout:
+        child = int(parent.stdout.readline())
     assert process.pid_alive(child)
 
     parent.kill()  # TerminateProcess: no finally, no shutdown
