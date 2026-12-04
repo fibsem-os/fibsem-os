@@ -7,18 +7,23 @@ reports, else what the device class declares when there is no FM or it can't say
 
 Power and gain are percentages of the hardware's maximum. Where the driver knows what
 that maximum is in the hardware's own units (watts, camera gain), the box's tooltip
-shows the value in those units too.
+shows the value in those units too. A power box can also show and take mW instead
+(`PowerBox`, right-click), as odemis does; the choice is a preference, the same for
+every power box.
 """
 
 from __future__ import annotations
 
 import logging
 import math
-from typing import Any, Dict, Mapping, Optional, Tuple
+from dataclasses import dataclass, field
+from typing import Any, Dict, Mapping, Optional, Tuple, cast
 
-from qtpy.QtCore import QEvent, QObject
-from qtpy.QtWidgets import QAbstractSpinBox, QToolTip
+from qtpy.QtCore import QEvent, QObject, Qt, Signal
+from qtpy.QtGui import QHelpEvent
+from qtpy.QtWidgets import QAbstractSpinBox, QDoubleSpinBox, QMenu, QToolTip
 
+from fibsem import config as fibsem_cfg
 from fibsem.fm.structures import ChannelSettings
 from fibsem.structures.params import Parameter
 from fibsem.ui.widgets.custom_widgets import ValueSpinBox
@@ -98,13 +103,35 @@ def available_binnings(fm: Any) -> Tuple[int, ...]:
     return tuple(int(b) for b in bound_spec(_BINNING, _devices(fm)).choices)
 
 
-def power_scale(fm: Any) -> Optional[NativeScale]:
-    """Full power in the light's own units, as (value, unit), when the driver knows."""
-    return _read(
-        fm,
-        "power units",
-        lambda fm: getattr(fm.light_source, "power_native_scale", None),
-    )
+@dataclass(frozen=True)
+class PowerScales:
+    """The light's full power in its own units: the selected band's, and each band's
+    by its centre in nm where the light has one source per band."""
+
+    full: float
+    unit: Optional[str]
+    by_band: Mapping[float, float] = field(default_factory=dict)
+
+    def at(self, excitation_wavelength: Optional[float]) -> NativeScale:
+        """Full power for a channel on the band nearest *excitation_wavelength*."""
+        if excitation_wavelength is None or not self.by_band:
+            return (self.full, self.unit)
+        nearest = min(self.by_band, key=lambda nm: abs(nm - excitation_wavelength))
+        return (self.by_band[nearest], self.unit)
+
+
+def power_scales(fm: Any) -> Optional[PowerScales]:
+    """The light's full power in its own units, when the driver knows."""
+
+    def read(fm: Any) -> Optional[PowerScales]:
+        light = fm.light_source
+        scale = getattr(light, "power_native_scale", None)
+        if scale is None:
+            return None
+        by_band = getattr(light, "power_native_max_by_band", None) or {}
+        return PowerScales(scale[0], scale[1], dict(by_band))
+
+    return _read(fm, "power units", read)
 
 
 def gain_scale(fm: Any) -> Optional[NativeScale]:
@@ -152,3 +179,191 @@ def show_native_units(spin: QAbstractSpinBox, scale: Optional[NativeScale]) -> N
     tooltip = _NativeUnitsTooltip(spin, scale)
     spin.installEventFilter(tooltip)
     spin._native_units_tooltip = tooltip  # what a test reads, and kept alive
+
+
+# -- power in mW ---------------------------------------------------------------------
+
+MW_PER_W = 1000.0
+
+
+class _PowerUnits(QObject):
+    """Whether power boxes show mW: one preference for all of them, so switching one
+    switches every open box."""
+
+    changed = Signal()
+
+    def __init__(self) -> None:
+        super().__init__()
+        self._in_mw: Optional[bool] = None
+
+    @property
+    def in_mw(self) -> bool:
+        if self._in_mw is None:
+            try:
+                self._in_mw = bool(fibsem_cfg.load_user_preferences().qt.fm_power_in_mw)
+            except Exception as e:  # a display choice, never a reason to fail
+                logger.warning(f"Could not read the power unit preference: {e}")
+                self._in_mw = False
+        return self._in_mw
+
+    def set_in_mw(self, in_mw: bool) -> None:
+        if in_mw == self.in_mw:
+            return
+        self._in_mw = in_mw
+
+        def change(preferences: Any) -> None:
+            preferences.qt.fm_power_in_mw = in_mw
+
+        try:
+            fibsem_cfg.update_user_preferences(change)
+        except Exception as e:
+            logger.warning(f"Could not save the power unit preference: {e}")
+        self.changed.emit()
+
+
+power_units = _PowerUnits()
+
+
+class PowerBox(QObject):
+    """A channel's power box, shown in % of full power or in mW.
+
+    The channel always stores a fraction of full power. In mW the box shows that
+    fraction of the full power of the channel's own band (`set_band`), so on a
+    light with one source per band the same fraction is a different power on
+    another band, as on the hardware. mW is offered only where the light reports
+    its full power in watts; elsewhere the box stays in %.
+    """
+
+    def __init__(
+        self,
+        spin: QDoubleSpinBox,
+        scales: Optional[PowerScales],
+        percent_range: Tuple[float, float],
+    ) -> None:
+        super().__init__(spin)
+        self._spin = spin
+        self._scales = scales
+        self._percent_range = percent_range
+        self._band: Optional[float] = None
+        self._fraction = 0.0
+        self._base = spin.toolTip()
+        spin.installEventFilter(self)
+        spin.customContextMenuRequested.connect(self._menu)
+        power_units.changed.connect(self._apply)
+        self.set_scales(scales, percent_range)
+
+    def set_scales(
+        self, scales: Optional[PowerScales], percent_range: Tuple[float, float]
+    ) -> None:
+        """Another FM's full power and range, as on a reconnect."""
+        self._scales = scales
+        self._percent_range = percent_range
+        # Its own menu only where there is a choice; elsewhere the box's usual one.
+        self._spin.setContextMenuPolicy(
+            Qt.ContextMenuPolicy.CustomContextMenu
+            if self._watts() is not None
+            else Qt.ContextMenuPolicy.DefaultContextMenu
+        )
+        self._apply()
+
+    # -- what it shows ---------------------------------------------------------------
+
+    def _scale(self) -> Optional[NativeScale]:
+        return None if self._scales is None else self._scales.at(self._band)
+
+    def _watts(self) -> Optional[float]:
+        """Full power in W for the channel's band, when the light says it in W."""
+        scale = self._scale()
+        if scale is None or scale[1] != "W" or scale[0] <= 0:
+            return None
+        return scale[0]
+
+    @property
+    def in_mw(self) -> bool:
+        return power_units.in_mw and self._watts() is not None
+
+    def _full_mw(self) -> Optional[float]:
+        """Full power in mW for the channel's band, when showing mW."""
+        watts = self._watts()
+        return watts * MW_PER_W if watts is not None and power_units.in_mw else None
+
+    def _per_fraction(self) -> float:
+        """What a fraction of 1 shows as in the box."""
+        full = self._full_mw()
+        return 100.0 if full is None else full
+
+    def set_band(self, excitation_wavelength: Optional[float]) -> None:
+        """The channel's band, whose full power mW is of."""
+        self._band = excitation_wavelength
+        self._apply()
+
+    def show(self, fraction: Optional[float]) -> None:
+        """Show the channel's power, a fraction of full power."""
+        self._fraction = fraction or 0.0
+        self._apply()
+
+    def fraction(self) -> float:
+        """The box's value as a fraction of full power. A value the box shows for the
+        fraction it was given reads back as that fraction, not its rounding."""
+        per = self._per_fraction()
+        value = self._spin.value()
+        step = 10.0 ** -self._spin.decimals()
+        if abs(value - self._fraction * per) < step / 2:
+            return self._fraction
+        self._fraction = min(max(value / per, 0.0), 1.0)
+        return self._fraction
+
+    def _apply(self) -> None:
+        spin = self._spin
+        blocked = spin.blockSignals(True)
+        try:
+            tooltip = spin.toolTip()
+            configure_spinbox(spin, ChannelSettings.params["power"])
+            spin.setToolTip(tooltip)
+            full = self._full_mw()
+            if full is not None:
+                decimals = 3 if full < 10 else 2 if full < 100 else 1
+                spin.setSuffix(" mW")
+                spin.setDecimals(decimals)
+                spin.setSingleStep(max(round(full / 100.0, decimals), 10.0**-decimals))
+                low, high = (v / 100.0 * full for v in self._percent_range)
+                spin.setRange(round(low, decimals), round(high, decimals))
+            else:
+                spin.setRange(*self._percent_range)
+            spin.setValue(self._fraction * self._per_fraction())
+        finally:
+            spin.blockSignals(blocked)
+
+    def text(self) -> str:
+        """The tooltip: the power in the units the box is not showing."""
+        full = self._full_mw()
+        if full is not None:
+            other = f"{self._fraction * 100:.3g}% of {full:.4g} mW"
+            return f"Light source power (mW): {other}"
+        scale = self._scale()
+        if scale is None:
+            return self._base
+        native = in_native_units(self._fraction * 100.0, scale)
+        return f"{self._base}: {native}" if self._base else native
+
+    def eventFilter(self, spin: QObject, event: QEvent) -> bool:
+        if event.type() == QEvent.Type.ToolTip:
+            self.fraction()  # what the box holds now, however it was set
+            text = self.text()
+            if self._watts() is not None:
+                other = "%" if power_units.in_mw else "mW"
+                text = f"{text}\nRight-click to show power in {other}"
+            where = cast(QHelpEvent, event).globalPos()
+            QToolTip.showText(where, text, self._spin)
+            return True
+        return False
+
+    def _menu(self, pos: Any) -> None:
+        menu = QMenu(self._spin)
+        action = menu.addAction(
+            "Show power in %" if power_units.in_mw else "Show power in mW"
+        )
+        chosen = menu.exec_(self._spin.mapToGlobal(pos))
+        if chosen is action:
+            self.fraction()
+            power_units.set_in_mw(not power_units.in_mw)

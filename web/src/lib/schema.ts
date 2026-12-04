@@ -1516,6 +1516,7 @@ export interface components {
                 [key: string]: components["schemas"]["RangeLimit"];
             } | null;
             native_max: number | null;
+            native_max_by_band: number[][] | null;
             native_unit: string | null;
             /** @default  */
             reason: string;
@@ -1797,6 +1798,7 @@ export interface components {
                 [key: string]: components["schemas"]["RangeLimit"];
             } | null;
             native_max: number | null;
+            native_max_by_band: number[][] | null;
             native_unit: string | null;
             /** @default  */
             reason: string;

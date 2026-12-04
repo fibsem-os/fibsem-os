@@ -761,7 +761,21 @@ class OdemisFMLightSource(LightSource):
             limits=RangeLimit(min=0.0, max=1.0),
             native_max=power.range[1],
             native_unit=getattr(power, "unit", None),
+            native_max_by_band=self._max_power_by_band(),
         )
+
+    def _max_power_by_band(self) -> Optional[Dict[float, float]]:
+        """Each source's full power, by its band's centre in nm, as the filter set
+        names the bands: odemis keeps one maximum per source and changes the
+        stream's power range to the selected one's. None when it can't say."""
+        try:
+            emitter = self._stream.emitter
+            bands = emitter.spectra.value
+            tops = emitter.power.range[1]
+            return {band[2] * 1e9: float(top) for band, top in zip(bands, tops)}
+        except Exception as e:  # a display help, never a reason to fail metadata
+            logger.debug(f"No per-band power maximum from odemis: {e}")
+            return None
 
 
 class OdemisFMFilterSet(FilterSet):

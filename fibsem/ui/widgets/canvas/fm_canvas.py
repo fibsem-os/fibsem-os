@@ -55,6 +55,7 @@ from fibsem.ui.widgets.canvas.fm_composite import (
     to_rgba,
 )
 from fibsem.ui.widgets.canvas.image_canvas import FibsemImageCanvas
+from fibsem.ui.widgets.canvas.intensity_histogram import IntensityHistogram
 from fibsem.ui.widgets.canvas.real_space_canvas import (
     FibsemRealSpaceCanvas,
     ImageRegion,
@@ -486,6 +487,7 @@ class FMCanvasWidget(QWidget):
         reshaped = self._canvas_shape != (h, w)
         self._canvas_shape = (h, w)
         self._show_composite(rgb, reshaped)
+        self._panel.refresh_histogram()
 
     def _restyle(self) -> None:
         """Redraw under the current layer settings, the pixels being unchanged.
@@ -654,6 +656,7 @@ class FMCanvasWidget(QWidget):
             self._position_panel()
             self._panel.show()
             self._panel.raise_()
+            self._panel.refresh_histogram()
         else:
             self._panel.hide()
 
@@ -1068,9 +1071,22 @@ def _clamp_to_screen(pos: QPoint, size: QSize, near: QPoint) -> QPoint:
     return QPoint(x, y)
 
 
+def _shown_clim(layer: FMLayer) -> Tuple[float, float]:
+    """The contrast limits *layer* is drawn at: its own when set by hand, else the
+    auto limits the composite worked out for these pixels."""
+    if not layer.autocontrast and layer.clim is not None:
+        return layer.clim
+    cache = layer._clim_cache
+    if cache is not None and cache[0] is layer.data:
+        return cache[1]
+    # no float copy of the whole frame: auto_clim samples it first
+    return auto_clim(np.asarray(layer.data))
+
+
 class FMLayersPanel(QFrame):
     """Floating per-channel controls — a dark channel list (eye toggle + colour chip
-    + name) over a detail panel (colormap / opacity / gamma / contrast) for the
+    + name) over a detail panel (colormap / opacity / gamma / contrast, with the
+    channel's intensity histogram, redrawn on every frame for focusing) for the
     selected channel. Emits :attr:`changed` whenever an edit needs a re-composite."""
 
     changed = Signal()
@@ -1202,6 +1218,8 @@ class FMLayersPanel(QFrame):
         root.addLayout(ch)
         root.addSpacing(8)
 
+        self._add_histogram(root)
+
         self.contrast = _ContrastSlider(Qt.Orientation.Horizontal)
         self.contrast.setRange(0, 1000)
         self.contrast.setValue((0, 1000))
@@ -1254,6 +1272,18 @@ class FMLayersPanel(QFrame):
             event.accept()
             return
         super().mouseReleaseEvent(event)
+
+    def _add_histogram(self, root: QVBoxLayout) -> None:
+        self.histogram = IntensityHistogram()
+        self.histogram.setToolTip(
+            "The channel's intensities (log scale), with its contrast limits dashed"
+        )
+        root.addWidget(self.histogram)
+        root.addSpacing(4)
+        self.hist_stats = QLabel("")
+        self.hist_stats.setObjectName("valSm")
+        root.addWidget(self.hist_stats)
+        root.addSpacing(8)
 
     def _slider_row(self, root, label: str, lo: int, hi: int, val: int):
         head = QHBoxLayout()
@@ -1350,6 +1380,22 @@ class FMLayersPanel(QFrame):
                 self.cmin_val.setText(f"{int(round(clo))}")
                 self.cmax_val.setText(f"{int(round(chi))}")
         self._updating = prev_updating
+        self.refresh_histogram()
+
+    def refresh_histogram(self) -> None:
+        """Redraw the selected channel's histogram from its pixels now. Only while
+        the panel is open: the canvas calls this on every frame."""
+        if not self.isVisible():
+            return
+        layer = self._current()
+        data = None if layer is None else layer.data
+        if layer is None or data is None:
+            self.histogram.set_image(None)
+            self.hist_stats.setText("")
+            return
+        self.histogram.set_image(data, _shown_clim(layer), layer.color)
+        lo, hi = self.histogram.data_range
+        self.hist_stats.setText(f"Min {lo:.0f}    Max {hi:.0f}")
 
     # ── edits ─────────────────────────────────────────────────────────────
 
@@ -1428,3 +1474,4 @@ class FMLayersPanel(QFrame):
             layer.manual = True
             layer.clim = (lo, hi)
             self.changed.emit()
+            self.refresh_histogram()

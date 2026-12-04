@@ -110,7 +110,7 @@ from fibsem.drivers.registry import (
 )
 from fibsem.drivers.remote.link import link_halt
 from fibsem.structures.image import FibsemImage, FibsemImageMetadata
-from fibsem.structures.params import Limits, RangeLimit
+from fibsem.structures.params import Limits, RangeLimit, band_maxes_from_wire
 from fibsem.structures.settings import (
     BeamType,
     FibsemManipulatorPosition,
@@ -180,6 +180,7 @@ def _metadata(payload: Dict[str, Any], type_: type) -> ParameterMetadata:
         settable=payload.get("settable", True),
         native_max=payload.get("native_max"),
         native_unit=payload.get("native_unit"),
+        native_max_by_band=band_maxes_from_wire(payload.get("native_max_by_band")),
         reason=payload.get("reason", ""),
     )
 

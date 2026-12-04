@@ -188,7 +188,7 @@ from fibsem.server.pairing import Pairing
 from fibsem.server.pairing_routes import build_pairing_router
 from fibsem.server.uvicorn_server import Server
 from fibsem.structures.image import FibsemImage
-from fibsem.structures.params import Limits
+from fibsem.structures.params import Limits, band_maxes_to_wire
 from fibsem.structures.system import read_device_entries
 
 logger = logging.getLogger(__name__)
@@ -397,6 +397,7 @@ def metadata_payload(metadata: ParameterMetadata) -> MetadataAnswer:
         native_max=metadata.native_max,
         native_unit=metadata.native_unit,
         reason=metadata.reason,
+        native_max_by_band=band_maxes_to_wire(metadata.native_max_by_band),
     )
 
 

@@ -444,6 +444,16 @@ class LightSource:
     def power_native_scale(self) -> Optional[Tuple[float, Optional[str]]]:
         return _native_scale(self._device, "power")
 
+    @property
+    def power_native_max_by_band(self) -> Optional[Dict[float, float]]:
+        """Each source's full power in the light's own units, by its band's
+        centre in nm, for a light with one source per band; else None."""
+        device = self._device
+        if device is None or "power" not in device.parameters:
+            return None
+        maxes = _param(device, "power").metadata.native_max_by_band
+        return None if maxes is None else dict(maxes)
+
 
 class FilterSet:
     """The FM API's filter set, over its device: the excitation wavelength and

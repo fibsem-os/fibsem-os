@@ -218,6 +218,8 @@ class ParameterDescription:
     display: Optional[Dict[str, Any]] = None
     native_max: Optional[float] = None
     native_unit: Optional[str] = None
+    # [band centre nm, maximum] pairs, for a light with one source per band.
+    native_max_by_band: Optional[List[List[float]]] = None
     # Whether the agent may set it; None where the server has no blocklist.
     agent: Optional[bool] = None
     # Why it can't be set now, when it can at other times.
@@ -280,6 +282,7 @@ class MetadataAnswer:
     native_max: Optional[float]
     native_unit: Optional[str]
     reason: str = ""
+    native_max_by_band: Optional[List[List[float]]] = None
 
 
 @dataclass
