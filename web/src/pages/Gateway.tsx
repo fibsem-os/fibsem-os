@@ -974,8 +974,15 @@ export interface DeviceServerState {
    * last pairing ended. */
   pairing?: string | null;
   python?: string | null;
+  /** Here: since it started. Remote: since it has stood as status says. */
   since?: number | null;
-  health: { program?: string; version?: string; api_version?: string } | null;
+  /** From its /health; computer is the name of the computer it serves from. */
+  health: {
+    program?: string;
+    version?: string;
+    api_version?: string;
+    computer?: string | null;
+  } | null;
   devices: { name: string; ok: boolean; detail: string | null }[];
   exit_code?: number | null;
   log?: string | null;

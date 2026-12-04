@@ -50,7 +50,7 @@ On a METEOR's Linux PC, serving its real FM to the PC that drives the beams (see
 INSTALLATION.md, "Delmic METEOR"), from a file naming the FM and where to serve it:
 
     # ~/.fibsem/device-server.yaml
-    info: {manufacturer: Odemis}
+    info: {manufacturer: Odemis, name: METEOR computer}   # name: what the gateway shows
     server: {host: 127.0.0.1, port: 8765}
     hardware:
       devices:
@@ -71,6 +71,7 @@ import json
 import logging
 import os
 import shutil
+import socket
 import sys
 import threading
 from functools import partial
@@ -1046,13 +1047,16 @@ def build_device_app(
     auth: Optional[DeviceAuth] = None,
     services: Iterable[Any] = (),
     contact_timeout: float = CONTACT_TIMEOUT_S,
+    computer: Optional[str] = None,
 ) -> FastAPI:
     """The server's routes over these devices, looked up by ``device.name``,
     behind *auth*: this install's token and paired computers by default.
     *services* (`driver_services`) are served the same way under ``/services``.
     They all share one Safety Halt, linked with the App Server's at ``/contact``
     (`fibsem.server.device_contact`); *contact_timeout* is how long without the
-    App Server before work marked for it is stopped."""
+    App Server before work marked for it is stopped. Its health names
+    *computer* as where it serves from, else this computer's own name."""
+    computer = computer or socket.gethostname()
     by_name: Dict[str, Device] = {device.name: device for device in devices}
     service_by_name: Dict[str, Any] = {service.name: service for service in services}
     contact = Contact(
@@ -1084,6 +1088,7 @@ def build_device_app(
                 api_version=DEVICE_API_VERSION,
                 halted=contact.halted,
                 lost_contact=contact.lost,
+                computer=computer,
             )
         )
 
@@ -1487,7 +1492,13 @@ def main(
     )
     timeout = contact_timeout(settings)
     try:
-        app = build_device_app(devices.values(), auth, services.values(), timeout)
+        app = build_device_app(
+            devices.values(),
+            auth,
+            services.values(),
+            timeout,
+            computer=(settings.get("info") or {}).get("name"),
+        )
         _serve(app, host, port, stop)
     finally:
         switch_off_fms(devices.values())

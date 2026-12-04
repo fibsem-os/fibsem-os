@@ -276,10 +276,14 @@ device's entry in the configuration (its `remote:` and `tunnel:`), keeping the f
 beside it the first time (`<name>.yaml.bak`), and counts from the app's next connect. Only the
 operator adds and removes them.
 
-Each Device Server row is named by the devices it serves and where they are, with one
-status line whose dot matches it (green up, amber waiting, red down, grey not paired) and
-one action beside it: Start, Stop, Pair or Cancel. Errors and the last log lines are under
-**Details**.
+Each Device Server row is named by the devices it serves and the computer they are on (the
+`info: name` in that computer's `device-server.yaml`, else its own name, once its Device
+Server has answered; until then where it is reached). Under it is one status line, how it is
+connected and since when ("Connected since 3:51 PM"), whose dot matches it (green up, amber
+waiting, red down, grey not paired); a device that is not well takes that line. Beside it is
+one action: Start, Stop, Pair or Cancel. A click on the row shows the rest: how it is
+reached (SSH tunnel or direct link) and its address, the version that answers, and why it
+is down with its last log lines.
 
 #### Pairing a Device Server
 

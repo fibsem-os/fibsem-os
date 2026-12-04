@@ -163,6 +163,27 @@ def test_each_is_asked_for_its_health_with_its_paired_token(config):
     assert servers.state()[0]["tunnel_since"] == 1000.0  # up all along
 
 
+def test_each_says_since_when_it_stands_as_it_does_and_on_which_computer(config):
+    answer = [(200, {**HEALTH, "computer": "METEOR computer"})]
+    servers = DeviceServers(
+        lambda: config,
+        tunnels=FakeTunnels(),
+        get=lambda url, token: answer[0],
+        token=lambda url: None,
+        accepts=lambda port: False,
+        clock=lambda: 1000.0,
+    )
+    servers.check()
+    row = servers.state()[0]
+    assert (row["since"], row["health"]["computer"]) == (1000.0, "METEOR computer")
+    servers._clock = lambda: 2000.0
+    servers.check()
+    assert servers.state()[0]["since"] == 1000.0  # up all along
+    answer[0] = (401, {})
+    servers.check()
+    assert servers.state()[0]["since"] == 2000.0  # not paired from then
+
+
 def test_a_port_that_already_answers_is_used_as_it_is(config):
     tunnels = FakeTunnels()
     servers, _ = _watcher(config, tunnels=tunnels, accepts=True)
