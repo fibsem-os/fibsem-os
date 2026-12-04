@@ -973,14 +973,9 @@ class StageMovement(Service):
                 stage_position, source_device, ROTATION_FRAME_DEVICE
             )
 
-        # The re-pose, at the beams: r and t become the target's, and x and y are
-        # carried round the compucentric centre only when the rotation between the two
-        # *poses* is a half turn (fibsem.geometry.orientations.repose says why).
-        # Relocating alone changes no rotation, so with no pose asked for the bracket
-        # collapses to a plain translation from one device to the other.
-        # Into or out of an offset FM's own pose, x and y turn by the poses' exact
-        # rotation (a few degrees from FIB's on a METEOR); every other pair keeps the
-        # half turn or nothing.
+        # The re-pose, at the beams. x and y go round the compucentric centre for a half
+        # turn between the poses, or by the exact rotation into or out of an offset
+        # FM's own pose (`repose` says why); with no pose asked for, a plain translation.
         if orientation is not None:
             stage_position = repose(
                 stage_position,

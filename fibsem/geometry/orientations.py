@@ -168,6 +168,8 @@ def rotate_about_centre(
     the stage's x-y) about the rotation centre. z, r and t are left as they are. A new
     position. A half turn gives the x and y of :func:`compucentric_rotation`.
     """
+    if position.x is None or position.y is None:
+        raise ValueError("Turning a position about the centre needs its x and y.")
     cx, cy = (0.0, 0.0) if rotation_centre is None else rotation_centre
     cos, sin = np.cos(angle), np.sin(angle)
     dx, dy = position.x - cx, position.y - cy

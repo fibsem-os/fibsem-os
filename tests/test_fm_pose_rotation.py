@@ -36,9 +36,7 @@ MEASURED = [
 
 
 def _at(x_um, y_um, pose):
-    return FibsemStagePosition(
-        x=x_um * UM, y=y_um * UM, z=32.12e-3, r=pose.r, t=pose.t
-    )
+    return FibsemStagePosition(x=x_um * UM, y=y_um * UM, z=32.12e-3, r=pose.r, t=pose.t)
 
 
 def test_a_half_turn_about_the_centre_is_the_compucentric_rotation():
