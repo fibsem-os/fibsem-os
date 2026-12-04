@@ -255,7 +255,8 @@ def _sem_beam_settings(widget):
 def test_shift_scroll_nudges_working_distance_and_plain_scroll_does_not():
     host = _CanvasHost()
     widget = _image_widget(host)
-    assert len(widget._wd_scroll_connections) == 2, (
+    # the scroll and the drag, on each of the two canvases
+    assert len(widget._wd_scroll_connections) == 4, (
         "WD scroll not wired to both canvases"
     )
 
@@ -268,6 +269,13 @@ def test_shift_scroll_nudges_working_distance_and_plain_scroll_does_not():
 
     host.view_controller.sem_canvas.canvas_scrolled.emit(0.0, 0.0, 1, {"Shift"})
     assert spinbox.value() > start, "Shift+scroll did not nudge the working distance"
+
+    fine = spinbox.value() - start
+    host.view_controller.sem_canvas.canvas_scrolled.emit(
+        0.0, 0.0, 1, {"Shift", "Control"}
+    )
+    coarse = spinbox.value() - start - fine
+    assert coarse == pytest.approx(10 * fine), "Ctrl+Shift+scroll is not ten notches"
 
 
 def test_working_distance_spinbox_resolves_the_scroll_step():

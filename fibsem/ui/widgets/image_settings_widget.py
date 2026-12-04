@@ -103,7 +103,7 @@ class ImageSettingsWidget(QWidget):
             checked_tooltip="Hide advanced settings",
         )
 
-        header_row = QWidget()
+        header_row = self._header_row = QWidget()
         header_layout = QHBoxLayout(header_row)
         header_layout.setContentsMargins(0, 0, 0, 0)
         header_layout.addStretch()
@@ -285,8 +285,10 @@ class ImageSettingsWidget(QWidget):
                 w.setVisible(self._show_save)
 
     def set_show_advanced_button(self, show: bool):
-        """Show or hide the advanced settings toggle button."""
+        """Show or hide the advanced settings toggle button, and the row it is
+        alone in, which would otherwise leave a gap above the settings."""
         self.btn_advanced.setVisible(show)
+        self._header_row.setVisible(show)
 
     def _on_advanced_toggled(self, checked: bool):
         self.set_show_advanced(checked)

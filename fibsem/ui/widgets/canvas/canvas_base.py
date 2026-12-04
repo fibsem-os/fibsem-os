@@ -10,7 +10,9 @@ rectangle the view fits to. :class:`~fibsem.ui.widgets.canvas.image_canvas.Fibse
 answers it with a single image at the origin.
 
 Zoom: scroll wheel centred on cursor.
-Pan: left-drag on empty canvas area.
+Pan: left-drag on empty canvas area. A left drag with a modifier a host claimed
+(:meth:`FibsemCanvasBase.set_drag_modifiers`) is reported as :class:`CanvasDrag`
+instead, for a control that follows the mouse (the beam's stigmation and shift).
 
 Overlays implement a simple duck-typed protocol::
 
@@ -33,7 +35,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Callable, List, Optional, Tuple
+from typing import TYPE_CHECKING, Callable, Iterable, List, Optional, Tuple
 
 import numpy as np
 from matplotlib.backend_bases import MouseEvent
@@ -64,6 +66,23 @@ if TYPE_CHECKING:
     from fibsem.ui.widgets.canvas.overlays.base import CanvasOverlay
 
 _logger = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class CanvasDrag:
+    """One step of a left drag made with a claimed modifier held.
+
+    *phase* is "start", "move" or "end". *dx*, *dy* are how far the pointer has moved
+    since the press, in canvas units (image pixels: x right, y down); *fx*, *fy* the
+    same as a share of the view's width and height on screen, with y up, so a control
+    can be as sensitive at any zoom."""
+
+    phase: str
+    dx: float
+    dy: float
+    fx: float
+    fy: float
+    modifiers: Tuple[str, ...]
 
 
 @dataclass(frozen=True)
@@ -235,6 +254,7 @@ class FibsemCanvasBase(FigureCanvasQTAgg):
         float, float, object
     )  # right single-click (x, y) px, mods
     canvas_scrolled = Signal(float, float, int, object)  # (x, y) px, dir +1/-1, mods
+    canvas_dragged = Signal(object)  # CanvasDrag: a left drag with a claimed modifier
     # Where the cursor is, in canvas coordinates, or (None, None) once it leaves the
     # axes -- so a readout can blank rather than freeze on the last point it saw.
     # Typed `object` for exactly that: Signal(float, float) cannot carry None.
@@ -267,6 +287,8 @@ class FibsemCanvasBase(FigureCanvasQTAgg):
         self._pan_start: Optional[Tuple] = None
         # Modifiers captured at left-press, emitted with canvas_clicked on release
         self._press_modifiers: Tuple[str, ...] = ()
+        self._drag_modifiers: frozenset = frozenset()  # see set_drag_modifiers
+        self._modifier_drag: Optional[dict] = None  # the claimed drag under way
 
         # Overlays set this True on press to suppress canvas pan
         self._overlay_consuming_event: bool = False
@@ -404,6 +426,12 @@ class FibsemCanvasBase(FigureCanvasQTAgg):
     @property
     def img_height(self) -> Optional[int]:
         return self._img_h
+
+    def set_drag_modifiers(self, modifiers: Iterable[str]) -> None:
+        """Claim left drags made with any of *modifiers* (e.g. ``("Shift",)``): they
+        are reported on :attr:`canvas_dragged` and no longer pan. A drag an overlay
+        takes stays the overlay's, and a click stays a click. Empty gives them back."""
+        self._drag_modifiers = frozenset(modifiers)
 
     @property
     def pixel_size(self) -> Optional[float]:
@@ -1552,6 +1580,9 @@ class FibsemCanvasBase(FigureCanvasQTAgg):
             self._ax.get_ylim(),
             inv,
         )
+        self._modifier_drag = None
+        if self._drag_modifiers.intersection(mods) and self._active_overlay is None:
+            self._modifier_drag = {"started": False, "mods": mods}
 
     def _on_motion(self, event):
         # Before every early return below: a readout of where the cursor is should not
@@ -1563,10 +1594,14 @@ class FibsemCanvasBase(FigureCanvasQTAgg):
         # Overlay in drag mode — cancel any pending pan
         if self._overlay_consuming_event:
             self._pan_start = None
+            self._modifier_drag = None
             return
         if self._pan_start is None:
             return
         if event.x is None or event.y is None:
+            return
+        if self._modifier_drag is not None:
+            self._report_drag(event, "move")
             return
         sx0, sy0, xlim0, ylim0, inv0 = self._pan_start
         x0, y0 = inv0.transform((sx0, sy0))
@@ -1580,6 +1615,14 @@ class FibsemCanvasBase(FigureCanvasQTAgg):
     def _on_release(self, event):
         was_consuming = self._overlay_consuming_event
         self._overlay_consuming_event = False
+        drag = self._modifier_drag
+        if event.button == 1 and drag is not None and drag["started"]:
+            if self._pan_start is not None:
+                self._report_drag(event, "end")
+            self._modifier_drag = None
+            self._pan_start = None
+            return
+        self._modifier_drag = None
         if event.button == 1 and self._pan_start is not None:
             sx0, sy0, *_ = self._pan_start
             dist = ((event.x - sx0) ** 2 + (event.y - sy0) ** 2) ** 0.5
@@ -1594,6 +1637,41 @@ class FibsemCanvasBase(FigureCanvasQTAgg):
                     event.xdata, event.ydata, self._press_modifiers
                 )
         self._pan_start = None
+
+    def _report_drag(self, event, phase: str) -> None:
+        """Emit the claimed drag's step, once it has gone past a click's 3 pixels."""
+        drag, start = self._modifier_drag, self._pan_start
+        if drag is None or start is None:
+            return
+        sx0, sy0, _xlim, _ylim, inv0 = start
+        sx, sy = event.x, event.y
+        if sx is None or sy is None:
+            if phase != "end":
+                return
+            sx, sy = drag.get("last", (sx0, sy0))
+        if not drag["started"]:
+            if ((sx - sx0) ** 2 + (sy - sy0) ** 2) ** 0.5 < 3:
+                return
+            drag["started"] = True
+            self._emit_drag("start", sx0, sy0, sx0, sy0, inv0, drag["mods"])
+        drag["last"] = (sx, sy)
+        self._emit_drag(phase, sx0, sy0, sx, sy, inv0, drag["mods"])
+
+    def _emit_drag(self, phase, sx0, sy0, sx, sy, inv0, mods) -> None:
+        # The view does not move during the drag, so the press's transform holds.
+        x0, y0 = inv0.transform((sx0, sy0))
+        x1, y1 = inv0.transform((sx, sy))
+        box = self._ax.bbox
+        self.canvas_dragged.emit(
+            CanvasDrag(
+                phase,
+                float(x1 - x0),
+                float(y1 - y0),
+                float((sx - sx0) / max(box.width, 1.0)),
+                float((sy - sy0) / max(box.height, 1.0)),
+                tuple(mods),
+            )
+        )
 
     def wheelEvent(self, event):
         """Rescue the modified wheel event matplotlib declines to deliver.

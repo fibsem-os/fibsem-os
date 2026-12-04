@@ -1,5 +1,7 @@
+from typing import TYPE_CHECKING, Optional
+
 import numpy as np
-from qtpy.QtCore import Signal
+from qtpy.QtCore import QTimer, Signal
 from qtpy.QtWidgets import (
     QComboBox,
     QDoubleSpinBox,
@@ -26,13 +28,29 @@ from fibsem.ui.widgets.form_builder import (
 )
 from fibsem.workflows.actions import record_operator_action
 
+if TYPE_CHECKING:
+    from fibsem.ui.widgets.canvas.canvas_base import CanvasDrag
+
 # Working-distance step per Shift+scroll notch (mm). 1 um — fine focus control.
 WD_WHEEL_STEP_MM = 0.001
+# Ctrl+Shift+scroll steps this many times further: coarse focus.
+WD_WHEEL_COARSE = 10
+# A Shift+drag across the whole view moves the stigmation by this share of its range.
+STIGMATION_DRAG_SPAN = 0.1
+# A drag writes to the beam at most this often (ms), the last value when it ends.
+DRAG_WRITE_MS = 100
 
 # The spin boxes, by beam parameter. Label, unit, scale, step, decimals and range all
 # come from the parameter: its declared display hint, and the limits the beam reports.
 SPINBOX_PARAMETERS = ("hfw", "dwell_time", "working_distance", "scan_rotation")
 POINT_PARAMETERS = ("shift", "stigmation")
+
+
+def _flash(canvas, text: str) -> None:
+    """A brief message on the canvas a gesture came from, if it can show one."""
+    flash = getattr(canvas, "flash_message", None)
+    if flash is not None:
+        flash(text)
 
 
 class FibsemBeamSettingsWidget(QWidget):
@@ -59,6 +77,13 @@ class FibsemBeamSettingsWidget(QWidget):
         self._execute_wd_wheel_move = qdebounced(
             self._execute_wd_wheel_move_impl, timeout=150
         )
+        # Shift+drag (stigmation) and Ctrl+drag (beam shift) on the canvas: the drag
+        # under way, and the timer that spaces its writes.
+        self._drag: Optional[dict] = None
+        self._drag_timer = QTimer(self)
+        self._drag_timer.setSingleShot(True)
+        self._drag_timer.setInterval(DRAG_WRITE_MS)
+        self._drag_timer.timeout.connect(self._write_drag)
 
     # ------------------------------------------------------------------
     # UI setup
@@ -285,17 +310,16 @@ class FibsemBeamSettingsWidget(QWidget):
     # ------------------------------------------------------------------
 
     def _on_canvas_scroll(self, x: float, y: float, direction: int, modifiers) -> None:
-        """Shift+scroll on this beam's canvas nudges the working distance by one spinbox step;
-        plain scroll is left to the canvas (zoom). The hardware move is debounced so a burst of
+        """Shift+scroll on this beam's canvas nudges the working distance by 1 µm, ten
+        times that with Ctrl held too; plain scroll is left to the canvas (zoom). The hardware move is debounced so a burst of
         notches coalesces into one move. Unlike the FM objective, WD (beam focus) can be adjusted
         live while scanning — that's how you focus — so there is deliberately no acquisition lockout."""
         if "Shift" not in modifiers:
             return
+        step = WD_WHEEL_STEP_MM * (WD_WHEEL_COARSE if "Control" in modifiers else 1)
         sb = self.working_distance_spinbox
         old_val = sb.value()
-        new_val = float(
-            np.clip(old_val + WD_WHEEL_STEP_MM * direction, sb.minimum(), sb.maximum())
-        )
+        new_val = float(np.clip(old_val + step * direction, sb.minimum(), sb.maximum()))
         # immediate visual feedback without a hardware call; debounce the actual move
         sb.blockSignals(True)
         sb.setValue(new_val)
@@ -323,6 +347,130 @@ class FibsemBeamSettingsWidget(QWidget):
             self.microscope.beams[self.beam_type].working_distance.value
         )
         self.settings_changed.emit(self.get_settings())
+
+    # ------------------------------------------------------------------
+    # Stigmation (Shift+drag) and beam shift (Ctrl+drag) on the beam canvas
+    # ------------------------------------------------------------------
+
+    def _on_canvas_drag(self, drag: "CanvasDrag") -> None:
+        """Ctrl+drag moves the beam shift so the image follows the pointer; Shift+drag
+        moves the stigmation, X across and Y up, a tenth of its range over the view's
+        width. Written live, at most every 100 ms, and recorded once when it ends. A
+        refusal (someone else in control) ends the drag."""
+        if drag.phase == "start":
+            self._drag_timer.stop()
+            self._drag = self._start_drag(drag)
+            return
+        state = self._drag
+        if state is None:
+            return
+        state["target"] = self._drag_target(state, drag)
+        _flash(state["canvas"], self._drag_text(state, drag))
+        if drag.phase == "end":
+            self._drag_timer.stop()
+            self._write_drag()
+            self._finish_drag()
+        elif not self._drag_timer.isActive():
+            self._drag_timer.start()
+
+    def _start_drag(self, drag: "CanvasDrag") -> Optional[dict]:
+        name = "shift" if "Control" in drag.modifiers else "stigmation"
+        label = "beam shift" if name == "shift" else "stigmation"
+        canvas = self.sender()
+        parameter = self._beam_parameter(name)
+        pixel_size = getattr(canvas, "pixel_size", None)
+        if parameter is None or not parameter.settable:
+            _flash(canvas, f"No {label} to set on the {self.beam_type.name} beam")
+            return None
+        if name == "shift" and not pixel_size:
+            _flash(canvas, "Beam shift needs the image's pixel size")
+            return None
+        start = Point(0, 0)  # a shift is counted from where the beam was
+        if name == "stigmation":
+            start = parameter.get_value()
+            if not isinstance(start, Point):
+                start = self._read_point("stigmation")
+        return {
+            "name": name,
+            "label": label,
+            "canvas": canvas,
+            "pixel_size": pixel_size,
+            "start": start,
+            "target": start,
+            "written": start,
+        }
+
+    def _drag_target(self, state: dict, drag: "CanvasDrag") -> Point:
+        """Where the drag puts the beam. Beam shift: how far to shift it from where it
+        was at the press, as an image measures a shift (the image follows the
+        pointer). Stigmation: the value itself, kept inside its range."""
+        if state["name"] == "shift":
+            size = state["pixel_size"]
+            return Point(-drag.dx * size, -drag.dy * size)
+        start, values = state["start"], {}
+        for axis, share in (("x", drag.fx), ("y", drag.fy)):
+            box = self._spinbox("stigmation", axis)
+            span = STIGMATION_DRAG_SPAN * (box.maximum() - box.minimum())
+            shown = self._shown("stigmation", getattr(start, axis), axis) + share * span
+            shown = float(np.clip(shown, box.minimum(), box.maximum()))
+            values[axis] = self._to_si("stigmation", shown, axis)
+        return Point(**values)
+
+    @staticmethod
+    def _drag_text(state: dict, drag: "CanvasDrag") -> str:
+        target = state["target"]
+        if state["name"] == "shift":
+            # what the drag moved the image by, which is what the hand did
+            size = state["pixel_size"]
+            return f"Beam shift {drag.dx * size * 1e6:+.2f}, {drag.dy * size * 1e6:+.2f} µm"
+        return f"Stigmation X {target.x:.4f} · Y {target.y:.4f}"
+
+    def _write_drag(self) -> None:
+        """Send the drag's latest target to the beam, if it moved since the last."""
+        state = self._drag
+        if state is None or state["target"] == state["written"]:
+            return
+        target = state["target"]
+        if state["name"] == "shift":
+            # relative, so a driver's own sense of the shift (a flipped scan) holds
+            step = target - state["written"]
+            beam = self.microscope.beams[self.beam_type]
+            action = f"shift the {self.beam_type.name} beam"
+            control = control_of(self.microscope)
+            ok = operator_acts(control, action, beam.shift_by, step.x, step.y)
+        else:
+            ok = self._set("stigmation", "stigmation", target)
+            if ok:
+                self._write_point_quietly("stigmation", target)
+        if not ok:
+            self._drag_timer.stop()
+            self._drag = None
+            return
+        state["written"] = target
+
+    def _finish_drag(self) -> None:
+        """The drag ended: show the beam's value, and record it once."""
+        state, self._drag = self._drag, None
+        if state is None:
+            return
+        name = state["name"]
+        parameter = self._beam_parameter(name)
+        value = None if parameter is None else parameter.get_value()
+        if isinstance(value, Point):
+            self._write_point_quietly(name, value)
+            value = value.to_dict()
+        via = "Ctrl+drag" if name == "shift" else "Shift+drag"
+        self._record(state["label"], name, value, via=via)
+        self.settings_changed.emit(self.get_settings())
+
+    def _write_point_quietly(self, name: str, point: Point) -> None:
+        """Show a point value in its boxes without writing it to the beam again."""
+        boxes = (self._spinbox(name, "x"), self._spinbox(name, "y"))
+        for box in boxes:
+            box.blockSignals(True)
+        self._write_point(name, point)
+        for box in boxes:
+            box.blockSignals(False)
 
     def _set(self, label: str, name: str, value) -> bool:
         """Write ``value`` to the beam's parameter ``name``, checked, holding control.
