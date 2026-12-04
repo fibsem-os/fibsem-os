@@ -25,6 +25,18 @@ def _clampf(v: float, lo: float, hi: float) -> float:
     return lo if v < lo else hi if v > hi else v
 
 
+def line_angle(p1, p2) -> float:
+    """The angle of the line from *p1* to *p2* (screen points, y up) from the
+    horizontal, anticlockwise positive, from -90 to 90 degrees: a line has no
+    direction."""
+    angle = math.degrees(math.atan2(p2[1] - p1[1], p2[0] - p1[0]))
+    if angle > 90:
+        angle -= 180
+    elif angle <= -90:
+        angle += 180
+    return angle
+
+
 class RulerOverlay(CanvasOverlay):
     """Two-endpoint measure line on a :class:`FibsemImageCanvas`.
 
@@ -124,11 +136,14 @@ class RulerOverlay(CanvasOverlay):
             return
         source = getattr(self._canvas, "profile_frame", None)
         frame = None if source is None else source()
-        values = None
+        values, spacing = None, None
         p1, p2 = self._p1, self._p2
         if self._line is not None and frame is not None and p1 and p2:
             values = line_profile(frame, p1, p2)
-        profile.show_profile(values)
+            if values is not None and self._pixel_size:
+                length = math.hypot(p2[0] - p1[0], p2[1] - p1[1])
+                spacing = length / (values.size - 1) * self._pixel_size
+        profile.show_profile(values, spacing)
 
     def measurement(self) -> Optional[float]:
         """Current distance in metres (or pixels when no pixel size), or None."""
@@ -216,9 +231,12 @@ class RulerOverlay(CanvasOverlay):
 
     def _text(self) -> str:
         d = math.hypot(self._p2[0] - self._p1[0], self._p2[1] - self._p1[1])
-        if self._pixel_size:
-            return format_distance(d * self._pixel_size)
-        return f"{d:.0f} px"
+        length = (
+            format_distance(d * self._pixel_size) if self._pixel_size else f"{d:.0f} px"
+        )
+        # on screen, as seen: an image's rows run down, an overview's y may run up
+        angle = line_angle(self._screen(self._p1), self._screen(self._p2))
+        return f"{length} · {angle:.1f}°"
 
     def _update_artists(self) -> None:
         xs, ys = self._xs_ys()

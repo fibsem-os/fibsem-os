@@ -691,8 +691,8 @@ class QuadOverviewPage(GridOverviewView):
 
         self.canvas.set_placing_enabled(False)
         # A glance at where things are, not a place to measure them: the Overview
-        # tab has the ruler.
-        self.canvas.canvas.btn_toggle_ruler.hide()
+        # tab has the measure tools.
+        self.canvas.canvas.hide_measure_tools()
         self.canvas.position_selected.connect(self._on_position_selected)
         self.caption = QLabel(self.canvas)
         self.caption.setStyleSheet(_CAPTION_STYLE)
