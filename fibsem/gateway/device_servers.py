@@ -296,9 +296,17 @@ class _Devices:
 
 
 def _text(value: Any) -> str:
-    """*value* as the file writes it: ``true``/``false`` for a switch."""
+    """*value* as the file writes it and YAML reads back: ``true``/``false``
+    for a switch, ``1.0e-11`` (YAML 1.1 reads ``1e-11`` as a string), and a
+    list in brackets."""
     if isinstance(value, bool):
         return "true" if value else "false"
+    if isinstance(value, float):
+        text = repr(value)
+        mantissa, e, exponent = text.partition("e")
+        return f"{mantissa}.0e{exponent}" if e and "." not in mantissa else text
+    if isinstance(value, (list, tuple)):
+        return "[" + ", ".join(_text(v) for v in value) + "]"
     return str(value)
 
 

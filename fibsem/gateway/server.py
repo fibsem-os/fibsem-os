@@ -45,7 +45,7 @@ from fibsem.ai.agent.playbooks import DEFAULT as DEFAULT_PLAYBOOK
 from fibsem.api.discovery import health_answer
 from fibsem.api.operator_token import load_operator_token, read_device_token
 from fibsem.api.report import MAX_GOAL
-from fibsem.gateway import configurations, roles
+from fibsem.gateway import configuration_parameters, configurations, roles
 from fibsem.gateway import settings as gateway_settings
 from fibsem.gateway.agent import (
     SESSIONS_MAX,
@@ -371,15 +371,17 @@ def _configuration_path(name: str) -> Path:
     return Path(found["path"])
 
 
-def _configuration_routes(
+def _config_routes(
     app: FastAPI,
     caller: Callable[..., Any],
     gateway: Gateway,
     remote_servers: Optional[DeviceServers],
+    microscope: Optional[HostMicroscope],
     operator_only: Callable[[Caller, str], None],
 ) -> None:
     """One saved configuration's file, as the Configurations window reads,
-    saves and tests it. The operator only."""
+    saves and tests it, and the list of them. The operator only."""
+    _configuration_list_routes(app, caller, gateway, operator_only)
 
     @app.get("/gateway/configurations/{name}")
     def get_configuration(name: str, found: Caller = Depends(caller)) -> dict:
@@ -407,6 +409,27 @@ def _configuration_routes(
         if remote_servers is not None:
             remote_servers.changed()
         return described
+
+    @app.get("/gateway/configurations/{name}/choices")
+    def get_choices(name: str, found: Caller = Depends(caller)) -> dict:
+        """Each parameter's choices and limits: from the app when it is
+        connected with this configuration, else from a simulator started for
+        a moment when it is one, else none."""
+        operator_only(found, "reads a configuration")
+        path = _configuration_path(name)
+        try:
+            simulator = configurations.describe(path)["microscope"]["simulator"]
+            return configuration_parameters.choices(
+                path,
+                simulator,
+                lambda: (
+                    microscope.devices(path, ("electron", "ion"))
+                    if microscope is not None
+                    else None
+                ),
+            )
+        except EntryRefused as refused:
+            raise _refused(refused.status, "bad_configuration", str(refused)) from None
 
     @app.post("/gateway/configurations/{name}/test")
     def test_configuration(
@@ -970,8 +993,7 @@ def build_gateway_app(
         def deny_pair_ask(ask: str, found: Caller = Depends(caller)) -> dict:
             return answer_ask(found, ask, False)
 
-    _configuration_routes(app, caller, gateway, remote_servers, operator_only)
-    _configuration_list_routes(app, caller, gateway, operator_only)
+    _config_routes(app, caller, gateway, remote_servers, microscope, operator_only)
     if remote_servers is not None:
         _remote_device_server_routes(
             app, caller, gateway, remote_servers, operator_only
