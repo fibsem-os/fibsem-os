@@ -1,4 +1,4 @@
-"""The health of what the gateway looks after on this PC: the App Server and
+"""The health of what the gateway looks after on this computer: the App Server and
 the microscope it holds, in one shape (`Health`) that the gateway's page and
 a hub both read.
 
@@ -54,7 +54,7 @@ NOT_CONNECTED = "not_connected"
 CONNECTING = "connecting"
 HALTED = "halted"
 FAULT = "fault"
-# Connected, and another program on this PC is connected to it too.
+# Connected, and another program on this computer is connected to it too.
 SHARED = "shared"
 # The microscope's while the App Server doesn't answer: nobody can tell.
 UNKNOWN = "unknown"
@@ -196,7 +196,7 @@ class HealthWatch:
 
     *mode* is the gateway's (`Gateway.mode`), to tell an app starting or
     stopping from one that hung; *discovery* finds the App Server running on
-    this PC, whoever started it."""
+    this computer, whoever started it."""
 
     def __init__(
         self,
@@ -275,7 +275,7 @@ class HealthWatch:
         return found.get("url") if found else None
 
     def _shared(self) -> Optional[str]:
-        """Who else on this PC is connected to the App Server's microscope, in a
+        """Who else on this computer is connected to the App Server's microscope, in a
         line; None when nobody is."""
         found = self._found()
         try:
@@ -285,7 +285,7 @@ class HealthWatch:
             return None
         if not others:
             return None
-        return f"Also connected from this PC: {sharing.describe(others)}."
+        return f"Also connected from this computer: {sharing.describe(others)}."
 
     def _switch(self) -> Optional[str]:
         try:

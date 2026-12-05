@@ -40,7 +40,7 @@ function GrantToggle({ on, onChange }: { on: boolean; onChange: (on: boolean) =>
 }
 
 /** The paired computers and pairing a new one, at the gateway: the one place this
- * PC pairs browsers and other computers (operators), agents and hubs. */
+ * computer pairs browsers and other computers (operators), agents and hubs. */
 export function Connections({ roles = ["operator", "agent", "hub"] }: { roles?: PairingRole[] }) {
   const client = useQueryClient();
   const pairing = useQuery({
@@ -107,7 +107,7 @@ export function Connections({ roles = ["operator", "agent", "hub"] }: { roles?: 
               className="text-xs text-muted-foreground"
               title={
                 data.role === "hub"
-                  ? "A paired Hub reads this PC's agent, and may message it, stop it and raise its level as far as Remote control from a Hub allows in Settings: up to Drive unless that is set lower."
+                  ? "A paired Hub reads this computer's agent, and may message it, stop it and raise its level as far as Remote control from a Hub allows in Settings: up to Drive unless that is set lower."
                   : undefined
               }
             >
@@ -135,7 +135,7 @@ export function Connections({ roles = ["operator", "agent", "hub"] }: { roles?: 
               act.mutate({ method: "PUT", path: "/pairing/always_allow_local", body: { on: e.target.checked } })
             }
           />
-          Always allow agents logged in to the microscope PC
+          Always allow agents logged in to the microscope computer
           <span className="text-muted-foreground">· over SSH too; they act only at the level you set</span>
         </label>
       )}
@@ -261,7 +261,7 @@ function SlackCard() {
           {token_set ? "Set" : "Not set"}
           <span className="text-muted-foreground">
             {" "}
-            · {token_set ? "from" : "set"} {token_from} on this PC{token_set ? "" : ", then start the host again"}
+            · {token_set ? "from" : "set"} {token_from} on this computer{token_set ? "" : ", then start the host again"}
           </span>
         </span>
         <span className="text-muted-foreground">Channel</span>
@@ -424,7 +424,7 @@ function Report() {
   return (
     <div className="flex max-w-md flex-col gap-3 text-[13px]">
       <p className="m-0 text-muted-foreground">
-        Downloads a zip of the log, events, settings and error records from the instrument PC, with folder
+        Downloads a zip of the log, events, settings and error records from the instrument computer, with folder
         locations, names and addresses removed. Email it to contact@fibsemos.org. Nothing is sent from here.
       </p>
       <input

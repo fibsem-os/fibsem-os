@@ -1,4 +1,4 @@
-"""This PC's agent sessions and experiments, and the links between them, read
+"""This computer's agent sessions and experiments, and the links between them, read
 from their own folders.
 
 Nothing here writes or keeps a copy: each folder's files stay the record, so
@@ -75,7 +75,7 @@ class ExperimentRow:
     id: Optional[str] = None
     updated_at: Optional[str] = None
     session_ids: List[str] = field(default_factory=list)
-    # False for an experiment a session here linked that isn't on this PC
+    # False for an experiment a session here linked that isn't on this computer
     # (moved, deleted, or on another machine): known by its link only.
     on_this_pc: bool = True
 
@@ -202,7 +202,7 @@ def list_sessions(
     root: Optional[Path] = None,
     alive: Callable[[dict], bool] = _alive,
 ) -> List[SessionRow]:
-    """This PC's agent sessions, newest first, with each one's status and the
+    """This computer's agent sessions, newest first, with each one's status and the
     experiment it worked on."""
     rows: List[SessionRow] = []
     for folder in _folders(root or manager.sessions_dir()):
@@ -300,11 +300,11 @@ def list_experiments(
     sessions: Optional[List[SessionRow]] = None,
     recent: Callable[[], List[str]] = _recent_folders,
 ) -> List[ExperimentRow]:
-    """The experiments that are recent on this PC or that a session here
+    """The experiments that are recent on this computer or that a session here
     worked on, most recently updated first, each with the sessions that
     worked on it. One row per experiment id (by folder for an experiment with
     none), so a moved experiment is listed once. A linked experiment that
-    isn't on this PC is kept, known by its link, after the ones that are.
+    isn't on this computer is kept, known by its link, after the ones that are.
     *sessions* is `list_sessions()` when not given."""
     sessions = list_sessions() if sessions is None else sessions
     rows: Dict[str, Tuple[float, ExperimentRow]] = {}

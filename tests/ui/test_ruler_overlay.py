@@ -73,7 +73,7 @@ def test_toggle_on_seeds_and_activates():
     seed_len = abs(r._p2[0] - r._p1[0])
     assert abs(seed_len - 0.25 * _W) < 1e-6
     assert abs(r.measurement() - seed_len * _PX) < 1e-18
-    assert r._label.get_text() == format_distance(seed_len * _PX)
+    assert r._label.get_text() == f"{format_distance(seed_len * _PX)} · 0.0°"
 
 
 def test_drag_endpoint_updates_distance():

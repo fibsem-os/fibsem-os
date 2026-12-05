@@ -65,6 +65,7 @@ def test_calibrated_slot_shows_when_and_can_move(qapp, microscope):
     assert row.btn_move.isEnabled()
     requested = []
     widget.move_to_requested.connect(requested.append)
+    _choose(widget)
     row.btn_move.click()
     # hosted: a request the Movement widget routes through its own move path
     assert len(requested) == 1 and abs(requested[0].x + 5e-3) < 1e-9
@@ -137,6 +138,7 @@ def test_unhosted_widget_moves_the_stage_itself(qapp, microscope):
     _calibrate(holder.slots["Slot-01"])
     widget = SampleHolderWidget(microscope=microscope, move_directly=True)
     widget.set_holder(holder)
+    _choose(widget)
     widget._row_widget(0).btn_move.click()
     assert abs(microscope.stage.position.get_value().x + 5e-3) < 1e-9
 
@@ -239,3 +241,132 @@ def test_a_calibration_with_an_offset_shows_in_the_viewers_zone(qapp, microscope
     widget = SampleHolderWidget(microscope=microscope)
     widget.set_holder(holder)
     assert f"Calibrated {expected}" in widget._row_widget(0).toolTip()
+
+
+def _choose(widget, orientation=None, device=None):
+    """Stand in for the dialog: accept with this choice."""
+    from fibsem.ui.widgets.slot_move_dialog import SlotMove
+
+    def choose(slot):
+        move = SlotMove(orientation, device)
+        target = widget._microscope.sample_handling.slot_target(
+            slot.name, orientation, device
+        )
+        return move, target
+
+    widget._choose_move = choose
+
+
+def test_moving_to_a_slot_in_the_fib_orientation_asks_for_the_converted_position(
+    qapp, microscope
+):
+    holder = microscope.sample_handling.holder
+    _calibrate(holder.slots["Slot-01"])
+    widget = SampleHolderWidget(microscope=microscope)
+    widget.set_holder(holder)
+    requested = []
+    widget.move_to_requested.connect(requested.append)
+    _choose(widget, "FIB")
+    widget._row_widget(0).btn_move.click()
+    fib = microscope.stage_movement.orientation("FIB")
+    expected = microscope.sample_handling.slot_target("Slot-01", "FIB")
+    assert len(requested) == 1
+    assert abs(requested[0].t - fib.t) < 1e-9 and abs(requested[0].r - fib.r) < 1e-9
+    assert abs(requested[0].x - expected.x) < 1e-12
+
+
+def test_a_cancelled_dialog_moves_nothing(qapp, microscope):
+    holder = microscope.sample_handling.holder
+    _calibrate(holder.slots["Slot-01"])
+    widget = SampleHolderWidget(microscope=microscope)
+    widget.set_holder(holder)
+    requested = []
+    widget.move_to_requested.connect(requested.append)
+    widget._choose_move = lambda slot: None
+    widget._row_widget(0).btn_move.click()
+    assert requested == []
+
+
+def _offset_fm_microscope():
+    import os
+
+    import fibsem.config as cfg
+
+    microscope, _ = utils.setup_session(
+        config_path=os.path.join(cfg.SHIPPED_CONFIG_PATH, "sim-iflm-configuration.yaml")
+    )
+    slot = microscope.sample_handling.holder.slots["Slot-01"]
+    sem = microscope.stage_movement.orientation("SEM")
+    _calibrate(slot)
+    slot.position = FibsemStagePosition(
+        name=slot.name, x=100e-6, y=50e-6, z=0.0, r=sem.r, t=sem.t
+    )
+    return microscope
+
+
+def test_an_unhosted_widget_moves_to_the_slot_at_the_fm(qapp):
+    microscope = _offset_fm_microscope()
+    widget = SampleHolderWidget(microscope=microscope, move_directly=True)
+    widget.set_holder(microscope.sample_handling.holder)
+    _choose(widget, "FIB", "FM")
+    widget._row_widget(0).btn_move.click()
+    assert microscope.stage_movement.current_device() == "FM"
+
+
+# -- the dialog ----------------------------------------------------------------
+
+
+def _orientations(dialog):
+    combo = dialog.combo_orientation
+    return [combo.itemData(i) for i in range(combo.count())]
+
+
+def test_the_dialog_opens_on_the_stages_orientation_and_device(qapp):
+    from fibsem.ui.widgets.slot_move_dialog import SlotMoveDialog
+
+    microscope = _offset_fm_microscope()
+    movement = microscope.stage_movement
+    movement.move_to_orientation("FIB")
+    slot = microscope.sample_handling.holder.slots["Slot-01"]
+    dialog = SlotMoveDialog(microscope, slot)
+    assert dialog.combo_device.currentData() == "FIBSEM"
+    assert dialog.combo_orientation.currentData() == "FIB"
+    assert dialog.move == (  # the beams go as None: no device conversion
+        "FIB",
+        None,
+    )
+    assert dialog.btn_move.isEnabled()
+    assert "FIB orientation" in dialog.route_label.text()
+
+    movement.move_to_device("FM")
+    dialog = SlotMoveDialog(microscope, slot)
+    assert dialog.combo_device.currentData() == "FM"
+    assert dialog.combo_orientation.currentData() == "FIB"
+
+
+def test_the_dialog_offers_only_what_the_device_images_from(qapp):
+    from fibsem.ui.widgets.slot_move_dialog import SlotMoveDialog
+
+    microscope = _offset_fm_microscope()
+    slot = microscope.sample_handling.holder.slots["Slot-01"]
+    dialog = SlotMoveDialog(microscope, slot)
+    assert dialog.combo_device.currentData() == "FIBSEM"
+    assert _orientations(dialog) == ["SEM", "FIB", "MILLING"]
+
+    dialog.combo_device.setCurrentIndex(dialog.combo_device.findData("FM"))
+    assert _orientations(dialog) == ["FIB"]  # no SEM at the FM
+    assert dialog.move == ("FIB", "FM")
+    route = dialog.route_label.text()
+    assert "Travel to the FM" in route and "Insert the objective" in route
+    expected = microscope.sample_handling.slot_target("Slot-01", "FIB", "FM")
+    assert dialog.target is not None and abs(dialog.target.x - expected.x) < 1e-12
+
+
+def test_the_dialog_has_no_device_choice_without_an_fm(qapp, microscope):
+    from fibsem.ui.widgets.slot_move_dialog import SlotMoveDialog
+
+    holder = microscope.sample_handling.holder
+    _calibrate(holder.slots["Slot-01"])
+    dialog = SlotMoveDialog(microscope, holder.slots["Slot-01"])
+    assert not dialog.combo_device.isVisibleTo(dialog)
+    assert "SEM" in _orientations(dialog)

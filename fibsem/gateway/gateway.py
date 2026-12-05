@@ -1,5 +1,5 @@
 """The gateway's app: **off** (nothing holds the microscope) or **running**,
-the app's host with its window at this PC (started here or claimed by a
+the app's host with its window at this computer (started here or claimed by a
 desktop launch) or without one (`fibsem.gateway.child`).
 
 The host starts with no microscope unless the gateway was given connection
@@ -8,7 +8,7 @@ stop is recorded with who made it and from where. A stop during a workflow is
 refused unless the operator forces it, and a host the gateway didn't start (a
 hand-run ``fibsem-autolamella-server``) blocks every start until it goes: two
 things never hold the microscope at once. Only the operator closes a window,
-and a window that asks a question as it closes is left to answer at the PC.
+and a window that asks a question as it closes is left to answer at the computer.
 An app still running when the gateway restarts is taken back as it starts.
 """
 
@@ -137,7 +137,7 @@ class GatewayState:
     version: str
     app: Optional[str] = None
     window: bool = False
-    """Whether the running app shows its window at this PC."""
+    """Whether the running app shows its window at this computer."""
     experiment: Optional[str] = None
     pid: Optional[int] = None
     since: Optional[float] = None
@@ -152,13 +152,13 @@ class GatewayState:
     apps: List[GatewayApp] = field(default_factory=list)
     last_experiment: Optional[str] = None
     recent_experiments: List[RecentExperiment] = field(default_factory=list)
-    """The recent experiments on this PC, to load one."""
+    """The recent experiments on this computer, to load one."""
     experiments_folder: Optional[str] = None
     """Where a new experiment goes."""
     connection: List[str] = field(default_factory=list)
     """The flags the app connects with as it starts; none: the operator connects."""
     configurations: List[GatewayConfiguration] = field(default_factory=list)
-    """The microscope configurations saved on this PC, for a start to connect."""
+    """The microscope configurations saved on this computer, for a start to connect."""
     newer: Optional[Newer] = None
     """A newer release, or commits on main, than the code this gateway runs."""
     app_url: Optional[str] = None
@@ -166,15 +166,19 @@ class GatewayState:
     health: Optional[ServersHealth] = None
     """How the App Server and its microscope are (`fibsem.gateway.health`)."""
     device_servers: List[Dict[str, Any]] = field(default_factory=list)
-    """The Device Servers the microscope reaches, this PC's own first, each with
+    """The Device Servers the microscope reaches, this computer's own first, each with
     how it answered (`fibsem.gateway.device_servers`): what a hub reads."""
     device_servers_file: Optional[str] = None
     """The configuration they are read from, which the page's Add edits."""
+    started: Optional[float] = None
+    """When this gateway started: a page sees a restart by it changing."""
+    role: Optional[Dict[str, Any]] = None
+    """``{role, suggested, parts}`` (`fibsem.gateway.roles.state`)."""
 
 
 @dataclass
 class GatewayConfiguration:
-    """A microscope configuration saved on this PC."""
+    """A microscope configuration saved on this computer."""
 
     name: str
     default: bool = False
@@ -182,8 +186,9 @@ class GatewayConfiguration:
 
 @dataclass
 class Switch:
-    """One line of the gateway's history: a start or stop of the app, or
-    (*kind* ``agent``) an agent the operator allowed or denied."""
+    """One line of the gateway's history: a start or stop of the app,
+    (*kind* ``agent``) an agent the operator allowed or denied or a setting
+    changed, or (*kind* ``event``) something the gateway noticed itself."""
 
     at: float
     to_mode: str
@@ -213,7 +218,7 @@ def close_file(pid: Optional[int], home: Path = DISCOVERY_DIR) -> Path:
 def write_gateway_file(
     url: str, connect_token: Optional[str], path: Optional[Path] = None
 ) -> Path:
-    """``{"url", "pid", "connect_token"}``, readable by this PC's user only:
+    """``{"url", "pid", "connect_token"}``, readable by this computer's user only:
     the connect token lets a program here ask the operator to let it in."""
     path = Path(path or GATEWAY_FILE)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -287,7 +292,7 @@ def _check_experiment(experiment: Optional[str], create: bool) -> None:
 
 
 def last_experiment() -> Optional[str]:
-    """The folder of the last experiment opened on this PC, as ``--last`` opens it."""
+    """The folder of the last experiment opened on this computer, as ``--last`` opens it."""
     from fibsem.config import get_last_experiment_file
 
     path = get_last_experiment_file()
@@ -300,7 +305,7 @@ _recent_kept: Dict[str, Tuple[Tuple[int, int], "RecentExperiment"]] = {}
 
 
 def recent_experiments() -> List["RecentExperiment"]:
-    """The recent experiments on this PC still on disk, newest first."""
+    """The recent experiments on this computer still on disk, newest first."""
     from fibsem.config import peek_experiment, recent_experiment_paths
 
     found = []
@@ -431,6 +436,7 @@ class Gateway:
         self._stop_file: Optional[Path] = None
         self._log: Optional[Path] = None
         self._state = GatewayState(mode=OFF, version=fibsem.__version__)
+        self._started = time.time()
         self._watcher: Optional[threading.Thread] = None
         # Asked on its own thread from `start`; the state carries its last.
         self.health = health or HealthWatch(self.mode, discovery)
@@ -441,6 +447,8 @@ class Gateway:
         self.watchers: List[Callable[[], Any]] = []
         # The Device Servers for `GatewayState.device_servers`, set by the run.
         self.device_servers: Callable[[], List[Dict[str, Any]]] = list
+        # What this computer is for and the parts it runs (fibsem.gateway.roles).
+        self.role: Callable[[], Optional[Dict[str, Any]]] = lambda: None
         self.device_servers_file: Callable[[], Optional[str]] = lambda: None
 
     @property
@@ -493,6 +501,8 @@ class Gateway:
         state.health = self.health.state()
         state.device_servers = self.device_servers()
         state.device_servers_file = self.device_servers_file()
+        state.started = self._started
+        state.role = self.role()
         return state
 
     def refresh_facts(self) -> dict:
@@ -568,7 +578,7 @@ class Gateway:
         create: bool = False,
         settings: Optional[Dict[str, Any]] = None,
     ) -> GatewayState:
-        """Start *app*'s host, with its window at this PC or without, stopping
+        """Start *app*'s host, with its window at this computer or without, stopping
         the running one first. *experiment* is a folder to open, or with
         *create* a new one to make. *connect* connects *configuration* (the
         default one without) as it starts, or nothing when False; None keeps
@@ -596,7 +606,7 @@ class Gateway:
                     409,
                     "held",
                     f"Another App Server (pid {other.pid}) has control of the microscope: "
-                    "close it at the PC first.",
+                    "close it at the computer first.",
                 )
             if self._state.mode != OFF:
                 was = self._state.app, self._state.experiment, self._state.window
@@ -775,7 +785,7 @@ class Gateway:
             raise GatewayRefused(
                 422,
                 "unknown_configuration",
-                f"No configuration {configuration or 'is the default'} on this PC.",
+                f"No configuration {configuration or 'is the default'} on this computer.",
             )
         # The gateway's own flags stand beside the chosen file and outrank it,
         # so a simulator's --manufacturer Demo keeps any configuration on Demo.
@@ -909,7 +919,7 @@ class Gateway:
             raise GatewayRefused(
                 409,
                 "run_in_progress",
-                f"{why}. Stop it first, or force the stop at the PC.",
+                f"{why}. Stop it first, or force the stop at the computer.",
             )
         for hook in self.before_stop:
             hook()
@@ -968,7 +978,7 @@ class Gateway:
                         409,
                         "window_didnt_close",
                         "The window didn't close: it may be asking a question "
-                        "at the PC.",
+                        "at the computer.",
                     )
                 time.sleep(0.2)
         finally:
@@ -1008,6 +1018,21 @@ class Gateway:
                 via=via,
                 result=result,
                 kind="agent",
+            )
+        )
+
+    def record_event(self, what: str) -> None:
+        """Something the gateway noticed itself (a Device Server came up or
+        went down), in the history as *kind* ``event``."""
+        self._write(
+            Switch(
+                at=time.time(),
+                to_mode="",
+                from_mode="",
+                who="gateway",
+                via="",
+                result=what,
+                kind="event",
             )
         )
 

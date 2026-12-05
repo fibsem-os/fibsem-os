@@ -179,6 +179,7 @@ from fibsem.server.bodies import (
     WorkflowOptionsBody,
 )
 from fibsem.server.knowledge_routes import entry_source, request_instrument
+from fibsem.server.log_tail import LogFilter
 from fibsem.server.record_routes import build_record_router, described
 from fibsem.tools import bug_report
 from fibsem.util.timestamps import to_datetime
@@ -795,13 +796,15 @@ def build_app_router(context: "AppContext", agent: AgentPart) -> APIRouter:
     def protocol():
         return context.protocol()
 
-    @router.get("/log", response_model=LogRead)
+    # A text log line has none of the JSON log's fields: left out, not nulls.
+    @router.get("/log", response_model=LogRead, response_model_exclude_none=True)
     def log(
         since: Optional[str] = None,
         until: Optional[str] = None,
         task_id: Optional[str] = None,
         level: Optional[str] = None,
         lines: int = 200,
+        keep: LogFilter = Depends(),  # its fields are query parameters
     ):
         # The record cap is the transport's, as the events long-poll's
         # timeout is: it bounds what one answer can carry.
@@ -811,6 +814,7 @@ def build_app_router(context: "AppContext", agent: AgentPart) -> APIRouter:
             task_id=task_id,
             level=level,
             lines=min(max(lines, 1), 2000),
+            keep=keep,
         )
         return _answer_or_refusal(result)
 

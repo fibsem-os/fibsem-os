@@ -1,4 +1,4 @@
-"""The gateway's calls to the App Server on this PC, as the operator: the
+"""The gateway's calls to the App Server on this computer, as the operator: the
 host's answer, or its refusal as a `GatewayRefused`. `HostMicroscope` is the
 host's connect and disconnect, and the link to its Agent page, for the
 gateway's page."""

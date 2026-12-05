@@ -23,7 +23,7 @@ export interface Capabilities {
   // the optional /app parts the app serves (fibsem.api.parts)
   parts?: string[];
   fibsem?: { version: string; path: string };
-  // the gateway on this PC; given to this PC's operator only
+  // the gateway on this computer; given to this computer's operator only
   gateway?: string | null;
 }
 
@@ -103,7 +103,7 @@ export interface Pairing {
   code: string | null;
   expires_in_s: number;
   computers: PairedComputer[];
-  /** Agents on the microscope PC that ask to connect are allowed without a click. */
+  /** Agents on the microscope computer that ask to connect are allowed without a click. */
   always_allow_local: boolean;
 }
 
@@ -123,14 +123,14 @@ export type AgentRequest = Narrow<
   { actions: RequestAction[]; results: { ok?: boolean }[]; evidence: Evidence | null }
 >;
 
-/** An agent on this PC asking to connect, on the gateway's GET /gateway/connections. */
+/** An agent on this computer asking to connect, on the gateway's GET /gateway/connections. */
 export type ConnectAsk = {
   id: string;
   /** as it names itself */
   client: string;
-  /** "this PC", or an address over SSH */
+  /** "this computer", or an address over SSH */
   origin: string;
-  /** the PC user it runs as */
+  /** the computer user it runs as */
   user: string;
   asked_at: number;
   /** what the allowed agents' list will call it */

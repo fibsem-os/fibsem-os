@@ -1,4 +1,4 @@
-"""The agents this hub PC runs: each for an instrument, or for none.
+"""The agents this hub computer runs: each for an instrument, or for none.
 
 Every agent here is one session in one folder (``~/.fibsem/hub/sessions/``),
 started, kept, ended and resumed the same way. Its record says which
@@ -7,7 +7,7 @@ things differ between the two.
 
 **For an instrument**, the agent is the same ``fibsem-agent`` its gateway
 starts beside itself, reaching the instrument's servers through its gateway:
-only the PC it runs on differs. The gateway still owns
+only the computer it runs on differs. The gateway still owns
 the instrument's one agent slot. The hub asks it for the slot
 (``POST /gateway/agent/slot``), and the gateway answers the agent's token,
 made as it makes a local agent's, once: it is kept in memory and in the
@@ -23,7 +23,7 @@ gateway's own checks still decide). A Hub stopped on purpose ends its agents
 first. A session that ended is carried on by a person, with `resume`.
 
 The gateway decides everything: a refusal to renew or to join again (the
-level was changed at the PC, Stop or End was pressed there, another agent has
+level was changed at the computer, Stop or End was pressed there, another agent has
 the slot) ends the agent here.
 
 **With no instrument**, the agent starts on the ``plain`` playbook
@@ -89,13 +89,13 @@ __all__ = [
 # What a start gives the agent beyond its folder: fibsem-agent's arguments
 # for it, and the same in a few words for the session's record.
 Given = Tuple[List[str], Dict[str, Any]]
-# Checks what a session was given against this PC's settings as they are now.
+# Checks what a session was given against this computer's settings as they are now.
 Launch = Callable[[Optional[Dict[str, Any]]], Given]
 
 log = logging.getLogger(__name__)
 
 API_KEY = "ANTHROPIC_API_KEY"
-# Each hub agent's session folder, apart from a gateway's on the same PC.
+# Each hub agent's session folder, apart from a gateway's on the same computer.
 SESSIONS_DIR = TOKENS_DIR / "sessions"
 # Where an earlier version kept the sessions with no instrument.
 _OLD_DIR = TOKENS_DIR / "free-sessions"
@@ -127,8 +127,8 @@ _LATER = ("busy", "not_ready")
 
 
 def stored_key() -> Optional[str]:
-    """This PC's API key as a gateway reads its own: the environment's, else
-    the one in this PC's key store. Read at each start, never kept."""
+    """This computer's API key as a gateway reads its own: the environment's, else
+    the one in this computer's key store. Read at each start, never kept."""
     return os.environ.get(API_KEY) or stored_secret(API_KEY)
 
 
@@ -141,7 +141,7 @@ def default_budget_usd() -> Optional[float]:
 
 
 def instrument_of(managed: Dict[str, Any]) -> Optional[str]:
-    """The instrument a session on this hub PC is for, from its
+    """The instrument a session on this hub computer is for, from its
     ``manager.json``; None for a session with no instrument."""
     about = managed.get("about") or {}
     if "instrument" in about:
@@ -181,7 +181,7 @@ class _Held:
 
 
 class HubAgents:
-    """Start, keep and end the agents this PC runs, for an instrument or
+    """Start, keep and end the agents this computer runs, for an instrument or
     for none.
 
     *api_key* gives the key the agents use, None when there is none. `poll`
@@ -241,7 +241,7 @@ class HubAgents:
 
     @property
     def root(self) -> Path:
-        """Where this hub PC keeps its agents' session folders."""
+        """Where this hub computer keeps its agents' session folders."""
         return self._root
 
     def _note(self, name: Optional[str], what: str, who: str, ok: bool = True) -> None:
@@ -338,7 +338,7 @@ class HubAgents:
     # -- what the page shows -------------------------------------------------
 
     def state(self) -> Dict[str, Any]:
-        """``{limit, agents}``: the agents running on this PC, newest first,
+        """``{limit, agents}``: the agents running on this computer, newest first,
         then what ended while this Hub ran (the last agent of each
         instrument, and each agent with no instrument); and how many with
         no instrument may run at once. Each row says its ``instrument``, None
@@ -421,7 +421,7 @@ class HubAgents:
         replace: bool = False,
         given: Optional[Given] = None,
     ) -> Dict[str, Any]:
-        """Start an agent on this PC, for the instrument *name* or with None
+        """Start an agent on this computer, for the instrument *name* or with None
         for no instrument. For an instrument its gateway is asked for the
         agent slot first. With none, *playbook* and *level* are not used.
         *given* is what the start gives the agent beyond its folder, checked
@@ -558,11 +558,11 @@ class HubAgents:
             )
         did = "Resumed a session" if resumed else "Started an agent"
         what = f"({playbook}, {level})" if name is not None else "with no instrument"
-        self._note(name, f"{did} on this hub PC {what}", who)
+        self._note(name, f"{did} on this hub computer {what}", who)
         return self._row(session_id)
 
     def _may_run(self, name: str):
-        """*name*'s instrument, when an agent for it may run on this PC."""
+        """*name*'s instrument, when an agent for it may run on this computer."""
         instrument = self._hub.instrument(name)
         if crosses_in_clear(instrument):
             raise GatewayRefused(
@@ -570,7 +570,7 @@ class HubAgents:
                 "plain_http",
                 f"{name} is reached by plain http, which would send the agent's "
                 "token unprotected. Add it by its SSH address (user@host) to "
-                "run an agent on this PC.",
+                "run an agent on this computer.",
             )
         self._needs_key()
         return instrument
@@ -580,12 +580,12 @@ class HubAgents:
             raise GatewayRefused(
                 409,
                 "no_api_key",
-                "No API key on this hub PC: set it in the Hub's Settings, or "
+                "No API key on this hub computer: set it in the Hub's Settings, or "
                 f"run fibsem-cli key set {API_KEY} here.",
             )
 
     def _may_run_plain(self) -> None:
-        """Whether one more agent with no instrument may run on this PC."""
+        """Whether one more agent with no instrument may run on this computer."""
         if self.servers is None or self._url is None:
             raise GatewayRefused(
                 409,
@@ -600,7 +600,7 @@ class HubAgents:
                 409,
                 "too_many",
                 f"{running} agents with no instrument already run on this hub "
-                f"PC, and the limit is {most}: end one first, or raise the "
+                f"computer, and the limit is {most}: end one first, or raise the "
                 "limit in the Hub's Settings.",
             )
 
@@ -622,13 +622,13 @@ class HubAgents:
             raise GatewayRefused(
                 409,
                 "agent_running",
-                f"An agent for {name} is being started on this PC.",
+                f"An agent for {name} is being started on this computer.",
             )
         if name in self._held:
             raise GatewayRefused(
                 409,
                 "agent_running",
-                f"An agent for {name} already runs on this PC: end it first.",
+                f"An agent for {name} already runs on this computer: end it first.",
             )
 
     def _take(
@@ -683,18 +683,18 @@ class HubAgents:
         replace: bool = False,
         launch: Optional[Launch] = None,
     ) -> Dict[str, Any]:
-        """Carry on a session that ended on this hub PC, in its own folder,
+        """Carry on a session that ended on this hub computer, in its own folder,
         for the instrument it ran for or for none. An instrument's gateway
         is asked for the slot as for a start (its checks, a fresh token, the
         level). What it was given beyond its folder is checked again by
-        *launch*, as this PC's settings are now. Raises `GatewayRefused`."""
+        *launch*, as this computer's settings are now. Raises `GatewayRefused`."""
         session_id = str(session_id or "")
         folder = self._manager.folder(session_id) if session_id else None
         managed = read_json(folder / MANAGED) if folder else {}
         record = read_json(folder / RECORD) if folder else {}
         if not record.get("session_id"):
             raise GatewayRefused(
-                404, "no_session", f"No session {session_id} on this hub PC."
+                404, "no_session", f"No session {session_id} on this hub computer."
             )
         started = managed.get("about") or {}
         playbook = record.get("playbook")
@@ -719,7 +719,9 @@ class HubAgents:
         slot is given back."""
         key = self._key(session_id)
         if key is None:
-            raise GatewayRefused(409, "no_agent", "No such agent runs on this hub PC.")
+            raise GatewayRefused(
+                409, "no_agent", "No such agent runs on this hub computer."
+            )
         self._finish(key, f"ended by {who}", who=who)
         return self._row(session_id)
 
@@ -757,13 +759,15 @@ class HubAgents:
                 why,
             )
             self._note(
-                None, f"An agent with no instrument on this hub PC ended: {why}", who
+                None,
+                f"An agent with no instrument on this hub computer ended: {why}",
+                who,
             )
             return
         if release:
             self._release(name, held.session_id)
         log.info("The hub's agent for %s ended: %s", name, why)
-        self._note(name, f"The agent on this hub PC ended: {why}", who)
+        self._note(name, f"The agent on this hub computer ended: {why}", who)
 
     def _release(self, name: str, session_id: str) -> None:
         try:

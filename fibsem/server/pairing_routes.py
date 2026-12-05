@@ -142,7 +142,10 @@ def build_pairing_router(auth: AuthConfig) -> APIRouter:
         connections = auth.connections
         return {
             **pairing.state(),
-            "computers": [c.to_dict() for c in pairing.tokens.computers()],
+            "computers": [
+                {**c.to_dict(), "seen_at": pairing.tokens.seen(c.id)}
+                for c in pairing.tokens.computers()
+            ],
             "always_allow_local": bool(connections and connections.always_allow),
         }
 

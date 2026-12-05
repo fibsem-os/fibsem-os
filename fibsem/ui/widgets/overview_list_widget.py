@@ -22,11 +22,19 @@ from qtpy.QtWidgets import (
     QLabel,
     QListWidget,
     QListWidgetItem,
+    QMenu,
+    QSlider,
     QVBoxLayout,
     QWidget,
+    QWidgetAction,
 )
 
-from fibsem.theme.tokens import SEMANTIC_WARNING_COLOR, TEXT_MUTED_COLOR
+from fibsem.theme.tokens import (
+    BORDER_COLOR,
+    SEMANTIC_WARNING_COLOR,
+    SURFACE_COLOR,
+    TEXT_MUTED_COLOR,
+)
 from fibsem.ui import stylesheets
 from fibsem.ui.widgets.custom_widgets import IconToolButton
 
@@ -38,6 +46,11 @@ if TYPE_CHECKING:
 # fields it reads.
 
 _BTN_SIZE = 26
+# The opacity menu, as a canvas panel: dark surface, rounded border, shared slider.
+_OPACITY_MENU_STYLE = (
+    f"QMenu {{ background: {SURFACE_COLOR}; border: 1px solid {BORDER_COLOR};"
+    " border-radius: 8px; }" + stylesheets.CANVAS_CONTROLS_QSS
+)
 _ROW_HEIGHT = 30
 
 
@@ -46,6 +59,7 @@ class OverviewRowWidget(QWidget):
 
     visibility_toggled = Signal(str, bool)
     remove_clicked = Signal(str)
+    opacity_changed = Signal(str, float)  # record id, 0 to 1
 
     def __init__(
         self, record: "PlacedOverviewImageRecord", parent: Optional[QWidget] = None
@@ -94,6 +108,19 @@ class OverviewRowWidget(QWidget):
         )
         layout.addWidget(self.btn_visible)
 
+        # How much of what is under it shows through: for overviews that overlap.
+        self.btn_opacity = IconToolButton(
+            icon="mdi:circle-opacity", tooltip="Opacity", size=_BTN_SIZE
+        )
+        self.btn_opacity.clicked.connect(self._open_opacity)
+        layout.addWidget(self.btn_opacity)
+        self.opacity_slider = QSlider(Qt.Orientation.Horizontal)
+        self.opacity_slider.setRange(0, 100)
+        self.opacity_slider.setFixedWidth(140)
+        self.opacity_slider.valueChanged.connect(
+            lambda v: self.opacity_changed.emit(self.record_id, v / 100.0)
+        )
+
         self.btn_remove = IconToolButton(
             icon="mdi:trash-can-outline", tooltip="Remove", size=_BTN_SIZE
         )
@@ -111,6 +138,42 @@ class OverviewRowWidget(QWidget):
         # built from an already-hidden record looks the same as one that was hidden
         # after the fact -- which it did not, when the two paths were written separately.
         self.refresh(record)
+
+    def _open_opacity(self) -> None:
+        """The opacity slider, in a small menu under the button, styled as the
+        canvas panels are."""
+        menu = QMenu(self)
+        menu.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        menu.setStyleSheet(_OPACITY_MENU_STYLE)
+        holder = QWidget()
+        row = QHBoxLayout(holder)
+        row.setContentsMargins(12, 8, 12, 8)
+        row.setSpacing(10)
+        title = QLabel("Opacity")
+        title.setObjectName("ctrlLbl")
+        row.addWidget(title)
+        row.addWidget(self.opacity_slider)
+        value = QLabel(f"{self.opacity_slider.value()}%")
+        value.setObjectName("valLbl")
+        value.setFixedWidth(34)
+        value.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        row.addWidget(value)
+
+        def show_value(v: int) -> None:
+            value.setText(f"{v}%")
+
+        self.opacity_slider.valueChanged.connect(show_value)
+        menu.aboutToHide.connect(
+            lambda: self.opacity_slider.valueChanged.disconnect(show_value)
+        )
+        action = QWidgetAction(menu)
+        action.setDefaultWidget(holder)
+        menu.addAction(action)
+        # The menu owns *holder*, and deletes it on close: take the slider back first.
+        menu.aboutToHide.connect(lambda: self.opacity_slider.setParent(self))
+        menu.aboutToHide.connect(self.opacity_slider.hide)
+        self.opacity_slider.show()
+        menu.popup(self.btn_opacity.mapToGlobal(self.btn_opacity.rect().bottomLeft()))
 
     # ── hover and selection ───────────────────────────────────────────────
 
@@ -131,6 +194,8 @@ class OverviewRowWidget(QWidget):
         # A hidden overview keeps its eye visible at rest: the row has to say *why* it
         # looks different, and an unexplained greyed-out name is worse than an icon.
         self.btn_visible.setVisible(shown or self.btn_visible.isChecked())
+        # Faded overviews keep the button at rest, as hidden ones keep the eye.
+        self.btn_opacity.setVisible(shown or self.opacity_slider.value() < 100)
         self.btn_remove.setVisible(shown)
         self.detail_label.setVisible(not shown)
 
@@ -145,6 +210,12 @@ class OverviewRowWidget(QWidget):
         # state -- and setting it unconditionally would re-emit on every refresh.
         if self.btn_visible.isChecked() is record.visible:
             self.btn_visible.setChecked(not record.visible)
+        opacity = int(round(record.opacity * 100))
+        if self.opacity_slider.value() != opacity:
+            self.opacity_slider.blockSignals(True)
+            self.opacity_slider.setValue(opacity)
+            self.opacity_slider.blockSignals(False)
+        self.btn_opacity.setToolTip(f"Opacity {opacity}%")
         self.name_label.setEnabled(record.visible)
         self._set_actions_shown(self._selected or self.underMouse())
 
@@ -154,6 +225,7 @@ class OverviewListWidget(QWidget):
 
     visibility_toggled = Signal(str, bool)
     remove_requested = Signal(str)
+    opacity_changed = Signal(str, float)  # record id, 0 to 1
     selection_changed = Signal(object)  # record id, or None
 
     def __init__(self, parent: Optional[QWidget] = None) -> None:
@@ -200,6 +272,7 @@ class OverviewListWidget(QWidget):
             row = OverviewRowWidget(record)
             row.visibility_toggled.connect(self.visibility_toggled)
             row.remove_clicked.connect(self.remove_requested)
+            row.opacity_changed.connect(self.opacity_changed)
             item = QListWidgetItem()
             item.setSizeHint(QSize(0, _ROW_HEIGHT))
             item.setData(Qt.ItemDataRole.UserRole, record.id)

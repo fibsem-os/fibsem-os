@@ -83,6 +83,16 @@ def test_the_right_code_pairs_once_and_closes_pairing(pairing):
     assert refused.value.error_type == "pairing_closed"
 
 
+def test_when_each_paired_computer_last_called_is_kept(pairing):
+    computer, token = pairing.pair(pairing.open(), "lab laptop")
+    assert pairing.tokens.seen(computer.id) is None
+    before = time.time()
+    pairing.tokens.match(token)
+    assert pairing.tokens.seen(computer.id) >= before
+    pairing.tokens.match("not-a-token")
+    assert pairing.tokens.seen("nobody") is None
+
+
 def test_wrong_codes_close_pairing_after_five(pairing):
     code = pairing.open()
     for _ in range(MAX_TRIES - 1):

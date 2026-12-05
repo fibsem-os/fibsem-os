@@ -441,7 +441,7 @@ class TestTheInfoBarDoesNotPollHardware:
         widget._refresh_objective_info()
         qapp.processEvents()
 
-        assert "objective" in widget.canvas.canvas._info_text
+        assert "OBJ" in widget.stage_bar.live_text()
 
     def test_a_finished_acquisition_rereads_it(self, widget, qapp, monkeypatch):
         """A z-stack and an autofocus sweep both move the objective, so the cache has to

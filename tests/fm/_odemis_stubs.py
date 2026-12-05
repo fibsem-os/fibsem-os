@@ -187,6 +187,7 @@ class FakeCamera:
         self.exposureTime = FakeVA(0.1, range=(1e-3, 10.0), unit="s")
         self.binning = FakeVA((1, 1), range=((1, 1), (16, 16)), setter=self._on_binning)
         self.pixelSize = FakeVA(tuple(sensor_pixel_size), unit="m")  # sensor
+        self.shape = (*resolution, 4096)  # a 12-bit sensor: depth comes last
         self._metadata = {
             MD_PIXEL_SIZE: tuple(pixel_size),
             MD_BASELINE: baseline,
@@ -214,12 +215,14 @@ class FakeLens:
 
 
 class FakeLight:
-    def __init__(self, max_power: float = 0.4):
+    def __init__(self, max_power: float = 0.4, max_powers=None):
         # one power entry per source; the stream slices out the selected channel
-        self.power = FakeVA([0.0], range=((0.0,), (max_power,)), unit="W")
-        self.spectra = FakeVA(
-            [band_ex(365), band_ex(450), band_ex(550), band_ex(635)], unit="m"
+        bands = [band_ex(365), band_ex(450), band_ex(550), band_ex(635)]
+        tops = tuple(max_powers or (max_power,) * len(bands))
+        self.power = FakeVA(
+            [0.0] * len(bands), range=((0.0,) * len(bands), tops), unit="W"
         )
+        self.spectra = FakeVA(bands, unit="m")
 
 
 class FakeFilter:
@@ -255,6 +258,10 @@ class FakeFluoStream:
         max_power = emitter.power.range[1][0] if emitter is not None else 0.4
         self.power = FakeVA(0.0, range=(0.0, max_power), unit="W")
         self.is_active = FakeVA(False)
+
+    @property
+    def emitter(self):
+        return self._emitter
 
 
 def fake_acquire(streams, settings_obs=None):

@@ -1,4 +1,4 @@
-"""The Hub's window: the instruments and the agents on this PC at a glance,
+"""The Hub's window: the instruments and the agents on this computer at a glance,
 a pairing code for a browser, and the page. The Hub runs while the window is
 open; closing it asks, then stops the Hub.
 
@@ -80,7 +80,7 @@ def instruments_line(state: HubState) -> tuple:
 
 
 def agents_line(found: Dict[str, Any]) -> tuple:
-    """``(text, detail, colour)`` for the row of agents on this PC: *found*
+    """``(text, detail, colour)`` for the row of agents on this computer: *found*
     is `HubAgents.state`."""
     held = [a for a in found.get("agents") or [] if a.get("state") != "ended"]
     if not held:
@@ -91,7 +91,7 @@ def agents_line(found: Dict[str, Any]) -> tuple:
         for a in held
         if a.get("instrument") and a.get("state") != "running"
     ]
-    count = f"{len(held)} agent{'' if len(held) == 1 else 's'} on this PC"
+    count = f"{len(held)} agent{'' if len(held) == 1 else 's'} on this computer"
     if away:
         return count, f"Waiting for its instrument: {_names(away)}", WARN_COLOR
     named = sorted(a["instrument"] for a in held if a.get("instrument"))
@@ -144,7 +144,7 @@ class HubWindow(QWidget):
         title.setStyleSheet(
             f"color: {TEXT_STRONG_COLOR}; font-size: 16px; font-weight: 600;"
         )
-        where = QLabel(f"Running on this PC · 127.0.0.1:{self._port}")
+        where = QLabel(f"Running on this computer · 127.0.0.1:{self._port}")
         where.setStyleSheet(CAPTION_STYLE)
         names = QVBoxLayout()
         names.setSpacing(0)
@@ -256,7 +256,7 @@ class HubWindow(QWidget):
         agents = "The agent" if running == 1 else f"The {running} agents"
         verb = "ends" if running == 1 else "end"
         return (
-            f"{agents} on this PC {verb}, and each slot is given back. "
+            f"{agents} on this computer {verb}, and each slot is given back. "
             "Resume one from Sessions once the Hub runs again."
         )
 

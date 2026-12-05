@@ -1,12 +1,12 @@
-"""A simulated instrument on the hub PC, to try the Hub with no microscope.
+"""A simulated instrument on the hub computer, to try the Hub with no microscope.
 
-It is an ordinary ``fibsem-gateway`` on this PC, started with the Demo
+It is an ordinary ``fibsem-gateway`` on this computer, started with the Demo
 microscope and no window, and listed as the instrument "Simulator" at its
 address here. The Hub asks it as it does any instrument's gateway. It pairs
 with the simulator it started by itself: it asks that gateway for a hub's
-pairing code as ``fibsem-gateway pair --hub --may-switch`` does on this PC,
+pairing code as ``fibsem-gateway pair --hub --may-switch`` does on this computer,
 and uses it. Only ever its own simulator: a gateway the Hub did not start,
-here or anywhere, is paired by a person with a code. A PC runs one gateway,
+here or anywhere, is paired by a person with a code. A computer runs one gateway,
 so one that already runs here is never taken for the simulator: it is added
 by its address like any other. Stopping the Hub stops the simulator it
 started.
@@ -42,7 +42,7 @@ STOP_WAIT_S = 30.0
 
 
 def _code() -> Optional[str]:
-    """A hub's pairing code from the gateway running on this PC, asked as
+    """A hub's pairing code from the gateway running on this computer, asked as
     ``fibsem-gateway pair --hub --may-switch`` asks. None when none came."""
     try:
         listing = call(
@@ -102,7 +102,7 @@ class Simulator:
 
     def start(self) -> None:
         """Start the simulator's gateway and list it. Refused while another
-        gateway runs on this PC."""
+        gateway runs on this computer."""
         with self._lock:
             if not self._ours():
                 self._start()
@@ -144,7 +144,7 @@ class Simulator:
             raise GatewayRefused(
                 409,
                 "gateway_here",
-                f"A gateway already runs on this PC ({found['url']}), and a PC "
+                f"A gateway already runs on this computer ({found['url']}), and a computer "
                 "runs one. Add that one as an instrument by its address, or "
                 "stop it first.",
             )
@@ -171,7 +171,7 @@ class Simulator:
                     "simulator_failed",
                     "The simulator's gateway ended as it started. Run "
                     "`fibsem-gateway run --no-window --manufacturer Demo` in a "
-                    "terminal on this PC to see why.",
+                    "terminal on this computer to see why.",
                 )
             if self._clock() >= deadline:
                 end(process, 3.0)

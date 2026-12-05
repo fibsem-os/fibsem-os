@@ -27,18 +27,13 @@ from qtpy.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-from superqt import QRangeSlider
 
 from fibsem.imaging.reduce import downsample
 from fibsem.theme.tokens import (
     ACCENT_COLOR,
     BORDER_COLOR,
     DISABLED_TEXT_COLOR,
-    GRAY_FOREGROUND_COLOR,
-    GRAY_HIGHLIGHT_COLOR,
-    GRAY_PRIMARY_COLOR,
     PANEL_COLOR,
-    PRIMARY_ACCENT,
     ROW_ALT_COLOR,
     SURFACE_COLOR,
     TEXT_COLOR,
@@ -47,6 +42,11 @@ from fibsem.theme.tokens import (
 )
 from fibsem.ui.icon import fibsem_icon
 from fibsem.ui.widgets.canvas.canvas_base import FibsemCanvasBase
+from fibsem.ui.widgets.canvas.contrast_section import (
+    CONTROLS_QSS,
+    ContrastSection,
+    slider_row,
+)
 from fibsem.ui.widgets.canvas.fm_composite import (
     AVAILABLE_COLORS,
     FMLayer,
@@ -65,14 +65,6 @@ if TYPE_CHECKING:
 
 _ACCENT = ACCENT_COLOR
 
-# The checked Auto pill needs a dark tinted-blue *surface*, which the palette has
-# no token for. Deriving it as a low-alpha wash of the accent means a retune of
-# ACCENT_COLOR carries the pill with it; a hand-picked hex would silently fall
-# out of step.
-_ACCENT_WASH = "rgba({}, {}, {}, 0.16)".format(
-    *(int(ACCENT_COLOR[i : i + 2], 16) for i in (1, 3, 5))
-)
-
 # The ‹ › buttons flanking the z-slider. Outside _PANEL_QSS because that stylesheet
 # is applied to the floating layers panel, and these live on the z row.
 _Z_STEP_BTN_STYLE = (
@@ -86,16 +78,12 @@ _Z_STEP_BTN_STYLE = (
 # The dark theme for the floating layers panel. An f-string, so every
 # literal QSS brace is doubled -- Qt discards a malformed rule silently, so a
 # missed pair shows up as an unstyled widget rather than an error.
-_PANEL_QSS = f"""
+_PANEL_QSS = (
+    f"""
 QFrame#fmPanel {{ background: {SURFACE_COLOR}; border: 1px solid {BORDER_COLOR}; border-radius: 10px; }}
-QLabel {{ color: {TEXT_STRONG_COLOR}; background: transparent; }}
-#panelTitle {{ color: {TEXT_MUTED_COLOR}; font-size: 12px; font-weight: 500; letter-spacing: 1px; }}
 QFrame#divider {{ background: {BORDER_COLOR}; border: none; }}
 #selName {{ color: {TEXT_STRONG_COLOR}; font-size: 13px; font-weight: 500; }}
 #selTag {{ color: {TEXT_MUTED_COLOR}; font-size: 11px; }}
-#ctrlLbl {{ color: {TEXT_MUTED_COLOR}; font-size: 12px; }}
-#valLbl {{ color: {TEXT_COLOR}; font-size: 12px; }}
-#valSm {{ color: {GRAY_HIGHLIGHT_COLOR}; font-size: 11px; }}
 QFrame#channelRow {{ border-radius: 7px; background: transparent; }}
 QFrame#channelRow:hover {{ background: {ROW_ALT_COLOR}; }}
 QFrame#channelRow[selected="true"] {{ background: {BORDER_COLOR}; }}
@@ -108,21 +96,9 @@ QComboBox {{ background: {PANEL_COLOR}; color: {TEXT_STRONG_COLOR}; border: 1px 
 QComboBox::drop-down {{ border: none; width: 18px; }}
 QComboBox QAbstractItemView {{ background: {PANEL_COLOR}; color: {TEXT_STRONG_COLOR};
             border: 1px solid {BORDER_COLOR}; selection-background-color: {BORDER_COLOR}; outline: none; }}
-QPushButton#autoPill {{ color: {ACCENT_COLOR}; background: {_ACCENT_WASH}; border: 1px solid {PRIMARY_ACCENT};
-            border-radius: 11px; padding: 3px 11px; font-size: 11px; }}
-QPushButton#autoPill:!checked {{ color: {TEXT_MUTED_COLOR}; background: transparent; border: 1px solid {BORDER_COLOR}; }}
-QPushButton#resetBtn {{ background: transparent; color: {TEXT_COLOR}; border: 1px solid {BORDER_COLOR};
-            border-radius: 6px; padding: 8px; font-size: 12px; }}
-QPushButton#resetBtn:hover {{ background: {BORDER_COLOR}; }}
-QSlider {{ background: transparent; }}
-QSlider::groove:horizontal {{ height: 4px; background: {BORDER_COLOR}; border-radius: 2px; }}
-QSlider::sub-page:horizontal {{ background: {ACCENT_COLOR}; border-radius: 2px; }}
-QSlider::add-page:horizontal {{ background: {BORDER_COLOR}; border-radius: 2px; }}
-QSlider::handle:horizontal {{ width: 13px; height: 13px; margin: -5px 0; border-radius: 7px;
-            background: {TEXT_STRONG_COLOR}; border: 1px solid {ACCENT_COLOR}; }}
-QSlider::handle:horizontal:disabled {{ background: {GRAY_PRIMARY_COLOR}; border-color: {GRAY_PRIMARY_COLOR}; }}
-QSlider::sub-page:horizontal:disabled {{ background: {GRAY_FOREGROUND_COLOR}; }}
 """
+    + CONTROLS_QSS
+)
 
 
 def _color_icon(color: str, size: int = 14) -> QIcon:
@@ -135,17 +111,6 @@ def _chip_css(color: str) -> str:
     return "background: %s; border-radius: 3px;" % (
         "white" if color == "gray" else color
     )
-
-
-class _ContrastSlider(QRangeSlider):
-    """Dual-handle range slider for per-channel contrast limits (min + max on one
-    track). Paints its own handles so they stay visible (mirrors the correlation
-    widget's ``_ClipSlider``), and dims when disabled (auto contrast)."""
-
-    def __init__(self, *args, **kwargs) -> None:
-        super().__init__(*args, **kwargs)
-        self._style.brush_active = _ACCENT
-        self._style.brush_inactive = BORDER_COLOR
 
 
 class _ChannelRow(QFrame):
@@ -299,10 +264,57 @@ class FMCanvasWidget(QWidget):
         self.canvas._reposition_overlay_buttons()
 
         self._panel = FMLayersPanel(self)
+        if isinstance(self.canvas, FibsemImageCanvas):
+            self.canvas.pixel_readout = self._channel_readout
+            self.canvas.profile_frame = self._selected_channel
+            self.canvas.cursor_moved.connect(self._on_cursor_left)
+        # C opens the channels panel and A switches the selected channel's Auto:
+        # contrast lives there on this canvas.
+        self.canvas.contrast_button = self._btn_layers
+        self.canvas.contrast_auto = lambda: self._panel.section.auto
         self._panel.changed.connect(self._on_layers_edited)
         self._panel.moved.connect(self._on_panel_moved)
         self._panel.close_requested.connect(self._close_layers_panel)
         self._panel.hide()
+
+    def _selected_channel(self) -> Optional[np.ndarray]:
+        """The selected channel, for the ruler's profile, when it is drawn at the
+        composite's size (a reduced composite would put the ruler elsewhere on it)."""
+        layer = self._panel._current()
+        data = None if layer is None else layer.data
+        shape = (self.canvas.img_height, self.canvas.img_width)
+        if data is None or data.ndim != 2 or data.shape != shape:
+            return None
+        return data
+
+    def _on_cursor_left(self, x: Optional[float], _y: Optional[float]) -> None:
+        if x is None:
+            self._panel.histogram.set_marker(None)
+
+    def _channel_readout(
+        self, col: int, row: int
+    ) -> Optional[Tuple[str, Optional[float]]]:
+        """Each shown channel's value at a pixel of the composite; the selected
+        channel's is marked on its histogram."""
+        shape = self.canvas.img_width, self.canvas.img_height
+        if None in shape:
+            return None
+        parts, marked = [], None
+        selected = self._panel._current()
+        for layer in self._layers:
+            data = layer.data
+            if data is None or data.ndim != 2 or not layer.visible:
+                continue
+            r = min(row * data.shape[0] // shape[1], data.shape[0] - 1)
+            c = min(col * data.shape[1] // shape[0], data.shape[1] - 1)
+            value = float(data[r, c])
+            parts.append(f"{layer.name} {value:.0f}")
+            if layer is selected:
+                marked = value
+        if not parts:
+            return None
+        self._panel.histogram.set_marker(marked)
+        return "  ".join(parts), None
 
     # ── public API ────────────────────────────────────────────────────────
 
@@ -367,6 +379,12 @@ class FMCanvasWidget(QWidget):
         controls.
         """
         return False
+
+    def set_full_scale(self, value: Optional[float]) -> None:
+        """The value a camera pixel saturates at, for the histogram's full range;
+        None leaves it to the image's 8- or 16-bit type."""
+        self._panel.histogram.set_full_scale(value)
+        self._panel.refresh_histogram()
 
     def set_channel(
         self, name: str, data: np.ndarray, color: Optional[str] = None
@@ -486,6 +504,7 @@ class FMCanvasWidget(QWidget):
         reshaped = self._canvas_shape != (h, w)
         self._canvas_shape = (h, w)
         self._show_composite(rgb, reshaped)
+        self._panel.refresh_histogram()
 
     def _restyle(self) -> None:
         """Redraw under the current layer settings, the pixels being unchanged.
@@ -654,6 +673,7 @@ class FMCanvasWidget(QWidget):
             self._position_panel()
             self._panel.show()
             self._panel.raise_()
+            self._panel.refresh_histogram()
         else:
             self._panel.hide()
 
@@ -1068,9 +1088,22 @@ def _clamp_to_screen(pos: QPoint, size: QSize, near: QPoint) -> QPoint:
     return QPoint(x, y)
 
 
+def _shown_clim(layer: FMLayer) -> Tuple[float, float]:
+    """The contrast limits *layer* is drawn at: its own when set by hand, else the
+    auto limits the composite worked out for these pixels."""
+    if not layer.autocontrast and layer.clim is not None:
+        return layer.clim
+    cache = layer._clim_cache
+    if cache is not None and cache[0] is layer.data:
+        return cache[1]
+    # no float copy of the whole frame: auto_clim samples it first
+    return auto_clim(np.asarray(layer.data))
+
+
 class FMLayersPanel(QFrame):
     """Floating per-channel controls — a dark channel list (eye toggle + colour chip
-    + name) over a detail panel (colormap / opacity / gamma / contrast) for the
+    + name) over a detail panel (colormap / opacity / gamma / contrast, with the
+    channel's intensity histogram, redrawn on every frame for focusing) for the
     selected channel. Emits :attr:`changed` whenever an edit needs a re-composite."""
 
     changed = Signal()
@@ -1094,8 +1127,6 @@ class FMLayersPanel(QFrame):
         self._rows: List[_ChannelRow] = []
         self._selected: int = 0
         self._updating = False  # guard so programmatic updates don't emit changed
-        self._data_lo: float = 0.0
-        self._data_span: float = 1.0
 
         root = QVBoxLayout(self)
         root.setContentsMargins(14, 14, 14, 16)
@@ -1181,44 +1212,9 @@ class FMLayersPanel(QFrame):
         root.addSpacing(13)
 
         # opacity + gamma sliders (label + value, then track)
-        self.opacity, self.opacity_val = self._slider_row(root, "Opacity", 0, 100, 100)
+        self.opacity, self.opacity_val = slider_row(root, "Opacity", 0, 100, 100)
         self.opacity.valueChanged.connect(self._on_opacity)
-        self.gamma, self.gamma_val = self._slider_row(root, "Gamma", 10, 300, 100)
-        self.gamma.valueChanged.connect(self._on_gamma)
-
-        # contrast header (label + Auto pill)
-        ch = QHBoxLayout()
-        ct_lbl = QLabel("Contrast")
-        ct_lbl.setObjectName("ctrlLbl")
-        self.autocontrast_cb = QPushButton("Auto")
-        self.autocontrast_cb.setObjectName("autoPill")
-        self.autocontrast_cb.setCheckable(True)
-        self.autocontrast_cb.setChecked(True)
-        self.autocontrast_cb.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.autocontrast_cb.toggled.connect(self._on_autocontrast)
-        ch.addWidget(ct_lbl)
-        ch.addStretch()
-        ch.addWidget(self.autocontrast_cb)
-        root.addLayout(ch)
-        root.addSpacing(8)
-
-        self.contrast = _ContrastSlider(Qt.Orientation.Horizontal)
-        self.contrast.setRange(0, 1000)
-        self.contrast.setValue((0, 1000))
-        self.contrast.valueChanged.connect(self._on_contrast)
-        root.addWidget(self.contrast)
-        root.addSpacing(8)
-
-        cv = QHBoxLayout()
-        self.cmin_val = QLabel("0")
-        self.cmin_val.setObjectName("valSm")
-        self.cmax_val = QLabel("0")
-        self.cmax_val.setObjectName("valSm")
-        cv.addWidget(self.cmin_val)
-        cv.addStretch()
-        cv.addWidget(self.cmax_val)
-        root.addLayout(cv)
-        root.addSpacing(14)
+        self._add_contrast(root)
 
         self.btn_reset = QPushButton("Reset adjustments")
         self.btn_reset.setObjectName("resetBtn")
@@ -1255,23 +1251,24 @@ class FMLayersPanel(QFrame):
             return
         super().mouseReleaseEvent(event)
 
-    def _slider_row(self, root, label: str, lo: int, hi: int, val: int):
-        head = QHBoxLayout()
-        lbl = QLabel(label)
-        lbl.setObjectName("ctrlLbl")
-        valw = QLabel()
-        valw.setObjectName("valLbl")
-        head.addWidget(lbl)
-        head.addStretch()
-        head.addWidget(valw)
-        root.addLayout(head)
-        root.addSpacing(7)
-        s = QSlider(Qt.Orientation.Horizontal)
-        s.setRange(lo, hi)
-        s.setValue(val)
-        root.addWidget(s)
-        root.addSpacing(13)
-        return s, valw
+    def _add_contrast(self, root: QVBoxLayout) -> None:
+        """Gamma, Auto, the histogram and the limits: the section every image
+        panel shares. The names below are its widgets, kept for this panel's
+        callers."""
+        self.section = ContrastSection(
+            "The channel's intensities (log scale) over the camera's full range, "
+            "with its contrast limits dashed. Click to zoom to the image's range."
+        )
+        self.section.gamma_edited.connect(self._on_gamma)
+        self.section.auto_toggled.connect(self._on_autocontrast)
+        self.section.range_edited.connect(self._on_contrast)
+        self.section.show_settings(1.0, auto=True)  # a new channel starts on Auto
+        root.addWidget(self.section)
+        root.addSpacing(14)
+        self.gamma, self.gamma_val = self.section.gamma, self.section.gamma_val
+        self.autocontrast_cb = self.section.auto
+        self.contrast = self.section.limits
+        self.histogram, self.hist_stats = self.section.histogram, self.section.stats
 
     # ── populate / select ─────────────────────────────────────────────────
 
@@ -1326,30 +1323,22 @@ class FMLayersPanel(QFrame):
             self.colormap.setCurrentText(layer.color)
             self.opacity.setValue(int(layer.opacity * 100))
             self.opacity_val.setText(f"{int(layer.opacity * 100)}%")
-            self.gamma.setValue(int(layer.gamma * 100))
-            self.gamma_val.setText(f"{layer.gamma:.2f}")
             # `manual`, not `autocontrast`: a z-scrub turns `autocontrast` off to hold
             # one clim across planes, and that is still Auto.
-            self.autocontrast_cb.setChecked(not layer.manual)
-            self.contrast.setEnabled(layer.manual)  # manual edits only when off
-            if layer.data is not None:
-                d = np.asarray(layer.data, dtype=np.float32)
-                lo_d, hi_d = float(d.min()), float(d.max())
-                span = max(hi_d - lo_d, 1.0)
-                if layer.autocontrast or layer.clim is None:
-                    clo, chi = auto_clim(d)
-                else:
-                    clo, chi = layer.clim
-                self._data_lo, self._data_span = lo_d, span
-                self.contrast.setValue(
-                    (
-                        int((clo - lo_d) / span * 1000),
-                        int((chi - lo_d) / span * 1000),
-                    )
-                )
-                self.cmin_val.setText(f"{int(round(clo))}")
-                self.cmax_val.setText(f"{int(round(chi))}")
+            self.section.show_settings(layer.gamma, auto=not layer.manual)
         self._updating = prev_updating
+        self.refresh_histogram()
+
+    def refresh_histogram(self) -> None:
+        """Redraw the selected channel's histogram from its pixels now. Only while
+        the panel is open: the canvas calls this on every frame."""
+        if not self.isVisible():
+            return
+        layer = self._current()
+        if layer is None or layer.data is None:
+            self.section.show_image(None, None, 1.0)
+            return
+        self.section.show_image(layer.data, _shown_clim(layer), layer.gamma)
 
     # ── edits ─────────────────────────────────────────────────────────────
 
@@ -1377,13 +1366,13 @@ class FMLayersPanel(QFrame):
         layer.opacity = value / 100.0
         self.changed.emit()
 
-    def _on_gamma(self, value: int) -> None:
-        self.gamma_val.setText("%.2f" % (value / 100.0))
+    def _on_gamma(self, value: float) -> None:
         layer = self._current()
         if self._updating or layer is None:
             return
-        layer.gamma = value / 100.0
+        layer.gamma = value
         self.changed.emit()
+        self.refresh_histogram()
 
     def _on_reset(self) -> None:
         """Reset the selected channel's display adjustments (opacity / gamma /
@@ -1413,18 +1402,13 @@ class FMLayersPanel(QFrame):
         self._sync_detail()  # refresh slider value + enabled state
         self.changed.emit()
 
-    def _on_contrast(self) -> None:
+    def _on_contrast(self, lo: float, hi: float) -> None:
         layer = self._current()
-        lo_n, hi_n = self.contrast.value()
-        lo = self._data_lo + lo_n / 1000.0 * self._data_span
-        hi = self._data_lo + hi_n / 1000.0 * self._data_span
-        self.cmin_val.setText(f"{int(round(lo))}")
-        self.cmax_val.setText(f"{int(round(hi))}")
         if self._updating or layer is None:
             return
-        if hi > lo:
-            # a range the user set is a manual choice, so a z change keeps it
-            layer.autocontrast = False
-            layer.manual = True
-            layer.clim = (lo, hi)
-            self.changed.emit()
+        # a range the user set is a manual choice, so a z change keeps it
+        layer.autocontrast = False
+        layer.manual = True
+        layer.clim = (lo, hi)
+        self.changed.emit()
+        self.refresh_histogram()

@@ -12,7 +12,7 @@ https://www.fibsemos.org/docs/installation/. Change both when you change one.
 
 - A computer running Windows, Linux or macOS. On a microscope, this is
   usually the support PC on the same network as the instrument, not the
-  microscope's own PC.
+  microscope's own computer.
 - Python 3.10 or newer. If you do not have Python, install
   [Miniforge](https://conda-forge.org/download/): it gives you `conda` from
   the community-maintained conda-forge channel with no licensing conditions.
@@ -201,22 +201,22 @@ step to come back to.
 ### Delmic METEOR (fluorescence)
 
 A METEOR's fluorescence microscope is driven by odemis, Delmic's software, on
-the METEOR's own Linux PC. odemis can only be reached from that computer, so
+the METEOR's own Linux computer. odemis can only be reached from that computer, so
 fibsemOS reaches the FM in one of two ways:
 
-- **fibsemOS on the METEOR's Linux PC** (`manufacturer: Odemis`). fibsemOS
+- **fibsemOS on the METEOR's Linux computer** (`manufacturer: Odemis`). fibsemOS
   drives the FM directly, and finds odemis from `/etc/odemis.conf`. Install it
   as below, with the `ui` extra too. The user running fibsemOS must be in the
   `odemis` group (step 1 below), and odemis must be running.
 - **fibsemOS on the Thermo Fisher support PC**, driving the beams through
-  AutoScript, with the FM served from the METEOR's Linux PC by the Device
+  AutoScript, with the FM served from the METEOR's Linux computer by the Device
   Server. The steps below set this up. They assume an environment named
   `fibsem-os` on the support PC.
 
-The Device Server only listens on `127.0.0.1` on the METEOR PC. The support PC
+The Device Server only listens on `127.0.0.1` on the METEOR computer. The support PC
 reaches it through an SSH tunnel, which also encrypts the traffic.
 
-Once, on the METEOR's Linux PC:
+Once, on the METEOR's Linux computer:
 
 1. **Let your user reach odemis.** odemis only accepts connections from members
    of the `odemis` group. Check with `groups`; if `odemis` is not listed, add
@@ -260,11 +260,11 @@ Once, on the METEOR's Linux PC:
    `odemis-cli --list-prop stage-bare` shows `CALIB` (dx, dy: where the FM is
    from the beams). Once the support PC is connected, **Read from odemis** under
    Configuration > Geometry > FM fills the same values (and the FM's pose) from
-   this PC, so they need not be typed in.
+   this computer, so they need not be typed in.
 
 Once, on the support PC:
 
-1. **SSH to the METEOR PC logs in without a password** (`ssh <meteor-pc>`
+1. **SSH to the METEOR computer logs in without a password** (`ssh <meteor-pc>`
    drops you straight into a shell), with a key.
 2. **Name the FM as remote** in the microscope configuration's device list. A
    Hydra with a METEOR can start from
@@ -291,7 +291,7 @@ Once, on the support PC:
    FIB in each, and one site within 5°. See
    [Devices](docs/developers/devices.md#configuring-devices) for the other keys.
 
-**Start the Device Server** on the METEOR PC, with odemis already running
+**Start the Device Server** on the METEOR computer, with odemis already running
 (`odemis-cli --check` exits 0). The first time, start it in a terminal with
 `--pair`, and leave it running until the pairing below is done:
 
@@ -351,9 +351,9 @@ fibsemOS with the configuration; its log says
 `Connected to the fluorescence microscope at 127.0.0.1:8765`.
 
 **Every later session**: `systemctl --user start fibsem-device-server` on the
-METEOR PC, open the tunnel, start fibsemOS. To restart the Device Server,
+METEOR computer, open the tunnel, start fibsemOS. To restart the Device Server,
 `systemctl --user restart fibsem-device-server`; fibsemOS reconnects within a
-few seconds. When the two PCs run fibsem versions whose Device Server routes
+few seconds. When the two computers run fibsem versions whose Device Server routes
 differ, fibsemOS refuses to connect to the FM and its log names both versions:
 install the same version on both.
 
@@ -361,14 +361,14 @@ install the same version on both.
 
 ```bash
 pkill -f "ssh -f -N.*8765"                   # support PC: the tunnel
-systemctl --user stop fibsem-device-server   # METEOR PC: the Device Server
-odemis-cli --list-prop light | grep power    # METEOR PC: [0.0, 0.0] is off
+systemctl --user stop fibsem-device-server   # METEOR computer: the Device Server
+odemis-cli --list-prop light | grep power    # METEOR computer: [0.0, 0.0] is off
 ```
 
 Two things to know:
 
 - **If the light is left on** (the Device Server stopped mid-acquisition), turn
-  it off on the METEOR PC, one value per LED:
+  it off on the METEOR computer, one value per LED:
   `odemis-cli --set-attr light power "[0.0, 0.0]"`.
 - **The odemis GUI and fibsemOS drive the same camera, light and filter wheel,**
   and nothing arbitrates between them. Image from one at a time: stop the odemis

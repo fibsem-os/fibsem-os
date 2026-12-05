@@ -45,7 +45,7 @@ export interface Running extends Session {
   via?: string;
   budget_usd?: number | null;
   restarts: { at: number; kind: "app" | "crash" }[];
-  // The Hub running it on its own PC, for an agent the gateway didn't start.
+  // The Hub running it on its own computer, for an agent the gateway didn't start.
   hub?: string;
 }
 
@@ -276,7 +276,7 @@ export function notReady(
     if (appStarting) return "Waiting for the app to start…";
     if (!appRunning) return "Start the app first: the agent acts through it.";
   }
-  if (!state?.api_key) return "No API key on this PC.";
+  if (!state?.api_key) return "No API key on this computer.";
   return null;
 }
 
@@ -351,7 +351,7 @@ function Start({
           ...(elsewhere ? chosenPlace?.sent : {}),
         }),
       };
-      // Started somewhere else (on the hub PC): the gateway's own state
+      // Started somewhere else (on the hub computer): the gateway's own state
       // is read again, since the answer isn't one.
       return elsewhere
         ? direct<unknown>(elsewhere, init).then(() => null)
@@ -499,7 +499,7 @@ function Start({
               </span>
             ) : elsewhere ? (
               <span className="text-xs text-muted-foreground">
-                Uses ANTHROPIC_API_KEY on this hub PC.
+                Uses ANTHROPIC_API_KEY on this hub computer.
               </span>
             ) : !state.api_key ? null : (
               <span className="text-xs text-muted-foreground">
@@ -720,7 +720,7 @@ function LastSession({
   );
 }
 
-/** This PC's agent: start one with a playbook, or the one running and its End. */
+/** This computer's agent: start one with a playbook, or the one running and its End. */
 export function AgentCard({
   appRunning,
   appStarting,
@@ -845,7 +845,7 @@ export function ResumeForm({
   /** For a session with no instrument: no level is set for it. */
   noLevel?: boolean;
   /** Where the resume is asked: the gateway's own, or on the Hub's page the
-   * Hub's route for a session that ran on the hub PC. */
+   * Hub's route for a session that ran on the hub computer. */
   path?: string;
 }) {
   const api = useApi();

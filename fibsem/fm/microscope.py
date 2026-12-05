@@ -381,6 +381,14 @@ class Camera:
         return _native_scale(self._device, "gain")
 
     @property
+    def max_value(self) -> Optional[int]:
+        """The largest value a pixel can hold, when the driver knows."""
+        device = self._device
+        if device is None or "max_value" not in device.parameters:
+            return None
+        return int(_param(device, "max_value").get_value())
+
+    @property
     def offset(self) -> float:
         return _param(self._device, "offset").get_value()
 
@@ -443,6 +451,16 @@ class LightSource:
     @property
     def power_native_scale(self) -> Optional[Tuple[float, Optional[str]]]:
         return _native_scale(self._device, "power")
+
+    @property
+    def power_native_max_by_band(self) -> Optional[Dict[float, float]]:
+        """Each source's full power in the light's own units, by its band's
+        centre in nm, for a light with one source per band; else None."""
+        device = self._device
+        if device is None or "power" not in device.parameters:
+            return None
+        maxes = _param(device, "power").metadata.native_max_by_band
+        return None if maxes is None else dict(maxes)
 
 
 class FilterSet:

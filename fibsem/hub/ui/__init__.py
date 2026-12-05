@@ -1,1 +1,1 @@
-"""The Hub's window on the hub PC."""
+"""The Hub's window on the hub computer."""

@@ -72,6 +72,11 @@ class Camera(Device):
         display=Display("Gain", scale=100, unit="%", step=1.0, decimals=1),
     )
     offset = DeviceParameter(float)
+    max_value = DeviceParameter(
+        int,
+        doc="The largest value a pixel can hold, from the camera's bit depth: "
+        "a pixel at it is saturated.",
+    )
     pixel_size = DeviceParameter(tuple, unit="m", doc="(x, y), after binning.")
     resolution = DeviceParameter(tuple, doc="(width, height) in pixels, after binning.")
     mount_transform = DeviceParameter(

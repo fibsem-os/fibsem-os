@@ -1,5 +1,5 @@
 """The slot for an agent the gateway did not start: one a paired Hub runs on
-the hub PC, reaching this instrument's App Server through the Hub's SSH
+the hub computer, reaching this instrument's App Server through the Hub's SSH
 tunnel to the gateway.
 
 The Hub asks for the slot for its session (``POST /gateway/agent/slot``). The
@@ -13,7 +13,7 @@ The Hub renews the slot every ``lease_s / 3``. While it does, or within
 ``grace_s`` of the last renewal, the session keeps the slot and its level.
 After that the gateway sets Watch, unpairs the token and frees the slot.
 The same session can come back (``rejoin``) with that token: it gets a new
-one and the level it last ran at, unless the PC changed the level since,
+one and the level it last ran at, unless the computer changed the level since,
 Stop or End was pressed, or another agent took the slot. A session id alone
 never comes back, and another session never gets the old level.
 """
@@ -200,7 +200,7 @@ class HubAgents:
 
     def rejoin(self, hub: str, session_id: Any, token: Optional[str]) -> Dict[str, Any]:
         """The same session back after its grace ran out: a new token, and
-        its last level, unless something on the PC changed since. It is
+        its last level, unless something on the computer changed since. It is
         proved by the token it was given, or, with no token (a Hub that was
         restarted kept it in memory only), by being the same paired Hub
         asking for the same session. A token that is given must be the one."""
@@ -251,7 +251,7 @@ class HubAgents:
                 raise _lose(
                     held,
                     STOPPED_REASON,
-                    "The agent was stopped at the PC before it went quiet.",
+                    "The agent was stopped at the computer before it went quiet.",
                 )
             away = self._clock() - held.renewed
             level, url = self._ready(held.level, replace=False)
@@ -260,7 +260,7 @@ class HubAgents:
                 raise _lose(
                     held,
                     LEVEL_CHANGED,
-                    f"The level was changed at the PC (to {now.title()}).",
+                    f"The level was changed at the computer (to {now.title()}).",
                 )
             answer = self._pair_and_take(
                 hub,
@@ -315,12 +315,14 @@ class HubAgents:
             held = self._held
             if held is None or held.lost is not None:
                 return False
-            self._end(held, ENDED, f"ended by {who}", f"Ended at the PC by {who}.")
+            self._end(
+                held, ENDED, f"ended by {who}", f"Ended at the computer by {who}."
+            )
             return True
 
     def follow(self) -> None:
         """A gateway watcher: the slot taken or the token unpaired at the
-        PC, the level noted, and the grace."""
+        computer, the level noted, and the grace."""
         with self._lock:
             held = self._held
             if held is None or held.lost is not None:
@@ -366,8 +368,8 @@ class HubAgents:
     # -- inside ----------------------------------------------------------------
 
     def _ready(self, level: str, replace: bool):
-        """The instrument's checks of a start, not the PC's own (its API key,
-        code mode): those are the hub PC's."""
+        """The instrument's checks of a start, not the computer's own (its API key,
+        code mode): those are the hub computer's."""
         try:
             return self._agent._ready(level, None, replace, hub=True)
         except GatewayRefused as refusal:
@@ -444,16 +446,20 @@ class HubAgents:
             return
         slot = self._agent.slot.read()
         if slot.get("session_id") != held.session_id:
-            _mark(held, OTHER_HOLDER, "Another agent took this instrument at the PC.")
+            _mark(
+                held,
+                OTHER_HOLDER,
+                "Another agent took this instrument at the computer.",
+            )
             self._unpair(held)
             return
         paired = self._tokens.agent()
         if paired is None or paired.id != held.paired_id:
-            _mark(held, ENDED, "The agent was disconnected at the PC.")
+            _mark(held, ENDED, "The agent was disconnected at the computer.")
             self._agent.slot.change(
                 session_id=held.session_id,
                 state=slot_mod.ENDED,
-                why="disconnected at the PC",
+                why="disconnected at the computer",
             )
 
     def _end(self, held: _Held, reason: str, why: str, words: str) -> None:

@@ -176,7 +176,7 @@ function Branch({
   );
 }
 
-/** What an agent on the hub PC has in its own work folder: a tree of its
+/** What an agent on the hub computer has in its own work folder: a tree of its
  * files, each opened in a preview. Looking only: nothing is changed here. */
 export function FilesTab({ session }: { session: string }) {
   const listing = useQuery({

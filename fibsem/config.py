@@ -319,6 +319,9 @@ class QtPreferences:
     acquire_fib_after_stage_movement: bool = True
     # Pre-filled into Help -> Report an Issue.
     contact_email: str = ""
+    # Show and enter FM light power in mW rather than % of full power, where the
+    # light reports its full power in watts.
+    fm_power_in_mw: bool = False
 
 
 # Maximum number of recent experiments to remember for quick-select
@@ -348,29 +351,39 @@ class AppServerPreferences:
     # /microscope, local devices or a Device Server's, reads included. The
     # agent's level still gates each call.
     microscope: bool = True
-    # Allow an agent on this PC that asks to connect without the operator's
+    # Allow an agent on this computer that asks to connect without the operator's
     # click (fibsem.server.connections). Off by default.
     allow_local_agents: bool = False
 
 
 @dataclass
 class GatewayPreferences:
-    """The gateway (``fibsem-gateway``): this PC's one way in for agents,
+    """The gateway (``fibsem-gateway``): this computer's one way in for agents,
     browsers and other computers."""
 
     # The port it listens on, localhost only. Its shortcut and scheduled task
     # start it here; ``fibsem-gateway run --port`` overrides it for one run.
-    # Agents on this PC find it by gateway.json, whatever the port; a second
+    # Agents on this computer find it by gateway.json, whatever the port; a second
     # computer's SSH forward names it.
     port: int = 8010
     # How long an agent a paired Hub runs keeps the slot and its level after
     # the Hub's last renewal (fibsem.gateway.hub_agent); then Watch.
     hub_agent_grace_s: float = 120.0
-    # What a paired Hub may do to this PC's agent from its own Agent page
+    # What a paired Hub may do to this computer's agent from its own Agent page
     # (fibsem.gateway.hub_remote): "off" for reads only; else it may message,
     # answer and stop the agent, and raise its level as far as this one
     # ("watch", "assist" or "drive"). Lowering is never limited.
     hub_remote: str = "drive"
+    # What this computer is for (fibsem.gateway.roles): "microscope",
+    # "device" or "hub"; empty until someone at this computer picks one.
+    role: str = ""
+    # The gateway's parts, which a role sets and the operator at this
+    # computer may change. A part that is off isn't started and its section
+    # is hidden. All on is how a gateway ran before roles.
+    app: bool = True
+    agent: bool = True
+    devices: bool = True
+    device_computers: bool = True
 
 
 @dataclass
@@ -389,7 +402,7 @@ class NotificationPreferences:
     # which survives a rename. The ID wins when both are set.
     channel: str = ""
     channel_id: str = ""
-    # How long an ask waits for someone at the PC before anyone is told.
+    # How long an ask waits for someone at the computer before anyone is told.
     wait_minutes: float = 5.0
     answers: bool = True
     messages: bool = True
@@ -403,15 +416,15 @@ class NotificationPreferences:
 
 @dataclass
 class InstallPreferences:
-    """About the program on this PC rather than how it looks."""
+    """About the program on this computer rather than how it looks."""
 
     # May the application make outbound network calls at start-up? Opt-in: these
-    # run on instrument PCs, sometimes on institutional networks where an
+    # run on instrument computers, sometimes on institutional networks where an
     # unannounced connection is a compliance question. Skipped entirely for source
     # installs regardless of this setting (see fibsem.update_check.is_enabled).
     update_check_enabled: bool = False
     # Write a JSON-lines file beside each text log (``fibsem.util.log_fields``):
-    # the same lines, with who acted, the call and the PC on each. Off for a PC
+    # the same lines, with who acted, the call and the computer on each. Off for a computer
     # short on disk; the text logs are written either way.
     json_logs: bool = True
     app_server: AppServerPreferences = field(default_factory=AppServerPreferences)
@@ -419,7 +432,7 @@ class InstallPreferences:
     notifications: NotificationPreferences = field(
         default_factory=NotificationPreferences
     )
-    # The folder of each driver's vendor library on this PC, by driver name
+    # The folder of each driver's vendor library on this computer, by driver name
     # (``fibsem.vendor_libraries``).
     vendor_libraries: Dict[str, str] = field(default_factory=dict)
 

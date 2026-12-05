@@ -126,3 +126,33 @@ def test_the_window_shows_unless_asked_not_to(monkeypatch, argv, window, minimis
     )
     gateway_main.main(argv)
     assert ran == [(window, minimised)]
+
+
+def test_a_failing_shutdown_step_does_not_skip_the_tunnels():
+    """One step raising used to skip every step after it, the tunnels last."""
+    closed = []
+
+    def fails():
+        raise RuntimeError("app did not answer")
+
+    gateway_main._shut_down(
+        [("the app", fails), ("the tunnels", lambda: closed.append("tunnels"))]
+    )
+
+    assert closed == ["tunnels"]
+
+
+def test_closing_the_console_stops_the_gateway(monkeypatch):
+    handlers = {}
+    monkeypatch.setattr(gateway_main.signal, "SIGBREAK", 21, raising=False)
+    monkeypatch.setattr(
+        gateway_main.signal,
+        "signal",
+        lambda sig, handler: handlers.update({sig: handler}),
+    )
+    stopped = []
+
+    gateway_main._stop_on_console_close(lambda: stopped.append(True))
+    handlers[21](21, None)
+
+    assert stopped == [True]

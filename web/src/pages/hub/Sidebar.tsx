@@ -40,7 +40,7 @@ export interface Instrument {
     goal?: string;
     level?: string;
   } | null;
-  /** Its tunnel, when the Hub opens one: the port on this PC that reaches
+  /** Its tunnel, when the Hub opens one: the port on this computer that reaches
    * its gateway. */
   tunnel: { open?: boolean; gateway_port?: number } | null;
   health: { app?: Piece; microscope?: Piece } | null;
@@ -51,7 +51,7 @@ export interface Instrument {
 
 export interface HubState {
   instruments: Instrument[];
-  /** This hub PC's simulated instrument: whether the Hub runs it now, and
+  /** This hub computer's simulated instrument: whether the Hub runs it now, and
    * whether it is in the list. */
   simulator: { name: string; running: boolean; listed: boolean } | null;
 }
@@ -101,7 +101,7 @@ export function colour(i: Instrument): Colour {
   return "ok";
 }
 
-/** An agent on this hub PC, for an instrument or for none
+/** An agent on this hub computer, for an instrument or for none
  * (`fibsem.hub.agents`). */
 export interface HubPcAgent {
   instrument: string | null;
@@ -182,7 +182,7 @@ function instrumentLine(i: Instrument, onHubPc?: HubPcAgent): string {
   return goal ? `Agent · ${goal}` : "Agent running";
 }
 
-/** Everything else about an instrument's agent on the hub PC, said on hover. */
+/** Everything else about an instrument's agent on the hub computer, said on hover. */
 const about = (a: HubPcAgent) =>
   [
     a.goal || "No goal given",

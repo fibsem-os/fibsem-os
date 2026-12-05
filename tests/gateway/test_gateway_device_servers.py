@@ -163,6 +163,27 @@ def test_each_is_asked_for_its_health_with_its_paired_token(config):
     assert servers.state()[0]["tunnel_since"] == 1000.0  # up all along
 
 
+def test_each_says_since_when_it_stands_as_it_does_and_on_which_computer(config):
+    answer = [(200, {**HEALTH, "computer": "METEOR computer"})]
+    servers = DeviceServers(
+        lambda: config,
+        tunnels=FakeTunnels(),
+        get=lambda url, token: answer[0],
+        token=lambda url: None,
+        accepts=lambda port: False,
+        clock=lambda: 1000.0,
+    )
+    servers.check()
+    row = servers.state()[0]
+    assert (row["since"], row["health"]["computer"]) == (1000.0, "METEOR computer")
+    servers._clock = lambda: 2000.0
+    servers.check()
+    assert servers.state()[0]["since"] == 1000.0  # up all along
+    answer[0] = (401, {})
+    servers.check()
+    assert servers.state()[0]["since"] == 2000.0  # not paired from then
+
+
 def test_a_port_that_already_answers_is_used_as_it_is(config):
     tunnels = FakeTunnels()
     servers, _ = _watcher(config, tunnels=tunnels, accepts=True)
@@ -310,7 +331,7 @@ def test_the_page_reaches_each_entry_by_the_url_it_is_listed_with(config, tmp_pa
     key = fm["url"].removeprefix("http://")
     r = client.post(f"/gateway/device-servers/{key}/start", headers=_as(OPERATOR_TOKEN))
     assert r.status_code == 409
-    assert "Pair with it first" in r.json()["detail"]["message"]
+    assert "needs Pair, then Allow" in r.json()["detail"]["message"]
 
 
 def test_a_hub_cannot_edit_the_configuration(routes):
@@ -329,6 +350,51 @@ def test_a_hub_cannot_edit_the_configuration(routes):
         == 403
     )
     assert config.read_text() == CONFIG
+
+
+def test_the_page_says_which_configuration_it_shows(routes):
+    client, _, _ = routes
+    r = client.put(
+        "/gateway/device-servers/configuration",
+        json={"name": "b"},
+        headers=_as(OPERATOR_TOKEN),
+    )
+    assert r.status_code == 200 and r.json() == {"name": "b"}
+    r = client.put(
+        "/gateway/device-servers/configuration",
+        json={"name": None},
+        headers=_as(OPERATOR_TOKEN),
+    )
+    assert r.json() == {"name": None}
+    hub = _pair_hub(client, [])
+    r = client.put(
+        "/gateway/device-servers/configuration",
+        json={"name": "b"},
+        headers=_as(hub["token"]),
+    )
+    assert r.status_code == 403
+
+
+def test_the_list_follows_the_configuration_shown(tmp_path):
+    a, b = tmp_path / "a.yaml", tmp_path / "b.yaml"
+    a.write_text(CONFIG)
+    b.write_text("")
+    saved = [
+        {"name": "a", "path": str(a), "default": True},
+        {"name": "b", "path": str(b), "default": False},
+    ]
+    servers = DeviceServers(
+        lambda: configuration_file([], servers.shown, saved),
+        tunnels=FakeTunnels(),
+        get=lambda url, token: (200, HEALTH),
+        token=lambda url: None,
+        accepts=lambda port: False,
+    )
+    servers.check()
+    assert servers.state() and servers.file() == str(a)
+    servers.shown = "b"
+    servers.check()
+    assert servers.state() == [] and servers.file() == str(b)
 
 
 def test_an_edit_keeps_every_other_line_and_comment(tmp_path):
@@ -388,3 +454,30 @@ def test_an_existing_entry_keeps_its_comments(tmp_path):
 def test_a_name_that_is_no_device_is_refused(config):
     with pytest.raises(EntryRefused, match="no device type"):
         add_entry(config, "toaster", "pc", 8765)
+
+
+def test_a_device_server_coming_up_or_going_down_is_said_once(config):
+    said, answer = [], [(200, HEALTH)]
+    servers = DeviceServers(
+        lambda: config,
+        tunnels=FakeTunnels(),
+        get=lambda url, token: answer[0],
+        token=lambda url: None,
+        accepts=lambda port: False,
+        clock=lambda: 1000.0,
+        said=said.append,
+    )
+    servers.check()  # how each stands the first time is not news
+    servers.check()
+    assert said == []
+    answer[0] = (401, {})
+    servers.check()
+    servers.check()
+    assert said == [
+        "The Device Server at 127.0.0.1:8765 no longer takes this computer's pairing",
+        "The Device Server at 192.168.0.30:8766 no longer takes this computer's "
+        "pairing",
+    ]
+    answer[0] = (200, HEALTH)
+    servers.check()
+    assert said[-1].endswith("is up") and len(said) == 4

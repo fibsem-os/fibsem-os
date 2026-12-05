@@ -59,7 +59,11 @@ from fibsem.ui.widgets.canvas.overlays.alignment_overlay import AlignmentAreaOve
 from fibsem.ui.widgets.canvas.overlays.mask_overlay import MaskOverlay
 from fibsem.ui.widgets.canvas.overlays.milling_overlay import MillingPatternOverlay
 from fibsem.ui.widgets.canvas.overlays.point_overlay import PointOverlay
-from fibsem.ui.widgets.canvas.view_info_bar import ViewInfoBar, show_fm_plane
+from fibsem.ui.widgets.canvas.view_info_bar import (
+    ViewInfoBar,
+    show_fm_plane,
+    show_stage,
+)
 
 if TYPE_CHECKING:
     from fibsem.fm.structures import FluorescenceImage
@@ -1108,32 +1112,9 @@ class MicroscopeViewController(QObject):
             )
 
     def _show_stage(self, position, orientation, grid, milling_angle) -> None:
-        """Where the stage is, on the stage bar: `SEM · GRID-01 | X 1.230 mm ...`.
-
-        The orientation and grid unlabelled in the header, as an image bar has its
-        detector; then the axes, millimetres to the micrometre and degrees to a
-        tenth, and the milling angle as `MA`. An axis the stage did not report is
-        dropped, as an image's missing value is.
-        """
-        bar = self._stage_bar
-        bar.set_live_field("orientation", "", orientation or None, "Stage orientation")
-        # `current_grid` says "NONE" when no grid is loaded.
-        has_grid = grid and str(grid) != "NONE"
-        bar.set_live_field("grid", "", str(grid) if has_grid else None, "Grid")
-        mm, deg = constants.METRE_TO_MILLIMETRE, constants.RADIANS_TO_DEGREES
-        for axis, scale, unit, digits in (
-            ("x", mm, " mm", 3),
-            ("y", mm, " mm", 3),
-            ("z", mm, " mm", 3),
-            ("r", deg, "°", 1),
-            ("t", deg, "°", 1),
-        ):
-            value = getattr(position, axis, None)
-            text = None if value is None else f"{value * scale:.{digits}f}{unit}"
-            label = axis.upper()
-            bar.set_live_field(f"stage_{axis}", label, text, f"Stage {label}")
-        ma = None if milling_angle is None else f"{milling_angle:.1f}°"
-        bar.set_live_field("milling_angle", "MA", ma, "Milling angle")
+        """Where the stage is, on the stage bar (see `view_info_bar.show_stage`)."""
+        assert self._stage_bar is not None
+        show_stage(self._stage_bar, position, orientation, grid, milling_angle)
 
     def _show_objective(self, position: float) -> None:
         """The objective's position on the FM bar: `OBJ 200.0 µm`.

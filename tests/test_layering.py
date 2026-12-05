@@ -268,6 +268,9 @@ ALLOWED = {
     ("fibsem/drivers/remote/devices.py", "fibsem.client.events"),
     ("fibsem/drivers/remote/devices.py", "fibsem.client.pairing"),
     ("fibsem/drivers/remote/devices.py", "fibsem.client.transport"),
+    # ...and names on its requests the agent's call they serve, as the App
+    # Server is told it.
+    ("fibsem/drivers/remote/devices.py", "fibsem.api.headers"),
     ("fibsem/drivers/remote/services.py", "fibsem.client.microscope"),
     # A program's entry point opens its own window when it has one.
     ("fibsem/gateway/launch.py", "fibsem.tools.desktop_launch"),

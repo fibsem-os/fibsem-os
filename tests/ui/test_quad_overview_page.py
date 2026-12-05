@@ -291,7 +291,7 @@ def test_old_chips_are_gone_at_once_not_left_over_the_selector(world):
 
 
 def test_no_ruler_on_the_page(world):
-    assert world.page.canvas.canvas.btn_toggle_ruler.isHidden()
+    assert world.page.canvas.canvas.btn_measure.isHidden()
 
 
 def test_the_page_s_controls_share_the_cell_s_header_row(world):
