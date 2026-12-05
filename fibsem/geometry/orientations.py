@@ -16,7 +16,11 @@ from typing import TYPE_CHECKING, Mapping, Optional, Tuple
 
 import numpy as np
 
-from fibsem.geometry.angles import angle_difference, rotation_angle_is_smaller
+from fibsem.geometry.angles import (
+    angle_difference,
+    rotation_angle_is_smaller,
+    wrap_angle,
+)
 from fibsem.structures.settings import FibsemStagePosition
 from fibsem.transformations import convert_stage_tilt_to_milling_angle
 
@@ -155,12 +159,33 @@ def compucentric_rotation(
     return target
 
 
+def rotate_about_centre(
+    position: FibsemStagePosition,
+    rotation_centre: Optional[Tuple[float, float]],
+    angle: float,
+) -> FibsemStagePosition:
+    """``position`` with its x and y turned by ``angle`` (radians, counter-clockwise in
+    the stage's x-y) about the rotation centre. z, r and t are left as they are. A new
+    position. A half turn gives the x and y of :func:`compucentric_rotation`.
+    """
+    if position.x is None or position.y is None:
+        raise ValueError("Turning a position about the centre needs its x and y.")
+    cx, cy = (0.0, 0.0) if rotation_centre is None else rotation_centre
+    cos, sin = np.cos(angle), np.sin(angle)
+    dx, dy = position.x - cx, position.y - cy
+    target = deepcopy(position)
+    target.x = float(cx + cos * dx - sin * dy)
+    target.y = float(cy + sin * dx + cos * dy)
+    return target
+
+
 def repose(
     position: FibsemStagePosition,
     current: FibsemStagePosition,
     target: FibsemStagePosition,
     rotation_centre: Optional[Tuple[float, float]],
     has_rotation: bool = True,
+    exact_rotation: bool = False,
 ) -> FibsemStagePosition:
     """``position``, held in pose ``target`` rather than ``current``. A new position.
 
@@ -176,10 +201,23 @@ def repose(
     a few degrees of slop would throw the sample across the grid. A stage with no
     rotation axis (``has_rotation`` False, a compustage) has nothing to be compucentric
     about, so x and y stay.
+
+    ``exact_rotation`` turns x and y about the centre by the poses' own rotation,
+    whatever its size (:func:`rotate_about_centre`), in place of the half turn or
+    nothing. The caller asks for it where one pose is an offset FM's own, a few degrees
+    from FIB's: there those few degrees are the configured poses' difference, not
+    slop, and leaving them out puts the sample hundreds of microns off at a few mm from
+    the centre. The sign (``current.r - target.r`` counter-clockwise in raw x-y) was
+    measured on a Hydra with a METEOR: FIB 110 to FM 107 degrees turned the sample
+    +3 degrees about the AutoScript centre, within 10 um at four sites on two grids.
     """
     position = deepcopy(position)
     rotation = angle_difference(current.r, target.r)
-    if has_rotation and rotation_angle_is_smaller(rotation, np.pi, atol=5):
+    if has_rotation and exact_rotation:
+        position = rotate_about_centre(
+            position, rotation_centre, wrap_angle(current.r - target.r)
+        )
+    elif has_rotation and rotation_angle_is_smaller(rotation, np.pi, atol=5):
         position = compucentric_rotation(position, rotation_centre)
     position.r = target.r
     position.t = target.t
