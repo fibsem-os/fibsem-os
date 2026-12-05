@@ -19,6 +19,7 @@ from fibsem.ai.agent import (
     mirror,
     playbooks,
     reminders,
+    upload_link,
     wake_policy,
 )
 from fibsem.ai.agent import handoff as handoff_mod
@@ -42,6 +43,7 @@ from fibsem.ai.agent.harness.settings import (
     PERMISSION_MODE,
     RECORD_SERVER,
     SERVER,
+    UPLOAD_TOOL,
     SetupRefused,
     log,
 )
@@ -176,6 +178,32 @@ def _with_level_gate(hooks: Optional[dict], extras, url, token) -> Optional[dict
     return hooks
 
 
+def upload_links(extras, root: Path, url, token) -> Optional[upload_link.Links]:
+    """The session's upload links (`upload_link`), with files under *root* and
+    the agent level read from the App Server; None when no lab server gives
+    them."""
+    if not upload_link.issuers(extras):
+        return None
+
+    def gate(tool: str) -> Optional[str]:
+        return extra_mcp.refusal(extras, tool, lambda: extra_mcp.read_level(url, token))
+
+    return upload_link.Links(extras, root, gate)
+
+
+def _with_upload_links(hooks: Optional[dict], links) -> Optional[dict]:
+    """*hooks* with the one that keeps each upload link's key (`Links.hook`)."""
+    if links is None:
+        return hooks
+    from claude_agent_sdk import HookMatcher
+
+    hooks = dict(hooks or {})
+    hooks["PostToolUse"] = [
+        HookMatcher(matcher=links.matcher(), hooks=[links.hook(UPLOAD_TOOL)])
+    ] + list(hooks.get("PostToolUse", []))
+    return hooks
+
+
 def _name_call(url: str, token: Optional[str], body: Dict[str, str]) -> None:
     request = urllib.request.Request(
         url.rstrip("/") + "/app/agent/calls",
@@ -228,6 +256,24 @@ def _with_call_names(hooks: Optional[dict], url, token) -> Optional[dict]:
         HookMatcher(matcher=f"mcp__{SERVER}__.*", hooks=[call_names_hook(url, token)])
     ] + list(hooks.get("PreToolUse", []))
     return hooks
+
+
+def _session_hooks(control, playbook, extras, url, token, runs, compact, links):
+    """The session's hooks: with a playbook *control*, the reminders on now,
+    asked at each call; the lab servers' tools gated by the agent level; which
+    agent makes each of fibsem's calls, for the record; which subagents may run
+    in the background (*runs*), and what they do there; what the CLI's
+    compaction keeps (*compact*), should it run; and each upload link's key,
+    kept from the agent (*links*)."""
+    if control is not None:
+        hooks = control.reminders.sdk_hooks(SERVER)
+    elif playbook is not None:
+        hooks = reminders.sdk_hooks(playbook.hooks, SERVER, playbook.defined)
+    else:
+        hooks = None
+    hooks = _with_call_names(_with_level_gate(hooks, extras, url, token), url, token)
+    hooks = handoff_mod.compact_hooks(background_mod.with_hooks(hooks, runs), compact)
+    return _with_upload_links(hooks, links)
 
 
 def mcp_server_command() -> List[str]:
@@ -333,7 +379,10 @@ def build_options(
     env.update(secrets)
     if host_token:
         env[HOST_TOKEN_ENV] = host_token
+    root = Path(work or cwd or checkout)
+    links = upload_links(extras, root, url, token) if alarm is not None else None
     granted = granted_tools(loaded, extras, host is not None, SERVER in names)
+    granted = granted + ([UPLOAD_TOOL] if links is not None else [])
     tools, allowed, denied = BUILT_IN_TOOLS, granted, DENIED_TOOLS
     settings = None
     if work is not None:
@@ -360,12 +409,12 @@ def build_options(
             + always,
         }
     if alarm is not None:
-        servers[HARNESS_SERVER] = wake_server(alarm, control, handoff, wake_on)
+        servers[HARNESS_SERVER] = wake_server(alarm, control, handoff, wake_on, links)
     return ClaudeAgentOptions(
         # Its .claude holds the session's skills (`sources.assemble`; CLAUDE.md
         # is off, see CLI_ENV), and none of ~/.claude: the user's own
         # settings, hooks and skills stay out.
-        cwd=str(work or cwd or checkout),
+        cwd=str(root),
         setting_sources=["project"],
         skills=list(loaded.skills),
         tools=list(tools),
@@ -390,32 +439,8 @@ def build_options(
                 grants,
             ),
         },
-        # With a playbook control, the reminders on now, asked at each call;
-        # and the lab servers' tools gated by the agent level.
-        # And what the CLI's compaction keeps, should it run.
-        # And which subagents may run in the background, and what they do there.
-        # And which agent makes each of fibsem's calls, for the record.
-        hooks=handoff_mod.compact_hooks(
-            background_mod.with_hooks(
-                _with_call_names(
-                    _with_level_gate(
-                        control.reminders.sdk_hooks(SERVER)
-                        if control is not None
-                        else reminders.sdk_hooks(
-                            playbook.hooks, SERVER, playbook.defined
-                        )
-                        if playbook
-                        else None,
-                        extras,
-                        url,
-                        token,
-                    ),
-                    url,
-                    token,
-                ),
-                runs,
-            ),
-            compact,
+        hooks=_session_hooks(
+            control, playbook, extras, url, token, runs, compact, links
         ),
         # Watcher lines carry operator-typed text: never expand an @path in it.
         verbatim_prompts=True,
