@@ -886,18 +886,18 @@ class StageMovement(Service):
         FIB entry carrying no positional term.
         """
 
-        currrent_orientation = self.stage_orientation(stage_position)
+        current_orientation = self.stage_orientation(stage_position)
         logger.debug(
-            f"Getting target position for {target_orientation} from {currrent_orientation}"
+            f"Getting target position for {target_orientation} from {current_orientation}"
         )
 
         if target_orientation is None and target_device is None:
             return stage_position
 
-        if currrent_orientation == target_orientation and target_device is None:
+        if current_orientation == target_orientation and target_device is None:
             return stage_position
 
-        if currrent_orientation == "NONE":
+        if current_orientation == "NONE":
             raise ValueError("Unknown orientation. Cannot convert stage position.")
 
         # The FM is an orientation only where the objective is under the grid. On an
@@ -906,7 +906,7 @@ class StageMovement(Service):
         # positional term -- so converting into it would return a position under the
         # beam wearing the FM's rotation and tilt. Ask for it as a device instead:
         # `target_device="FM"`, with whichever orientation the sample should be in.
-        if "FM" in (currrent_orientation, target_orientation) and (
+        if "FM" in (current_orientation, target_orientation) and (
             "FM" not in self.orientations
         ):
             raise ValueError(
@@ -979,11 +979,11 @@ class StageMovement(Service):
         if orientation is not None:
             stage_position = repose(
                 stage_position,
-                current=self.orientation(currrent_orientation),
+                current=self.orientation(current_orientation),
                 target=orientation,
                 rotation_centre=self.parent._compucentric_centre(),
                 has_rotation=bool(self.parent.system.stage.rotation),
-                exact_rotation="FM" in (currrent_orientation, target_orientation)
+                exact_rotation="FM" in (current_orientation, target_orientation)
                 and not self.fm_is_a_pose(),
             )
 
