@@ -1,4 +1,5 @@
 import logging
+from copy import deepcopy
 from typing import Any, Callable, List, Optional
 
 from qtpy import QtCore, QtWidgets
@@ -101,6 +102,8 @@ class FibsemImageSettingsWidget(QtWidgets.QWidget):
             self.image_settings = image_settings
             self._set_image_settings_to_ui(image_settings)
             self.update_ui_saving_settings()
+            # what the configuration opens with, offered again as "Default"
+            self.imaging_presets.set_default(deepcopy(image_settings))
 
         # NOTE: the canvases are intentionally left empty ("No image") on connect — no
         # blank placeholder is seeded. eb_image / ib_image remain as internal fallbacks

@@ -73,17 +73,13 @@ def test_a_read_only_store_or_a_bad_entry_does_no_harm(state_for):
     assert [p.name for p in load_presets(state)] == ["Survey"]
 
 
-def _labels(menu):
-    return [(a.text(), a.isChecked()) for a in menu.actions() if a.text()]
-
-
-def test_the_header_menu_applies_and_ticks_the_matching_preset(state_for):
+def test_the_header_panel_applies_and_ticks_the_matching_preset(state_for):
     image = ImageSettingsWidget(show_save=True)
     image.update_from_settings(
         ImageSettings(resolution=(1536, 1024), dwell_time=1e-6, hfw=20e-6)
     )
     presets = ImagingPresetsWidget(image, state_for)
-    assert _labels(presets.build_menu()) == [("Add preset…", False)]
+    assert presets.build_panel().rows == []
 
     assert presets.save_as("Here")
     assert presets.btn_menu.toolTip() == "Imaging preset: Here"
@@ -92,20 +88,42 @@ def test_the_header_menu_applies_and_ticks_the_matching_preset(state_for):
     presets.refresh()
     seen = []
     image.settings_changed.connect(seen.append)
-    picks = [a for a in presets.build_menu().actions() if a.text() == "Survey"]
-    picks[0].trigger()
+    panel = presets.build_panel()
+    panel.rows[1].picked.emit(panel.rows[1].preset)  # a click on its row
 
     settings = image.get_settings()
     assert settings.resolution == (768, 512)
     assert settings.dwell_time == pytest.approx(1e-7)
     assert settings.hfw == pytest.approx(20e-6)
-    assert seen
-    assert _labels(presets.build_menu())[:2] == [("Here", False), ("Survey", True)]
+    assert seen and presets.current().name == "Survey"
 
     image.dwell_time_spinbox.setValue(image.dwell_time_spinbox.value() * 2)
     assert presets.btn_menu.toolTip() == "Imaging presets"  # changed away from it
-    assert "Update “Survey”" in [a for a, _ in _labels(presets.build_menu())]
+    presets.build_panel().rows[1].update_requested.emit("Survey")
+    assert presets.current().name == "Survey"  # updated to the new dwell time
 
     presets.rename("Survey", "Quick")
-    presets.remove("Here")
+    presets.build_panel().rows[0].remove_requested.emit("Here")
     assert [p.name for p in presets.presets()] == ["Quick"]
+
+
+def test_the_configuration_default_is_offered_first_and_fixed(state_for):
+    image = ImageSettingsWidget(show_save=True)
+    opened = ImageSettings(resolution=(1536, 1024), dwell_time=1e-6, hfw=20e-6)
+    image.update_from_settings(opened)
+    presets = ImagingPresetsWidget(image, state_for)
+    presets.set_default(ImageSettings(resolution=(1536, 1024), dwell_time=1e-6))
+    save_preset(ImagingPreset.from_settings("Survey", _survey()), state_for(True))
+    presets.refresh()
+    assert presets.btn_menu.toolTip() == "Imaging preset: Default"
+
+    presets.apply("Survey")
+    panel = presets.build_panel()
+    assert [(r.name, r.fixed) for r in panel.rows] == [
+        ("Default", True),
+        ("Survey", False),
+    ]
+    panel.rows[0].picked.emit(panel.rows[0].preset)
+    assert image.get_settings().resolution == (1536, 1024)
+    assert presets.current().name == "Default"
+    assert [p.name for p in presets.presets()] == ["Survey"]  # not saved
