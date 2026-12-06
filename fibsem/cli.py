@@ -20,7 +20,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Dict, Optional
 
-from fibsem import keystore
+from fibsem import keystore, unreleased
 from fibsem.structures.image import FibsemImage
 from fibsem.structures.settings import (
     BeamType,
@@ -180,7 +180,6 @@ def _parse_kwargs(text: Optional[str]) -> Dict[str, Any]:
 
 def _address(args) -> tuple:
     """(url, token): the App Server's, with the operator's token."""
-    from fibsem import unreleased
     from fibsem.client.transport import resolve_operator
 
     if not unreleased.enabled():
@@ -625,7 +624,7 @@ def cmd_notify(args) -> int:
     """Slack notifications on this PC (``fibsem.alerts``): set the channel and
     send a test, send one again, turn them off, or say how they are set.
     The alerts go out from the App Server, so not where it is not released."""
-    from fibsem import alerts, config, unreleased
+    from fibsem import alerts, config
 
     if not unreleased.enabled():
         raise _CliError(unreleased.NOT_RELEASED.format(what="Slack notifications"))

@@ -21,7 +21,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 from psygnal import Signal
 
 from fibsem import config as cfg
-from fibsem import utils
+from fibsem import unreleased, utils
 from fibsem.acting import AGENT, OPERATOR, ActorKind
 from fibsem.ai.agent.session import AgentSession
 from fibsem.alerts import Alerts
@@ -444,7 +444,6 @@ class AppSession:
         App Server is not released (``fibsem.unreleased``): nothing starts,
         and False.
         """
-        from fibsem import unreleased
         from fibsem.server import hosting
 
         if not unreleased.enabled():
