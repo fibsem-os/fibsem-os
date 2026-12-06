@@ -672,7 +672,7 @@ class OdemisFMCamera(Camera):
         if choices:
             choice = min(choices, key=lambda c: abs(c - raw))
             if not math.isclose(choice, raw, rel_tol=1e-6, abs_tol=1e-12):
-                logger.warning(
+                logging.warning(
                     f"Camera gain {raw:g} (fraction {value:g}) is not one of "
                     f"{sorted(choices)}, set to the nearest, {choice:g}"
                 )

@@ -684,7 +684,7 @@ class AutoscriptBeam(Beam):
         try:
             gases = list(self._beam.source.plasma_gas.available_values)
         except Exception as e:  # noqa: BLE001 - any vendor failure to list
-            logger.warning(f"The plasma gases could not be listed: {e}")
+            logging.warning(f"The plasma gases could not be listed: {e}")
             return ParameterMetadata()
         return ParameterMetadata(choices=gases)
 
