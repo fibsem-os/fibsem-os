@@ -15,6 +15,7 @@ import sys
 
 import numpy as np
 import pytest
+from scipy import ndimage
 
 pytest.importorskip("qtpy.QtWidgets")
 
@@ -308,10 +309,12 @@ def test_image_stats_show_the_image_and_the_box_and_follow_frames():
     _key(canvas, Qt.Key.Key_S)
     assert canvas.btn_stats.isChecked() and canvas._stats.isVisible()
     (name, image), (box_name, box) = canvas._stats.rows
-    assert image == region_stats(canvas._frame)
+    full = 65535.0  # a 16-bit frame, as the contrast histogram reads it
+    assert image == region_stats(canvas._frame, None, full, focus=True)
     r = canvas._stats_box.get_rect()
     assert box_name == f"Box {r['width']}×{r['height']}"
-    assert box == region_stats(canvas._frame, (r["x0"], r["y0"], r["x1"], r["y1"]))
+    box_at = (r["x0"], r["y0"], r["x1"], r["y1"])
+    assert box == region_stats(canvas._frame, box_at, full, focus=True)
 
     canvas._stats_box.set_rect(0, 0, 8, 8)
     canvas._stats_box.rect_changed.emit(canvas._stats_box.get_rect())
@@ -323,6 +326,62 @@ def test_image_stats_show_the_image_and_the_box_and_follow_frames():
     _key(canvas, Qt.Key.Key_Escape)
     assert not canvas.btn_stats.isChecked() and not canvas._stats.isVisible()
     assert canvas._stats_box is None and canvas._active_overlay is None
+
+
+def test_region_stats_read_clipping_range_noise_and_focus():
+    from fibsem.ui.widgets.canvas.overlays.image_stats import region_stats
+
+    rng = np.random.default_rng(0)
+    frame = np.clip(rng.normal(100, 4, (200, 200)), 0, 255).astype(np.uint8)
+    frame[:10] = 0  # 5% clipped black
+    frame[-20:] = 255  # 10% clipped white
+    stats = region_stats(frame, None, 255.0)
+    assert stats.black == 0.05 and stats.white == 0.1
+    assert stats.range_used == 1.0  # 0 to 255 is the whole 8-bit range
+    middle = region_stats(frame, (0, 50, 200, 150), 255.0)
+    assert middle.black == 0.0 and middle.white == 0.0
+    assert 3.0 < middle.noise < 5.0  # the noise added, not the structure
+    assert middle.range_used < 0.2
+    assert middle.focus is None  # only when asked: it is the costliest
+
+    # texture a few pixels across, as a focused sample shows; then defocused
+    sharp = np.kron(rng.random((16, 16)), np.ones((4, 4))) * 100.0
+    blurred = ndimage.gaussian_filter(sharp, 2.0)
+    focused = region_stats(sharp, focus=True).focus
+    assert focused > 2 * region_stats(blurred, focus=True).focus
+    # a float frame says nothing of a detector's range
+    assert region_stats(sharp, None, None).black is None
+
+
+def test_the_box_trends_follow_new_frames_and_restart_when_it_moves():
+    canvas = _canvas()
+    canvas.btn_stats.click()
+    stats = canvas._stats
+    assert stats.trend("Mean") == ()  # turning on is not a new frame
+    for level in (10, 20, 30):
+        canvas.update_display(np.full((64, 64), level, dtype=np.uint16))
+    assert stats.trend("Mean") == (10.0, 20.0, 30.0)
+    assert len(stats.trend("Focus")) == 3
+    canvas._stats_box.set_rect(0, 0, 8, 8)
+    canvas._stats_box.rect_changed.emit(canvas._stats_box.get_rect())
+    assert stats.trend("Mean") == ()  # the old frames read somewhere else
+    canvas.btn_stats.click()
+    canvas.btn_stats.click()
+    assert stats.trend("Focus") == ()
+
+
+def test_on_fm_the_stats_saturate_at_the_cameras_value():
+    from fibsem.ui.widgets.canvas.fm_canvas import FMCanvasWidget
+
+    widget = FMCanvasWidget()
+    widget.resize(600, 500)
+    widget.show()
+    widget.set_channel("GFP", np.full((32, 32), 4095, dtype=np.uint16), "green")
+    widget.set_full_scale(4095.0)
+    _app.processEvents()
+    canvas = widget.canvas
+    canvas.btn_stats.click()
+    assert canvas._stats.rows[0][1].white == 1.0  # a 12-bit camera, saturated
 
 
 def test_the_ruler_and_the_stats_box_share_input():
