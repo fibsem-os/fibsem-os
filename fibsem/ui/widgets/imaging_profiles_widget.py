@@ -1,11 +1,11 @@
-"""The imaging presets control: one icon in the Image panel's header, opening a
-small panel with a row per preset (the one the settings match ticked) and a button
+"""The imaging profiles control: one icon in the Image panel's header, opening a
+small panel with a row per profile (the one the settings match ticked) and a button
 to save the settings as a new one. A row is clicked to use it, offers update and
 remove under the pointer, and is double-clicked to rename.
 
-Picking a preset puts its values in the image settings and leaves the rest (the
+Picking a profile puts its values in the image settings and leaves the rest (the
 field of view, where the image is saved) as they are. The icon is filled while the
-settings match a preset. Presets are kept per instrument (`fibsem.imaging.presets`).
+settings match a profile. Profiles are kept per instrument (`fibsem.imaging.profiles`).
 """
 
 from __future__ import annotations
@@ -25,12 +25,12 @@ from qtpy.QtWidgets import (
     QWidget,
 )
 
-from fibsem.imaging.presets import (
-    ImagingPreset,
-    load_presets,
-    remove_preset,
-    rename_preset,
-    save_preset,
+from fibsem.imaging.profiles import (
+    ImagingProfile,
+    load_profiles,
+    remove_profile,
+    rename_profile,
+    save_profile,
 )
 from fibsem.session_state import SessionState
 from fibsem.structures.settings import ImageSettings
@@ -48,7 +48,7 @@ from fibsem.ui.widgets.canvas.overlay_controls import panel_header
 from fibsem.ui.widgets.custom_widgets import IconToolButton
 from fibsem.ui.widgets.image_settings_widget import ImageSettingsWidget
 
-# The preset the microscope configuration's imaging defaults make.
+# The profile the microscope configuration's imaging defaults make.
 DEFAULT_NAME = "Default"
 
 # The session state to use: called with writable=True to save.
@@ -56,7 +56,7 @@ StateFor = Callable[[bool], SessionState]
 
 
 def _same(a: dict, b: dict) -> bool:
-    """Whether two presets' values match (a dwell time read back from a box may
+    """Whether two profiles' values match (a dwell time read back from a box may
     differ in the last digit)."""
     if a.keys() != b.keys():
         return False
@@ -70,8 +70,8 @@ def _same(a: dict, b: dict) -> bool:
     return True
 
 
-class ImagingPresetsWidget(QWidget):
-    """The presets icon and its menu, for one ImageSettingsWidget."""
+class ImagingProfilesWidget(QWidget):
+    """The profiles icon and its menu, for one ImageSettingsWidget."""
 
     def __init__(
         self,
@@ -82,10 +82,10 @@ class ImagingPresetsWidget(QWidget):
         super().__init__(parent)
         self._image_settings = image_settings
         self._state_for = state_for
-        self._presets: List[ImagingPreset] = []
+        self._profiles: List[ImagingProfile] = []
         # What the microscope configuration opens with (`defaults.imaging`): offered
         # first, as "Default", and not editable here.
-        self._default: Optional[ImagingPreset] = None
+        self._default: Optional[ImagingProfile] = None
 
         # One icon in the Image panel's header; its menu holds everything.
         layout = QHBoxLayout(self)
@@ -99,42 +99,42 @@ class ImagingPresetsWidget(QWidget):
 
     # ── reading ───────────────────────────────────────────────────────────
 
-    def presets(self) -> List[ImagingPreset]:
-        return list(self._presets)
+    def profiles(self) -> List[ImagingProfile]:
+        return list(self._profiles)
 
     def set_default(self, settings: ImageSettings) -> None:
-        """Offer *settings* as the "Default" preset."""
-        self._default = ImagingPreset.from_settings(DEFAULT_NAME, settings)
+        """Offer *settings* as the "Default" profile."""
+        self._default = ImagingProfile.from_settings(DEFAULT_NAME, settings)
         self.sync()
 
     def refresh(self) -> None:
-        """Read the presets again."""
-        self._presets = load_presets(self._state_for(False))
+        """Read the profiles again."""
+        self._profiles = load_profiles(self._state_for(False))
         self.sync()
 
-    def current(self) -> Optional[ImagingPreset]:
-        """The preset the image settings match, if any."""
-        values = ImagingPreset.from_settings("", self._settings()).settings
-        for preset in self._offered():
-            if _same(preset.settings, values):
-                return preset
+    def current(self) -> Optional[ImagingProfile]:
+        """The profile the image settings match, if any."""
+        values = ImagingProfile.from_settings("", self._settings()).settings
+        for profile in self._offered():
+            if _same(profile.settings, values):
+                return profile
         return None
 
     def sync(self) -> None:
-        """Say on the icon which preset the settings match, if any."""
+        """Say on the icon which profile the settings match, if any."""
         match = self.current()
         if match is None:
             self.btn_menu.setIcon(
                 fibsem_icon("mdi:bookmark-outline", color=NEUTRAL_400)
             )
-            self.btn_menu.setToolTip("Imaging presets")
+            self.btn_menu.setToolTip("Imaging profiles")
         else:
             self.btn_menu.setIcon(fibsem_icon("mdi:bookmark", color=GRAY_WHITE_COLOR))
-            self.btn_menu.setToolTip(f"Imaging preset: {match.name}")
+            self.btn_menu.setToolTip(f"Imaging profile: {match.name}")
 
-    def _offered(self) -> List[ImagingPreset]:
-        """The default, when there is one, then the saved presets."""
-        return ([self._default] if self._default else []) + self._presets
+    def _offered(self) -> List[ImagingProfile]:
+        """The default, when there is one, then the saved profiles."""
+        return ([self._default] if self._default else []) + self._profiles
 
     def _settings(self):
         return deepcopy(self._image_settings.get_settings())
@@ -142,24 +142,24 @@ class ImagingPresetsWidget(QWidget):
     # ── using one ─────────────────────────────────────────────────────────
 
     def apply(self, name: str) -> None:
-        """Put the preset *name*'s values in the image settings."""
-        preset = next((p for p in self._presets if p.name == name), None)
-        if preset is not None:
-            self.use(preset)
+        """Put the profile *name*'s values in the image settings."""
+        profile = next((p for p in self._profiles if p.name == name), None)
+        if profile is not None:
+            self.use(profile)
 
-    def use(self, preset: ImagingPreset) -> None:
-        """Put *preset*'s values in the image settings."""
-        settings = preset.apply_to(self._settings())
+    def use(self, profile: ImagingProfile) -> None:
+        """Put *profile*'s values in the image settings."""
+        settings = profile.apply_to(self._settings())
         self._image_settings.update_from_settings(settings)
         self._image_settings.settings_changed.emit(self._image_settings.get_settings())
         self.sync()
 
     # ── editing ───────────────────────────────────────────────────────────
 
-    def build_panel(self) -> "PresetsPanel":
-        """The panel the icon opens: a row per preset, the one the settings match
+    def build_panel(self) -> "ProfilesPanel":
+        """The panel the icon opens: a row per profile, the one the settings match
         ticked, and a button to save the settings as a new one."""
-        panel = PresetsPanel(self._offered(), self.current(), self._default, self)
+        panel = ProfilesPanel(self._offered(), self.current(), self._default, self)
         panel.picked.connect(self.use)
         panel.update_requested.connect(self.save_as)
         panel.remove_requested.connect(self.remove)
@@ -180,59 +180,61 @@ class ImagingPresetsWidget(QWidget):
         return name if ok and name else None
 
     def save_as(self, name: str) -> bool:
-        """Save the image settings as the preset *name*, replacing one of that name."""
-        preset = ImagingPreset.from_settings(name, self._settings())
-        if not save_preset(preset, self._state_for(True)):
+        """Save the image settings as the profile *name*, replacing one of that name."""
+        profile = ImagingProfile.from_settings(name, self._settings())
+        if not save_profile(profile, self._state_for(True)):
             notification_service.show_toast(
-                f"Could not save the preset {name}", "warning"
+                f"Could not save the profile {name}", "warning"
             )
             return False
         self.refresh()
         return True
 
     def _save_new(self) -> None:
-        name = self._ask_name("Save imaging preset", f"Preset {len(self._presets) + 1}")
+        name = self._ask_name(
+            "Save imaging profile", f"Profile {len(self._profiles) + 1}"
+        )
         if name is not None:
             self.save_as(name)
 
     def rename(self, old: str, new: str) -> None:
-        rename_preset(old, new, self._state_for(True))
+        rename_profile(old, new, self._state_for(True))
         self.refresh()
 
     def _rename(self, old: str) -> None:
-        name = self._ask_name("Rename imaging preset", old)
+        name = self._ask_name("Rename imaging profile", old)
         if name is not None:
             self.rename(old, name)
 
     def remove(self, name: str) -> None:
-        remove_preset(name, self._state_for(True))
+        remove_profile(name, self._state_for(True))
         self.refresh()
 
 
 # Rows highlight under the pointer, like menu entries; their labels stay clear so
 # the highlight shows through.
 _ROW_STYLE = (
-    "#presetRow { background: transparent; border-radius: 6px; }"
-    f"#presetRow:hover {{ background: {BORDER_COLOR}; }}"
-    "#presetRow QLabel { background: transparent; }"
-    "#presetRow QToolButton { background: transparent; border: none; }"
+    "#profileRow { background: transparent; border-radius: 6px; }"
+    f"#profileRow:hover {{ background: {BORDER_COLOR}; }}"
+    "#profileRow QLabel { background: transparent; }"
+    "#profileRow QToolButton { background: transparent; border: none; }"
 )
 
 
-class _PresetRow(QWidget):
-    """A preset: a tick when the settings match it, its name and what it sets.
+class _ProfileRow(QWidget):
+    """A profile: a tick when the settings match it, its name and what it sets.
     A click picks it; under the pointer it offers update and remove, and a
     double-click on it renames it."""
 
-    picked = Signal(object)  # the ImagingPreset
+    picked = Signal(object)  # the ImagingProfile
     update_requested = Signal(str)
     remove_requested = Signal(str)
     rename_requested = Signal(str)
 
-    def __init__(self, preset: ImagingPreset, current: bool, fixed: bool) -> None:
+    def __init__(self, profile: ImagingProfile, current: bool, fixed: bool) -> None:
         super().__init__()
-        self.preset, self.name, self.fixed = preset, preset.name, fixed
-        self.setObjectName("presetRow")
+        self.profile, self.name, self.fixed = profile, profile.name, fixed
+        self.setObjectName("profileRow")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self.setStyleSheet(_ROW_STYLE)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -248,8 +250,8 @@ class _PresetRow(QWidget):
         layout.addWidget(tick)
         text = QVBoxLayout()
         text.setSpacing(0)
-        text.addWidget(QLabel(preset.name))
-        summary = QLabel(preset.summary())
+        text.addWidget(QLabel(profile.name))
+        summary = QLabel(profile.summary())
         summary.setObjectName("panelHint")
         text.addWidget(summary)
         layout.addLayout(text, 1)
@@ -287,7 +289,7 @@ class _PresetRow(QWidget):
 
     def mouseReleaseEvent(self, event) -> None:
         if event.button() == Qt.MouseButton.LeftButton:
-            self.picked.emit(self.preset)
+            self.picked.emit(self.profile)
         super().mouseReleaseEvent(event)
 
     def mouseDoubleClickEvent(self, event) -> None:
@@ -295,11 +297,11 @@ class _PresetRow(QWidget):
             self.rename_requested.emit(self.name)
 
 
-class PresetsPanel(QFrame):
-    """The small panel under the presets icon: a row per preset and a Save button.
+class ProfilesPanel(QFrame):
+    """The small panel under the profiles icon: a row per profile and a Save button.
     Closes when anything in it is done, or on a click outside it."""
 
-    picked = Signal(object)  # the ImagingPreset
+    picked = Signal(object)  # the ImagingProfile
     update_requested = Signal(str)
     remove_requested = Signal(str)
     rename_requested = Signal(str)
@@ -307,9 +309,9 @@ class PresetsPanel(QFrame):
 
     def __init__(
         self,
-        presets: List[ImagingPreset],
-        current: Optional[ImagingPreset],
-        default: Optional[ImagingPreset] = None,
+        profiles: List[ImagingProfile],
+        current: Optional[ImagingProfile],
+        default: Optional[ImagingProfile] = None,
         parent: Optional[QWidget] = None,
     ) -> None:
         super().__init__(parent, Qt.WindowType.Popup)
@@ -321,11 +323,11 @@ class PresetsPanel(QFrame):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(10, 10, 10, 10)
         layout.setSpacing(2)
-        layout.addWidget(panel_header("mdi:bookmark-outline", "Presets"))
+        layout.addWidget(panel_header("mdi:bookmark-outline", "Profiles"))
         layout.addSpacing(4)
-        self.rows: List[_PresetRow] = []
-        for preset in presets:
-            row = _PresetRow(preset, preset is current, fixed=preset is default)
+        self.rows: List[_ProfileRow] = []
+        for profile in profiles:
+            row = _ProfileRow(profile, profile is current, fixed=profile is default)
             for signal, out in (
                 (row.picked, self.picked),
                 (row.update_requested, self.update_requested),
@@ -335,8 +337,8 @@ class PresetsPanel(QFrame):
                 signal.connect(lambda value, out=out: self._done(out, value))
             layout.addWidget(row)
             self.rows.append(row)
-        if not [p for p in presets if p is not default]:
-            empty = QLabel("No presets yet")
+        if not [p for p in profiles if p is not default]:
+            empty = QLabel("No profiles yet")
             empty.setObjectName("panelHint")
             layout.addWidget(empty)
         layout.addSpacing(6)

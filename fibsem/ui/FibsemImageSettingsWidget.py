@@ -29,7 +29,7 @@ from fibsem.ui.qt.threading import FunctionWorker, thread_worker
 from fibsem.ui.widgets.custom_widgets import IconToolButton, TitledPanel, _SpinnerLabel
 from fibsem.ui.widgets.dual_beam_widget import FibsemDualBeamWidget
 from fibsem.ui.widgets.image_settings_widget import ImageSettingsWidget
-from fibsem.ui.widgets.imaging_presets_widget import ImagingPresetsWidget
+from fibsem.ui.widgets.imaging_profiles_widget import ImagingProfilesWidget
 
 logger = logging.getLogger(__name__)
 
@@ -103,7 +103,7 @@ class FibsemImageSettingsWidget(QtWidgets.QWidget):
             self._set_image_settings_to_ui(image_settings)
             self.update_ui_saving_settings()
             # what the configuration opens with, offered again as "Default"
-            self.imaging_presets.set_default(deepcopy(image_settings))
+            self.imaging_profiles.set_default(deepcopy(image_settings))
 
         # NOTE: the canvases are intentionally left empty ("No image") on connect — no
         # blank placeholder is seeded. eb_image / ib_image remain as internal fallbacks
@@ -232,7 +232,7 @@ class FibsemImageSettingsWidget(QtWidgets.QWidget):
         self.gridLayout_2.addWidget(self.image_group, 3, 0, 1, 3)
 
     def _build_image_panel(self) -> None:
-        """The Image panel: its presets row, then the image settings."""
+        """The Image panel: its profiles icon, then the image settings."""
         # --- ImageSettingsWidget (resolution, dwell, hfw, integration, save) ---
         self.image_settings_widget = ImageSettingsWidget(
             parent=self.scrollAreaWidgetContents,
@@ -250,12 +250,12 @@ class FibsemImageSettingsWidget(QtWidgets.QWidget):
         )
 
         # Named imaging settings to switch between, kept for this instrument.
-        self.imaging_presets = ImagingPresetsWidget(
+        self.imaging_profiles = ImagingProfilesWidget(
             self.image_settings_widget,
             lambda writable: session_state_for(self.microscope, writable=writable),
         )
         self.image_group = TitledPanel("Image", content=self.image_settings_widget)
-        self.image_group.add_header_widget(self.imaging_presets)
+        self.image_group.add_header_widget(self.imaging_profiles)
         self.image_group.add_header_widget(self._btn_advanced_image)
         self.image_group._btn_collapse.setChecked(True)  # expanded by default
 
@@ -621,7 +621,7 @@ class FibsemImageSettingsWidget(QtWidgets.QWidget):
     def _set_image_settings_to_ui(self, image_settings: ImageSettings) -> None:
         """Set the image settings to the UI components."""
         self.image_settings_widget.update_from_settings(image_settings)
-        self.imaging_presets.sync()
+        self.imaging_profiles.sync()
 
     def update_ui_saving_settings(self) -> None:
         """Toggle the visibility / state of the image saving settings"""

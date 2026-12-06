@@ -1,10 +1,10 @@
-"""Imaging presets: named imaging settings the operator saves and switches between
+"""Imaging profiles: named imaging settings the operator saves and switches between
 with one click ("survey", "fine", "low dose").
 
-A preset holds how an image is scanned -- resolution, dwell time, the integrations,
+A profile holds how an image is scanned -- resolution, dwell time, the integrations,
 drift correction and auto contrast -- and not where or whether it is saved, nor the
-field of view, which is where you are looking rather than how. Presets live in the
-instrument's session state under ``imaging.presets``, as recent FM channels do:
+field of view, which is where you are looking rather than how. Profiles live in the
+instrument's session state under ``imaging.profiles``, as recent FM channels do:
 they are the operator's own, made at this instrument, and the microscope
 configuration's ``defaults.imaging`` holds one setting, not a list of them.
 
@@ -23,11 +23,11 @@ from fibsem.structures.settings import ImageSettings
 
 logger = logging.getLogger(__name__)
 
-PRESETS = "imaging.presets"
-MAX_PRESETS = 20
+PROFILES = "imaging.profiles"
+MAX_PROFILES = 20
 
-# The ImageSettings fields a preset holds.
-PRESET_FIELDS = (
+# The ImageSettings fields a profile holds.
+PROFILE_FIELDS = (
     "resolution",
     "dwell_time",
     "line_integration",
@@ -39,20 +39,20 @@ PRESET_FIELDS = (
 
 
 @dataclass
-class ImagingPreset:
+class ImagingProfile:
     name: str
-    settings: Dict[str, Any] = field(default_factory=dict)  # PRESET_FIELDS only
+    settings: Dict[str, Any] = field(default_factory=dict)  # PROFILE_FIELDS only
 
     @classmethod
-    def from_settings(cls, name: str, settings: ImageSettings) -> "ImagingPreset":
-        values = {key: getattr(settings, key) for key in PRESET_FIELDS}
+    def from_settings(cls, name: str, settings: ImageSettings) -> "ImagingProfile":
+        values = {key: getattr(settings, key) for key in PROFILE_FIELDS}
         if values["resolution"] is not None:
             values["resolution"] = [int(v) for v in values["resolution"]]
         return cls(name, values)
 
     def apply_to(self, settings: ImageSettings) -> ImageSettings:
-        """*settings* with this preset's values in place; the rest kept."""
-        for key in PRESET_FIELDS:
+        """*settings* with this profile's values in place; the rest kept."""
+        for key in PROFILE_FIELDS:
             if key in self.settings:
                 value = self.settings[key]
                 if key == "resolution" and value is not None:
@@ -81,57 +81,57 @@ class ImagingPreset:
         return {"name": self.name, "settings": dict(self.settings)}
 
 
-def load_presets(state: SessionState) -> List[ImagingPreset]:
-    """The saved presets, in the order they were first saved."""
-    data = state.load_section(PRESETS)
+def load_profiles(state: SessionState) -> List[ImagingProfile]:
+    """The saved profiles, in the order they were first saved."""
+    data = state.load_section(PROFILES)
     if not isinstance(data, list):
         return []
-    presets = []
+    profiles = []
     for entry in data:
         try:
             name = entry["name"]
             settings = entry.get("settings") or {}
             if not isinstance(name, str) or not isinstance(settings, dict):
                 raise ValueError("no name or settings")
-            known = {k: v for k, v in settings.items() if k in PRESET_FIELDS}
-            presets.append(ImagingPreset(name, known))
+            known = {k: v for k, v in settings.items() if k in PROFILE_FIELDS}
+            profiles.append(ImagingProfile(name, known))
         except Exception as e:
-            logger.warning(f"Skipping malformed imaging preset {entry}: {e}")
-    return presets
+            logger.warning(f"Skipping malformed imaging profile {entry}: {e}")
+    return profiles
 
 
-def save_preset(preset: ImagingPreset, state: SessionState) -> bool:
-    """Save *preset*; one of the same name is replaced where it stands. Returns
+def save_profile(profile: ImagingProfile, state: SessionState) -> bool:
+    """Save *profile*; one of the same name is replaced where it stands. Returns
     whether it was written (False on a read-only store, or a full list)."""
-    presets = load_presets(state)
-    names = [p.name for p in presets]
-    if preset.name in names:
-        presets[names.index(preset.name)] = preset
-    elif len(presets) >= MAX_PRESETS:
+    profiles = load_profiles(state)
+    names = [p.name for p in profiles]
+    if profile.name in names:
+        profiles[names.index(profile.name)] = profile
+    elif len(profiles) >= MAX_PROFILES:
         return False
     else:
-        presets.append(preset)
-    return state.save_section(PRESETS, [p.to_dict() for p in presets])
+        profiles.append(profile)
+    return state.save_section(PROFILES, [p.to_dict() for p in profiles])
 
 
-def remove_preset(name: str, state: SessionState) -> bool:
-    """Remove the preset called *name*. Returns whether anything was written."""
-    presets = load_presets(state)
-    remaining = [p for p in presets if p.name != name]
-    if len(remaining) == len(presets):
+def remove_profile(name: str, state: SessionState) -> bool:
+    """Remove the profile called *name*. Returns whether anything was written."""
+    profiles = load_profiles(state)
+    remaining = [p for p in profiles if p.name != name]
+    if len(remaining) == len(profiles):
         return False
-    return state.save_section(PRESETS, [p.to_dict() for p in remaining])
+    return state.save_section(PROFILES, [p.to_dict() for p in remaining])
 
 
-def rename_preset(old: str, new: str, state: SessionState) -> bool:
-    """Rename the preset *old* to *new*, where it stands; one already called *new*
+def rename_profile(old: str, new: str, state: SessionState) -> bool:
+    """Rename the profile *old* to *new*, where it stands; one already called *new*
     gives way. Returns whether anything was written."""
-    presets = load_presets(state)
-    if old == new or old not in [p.name for p in presets]:
+    profiles = load_profiles(state)
+    if old == new or old not in [p.name for p in profiles]:
         return False
     renamed = [
-        ImagingPreset(new, p.settings) if p.name == old else p
-        for p in presets
+        ImagingProfile(new, p.settings) if p.name == old else p
+        for p in profiles
         if p.name != new
     ]
-    return state.save_section(PRESETS, [p.to_dict() for p in renamed])
+    return state.save_section(PROFILES, [p.to_dict() for p in renamed])
