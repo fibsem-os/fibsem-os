@@ -264,8 +264,7 @@ function Starting({
   const given = Object.fromEntries(Object.entries(settings).filter(([, v]) => v.trim()));
   return (
     <>
-      <div className="flex flex-wrap items-start gap-3">
-      <label className="flex min-w-[180px] flex-1 flex-col gap-1 text-xs text-muted-foreground sm:max-w-60">
+      <label className="flex flex-col gap-1 text-xs text-muted-foreground sm:w-60">
         App
         <select
           value={app}
@@ -283,7 +282,7 @@ function Starting({
         </select>
       </label>
       {host && (
-        <div className="flex min-w-[240px] flex-[2] flex-col gap-1 text-xs text-muted-foreground">
+        <div className="flex flex-col gap-1 text-xs text-muted-foreground">
           Experiment
           <div className="flex gap-2">
             <select
@@ -339,7 +338,6 @@ function Starting({
           )}
         </div>
       )}
-      </div>
       {(chosen?.settings ?? []).map((setting) => (
         <label key={setting.name} className="flex flex-col gap-1 text-xs text-muted-foreground">
           {setting.label}
@@ -735,7 +733,7 @@ function AppRow({
             }
           />
           <span className="min-w-0 break-words">
-            {app ?? "The app"}, {state.window ? "with its window" : "no window"}
+            {app ?? "The app"}
             <span
               className="text-muted-foreground"
               title={state.experiment ?? ""}
