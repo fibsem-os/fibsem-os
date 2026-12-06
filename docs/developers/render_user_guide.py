@@ -40,7 +40,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PyQt5.QtCore import QEventLoop, QPoint, QRect, Qt, QTimer
 from PyQt5.QtGui import QColor, QFont, QPainter, QPen, QPixmap
-from PyQt5.QtWidgets import QApplication, QWidget
+from PyQt5.QtWidgets import QApplication, QDialog, QWidget
 
 import fibsem.config as cfg
 from fibsem import guided_setup
@@ -1897,7 +1897,7 @@ def _fit_external_image(h: Harness, ow, key: str, truth: str, name: str) -> None
         h.pump(800)
         h.shot(name, target=dialog)
         dialog.close()
-        return QDialog.DialogCode.Accepted
+        return QDialog.Accepted
 
     original = image_fit_dialog.ImageFitDialog.exec
     image_fit_dialog.ImageFitDialog.exec = answer
@@ -1944,7 +1944,7 @@ def render_external_fm_overview(h: Harness, ow, ctrl, iw) -> None:
                 h.pump(800)
                 h.shot("external-fm-import-dialog", target=dialog)
                 dialog.close()
-            return QDialog.DialogCode.Accepted
+            return QDialog.Accepted
 
         original = ImportImageDialog.exec
         ImportImageDialog.exec = answer
