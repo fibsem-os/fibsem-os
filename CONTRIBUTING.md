@@ -48,7 +48,8 @@ the moment you swap either one alone.
 
 ### Release notes go in the commit
 
-A change a user would notice carries a `Release-Note:` trailer:
+Every pull request carries a `Release-Note:` trailer, and a change a user would notice
+says what changed in it:
 
 ```
 [ui] Toasts always show, instead of never (FIB-781)
@@ -61,7 +62,7 @@ Release-Note: Toasts now appear on the window that raised them, rather than alwa
 The changelog for a release starts from one command, run from the last release's tag:
 
 ```bash
-git log v0.5.3..main --first-parent --format=%B | grep '^Release-Note:'
+git log v0.5.3..main --first-parent --format=%B | grep '^Release-Note:' | grep -v '^Release-Note: none'
 ```
 
 It reads the message bodies rather than git's trailers on purpose. A squash merge often
@@ -79,9 +80,11 @@ reads it. Squash merges take the pull request body verbatim, so in practice the
 `Release-Note:` line must be the last thing in the pull request body.
 
 Write it for a user: what they can now do, or what now behaves differently. One sentence.
-A pure refactor with no user-facing effect does not need one.
+A change no user would notice, such as a pure refactor, says `Release-Note: none`. The
+`PR body` check fails a body with no note at all, so a forgotten note never reads as "nothing
+to say".
 
-**Removing a feature flag always needs one.** It produces no user-visible diff to review
+**Removing a feature flag always needs a real note, never `none`.** It produces no user-visible diff to review
 and a very user-visible change in behaviour, which is exactly the combination that goes
 unrecorded.
 
