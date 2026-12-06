@@ -18,6 +18,7 @@ from PyQt5.QtWidgets import (
     QMessageBox,
 )
 
+from fibsem import unreleased
 from fibsem.applications.volume import launch
 from fibsem.applications.volume.experiment_setup import (
     create_experiment,
@@ -81,8 +82,9 @@ class VolumeWindow(AppWindow):
         self.action_load_experiment = file_menu.addAction("Load Experiment…")
         file_menu.addSeparator()
         file_menu.addAction("Quit", self.close)
-        tools_menu = menu.addMenu("Tools")
-        tools_menu.addAction("Host…", self._on_app_server_dialog)
+        if unreleased.enabled():
+            tools_menu = menu.addMenu("Tools")
+            tools_menu.addAction("Host…", self._on_app_server_dialog)
         self.action_new_experiment.triggered.connect(self.create_experiment)
         self.action_load_experiment.triggered.connect(self.load_experiment)
 

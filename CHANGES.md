@@ -2,14 +2,11 @@
 
 ## v0.6.0 (unreleased)
 
-0.6.0 is everything on main since v0.5.3 except the agent and the gateway, which are not
-part of this release. Its headlines:
+0.6.0 is everything on main since v0.5.3 except the agent, the gateway and the App Server
+(with what runs through it), which are not part of this release. Its headlines:
 
 - **Python 3.10 or newer**, and the old `microscope.get`/`set` scripting calls are gone
   (see Requirements and Scripting API below).
-- **A web app.** The App Server (Tools → Host, off until you turn it on) serves a web app
-  in the browser: the microscope, the open experiment and its files, lamellae, grids and
-  Slack notifications.
 - **Grid screening for everyone**: a Grids tab, grid tasks and a screening report, no
   longer behind a preference.
 - **A record of every run** (`events.jsonl`), an experiment replay and a new HTML report.
@@ -17,10 +14,13 @@ part of this release. Its headlines:
   FIB/SEM images without their metadata.
 - **Settings and experiments move to `~/.fibsem`**, out of the installed package.
 
-The agent and the gateway stay in the code, and a git checkout of fibsem-os runs them
-as before. An install from PyPI shows neither: there is no agent chip or Agent page,
-`fibsem-agent`, `fibsem-mcp` and `fibsem-gateway` say they are not part of this release,
-and a `FibsemClient` script acts as the operator. `FIBSEM_UNRELEASED=1` turns them on.
+The agent, the gateway and the App Server stay in the code, and a git checkout of
+fibsem-os runs them as before. An install from PyPI shows none of them: there is no
+agent chip, Agent page or Tools → Host, and the App Server never starts, so there is no
+web app and no Slack notifications. `fibsem-agent`, `fibsem-mcp`, `fibsem-gateway`,
+`fibsem-autolamella-server` and `fibsem-volume` say they are not part of this release,
+and so do `fibsem-cli`'s microscope commands and `fibsem-cli notify` (see fibsem-cli
+below). `FIBSEM_UNRELEASED=1` turns them all on.
 
 METEOR and other offset fluorescence microscopes are a preview in 0.6.0: the support
 below is in, and tested on the simulator and in one session at a METEOR, but not yet
@@ -190,45 +190,6 @@ lists where each key went.
   choices, a doc); plugins written with the v0.5 field metadata still load, and log
   what replaced it.
 
-### Web app and App Server
-
-The App Server lets a browser on this PC, or one you pair, see and run the microscope.
-It is off by default: turn it on, and choose whether it serves the microscope and its
-devices, in Tools → Host. Both choices are remembered.
-
-- **The web app** is at `/ui/` on the App Server. Its pages:
-  - **Microscope**: connect and disconnect the microscope (refused while a run is on),
-    and the latest SEM, FIB and FM images with a scalebar and the same metadata bar as
-    the window.
-  - **Experiment**: what the open experiment is and a file explorer for its files.
-    TIFF images open in a full image viewer.
-  - **Lamellae** and **Grids**: each lamella's History and each grid's overview,
-    read-only. Grid overviews open in the image viewer.
-  - Volume experiments show their positions with a slice scrubber.
-  - **Settings**, including Slack notifications (below).
-- A browser pairs with a code shown in the window. Decisions made from the web app are
-  recorded as the operator's.
-- `FibsemClient` and the App Server's routes can insert the FM objective at a safe tilt,
-  plan a lamella run or a queue addition with its time estimate, save and return to
-  named stage positions, set and move to Volume positions, and export an image with its
-  scalebar or a lamella's animation as the window does.
-- The microscope routes are under `/microscope` (`/microscope/state`,
-  `/microscope/devices`, `/microscope/services`); read-only queries are at
-  `/services/{service}/queries/{query}`. A refused move or bad value answers 4xx with
-  `error_type` and `message`, a cancelled command 409, a bad argument 422 naming the
-  parameter, and a key the command does not read is refused naming where it belongs.
-- `fibsem-autolamella-server` and `fibsem-volume` with `--config` connect to that
-  configuration's microscope instead of the Demo one.
-
-### Slack notifications
-
-- **The instrument can post to a Slack channel**: what needs an answer, what failed and
-  when a run finishes. Set it up in the web app's Settings → Notifications, or with
-  `fibsem-cli notify setup '#channel'`, which sends a test.
-- **Store the Slack token once** with `fibsem-cli key set FIBSEM_SLACK_TOKEN`. It is kept
-  in Windows Credential Manager or the macOS Keychain instead of an environment
-  variable.
-
 ### METEOR and offset fluorescence microscopes (preview)
 
 Not yet checked end to end on a METEOR; expect fixes in 0.6.1.
@@ -277,9 +238,8 @@ Not yet checked end to end on a METEOR; expect fixes in 0.6.1.
   to the microscope. A rotation of 359.9° counts as the same place as 0.1°.
 - On a stage with a built-in shuttle, its slot is "Shuttle" and its holder "Built-in
   holder" (a slot calibrated under the old name is kept).
-- Turn the microscope's devices on or off for the session in Tools → Host; Preferences
-  sets what a new session starts with. Disabling a beam in an applied configuration
-  now takes effect.
+- Preferences sets which of the microscope's devices a session starts with. Disabling a
+  beam in an applied configuration now takes effect.
 
 ### Workflow
 
@@ -478,31 +438,12 @@ Not yet checked end to end on a METEOR; expect fixes in 0.6.1.
 
 ### fibsem-cli
 
-- **`fibsem-cli` acts through the App Server, as the operator.** It no longer connects
-  to the microscope itself: it reaches the App Server running on this machine (or
-  `--url`) with the operator token, so its moves and writes take the same routes and
-  checks as the window, and go on the experiment's record. `--manufacturer`,
-  `--ip-address` and `--config` are gone from it (the headless servers keep them).
-- Commands are in groups: `microscope get-info` and `get-state`; `stage get-position`,
-  `move-absolute`, `move-relative`, `move-to-orientation`, `move-to-device`,
-  `move-to-milling-angle`; `beam acquire-image`, `auto-focus`, `auto-contrast`, `blank`,
-  `unblank`, `set-parameters`, `turn-on`, `turn-off`; `hardware-check`;
-  `experiment list-all`; `device` and `service` with `list`, `describe`,
-  `get-parameter`, `set-parameter`, `call-command`, `call-query`. Beams are chosen with
-  `--beam-type ELECTRON|ION`, stage axes with `--x --y --z --r --t`.
-- `stage move-absolute` is the safe move, and crosses to another device by the
-  traverse. `beam set-parameters` refuses a read-only or invalid value and says when a
-  value was clipped to its limits.
-- Every length is in µm and dwell times in µs (`acquire --hfw` was in metres). `beam
-  acquire-image --out DIR` saves the images on this machine.
-- `device`/`service call-command` waits for a long command; Ctrl-C stops it.
-- `experiment list-all` lists the app's experiments folder, filtered by `--instrument`,
-  `--operator`, `--days`, `--since` and `--until`. `--root` and `--recent` are gone.
-- `hardware-check` checks the devices the App Server serves, including every
-  fluorescence setting; it never moves the objective or the stage.
-- New commands that need no App Server: `pair-device` (pair with a Device Server),
-  `notify` (Slack notifications) and `key` (store a key or token in this PC's
-  credential store).
+- **`fibsem-cli` no longer controls the microscope in this release.** Its microscope
+  commands (`microscope`, `stage`, `beam`, `hardware-check`, `experiment`, `device`,
+  `service`) now act through the App Server, which is not part of 0.6.0, so they say so
+  and exit. Stay on 0.5.3 for them, or set `FIBSEM_UNRELEASED=1`.
+- Still here: `plugins`, `pair-device` (pair with a Device Server) and `key` (store a key
+  or token in this computer's credential store).
 
 ### Changes to what v0.5.2 shipped
 

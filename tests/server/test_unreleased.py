@@ -78,6 +78,8 @@ def test_a_checkout_is_on(monkeypatch):
         ("fibsem.ai.agent.mcp.sidecar:main", ([],)),
         ("fibsem.gateway.main:main", ([],)),
         ("fibsem.gateway.launch:open_gateway_page", ()),
+        ("fibsem.applications.autolamella.launch:main", ([],)),
+        ("fibsem.applications.volume.launch:main", ([],)),
     ],
 )
 def test_the_agent_and_gateway_commands_refuse(off, main, args):
@@ -123,3 +125,25 @@ def test_a_client_is_the_operator(off, monkeypatch):
     monkeypatch.setenv(transport.OPERATOR_TOKEN_ENV, "the-operator")
     monkeypatch.delenv(transport.SERVER_TOKEN_ENV, raising=False)
     assert transport.resolve() == ("http://127.0.0.1:1", "the-operator")
+
+
+def test_a_session_does_not_start_the_app_server(off):
+    session = AppSession()
+    assert session.start_app_server(lambda: None) is False
+    assert session.app_server is None and session.alerts is None
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ["microscope", "get-state"],
+        ["notify", "status"],
+    ],
+)
+def test_fibsem_cli_refuses_what_needs_the_app_server(off, argv, capsys):
+    from fibsem import cli
+
+    with pytest.raises(SystemExit) as exit:
+        cli.main(argv)
+    assert exit.value.code == 1
+    assert "not part of this release" in capsys.readouterr().err

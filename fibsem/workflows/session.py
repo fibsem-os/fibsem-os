@@ -21,7 +21,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 from psygnal import Signal
 
 from fibsem import config as cfg
-from fibsem import utils
+from fibsem import unreleased, utils
 from fibsem.acting import AGENT, OPERATOR, ActorKind
 from fibsem.ai.agent.session import AgentSession
 from fibsem.alerts import Alerts
@@ -440,9 +440,15 @@ class AppSession:
         """Host the App Server over this session, or keep the one running.
 
         ``app_context`` builds the application's ``/app`` view over the
-        session. Never raises (see ``fibsem.server.hosting``).
+        session. Never raises (see ``fibsem.server.hosting``). Not where the
+        App Server is not released (``fibsem.unreleased``): nothing starts,
+        and False.
         """
         from fibsem.server import hosting
+
+        if not unreleased.enabled():
+            logging.info("App Server: not part of this release, not started")
+            return False
 
         if self.app_server is None:
             self.app_server = hosting.AppServerHost(

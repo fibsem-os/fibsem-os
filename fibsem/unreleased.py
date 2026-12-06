@@ -1,5 +1,6 @@
 """Whether this install runs the parts of fibsemOS that are not released yet: the
-agent and the gateway.
+agent, the gateway and the App Server (with the web app, ``fibsem-cli``'s
+microscope commands and Slack alerts, which run through it).
 
 On when running from a git checkout of fibsem-os, off in an install from a
 release. ``FIBSEM_UNRELEASED=1`` or ``0`` overrides either way.
@@ -15,7 +16,7 @@ NOT_RELEASED = "{what} is not part of this release of fibsemOS."
 
 
 def enabled() -> bool:
-    """Whether the agent and the gateway run here."""
+    """Whether the agent, the gateway and the App Server run here."""
     value = os.environ.get(ENV, "").strip()
     if value in ("0", "1"):
         return value == "1"
