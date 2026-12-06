@@ -15,12 +15,21 @@ from qtpy.QtCore import Qt
 
 from fibsem.imaging.reduce import downsample
 from fibsem.structures.image import FibsemImage
+from fibsem.theme.tokens import ACCENT_COLOR
 from fibsem.ui.widgets.canvas.canvas_base import (
     _MAX_DISPLAY_PX,
     FibsemCanvasBase,
 )
+from fibsem.ui.widgets.canvas.overlays.image_stats import ImageStatsPanel, region_stats
 from fibsem.ui.widgets.canvas.overlays.loupe import Loupe, patch, pixels_across
+from fibsem.ui.widgets.canvas.overlays.rect_overlay import RectOverlay
 from fibsem.ui.widgets.canvas.overlays.ruler_profile import place_bottom_left
+from fibsem.ui.widgets.canvas.overlays.view_map import (
+    ZOOMED_IN,
+    ViewMap,
+    thumbnail_step,
+    view_share,
+)
 
 _logger = logging.getLogger(__name__)
 
@@ -44,16 +53,28 @@ class FibsemImageCanvas(FibsemCanvasBase):
             [int, int], Optional[Tuple[str, Optional[float]]]
         ] = self._frame_readout
         self.cursor_moved.connect(self._show_pixel)
-        # The values the ruler's profile is read from, in this canvas's pixels; None
-        # for none. Replaced by the FM canvas, whose frame is a colour composite.
+        # The values the ruler's profile and the image stats are read from, in this
+        # canvas's pixels; None for none. Replaced by the FM canvas, whose frame is a
+        # colour composite.
         self.profile_frame: Callable[[], Optional[np.ndarray]] = lambda: self._frame
         # The loupe, at the bottom left while on.
         self._loupe = Loupe(self)
         self._loupe_at: Optional[Tuple[int, int]] = None  # the image pixel it shows
-        self.btn_loupe = self._add_overlay_button(
-            "mdi:magnify-plus-outline", "Loupe (L)", self.toggle_loupe, checkable=True
+        self.btn_loupe = self._measure.add_tool(
+            "mdi:magnify-plus-outline", "Loupe", "Z", self.toggle_loupe
         )
         self._contrast.changed.connect(self._refresh_loupe)
+        # The view map, top left while zoomed in; its thumbnail is redrawn only when
+        # the frame or the contrast changes, its box whenever the view moves.
+        self._view_map = ViewMap(self)
+        self._view_map.moved_to.connect(self._centre_view_on)
+        self._contrast.changed.connect(self._refresh_thumbnail)
+        # Image stats: the panel, and the box it also reads (made when first shown).
+        self._stats = ImageStatsPanel(self)
+        self._stats_box: Optional[RectOverlay] = None
+        self.btn_stats = self._measure.add_tool(
+            "mdi:chart-box-outline", "Image stats", "S", self.toggle_stats
+        )
 
     def _frame_readout(
         self, col: int, row: int
@@ -90,7 +111,6 @@ class FibsemImageCanvas(FibsemCanvasBase):
     def toggle_loupe(self) -> None:
         """Show or hide the loupe, from :attr:`btn_loupe`."""
         on = self.btn_loupe.isChecked()
-        self.btn_loupe.setToolTip("Hide loupe (L)" if on else "Loupe (L)")
         if not on:
             self._loupe_at = None
         self._loupe.set_on(on)
@@ -117,14 +137,134 @@ class FibsemImageCanvas(FibsemCanvasBase):
         at = self._loupe_at
         self._loupe.show_patch(None if at is None else self.loupe_patch(*at))
 
-    def keyPressEvent(self, event) -> None:
-        """L switches the loupe; every other key is the base canvas's."""
-        if (
-            event.key() == Qt.Key.Key_L
-            and not event.modifiers()
-            and self.btn_loupe.isVisibleTo(self)
+    # ── view map ──────────────────────────────────────────────────────────
+
+    def _refresh_thumbnail(self) -> None:
+        base = self._display_base
+        imgs = self._ax.get_images()
+        if base is None or not imgs:
+            self._view_map.set_thumbnail(None)
+        else:
+            step = thumbnail_step(*base.shape[:2])
+            values = base[::step, ::step]
+            if base.ndim == 2:  # gamma as drawn; the image artist holds the limits
+                values = self._contrast.display(values)[0]
+            rgba = imgs[0].to_rgba(np.asarray(values), bytes=True)
+            self._view_map.set_thumbnail(rgba)
+        self._refresh_view_map()
+
+    def _refresh_view_map(self) -> None:
+        """Show the map while zoomed in, with the view's box on it."""
+        view_map = getattr(self, "_view_map", None)
+        if view_map is None:  # still being built
+            return
+        w, h = self._img_w, self._img_h
+        if not w or not h or not self._toolbar_visible:
+            view_map.hide()
+            return
+        view = view_share(self._ax.get_xlim(), self._ax.get_ylim(), w, h)
+        view_map.set_view(view)
+        zoomed = (view[2] - view[0]) < ZOOMED_IN or (view[3] - view[1]) < ZOOMED_IN
+        if zoomed and view_map.isHidden():
+            view_map.show()
+            view_map.raise_()
+        elif not zoomed and not view_map.isHidden():
+            view_map.hide()
+
+    def _centre_view_on(self, fx: float, fy: float) -> None:
+        """Move the view, at its zoom, to centre on (*fx*, *fy*) of the image."""
+        w, h = self._img_w, self._img_h
+        if not w or not h:
+            return
+        for get, set_, centre in (
+            (self._ax.get_xlim, self._ax.set_xlim, fx * w - 0.5),
+            (self._ax.get_ylim, self._ax.set_ylim, fy * h - 0.5),
         ):
-            self.btn_loupe.click()
+            a, b = get()
+            half = (b - a) / 2  # signed: keeps the axis the way it runs
+            set_(centre - half, centre + half)
+        self._view_moved_by_user()
+        self._schedule_redraw()
+
+    def _schedule_redraw(self) -> None:
+        super()._schedule_redraw()
+        self._refresh_view_map()
+
+    def clear(self) -> None:
+        super().clear()
+        self._refresh_view_map()
+
+    def set_toolbar_visible(self, visible: bool) -> None:
+        super().set_toolbar_visible(visible)
+        self._refresh_view_map()  # chrome, as the toolbar is
+
+    # ── image stats ───────────────────────────────────────────────────────
+
+    def toggle_stats(self) -> None:
+        """Show or hide the image stats and their box, from :attr:`btn_stats`."""
+        on = self.btn_stats.isChecked()
+        if on and self._stats_box is None:
+            self._stats_box = RectOverlay(
+                color=ACCENT_COLOR, linestyle="--", linewidth=1, alpha=0.9
+            )
+            self._stats_box.rect_changed.connect(self._refresh_stats)
+            if self._img_w and self._img_h:  # above the ruler, which sits mid-height
+                w, h = self._img_w, self._img_h
+                self._stats_box.set_rect(w * 0.375, h * 0.15, w * 0.25, h * 0.25)
+            self.add_overlay(self._stats_box)
+        elif not on and self._stats_box is not None:
+            self.remove_overlay(self._stats_box)
+            self._stats_box = None
+        self._stats.set_on(on)
+        self._claim_input()
+        self._refresh_stats()
+        self.draw_idle()
+
+    def toggle_ruler(self) -> None:
+        super().toggle_ruler()
+        self._claim_input()
+
+    def _claim_input(self) -> None:
+        """The ruler and the stats box share input while either is on: each is
+        dragged by its own handles, so neither gets in the other's way."""
+        ruler, box = self._ruler_overlay, self._stats_box
+        tools = [
+            tool
+            for tool, button in ((ruler, self.btn_toggle_ruler), (box, self.btn_stats))
+            if tool is not None and button.isChecked()
+        ]
+        if tools:
+            self.set_active_overlay(tools[0], tools[1:])
+        else:
+            self.set_active_overlay(
+                self._mode_overlay if self.btn_mode.isChecked() else None
+            )
+
+    def _refresh_stats(self, *_args) -> None:
+        if not self.btn_stats.isChecked():
+            return
+        frame = self.profile_frame()
+        if frame is None:
+            self._stats.show_stats(None, None, "Box")
+            return
+        box_stats, name = None, "Box"
+        if self._stats_box is not None and self._stats_box._patch is not None:
+            r = self._stats_box.get_rect()
+            box = (r["x0"], r["y0"], r["x1"], r["y1"])
+            box_stats = region_stats(frame, box)
+            name = f"Box {r['width']}×{r['height']}"
+        self._stats.show_stats(region_stats(frame), box_stats, name)
+
+    # ── keys ──────────────────────────────────────────────────────────────
+
+    def keyPressEvent(self, event) -> None:
+        """Z switches the loupe (zoom) and S the image stats; every other key is the
+        base canvas's."""
+        button = {Qt.Key.Key_Z: self.btn_loupe, Qt.Key.Key_S: self.btn_stats}.get(
+            event.key()
+        )
+        if button is not None and not event.modifiers() and self._tool_ready(button):
+            button.click()
             event.accept()
             return
         super().keyPressEvent(event)
@@ -132,14 +272,16 @@ class FibsemImageCanvas(FibsemCanvasBase):
     def _escape(self) -> bool:
         if super()._escape():
             return True
-        if self.btn_loupe.isChecked():
-            self.btn_loupe.click()
-            return True
+        for button in (self.btn_stats, self.btn_loupe):
+            if button.isChecked():
+                button.click()
+                return True
         return False
 
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)
         place_bottom_left(self)
+        self._refresh_view_map()
 
     def _content_extent(self) -> Optional[Tuple[float, float, float, float]]:
         """The image artist's extent, or None before any image is set."""
@@ -229,6 +371,8 @@ class FibsemImageCanvas(FibsemCanvasBase):
         self._notify_overlays(self._content_rect())
         self._refresh_zoom_chip()
         self._refresh_loupe()
+        self._refresh_stats()
+        self._refresh_thumbnail()
         self.draw_idle()
 
     def update_display(
@@ -265,4 +409,6 @@ class FibsemImageCanvas(FibsemCanvasBase):
         if self._ruler_overlay is not None:
             self._ruler_overlay.refresh_profile()  # the new frame's intensities
         self._refresh_loupe()
+        self._refresh_stats()
+        self._refresh_thumbnail()
         self.draw_idle()

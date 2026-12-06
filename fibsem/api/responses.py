@@ -370,6 +370,9 @@ class Health:
     # when neither, and absent from a server without the link.
     halted: Optional[str] = None
     lost_contact: Optional[str] = None
+    # The name of the computer it serves from: its file's ``info.name``, else
+    # the computer's own name; absent from an older server.
+    computer: Optional[str] = None
 
 
 @dataclass

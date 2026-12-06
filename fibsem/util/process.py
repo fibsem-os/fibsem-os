@@ -17,6 +17,10 @@ from typing import Callable, Dict, Optional, Tuple
 
 STOP_POLL_S = 0.5
 
+# Read once: a test that patches sys.platform must never send pid_alive down the
+# POSIX path on Windows, where os.kill(pid, 0) is a Ctrl-C to the whole console.
+_WINDOWS = sys.platform == "win32"
+
 _log = logging.getLogger(__name__)
 
 # JobObjectExtendedLimitInformation, and its limit that ends the job's
@@ -68,7 +72,7 @@ def pid_alive(pid) -> bool:
     """Whether process *pid* is running; False for anything not a pid."""
     if not isinstance(pid, int) or not 0 < pid < 2**32:
         return False
-    if sys.platform == "win32":
+    if _WINDOWS:
         return _windows_pid_alive(pid)
     try:
         os.kill(pid, 0)
