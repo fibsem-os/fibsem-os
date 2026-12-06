@@ -50,3 +50,18 @@ def test_no_gateway_shortcut_where_it_is_not_released(window, monkeypatch):
     assert "gateway" not in menu_bar.shortcut_actions
     for action in bar.actions()[len(before) :]:
         bar.removeAction(action)
+
+
+def test_no_host_entry_where_the_app_server_is_not_released(window, monkeypatch):
+    from fibsem import unreleased
+
+    monkeypatch.setenv(unreleased.ENV, "0")
+    menu_bar = window.menu_bar
+    bar = menu_bar._host.menuBar()
+    before = list(bar.actions())
+    menu_bar._create_menu_bar()
+    added = bar.actions()[len(before) :]
+    tools = next(a.menu() for a in added if a.text() == "Tools")
+    assert menu_bar.action_app_server not in tools.actions()
+    for action in added:
+        bar.removeAction(action)

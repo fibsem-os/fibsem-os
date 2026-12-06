@@ -328,6 +328,16 @@ def test_the_kickoff_reads_the_base_skill_then_the_task_skill_or_asks():
     assert "mill 01 and 02" in goal and "Before acting on it" in goal
 
 
+def _flag(command, flag):
+    """A flag's value, given as ``--flag value`` or, by newer SDKs, ``--flag=value``."""
+    for i, part in enumerate(command):
+        if part == flag:
+            return command[i + 1]
+        if part.startswith(flag + "="):
+            return part[len(flag) + 1 :]
+    raise AssertionError(f"{flag} is not in the command")
+
+
 def test_the_agent_has_the_fibsem_tools_and_its_skills_and_nothing_else(tmp_path):
     pytest.importorskip("claude_agent_sdk")
     checkout = harness_mod.find_checkout()
@@ -398,8 +408,8 @@ def test_the_agent_has_the_fibsem_tools_and_its_skills_and_nothing_else(tmp_path
     command = transport._build_command()
     assert "--strict-mcp-config" in command
     assert "--setting-sources=project" in command
-    assert command[command.index("--permission-mode") + 1] == "dontAsk"
-    allowed = command[command.index("--allowedTools") + 1].split(",")
+    assert _flag(command, "--permission-mode") == "dontAsk"
+    allowed = _flag(command, "--allowedTools").split(",")
     assert "Skill(autolamella)" in allowed and "mcp__fibsem__*" in allowed
     assert "bypassPermissions" not in command
     assert not any("t0k" in part for part in command), "the token is in argv"
