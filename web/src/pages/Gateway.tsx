@@ -17,6 +17,7 @@ import {
 import { useGatewayAsk } from "@/pages/agent/Cards";
 import { DeviceServerRow } from "@/pages/gateway/DeviceServerRow";
 import { ConfigurationsLink } from "@/pages/gateway/Configurations";
+import { useStartDevices } from "@/pages/gateway/StartDevices";
 import { ConnectionsButton } from "@/pages/gateway/Connections";
 import { History } from "@/pages/gateway/History";
 import { Customise } from "@/pages/gateway/Customise";
@@ -197,6 +198,8 @@ function Starting({
   defaults,
   app,
   setApp,
+  words = () => "Start the app",
+  beside,
 }: {
   state: GatewayState;
   start: (body: unknown) => void;
@@ -206,6 +209,10 @@ function Starting({
   defaults?: Defaults;
   app: string;
   setApp: (app: string) => void;
+  /** The start button's words, by the app's name. */
+  words?: (app: string) => string;
+  /** What sits beside the start button. */
+  beside?: ReactNode;
 }) {
   // From the Hub, an app that can run without its window starts without:
   // a window is closed only at its own computer.
@@ -368,7 +375,8 @@ function Starting({
           {chosen?.name} runs only with its window.
         </p>
       )}
-      <div className="flex justify-end">
+      <div className="flex flex-wrap items-center justify-end gap-3">
+        {beside}
         <Button
           variant="primary"
           disabled={busy || !chosen || (windowed && !window && !chosen?.headless) || !ready}
@@ -382,7 +390,7 @@ function Starting({
             })
           }
         >
-          {busy ? "Starting…" : "Start the app"}
+          {busy ? "Starting…" : words(chosen?.name ?? "the app")}
         </Button>
       </div>
     </>
@@ -824,7 +832,10 @@ export function AppCard({
     },
   });
   useErrorClearsWhen(act, `${state.mode}|${state.pid}`);
-  const busy = state.switching || act.isPending;
+  const devices = useStartDevices(remote ? [] : (state.device_servers ?? []), (body) =>
+    act.mutate({ path: "/gateway/start", body }),
+  );
+  const busy = state.switching || act.isPending || devices.busy;
   const [app, setApp] = useState(
     state.apps.find((a) => a.key === defaults?.app)?.key ?? state.apps[0]?.key ?? "",
   );
@@ -904,8 +915,11 @@ export function AppCard({
             defaults={own}
             app={app}
             setApp={setApp}
-            start={(body) => act.mutate({ path: "/gateway/start", body })}
+            start={devices.go}
+            words={devices.words}
+            beside={devices.choice}
           />
+          {devices.steps}
         </>
       ) : (
         <>

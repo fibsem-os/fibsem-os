@@ -124,10 +124,25 @@ def _indent(line: str) -> int:
     return len(line) - len(line.lstrip(" "))
 
 
-def _set_nested(text: str, name: str, keys: Sequence[str], value: Any) -> str:
+def _block_end(lines: List[str], at: int, end: int) -> int:
+    """The line after the key at *at* and everything nested under it."""
+    indent = _indent(lines[at])
+    after = at + 1
+    for i in range(at + 1, end):
+        if _quiet(lines[i]):
+            continue
+        if _indent(lines[i]) <= indent:
+            break
+        after = i + 1
+    return after
+
+
+def _set_nested(
+    text: str, name: str, keys: Sequence[str], value: Any, sections: bool = False
+) -> str:
     """*text* with the mapping key at *keys* set to *value*, keeping the
     line's comment; the last key is added to its section when missing, and
-    a missing section is refused."""
+    a missing section is added when *sections*, else refused."""
     lines = text.splitlines(keepends=True)
     if lines and not lines[-1].endswith("\n"):
         lines[-1] += "\n"
@@ -150,15 +165,19 @@ def _set_nested(text: str, name: str, keys: Sequence[str], value: Any) -> str:
                     found = i
                     break
         if found is None:
-            if depth < len(keys) - 1:
+            if depth < len(keys) - 1 and not sections:
                 raise EntryRefused(
                     f"{name} has no {'.'.join(keys[: depth + 1])} section: add it in the app."
                 )
             at = parent + 4 if child is None else child
-            lines.insert(
-                last + 1 if child is not None else start,
-                f"{' ' * at}{key}: {_text(value)}\n",
+            added = [
+                f"{' ' * (at + 4 * i)}{k}:\n" for i, k in enumerate(keys[depth:-1])
+            ]
+            added.append(
+                f"{' ' * (at + 4 * (len(keys) - 1 - depth))}{keys[-1]}: {_text(value)}\n"
             )
+            spot = start if child is None else _block_end(lines, last, end)
+            lines[spot:spot] = added
             return "".join(lines)
         if depth == len(keys) - 1:
             lines[found] = _value_replaced(lines[found], key, value)
@@ -205,17 +224,31 @@ def _checked(key: str, value: Any) -> Any:
 
 def save(path: Path, values: Dict[str, Any]) -> None:
     """Write the fields in *values* whose value differs from the file's."""
+    places = {key: where for key, (where, _) in FIELDS.items()}
+    save_fields(path, values, places, _checked)
+
+
+def save_fields(
+    path: Path,
+    values: Dict[str, Any],
+    places: Dict[str, Where],
+    checked: Callable[[str, Any], Any],
+    sections: bool = False,
+) -> None:
+    """Write the fields in *values* whose value differs from the file's,
+    each at its place in *places*, as *checked* lets it; a missing section
+    is added when *sections*, else refused. None leaves a field as it is."""
     text = _read(path)
     _settings(text, path.name)
     before = yaml.safe_load(text) or {}
     expected = copy.deepcopy(before)
     for key, raw in values.items():
-        if key not in FIELDS:
+        if key not in places:
             raise EntryRefused(f"{key} is no parameter here.")
         if raw is None:
             continue
-        where, _ = FIELDS[key]
-        value = _checked(key, raw)
+        where = places[key]
+        value = checked(key, raw)
         if _get(before, where) == value:
             continue
         if where[0] == "device":
@@ -225,10 +258,12 @@ def save(path: Path, values: Dict[str, Any]) -> None:
                 raise EntryRefused(f"{path.name} has no {where[1]} entry.")
             entry[where[2]] = value
         else:
-            text = _set_nested(text, path.name, where, value)
+            text = _set_nested(text, path.name, where, value, sections)
             node = expected
             for part in where[:-1]:
-                node = node.setdefault(part, {})
+                if not isinstance(node.get(part), dict):
+                    node[part] = {}
+                node = node[part]
             node[where[-1]] = value
     if yaml.safe_load(text) != expected:
         raise EntryRefused(f"{path.name} couldn't be edited safely: change it by hand.")
