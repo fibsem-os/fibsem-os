@@ -268,9 +268,10 @@ class LamellaDefaultConfigWidget(QWidget):
         self.canvas = FibsemImageCanvas()
         self.canvas.setMinimumSize(_PREVIEW_W // 2, _PREVIEW_H // 2)
         # Config preview: keep only fit-to-view + scalebar + crosshair toggles;
-        # drop contrast / ruler (mode is already hidden until an overlay arms it).
+        # drop contrast and the measure tools (mode is already hidden until an
+        # overlay arms it).
         self.canvas.btn_contrast.hide()
-        self.canvas.btn_toggle_ruler.hide()
+        self.canvas.hide_measure_tools()
         # Seed the black background (gives the overlays their pixel dimensions and the
         # canvas its scalebar); then attach overlays. POI is added *before* the
         # alignment rect so its press handler wins when the marker sits inside the rect.

@@ -746,7 +746,7 @@ def render_imaging(h: Harness) -> None:
         "view-toolbar",
         target=sem_panel,
         callouts=[
-            sem_canvas.btn_toggle_ruler,
+            sem_canvas.btn_measure,
             sem_canvas.btn_contrast,
             sem_canvas.btn_toggle_crosshair,
             sem_canvas.btn_toggle_scalebar,

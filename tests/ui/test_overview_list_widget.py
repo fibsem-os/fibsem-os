@@ -14,7 +14,7 @@ import pytest
 
 pytest.importorskip("qtpy.QtWidgets")
 
-from qtpy.QtWidgets import QApplication
+from qtpy.QtWidgets import QApplication, QLabel, QMenu
 
 from fibsem.ui.fm.widgets.fm_overview_widget import PlacedOverviewImageRecord
 from fibsem.ui.widgets.overview_list_widget import OverviewListWidget
@@ -181,3 +181,53 @@ def test_a_selection_that_was_removed_does_not_come_back():
     widget.set_records([_record(1)])
 
     assert widget.selected_id() is None
+
+
+# ── opacity ───────────────────────────────────────────────────────────────
+
+
+def test_the_opacity_slider_says_which_overview_and_how_much():
+    widget = _widget(_record(1), _record(2))
+    heard = []
+    widget.opacity_changed.connect(lambda rid, value: heard.append((rid, value)))
+    row = widget._rows["overview-2"]
+    row.opacity_slider.setValue(40)
+    assert heard == [("overview-2", 0.4)]
+
+
+def test_a_faded_overview_keeps_its_opacity_button_at_rest():
+    faded = _record(1)
+    faded.opacity = 0.5
+    widget = _widget(faded, _record(2))
+    assert widget._rows["overview-1"].opacity_slider.value() == 50
+    assert not widget._rows["overview-1"].btn_opacity.isHidden()
+    assert widget._rows["overview-2"].btn_opacity.isHidden()
+
+
+def test_a_refresh_moves_the_slider_without_echoing_it():
+    record = _record(1)
+    widget = _widget(record)
+    heard = []
+    widget.opacity_changed.connect(lambda *a: heard.append(a))
+    record.opacity = 0.25
+    widget.refresh([record])
+    assert widget._rows["overview-1"].opacity_slider.value() == 25
+    assert heard == []
+
+
+def test_the_opacity_menu_shows_the_value_and_closing_it_keeps_the_slider_wired():
+    widget = _widget(_record(1))
+    heard = []
+    widget.opacity_changed.connect(lambda rid, value: heard.append(value))
+    row = widget._rows["overview-1"]
+    for _ in range(2):  # a second open must not stack a second value label
+        row._open_opacity()
+        menu = row.findChild(QMenu)
+        row.opacity_slider.setValue(30)
+        values = [lbl.text() for lbl in menu.findChildren(QLabel, "valLbl")]
+        assert values == ["30%"]
+        menu.close()
+        menu.deleteLater()
+        QApplication.processEvents()
+    row.opacity_slider.setValue(70)
+    assert heard[-1] == 0.7

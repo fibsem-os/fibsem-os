@@ -10,7 +10,7 @@ the widget, behind the hooks at the bottom of this class.
 from __future__ import annotations
 
 import logging
-from typing import Callable, Iterable, List, Optional
+from typing import Any, Callable, Dict, Iterable, List, Optional
 
 from qtpy.QtCore import Signal
 from qtpy.QtWidgets import QLabel, QWidget
@@ -27,6 +27,7 @@ from fibsem.ui.widgets.custom_widgets import (
     ContextMenuConfig,
     TitledPanel,
 )
+from fibsem.ui.widgets.overview_list_widget import OverviewListWidget
 
 logger = logging.getLogger(__name__)
 
@@ -59,6 +60,9 @@ class OverviewWidgetBase(QWidget):
     PICK_RADIUS_PX = 12
     # The right-click entry that asks for a new position.
     ADD_POSITION_LABEL = "Add Position Here"
+    # Each widget's overviews by id, and the list that shows them as rows.
+    _records: Dict[str, Any]
+    overview_list: OverviewListWidget
 
     def __init__(
         self, session: OverviewSession, parent: Optional[QWidget] = None
@@ -453,6 +457,19 @@ class OverviewWidgetBase(QWidget):
             except (TypeError, RuntimeError, ValueError, KeyError):
                 pass
         super().closeEvent(event)
+
+    def set_overview_opacity(self, record_id: str, opacity: float) -> bool:
+        """Fade one overview, 0 to 1, so one under it shows through. False if the id
+        is unknown. Every tile of it fades together, and its row updates in place."""
+        record = self._records.get(record_id)
+        if record is None:
+            return False
+        record.opacity = min(max(float(opacity), 0.0), 1.0)
+        canvas = self._real_space_canvas()
+        for key in getattr(record, "keys", None) or [record_id]:
+            canvas.set_image_opacity(key, record.opacity)
+        self.overview_list.refresh(list(self._records.values()))
+        return True
 
     # ── what each widget supplies ────────────────────────────────────────
 
