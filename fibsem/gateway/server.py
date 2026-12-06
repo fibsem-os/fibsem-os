@@ -60,10 +60,12 @@ from fibsem.gateway.device_servers import DeviceServers, EntryRefused, PairRefus
 from fibsem.gateway.gateway import (
     HISTORY_MAX,
     HISTORY_SHOWN,
+    PROGRAM,
     Gateway,
     GatewayRefused,
     GatewayState,
     History,
+    asked_from,
     saved_configurations,
 )
 from fibsem.gateway.health import ServersHealth
@@ -165,6 +167,33 @@ class Caller:
     # This install's own operator token: the operator at this computer (the
     # gateway's window, or the page it opens), never a paired computer.
     local: bool = False
+    # How History names where the call came from (`asked_from`).
+    via: str = PROGRAM
+
+
+def _caller(auth: GatewayAuth, request: HTTPConnection) -> Caller:
+    """Who is calling: the operator (from the page or a program), or a paired
+    Hub; refused otherwise."""
+    token = _bearer_token(request)
+    who = auth.operator(token)
+    if who is not None:
+        local = _matches(token, auth.token)
+        return Caller(
+            who=who,
+            operator=True,
+            may_switch=True,
+            local=local,
+            via=asked_from(request.headers),
+        )
+    hub = auth.hub(token)
+    if hub is not None:
+        return Caller(
+            who=hub.name,
+            operator=False,
+            may_switch=SWITCH_MODES in hub.grants,
+            via="hub",
+        )
+    raise _refused(401, "unauthorized", "Pair with the gateway first.")
 
 
 def _settings(body: Dict[str, Any]) -> Optional[Dict[str, Any]]:
@@ -217,7 +246,7 @@ def _asked_from(request: Request, body: Dict[str, Any]) -> str:
 
 def _said(gateway: Gateway) -> Callable[[Any, str], None]:
     """What the role routes changed, in the gateway's history."""
-    return lambda found, what: gateway.record_access(found.who, "page", what)
+    return lambda found, what: gateway.record_access(found.who, found.via, what)
 
 
 def routes_beside_the_app() -> List[APIRouter]:
@@ -264,7 +293,7 @@ def _remote_device_server_routes(
         except EntryRefused as refused:
             raise _refused(refused.status, "bad_entry", str(refused)) from None
         name = path.name if path is not None else "the configuration"
-        gateway.record_access(found.who, "page", f"{what} in {name}")
+        gateway.record_access(found.who, found.via, f"{what} in {name}")
         return gateway.state()
 
     @app.post("/gateway/device-servers", response_model=GatewayState)
@@ -334,7 +363,7 @@ def _remote_device_server_acts(
                 remote_servers.switch(key, act)
         except PairRefused as refused:
             raise _refused(refused.status, "device_server", str(refused)) from None
-        gateway.record_access(found.who, "page", f"{act} the Device Server at {key}")
+        gateway.record_access(found.who, found.via, f"{act} the Device Server at {key}")
         return gateway.state()
 
     @app.post("/gateway/device-servers/{key}/pair", response_model=GatewayState)
@@ -405,7 +434,7 @@ def _config_routes(
             described = configurations.describe(path)
         except EntryRefused as refused:
             raise _refused(refused.status, "bad_configuration", str(refused)) from None
-        gateway.record_access(found.who, "page", f"saved the configuration {name}")
+        gateway.record_access(found.who, found.via, f"saved the configuration {name}")
         if remote_servers is not None:
             remote_servers.changed()
         return described
@@ -466,7 +495,7 @@ def _configuration_list_routes(
         except ValueError as refused:
             raise _refused(422, "bad_configuration", str(refused)) from None
         gateway.refresh_facts()
-        gateway.record_access(found.who, "page", what)
+        gateway.record_access(found.who, found.via, what)
         return gateway.state()
 
     @app.post("/gateway/configurations", response_model=GatewayState)
@@ -555,17 +584,7 @@ def build_gateway_app(
     app.state.auth = auth
 
     def caller(request: HTTPConnection) -> Caller:
-        token = _bearer_token(request)
-        who = auth.operator(token)
-        if who is not None:
-            local = _matches(token, auth.token)
-            return Caller(who=who, operator=True, may_switch=True, local=local)
-        hub = auth.hub(token)
-        if hub is not None:
-            return Caller(
-                who=hub.name, operator=False, may_switch=SWITCH_MODES in hub.grants
-            )
-        raise _refused(401, "unauthorized", "Pair with the gateway first.")
+        return _caller(auth, request)
 
     def switcher(request: HTTPConnection) -> Caller:
         found = caller(request)
@@ -582,9 +601,9 @@ def build_gateway_app(
         force = bool(body.get("force", False))
         if force and not found.operator:
             raise _refused(403, "operator_only", "Only the operator forces a stop.")
-        via = str(body.get("via") or "") if found.operator else "hub"
+        via = str(body.get("via") or "") if found.operator else ""
         try:
-            return act(force, via or "page")
+            return act(force, via or found.via)
         except GatewayRefused as refusal:
             raise _refused(refusal.status, refusal.error_type, str(refusal)) from None
 
@@ -912,14 +931,15 @@ def build_gateway_app(
             the Device Server (`fibsem.gateway.peers`); no one else."""
             peer = auth.peer(_bearer_token(request))
             if peer is not None and START_DEVICE_SERVER in peer.grants:
-                return Caller(who=peer.name, operator=False, may_switch=False)
+                return Caller(
+                    who=peer.name, operator=False, may_switch=False, via="gateway"
+                )
             found = caller(request)
             operator_only(found, "starts and stops it")
             return found
 
         def device_server_act(found: Caller, act: str) -> dict:
-            via = "page" if found.operator else "gateway"
-            gateway.record_access(found.who, via, f"{act} the Device Server")
+            gateway.record_access(found.who, found.via, f"{act} the Device Server")
             done = device_server.start if act == "start" else device_server.stop
             return asdict(done())
 
@@ -980,7 +1000,7 @@ def build_gateway_app(
             except LookupError as error:
                 raise _refused(404, "no_ask", str(error)) from None
             what = "allowed" if allow else "denied"
-            gateway.record_access(found.who, "page", f"{what} {name} (gateway)")
+            gateway.record_access(found.who, found.via, f"{what} {name} (gateway)")
             return {"answered": what, "name": name}
 
         @app.post("/gateway/peers/asks/{ask}/allow")
@@ -1047,7 +1067,7 @@ def build_gateway_app(
             row = gateway_settings.set_key(name, (body or {}).get("value"))
         except gateway_settings.KeyRefused as refused:
             raise _refused(refused.status, refused.error_type, str(refused)) from None
-        gateway.record_access(found.who, "page", f"set key {name}")
+        gateway.record_access(found.who, found.via, f"set key {name}")
         return {**row, "can_set": True}
 
     @app.delete("/gateway/secrets/{name}")
@@ -1059,7 +1079,7 @@ def build_gateway_app(
             row = gateway_settings.remove_key(name)
         except gateway_settings.KeyRefused as refused:
             raise _refused(refused.status, refused.error_type, str(refused)) from None
-        gateway.record_access(found.who, "page", f"removed key {name}")
+        gateway.record_access(found.who, found.via, f"removed key {name}")
         return {**row, "can_set": True}
 
     def _connector_refused(refused: gateway_settings.KeyRefused):
@@ -1086,7 +1106,7 @@ def build_gateway_app(
             )
         except gateway_settings.KeyRefused as refused:
             raise _connector_refused(refused) from None
-        gateway.record_access(found.who, "page", f"saved connector {name}")
+        gateway.record_access(found.who, found.via, f"saved connector {name}")
         return saved
 
     @app.delete("/gateway/connectors/{name}")
@@ -1096,7 +1116,7 @@ def build_gateway_app(
             gateway_settings.remove_connector(name, found.local)
         except gateway_settings.KeyRefused as refused:
             raise _connector_refused(refused) from None
-        gateway.record_access(found.who, "page", f"removed connector {name}")
+        gateway.record_access(found.who, found.via, f"removed connector {name}")
         return {"removed": name}
 
     @app.post("/gateway/connectors/{name}/test")
@@ -1125,7 +1145,7 @@ def build_gateway_app(
         except gateway_settings.KeyRefused as refused:
             raise _connector_refused(refused) from None
         changed = ", ".join(f"{k} {v}" for k, v in sorted((body or {}).items()))
-        gateway.record_access(found.who, "page", f"set {changed}")
+        gateway.record_access(found.who, found.via, f"set {changed}")
         return {**saved, "at_this_pc": found.local}
 
     @app.post("/gateway/show")
@@ -1197,13 +1217,13 @@ def build_gateway_app(
             raise _refused(404, "not_found", str(exc)) from None
         if own is not None:
             # _own() names an agent only when the gateway has one.
-            cast(GatewayAgent, agent).end(found.who, "page")
+            cast(GatewayAgent, agent).end(found.who, found.via)
         replacing = own or (replaced.name if replaced else None)
         allowed = f"Allowed {computer.name}" + (
             f", replacing {replacing}" if replacing else ""
         )
         logger.info("%s: %s", found.who, allowed)
-        gateway.record_access(found.who, "page", allowed)
+        gateway.record_access(found.who, found.via, allowed)
         if agent is not None:
             agent.allowed(computer.name, found.who, replacing)
         return {"id": ask_id, "allowed": True, "name": computer.name}
@@ -1224,7 +1244,9 @@ def build_gateway_app(
             raise _refused(404, "not_found", str(exc)) from None
         logger.info("%s denied %s", found.who, ask.name)
         gateway.record_access(
-            found.who, "page", f"Denied {ask.name}" + (f": {reason}" if reason else "")
+            found.who,
+            found.via,
+            f"Denied {ask.name}" + (f": {reason}" if reason else ""),
         )
         return {"id": ask_id, "allowed": False, "name": None}
 
@@ -1239,8 +1261,8 @@ def build_gateway_app(
         app.include_router(mcp.router())
     if passthrough is not None:
 
-        def answered(method: str, path: str, status: int, token: str) -> None:
-            _record_library(gateway, auth, method, path, status, token)
+        def answered(method: str, path: str, status: int, token: str, via: str) -> None:
+            _record_library(gateway, auth, method, path, status, token, via)
             _record_hub_act(gateway, auth, method, path, status, token)
 
         passthrough.on_answered = answered
@@ -1266,7 +1288,13 @@ def _record_hub_act(
 
 
 def _record_library(
-    gateway, auth: GatewayAuth, method: str, path: str, status: int, token: str
+    gateway,
+    auth: GatewayAuth,
+    method: str,
+    path: str,
+    status: int,
+    token: str,
+    via: str,
 ) -> None:
     """A playbook, skill or subagent saved, made or removed through the
     gateway (the Knowledge window) goes in History, with who did it."""
@@ -1283,5 +1311,5 @@ def _record_library(
     who = auth.operator(token)
     if who is None:
         hub = auth.hub(token)
-        who = hub.name if hub is not None else "someone"
-    gateway.record_access(who, "page", f"{verb} {_LIBRARY_KINDS[parts[2]]} {parts[3]}")
+        who, via = (hub.name, "hub") if hub is not None else ("someone", via)
+    gateway.record_access(who, via, f"{verb} {_LIBRARY_KINDS[parts[2]]} {parts[3]}")
