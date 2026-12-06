@@ -234,10 +234,9 @@ server:
   python: C:\vendor\envs\sdk\python.exe
 ```
 
-Overview shows it under Microscope, in Devices: a line with how many Device Servers and
-devices, which opens to each Device Server (running, starting or stopped, its address and
-version) and whether each device it serves answers (from its `/health`, read with this install's Device
-Server token). The list opens by itself when one is not well.
+Overview shows it in the Device computers card, a row for each Device Server (running,
+starting or stopped, and since when) and whether each device it serves answers (from its
+`/health`, read with this install's Device Server token).
 One that ends is not started again by itself: it shows stopped with its last
 log lines, until Start. Stop ends it by its stop file, so it switches its devices off as it
 ends. Only the operator starts and stops it; a hub reads it at `GET /gateway/device-server`.
@@ -252,7 +251,7 @@ Device Server, named by a `remote: <address>:<port>` entry in the microscope con
 The gateway reads those entries from the configuration the app connects with (the app's own,
 else the one chosen on Overview, else the default), so there is no second list, and asks
 each Device Server how it is every 10 seconds, with the token this computer was paired with there.
-Overview lists them under Microscope, in Devices, beside this computer's own: running, not
+Overview lists them in the Device computers card, beside this computer's own: running, not
 answering, not paired, another version (its routes are another minor version's), or tunnel
 down, and whether each of its devices answers. `GET /gateway` has the same list in
 `device_servers`, which is what a hub reads.
@@ -276,7 +275,7 @@ accept its host key). The gateway stores no secret and makes no key; when ssh ca
 the row says what ssh said. A port that already answers here, such as a tunnel opened by
 hand, is used as it is.
 
-New, beside Devices, points one device at a Device Server (its name, the address and port, and
+New, in the Device computers card's title, points one device at a Device Server (its name, the address and port, and
 the tunnel if any), and Remove, in a Device Server row's menu (**…**), takes it off. Each changes only that
 device's entry in the configuration (its `remote:` and `tunnel:`), keeping the file as it was
 beside it the first time (`<name>.yaml.bak`), and counts from the app's next connect. Only the
