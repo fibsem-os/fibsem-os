@@ -1,10 +1,10 @@
-"""The imaging presets control: a list to switch presets with, and a menu to save,
-update, rename and remove them, as the first row of the Image panel.
+"""The imaging presets control: one icon in the Image panel's header, whose menu
+lists the presets (the one the settings match ticked) and adds, updates, renames
+and removes them.
 
 Picking a preset puts its values in the image settings and leaves the rest (the
-field of view, where the image is saved) as they are. The list names the preset
-the settings match, and shows "None" when they match none. Presets are kept per
-instrument (`fibsem.imaging.presets`).
+field of view, where the image is saved) as they are. The icon is filled while the
+settings match a preset. Presets are kept per instrument (`fibsem.imaging.presets`).
 """
 
 from __future__ import annotations
@@ -13,16 +13,7 @@ import math
 from copy import deepcopy
 from typing import Callable, List, Optional
 
-from qtpy.QtCore import Qt
-from qtpy.QtWidgets import (
-    QComboBox,
-    QGridLayout,
-    QHBoxLayout,
-    QInputDialog,
-    QLabel,
-    QMenu,
-    QWidget,
-)
+from qtpy.QtWidgets import QHBoxLayout, QInputDialog, QMenu, QWidget
 
 from fibsem.imaging.presets import (
     ImagingPreset,
@@ -32,9 +23,10 @@ from fibsem.imaging.presets import (
     save_preset,
 )
 from fibsem.session_state import SessionState
+from fibsem.theme.tokens import GRAY_WHITE_COLOR, NEUTRAL_400
 from fibsem.ui import notification_service
-from fibsem.ui.utils import install_wheel_blocker
-from fibsem.ui.widgets.custom_widgets import IconToolButton, align_form
+from fibsem.ui.icon import fibsem_icon
+from fibsem.ui.widgets.custom_widgets import IconToolButton
 from fibsem.ui.widgets.image_settings_widget import ImageSettingsWidget
 
 # The session state to use: called with writable=True to save.
@@ -57,7 +49,7 @@ def _same(a: dict, b: dict) -> bool:
 
 
 class ImagingPresetsWidget(QWidget):
-    """The preset list and its menu, for one ImageSettingsWidget."""
+    """The presets icon and its menu, for one ImageSettingsWidget."""
 
     def __init__(
         self,
@@ -73,26 +65,12 @@ class ImagingPresetsWidget(QWidget):
         # removes, still after a setting is changed away from it.
         self._last: Optional[str] = None
 
-        # A form row, lined up with the image settings below it.
-        layout = QGridLayout(self)
+        # One icon in the Image panel's header; its menu holds everything.
+        layout = QHBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
-        align_form(layout)
-        layout.addWidget(QLabel("Preset"), 0, 0)
-        field = QHBoxLayout()
-        field.setContentsMargins(0, 0, 0, 0)
-        field.setSpacing(4)
-        self.combo = QComboBox()
-        self.combo.setPlaceholderText("None")
-        self.combo.setToolTip("Imaging preset: pick one to use its settings")
-        self.combo.activated.connect(self._on_picked)
-        install_wheel_blocker(self.combo)
-        field.addWidget(self.combo, 1)
-        self.btn_menu = IconToolButton(
-            icon="mdi:dots-horizontal", tooltip="Save, update, rename or remove presets"
-        )
+        self.btn_menu = IconToolButton(icon="mdi:bookmark-outline")
         self.btn_menu.clicked.connect(self._show_menu)
-        field.addWidget(self.btn_menu)
-        layout.addLayout(field, 0, 1)
+        layout.addWidget(self.btn_menu)
 
         image_settings.settings_changed.connect(lambda _s: self.sync())
         self.refresh()
@@ -103,16 +81,8 @@ class ImagingPresetsWidget(QWidget):
         return list(self._presets)
 
     def refresh(self) -> None:
-        """Read the presets again and list them."""
+        """Read the presets again."""
         self._presets = load_presets(self._state_for(False))
-        self.combo.blockSignals(True)
-        self.combo.clear()
-        for preset in self._presets:
-            self.combo.addItem(preset.name)
-            self.combo.setItemData(
-                self.combo.count() - 1, preset.summary(), Qt.ItemDataRole.ToolTipRole
-            )
-        self.combo.blockSignals(False)
         self.sync()
 
     def current(self) -> Optional[ImagingPreset]:
@@ -124,12 +94,16 @@ class ImagingPresetsWidget(QWidget):
         return None
 
     def sync(self) -> None:
-        """Name the preset the settings match in the list, or none."""
+        """Say on the icon which preset the settings match, if any."""
         match = self.current()
-        index = self._presets.index(match) if match is not None else -1
-        self.combo.blockSignals(True)
-        self.combo.setCurrentIndex(index)
-        self.combo.blockSignals(False)
+        if match is None:
+            self.btn_menu.setIcon(
+                fibsem_icon("mdi:bookmark-outline", color=NEUTRAL_400)
+            )
+            self.btn_menu.setToolTip("Imaging presets")
+        else:
+            self.btn_menu.setIcon(fibsem_icon("mdi:bookmark", color=GRAY_WHITE_COLOR))
+            self.btn_menu.setToolTip(f"Imaging preset: {match.name}")
 
     def _settings(self):
         return deepcopy(self._image_settings.get_settings())
@@ -147,21 +121,32 @@ class ImagingPresetsWidget(QWidget):
         self._image_settings.settings_changed.emit(self._image_settings.get_settings())
         self.sync()
 
-    def _on_picked(self, index: int) -> None:
-        if 0 <= index < len(self._presets):
-            self.apply(self._presets[index].name)
-
     # ── editing ───────────────────────────────────────────────────────────
 
-    def _show_menu(self) -> None:
+    def build_menu(self) -> QMenu:
+        """The presets, the one the settings match ticked, then Add, Update,
+        Rename and Remove."""
         menu = QMenu(self)
-        menu.addAction("Save as a new preset…", self._save_new)
+        menu.setToolTipsVisible(True)
+        match = self.current()
+        for preset in self._presets:
+            action = menu.addAction(preset.name)
+            action.setCheckable(True)
+            action.setChecked(preset is match)
+            action.setToolTip(preset.summary())
+            action.triggered.connect(lambda _=False, n=preset.name: self.apply(n))
+        if self._presets:
+            menu.addSeparator()
+        menu.addAction("Add preset…", self._save_new)
         current = self._selected()
         if current is not None:
-            menu.addSeparator()
-            menu.addAction(f"Update “{current.name}” to these settings", self._update)
+            menu.addAction(f"Update “{current.name}”", self._update)
             menu.addAction(f"Rename “{current.name}”…", self._rename)
             menu.addAction(f"Remove “{current.name}”", self._remove)
+        return menu
+
+    def _show_menu(self) -> None:
+        menu = self.build_menu()
         menu.exec(self.btn_menu.mapToGlobal(self.btn_menu.rect().bottomLeft()))
 
     def _selected(self) -> Optional[ImagingPreset]:
