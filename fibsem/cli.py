@@ -180,8 +180,15 @@ def _parse_kwargs(text: Optional[str]) -> Dict[str, Any]:
 
 def _address(args) -> tuple:
     """(url, token): the App Server's, with the operator's token."""
+    from fibsem import unreleased
     from fibsem.client.transport import resolve_operator
 
+    if not unreleased.enabled():
+        raise _CliError(
+            unreleased.NOT_RELEASED.format(
+                what="Controlling the microscope from fibsem-cli"
+            )
+        )
     resolved = resolve_operator(args.url, args.token)
     if resolved is None:
         raise _CliError(NO_SERVER)
@@ -616,8 +623,12 @@ def cmd_plugins(args) -> int:
 
 def cmd_notify(args) -> int:
     """Slack notifications on this PC (``fibsem.alerts``): set the channel and
-    send a test, send one again, turn them off, or say how they are set."""
-    from fibsem import alerts, config
+    send a test, send one again, turn them off, or say how they are set.
+    The alerts go out from the App Server, so not where it is not released."""
+    from fibsem import alerts, config, unreleased
+
+    if not unreleased.enabled():
+        raise _CliError(unreleased.NOT_RELEASED.format(what="Slack notifications"))
 
     if args.verb == "off":
         config.update_user_preferences(

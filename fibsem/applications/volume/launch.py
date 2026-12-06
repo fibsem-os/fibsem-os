@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Callable, List, Optional
 
 import fibsem.config as fibsem_cfg
+from fibsem import unreleased
 from fibsem.applications.volume.experiment import VolumeExperiment
 from fibsem.applications.volume.server import serve
 from fibsem.server import headless
@@ -72,6 +73,8 @@ def main(
 ) -> int:
     """Serve until Ctrl-C (or *stop* is set), then stop the run and the
     server; with *window*, ``window(session)`` until it closes."""
+    if window is None:
+        unreleased.refuse("fibsem-volume")
     args = _parser().parse_args(argv)
     folder = args.experiment
     if folder is None and window is None:

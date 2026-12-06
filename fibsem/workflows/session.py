@@ -440,9 +440,16 @@ class AppSession:
         """Host the App Server over this session, or keep the one running.
 
         ``app_context`` builds the application's ``/app`` view over the
-        session. Never raises (see ``fibsem.server.hosting``).
+        session. Never raises (see ``fibsem.server.hosting``). Not where the
+        App Server is not released (``fibsem.unreleased``): nothing starts,
+        and False.
         """
+        from fibsem import unreleased
         from fibsem.server import hosting
+
+        if not unreleased.enabled():
+            logging.info("App Server: not part of this release, not started")
+            return False
 
         if self.app_server is None:
             self.app_server = hosting.AppServerHost(

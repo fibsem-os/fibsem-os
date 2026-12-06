@@ -299,15 +299,16 @@ class MainMenuBar(QObject):
 
         # The embedded App Server's dialog: whether it runs, its services, the
         # event log. The agent's level and connecting one are the agent chip's.
-        # Always visible: it is where the server is turned on. Next
-        # to Scripts.
+        # Next to Scripts, where the App Server is released: it is where the
+        # server is turned on.
         self.action_app_server = QAction("Host...", self._host)
         self.action_app_server.setMenuRole(QAction.NoRole)
         self.action_app_server.setToolTip(
             "The fibsem host: whether it is serving, its services, and the event log"
         )
         self.action_app_server.triggered.connect(self._actions.app_server)
-        tools_menu.addAction(self.action_app_server)
+        if unreleased.enabled():
+            tools_menu.addAction(self.action_app_server)
 
         # Below the separator because these act on the install rather than on the
         # experiment. The wizard needs a home here as well as on the connection tab:
