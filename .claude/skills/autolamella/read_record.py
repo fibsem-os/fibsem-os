@@ -135,7 +135,7 @@ def overview(folder: Path, experiment: dict, protocol: dict, tables) -> None:
         missing = [t for t in required if t not in done]
         failed_runs = runs[(runs["item"] == name) & (runs["outcome"] == "failed")]
         defect = _defect(item)
-        if required and not missing and not defect:
+        if required and not missing and (not defect or defect.startswith("GOOD")):
             finished += 1
         elif required and not missing and defect.startswith("UNASSESSED"):
             for_review += 1
@@ -146,11 +146,11 @@ def overview(folder: Path, experiment: dict, protocol: dict, tables) -> None:
         if len(failed_runs):
             line += f"; {len(failed_runs)} failed run(s)"
         if defect:
-            line += f"; defect: {defect}"
+            line += f"; verdict: {defect}"
         print(line)
     if required:
         print(
-            f"\nYield: {finished} of {len(items)} lamellae completed every required task with no defect recorded."
+            f"\nYield: {finished} of {len(items)} lamellae completed every required task and are not judged REWORK or FAILED."
         )
         if for_review:
             print(
@@ -205,7 +205,7 @@ def item_story(folder: Path, experiment: dict, tables, wanted: str) -> None:
         if item.get(key):
             print(f"  {key}: {item[key]}")
     if _defect(item):
-        print(f"  defect: {_defect(item)}")
+        print(f"  verdict: {_defect(item)}")
     print(f"  poi: {item.get('poi')}  alignment area: {item.get('alignment_area')}")
 
     runs = tables.runs[tables.runs["item"] == name]

@@ -226,5 +226,17 @@ def test_the_overview_counts_lamellae_left_for_review_apart(reader, folder, caps
     reader.main([str(folder)])
     out = capsys.readouterr().out
     assert "Yield: 0 of 2 lamellae" in out
-    assert "defect: UNASSESSED (stopped one pass short)" in out
+    assert "verdict: UNASSESSED (stopped one pass short)" in out
     assert "1 more completed them but were left UNASSESSED" in out
+
+
+def test_a_lamella_the_agent_judged_good_is_yield(reader, folder, capsys):
+    path = folder / "experiment.yaml"
+    experiment = yaml.safe_load(path.read_text())
+    for item in experiment["positions"]:
+        item["defect"] = {"verdict": "GOOD", "reason": "180 nm, intact"}
+    path.write_text(yaml.safe_dump(experiment))
+    reader.main([str(folder)])
+    out = capsys.readouterr().out
+    assert "Yield: 1 of 2 lamellae" in out
+    assert "verdict: GOOD (180 nm, intact)" in out

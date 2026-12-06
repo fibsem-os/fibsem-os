@@ -189,7 +189,9 @@ from one list.
    autolamella's *When to propose auto*: once one lamella has passed clean,
    which the first may not.
 5. **The batch.** Check every task when it finishes (autolamella, *After
-   every task*, and *A bad result* below).
+   every task*, and *A bad result* below). When a lamella's last task ends,
+   or you give it up, set its verdict (autolamella, *A lamella's record*)
+   before you move on, while its images are in front of you.
    Polishing stays supervised: at each proposal, go through *Each
    polishing pass*, then the Verifier, then decide.
 6. **Spare time.** When the queue empties inside the operator's window, do
@@ -197,7 +199,9 @@ from one list.
    lamellae without milling, more sites up to the maximum. Post the rest for
    the morning.
 7. **Review.** Put supervision back as the protocol had it before the run
-   (`protocol_set_supervision`), and say so. Then call the Auditor, and put
+   (`protocol_set_supervision`), and say so. Check every lamella has a
+   verdict (`item_get` on each), apart from those held `UNASSESSED`, and set any
+   that is missing. Then call the Auditor, and put
    its review on the review list. Write the plan's Summary, with where the
    time went (fibsem-agent, *Keep a plan*, Summary: `plan_get_time_use` for
    the run and for each phase: screening, sites, Setup, rough milling,
@@ -316,7 +320,9 @@ lamella gets a fresh one.
   stops thinning mills nothing and needs no Verifier. If it disagrees,
   don't push through: accept the pass already milled, set the lamella's
   `defect.verdict` to `UNASSESSED` with the concern as its reason
-  (`item_update`), and leave it for the morning.
+  (`item_update`), and leave it for the morning. The reason also gives the
+  verdict you would have set (autolamella, *A lamella's record*), so your
+  opinion is on the record while the operator decides.
 
 While the operator is away, a proposal held for them holds the whole run, so
 prefer the safe action that lets the run move on, and hold only where no

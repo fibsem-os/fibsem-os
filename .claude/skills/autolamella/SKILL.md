@@ -436,6 +436,27 @@ comes next), rewritten whole with `item_update` after each step on it, so
 `item_get` and the Lamella tab always show the current picture. The dated
 history and your reasoning stay in `experiment_add_note`.
 
+**The verdict** is your opinion of whether the lamella succeeded, set at
+Drive with `item_update` (`{"patch": {"defect.verdict": "GOOD",
+"defect.reason": "..."}, "version": "..."}`) when its last task in the
+protocol ends, or when you give it up. It shows on the lamella's card,
+signed as yours, and the operator's grade afterwards is compared with it,
+so set it on every lamella, a bad one too:
+
+- `GOOD`: done and usable: at or near the target thickness, intact, the
+  target in it on a correlative run.
+- `REWORK`: done but not usable as it is, and more work could fix it (too
+  thick, a curtain, a partial tear at one end).
+- `FAILED`: lost: broken, missing, milled through, or the target gone.
+
+The reason is one line of what you saw, with its numbers (the measured
+thickness, the damage and where). Never set `FAILED` on a lamella whose task
+you may still re-run: the workflow skips every remaining task of a `FAILED`
+lamella, and a task that failed is a fact about one attempt, not a verdict.
+Leave a verdict the operator set (its `actor` names an operator in
+`item_get`'s `defect`) as it is. At Watch and Assist, say the verdict you
+would give in your report; the operator sets it.
+
 ## Reading a lamella
 
 As well as the reads in fibsem-agent's *Reading the experiment*:
@@ -536,7 +557,7 @@ withdraws pending proposals and re-points paths, and the app saves that back.
 Things to know when reading a record:
 
 - **Yield** is the reader's count of lamellae that completed every required
-  task in the protocol with no defect recorded. Say how you counted if the
+  task in the protocol and are not marked `REWORK` or `FAILED`. Say how you counted if the
   user means something else (for example, only up to Rough Milling).
 - **A failed run's reason** is the task's own error message. The log around
   it often says more; `--failures` shows it. A folder without `logfile.log`
