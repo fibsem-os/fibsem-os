@@ -127,16 +127,22 @@ The page (`/ui/gateway`) is a launcher: it starts and stops the app and the agen
 computer. What a running agent is doing, and its questions, are on the app's Agent page. The list
 on the left has four pages:
 
-- **Overview.** While nothing runs: the **Microscope** (a configuration saved on this computer,
-  the default first, and **Connect when the app starts**) and the **App** (an app, an
-  experiment folder and **Show the window on this computer**), with **Start the app**. An app
+- **Overview.** A card each for the **Microscope**, the **App**, the **Device computers** and
+  the **Agent**. While nothing runs, the Microscope card says whether the app connects as it
+  starts and has the configuration picker (the default first), with **Edit configurations**
+  in its title; the App card has the app, then the experiment folder, then one row of start
+  choices (**Show the window on this computer**, **Connect to the microscope**, and **Also
+  start device computers** when one is down) beside **Start**. An app
   shows only what its start takes: an app for an instrument that isn't a FIB-SEM may open
   no experiment, take no microscope connection, have no window of its own (it then runs
   without one), and have settings of its own (its server, a folder), passed to it as
   `--<name> <value>`. While it
-  runs: one row for the microscope, with Connect or Disconnect, and one for the app, with
-  **Open the app** and **Stop** (Stop asks first in a dialog; with its window, it closes the window).
-  Under them, the **Agent** card (below). Beside them, on the right (on top in a narrow
+  runs: the Microscope card is one row, with Connect or Disconnect, and the App card one
+  row, with **Open the app** and **Stop app** (it asks first in a dialog; with its window,
+  it closes the window). The Device computers card lists every Device Server, with how many
+  are up in its title, and **New**. A running agent is one row too: its goal, what it runs
+  with, **Open the Agent page** and **End**.
+  Beside them, on the right (on top in a narrow
   window): **Waiting for you**, every ask that waits for someone at this computer in one
   list (what this computer is for, until someone picks; a computer asking to pair with
   its Device Server; an agent asking to connect), and **Recent events**, the last lines of
