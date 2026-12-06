@@ -23,7 +23,7 @@ export function DialogContent({
         aria-describedby={undefined}
         onEscapeKeyDown={onEscapeKeyDown}
         className={cn(
-          "fixed top-[8vh] left-1/2 z-50 flex max-h-[84vh] w-[min(880px,calc(100vw-32px))] -translate-x-1/2 flex-col rounded-lg border border-input bg-card shadow-2xl focus:outline-none",
+          "fixed inset-x-0 top-[8vh] z-50 mx-auto flex max-h-[84vh] w-[min(880px,calc(100vw-32px))] flex-col rounded-lg border border-input bg-card shadow-2xl focus:outline-none",
           className,
         )}
       >

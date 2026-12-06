@@ -40,11 +40,12 @@ from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request
 from fastapi.requests import HTTPConnection
 from fastapi.responses import RedirectResponse
 
+from fibsem import config
 from fibsem.ai.agent.playbooks import DEFAULT as DEFAULT_PLAYBOOK
 from fibsem.api.discovery import health_answer
 from fibsem.api.operator_token import load_operator_token, read_device_token
 from fibsem.api.report import MAX_GOAL
-from fibsem.gateway import roles
+from fibsem.gateway import configurations, roles
 from fibsem.gateway import settings as gateway_settings
 from fibsem.gateway.agent import (
     SESSIONS_MAX,
@@ -360,6 +361,142 @@ def _remote_device_server_acts(
     def stop_remote_device_server(key: str, found: Caller = Depends(caller)):
         """Stop it through its computer's gateway, once paired. The operator only."""
         return remote_act(found, key, "stop")
+
+
+def _configuration_path(name: str) -> Path:
+    """The file of the saved configuration *name*, or 404."""
+    found = next((c for c in config.saved_configurations() if c["name"] == name), None)
+    if found is None:
+        raise _refused(404, "no_configuration", f"No configuration named {name}.")
+    return Path(found["path"])
+
+
+def _configuration_routes(
+    app: FastAPI,
+    caller: Callable[..., Any],
+    gateway: Gateway,
+    remote_servers: Optional[DeviceServers],
+    operator_only: Callable[[Caller, str], None],
+) -> None:
+    """One saved configuration's file, as the Configurations window reads,
+    saves and tests it. The operator only."""
+
+    @app.get("/gateway/configurations/{name}")
+    def get_configuration(name: str, found: Caller = Depends(caller)) -> dict:
+        """Its microscope, device computers and devices, as the window edits them."""
+        operator_only(found, "reads a configuration")
+        try:
+            return configurations.describe(_configuration_path(name))
+        except EntryRefused as refused:
+            raise _refused(refused.status, "bad_configuration", str(refused)) from None
+
+    @app.put("/gateway/configurations/{name}")
+    def put_configuration(
+        name: str, body: Dict[str, Any], found: Caller = Depends(caller)
+    ) -> dict:
+        """Save the window's ``{microscope, computers, devices}``: only the
+        lines that change are written. The app reads it at its next start."""
+        operator_only(found, "edits the configurations")
+        path = _configuration_path(name)
+        try:
+            configurations.save(path, body)
+            described = configurations.describe(path)
+        except EntryRefused as refused:
+            raise _refused(refused.status, "bad_configuration", str(refused)) from None
+        gateway.record_access(found.who, "page", f"saved the configuration {name}")
+        if remote_servers is not None:
+            remote_servers.changed()
+        return described
+
+    @app.post("/gateway/configurations/{name}/test")
+    def test_configuration(
+        name: str, body: Dict[str, Any], found: Caller = Depends(caller)
+    ) -> dict:
+        """Whether the microscope and each device computer the form names
+        answer now: nothing is connected or started."""
+        operator_only(found, "tests connections")
+        _configuration_path(name)
+
+        def watched(key: str) -> Optional[dict]:
+            servers = remote_servers.state() if remote_servers is not None else []
+            return next(
+                (s for s in servers if f"{s.get('address')}:{s.get('port')}" == key),
+                None,
+            )
+
+        return configurations.test(body, watched=watched)
+
+
+def _configuration_list_routes(
+    app: FastAPI,
+    caller: Callable[..., Any],
+    gateway: Gateway,
+    operator_only: Callable[[Caller, str], None],
+) -> None:
+    """The saved configurations list: add a file, rename, duplicate, make
+    default, take off. The operator only; each edit is in the history."""
+
+    def listing(found: Caller, what: str, change) -> GatewayState:
+        operator_only(found, "edits the configurations")
+        try:
+            change()
+        except ValueError as refused:
+            raise _refused(422, "bad_configuration", str(refused)) from None
+        gateway.refresh_facts()
+        gateway.record_access(found.who, "page", what)
+        return gateway.state()
+
+    @app.post("/gateway/configurations", response_model=GatewayState)
+    def add_configuration(body: Dict[str, Any], found: Caller = Depends(caller)):
+        """``{path}``: list the configuration file at *path* on this computer."""
+        path = str(body.get("path") or "")
+        return listing(
+            found,
+            f"listed the configuration {path}",
+            lambda: config.add_configuration_file(path),
+        )
+
+    @app.post("/gateway/configurations/{name}/rename", response_model=GatewayState)
+    def rename_configuration(
+        name: str, body: Dict[str, Any], found: Caller = Depends(caller)
+    ):
+        """``{to}``: list it under another name; its file stays as it is."""
+        to = str(body.get("to") or "")
+        return listing(
+            found,
+            f"renamed the configuration {name} to {to}",
+            lambda: config.rename_configuration(name, to),
+        )
+
+    @app.post("/gateway/configurations/{name}/duplicate", response_model=GatewayState)
+    def duplicate_configuration(
+        name: str, body: Dict[str, Any], found: Caller = Depends(caller)
+    ):
+        """``{to}``: copy its file beside it, listed as *to*."""
+        to = str(body.get("to") or "")
+        return listing(
+            found,
+            f"copied the configuration {name} as {to}",
+            lambda: config.duplicate_configuration(name, to),
+        )
+
+    @app.post("/gateway/configurations/{name}/default", response_model=GatewayState)
+    def make_default_configuration(name: str, found: Caller = Depends(caller)):
+        """The one a start connects when none is picked."""
+        return listing(
+            found,
+            f"made {name} the default configuration",
+            lambda: config.make_default_configuration(name),
+        )
+
+    @app.delete("/gateway/configurations/{name}", response_model=GatewayState)
+    def remove_configuration(name: str, found: Caller = Depends(caller)):
+        """Take it off the list; its file stays on disk."""
+        return listing(
+            found,
+            f"took the configuration {name} off the list",
+            lambda: config.remove_configuration(name),
+        )
 
 
 def build_gateway_app(
@@ -833,6 +970,8 @@ def build_gateway_app(
         def deny_pair_ask(ask: str, found: Caller = Depends(caller)) -> dict:
             return answer_ask(found, ask, False)
 
+    _configuration_routes(app, caller, gateway, remote_servers, operator_only)
+    _configuration_list_routes(app, caller, gateway, operator_only)
     if remote_servers is not None:
         _remote_device_server_routes(
             app, caller, gateway, remote_servers, operator_only

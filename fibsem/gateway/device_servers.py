@@ -297,7 +297,31 @@ class _Devices:
         return stop
 
 
-def _edited(text: str, name: str, device: str, values: Dict[str, Optional[str]]) -> str:
+def _text(value: Any) -> str:
+    """*value* as the file writes it: ``true``/``false`` for a switch."""
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    return str(value)
+
+
+def _value_replaced(line: str, key: str, value: Any) -> str:
+    """*line* (``key: old  # comment``) with *value* for old, keeping its
+    comment where it was when there is room."""
+    found = re.match(
+        rf"^(\s*(?:- )?{re.escape(key)}:\s*)(.*?)(?:(\s+)(#.*))?\s*$",
+        line.rstrip("\n"),
+    )
+    if found is None:
+        return line
+    head, old, gap, comment = found.groups()
+    text = _text(value)
+    if comment is None:
+        return f"{head}{text}\n"
+    room = len(old) + len(gap) - len(text)
+    return f"{head}{text}{' ' * max(1, room)}{comment}\n"
+
+
+def _edited(text: str, name: str, device: str, values: Dict[str, Any]) -> str:
     """*text* with *device*'s entry given *values* (None removes a key), the
     entry added when there is none, and dropped when only its name is left.
     Refused when the result isn't exactly that change."""
@@ -329,7 +353,9 @@ def _edited(text: str, name: str, device: str, values: Dict[str, Optional[str]])
     keys = " " * (found.dash + 2)
     if at is None:
         new = [f"{' ' * found.dash}- name: {device}\n"] + [
-            f"{keys}{key}: {value}\n" for key, value in values.items() if value
+            f"{keys}{key}: {_text(value)}\n"
+            for key, value in values.items()
+            if value is not None
         ]
         stop = found.last_line()
         lines[stop:stop] = new
@@ -354,11 +380,9 @@ def _edited(text: str, name: str, device: str, values: Dict[str, Optional[str]])
                     raise EntryRefused(f"{name}: {device}'s entry starts with {key}.")
                 del region[match[0]]
             elif match:
-                head = "- " if match[0] == 0 else ""
-                lead = " " * found.dash if match[0] == 0 else keys
-                region[match[0]] = f"{lead}{head}{key}: {value}\n"
+                region[match[0]] = _value_replaced(region[match[0]], key, value)
             elif value is not None:
-                region.insert(1, f"{keys}{key}: {value}\n")
+                region.insert(1, f"{keys}{key}: {_text(value)}\n")
         if set(target) <= {"name"} and target not in expected:
             region = []
         lines[first:stop] = region
@@ -367,8 +391,7 @@ def _edited(text: str, name: str, device: str, values: Dict[str, Optional[str]])
     settings["hardware"] = dict(settings["hardware"], devices=expected)
     if after != settings:
         raise EntryRefused(
-            f"{name} couldn't be edited safely: add the remote: line to {device}'s "
-            "entry by hand."
+            f"{name} couldn't be edited safely: change {device}'s entry by hand."
         )
     return result
 
@@ -903,6 +926,10 @@ class DeviceServers:
             raise PairRefused(f"Its gateway answered {status}.", 502)
         self._again()
         return answer
+
+    def changed(self) -> None:
+        """Its configuration was edited: read it and ask again now."""
+        self._again()
 
     def _again(self) -> None:
         threading.Thread(target=self._check_quietly, daemon=True).start()

@@ -16,6 +16,7 @@ import {
 } from "@/pages/gateway/AgentCard";
 import { useGatewayAsk } from "@/pages/agent/Cards";
 import { DeviceServerRow } from "@/pages/gateway/DeviceServerRow";
+import { ConfigurationsLink } from "@/pages/gateway/Configurations";
 import { ConnectionsButton } from "@/pages/gateway/Connections";
 import { History } from "@/pages/gateway/History";
 import { Customise } from "@/pages/gateway/Customise";
@@ -469,6 +470,7 @@ function MicroscopeStart({
   setChoice: (choice: MicroscopeChoice) => void;
 }) {
   const configuration = shownConfiguration(state, choice.configuration);
+  const remote = useReached().prefix !== "";
   if (ownFlagsOnly(state))
     return (
       <p className="m-0 text-[13px] text-muted-foreground">
@@ -502,6 +504,11 @@ function MicroscopeStart({
             ))}
           </select>
         </label>
+        {!remote && (
+          <span className="pb-2">
+            <ConfigurationsLink state={state} shown={configuration} />
+          </span>
+        )}
         {!flagged && (
           <label className="flex items-center gap-2 pb-1.5 text-[13px]">
             <input
