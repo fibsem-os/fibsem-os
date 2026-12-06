@@ -30,7 +30,7 @@ fixing.
    ScriptContext), and turn the path's "verify" step into commands they
    actually run.
 4. **Explain failures as they hit them.** A traceback is a teaching
-   moment: name the trap if it is a known one (py3.8 syntax, offscreen Qt,
+   moment: name the trap if it is a known one (a 3.11+ name on the 3.10 floor, offscreen Qt,
    a stale cached reference), show where the rule is written down, then
    fix it with them.
 5. **Paved road only.** If their goal has no path in the doc, say so

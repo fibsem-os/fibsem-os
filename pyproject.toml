@@ -245,7 +245,8 @@ extend-exclude = [
 exclude = ["**/*.md"]
 
 [tool.ruff.lint]
-select = ["E4", "E7", "E9", "F", "I", "UP", "TID251", "LOG", "B"]
+select = ["E4", "E7", "E9", "F", "I", "UP", "TID251", "LOG", "B", "S113"]
+# S113: a web request with no timeout hangs its thread when the network does not answer.
 # B (bugbear): likely bugs. B023 is the one to know: a function made in a loop reads the loop variable when it is called, not
 # when it is made, so a handler kept past its iteration acts on the last item.
 # Bind the value as a default argument (`lambda x=x: ...`).
@@ -319,6 +320,12 @@ ignore = [
 "PyQt6".msg = "Import Qt from qtpy."
 "PySide6".msg = "Import Qt from qtpy."
 "superqt.ensure_main_thread".msg = "Use fibsem.ui.qt.main_thread.ensure_main_thread: superqt's crashes PySide6 when called off the GUI thread."
+# Python 3.11+ only: each passes on a newer interpreter and fails on the 3.10 job.
+"tomllib".msg = "Python 3.11+; fibsem supports 3.10."
+"typing.Self".msg = "Python 3.11+; use typing_extensions.Self."
+"typing.override".msg = "Python 3.12+; use typing_extensions.override."
+"enum.StrEnum".msg = "Python 3.11+; use (str, Enum)."
+"datetime.UTC".msg = "Python 3.11+; use datetime.timezone.utc."
 
 [tool.ruff.lint.flake8-bugbear]
 # FastAPI reads these from the default itself; FormDefaults is frozen.

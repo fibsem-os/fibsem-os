@@ -353,6 +353,10 @@ jobs:
     # Only the lines the pull request adds, so older text never fails it.
     - name: Check the comments this PR adds
       run: python .github/scripts/check_comments.py
+    # Times with no zone, now() as a class default and hex colours in interface code:
+    # older code still has them, so only the library lines this PR adds are held.
+    - name: Check the library code this PR adds
+      run: python .github/scripts/check_new_code.py
     # A file over 2,000 lines or a function over 100 fails unless it is listed in
     # size_baseline.json at that size or more. For the files this PR changes, a file
     # over 1,000 lines or a function over 50 is noted on the PR, never a failure.
