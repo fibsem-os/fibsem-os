@@ -689,7 +689,7 @@ function MicroscopeRow({
 }
 
 /** The running app in one row: which app, its window and experiment, how
- * long it has been up; Open the app, and Stop (or Close the window). */
+ * long it has been up; Open the app, and Stop app. */
 function AppRow({
   state,
   starting,
@@ -766,11 +766,7 @@ function AppRow({
             }
             onClick={() => setConfirm(true)}
           >
-            {busy && stopping
-              ? "Stopping…"
-              : state.window && !remote
-                ? "Close the window"
-                : "Stop"}
+            {busy && stopping ? "Stopping…" : "Stop app"}
           </Button>
         </span>
       </div>
@@ -806,7 +802,7 @@ function AppRow({
                   stop();
                 }}
               >
-                {state.window ? "Close the window" : "Stop the app"}
+                Stop app
               </Button>
             </div>
           </div>
