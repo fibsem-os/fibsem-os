@@ -107,9 +107,11 @@ def test_a_read_refused_as_the_file_is_swapped_is_tried_again(tmp_path, monkeypa
     real_open, calls = open, []
 
     def refused_once(*args, **kwargs):
-        calls.append(args[0])
-        if len(calls) == 1:
-            raise PermissionError("being replaced")
+        # Only this file's opens: other threads in the worker open files too.
+        if args and str(args[0]) == str(path):
+            calls.append(args[0])
+            if len(calls) == 1:
+                raise PermissionError("being replaced")
         return real_open(*args, **kwargs)
 
     monkeypatch.setattr("builtins.open", refused_once)

@@ -4,7 +4,6 @@ import os
 import subprocess
 import sys
 import threading
-from types import SimpleNamespace
 
 import pytest
 
@@ -31,7 +30,7 @@ def test_windows_asks_for_the_exit_code_and_never_signals(monkeypatch):
     def kill(pid, sig):
         raise AssertionError("os.kill on Windows")
 
-    monkeypatch.setattr(process, "sys", SimpleNamespace(platform="win32"))
+    monkeypatch.setattr(process, "_WINDOWS", True)
     monkeypatch.setattr(process.os, "kill", kill)
     asked = []
     monkeypatch.setattr(
@@ -70,8 +69,8 @@ def test_the_stop_file_calls_stop_once_it_appears(tmp_path):
     assert stopped.wait(5)
 
 
-def test_off_windows_a_child_is_left_to_the_process_group(monkeypatch):
-    monkeypatch.setattr(process.sys, "platform", "linux")
+@pytest.mark.skipif(sys.platform == "win32", reason="off Windows only")
+def test_off_windows_a_child_is_left_to_the_process_group():
     child = subprocess.Popen([sys.executable, "-c", "pass"])
     try:
         assert process.ends_with_this_process(child) is False
