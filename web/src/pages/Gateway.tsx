@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { ChevronDown, ChevronRight, Loader, Square } from "lucide-react";
+import { Loader, Square } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
@@ -264,7 +264,8 @@ function Starting({
   const given = Object.fromEntries(Object.entries(settings).filter(([, v]) => v.trim()));
   return (
     <>
-      <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+      <div className="flex flex-wrap items-start gap-3">
+      <label className="flex min-w-[180px] flex-1 flex-col gap-1 text-xs text-muted-foreground sm:max-w-60">
         App
         <select
           value={app}
@@ -272,7 +273,7 @@ function Starting({
             setApp(event.target.value);
             setExperiment("");
           }}
-          className={cn(FIELD, "sm:w-60")}
+          className={FIELD}
         >
           {state.apps.map((a) => (
             <option key={a.key} value={a.key}>
@@ -282,7 +283,7 @@ function Starting({
         </select>
       </label>
       {host && (
-        <div className="flex flex-col gap-1 text-xs text-muted-foreground">
+        <div className="flex min-w-[240px] flex-[2] flex-col gap-1 text-xs text-muted-foreground">
           Experiment
           <div className="flex gap-2">
             <select
@@ -338,6 +339,7 @@ function Starting({
           )}
         </div>
       )}
+      </div>
       {(chosen?.settings ?? []).map((setting) => (
         <label key={setting.name} className="flex flex-col gap-1 text-xs text-muted-foreground">
           {setting.label}
@@ -349,7 +351,18 @@ function Starting({
           />
         </label>
       ))}
-      {windowed ? (
+      {!windowed && (
+        <p className="m-0 text-xs text-muted-foreground">
+          {chosen?.name} has no window of its own: it runs on {pc}, and its pages are its window.
+        </p>
+      )}
+      {windowed && !window && !chosen?.headless && (
+        <p className="m-0 text-xs text-muted-foreground">
+          {chosen?.name} runs only with its window.
+        </p>
+      )}
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-border pt-3">
+      {windowed && (
         <label
           className="flex items-center gap-2 text-[13px]"
           title={
@@ -365,19 +378,10 @@ function Starting({
           />
           Show the window on {pc}
         </label>
-      ) : (
-        <p className="m-0 text-xs text-muted-foreground">
-          {chosen?.name} has no window of its own: it runs on {pc}, and its pages are its window.
-        </p>
       )}
-      {windowed && !window && !chosen?.headless && (
-        <p className="m-0 text-xs text-muted-foreground">
-          {chosen?.name} runs only with its window.
-        </p>
-      )}
-      <div className="flex flex-wrap items-center justify-end gap-3">
         {beside}
         <Button
+          className="ml-auto"
           variant="primary"
           disabled={busy || !chosen || (windowed && !window && !chosen?.headless) || !ready}
           onClick={() =>
@@ -438,25 +442,6 @@ function Dot({ colour }: { colour: "ok" | "warn" | "off" }) {
   );
 }
 
-function SubHeading({
-  first,
-  children,
-}: {
-  first?: boolean;
-  children: string;
-}) {
-  return (
-    <h3
-      className={cn(
-        "m-0 text-sm font-semibold text-foreground",
-        !first && "mt-1 border-t border-border pt-3",
-      )}
-    >
-      {children}
-    </h3>
-  );
-}
-
 /** Whether the app connects with the gateway's own flags alone: they name a
  * configuration file, or they name something and no file is saved to pick. */
 function ownFlagsOnly(state: GatewayState): boolean {
@@ -467,7 +452,8 @@ function ownFlagsOnly(state: GatewayState): boolean {
   );
 }
 
-/** Before the app starts: which configuration it connects as it starts. */
+/** Before the app starts: whether it connects as it starts, and with which
+ * configuration. */
 function MicroscopeStart({
   state,
   choice,
@@ -478,32 +464,37 @@ function MicroscopeStart({
   setChoice: (choice: MicroscopeChoice) => void;
 }) {
   const configuration = shownConfiguration(state, choice.configuration);
-  const remote = useReached().prefix !== "";
-  if (ownFlagsOnly(state))
-    return (
-      <p className="m-0 text-[13px] text-muted-foreground">
-        The app connects as it starts, with this gateway's flags:{" "}
-        {state.connection.join(" ")}.
-      </p>
-    );
+  const own = ownFlagsOnly(state);
   const flagged = state.connection.length > 0;
+  const connects = own || flagged || choice.connect;
   return (
-    <>
-      {flagged && (
-        <p className="m-0 text-[13px] text-muted-foreground">
-          The app connects as it starts, with this gateway's flags (
-          {state.connection.join(" ")}) over the configuration you pick.
-        </p>
-      )}
-      <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
-        <label className="flex w-full max-w-[320px] flex-col gap-1 text-xs text-muted-foreground">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px]">
+      <span className="flex min-w-[200px] flex-1 items-start gap-2">
+        <span className="pt-1.5">
+          <Dot colour="off" />
+        </span>
+        <span className="min-w-0">
+          <span className="block">Not connected</span>
+          <span className="block text-muted-foreground">
+            {own
+              ? `The app connects as it starts, with this gateway's flags: ${state.connection.join(" ")}`
+              : flagged
+                ? `The app connects as it starts, with this gateway's flags (${state.connection.join(" ")}) over the configuration picked here`
+                : connects
+                  ? "The app connects when it starts"
+                  : "The app starts with no microscope: connect one once it is up"}
+          </span>
+        </span>
+      </span>
+      {!own && (
+        <label className="flex items-center gap-2 text-muted-foreground">
           Configuration
           <select
             value={configuration}
             onChange={(event) =>
               setChoice({ ...choice, configuration: event.target.value })
             }
-            className={FIELD}
+            className={cn(FIELD, "min-w-[180px] text-foreground")}
           >
             {state.configurations.map((c) => (
               <option key={c.name} value={c.name}>
@@ -512,30 +503,58 @@ function MicroscopeStart({
             ))}
           </select>
         </label>
-        {!remote && (
-          <span className="pb-2">
-            <ConfigurationsLink state={state} shown={configuration} />
-          </span>
-        )}
-        {!flagged && (
-          <label className="flex items-center gap-2 pb-1.5 text-[13px]">
-            <input
-              type="checkbox"
-              checked={choice.connect}
-              onChange={(event) =>
-                setChoice({ ...choice, connect: event.target.checked })
-              }
-            />
-            Connect when the app starts
-          </label>
-        )}
-      </div>
-      {!flagged && !choice.connect && (
-        <p className="m-0 text-xs text-muted-foreground">
-          The app starts with no microscope: connect one once it is up.
-        </p>
       )}
-    </>
+    </div>
+  );
+}
+
+/** "Connect to the microscope", beside Start: shown unless the gateway's own
+ * flags decide it. */
+function ConnectChoice({
+  state,
+  choice,
+  setChoice,
+}: {
+  state: GatewayState;
+  choice: MicroscopeChoice;
+  setChoice: (choice: MicroscopeChoice) => void;
+}) {
+  if (state.connection.length > 0) return null;
+  return (
+    <label className="flex items-center gap-2 text-[13px]">
+      <input
+        type="checkbox"
+        checked={choice.connect}
+        onChange={(event) => setChoice({ ...choice, connect: event.target.checked })}
+      />
+      Connect to the microscope
+    </label>
+  );
+}
+
+/** A card with its title, a few words beside it, and what sits on its right. */
+function TitledCard({
+  title,
+  aside,
+  right,
+  children,
+}: {
+  title: string;
+  aside?: ReactNode;
+  right?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <Card className="flex flex-col gap-0 py-0">
+      <div className="flex min-h-12 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-border py-2">
+        <CardTitle className="flex items-baseline gap-2">
+          {title}
+          {aside && <span className="text-[13px] font-normal text-muted-foreground">{aside}</span>}
+        </CardTitle>
+        {right}
+      </div>
+      {children}
+    </Card>
   );
 }
 
@@ -657,9 +676,8 @@ function MicroscopeRow({
     );
   }
   return (
-    <div className="flex flex-col gap-1.5 py-2.5">
-      <div className="grid grid-cols-1 items-center gap-2 text-[13px] sm:grid-cols-[96px_minmax(0,1fr)_auto] sm:gap-3">
-        <span className="text-muted-foreground">Microscope</span>
+    <div className="flex flex-col gap-1.5">
+      <div className="grid grid-cols-1 items-center gap-2 text-[13px] sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-3">
         <span className="flex min-w-0 items-center gap-2">
           <Dot colour={colour} />
           <span className="min-w-0 break-words">{line}</span>
@@ -704,9 +722,8 @@ function AppRow({
     !starting && uptime(state.since, now),
   ].filter(Boolean);
   return (
-    <div className="flex flex-col gap-2 border-t border-border py-2.5">
-      <div className="grid grid-cols-1 items-center gap-2 text-[13px] sm:grid-cols-[96px_minmax(0,1fr)_auto] sm:gap-3">
-        <span className="text-muted-foreground">App</span>
+    <div className="flex flex-col gap-2 py-2.5">
+      <div className="grid grid-cols-1 items-center gap-2 text-[13px] sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-3">
         <span className="flex min-w-0 items-center gap-2">
           <Dot
             colour={
@@ -801,8 +818,8 @@ function AppRow({
   );
 }
 
-/** The microscope and the app: the start form while nothing runs, else one
- * row each. On the Hub's page (`useReached`) its calls go to that
+/** The microscope, the app and the device computers, a card each: the start
+ * form while nothing runs, else one row each. On the Hub's page (`useReached`) its calls go to that
  * instrument's gateway, and *microscope* is the Hub's own row for the
  * microscope, which it reads but never connects. */
 export function AppCard({
@@ -883,90 +900,95 @@ export function AppCard({
       // An older gateway has no such route: its list stays on the default.
       .catch(() => {});
   }, [remote, off, shown, client]);
-  return (
-    <Card className={cn("flex flex-col", off ? "gap-3" : "gap-0 py-1")}>
-      {off ? (
-        <>
-          <div className="flex items-center gap-2">
-            <Dot colour="off" />
-            <CardTitle>Nothing is running</CardTitle>
-          </div>
-          {connects && (
-            <>
-              <SubHeading first>Microscope</SubHeading>
-              <MicroscopeStart
-                state={state}
-                choice={choice}
-                setChoice={setChoice}
-              />
-            </>
-          )}
-          {!remote && (
-            <DeviceRows
-              servers={state.device_servers ?? []}
-              file={state.device_servers_file ?? null}
-            />
-          )}
-          <SubHeading first={!connects}>App</SubHeading>
-          <Starting
-            state={state}
-            busy={busy}
-            microscope={microscope}
-            defaults={own}
-            app={app}
-            setApp={setApp}
-            start={devices.go}
-            words={devices.words}
-            beside={devices.choice}
-          />
-          {devices.steps}
-        </>
-      ) : (
-        <>
-          {microscopeRow ?? (
-            <MicroscopeRow
-              connection={connection}
-              starting={starting}
-              health={state.health?.microscope}
-            />
-          )}
-          {!remote && (
-            <DeviceRows
-              servers={state.device_servers ?? []}
-              file={state.device_servers_file ?? null}
-            />
-          )}
-          <AppRow
-            state={state}
-            starting={starting}
-            up={up}
-            busy={busy}
-            stop={() => act.mutate({ path: "/gateway/stop", body: {} })}
-          />
-        </>
-      )}
+  const problems = (
+    <>
       {state.other_host && (
-        <p className={cn("m-0 pb-2 text-[13px]", WARN)}>
+        <p className={cn("m-0 text-[13px]", WARN)}>
           Another App Server runs {remote ? "there" : "here"} (pid {state.other_host.pid}) that the
           gateway didn't start: close it at the computer before starting the app.
         </p>
       )}
       {act.error && (
-        <p className="m-0 pb-2 text-[13px] text-destructive">
-          {(act.error as Error).message}
-        </p>
+        <p className="m-0 text-[13px] text-destructive">{(act.error as Error).message}</p>
       )}
-      {off && state.last_exit && (
-        <p className="m-0 text-xs text-muted-foreground">
-          Last ended: {state.last_exit.app ?? "the app"},{" "}
-          {state.last_exit.killed
-            ? "killed"
-            : `exit ${state.last_exit.code ?? "–"}`}
-          , {fmt.when(state.last_exit.at)}
-          {state.last_exit.log && ` · log ${state.last_exit.log}`}
-        </p>
+    </>
+  );
+  return (
+    <div className="flex flex-col gap-3">
+      {(connects || !off) && (
+        <TitledCard
+          title="Microscope"
+          right={!remote && <ConfigurationsLink state={state} shown={shown} />}
+        >
+          <div className="py-2.5">
+            {off ? (
+              <MicroscopeStart state={state} choice={choice} setChoice={setChoice} />
+            ) : (
+              (microscopeRow ?? (
+                <MicroscopeRow
+                  connection={connection}
+                  starting={starting}
+                  health={state.health?.microscope}
+                />
+              ))
+            )}
+          </div>
+        </TitledCard>
       )}
-    </Card>
+      {off ? (
+        <TitledCard title="App">
+          <div className="flex flex-col gap-3 py-3">
+            <Starting
+              state={state}
+              busy={busy}
+              microscope={microscope}
+              defaults={own}
+              app={app}
+              setApp={setApp}
+              start={devices.go}
+              words={devices.words}
+              beside={
+                <>
+                  {connects && !ownFlagsOnly(state) && (
+                    <ConnectChoice state={state} choice={choice} setChoice={setChoice} />
+                  )}
+                  {devices.choice}
+                </>
+              }
+            />
+            {devices.steps}
+            {problems}
+            {state.last_exit && (
+              <p className="m-0 text-xs text-muted-foreground">
+                Last ended: {state.last_exit.app ?? "the app"},{" "}
+                {state.last_exit.killed ? "killed" : `exit ${state.last_exit.code ?? "–"}`},{" "}
+                {fmt.when(state.last_exit.at)}
+                {state.last_exit.log && ` · log ${state.last_exit.log}`}
+              </p>
+            )}
+          </div>
+        </TitledCard>
+      ) : (
+        <TitledCard title="App">
+          <div className="flex flex-col gap-2 pb-1">
+            <AppRow
+              state={state}
+              starting={starting}
+              up={up}
+              busy={busy}
+              stop={() => act.mutate({ path: "/gateway/stop", body: {} })}
+            />
+            {problems}
+          </div>
+        </TitledCard>
+      )}
+      {!remote && (
+        <DeviceRows
+          servers={state.device_servers ?? []}
+          file={state.device_servers_file ?? null}
+        />
+      )}
+    </div>
   );
 }
 
@@ -1015,19 +1037,15 @@ export interface DeviceServerState {
  * computer). */
 function DevicesCard({ state }: { state: GatewayState }) {
   return (
-    <Card className="flex flex-col gap-0 py-1">
-      <CardTitle className="py-2">Devices</CardTitle>
-      <DeviceRows
-        servers={state.device_servers ?? []}
-        file={state.device_servers_file ?? null}
-      />
-    </Card>
+    <DeviceRows
+      servers={state.device_servers ?? []}
+      file={state.device_servers_file ?? null}
+    />
   );
 }
 
-/** The Microscope section's Devices row: how many Device Servers and devices,
- * expanding to each Device Server with its devices. Shown only when there is
- * one (this computer's, from its device-server.yaml). */
+/** The Device computers card: how many are up, then each Device Server in a
+ * row (this computer's too, from its device-server.yaml). */
 function DeviceRows({
   servers,
   file,
@@ -1035,14 +1053,9 @@ function DeviceRows({
   servers: DeviceServerState[];
   file: string | null;
 }) {
-  const unwell = servers.some(
-    (s) => s.status !== "running" || s.devices.some((d) => !d.ok),
-  );
   const client = useQueryClient();
-  const [open, setOpen] = useState<boolean | null>(null);
   const [adding, setAdding] = useState(false);
   const changed = () => client.invalidateQueries({ queryKey: ["gateway"] });
-  const shown = open ?? unwell;
   const devices = servers.reduce(
     (n, s) => n + (s.devices.length || (s.serves ?? []).length),
     0,
@@ -1051,56 +1064,40 @@ function DeviceRows({
   const tunnelsUp = servers.filter(
     (s) => s.tunnel_state === "open" || s.tunnel_state === "by_hand",
   ).length;
-  const Chevron = shown ? ChevronDown : ChevronRight;
+  const up = servers.filter((s) => s.status === "running" && s.devices.every((d) => d.ok)).length;
   return (
-    <div className="flex flex-col border-t border-border">
-      <div className="grid grid-cols-1 items-center gap-2 py-2 text-[13px] sm:grid-cols-[96px_minmax(0,1fr)_auto] sm:gap-3">
-        <span className="text-muted-foreground">Devices</span>
-        <button
-          type="button"
-          onClick={() => setOpen(!shown)}
-          aria-expanded={shown}
-          disabled={servers.length === 0}
-          className="flex min-w-0 cursor-pointer items-center gap-2 border-0 bg-transparent p-0 text-left text-[13px] text-foreground disabled:cursor-default"
-        >
-          {servers.length === 0 ? (
-            <span className="text-muted-foreground">No Device Servers</span>
-          ) : (
-            <>
-              <Dot colour={unwell ? "warn" : "ok"} />
-              {servers.length === 1
-                ? "1 Device Server"
-                : `${servers.length} Device Servers`}
-              <span className="text-muted-foreground">
-                · {devices === 1 ? "1 device" : `${devices} devices`}
-                {tunnels > 0 && ` · ${tunnelsUp} of ${tunnels} SSH tunnels up`}
-              </span>
-              <Chevron className="size-4 text-muted-foreground" aria-hidden />
-            </>
-          )}
-        </button>
-        <Button
-          className="w-20 justify-center"
-          onClick={() => setAdding(true)}
-          disabled={!file}
-        >
+    <TitledCard
+      title="Device computers"
+      aside={
+        servers.length > 0 &&
+        `${up} of ${servers.length} up · ${devices === 1 ? "1 device" : `${devices} devices`}${
+          tunnels > 0 ? ` · ${tunnelsUp} of ${tunnels} SSH tunnels up` : ""
+        }`
+      }
+      right={
+        <Button className="w-20 justify-center" onClick={() => setAdding(true)} disabled={!file}>
           New
         </Button>
-      </div>
-      {shown &&
-        servers.map((s) => (
-          <DeviceServerRow key={`${s.kind}:${s.url}`} s={s} changed={changed} />
-        ))}
+      }
+    >
+      {servers.length === 0 ? (
+        <p className="m-0 py-3 text-[13px] text-muted-foreground">
+          No device computers in this configuration. New points a device at one.
+        </p>
+      ) : (
+        <div className="flex flex-col [&>*:first-child]:border-t-0">
+          {servers.map((s) => (
+            <DeviceServerRow key={`${s.kind}:${s.url}`} s={s} changed={changed} />
+          ))}
+        </div>
+      )}
       <AddDeviceServer
         open={adding}
         setOpen={setAdding}
         file={file}
-        added={() => {
-          setOpen(true);
-          changed();
-        }}
+        added={changed}
       />
-    </div>
+    </TitledCard>
   );
 }
 
