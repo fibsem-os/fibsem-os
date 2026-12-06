@@ -325,7 +325,9 @@ class FibsemRealSpaceCanvas(FibsemCanvasBase):
             self._auto_key += 1
 
         existing = self._placed.pop(key, None)
+        alpha = None
         if existing is not None:
+            alpha = existing.artist.get_alpha()  # a replaced image keeps its opacity
             self._remove_artist(existing)
 
         extent = self._extent_for(data.shape, centre, pixel_size, covers)
@@ -340,6 +342,7 @@ class FibsemRealSpaceCanvas(FibsemCanvasBase):
             cmap=cmap if shown.ndim == 2 else None,
             **kw,
         )
+        artist.set_alpha(alpha)
         self._placed[key] = PlacedImage(
             key=key,
             artist=artist,
@@ -407,6 +410,18 @@ class FibsemRealSpaceCanvas(FibsemCanvasBase):
         if placed is None:
             return False
         placed.artist.set_visible(bool(visible))
+        self.draw_idle()
+        return True
+
+    def set_image_opacity(self, key: str, opacity: float) -> bool:
+        """Fade one placed image over what is under it, 0 to 1. False if *key* is
+        unknown. Multiplies the image's own alpha, so ground it never covered stays
+        clear at any opacity."""
+        placed = self._placed.get(key)
+        if placed is None:
+            return False
+        opacity = min(max(float(opacity), 0.0), 1.0)
+        placed.artist.set_alpha(None if opacity >= 1.0 else opacity)
         self.draw_idle()
         return True
 

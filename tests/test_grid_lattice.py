@@ -143,6 +143,7 @@ def test_a_tilted_view_s_two_directions_are_fitted_apart():
         assert _nearest_true(square["px"], a, b, origin) < 5
 
 
+@pytest.mark.slow
 def test_a_mosaic_s_seams_are_flagged_and_each_tile_placed():
     # Two rows of three tiles, each placed up to 20 px off the others.
     a, b = (120.0, 0.0), (0.0, 120.0)
@@ -169,6 +170,7 @@ def test_a_mosaic_s_seams_are_flagged_and_each_tile_placed():
     assert checked > 20
 
 
+@pytest.mark.slow
 def test_no_lattice_is_said_so_not_guessed():
     rng = np.random.default_rng(4)
     blobs = gaussian_filter(rng.normal(0, 1, (1000, 1400)), 15)
@@ -183,6 +185,7 @@ def test_no_lattice_is_said_so_not_guessed():
     assert "squares" not in answer
 
 
+@pytest.mark.slow
 def test_the_route_answers_and_saves_the_overlay(tmp_path):
     a, b, origin = (120.0, 0.0), (0.0, 120.0), (37.0, 21.0)
     (tmp_path / "grid").mkdir()
@@ -280,6 +283,7 @@ def test_a_box_fits_one_part_and_extends_the_lattice_beyond():
     assert answer["points"][0]["bar_distance_px"] is not None
 
 
+@pytest.mark.slow
 def test_a_pitch_hint_is_reported_against_the_fit():
     a, b, origin = (120.0, 0.0), (0.0, 120.0), (37.0, 21.0)
     planes = _planes(_grid(a=a, b=b, origin=origin))  # 1 um pixels
@@ -329,6 +333,7 @@ def test_squares_and_points_are_read_off_a_fitted_bar_mask():
         lattice.bars_answer(np.zeros((10, 10)), 1e-6)
 
 
+@pytest.mark.slow
 def test_the_route_reads_a_saved_bar_mask_beside_the_lattice(tmp_path):
     (tmp_path / "grid").mkdir()
     Image.fromarray(_grid(shape=(600, 800))).save(tmp_path / "grid" / "o.png")
