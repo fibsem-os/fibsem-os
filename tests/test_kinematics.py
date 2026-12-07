@@ -115,14 +115,6 @@ def test_the_pitch_away_from_the_half_turn_is_the_open_question():
     """Three degrees from the half turn the tree pitches the surface (turns it about
     y) the other way from today's step: twice the pitch, in the surface normal."""
     tree, today = _tree(), StageModel(R(35), SEM[0])
-    args = (120 * UM, 120 * UM, R(55.26), *orientation)
-    assert tree.step(*args) == pytest.approx(in_plane_slide(today, *args), abs=1e-12)
-
-
-def test_the_pitch_away_from_the_half_turn_is_the_open_question():
-    """Three degrees from the half turn the tree slopes the surface the other way along x from
-    today's step: twice the slope, in the surface normal."""
-    tree, today = _tree(), StageModel(R(35), SEM[0])
     args = (120 * UM, 0.0, R(55.26), *FM)
     gap = np.subtract(tree.step(*args), in_plane_slide(today, *args))
     pitch = 120 * UM * math.sin(R(3)) * math.sin(R(35))
