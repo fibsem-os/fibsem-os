@@ -73,12 +73,12 @@ On the changed files, not the whole tree:
 ruff check <files> && ruff format --check <files>
 python .github/scripts/check_sizes.py
 python .github/scripts/check_comments.py
-pyright <changed library files>                 # see CONTRIBUTING.md, "Types"
+pyright <changed library files>                 # see CONTRIBUTING.md, "Checks"
 QT_QPA_PLATFORM=offscreen python -m pytest <affected tests> -n 4 -q
 ```
 
 The affected tests are the files that import a changed module, and `tests/test_layering.py`
-when an import changed. Do not run the full suite (AGENTS.md). Do not report a pull
+when an import changed. Do not run the full suite (CONTRIBUTING.md, "Tests"). Do not report a pull
 request ready until CI is green on its head, the build jobs included: they run the tests
 the local run left out.
 
