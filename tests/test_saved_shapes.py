@@ -111,7 +111,9 @@ def _check(case: str, data) -> None:
         GOLDEN.mkdir(exist_ok=True)
         path.write_text(json.dumps(data, indent=2, sort_keys=True) + "\n")
         return
-    assert _plain(data) == json.loads(path.read_text())
+    # Pinned on both sides: a golden file may hold a fixed version string that
+    # happens to equal the running one.
+    assert _plain(data) == _unversioned_install(json.loads(path.read_text()))
 
 
 RECTANGLE = FibsemRectangle(left=0.1, top=0.2, width=0.3, height=0.4)
