@@ -2,7 +2,7 @@
 
 ## v0.6.0 (07/12/2026)
 
-0.6.0 is everything since v0.5.3. Its headlines:
+0.6.0 covers everything since v0.5.3. The main changes:
 
 - **Python 3.10 or newer**, and the old `microscope.get`/`set` scripting calls are gone
   (see Requirements and Scripting API below).
@@ -12,10 +12,6 @@
 - **A new image file format** (0.60), smaller and quicker to preview. 0.5.x opens its
   FIB/SEM images without their metadata.
 - **Settings and experiments move to `~/.fibsem`**, out of the installed package.
-
-METEOR and other offset fluorescence microscopes are a preview in 0.6.0: the support
-below is in, and tested on the simulator and in one session at a METEOR, but not yet
-checked end to end on one. 0.6.1 is the release that says it works.
 
 Fixes for v0.5 are cut from `release/v0.5.x`, the branch v0.5.2 and v0.5.3 were tagged
 from, and are listed under their own version below; a fix that belongs in both lands on
@@ -33,6 +29,8 @@ main first and is cherry-picked there.
 - `imagecodecs` is now installed with fibsemOS, so compressed TIFFs (Zeiss ZEN exports,
   METEOR ImageJ stacks) open on a fresh install. The reports no longer need the
   `reporting` extra.
+- `cryptography` and `colorama` are now installed with fibsemOS, because AutoScript 4.14
+  imports them without installing them.
 
 ### Files and folders
 
@@ -175,31 +173,6 @@ lists where each key went.
   fields declare their metadata as device parameters do (an SI unit, SI limits,
   choices, a doc); plugins written with the v0.5 field metadata still load, and log
   what replaced it.
-
-### METEOR and offset fluorescence microscopes (preview)
-
-Not yet checked end to end on a METEOR; expect fixes in 0.6.1.
-
-- **A Device Server on the METEOR PC serves its FM.** Name it as an `fm` entry in
-  `~/.fibsem/device-server.yaml` and start the server with `--config`. Pair the
-  microscope PC with it once with `fibsem-cli pair-device <address>:<port> <code>`;
-  remote entries no longer take `code:` or `token:`.
-- **SEM to FM calibration.** Microscope Configuration → Calibration has "Calibrate SEM
-  to FM…", and the Movement tab has "Move to FM", off until the fitted holder is
-  calibrated. The way back to the beams is always allowed, and a move that travels
-  between the beams and the FM asks first, listing the route.
-- **Moves at the FM are guarded.** A stage move that would leave the FM, or rotate there,
-  with the objective inserted is refused: retract it first or use move to device.
-- Moving to the SEM, FIB or milling orientation by name keeps the sample under the
-  beam, rather than turning the stage and leaving it off-centre.
-- Lamellae marked at the beams get a fluorescence pose, and lamellae can be marked from
-  the FM view. Update position keeps a lamella's stored FM objective position.
-- Light power in watts matches the selected source, and a relative focus move stops at
-  the objective's user-defined limit.
-- On Odemis systems, drawing the fiducial pattern and any move or setting computed with
-  numpy no longer fail with "No module named 'numpy._core'" or hang.
-- The microscope configuration can turn the FM off with `fm.enabled: false` on every
-  system, including compustage and Odemis systems.
 
 ### Devices
 
@@ -453,6 +426,32 @@ Not yet checked end to end on a METEOR; expect fixes in 0.6.1.
 - **The "Report an Issue" bug reporter and user scripts are on for everyone**, and their
   flags are gone. In v0.5.2 both were opt-in. A user script still has the application's
   access to the microscope and none of its checks, so read one before running it.
+
+### METEOR and offset fluorescence microscopes (preview)
+
+Support for METEOR and other offset fluorescence microscopes is included but has not been
+tested end to end on a METEOR. Expect fixes in 0.6.1.
+
+- **The METEOR's FM runs on a Device Server on the METEOR computer.** Name it as an `fm` entry in
+  `~/.fibsem/device-server.yaml` and start the server with `--config`. Pair the
+  microscope computer with it once with `fibsem-cli pair-device <address>:<port> <code>`;
+  remote entries no longer take `code:` or `token:`.
+- **SEM to FM calibration.** Microscope Configuration → Calibration has "Calibrate SEM
+  to FM…", and the Movement tab has "Move to FM", off until the fitted holder is
+  calibrated. The way back to the beams is always allowed, and a move that travels
+  between the beams and the FM asks first, listing the route.
+- **Moves at the FM are guarded.** A stage move that would leave the FM, or rotate there,
+  with the objective inserted is refused: retract it first or use move to device.
+- Moving to the SEM, FIB or milling orientation by name keeps the sample under the
+  beam, rather than turning the stage and leaving it off-centre.
+- Lamellae marked at the beams get a fluorescence pose, and lamellae can be marked from
+  the FM view. Update position keeps a lamella's stored FM objective position.
+- Light power in watts matches the selected source, and a relative focus move stops at
+  the objective's user-defined limit.
+- On Odemis systems, drawing the fiducial pattern and any move or setting computed with
+  numpy no longer fail with "No module named 'numpy._core'" or hang.
+- The microscope configuration can turn the FM off with `fm.enabled: false` on every
+  system, including compustage and Odemis systems.
 
 ## v0.5.3 (30/09/2026)
 
