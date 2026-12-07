@@ -67,7 +67,7 @@ def project_stage_position(
         a position outside the field of view returns coordinates outside the image
         bounds, which is what lets a caller draw a tile grid larger than the image.
     """
-    if stage_model_active():
+    if stage_model_active("drawing"):
         view = float(np.deg2rad(geometry.camera_tilt))
         frames = {device.name: device} if device is not None else None
         tree = StageTree.from_geometry(geometry, devices=frames)

@@ -55,6 +55,7 @@ from fibsem.geometry.orientations import (
     milling_angle_at,
     milling_angle_from_tilt,
     repose,
+    tilt_for_milling_angle,
 )
 from fibsem.services.core import Service
 from fibsem.structures.settings import BeamType, FibsemStagePosition
@@ -1849,18 +1850,14 @@ class StageMovement(Service):
         reference = np.radians(self.parent.system.stage.rotation_reference)
         if np.isclose(wrap_angle(rotation - reference), 0.0):
             return sem_tilt
-        tilts = np.radians(np.arange(-90.0, 90.0001, 0.05))
-        errors = np.array(
-            [
-                abs(
-                    self.current_milling_angle(FibsemStagePosition(r=rotation, t=t))
-                    - milling_angle
-                )
-                for t in tilts
-            ]
+        return tilt_for_milling_angle(
+            milling_angle,
+            rotation,
+            sem_tilt,
+            StageModel.from_geometry(self.parent.hardware_geometry()),
+            self.parent.system.ion.column_tilt,
+            lambda t: self.current_milling_angle(FibsemStagePosition(r=rotation, t=t)),
         )
-        best = np.flatnonzero(np.isclose(errors, errors.min(), atol=1e-6))
-        return float(tilts[best[np.argmin(np.abs(tilts[best] - sem_tilt))]])
 
     def _objective(self) -> Any:
         """The objective to insert and retract, through the FM API, which tells the

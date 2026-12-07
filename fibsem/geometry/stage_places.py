@@ -202,7 +202,7 @@ class StagePlane:
         return cls(projection, FibsemStagePosition(x=0.0, y=0.0, z=z, r=sem.r, t=sem.t))
 
     def point(self, position: FibsemStagePosition) -> Point:
-        if stage_model_active():  # the tree turns the position itself
+        if stage_model_active("drawing"):  # the tree turns the position itself
             return self.projection.to_plane(position, self.origin)
         return self.projection.to_plane(self.in_pose(position), self.origin)
 

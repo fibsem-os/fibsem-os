@@ -23,7 +23,8 @@ from typing import Dict, Iterator, List, Mapping, Optional, Tuple
 
 import numpy as np
 
-from fibsem.geometry.frames import UP, image_y_axis, rotate_x, rotate_z
+from fibsem.geometry.angles import wrap_angle
+from fibsem.geometry.frames import UP, image_y_axis, rotate_x, rotate_z, view_axis
 from fibsem.structures.settings import FibsemStagePosition
 from fibsem.structures.system import BEAMS_STAGE_DEVICE as BEAMS
 
@@ -39,11 +40,18 @@ def rigid_pitch() -> bool:
     return os.environ.get("FIBSEM_STAGE_MODEL_PITCH") == "rigid"
 
 
-def stage_model_active() -> bool:
-    """Whether callers take their geometry from the tree, not from today's rules."""
+def stage_model_active(part: str = "") -> bool:
+    """Whether callers take their geometry from the tree, not from today's rules.
+
+    ``FIBSEM_STAGE_MODEL=1`` turns every part on. A comma-separated list of part
+    names turns on only those, so one part can be told from another when a result
+    differs: ``drawing``, ``moves``, ``orientation``, ``views``, ``milling_angle``,
+    ``orientations``.
+    """
     if _ACTIVE is not None:
         return _ACTIVE
-    return os.environ.get("FIBSEM_STAGE_MODEL") == "1"
+    setting = os.environ.get("FIBSEM_STAGE_MODEL", "")
+    return setting == "1" or (bool(part) and part in setting.split(","))
 
 
 def use_stage_model(active: Optional[bool]) -> None:
@@ -275,6 +283,52 @@ class StageTree:
             turn = turn.T  # the same angle, the other way
         return turn @ rotate_x(-self.shuttle_pre_tilt) @ UP
 
+    def milling_angle(
+        self, r: float, t: float, column_tilt: float, turned_over: bool = False
+    ) -> float:
+        """The milling angle, in degrees, at the orientation (r, t): the angle between
+        a beam at ``column_tilt`` (radians) and the sample surface, 90 where the beam
+        is normal to it and past 90 where the surface tilts beyond that about the
+        tilt axis. Turned over, the back face is the one milled."""
+        normal = self.surface_normal(r, t)
+        if turned_over:
+            normal = -normal
+        beam = view_axis(column_tilt)
+        cross = np.cross(beam, normal)
+        angle = np.degrees(np.arctan2(np.linalg.norm(cross), float(normal @ beam)))
+        # Rounded to a nanodegree so one orientation reads the same on every platform.
+        return round(float(90.0 + angle if cross[0] >= 0 else 90.0 - angle), 9) + 0.0
+
+    def tilt_for_milling_angle(
+        self, milling_angle: float, r: float, column_tilt: float
+    ) -> float:
+        """The stage tilt, in radians between -180 and 180 degrees, that gives
+        ``milling_angle`` (degrees) at rotation ``r`` under a beam at ``column_tilt``
+        (radians). The inverse of `milling_angle` for a sample not turned over.
+
+        Away from the reference rotation and the half turn the surface normal leaves
+        the tilt plane, and an angle too close to 0 or 180 cannot be reached; the
+        answer is then the tilt that comes nearest.
+        """
+        normal = self._surface_normal_on_carriage(r)
+        beam = view_axis(column_tilt)
+        # About the tilt axis, the tilt turns the normal's y-z part; the milling
+        # angle fixes the angle from the beam to it.
+        reach = float(np.hypot(normal[1], normal[2]))
+        cosine = np.clip(np.sin(np.radians(milling_angle)) / reach, -1.0, 1.0)
+        from_beam = float(np.arccos(cosine))
+        if milling_angle < 90.0:
+            from_beam = -from_beam
+        tilt = (
+            from_beam + np.arctan2(beam[2], beam[1]) - np.arctan2(normal[2], normal[1])
+        )
+        return float(wrap_angle(tilt))
+
+    def facing_tilt(self, r: float, view_tilt: float) -> float:
+        """The stage tilt, in radians, at which the surface faces a view at
+        ``view_tilt`` square on, at rotation ``r``."""
+        return self.tilt_for_milling_angle(90.0, r, view_tilt)
+
     # -- the three operations ----------------------------------------------------------
 
     def move_to_view(
@@ -336,18 +390,64 @@ def looks_from_below(microscope, device: str = "FM") -> bool:
 
     On the tree this is the device's own view direction. Off it, it is today's rule:
     only a fluorescence microscope the stage reaches by turning the grid over does."""
-    if stage_model_active():
+    if stage_model_active("views"):
         return StageTree.from_microscope(microscope).looks_from_below(device)
     return bool(microscope._fm_is_a_pose())
 
 
-def sample_move_tree(geometry) -> StageTree:
-    """The tree a caller steps along the surface with: the one for ``geometry``, its
-    surface turning the way `rigid_pitch` says."""
-    tree = StageTree.from_geometry(geometry)
+def sample_tree(shuttle_pre_tilt: float, rotation_reference: float) -> StageTree:
+    """The tree for a shuttle alone (radians), its surface turning the way
+    `rigid_pitch` says: what a move along the sample and a milling angle are read
+    from."""
+    tree = StageTree(
+        shuttle_pre_tilt=shuttle_pre_tilt, rotation_reference=rotation_reference
+    )
     if rigid_pitch():
         return tree
     return replace(tree, surface_sense=-tree.rotation_sense)
+
+
+def sample_move_tree(geometry) -> StageTree:
+    """`sample_tree` for a stamped `FibsemHardwareGeometry` (degrees there)."""
+    return sample_tree(
+        float(np.deg2rad(geometry.shuttle_pre_tilt)),
+        float(np.deg2rad(geometry.rotation_reference)),
+    )
+
+
+def stage_orientations(
+    rotation_reference: float,
+    shuttle_pre_tilt: float,
+    fib_column_tilt: float,
+    rotates: bool = True,
+    flips: bool = False,
+) -> Dict[str, FibsemStagePosition]:
+    """The named orientations of a stage, worked out from the tree: degrees in,
+    radians out.
+
+    SEM is the reference rotation at the tilt where the surface faces the electron
+    column. FIB is half a turn on, at the tilt where it faces the ion column. A stage
+    that cannot turn stays at the reference rotation and takes the same tilt. A stage
+    that flips images the grid from its back, half a turn of tilt further, and has an
+    FM orientation with the grid turned fully over.
+    """
+    reference = float(np.deg2rad(rotation_reference))
+    tree = StageTree(
+        shuttle_pre_tilt=float(np.deg2rad(shuttle_pre_tilt)),
+        rotation_reference=reference,
+    )
+    half_turn = float(np.deg2rad((rotation_reference + 180.0) % 360.0))
+    fib_tilt = tree.facing_tilt(half_turn, float(np.deg2rad(fib_column_tilt)))
+    table = {
+        "SEM": FibsemStagePosition(r=reference, t=tree.facing_tilt(reference, 0.0)),
+        "FIB": FibsemStagePosition(
+            r=half_turn if rotates and not flips else reference,
+            t=fib_tilt - np.pi if flips else fib_tilt,
+        ),
+    }
+    if flips:
+        table["FM"] = FibsemStagePosition(r=reference, t=-np.pi)
+    return table
 
 
 def _xyz(position: FibsemStagePosition) -> np.ndarray:

@@ -89,7 +89,7 @@ def view_corrected_stage_movement(
         (dy, dz) stage movement, in metres.
     """
     flip = _image_y_flip(geometry, view_tilt, stage_rotation, stage_tilt)
-    if stage_model_active():
+    if stage_model_active("moves"):
         _, y_move, z_move = sample_move_tree(geometry).move_along_sample(
             0.0, flip * expected_y, view_tilt, stage_rotation, stage_tilt
         )
@@ -206,7 +206,7 @@ def image_to_stage_delta(
         FibsemStagePosition: relative movement along the stage axes.
     """
     flip = _image_y_flip(geometry, view_tilt, stage_rotation, stage_tilt)
-    if stage_model_active():
+    if stage_model_active("moves"):
         x_move, y_move, z_move = sample_move_tree(geometry).move_along_sample(
             dx, flip * dy, view_tilt, stage_rotation, stage_tilt
         )

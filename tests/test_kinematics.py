@@ -9,6 +9,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from fibsem.devices.stage import flip_stage_poses, rotating_stage_poses
 from fibsem.geometry import kinematics
 from fibsem.geometry.frames import StageModel, in_plane_slide, rotate_x
 from fibsem.geometry.kinematics import BEAMS, DeviceFrame, StageTree
@@ -16,7 +17,13 @@ from fibsem.geometry.movement import (
     image_to_stage_delta,
     view_corrected_stage_movement,
 )
-from fibsem.geometry.orientations import repose, rotate_about_centre
+from fibsem.geometry.orientations import (
+    milling_angle_at,
+    milling_angle_from_tilt,
+    repose,
+    rotate_about_centre,
+    tilt_for_milling_angle,
+)
 from fibsem.geometry.projection import BeamStageProjection, FMStageProjection
 from fibsem.geometry.stage_places import StagePlane
 from fibsem.structures.settings import BeamType, FibsemStagePosition
@@ -162,6 +169,8 @@ def test_the_board_names_every_difference():
         "step": "open",
         "image": "fixed",
         "map": "match",
+        "milling": "fixed",
+        "table": "match",
     }
 
 
@@ -187,6 +196,15 @@ def test_callers_keep_todays_geometry_unless_asked(monkeypatch):
     kinematics.use_stage_model(False)
     assert not kinematics.stage_model_active()
     kinematics.use_stage_model(None)
+
+
+def test_one_part_can_be_turned_on_alone(monkeypatch):
+    monkeypatch.setenv("FIBSEM_STAGE_MODEL", "moves,milling_angle")
+    kinematics.use_stage_model(None)
+    assert kinematics.stage_model_active("moves")
+    assert kinematics.stage_model_active("milling_angle")
+    assert not kinematics.stage_model_active("drawing")
+    assert not kinematics.stage_model_active()
 
 
 @pytest.mark.parametrize("orientation", [SEM, FIB])
@@ -354,3 +372,89 @@ def test_a_device_frame_says_how_it_is_reached_and_where_it_looks_from():
     under = DeviceFrame("FM", view_tilt=R(180))
     flipped = _tree(devices={BEAMS: DeviceFrame(BEAMS), "FM": under})
     assert flipped.looks_from_below("FM") and not flipped.needs_travel("FM")
+
+
+GEOMETRIES = [(35, 0, 52), (45, 0, 52), (0, 0, 52), (35, 180, 55), (27, -70, 52)]
+
+
+@pytest.mark.parametrize("pre_tilt, reference, column", GEOMETRIES)
+def test_the_milling_angle_is_todays_at_every_rotation(pre_tilt, reference, column):
+    model = StageModel(R(pre_tilt), R(reference))
+    for r in range(-180, 181, 15):
+        for t in range(-88, 89, 8):
+            with kinematics.stage_model(False):
+                today = milling_angle_at(R(r), R(t), model, column, False)
+            with kinematics.stage_model(True):
+                tree = milling_angle_at(R(r), R(t), model, column, False)
+            assert tree == pytest.approx(today, abs=1e-9)
+
+
+@pytest.mark.parametrize("turned_over", [False, True])
+def test_the_milling_angle_at_the_reference_is_the_tilt_plane_formula(turned_over):
+    for t in range(-60, 90, 5):
+        tilt = R(t) - (math.pi if turned_over else 0.0)
+        with kinematics.stage_model(False):
+            today = milling_angle_from_tilt(tilt, 35, 52, turned_over)
+        with kinematics.stage_model(True):
+            tree = milling_angle_from_tilt(tilt, 35, 52, turned_over)
+        assert tree == pytest.approx(today, abs=1e-9)
+
+
+@pytest.mark.parametrize("r", [-70, -67, -40, 20, 107, 110])
+@pytest.mark.parametrize("angle", [8.0, 15.0, 30.0, 50.0])
+def test_the_tilt_for_a_milling_angle_gives_that_angle(r, angle):
+    tree = kinematics.sample_tree(R(35), R(-70))
+    tilt = tree.tilt_for_milling_angle(angle, R(r), R(52))
+    assert tree.milling_angle(R(r), tilt, R(52)) == pytest.approx(angle, abs=1e-6)
+
+
+def test_the_tilt_for_a_milling_angle_is_todays_search_to_its_step(on_the_tree):
+    model = StageModel(R(35), R(-70))
+    tree = kinematics.sample_tree(R(35), R(-70))
+
+    def angle_at(t):
+        return tree.milling_angle(R(-40), t, R(52))
+
+    solved = tilt_for_milling_angle(15.0, R(-40), R(35), model, 52, angle_at)
+    with kinematics.stage_model(False):
+        searched = tilt_for_milling_angle(15.0, R(-40), R(35), model, 52, angle_at)
+    assert solved == pytest.approx(searched, abs=R(0.05))
+    assert angle_at(solved) == pytest.approx(15.0, abs=1e-6)
+
+
+@pytest.mark.parametrize("pre_tilt, reference, column", GEOMETRIES)
+def test_the_named_orientations_are_todays_tables(pre_tilt, reference, column):
+    tables = (
+        (rotating_stage_poses, {}),
+        (rotating_stage_poses, {"rotates": False}),
+        (flip_stage_poses, {}),
+    )
+    for table, options in tables:
+        with kinematics.stage_model(False):
+            today = table(reference, pre_tilt, column, **options)
+        with kinematics.stage_model(True):
+            tree = table(reference, pre_tilt, column, **options)
+        assert tree.keys() == today.keys()
+        for name, at in today.items():
+            assert (tree[name].r, tree[name].t) == pytest.approx(
+                (at.r, at.t), abs=1e-12
+            )
+
+
+def test_the_surface_faces_each_beam_in_its_orientation():
+    tree = StageTree(shuttle_pre_tilt=R(35), rotation_reference=R(-70))
+    table = kinematics.stage_orientations(-70, 35, 52)
+    assert tree.milling_angle(table["SEM"].r, table["SEM"].t, 0.0) == pytest.approx(90)
+    assert tree.milling_angle(table["FIB"].r, table["FIB"].t, R(52)) == pytest.approx(
+        90
+    )
+
+
+def test_a_milling_angle_out_of_reach_gets_the_nearest_tilt():
+    # A quarter turn from the reference the pre-tilt slopes across the beam, so the
+    # surface never faces it square on: 90 degrees is out of reach there.
+    tree = kinematics.sample_tree(R(35), R(-70))
+    tilt = tree.tilt_for_milling_angle(90.0, R(20), R(52))
+    reached = tree.milling_angle(R(20), tilt, R(52))
+    nearby = [tree.milling_angle(R(20), tilt + R(d), R(52)) for d in (-2, 2)]
+    assert all(abs(angle - 90.0) >= abs(reached - 90.0) for angle in nearby)

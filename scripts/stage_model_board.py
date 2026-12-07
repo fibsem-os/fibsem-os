@@ -45,7 +45,13 @@ OPERATIONS = (
     ("step", "Step along the surface"),
     ("image", "Draw on a beam image"),
     ("map", "Draw on the stage map"),
+    ("milling", "Milling angle and its tilt"),
+    ("table", "Named orientations"),
 )
+# The operations whose values are angles: their gaps are in thousandths of a degree.
+ANGLES = ("milling", "table")
+OFF_REFERENCE = (0.0, 3.0, 30.0, 177.0, 180.0)
+MILLING_ANGLES = (8.0, 15.0, 30.0)
 # An FM with its own orientation a few degrees from the FIB's, as measured on one
 # instrument. No shipped file states one yet.
 OWN_ORIENTATION = "offset-fm-own-orientation"
@@ -172,14 +178,14 @@ def _collect(microscope) -> Dict[str, dict]:
             exact = math.isclose(today.t, tree.devices["FM"].tilt, abs_tol=1e-9)
             _add(cells["device"], today, model, None if exact else "tilt")
 
-    stage_model = StageModel.from_geometry(geometry)
+    todays = StageModel.from_geometry(geometry)
     views = (0.0, math.radians(geometry.fib_column_tilt), tree.devices["FM"].view_tilt)
     for name in names:
         r, t = movement.orientation(name).r, movement.orientation(name).t
         for view in views:
             for dx, dy in STEPS:
                 try:
-                    today = in_plane_slide(stage_model, dx, dy, view, r, t)
+                    today = in_plane_slide(todays, dx, dy, view, r, t)
                     model = tree.move_along_sample(dx, dy, view, r, t)
                 except np.linalg.LinAlgError:
                     continue
@@ -213,7 +219,36 @@ def _collect(microscope) -> Dict[str, dict]:
                     today = plane.point(drawn)
                     x, y = tree.project(drawn, plane.origin, 0.0)
                     _record(cells["map"], list(today), math.dist(today, (x, -y)) / UM)
+
+    _milling(movement, tree, cells["milling"])
+    today = movement.stage_poses()
+    with stage_model(True):
+        model = movement.stage_poses()
+    for name, at in today.items():
+        gap = max(abs(at.r - model[name].r), abs(at.t - model[name].t))
+        _record(cells["table"], [at.r, at.t], math.degrees(gap) * 1e3)
     return cells
+
+
+def _milling(movement, tree, cell) -> None:
+    """The milling angle at a spread of orientations, and the tilt for a milling
+    angle, by today's code and with the tree on."""
+    sem = movement.orientation("SEM")
+    turns = OFF_REFERENCE if tree.has_rotation else (0.0,)
+    for turn in turns:
+        r = sem.r + math.radians(turn)
+        for tilt in (-10.0, 7.0, 20.0, 35.0, 52.0):
+            at = FibsemStagePosition(r=r, t=math.radians(tilt))
+            today = movement.current_milling_angle(at)
+            with stage_model(True):
+                model = movement.current_milling_angle(at)
+            _record(cell, [today], abs(today - model) * 1e3)
+        for angle in MILLING_ANGLES:
+            today = movement._tilt_for_milling_angle(angle, r, sem.t)
+            with stage_model(True):
+                model = movement._tilt_for_milling_angle(angle, r, sem.t)
+            gap = math.degrees(abs(today - model)) * 1e3
+            _record(cell, [today], gap, None if turn == 0.0 else "search")
 
 
 def _cell() -> dict:
@@ -252,6 +287,12 @@ REASONS = {
         "The device's travel is stated at its own tilt. At another tilt the tree "
         "tilts the travel with the stage; today's adds it unchanged.",
     ),
+    "search": (
+        "fixed",
+        "Away from the reference rotation today's tilt for a milling angle is "
+        "searched for in steps of 0.05 degrees, between -90 and 90. The tree "
+        "solves for it.",
+    ),
     "unexplained": ("differs", "Not explained yet."),
 }
 LABELS = {
@@ -263,21 +304,25 @@ LABELS = {
 }
 
 
-def status(cell: dict) -> Tuple[str, str]:
+def status(cell: dict, unit: str = "um") -> Tuple[str, str]:
     """A cell's class and the sentence that explains it."""
     if not cell["cases"]:
         return "none", "No case for this configuration."
     if not cell["reasons"]:
-        return "match", f"{cell['cases']} cases, all within {MATCH_UM} um."
-    order = ("unexplained", "pitch", "tilt", "turn")
+        return "match", f"{cell['cases']} cases, all within {MATCH_UM} {unit}."
+    order = ("unexplained", "pitch", "tilt", "turn", "search")
     worst = next(key for key in order if key in cell["reasons"])
     kind, why = REASONS[worst]
     notes = [
-        f"{REASONS[key][1]} Up to {gap:g} um."
+        f"{REASONS[key][1]} Up to {gap:g} {unit}."
         for key, gap in cell["reasons"].items()
         if key != worst
     ]
-    return kind, " ".join([f"{why} Up to {cell['reasons'][worst]:g} um.", *notes])
+    return kind, " ".join([f"{why} Up to {cell['reasons'][worst]:g} {unit}.", *notes])
+
+
+def _unit(key: str) -> str:
+    return "thousandths of a degree" if key in ANGLES else "um"
 
 
 def board(rows: Dict[str, Dict[str, dict]]) -> str:
@@ -287,7 +332,7 @@ def board(rows: Dict[str, Dict[str, dict]]) -> str:
     for label, cells in rows.items():
         tds = []
         for key, _ in OPERATIONS:
-            kind, why = status(cells[key])
+            kind, why = status(cells[key], _unit(key))
             tds.append(
                 f'<td class="{kind}" title="{html.escape(why)}"><b>{LABELS[kind]}</b>'
                 f"<span>{html.escape(why)}</span></td>"

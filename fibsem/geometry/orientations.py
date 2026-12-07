@@ -12,7 +12,7 @@ one. Reading the table and the stage off an instrument is the caller's job, toda
 from __future__ import annotations
 
 from copy import deepcopy
-from typing import TYPE_CHECKING, Mapping, Optional, Tuple
+from typing import TYPE_CHECKING, Callable, Mapping, Optional, Tuple
 
 import numpy as np
 
@@ -21,7 +21,7 @@ from fibsem.geometry.angles import (
     rotation_angle_is_smaller,
     wrap_angle,
 )
-from fibsem.geometry.kinematics import StageTree, stage_model_active
+from fibsem.geometry.kinematics import StageTree, sample_tree, stage_model_active
 from fibsem.structures.settings import FibsemStagePosition
 from fibsem.transformations import convert_stage_tilt_to_milling_angle
 
@@ -96,6 +96,11 @@ def milling_angle_from_tilt(
     degrees. Past vertical the sample faces the other way (``turned_over``, which the
     stage device says), so the half turn is unwound first.
     """
+    if stage_model_active("milling_angle"):
+        tree = sample_tree(float(np.radians(pretilt)), 0.0)
+        return tree.milling_angle(
+            0.0, stage_tilt, float(np.radians(column_tilt)), turned_over
+        )
     if turned_over:
         stage_tilt += np.radians(180)
     milling_angle = convert_stage_tilt_to_milling_angle(
@@ -128,6 +133,9 @@ def milling_angle_at(
     """
     from fibsem.geometry.frames import view_axis
 
+    if stage_model_active("milling_angle"):
+        tree = sample_tree(model.shuttle_pre_tilt, model.rotation_reference)
+        return tree.milling_angle(r, t, float(np.radians(column_tilt)), turned_over)
     normal = model.surface_normal(r, t)
     if turned_over:
         normal = -normal
@@ -140,6 +148,33 @@ def milling_angle_at(
     side = cross[0]
     # Rounded to a nanodegree so the same pose reads the same on every platform.
     return round(float(90.0 + angle if side >= 0 else 90.0 - angle), 9) + 0.0
+
+
+def tilt_for_milling_angle(
+    milling_angle: float,
+    rotation: float,
+    sem_tilt: float,
+    model: "StageModel",
+    column_tilt: float,
+    angle_at: Callable[[float], float],
+) -> float:
+    """The stage tilt, in radians, that gives ``milling_angle`` (degrees) at
+    ``rotation`` (radians), away from the reference rotation.
+
+    The pre-tilt slopes another way there, so the tilt-plane formula does not hold.
+    On the tree the tilt is solved for. Off it, it is searched for with
+    ``angle_at`` (the milling angle a tilt gives), between -90 and 90 degrees in
+    steps of 0.05, nearest ``sem_tilt`` on a tie.
+    """
+    if stage_model_active("milling_angle"):
+        tree = sample_tree(model.shuttle_pre_tilt, model.rotation_reference)
+        return tree.tilt_for_milling_angle(
+            milling_angle, rotation, float(np.radians(column_tilt))
+        )
+    tilts = np.radians(np.arange(-90.0, 90.0001, 0.05))
+    errors = np.array([abs(angle_at(float(t)) - milling_angle) for t in tilts])
+    best = np.flatnonzero(np.isclose(errors, errors.min(), atol=1e-6))
+    return float(tilts[best[np.argmin(np.abs(tilts[best] - sem_tilt))]])
 
 
 def compucentric_rotation(
@@ -212,7 +247,7 @@ def repose(
     measured on a Hydra with a METEOR: FIB 110 to FM 107 degrees turned the sample
     +3 degrees about the AutoScript centre, within 10 um at four sites on two grids.
     """
-    if stage_model_active():
+    if stage_model_active("orientation"):
         # The tree keeps the site under the beams through any change of rotation, by
         # the position's own rotation where it records one.
         held = deepcopy(position)

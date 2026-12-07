@@ -239,7 +239,7 @@ def reproject_stage_positions_onto_image2(
 def _tree_point(image: FibsemImage, pos: FibsemStagePosition) -> Optional[Point]:
     """Where the stage tree draws ``pos`` on ``image``, in pixels, or None where the
     tree is off or the image carries no geometry to build it from."""
-    if not stage_model_active():
+    if not stage_model_active("drawing"):
         return None
     metadata = image.metadata
     geometry = getattr(metadata, "hardware_geometry", None)

@@ -298,7 +298,7 @@ class BeamStageProjection:
     def to_plane(
         self, position: FibsemStagePosition, base: FibsemStagePosition
     ) -> Tuple[float, float]:
-        if stage_model_active():
+        if stage_model_active("drawing"):
             # The tree carries the site through both positions' rotation and tilt, so
             # any turn between them is drawn, not only a half turn.
             view = self._view_tilt()
@@ -375,7 +375,7 @@ class BeamStageProjection:
 
         if position.r is None or base.r is None:
             return position
-        if stage_model_active():
+        if stage_model_active("drawing"):
             if np.isclose(position.r, base.r, atol=1e-12):
                 return position
             # The same site at the base's rotation, for any turn between the two.
