@@ -584,10 +584,13 @@ class AlignedImages(QObject):
         fall on canvas point *target* in the current view.
 
         For an imported image, whose file says nothing about where it was taken: it
-        starts where the user is looking, and upright -- of *pose*'s rotation and
-        the one opposite, whichever shows it the way the file does. The map from
-        stage to view is affine over a grid, so a step of Newton's method lands the
-        centre; a second takes out rounding.
+        starts where the user is looking, and upright -- of *pose* and the poses
+        half a turn round from it, whichever shows it the way the file does without
+        changing its shape. Half a turn at the same tilt suits a stage with no
+        pre-tilt; with one, it tilts the sample by twice the pre-tilt, and the
+        opposite tilt is the one that keeps it face-on. The map from stage to view
+        is affine over a grid, so a step of Newton's method lands the centre; a
+        second takes out rounding.
         """
         import copy
 
@@ -596,15 +599,25 @@ class AlignedImages(QObject):
             raise ValueError("there is no view to place the image in yet")
         want = np.array(self._canvas.canvas_to_metres(*target), dtype=float)
 
-        def turn_at(r: float) -> float:
+        def map_at(r: float, t: float) -> np.ndarray:
             candidate = copy.deepcopy(frame.origin)
-            candidate.r, candidate.t = r, pose.t
-            a, _ = image_map(projection, candidate, frame.projection, frame.origin)
-            return abs(decompose(a)[1])
+            candidate.r, candidate.t = r, t
+            return image_map(projection, candidate, frame.projection, frame.origin)[0]
 
+        shape = np.linalg.svd(map_at(pose.r, pose.t), compute_uv=False)
+        candidates = [
+            (r, t)
+            for r, t in (
+                (pose.r, pose.t),
+                (pose.r + math.pi, pose.t),
+                (pose.r + math.pi, -pose.t),
+            )
+            if np.allclose(
+                np.linalg.svd(map_at(r, t), compute_uv=False), shape, rtol=1e-3
+            )
+        ]
         base = copy.deepcopy(frame.origin)
-        base.r = min((pose.r, pose.r + math.pi), key=turn_at)
-        base.t = pose.t
+        base.r, base.t = min(candidates, key=lambda rt: abs(decompose(map_at(*rt))[1]))
 
         def centre_of(position) -> np.ndarray:
             return np.array(

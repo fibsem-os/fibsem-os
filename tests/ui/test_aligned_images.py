@@ -444,9 +444,9 @@ class TestFitFromPoints:
             for pixel, target in zip(self.PIXELS, targets):
                 dialog.add_pair(pixel, tuple(inverse @ (np.array(target) - origin)))
             previews.append(dialog._preview(dialog.pairs(), False))
-            return QDialog.DialogCode.Accepted
+            return QDialog.Accepted
 
-        monkeypatch.setattr(ImageFitDialog, "exec", answer)
+        monkeypatch.setattr(ImageFitDialog, "exec_", answer)
         widget._fit_aligned_image(key)
 
         assert previews[0].rms == pytest.approx(0.0, abs=1e-6)

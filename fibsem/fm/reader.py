@@ -419,19 +419,28 @@ def assumed_geometry(microscope):
 
 def assumed_pose(microscope):
     """The stage rotation and tilt an imported image is taken at, matching
-    `assumed_geometry`: with an FM camera, the pose the FM images from -- its own
-    orientation where the stage re-poses for it, else the first its device names
-    (an offset FM beside the FIB images in the FIB pose); without one, the SEM's."""
-    try:
-        return microscope.get_orientation("FM")
-    except ValueError:
-        pass
+    `assumed_geometry`: with this system's FM camera, the pose the FM images from
+    -- its own orientation where the stage re-poses for it, else the first its
+    device names (an offset FM beside the FIB images in the FIB pose); otherwise
+    the SEM's. An FM position with no FM fitted is not a camera: its pose with the
+    straight-down camera would foreshorten the image by the angle between them."""
     try:
         microscope.fm_image_geometry()
-        orientations = microscope.system.stage.devices["FM"].available_orientations
-    except (ValueError, AttributeError, KeyError):
-        orientations = None
-    for name in [*(orientations or [])[:1], "SEM"]:
+        has_fm_camera = True
+    except (ValueError, AttributeError):
+        has_fm_camera = False
+    orientations = []
+    if has_fm_camera:
+        try:
+            return microscope.get_orientation("FM")
+        except ValueError:
+            pass
+        try:
+            devices = microscope.system.stage.devices
+            orientations = list(devices["FM"].available_orientations or [])[:1]
+        except (AttributeError, KeyError):
+            orientations = []
+    for name in [*orientations, "SEM"]:
         try:
             return microscope.get_orientation(name)
         except ValueError:
