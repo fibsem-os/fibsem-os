@@ -18,7 +18,7 @@ from __future__ import annotations
 import os
 from contextlib import contextmanager
 from copy import deepcopy
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Dict, Iterator, List, Mapping, Optional, Tuple
 
 import numpy as np
@@ -30,6 +30,13 @@ from fibsem.structures.system import BEAMS_STAGE_DEVICE as BEAMS
 X_AXIS = np.array([1.0, 0.0, 0.0])
 
 _ACTIVE: Optional[bool] = None
+
+
+def rigid_pitch() -> bool:
+    """Whether a step on the tree turns the surface the way sites turn. Off, the
+    default, it turns it the way today's step does, so the two agree at every
+    rotation; ``FIBSEM_STAGE_MODEL_PITCH=rigid`` turns it on."""
+    return os.environ.get("FIBSEM_STAGE_MODEL_PITCH") == "rigid"
 
 
 def stage_model_active() -> bool:
@@ -103,6 +110,9 @@ class StageTree:
         has_rotation: False for a stage with no rotation joint.
         rotation_sense: +1 where the sample turns counter-clockwise in stage x-y as
             ``r`` grows, -1 where it turns clockwise.
+        surface_sense: which way ``r`` turns the surface a step slides along. None
+            is the sense sites turn by, which is what a rigid stage does; the other
+            sign is what today's step uses.
         translation_sense: -1 where a growing stage coordinate carries the sample
             against the chamber's axis (the stage reports where the beams are on the
             sample), +1 where it carries it along.
@@ -115,6 +125,7 @@ class StageTree:
     rotation_centre: Tuple[float, float] = (0.0, 0.0)
     has_rotation: bool = True
     rotation_sense: float = -1.0
+    surface_sense: Optional[float] = None
     translation_sense: float = -1.0
     tilt_axis_height: float = 0.0
     devices: Mapping[str, DeviceFrame] = field(
@@ -235,7 +246,10 @@ class StageTree:
         return rotate_x(t) @ self._surface_normal_on_carriage(r)
 
     def _surface_normal_on_carriage(self, r: float) -> np.ndarray:
-        return self._turn(r) @ rotate_x(-self.shuttle_pre_tilt) @ UP
+        turn = self._turn(r)
+        if self.surface_sense not in (None, self.rotation_sense):
+            turn = turn.T  # the same angle, the other way
+        return turn @ rotate_x(-self.shuttle_pre_tilt) @ UP
 
     # -- the three operations ----------------------------------------------------------
 
@@ -291,6 +305,15 @@ class StageTree:
         )
         move = np.linalg.solve(rows, np.array([dx, dy, 0.0]))
         return float(move[0]), float(move[1]), float(move[2])
+
+
+def step_tree(geometry) -> StageTree:
+    """The tree a caller steps along the surface with: the one for ``geometry``, its
+    surface turning the way `rigid_pitch` says."""
+    tree = StageTree.from_geometry(geometry)
+    if rigid_pitch():
+        return tree
+    return replace(tree, surface_sense=-tree.rotation_sense)
 
 
 def _xyz(position: FibsemStagePosition) -> np.ndarray:

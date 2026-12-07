@@ -31,6 +31,7 @@ from fibsem.geometry.frames import (
     in_plane_slide,
     views_back,
 )
+from fibsem.geometry.kinematics import stage_model_active, step_tree
 from fibsem.structures.settings import BeamType, FibsemStagePosition
 from fibsem.structures.system import FibsemHardwareGeometry
 
@@ -88,6 +89,11 @@ def view_corrected_stage_movement(
         (dy, dz) stage movement, in metres.
     """
     flip = _image_y_flip(geometry, view_tilt, stage_rotation, stage_tilt)
+    if stage_model_active():
+        _, y_move, z_move = step_tree(geometry).step(
+            0.0, flip * expected_y, view_tilt, stage_rotation, stage_tilt
+        )
+        return y_move, z_move
     return in_plane_move(
         StageModel.from_geometry(geometry),
         flip * expected_y,
@@ -200,6 +206,11 @@ def image_to_stage_delta(
         FibsemStagePosition: relative movement along the stage axes.
     """
     flip = _image_y_flip(geometry, view_tilt, stage_rotation, stage_tilt)
+    if stage_model_active():
+        x_move, y_move, z_move = step_tree(geometry).step(
+            dx, flip * dy, view_tilt, stage_rotation, stage_tilt
+        )
+        return FibsemStagePosition(x=x_move, y=y_move, z=z_move, r=0, t=0)
     x_move, y_move, z_move = in_plane_slide(
         StageModel.from_geometry(geometry),
         dx,

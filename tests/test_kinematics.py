@@ -12,6 +12,10 @@ import pytest
 from fibsem.geometry import kinematics
 from fibsem.geometry.frames import StageModel, in_plane_slide, rotate_x
 from fibsem.geometry.kinematics import BEAMS, DeviceFrame, StageTree
+from fibsem.geometry.movement import (
+    image_to_stage_delta,
+    view_corrected_stage_movement,
+)
 from fibsem.geometry.orientations import repose, rotate_about_centre
 from fibsem.geometry.projection import BeamStageProjection, FMStageProjection
 from fibsem.geometry.stage_places import StagePlane
@@ -234,3 +238,36 @@ def test_the_stage_map_draws_a_turned_position_without_its_own_turn(on_the_tree)
     assert plane.point(at_fm) == pytest.approx(
         plane.projection.to_plane(plane.in_pose(at_fm), plane.origin), abs=1e-9
     )
+
+
+@pytest.mark.parametrize("orientation", [SEM, FIB, FM])
+@pytest.mark.parametrize("view", [0.0, R(52), R(55.26)])
+def test_a_click_moves_the_stage_as_today_at_every_orientation(orientation, view):
+    """With the surface turning the way today's step turns it, which is the default,
+    a click on the tree is today's move even three degrees from the half turn."""
+    geometry = _beam_view().geometry
+    args = (120 * UM, 80 * UM, view, geometry, *orientation)
+    with kinematics.stage_model(False):
+        today = image_to_stage_delta(*args)
+        today_y = view_corrected_stage_movement(80 * UM, view, geometry, *orientation)
+    with kinematics.stage_model(True):
+        moved = image_to_stage_delta(*args)
+        moved_y = view_corrected_stage_movement(80 * UM, view, geometry, *orientation)
+    assert (moved.x, moved.y, moved.z) == pytest.approx(
+        (today.x, today.y, today.z), abs=1e-12
+    )
+    assert moved_y == pytest.approx(today_y, abs=1e-12)
+
+
+def test_a_click_with_the_rigid_pitch_differs_only_off_the_half_turn(
+    on_the_tree, monkeypatch
+):
+    geometry = _beam_view().geometry
+    monkeypatch.setenv("FIBSEM_STAGE_MODEL_PITCH", "rigid")
+    rigid_fib = image_to_stage_delta(120 * UM, 0.0, R(52), geometry, *FIB)
+    rigid_fm = image_to_stage_delta(120 * UM, 0.0, R(55.26), geometry, *FM)
+    monkeypatch.delenv("FIBSEM_STAGE_MODEL_PITCH")
+    fib = image_to_stage_delta(120 * UM, 0.0, R(52), geometry, *FIB)
+    fm = image_to_stage_delta(120 * UM, 0.0, R(55.26), geometry, *FM)
+    assert rigid_fib.z == pytest.approx(fib.z, abs=1e-12)
+    assert abs(rigid_fm.z - fm.z) > 1 * UM
