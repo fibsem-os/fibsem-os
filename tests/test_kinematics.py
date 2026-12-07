@@ -306,3 +306,27 @@ def test_the_offset_fm_is_on_the_right_from_behind_the_ion_column():
     assert tree.in_chamber(tree.in_chamber(focus)) == pytest.approx(focus)
     ion_column = rotate_x(R(52)) @ np.array([0.0, 0.0, 1.0])
     assert tree.in_chamber(ion_column)[1] < 0
+
+
+def test_a_saved_overview_draws_a_site_at_any_rotation(on_the_tree):
+    """A saved beam image draws a site held three degrees from the half turn where it
+    draws the same site held at the half turn."""
+    from fibsem import utils
+    from fibsem.imaging.tiling.reprojection import (
+        reproject_stage_positions_onto_image2,
+    )
+    from fibsem.structures.settings import ImageSettings
+
+    microscope, _ = utils.setup_session(manufacturer="Demo")
+    image = microscope.imaging.acquire(
+        image_settings=ImageSettings(
+            hfw=2e-3, resolution=[64, 64], beam_type=BeamType.ELECTRON, save=False
+        )
+    )
+    base = image.metadata.microscope_state.stage_position
+    tree = StageTree.from_geometry(image.metadata.hardware_geometry)
+    half = tree.place(base, (base.r + math.pi, base.t))
+    near = tree.place(base, (base.r + math.pi - R(3), base.t))
+    drawn = reproject_stage_positions_onto_image2(image, [base, half, near])
+    for point in drawn[1:]:
+        assert (point.x, point.y) == pytest.approx((drawn[0].x, drawn[0].y), abs=1e-6)

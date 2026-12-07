@@ -154,6 +154,10 @@ def calculate_reprojected_stage_position2(
             "Image metadata does not contain a valid scan rotation. Cannot reproject stage position."
         )
 
+    on_tree = _tree_point(image, pos)
+    if on_tree is not None:
+        return on_tree
+
     delta = pos - base_stage_position
 
     dx = delta.x
@@ -213,7 +217,7 @@ def reproject_stage_positions_onto_image2(
             )
         # automate logic for transforming positions
         dr = abs(np.rad2deg(image.metadata.microscope_state.stage_position.r - pos.r))
-        if np.isclose(dr, 180, atol=2):
+        if np.isclose(dr, 180, atol=2) and _tree_point(image, pos) is None:
             pos = _transform_position(pos, _rotation_centre(image))
 
         pt = calculate_reprojected_stage_position2(image, pos)
@@ -225,6 +229,26 @@ def reproject_stage_positions_onto_image2(
         points.append(pt)
 
     return points
+
+
+def _tree_point(image: FibsemImage, pos: FibsemStagePosition) -> Optional[Point]:
+    """Where the stage tree draws ``pos`` on ``image``, in pixels, or None where the
+    tree is off or the image carries no geometry to build it from."""
+    from fibsem.geometry.kinematics import stage_model_active
+    from fibsem.geometry.projection import BeamStageProjection
+
+    if not stage_model_active():
+        return None
+    projection = BeamStageProjection.from_image(image)
+    if projection is None:
+        return None
+    base = image.metadata.microscope_state.stage_position
+    x, y = projection.to_plane(pos, base)
+    pixel_size = image.metadata.pixel_size.x
+    return Point(
+        x=image.data.shape[1] / 2 + x / pixel_size,
+        y=image.data.shape[0] / 2 + y / pixel_size,
+    )
 
 
 def _rotation_centre(image: FibsemImage) -> Optional[Tuple[float, float]]:

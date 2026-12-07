@@ -199,6 +199,7 @@ def image_with_centre():
 
 
 class TestReprojection:
+    @pytest.mark.usefixtures("todays_rules")
     def test_a_position_from_the_other_side_is_drawn_through_the_image_s_centre(
         self, image_with_centre
     ):
@@ -217,6 +218,7 @@ class TestReprojection:
 
         assert (drawn.x, drawn.y) == pytest.approx((expected.x, expected.y))
 
+    @pytest.mark.usefixtures("todays_rules")
     def test_an_image_without_a_centre_is_drawn_about_the_origin(self):
         microscope, _ = utils.setup_session(manufacturer="Demo")
         microscope.rotation_centre = None
