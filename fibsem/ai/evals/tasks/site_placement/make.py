@@ -39,15 +39,9 @@ TRENCH_ON_BAR = 0.3  # of the trenches that may run onto a bar and still be ok
 STEP = 2  # px between the centres the key tests
 
 BRIEF = (
-    "This FIB image at the milling angle shows one site for a lamella. Place "
-    "the lamella through a cell here, and its fiducial, as Setup would: give "
-    "the lamella's centre as x, y px on the image and the fiducial's centre "
-    "as fiducial x, y px. The lamella's task configs, as the protocol sets "
-    "them, are in {config} (sizes in m; pattern points are offsets from the "
-    "lamella's centre), and its patterns are drawn at their starting place, "
-    "the image's centre, on {patterns}. "
-    "The lamella must not sit on a grid bar (the trenches may run a little "
-    "onto one), and everything must stay inside the image."
+    "Place this lamella and its fiducial on the FIB image as Setup would, "
+    "and answer both centres in px. Its task config is {config} and its "
+    "patterns, at their starting place, are on {patterns}."
 )
 
 
