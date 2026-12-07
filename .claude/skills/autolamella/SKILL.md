@@ -476,10 +476,7 @@ curl -s -o out.jpg -H "Authorization: Bearer $TOKEN" \
   "http://127.0.0.1:8010/app/experiment/items/01-tough-mako/outputs/ref_Mill%20Fiducial_start_ib.tif"
 ```
 
-`app_get_status` gives the experiment's folder (`experiment.path`). On the
-microscope computer, the offline reader (*Reading a finished experiment offline*) reads
-the record from there
-while the run is going.
+`app_get_status` gives the experiment's folder (`experiment.path`).
 
 ## Explaining a run
 
@@ -500,9 +497,9 @@ the step it stopped at, the log around it, and the images from just before
 the failure (the task's start images, or the previous task's final ones).
 If the same task failed on several lamellae, say what they have in common.
 Then look downstream: a later task on the same lamella may have run without
-what the failed one should have left, and the reader shows that as an
-alignment line under the later run (`alignment skipped: reference image ...
-does not exist`). Say so; it is often the more important finding.
+what the failed one should have left, and the record shows that as an
+`alignment` event in the later run that did not complete (a skipped one,
+its reference image missing). Say so; it is often the more important finding.
 
 **When there are no images to show.** A task that failed early saved none,
 and a first task has no previous one. Say that, then show what's closest:
@@ -529,26 +526,14 @@ When it says `workflow_failed: <error>` or `stopped without an end event`,
 the run died: read `app_get_log` with the run's `task_id` and
 `level=WARNING` first and say why.
 
-## Reading a finished experiment offline
+## Reading a finished experiment
 
-Read the folder with the bundled reader. It needs a shell and the folder:
-Claude Code has both, `fibsem-agent` doesn't (fibsem-agent, *Connect*). There,
-read the session through the MCP tools, and leave a folder to Claude Code. It reads `experiment.yaml`,
-`protocol.yaml`, `events.jsonl` and `logfile.log`, and writes nothing into
-the folder. Run it with the Python AutoLamella is installed in:
-
-```
-python .claude/skills/autolamella/read_record.py <folder>              # lamellae, yield, timings, failures
-python .claude/skills/autolamella/read_record.py <folder> --item 2     # one lamella: runs, steps, milling, decisions, edits, notes, images
-python .claude/skills/autolamella/read_record.py <folder> --failures   # each failed run, with the log's warnings and errors around it
-python .claude/skills/autolamella/read_record.py <folder> --preview <tif> --out <scratch dir>
-```
-
-`--item` takes a name or a number ("2" finds `02-...`). `--preview` turns a
-saved TIFF into a PNG you can look at; `--out` must be outside the experiment
-folder. If you need something the reader doesn't print, read `events.jsonl`
-directly: one JSON record per line, with `kind`, `t`, `actor`, `item`, `task`
-and `payload`.
+Read it through the MCP tools. `experiment_list_all` finds it, and
+`experiment_list_files` and `experiment_read_file` with its `experiment`
+read a past one without loading it (only one the operator named). Where no
+tool answers the question, read its `events.jsonl` with
+`experiment_read_file`: one JSON record per line, with `kind`, `t`,
+`actor`, `item`, `task` and `payload`.
 
 Never load the experiment with `Experiment.load()` to read it, and never
 open it in AutoLamella on the user's behalf. Loading changes the record: it
@@ -556,12 +541,12 @@ withdraws pending proposals and re-points paths, and the app saves that back.
 
 Things to know when reading a record:
 
-- **Yield** is the reader's count of lamellae that completed every required
-  task in the protocol and are not marked `REWORK` or `FAILED`. Say how you counted if the
+- **Yield** is the count of lamellae that completed every required task in
+  the protocol and are not marked `REWORK` or `FAILED`. Say how you counted if the
   user means something else (for example, only up to Rough Milling).
 - **A failed run's reason** is the task's own error message. The log around
-  it often says more; `--failures` shows it. A folder without `logfile.log`
-  has only the reason.
+  it often says more (`app_get_log`, or `logfile.log` for a past one). A
+  folder without `logfile.log` has only the reason.
 - **No `events.jsonl`** (an experiment from before it was recorded): you get
   item states and task history, but no timings, decisions, edits or notes.
   Say so.

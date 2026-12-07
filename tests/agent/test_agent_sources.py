@@ -40,6 +40,7 @@ def test_a_lab_skill_wins_over_the_shipped_one_and_a_new_one_is_offered(
     lab, checkout, tmp_path
 ):
     _skill(lab / "skills", "screen-grids", "our own screening")
+    (lab / "skills" / "screen-grids" / "squares.md").write_text("x", encoding="utf-8")
     _skill(lab / "skills", "yeast-lamellae", "what works on yeast here")
     assert sources.lab_skills() == ["screen-grids", "yeast-lamellae"]
     assert _all().skills[-1] == "yeast-lamellae"
@@ -52,7 +53,7 @@ def test_a_lab_skill_wins_over_the_shipped_one_and_a_new_one_is_offered(
     assert from_lab == ["screen-grids", "yeast-lamellae"]
     skills = run / ".claude" / "skills"
     assert "our own screening" in (skills / "screen-grids" / "SKILL.md").read_text()
-    assert (skills / "autolamella" / "read_record.py").is_file(), "folders, whole"
+    assert (skills / "screen-grids" / "squares.md").is_file(), "folders, whole"
     assert not (run / ".claude" / "settings.json").exists(), "rebuilt every start"
     for name in _all().agents:
         assert (run / ".claude" / "agents" / f"{name}.md").is_file()
