@@ -7,7 +7,14 @@ import numpy as np
 from fibsem.ai.evals.core.cases import Case, pass_names, stop_passes
 from fibsem.ai.evals.core.review import _kept, _repeat
 from fibsem.ai.evals.core.scoring import InvalidAnswer
-from fibsem.ai.evals.core.visual import KEY, THEME, _colour, _pass_strip, _stops
+from fibsem.ai.evals.core.visual import (
+    KEY,
+    THEME,
+    _colour,
+    _pass_strip,
+    _series_label,
+    _stops,
+)
 from fibsem.ai.evals.tasks.base import EvalTask, Run, Sim
 
 # How many passes either side of the key's stop still count as right; a key
@@ -75,10 +82,17 @@ def draw_polishing_stop(case: Case, runs: List[Run], key=None, part=None):
     passes = case.data.get("passes") or []
     import matplotlib.pyplot as plt
 
-    fig = plt.figure(figsize=(max(8, 1.1 * len(names)), 6))
-    grid = fig.add_gridspec(2, len(names), height_ratios=(1, 2))
-    _pass_strip(case, [fig.add_subplot(grid[0, i]) for i in range(len(names))])
-    ax = fig.add_subplot(grid[1, :])
+    # The passes' images in rows of at most seven, big enough to read, over a
+    # short thickness chart.
+    across = min(len(names), 7) or 1
+    down = -(-len(names) // across)
+    fig = plt.figure(figsize=(12, 1.8 * down + 3.2))
+    grid = fig.add_gridspec(down + 1, across, height_ratios=(*[1.8] * down, 3.2))
+    _pass_strip(
+        case,
+        [fig.add_subplot(grid[i // across, i % across]) for i in range(len(names))],
+    )
+    ax = fig.add_subplot(grid[down, :])
     xs = np.arange(len(names))
     med = [p.get("measured", {}).get("median_nm", np.nan) for p in passes]
     lo = [p.get("measured", {}).get("min_nm", np.nan) for p in passes]
@@ -103,7 +117,9 @@ def draw_polishing_stop(case: Case, runs: List[Run], key=None, part=None):
                 stop + 0.04 * (n + 1),
                 color=_colour(n),
                 ls="--",
-                label=f"r{result['repeat']} stops after {names[stop]}",
+                label=_series_label(
+                    n, f"r{result['repeat']} stops after {names[stop]}"
+                ),
             )
         else:
             ax.text(

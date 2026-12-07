@@ -145,6 +145,18 @@ def _show(ax, image: np.ndarray, extent=None) -> None:
     ax.set_yticks([])
 
 
+def _series_label(n: int, label: str) -> str:
+    """Repeat *n*'s legend label: *label*, or while drawn by setup its
+    setup's name on the setup's first repeat and nothing on the rest."""
+    groups = _GROUPS.get()
+    if groups is None or n >= len(groups[0]):
+        return label
+    setup = groups[0][n]
+    if groups[0].index(setup) != n or setup >= len(groups[1]):
+        return "_nolegend_"
+    return groups[1][setup]
+
+
 def _legend(ax, runs: List[Run], key_label: str = "key") -> None:
     from matplotlib.lines import Line2D
 
@@ -220,7 +232,7 @@ def _pass_strip(case: Case, axes) -> None:
         if path and (case.path / path).is_file():
             image, _ = _shrink(_read_image(case.path / path), 300)
             _show(ax, image)
-        ax.set_title(entry["name"], fontsize=6)
+        ax.set_title(entry["name"], fontsize=9)
 
 
 def case_figures(
