@@ -387,6 +387,9 @@ lists where each key went.
 - Importing an FM image works with an offset FM's pose, and with files that have no
   excitation wavelength.
 - Two fixes to Fit from points.
+- An image imported onto the Overview tab no longer lands stretched into an ellipse on a
+  pre-tilted stage whose SEM image is turned 180°, or on an instrument with an FM
+  position but no FM fitted. Re-import copies made before.
 - On a METEOR, the FM overview is anchored on the sample at the FM (double-clicks land
   where aimed), and a dragged tile grid far from the stage height is refused.
 
