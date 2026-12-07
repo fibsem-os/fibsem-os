@@ -192,7 +192,7 @@ class StageMap(QWidget):
 
     # ── geometry ──────────────────────────────────────────────────────────
     def _plane(self, position: FibsemStagePosition) -> Tuple[float, float]:
-        return self._projection.to_plane(position, self._origin)
+        return self._plane_of().point(position)
 
     def _slot_points(self) -> List[Tuple[float, float]]:
         return [point for _, point in slot_points(self._microscope, self._plane_of())]
