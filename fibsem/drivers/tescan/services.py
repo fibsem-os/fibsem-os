@@ -20,7 +20,7 @@ from __future__ import annotations
 import dataclasses
 import logging
 import re
-from typing import TYPE_CHECKING, Any, Optional, Sequence, Tuple, Union
+from typing import TYPE_CHECKING, Any, List, Optional, Sequence, Tuple, Union
 
 import numpy as np
 
@@ -41,6 +41,7 @@ from fibsem.milling.progress import MillingProgress
 from fibsem.services.milling import Milling, bind_milling, progress_update
 from fibsem.services.spot_burn import SpotBurn, bind_spot_burn
 from fibsem.services.stage_movement import StageMovement
+from fibsem.services.stage_route import RouteStep
 from fibsem.structures.settings import (
     BeamType,
     CrossSectionPattern,
@@ -394,8 +395,11 @@ class TescanStageMovement(StageMovement):
     then FIB-view vertical move.
     """
 
-    def _safe_rotation(self, stage_position: FibsemStagePosition) -> None:
+    def _rotation_steps(
+        self, stage_position: FibsemStagePosition, current: FibsemStagePosition
+    ) -> List[RouteStep]:
         """Nothing before the move itself."""
+        return []
 
     def _vertical_move_from_sem(
         self, dx: float, dy: float, relaxation: float = 1.0

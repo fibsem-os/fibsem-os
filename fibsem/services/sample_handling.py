@@ -47,6 +47,7 @@ from fibsem.devices.sample_loader import (
 )
 from fibsem.devices.stage import Stage
 from fibsem.services.core import Service
+from fibsem.services.stage_route import route_lines
 from fibsem.session_state import SessionState, session_state_for
 from fibsem.structures.settings import (
     GIS_DEPOSITION_POSITION,
@@ -60,6 +61,7 @@ from fibsem.structures.settings import (
     SlotCalibration,
     default_sample_holder,
 )
+from fibsem.structures.system import BEAMS_STAGE_DEVICE
 from fibsem.util import wording
 
 if TYPE_CHECKING:
@@ -676,7 +678,7 @@ def _to_slot_line(kwargs: Dict[str, Any], ctx: wording.ActionContext) -> Dict[st
     orientation, device = kwargs.get("orientation"), kwargs.get("device")
     if not orientation and not device:
         change = _slot_move(f"Move to slot '{name}'", slot, ctx.stage_now())
-        return {"what": "Stage", "change": change}
+        return {"what": "Stage", "change": change + _slot_route(name, None, None, ctx)}
     change = f"Move to slot '{name}'" + slot_where(orientation, device)
     target = wording.result_of(
         ctx.get(
@@ -691,7 +693,29 @@ def _to_slot_line(kwargs: Dict[str, Any], ctx: wording.ActionContext) -> Dict[st
     now = ctx.stage_now()
     if isinstance(target, dict) and now:
         change += f"\nfrom {wording.position_text(now)}"
-    return {"what": "Stage", "change": change}
+    return {
+        "what": "Stage",
+        "change": change + _slot_route(name, orientation, device, ctx),
+    }
+
+
+def _slot_route(
+    name: str,
+    orientation: Optional[str],
+    device: Optional[str],
+    ctx: wording.ActionContext,
+) -> str:
+    """The move's own plan, one numbered line a step, where it takes more than the
+    move itself; nothing where the plan can't be read."""
+    steps = wording.result_of(
+        ctx.get(
+            "/microscope/services/sample_handling/queries/plan_move_to_slot",
+            {"slot_name": name, "orientation": orientation, "device": device},
+        )
+    )
+    if not isinstance(steps, list) or len(steps) < 2:
+        return ""
+    return "\nThe stage will:\n" + "\n".join(route_lines(steps))
 
 
 def slot_where(orientation: Optional[str], device: Optional[str]) -> str:
@@ -828,18 +852,45 @@ class SampleHandling(Service):
     ) -> Optional[GridSlot]:
         """The holder slot whose calibrated position *position* falls within, if any.
 
-        Within ``GRID_RADIUS`` in x and y; a slot with no calibrated position is
-        never matched. None for no position, so a caller with nothing to ask
-        about gets "not known" rather than a guess.
+        Within ``GRID_RADIUS`` in x and y, once *position* is carried to where the
+        slot was calibrated: back to the beams from another device, and into the
+        slot's pose, so a stage at an offset FM or in another orientation finds the
+        slot it is over. A slot with no calibrated position is never matched. None
+        for no position, so a caller with nothing to ask about gets "not known"
+        rather than a guess.
         """
         if self.holder is None or position is None:
             return None
+        carried: Dict[str, FibsemStagePosition] = {}
         for slot in self.holder.slots.values():
             if slot.position is None:
                 continue
-            if position.is_close2(slot.position, tol=GRID_RADIUS, axes=["x", "y"]):
+            here = self._in_slot_frame(position, slot.position, carried)
+            if here.is_close2(slot.position, tol=GRID_RADIUS, axes=["x", "y"]):
                 return slot
         return None
+
+    def _in_slot_frame(
+        self,
+        position: FibsemStagePosition,
+        slot_position: FibsemStagePosition,
+        carried: Dict[str, FibsemStagePosition],
+    ) -> FibsemStagePosition:
+        """*position* at the beams in the pose *slot_position* is in, by the stage
+        movement's own conversion; *position* as it is where there is no pose to go
+        by or the conversion refuses. *carried* keeps one conversion per pose."""
+        movement = getattr(self.parent, "stage_movement", None)
+        if movement is None or None in (position.r, position.t, slot_position.r):
+            return position
+        try:
+            pose = movement.stage_orientation(slot_position)
+            if pose not in carried:
+                carried[pose] = movement.target_position(
+                    deepcopy(position), pose, target_device=BEAMS_STAGE_DEVICE
+                )
+        except ValueError:  # a pose or place the stage can't convert from
+            return position
+        return carried[pose]
 
     @query
     def grid_at_position(
@@ -959,6 +1010,19 @@ class SampleHandling(Service):
         refuses."""
         target = self.slot_target(slot_name, orientation, device)
         return self.parent.stage_movement.safe_absolute_stage_movement(target)
+
+    @query
+    def plan_move_to_slot(
+        self,
+        slot_name: str,
+        orientation: Optional[str] = None,
+        device: Optional[str] = None,
+    ) -> List[Dict[str, Any]]:
+        """The steps `move_to_slot` would take, in order, without moving: the stage
+        movement's own plan (`plan_absolute_move`) to `slot_target`. Refuses what
+        `move_to_slot` refuses before anything moves."""
+        target = self.slot_target(slot_name, orientation, device)
+        return self.parent.stage_movement.plan_absolute_move(target)
 
     def _holder_slot_name(self, slot_name: str) -> str:
         """The shuttle's slot under the name a script written before it had its

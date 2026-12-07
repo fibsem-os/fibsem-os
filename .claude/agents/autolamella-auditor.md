@@ -13,8 +13,7 @@ review written from memory after a long session gets figures wrong. You
 change nothing on the microscope or in the experiment.
 
 The prompt gives the experiment and the operator's intake. Read the session
-as autolamella's *Reading a finished experiment offline* says: through the MCP tools, and with its
-offline reader on the experiment's folder where you have a shell. The Run
+as autolamella's *Reading a finished experiment* says, through the MCP tools. The Run
 Lead keeps the run in its plan (`plan_get`: the intake in Brief and Rules,
 the sites in Steps, what was held, Progress, and What worked), each
 lamella's state in its item notes, and one review item per key decision

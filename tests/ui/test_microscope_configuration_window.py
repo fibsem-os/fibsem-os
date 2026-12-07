@@ -435,7 +435,7 @@ def test_save_writes_the_fm_offset_and_pose(qapp, site, toasts):
     (fm,) = [d for d in devices if d["name"] == "fm"]
     assert fm["offset"]["x"] == pytest.approx(48.7852e-3)
     assert fm["offset"]["y"] == pytest.approx(-0.087e-3)
-    assert fm["pose"] == pytest.approx({"r": 107.0, "t": 20.3})
+    assert fm["orientation"] == pytest.approx({"r": 107.0, "t": 20.3})
     assert "available_orientations" not in fm
     assert not window.has_unsaved_changes()
     assert "Reconnect to use them" in " ".join(str(t[0]) for t in toasts)

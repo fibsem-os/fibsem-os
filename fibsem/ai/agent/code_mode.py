@@ -23,6 +23,7 @@ from dataclasses import dataclass
 from pathlib import Path, PurePath
 from typing import List, Mapping, Optional, Sequence, Tuple
 
+from fibsem import paths
 from fibsem.ai.agent import sources
 
 # The file tools on top of the harness's own, and the code tools: those and a
@@ -134,6 +135,51 @@ def site_refusal(site: str) -> Optional[str]:
     return None
 
 
+# Never a data folder, nor anything in them: this account's keys, and the
+# settings an agent's own permissions are read from.
+_NEVER = (".ssh", ".claude")
+# The folders of fibsemOS's own that hold data and no token: the only ones in
+# it that may be listed, and never written.
+_OWN_DATA = (
+    "experiments",
+    "log",
+    "logs",
+    "knowledge",
+    "agent/sessions",
+    "hub/sessions",
+)
+
+
+def _within(folder: Path, top: Path) -> bool:
+    return folder == top or folder.is_relative_to(top)
+
+
+def own_folder(folder: Path) -> Optional[Path]:
+    """fibsemOS's own folder that *folder* is, is in, or holds: its tokens,
+    pairings and settings are kept there beside its data."""
+    # ~/.fibsem too when FIBSEM_HOME moves the root: it can still hold tokens.
+    for top in {(Path.home() / ".fibsem").resolve(), paths.state_root().resolve()}:
+        if _within(folder, top) or top.is_relative_to(folder):
+            return top
+    return None
+
+
+def folder_refusal(folder: Path) -> Optional[str]:
+    """Why *folder* is never a data folder an agent reads, or None: the hub's
+    list and fibsem-agent's --read and --write both ask."""
+    home = Path.home().resolve()
+    for name in _NEVER:
+        if _within(folder, home / name):
+            return f"{home / name} holds this account's keys and settings."
+    top = own_folder(folder)
+    if top is not None and not any(_within(folder, top / one) for one in _OWN_DATA):
+        return (
+            f"{top} holds fibsemOS's tokens and settings: give one of its data "
+            "folders (experiments, logs, knowledge, agent/sessions, hub/sessions)."
+        )
+    return None
+
+
 def grants(
     read: Sequence[str],
     sites: Sequence[str],
@@ -162,6 +208,13 @@ def grants(
                 raise ValueError(
                     f"{flag} {folder} would give the agent everything of "
                     "yours: give it one data folder."
+                )
+            refused = folder_refusal(folder)
+            if refused:
+                raise ValueError(f"{flag} {folder}: {refused}")
+            if flag == "--write" and own_folder(folder) is not None:
+                raise ValueError(
+                    f"{flag} {folder}: fibsemOS's own folders are only read."
                 )
             if work is not None and (
                 folder.is_relative_to(work) or work.is_relative_to(folder)

@@ -65,6 +65,7 @@ from fibsem.geometry.projection import (
     posed_like,
     scan_rotation_flips,
 )
+from fibsem.geometry.stage_places import at_the_beams
 from fibsem.imaging import tiled
 from fibsem.imaging.overview_session import OverviewSession
 from fibsem.imaging.reduce import downsample, downsample_mask
@@ -1603,15 +1604,17 @@ class FibsemOverviewWidget(OverviewWidgetBase):
             logger.debug(f"{path} is not a fluorescence image FibsemOS reads: {e}")
             return None
 
-    @staticmethod
-    def _can_place(image) -> bool:
+    def _can_place(self, image) -> bool:
+        """Whether *image* can be placed from its own metadata: not one taken at an
+        offset FM's station, tens of millimetres off, which is imported instead."""
         from fibsem.geometry.projection import FMStageProjection
 
-        metadata = image.metadata
+        position = getattr(image.metadata, "stage_position", None)
         return (
             FMStageProjection.from_image(image) is not None
-            and getattr(metadata, "stage_position", None) is not None
-            and bool(getattr(metadata, "pixel_size_x", None))
+            and position is not None
+            and bool(getattr(image.metadata, "pixel_size_x", None))
+            and at_the_beams(self.microscope, position)
         )
 
     def load_aligned_image(self, path: str) -> Optional[str]:

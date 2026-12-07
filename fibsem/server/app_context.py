@@ -1724,6 +1724,9 @@ class AppContext:
           starting many short runs turns it off so no dialog stands over the
           window.
         - ``turn_beams_off``: whether the beams are turned off when a run ends.
+        - ``return_to_safe_position``: whether the stage moves to the grid under
+          it in the SEM orientation, objective out, when a run completes or is
+          stopped (never after a failure).
 
         Each is read when it applies (a run's end), so a change
         takes effect from then, mid-run included; plain rebinds, so no GUI

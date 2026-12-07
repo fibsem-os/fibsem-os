@@ -170,7 +170,7 @@ def test_pairing_through_the_device_pcs_routes(device_pc):
     assert client.get("/gateway", headers=peer).status_code == 401
     assert client.get("/gateway/device-server", headers=peer).status_code == 401
     assert ("sem-pc", "gateway", "start the Device Server") in gateway.access
-    assert ("operator", "page", "allowed sem-pc (gateway)") in gateway.access
+    assert ("operator", "program", "allowed sem-pc (gateway)") in gateway.access
 
 
 def test_only_the_operator_answers(device_pc):

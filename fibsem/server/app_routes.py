@@ -1430,11 +1430,13 @@ def build_app_config_router(context: "AppContext", agent: AgentPart) -> APIRoute
     @router.post("/workflow/options", response_model=OptionsSet)
     def set_workflow_options(body: WorkflowOptionsBody):
         # The workflow's run options, beside the schedule: whether the run
-        # summary dialog opens, and whether the beams go off at the end.
+        # summary dialog opens, whether the beams go off at the end, and whether
+        # the stage returns to the safe position.
         options = {k: v for k, v in asdict(body).items() if v is not None}
         if not options:
             raise _missing_field(
-                "Pass any of show_run_summary (boolean), turn_beams_off (boolean)."
+                "Pass any of show_run_summary (boolean), turn_beams_off (boolean), "
+                "return_to_safe_position (boolean)."
             )
         return context.set_workflow_options(**options)
 

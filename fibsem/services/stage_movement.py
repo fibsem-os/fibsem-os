@@ -25,7 +25,6 @@ import logging
 import threading
 from contextlib import contextmanager
 from copy import deepcopy
-from dataclasses import dataclass
 from typing import Any, Dict, Iterator, List, Optional, Tuple, Type, TypeVar, cast
 
 import numpy as np
@@ -57,6 +56,7 @@ from fibsem.geometry.orientations import (
     repose,
 )
 from fibsem.services.core import Service
+from fibsem.services.stage_route import RouteStep, absolute_route
 from fibsem.structures.settings import BeamType, FibsemStagePosition
 from fibsem.structures.system import (
     BEAMS_STAGE_DEVICE,
@@ -95,77 +95,6 @@ ROTATION_FRAME_DEVICE = "FIBSEM"
 
 # How near the stage's tilt must be to the tilt an insert asks for to stay put.
 SAFE_INSERT_TILT_TOLERANCE_DEG = 0.5
-
-
-@dataclass
-class RouteStep:
-    """One step of `StageMovement.move_to_device`'s route, with where it ends.
-
-    ``step`` is retract, turn, travel or insert. A retract or insert carries the
-    objective's z there (None where the driver can't say); a turn its orientation,
-    r and t; a travel the device it goes to and its translation. ``position`` is
-    the stage position the step ends at, where it is known.
-    """
-
-    step: str
-    objective_z: Optional[float] = None
-    moves_objective: bool = True
-    orientation: Optional[str] = None
-    r: Optional[float] = None
-    t: Optional[float] = None
-    device: Optional[str] = None
-    translation: Optional[FibsemStagePosition] = None
-    position: Optional[FibsemStagePosition] = None
-
-    @property
-    def text(self) -> str:
-        """The step as an operator reads it in a confirmation."""
-        if self.step in ("retract", "insert"):
-            verb = "Retract" if self.step == "retract" else "Insert"
-            z = "" if self.objective_z is None else f" to z = {_mm(self.objective_z)}"
-            return f"{verb} the objective{z}"
-        if self.step == "turn":
-            pose = ", ".join(
-                f"{name} = {np.degrees(value):.1f}°"
-                for name, value in (("r", self.r), ("t", self.t))
-                if value is not None
-            )
-            return f"Turn to the {self.orientation} orientation at the beams ({pose})"
-        place = (
-            "back to the beams"
-            if self.device == BEAMS_STAGE_DEVICE
-            else f"to the {self.device}"
-        )
-        legs = [
-            getattr(self.translation, axis)
-            for axis in DEVICE_AXES
-            if getattr(self.translation, axis) is not None
-        ]
-        text = f"Travel {float(np.hypot.reduce(legs)) * 1e3:.1f} mm {place}"
-        if self.position is not None:
-            text += ", to " + ", ".join(
-                f"{axis} = {_mm(getattr(self.position, axis))}"
-                for axis in DEVICE_AXES
-                if getattr(self.position, axis) is not None
-            )
-        return text
-
-    def to_dict(self) -> Dict[str, Any]:
-        values: Dict[str, Any] = {"step": self.step, "text": self.text}
-        if self.step in ("retract", "insert"):
-            values["objective_z"] = self.objective_z
-        if self.step == "turn":
-            values.update(orientation=self.orientation, r=self.r, t=self.t)
-        if self.step == "travel":
-            translation = cast(Any, self.translation)  # a travel step has one
-            values.update(device=self.device, translation=translation.to_dict())
-        if self.position is not None:
-            values["position"] = self.position.to_dict()
-        return values
-
-
-def _mm(metres: float) -> str:
-    return f"{metres * 1e3:.3f} mm"
 
 
 class StageMovement(Service):
@@ -511,42 +440,6 @@ class StageMovement(Service):
         return deepcopy(self._device(device).offset)
 
     @query
-    def device_position(
-        self, device: str, stage_position: Optional[FibsemStagePosition] = None
-    ) -> FibsemStagePosition:
-        """Where *stage_position*'s sample sits when the stage is at `device`: the
-        device's origin as a whole position, for drawing or anchoring at it.
-
-        The origin is partial on purpose (`device_origin`): a METEOR's FM is odemis's
-        CALIB dx, dy and nothing more, as odemis keeps it. What it leaves out is the
-        sample's, as odemis takes z from each grid's SAMPLE_CENTERS: x, y and z the
-        origin does not set come from *stage_position* (a holder slot for "where is this
-        grid at the FM", the stage for "where am I"; the current stage when omitted).
-        r and t are the device's imaging pose, its first available orientation.
-
-        Reading a missing axis as 0 instead put the FM overview's sample plane 32 mm
-        below the sample on a METEOR (odemis simulator, 2026-10-26).
-        """
-        target = self._device(device)
-        reference = stage_position if stage_position is not None else self._position()
-        origin = deepcopy(target.offset)
-        position = FibsemStagePosition(name=device, coordinate_system="RAW")
-        for axis in DEVICE_AXES:
-            value = getattr(origin, axis)
-            setattr(
-                position, axis, getattr(reference, axis) if value is None else value
-            )
-        orientations = target.available_orientations or []
-        pose = (
-            self.orientations.get(orientations[0])
-            if orientations and orientations[0] in self.orientations
-            else None
-        )
-        position.r = reference.r if pose is None else pose.r
-        position.t = reference.t if pose is None else pose.t
-        return position
-
-    @query
     def is_at_device(
         self, device: str, stage_position: Optional[FibsemStagePosition] = None
     ) -> bool:
@@ -886,18 +779,18 @@ class StageMovement(Service):
         FIB entry carrying no positional term.
         """
 
-        currrent_orientation = self.stage_orientation(stage_position)
+        current_orientation = self.stage_orientation(stage_position)
         logger.debug(
-            f"Getting target position for {target_orientation} from {currrent_orientation}"
+            f"Getting target position for {target_orientation} from {current_orientation}"
         )
 
         if target_orientation is None and target_device is None:
             return stage_position
 
-        if currrent_orientation == target_orientation and target_device is None:
+        if current_orientation == target_orientation and target_device is None:
             return stage_position
 
-        if currrent_orientation == "NONE":
+        if current_orientation == "NONE":
             raise ValueError("Unknown orientation. Cannot convert stage position.")
 
         # The FM is an orientation only where the objective is under the grid. On an
@@ -906,7 +799,7 @@ class StageMovement(Service):
         # positional term -- so converting into it would return a position under the
         # beam wearing the FM's rotation and tilt. Ask for it as a device instead:
         # `target_device="FM"`, with whichever orientation the sample should be in.
-        if "FM" in (currrent_orientation, target_orientation) and (
+        if "FM" in (current_orientation, target_orientation) and (
             "FM" not in self.orientations
         ):
             raise ValueError(
@@ -973,18 +866,18 @@ class StageMovement(Service):
                 stage_position, source_device, ROTATION_FRAME_DEVICE
             )
 
-        # The re-pose, at the beams: r and t become the target's, and x and y are
-        # carried round the compucentric centre only when the rotation between the two
-        # *poses* is a half turn (fibsem.geometry.orientations.repose says why).
-        # Relocating alone changes no rotation, so with no pose asked for the bracket
-        # collapses to a plain translation from one device to the other.
+        # The re-pose, at the beams. x and y go round the compucentric centre for a half
+        # turn between the poses, or by the exact rotation into or out of an offset
+        # FM's own pose (`repose` says why); with no pose asked for, a plain translation.
         if orientation is not None:
             stage_position = repose(
                 stage_position,
-                current=self.orientation(currrent_orientation),
+                current=self.orientation(current_orientation),
                 target=orientation,
                 rotation_centre=self.parent._compucentric_centre(),
                 has_rotation=bool(self.parent.system.stage.rotation),
+                exact_rotation="FM" in (current_orientation, target_orientation)
+                and not self.fm_is_a_pose(),
             )
 
         # ... and back out, to whichever device was asked for. `target_device` of None
@@ -1521,7 +1414,11 @@ class StageMovement(Service):
             setattr(position, axis, None)
         return position
 
-    def _refuse_rotation_at_the_fm(self, stage_position: FibsemStagePosition) -> None:
+    def _refuse_rotation_at_the_fm(
+        self,
+        stage_position: FibsemStagePosition,
+        current: Optional[FibsemStagePosition] = None,
+    ) -> None:
         """Refuse a stage rotation while the stage is parked at the FM.
 
         The objective is inserted over the sample there, and the rotation is
@@ -1552,7 +1449,7 @@ class StageMovement(Service):
         if stage_position.r is None:
             return
 
-        current_position = self._position()
+        current_position = current or self._position()
         if self.current_device(current_position) != "FM":
             return
 
@@ -1738,13 +1635,15 @@ class StageMovement(Service):
             return self._position()
 
     def _device_crossing(
-        self, stage_position: FibsemStagePosition
+        self,
+        stage_position: FibsemStagePosition,
+        current: Optional[FibsemStagePosition] = None,
     ) -> Optional[Tuple[str, str]]:
         """(source, target) when *stage_position* is at another device the stage
         travels to, else None. Never on a compustage, whose devices are poses."""
         if self.fm_is_a_pose() or self.parent.fm is None:
             return None
-        source = self.current_device(self._position())
+        source = self.current_device(current or self._position())
         target = self.current_device(stage_position)
         if source is None or target is None or source == target:
             return None
@@ -1776,22 +1675,51 @@ class StageMovement(Service):
         self.safe_absolute_stage_movement(stage_position)
 
     def _safe_rotation(self, stage_position: FibsemStagePosition) -> None:
-        """What comes before the move itself: on a stage with a rotation axis, tilt
-        flat for a large rotation, then rotate compucentrically. A driver whose
-        instrument does this itself replaces it."""
+        """What comes before the move itself: `_rotation_steps`, from where the
+        stage is now."""
+        for step in self._rotation_steps(stage_position, self._position()):
+            self._move_stage(cast(Any, step.position))
+            if step.step == "tilt":
+                logger.info("tilting to flat for large rotation.")
+
+    def _rotation_steps(
+        self, stage_position: FibsemStagePosition, current: FibsemStagePosition
+    ) -> List[RouteStep]:
+        """On a stage with a rotation axis: tilt flat for a large rotation, then
+        rotate compucentrically. A driver whose instrument does this itself returns
+        none."""
         # The safe sequence is about rotating, so a stage with no rotation axis (a
         # compustage) skips it, and so does a target with no rotation (an x/y-only
         # move), which leaves r where it is. `rotation` is `"r" in` the stage's axes.
         if not self.parent.system.stage.rotation or stage_position.r is None:
-            return
-
-        current_position = self._position()
+            return []
+        steps = []
         # A position read from the stage has a number on every axis.
-        if rotation_angle_is_larger(stage_position.r, cast(float, current_position.r)):
-            self._move_stage(FibsemStagePosition(t=0))
-            logger.info("tilting to flat for large rotation.")
+        if rotation_angle_is_larger(stage_position.r, cast(float, current.r)):
+            steps.append(
+                RouteStep(
+                    "tilt",
+                    t=0.0,
+                    moves_objective=False,
+                    position=FibsemStagePosition(t=0),
+                )
+            )
+        rotate = FibsemStagePosition(r=stage_position.r)
+        steps.append(
+            RouteStep(
+                "rotate", r=stage_position.r, moves_objective=False, position=rotate
+            )
+        )
+        return steps
 
-        self._move_stage(FibsemStagePosition(r=stage_position.r))
+    @query
+    def plan_absolute_move(
+        self, stage_position: FibsemStagePosition
+    ) -> List[Dict[str, Any]]:
+        """The steps `safe_absolute_stage_movement` would take, in order, without
+        moving, as `plan_move_to_device` lists them. Refuses what it refuses before
+        anything moves."""
+        return [step.to_dict() for step in absolute_route(self, stage_position)]
 
     @command
     def move_to_orientation(self, orientation: str) -> FibsemStagePosition:
@@ -1997,7 +1925,12 @@ class StageMovement(Service):
         operator) and its values. Refuses what `move_to_device` refuses."""
         return [step.to_dict() for step in self._route(device, orientation)]
 
-    def _route(self, device: str, orientation: Optional[str]) -> List[RouteStep]:
+    def _route(
+        self,
+        device: str,
+        orientation: Optional[str],
+        start: Optional[FibsemStagePosition] = None,
+    ) -> List[RouteStep]:
         """`move_to_device`'s steps: every check it makes before anything moves, then
         the moves. One list for the move and for `plan_move_to_device`, so a
         confirmation can't list a route the stage doesn't take."""
@@ -2006,7 +1939,7 @@ class StageMovement(Service):
         if device == "FM" and self._fm_device() is None:
             raise ValueError("FM module is not available. Cannot move to FM position.")
 
-        stage_position = self._position()
+        stage_position = start or self._position()
         source = self.current_device(stage_position)
         if source is None:
             raise ValueError(

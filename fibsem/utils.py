@@ -905,17 +905,18 @@ def write_fm_placement(
     offset_dict = dict(entry.get("offset") or {})
     offset_dict["x"], offset_dict["y"] = float(offset[0]), float(offset[1])
     entry["offset"] = offset_dict
+    entry.pop("pose", None)  # the older name of orientation
     if pose is None:
-        entry.pop("pose", None)
+        entry.pop("orientation", None)
         entry["available_orientations"] = ["FIB"]
     else:
         if entry.get("camera_tilt") is not None:
             raise ValueError(
-                "The fm entry states camera_tilt; a pose sets the camera tilt. "
-                "Remove camera_tilt first."
+                "The fm entry states camera_tilt; an orientation sets the camera "
+                "tilt. Remove camera_tilt first."
             )
         entry.pop("available_orientations", None)
-        entry["pose"] = {"r": float(pose[0]), "t": float(pose[1])}
+        entry["orientation"] = {"r": float(pose[0]), "t": float(pose[1])}
     _write_configuration_file(path, config)
 
 

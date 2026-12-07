@@ -149,7 +149,7 @@ export function DeviceServerRow({
   const details = detailRows(s);
   const log = s.status !== "running" ? (s.log_tail ?? []) : [];
   return (
-    <div className="flex flex-col border-t border-border py-2 sm:ml-[108px]">
+    <div className="flex flex-col border-t border-border py-2.5">
       <div className="flex items-start gap-2.5 text-[13px]">
         <ToneDot tone={tone} />
         <button

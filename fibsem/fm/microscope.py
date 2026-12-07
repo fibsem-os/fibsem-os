@@ -37,6 +37,7 @@ from typing import (
     Iterator,
     List,
     Optional,
+    Sequence,
     Tuple,
     Union,
     cast,
@@ -813,6 +814,26 @@ class FluorescenceMicroscope:
         acquisition inside an outer run costs nothing.
         """
         yield
+
+    def channel_refusal(self, channels: Sequence[ChannelSettings]) -> Optional[str]:
+        """Why *channels* can't be acquired through this FM's emission filters, as
+        one sentence, or None: asked before a run moves or lights anything, so a
+        channel left on a filter this FM lacks (Reflection, the default, on an FM
+        with no reflection filter) is refused at the start, not at its first image.
+        None too where the FM lists no filters to check against."""
+        filters = self.filter_set.available_emission_filters if self.filter_set else ()
+        for channel in channels if filters else ():
+            try:
+                matching_emission_filter(channel.emission_filter, filters)
+            except ValueError:
+                have = ", ".join(f.label for f in filters)
+                return (
+                    f"Channel {channel.name!r} uses the "
+                    f"{channel.emission_filter.label} emission filter, which this "
+                    f"fluorescence microscope does not have (it has {have}). Choose "
+                    f"one of those for the channel."
+                )
+        return None
 
     def default_channel(self) -> ChannelSettings:
         """A new channel on wavelengths this FM has: the excitation nearest the

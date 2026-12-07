@@ -39,6 +39,7 @@ SHIPPED_CONFIGURATIONS = frozenset(
         "tfs-arctis-configuration.yaml",
         "tfs-hydra-configuration.yaml",
         "tfs-hydra-meteor-configuration.yaml",
+        "tfs-hydra2-meteor-configuration.yaml",
     }
 )
 SHIPPED_FM_FILES = frozenset({"fm-configuration-default.yaml"})
