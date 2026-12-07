@@ -96,3 +96,21 @@ def test_starting_again_keeps_the_start_and_takes_a_new_label(tmp_path):
     assert first["label"] == "one" and again["label"] == "Renamed"
     assert again["id"] == first["id"] and len(first["id"]) == 8
     assert again["started"] == first["started"] and len(again["starts"]) == 2
+
+
+def test_compare_pools_the_runs_asked_for_by_setup(tmp_path):
+    case = _case(tmp_path)
+    one = tmp_path / "runs" / "one"
+    two = tmp_path / "runs" / "two"
+    a = runlog.start(one, "run", None, [], [case], 1)["id"]
+    b = runlog.start(two, "run", None, [], [case], 1)["id"]
+    _result(one, case, "opus")
+    _result(two, case, "opus", repeat=2)
+    _result(two / "x", case, "sonnet")
+    found = runlog.compare(tmp_path / "runs", [a, b, "nope"])
+    assert found["runs"] == [a, b]
+    opus, sonnet = found["setups"]
+    assert (opus["setup"]["model"], opus["runs"], sonnet["runs"]) == ("opus", 2, 1)
+    (polish,) = opus["cases"]
+    assert [(r["run"], r["hit"]) for r in polish["repeats"]] == [(a, True), (b, True)]
+    assert opus["tasks"] == [{"task": None, "tier": "real", "runs": 2, "hits": 2}]

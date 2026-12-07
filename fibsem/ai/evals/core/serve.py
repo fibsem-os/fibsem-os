@@ -496,6 +496,10 @@ def all_runs_router(root: Optional[Path], cases: Optional[Path]) -> APIRouter:
     def all_runs():
         return {"runs": runlog.list_runs(root, cases)}
 
+    @api.get("/compare")
+    def compare(ids: str):
+        return runlog.compare(root, [i for i in ids.split(",") if i], cases)
+
     @api.get("/over-time")
     def over_time():
         return {"setups": runlog.by_setup(runlog.list_runs(root, cases))}

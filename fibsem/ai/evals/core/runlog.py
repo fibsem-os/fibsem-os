@@ -192,6 +192,17 @@ def _headline_hit(scores: List[Dict[str, Any]]) -> bool:
     return bool(heads) and all(s.get("result") == "hit" for s in heads)
 
 
+def run_id(folder: Path, record: Optional[Dict[str, Any]] = None) -> str:
+    """A run's id: its run.json's, else (an older folder) one from where it is."""
+    if record is None:
+        path = Path(folder) / RUN
+        record = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+    return (
+        record.get("id")
+        or hashlib.sha256(str(Path(folder).resolve()).encode()).hexdigest()[:8]
+    )
+
+
 def summarise(folder: Path, cases: Cases) -> Dict[str, Any]:
     """One run folder: its record, and per setup its runs, hits (on the keys
     as they are now), cost and time."""
@@ -213,11 +224,24 @@ def summarise(folder: Path, cases: Cases) -> Dict[str, Any]:
                 "key_changed": 0,
                 "spent_usd": 0.0,
                 "seconds": 0.0,
+                "tasks": {},
             },
         )
         read = now(run_folder, result, cases)
+        hit = _headline_hit(read["scores"])
         one["runs"] += 1
-        one["hits"] += _headline_hit(read["scores"])
+        one["hits"] += hit
+        task = one["tasks"].setdefault(
+            f"{result.get('task') or '?'}|{result.get('tier') or 'real'}",
+            {
+                "task": result.get("task"),
+                "tier": result.get("tier") or "real",
+                "runs": 0,
+                "hits": 0,
+            },
+        )
+        task["runs"] += 1
+        task["hits"] += hit
         one["key_changed"] += bool(read.get("key_changed"))
         one["spent_usd"] += float(result.get("spent_usd") or 0)
         one["seconds"] += float(result.get("seconds") or 0)
@@ -225,6 +249,9 @@ def summarise(folder: Path, cases: Cases) -> Dict[str, Any]:
         stamp = run_folder.joinpath(RESULT).stat().st_mtime
         first = stamp if first is None else min(first, stamp)
     for one in by_setup.values():
+        one["tasks"] = sorted(
+            one["tasks"].values(), key=lambda t: (t["task"] or "", t["tier"])
+        )
         one["spent_usd"] = round(one["spent_usd"], 2)
         one["seconds"] = round(one["seconds"])
     started = record.get("started") or (
@@ -234,8 +261,7 @@ def summarise(folder: Path, cases: Cases) -> Dict[str, Any]:
     )
     return {
         # an older folder has no run.json: its id comes from where it is
-        "id": record.get("id")
-        or hashlib.sha256(str(folder.resolve()).encode()).hexdigest()[:8],
+        "id": run_id(folder, record),
         "folder": folder.name,
         "path": str(folder),
         "kind": record.get("kind") or "run",
@@ -247,6 +273,10 @@ def summarise(folder: Path, cases: Cases) -> Dict[str, Any]:
         "runs": sum(s["runs"] for s in by_setup.values()),
         "hits": sum(s["hits"] for s in by_setup.values()),
         "spent_usd": round(sum(s["spent_usd"] for s in by_setup.values()), 2),
+        "seconds": sum(s["seconds"] for s in by_setup.values()),
+        "key_changed": sum(s["key_changed"] for s in by_setup.values()),
+        "commits": sorted({s["setup"].get("commit") or "?" for s in by_setup.values()}),
+        "tiers": sorted({t["tier"] for s in by_setup.values() for t in s["tasks"]}),
     }
 
 
@@ -300,8 +330,89 @@ def by_setup(runs: List[Dict[str, Any]]) -> Dict[str, List[Dict[str, Any]]]:
                     "commit": one["setup"].get("commit"),
                     "runs": one["runs"],
                     "hits": one["hits"],
+                    "tasks": one["tasks"],
                 }
             )
     for points in found.values():
         points.sort(key=lambda p: p.get("started") or "")
     return dict(found)
+
+
+def compare(
+    root: Path, ids: Iterable[str], cases_root: Optional[Path] = None
+) -> Dict[str, Any]:
+    """The results of the runs *ids*, pooled by setup, on the keys as they
+    are now: per setup its commit, cost and time per case, and per task and
+    tier its hits; per case each repeat's pass or fail, with the run it was
+    in. Setups in the order their runs were asked for."""
+    wanted = list(ids)
+    folders = {run_id(f): f for f in run_folders(root)}
+    cases = Cases(cases_root)
+    setups: Dict[str, Dict[str, Any]] = {}
+    for one_id in wanted:
+        folder = folders.get(one_id)
+        if folder is None:
+            continue
+        for run_folder, result in results(folder):
+            setup = setup_of(result)
+            one = setups.setdefault(
+                setup_name(setup),
+                {
+                    "name": setup_name(setup),
+                    "setup": setup,
+                    "runs": 0,
+                    "spent_usd": 0.0,
+                    "seconds": 0.0,
+                    "tasks": {},
+                    "cases": {},
+                },
+            )
+            read = now(run_folder, result, cases)
+            hit = _headline_hit(read["scores"])
+            one["runs"] += 1
+            one["spent_usd"] += float(result.get("spent_usd") or 0)
+            one["seconds"] += float(result.get("seconds") or 0)
+            tier = result.get("tier") or "real"
+            task = one["tasks"].setdefault(
+                f"{result.get('task')}|{tier}",
+                {"task": result.get("task"), "tier": tier, "runs": 0, "hits": 0},
+            )
+            task["runs"] += 1
+            task["hits"] += hit
+            case = one["cases"].setdefault(
+                result.get("case"),
+                {
+                    "case": result.get("case"),
+                    "task": result.get("task"),
+                    "tier": tier,
+                    "repeats": [],
+                },
+            )
+            case["repeats"].append(
+                {
+                    "run": one_id,
+                    "repeat": result.get("repeat"),
+                    "hit": hit,
+                    "key_changed": bool(read.get("key_changed")),
+                }
+            )
+    out = []
+    for one in setups.values():
+        n_cases = len(one["cases"]) or 1
+        out.append(
+            {
+                **{k: one[k] for k in ("name", "setup", "runs")},
+                "spent_per_case_usd": round(one["spent_usd"] / n_cases, 2),
+                "seconds_per_run": round(one["seconds"] / (one["runs"] or 1)),
+                "tasks": sorted(
+                    one["tasks"].values(), key=lambda t: (t["tier"], t["task"] or "")
+                ),
+                "cases": sorted(one["cases"].values(), key=lambda c: c["case"] or ""),
+            }
+        )
+    commits = sorted({s["setup"].get("commit") or "?" for s in out})
+    return {
+        "runs": [i for i in wanted if i in folders],
+        "setups": out,
+        "commits": commits,
+    }

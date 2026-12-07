@@ -5,13 +5,12 @@ import { Button } from "@/components/ui/button";
 import { Popup } from "@/components/ui/popup";
 import { cn } from "@/lib/utils";
 import { CasesView } from "@/pages/evals/Cases";
-import { LabRunsView } from "@/pages/evals/LabRuns";
+import { RunsView } from "@/pages/evals/Runs";
 import { call as get, enc, SELECT } from "@/pages/evals/ui";
 
 // The evals page, served by `python -m fibsem.ai.evals serve` on this
 // computer. Cases: each case viewed, its key edited, and feedback on it.
-// Results: a run's results against the keys, and settling the disagreements.
-// Lab runs: real runs on a microscope, their yield and time.
+// Runs: every eval run, compared and followed over time, and the lab runs.
 
 interface RunListed {
   name: string;
@@ -762,7 +761,7 @@ function CaseView({ run, id }: { run: string; id: string }) {
   );
 }
 
-const PAGES = ["Cases", "Results", "Lab runs"] as const;
+const PAGES = ["Cases", "Runs"] as const;
 
 export function EvalsPage() {
   const [page, setPage] = useState<(typeof PAGES)[number]>("Cases");
@@ -786,20 +785,35 @@ export function EvalsPage() {
         ))}
       </header>
       {page === "Cases" && <CasesView />}
-      {page === "Results" && <ResultsView />}
-      {page === "Lab runs" && <LabRunsView />}
+      {page === "Runs" && (
+        <RunsView
+          review={({ run, also, back }) => (
+            <div className="flex min-h-0 flex-1 flex-col">
+              <button
+                onClick={back}
+                className="cursor-pointer border-0 bg-transparent px-4 pt-2 text-left text-[13px] text-muted-foreground hover:text-foreground"
+              >
+                ‹ Runs
+              </button>
+              <ResultsView first={run.folder} second={also[0]?.folder} />
+            </div>
+          )}
+        />
+      )}
     </div>
   );
 }
 
-function ResultsView() {
+// A run's review until the run review pages land: the run, and the first run
+// it was compared with.
+function ResultsView({ first, second }: { first?: string; second?: string }) {
   const runs = useQuery({
     queryKey: ["evals-runs"],
     queryFn: () => get<RunListed[]>("/evals/runs"),
   });
-  const [run, setRun] = useState<string | null>(null);
+  const [run, setRun] = useState<string | null>(first ?? null);
   const [picked, setPicked] = useState<string | null>(null);
-  const [against, setAgainst] = useState<string | null>(null);
+  const [against, setAgainst] = useState<string | null>(second ?? null);
   useEffect(() => {
     if (!run && runs.data?.length) setRun(runs.data[0].name);
   }, [run, runs.data]);
