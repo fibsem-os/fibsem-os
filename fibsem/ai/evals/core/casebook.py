@@ -279,13 +279,22 @@ def _png(array: np.ndarray, mode: Optional[str] = None) -> bytes:
 
 
 def image_png(case: Case, rel: str) -> bytes:
-    """One of the case's images as an 8-bit PNG at most LARGEST px across;
-    the page stretches it over the image's own px."""
+    """One of the case's images as a PNG at most LARGEST px across; the page
+    stretches it over the image's own px. A grey image is stretched to its
+    own range; a colour one is sent as drawn."""
     path = _inside(case, rel)
-    if path.suffix.lower() in (".tif", ".tiff"):
-        image = visual._read_image(path)
+    if path.suffix.lower() not in (".tif", ".tiff"):
+        with Image.open(path) as opened:
+            if opened.mode not in ("L", "I", "I;16", "F"):
+                # a drawn picture (patterns, marks): its colours as they are
+                opened = opened.convert("RGB")
+                opened.thumbnail((LARGEST, LARGEST))
+                buffer = io.BytesIO()
+                opened.save(buffer, format="PNG")
+                return buffer.getvalue()
+            image = np.asarray(opened.convert("L"))
     else:
-        image = np.asarray(Image.open(path).convert("L"))
+        image = visual._read_image(path)
     image, _ = visual._shrink(image, LARGEST)
     image = image.astype(np.float32)
     lo, hi = np.percentile(image, (0.5, 99.5))
