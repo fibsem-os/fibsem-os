@@ -237,8 +237,8 @@ def autoscript_unavailable_message() -> str:
             + _format_candidate_list(active_env_candidates)
             + ") but they did not import successfully -- check that ALL required "
             "packages were copied (autoscript_core, autoscript_sdb_microscope_client, "
-            "autoscript_sdb_microscope_client_tests, autoscript_toolkit, "
-            "thermoscientific_logging) and that their versions match."
+            "autoscript_toolkit, thermoscientific_logging) and that their versions "
+            "match."
         )
     if other_env_candidates:
         parts.append(
