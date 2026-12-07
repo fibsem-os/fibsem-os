@@ -22,6 +22,7 @@ from dataclasses import dataclass, field
 from typing import List, Optional, Sequence, Tuple
 
 from fibsem.geometry.angles import wrap_degrees
+from fibsem.geometry.orientations import rotate_about_centre
 from fibsem.geometry.projection import BeamStageProjection, surface_foreshortening
 from fibsem.structures.settings import GRID_RADIUS, BeamType, FibsemStagePosition
 
@@ -200,7 +201,27 @@ class StagePlane:
         return cls(projection, FibsemStagePosition(x=0.0, y=0.0, z=z, r=sem.r, t=sem.t))
 
     def point(self, position: FibsemStagePosition) -> Point:
-        return self.projection.to_plane(position, self.origin)
+        return self.projection.to_plane(self.in_pose(position), self.origin)
+
+    def in_pose(self, position: FibsemStagePosition) -> FibsemStagePosition:
+        """*position* turned into the plane's own rotation, about the rotation centre.
+
+        By the exact difference, not only a half turn: an offset FM's own pose can sit
+        a few degrees from the FIB's (r 107 against 110 on a Hydra), and a position
+        recorded there, drawn untouched, is not turned at all by the projection's
+        half-turn check and lands mirrored through the centre, on the wrong side of
+        the beams.
+        """
+        if position.r is None or self.origin.r is None or position.x is None:
+            return position
+        turn = position.r - self.origin.r
+        if math.isclose(math.cos(turn), 1.0, abs_tol=1e-12):
+            return position
+        turned = rotate_about_centre(
+            position, self.projection.geometry.rotation_centre, turn
+        )
+        turned.r = self.origin.r
+        return turned
 
     def landmark(self, x: float, y: float) -> FibsemStagePosition:
         """A place in the plane's own pose (a corner of the travel envelope), so the
