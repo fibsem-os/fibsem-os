@@ -1,0 +1,77 @@
+# Eval cases from runs
+
+How a run becomes eval cases: the run is captured as it is, cases are created
+from its record afterwards, and the cases are run as evals. Nothing in a run
+changes to suit evals.
+
+## Capture
+
+A run already keeps everything a case needs. After a run, copy off together:
+
+- the **experiment folder** (images, item records, task history, events)
+- the **agent session folder**, `~/.fibsem/agent/sessions/<date>-<id>/` on the
+  microscope computer (transcript, events, the review list)
+
+The two name each other: the session's `agent/experiment.json` names its
+experiment, and the experiment's record names the session
+(`fibsem/ai/agent/files.py`). Keep both whole: nothing pruned or moved.
+
+The **review list** is the answer sheet. After the run a person answers each
+item in the Scores window: the decisions the agent filed (grid-selection,
+site-placement, milling-polishing, ...) and each lamella's `site-outcome`
+(good or failed, with a reason). Those answers are the keys of real cases.
+
+## Create
+
+### From a simulator run (automatic)
+
+A live run on the simulator needs no person for its keys: the simulator knows
+its grid and the true gap of every milling pass.
+
+```
+python -m fibsem.ai.evals create <runs>/<case>/r1 --out <cases>
+```
+
+makes, as drafts:
+
+| Case | Inputs | Key |
+|---|---|---|
+| grid-selection | the run's first grid overview | the grid's square labels, projected onto it |
+| site-placement, one per lamella | its last FIB image at the milling angle before its first milling pass | ok and bad masks from the scene at that stage position |
+| milling-polishing | each polishing pass's SEM and FIB images | the stop span from each pass's true gap |
+
+Only one lamella's polishing is keyed: the simulator measures a pass's gap
+from every cut made so far, wherever it was.
+
+### From a real run (an agent, then a person)
+
+Ask a coding agent for the case, naming the decision: "a site-placement case
+from Lamella-03 of this experiment". It reads the two folders and writes a
+case with `status: draft`:
+
+| Case | Take as inputs | Key from |
+|---|---|---|
+| grid-selection | the grid overview the agent picked sites on | the site-picks' review answers; a rejected pick with marks gives a better square |
+| site-placement | the FIB image Setup placed the lamella on (`ref_<task>_*_ib.tif`, the last before milling) | the site-placement answer: Accept keeps the agent's centre as good, Reject's marks give where it should go |
+| milling-polishing | each pass's SEM and FIB images, in order | the milling-polishing answer and the `site-outcome`: where it should have stopped |
+
+The brief says only what the case shows and what to answer, in the task's own
+words (`fibsem/ai/evals/tasks/<task>/task.py`); never the answer, the run's
+own choice, or anything the agent wrote after the decision.
+
+## Check and review
+
+`python -m fibsem.ai.evals check <cases>` checks every case: its files, its
+key's shape. Then a person opens the case, looks at the key on its images,
+corrects it, and settles it. A case made from a run must not leak its answer:
+nothing from after the decision goes in `experiment/`, and the knowledge store
+a run starts from must not hold an entry the same run wrote about that
+decision.
+
+## Eval
+
+Cases from a run are cases like any other:
+
+```
+python -m fibsem.ai.evals run <cases> --only <run id> --out <runs>
+```

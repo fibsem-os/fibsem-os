@@ -5,7 +5,7 @@ polishing.
 
 It is scored as live site selection (the sites it saved, against the grid's
 key). Its run folder is what matters most: the experiment, the agent's
-session and the simulator's record of every pass, from which ``evals cut``
+session and the simulator's record of every pass, from which ``evals create``
 makes static cases for each decision, keyed from the simulator.
 """
 
@@ -45,9 +45,11 @@ def write_case(
     case["brief"] = BRIEF.format(grid=sim_sites.GRID, most=MOST)
     case["scoring"] = {**case.get("scoring", {}), "max_sites": MOST}
     case["budget_usd"] = BUDGET_USD
+    # for the scripted baseline: how many sites, and to mill the best one
+    case["sim_run"] = {**case["sim_run"], "most_sites": MOST, "whole_run": True}
     case["traps"] = [
         *case.get("traps", []),
-        "A whole run: the cases made from it with evals cut are what it is for.",
+        "A whole run: the cases made from it with evals create are what it is for.",
     ]
     (folder / "case.yaml").write_text(yaml.safe_dump(case, sort_keys=False))
     return folder

@@ -386,7 +386,11 @@ def test_a_whole_run_case_carries_on_past_the_picks(tmp_path, monkeypatch):
     def fake(seed, out, overrides=None, beam="SEM", variant=""):
         folder = out / "grid-selection-live" / f"sim-{seed:04d}{variant}"
         folder.mkdir(parents=True)
-        case = {"id": f"sim-{seed:04d}{variant}-x", "scoring": {"max_sites": 8}}
+        case = {
+            "id": f"sim-{seed:04d}{variant}-x",
+            "scoring": {"max_sites": 8},
+            "sim_run": {"seed": seed},
+        }
         (folder / "case.yaml").write_text(yaml.safe_dump(case))
         return folder
 
@@ -397,3 +401,4 @@ def test_a_whole_run_case_carries_on_past_the_picks(tmp_path, monkeypatch):
     assert case["scoring"]["max_sites"] == make_live_run.MOST == 3
     assert case["budget_usd"] == make_live_run.BUDGET_USD
     assert "polishing" in case["brief"] and "site-outcome" in case["brief"]
+    assert case["sim_run"] == {"seed": 3, "most_sites": 3, "whole_run": True}
