@@ -1,5 +1,7 @@
 """Loading and checking eval cases (``case.yaml``, format 0)."""
 
+import hashlib
+import json
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, Iterator, List, Optional
@@ -193,3 +195,18 @@ def pass_names(case: Case) -> List[str]:
 def pixel_size_um(case: Case) -> Optional[float]:
     task = tasks.get(case.task)
     return task.pixel_size_um(case) if task and task.pixel_size_um else None
+
+
+def key_hash(case: Case) -> str:
+    """A short hash of everything a case is scored on: its key, its scoring
+    overrides and its parts' keys."""
+    scored = {
+        "key": case.key,
+        "scoring": case.scoring,
+        "parts": {
+            name: {"task": part.get("task"), "key": part.get("key")}
+            for name, part in case.parts.items()
+        },
+    }
+    text = json.dumps(scored, sort_keys=True, default=str)
+    return hashlib.sha256(text.encode()).hexdigest()[:12]

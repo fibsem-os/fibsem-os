@@ -20,26 +20,14 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
-from fibsem.ai.evals.core.cases import Case, find_cases, load_case
+from fibsem.ai.evals.core.cases import Case, find_cases, key_hash, load_case
+from fibsem.ai.evals.core.runner import run_answer, run_scores
+
+__all__ = ["key_hash"]
 
 RUN = "run.json"
 RESULT = "result.json"
 VERSION_KEYS = ("commit", "skills", "knowledge")
-
-
-def key_hash(case: Case) -> str:
-    """A short hash of everything a case is scored on: its key, its scoring
-    overrides and its parts' keys."""
-    scored = {
-        "key": case.key,
-        "scoring": case.scoring,
-        "parts": {
-            name: {"task": part.get("task"), "key": part.get("key")}
-            for name, part in case.parts.items()
-        },
-    }
-    text = json.dumps(scored, sort_keys=True, default=str)
-    return hashlib.sha256(text.encode()).hexdigest()[:12]
 
 
 def setup_of(result: Dict[str, Any]) -> Dict[str, Any]:
@@ -114,8 +102,6 @@ def results(folder: Path) -> Iterable[Tuple[Path, Dict[str, Any]]]:
 
 
 def _answer(run_folder: Path) -> Dict[str, Any]:
-    from fibsem.ai.evals.core.runner import run_answer
-
     return run_answer(run_folder) or {}
 
 
@@ -149,8 +135,6 @@ def now(run_folder: Path, result: Dict[str, Any], cases: Cases) -> Dict[str, Any
     scored_on = result.get("key_hash")
     if scored_on == current or result.get("status") == "out_of_budget":
         return {"scores": then, "key_changed": False, "case_found": True}
-    from fibsem.ai.evals.core.runner import run_scores
-
     scores = [s.to_dict() for s in run_scores(case, _answer(run_folder), result)]
     return {
         "scores": scores,

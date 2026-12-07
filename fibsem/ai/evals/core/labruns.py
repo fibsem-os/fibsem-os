@@ -26,6 +26,7 @@ from typing import Any, Dict, Iterable, List, Optional
 
 import yaml
 
+from fibsem.applications.autolamella.structures import Experiment
 from fibsem.server.agent.review import same, scores
 
 RUN = "run.json"
@@ -264,8 +265,6 @@ def import_run(
     """Make a lab run's folder under *out* from an experiment, with the agent
     session's review list or a grades file (or both: the grades come after
     the session's answers, so the session's count first). Its path."""
-    from fibsem.applications.autolamella.structures import Experiment
-
     path = Path(experiment_dir).expanduser()
     found = path if path.suffix == ".yaml" else path / "experiment.yaml"
     if not found.is_file():

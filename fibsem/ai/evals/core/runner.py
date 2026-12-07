@@ -35,8 +35,8 @@ import yaml
 from fibsem import __version__, paths
 from fibsem.ai.agent import files, manager, mirror, playbooks, sources
 from fibsem.ai.evals import tasks
-from fibsem.ai.evals.core import runlog, variants
-from fibsem.ai.evals.core.cases import Case, case_brief, input_paths
+from fibsem.ai.evals.core import variants
+from fibsem.ai.evals.core.cases import Case, case_brief, input_paths, key_hash
 from fibsem.ai.evals.core.scoring import score_case
 from fibsem.ai.evals.sim import live_runs as live
 from fibsem.api import discovery
@@ -371,7 +371,7 @@ def run_case(case: Case, repeat: int, config: RunConfig) -> Dict[str, Any]:
         "tier": case.tier,
         "case_path": str(case.path.resolve()),
         # the key it is scored on, to rescore it when the key changes
-        "key_hash": runlog.key_hash(case),
+        "key_hash": key_hash(case),
     }
     # The run's own App Server, beside any other on this PC: its own port,
     # and its discovery file in the run's home.

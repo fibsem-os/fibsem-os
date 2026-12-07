@@ -253,6 +253,13 @@ def _parser() -> argparse.ArgumentParser:
     )
     replay.add_argument("out", type=Path)
     replay.add_argument("--only", default=None, help="cases whose id contains this")
+    _add_record_parsers(sub)
+    return parser
+
+
+def _add_record_parsers(sub) -> None:
+    """import-run (a lab run), rescore (eval runs on today's keys) and serve
+    (the evals page)."""
     lab = sub.add_parser(
         "import-run",
         help="a lab run from a real AutoLamella experiment: its sites, how "
@@ -292,7 +299,60 @@ def _parser() -> argparse.ArgumentParser:
     serve.add_argument("--cases", type=Path, default=None, help="the cases folder")
     serve.add_argument("--lab", type=Path, default=None, help="the lab runs folder")
     serve.add_argument("--port", type=int, default=8765)
-    return parser
+
+
+def _records(args) -> int:
+    """rescore, serve, or import-run."""
+    if args.command == "serve":
+        if args.runs is None and args.cases is None and args.lab is None:
+            print("serve needs a runs folder, --cases or --lab")
+            return 2
+        serve_mod.serve(args.runs, args.cases, args.port, args.lab)
+        return 0
+
+    if args.command == "rescore":
+        changed = runlog.rescore(args.out, args.cases)
+        for one in changed:
+            print(
+                f"{one['case']} r{one['repeat']} [{one['setup']}]: "
+                f"{', '.join(one['then'])} -> {', '.join(one['now'])}"
+            )
+        print(f"{len(changed)} results score differently on the keys as they are now.")
+        return 0
+
+    try:
+        folder = labruns.import_run(
+            args.experiment, args.out, args.session, args.grades, args.label
+        )
+    except (labruns.LabRunError, FileNotFoundError, ValueError) as e:
+        print(e)
+        return 2
+    print(f"Wrote {folder}")
+    return 0
+
+
+def _start_record(args, config, keyed) -> None:
+    """The run's run.json, with its one setup."""
+    knowledge = config.knowledge or paths.state_root() / "knowledge"
+    setup = _setup(
+        config.model or "default",
+        config,
+        config.variant,
+        config.playbook or playbooks.DEFAULT,
+        code_version(knowledge),
+    )
+    runlog.start(args.out, "run", args.label, [setup], keyed, args.repeats)
+
+
+def _setup(model, config, variant, playbook, version) -> dict:
+    """A setup as run.json records it (`runlog.setup_of`)."""
+    return {
+        "model": model,
+        "effort": config.effort,
+        "variant": variant,
+        "playbook": playbook,
+        **{k: version.get(k) for k in runlog.VERSION_KEYS},
+    }
 
 
 def main(argv=None) -> int:
@@ -363,33 +423,8 @@ def main(argv=None) -> int:
             print(text)
         return 0
 
-    if args.command == "rescore":
-        changed = runlog.rescore(args.out, args.cases)
-        for one in changed:
-            print(
-                f"{one['case']} r{one['repeat']} [{one['setup']}]: "
-                f"{', '.join(one['then'])} -> {', '.join(one['now'])}"
-            )
-        print(f"{len(changed)} results score differently on the keys as they are now.")
-        return 0
-
-    if args.command == "serve":
-        if args.runs is None and args.cases is None and args.lab is None:
-            print("serve needs a runs folder, --cases or --lab")
-            return 2
-        serve_mod.serve(args.runs, args.cases, args.port, args.lab)
-        return 0
-
-    if args.command == "import-run":
-        try:
-            folder = labruns.import_run(
-                args.experiment, args.out, args.session, args.grades, args.label
-            )
-        except (labruns.LabRunError, FileNotFoundError, ValueError) as e:
-            print(e)
-            return 2
-        print(f"Wrote {folder}")
-        return 0
+    if args.command in ("rescore", "import-run", "serve"):
+        return _records(args)
 
     if args.command == "matrix-report":
         print(matrix_mod.matrix_markdown(args.out, args.cases))
@@ -456,17 +491,7 @@ def main(argv=None) -> int:
             f"{len(keyed)} cases x {args.repeats} repeats, at most "
             f"${args.budget_usd:.2f} each, into {args.out}"
         )
-    knowledge = config.knowledge or paths.state_root() / "knowledge"
-    setup = {
-        "model": config.model or "default",
-        "effort": config.effort,
-        "variant": config.variant,
-        "playbook": config.playbook or playbooks.DEFAULT,
-        **{
-            k: v for k, v in code_version(knowledge).items() if k in runlog.VERSION_KEYS
-        },
-    }
-    runlog.start(args.out, "run", args.label, [setup], keyed, args.repeats)
+    _start_record(args, config, keyed)
     try:
         run_cases(keyed, config, on_result=said)
     except RunnerError as error:
@@ -553,16 +578,7 @@ def _matrix(args, config, keyed, said) -> int:
         args.out,
         "matrix",
         args.label,
-        [
-            {
-                "model": c.model,
-                "effort": config.effort,
-                "variant": c.variant,
-                "playbook": c.playbook,
-                **{k: version.get(k) for k in runlog.VERSION_KEYS},
-            }
-            for c in grid
-        ],
+        [_setup(c.model, config, c.variant, c.playbook, version) for c in grid],
         keyed,
         args.repeats,
     )
