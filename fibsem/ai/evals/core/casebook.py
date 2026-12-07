@@ -1,0 +1,270 @@
+"""The cases page's side of ``serve``: every case under the cases folder, each
+with what its editor needs, and its key edited and saved.
+
+Key edits go on the case's review log beside the settles, with the key as it
+was, so Undo covers both.
+"""
+
+import io
+import time
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+import numpy as np
+import yaml
+from PIL import Image
+
+from fibsem.ai.evals.core import review, visual
+from fibsem.ai.evals.core.cases import (
+    Case,
+    _key_problems,
+    bad_mask,
+    check_case,
+    find_cases,
+    load_case,
+    stop_passes,
+)
+
+LARGEST = 2000  # px, the longest side of an image sent to the page
+TINTS = {"ok": (63, 185, 80, 90), "bad": (248, 81, 73, 90)}
+IMAGE_SUFFIXES = (".tif", ".tiff", ".png", ".jpg", ".jpeg")
+
+
+class CaseBookError(ValueError):
+    """A request the cases page can't do, in words."""
+
+
+class NotFound(CaseBookError):
+    pass
+
+
+# --- finding cases -------------------------------------------------------------
+
+
+def _cases(root: Path) -> Dict[str, Case]:
+    return {c.id: c for c in find_cases(root)}
+
+
+def find(root: Path, case_id: str) -> Case:
+    case = _cases(root).get(case_id)
+    if case is None:
+        raise NotFound(f"no case {case_id!r} under {root}")
+    return case
+
+
+def listing(root: Path) -> List[Dict[str, Any]]:
+    """One row per case, in folder order."""
+    rows = []
+    for case in find_cases(root):
+        rows.append(
+            {
+                "id": case.id,
+                "task": case.task,
+                "tier": case.tier,
+                "folder": str(case.path.relative_to(root)),
+                "status": str(case.data.get("status") or ""),
+                "key_status": case.status,
+                "problems": len(check_case(case).problems),
+            }
+        )
+    return rows
+
+
+# --- one case ------------------------------------------------------------------
+
+
+def _image_size(path: Path) -> Optional[List[int]]:
+    if not path.is_file():
+        return None
+    if path.suffix.lower() in (".tif", ".tiff"):
+        image = visual._read_image(path)
+        return [int(image.shape[1]), int(image.shape[0])]
+    with Image.open(path) as image:
+        return [image.width, image.height]
+
+
+def _picture(case: Case, rel: Optional[str]) -> Optional[Dict[str, Any]]:
+    if not rel:
+        return None
+    size = _image_size(case.path / rel)
+    return {"path": rel, "size": size} if size else None
+
+
+def _first_image(case: Case) -> Optional[str]:
+    for value in (case.data.get("inputs") or {}).values():
+        if isinstance(value, str) and value.lower().endswith(IMAGE_SUFFIXES):
+            return value
+    return None
+
+
+def _points(entries: Any) -> List[Dict[str, Any]]:
+    return [p for p in entries or [] if isinstance(p, dict) and "x_px" in p]
+
+
+def editor(case: Case) -> Dict[str, Any]:
+    """What the task's editor draws: its picture and the key in its own
+    terms. ``kind`` is the editor to use; "view" has none yet."""
+    key = case.key
+    inputs = case.data.get("inputs") or {}
+    if case.parts:
+        return {"kind": "view", "picture": _picture(case, _first_image(case))}
+    if case.task == "grid-selection":
+        return {
+            "kind": "points",
+            "picture": _picture(case, inputs.get("overview") or _first_image(case)),
+            "good": _points(key.get("good")),
+            "bad": _points(key.get("bad")),
+            "hit_radius_px": key.get("hit_radius_px")
+            or case.scoring.get("hit_radius_px")
+            or 100,
+            "example": key.get("example"),
+        }
+    if case.task == "site-placement":
+        pixel_um = inputs.get("fib_pixel_size_um")
+        lamella = inputs.get("lamella_um") or {}
+        return {
+            "kind": "target",
+            "picture": _picture(case, inputs.get("fib_image") or _first_image(case)),
+            "masks": {
+                name: path
+                for name, path in (("ok", key.get("ok_mask")), ("bad", bad_mask(key)))
+                if path and (case.path / path).is_file()
+            },
+            "target_px": key.get("target_px"),
+            "pixel_size_um": pixel_um,
+            "lamella_um": lamella,
+        }
+    if case.task == "milling-polishing":
+        return {
+            "kind": "stop",
+            "passes": [
+                {
+                    "name": p.get("name"),
+                    "images": {
+                        beam: p[beam]
+                        for beam in ("sem", "fib")
+                        if p.get(beam) and (case.path / p[beam]).is_file()
+                    },
+                }
+                for p in case.data.get("passes") or []
+            ],
+            "stop_after": stop_passes(key),
+            "target_nm": key.get("target_nm"),
+        }
+    return {"kind": "view", "picture": _picture(case, _first_image(case))}
+
+
+def key_edits(case: Case) -> int:
+    """Key edits on the review log that haven't been undone."""
+    entries = review.read_log(case)
+    undone = review._undone(entries)
+    return sum(
+        1
+        for n, e in enumerate(entries)
+        if e.get("action") == "edit" and n not in undone
+    )
+
+
+def detail(case: Case) -> Dict[str, Any]:
+    last = review.last_settled(case)
+    return {
+        "id": case.id,
+        "task": case.task,
+        "tier": case.tier,
+        "brief": case.data.get("brief") or "",
+        "status": str(case.data.get("status") or ""),
+        "key_status": case.status,
+        "problems": check_case(case).problems,
+        "source": case.data.get("source") or {},
+        "sample": case.data.get("sample") or "",
+        "instrument": case.data.get("instrument") or "",
+        "key": case.key,
+        "key_text": yaml.safe_dump(case.key, sort_keys=False, width=100),
+        "editor": editor(case),
+        "edits": key_edits(case),
+        "last": {"id": last.get("id"), "action": last.get("action")} if last else None,
+    }
+
+
+# --- files ----------------------------------------------------------------------
+
+
+def _inside(case: Case, rel: str) -> Path:
+    path = (case.path / rel).resolve()
+    if case.path.resolve() not in path.parents:
+        raise CaseBookError(f"{rel!r} is not in the case's folder")
+    if not path.is_file():
+        raise NotFound(f"no file {rel!r} in {case.id}")
+    if path.suffix.lower() not in IMAGE_SUFFIXES:
+        raise CaseBookError(f"{rel!r} is not an image")
+    return path
+
+
+def _png(array: np.ndarray, mode: Optional[str] = None) -> bytes:
+    buffer = io.BytesIO()
+    Image.fromarray(array, mode).save(buffer, format="PNG")
+    return buffer.getvalue()
+
+
+def image_png(case: Case, rel: str) -> bytes:
+    """One of the case's images as an 8-bit PNG at most LARGEST px across;
+    the page stretches it over the image's own px."""
+    path = _inside(case, rel)
+    if path.suffix.lower() in (".tif", ".tiff"):
+        image = visual._read_image(path)
+    else:
+        image = np.asarray(Image.open(path).convert("L"))
+    image, _ = visual._shrink(image, LARGEST)
+    image = image.astype(np.float32)
+    lo, hi = np.percentile(image, (0.5, 99.5))
+    scaled = np.clip((image - lo) / max(hi - lo, 1e-9), 0, 1)
+    return _png((scaled * 255).astype(np.uint8))
+
+
+def mask_png(case: Case, rel: str, tint: str) -> bytes:
+    """A key mask as a see-through tint: *tint* is ok or bad."""
+    if tint not in TINTS:
+        raise CaseBookError(f"tint {tint!r} is not one of {sorted(TINTS)}")
+    mask = np.asarray(Image.open(_inside(case, rel))) > 0
+    while mask.ndim > 2:
+        mask = mask[..., 0]
+    mask, _ = visual._shrink(mask, LARGEST)
+    rgba = np.zeros((*mask.shape, 4), np.uint8)
+    rgba[mask] = TINTS[tint]
+    return _png(rgba, "RGBA")
+
+
+# --- changing a case --------------------------------------------------------------
+
+
+def _now() -> str:
+    return time.strftime("%Y-%m-%dT%H:%M:%S%z")
+
+
+def save_key(case: Case, key: Dict[str, Any], by: str = "") -> Case:
+    """Write *key* as the case's key, if its task accepts it; the old key
+    goes on the review log so Undo puts it back."""
+    if not isinstance(key, dict):
+        raise CaseBookError("a key is a mapping")
+    try:
+        problems = _key_problems(Case(path=case.path, data={**case.data, "key": key}))
+    except (AttributeError, KeyError, TypeError, ValueError) as e:
+        # a task's checker reads a key of the shape it expects
+        raise CaseBookError(f"the key isn't the shape {case.task} reads: {e}") from e
+    if problems:
+        raise CaseBookError("; ".join(problems))
+    if key == case.key:
+        return case
+    review._write_key(case, key)
+    review._log(
+        case,
+        {
+            "at": _now(),
+            "id": "key",
+            "kind": "edit",
+            "action": "edit",
+            "by": by,
+            "key_before": case.key,
+        },
+    )
+    return load_case(case.path)

@@ -87,3 +87,25 @@ def test_a_run_of_a_case_without_the_simulator_is_refused(tmp_path):
     (run / create.live.RECORD).write_text("{}")
     with pytest.raises(create.CreateError, match="not a live simulator case"):
         create.create(run, tmp_path / "out")
+
+
+def test_origin_names_the_experiment_and_the_sessions_that_joined_it(tmp_path):
+    experiment = tmp_path / "exp"
+    experiment.mkdir()
+    (experiment / "experiment.yaml").write_text("_id: abc\nname: grid-07\n")
+    joined = {
+        "kind": "agent_session_joined",
+        "payload": {"session_id": "s1", "folder": "/f/s1"},
+    }
+    other = {"kind": "agent_level_set", "payload": {}}
+    (experiment / "events.jsonl").write_text(
+        "\n".join(json.dumps(e) for e in (joined, other, joined)) + "\n"
+    )
+    found = create.origin(experiment)
+    assert found["experiment"] == {
+        "path": str(experiment),
+        "id": "abc",
+        "name": "grid-07",
+    }
+    assert found["agent_sessions"] == [{"id": "s1", "folder": "/f/s1"}]
+    assert create.origin(tmp_path / "none")["agent_sessions"] == []

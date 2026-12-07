@@ -30,6 +30,7 @@ from typing import Any, Dict, List, Optional, Tuple
 import numpy as np
 import yaml
 
+from fibsem.ai.agent import files as agent_files
 from fibsem.ai.evals.core.cases import FORMAT, Case, load_case
 from fibsem.ai.evals.sim import live_runs as live
 from fibsem.ai.evals.sim import live_sites
@@ -80,17 +81,62 @@ def _write(folder: Path, case: Dict[str, Any]) -> Path:
     return folder
 
 
-def _common(case: Case, run: Path, seed: Optional[int]) -> Dict[str, Any]:
+def origin(experiment: Path) -> Dict[str, Any]:
+    """Which experiment a case comes from (its id, name and folder) and the
+    agent sessions that worked on it (each one's id and folder, from the
+    experiment's record of sessions joining it)."""
+    experiment = Path(experiment)
+    found: Dict[str, Any] = {"experiment": {"path": str(experiment)}}
+    try:
+        data = yaml.safe_load((experiment / "experiment.yaml").read_text()) or {}
+        found["experiment"].update(id=data.get("_id"), name=data.get("name"))
+    except (OSError, yaml.YAMLError):
+        log.info("%s: no experiment.yaml to read its id from", experiment)
+    sessions: List[Dict[str, Any]] = []
+    try:
+        lines = (experiment / agent_files.EVENTS).read_text().splitlines()
+    except OSError:
+        lines = []
+    for line in lines:
+        try:
+            event = json.loads(line)
+        except ValueError:
+            continue
+        if event.get("kind") != agent_files.JOINED:
+            continue
+        payload = event.get("payload") or {}
+        session = {"id": payload.get("session_id"), "folder": payload.get("folder")}
+        if session["id"] and session not in sessions:
+            sessions.append(session)
+    found["agent_sessions"] = sessions
+    return found
+
+
+def _common(
+    case: Case,
+    run: Path,
+    seed: Optional[int],
+    record: Dict[str, Any],
+    item: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    source: Dict[str, Any] = {}
+    if record.get("experiment"):
+        source.update(origin(Path(record["experiment"])))
+    if item:
+        source["item"] = {"name": item.get("name"), "id": item.get("id")}
+    source["run"] = {"case": case.id, "folder": str(run.resolve())}
+    source["simulator"] = {"seed": seed}
     return {
         "tier": TIER,
         "format": FORMAT,
         "sample": SAMPLE,
         "instrument": INSTRUMENT,
-        "source": {
-            "run": {"case": case.id, "folder": str(run.resolve())},
-            "simulator": {"seed": seed},
-        },
+        "source": source,
     }
+
+
+def _item(record: Dict[str, Any], name: str) -> Optional[Dict[str, Any]]:
+    return next((i for i in record.get("items") or [] if i.get("name") == name), None)
 
 
 # --- grid selection ---------------------------------------------------------
@@ -148,7 +194,7 @@ def grid_selection(
         {
             "id": f"{name}-sites",
             "task": "grid-selection",
-            **_common(case, run, seed),
+            **_common(case, run, seed, record),
             "status": "draft",
             "inputs": {"overview": "experiment/overview.tif"},
             "size_px": [w, h],
@@ -273,7 +319,7 @@ def site_placement(
         {
             "id": f"{name}-{item}-site-placement",
             "task": "site-placement",
-            **_common(case, run, seed),
+            **_common(case, run, seed, record, _item(record, item)),
             "status": "draft",
             "brief": placement_make.BRIEF.format(
                 w=lamella["width"] * 1e6,
@@ -377,7 +423,7 @@ def milling_polishing(
         {
             "id": f"{name}-{item}-polishing",
             "task": "milling-polishing",
-            **_common(case, run, seed),
+            **_common(case, run, seed, record, _item(record, item)),
             "status": "draft",
             "brief": POLISHING_BRIEF.format(target=round(target * 1e9)),
             "passes": entries,

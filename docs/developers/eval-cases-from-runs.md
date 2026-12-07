@@ -55,6 +55,13 @@ case with `status: draft`:
 | site-placement | the FIB image Setup placed the lamella on (`ref_<task>_*_ib.tif`, the last before milling) | the site-placement answer: Accept keeps the agent's centre as good, Reject's marks give where it should go |
 | milling-polishing | each pass's SEM and FIB images, in order | the milling-polishing answer and the `site-outcome`: where it should have stopped |
 
+Either way the case's `source:` says where it came from, so it can be traced
+back: the experiment (`id`, `name`, `path`), the agent sessions that worked on
+it (`agent_sessions`, each `id` and `folder`, from the experiment's record of
+sessions joining it), and the item (`name`, `id`) for a lamella's case. Cases
+from a sim run add the eval run (`run`) and the simulator's `seed`.
+`fibsem.ai.evals.sim.create.origin(experiment)` reads the first two.
+
 The brief says only what the case shows and what to answer, in the task's own
 words (`fibsem/ai/evals/tasks/<task>/task.py`); never the answer, the run's
 own choice, or anything the agent wrote after the decision.
@@ -62,8 +69,12 @@ own choice, or anything the agent wrote after the decision.
 ## Check and review
 
 `python -m fibsem.ai.evals check <cases>` checks every case: its files, its
-key's shape. Then a person opens the case, looks at the key on its images,
-corrects it, and settles it. A case made from a run must not leak its answer:
+key's shape. Then a person opens the case on the Cases page
+(`python -m fibsem.ai.evals serve --cases <cases>`, add a runs folder for the
+Results page), looks at the key on its images and corrects it in the task's
+editor: grid squares marked good or bad and the hit radius, the placement
+target over its masks, the polishing stop pass or span. Each save goes on the
+case's review log with the key as it was, and Undo puts it back. A case made from a run must not leak its answer:
 nothing from after the decision goes in `experiment/`, and the knowledge store
 a run starts from must not hold an entry the same run wrote about that
 decision.

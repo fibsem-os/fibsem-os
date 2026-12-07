@@ -1,0 +1,170 @@
+"""The cases page: each case's editor, and key edits with undo."""
+
+import json
+
+import numpy as np
+import pytest
+import tifffile
+import yaml
+from fastapi.testclient import TestClient
+from PIL import Image
+
+from fibsem.ai.evals.core import casebook
+from fibsem.ai.evals.core.cases import FORMAT, load_case
+from fibsem.ai.evals.core.serve import build_app
+
+
+def _case(folder, data):
+    folder.mkdir(parents=True)
+    (folder / "experiment").mkdir()
+    (folder / "case.yaml").write_text(
+        "# made for a test\n" + yaml.safe_dump(data, sort_keys=False)
+    )
+    return folder
+
+
+def _tif(path, shape=(60, 80)):
+    tifffile.imwrite(path, np.random.default_rng(0).integers(0, 255, shape, np.uint8))
+
+
+@pytest.fixture
+def root(tmp_path):
+    grid = _case(
+        tmp_path / "grid-selection" / "g1",
+        {
+            "id": "g1",
+            "task": "grid-selection",
+            "tier": "sim",
+            "format": FORMAT,
+            "status": "draft",
+            "brief": "pick squares",
+            "inputs": {"overview": "experiment/overview.tif"},
+            "key": {
+                "good": [{"square": 1, "x_px": 10.0, "y_px": 10.0}],
+                "bad": [{"square": 2, "x_px": 50.0, "y_px": 40.0}],
+                "hit_radius_px": 8,
+            },
+        },
+    )
+    _tif(grid / "experiment" / "overview.tif")
+    polish = _case(
+        tmp_path / "milling-polishing" / "p1",
+        {
+            "id": "p1",
+            "task": "milling-polishing",
+            "tier": "sim",
+            "format": FORMAT,
+            "brief": "stop where",
+            "passes": [
+                {"name": "P01", "fib": "experiment/P01-fib.tif"},
+                {"name": "P02", "fib": "experiment/P02-fib.tif"},
+            ],
+            "key": {"stop_after": "P01", "target_nm": 200},
+        },
+    )
+    for name in ("P01", "P02"):
+        _tif(polish / "experiment" / f"{name}-fib.tif")
+    place = _case(
+        tmp_path / "site-placement" / "s1",
+        {
+            "id": "s1",
+            "task": "site-placement",
+            "tier": "sim",
+            "format": FORMAT,
+            "status": "draft",
+            "brief": "place it",
+            "inputs": {
+                "fib_image": "experiment/setup_ib.tif",
+                "fib_pixel_size_um": 0.05,
+                "lamella_um": {"width": 1.0, "spacing": 0.5},
+            },
+            "key": {
+                "ok_mask": "reference/ok-mask.png",
+                "target_px": {"x": 40, "y": 30},
+            },
+        },
+    )
+    _tif(place / "experiment" / "setup_ib.tif")
+    (place / "reference").mkdir()
+    mask = np.zeros((60, 80), np.uint8)
+    mask[20:40, 30:50] = 255
+    Image.fromarray(mask).save(place / "reference" / "ok-mask.png")
+    return tmp_path
+
+
+def test_every_case_is_listed_with_where_it_stands(root):
+    rows = {r["id"]: r for r in casebook.listing(root)}
+    assert set(rows) == {"g1", "p1", "s1"}
+    assert rows["g1"]["status"] == "draft" and rows["p1"]["status"] == ""
+    assert rows["g1"]["folder"] == "grid-selection/g1"
+
+
+def test_each_task_gets_its_own_editor(root):
+    grid = casebook.editor(casebook.find(root, "g1"))
+    assert grid["kind"] == "points" and grid["picture"]["size"] == [80, 60]
+    assert grid["hit_radius_px"] == 8 and len(grid["good"]) == 1
+    stop = casebook.editor(casebook.find(root, "p1"))
+    assert stop["kind"] == "stop" and stop["stop_after"] == ["P01"]
+    assert [p["images"] for p in stop["passes"]][1] == {"fib": "experiment/P02-fib.tif"}
+    target = casebook.editor(casebook.find(root, "s1"))
+    assert target["kind"] == "target" and target["masks"] == {
+        "ok": "reference/ok-mask.png"
+    }
+
+
+def test_a_key_edit_is_saved_logged_and_undone(root):
+    case = casebook.find(root, "g1")
+    key = {**case.key, "good": case.key["good"] + [{"x_px": 30.0, "y_px": 30.0}]}
+    after = casebook.save_key(case, key, by="Ann")
+    assert len(after.key["good"]) == 2
+    assert casebook.key_edits(after) == 1
+    text = (after.path / "case.yaml").read_text()
+    assert text.startswith("# made for a test")  # the rest of the file is kept
+    entry = json.loads((after.path / "reference" / "review.jsonl").read_text())
+    assert entry["action"] == "edit" and entry["by"] == "Ann"
+    assert len(entry["key_before"]["good"]) == 1
+    from fibsem.ai.evals.core import review
+
+    back = review.undo(after)
+    assert len(back.key["good"]) == 1 and casebook.key_edits(back) == 0
+
+
+def test_a_key_the_task_cannot_read_is_refused(root):
+    case = casebook.find(root, "g1")
+    with pytest.raises(casebook.CaseBookError):
+        casebook.save_key(case, {**case.key, "good": "everything"})
+    assert load_case(case.path).key == case.key
+
+
+def test_the_routes(root):
+    client = TestClient(build_app(None, root))
+    listed = client.get("/evals/cases").json()
+    assert listed["root"] == str(root) and len(listed["cases"]) == 3
+    image = client.get(
+        "/evals/cases/g1/image.png", params={"path": "experiment/overview.tif"}
+    )
+    assert image.status_code == 200 and image.content[:4] == b"\x89PNG"
+    mask = client.get(
+        "/evals/cases/s1/mask.png",
+        params={"path": "reference/ok-mask.png", "tint": "ok"},
+    )
+    assert mask.status_code == 200
+    outside = client.get(
+        "/evals/cases/g1/image.png",
+        params={"path": "../../site-placement/s1/case.yaml"},
+    )
+    assert outside.status_code == 409
+    assert client.get("/evals/cases/nope").status_code == 404
+    saved = client.post(
+        "/evals/cases/p1/key",
+        json={"key": {"stop_after": ["P01", "P02"], "target_nm": 200}},
+    ).json()
+    assert saved["editor"]["stop_after"] == ["P01", "P02"] and saved["edits"] == 1
+    undone = client.post("/evals/cases/p1/undo", json={}).json()
+    assert undone["editor"]["stop_after"] == ["P01"]
+
+
+def test_serve_without_a_cases_folder_says_so(tmp_path):
+    client = TestClient(build_app(tmp_path, None))
+    assert client.get("/evals/cases").json() == {"root": "", "cases": []}
+    assert client.get("/evals/cases/x").status_code == 404
