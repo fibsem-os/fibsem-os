@@ -330,3 +330,25 @@ def test_a_saved_overview_draws_a_site_at_any_rotation(on_the_tree):
     drawn = reproject_stage_positions_onto_image2(image, [base, half, near])
     for point in drawn[1:]:
         assert (point.x, point.y) == pytest.approx((drawn[0].x, drawn[0].y), abs=1e-6)
+
+
+def test_every_shipped_configuration_keeps_todays_answer_on_the_objective():
+    """Whether the objective is drawn under the grid comes from the device's own view
+    direction on the tree, and is today's answer on every shipped configuration."""
+    board = _board()
+    for label, shipped, change in board.configurations():
+        microscope = board.session(shipped, change)
+        today = bool(microscope._fm_is_a_pose())
+        with kinematics.stage_model(True):
+            assert kinematics.looks_from_below(microscope) == today, label
+        with kinematics.stage_model(False):
+            assert kinematics.looks_from_below(microscope) == today, label
+
+
+def test_a_device_frame_says_how_it_is_reached_and_where_it_looks_from():
+    tree = _tree()
+    assert tree.needs_travel("FM") and not tree.needs_travel(BEAMS)
+    assert not tree.looks_from_below("FM")
+    under = DeviceFrame("FM", view_tilt=R(180))
+    flipped = _tree(devices={BEAMS: DeviceFrame(BEAMS), "FM": under})
+    assert flipped.looks_from_below("FM") and not flipped.needs_travel("FM")

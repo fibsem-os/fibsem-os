@@ -214,6 +214,16 @@ class StageTree:
     def _axis(self) -> np.ndarray:
         return np.array([0.0, 0.0, self.tilt_axis_height])
 
+    def looks_from_below(self, device: str) -> bool:
+        """Whether a device views the sample from under it: its axis points more
+        down than up."""
+        return bool(np.cos(self.devices[device].view_tilt) < 0.0)
+
+    def needs_travel(self, device: str) -> bool:
+        """Whether the stage travels to reach a device, its focus being somewhere
+        other than the beams'."""
+        return bool(np.any(np.abs(self.devices[device].travel) > 0.0))
+
     def focus(self, device: str) -> np.ndarray:
         """A device's focus point in the chamber, from the coincidence point."""
         frame = self.devices[device]
@@ -319,6 +329,16 @@ class StageTree:
         )
         move = np.linalg.solve(rows, np.array([dx, dy, 0.0]))
         return float(move[0]), float(move[1]), float(move[2])
+
+
+def looks_from_below(microscope, device: str = "FM") -> bool:
+    """Whether a device of a connected microscope views the sample from under it.
+
+    On the tree this is the device's own view direction. Off it, it is today's rule:
+    only a fluorescence microscope the stage reaches by turning the grid over does."""
+    if stage_model_active():
+        return StageTree.from_microscope(microscope).looks_from_below(device)
+    return bool(microscope._fm_is_a_pose())
 
 
 def step_tree(geometry) -> StageTree:
