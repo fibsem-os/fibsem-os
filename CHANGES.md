@@ -1,6 +1,6 @@
 # Changes
 
-## v0.6.0 (unreleased)
+## v0.6.0 (07/12/2026)
 
 0.6.0 is everything since v0.5.3. Its headlines:
 
@@ -429,6 +429,17 @@ Not yet checked end to end on a METEOR; expect fixes in 0.6.1.
   `service`) say so and exit. Stay on 0.5.3 for them.
 - Still here: `plugins`, `pair-device` (pair with a Device Server) and `key` (store a key
   or token in this computer's credential store).
+
+### Fixed since 0.6.0rc1
+
+- AutoScript: a beam's bit depth reads on xT versions that report it as a plain number.
+- A device parameter whose choices can't be read no longer takes the whole device down.
+- A camera gain that isn't one of the camera's choices is set to the nearest one, with a
+  warning.
+- The FM live view no longer floods the window during milling.
+- Importing an FM image works with an offset FM's pose, and with files that have no
+  excitation wavelength.
+- Two fixes to Fit from points.
 
 ### Changes to what v0.5.2 shipped
 
