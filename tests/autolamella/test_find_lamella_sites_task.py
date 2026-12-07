@@ -72,6 +72,8 @@ def microscope(tmp_path_factory):
         config = yaml.safe_load(f)
     config["sim"]["sample"]["grid_rotation"] = 12
     config["sim"]["stage_error"]["enabled"] = False
+    # the cell sizes these sites and their 1 um check were laid out with
+    config["sim"]["sample"]["rpe_radius"] = [11e-6, 21e-6]
     path = tmp_path_factory.mktemp("sim") / "sim.yaml"
     path.write_text(yaml.safe_dump(config))
     microscope = demo_session(str(path))
