@@ -178,7 +178,7 @@ def test_run_only_the_sim_tier(bare, tmp_path, capsys, monkeypatch):
     seen = []
 
     def run_cases(cases, config, on_result):
-        config.out.mkdir(parents=True)
+        config.out.mkdir(parents=True, exist_ok=True)  # run.json made it already
         seen.extend(c.tier for c in cases)
 
     monkeypatch.setattr("fibsem.ai.evals.__main__.run_cases", run_cases)
