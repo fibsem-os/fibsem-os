@@ -7,6 +7,7 @@ read gets its text without a figure.
 """
 
 import base64
+import contextvars
 import html
 import io
 import json
@@ -58,10 +59,20 @@ RESULT_COLOURS = {
 Run = Tuple[Dict[str, Any], Optional[Dict[str, Any]]]
 
 
+# While a figure is drawn by setup: each repeat's setup number, and the
+# setups' names for the legend.
+_GROUPS: contextvars.ContextVar[Optional[Tuple[List[int], List[str]]]] = (
+    contextvars.ContextVar("evals_figure_groups", default=None)
+)
+
+
 def _colour(n: int) -> str:
     """Repeat *n*'s colour: the theme's series in order, without its green,
-    which is the key's."""
+    which is the key's; by its setup when the figure is drawn by setup."""
     picks = [c for i, c in enumerate(THEME.series) if i != 2]
+    groups = _GROUPS.get()
+    if groups is not None and n < len(groups[0]):
+        n = groups[0][n]
     return picks[n % len(picks)]
 
 
@@ -138,6 +149,15 @@ def _legend(ax, runs: List[Run], key_label: str = "key") -> None:
     from matplotlib.lines import Line2D
 
     handles = [Line2D([], [], color=KEY, marker="o", ls="", label=key_label)]
+    groups = _GROUPS.get()
+    if groups is not None:
+        for n, name in enumerate(groups[1]):
+            first = groups[0].index(n) if n in groups[0] else n
+            handles.append(
+                Line2D([], [], color=_colour(first), marker="x", ls="", label=name)
+            )
+        ax.legend(handles=handles, loc="upper right", fontsize=8, framealpha=0.8)
+        return
     for n, (result, _) in enumerate(runs):
         label = f"r{result['repeat']}: " + ", ".join(
             s["result"] for s in result.get("scores", [])
@@ -203,8 +223,23 @@ def _pass_strip(case: Case, axes) -> None:
         ax.set_title(entry["name"], fontsize=6)
 
 
-def case_figures(case: Case, runs: List[Run]) -> List[Tuple[str, str]]:
-    """(caption, base64 png) per figure of *case*: one, or one per part."""
+def case_figures(
+    case: Case,
+    runs: List[Run],
+    groups: Optional[List[int]] = None,
+    names: Optional[List[str]] = None,
+) -> List[Tuple[str, str]]:
+    """(caption, base64 png) per figure of *case*: one, or one per part.
+    With *groups* (each run's setup number) and *names* (the setups'), the
+    repeats are coloured and named by setup."""
+    token = _GROUPS.set((groups, names or []) if groups is not None else None)
+    try:
+        return _case_figures(case, runs)
+    finally:
+        _GROUPS.reset(token)
+
+
+def _case_figures(case: Case, runs: List[Run]) -> List[Tuple[str, str]]:
     jobs = []
     if case.parts:
         for name, part in case.parts.items():

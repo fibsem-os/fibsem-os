@@ -20,7 +20,15 @@ from PIL import Image
 from pydantic import BaseModel
 
 from fibsem.ai.evals import tasks
-from fibsem.ai.evals.core import casebook, labruns, review, runlog, trace, visual
+from fibsem.ai.evals.core import (
+    casebook,
+    labruns,
+    review,
+    runlog,
+    runview,
+    trace,
+    visual,
+)
 from fibsem.ai.evals.core.cases import Case, case_brief, find_cases, pixel_size_um
 from fibsem.ai.evals.core.runner import RESULT
 from fibsem.ai.evals.core.scoring import score_case
@@ -477,6 +485,7 @@ def build_app(
     app.include_router(cases_router(reviewer.cases_root))
     app.include_router(lab_router(lab))
     app.include_router(all_runs_router(reviewer.runs, reviewer.cases_root))
+    app.include_router(runview.runs_router(runview.Runs(runs, cases)))
 
     app.include_router(web_app_router())
 
