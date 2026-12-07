@@ -38,9 +38,18 @@ from fibsem.drivers.demo.sim.scene import (
     SampleScene,
     surface_foreshortening,
 )
+from fibsem.drivers.demo.stage_error import StageMoveError
 from fibsem.geometry.projection import BeamStageProjection
+from fibsem.imaging.tiled import acquire_tiled_overview
+from fibsem.imaging.tiling.geometry import compute_tile_grid, order_tiles
 from fibsem.structures.image import FibsemImage
-from fibsem.structures.settings import BeamType, ImageSettings
+from fibsem.structures.settings import (
+    AutoContrastMode,
+    AutoFocusMode,
+    BeamType,
+    ImageSettings,
+    OverviewAcquisitionSettings,
+)
 from fibsem.theme.tokens import ERROR_COLOR, OK_COLOR, TEXT_MUTED_COLOR, WARN_COLOR
 
 logger = logging.getLogger(__name__)
@@ -352,8 +361,6 @@ def render_overview(
     microscope = _demo_microscope()
     try:
         if stage_error:
-            from fibsem.drivers.demo.stage_error import StageMoveError
-
             error = StageMoveError.from_config({"enabled": True, **stage_error})
             error.start_at(microscope.stage.position.get_value())
             microscope.stage.sim_error = error
@@ -390,13 +397,6 @@ def _tiled(
     """The overview as the app takes it: the single overview's field cut into
     tiles at its pixel size, stepped by the stage, stitched where they were
     meant to be."""
-    from fibsem.imaging.tiled import acquire_tiled_overview
-    from fibsem.imaging.tiling.geometry import compute_tile_grid, order_tiles
-    from fibsem.structures.settings import (
-        AutoContrastMode,
-        AutoFocusMode,
-        OverviewAcquisitionSettings,
-    )
 
     rows, cols = tiles
     tile_res = (resolution[0] // cols, resolution[1] // rows)
