@@ -195,6 +195,60 @@ class TestTheStartingPlacement:
         finally:
             microscope.set_scan_rotation(before, BeamType.ELECTRON)
 
+    @pytest.mark.parametrize(
+        "view, turned",
+        [(SQUARE, True), (("FIB", BeamType.ION), False), (FORESHORTENED, True)],
+    )
+    def test_upright_keeps_its_shape_on_a_pre_tilted_stage(
+        self, tmp_path, view, turned
+    ):
+        """A 40 degree pre-tilt shuttle, in a view that needs the half turn: at the
+        same tilt it tips the sample 80 degrees off face-on, stretching a round grid
+        nearly 6x in the SEM view. The opposite tilt keeps it as a face-on sample
+        looks in that view."""
+        import copy
+        import math
+
+        from fibsem import config as cfg
+        from fibsem import utils
+        from tests.fixtures.microscopes import demo_session
+
+        data = utils.load_yaml(
+            os.path.join(cfg.SHIPPED_CONFIG_PATH, "tfs-hydra-configuration.yaml")
+        )
+        data["calibration"]["shuttle_pre_tilt"] = 40.0
+        path = str(tmp_path / "pre-tilted.yaml")
+        utils.save_yaml(path, data)
+        scope = demo_session(path)
+        try:
+            scope.set_scan_rotation(math.pi if turned else 0.0, view[1])
+            w = FibsemOverviewWidget(OverviewSession(scope))
+            w.resize(900, 700)
+            w.set_image(_beam_image(scope, *view))
+            frame = w._frame()
+            w.aligned_images.refresh(frame)
+            projection = FMStageProjection(
+                geometry=assumed_geometry(scope), pixel_size=1e-6, shape=(40, 60)
+            )
+            pose = assumed_pose(scope)
+            face_on = copy.deepcopy(frame.origin)
+            face_on.r, face_on.t = pose.r, pose.t
+            expected, _ = image_map(projection, face_on, frame.projection, frame.origin)
+            base = w.aligned_images.base_at(projection, pose, (0.0, 0.0))
+            a, _ = image_map(projection, base, frame.projection, frame.origin)
+            np.testing.assert_allclose(
+                np.linalg.svd(a, compute_uv=False),
+                np.linalg.svd(expected, compute_uv=False),
+                rtol=1e-3,
+            )
+            assert abs(decompose(a)[1]) == pytest.approx(0.0, abs=1e-6)
+            assert base.r % (2 * math.pi) == pytest.approx(
+                (pose.r + math.pi) % (2 * math.pi)
+            )
+            w.close()
+        finally:
+            scope.disconnect()
+
 
 class TestLoadAsksOnlyWhenItMustAndKeepsACopy:
     def test_our_own_image_is_placed_without_asking(
@@ -348,6 +402,31 @@ class TestTheAssumedCamera:
                 scope.get_orientation("FM")
             assert assumed_pose(scope) == scope.get_orientation("FIB")
             assert assumed_geometry(scope) == scope.fm_image_geometry()
+        finally:
+            scope.disconnect()
+
+    def test_an_fm_position_without_an_fm_fitted_is_not_a_camera(self, tmp_path):
+        """An FM position declared, the fluorescence microscope not fitted: the
+        straight-down camera goes with the SEM pose. Paired with the FM pose
+        instead, a round grid landed as a tall ellipse."""
+        from fibsem import config as cfg
+        from fibsem import utils
+        from tests.fixtures.microscopes import demo_session
+
+        data = utils.load_yaml(
+            os.path.join(cfg.SHIPPED_CONFIG_PATH, "sim-arctis-configuration.yaml")
+        )
+        for device in data["hardware"]["devices"]:
+            if device["name"] == "fm":
+                device["enabled"] = False
+        path = str(tmp_path / "no-fm-fitted.yaml")
+        utils.save_yaml(path, data)
+        scope = demo_session(path)
+        try:
+            assert scope.fm is None
+            assert scope.get_orientation("FM") is not None
+            assert assumed_pose(scope) == scope.get_orientation("SEM")
+            assert assumed_geometry(scope).camera_tilt == 0.0
         finally:
             scope.disconnect()
 
