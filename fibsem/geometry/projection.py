@@ -303,7 +303,7 @@ class BeamStageProjection:
             # any turn between them is drawn, not only a half turn.
             view = self._view_tilt()
             tree = StageTree.from_geometry(self.geometry)
-            x, y = tree.draw(position, base, view)
+            x, y = tree.project(position, base, view)
             flip = _image_y_flip(self.geometry, view, base.r or 0.0, base.t or 0.0)
             return self._scan_rotated(x, -flip * y)
         position = self._compucentric_corrected(
@@ -381,7 +381,7 @@ class BeamStageProjection:
             # The same site at the base's rotation, for any turn between the two.
             cx, cy = rotation_centre or (0.0, 0.0)
             tree = StageTree(rotation_centre=(cx, cy))
-            placed = tree.place(position, (base.r, position.t or 0.0))
+            placed = tree.move_to_view(position, (base.r, position.t or 0.0))
             placed.t = position.t
             return placed
         dr = abs(np.rad2deg(base.r - position.r))

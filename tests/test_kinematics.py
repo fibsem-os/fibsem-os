@@ -67,36 +67,36 @@ def test_the_chain_inverts(height):
 @pytest.mark.parametrize("target", [SEM, FM, (R(15), R(-5))])
 def test_a_placed_site_is_drawn_at_the_centre_of_the_view(target):
     tree, site = _tree(), _at(FIB)
-    placed = tree.place(site, target)
-    assert tree.draw(site, placed, R(52)) == pytest.approx((0.0, 0.0), abs=1e-12)
+    placed = tree.move_to_view(site, target)
+    assert tree.project(site, placed, R(52)) == pytest.approx((0.0, 0.0), abs=1e-12)
 
 
 def test_a_half_turn_is_todays_change_of_orientation():
     tree, site = _tree(), _at(FIB)
     today = repose(site, _at(FIB), _at(SEM), CENTRE)
-    assert _xyz(tree.place(site, SEM)) == pytest.approx(_xyz(today), abs=1e-12)
+    assert _xyz(tree.move_to_view(site, SEM)) == pytest.approx(_xyz(today), abs=1e-12)
 
 
 def test_a_few_degrees_is_todays_exact_rotation():
     tree, site = _tree(), _at(FIB)
     today = repose(site, _at(FIB), _at(FM), CENTRE, exact_rotation=True)
-    assert _xyz(tree.place(site, FM)) == pytest.approx(_xyz(today), abs=1e-12)
+    assert _xyz(tree.move_to_view(site, FM)) == pytest.approx(_xyz(today), abs=1e-12)
 
 
 def test_a_device_is_its_travel_from_the_beams_and_back():
     tree, site = _tree(), _at(FIB)
-    at_fm = tree.place(site, FM, "FM")
+    at_fm = tree.move_to_view(site, FM, "FM")
     turned = rotate_about_centre(site, CENTRE, R(3))
     travel = [a - b for a, b in zip(_xyz(at_fm), _xyz(turned))]
     assert travel == pytest.approx(TRAVEL, abs=1e-12)
-    back = tree.place(at_fm, FIB, BEAMS, "FM")
+    back = tree.move_to_view(at_fm, FIB, BEAMS, "FM")
     assert _xyz(back) == pytest.approx(_xyz(site), abs=1e-12)
 
 
 def test_a_stage_without_rotation_keeps_its_place_when_turned_over():
     tree = StageTree(has_rotation=False)
     site = FibsemStagePosition(x=1 * MM, y=2 * MM, z=3 * MM, r=0.0, t=R(-128))
-    assert _xyz(tree.place(site, (0.0, R(-180)))) == pytest.approx(_xyz(site))
+    assert _xyz(tree.move_to_view(site, (0.0, R(-180)))) == pytest.approx(_xyz(site))
     assert [link.name for link in tree.links()][-2:] == ["carriage_z", "shuttle"]
 
 
@@ -104,19 +104,21 @@ def test_a_stage_without_rotation_keeps_its_place_when_turned_over():
 @pytest.mark.parametrize("view", [0.0, R(52), R(55.26)])
 def test_a_step_stays_on_the_surface_and_lands_where_asked(orientation, view):
     tree, base = _tree(), _at(orientation)
-    dx, dy, dz = tree.step(120 * UM, -80 * UM, view, *orientation)
+    dx, dy, dz = tree.move_along_sample(120 * UM, -80 * UM, view, *orientation)
     # A stage move, as the direction the site it reaches lies in the chamber.
     carried = -tree.translation_sense * rotate_x(orientation[1]) @ [dx, dy, dz]
     assert carried @ tree.surface_normal(*orientation) == pytest.approx(0, abs=1e-15)
     moved = _at(orientation, base.x + dx, base.y + dy, base.z + dz)
-    assert tree.draw(moved, base, view) == pytest.approx((120 * UM, -80 * UM))
+    assert tree.project(moved, base, view) == pytest.approx((120 * UM, -80 * UM))
 
 
 @pytest.mark.parametrize("orientation", [SEM, FIB])
 def test_a_step_is_todays_at_the_reference_and_its_half_turn(orientation):
     tree, today = _tree(), StageModel(R(35), SEM[0])
     args = (120 * UM, 120 * UM, R(55.26), *orientation)
-    assert tree.step(*args) == pytest.approx(in_plane_slide(today, *args), abs=1e-12)
+    assert tree.move_along_sample(*args) == pytest.approx(
+        in_plane_slide(today, *args), abs=1e-12
+    )
 
 
 def test_the_pitch_away_from_the_half_turn_is_the_open_question():
@@ -124,7 +126,7 @@ def test_the_pitch_away_from_the_half_turn_is_the_open_question():
     y) the other way from today's step: twice the pitch, in the surface normal."""
     tree, today = _tree(), StageModel(R(35), SEM[0])
     args = (120 * UM, 0.0, R(55.26), *FM)
-    gap = np.subtract(tree.step(*args), in_plane_slide(today, *args))
+    gap = np.subtract(tree.move_along_sample(*args), in_plane_slide(today, *args))
     pitch = 120 * UM * math.sin(R(3)) * math.sin(R(35))
     assert np.linalg.norm(gap) == pytest.approx(2 * pitch, rel=0.02)
 
@@ -202,7 +204,7 @@ def test_a_beam_image_draws_a_site_three_degrees_from_the_half_turn(on_the_tree)
     the FIB's is, not mirrored through the rotation centre."""
     view, base = _beam_view(), _at(SEM, 2 * MM, -3 * MM, 0.0)
     at_fib = _at(FIB, -1.9 * MM, 2.8 * MM, 0.0)
-    at_fm = _tree().place(at_fib, FM)
+    at_fm = _tree().move_to_view(at_fib, FM)
     assert view.to_plane(at_fm, base) == pytest.approx(
         view.to_plane(at_fib, base), abs=1e-9
     )
@@ -325,8 +327,8 @@ def test_a_saved_overview_draws_a_site_at_any_rotation(on_the_tree):
     )
     base = image.metadata.microscope_state.stage_position
     tree = StageTree.from_geometry(image.metadata.hardware_geometry)
-    half = tree.place(base, (base.r + math.pi, base.t))
-    near = tree.place(base, (base.r + math.pi - R(3), base.t))
+    half = tree.move_to_view(base, (base.r + math.pi, base.t))
+    near = tree.move_to_view(base, (base.r + math.pi - R(3), base.t))
     drawn = reproject_stage_positions_onto_image2(image, [base, half, near])
     for point in drawn[1:]:
         assert (point.x, point.y) == pytest.approx((drawn[0].x, drawn[0].y), abs=1e-6)

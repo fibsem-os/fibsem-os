@@ -252,7 +252,7 @@ def _tree_point(image: FibsemImage, pos: FibsemStagePosition) -> Optional[Point]
     if beam is None or beam.scan_rotation is None or base is None:
         return None
     view = beam_view_tilt(beam_type, geometry)
-    x, y = StageTree.from_geometry(geometry).draw(pos, base, view)
+    x, y = StageTree.from_geometry(geometry).project(pos, base, view)
     y *= _image_y_flip(geometry, view, base.r or 0.0, base.t or 0.0)
     if np.isclose(beam.scan_rotation, np.pi):
         x, y = -x, -y

@@ -38,9 +38,9 @@ def describe(microscope) -> dict:
     fm_at = orientations.get("FM") or orientations["FIB"]
     poses: Dict[str, list] = {}
     for name, at in orientations.items():
-        poses[name] = _joints(tree.place(site, (at.r, at.t)))
+        poses[name] = _joints(tree.move_to_view(site, (at.r, at.t)))
     if any(tree.devices["FM"].travel):
-        poses["at the FM"] = _joints(tree.place(site, (fm_at.r, fm_at.t), "FM"))
+        poses["at the FM"] = _joints(tree.move_to_view(site, (fm_at.r, fm_at.t), "FM"))
     return {
         "links": [
             {

@@ -160,7 +160,7 @@ def _collect(microscope) -> Dict[str, dict]:
                 convert = movement.target_position
                 today = _try(convert, copy.deepcopy(position), b, BEAMS)
                 if today is not None:
-                    model = tree.place(position, (today.r, today.t))
+                    model = tree.move_to_view(position, (today.r, today.t))
                     _add(cells["orientation"], today, model)
 
     for a in names:
@@ -168,7 +168,7 @@ def _collect(microscope) -> Dict[str, dict]:
             today = _try(movement.to_device, copy.deepcopy(position), "FM")
             if today is None:
                 continue
-            model = tree.place(position, (today.r, today.t), "FM")
+            model = tree.move_to_view(position, (today.r, today.t), "FM")
             exact = math.isclose(today.t, tree.devices["FM"].tilt, abs_tol=1e-9)
             _add(cells["device"], today, model, None if exact else "tilt")
 
@@ -180,7 +180,7 @@ def _collect(microscope) -> Dict[str, dict]:
             for dx, dy in STEPS:
                 try:
                     today = in_plane_slide(stage_model, dx, dy, view, r, t)
-                    model = tree.step(dx, dy, view, r, t)
+                    model = tree.move_along_sample(dx, dy, view, r, t)
                 except np.linalg.LinAlgError:
                     continue
                 gap = max(abs(p - q) for p, q in zip(today, model)) / UM
@@ -199,7 +199,7 @@ def _collect(microscope) -> Dict[str, dict]:
         for a in names:
             for position in held[a]:
                 today = projection.to_plane(position, base)
-                x, y = tree.draw(position, base, view)
+                x, y = tree.project(position, base, view)
                 gap = math.dist(today, (x, -flip * y)) / UM
                 reason = None if _half_or_no_turn(position.r, base.r) else "turn"
                 _record(cells["image"], list(today), gap, reason)
@@ -211,7 +211,7 @@ def _collect(microscope) -> Dict[str, dict]:
                 at_fm = _try(movement.to_device, copy.deepcopy(position), "FM")
                 for drawn in filter(None, (position, at_fm)):
                     today = plane.point(drawn)
-                    x, y = tree.draw(drawn, plane.origin, 0.0)
+                    x, y = tree.project(drawn, plane.origin, 0.0)
                     _record(cells["map"], list(today), math.dist(today, (x, -y)) / UM)
     return cells
 

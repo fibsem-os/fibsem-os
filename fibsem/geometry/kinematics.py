@@ -3,8 +3,8 @@
 Links are the rigid parts, in order from the chamber: tilt cradle, x/y/z carriage,
 rotation stage, shuttle (with its fixed pre-tilt). Joints are the axes between them: t,
 x, y, z, r. A device is a frame in the chamber: where it focuses and which way it
-looks. From the chain come `place` (a site at a device, in an orientation), `draw` (a
-position in a view) and `step` (a move along the surface). The chamber frame is that of
+looks. From the chain come `move_to_view` (a site at a device, in an orientation), `project` (a
+position in a view) and `move_along_sample` (a move along the surface). The chamber frame is that of
 `fibsem.geometry.frames`, with its origin at the beams' coincidence point; metres and
 radians throughout.
 
@@ -277,7 +277,7 @@ class StageTree:
 
     # -- the three operations ----------------------------------------------------------
 
-    def place(
+    def move_to_view(
         self,
         position: FibsemStagePosition,
         orientation: Tuple[float, float],
@@ -294,7 +294,7 @@ class StageTree:
         placed.r, placed.t = r, t
         return placed
 
-    def draw(
+    def project(
         self,
         position: FibsemStagePosition,
         base: FibsemStagePosition,
@@ -312,13 +312,13 @@ class StageTree:
         seen = self.forward(base, self.point_at(position, focus)) - focus
         return float(X_AXIS @ seen), float(image_y_axis(view_tilt) @ seen)
 
-    def step(
+    def move_along_sample(
         self, dx: float, dy: float, view_tilt: float, r: float, t: float
     ) -> Tuple[float, float, float]:
         """The stage (x, y, z) move along the sample surface that shifts the image by
         (dx, dy), y up, at the orientation (r, t)."""
         tilt = rotate_x(t)
-        # A site the stage steps to appears where `draw` puts it: against the travel.
+        # A site the stage steps to appears where `project` puts it: against the travel.
         seen = -self.translation_sense * tilt
         rows = np.array(
             [
@@ -341,7 +341,7 @@ def looks_from_below(microscope, device: str = "FM") -> bool:
     return bool(microscope._fm_is_a_pose())
 
 
-def step_tree(geometry) -> StageTree:
+def sample_move_tree(geometry) -> StageTree:
     """The tree a caller steps along the surface with: the one for ``geometry``, its
     surface turning the way `rigid_pitch` says."""
     tree = StageTree.from_geometry(geometry)

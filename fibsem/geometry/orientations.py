@@ -220,7 +220,7 @@ def repose(
             held.r = current.r
         cx, cy = rotation_centre or (0.0, 0.0)
         tree = StageTree(rotation_centre=(cx, cy), has_rotation=has_rotation)
-        return tree.place(held, (target.r, target.t))
+        return tree.move_to_view(held, (target.r, target.t))
     position = deepcopy(position)
     rotation = angle_difference(current.r, target.r)
     if has_rotation and exact_rotation:

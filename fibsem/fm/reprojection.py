@@ -72,7 +72,7 @@ def project_stage_position(
         frames = {device.name: device} if device is not None else None
         tree = StageTree.from_geometry(geometry, devices=frames)
         at = device.name if device is not None else BEAMS
-        x, y = tree.draw(position, base_position, view, at)
+        x, y = tree.project(position, base_position, view, at)
         y *= _image_y_flip(
             geometry, view, base_position.r or 0.0, base_position.t or 0.0
         )
