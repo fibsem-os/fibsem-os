@@ -44,6 +44,7 @@ from scipy.ndimage import zoom as ndi_zoom
 
 from fibsem.devices.fm import mount_transform_from_name
 from fibsem.drivers.demo.sim import faults as sim_faults
+from fibsem.drivers.demo.sim import layout as sim_layout
 from fibsem.drivers.demo.sim import optics as sim_optics
 from fibsem.drivers.demo.sim import shading as sim_shading
 from fibsem.drivers.demo.sim import solid as sim_solid
@@ -2605,25 +2606,7 @@ class SampleScene:
     def _generate_rpe(self, rng, half, n, next_id) -> int:
         """Epithelial cells standing apart: each a big smooth dome a few
         micrometres tall, with a nucleus a little off its centre."""
-        placed = np.zeros((0, 3))
-        tries = 0
-        while len(placed) < n and tries < 40 * n:
-            # in batches: a cell is kept if it stands clear of those before it
-            tries += 256
-            batch = np.column_stack(
-                [
-                    rng.uniform(-half, half, 256),
-                    rng.uniform(-half, half, 256),
-                    rng.uniform(*self.rpe_radius, 256),
-                ]
-            )
-            for x, y, radius in batch:
-                gap = np.hypot(placed[:, 0] - x, placed[:, 1] - y)
-                if np.any(gap < 1.8 * (placed[:, 2] + radius)):
-                    continue
-                placed = np.vstack([placed, (x, y, radius)])
-                if len(placed) >= n:
-                    break
+        placed = sim_layout.apart(rng, half, n, self.rpe_radius, 1.8)
         for x, y, radius in placed:
             self.features.append(
                 SceneFeature(

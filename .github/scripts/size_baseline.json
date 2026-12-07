@@ -4,7 +4,7 @@
     "fibsem/applications/autolamella/server/context.py": 2381,
     "fibsem/applications/autolamella/ui/coincidence/viewer.py": 2235,
     "fibsem/drivers/autoscript/devices.py": 2706,
-    "fibsem/drivers/demo/sim/scene.py": 4002,
+    "fibsem/drivers/demo/sim/scene.py": 3989,
     "fibsem/drivers/demo/sim/solid.py": 2055,
     "fibsem/microscope.py": 2170,
     "fibsem/services/stage_movement.py": 2182,
