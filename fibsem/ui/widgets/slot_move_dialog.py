@@ -2,8 +2,9 @@
 
 Opened by a slot's Move button in the Sample Holder panel. The two choices sit side
 by side and open on where the stage is now, so Move with nothing changed keeps the
-stage's orientation and device. Below them, the steps the move takes and where the
-stage arrives, from `SampleHandling.slot_target`: the same conversion the move uses.
+stage's orientation and device. Below them, the steps the move takes, from
+`SampleHandling.plan_move_to_slot`, and where the stage arrives, from
+`SampleHandling.slot_target`: the move's own plan and conversion.
 """
 
 from __future__ import annotations
@@ -21,6 +22,7 @@ from qtpy.QtWidgets import (
     QVBoxLayout,
 )
 
+from fibsem.services.stage_route import route_lines
 from fibsem.structures.settings import FibsemStagePosition, GridSlot
 from fibsem.theme.tokens import TEXT_MUTED_COLOR
 
@@ -71,23 +73,6 @@ def current_move(microscope) -> SlotMove:
     except Exception:  # noqa: BLE001
         device = None
     return SlotMove(orientation, device or BEAMS)
-
-
-def slot_route(
-    slot_name: str, move: SlotMove, here: Optional[str], travels: bool
-) -> List[str]:
-    """The steps, one line each, from the stage's device *here*."""
-    where = f"Move to {slot_name} in the {move.orientation} orientation"
-    if not travels or (move.device or BEAMS) == here:
-        return [where]
-    steps = ["Retract the objective"]
-    if here == "FM":
-        steps.append("Travel back to the FIB/SEM")
-    if move.device == "FM":
-        steps += [where + " at the FIB/SEM", "Travel to the FM", "Insert the objective"]
-    else:
-        steps.append(where)
-    return steps
 
 
 class SlotMoveDialog(QDialog):
@@ -180,26 +165,24 @@ class SlotMoveDialog(QDialog):
 
     def _update(self) -> None:
         move = self.move
-        movement = self._microscope.stage_movement
+        handling = self._microscope.sample_handling
         try:
-            target = self._microscope.sample_handling.slot_target(
+            target = handling.slot_target(
                 self._slot.name, move.orientation, move.device
             )
-        except Exception as e:  # noqa: BLE001 - a refused conversion is shown here
+            steps = handling.plan_move_to_slot(
+                self._slot.name, move.orientation, move.device
+            )
+        except Exception as e:  # noqa: BLE001 - a refused move is shown here
             self.target = None
             self.route_label.setText(f"Cannot move there: {e}")
             self.target_label.setText("")
             self.btn_move.setEnabled(False)
             return
         self.target = target
-        try:
-            here = movement.current_device()
-        except Exception:  # noqa: BLE001
-            here = None
-        steps = slot_route(self._slot.name, move, here, movement.travels_to_fm())
+        where = f"Move to {self._slot.name} in the {move.orientation} orientation"
         self.route_label.setText(
-            "The stage will:\n"
-            + "\n".join(f"{i}. {step}" for i, step in enumerate(steps, 1))
+            f"{where}. The stage will:\n" + "\n".join(route_lines(steps))
         )
         self.target_label.setText(f"Arrives at {target.pretty}")
         self.btn_move.setEnabled(True)

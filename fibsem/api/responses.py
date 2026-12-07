@@ -1318,6 +1318,7 @@ class TaskEdit(Edit):
 class OptionsSet(Edit):
     turn_beams_off: Optional[bool] = None
     show_run_summary: Optional[bool] = None
+    return_to_safe_position: Optional[bool] = None
 
 
 @dataclass

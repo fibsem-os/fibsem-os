@@ -317,7 +317,11 @@ def matching_emission_filter(
     else:
         matches = multi_band
     if not matches:
-        raise ValueError(f"No emission filter for {wanted.label!r}")
+        have = ", ".join(c.label for c in choices) or "none"
+        raise ValueError(
+            f"No emission filter for {wanted.label!r}: this fluorescence microscope "
+            f"has {have}"
+        )
     return matches[0]
 
 

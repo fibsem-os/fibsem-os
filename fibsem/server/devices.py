@@ -1192,7 +1192,8 @@ HOST_FM_KEYS = (
     "origin",  # its older name
     "range",
     "available_orientations",
-    "pose",
+    "orientation",
+    "pose",  # the older name of orientation
     "focus_position",
     "limit_position",
     "camera_tilt",

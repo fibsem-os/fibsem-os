@@ -630,6 +630,11 @@ at any level, with `score` set to the part, whether it went well or not:
   between passes): each lamella's polishing, when it stops or fails, with
   `item_name` the lamella, and its final SEM and FIB images as a pair, the
   SEM first.
+- **site-outcome**: each lamella's end result, when its last task ends or
+  you give it up, with `item_name` the lamella, your own verdict (good,
+  rework or failed) and its reason in the body, and its final SEM and FIB
+  images as a pair. The operator answers it after the run with how the
+  lamella really turned out.
 
 A correlative run adds **site-fm-target** (the FM target, the FM image
 marked), **site-correlation** (the target placed in the FIB image) and

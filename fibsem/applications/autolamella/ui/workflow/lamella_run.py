@@ -240,6 +240,7 @@ class LamellaWorkflowWidget(QWidget):
             info.name_edit.text()
             or info.desc_edit.text()
             or info.turn_beams_off_cb.isChecked()
+            or info.return_to_safe_position_cb.isChecked()
             or not info.show_run_summary_cb.isChecked()
         )
         self.btn_settings.setIcon(
@@ -382,6 +383,18 @@ class WorkflowInfoWidget(QWidget):
         self.turn_beams_off_cb.setStyleSheet(f"color: {TEXT_COLOR}; font-size: 11px;")
         root.addWidget(self.turn_beams_off_cb)
 
+        self.return_to_safe_position_cb = QCheckBox(
+            "Return to the grid at SEM after completion"
+        )
+        self.return_to_safe_position_cb.setToolTip(
+            "When a run completes or is stopped: objective out, then the grid under "
+            "the stage in the SEM orientation. Not after a failure."
+        )
+        self.return_to_safe_position_cb.setStyleSheet(
+            f"color: {TEXT_COLOR}; font-size: 11px;"
+        )
+        root.addWidget(self.return_to_safe_position_cb)
+
         self.show_run_summary_cb = QCheckBox("Show summary after completion")
         self.show_run_summary_cb.setStyleSheet(f"color: {TEXT_COLOR}; font-size: 11px;")
         root.addWidget(self.show_run_summary_cb)
@@ -394,6 +407,9 @@ class WorkflowInfoWidget(QWidget):
         )
         self.show_run_summary_cb.toggled.connect(
             lambda on: self._on_option_changed("show_run_summary", on)
+        )
+        self.return_to_safe_position_cb.toggled.connect(
+            lambda on: self._on_option_changed("return_to_safe_position", on)
         )
 
     # ------------------------------------------------------------------
@@ -414,6 +430,7 @@ class WorkflowInfoWidget(QWidget):
         for checkbox, value in (
             (self.turn_beams_off_cb, options.turn_beams_off),
             (self.show_run_summary_cb, options.show_run_summary),
+            (self.return_to_safe_position_cb, options.return_to_safe_position),
         ):
             checkbox.blockSignals(True)
             checkbox.setChecked(value)

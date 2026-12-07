@@ -27,6 +27,7 @@ from fibsem.workflows.events.recording import run_recorder
 from fibsem.workflows.interaction import Responder
 from fibsem.workflows.queue import TaskQueue, WorkItem
 from fibsem.workflows.runner import ITEMS
+from fibsem.workflows.safe_position import return_to_safe_position, wants_safe_position
 from fibsem.workflows.status import (
     Hold,
     HoldKind,
@@ -88,6 +89,8 @@ class BaseTaskManager:
 
     queue_changed = Signal(dict)
     status = Signal(object)
+    # A task failed or an error escaped in this run: it ends where it stopped.
+    _run_failed = False
     held = Signal(object)
     pending = Signal(bool)
     step = Signal(str)
@@ -403,6 +406,7 @@ class BaseTaskManager:
         """
         try:
             with self.microscope.control.take(WORKFLOW, self.RUN_DESCRIPTION):
+                self._run_failed = False
                 try:
                     for beam_type in self.beams_needed():
                         beam = self.microscope.beams.get(beam_type)
@@ -415,7 +419,14 @@ class BaseTaskManager:
                         f"Starting tasks: {task_names}, for {self.ITEM_NOUN}: {names}"
                     )
                     self.run(task_names, names)
+                except (InterruptedError, OperationCancelledError):
+                    raise
+                except Exception:
+                    self._run_failed = True
+                    raise
                 finally:
+                    if wants_safe_position(self.experiment):
+                        return_to_safe_position(self.microscope, self._run_failed)
                     if self.experiment.turns_beams_off:
                         self._turn_beams_off()
         except MicroscopeBusy as e:
@@ -548,6 +559,7 @@ class BaseTaskManager:
                 )
                 record.task_state.status = TaskStatus.Failed
                 record.task_state.status_message = str(e)
+                self._run_failed = True
             # A task that failed before it existed left no history entry.
             if len(record.task_history) == recorded:
                 self._record_unstarted(record, task_name)

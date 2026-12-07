@@ -28,6 +28,12 @@ def _options_line(a: Dict[str, Any]) -> str:
             if a["turn_beams_off"]
             else "Leave the beams on when a run ends"
         )
+    if a.get("return_to_safe_position") is not None:
+        parts.append(
+            "Return to the grid in the SEM orientation when a run completes or is stopped"
+            if a["return_to_safe_position"]
+            else "Leave the stage where the run ends"
+        )
     return "; ".join(parts) or "No change"
 
 
@@ -737,7 +743,7 @@ TOOLS: Tuple[ToolSpec, ...] = (
     ToolSpec(
         name="workflow_set_options",
         returns="OptionsSet",
-        description="Set the workflow's run options, any of: whether the run summary dialog opens when a run ends (off still toasts each run's end with a Show summary link; turn it off before starting runs yourself, so no dialog stands over the operator's window, and tell the operator); whether the beams are turned off when a run ends. Persists with the protocol; protocol_get's options show the current values.",
+        description="Set the workflow's run options, any of: whether the run summary dialog opens when a run ends (off still toasts each run's end with a Show summary link; turn it off before starting runs yourself, so no dialog stands over the operator's window, and tell the operator); whether the beams are turned off when a run ends; whether the stage returns to the safe position (the grid under it in the SEM orientation, objective out) when a run completes or is stopped, never after a failure. Persists with the protocol; protocol_get's options show the current values.",
         method="POST",
         path="/app/workflow/options",
         level="drive",
@@ -748,8 +754,12 @@ TOOLS: Tuple[ToolSpec, ...] = (
                 bool,
             ),
             "turn_beams_off": arg("true to turn the beams off when a run ends", bool),
+            "return_to_safe_position": arg(
+                "true to return to the grid in the SEM orientation when a run completes or is stopped",
+                bool,
+            ),
         },
-        optional=("show_run_summary", "turn_beams_off"),
+        optional=("show_run_summary", "turn_beams_off", "return_to_safe_position"),
         line=_workflow_set_options,
     ),
     ToolSpec(
