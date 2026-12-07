@@ -119,12 +119,15 @@ canvas { display: block; }
 <h1>Stage model 3D view</h1>
 <label for="config">Configuration</label><select id="config"></select>
 <label>Orientation of one site</label><div class="poses" id="poses"></div>
+<label>Look from</label><div class="poses" id="looks"></div>
 <div id="sliders"></div>
+<label><span class="row"><span>Holder pre-tilt (fixed)</span><span id="pretilt"></span></span></label>
 <div class="key">
 <div><i style="background:#3b82c4"></i>Electron column (SEM)</div>
 <div><i style="background:#d9822b"></i>Ion column (FIB)</div>
 <div><i style="background:#2f9e5f"></i>Fluorescence objective (FM)</div>
 <div><i style="background:#c0392b"></i>The site</div>
+<div><i style="background:#b9bec7"></i>Sample holder, pre-tilted</div>
 <p>Simple shapes, not CAD. The tree is drawn from the same numbers the model uses.
 Drag to orbit, scroll to zoom.</p>
 </div>
@@ -147,6 +150,17 @@ const controls = new THREE.OrbitControls(camera, renderer.domElement);
 scene.add(new THREE.HemisphereLight(0xffffff, 0x555555, 1.1));
 const sun = new THREE.DirectionalLight(0xffffff, 0.5); sun.position.set(40, -60, 120);
 scene.add(sun);
+// Where the camera stands for each button, in mm, looking at the beams' focus. The
+// tilt axis is x, so "side on" looks along it and shows the tilt as a turn in the page.
+const LOOKS = {"angled": [90, -150, 90], "side on": [220, 0, 0], "front on": [0, -220, 0],
+  "top down": [0, -.2, 220]};
+for (const [name, from] of Object.entries(LOOKS)) {
+  const b = document.createElement("button"); b.textContent = name;
+  b.onclick = () => { look = {from: camera.position.toArray(), aim: controls.target.toArray(),
+    to: from, at: 0}; };
+  document.getElementById("looks").appendChild(b);
+}
+let look = null;
 let root = null, nodes = {}, joints = [0, 0, 0, 0, 0], current = null, tween = null;
 
 function mat(color, opacity) {
@@ -186,19 +200,39 @@ function build(name) {
   const cradle = new THREE.Mesh(new THREE.BoxGeometry(150, 46, 3), mat(0x8a8f98, .35));
   cradle.position.z = -16; nodes.tilt_cradle.add(cradle);
   const top = nodes.rotation_stage || nodes.carriage_z;
-  const table = new THREE.Mesh(new THREE.CylinderGeometry(16, 16, 3, 48), mat(0x6b7280, .9));
-  table.rotation.x = Math.PI / 2; table.position.z = -10; top.add(table);
-  const shuttle = new THREE.Mesh(new THREE.BoxGeometry(14, 10, 1), mat(0xb9bec7, 1));
-  shuttle.position.z = -.5; nodes.shuttle.add(shuttle);
+  pose(current.poses.SEM, true);
+  const s = sitePoint(current.poses.SEM);
+  nodes.shuttle.position.set(s[0], s[1], s[2]);
+  // The holder: a solid wedge from the table up to the pre-tilted surface, so the
+  // surface is seen to be carried by the rotation stage.
+  const a = -current.pre_tilt, W = 7, D = 5;
+  const upper = [[-W, -D], [W, -D], [W, D], [-W, D]].map(([x, y]) =>
+    [s[0] + x, s[1] + y * Math.cos(a), s[2] + y * Math.sin(a)]);
+  const base = Math.min(-8.5, Math.min(...upper.map(p => p[2])) - 1);
+  const lower = upper.map(p => [p[0], p[1], base]);
+  const faces = [[upper[0], upper[1], upper[2], upper[3]], [lower[3], lower[2], lower[1], lower[0]]];
+  for (let i = 0; i < 4; i++) {
+    const k = (i + 1) % 4;
+    faces.push([lower[i], lower[k], upper[k], upper[i]]);
+  }
+  const corners = [];
+  for (const [p, q, r, t] of faces) corners.push(...p, ...q, ...r, ...p, ...r, ...t);
+  const wedge = new THREE.BufferGeometry();
+  wedge.setAttribute("position", new THREE.Float32BufferAttribute(corners, 3));
+  wedge.computeVertexNormals();
+  const holder = mat(0xb9bec7, 1); holder.side = THREE.DoubleSide;
+  top.add(new THREE.Mesh(wedge, holder));
+  const reach = Math.max(...upper.map(p => Math.hypot(p[0], p[1]))) + 2;
+  const radius = Math.max(16, reach);
+  const table = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, 3, 48), mat(0x6b7280, .9));
+  table.rotation.x = Math.PI / 2; table.position.z = base - 1.5; top.add(table);
+  document.getElementById("pretilt").textContent = (current.pre_tilt * DEG).toFixed(1) + " deg";
   const mark = new THREE.Mesh(new THREE.BoxGeometry(2, 3, .4), mat(0x374151, 1));
   mark.position.set(0, 3.5, .2); nodes.shuttle.add(mark);  // the side the pre-tilt lifts
   // The site: fixed on the rotation stage where the first orientation holds it, with
   // the shuttle's surface through it.
   const site = new THREE.Mesh(new THREE.SphereGeometry(.7, 20, 20), mat(0xc0392b, 1));
   nodes.shuttle.add(site);
-  pose(current.poses.SEM, true);
-  const s = sitePoint(current.poses.SEM);
-  nodes.shuttle.position.set(s[0], s[1], s[2]);
   const buttons = document.getElementById("poses"); buttons.innerHTML = "";
   for (const key of Object.keys(current.poses)) {
     const b = document.createElement("button"); b.textContent = key;
@@ -255,6 +289,13 @@ function frame() {
     const e = tween.at * tween.at * (3 - 2 * tween.at);
     pose(tween.from.map((v, i) => v + (tween.to[i] - v) * e)); show();
     if (tween.at >= 1) tween = null;
+  }
+  if (look) {
+    look.at = Math.min(1, look.at + .04);
+    const e = look.at * look.at * (3 - 2 * look.at);
+    camera.position.fromArray(look.from.map((v, i) => v + (look.to[i] - v) * e));
+    controls.target.fromArray(look.aim.map(v => v * (1 - e)));
+    if (look.at >= 1) look = null;
   }
   const w = view.clientWidth, h = view.clientHeight;
   if (renderer.domElement.width !== w * devicePixelRatio || renderer.domElement.height !== h * devicePixelRatio) {
