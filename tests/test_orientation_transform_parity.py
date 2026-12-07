@@ -335,6 +335,7 @@ ROTATION_CASES = [
 ]
 
 
+@pytest.mark.usefixtures("todays_rules")
 @pytest.mark.parametrize(
     ("reference_deg", "fib_deg", "expect_compucentric", "label"),
     ROTATION_CASES,

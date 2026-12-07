@@ -271,3 +271,26 @@ def test_a_click_with_the_rigid_pitch_differs_only_off_the_half_turn(
     fm = image_to_stage_delta(120 * UM, 0.0, R(55.26), geometry, *FM)
     assert rigid_fib.z == pytest.approx(fib.z, abs=1e-12)
     assert abs(rigid_fm.z - fm.z) > 1 * UM
+
+
+@pytest.mark.parametrize("exact", [False, True])
+@pytest.mark.parametrize("pair", [(SEM, FIB), (FIB, SEM), (FIB, FM), (FM, SEM)])
+def test_a_change_of_orientation_is_todays_where_today_turns_exactly(pair, exact):
+    """A half turn is today's with or without the exact flag; three degrees is today's
+    only with it, and on the tree it is turned whether or not a caller asks."""
+    current, target = (_at(o) for o in pair)
+    position = _at(pair[0], 1.1 * MM, -2.2 * MM, 3 * MM)
+    with kinematics.stage_model(False):
+        today = repose(position, current, target, CENTRE, exact_rotation=True)
+    with kinematics.stage_model(True):
+        moved = repose(position, current, target, CENTRE, exact_rotation=exact)
+    assert [getattr(moved, k) for k in "xyzrt"] == pytest.approx(
+        [getattr(today, k) for k in "xyzrt"], abs=1e-12
+    )
+
+
+def test_a_change_of_orientation_without_a_rotation_axis_leaves_x_and_y(on_the_tree):
+    position, target = _at(SEM), _at(FIB)
+    moved = repose(position, _at(SEM), target, CENTRE, has_rotation=False)
+    assert (moved.x, moved.y, moved.z) == (position.x, position.y, position.z)
+    assert (moved.r, moved.t) == (target.r, target.t)

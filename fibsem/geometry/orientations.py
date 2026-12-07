@@ -21,6 +21,7 @@ from fibsem.geometry.angles import (
     rotation_angle_is_smaller,
     wrap_angle,
 )
+from fibsem.geometry.kinematics import StageTree, stage_model_active
 from fibsem.structures.settings import FibsemStagePosition
 from fibsem.transformations import convert_stage_tilt_to_milling_angle
 
@@ -211,6 +212,15 @@ def repose(
     measured on a Hydra with a METEOR: FIB 110 to FM 107 degrees turned the sample
     +3 degrees about the AutoScript centre, within 10 um at four sites on two grids.
     """
+    if stage_model_active():
+        # The tree keeps the site under the beams through any change of rotation, by
+        # the position's own rotation where it records one.
+        held = deepcopy(position)
+        if held.r is None:
+            held.r = current.r
+        cx, cy = rotation_centre or (0.0, 0.0)
+        tree = StageTree(rotation_centre=(cx, cy), has_rotation=has_rotation)
+        return tree.place(held, (target.r, target.t))
     position = deepcopy(position)
     rotation = angle_difference(current.r, target.r)
     if has_rotation and exact_rotation:
