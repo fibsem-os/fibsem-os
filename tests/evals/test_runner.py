@@ -10,7 +10,7 @@ import yaml
 
 from fibsem.ai.agent import sources
 from fibsem.ai.evals.__main__ import main
-from fibsem.ai.evals.core import report, runner, visual
+from fibsem.ai.evals.core import report, runlog, runner, visual
 from fibsem.ai.evals.core.cases import load_case
 from fibsem.ai.evals.core.runner import (
     RunConfig,
@@ -229,10 +229,16 @@ def test_cli_run_and_report(home, case, tmp_path, monkeypatch, capsys):
             str(out),
             "--repeats",
             "1",
+            "--label",
+            "Smoke",
         ]
     )
     assert code == 0
     assert "polish r1: answered, hit" in capsys.readouterr().out
+    record = json.loads((out / "run.json").read_text())
+    assert (record["label"], record["cases"]) == ("Smoke", ["polish"])
+    result = json.loads((out / "polish" / "r1" / "result.json").read_text())
+    assert result["key_hash"] == runlog.key_hash(case)
     assert (out / "report.md").is_file()
     assert main(["report", str(out)]) == 0
 

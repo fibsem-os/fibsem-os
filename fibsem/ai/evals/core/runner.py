@@ -35,7 +35,7 @@ import yaml
 from fibsem import __version__, paths
 from fibsem.ai.agent import files, manager, mirror, playbooks, sources
 from fibsem.ai.evals import tasks
-from fibsem.ai.evals.core import variants
+from fibsem.ai.evals.core import runlog, variants
 from fibsem.ai.evals.core.cases import Case, case_brief, input_paths
 from fibsem.ai.evals.core.scoring import score_case
 from fibsem.ai.evals.sim import live_runs as live
@@ -332,6 +332,7 @@ def agent_run(
             command += [flag, value]
     result["session_id"] = session_id
     result["model"] = config.model or "default"
+    result["effort"] = config.effort
     result["code"] = variant["mode"] == "code"
     result["playbook"] = playbook
     result["variant"] = variant
@@ -369,6 +370,8 @@ def run_case(case: Case, repeat: int, config: RunConfig) -> Dict[str, Any]:
         "task": case.task,
         "tier": case.tier,
         "case_path": str(case.path.resolve()),
+        # the key it is scored on, to rescore it when the key changes
+        "key_hash": runlog.key_hash(case),
     }
     # The run's own App Server, beside any other on this PC: its own port,
     # and its discovery file in the run's home.

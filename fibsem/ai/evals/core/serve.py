@@ -20,7 +20,7 @@ from PIL import Image
 from pydantic import BaseModel
 
 from fibsem.ai.evals import tasks
-from fibsem.ai.evals.core import casebook, labruns, review, trace, visual
+from fibsem.ai.evals.core import casebook, labruns, review, runlog, trace, visual
 from fibsem.ai.evals.core.cases import Case, case_brief, find_cases, pixel_size_um
 from fibsem.ai.evals.core.runner import RESULT
 from fibsem.ai.evals.core.scoring import score_case
@@ -476,6 +476,7 @@ def build_app(
     app.include_router(api)
     app.include_router(cases_router(reviewer.cases_root))
     app.include_router(lab_router(lab))
+    app.include_router(all_runs_router(reviewer.runs, reviewer.cases_root))
 
     app.include_router(web_app_router())
 
@@ -484,6 +485,22 @@ def build_app(
         return RedirectResponse("/ui/evals")
 
     return app
+
+
+def all_runs_router(root: Optional[Path], cases: Optional[Path]) -> APIRouter:
+    """Every eval run under *root*, across folders and matrices, scored on the
+    keys as they are now; and each setup's hits over time."""
+    api = APIRouter(prefix="/evals/all-runs")
+
+    @api.get("")
+    def all_runs():
+        return {"runs": runlog.list_runs(root, cases)}
+
+    @api.get("/over-time")
+    def over_time():
+        return {"setups": runlog.by_setup(runlog.list_runs(root, cases))}
+
+    return api
 
 
 def lab_router(root: Optional[Path]) -> APIRouter:

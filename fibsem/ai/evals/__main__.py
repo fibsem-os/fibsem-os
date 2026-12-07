@@ -15,7 +15,7 @@ import yaml
 from fibsem import paths
 from fibsem.ai.agent import playbooks, sources
 from fibsem.ai.evals import tasks as eval_tasks
-from fibsem.ai.evals.core import labruns, variants, visual
+from fibsem.ai.evals.core import labruns, runlog, variants, visual
 from fibsem.ai.evals.core import matrix as matrix_mod
 from fibsem.ai.evals.core import replay as replay_mod
 from fibsem.ai.evals.core import report as report_mod
@@ -49,6 +49,11 @@ def _parser() -> argparse.ArgumentParser:
     common.add_argument("root", type=Path)
     common.add_argument(
         "--out", type=Path, required=True, help="a new folder for the runs"
+    )
+    common.add_argument(
+        "--label",
+        default=None,
+        help="what the run is called on the evals page (default: its folder's name)",
     )
     common.add_argument("--repeats", type=int, default=3)
     common.add_argument("--jobs", type=int, default=1, help="runs at once (default 1)")
@@ -264,6 +269,12 @@ def _parser() -> argparse.ArgumentParser:
         "with no agent",
     )
     lab.add_argument("--label", default=None, help="the run's name on the page")
+    rescore = sub.add_parser(
+        "rescore",
+        help="the results whose scores differ on their cases' keys as they are now",
+    )
+    rescore.add_argument("out", type=Path, help="a run folder, or a folder of them")
+    rescore.add_argument("--cases", type=Path, default=None, help="the cases folder")
     serve = sub.add_parser(
         "serve",
         help="the evals page on this computer: each case, to view and edit "
@@ -372,6 +383,16 @@ def main(argv=None) -> int:
             print(text)
         return 0
 
+    if args.command == "rescore":
+        changed = runlog.rescore(args.out, args.cases)
+        for one in changed:
+            print(
+                f"{one['case']} r{one['repeat']} [{one['setup']}]: "
+                f"{', '.join(one['then'])} -> {', '.join(one['now'])}"
+            )
+        print(f"{len(changed)} results score differently on the keys as they are now.")
+        return 0
+
     if args.command == "serve":
         if args.runs is None and args.cases is None and args.lab is None:
             print("serve needs a runs folder, --cases or --lab")
@@ -455,6 +476,17 @@ def main(argv=None) -> int:
             f"{len(keyed)} cases x {args.repeats} repeats, at most "
             f"${args.budget_usd:.2f} each, into {args.out}"
         )
+    knowledge = config.knowledge or paths.state_root() / "knowledge"
+    setup = {
+        "model": config.model or "default",
+        "effort": config.effort,
+        "variant": config.variant,
+        "playbook": config.playbook or playbooks.DEFAULT,
+        **{
+            k: v for k, v in code_version(knowledge).items() if k in runlog.VERSION_KEYS
+        },
+    }
+    runlog.start(args.out, "run", args.label, [setup], keyed, args.repeats)
     try:
         run_cases(keyed, config, on_result=said)
     except RunnerError as error:
@@ -500,6 +532,23 @@ def _matrix(args, config, keyed, said) -> int:
     except matrix_mod.MatrixError as error:
         print(f"error: {error}")
         return 1
+    runlog.start(
+        args.out,
+        "matrix",
+        args.label,
+        [
+            {
+                "model": c.model,
+                "effort": config.effort,
+                "variant": c.variant,
+                "playbook": c.playbook,
+                **{k: version.get(k) for k in runlog.VERSION_KEYS},
+            }
+            for c in grid
+        ],
+        keyed,
+        args.repeats,
+    )
     print(matrix_mod.plan_text(keyed, args.out, grid, config))
     started = itertools.count(1)
 

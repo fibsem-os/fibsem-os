@@ -1,0 +1,307 @@
+"""Eval runs kept and compared across runs, not only within one matrix.
+
+Every ``run`` and ``matrix`` writes ``run.json`` in its folder: its id (random,
+never changed: what links name), its label (a readable name, changed at will), when
+it started, its setups and the cases it ran. A **setup** is what an agent ran
+with: model, effort, variant, playbook, and the version of the code, skills
+and knowledge. Each result carries the hash of the key it was scored on, so a
+result is read against its case's key as it is now: rescored when the key has
+changed since, with its first score kept beside.
+
+A folder of runs from before ``run.json`` still lists: what it ran is read
+from its results.
+"""
+
+import hashlib
+import json
+import secrets
+from collections import defaultdict
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Dict, Iterable, List, Optional, Tuple
+
+from fibsem.ai.evals.core.cases import Case, find_cases, load_case
+
+RUN = "run.json"
+RESULT = "result.json"
+VERSION_KEYS = ("commit", "skills", "knowledge")
+
+
+def key_hash(case: Case) -> str:
+    """A short hash of everything a case is scored on: its key, its scoring
+    overrides and its parts' keys."""
+    scored = {
+        "key": case.key,
+        "scoring": case.scoring,
+        "parts": {
+            name: {"task": part.get("task"), "key": part.get("key")}
+            for name, part in case.parts.items()
+        },
+    }
+    text = json.dumps(scored, sort_keys=True, default=str)
+    return hashlib.sha256(text.encode()).hexdigest()[:12]
+
+
+def setup_of(result: Dict[str, Any]) -> Dict[str, Any]:
+    """What a result's agent ran with."""
+    version = result.get("version") or {}
+    variant = result.get("variant")
+    if isinstance(variant, dict):
+        variant = variant.get("variant")
+    return {
+        "model": result.get("model") or "default",
+        "effort": result.get("effort"),
+        "variant": variant or "base",
+        "playbook": result.get("playbook"),
+        **{key: version.get(key) for key in VERSION_KEYS},
+    }
+
+
+def setup_name(setup: Dict[str, Any], version: bool = True) -> str:
+    """A setup as one line: what differs between setups reads first; without
+    the commit when *version* is False, to follow one setup across commits."""
+    parts = [setup.get("model") or "default"]
+    if setup.get("effort"):
+        parts.append(str(setup["effort"]))
+    if setup.get("variant") and setup["variant"] != "base":
+        parts.append(str(setup["variant"]))
+    if setup.get("playbook"):
+        parts.append(str(setup["playbook"]))
+    if version and setup.get("commit"):
+        parts.append(f"@{setup['commit']}")
+    return " ".join(parts)
+
+
+def start(
+    out: Path,
+    kind: str,
+    label: Optional[str],
+    setups: Iterable[Dict[str, Any]],
+    cases: Iterable[Case],
+    repeats: int,
+) -> Dict[str, Any]:
+    """Write *out*'s run.json, or bring it up to date when the run carries on
+    in the same folder: its label (a new one replaces the old), and each time
+    it was started."""
+    out = Path(out)
+    out.mkdir(parents=True, exist_ok=True)
+    path = out / RUN
+    record: Dict[str, Any] = (
+        json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+    )
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    record.setdefault("id", secrets.token_hex(4))
+    record.setdefault("kind", kind)
+    record.setdefault("started", now)
+    record.setdefault("label", out.name)
+    if label:
+        record["label"] = label
+    record.setdefault("starts", []).append(now)
+    record["setups"] = list(setups)
+    record["cases"] = sorted({case.id for case in cases})
+    record["repeats"] = repeats
+    path.write_text(json.dumps(record, indent=2), encoding="utf-8")
+    return record
+
+
+def results(folder: Path) -> Iterable[Tuple[Path, Dict[str, Any]]]:
+    """Every result under *folder*, with its run folder."""
+    for path in sorted(Path(folder).rglob(RESULT)):
+        try:
+            yield path.parent, json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+
+
+def _answer(run_folder: Path) -> Dict[str, Any]:
+    from fibsem.ai.evals.core.runner import run_answer
+
+    return run_answer(run_folder) or {}
+
+
+class Cases:
+    """The cases results are read against: those under a cases folder, else
+    each one where its result says it was."""
+
+    def __init__(self, root: Optional[Path] = None):
+        self.by_id = {c.id: c for c in find_cases(root)} if root else {}
+
+    def find(self, result: Dict[str, Any]) -> Optional[Case]:
+        if result.get("case") in self.by_id:
+            return self.by_id[result["case"]]
+        path = result.get("case_path")
+        if path and (Path(path) / "case.yaml").is_file():
+            case = load_case(Path(path))
+            self.by_id[case.id] = case
+            return case
+        return None
+
+
+def now(run_folder: Path, result: Dict[str, Any], cases: Cases) -> Dict[str, Any]:
+    """A result read against its case's key as it is now: its scores, and
+    whether the key changed since it was scored (``then`` keeps the first
+    scores). A run that spent its cap keeps its misses."""
+    case = cases.find(result)
+    then = result.get("scores") or []
+    if case is None:
+        return {"scores": then, "key_changed": None, "case_found": False}
+    current = key_hash(case)
+    scored_on = result.get("key_hash")
+    if scored_on == current or result.get("status") == "out_of_budget":
+        return {"scores": then, "key_changed": False, "case_found": True}
+    from fibsem.ai.evals.core.runner import run_scores
+
+    scores = [s.to_dict() for s in run_scores(case, _answer(run_folder), result)]
+    return {
+        "scores": scores,
+        # an old result has no hash: it is read again, and only marked when
+        # its scores change
+        "key_changed": scored_on is not None or _results(scores) != _results(then),
+        "then": then,
+        "case_found": True,
+    }
+
+
+def _results(scores: List[Dict[str, Any]]) -> List[str]:
+    return [s.get("result", "") for s in scores]
+
+
+def rescore(folder: Path, cases_root: Optional[Path] = None) -> List[Dict[str, Any]]:
+    """Every result under *folder* whose scores differ on its case's key as
+    it is now. Nothing is written."""
+    cases = Cases(cases_root)
+    changed = []
+    for run_folder, result in results(folder):
+        read = now(run_folder, result, cases)
+        if read.get("key_changed"):
+            changed.append(
+                {
+                    "case": result.get("case"),
+                    "repeat": result.get("repeat"),
+                    "setup": setup_name(setup_of(result)),
+                    "then": _results(read["then"]),
+                    "now": _results(read["scores"]),
+                    "folder": str(run_folder),
+                }
+            )
+    return changed
+
+
+def _headline_hit(scores: List[Dict[str, Any]]) -> bool:
+    heads = [s for s in scores if s.get("headline", True)] or scores
+    return bool(heads) and all(s.get("result") == "hit" for s in heads)
+
+
+def summarise(folder: Path, cases: Cases) -> Dict[str, Any]:
+    """One run folder: its record, and per setup its runs, hits (on the keys
+    as they are now), cost and time."""
+    folder = Path(folder)
+    path = folder / RUN
+    record = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+    by_setup: Dict[str, Dict[str, Any]] = {}
+    case_ids = set()
+    first = None
+    for run_folder, result in results(folder):
+        setup = setup_of(result)
+        name = setup_name(setup)
+        one = by_setup.setdefault(
+            name,
+            {
+                "setup": setup,
+                "runs": 0,
+                "hits": 0,
+                "key_changed": 0,
+                "spent_usd": 0.0,
+                "seconds": 0.0,
+            },
+        )
+        read = now(run_folder, result, cases)
+        one["runs"] += 1
+        one["hits"] += _headline_hit(read["scores"])
+        one["key_changed"] += bool(read.get("key_changed"))
+        one["spent_usd"] += float(result.get("spent_usd") or 0)
+        one["seconds"] += float(result.get("seconds") or 0)
+        case_ids.add(result.get("case"))
+        stamp = run_folder.joinpath(RESULT).stat().st_mtime
+        first = stamp if first is None else min(first, stamp)
+    for one in by_setup.values():
+        one["spent_usd"] = round(one["spent_usd"], 2)
+        one["seconds"] = round(one["seconds"])
+    started = record.get("started") or (
+        datetime.fromtimestamp(first, timezone.utc).isoformat(timespec="seconds")
+        if first
+        else None
+    )
+    return {
+        # an older folder has no run.json: its id comes from where it is
+        "id": record.get("id")
+        or hashlib.sha256(str(folder.resolve()).encode()).hexdigest()[:8],
+        "folder": folder.name,
+        "path": str(folder),
+        "kind": record.get("kind") or "run",
+        "label": record.get("label") or folder.name,
+        "started": started,
+        "cases": sorted(c for c in case_ids if c),
+        "repeats": record.get("repeats"),
+        "setups": list(by_setup.values()),
+        "runs": sum(s["runs"] for s in by_setup.values()),
+        "hits": sum(s["hits"] for s in by_setup.values()),
+        "spent_usd": round(sum(s["spent_usd"] for s in by_setup.values()), 2),
+    }
+
+
+def run_folders(root: Path) -> List[Path]:
+    """The runs under *root*: each folder with a run.json, and each older
+    folder of results with none above it."""
+    root = Path(root)
+    if not root.is_dir():
+        return []
+    marked = {p.parent for p in root.rglob(RUN) if _is_eval(p)}
+    found = set(marked)
+    for path in root.rglob(RESULT):
+        if any(parent in marked for parent in path.parents):
+            continue
+        # case/rN/result.json, or cell/case/rN/result.json in an old matrix
+        top = path.parents[2]
+        if top != root and (top.parent / "matrix.json").is_file():
+            top = top.parent
+        found.add(top)
+    return sorted(found)
+
+
+def _is_eval(path: Path) -> bool:
+    try:
+        return json.loads(path.read_text(encoding="utf-8")).get("kind") != "lab"
+    except (OSError, ValueError):
+        return False
+
+
+def list_runs(
+    root: Optional[Path], cases_root: Optional[Path] = None
+) -> List[Dict[str, Any]]:
+    """Every eval run under *root*, newest first."""
+    if root is None:
+        return []
+    cases = Cases(cases_root)
+    runs = [summarise(folder, cases) for folder in run_folders(root)]
+    return sorted(runs, key=lambda r: r.get("started") or "", reverse=True)
+
+
+def by_setup(runs: List[Dict[str, Any]]) -> Dict[str, List[Dict[str, Any]]]:
+    """Each setup's results across runs and commits, oldest first: a run's
+    label, when, its commit, runs and hits, for one setup's trend."""
+    found: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
+    for run in runs:
+        for one in run["setups"]:
+            found[setup_name(one["setup"], version=False)].append(
+                {
+                    "label": run["label"],
+                    "started": run["started"],
+                    "commit": one["setup"].get("commit"),
+                    "runs": one["runs"],
+                    "hits": one["hits"],
+                }
+            )
+    for points in found.values():
+        points.sort(key=lambda p: p.get("started") or "")
+    return dict(found)
