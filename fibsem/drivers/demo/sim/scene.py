@@ -185,8 +185,6 @@ SPUTTER_RATE = 0.5e-9  # m/s
 ION_WANDER = 3.0
 ION_STEP = 3.0
 ION_JUMP = 0.004
-SPUTTER_DISCHARGE = 5e-9  # m
-GIS_DISCHARGE = 1e-6  # m
 
 FIDUCIAL_ARM_LENGTH = 8e-6  # m, half-length of each fiducial cross arm
 # m, the square the default grid's content is drawn over whatever its radius, so a
@@ -1076,9 +1074,7 @@ class SampleScene:
         0 with no dwell given."""
         if not dwell_time or self.charging <= 0:
             return 0.0
-        coat = np.exp(-self.sputter_thickness / SPUTTER_DISCHARGE) / (
-            1.0 + self.gis_thickness / GIS_DISCHARGE
-        )
+        coat = sim_shading.bare(self.sputter_thickness, self.gis_thickness)
         dwell = float(np.clip(np.sqrt(dwell_time / 1e-6), 0.0, 2.5))
         return float(self.charging * coat * dwell)
 
@@ -1088,9 +1084,7 @@ class SampleScene:
         pixel dwells. 0 with no dwell given."""
         if not dwell_time or self.fib_charging <= 0:
             return 0.0
-        coat = np.exp(-self.sputter_thickness / SPUTTER_DISCHARGE) / (
-            1.0 + self.gis_thickness / GIS_DISCHARGE
-        )
+        coat = sim_shading.bare(self.sputter_thickness, self.gis_thickness)
         dwell = float(np.clip(np.sqrt(dwell_time / 1e-6), 0.3, 2.5))
         return float(self.fib_charging * coat * dwell)
 

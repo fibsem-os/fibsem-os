@@ -73,9 +73,9 @@ def test_every_pixel_has_a_class_and_the_image_agrees(ripped):
     gone = found.classes == labels.ID["broken hole or rip"]
     assert bar.mean() > 0.1 and ice.mean() > 0.05 and gone.sum() > 50
     # the classes are where the image shows them: nothing through a rip, and
-    # a bar under the ice brighter than ice over film
+    # on this uncoated grid the film over the squares glows brighter than a bar
     assert image[gone].mean() < 0.5 * image[ice].mean()
-    assert image[bar].mean() > image[ice].mean()
+    assert image[ice].mean() > image[bar].mean()
 
 
 def test_each_cell_has_its_own_number_and_a_box(microscope):

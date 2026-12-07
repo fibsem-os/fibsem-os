@@ -1481,11 +1481,10 @@ def canvas(scene: "SampleScene", beam: str, frame: ViewFrame, u, w, pix, charged
     bar = hit["bar"]
     under = top & np.isin(hit_m, (ICE, COAT))
     over_bar = bar * np.exp(-np.clip(z_hit, 0, None) / BAR_DEPTH)
-    shade[under] *= (1 + BAR_UNDER[which] * over_bar)[under]
     shade[under] *= (1 - HOLE_UNDER[which] * hit["hole"])[under]
     # so does a cell: the ice over it is thin, and it charges a little
-    cell = sim_shading.cell_under(shading, which, CELL_UNDER[which])
-    shade[under] *= (1 + cell * hit["cell_under"])[under]
+    plain = (BAR_UNDER[which], CELL_UNDER[which])
+    shade[under] *= sim_shading.under_ice(scene, which, plain, over_bar, hit)[under]
     # an ice plate's top is clean crystal: brighter than the sheet it lies on
     shade[under] *= (1 + PLATE_TOP[which] * hit["plate"])[under]
     # a cut face or a wall shows what it was cut from, darker further down

@@ -17,10 +17,44 @@ CELL_CHARGE = 0.15
 # much at 45 degrees, lit from this side (degrees from the x axis, y down)
 SIDE_LIGHT = (1.4, 1.2)
 SIDE_FROM = (-90.0, 90.0)
+# an uncoated grid in the SEM: the film over an open square charges and shows
+# brighter than the bars by about this much; a coat carries the charge away
+SQUARE_GLOW = 0.5
+# um: the ice over the usual sheet across which the squares' glow fades
+BURIED = 1.5
+# the coat thicknesses (m) that take away about two-thirds of the charging
+SPUTTER_DISCHARGE = 5e-9
+GIS_DISCHARGE = 1e-6
 # the radius of an adherent RPE cell in a configured simulator (m), as big as
 # they spread on real grids: a scene built in code keeps the smaller default
 # its tests are laid out with
 RPE_RADIUS = (14e-6, 26e-6)
+
+
+def bare(sputter_thickness: float, gis_thickness: float) -> float:
+    """How much of the charging an uncoated grid has that is left under its
+    coats, 1 bare to 0 well coated."""
+    sputter = np.exp(-sputter_thickness / SPUTTER_DISCHARGE)
+    return float(sputter / (1.0 + gis_thickness / GIS_DISCHARGE))
+
+
+def under_ice(scene, which: int, plain, over_bar, hit: dict) -> np.ndarray:
+    """A factor on the ice's grey from what lies under it: the bars
+    (`over_bar`, 0..1), the cells, and on an uncoated grid in the SEM the
+    film over the open squares, glowing where no cell is. `plain` is
+    what a bar and a cell under thin ice add with shading off."""
+    shading = float(scene.cell_shading)
+    s = 0.0 if which else shading * bare(scene.sputter_thickness, scene.gis_thickness)
+    cell = np.clip(2.5 * hit["cell_under"], 0, 1)
+    thick = np.clip(hit["z"], 0, None)
+    # thick ice hides the film under it as it hides a bar
+    open_film = (1 - hit["bar"]) * (1 - cell) * np.exp(-thick / BURIED)
+    cell_under = plain[1] + shading * (CELL_UNDER[which] - plain[1])
+    return (
+        (1 + plain[0] * over_bar)
+        * (1 + cell_under * hit["cell_under"])
+        * (1 + s * SQUARE_GLOW * open_film)
+    )
 
 
 def side_light(shading: float, which: int, gx, gy) -> np.ndarray:
@@ -28,11 +62,6 @@ def side_light(shading: float, which: int, gx, gy) -> np.ndarray:
     a = np.radians(SIDE_FROM[which])
     side = -(gx * np.cos(a) + gy * np.sin(a)) / np.sqrt(1 + gx * gx + gy * gy)
     return np.clip(1 + shading * SIDE_LIGHT[which] * side / np.sqrt(0.5), 0.4, 1.8)
-
-
-def cell_under(shading: float, which: int, plain: float) -> float:
-    """What a cell under thin ice adds, from the `plain` (unshaded) amount."""
-    return plain + shading * (CELL_UNDER[which] - plain)
 
 
 def calm(shading: float, charge, under) -> np.ndarray:
