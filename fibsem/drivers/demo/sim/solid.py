@@ -141,6 +141,17 @@ BAR_UNDER = (0.22, 0.12)  # how much a bar under thin ice adds
 BAR_DEPTH = 5.0  # the ice over which a bar fades
 BEAD = (2.6, 1.9)  # the yield of a fiducial's beads: the brightest thing in view
 CELL_UNDER = (0.3, 0.22)  # how much a cell under thin ice adds
+# with `cell_shading` on, as real grids look in an overview: a cell under its
+# ice is a little darker than the open film, not brighter...
+CELL_UNDER_SHADED = (-0.08, 0.0)
+# ...its height takes up this share of the SEM charging (a hydrated cell
+# leaks charge better than ice standing up on its own), so it does not glow...
+CELL_CHARGE = 0.15
+# ...and every top is lit from the detector's side: a slope facing it is
+# brighter and one facing away darker, by this much at 45 degrees (SEM, FIB),
+# from this side of the image (degrees from its x axis, y down)
+SIDE_LIGHT = (1.4, 1.2)
+SIDE_FROM = (-90.0, 90.0)
 CELL_DEPTH = 1.5  # the ice over which a cell fades
 HOLE_UNDER = (0.12, 0.06)  # how much darker thin ice is with no film under it
 CRACK = 0.9  # um; how deep a crack in the film grooves the ice over it
@@ -1469,6 +1480,12 @@ def canvas(scene: "SampleScene", beam: str, frame: ViewFrame, u, w, pix, charged
         mat_top = mat_top * (1 + 0.12 * (1 - np.exp(-scene.sputter_thickness / 5e-9)))
     mat_top = np.where(particle & hit["bead"], BEAD[which], mat_top)
     shade[top] = (mat_top * tilt)[top]
+    shading = float(scene.cell_shading)
+    if shading > 0:
+        a = np.radians(SIDE_FROM[which])
+        side = -(gx * np.cos(a) + gy * np.sin(a)) / np.sqrt(1 + gx * gx + gy * gy)
+        side = 1 + shading * SIDE_LIGHT[which] * side / np.sqrt(0.5)
+        shade[top] *= np.clip(side, 0.4, 1.8)[top]
     if scene.surface_grain > 0:
         grain = sim_view.by_rows(
             lambda y: _grain(scene, {"x": hit["x"], "y": y}, pix, which), hit["y"]
@@ -1481,7 +1498,10 @@ def canvas(scene: "SampleScene", beam: str, frame: ViewFrame, u, w, pix, charged
     shade[under] *= (1 + BAR_UNDER[which] * over_bar)[under]
     shade[under] *= (1 - HOLE_UNDER[which] * hit["hole"])[under]
     # so does a cell: the ice over it is thin, and it charges a little
-    shade[under] *= (1 + CELL_UNDER[which] * hit["cell_under"])[under]
+    cell_under = CELL_UNDER[which] + shading * (
+        CELL_UNDER_SHADED[which] - CELL_UNDER[which]
+    )
+    shade[under] *= (1 + cell_under * hit["cell_under"])[under]
     # an ice plate's top is clean crystal: brighter than the sheet it lies on
     shade[under] *= (1 + PLATE_TOP[which] * hit["plate"])[under]
     # a cut face or a wall shows what it was cut from, darker further down
@@ -1525,6 +1545,8 @@ def canvas(scene: "SampleScene", beam: str, frame: ViewFrame, u, w, pix, charged
         return shade, None
     # what charges in the SEM: what stands up off the film, less over a bar
     charge = np.clip((z_hit - 0.6) / 3.0, 0, 1) * top
+    calm = shading * (1 - CELL_CHARGE) * np.clip(2.5 * hit["cell_under"], 0, 1)
+    charge = charge * (1 - calm)
     charge = (charge + 0.7 * (particle & top)) * (1 - 0.5 * bar)
     if which == 1:
         # the FIB also leaves patches of the ice charged, fixed to the sample

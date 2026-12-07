@@ -501,6 +501,11 @@ class SampleScene:
     # scan lines slip sideways, a little differently every frame. 0 = never;
     # on for a scene from the configuration
     fib_charging: float = 0.0
+    # cells as real grids show them in an overview (0..1): a little darker
+    # than the open film, not glowing, and every slope lit from the
+    # detector's side. 0 = the old bright cells; on for a scene from the
+    # configuration
+    cell_shading: float = 0.0
     # milling is not perfect: each pass drifts by a seeded offset (m, sigma)
     # and a pattern cuts a little past its edges (m, up to)
     mill_drift: float = 20e-9
@@ -2845,6 +2850,7 @@ class SampleScene:
         "fm_hot_pixels",  # fraction of FM camera pixels that are hot
         "charging",  # SEM charging strength on an uncoated grid (0 = never)
         "fib_charging",  # FIB charging strength on an uncoated grid (0 = never)
+        "cell_shading",  # cells darker than the film and lit from one side (0 = off)
         "gis_thickness",  # m, a GIS coat the grid comes in with
         "sputter_thickness",  # m, a sputter coat the grid comes in with
         "centre_mark",  # the orientation square at the grid's centre
@@ -2864,6 +2870,7 @@ class SampleScene:
             "damage_current": DAMAGE_CURRENT,
             "mill_depth_scale": MILL_DEPTH_SCALE,
             "fib_charging": 1.0,
+            "cell_shading": 1.0,
         }
 
     @classmethod
