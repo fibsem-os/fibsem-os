@@ -59,6 +59,9 @@ dependencies = [
     # fibsem.keystore: API keys in Windows Credential Manager or the macOS Keychain.
     # Elsewhere keys come from the environment only.
     "keyring>=24; sys_platform == 'win32' or sys_platform == 'darwin'",
+    # AutoScript 4.14 imports these but does not install them.
+    "cryptography",
+    "colorama",
 ]
 
 [project.urls]
