@@ -1,9 +1,10 @@
-"""``python -m fibsem.ai.evals serve``: the eval review page (``/ui/evals``)
-and the routes it reads, on this computer only. No App Server or microscope.
+"""``python -m fibsem.ai.evals serve``: the evals page (``/ui/evals``) and
+the routes it reads, on this computer only. No App Server or microscope.
 
-It reads run folders (what ``run --out`` wrote) under one folder, and the
-cases those runs used, each scored with its key as it is now. Settling a
-disagreement writes the case's key (``fibsem.ai.evals.core.review``).
+Cases: every case under the cases folder, each viewed and its key edited in
+its task's own editor (``fibsem.ai.evals.core.casebook``). Results: run folders (what ``run --out``
+wrote) under one folder, each case scored with its key as it is now; settling
+a disagreement writes the case's key (``fibsem.ai.evals.core.review``).
 """
 
 import base64
@@ -19,7 +20,7 @@ from PIL import Image
 from pydantic import BaseModel
 
 from fibsem.ai.evals import tasks
-from fibsem.ai.evals.core import review, trace, visual
+from fibsem.ai.evals.core import casebook, review, trace, visual
 from fibsem.ai.evals.core.cases import Case, case_brief, find_cases, pixel_size_um
 from fibsem.ai.evals.core.runner import RESULT
 from fibsem.ai.evals.core.scoring import score_case
@@ -40,11 +41,21 @@ class Settle(BaseModel):
     y_px: Optional[float] = None
 
 
+class KeyEdit(BaseModel):
+    key: Dict[str, Any]
+    by: str = ""
+
+
+class StatusChange(BaseModel):
+    status: str
+    by: str = ""
+
+
 class Reviewer:
     """The run folders under *runs* and the cases under *cases*."""
 
-    def __init__(self, runs: Path, cases: Optional[Path] = None):
-        self.runs = Path(runs).expanduser().resolve()
+    def __init__(self, runs: Optional[Path], cases: Optional[Path] = None):
+        self.runs = Path(runs).expanduser().resolve() if runs else None
         self.cases_root = Path(cases).expanduser().resolve() if cases else None
 
     # --- finding things ---------------------------------------------------
@@ -52,6 +63,8 @@ class Reviewer:
     def run_folders(self) -> List[Path]:
         """Folders holding results: *runs* itself when it is one run, else
         each folder under it that is one. Newest first."""
+        if self.runs is None or not self.runs.is_dir():
+            return []
         if any(self.runs.glob(f"*/r*/{RESULT}")):
             return [self.runs]
         found = [
@@ -419,9 +432,9 @@ def _item_png(
     return None
 
 
-def build_app(runs: Path, cases: Optional[Path] = None) -> FastAPI:
+def build_app(runs: Optional[Path], cases: Optional[Path] = None) -> FastAPI:
     reviewer = Reviewer(runs, cases)
-    app = FastAPI(title="fibsem evals review")
+    app = FastAPI(title="fibsem evals")
     api = APIRouter(prefix="/evals")
 
     @api.get("/runs")
@@ -459,6 +472,7 @@ def build_app(runs: Path, cases: Optional[Path] = None) -> FastAPI:
         return reviewer.undo(run, case_id)
 
     app.include_router(api)
+    app.include_router(cases_router(reviewer.cases_root))
 
     app.include_router(web_app_router())
 
@@ -469,9 +483,78 @@ def build_app(runs: Path, cases: Optional[Path] = None) -> FastAPI:
     return app
 
 
-def serve(runs: Path, cases: Optional[Path] = None, port: int = PORT) -> None:
+def cases_router(root: Optional[Path]) -> APIRouter:
+    """The cases page's routes: list, one case, its images, key edits and
+    undo."""
+    api = APIRouter(prefix="/evals/cases")
+
+    def case(case_id: str) -> Case:
+        if root is None:
+            raise HTTPException(status_code=404, detail="start serve with --cases")
+        try:
+            return casebook.find(root, case_id)
+        except casebook.NotFound as e:
+            raise HTTPException(status_code=404, detail=str(e)) from e
+
+    def doing(do):
+        try:
+            return do()
+        except casebook.NotFound as e:
+            raise HTTPException(status_code=404, detail=str(e)) from e
+        except (casebook.CaseBookError, review.SettleError) as e:
+            raise HTTPException(status_code=409, detail=str(e)) from e
+
+    @api.get("")
+    def listing():
+        return {
+            "root": str(root or ""),
+            "cases": casebook.listing(root) if root else [],
+        }
+
+    @api.get("/{case_id}")
+    def detail(case_id: str):
+        return casebook.detail(case(case_id))
+
+    @api.get("/{case_id}/image.png")
+    def image(case_id: str, path: str):
+        found = case(case_id)
+        return Response(
+            doing(lambda: casebook.image_png(found, path)), media_type="image/png"
+        )
+
+    @api.get("/{case_id}/text")
+    def text(case_id: str, path: str):
+        found = case(case_id)
+        return Response(
+            doing(lambda: casebook.file_text(found, path)),
+            media_type="text/plain; charset=utf-8",
+        )
+
+    @api.post("/{case_id}/key")
+    def save_key(case_id: str, body: KeyEdit):
+        found = case(case_id)
+        return casebook.detail(
+            doing(lambda: casebook.save_key(found, body.key, body.by))
+        )
+
+    @api.post("/{case_id}/status")
+    def status(case_id: str, body: StatusChange):
+        found = case(case_id)
+        return casebook.detail(
+            doing(lambda: casebook.set_status(found, body.status, body.by))
+        )
+
+    @api.post("/{case_id}/undo")
+    def undo(case_id: str):
+        found = case(case_id)
+        return casebook.detail(doing(lambda: review.undo(found)))
+
+    return api
+
+
+def serve(runs: Optional[Path], cases: Optional[Path] = None, port: int = PORT) -> None:
     import uvicorn
 
     app = build_app(runs, cases)
-    print(f"Eval review: http://{HOST}:{port}/ui/evals  (Ctrl+C to stop)")
+    print(f"Evals: http://{HOST}:{port}/ui/evals  (Ctrl+C to stop)")
     uvicorn.run(app, host=HOST, port=port, log_level="warning")

@@ -250,10 +250,13 @@ def _parser() -> argparse.ArgumentParser:
     replay.add_argument("--only", default=None, help="cases whose id contains this")
     serve = sub.add_parser(
         "serve",
-        help="the review page on this computer: each run's results against the "
-        "keys, and settling where the agent disagreed",
+        help="the evals page on this computer: each case, to view and edit "
+        "its key; each run's results against the keys, and settling where "
+        "the agent disagreed",
     )
-    serve.add_argument("runs", type=Path, help="a run folder, or a folder of them")
+    serve.add_argument(
+        "runs", type=Path, nargs="?", help="a run folder, or a folder of them"
+    )
     serve.add_argument("--cases", type=Path, default=None, help="the cases folder")
     serve.add_argument("--port", type=int, default=8765)
     return parser
@@ -328,6 +331,9 @@ def main(argv=None) -> int:
         return 0
 
     if args.command == "serve":
+        if args.runs is None and args.cases is None:
+            print("serve needs a runs folder, --cases, or both")
+            return 2
         serve_mod.serve(args.runs, args.cases, args.port)
         return 0
 

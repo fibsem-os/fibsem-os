@@ -4,9 +4,11 @@ import { type ReactNode, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Popup } from "@/components/ui/popup";
 import { cn } from "@/lib/utils";
+import { CasesView } from "@/pages/evals/Cases";
 
-// The eval review page, served by `python -m fibsem.ai.evals serve` on this
-// computer: a run's results against the keys, and settling the disagreements.
+// The evals page, served by `python -m fibsem.ai.evals serve` on this
+// computer. Cases: each case viewed, its key edited, and feedback on it.
+// Results: a run's results against the keys, and settling the disagreements.
 
 interface RunListed {
   name: string;
@@ -103,13 +105,17 @@ const COLOURS: Record<string, string> = {
 
 async function get<T>(path: string): Promise<T> {
   const response = await fetch(path);
-  if (!response.ok) throw new Error((await response.json().catch(() => null))?.detail ?? response.statusText);
+  if (!response.ok)
+    throw new Error(
+      (await response.json().catch(() => null))?.detail ?? response.statusText,
+    );
   return response.json();
 }
 
 const enc = encodeURIComponent;
 const runPath = (run: string) => `/evals/runs/${enc(run)}`;
-const casePath = (run: string, id: string) => `${runPath(run)}/cases/${enc(id)}`;
+const casePath = (run: string, id: string) =>
+  `${runPath(run)}/cases/${enc(id)}`;
 
 function Results({ results }: { results: string[] }) {
   return (
@@ -126,8 +132,15 @@ function Results({ results }: { results: string[] }) {
 /** Repeats where every result (each part) is a hit, out of all repeats. */
 function Score({ now }: { now: string[][] }) {
   if (!now.length) return null;
-  const hits = now.filter((r) => r.length > 0 && r.every((x) => x === "hit")).length;
-  const colour = hits === now.length ? "text-[#3fb950]" : hits === 0 ? "text-[#f85149]" : "text-[#d29922]";
+  const hits = now.filter(
+    (r) => r.length > 0 && r.every((x) => x === "hit"),
+  ).length;
+  const colour =
+    hits === now.length
+      ? "text-[#3fb950]"
+      : hits === 0
+        ? "text-[#f85149]"
+        : "text-[#d29922]";
   return (
     <span className={cn("text-[12px] font-semibold", colour)}>
       {hits}/{now.length}
@@ -146,7 +159,10 @@ function CaseList({
   picked: string | null;
   pick: (id: string) => void;
 }) {
-  const summary = useQuery({ queryKey: ["evals-run", run], queryFn: () => get<RunSummary>(runPath(run)) });
+  const summary = useQuery({
+    queryKey: ["evals-run", run],
+    queryFn: () => get<RunSummary>(runPath(run)),
+  });
   const other = useQuery({
     queryKey: ["evals-run", against],
     queryFn: () => get<RunSummary>(runPath(against!)),
@@ -155,11 +171,19 @@ function CaseList({
   const otherCase = (id: string) => other.data?.cases.find((c) => c.id === id);
   const [task, setTask] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
-  if (summary.isError) return <p className="text-[13px] text-destructive">{String(summary.error)}</p>;
-  if (!summary.data) return <p className="text-[13px] text-muted-foreground">Reading the run…</p>;
+  if (summary.isError)
+    return (
+      <p className="text-[13px] text-destructive">{String(summary.error)}</p>
+    );
+  if (!summary.data)
+    return (
+      <p className="text-[13px] text-muted-foreground">Reading the run…</p>
+    );
   const cases = summary.data.cases;
   const tasks = [...new Set(cases.map((c) => c.task))];
-  const shown = cases.filter((c) => (task === null || c.task === task) && (!open || c.open > 0));
+  const shown = cases.filter(
+    (c) => (task === null || c.task === task) && (!open || c.open > 0),
+  );
   const item = (on: boolean) =>
     cn(
       "flex cursor-pointer items-center gap-2 rounded border-0 bg-transparent px-2 py-1.5 text-left text-[13px] text-foreground hover:bg-accent",
@@ -170,7 +194,9 @@ function CaseList({
     <div className="flex flex-col gap-2">
       <div className="flex items-center gap-2">
         <span className="text-[12px] text-muted-foreground">
-          {filtered ? `${shown.length} of ${cases.length} cases` : `${cases.length} cases`}
+          {filtered
+            ? `${shown.length} of ${cases.length} cases`
+            : `${cases.length} cases`}
         </span>
         <div className="ml-auto">
           <Popup
@@ -208,13 +234,19 @@ function CaseList({
                   >
                     {t === null ? "All tasks" : taskName(t)}
                     <span className="ml-auto text-[12px] text-muted-foreground">
-                      {t === null ? cases.length : cases.filter((c) => c.task === t).length}
+                      {t === null
+                        ? cases.length
+                        : cases.filter((c) => c.task === t).length}
                     </span>
                   </button>
                 ))}
                 <div className="my-1 border-t border-border" />
                 <label className={item(false)}>
-                  <input type="checkbox" checked={open} onChange={(e) => setOpen(e.target.checked)} />
+                  <input
+                    type="checkbox"
+                    checked={open}
+                    onChange={(e) => setOpen(e.target.checked)}
+                  />
                   Only cases to settle
                 </label>
               </div>
@@ -228,11 +260,15 @@ function CaseList({
           onClick={() => pick(c.id)}
           className={cn(
             "flex cursor-pointer flex-col gap-1 rounded border px-3 py-2 text-left",
-            c.id === picked ? "border-primary bg-accent" : "border-border bg-transparent hover:bg-accent",
+            c.id === picked
+              ? "border-primary bg-accent"
+              : "border-border bg-transparent hover:bg-accent",
           )}
         >
           <span className="flex items-center gap-2">
-            <span className="text-[12px] text-muted-foreground">{taskName(c.task)}</span>
+            <span className="text-[12px] text-muted-foreground">
+              {taskName(c.task)}
+            </span>
             {c.open > 0 && (
               <span className="ml-auto rounded-full bg-[#f0883e33] px-2 text-[11px] font-semibold text-[#f0883e]">
                 {c.open} to settle
@@ -242,7 +278,9 @@ function CaseList({
           <span className="truncate text-[13px]">{c.id}</span>
           {!c.found && (
             <span className="text-[11px] break-all text-muted-foreground">
-              {summary.data.cases_root ? `Not in ${summary.data.cases_root}` : "Start serve with --cases"}
+              {summary.data.cases_root
+                ? `Not in ${summary.data.cases_root}`
+                : "Start serve with --cases"}
             </span>
           )}
           {!c.found ? null : against ? (
@@ -254,7 +292,9 @@ function CaseList({
               ) : (
                 <span className="text-muted-foreground">-</span>
               )}
-              <span className="truncate text-muted-foreground">in {against}</span>
+              <span className="truncate text-muted-foreground">
+                in {against}
+              </span>
             </span>
           ) : (
             <Score now={c.now} />
@@ -265,7 +305,11 @@ function CaseList({
   );
 }
 
-const MARK: Record<string, string> = { key: "#3fb950", optional: "#8b949e", agent: "#bc8cff" };
+const MARK: Record<string, string> = {
+  key: "#3fb950",
+  optional: "#8b949e",
+  agent: "#bc8cff",
+};
 
 /** A plain crop with the key and the agent's answers drawn over it; a click
  * marks a point, and "Put the key here" settles the item there. */
@@ -289,7 +333,8 @@ function Placer({
     if (!canPlace) return;
     const box = e.currentTarget.getBoundingClientRect();
     const x = view.x0 + ((e.clientX - box.left) / box.width) * w;
-    const y = view.y0 + ((e.clientY - box.top) / box.height) * (view.y1 - view.y0);
+    const y =
+      view.y0 + ((e.clientY - box.top) / box.height) * (view.y1 - view.y0);
     setAt([Math.round(x * 10) / 10, Math.round(y * 10) / 10]);
   };
   return (
@@ -298,7 +343,10 @@ function Placer({
         <img src={src} alt="" className="absolute inset-0 h-full w-full" />
         <svg
           viewBox={`${view.x0} ${view.y0} ${w} ${view.y1 - view.y0}`}
-          className={cn("absolute inset-0 h-full w-full", canPlace && "cursor-crosshair")}
+          className={cn(
+            "absolute inset-0 h-full w-full",
+            canPlace && "cursor-crosshair",
+          )}
           onClick={pick}
         >
           {view.marks.map((m, i) =>
@@ -332,7 +380,8 @@ function Placer({
       </div>
       <div className="flex flex-wrap items-center gap-2 text-[12px] text-muted-foreground">
         <span>
-          <span style={{ color: MARK.key }}>○</span> key <span style={{ color: MARK.agent }}>×</span> agent
+          <span style={{ color: MARK.key }}>○</span> key{" "}
+          <span style={{ color: MARK.agent }}>×</span> agent
           {canPlace && " · click to mark where it really is"}
         </span>
         {at && (
@@ -352,16 +401,30 @@ function Settle({ run, detail }: { run: string; detail: CaseDetail }) {
   const at = Math.min(index, Math.max(count - 1, 0));
   const item = detail.items[at];
   const settle = useMutation({
-    mutationFn: async (choice: string | { action: string; x_px: number; y_px: number }) => {
+    mutationFn: async (
+      choice: string | { action: string; x_px: number; y_px: number },
+    ) => {
       const action = typeof choice === "string" ? choice : choice.action;
-      const point = typeof choice === "string" ? {} : { x_px: choice.x_px, y_px: choice.y_px };
+      const point =
+        typeof choice === "string"
+          ? {}
+          : { x_px: choice.x_px, y_px: choice.y_px };
       const undo = action === "undo";
-      const response = await fetch(`${casePath(run, detail.id)}/${undo ? "undo" : "settle"}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: undo ? undefined : JSON.stringify({ item: item.id, action, ...point }),
-      });
-      if (!response.ok) throw new Error((await response.json().catch(() => null))?.detail ?? response.statusText);
+      const response = await fetch(
+        `${casePath(run, detail.id)}/${undo ? "undo" : "settle"}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: undo
+            ? undefined
+            : JSON.stringify({ item: item.id, action, ...point }),
+        },
+      );
+      if (!response.ok)
+        throw new Error(
+          (await response.json().catch(() => null))?.detail ??
+            response.statusText,
+        );
       return response.json();
     },
     onSuccess: (next: CaseDetail) => {
@@ -370,13 +433,21 @@ function Settle({ run, detail }: { run: string; detail: CaseDetail }) {
     },
   });
   // Keys: arrows step, 1-9 take an action, K keeps the key, U undoes.
-  const keys = { item, last: detail.last, can: detail.can_settle, busy: settle.isPending, mutate: settle.mutate };
+  const keys = {
+    item,
+    last: detail.last,
+    can: detail.can_settle,
+    busy: settle.isPending,
+    mutate: settle.mutate,
+  };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
-      if (target && ["INPUT", "SELECT", "TEXTAREA"].includes(target.tagName)) return;
+      if (target && ["INPUT", "SELECT", "TEXTAREA"].includes(target.tagName))
+        return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
-      if (e.key === "ArrowLeft") setIndex((i) => Math.max(Math.min(i, count - 1) - 1, 0));
+      if (e.key === "ArrowLeft")
+        setIndex((i) => Math.max(Math.min(i, count - 1) - 1, 0));
       if (e.key === "ArrowRight") setIndex((i) => Math.min(i + 1, count - 1));
       if (!keys.can || keys.busy) return;
       const key = e.key.toLowerCase();
@@ -384,14 +455,17 @@ function Settle({ run, detail }: { run: string; detail: CaseDetail }) {
       if (!keys.item) return;
       if (key === "k") keys.mutate("keep");
       const n = Number(e.key);
-      if (n >= 1 && n <= keys.item.actions.length) keys.mutate(keys.item.actions[n - 1].action);
+      if (n >= 1 && n <= keys.item.actions.length)
+        keys.mutate(keys.item.actions[n - 1].action);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   });
   const undo = detail.last && (
     <div className="flex items-center gap-2 text-[12px] text-muted-foreground">
-      Last: {detail.last.action === "keep" ? "kept the key" : detail.last.action} for {detail.last.id}
+      Last:{" "}
+      {detail.last.action === "keep" ? "kept the key" : detail.last.action} for{" "}
+      {detail.last.id}
       <Button disabled={settle.isPending} onClick={() => settle.mutate("undo")}>
         Undo <Kbd>U</Kbd>
       </Button>
@@ -401,7 +475,9 @@ function Settle({ run, detail }: { run: string; detail: CaseDetail }) {
   if (!item)
     return (
       <section className="flex flex-col gap-2 rounded-md border border-border bg-card px-4 py-3">
-        <span className="text-[13px] text-[#3fb950]">Nothing to settle: every answer is one the key accepts.</span>
+        <span className="text-[13px] text-[#3fb950]">
+          Nothing to settle: every answer is one the key accepts.
+        </span>
         {undo}
       </section>
     );
@@ -455,8 +531,12 @@ function Settle({ run, detail }: { run: string; detail: CaseDetail }) {
           <tbody>
             {item.answers.map((a) => (
               <tr key={a.repeat} className="border-t border-border align-top">
-                <td className="py-1.5 pr-3 text-muted-foreground">r{a.repeat}</td>
-                <td className="py-1.5 pr-3 font-medium whitespace-nowrap">{a.said}</td>
+                <td className="py-1.5 pr-3 text-muted-foreground">
+                  r{a.repeat}
+                </td>
+                <td className="py-1.5 pr-3 font-medium whitespace-nowrap">
+                  {a.said}
+                </td>
                 <td className="py-1.5 text-muted-foreground">{a.reason}</td>
               </tr>
             ))}
@@ -473,11 +553,18 @@ function Settle({ run, detail }: { run: string; detail: CaseDetail }) {
               {a.label} <Kbd>{i + 1}</Kbd>
             </Button>
           ))}
-          <Button disabled={settle.isPending} onClick={() => settle.mutate("keep")}>
+          <Button
+            disabled={settle.isPending}
+            onClick={() => settle.mutate("keep")}
+          >
             Keep the key <Kbd>K</Kbd>
           </Button>
         </div>
-        {settle.isError && <p className="m-0 text-[13px] text-destructive">{String(settle.error)}</p>}
+        {settle.isError && (
+          <p className="m-0 text-[13px] text-destructive">
+            {String(settle.error)}
+          </p>
+        )}
         {undo}
       </div>
     </section>
@@ -486,14 +573,29 @@ function Settle({ run, detail }: { run: string; detail: CaseDetail }) {
 
 function Kbd({ children }: { children: ReactNode }) {
   return (
-    <kbd className="ml-1.5 rounded border border-current/30 px-1 font-sans text-[11px] opacity-70">{children}</kbd>
+    <kbd className="ml-1.5 rounded border border-current/30 px-1 font-sans text-[11px] opacity-70">
+      {children}
+    </kbd>
   );
 }
 
-function Fold({ title, open, children }: { title: string; open?: boolean; children: ReactNode }) {
+function Fold({
+  title,
+  open,
+  children,
+}: {
+  title: string;
+  open?: boolean;
+  children: ReactNode;
+}) {
   return (
-    <details open={open} className="rounded-md border border-border bg-card px-4 py-2">
-      <summary className="cursor-pointer text-[13px] font-semibold text-muted-foreground">{title}</summary>
+    <details
+      open={open}
+      className="rounded-md border border-border bg-card px-4 py-2"
+    >
+      <summary className="cursor-pointer text-[13px] font-semibold text-muted-foreground">
+        {title}
+      </summary>
       <div className="mt-2 flex flex-col gap-2">{children}</div>
     </details>
   );
@@ -526,19 +628,35 @@ function Traces({ run, id }: { run: string; id: string }) {
         What each repeat did (agent log)
       </summary>
       <div className="mt-2 flex flex-col gap-4">
-        {traces.isError && <p className="m-0 text-[13px] text-destructive">{String(traces.error)}</p>}
+        {traces.isError && (
+          <p className="m-0 text-[13px] text-destructive">
+            {String(traces.error)}
+          </p>
+        )}
         {open && !traces.data && !traces.isError && (
-          <p className="m-0 text-[13px] text-muted-foreground">Reading the logs…</p>
+          <p className="m-0 text-[13px] text-muted-foreground">
+            Reading the logs…
+          </p>
         )}
         {traces.data?.map((t) => (
           <div key={t.repeat} className="flex flex-col gap-1.5 text-[13px]">
             <div className="font-medium">r{t.repeat}</div>
-            {!t.has_log && <div className="text-muted-foreground">No agent log kept for this repeat.</div>}
+            {!t.has_log && (
+              <div className="text-muted-foreground">
+                No agent log kept for this repeat.
+              </div>
+            )}
             <Row label="Skills read">{t.skills.join(", ") || "none"}</Row>
             {t.tools.length > 0 && (
-              <Row label="Tools">{t.tools.map(([name, n]) => (n > 1 ? `${name} ×${n}` : name)).join(", ")}</Row>
+              <Row label="Tools">
+                {t.tools
+                  .map(([name, n]) => (n > 1 ? `${name} ×${n}` : name))
+                  .join(", ")}
+              </Row>
             )}
-            {t.looked_at.length > 0 && <Row label="Looked at">{t.looked_at.join(", ")}</Row>}
+            {t.looked_at.length > 0 && (
+              <Row label="Looked at">{t.looked_at.join(", ")}</Row>
+            )}
             {t.failed.map((f, i) => (
               <Row key={i} label="Refused">
                 <span className="text-destructive">{f}</span>
@@ -569,9 +687,18 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 }
 
 function CaseView({ run, id }: { run: string; id: string }) {
-  const detail = useQuery({ queryKey: ["evals-case", run, id], queryFn: () => get<CaseDetail>(casePath(run, id)) });
-  if (detail.isError) return <p className="p-4 text-[13px] text-destructive">{String(detail.error)}</p>;
-  if (!detail.data) return <p className="p-4 text-[13px] text-muted-foreground">Drawing the case…</p>;
+  const detail = useQuery({
+    queryKey: ["evals-case", run, id],
+    queryFn: () => get<CaseDetail>(casePath(run, id)),
+  });
+  if (detail.isError)
+    return (
+      <p className="p-4 text-[13px] text-destructive">{String(detail.error)}</p>
+    );
+  if (!detail.data)
+    return (
+      <p className="p-4 text-[13px] text-muted-foreground">Drawing the case…</p>
+    );
   const d = detail.data;
   // The figures are redrawn with the key as it is after each choice.
   const version = d.settled.length;
@@ -586,14 +713,19 @@ function CaseView({ run, id }: { run: string; id: string }) {
         <div className="flex flex-wrap gap-x-4 gap-y-1 text-[13px]">
           {d.repeats.map((r) => (
             <span key={r.repeat}>
-              r{r.repeat} <Results results={r.now} /> <span className="text-muted-foreground">{r.did}</span>
+              r{r.repeat} <Results results={r.now} />{" "}
+              <span className="text-muted-foreground">{r.did}</span>
             </span>
           ))}
         </div>
         {d.live.map((row) => (
-          <div key={row.part ?? ""} className="text-[13px] text-muted-foreground">
-            {row.part ? `Part ${row.part}: ` : ""}The real run scored <Results results={[row.live]} />; {row.same} of{" "}
-            {row.eval.length} repeats did the same.
+          <div
+            key={row.part ?? ""}
+            className="text-[13px] text-muted-foreground"
+          >
+            {row.part ? `Part ${row.part}: ` : ""}The real run scored{" "}
+            <Results results={[row.live]} />; {row.same} of {row.eval.length}{" "}
+            repeats did the same.
           </div>
         ))}
       </header>
@@ -606,7 +738,11 @@ function CaseView({ run, id }: { run: string; id: string }) {
               alt={caption}
               className="max-w-full rounded border border-border bg-white"
             />
-            {d.figures.length > 1 && <figcaption className="text-[12px] text-muted-foreground">{caption}</figcaption>}
+            {d.figures.length > 1 && (
+              <figcaption className="text-[12px] text-muted-foreground">
+                {caption}
+              </figcaption>
+            )}
           </figure>
         ))}
       </Fold>
@@ -618,7 +754,8 @@ function CaseView({ run, id }: { run: string; id: string }) {
         {d.repeats.map((r) => (
           <div key={r.repeat} className="text-[13px]">
             <div className="font-medium">
-              r{r.repeat} · ${r.cost_usd.toFixed(2)} · {Math.round(r.seconds)} s · when run <Results results={r.then} />
+              r{r.repeat} · ${r.cost_usd.toFixed(2)} · {Math.round(r.seconds)} s
+              · when run <Results results={r.then} />
             </div>
             <ul className="m-0 pl-5 text-muted-foreground">
               {r.reason.split(" / ").map((line, i) => (
@@ -632,7 +769,35 @@ function CaseView({ run, id }: { run: string; id: string }) {
   );
 }
 
+const PAGES = ["Cases", "Results"] as const;
+
 export function EvalsPage() {
+  const [page, setPage] = useState<(typeof PAGES)[number]>("Cases");
+  return (
+    <div className="flex h-full flex-col bg-background text-foreground">
+      <header className="flex flex-wrap items-center gap-1 border-b border-border px-4 pt-2">
+        <h1 className="m-0 mr-3 text-[15px] font-semibold">Evals</h1>
+        {PAGES.map((p) => (
+          <button
+            key={p}
+            onClick={() => setPage(p)}
+            className={cn(
+              "cursor-pointer border-0 border-b-2 bg-transparent px-3 py-2 text-[13px]",
+              p === page
+                ? "border-primary text-foreground"
+                : "border-transparent text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {p}
+          </button>
+        ))}
+      </header>
+      {page === "Cases" ? <CasesView /> : <ResultsView />}
+    </div>
+  );
+}
+
+function ResultsView() {
   const runs = useQuery({
     queryKey: ["evals-runs"],
     queryFn: () => get<RunListed[]>("/evals/runs"),
@@ -644,9 +809,8 @@ export function EvalsPage() {
     if (!run && runs.data?.length) setRun(runs.data[0].name);
   }, [run, runs.data]);
   return (
-    <div className="flex h-full flex-col bg-background text-foreground">
+    <div className="flex min-h-0 flex-1 flex-col">
       <header className="flex flex-wrap items-center gap-3 border-b border-border px-4 py-3">
-        <h1 className="m-0 text-[15px] font-semibold">Eval results</h1>
         {runs.data && runs.data.length > 0 && (
           <select
             aria-label="Run"
@@ -688,20 +852,32 @@ export function EvalsPage() {
       </header>
       {runs.isError && (
         <p className="p-4 text-[13px] text-destructive">
-          No eval server here. Start it with: python -m fibsem.ai.evals serve RUNS --cases CASES
+          No eval server here. Start it with: python -m fibsem.ai.evals serve
+          RUNS --cases CASES
         </p>
       )}
-      {runs.data?.length === 0 && <p className="p-4 text-[13px] text-muted-foreground">No runs in this folder yet.</p>}
+      {runs.data?.length === 0 && (
+        <p className="p-4 text-[13px] text-muted-foreground">
+          No runs yet: start serve with a runs folder to see results.
+        </p>
+      )}
       {run && (
         <div className="flex min-h-0 flex-1 flex-wrap items-stretch overflow-auto">
           <aside className="flex max-w-[300px] min-w-[240px] flex-[1_1_260px] flex-col gap-2 border-r border-border p-4">
-            <CaseList run={run} against={against} picked={picked} pick={setPicked} />
+            <CaseList
+              run={run}
+              against={against}
+              picked={picked}
+              pick={setPicked}
+            />
           </aside>
           <div className="min-w-0 flex-[999_1_640px]">
             {picked ? (
               <CaseView key={`${run}/${picked}`} run={run} id={picked} />
             ) : (
-              <p className="p-4 text-[13px] text-muted-foreground">Pick a case.</p>
+              <p className="p-4 text-[13px] text-muted-foreground">
+                Pick a case.
+              </p>
             )}
           </div>
         </div>
