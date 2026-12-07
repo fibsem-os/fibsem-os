@@ -32,7 +32,7 @@ from typing import TYPE_CHECKING, Optional, Protocol, Tuple
 import numpy as np
 
 from fibsem.fm.reprojection import project_image_point, project_stage_position
-from fibsem.geometry.kinematics import StageTree, stage_model_active
+from fibsem.geometry.kinematics import DeviceFrame, StageTree, stage_model_active
 from fibsem.geometry.movement import (
     _image_y_flip,
     beam_view_tilt,
@@ -124,6 +124,8 @@ class FMStageProjection:
     geometry: "FibsemHardwareGeometry"
     pixel_size: float
     shape: Tuple[int, int]  # (height, width)
+    # Where the objective focuses, for the stage tree; None reads as the beams' focus.
+    device: Optional[DeviceFrame] = None
 
     @classmethod
     def from_microscope(
@@ -154,6 +156,7 @@ class FMStageProjection:
                 geometry=microscope.fm_image_geometry(),
                 pixel_size=pixel_size,
                 shape=(height, width),
+                device=StageTree.from_microscope(microscope).devices.get("FM"),
             )
         except Exception as e:
             logger.debug(f"Could not read the live FM geometry: {e}")
@@ -181,7 +184,7 @@ class FMStageProjection:
         self, position: FibsemStagePosition, base: FibsemStagePosition
     ) -> Tuple[float, float]:
         point = project_stage_position(
-            position, base, self.pixel_size, self.shape, self.geometry
+            position, base, self.pixel_size, self.shape, self.geometry, self.device
         )
         # `project_stage_position` answers in pixels measured from the corner; the
         # frame wants metres measured from the centre.

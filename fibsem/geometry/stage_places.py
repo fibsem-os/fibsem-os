@@ -22,6 +22,7 @@ from dataclasses import dataclass, field
 from typing import List, Optional, Sequence, Tuple
 
 from fibsem.geometry.angles import wrap_degrees
+from fibsem.geometry.kinematics import stage_model_active
 from fibsem.geometry.orientations import rotate_about_centre
 from fibsem.geometry.projection import BeamStageProjection, surface_foreshortening
 from fibsem.structures.settings import GRID_RADIUS, BeamType, FibsemStagePosition
@@ -201,6 +202,8 @@ class StagePlane:
         return cls(projection, FibsemStagePosition(x=0.0, y=0.0, z=z, r=sem.r, t=sem.t))
 
     def point(self, position: FibsemStagePosition) -> Point:
+        if stage_model_active():  # the tree turns the position itself
+            return self.projection.to_plane(position, self.origin)
         return self.projection.to_plane(self.in_pose(position), self.origin)
 
     def in_pose(self, position: FibsemStagePosition) -> FibsemStagePosition:

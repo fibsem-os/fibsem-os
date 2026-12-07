@@ -29,7 +29,7 @@ import yaml
 import fibsem.config as cfg
 from fibsem import utils
 from fibsem.geometry.frames import StageModel, in_plane_slide
-from fibsem.geometry.kinematics import BEAMS, DeviceFrame, StageTree, stage_model
+from fibsem.geometry.kinematics import BEAMS, StageTree, stage_model
 from fibsem.geometry.movement import _image_y_flip
 from fibsem.geometry.projection import BeamStageProjection
 from fibsem.geometry.stage_places import StagePlane
@@ -100,22 +100,7 @@ def session(shipped: str, change: Optional[Callable[[dict], None]]):
 
 def tree_of(microscope) -> StageTree:
     """The tree for a microscope, read from what it already states."""
-    movement = microscope.stage_movement
-    geometry = microscope.hardware_geometry()
-    orientations = movement.orientations
-    travel = movement._device_translation(BEAMS, "FM")
-    at = orientations.get("FM") or orientations["FIB"]
-    fm = DeviceFrame(
-        "FM",
-        travel=(travel.x or 0.0, travel.y or 0.0, travel.z or 0.0),
-        tilt=at.t,
-        view_tilt=math.radians(movement.camera_tilt),
-    )
-    return StageTree.from_geometry(
-        geometry,
-        devices={"FM": fm},
-        has_rotation=bool(microscope.system.stage.rotation),
-    )
+    return StageTree.from_microscope(microscope)
 
 
 def _gap(a: FibsemStagePosition, b: FibsemStagePosition) -> float:

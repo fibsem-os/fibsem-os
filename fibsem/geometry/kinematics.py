@@ -144,6 +144,26 @@ class StageTree:
             devices=frames,
         )
 
+    @classmethod
+    def from_microscope(cls, microscope) -> "StageTree":
+        """The tree for a connected microscope, read from what it already states: its
+        geometry, and where and at what tilt its fluorescence microscope is reached."""
+        movement = microscope.stage_movement
+        orientations = movement.orientations
+        travel = movement._device_translation(BEAMS, "FM")
+        at = orientations.get("FM") or orientations["FIB"]
+        fm = DeviceFrame(
+            "FM",
+            travel=(travel.x or 0.0, travel.y or 0.0, travel.z or 0.0),
+            tilt=at.t,
+            view_tilt=float(np.deg2rad(movement.camera_tilt)),
+        )
+        return cls.from_geometry(
+            microscope.hardware_geometry(),
+            devices={"FM": fm},
+            has_rotation=bool(microscope.system.stage.rotation),
+        )
+
     # -- the tree ----------------------------------------------------------------------
 
     def links(self) -> List[Link]:

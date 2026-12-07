@@ -13,7 +13,8 @@ from fibsem.geometry import kinematics
 from fibsem.geometry.frames import StageModel, in_plane_slide, rotate_x
 from fibsem.geometry.kinematics import BEAMS, DeviceFrame, StageTree
 from fibsem.geometry.orientations import repose, rotate_about_centre
-from fibsem.geometry.projection import BeamStageProjection
+from fibsem.geometry.projection import BeamStageProjection, FMStageProjection
+from fibsem.geometry.stage_places import StagePlane
 from fibsem.structures.settings import BeamType, FibsemStagePosition
 from fibsem.structures.system import FibsemHardwareGeometry
 
@@ -205,4 +206,31 @@ def test_a_beam_image_draws_a_site_three_degrees_from_the_half_turn(on_the_tree)
     assert (recast.r, recast.t) == (base.r, at_fm.t)
     assert view.to_plane(recast, base) == pytest.approx(
         view.to_plane(at_fm, base), abs=1e-9
+    )
+
+
+def test_an_fm_image_draws_the_same_within_one_orientation():
+    geometry = FibsemHardwareGeometry(
+        shuttle_pre_tilt=35,
+        rotation_reference=-70,
+        rotation_centre=CENTRE,
+        camera_tilt=55.26,
+    )
+    base = _at(FM, 50 * MM, -3 * MM, 0.0)
+    position = _at(FM, 50.1 * MM, -2.9 * MM, 10 * UM)
+    for device in (None, _tree().devices["FM"]):
+        view = FMStageProjection(geometry, 0.1 * UM, (2048, 2048), device)
+        with kinematics.stage_model(False):
+            today = view.to_plane(position, base)
+        with kinematics.stage_model(True):
+            assert view.to_plane(position, base) == pytest.approx(today, abs=1e-12)
+
+
+def test_the_stage_map_draws_a_turned_position_without_its_own_turn(on_the_tree):
+    """On the tree the map hands the position over as recorded; turning it first, as
+    today's map does, lands on the same point."""
+    plane = StagePlane(_beam_view(), _at(SEM, 0.0, 0.0, 4 * MM))
+    at_fm = _at(FM, 50 * MM, -3 * MM, 4 * MM)
+    assert plane.point(at_fm) == pytest.approx(
+        plane.projection.to_plane(plane.in_pose(at_fm), plane.origin), abs=1e-9
     )

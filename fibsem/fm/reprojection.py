@@ -25,12 +25,14 @@ worse than refusing.
 from __future__ import annotations
 
 from copy import deepcopy
-from typing import TYPE_CHECKING, List, Tuple
+from typing import TYPE_CHECKING, List, Optional, Tuple
 
 import numpy as np
 
 from fibsem.fm.structures import FibsemHardwareGeometry
+from fibsem.geometry.kinematics import BEAMS, DeviceFrame, StageTree, stage_model_active
 from fibsem.geometry.movement import (
+    _image_y_flip,
     inverse_view_corrected_dy,
     view_corrected_stage_movement,
 )
@@ -46,6 +48,7 @@ def project_stage_position(
     pixel_size: float,
     image_shape: Tuple[int, int],
     geometry: FibsemHardwareGeometry,
+    device: Optional[DeviceFrame] = None,
 ) -> Point:
     """Where a stage position falls in a displayed FM image, in pixels.
 
@@ -55,12 +58,30 @@ def project_stage_position(
         pixel_size: image pixel size, in metres.
         image_shape: image shape as (height, width), in pixels.
         geometry: the geometry the image was captured under.
+        device: where the objective focuses, for the stage tree. Without it the tree
+            takes the beams' focus, which is exact for positions that share the
+            image's rotation and tilt.
 
     Returns:
         Point: pixel coordinates in the displayed image. Deliberately not clamped --
         a position outside the field of view returns coordinates outside the image
         bounds, which is what lets a caller draw a tile grid larger than the image.
     """
+    if stage_model_active():
+        view = float(np.deg2rad(geometry.camera_tilt))
+        frames = {device.name: device} if device is not None else None
+        tree = StageTree.from_geometry(geometry, devices=frames)
+        at = device.name if device is not None else BEAMS
+        x, y = tree.draw(position, base_position, view, at)
+        y *= _image_y_flip(
+            geometry, view, base_position.r or 0.0, base_position.t or 0.0
+        )
+        dx, dy = geometry.transform.apply_to_delta(x, y)
+        return Point(
+            x=image_shape[1] / 2 + dx / pixel_size,
+            y=image_shape[0] / 2 - dy / pixel_size,
+        )
+
     delta = position - base_position
 
     dy = inverse_view_corrected_dy(
