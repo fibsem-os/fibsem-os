@@ -525,5 +525,31 @@ def test_a_tiled_overview_keys_its_cells_where_the_stage_really_took_them(tmp_pa
     assert any(
         np.hypot(*np.subtract(keys["true"][s], keys["long"][s])) > 3 for s in shared
     )
-    # with a stage error there is no exhaustive squares case to key
-    assert not (tmp_path / "long" / "grid-squares").exists()
+    # the squares case follows its tiles too: found where the tiles put
+    # them, every required square called as keyed is a hit
+    case = load_case(tmp_path / "long" / "grid-squares" / "sim-0004")
+    assert check_case(case).ok, check_case(case).problems
+    answer = {
+        "squares": [s for s in case.key["squares"] if not s.get("optional")],
+        "pitch_px": case.key["pitch_px"],
+        "angle_deg": case.key["angle_deg"],
+    }
+    (score,) = score_case(case, answer)
+    assert score.result == "hit", score.details
+
+
+def test_a_square_a_seam_cuts_is_doubtful(tmp_path):
+    overview = sim_cases.render_overview(
+        4,
+        {"cell_type": "rpe"},
+        tiles=(2, 2),
+        stage_error={"scale": [1.05, 1.05]},
+        resolution=SMALL["resolution"],
+        hfw=SMALL["hfw"],
+        folder=tmp_path,
+    )
+    squares = sim_cases.find_squares(overview)
+    cut = [q for q in squares if q.seam]
+    assert cut
+    assert all(q.grade() == {"grade": "doubtful", "reason": "seam_cut"} for q in cut)
+    assert not any(q.in_view for q in cut)

@@ -101,4 +101,5 @@ Sim grid-selection cases can take the overview the way the app does:
 3 x 3 tiles with the tiled overview, on a simulated stage that steps 5% long
 with 1% jitter, and stitches them where they were meant to go. The key
 follows each cell onto the tile that shows it, so a misplaced tile moves
-its cells' key with it. With a stage error there is no grid-squares case.
+its cells' key with it. The grid-squares key does the same, and a square
+a seam cuts is doubtful.
