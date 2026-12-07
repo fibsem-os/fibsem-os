@@ -559,7 +559,6 @@ def placement_case(tmp_path):
             },
         },
         "key": {
-            "ok_mask": "reference/ok.png",
             "target_px": {"x": 100, "y": 50},
         },
     }
@@ -589,15 +588,8 @@ def test_setup_placement(placement_case):
     assert result(placement_case, {"x_px": 100, "y_px": 50}).result == "invalid"
 
 
-def test_a_placement_key_outside_reference_is_a_problem(placement_case):
-    placement_case.data["key"]["ok_mask"] = "experiment/ok.png"
-    problems = check_case(placement_case).problems
-    assert any("under reference/" in p for p in problems)
-
-
 def test_a_real_placement_is_keyed_by_a_target_and_a_tolerance(placement_case):
     key = placement_case.data["key"]
-    key.pop("ok_mask")
     assert check_case(placement_case).ok
     assert result(placement_case, _placed(104, 50)).result == "hit"
     assert result(placement_case, _placed(105, 50)).result == "miss"

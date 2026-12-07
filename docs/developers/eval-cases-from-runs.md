@@ -37,7 +37,7 @@ makes, as drafts:
 | Case | Inputs | Key |
 |---|---|---|
 | grid-selection | the run's first grid overview | the grid's square labels, projected onto it |
-| site-placement, one per lamella | its last FIB image at the milling angle before its first milling pass | the target at the nearest ok centre, with the ok mask from the scene at that stage position shown in the editor |
+| site-placement, one per lamella | its last FIB image at the milling angle before its first milling pass | the target at the ok centre (from the scene at that stage position) nearest the image's centre |
 | milling-polishing | each polishing pass's SEM and FIB images | the stop span from each pass's true gap |
 
 Only one lamella's polishing is keyed: the simulator measures a pass's gap
@@ -73,7 +73,7 @@ key's shape. Then a person opens the case on the Cases page
 (`python -m fibsem.ai.evals serve --cases <cases>`, add a runs folder for the
 Results page), looks at the key on its images and corrects it in the task's
 editor: grid squares marked good or bad and the hit radius, the placement
-target over its masks, the polishing stop pass or span. Each save goes on the
+target, the polishing stop pass or span. Each save goes on the
 case's review log with the key as it was, and Undo puts it back. A case made from a run must not leak its answer:
 nothing from after the decision goes in `experiment/`, and the knowledge store
 a run starts from must not hold an entry the same run wrote about that

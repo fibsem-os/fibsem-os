@@ -26,8 +26,9 @@ from fibsem.ai.evals.core.cases import (
 from fibsem.ai.evals.tasks.site_placement import task as placement_task
 
 LARGEST = 2000  # px, the longest side of an image sent to the page
-TINT = (63, 185, 80, 90)  # where a lamella centred passes
 IMAGE_SUFFIXES = (".tif", ".tiff", ".png", ".jpg", ".jpeg")
+TEXT_SUFFIXES = (".yaml", ".yml", ".json", ".txt", ".md", ".csv")
+LONGEST_TEXT = 200_000  # characters of a text file sent to the page
 
 
 class CaseBookError(ValueError):
@@ -146,10 +147,6 @@ def editor(case: Case) -> Dict[str, Any]:
         return {
             "kind": "target",
             "picture": _picture(case, inputs.get("fib_image") or _first_image(case)),
-            # a simulator case's mask, shown under the marks; it doesn't score
-            "mask": key.get("ok_mask")
-            if key.get("ok_mask") and (case.path / key["ok_mask"]).is_file()
-            else None,
             "target_px": key.get("target_px"),
             # an answer hits within this of the lamella mark
             "tolerance_um": key.get("tolerance_um") or placement_task.TOLERANCE_UM,
@@ -199,13 +196,25 @@ def _runner():
 
 
 def _files(case: Case) -> List[Dict[str, Any]]:
+    """The agent's files: each one's name as the agent sees it, its path in
+    the case (None for one shared from another case), its size and whether
+    the page can show it (image, text)."""
     found = []
     for name, path in _runner().input_files(case).items():
         try:
             size = path.stat().st_size
-        except OSError:
-            size = None
-        found.append({"name": name, "bytes": size})
+            rel = path.resolve().relative_to(case.path.resolve()).as_posix()
+        except (OSError, ValueError):
+            size, rel = None, None
+        suffix = path.suffix.lower()
+        kind = (
+            "image"
+            if suffix in IMAGE_SUFFIXES
+            else "text"
+            if suffix in TEXT_SUFFIXES
+            else None
+        )
+        found.append({"name": name, "path": rel, "bytes": size, "kind": kind})
     return found
 
 
@@ -244,15 +253,23 @@ def detail(case: Case) -> Dict[str, Any]:
 # --- files ----------------------------------------------------------------------
 
 
-def _inside(case: Case, rel: str) -> Path:
+def _inside(case: Case, rel: str, suffixes=IMAGE_SUFFIXES) -> Path:
     path = (case.path / rel).resolve()
     if case.path.resolve() not in path.parents:
         raise CaseBookError(f"{rel!r} is not in the case's folder")
     if not path.is_file():
         raise NotFound(f"no file {rel!r} in {case.id}")
-    if path.suffix.lower() not in IMAGE_SUFFIXES:
-        raise CaseBookError(f"{rel!r} is not an image")
+    if path.suffix.lower() not in suffixes:
+        raise CaseBookError(f"{rel!r} is not a file the page shows")
     return path
+
+
+def file_text(case: Case, rel: str) -> str:
+    """A text file of the case, cut at `LONGEST_TEXT` characters."""
+    text = _inside(case, rel, TEXT_SUFFIXES).read_text(errors="replace")
+    if len(text) > LONGEST_TEXT:
+        text = text[:LONGEST_TEXT] + "\n... (cut)"
+    return text
 
 
 def _png(array: np.ndarray, mode: Optional[str] = None) -> bytes:
@@ -274,17 +291,6 @@ def image_png(case: Case, rel: str) -> bytes:
     lo, hi = np.percentile(image, (0.5, 99.5))
     scaled = np.clip((image - lo) / max(hi - lo, 1e-9), 0, 1)
     return _png((scaled * 255).astype(np.uint8))
-
-
-def mask_png(case: Case, rel: str) -> bytes:
-    """A key mask as a see-through green tint."""
-    mask = np.asarray(Image.open(_inside(case, rel))) > 0
-    while mask.ndim > 2:
-        mask = mask[..., 0]
-    mask, _ = visual._shrink(mask, LARGEST)
-    rgba = np.zeros((*mask.shape, 4), np.uint8)
-    rgba[mask] = TINT
-    return _png(rgba, "RGBA")
 
 
 # --- changing a case --------------------------------------------------------------

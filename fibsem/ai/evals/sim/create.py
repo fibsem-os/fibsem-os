@@ -9,8 +9,9 @@ be asked again, with the same images:
 - grid-selection: the run's grid overview; the key is the grid's square
   labels, each square's centre projected onto the overview
 - site-placement: each lamella's last FIB image at the milling angle before
-  its first milling pass, as Setup placed it; the key is the ok and bad
-  masks drawn from the scene at that image's stage position
+  its first milling pass, as Setup placed it; the key's target is the
+  ok centre (from the scene at that image's stage position) nearest the
+  image's centre
 - milling-polishing: each lamella's polishing passes, with the SEM and FIB
   images taken after each; the key is the stop span from each pass's true gap
 
@@ -287,8 +288,8 @@ def site_placement(
     item: str,
     first_pass: Optional[float],
 ) -> Optional[Path]:
-    """*item*'s Setup FIB image and task configs, with the ok mask from the
-    scene at the image's stage position (shown in the editor only)."""
+    """*item*'s Setup FIB image and task configs, with the target from the
+    scene at the image's stage position."""
     from fibsem.structures.settings import BeamType, FibsemStagePosition, Point
 
     experiment = Path(record["experiment"])
@@ -325,7 +326,6 @@ def site_placement(
         return None
     folder = out / "site-placement" / f"{name}-{item}"
     (folder / "experiment").mkdir(parents=True, exist_ok=True)
-    (folder / "reference").mkdir(parents=True, exist_ok=True)
     shutil.copy2(source, folder / "experiment" / "setup_ib.tif")
     pixel_um = hfw / resolution[0] * 1e6
     placement_make.write_task_config(folder, config)
@@ -333,7 +333,6 @@ def site_placement(
         folder, tifffile.imread(source).astype(float), pixel_um, lamella_um
     )
     step = placement_make.STEP
-    placement_make._save_mask(ok, resolution, folder / "reference" / "ok-mask.png")
     # the target: the ok centre nearest the image's centre
     rows, cols = np.nonzero(ok)
     ys, xs = rows * step + step / 2, cols * step + step / 2
@@ -360,9 +359,7 @@ def site_placement(
             "key": {
                 "status": "keyed",
                 "keyed_by": "simulator",
-                "ok_mask": "reference/ok-mask.png",
                 "target_px": {"x": float(xs[nearest]), "y": float(ys[nearest])},
-                "ok_fraction": round(float(ok.mean()), 4),
             },
         },
     )

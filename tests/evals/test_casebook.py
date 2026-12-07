@@ -7,7 +7,6 @@ import pytest
 import tifffile
 import yaml
 from fastapi.testclient import TestClient
-from PIL import Image
 
 from fibsem.ai.evals.core import casebook
 from fibsem.ai.evals.core.cases import FORMAT, load_case
@@ -78,17 +77,11 @@ def root(tmp_path):
                 "fib_pixel_size_um": 0.05,
                 "lamella_um": {"width": 1.0, "spacing": 0.5},
             },
-            "key": {
-                "ok_mask": "reference/ok-mask.png",
-                "target_px": {"x": 40, "y": 30},
-            },
+            "key": {"target_px": {"x": 40, "y": 30}},
         },
     )
     _tif(place / "experiment" / "setup_ib.tif")
-    (place / "reference").mkdir()
-    mask = np.zeros((60, 80), np.uint8)
-    mask[20:40, 30:50] = 255
-    Image.fromarray(mask).save(place / "reference" / "ok-mask.png")
+    (place / "experiment" / "task-config.yaml").write_text("Rough Milling: {}\n")
     return tmp_path
 
 
@@ -107,7 +100,10 @@ def test_each_task_gets_its_own_editor(root):
     assert stop["kind"] == "stop" and stop["stop_after"] == ["P01"]
     assert [p["images"] for p in stop["passes"]][1] == {"fib": "experiment/P02-fib.tif"}
     target = casebook.editor(casebook.find(root, "s1"))
-    assert target["kind"] == "target" and target["mask"] == "reference/ok-mask.png"
+    assert target["kind"] == "target" and "mask" not in target
+    files = {f["name"]: f for f in casebook.detail(casebook.find(root, "s1"))["files"]}
+    assert files["setup_ib.tif"]["kind"] == "image"
+    assert files["task-config.yaml"]["path"] == "experiment/task-config.yaml"
 
 
 def test_a_key_edit_is_saved_logged_and_undone(root):
@@ -146,9 +142,8 @@ def test_a_case_is_marked_ready_and_back(root):
 
     back = review.undo(ready)
     assert back.data.get("status") == case.data.get("status")
-    # a key with problems can't be ready
+    # a case with problems (s1's lamella sizes are short) can't be ready
     broken = casebook.find(root, "s1")
-    (broken.path / "reference" / "ok-mask.png").unlink()
     with pytest.raises(casebook.CaseBookError, match="not ready"):
         casebook.set_status(broken, "ready")
 
@@ -161,11 +156,16 @@ def test_the_routes(root):
         "/evals/cases/g1/image.png", params={"path": "experiment/overview.tif"}
     )
     assert image.status_code == 200 and image.content[:4] == b"\x89PNG"
-    mask = client.get(
-        "/evals/cases/s1/mask.png",
-        params={"path": "reference/ok-mask.png"},
+    text = client.get(
+        "/evals/cases/s1/text", params={"path": "experiment/task-config.yaml"}
     )
-    assert mask.status_code == 200
+    assert text.status_code == 200 and text.text.startswith("Rough Milling")
+    assert (
+        client.get(
+            "/evals/cases/s1/text", params={"path": "experiment/setup_ib.tif"}
+        ).status_code
+        == 409
+    )
     outside = client.get(
         "/evals/cases/g1/image.png",
         params={"path": "../../site-placement/s1/case.yaml"},

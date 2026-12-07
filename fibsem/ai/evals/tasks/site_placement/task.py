@@ -202,11 +202,6 @@ def fiducial_rules(case: Case, fiducial: Box, lamella_xy: tuple) -> Dict[str, bo
     }
 
 
-def _mask(case: Case, rel: str) -> np.ndarray:
-    with Image.open(case.path / rel) as image:
-        return np.asarray(image.convert("L")) > 0
-
-
 def _fiducial(answer: Dict[str, Any]) -> tuple:
     """The answer's fiducial centre."""
     try:
@@ -220,8 +215,7 @@ def score_setup_placement(
 ) -> tuple:
     """Pass or fail. A hit when the lamella's centre lands within the
     tolerance of the key's mark (``target_px``) and the answer's fiducial
-    keeps every rule (``fiducial_rules``); else a miss. A simulator case's
-    ``ok_mask`` is for the picture only."""
+    keeps every rule (``fiducial_rules``); else a miss."""
     x, y = _point(answer)
     size = float(pixel_size_um(case))
     target = key["target_px"]
@@ -244,19 +238,12 @@ def score_setup_placement(
 
 
 def draw_setup_placement(case: Case, runs: List[Run]):
-    """The FIB image with the key's mask tinted green, or the person's marks
-    and their tolerance, and each repeat's lamella centre as an x (its
+    """The FIB image with the key's mark and its tolerance, and each repeat's lamella centre as an x (its
     fiducial as a +)."""
     image = _read_image(_input(case, "fib_image"))
     fig, ax = _figure(10, 7)
     h, w = image.shape
     _show(ax, image, extent=(0, w, h, 0))
-    path = case.key.get("ok_mask")
-    if path and (case.path / path).is_file():
-        mask = _mask(case, path)
-        tint = np.zeros((*mask.shape, 4))
-        tint[mask] = (0.17, 0.63, 0.17, 0.35)
-        ax.imshow(tint, extent=(0, w, h, 0))
     size = pixel_size_um(case)
     radius = float(case.key.get("tolerance_um") or TOLERANCE_UM) / size if size else 0
     from matplotlib.patches import Circle
@@ -282,10 +269,7 @@ def draw_setup_placement(case: Case, runs: List[Run]):
             f"r{result['repeat']} {score_case(case, answer or {})[0].result}"
         )
     ax.set_title(
-        (
-            "FIB image. circle: the lamella's mark and how close an answer must be"
-            + ("; green: where the scene allows a lamella" if path else "")
-        )
+        ("FIB image. circle: the lamella's mark and how close an answer must be")
         + (f"\n{'; '.join(results)}" if results else ""),
         fontsize=9,
     )
@@ -299,12 +283,6 @@ def pixel_size_um(case: Case) -> Optional[float]:
 
 def check_key(case: Case, key: Dict[str, Any]) -> List[str]:
     problems = []
-    # a simulator case has a mask; a real one is keyed by its marks alone
-    rel = key.get("ok_mask")
-    if rel and not str(rel).startswith("reference/"):
-        problems.append("key ok_mask must sit under reference/, out of sight")
-    elif rel and not (case.path / rel).is_file():
-        problems.append(f"key ok_mask {rel} is missing")
     if not {"x", "y"} <= set(key.get("target_px") or {}):
         problems.append("key has no target_px x, y")
     rel = (case.data.get("inputs") or {}).get("task_config")

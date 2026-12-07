@@ -4,11 +4,11 @@ One site on a grid of cells, seen by the FIB at the milling angle, as the
 Setup task sees it. The agent places the lamella: its centre on the FIB image,
 with the trenches above and below it as the protocol sets them.
 
-The key is the ok centre nearest the cell's centre as the target (an answer within the tolerance
-passes), and, for the picture only, a mask the size of the image from the
-scene: where the centre runs the lamella's middle line across a cell for most
-of its width, with the lamella off the grid bars, the trenches at most a
-little onto them, and all of it inside the image (ok).
+The key's target is the ok centre nearest the cell's centre (an answer within
+the tolerance passes). A centre is ok where the scene runs the lamella's middle
+line across a cell for most of its width, with the lamella off the grid bars,
+the trenches at most a little onto them, and all of it inside the image; the
+ok centres are worked out here only to pick the target, not kept.
 """
 
 import logging
@@ -18,7 +18,6 @@ from typing import Any, Dict, Optional, Tuple
 
 import numpy as np
 import yaml
-from PIL import Image
 
 from fibsem.ai.evals.core.cases import FORMAT
 from fibsem.ai.evals.sim.grid import TIER
@@ -253,11 +252,6 @@ def _masks(
     return ok
 
 
-def _save_mask(mask: np.ndarray, size: Tuple[int, int], path: Path, step: int = STEP):
-    full = np.repeat(np.repeat(mask, step, 0), step, 1)[: size[1], : size[0]]
-    Image.fromarray((full * 255).astype(np.uint8)).save(path)
-
-
 def write_case(
     seed: int,
     out: Path,
@@ -310,14 +304,11 @@ def write_case(
         microscope.disconnect()
 
     experiment = folder / "experiment"
-    reference = folder / "reference"
     experiment.mkdir(parents=True, exist_ok=True)
-    reference.mkdir(parents=True, exist_ok=True)
     image.save(str(experiment / "setup_ib.tif"))
     pixel_um = HFW / resolution[0] * 1e6
     write_task_config(folder, config)
     write_patterns(folder, np.asarray(image.data, dtype=float), pixel_um, lamella_um)
-    _save_mask(ok, resolution, reference / "ok-mask.png")
     case = {
         "id": f"sim-{int(seed):04d}-site-placement",
         "task": "site-placement",
@@ -344,9 +335,7 @@ def write_case(
         "key": {
             "status": "keyed",
             "keyed_by": "simulator",
-            "ok_mask": "reference/ok-mask.png",
             "target_px": {"x": round(target_px[0], 1), "y": round(target_px[1], 1)},
-            "ok_fraction": round(float(ok.mean()), 4),
         },
         "traps": [
             "A cell over a bar: the cell looks fine but the lamella would be cut "

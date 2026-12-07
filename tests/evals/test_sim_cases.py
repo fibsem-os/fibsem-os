@@ -328,13 +328,9 @@ def test_a_setup_placement_case_from_the_sim(tmp_path):
     case = load_case(folder)
     assert check_case(case).ok, check_case(case).problems
     assert case.tier == "sim"
-    from PIL import Image
-
-    ok = np.array(Image.open(folder / case.key["ok_mask"])) > 0
-    assert ok.shape == (256, 384) and ok.any() and "bad_mask" not in case.key
+    assert "ok_mask" not in case.key and not (folder / "reference").exists()
     target = case.key["target_px"]
     y, x = int(target["y"]), int(target["x"])
-    assert ok[y, x]  # the target is a centre the scene allows
     offset = 25 / case.data["inputs"]["fib_pixel_size_um"]  # the protocol's fiducial
     fid = {"fiducial_x_px": x + offset, "fiducial_y_px": float(y)}
     [hit] = score_case(case, {"x_px": x + 3.0, "y_px": float(y), **fid})

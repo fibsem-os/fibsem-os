@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CircleCheck, CircleDashed, ListFilter, Search } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Popup } from "@/components/ui/popup";
 import { cn } from "@/lib/utils";
 
@@ -51,7 +52,6 @@ type Editor =
   | {
       kind: "target";
       picture: Picture | null;
-      mask: string | null;
       target_px: { x: number; y: number } | null;
       tolerance_um: number;
       neighbours_px?: { x: number; y: number }[];
@@ -74,6 +74,13 @@ interface Source {
   simulator?: { seed?: number };
 }
 
+interface AgentFile {
+  name: string;
+  path: string | null;
+  bytes: number | null;
+  kind: "image" | "text" | null;
+}
+
 interface CaseDetail {
   id: string;
   task: string;
@@ -89,7 +96,7 @@ interface CaseDetail {
   key_text: string;
   editor: Editor;
   edits: number;
-  files: { name: string; bytes: number | null }[];
+  files: AgentFile[];
   values: [string, string][];
   last: { id: string; action: string } | null;
 }
@@ -471,17 +478,19 @@ function Segmented<T extends string>({
 function Split({
   main,
   side,
+  scoring,
   info,
 }: {
   main: ReactNode;
   side: ReactNode;
+  scoring?: ReactNode;
   info: Panel;
 }) {
   return (
     <div className="flex min-h-0 flex-1 flex-wrap gap-4">
       <div className="min-w-0 flex-[999_1_560px]">{main}</div>
       <aside className="flex flex-[1_1_240px] flex-col gap-5 text-[12px] lg:max-w-[280px]">
-        {info(side)}
+        {info(side, scoring)}
       </aside>
     </div>
   );
@@ -658,9 +667,8 @@ function PointsEditor({
   );
 }
 
-/** Site placement: the FIB image, the key's mask on a simulator case (green:
- * where a lamella fits, a picture aid only), and the person's lamella mark
- * with the protocol's milling drawn around it; drag it to move it. */
+/** Site placement: the FIB image and the person's lamella mark with the
+ * protocol's milling drawn around it; drag it to move it. */
 function TargetEditor({
   d,
   e,
@@ -674,15 +682,11 @@ function TargetEditor({
 }) {
   const [target, setTarget] = useState(e.target_px);
   const [tolerance, setTolerance] = useState(e.tolerance_um);
-  const [masks, setMasks] = useState(true);
   const reset = () => {
     setTarget(e.target_px);
     setTolerance(e.tolerance_um);
   };
   useEffect(reset, [e]);
-  // a simulator case's mask is shown under the marks; it doesn't score
-  const masked = !!e.mask;
-  useKeys({ m: () => setMasks((m) => !m) });
   if (!e.picture)
     return (
       <p className="text-[13px] text-destructive">The FIB image is missing.</p>
@@ -700,16 +704,6 @@ function TargetEditor({
           src={imageUrl(d.id, e.picture.path)}
           size={e.picture.size}
           onDrag={drag}
-          layers={
-            masks &&
-            e.mask && (
-              <img
-                src={`${casePath(d.id)}/mask.png?path=${enc(e.mask)}`}
-                alt=""
-                className="pointer-events-none absolute inset-0 h-full w-full"
-              />
-            )
-          }
         >
           {(e.neighbours_px ?? []).map((n, i) => (
             <Footprint
@@ -751,9 +745,24 @@ function TargetEditor({
           <p className="m-0 text-muted-foreground">
             Drag the lamella to where you would place it.
           </p>
+          <SaveRow
+            changed={changed}
+            saver={saver}
+            save={() => {
+              const key: Key = { ...d.key, target_px: target };
+              delete key.fiducial_px;
+              key.tolerance_um = tolerance;
+              saver.save(key);
+            }}
+            discard={reset}
+          />
+        </>
+      }
+      scoring={
+        <div className="flex flex-col gap-2">
           <div className="flex items-center gap-2 text-muted-foreground">
             <span title="The agent's lamella hits when it is this close">
-              Hit within
+              Lamella hits within
             </span>
             <span className="ml-auto flex items-center rounded border border-border">
               {[-0.5, 0.5].map((step, i) => (
@@ -775,37 +784,12 @@ function TargetEditor({
               </span>
             </span>
           </div>
-          <p
-            className="m-0 text-muted-foreground"
-            title="Wholly inside the image, clear of this lamella's milling (the dashed box) and of each neighbour's"
-          >
-            The agent's fiducial is checked against rules, not a mark.
+          <p className="m-0 leading-relaxed text-muted-foreground">
+            The fiducial passes when it is wholly inside the image and clear of
+            this lamella's milling (the dashed box) and each neighbour's. Both
+            must pass.
           </p>
-          {masked && (
-            <label
-              className="flex items-center gap-2 text-muted-foreground"
-              title="Show the key's mask (M)"
-            >
-              <input
-                type="checkbox"
-                checked={masks}
-                onChange={(ev) => setMasks(ev.target.checked)}
-              />
-              <span>Where a lamella fits</span>
-            </label>
-          )}
-          <SaveRow
-            changed={changed}
-            saver={saver}
-            save={() => {
-              const key: Key = { ...d.key, target_px: target };
-              delete key.fiducial_px;
-              key.tolerance_um = tolerance;
-              saver.save(key);
-            }}
-            discard={reset}
-          />
-        </>
+        </div>
       }
       info={info}
     />
@@ -1115,12 +1099,21 @@ function Section({
 }
 
 /** The side panel, given the editor's tools. */
-type Panel = (tools: ReactNode) => ReactNode;
+type Panel = (tools: ReactNode, scoring?: ReactNode) => ReactNode;
 
 /** The side panel: the case (its tools, brief and details) or where it came
  * from, as two tabs. */
-function Info({ d, tools }: { d: CaseDetail; tools: ReactNode }) {
+function Info({
+  d,
+  tools,
+  scoring,
+}: {
+  d: CaseDetail;
+  tools: ReactNode;
+  scoring?: ReactNode;
+}) {
   const [tab, setTab] = useState<"case" | "files" | "experiment">("case");
+  const [open, setOpen] = useState<AgentFile | null>(null);
   const { experiment, item } = d.source;
   const sessions = d.source.agent_sessions ?? [];
   return (
@@ -1149,6 +1142,7 @@ function Info({ d, tools }: { d: CaseDetail; tools: ReactNode }) {
               {d.brief}
             </p>
           </Section>
+          {scoring && <Section title="Scoring">{scoring}</Section>}
         </>
       ) : tab === "files" ? (
         <>
@@ -1159,7 +1153,16 @@ function Info({ d, tools }: { d: CaseDetail; tools: ReactNode }) {
                   key={f.name}
                   className="flex justify-between gap-3 py-0.5 font-mono text-[12px]"
                 >
-                  <span className="break-all">{f.name}</span>
+                  {f.kind && f.path ? (
+                    <button
+                      onClick={() => setOpen(f)}
+                      className="cursor-pointer break-all border-0 bg-transparent p-0 text-left font-mono text-link hover:underline"
+                    >
+                      {f.name}
+                    </button>
+                  ) : (
+                    <span className="break-all">{f.name}</span>
+                  )}
                   <span className="shrink-0 text-muted-foreground">
                     {size(f.bytes)}
                   </span>
@@ -1170,6 +1173,7 @@ function Info({ d, tools }: { d: CaseDetail; tools: ReactNode }) {
           {d.values.length > 0 && (
             <Section title="Values in the task" rows={d.values} />
           )}
+          <FileView id={d.id} file={open} onClose={() => setOpen(null)} />
         </>
       ) : (
         <Section
@@ -1186,6 +1190,58 @@ function Info({ d, tools }: { d: CaseDetail; tools: ReactNode }) {
         />
       )}
     </>
+  );
+}
+
+/** One of the agent's files, as it would read it: an image, or a text
+ * file's text. */
+function FileView({
+  id,
+  file,
+  onClose,
+}: {
+  id: string;
+  file: AgentFile | null;
+  onClose: () => void;
+}) {
+  const text = useQuery({
+    queryKey: ["case-file", id, file?.path],
+    enabled: file?.kind === "text" && !!file.path,
+    queryFn: async () => {
+      const r = await fetch(
+        `${casePath(id)}/text?path=${enc(file?.path ?? "")}`,
+      );
+      if (!r.ok) throw new Error(await r.text());
+      return r.text();
+    },
+  });
+  return (
+    <Dialog open={file != null} onOpenChange={(o) => !o && onClose()}>
+      {file && (
+        <DialogContent
+          title={file.name}
+          className="w-[min(1200px,calc(100vw-32px))]"
+        >
+          <div className="min-h-0 overflow-auto p-4">
+            {file.kind === "image" && file.path ? (
+              <img
+                src={imageUrl(id, file.path)}
+                alt={file.name}
+                className="block h-auto max-w-full"
+              />
+            ) : (
+              <pre className="m-0 whitespace-pre-wrap font-mono text-[12px] leading-snug">
+                {text.isLoading
+                  ? "Loading..."
+                  : text.error
+                    ? String(text.error)
+                    : text.data}
+              </pre>
+            )}
+          </div>
+        </DialogContent>
+      )}
+    </Dialog>
   );
 }
 
@@ -1268,7 +1324,9 @@ function CaseView({ id }: { id: string }) {
     undo: () => undo.mutate(),
     canUndo: d.edits > 0 && d.last?.action === "edit",
   };
-  const info: Panel = (tools) => <Info d={d} tools={tools} />;
+  const info: Panel = (tools, scoring) => (
+    <Info d={d} tools={tools} scoring={scoring} />
+  );
   return (
     <div className="flex flex-col gap-3 p-4">
       <header className="flex items-center gap-2">
