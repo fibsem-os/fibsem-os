@@ -195,7 +195,7 @@ def collect(microscope) -> Dict[str, dict]:
                     continue
                 gap = max(abs(p - q) for p, q in zip(today, model)) / UM
                 reason = (
-                    None if _half_or_no_turn(r, tree.rotation_reference) else "lean"
+                    None if _half_or_no_turn(r, tree.rotation_reference) else "pitch"
                 )
                 _record(cells["step"], list(today), gap, reason)
 
@@ -245,11 +245,12 @@ def _record(cell, today, gap, reason=None) -> None:
 
 
 REASONS = {
-    "lean": (
+    "pitch": (
         "open",
-        "Sign of the surface's lean along x away from the reference rotation. The "
-        "tree turns the surface the way a change of orientation turns a site; "
-        "today's step turns it the other way. To settle at the instrument.",
+        "Sign of the surface's pitch (its turn about y, which tilts it along image "
+        "x) away from the reference rotation. The tree turns the surface the way a "
+        "change of orientation turns a site; today's step turns it the other way. "
+        "To settle at the instrument.",
     ),
     "turn": (
         "fixed",
@@ -278,7 +279,7 @@ def status(cell: dict) -> Tuple[str, str]:
         return "none", "No case for this configuration."
     if not cell["reasons"]:
         return "match", f"{cell['cases']} cases, all within {MATCH_UM} um."
-    order = ("unexplained", "lean", "tilt", "turn")
+    order = ("unexplained", "pitch", "tilt", "turn")
     worst = next(key for key in order if key in cell["reasons"])
     kind, why = REASONS[worst]
     notes = [

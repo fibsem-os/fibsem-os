@@ -65,7 +65,7 @@ class StageTree:
 
     Args:
         shuttle_pre_tilt: the fixed pre-tilt joint, in radians.
-        rotation_reference: the rotation at which the pre-tilt leans towards the
+        rotation_reference: the rotation at which the pre-tilt slopes towards the
             electron column's side, in radians.
         rotation_centre: the stage (x, y) that puts the rotation axis under the beams.
         has_rotation: False for a stage with no rotation joint.
