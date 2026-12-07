@@ -43,6 +43,11 @@ makes, as drafts:
 Only one lamella's polishing is keyed: the simulator measures a pass's gap
 from every cut made so far, wherever it was.
 
+site-coincidence has no case from a simulator run yet; make them with
+`python -m fibsem.ai.evals make-sim --task site-coincidence`: the stage sits
+over a cell a few µm off coincidence, and the key is where the SEM's centre
+is on the FIB image, exact from the scene.
+
 ### From a real run (an agent, then a person)
 
 Ask a coding agent for the case, naming the decision: "a site-placement case
@@ -54,6 +59,7 @@ case with `status: draft`:
 | grid-selection | the grid overview the agent picked sites on | the site-picks' review answers; a rejected pick with marks gives a better square |
 | site-placement | the FIB image Setup placed the lamella on (`ref_<task>_*_ib.tif`, the last before milling), and the lamella's own task configs from `experiment.yaml` saved as `experiment/task-config.yaml` (inputs `task_config`; the patterns picture and the rules take the lamella's sizes from it); the other lamellae whose milling reaches the image as `inputs.neighbours_px` (`site_placement.make.neighbours_on_image`) | the site-placement answer: Accept keeps the agent's centre (`target_px`), Reject's mark gives where it should go; the agent's lamella passes within `tolerance_um` (2 µm by default), its fiducial by rules (inside the image, clear of its own and its neighbours' milling) |
 | milling-polishing | each pass's SEM and FIB images, in order | the milling-polishing answer and the `site-outcome`: where it should have stopped |
+| site-coincidence | an SEM and FIB image pair taken at the milling angle from one stage position, before coincidence was corrected (e.g. Setup's first `ref_*_eb.tif` / `ref_*_ib.tif`), with both pixel sizes and the milling angle | a person marks, on the FIB image, the feature at the SEM image's centre (`target_px`); the answer hits within `tolerance_um` (2 µm by default) |
 
 Either way the case's `source:` says where it came from, so it can be traced
 back: the experiment (`id`, `name`, `path`), the agent sessions that worked on

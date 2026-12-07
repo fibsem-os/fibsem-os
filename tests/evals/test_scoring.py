@@ -9,7 +9,7 @@ import yaml
 from PIL import Image
 
 from fibsem.ai.evals.__main__ import main
-from fibsem.ai.evals.core.cases import check_case, find_cases, load_case
+from fibsem.ai.evals.core.cases import case_brief, check_case, find_cases, load_case
 from fibsem.ai.evals.core.scoring import score_case
 from fibsem.ai.evals.tasks.grid_squares.task import placed_scale
 
@@ -653,3 +653,33 @@ def test_a_case_without_a_brief_gets_its_task_s(placement_case):
     assert not any("brief" in p for p in check_case(placement_case).problems)
     placement_case.data["brief"] = "its own"
     assert case_brief(placement_case) == "its own"
+
+
+def test_site_coincidence_scores_the_fib_point_within_a_tolerance(tmp_path):
+    folder = tmp_path / "site-coincidence" / "c1"
+    (folder / "experiment").mkdir(parents=True)
+    for name in ("sem.tif", "fib.tif"):
+        Image.fromarray(np.zeros((100, 200), np.uint8)).save(
+            folder / "experiment" / name
+        )
+    data = {
+        "id": "c1",
+        "task": "site-coincidence",
+        "format": 0,
+        "inputs": {
+            "sem_image": "experiment/sem.tif",
+            "fib_image": "experiment/fib.tif",
+            "fib_pixel_size_um": 0.5,
+        },
+        "key": {"status": "keyed", "target_px": {"x": 100, "y": 60}},
+    }
+    (folder / "case.yaml").write_text(yaml.safe_dump(data))
+    case = load_case(folder)
+    assert check_case(case).ok and case_brief(case)
+    # 2 um at 0.5 um/px is 4 px
+    hit = result(case, {"fib_x_px": 103, "fib_y_px": 60})
+    assert hit.result == "hit" and hit.details["to_target_um"] == 1.5
+    assert result(case, {"fib_x_px": 105, "fib_y_px": 60}).result == "miss"
+    assert result(case, {"fib_x_px": 100}).result == "invalid"
+    case.data["key"]["tolerance_um"] = 3.0
+    assert result(case, {"fib_x_px": 105, "fib_y_px": 60}).result == "hit"

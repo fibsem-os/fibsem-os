@@ -125,12 +125,13 @@ def _arctis():
 
 
 class _FibMap:
-    """World (m) to FIB image px at one pose, for points on the film or above
-    it: the inverse of the mapping the scene renders the beam with."""
+    """World (m) to FIB image px (or SEM, with *beam*) at one pose, for
+    points on the film or above it: the inverse of the mapping the scene
+    renders the beam with."""
 
-    def __init__(self, microscope, scene, resolution, hfw):
+    def __init__(self, microscope, scene, resolution, hfw, beam=BeamType.ION):
         self.scene = scene
-        self.beam = BeamType.ION
+        self.beam = beam
         self.projection = BeamStageProjection.from_microscope(
             microscope, beam_type=self.beam
         )

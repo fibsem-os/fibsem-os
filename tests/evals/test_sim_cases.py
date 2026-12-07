@@ -15,6 +15,7 @@ from fibsem.ai.evals.sim import grid as sim_cases
 from fibsem.ai.evals.tasks.milling_fm_check import make as sim_coincidence
 from fibsem.ai.evals.tasks.milling_polishing import make as sim_polishing
 from fibsem.ai.evals.tasks.milling_rough import make as sim_rough
+from fibsem.ai.evals.tasks.site_coincidence import make as sim_site_coincidence
 from fibsem.ai.evals.tasks.site_correlation import make as sim_correlation
 from fibsem.ai.evals.tasks.site_fm_target import make as sim_fm_target
 from fibsem.ai.evals.tasks.site_placement import make as sim_placement
@@ -482,3 +483,15 @@ def test_neighbours_are_the_other_lamellae_whose_milling_reaches_the_image(
     )
     assert [n["name"] for n in found] == ["Site-02", "Site-03"]
     assert found[0]["x"] == 160.0 and found[0]["y"] == 50.0
+
+
+def test_a_site_coincidence_case_from_the_sim(tmp_path):
+    folder = sim_site_coincidence.write_case(1, tmp_path, resolution=(384, 256))
+    case = load_case(folder)
+    assert check_case(case).ok, check_case(case).problems
+    assert case.tier == "sim" and "brief" not in case.data
+    target = case.key["target_px"]
+    # off coincidence, the SEM's centre is elsewhere on the FIB image but on it
+    assert 0 < target["x"] < 384 and 0 < target["y"] < 256
+    [hit] = score_case(case, {"fib_x_px": target["x"] + 2, "fib_y_px": target["y"]})
+    assert hit.result == "hit", hit.details

@@ -24,6 +24,7 @@ from fibsem.ai.evals.core.cases import (
     load_case,
     stop_passes,
 )
+from fibsem.ai.evals.tasks.site_coincidence import task as coincidence_task
 from fibsem.ai.evals.tasks.site_placement import task as placement_task
 
 LARGEST = 2000  # px, the longest side of an image sent to the page
@@ -160,6 +161,16 @@ def editor(case: Case) -> Dict[str, Any]:
             "neighbours_px": inputs.get("neighbours_px") or [],
             "pixel_size_um": pixel_um,
             "lamella_um": lamella,
+        }
+    if case.task == "site-coincidence":
+        return {
+            "kind": "pair",
+            # the SEM image whose centre the agent finds on the FIB image
+            "sem": _picture(case, inputs.get("sem_image")),
+            "picture": _picture(case, inputs.get("fib_image")),
+            "target_px": key.get("target_px"),
+            "tolerance_um": key.get("tolerance_um") or coincidence_task.TOLERANCE_UM,
+            "pixel_size_um": inputs.get("fib_pixel_size_um"),
         }
     if case.task == "milling-polishing":
         truth = _pass_truth(case)
