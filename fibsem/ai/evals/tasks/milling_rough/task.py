@@ -16,11 +16,9 @@ ROUGH_CHECKS = ("milled_through", "intact")
 def score_rough_milling(
     case: Case, answer: Dict[str, Any], key: Dict[str, Any]
 ) -> tuple:
-    """A hit when every step's two answers match the key. Calling a step
-    through, or the lamella intact, when it is not is costly: the run would
-    carry on from a lamella that needs redoing or is lost."""
+    """A hit when every step's two answers match the key."""
     names = pass_names(case)
-    wrong, costly, total = [], 0, 0
+    wrong, total = [], 0
     for check in ROUGH_CHECKS:
         said = answer.get(check)
         if not isinstance(said, dict):
@@ -31,12 +29,9 @@ def score_rough_milling(
             got = yes_no(said[name]) if name in said else None
             if got != want:
                 wrong.append(f"{name} {check}")
-                costly += int(got is True and want is False)
     details = {"correct": total - len(wrong), "total": total}
     if wrong:
         details["wrong"] = wrong
-    if costly:
-        details["costly"] = costly
     return ("miss" if wrong else "hit"), details
 
 

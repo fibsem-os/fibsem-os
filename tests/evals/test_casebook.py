@@ -107,9 +107,7 @@ def test_each_task_gets_its_own_editor(root):
     assert stop["kind"] == "stop" and stop["stop_after"] == ["P01"]
     assert [p["images"] for p in stop["passes"]][1] == {"fib": "experiment/P02-fib.tif"}
     target = casebook.editor(casebook.find(root, "s1"))
-    assert target["kind"] == "target" and target["masks"] == {
-        "ok": "reference/ok-mask.png"
-    }
+    assert target["kind"] == "target" and target["mask"] == "reference/ok-mask.png"
 
 
 def test_a_key_edit_is_saved_logged_and_undone(root):
@@ -146,7 +144,7 @@ def test_the_routes(root):
     assert image.status_code == 200 and image.content[:4] == b"\x89PNG"
     mask = client.get(
         "/evals/cases/s1/mask.png",
-        params={"path": "reference/ok-mask.png", "tint": "ok"},
+        params={"path": "reference/ok-mask.png"},
     )
     assert mask.status_code == 200
     outside = client.get(

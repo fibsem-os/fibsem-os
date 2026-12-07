@@ -81,7 +81,6 @@ def score_site_selection(
         "bad_picks": len(bad_picks),
         "unkeyed_picks": unkeyed,
         **({"example_picks": on_example} if example else {}),
-        "costly": len(bad_picks),
         "per_pick": per_pick,
     }
     return ("hit" if found and fraction >= wanted else "miss"), details

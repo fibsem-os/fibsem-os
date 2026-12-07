@@ -4,11 +4,10 @@ One site on a grid of cells, seen by the FIB at the milling angle, as the
 Setup task sees it. The agent places the lamella: its centre on the FIB image,
 with the trenches above and below it as the protocol sets them.
 
-The key is two masks the size of the image, from the scene: where the centre
+The key is a mask the size of the image, from the scene: where the centre
 runs the lamella's middle line across a cell for most of its width, with the
 lamella off the grid bars, the trenches at most a little onto them, and all of
-it inside the image (ok); and where the lamella itself would sit on a bar (bad,
-a costly miss). Anything else, such as a lamella in bare ice, is a plain miss.
+it inside the image (ok). A centre there passes; anywhere else fails.
 """
 
 import logging
@@ -44,7 +43,6 @@ LAMELLA = {
 }
 ON_CELL = 0.7  # of the lamella's middle line on a cell, to be ok
 TRENCH_ON_BAR = 0.3  # of the trenches that may run onto a bar and still be ok
-ON_BAR = 0.02  # of the lamella itself on a bar: bad
 STEP = 2  # px between the centres the key tests
 
 BRIEF = (
@@ -52,7 +50,8 @@ BRIEF = (
     "the lamella through a cell here: give its centre as x, y px on the image. "
     "The lamella is {w:.1f} um wide and {s:.1f} um high between the trenches; "
     "the upper and lower trenches are {u:.1f} um and {lo:.1f} um high, above "
-    "and below it. The fiducial goes {f:.0f} um to the right of the centre. "
+    "and below it. The fiducial goes {f:.0f} um to the right of the centre "
+    "unless you move it: give its centre as fiducial x, y px if you do. "
     "The lamella must not sit on a grid bar (the trenches may run a little "
     "onto one), and everything must stay inside the image."
 )
@@ -140,7 +139,7 @@ def _box_sum(table: np.ndarray, r0, r1, c0, c1) -> np.ndarray:
 
 
 def _masks(cell: np.ndarray, bars: np.ndarray, pixel: float, step: int = STEP):
-    """Ok and bad masks over the lamella centres, on the `step` grid."""
+    """The ok mask over the lamella centres, on the `step` grid."""
     rows, cols = cell.shape
     p = pixel * step
 
@@ -185,8 +184,7 @@ def _masks(cell: np.ndarray, bars: np.ndarray, pixel: float, step: int = STEP):
         & (lamella_on_bar == 0)
         & (trench_on_bar <= TRENCH_ON_BAR)
     )
-    bad = lamella_on_bar > ON_BAR
-    return ok, bad & ~ok
+    return ok
 
 
 def _save_mask(mask: np.ndarray, size: Tuple[int, int], path: Path, step: int = STEP):
@@ -221,7 +219,7 @@ def write_case(
         microscope.stage.move_relative(FibsemStagePosition(x=tx, y=-ty, z=0))
         fib = _FibMap(microscope, scene, resolution, HFW)
         cell, bars = _maps(scene, fib)
-        ok, bad = _masks(cell, bars, fib.pixel)
+        ok = _masks(cell, bars, fib.pixel)
         if not ok.any():
             logger.warning("seed %s: no safe placement, no case", seed)
             return None
@@ -244,7 +242,6 @@ def write_case(
     reference.mkdir(parents=True, exist_ok=True)
     image.save(str(experiment / "setup_ib.tif"))
     _save_mask(ok, resolution, reference / "ok-mask.png")
-    _save_mask(bad, resolution, reference / "bad-mask.png")
     pixel_um = HFW / resolution[0] * 1e6
     case = {
         "id": f"sim-{int(seed):04d}-site-placement",
@@ -278,7 +275,6 @@ def write_case(
             "status": "keyed",
             "keyed_by": "simulator",
             "ok_mask": "reference/ok-mask.png",
-            "bad_mask": "reference/bad-mask.png",
             "target_px": {"x": round(target_px[0], 1), "y": round(target_px[1], 1)},
             "ok_fraction": round(float(ok.mean()), 4),
         },

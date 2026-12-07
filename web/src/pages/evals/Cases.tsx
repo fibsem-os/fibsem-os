@@ -51,8 +51,10 @@ type Editor =
   | {
       kind: "target";
       picture: Picture | null;
-      masks: { ok?: string; bad?: string };
+      mask: string | null;
       target_px: { x: number; y: number } | null;
+      tolerance_um: number;
+      fiducial_px: { x: number; y: number } | null;
       pixel_size_um: number | null;
       lamella_um: Record<string, number>;
     }
@@ -618,8 +620,10 @@ function PointsEditor({
   );
 }
 
-/** Site placement: the FIB image with the key's masks (green: a lamella
- * centred here is fine, red: costly) and its target; a click moves it. */
+/** Site placement: the FIB image, the key's mask on a simulator case (green:
+ * a lamella centred here passes), and the person's marks for the lamella and
+ * the fiducial; a click moves the chosen mark. Pass or fail: each mark
+ * hits within the tolerance (the lamella by the mask where there is one). */
 function TargetEditor({
   d,
   e,
@@ -632,14 +636,33 @@ function TargetEditor({
   info: ReactNode;
 }) {
   const [target, setTarget] = useState(e.target_px);
+  const [fiducial, setFiducial] = useState(e.fiducial_px);
+  const [tolerance, setTolerance] = useState(e.tolerance_um);
+  const [mark, setMark] = useState<"lamella" | "fiducial">("lamella");
   const [masks, setMasks] = useState(true);
-  useEffect(() => setTarget(e.target_px), [e]);
-  useKeys({ m: () => setMasks((m) => !m) });
+  const reset = () => {
+    setTarget(e.target_px);
+    setFiducial(e.fiducial_px);
+    setTolerance(e.tolerance_um);
+  };
+  useEffect(reset, [e]);
+  // a simulator case scores the lamella by its mask; a real one by the mark
+  const masked = !!e.mask;
+  // the tolerance counts for the lamella mark without a mask, and the fiducial mark
+  const tolerant = !masked || !!fiducial;
+  useKeys({
+    m: () => setMasks((m) => !m),
+    l: () => setMark("lamella"),
+    f: () => setMark("fiducial"),
+  });
   if (!e.picture)
     return (
       <p className="text-[13px] text-destructive">The FIB image is missing.</p>
     );
-  const changed = JSON.stringify(target) !== JSON.stringify(e.target_px);
+  const changed =
+    JSON.stringify(target) !== JSON.stringify(e.target_px) ||
+    JSON.stringify(fiducial) !== JSON.stringify(e.fiducial_px) ||
+    (tolerant && tolerance !== e.tolerance_um);
   const px = e.pixel_size_um ? 1 / e.pixel_size_um : 0;
   const lam = e.lamella_um;
   const um = (name: string) => (lam[name] ?? 0) * px;
@@ -650,26 +673,31 @@ function TargetEditor({
     um("lower_trench_height"),
   ];
   const [fidX, fidH] = [um("fiducial_offset_x"), um("fiducial_height")];
+  // where the fiducial goes: the person's mark, else the protocol's offset
+  const fid =
+    fiducial ??
+    (target && fidH > 0 ? { x: target.x + fidX, y: target.y } : null);
   const stroke = e.picture.size[0] / 400;
+  const pick = (x: number, y: number) => {
+    const at = { x: Math.round(x), y: Math.round(y) };
+    if (mark === "lamella") setTarget(at);
+    else setFiducial(at);
+  };
   return (
     <Split
       main={
         <Canvas
           src={imageUrl(d.id, e.picture.path)}
           size={e.picture.size}
-          onPick={(x, y) => setTarget({ x: Math.round(x), y: Math.round(y) })}
+          onPick={pick}
           layers={
             masks &&
-            (["ok", "bad"] as const).map(
-              (m) =>
-                e.masks[m] && (
-                  <img
-                    key={m}
-                    src={`${casePath(d.id)}/mask.png?path=${enc(e.masks[m]!)}&tint=${m}`}
-                    alt=""
-                    className="pointer-events-none absolute inset-0 h-full w-full"
-                  />
-                ),
+            e.mask && (
+              <img
+                src={`${casePath(d.id)}/mask.png?path=${enc(e.mask)}`}
+                alt=""
+                className="pointer-events-none absolute inset-0 h-full w-full"
+              />
             )
           }
         >
@@ -695,13 +723,13 @@ function TargetEditor({
                   />
                 </>
               )}
-              {fidH > 0 && (
-                <rect
-                  x={target.x + fidX - fidH / 2}
-                  y={target.y - fidH / 2}
-                  width={fidH}
-                  height={fidH}
-                  strokeDasharray={`${stroke * 3} ${stroke * 2}`}
+              {!masked && px > 0 && (
+                <circle
+                  cx={target.x}
+                  cy={target.y}
+                  r={tolerance * px}
+                  strokeDasharray={`${stroke * 2} ${stroke * 2}`}
+                  opacity={0.7}
                 />
               )}
               <path
@@ -709,37 +737,122 @@ function TargetEditor({
               />
             </g>
           )}
+          {fiducial && px > 0 && (
+            <circle
+              cx={fiducial.x}
+              cy={fiducial.y}
+              r={tolerance * px}
+              fill="none"
+              stroke="#58a6ff"
+              strokeWidth={stroke}
+              strokeDasharray={`${stroke * 2} ${stroke * 2}`}
+              opacity={0.7}
+            />
+          )}
+          {fid && fidH > 0 && (
+            <rect
+              x={fid.x - fidH / 2}
+              y={fid.y - fidH / 2}
+              width={fidH}
+              height={fidH}
+              fill="none"
+              stroke={fiducial ? "#58a6ff" : "#ffffff"}
+              strokeWidth={stroke}
+              strokeDasharray={
+                fiducial ? undefined : `${stroke * 3} ${stroke * 2}`
+              }
+            />
+          )}
         </Canvas>
       }
       side={
         <>
-          <div className="text-muted-foreground">
-            Click the image to move the target.
-          </div>
-          <label
-            className="flex items-center gap-2 text-muted-foreground"
-            title="Show the key's masks (M)"
-          >
-            <input
-              type="checkbox"
-              checked={masks}
-              onChange={(ev) => setMasks(ev.target.checked)}
-            />
-            <span>
-              Masks: <span style={{ color: GOOD }}>fine</span> /{" "}
-              <span style={{ color: BAD }}>costly</span>
-            </span>
-          </label>
+          <Segmented
+            options={[
+              {
+                value: "lamella",
+                label: "Lamella",
+                hint: "Click to place the lamella's centre (L)",
+              },
+              {
+                value: "fiducial",
+                label: "Fiducial",
+                hint: "Click to place the fiducial (F)",
+              },
+            ]}
+            value={mark}
+            set={setMark}
+          />
           {target && (
-            <div>
-              Target {Math.round(target.x)}, {Math.round(target.y)} px
+            <div className="flex flex-col gap-0.5">
+              <span>
+                Lamella {Math.round(target.x)}, {Math.round(target.y)} px
+              </span>
+              <span className="text-muted-foreground">
+                Fiducial{" "}
+                {fiducial ? (
+                  <>
+                    {fiducial.x}, {fiducial.y} px{" "}
+                    <button
+                      className="cursor-pointer border-0 bg-transparent p-0 text-[12px] text-link"
+                      onClick={() => setFiducial(null)}
+                    >
+                      reset
+                    </button>
+                  </>
+                ) : (
+                  <span title="Without a mark only the lamella is scored">
+                    not marked
+                  </span>
+                )}
+              </span>
             </div>
+          )}
+          {masked && (
+            <label
+              className="flex items-center gap-2 text-muted-foreground"
+              title="Show the key's mask (M)"
+            >
+              <input
+                type="checkbox"
+                checked={masks}
+                onChange={(ev) => setMasks(ev.target.checked)}
+              />
+              <span>
+                <span style={{ color: GOOD }}>Mask</span>: lamella centres that
+                pass
+              </span>
+            </label>
+          )}
+          {tolerant && (
+            <label className="flex flex-col gap-1 text-muted-foreground">
+              <span className="flex">
+                Hit within
+                <span className="ml-auto text-foreground">
+                  {tolerance.toFixed(1)} µm
+                </span>
+              </span>
+              <input
+                type="range"
+                min={0.5}
+                max={10}
+                step={0.5}
+                value={tolerance}
+                onChange={(ev) => setTolerance(Number(ev.target.value))}
+              />
+            </label>
           )}
           <SaveRow
             changed={changed}
             saver={saver}
-            save={() => saver.save({ ...d.key, target_px: target })}
-            discard={() => setTarget(e.target_px)}
+            save={() => {
+              const key: Key = { ...d.key, target_px: target };
+              if (fiducial) key.fiducial_px = fiducial;
+              else delete key.fiducial_px;
+              if (tolerant) key.tolerance_um = tolerance;
+              saver.save(key);
+            }}
+            discard={reset}
           />
         </>
       }
@@ -970,9 +1083,9 @@ function Section({
   );
 }
 
-/** The brief, where the case came from, and the case itself. */
+/** The brief and where the case came from. */
 function Info({ d }: { d: CaseDetail }) {
-  const { run, experiment, item, simulator } = d.source;
+  const { experiment, item } = d.source;
   const sessions = d.source.agent_sessions ?? [];
   return (
     <div className="flex flex-col gap-5 border-t border-border pt-4">
@@ -997,18 +1110,34 @@ function Info({ d }: { d: CaseDetail }) {
           ["Session folder", s.folder],
         ])}
       />
-      <Section
-        title="Case"
-        rows={[
-          ["Task", taskName(d.task)],
-          ["Kind", d.tier],
-          ["Status", d.status],
-          ["Key edits", d.edits ? String(d.edits) : null],
-          ["Sim seed", simulator?.seed != null ? String(simulator.seed) : null],
-          ["Made from", run?.folder],
-          ["Case folder", d.folder],
-        ]}
-      />
+    </div>
+  );
+}
+
+/** One line over the picture: what the case is and where it lives. */
+function CaseBar({ d }: { d: CaseDetail }) {
+  const { run, simulator } = d.source;
+  const rows: Row[] = [
+    ["Task", taskName(d.task)],
+    ["Kind", d.tier],
+    ["Status", d.status],
+    ["Key edits", d.edits ? String(d.edits) : null],
+    ["Sim seed", simulator?.seed != null ? String(simulator.seed) : null],
+    ["Made from", run?.folder ? folderName(run.folder) : null],
+    ["Case folder", folderName(d.folder)],
+  ];
+  return (
+    <div className="flex flex-wrap items-center gap-x-5 gap-y-1 rounded-md border border-border bg-muted/40 px-3 py-1.5 text-[12px]">
+      {rows
+        .filter(([, value]) => value)
+        .map(([label, value], i) => (
+          <span key={i} className="flex min-w-0 gap-1.5">
+            <span className="text-muted-foreground">{label}</span>
+            <span className="truncate" title={value ?? undefined}>
+              {value}
+            </span>
+          </span>
+        ))}
     </div>
   );
 }
@@ -1054,10 +1183,8 @@ function CaseView({ id }: { id: string }) {
       <header className="flex items-center gap-2">
         <Dot colour={statusColour(d.status)} title={d.status || "no status"} />
         <h2 className="m-0 truncate text-[15px] font-semibold">{d.id}</h2>
-        {d.status && (
-          <span className="text-[12px] text-muted-foreground">{d.status}</span>
-        )}
       </header>
+      <CaseBar d={d} />
       {d.problems.map((p, i) => (
         <div key={i} className="text-[12px] text-destructive">
           {p}

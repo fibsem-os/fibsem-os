@@ -515,10 +515,10 @@ def cases_router(root: Optional[Path]) -> APIRouter:
         )
 
     @api.get("/{case_id}/mask.png")
-    def mask(case_id: str, path: str, tint: str):
+    def mask(case_id: str, path: str):
         found = case(case_id)
         return Response(
-            doing(lambda: casebook.mask_png(found, path, tint)),
+            doing(lambda: casebook.mask_png(found, path)),
             media_type="image/png",
         )
 

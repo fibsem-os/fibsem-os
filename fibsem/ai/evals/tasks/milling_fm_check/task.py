@@ -32,7 +32,6 @@ def score_target_present(
         "wrong": wrong,
         "unanswered": unanswered,
         "missed_loss": missed_loss,
-        "costly": len(missed_loss),
     }
     return ("hit" if not wrong and not unanswered else "miss"), details
 

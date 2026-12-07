@@ -292,7 +292,7 @@ def site_placement(
         scene = microscope._connection.sample_scene
         fib = _FibMap(microscope, scene, resolution, hfw)
         cell, bars = placement_make._maps(scene, fib)
-        ok, bad = placement_make._masks(cell, bars, fib.pixel)
+        ok = placement_make._masks(cell, bars, fib.pixel)
         angle = float(microscope.stage_movement.current_milling_angle())
     finally:
         microscope.disconnect()
@@ -305,7 +305,6 @@ def site_placement(
     shutil.copy2(source, folder / "experiment" / "setup_ib.tif")
     step = placement_make.STEP
     placement_make._save_mask(ok, resolution, folder / "reference" / "ok-mask.png")
-    placement_make._save_mask(bad, resolution, folder / "reference" / "bad-mask.png")
     # the target: the ok centre nearest the image's centre
     rows, cols = np.nonzero(ok)
     ys, xs = rows * step + step / 2, cols * step + step / 2
@@ -339,7 +338,6 @@ def site_placement(
                 "status": "keyed",
                 "keyed_by": "simulator",
                 "ok_mask": "reference/ok-mask.png",
-                "bad_mask": "reference/bad-mask.png",
                 "target_px": {"x": float(xs[nearest]), "y": float(ys[nearest])},
                 "ok_fraction": round(float(ok.mean()), 4),
             },

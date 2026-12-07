@@ -31,7 +31,7 @@ from fibsem.ai.evals.tasks.base import EvalTask, Run
 
 # An unusable square for these reasons, called good, sends a lamella to a
 # square that can't hold one.
-COSTLY_IF_CALLED_GOOD = ("broken", "thick")
+NEVER_GOOD = ("broken", "thick")
 # Each grade's colour on the figures: green, amber, red, each mark outlined
 # in white so it stands out on a grey image.
 GRADE_COLOURS = {"good": THEME.good, "doubtful": THEME.warn, "unusable": THEME.bad}
@@ -198,8 +198,9 @@ def score_grid_squares(
     doubtful doesn't pass. A
     usable square the agent never found, or called unusable, is a recall
     miss; a square it called usable that the key calls unusable, or that
-    isn't one of the key's squares, is a precision miss, and costly when it
-    called it good and the key's reason rules a lamella out. How far its
+    isn't one of the key's squares, is a precision miss, and listed as bad
+    called good when it called it good and the key's reason rules a lamella
+    out. How far its
     good and doubtful agree with the key's is detail. A square the key
     leaves ungraded, or one cut by the edge (optional), counts neither way."""
     calls = _calls(answer)
@@ -207,7 +208,10 @@ def score_grid_squares(
     squares = key["squares"]
     sc = case.scoring
     matched = match_squares(points, squares, key)
-    never_good = set(sc.get("costly_if_called_good", COSTLY_IF_CALLED_GOOD))
+    # older cases name the reasons costly_if_called_good
+    never_good = set(
+        sc.get("never_good") or sc.get("costly_if_called_good") or NEVER_GOOD
+    )
 
     def required(grades):
         return {
@@ -256,7 +260,6 @@ def score_grid_squares(
         "missed_usable": [_where(squares[j]) for j in sorted(usable - found_usable)],
         "called_usable_wrongly": len(wrong),
         "bad_called_good": bad_called_good,
-        "costly": len(bad_called_good),
         # The key's good squares it called unusable: sites lost.
         "good_called_unusable": good_lost,
         # Good against doubtful, detail only: the key's good squares it
@@ -334,8 +337,8 @@ def draw_grid_squares(case: Case, runs: List[Run]):
         d = score.get("details", {})
         ax.set_title(
             f"r{result['repeat']}: {score.get('result')}  good squares: recall "
-            f"{d.get('recall')}  precision {d.get('precision')}  costly "
-            f"{d.get('costly')}",
+            f"{d.get('recall')}  precision {d.get('precision')}  bad called good "
+            f"{len(d.get('bad_called_good') or [])}",
             fontsize=9,
         )
     axes[0, 0].text(

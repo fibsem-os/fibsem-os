@@ -18,15 +18,15 @@ from fibsem.ai.evals.core import review, visual
 from fibsem.ai.evals.core.cases import (
     Case,
     _key_problems,
-    bad_mask,
     check_case,
     find_cases,
     load_case,
     stop_passes,
 )
+from fibsem.ai.evals.tasks.site_placement import task as placement_task
 
 LARGEST = 2000  # px, the longest side of an image sent to the page
-TINTS = {"ok": (63, 185, 80, 90), "bad": (248, 81, 73, 90)}
+TINT = (63, 185, 80, 90)  # where a lamella centred passes
 IMAGE_SUFFIXES = (".tif", ".tiff", ".png", ".jpg", ".jpeg")
 
 
@@ -146,12 +146,15 @@ def editor(case: Case) -> Dict[str, Any]:
         return {
             "kind": "target",
             "picture": _picture(case, inputs.get("fib_image") or _first_image(case)),
-            "masks": {
-                name: path
-                for name, path in (("ok", key.get("ok_mask")), ("bad", bad_mask(key)))
-                if path and (case.path / path).is_file()
-            },
+            # a simulator case passes inside its mask; a real one near the target
+            "mask": key.get("ok_mask")
+            if key.get("ok_mask") and (case.path / key["ok_mask"]).is_file()
+            else None,
             "target_px": key.get("target_px"),
+            # a key without a mask hits within this of the target (and fiducial)
+            "tolerance_um": key.get("tolerance_um") or placement_task.TOLERANCE_UM,
+            # where a person would put the fiducial; none scores the lamella alone
+            "fiducial_px": key.get("fiducial_px"),
             "pixel_size_um": pixel_um,
             "lamella_um": lamella,
         }
@@ -246,16 +249,14 @@ def image_png(case: Case, rel: str) -> bytes:
     return _png((scaled * 255).astype(np.uint8))
 
 
-def mask_png(case: Case, rel: str, tint: str) -> bytes:
-    """A key mask as a see-through tint: *tint* is ok or bad."""
-    if tint not in TINTS:
-        raise CaseBookError(f"tint {tint!r} is not one of {sorted(TINTS)}")
+def mask_png(case: Case, rel: str) -> bytes:
+    """A key mask as a see-through green tint."""
     mask = np.asarray(Image.open(_inside(case, rel))) > 0
     while mask.ndim > 2:
         mask = mask[..., 0]
     mask, _ = visual._shrink(mask, LARGEST)
     rgba = np.zeros((*mask.shape, 4), np.uint8)
-    rgba[mask] = TINTS[tint]
+    rgba[mask] = TINT
     return _png(rgba, "RGBA")
 
 

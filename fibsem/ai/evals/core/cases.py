@@ -166,12 +166,6 @@ def _key_problems(case: Case) -> List[str]:
     return problems
 
 
-def bad_mask(key: Dict[str, Any]) -> Optional[str]:
-    """A setup placement key's mask of costly placements (``unsafe_mask`` in
-    keys written before the rename)."""
-    return key.get("bad_mask") or key.get("unsafe_mask")
-
-
 def stop_passes(key: Dict[str, Any]) -> List[str]:
     """The passes after which stopping is right: ``stop_after`` names one, or
     a list of them when any in that span will do."""

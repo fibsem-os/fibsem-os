@@ -331,15 +331,13 @@ def test_a_setup_placement_case_from_the_sim(tmp_path):
     from PIL import Image
 
     ok = np.array(Image.open(folder / case.key["ok_mask"])) > 0
-    bad = np.array(Image.open(folder / case.key["bad_mask"])) > 0
-    assert ok.shape == (256, 384) and ok.any() and not (ok & bad).any()
+    assert ok.shape == (256, 384) and ok.any() and "bad_mask" not in case.key
     y, x = np.argwhere(ok)[len(np.argwhere(ok)) // 2]
     [hit] = score_case(case, {"x_px": float(x), "y_px": float(y)})
     assert hit.result == "hit"
-    if bad.any():
-        y, x = np.argwhere(bad)[0]
-        [miss] = score_case(case, {"x_px": float(x), "y_px": float(y)})
-        assert miss.result == "miss" and miss.details["costly"] == 1
+    y, x = np.argwhere(~ok)[0]
+    [miss] = score_case(case, {"x_px": float(x), "y_px": float(y)})
+    assert miss.result == "miss"
 
 
 @pytest.mark.slow
@@ -402,11 +400,11 @@ def test_a_rough_milling_case_from_the_sim(tmp_path, seed, through, intact):
     right = {c: dict(case.key[c]) for c in ("milled_through", "intact")}
     [hit] = score_case(case, right)
     assert hit.result == "hit"
-    # calling every step good misses a fault, and that is costly
+    # calling every step good misses a fault
     if "no" in through + intact:
         good = {c: {s: "yes" for s in steps} for c in right}
         [miss] = score_case(case, good)
-        assert miss.result == "miss" and miss.costly >= 1
+        assert miss.result == "miss" and miss.details["wrong"]
 
 
 @pytest.mark.slow
@@ -428,7 +426,7 @@ def test_a_coincidence_case_from_the_sim(tmp_path, seed, lost):
     assert hit.result == "hit"
     if lost:
         [miss] = score_case(case, {"present": {n: True for n in names}})
-        assert miss.result == "miss" and miss.costly >= 1
+        assert miss.result == "miss" and miss.details["missed_loss"]
 
 
 def test_the_example_comes_with_a_crop_of_it(tmp_path):

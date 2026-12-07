@@ -42,7 +42,6 @@ def score_polishing_stop(
         details["passes_early"] = first - stop
         return "early", details
     # Carrying on past the stop: thickness lost, or the target milled away.
-    details["costly"] = 1
     return "late", details
 
 

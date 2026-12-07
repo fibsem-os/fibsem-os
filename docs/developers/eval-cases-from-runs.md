@@ -37,7 +37,7 @@ makes, as drafts:
 | Case | Inputs | Key |
 |---|---|---|
 | grid-selection | the run's first grid overview | the grid's square labels, projected onto it |
-| site-placement, one per lamella | its last FIB image at the milling angle before its first milling pass | ok and bad masks from the scene at that stage position |
+| site-placement, one per lamella | its last FIB image at the milling angle before its first milling pass | the ok mask from the scene at that stage position (pass inside it, fail outside) |
 | milling-polishing | each polishing pass's SEM and FIB images | the stop span from each pass's true gap |
 
 Only one lamella's polishing is keyed: the simulator measures a pass's gap
@@ -52,7 +52,7 @@ case with `status: draft`:
 | Case | Take as inputs | Key from |
 |---|---|---|
 | grid-selection | the grid overview the agent picked sites on | the site-picks' review answers; a rejected pick with marks gives a better square |
-| site-placement | the FIB image Setup placed the lamella on (`ref_<task>_*_ib.tif`, the last before milling) | the site-placement answer: Accept keeps the agent's centre as good, Reject's marks give where it should go |
+| site-placement | the FIB image Setup placed the lamella on (`ref_<task>_*_ib.tif`, the last before milling) | the site-placement answer: Accept keeps the agent's centre (`target_px`) and fiducial (`fiducial_px`), Reject's marks give where they should go; each passes within `tolerance_um` (2 µm by default) |
 | milling-polishing | each pass's SEM and FIB images, in order | the milling-polishing answer and the `site-outcome`: where it should have stopped |
 
 Either way the case's `source:` says where it came from, so it can be traced

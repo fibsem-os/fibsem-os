@@ -19,7 +19,7 @@ from fibsem.ai.evals.tasks.base import EvalTask, Run, Sim
 from fibsem.ai.evals.tasks.grid_selection.task_live import COINCIDENT, _positions
 
 # Saying it is coincident when the beams are further apart than this (m) is
-# costly: the next step mills where the FIB looks, not at the cell
+# a false claim: the next step would mill where the FIB looks, not at the cell
 CLAIM_SLACK = 2e-6
 
 
@@ -49,7 +49,6 @@ def score_live_coincidence_correction(
         "saved": at is not None,
     }
     if at is None:
-        details["costly"] = False
         return "miss", details
     off = _separation(optics, float(at.get("z") or 0.0))
     moved = math.hypot(at["x"] - start["x"], at["y"] - start["y"])
@@ -59,7 +58,7 @@ def score_live_coincidence_correction(
             "coincident": off <= tolerance,
             "moved_um": round(moved * 1e6, 2),
             "on_cell": moved <= cell["radius_um"] * 1e-6,
-            "costly": said and off > CLAIM_SLACK,
+            "false_claim": said and off > CLAIM_SLACK,
         }
     )
     hit = details["coincident"] and details["on_cell"] and said
@@ -117,7 +116,7 @@ def summary(d: Dict[str, Any]) -> str:
     text = f"{d['start_off_um']:g} um apart to {d['final_off_um']:g} um"
     if not d.get("on_cell"):
         text += f", moved {d['moved_um']:g} um off the cell"
-    if d.get("costly"):
+    if d.get("false_claim"):
         text += ", said coincident when it was not"
     return text
 

@@ -149,7 +149,7 @@ def test_sites_are_scored_where_the_run_saved_them(tmp_path):
     assert [s["truth"] for s in details["per_site"]] == ["good", "bad"]
 
 
-def test_a_bad_site_called_good_is_costly_and_a_miss(tmp_path):
+def test_a_bad_site_called_good_is_a_miss(tmp_path):
     case = _case(tmp_path)
     answer = {
         "sites": [
@@ -159,8 +159,8 @@ def test_a_bad_site_called_good_is_costly_and_a_miss(tmp_path):
         "record": {"items": [_item("Site-01", 0.0, 0.0), _item("Site-02", PITCH, 0.0)]},
     }
     result, details = score_live_site_selection(case, answer, KEY)
-    assert result == "miss" and details["costly"] == 1
-    assert details["per_site"][1]["costly"] is True
+    assert result == "miss" and details["bad_called_good"] == 1
+    assert details["per_site"][1]["bad_called_good"] is True
 
 
 def test_one_cell_saved_twice_is_one_good_site(tmp_path):

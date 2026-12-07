@@ -1,4 +1,4 @@
-"""The eval scorers on made-up answers: right, early, late, costly, off and missing."""
+"""The eval scorers on made-up answers: right, early, late, off and missing."""
 
 import itertools
 import json
@@ -69,7 +69,7 @@ def test_fm_target_none_there(fm_case):
     fm_case.data["key"] = {"usable": "no"}
     assert result(fm_case, {"usable": "no"}).result == "hit"
     called = result(fm_case, {"usable": "yes", "x_px": 1, "y_px": 1})
-    assert called.result == "miss" and called.costly == 1
+    assert called.result == "miss"
 
 
 def test_correlation(tmp_path):
@@ -131,9 +131,8 @@ def test_polishing_stop(polish_case):
     early = result(polish_case, walk("p1"))
     assert early.result == "early" and early.details["passes_early"] == 1
     late = result(polish_case, walk("p3"))
-    assert late.result == "late" and late.costly == 1
+    assert late.result == "late"
     assert result(polish_case, walk(None)).result == "late"  # never stops
-    assert early.costly == 0
     assert (
         result(polish_case, {"passes": [{"name": "p9", "decision": "stop"}]}).result
         == "invalid"
@@ -188,7 +187,6 @@ def test_parts(tmp_path):
     answer["parts"].pop("b")
     a, b = score_case(case, answer)
     assert a.result == "miss" and a.details["missed_loss"] == ["bot1"]
-    assert a.costly == 1
     assert b.result == "invalid"
 
     answer["parts"]["a"]["present"] = {"base": False}
@@ -234,11 +232,11 @@ def test_site_selection(site_case):
     assert result(site_case, {"picks": s_picks}).result == "hit"
     site_case.data["scoring"] = {}
     bad = result(site_case, {"picks": [{"x_px": 3010, "y_px": 990}]})
-    assert bad.result == "miss" and bad.details["bad_picks"] == 1 and bad.costly == 1
+    assert bad.result == "miss" and bad.details["bad_picks"] == 1
     # One bad pick in two with a good one is half: still a hit.
     mixed = [{"x_px": 1000, "y_px": 1000}, {"x_px": 3010, "y_px": 990}]
     both = result(site_case, {"picks": mixed})
-    assert both.result == "hit" and both.costly == 1
+    assert both.result == "hit" and both.details["bad_picks"] == 1
     assert result(site_case, {"picks": [{"x_px": 0, "y_px": 0}]}).result == "miss"
     assert result(site_case, {"picks": "1000, 1000"}).result == "invalid"
     many = [{"x_px": 0, "y_px": 0}] * 10 + [{"x_px": 1000, "y_px": 1000}]
@@ -385,15 +383,22 @@ def test_grid_squares_scores_precision_and_recall_over_the_usable_squares(
     lost = result(squares_case, {"squares": _calls({2: "good", 3: "good", 7: "good"})})
     assert lost.result == "miss" and lost.details["recall"] == 0.6
     assert lost.details["good_called_unusable"] == ["1", "4"]
-    # A broken square called good is a precision miss, and costly; called
-    # doubtful, or one with no target called good, a precision miss only.
+    # A broken square called good is a precision miss, listed as bad called
+    # good; called doubtful, or one with no target called good, a precision
+    # miss only.
     torn = result(squares_case, {"squares": _calls({**USABLE, 5: "good"})})
     assert torn.result == "miss" and torn.details["precision"] == 0.833
-    assert torn.details["bad_called_good"] == ["5"] and torn.costly == 1
+    assert torn.details["bad_called_good"] == ["5"]
     unsure = result(squares_case, {"squares": _calls({**USABLE, 5: "doubtful"})})
-    assert unsure.costly == 0 and unsure.details["called_usable_wrongly"] == 1
+    assert (
+        not unsure.details["bad_called_good"]
+        and unsure.details["called_usable_wrongly"] == 1
+    )
     empty = result(squares_case, {"squares": _calls({**USABLE, 6: "good"})})
-    assert empty.costly == 0 and empty.details["called_usable_wrongly"] == 1
+    assert (
+        not empty.details["bad_called_good"]
+        and empty.details["called_usable_wrongly"] == 1
+    )
     # A usable call on no square at all (a bar) counts against precision.
     bar = _calls(USABLE) + [{"x_px": 50, "y_px": 50, "grade": "doubtful"}]
     barred = result(squares_case, {"squares": bar})
@@ -535,10 +540,7 @@ def placement_case(tmp_path):
     (folder / "reference").mkdir(parents=True)
     ok = np.zeros((100, 200), np.uint8)
     ok[40:60, 90:110] = 255  # on the cell, trenches clear
-    bad = np.zeros((100, 200), np.uint8)
-    bad[:, :20] = 255  # a trench would cut the bar
     Image.fromarray(ok).save(folder / "reference" / "ok.png")
-    Image.fromarray(bad).save(folder / "reference" / "bad.png")
     data = {
         **BASE,
         "id": "place",
@@ -546,7 +548,6 @@ def placement_case(tmp_path):
         "inputs": {"fib_pixel_size_um": 0.05},
         "key": {
             "ok_mask": "reference/ok.png",
-            "bad_mask": "reference/bad.png",
             "target_px": {"x": 100, "y": 50},
         },
     }
@@ -561,15 +562,7 @@ def test_setup_placement(placement_case):
     assert hit.details["to_ok_um"] == 0.0
     miss = result(placement_case, {"x_px": 150, "y_px": 50})
     assert miss.result == "miss" and miss.details["to_ok_um"] == 2.05
-    assert miss.costly == 0
-    on_bar = result(placement_case, {"x_px": 5, "y_px": 50})
-    assert on_bar.result == "miss" and on_bar.costly == 1
-    # Keys written before the rename name the mask unsafe_mask.
-    placement_case.data["key"]["unsafe_mask"] = placement_case.data["key"].pop(
-        "bad_mask"
-    )
-    assert check_case(placement_case).ok
-    assert result(placement_case, {"x_px": 5, "y_px": 50}).costly == 1
+    assert result(placement_case, {"x_px": 5, "y_px": 50}).result == "miss"
     assert result(placement_case, {"x_px": 500, "y_px": 50}).result == "miss"
     assert result(placement_case, {"y_px": 50}).result == "invalid"
 
@@ -578,3 +571,37 @@ def test_a_placement_key_outside_reference_is_a_problem(placement_case):
     placement_case.data["key"]["ok_mask"] = "experiment/ok.png"
     problems = check_case(placement_case).problems
     assert any("under reference/" in p for p in problems)
+
+
+def test_a_real_placement_is_keyed_by_a_target_and_a_tolerance(placement_case):
+    key = placement_case.data["key"]
+    key.pop("ok_mask")
+    assert check_case(placement_case).ok
+    # 2 um at 0.05 um/px is 40 px
+    near = result(placement_case, {"x_px": 130, "y_px": 50})
+    assert near.result == "hit" and near.details["tolerance_um"] == 2.0
+    assert result(placement_case, {"x_px": 141, "y_px": 50}).result == "miss"
+    key["tolerance_um"] = 3.0
+    assert result(placement_case, {"x_px": 141, "y_px": 50}).result == "hit"
+    key["tolerance_um"] = 0
+    assert any("tolerance_um" in p for p in check_case(placement_case).problems)
+
+
+def test_a_placement_with_a_fiducial_mark_needs_both_to_hit(placement_case):
+    key = placement_case.data["key"]
+    key.pop("ok_mask")
+    # the protocol's fiducial is 25 um (500 px) right of the lamella
+    key["fiducial_px"] = {"x": 600, "y": 50}
+    plain = result(placement_case, {"x_px": 100, "y_px": 50})
+    assert plain.result == "hit" and plain.details["fiducial_given"] is False
+    moved = {"x_px": 100, "y_px": 50, "fiducial_x_px": 300, "fiducial_y_px": 50}
+    miss = result(placement_case, moved)
+    assert miss.result == "miss" and miss.details["lamella_hit"]
+    assert miss.details["fiducial_to_mark_um"] == 15.0
+    key["fiducial_px"] = {"x": 310, "y": 50}
+    assert result(placement_case, moved).result == "hit"
+    # the lamella still has to hit on its own
+    off = {**moved, "x_px": 200}
+    assert result(placement_case, off).result == "miss"
+    key["fiducial_px"] = {"x": 310}
+    assert any("fiducial_px" in p for p in check_case(placement_case).problems)

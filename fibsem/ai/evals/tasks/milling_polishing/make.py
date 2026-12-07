@@ -15,7 +15,7 @@ The key comes from the scene's record of each pass:
   more than ``OVER``
 - if damage starts before the target is reached, the right stop is the last
   pass before it
-- stopping earlier is early; later is late, a costly miss (the key notes
+- stopping earlier is early; later is late (the key notes
   whether damage followed)
 """
 

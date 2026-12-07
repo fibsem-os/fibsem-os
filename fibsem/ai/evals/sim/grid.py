@@ -71,7 +71,7 @@ RULES: Dict[str, Any] = {
 # outlines 0.9x and 1.1x their drawn size and the thresholds at these factors.
 MARGIN = (0.67, 1.5)
 
-# Squares a lamella must not go on: picking one is a costly mistake.
+# Squares a lamella must not go on: calling one good is a miss.
 BAD_SITE = ("damaged", "thick")
 # Each label's grade in a grid-squares key (`cases.GRADES`), with its reason.
 GRADE_OF = {
@@ -649,7 +649,7 @@ def write_cases(
             "scoring": {
                 "min_recall": 0.8,
                 "min_precision": 0.9,
-                "costly_if_called_good": ["broken", "thick"],
+                "never_good": ["broken", "thick"],
             },
         },
     }
