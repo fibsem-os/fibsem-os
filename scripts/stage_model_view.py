@@ -127,7 +127,7 @@ canvas { display: block; }
 <div><i style="background:#d9822b"></i>Ion column (FIB)</div>
 <div><i style="background:#2f9e5f"></i>Fluorescence objective (FM)</div>
 <div><i style="background:#c0392b"></i>The site</div>
-<div><i style="background:#b9bec7"></i>Sample holder, pre-tilted</div>
+<div><i style="background:#b9bec7"></i>Sample holder</div>
 <p>Simple shapes, not CAD. The tree is drawn from the same numbers the model uses.
 Drag to orbit, scroll to zoom.</p>
 </div>

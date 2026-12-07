@@ -65,6 +65,11 @@ def _own_orientation(data: dict) -> None:
     data["calibration"]["devices"]["fm"] = {"origin": {"x": 48.7852e-3, "y": -0.087e-3}}
 
 
+# What a real driver asks the hardware at connect and a shipped file therefore does
+# not state. The Demo driver reads it from ``sim``, so the row is given it here.
+PROBED = {"tfs-arctis-configuration.yaml": {"is_compustage": True}}
+
+
 def configurations() -> List[Tuple[str, str, Optional[Callable[[dict], None]]]]:
     """(label, shipped file, change to make to it) for every row of the board."""
     rows: List[Tuple[str, str, Optional[Callable[[dict], None]]]] = [
@@ -81,6 +86,7 @@ def session(shipped: str, change: Optional[Callable[[dict], None]]):
     with open(os.path.join(cfg.SHIPPED_CONFIG_PATH, shipped)) as f:
         data = yaml.safe_load(f)
     data["info"]["manufacturer"] = "Demo"
+    data.setdefault("sim", {}).update(PROBED.get(shipped, {}))
     if change is not None:
         change(data)
     path = os.path.join(tempfile.mkdtemp(), shipped)
