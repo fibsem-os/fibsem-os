@@ -440,6 +440,9 @@ Not yet checked end to end on a METEOR; expect fixes in 0.6.1.
 - Importing an FM image works with an offset FM's pose, and with files that have no
   excitation wavelength.
 - Two fixes to Fit from points.
+- On a METEOR, the FM overview is anchored on the sample at the FM rather than on the
+  FM's travel from the beams, so a double-click lands where it was aimed, and a dragged
+  tile grid far from the stage's height is refused like a double-click is.
 
 ### Changes to what v0.5.2 shipped
 

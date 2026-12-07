@@ -42,7 +42,7 @@ from fibsem.fm.structures import (
     ObjectiveStartPosition,
     OverviewParameters,
 )
-from fibsem.geometry.stage_places import sample_height
+from fibsem.geometry.stage_places import sample_at_fm
 from fibsem.imaging.overview_session import (
     FLUORESCENCE,
     OverviewSession,
@@ -1342,17 +1342,10 @@ class FMOverviewWidget(OverviewWidgetBase):
         keeps a click after Move to FM resolving through the FIB tilt rather than the
         one the stage had when the tab was built.
 
-        On an offset FM the place is `StageMovement.device_position`: the FM's
-        (calibrated) origin, with the axes it leaves out taken from the sample -- the
-        holder's slot height when the holder is calibrated, else the stage's own. A
-        METEOR's entry gives x and y only (odemis's CALIB dx, dy), and reading the
-        missing z as 0 put the sample plane 32 mm below the sample: a double-click
-        near an overview's corner drove the stage 15 mm in y and 21 mm in z under the
-        inserted objective (odemis simulator, 2026-10-26).
-
-        *position* stands in for the stage when the first image fixes the origin: the
-        image's own position, taken at the FM, whose z is the sample's there, so no slot
-        height replaces it.
+        On an offset FM the place is a real stage position at the FM, never the
+        FM's origin, which is the travel from the beams (`sample_at_fm`). *position*
+        stands in for the stage when the first image fixes the origin: the image's
+        own position, taken at the FM.
 
         Falls back to the stage's position for a microscope with no FM device
         declared, which is how widget tests built on a bare FM arrive here.
@@ -1366,11 +1359,12 @@ class FMOverviewWidget(OverviewWidgetBase):
             return None
         movement = self.microscope.stage_movement
         if movement.travels_to_fm():
-            sample = deepcopy(current)
-            height = None if position is not None else sample_height(self.microscope)
-            if height is not None:
-                sample.z = height
-            place = movement.device_position("FM", sample)
+            place = (
+                deepcopy(position)
+                if position
+                else sample_at_fm(self.microscope, current)
+            )
+            place.name = "FM"
             place.r, place.t = current.r, current.t  # `_posed` restates the pose
             place.coordinate_system = current.coordinate_system
             return place
@@ -1938,10 +1932,15 @@ class FMOverviewWidget(OverviewWidgetBase):
         if frame is None:
             return
         try:
-            self._target = frame.to_stage(x, y)
+            target = frame.to_stage(x, y)
         except Exception as e:
             logging.debug(f"Could not resolve the dragged grid position: {e}")
             return
+        # The overview goes there with the objective in, so the same height check
+        # as a double-click.
+        if not self._within_click_height(target):
+            return
+        self._target = target
         self.tile_grid_panel.set_centre_enabled(True)
         self._refresh_tile_grid()
         self._update_grid_summary()
