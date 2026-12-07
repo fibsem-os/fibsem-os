@@ -117,6 +117,11 @@ class StageTree:
             against the chamber's axis (the stage reports where the beams are on the
             sample), +1 where it carries it along.
         tilt_axis_height: the tilt axis's height above the coincidence point.
+        chamber_x_sense: -1 where the frame the tree works in is the chamber's mirror
+            image along x, +1 where it is the chamber itself. The tree's frame takes
+            image x as its x and a stage coordinate as where the beams sit on the
+            sample; on an instrument with an offset fluorescence microscope on the
+            right of someone standing behind the ion column, that is the mirror image.
         devices: the device frames, by name. The beams are always present.
     """
 
@@ -128,6 +133,7 @@ class StageTree:
     surface_sense: Optional[float] = None
     translation_sense: float = -1.0
     tilt_axis_height: float = 0.0
+    chamber_x_sense: float = -1.0
     devices: Mapping[str, DeviceFrame] = field(
         default_factory=lambda: {BEAMS: DeviceFrame(BEAMS)}
     )
@@ -240,6 +246,14 @@ class StageTree:
         travelled = on_carriage - self._turn(r) @ point
         stage = self._centre() + self.translation_sense * travelled
         return float(stage[0]), float(stage[1]), float(stage[2])
+
+    def in_chamber(self, point) -> np.ndarray:
+        """A point or direction of the tree's frame, in the real chamber: x to the
+        right of someone standing behind the ion column, y away from them, z up.
+        Its own inverse."""
+        return np.asarray(point, dtype=float) * np.array(
+            [self.chamber_x_sense, 1.0, 1.0]
+        )
 
     def surface_normal(self, r: float, t: float) -> np.ndarray:
         """The sample surface normal in the chamber."""

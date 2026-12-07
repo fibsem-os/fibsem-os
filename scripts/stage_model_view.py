@@ -57,6 +57,7 @@ def describe(microscope) -> dict:
         "rotation_centre": list(tree.rotation_centre),
         "translation_sense": tree.translation_sense,
         "tilt_axis_height": tree.tilt_axis_height,
+        "chamber_x_sense": tree.chamber_x_sense,
         "views": {
             "SEM": {"focus": [0.0, 0.0, 0.0], "tilt": 0.0},
             "FIB": {
@@ -189,10 +190,9 @@ function build(name) {
   current = DATA[name];
   if (root) scene.remove(root);
   root = new THREE.Group(); scene.add(root); nodes = {};
-  // The model's frame takes image x as chamber x and a stage coordinate as where the
-  // beams sit on the sample, which together describe the chamber's mirror image. The
-  // numbers are unchanged by that; the drawing is mirrored back so left is left.
-  root.scale.x = -1;
+  // The tree says whether its frame is the chamber or its mirror image along x; the
+  // drawing is put the real way round, so left is left.
+  root.scale.x = current.chamber_x_sense;
   for (const link of current.links) {
     const node = new THREE.Group();
     nodes[link.name] = node;

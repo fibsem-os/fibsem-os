@@ -294,3 +294,15 @@ def test_a_change_of_orientation_without_a_rotation_axis_leaves_x_and_y(on_the_t
     moved = repose(position, _at(SEM), target, CENTRE, has_rotation=False)
     assert (moved.x, moved.y, moved.z) == (position.x, position.y, position.z)
     assert (moved.r, moved.t) == (target.r, target.t)
+
+
+def test_the_offset_fm_is_on_the_right_from_behind_the_ion_column():
+    """The tree's frame is the chamber's mirror image along x; in the real chamber the
+    objective is to the right (+x) of someone standing behind the ion column (-y)."""
+    tree = _tree()
+    focus = tree.focus("FM")
+    assert focus[0] < 0
+    assert tree.in_chamber(focus)[0] > 0
+    assert tree.in_chamber(tree.in_chamber(focus)) == pytest.approx(focus)
+    ion_column = rotate_x(R(52)) @ np.array([0.0, 0.0, 1.0])
+    assert tree.in_chamber(ion_column)[1] < 0
