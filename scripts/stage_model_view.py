@@ -152,7 +152,7 @@ const sun = new THREE.DirectionalLight(0xffffff, 0.5); sun.position.set(40, -60,
 scene.add(sun);
 // Where the camera stands for each button, in mm, looking at the beams' focus. The
 // tilt axis is x, so "side on" looks along it and shows the tilt as a turn in the page.
-const LOOKS = {"angled": [90, -150, 90], "side on": [220, 0, 0], "front on": [0, -220, 0],
+const LOOKS = {"angled": [90, -150, 90], "side on": [-220, 0, 0], "front on": [0, -220, 0],
   "top down": [0, -.2, 220]};
 for (const [name, from] of Object.entries(LOOKS)) {
   const b = document.createElement("button"); b.textContent = name;
