@@ -37,6 +37,7 @@ from fibsem.ai.evals.sim import live_sites
 from fibsem.ai.evals.sim.grid import BRIEFS, TIER
 from fibsem.ai.evals.tasks.milling_polishing import make as polishing_make
 from fibsem.ai.evals.tasks.site_placement import make as placement_make
+from fibsem.ai.evals.tasks.site_placement import task as placement_task
 from fibsem.ai.evals.tasks.site_placement.make import _FibMap
 
 log = logging.getLogger(__name__)
@@ -137,6 +138,27 @@ def _common(
 
 def _item(record: Dict[str, Any], name: str) -> Optional[Dict[str, Any]]:
     return next((i for i in record.get("items") or [] if i.get("name") == name), None)
+
+
+def _lamella_task_config(record: Dict[str, Any], item: str) -> Dict[str, Any]:
+    """The lamella's own task configs from the run's experiment, or the
+    shipped protocol's when the experiment doesn't have them."""
+    try:
+        data = yaml.safe_load(
+            (Path(record["experiment"]) / "experiment.yaml").read_text()
+        )
+        lamella = next(
+            p
+            for p in data.get("positions") or []
+            if item in (p.get("name"), p.get("petname"))
+        )
+        config = placement_make.lamella_task_config(lamella.get("task_config"))
+        if config:
+            return config
+    except (KeyError, OSError, StopIteration, yaml.YAMLError, AttributeError):
+        pass
+    log.info("%s: no task config in the experiment; the shipped protocol's", item)
+    return placement_make.shipped_task_config()
 
 
 # --- grid selection ---------------------------------------------------------
@@ -265,8 +287,8 @@ def site_placement(
     item: str,
     first_pass: Optional[float],
 ) -> Optional[Path]:
-    """*item*'s Setup FIB image, with ok and bad masks from the scene at
-    the image's stage position."""
+    """*item*'s Setup FIB image and task configs, with the ok mask from the
+    scene at the image's stage position (shown in the editor only)."""
     from fibsem.structures.settings import BeamType, FibsemStagePosition, Point
 
     experiment = Path(record["experiment"])
@@ -282,6 +304,8 @@ def site_placement(
     resolution = (int(shape[1]), int(shape[0]))
     hfw = float(chosen["hfw"])
     at = chosen["stage_position"]
+    config = _lamella_task_config(record, item)
+    lamella_um = placement_task.lamella_from_task_config(config)
     microscope = live_sites._session(case.path / case.data["sim_run"]["microscope"])
     try:
         microscope.stage.move_absolute(
@@ -292,7 +316,7 @@ def site_placement(
         scene = microscope._connection.sample_scene
         fib = _FibMap(microscope, scene, resolution, hfw)
         cell, bars = placement_make._maps(scene, fib)
-        ok = placement_make._masks(cell, bars, fib.pixel)
+        ok = placement_make._masks(cell, bars, fib.pixel, lamella_um)
         angle = float(microscope.stage_movement.current_milling_angle())
     finally:
         microscope.disconnect()
@@ -304,8 +328,9 @@ def site_placement(
     (folder / "reference").mkdir(parents=True, exist_ok=True)
     shutil.copy2(source, folder / "experiment" / "setup_ib.tif")
     pixel_um = hfw / resolution[0] * 1e6
+    placement_make.write_task_config(folder, config)
     placement_make.write_patterns(
-        folder, tifffile.imread(source).astype(float), pixel_um
+        folder, tifffile.imread(source).astype(float), pixel_um, lamella_um
     )
     step = placement_make.STEP
     placement_make._save_mask(ok, resolution, folder / "reference" / "ok-mask.png")
@@ -315,7 +340,6 @@ def site_placement(
     nearest = int(
         np.argmin((xs - resolution[0] / 2) ** 2 + (ys - resolution[1] / 2) ** 2)
     )
-    lamella = placement_make.LAMELLA
     seed = (case.data.get("source") or {}).get("simulator", {}).get("seed")
     return _write(
         folder,
@@ -324,14 +348,14 @@ def site_placement(
             "task": "site-placement",
             **_common(case, run, seed, record, _item(record, item)),
             "status": "draft",
-            "brief": placement_make.brief(lamella),
+            "brief": placement_make.brief(),
             "inputs": {
                 "fib_image": "experiment/setup_ib.tif",
                 "fib_patterns": placement_make.PATTERNS,
                 "fib_pixel_size_um": round(pixel_um, 4),
                 "fib_size_px": list(resolution),
                 "milling_angle_deg": round(angle, 1),
-                "lamella_um": {k: round(v * 1e6, 2) for k, v in lamella.items()},
+                "task_config": placement_make.TASK_CONFIG,
             },
             "key": {
                 "status": "keyed",

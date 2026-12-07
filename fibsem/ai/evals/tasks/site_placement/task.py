@@ -4,6 +4,7 @@ import math
 from typing import Any, Dict, List, Optional
 
 import numpy as np
+import yaml
 from PIL import Image
 
 from fibsem.ai.evals.core.cases import Case
@@ -26,6 +27,66 @@ TOLERANCE_UM = 2.0
 # case whose inputs don't give them: two cuts this far either side of the
 # lamella's centre.
 MICRO_EXPANSION_UM = {"width": 0.5, "height": 18.0, "distance": 10.0}
+# The lamella's task configs, as the run's protocol set them, beside the image.
+TASK_CONFIG = "experiment/task-config.yaml"
+LAMELLA_SIZES = (
+    "width",
+    "spacing",
+    "upper_trench_height",
+    "lower_trench_height",
+    "fiducial_height",
+)
+
+
+def _patterns(config: Dict[str, Any], task_type: str):
+    """The patterns of a task's enabled milling stages, in order."""
+    for task in (config or {}).values():
+        if not isinstance(task, dict) or task.get("task_type") != task_type:
+            continue
+        for milling in (task.get("milling") or {}).values():
+            for stage in (milling or {}).get("stages") or []:
+                if stage.get("enabled", True) and stage.get("pattern"):
+                    yield stage["pattern"]
+
+
+def lamella_from_task_config(config: Dict[str, Any]) -> Dict[str, float]:
+    """The lamella's sizes in um, from its task configs: the first trench of
+    its rough milling, that task's stress-relief cuts (none when it has no
+    MicroExpansion stage) and the fiducial and its offset from its own task."""
+
+    def first(task_type: str, name: str) -> Optional[Dict[str, Any]]:
+        return next(
+            (p for p in _patterns(config, task_type) if p.get("name") == name), None
+        )
+
+    um: Dict[str, float] = {}
+    trench = first("MILL_ROUGH", "Trench")
+    if trench:
+        for k in ("width", "spacing", "upper_trench_height", "lower_trench_height"):
+            um[k] = float(trench[k]) * 1e6
+    micro = first("MILL_ROUGH", "MicroExpansion")
+    for k in MICRO_EXPANSION_UM:
+        um[f"micro_expansion_{k}"] = float(micro[k]) * 1e6 if micro else 0.0
+    fiducial = first("MILL_FIDUCIAL", "Fiducial")
+    if fiducial:
+        um["fiducial_height"] = float(fiducial["height"]) * 1e6
+        um["fiducial_offset_x"] = float((fiducial.get("point") or {}).get("x", 0)) * 1e6
+    return {k: round(v, 3) for k, v in um.items()}
+
+
+def case_lamella(case: Case) -> Dict[str, float]:
+    """The case's lamella sizes in um: from its task config when it has one,
+    otherwise its ``lamella_um``."""
+    inputs = case.data.get("inputs") or {}
+    rel = inputs.get("task_config")
+    if not rel:
+        return inputs.get("lamella_um") or {}
+    try:
+        config = yaml.safe_load((case.path / rel).read_text()) or {}
+    except (OSError, yaml.YAMLError):
+        return {}
+    return lamella_from_task_config(config)
+
 
 Box = tuple  # (left, top, right, bottom), image px
 
@@ -33,7 +94,7 @@ Box = tuple  # (left, top, right, bottom), image px
 def milling_boxes(lamella: Dict[str, float], pixel_um: float, x: float, y: float):
     """The lamella's milling patterns as boxes on the image, for a lamella
     centred at x, y px: its two trenches and its two stress-relief cuts, by
-    the case's ``lamella_um``."""
+    ``case_lamella``."""
     p = 1.0 / pixel_um
     w, gap = lamella["width"] * p, lamella["spacing"] * p
     up, lo = lamella["upper_trench_height"] * p, lamella["lower_trench_height"] * p
@@ -102,12 +163,15 @@ def pattern_picture(
             draw.rectangle(box, outline=PATTERN_COLOURS[kind], width=line)
         if n == 0:
             fid = fiducial_box(lamella, pixel_um, cx + offset, cy)
-            mx, my = (fid[0] + fid[2]) / 2, (fid[1] + fid[3]) / 2
             draw.line(
-                (fid[0], my, fid[2], my), fill=PATTERN_COLOURS["fiducial"], width=line
+                (fid[0], fid[1], fid[2], fid[3]),
+                fill=PATTERN_COLOURS["fiducial"],
+                width=line,
             )
             draw.line(
-                (mx, fid[1], mx, fid[3]), fill=PATTERN_COLOURS["fiducial"], width=line
+                (fid[0], fid[3], fid[2], fid[1]),
+                fill=PATTERN_COLOURS["fiducial"],
+                width=line,
             )
     return picture
 
@@ -121,7 +185,7 @@ def fiducial_rules(case: Case, fiducial: Box, lamella_xy: tuple) -> Dict[str, bo
     lamella's milling (trenches and stress-relief cuts, as one box), and clear
     of each neighbouring lamella's milling (``neighbours_px``)."""
     inputs = case.data.get("inputs") or {}
-    lamella, size = inputs.get("lamella_um") or {}, float(pixel_size_um(case))
+    lamella, size = case_lamella(case), float(pixel_size_um(case))
     width, height = (inputs.get("fib_size_px") or [math.inf, math.inf])[:2]
     own = bounding(milling_boxes(lamella, size, *lamella_xy).values())
     others = [
@@ -169,7 +233,7 @@ def score_setup_placement(
     hit = details["to_target_um"] <= tolerance
     details["lamella_hit"] = hit
     fx, fy = _fiducial(answer)
-    lamella = (case.data.get("inputs") or {}).get("lamella_um") or {}
+    lamella = case_lamella(case)
     rules = fiducial_rules(case, fiducial_box(lamella, size, fx, fy), (x, y))
     broken = [name for name, kept in rules.items() if not kept]
     details["fiducial_hit"] = not broken
@@ -243,11 +307,14 @@ def check_key(case: Case, key: Dict[str, Any]) -> List[str]:
         problems.append(f"key ok_mask {rel} is missing")
     if not {"x", "y"} <= set(key.get("target_px") or {}):
         problems.append("key has no target_px x, y")
-    lamella = (case.data.get("inputs") or {}).get("lamella_um") or {}
-    needed = ("width", "spacing", "upper_trench_height", "lower_trench_height")
-    missing = [n for n in (*needed, "fiducial_height") if n not in lamella]
-    if missing:
-        problems.append(f"inputs lamella_um has no {', '.join(missing)}")
+    rel = (case.data.get("inputs") or {}).get("task_config")
+    if rel and not (case.path / rel).is_file():
+        problems.append(f"inputs task_config {rel} is missing")
+    else:
+        missing = [n for n in LAMELLA_SIZES if n not in case_lamella(case)]
+        if missing:
+            where = f"task config {rel}" if rel else "inputs lamella_um"
+            problems.append(f"{where} gives no lamella {', '.join(missing)}")
     tolerance = key.get("tolerance_um")
     if tolerance is not None and not (
         isinstance(tolerance, (int, float)) and tolerance > 0

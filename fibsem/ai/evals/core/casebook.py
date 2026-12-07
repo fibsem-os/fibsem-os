@@ -142,7 +142,7 @@ def editor(case: Case) -> Dict[str, Any]:
         }
     if case.task == "site-placement":
         pixel_um = inputs.get("fib_pixel_size_um")
-        lamella = inputs.get("lamella_um") or {}
+        lamella = placement_task.case_lamella(case)
         return {
             "kind": "target",
             "picture": _picture(case, inputs.get("fib_image") or _first_image(case)),

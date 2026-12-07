@@ -717,6 +717,7 @@ function TargetEditor({
               px={px}
               stroke={stroke}
               colour="#8b949e"
+              dim
             />
           ))}
           {target && px > 0 && (
@@ -809,6 +810,9 @@ function TargetEditor({
   );
 }
 
+/** The pattern colours of the case's patterns picture (setup_ib_patterns.png). */
+const PATTERN = { trench: "yellow", relief: "magenta", fiducial: "lime" };
+
 /** A lamella's milling at a point: its trenches and stress-relief cuts, the
  * dashed box around them that a fiducial must stay out of, and (for the
  * lamella being placed) its fiducial where the protocol starts it. */
@@ -819,6 +823,7 @@ function Footprint({
   stroke,
   colour,
   fiducial,
+  dim,
 }: {
   at: { x: number; y: number };
   lam: Record<string, number>;
@@ -826,6 +831,7 @@ function Footprint({
   stroke: number;
   colour: string;
   fiducial?: boolean;
+  dim?: boolean;
 }) {
   const um = (name: string, fallback = 0) => (lam[name] ?? fallback) * px;
   const [w, gap, up, lo] = [
@@ -845,12 +851,15 @@ function Footprint({
   const top = Math.min(at.y - gap / 2 - up, at.y - mh / 2);
   const bottom = Math.max(at.y + gap / 2 + lo, at.y + mh / 2);
   return (
-    <g fill="none" stroke={colour} strokeWidth={stroke}>
-      <rect x={at.x - w / 2} y={at.y - gap / 2 - up} width={w} height={up} />
-      <rect x={at.x - w / 2} y={at.y + gap / 2} width={w} height={lo} />
+    <g fill="none" stroke={colour} strokeWidth={stroke} opacity={dim ? 0.6 : 1}>
+      <g stroke={PATTERN.trench}>
+        <rect x={at.x - w / 2} y={at.y - gap / 2 - up} width={w} height={up} />
+        <rect x={at.x - w / 2} y={at.y + gap / 2} width={w} height={lo} />
+      </g>
       {[-1, 1].map((side) => (
         <rect
           key={side}
+          stroke={PATTERN.relief}
           x={at.x + side * md - mw / 2}
           y={at.y - mh / 2}
           width={mw}
@@ -867,9 +876,9 @@ function Footprint({
       />
       {fiducial && fh > 0 && (
         <path
-          stroke="#7ee787"
+          stroke={PATTERN.fiducial}
           strokeDasharray={`${stroke * 3} ${stroke * 2}`}
-          d={`M${at.x + fx - fh / 2} ${at.y}H${at.x + fx + fh / 2}M${at.x + fx} ${at.y - fh / 2}V${at.y + fh / 2}`}
+          d={`M${at.x + fx - fh / 2} ${at.y - fh / 2}L${at.x + fx + fh / 2} ${at.y + fh / 2}M${at.x + fx - fh / 2} ${at.y + fh / 2}L${at.x + fx + fh / 2} ${at.y - fh / 2}`}
         />
       )}
       <path
@@ -1110,7 +1119,7 @@ type Panel = (tools: ReactNode) => ReactNode;
  * from, as two tabs. */
 function Info({ d, tools }: { d: CaseDetail; tools: ReactNode }) {
   const [tab, setTab] = useState<"case" | "experiment">("case");
-  const { run, simulator, experiment, item } = d.source;
+  const { experiment, item } = d.source;
   const sessions = d.source.agent_sessions ?? [];
   return (
     <>
@@ -1138,21 +1147,6 @@ function Info({ d, tools }: { d: CaseDetail; tools: ReactNode }) {
               {d.brief}
             </p>
           </Section>
-          <Section
-            title="Case"
-            rows={[
-              ["Task", taskName(d.task)],
-              ["Kind", d.tier],
-              ["Status", d.status],
-              ["Key edits", d.edits ? String(d.edits) : null],
-              [
-                "Sim seed",
-                simulator?.seed != null ? String(simulator.seed) : null,
-              ],
-              ["Made from", run?.folder],
-              ["Case folder", d.folder],
-            ]}
-          />
         </>
       ) : (
         <Section
@@ -1169,6 +1163,36 @@ function Info({ d, tools }: { d: CaseDetail; tools: ReactNode }) {
         />
       )}
     </>
+  );
+}
+
+/** Under the name: what the case is, as one row of labels over values. */
+function CaseBar({ d }: { d: CaseDetail }) {
+  const { run, simulator } = d.source;
+  const rows: Row[] = [
+    ["Task", taskName(d.task)],
+    ["Kind", d.tier],
+    ["Status", d.status],
+    ["Key edits", d.edits ? String(d.edits) : null],
+    ["Sim seed", simulator?.seed != null ? String(simulator.seed) : null],
+    ["Made from", run?.folder],
+    ["Case folder", d.folder],
+  ];
+  return (
+    <div className="flex flex-wrap gap-x-7 gap-y-2 text-[12px]">
+      {rows
+        .filter(([, value]) => value)
+        .map(([label, value], i) => (
+          <span key={i} className="flex max-w-[24rem] min-w-0 flex-col">
+            <span className="text-[11px] text-muted-foreground">{label}</span>
+            <span className="truncate" title={value ?? undefined}>
+              {label.endsWith("folder") || label === "Made from"
+                ? folderName(value)
+                : value}
+            </span>
+          </span>
+        ))}
+    </div>
   );
 }
 
@@ -1245,6 +1269,7 @@ function CaseView({ id }: { id: string }) {
           )}
         </span>
       </header>
+      <CaseBar d={d} />
       {d.problems.map((p, i) => (
         <div key={i} className="text-[12px] text-destructive">
           {p}

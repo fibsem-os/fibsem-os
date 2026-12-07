@@ -625,3 +625,28 @@ def test_the_fiducial_is_scored_by_its_rules(placement_case):
     assert near.details["fiducial_broke"] == ["clear_of_neighbours"]
     del placement_case.data["inputs"]["lamella_um"]["fiducial_height"]
     assert any("fiducial_height" in p for p in check_case(placement_case).problems)
+
+
+def test_the_lamella_sizes_come_from_the_shipped_task_config(placement_case):
+    from fibsem.ai.evals.tasks.site_placement import make as placement_make
+    from fibsem.ai.evals.tasks.site_placement import task as placement_task
+
+    config = placement_make.shipped_task_config()
+    (placement_case.path / "experiment").mkdir(exist_ok=True)
+    assert "MILL_ROUGH" in {t["task_type"] for t in config.values()}
+    sizes = placement_make.write_task_config(placement_case.path, config)
+    assert sizes["width"] == pytest.approx(10.0)
+    assert sizes["fiducial_offset_x"] == pytest.approx(25.0)
+    assert sizes["micro_expansion_distance"] == pytest.approx(10.0)
+    assert (
+        " path:" not in (placement_case.path / placement_task.TASK_CONFIG).read_text()
+    )
+
+    # a case with a task config reads its sizes from it, not lamella_um
+    inputs = placement_case.data["inputs"]
+    del inputs["lamella_um"]
+    inputs["task_config"] = placement_task.TASK_CONFIG
+    assert placement_task.case_lamella(placement_case) == sizes
+    assert check_case(placement_case).problems == []
+    inputs["task_config"] = "experiment/none.yaml"
+    assert any("task_config" in p for p in check_case(placement_case).problems)

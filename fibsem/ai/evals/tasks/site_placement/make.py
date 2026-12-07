@@ -34,18 +34,6 @@ MILLING_ANGLE = 15.0  # degrees
 RESOLUTION = (1536, 1024)
 HFW = 80e-6  # m
 DWELL = 1e-6  # s
-# the shipped protocol's first rough mill, in the image plane (m)
-LAMELLA = {
-    "width": 10e-6,
-    "spacing": 4.6e-6,
-    "upper_trench_height": 3.5e-6,
-    "lower_trench_height": 3.5e-6,
-    "fiducial_offset_x": 25e-6,
-    "fiducial_height": 10e-6,
-    "micro_expansion_width": 0.5e-6,
-    "micro_expansion_height": 18e-6,
-    "micro_expansion_distance": 10e-6,
-}
 ON_CELL = 0.7  # of the lamella's middle line on a cell, to be ok
 TRENCH_ON_BAR = 0.3  # of the trenches that may run onto a bar and still be ok
 STEP = 2  # px between the centres the key tests
@@ -54,12 +42,9 @@ BRIEF = (
     "This FIB image at the milling angle shows one site for a lamella. Place "
     "the lamella through a cell here, and its fiducial, as Setup would: give "
     "the lamella's centre as x, y px on the image and the fiducial's centre "
-    "as fiducial x, y px. The lamella is {w:.1f} um wide and {s:.1f} um high "
-    "between the trenches; the upper and lower trenches are {u:.1f} um and "
-    "{lo:.1f} um high, above and below it. The fiducial is {h:.0f} um high; "
-    "the protocol starts it {f:.0f} um to the right of the lamella's centre. "
-    "The stress-relief cuts run {mh:.0f} um high, {md:.0f} um either side of "
-    "the centre. The protocol's patterns are drawn at their starting place, "
+    "as fiducial x, y px. The lamella's task configs, as the protocol sets "
+    "them, are in {config} (sizes in m; pattern points are offsets from the "
+    "lamella's centre), and its patterns are drawn at their starting place, "
     "the image's centre, on {patterns}. "
     "The lamella must not sit on a grid bar (the trenches may run a little "
     "onto one), and everything must stay inside the image."
@@ -67,28 +52,62 @@ BRIEF = (
 
 
 PATTERNS = "experiment/setup_ib_patterns.png"
+TASK_CONFIG = placement_task.TASK_CONFIG
+# the lamella tasks a placement case carries the configs of
+TASK_TYPES = (
+    "SELECT_MILLING_POSITION",
+    "MILL_FIDUCIAL",
+    "MILL_ROUGH",
+    "MILL_POLISHING",
+)
 
 
-def brief(lamella: Dict[str, float]) -> str:
-    """The brief for a lamella of these sizes (m)."""
-    um = {k: v * 1e6 for k, v in lamella.items()}
-    return BRIEF.format(
-        w=um["width"],
-        s=um["spacing"],
-        u=um["upper_trench_height"],
-        lo=um["lower_trench_height"],
-        f=um["fiducial_offset_x"],
-        h=um["fiducial_height"],
-        mh=um["micro_expansion_height"],
-        md=um["micro_expansion_distance"],
-        patterns=PATTERNS,
+def brief() -> str:
+    return BRIEF.format(config=TASK_CONFIG, patterns=PATTERNS)
+
+
+def _plain(value: Any) -> Any:
+    """*value* without the folders a saved config names (``path``)."""
+    if isinstance(value, dict):
+        return {k: _plain(v) for k, v in value.items() if k != "path"}
+    if isinstance(value, list):
+        return [_plain(v) for v in value]
+    return value
+
+
+def lamella_task_config(config: Dict[str, Any]) -> Dict[str, Any]:
+    """A lamella's placement and milling task configs from all its configs
+    (saved form, by task name)."""
+    return {
+        name: _plain(task)
+        for name, task in (config or {}).items()
+        if isinstance(task, dict) and task.get("task_type") in TASK_TYPES
+    }
+
+
+def shipped_task_config() -> Dict[str, Any]:
+    """The shipped AutoLamella protocol's lamella task configs."""
+    from fibsem.applications.autolamella.config import TASK_PROTOCOL_PATH
+    from fibsem.applications.autolamella.structures import AutoLamellaTaskProtocol
+
+    protocol = AutoLamellaTaskProtocol.load(TASK_PROTOCOL_PATH)
+    return lamella_task_config(
+        {name: task.to_dict() for name, task in protocol.task_config.items()}
     )
 
 
-def write_patterns(folder: Path, image: np.ndarray, pixel_um: float) -> None:
+def write_task_config(folder: Path, config: Dict[str, Any]) -> Dict[str, float]:
+    """Save the lamella's task configs in the case; its sizes in um."""
+    with open(Path(folder) / TASK_CONFIG, "w") as f:
+        yaml.safe_dump(config, f, sort_keys=False, width=100)
+    return placement_task.lamella_from_task_config(config)
+
+
+def write_patterns(
+    folder: Path, image: np.ndarray, pixel_um: float, lamella_um: Dict[str, float]
+) -> None:
     """The FIB image with the protocol's patterns at the image's centre, as
     Setup shows them before the lamella is placed."""
-    lamella_um = {k: v * 1e6 for k, v in LAMELLA.items()}
     h, w = image.shape[:2]
     placement_task.pattern_picture(image, lamella_um, pixel_um, w / 2, h / 2).save(
         folder / PATTERNS
@@ -176,10 +195,18 @@ def _box_sum(table: np.ndarray, r0, r1, c0, c1) -> np.ndarray:
     return table[r1, c1] - table[r0, c1] - table[r1, c0] + table[r0, c0]
 
 
-def _masks(cell: np.ndarray, bars: np.ndarray, pixel: float, step: int = STEP):
-    """The ok mask over the lamella centres, on the `step` grid."""
+def _masks(
+    cell: np.ndarray,
+    bars: np.ndarray,
+    pixel: float,
+    lamella_um: Dict[str, float],
+    step: int = STEP,
+):
+    """The ok mask over the lamella centres, on the `step` grid, for a
+    lamella of these sizes (um)."""
     rows, cols = cell.shape
-    p = pixel * step
+    p = pixel * step * 1e6  # um per step
+    lam = lamella_um
 
     def table(a):
         t = np.zeros((rows + 1, cols + 1))
@@ -187,12 +214,12 @@ def _masks(cell: np.ndarray, bars: np.ndarray, pixel: float, step: int = STEP):
         return t
 
     tc, tb = table(cell), table(bars)
-    half_w = int(round(LAMELLA["width"] / 2 / p))
-    half_s = int(round(LAMELLA["spacing"] / 2 / p))
-    up = int(round(LAMELLA["upper_trench_height"] / p))
-    lo = int(round(LAMELLA["lower_trench_height"] / p))
-    fid_x = int(round(LAMELLA["fiducial_offset_x"] / p))
-    fid_h = int(round(LAMELLA["fiducial_height"] / 2 / p))
+    half_w = int(round(lam.get("width", 0.0) / 2 / p))
+    half_s = int(round(lam.get("spacing", 0.0) / 2 / p))
+    up = int(round(lam.get("upper_trench_height", 0.0) / p))
+    lo = int(round(lam.get("lower_trench_height", 0.0) / p))
+    fid_x = int(round(lam.get("fiducial_offset_x", 0.0) / p))
+    fid_h = int(round(lam.get("fiducial_height", 0.0) / 2 / p))
     r, c = np.meshgrid(np.arange(rows), np.arange(cols), indexing="ij")
     inside = (
         (c - half_w >= 0)
@@ -240,6 +267,8 @@ def write_case(
     """The setup placement case for one seed under ``out/site-placement/``,
     or None when no centre is ok."""
     folder = Path(out) / "site-placement" / f"sim-{int(seed):04d}"
+    config = shipped_task_config()
+    lamella_um = placement_task.lamella_from_task_config(config)
     rng = np.random.default_rng([int(seed), 271])
     microscope = _arctis()
     try:
@@ -257,7 +286,7 @@ def write_case(
         microscope.stage.move_relative(FibsemStagePosition(x=tx, y=-ty, z=0))
         fib = _FibMap(microscope, scene, resolution, HFW)
         cell, bars = _maps(scene, fib)
-        ok = _masks(cell, bars, fib.pixel)
+        ok = _masks(cell, bars, fib.pixel, lamella_um)
         if not ok.any():
             logger.warning("seed %s: no safe placement, no case", seed)
             return None
@@ -285,7 +314,8 @@ def write_case(
     reference.mkdir(parents=True, exist_ok=True)
     image.save(str(experiment / "setup_ib.tif"))
     pixel_um = HFW / resolution[0] * 1e6
-    write_patterns(folder, np.asarray(image.data, dtype=float), pixel_um)
+    write_task_config(folder, config)
+    write_patterns(folder, np.asarray(image.data, dtype=float), pixel_um, lamella_um)
     _save_mask(ok, resolution, reference / "ok-mask.png")
     case = {
         "id": f"sim-{int(seed):04d}-site-placement",
@@ -301,14 +331,14 @@ def write_case(
                 "milling_angle_deg": milling_angle,
             }
         },
-        "brief": brief(LAMELLA),
+        "brief": brief(),
         "inputs": {
             "fib_image": "experiment/setup_ib.tif",
             "fib_patterns": PATTERNS,
             "fib_pixel_size_um": round(pixel_um, 4),
             "fib_size_px": list(resolution),
             "milling_angle_deg": milling_angle,
-            "lamella_um": {k: round(v * 1e6, 2) for k, v in LAMELLA.items()},
+            "task_config": TASK_CONFIG,
         },
         "key": {
             "status": "keyed",

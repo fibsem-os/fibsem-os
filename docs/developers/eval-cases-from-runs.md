@@ -52,7 +52,7 @@ case with `status: draft`:
 | Case | Take as inputs | Key from |
 |---|---|---|
 | grid-selection | the grid overview the agent picked sites on | the site-picks' review answers; a rejected pick with marks gives a better square |
-| site-placement | the FIB image Setup placed the lamella on (`ref_<task>_*_ib.tif`, the last before milling) | the site-placement answer: Accept keeps the agent's centre (`target_px`), Reject's mark gives where it should go; the agent's lamella passes within `tolerance_um` (2 µm by default), its fiducial by rules (inside the image, clear of its own and its neighbours' milling) |
+| site-placement | the FIB image Setup placed the lamella on (`ref_<task>_*_ib.tif`, the last before milling), and the lamella's own task configs from `experiment.yaml` saved as `experiment/task-config.yaml` (inputs `task_config`; the patterns picture and the rules take the lamella's sizes from it) | the site-placement answer: Accept keeps the agent's centre (`target_px`), Reject's mark gives where it should go; the agent's lamella passes within `tolerance_um` (2 µm by default), its fiducial by rules (inside the image, clear of its own and its neighbours' milling) |
 | milling-polishing | each pass's SEM and FIB images, in order | the milling-polishing answer and the `site-outcome`: where it should have stopped |
 
 Either way the case's `source:` says where it came from, so it can be traced
