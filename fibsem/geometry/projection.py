@@ -32,7 +32,9 @@ from typing import TYPE_CHECKING, Optional, Protocol, Tuple
 import numpy as np
 
 from fibsem.fm.reprojection import project_image_point, project_stage_position
+from fibsem.geometry.kinematics import StageTree, stage_model_active
 from fibsem.geometry.movement import (
+    _image_y_flip,
     beam_view_tilt,
     inverse_view_corrected_dy,
     view_corrected_stage_movement,
@@ -293,6 +295,14 @@ class BeamStageProjection:
     def to_plane(
         self, position: FibsemStagePosition, base: FibsemStagePosition
     ) -> Tuple[float, float]:
+        if stage_model_active():
+            # The tree carries the site through both positions' rotation and tilt, so
+            # any turn between them is drawn, not only a half turn.
+            view = self._view_tilt()
+            tree = StageTree.from_geometry(self.geometry)
+            x, y = tree.draw(position, base, view)
+            flip = _image_y_flip(self.geometry, view, base.r or 0.0, base.t or 0.0)
+            return self._scan_rotated(x, -flip * y)
         position = self._compucentric_corrected(
             position, base, self.geometry.rotation_centre
         )
@@ -362,6 +372,15 @@ class BeamStageProjection:
 
         if position.r is None or base.r is None:
             return position
+        if stage_model_active():
+            if np.isclose(position.r, base.r, atol=1e-12):
+                return position
+            # The same site at the base's rotation, for any turn between the two.
+            cx, cy = rotation_centre or (0.0, 0.0)
+            tree = StageTree(rotation_centre=(cx, cy))
+            placed = tree.place(position, (base.r, position.t or 0.0))
+            placed.t = position.t
+            return placed
         dr = abs(np.rad2deg(base.r - position.r))
         if not np.isclose(dr, 180, atol=2):
             return position

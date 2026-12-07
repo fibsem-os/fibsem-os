@@ -29,7 +29,7 @@ import yaml
 import fibsem.config as cfg
 from fibsem import utils
 from fibsem.geometry.frames import StageModel, in_plane_slide
-from fibsem.geometry.kinematics import BEAMS, DeviceFrame, StageTree
+from fibsem.geometry.kinematics import BEAMS, DeviceFrame, StageTree, stage_model
 from fibsem.geometry.movement import _image_y_flip
 from fibsem.geometry.projection import BeamStageProjection
 from fibsem.geometry.stage_places import StagePlane
@@ -155,6 +155,11 @@ def _half_or_no_turn(a: float, b: float) -> bool:
 
 def collect(microscope) -> Dict[str, dict]:
     """Every operation both ways: today's values, and the largest gap to the tree."""
+    with stage_model(False):  # "today" is today's rules, whatever the process runs on
+        return _collect(microscope)
+
+
+def _collect(microscope) -> Dict[str, dict]:
     movement = microscope.stage_movement
     geometry = microscope.hardware_geometry()
     tree = tree_of(microscope)

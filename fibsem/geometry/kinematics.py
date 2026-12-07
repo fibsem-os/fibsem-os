@@ -6,14 +6,20 @@ x, y, z, r. A device is a frame in the chamber: where it focuses and which way i
 looks. From the chain come `place` (a site at a device, in an orientation), `draw` (a
 position in a view) and `step` (a move along the surface). The chamber frame is that of
 `fibsem.geometry.frames`, with its origin at the beams' coincidence point; metres and
-radians throughout. Nothing that moves or draws calls this yet.
+radians throughout.
+
+Callers that have moved over ask `stage_model_active` first and keep today's geometry
+when it says no, which is the default: set ``FIBSEM_STAGE_MODEL=1``, or call
+`use_stage_model`, to run them on the tree.
 """
 
 from __future__ import annotations
 
+import os
+from contextlib import contextmanager
 from copy import deepcopy
 from dataclasses import dataclass, field
-from typing import Dict, List, Mapping, Optional, Tuple
+from typing import Dict, Iterator, List, Mapping, Optional, Tuple
 
 import numpy as np
 
@@ -22,6 +28,32 @@ from fibsem.structures.settings import FibsemStagePosition
 from fibsem.structures.system import BEAMS_STAGE_DEVICE as BEAMS
 
 X_AXIS = np.array([1.0, 0.0, 0.0])
+
+_ACTIVE: Optional[bool] = None
+
+
+def stage_model_active() -> bool:
+    """Whether callers take their geometry from the tree, not from today's rules."""
+    if _ACTIVE is not None:
+        return _ACTIVE
+    return os.environ.get("FIBSEM_STAGE_MODEL") == "1"
+
+
+def use_stage_model(active: Optional[bool]) -> None:
+    """Turn the tree on or off for this process; None goes back to the environment."""
+    global _ACTIVE
+    _ACTIVE = active
+
+
+@contextmanager
+def stage_model(active: bool) -> Iterator[None]:
+    """Run a block with the tree on or off, whatever the process is set to."""
+    global _ACTIVE
+    before, _ACTIVE = _ACTIVE, active
+    try:
+        yield
+    finally:
+        _ACTIVE = before
 
 
 @dataclass(frozen=True)

@@ -9,10 +9,13 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from fibsem.geometry import kinematics
 from fibsem.geometry.frames import StageModel, in_plane_slide, rotate_x
 from fibsem.geometry.kinematics import BEAMS, DeviceFrame, StageTree
 from fibsem.geometry.orientations import repose, rotate_about_centre
-from fibsem.structures.settings import FibsemStagePosition
+from fibsem.geometry.projection import BeamStageProjection
+from fibsem.structures.settings import BeamType, FibsemStagePosition
+from fibsem.structures.system import FibsemHardwareGeometry
 
 R = math.radians
 UM, MM = 1e-6, 1e-3
@@ -153,3 +156,53 @@ def test_the_board_names_every_difference():
         "image": "fixed",
         "map": "match",
     }
+
+
+@pytest.fixture
+def on_the_tree():
+    """Callers take their geometry from the tree for the length of one test."""
+    with kinematics.stage_model(True):
+        yield
+
+
+def _beam_view():
+    geometry = FibsemHardwareGeometry(
+        shuttle_pre_tilt=35, rotation_reference=-70, rotation_centre=CENTRE
+    )
+    return BeamStageProjection(geometry, BeamType.ELECTRON, scan_rotation=0.0)
+
+
+def test_callers_keep_todays_geometry_unless_asked(monkeypatch):
+    monkeypatch.delenv("FIBSEM_STAGE_MODEL", raising=False)
+    assert not kinematics.stage_model_active()
+    monkeypatch.setenv("FIBSEM_STAGE_MODEL", "1")
+    assert kinematics.stage_model_active()
+    kinematics.use_stage_model(False)
+    assert not kinematics.stage_model_active()
+    kinematics.use_stage_model(None)
+
+
+@pytest.mark.parametrize("orientation", [SEM, FIB])
+def test_a_beam_image_draws_the_same_at_no_turn_and_a_half_turn(orientation):
+    view, base = _beam_view(), _at(SEM, 2 * MM, -3 * MM, 0.0)
+    position = _at(orientation, -1.9 * MM, 2.8 * MM, 0.0)
+    with kinematics.stage_model(False):
+        today = view.to_plane(position, base)
+    with kinematics.stage_model(True):
+        assert view.to_plane(position, base) == pytest.approx(today, abs=1e-9)
+
+
+def test_a_beam_image_draws_a_site_three_degrees_from_the_half_turn(on_the_tree):
+    """A site held at the FM's own orientation is drawn where the same site held at
+    the FIB's is, not mirrored through the rotation centre."""
+    view, base = _beam_view(), _at(SEM, 2 * MM, -3 * MM, 0.0)
+    at_fib = _at(FIB, -1.9 * MM, 2.8 * MM, 0.0)
+    at_fm = _tree().place(at_fib, FM)
+    assert view.to_plane(at_fm, base) == pytest.approx(
+        view.to_plane(at_fib, base), abs=1e-9
+    )
+    recast = view._compucentric_corrected(at_fm, base, CENTRE)
+    assert (recast.r, recast.t) == (base.r, at_fm.t)
+    assert view.to_plane(recast, base) == pytest.approx(
+        view.to_plane(at_fm, base), abs=1e-9
+    )
