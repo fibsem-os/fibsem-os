@@ -261,7 +261,8 @@ def test_run_folders_side_by_side(run, capsys):
     cases_root, out = run
     assert main(["compare", str(out), str(out), "--cases", str(cases_root)]) == 0
     table = capsys.readouterr().out
-    assert "| Case | out | out |" in table
+    rows = [" ".join(line.split()) for line in table.splitlines()]
+    assert "| Case | out | out |" in rows
     # Hits of the two repeats, with today's key, and the mean cost.
-    assert "| Real static: site | 2/2 ($0.50) | 2/2 ($0.50) |" in table
+    assert "| Real static: site | 2/2 ($0.50) | 2/2 ($0.50) |" in rows
     assert "| Real static: parts (a) | 0/2 ($0.50) |" in table

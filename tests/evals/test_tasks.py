@@ -65,6 +65,9 @@ def test_each_scripted_baseline_resolves_to_a_function():
 
 # Measured by an eval, not yet a review item on a run.
 NOT_REVIEWED_YET = {"milling-rough"}
+# A review item a person answers after the run, with no eval: the lamella's
+# end result, not a decision the agent makes.
+NOT_MEASURED = {"site-outcome"}
 
 
 def test_the_evals_and_the_review_list_name_the_same_parts():
@@ -81,7 +84,7 @@ def test_the_evals_and_the_review_list_name_the_same_parts():
         for kind in playbooks.load(name, root).scores
     }
     measured = {name.removesuffix("-live") for name in NAMES}
-    assert measured - NOT_REVIEWED_YET == set(parts)
+    assert measured - NOT_REVIEWED_YET == set(parts) - NOT_MEASURED
     for name in NAMES:
         score = name.split("-")[0]
         assert score in {"grid", "site", "milling"}, name
