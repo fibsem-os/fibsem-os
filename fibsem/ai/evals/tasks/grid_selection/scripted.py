@@ -17,6 +17,7 @@ from fibsem.ai.evals.sim.scripted import (
     _sim_run,
     make_coincident,
 )
+from fibsem.ai.evals.tasks.milling_polishing import scripted as polish
 
 log = logging.getLogger(__name__)
 
@@ -209,8 +210,6 @@ def _mill_best(client: LiveClient, work: Path, sites: List[Dict[str, Any]]) -> N
     """A whole run's milling, on the first site called good (else the
     first): back to it, to the milling angle, Setup's FIB image, the item's
     own Rough Milling, then the polishing baseline."""
-    from fibsem.ai.evals.tasks.milling_polishing import scripted as polish
-
     if not sites:
         return
     best = next((s for s in sites if s["verdict"] == "good"), sites[0])
