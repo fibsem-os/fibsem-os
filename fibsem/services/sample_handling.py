@@ -61,6 +61,7 @@ from fibsem.structures.settings import (
     SlotCalibration,
     default_sample_holder,
 )
+from fibsem.structures.system import BEAMS_STAGE_DEVICE
 from fibsem.util import wording
 
 if TYPE_CHECKING:
@@ -851,18 +852,45 @@ class SampleHandling(Service):
     ) -> Optional[GridSlot]:
         """The holder slot whose calibrated position *position* falls within, if any.
 
-        Within ``GRID_RADIUS`` in x and y; a slot with no calibrated position is
-        never matched. None for no position, so a caller with nothing to ask
-        about gets "not known" rather than a guess.
+        Within ``GRID_RADIUS`` in x and y, once *position* is carried to where the
+        slot was calibrated: back to the beams from another device, and into the
+        slot's pose, so a stage at an offset FM or in another orientation finds the
+        slot it is over. A slot with no calibrated position is never matched. None
+        for no position, so a caller with nothing to ask about gets "not known"
+        rather than a guess.
         """
         if self.holder is None or position is None:
             return None
+        carried: Dict[str, FibsemStagePosition] = {}
         for slot in self.holder.slots.values():
             if slot.position is None:
                 continue
-            if position.is_close2(slot.position, tol=GRID_RADIUS, axes=["x", "y"]):
+            here = self._in_slot_frame(position, slot.position, carried)
+            if here.is_close2(slot.position, tol=GRID_RADIUS, axes=["x", "y"]):
                 return slot
         return None
+
+    def _in_slot_frame(
+        self,
+        position: FibsemStagePosition,
+        slot_position: FibsemStagePosition,
+        carried: Dict[str, FibsemStagePosition],
+    ) -> FibsemStagePosition:
+        """*position* at the beams in the pose *slot_position* is in, by the stage
+        movement's own conversion; *position* as it is where there is no pose to go
+        by or the conversion refuses. *carried* keeps one conversion per pose."""
+        movement = getattr(self.parent, "stage_movement", None)
+        if movement is None or None in (position.r, position.t, slot_position.r):
+            return position
+        try:
+            pose = movement.stage_orientation(slot_position)
+            if pose not in carried:
+                carried[pose] = movement.target_position(
+                    deepcopy(position), pose, target_device=BEAMS_STAGE_DEVICE
+                )
+        except ValueError:  # a pose or place the stage can't convert from
+            return position
+        return carried[pose]
 
     @query
     def grid_at_position(

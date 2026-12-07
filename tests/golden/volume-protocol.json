@@ -2,6 +2,7 @@
   "id": "pinned-volume-protocol-id",
   "name": "Volume Protocol",
   "options": {
+    "return_to_safe_position": false,
     "show_run_summary": true,
     "turn_beams_off": false
   },

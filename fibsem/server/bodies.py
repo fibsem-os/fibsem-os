@@ -431,6 +431,7 @@ class WorkflowOptionsBody:
 
     show_run_summary: Optional[Flag] = None
     turn_beams_off: Optional[Flag] = None
+    return_to_safe_position: Optional[Flag] = None
 
 
 @dataclass

@@ -187,6 +187,7 @@ class GridTaskRef:
 class RunOptions:
     turn_beams_off: bool = False
     show_run_summary: bool = False
+    return_to_safe_position: bool = False
 
 
 @dataclass
@@ -336,6 +337,9 @@ class AutoLamellaAppContext(AppContext):
             "options": {
                 "turn_beams_off": task_protocol.options.turn_beams_off,
                 "show_run_summary": task_protocol.options.show_run_summary,
+                "return_to_safe_position": (
+                    task_protocol.options.return_to_safe_position
+                ),
             },
         }
 

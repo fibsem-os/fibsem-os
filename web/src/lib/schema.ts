@@ -1757,6 +1757,7 @@ export interface components {
         OptionsSet: {
             /** @default false */
             applied: boolean;
+            return_to_safe_position: boolean | null;
             save_error: string | null;
             saved: boolean | null;
             show_run_summary: boolean | null;
@@ -2395,6 +2396,8 @@ export interface components {
         };
         RunOptions: {
             /** @default false */
+            return_to_safe_position: boolean;
+            /** @default false */
             show_run_summary: boolean;
             /** @default false */
             turn_beams_off: boolean;
@@ -2896,6 +2899,7 @@ export interface components {
         };
         /** @description POST /app/workflow/options: only the options given change. */
         WorkflowOptionsBody: {
+            return_to_safe_position?: boolean | null;
             show_run_summary?: boolean | null;
             turn_beams_off?: boolean | null;
         };
