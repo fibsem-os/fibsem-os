@@ -387,6 +387,11 @@ class FeatureIndex:
         return self.features is scene.features and len(self.features) == len(self._x)
 
 
+# the radius of an adherent RPE cell in a configured simulator (m): a scene
+# built in code keeps the smaller default its tests are laid out with
+RPE_RADIUS_CONFIGURED = (14e-6, 26e-6)
+
+
 @dataclass
 class SampleScene:
     """A synthetic cryo-grid scene rendered per-beam by projection.
@@ -2871,6 +2876,8 @@ class SampleScene:
             "mill_depth_scale": MILL_DEPTH_SCALE,
             "fib_charging": 1.0,
             "cell_shading": 1.0,
+            # RPE cells as big as they spread on real grids
+            "rpe_radius": RPE_RADIUS_CONFIGURED,
         }
 
     @classmethod

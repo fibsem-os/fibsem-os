@@ -192,7 +192,8 @@ def _fm_scene(microscope):
 
 
 def test_the_fm_labels_agree_with_the_fm_image():
-    microscope = _microscope(seed=2, cell_type="rpe")
+    # the cell sizes this seed's layout was chosen with: a target in view
+    microscope = _microscope(seed=2, cell_type="rpe", rpe_radius=[11e-6, 21e-6])
     try:
         scene, position, projection = _fm_scene(microscope)
         found = labels.fm_view(scene, position, (512, 512), projection)
