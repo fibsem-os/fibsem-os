@@ -53,6 +53,11 @@ def log_lines(text: str) -> List[str]:
     return entries
 
 
+def tool_name(name: str) -> str:
+    """A tool's name without its MCP server's prefix."""
+    return name.removeprefix("mcp__fibsem__").removeprefix("mcp__fibsem_agent__")
+
+
 def _take(trace: Trace, entry: str) -> None:
     """One step as the harness says it ("Read the x skill", "Called y {...}")."""
     skill, read, call = _SKILL.match(entry), _READ.match(entry), _CALL.match(entry)
@@ -64,11 +69,7 @@ def _take(trace: Trace, entry: str) -> None:
     elif read:
         trace.looked_at.append(read.group(1))
     elif call:
-        name = (
-            call.group(1)
-            .removeprefix("mcp__fibsem__")
-            .removeprefix("mcp__fibsem_agent__")
-        )
+        name = tool_name(call.group(1))
         trace.tools[name] += 1
         if name.startswith(("experiment_read", "item_get_output_image")):
             found = _PATH.search(call.group(2) or "")

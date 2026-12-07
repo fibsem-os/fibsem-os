@@ -77,6 +77,18 @@ class Runs:
         ordered = [groups[k] for k in sorted(groups)]
         return list(zip(_names([s for s, _ in ordered]), [g for _, g in ordered]))
 
+    def titles(self, runs: List[str]) -> Dict[str, str]:
+        """Each run's label from its run.json, else its folder's name."""
+        out = {}
+        for run in runs:
+            folder = self.folder(run)
+            try:
+                record = json.loads((folder / runlog.RUN).read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                record = {}
+            out[run] = record.get("label") or folder.name
+        return out
+
     def scored(self, folder: Path, result: Dict[str, Any]) -> Dict[str, Any]:
         return runlog.now(folder, result, self.cases)
 
@@ -138,7 +150,8 @@ class Runs:
 
     def case_detail(self, runs: List[str], case_id: str) -> Dict[str, Any]:
         case, found = self.repeats(runs, case_id)
-        setups = list(dict.fromkeys(_label(r, s, runs) for r, s, _ in found))
+        titles = self.titles(runs)
+        setups = list(dict.fromkeys(_label(r, s, runs, titles) for r, s, _ in found))
         rows = []
         for run, setup, (folder, (result, _)) in found:
             read = self.scored(folder, result)
@@ -146,8 +159,8 @@ class Runs:
             rows.append(
                 {
                     "run": run,
-                    "setup": _label(run, setup, runs),
-                    "colour": setups.index(_label(run, setup, runs)),
+                    "setup": _label(run, setup, runs, titles),
+                    "colour": setups.index(_label(run, setup, runs, titles)),
                     "repeat": result.get("repeat"),
                     "folder": folder.relative_to(self.folder(run)).as_posix(),
                     "result": outcome([s["result"] for s in scores]),
@@ -179,7 +192,8 @@ class Runs:
 
     def figure(self, runs: List[str], case_id: str, n: int) -> bytes:
         case, found = self.repeats(runs, case_id)
-        labels = [_label(r, s, runs) for r, s, _ in found]
+        titles = self.titles(runs)
+        labels = [_label(r, s, runs, titles) for r, s, _ in found]
         order = list(dict.fromkeys(labels))
         figures = visual.case_figures(
             case,
@@ -266,8 +280,9 @@ def _board(case: Case, answers: List[Optional[Dict[str, Any]]]) -> Optional[Dict
     return stop_board(case, answers)
 
 
-def _label(run: str, setup: str, runs: List[str]) -> str:
-    return setup if len(runs) == 1 else f"{setup} ({run})"
+def _label(run: str, setup: str, runs: List[str], titles: Dict[str, str]) -> str:
+    """A setup's name, and its run's label when more than one run is shown."""
+    return setup if len(runs) == 1 else f"{setup} ({titles.get(run, run)})"
 
 
 def _did(score: Dict[str, Any]) -> str:
@@ -284,10 +299,6 @@ def _key_text(case: Case) -> str:
 def _cut(text: str) -> str:
     text = " ".join(str(text).split())
     return text if len(text) <= CUT else text[: CUT - 3] + "..."
-
-
-def _short(name: str) -> str:
-    return name.removeprefix("mcp__fibsem__").removeprefix("mcp__fibsem_agent__")
 
 
 def _arguments(value: Any) -> str:
@@ -344,7 +355,7 @@ def full_log(path: Path) -> Iterator[Dict[str, Any]]:
                 step = {
                     "at": seconds,
                     "kind": "call",
-                    "text": f"{_short(str(block.get('name', '')))}({_arguments(block.get('input'))})",
+                    "text": f"{trace.tool_name(str(block.get('name', '')))}({_arguments(block.get('input'))})",
                     "detail": "",
                     "images": [],
                     "side": side,
