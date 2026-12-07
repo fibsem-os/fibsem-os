@@ -66,6 +66,18 @@ _GROUPS: contextvars.ContextVar[Optional[Tuple[List[int], List[str]]]] = (
 )
 
 
+# False while a figure is drawn for a page that shows the passes' images
+# itself (the run review's polishing board): the figure leaves them out.
+_STRIP: contextvars.ContextVar[bool] = contextvars.ContextVar(
+    "evals_figure_strip", default=True
+)
+
+
+def strip_shown() -> bool:
+    """Whether a figure draws its passes' images over its chart."""
+    return _STRIP.get()
+
+
 def _colour(n: int) -> str:
     """Repeat *n*'s colour: the theme's series in order, without its green,
     which is the key's; by its setup when the figure is drawn by setup."""
@@ -242,14 +254,18 @@ def case_figures(
     runs: List[Run],
     groups: Optional[List[int]] = None,
     names: Optional[List[str]] = None,
+    strip: bool = True,
 ) -> List[Tuple[str, str]]:
     """(caption, base64 png) per figure of *case*: one, or one per part.
     With *groups* (each run's setup number) and *names* (the setups'), the
-    repeats are coloured and named by setup."""
+    repeats are coloured and named by setup; without *strip*, a figure
+    leaves out its passes' images."""
     token = _GROUPS.set((groups, names or []) if groups is not None else None)
+    shown = _STRIP.set(strip)
     try:
         return _case_figures(case, runs)
     finally:
+        _STRIP.reset(shown)
         _GROUPS.reset(token)
 
 

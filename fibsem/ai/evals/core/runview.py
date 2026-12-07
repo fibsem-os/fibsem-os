@@ -9,6 +9,7 @@ the keys as they are now (``runlog.now``).
 """
 
 import base64
+import io
 import json
 from pathlib import Path
 from typing import Any, Dict, Iterator, List, Optional, Tuple
@@ -20,6 +21,7 @@ from fibsem.ai.evals import tasks
 from fibsem.ai.evals.core import review, runlog, trace, visual
 from fibsem.ai.evals.core.cases import Case, case_brief
 from fibsem.ai.evals.core.runner import RESULT
+from fibsem.ai.evals.tasks.milling_polishing.task import stop_board
 from fibsem.util import timestamps
 
 # One repeat: its folder and its (result, answer).
@@ -172,6 +174,7 @@ class Runs:
             "figures": [str(name) for name in case.parts]
             if case.parts
             else [case.task],
+            "board": _board(case, [item[1][1] for _, _, item in found]),
         }
 
     def figure(self, runs: List[str], case_id: str, n: int) -> bytes:
@@ -183,10 +186,28 @@ class Runs:
             [item[1] for _, _, item in found],
             groups=[order.index(label) for label in labels],
             names=order,
+            strip=_board(case, []) is None,
         )
         if n >= len(figures) or not figures[n][1]:
             raise HTTPException(status_code=404, detail="no figure")
         return base64.b64decode(figures[n][1])
+
+    def pass_image(self, run: str, case_id: str, n: int, beam: str, most: int) -> bytes:
+        """Pass *n*'s *beam* image of the case, at most *most* px wide."""
+        case, _ = self.repeats([run], case_id)
+        passes = case.data.get("passes") or []
+        if beam not in ("sem", "fib") or not 0 <= n < len(passes):
+            raise HTTPException(status_code=404, detail="no such pass image")
+        path = (case.path / str(passes[n].get(beam) or "")).resolve()
+        if case.path.resolve() not in path.parents or not path.is_file():
+            raise HTTPException(status_code=404, detail="no such pass image")
+        from PIL import Image
+
+        image, _ = visual._shrink(visual._read_image(path), max(64, min(most, 2000)))
+        pixels = (visual._stretch(image) * 255).astype("uint8")
+        buffer = io.BytesIO()
+        Image.fromarray(pixels).save(buffer, format="PNG")
+        return buffer.getvalue()
 
     def repeat_folder(self, run: str, path: str) -> Path:
         base = self.folder(run)
@@ -235,6 +256,14 @@ class Runs:
             raise HTTPException(status_code=404, detail="no image")
         media, data = images[n]
         return Response(base64.b64decode(data), media_type=media)
+
+
+def _board(case: Case, answers: List[Optional[Dict[str, Any]]]) -> Optional[Dict]:
+    """The polishing board of a whole-case polishing stop: its passes, the
+    key's stop and buffer, and where each answer stopped; else None."""
+    if case.task != "milling-polishing" or case.parts:
+        return None
+    return stop_board(case, answers)
 
 
 def _label(run: str, setup: str, runs: List[str]) -> str:
@@ -367,6 +396,11 @@ def runs_router(runs: Runs) -> APIRouter:
     @router.get("/{run}/cases/{case_id}/figures/{n}.png")
     def figure(run: str, case_id: str, n: int, also: Optional[str] = Query(None)):
         png = runs.figure(names(run, also), case_id, n)
+        return Response(png, media_type="image/png")
+
+    @router.get("/{run}/cases/{case_id}/passes/{n}/{beam}.png")
+    def pass_image(run: str, case_id: str, n: int, beam: str, width: int = 400):
+        png = runs.pass_image(run, case_id, n, beam, width)
         return Response(png, media_type="image/png")
 
     @router.get("/{run}/repeat/trace")

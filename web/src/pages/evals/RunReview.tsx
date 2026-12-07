@@ -43,6 +43,17 @@ interface CaseDetail {
   flag: number;
   live: { part: string | null; live: string; same: number; eval: string[] }[];
   figures: string[];
+  board: Board | null;
+}
+
+/** A polishing stop's passes, the key's stop and buffer, and the pass each
+ * repeat stopped after, in the repeats' order. */
+interface Board {
+  passes: { name: string; nm: number | null; sem: boolean; fib: boolean }[];
+  stop: string[];
+  span: string[];
+  target_nm: number | null;
+  stopped: (string | null)[];
 }
 
 interface Trace {
@@ -91,8 +102,10 @@ function SetupDot({ n }: { n: number }) {
   );
 }
 
-const PASS = "color-mix(in srgb, var(--fibsem-ok-color) 60%, var(--background))";
-const FAIL = "color-mix(in srgb, var(--fibsem-error-text-color) 65%, var(--background))";
+const PASS =
+  "color-mix(in srgb, var(--fibsem-ok-color) 60%, var(--background))";
+const FAIL =
+  "color-mix(in srgb, var(--fibsem-error-text-color) 65%, var(--background))";
 const resultColour = (r: string) => (r === "pass" ? PASS : FAIL);
 
 const base = (run: string) => `/evals/results/${enc(run)}`;
@@ -266,11 +279,15 @@ function RunPage({
   const run = nav.run;
   const tasks = [...new Set(d.cases.map((c) => c.task))];
   const shown = d.cases.filter((c) => !task || c.task === task);
-  const total = (n: number) =>
-    passes(d.cases.flatMap((c) => c.cells[n] ?? []));
+  const total = (n: number) => passes(d.cases.flatMap((c) => c.cells[n] ?? []));
   return (
     <div className="flex flex-col gap-3 p-4">
-      <Crumbs items={[["Runs", nav.back], [d.label, null]]} />
+      <Crumbs
+        items={[
+          ["Runs", nav.back],
+          [d.label, null],
+        ]}
+      />
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <div>
           <h2 className="m-0 text-[18px] font-semibold">{d.label}</h2>
@@ -378,6 +395,139 @@ function KeyFlag({
   );
 }
 
+// The polishing board: the picked pass's SEM and FIB images large, then
+// every pass small with the repeats that stopped after it marked above it,
+// and the key's stop and buffer underlined. The picked pass follows the
+// picked repeat's stop until a pass is clicked.
+function PolishBoard({
+  board,
+  rows,
+  row,
+  image,
+}: {
+  board: Board;
+  rows: RepeatRow[];
+  row: RepeatRow;
+  image: (n: number, beam: "sem" | "fib", width: number) => string;
+}) {
+  const [clicked, setClicked] = useState<{
+    row: RepeatRow;
+    pass: number;
+  } | null>(null);
+  const names = board.passes.map((p) => p.name);
+  const stoppedAt = board.stopped[rows.indexOf(row)];
+  const follow = names.indexOf(stoppedAt ?? board.stop[0] ?? names[0]);
+  const at =
+    clicked && clicked.row === row ? clicked.pass : Math.max(0, follow);
+  const shown = board.passes[at];
+  const buffer = new Set(board.span.filter((n) => !board.stop.includes(n)));
+  return (
+    <div className="flex flex-col gap-3">
+      {shown && (
+        <div className="grid grid-cols-2 gap-2">
+          {(["sem", "fib"] as const).map((beam) => (
+            <div key={beam} className="flex flex-col gap-1">
+              {shown[beam] ? (
+                <img
+                  src={image(at, beam, 900)}
+                  alt={`${beam.toUpperCase()} after ${shown.name}`}
+                  className="aspect-[3/2] w-full rounded bg-black object-contain"
+                />
+              ) : (
+                <div className="aspect-[3/2] w-full rounded bg-black" />
+              )}
+              <span className="text-[12px] text-muted-foreground">
+                {beam.toUpperCase()} · {shown.name}
+                {beam === "fib" &&
+                  shown.nm != null &&
+                  ` · measured ${shown.nm} nm`}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+      <div
+        className="grid gap-1"
+        style={{
+          gridTemplateColumns: `repeat(${Math.min(board.passes.length, 16)}, minmax(0, 1fr))`,
+        }}
+      >
+        {board.passes.map((p, n) => {
+          const stops = rows.filter((_, r) => board.stopped[r] === p.name);
+          const key = board.stop.includes(p.name);
+          return (
+            <button
+              key={p.name}
+              onClick={() => setClicked({ row, pass: n })}
+              title={stops.map((r) => `${r.setup} r${r.repeat}`).join(", ")}
+              className="flex min-w-0 cursor-pointer flex-col items-center gap-1 border-0 bg-transparent p-0"
+            >
+              <span className="flex h-3 items-center gap-0.5">
+                {stops.map((r) => (
+                  <span
+                    key={`${r.setup}/${r.repeat}`}
+                    className={cn(
+                      "inline-block rounded-full",
+                      r === row ? "size-2.5 ring-1 ring-foreground" : "size-2",
+                    )}
+                    style={{ background: setupColour(r.colour) }}
+                  />
+                ))}
+              </span>
+              {p.fib ? (
+                <img
+                  src={image(n, "fib", 160)}
+                  alt={`FIB after ${p.name}`}
+                  className={cn(
+                    "aspect-[3/2] w-full rounded-sm border-2 bg-black object-cover",
+                    n === at ? "border-foreground" : "border-transparent",
+                  )}
+                />
+              ) : (
+                <span className="aspect-[3/2] w-full rounded-sm bg-black" />
+              )}
+              <span
+                className={cn(
+                  "h-1 w-full rounded-full",
+                  key
+                    ? "bg-foreground"
+                    : buffer.has(p.name)
+                      ? "bg-muted-foreground"
+                      : "",
+                )}
+              />
+              <span
+                className={cn(
+                  "text-[11px]",
+                  key
+                    ? "font-semibold text-foreground"
+                    : "text-muted-foreground",
+                )}
+              >
+                {p.name}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-muted-foreground">
+        <span className="flex items-center gap-1.5">
+          <span className="inline-block h-1 w-4 rounded-full bg-foreground" />{" "}
+          key stop
+        </span>
+        {buffer.size > 0 && (
+          <span className="flex items-center gap-1.5">
+            <span className="inline-block h-1 w-4 rounded-full bg-muted-foreground" />{" "}
+            buffer
+          </span>
+        )}
+        <span>● where each repeat stopped</span>
+        {board.target_nm != null && <span>target {board.target_nm} nm</span>}
+      </div>
+    </div>
+  );
+}
+
 function CasePage({ id, nav }: { id: string; nav: Nav }) {
   const { run, ids, go } = nav;
   const detail = useQuery({
@@ -417,7 +567,9 @@ function CasePage({ id, nav }: { id: string; nav: Nav }) {
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
         <h2 className="m-0 text-[18px] font-semibold">{d.task_text}</h2>
         {d.key_text && (
-          <span className="text-[13px] text-muted-foreground">{d.key_text}</span>
+          <span className="text-[13px] text-muted-foreground">
+            {d.key_text}
+          </span>
         )}
         {d.flag > 0 && (
           <KeyFlag task={d.task} id={d.id} run={run} label="key may be wrong" />
@@ -442,6 +594,16 @@ function CasePage({ id, nav }: { id: string; nav: Nav }) {
                 </button>
               ))}
             </div>
+          )}
+          {d.board && (
+            <PolishBoard
+              board={d.board}
+              rows={d.repeats}
+              row={row}
+              image={(n, beam, width) =>
+                `${base(run)}/cases/${enc(id)}/passes/${n}/${beam}.png?width=${width}`
+              }
+            />
           )}
           {d.figures.length > 0 ? (
             <img
@@ -480,11 +642,13 @@ function CasePage({ id, nav }: { id: string; nav: Nav }) {
                 <table className={TABLE}>
                   <thead>
                     <tr>
-                      {["Repeat", "Result", "Answer", "Cost", "Time"].map((h) => (
-                        <th key={h} className={TH}>
-                          {h}
-                        </th>
-                      ))}
+                      {["Repeat", "Result", "Answer", "Cost", "Time"].map(
+                        (h) => (
+                          <th key={h} className={TH}>
+                            {h}
+                          </th>
+                        ),
+                      )}
                     </tr>
                   </thead>
                   <tbody>
@@ -512,7 +676,10 @@ function CasePage({ id, nav }: { id: string; nav: Nav }) {
                           ${r.cost_usd.toFixed(2)}
                         </td>
                         <td
-                          className={cn(TD, "whitespace-nowrap text-muted-foreground")}
+                          className={cn(
+                            TD,
+                            "whitespace-nowrap text-muted-foreground",
+                          )}
                         >
                           {duration(r.seconds)}
                         </td>
@@ -522,9 +689,12 @@ function CasePage({ id, nav }: { id: string; nav: Nav }) {
                 </table>
               </div>
               {d.live.map((l) => (
-                <p key={l.part ?? ""} className="m-0 text-[12px] text-muted-foreground">
-                  {l.part ? `Part ${l.part}: ` : ""}The real run scored {l.live};{" "}
-                  {l.same} of {l.eval.length} repeats did the same.
+                <p
+                  key={l.part ?? ""}
+                  className="m-0 text-[12px] text-muted-foreground"
+                >
+                  {l.part ? `Part ${l.part}: ` : ""}The real run scored {l.live}
+                  ; {l.same} of {l.eval.length} repeats did the same.
                 </p>
               ))}
               {row && (
@@ -638,7 +808,9 @@ function LogPage({
     [`${row.setup} r${row.repeat}`, null],
   ];
   const l = log.data;
-  const entries = (l?.entries ?? []).filter((e) => !callsOnly || e.kind !== "said");
+  const entries = (l?.entries ?? []).filter(
+    (e) => !callsOnly || e.kind !== "said",
+  );
   return (
     <div className="flex flex-col gap-3 p-4">
       <div className="flex flex-wrap items-center gap-2">
@@ -655,7 +827,10 @@ function LogPage({
           <SetupDot n={row.colour} />
           {row.setup}, repeat {row.repeat}
         </h2>
-        <span className="font-semibold" style={{ color: resultColour(row.result) }}>
+        <span
+          className="font-semibold"
+          style={{ color: resultColour(row.result) }}
+        >
           {row.result}
         </span>
         {l && (
@@ -713,13 +888,16 @@ function LogPage({
               </span>
               <div className="flex min-w-0 flex-col gap-1.5">
                 {e.side && (
-                  <span className="text-[11px] text-muted-foreground">subagent</span>
+                  <span className="text-[11px] text-muted-foreground">
+                    subagent
+                  </span>
                 )}
                 <div
                   className={cn(
                     "break-words whitespace-pre-wrap",
                     e.kind === "said" ? "text-[13px]" : "font-mono text-[12px]",
-                    e.kind === "refused" && "text-[var(--fibsem-error-text-color)]",
+                    e.kind === "refused" &&
+                      "text-[var(--fibsem-error-text-color)]",
                   )}
                 >
                   {e.kind === "said" ? `“${e.text}”` : e.text}

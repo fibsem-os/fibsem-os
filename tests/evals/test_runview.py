@@ -153,3 +153,15 @@ def test_a_repeat_trace_and_log_stay_inside_the_run(tmp_path):
     assert image.headers["content-type"] == "image/png"
     outside = client.get("/evals/results/first/repeat/trace?path=../../cases")
     assert outside.status_code in (400, 404)
+
+
+def test_a_polishing_case_has_a_board_of_its_passes_and_stops(tmp_path):
+    client, _ = _client(tmp_path)
+    board = client.get("/evals/results/first/cases/polish").json()["board"]
+    assert [p["name"] for p in board["passes"]] == ["p1", "p2", "p3"]
+    assert (board["stop"], board["span"]) == (["p3"], ["p3"])
+    assert board["stopped"] == ["p3", "p3"]
+    # the case has no images: none is served, nor any outside its passes
+    for path in ("passes/0/fib.png", "passes/9/fib.png", "passes/0/key.png"):
+        got = client.get(f"/evals/results/first/cases/polish/{path}")
+        assert got.status_code == 404

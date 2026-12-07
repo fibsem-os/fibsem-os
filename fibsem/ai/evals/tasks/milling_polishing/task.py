@@ -14,6 +14,7 @@ from fibsem.ai.evals.core.visual import (
     _pass_strip,
     _series_label,
     _stops,
+    strip_shown,
 )
 from fibsem.ai.evals.tasks.base import EvalTask, Run, Sim
 
@@ -85,13 +86,14 @@ def draw_polishing_stop(case: Case, runs: List[Run], key=None, part=None):
     # The passes' images in rows of at most seven, big enough to read, over a
     # short thickness chart.
     across = min(len(names), 7) or 1
-    down = -(-len(names) // across)
+    down = -(-len(names) // across) if strip_shown() else 0
     fig = plt.figure(figsize=(12, 1.8 * down + 3.2))
     grid = fig.add_gridspec(down + 1, across, height_ratios=(*[1.8] * down, 3.2))
-    _pass_strip(
-        case,
-        [fig.add_subplot(grid[i // across, i % across]) for i in range(len(names))],
-    )
+    if down:
+        _pass_strip(
+            case,
+            [fig.add_subplot(grid[i // across, i % across]) for i in range(len(names))],
+        )
     ax = fig.add_subplot(grid[down, :])
     xs = np.arange(len(names))
     med = [p.get("measured", {}).get("median_nm", np.nan) for p in passes]
@@ -146,6 +148,28 @@ def _stop(answer: Optional[Dict[str, Any]], names: List[str]) -> Optional[str]:
         and p.get("name") in names
     ]
     return names[min(stops)] if stops else None
+
+
+def stop_board(case: Case, answers: List[Optional[Dict[str, Any]]]) -> Dict[str, Any]:
+    """What the run review's polishing board draws: each pass with its
+    images and measured thickness, the key's stop and its buffer, and the
+    pass each answer stopped after (None: never stopped)."""
+    names = pass_names(case)
+    return {
+        "passes": [
+            {
+                "name": entry["name"],
+                "nm": (entry.get("measured") or {}).get("median_nm"),
+                "sem": bool(entry.get("sem")),
+                "fib": bool(entry.get("fib")),
+            }
+            for entry in case.data.get("passes") or []
+        ],
+        "stop": [s for s in stop_passes(case.key) if s in names],
+        "span": stop_span(case, case.key),
+        "target_nm": (case.data.get("inputs") or {}).get("target_nm"),
+        "stopped": [_stop(answer, names) for answer in answers],
+    }
 
 
 def _stop_items(case: Case, runs: List[Run]) -> List[Dict[str, Any]]:
