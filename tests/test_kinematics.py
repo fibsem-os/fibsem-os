@@ -1,4 +1,4 @@
-"""The stage tree: its chain inverts, its three operations agree with each other, and
+"""The stage tree: its chain inverts, its operations agree with each other, and
 it gives today's answers wherever today's code has one."""
 
 import importlib.util
@@ -15,6 +15,7 @@ from fibsem.geometry.frames import StageModel, in_plane_slide, rotate_x
 from fibsem.geometry.kinematics import BEAMS, DeviceFrame, StageTree
 from fibsem.geometry.movement import (
     image_to_stage_delta,
+    vertical_move_delta,
     view_corrected_stage_movement,
 )
 from fibsem.geometry.orientations import (
@@ -458,3 +459,34 @@ def test_a_milling_angle_out_of_reach_gets_the_nearest_tilt():
     reached = tree.milling_angle(R(20), tilt, R(52))
     nearby = [tree.milling_angle(R(20), tilt + R(d), R(52)) for d in (-2, 2)]
     assert all(abs(angle - 90.0) >= abs(reached - 90.0) for angle in nearby)
+
+
+@pytest.mark.parametrize("column", [52, 55])
+@pytest.mark.parametrize("tilt", [-10, 0, 17, 35, -170])
+@pytest.mark.parametrize("scan_rotation", [0.0, math.pi])
+def test_the_coincidence_move_is_a_move_along_the_electron_view(
+    column, tilt, scan_rotation
+):
+    turned_over = tilt < -90
+    args = (3 * UM, 10 * UM, scan_rotation, R(column), R(tilt), turned_over, 0.8)
+    with kinematics.stage_model(False):
+        today = vertical_move_delta(*args)
+    with kinematics.stage_model(True):
+        tree = vertical_move_delta(*args)
+    assert _xyz(tree) == pytest.approx(_xyz(today), abs=1e-15)
+
+
+def test_a_move_along_a_view_leaves_that_view_as_it_was():
+    tree = _tree()
+    base = _at(SEM)
+    move = tree.move_along_view(R(52), SEM[1], distance=50 * UM)
+    moved = FibsemStagePosition(
+        x=base.x + move[0], y=base.y + move[1], z=base.z + move[2], r=base.r, t=base.t
+    )
+    assert tree.project(moved, base, R(52)) == pytest.approx((0.0, 0.0), abs=1e-12)
+    assert tree.project(moved, base, 0.0)[1] != pytest.approx(0.0, abs=1 * UM)
+
+
+def test_a_move_along_a_view_is_refused_for_a_second_view_on_the_same_line():
+    with pytest.raises(ValueError, match="same line"):
+        _tree().move_along_view(0.0, 0.0, seen_tilt=math.pi, dy=1 * UM)

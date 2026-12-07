@@ -389,6 +389,23 @@ CALLERS = (
         "own recorded rotation. Today a few degrees are left as slop unless a "
         "caller asks.",
     ),
+    (
+        "Milling angle of a position, and the tilt for a milling angle",
+        "orientations.milling_angle_at, tilt_for_milling_angle",
+        "Same angle. The tilt is solved for, where today it is searched for in "
+        "steps of 0.05 degrees away from the reference rotation.",
+    ),
+    (
+        "The SEM, FIB and FM orientations of a stage",
+        "devices.stage.rotating_stage_poses, flip_stage_poses",
+        "Same table, worked out as the tilt at which the surface faces each column.",
+    ),
+    (
+        "Restore coincidence from an offset seen in the FIB",
+        "movement.vertical_move_delta",
+        "Same move, as a move along the electron view. Works for any two views "
+        "that do not look along the same line.",
+    ),
 )
 
 

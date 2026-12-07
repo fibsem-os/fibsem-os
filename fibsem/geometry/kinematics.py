@@ -1,4 +1,4 @@
-"""The stage as one kinematic tree, and the three things every caller asks of it.
+"""The stage as one kinematic tree, and the things every caller asks of it.
 
 Links are the rigid parts, in order from the chamber: tilt cradle, x/y/z carriage,
 rotation stage, shuttle (with its fixed pre-tilt). Joints are the axes between them: t,
@@ -46,7 +46,7 @@ def stage_model_active(part: str = "") -> bool:
     ``FIBSEM_STAGE_MODEL=1`` turns every part on. A comma-separated list of part
     names turns on only those, so one part can be told from another when a result
     differs: ``drawing``, ``moves``, ``orientation``, ``views``, ``milling_angle``,
-    ``orientations``.
+    ``orientations``, ``along_view``.
     """
     if _ACTIVE is not None:
         return _ACTIVE
@@ -329,7 +329,7 @@ class StageTree:
         ``view_tilt`` square on, at rotation ``r``."""
         return self.tilt_for_milling_angle(90.0, r, view_tilt)
 
-    # -- the three operations ----------------------------------------------------------
+    # -- the operations ----------------------------------------------------------
 
     def move_to_view(
         self,
@@ -382,6 +382,39 @@ class StageTree:
             ]
         )
         move = np.linalg.solve(rows, np.array([dx, dy, 0.0]))
+        return float(move[0]), float(move[1]), float(move[2])
+
+    def move_along_view(
+        self,
+        view_tilt: float,
+        t: float,
+        distance: Optional[float] = None,
+        seen_tilt: Optional[float] = None,
+        dy: float = 0.0,
+    ) -> Tuple[float, float, float]:
+        """The stage (x, y, z) move along a view's line of sight, at stage tilt ``t``.
+
+        The view at ``view_tilt`` sees nothing of it: what it has centred stays
+        centred. Give ``distance`` to bring the sample that far towards the view, or
+        ``seen_tilt`` and ``dy`` for the move that shifts the image of a second view,
+        at ``seen_tilt``, by ``dy`` (y up).
+
+        Raises:
+            ValueError: when the second view looks along the same line, so no move
+                along it changes what the second view sees.
+        """
+        axis = view_axis(view_tilt)
+        if distance is None:
+            if seen_tilt is None:
+                raise ValueError("Give a distance, or the view that sees the offset.")
+            per_metre = float(image_y_axis(seen_tilt) @ axis)
+            if abs(per_metre) < 1e-9:
+                raise ValueError(
+                    "The two views look along the same line: a move along one "
+                    "changes nothing the other sees."
+                )
+            distance = dy / per_metre
+        move = -self.translation_sense * rotate_x(-t) @ (distance * axis)
         return float(move[0]), float(move[1]), float(move[2])
 
 

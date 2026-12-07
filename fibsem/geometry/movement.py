@@ -31,7 +31,11 @@ from fibsem.geometry.frames import (
     in_plane_slide,
     views_back,
 )
-from fibsem.geometry.kinematics import sample_move_tree, stage_model_active
+from fibsem.geometry.kinematics import (
+    StageTree,
+    sample_move_tree,
+    stage_model_active,
+)
 from fibsem.structures.settings import BeamType, FibsemStagePosition
 from fibsem.structures.system import FibsemHardwareGeometry
 
@@ -261,6 +265,12 @@ def vertical_move_delta(
     if turned_over:
         dy *= -1.0
 
+    if stage_model_active("along_view"):
+        # Along the electron view, so far that the ion view sees dy.
+        _, y_move, z_move = StageTree().move_along_view(
+            0.0, stage_tilt, seen_tilt=column_tilt, dy=dy * relaxation
+        )
+        return FibsemStagePosition(x=dx, y=y_move, z=z_move)
     z_move = dy / np.sin(column_tilt) * relaxation
 
     return FibsemStagePosition(
