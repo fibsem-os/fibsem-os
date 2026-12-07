@@ -6,7 +6,7 @@ All changes since v0.5.3. Main changes:
 
 - Python 3.10 or newer required; `microscope.get`/`set` removed (see Requirements and
   Scripting API).
-- Grid screening (Grids tab, grid tasks, screening report) no longer needs a preference.
+- Grid workflows (Grids tab, grid tasks, screening report) are now publicly available.
 - Each experiment records `events.jsonl`; new experiment replay and HTML report.
 - New image file format (0.60). 0.5.x opens 0.6 FIB/SEM images without their metadata.
 - Settings and experiments move to `~/.fibsem`.
@@ -234,7 +234,7 @@ lists where each key went.
 
 ### Grids
 
-- The grid workflow no longer needs a preference: the Grids tab (a card per grid with
+- Grid workflows are now publicly available: the Grids tab (a card per grid with
   its overviews and history), the Workflow tab's Grids view, the Protocol tab's Grid
   page and the grid screening report.
 - New experiments' default protocol includes grid screening: an SEM overview (3 × 3 at
