@@ -89,6 +89,8 @@ interface CaseDetail {
   key_text: string;
   editor: Editor;
   edits: number;
+  files: { name: string; bytes: number | null }[];
+  values: [string, string][];
   last: { id: string; action: string } | null;
 }
 
@@ -1118,13 +1120,13 @@ type Panel = (tools: ReactNode) => ReactNode;
 /** The side panel: the case (its tools, brief and details) or where it came
  * from, as two tabs. */
 function Info({ d, tools }: { d: CaseDetail; tools: ReactNode }) {
-  const [tab, setTab] = useState<"case" | "experiment">("case");
+  const [tab, setTab] = useState<"case" | "files" | "experiment">("case");
   const { experiment, item } = d.source;
   const sessions = d.source.agent_sessions ?? [];
   return (
     <>
       <div className="flex gap-4 border-b border-border">
-        {(["case", "experiment"] as const).map((t) => (
+        {(["case", "files", "experiment"] as const).map((t) => (
           <button
             key={t}
             onClick={() => setTab(t)}
@@ -1148,6 +1150,27 @@ function Info({ d, tools }: { d: CaseDetail; tools: ReactNode }) {
             </p>
           </Section>
         </>
+      ) : tab === "files" ? (
+        <>
+          <Section title="What the agent gets">
+            <ul className="m-0 list-none p-0">
+              {d.files.map((f) => (
+                <li
+                  key={f.name}
+                  className="flex justify-between gap-3 py-0.5 font-mono text-[12px]"
+                >
+                  <span className="break-all">{f.name}</span>
+                  <span className="shrink-0 text-muted-foreground">
+                    {size(f.bytes)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </Section>
+          {d.values.length > 0 && (
+            <Section title="Values in the task" rows={d.values} />
+          )}
+        </>
       ) : (
         <Section
           title=""
@@ -1165,6 +1188,15 @@ function Info({ d, tools }: { d: CaseDetail; tools: ReactNode }) {
     </>
   );
 }
+
+const size = (bytes: number | null) =>
+  bytes == null
+    ? ""
+    : bytes < 1e3
+      ? `${bytes} B`
+      : bytes < 1e6
+        ? `${Math.round(bytes / 1e3)} kB`
+        : `${(bytes / 1e6).toFixed(1)} MB`;
 
 /** Under the name: what the case is, as one row of labels over values. */
 function CaseBar({ d }: { d: CaseDetail }) {

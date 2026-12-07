@@ -28,7 +28,7 @@ import uuid
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence
+from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Tuple
 
 import yaml
 
@@ -124,9 +124,8 @@ def task_text(case: Case, inputs: Iterable[str]) -> str:
     if stack:
         about = {k: v for k, v in stack.items() if k not in ("file", "axes")}
         lines.append(f"- Stack {_shown(stack.get('file'))}: {json.dumps(about)}")
-    for name, value in (data.get("inputs") or {}).items():
-        if isinstance(value, (int, float)) or name.endswith("_um"):
-            lines.append(f"- {name}: {value}")
+    for name, value in input_values(case):
+        lines.append(f"- {name}: {value}")
     passes = data.get("passes") or []
     if passes:
         lines += ["", "## Passes, in order", ""]
@@ -203,11 +202,10 @@ def live_server_flags(case: Case) -> List[str]:
     return ["--config", str(config.resolve()), "--serve-microscope"]
 
 
-def link_inputs(case: Case, experiment: Path) -> List[str]:
-    """The case's inputs, linked (copied where links can't be made) into the
-    experiment's folder: everything under its experiment/, and a file it
-    shares from another case (``../``) at the top. The paths the experiment
-    holds them at."""
+def input_files(case: Case) -> Dict[str, Path]:
+    """The files the agent gets, by the path the experiment holds each at:
+    everything under the case's experiment/, and a file it shares from
+    another case (``../``) at the top."""
     source = case.path / INPUTS
     files = {}
     for path in sorted(source.rglob("*")) if source.is_dir() else []:
@@ -216,6 +214,23 @@ def link_inputs(case: Case, experiment: Path) -> List[str]:
     for rel in input_paths(case):
         if rel.startswith("../"):
             files[Path(rel).name] = case.path / rel
+    return files
+
+
+def input_values(case: Case) -> List[Tuple[str, Any]]:
+    """The case's inputs the task text states as values."""
+    return [
+        (name, value)
+        for name, value in (case.data.get("inputs") or {}).items()
+        if isinstance(value, (int, float)) or name.endswith("_um")
+    ]
+
+
+def link_inputs(case: Case, experiment: Path) -> List[str]:
+    """The case's inputs (`input_files`), linked (copied where links can't
+    be made) into the experiment's folder. The paths the experiment holds
+    them at."""
+    files = input_files(case)
     for rel, path in files.items():
         target = experiment / rel
         target.parent.mkdir(parents=True, exist_ok=True)

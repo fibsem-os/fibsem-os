@@ -192,6 +192,29 @@ def key_edits(case: Case) -> int:
     )
 
 
+def _runner():
+    from fibsem.ai.evals.core import runner
+
+    return runner
+
+
+def _files(case: Case) -> List[Dict[str, Any]]:
+    found = []
+    for name, path in _runner().input_files(case).items():
+        try:
+            size = path.stat().st_size
+        except OSError:
+            size = None
+        found.append({"name": name, "bytes": size})
+    return found
+
+
+def _value(value: Any) -> str:
+    if isinstance(value, dict):
+        return ", ".join(f"{k} {v}" for k, v in value.items())
+    return str(value)
+
+
 def detail(case: Case) -> Dict[str, Any]:
     last = review.last_settled(case)
     return {
@@ -210,6 +233,10 @@ def detail(case: Case) -> Dict[str, Any]:
         "key_text": yaml.safe_dump(case.key, sort_keys=False, width=100),
         "editor": editor(case),
         "edits": key_edits(case),
+        # what the agent gets: the files the experiment holds and the values
+        # the task text states
+        "files": _files(case),
+        "values": [[n, _value(v)] for n, v in _runner().input_values(case)],
         "last": {"id": last.get("id"), "action": last.get("action")} if last else None,
     }
 
