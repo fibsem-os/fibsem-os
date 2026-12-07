@@ -217,6 +217,29 @@ def test_keys_tokens_and_settings_are_never_a_data_folder(lab, home, folder):
     assert refused.value.error_type == "bad_folder"
 
 
+@pytest.mark.parametrize("folder", [".ssh", ".claude/skills", ".fibsem/config"])
+def test_fibsem_agent_refuses_them_too(home, folder):
+    work = home / "data" / "work"
+    work.mkdir()
+    for flag in ("read", "write"):
+        given = {flag: [str(home / folder)]}
+        with pytest.raises(ValueError, match=f"--{flag} "):
+            code_mode.grants(
+                given.get("read", []), [], work, False, given.get("write", [])
+            )
+
+
+def test_fibsem_agent_reads_fibsemos_own_data_and_never_writes_it(home):
+    work = home / "data" / "work"
+    work.mkdir()
+    log = str(home / ".fibsem" / "log")
+    assert code_mode.grants([log], [], work, False).read == (
+        (home / ".fibsem" / "log").resolve(),
+    )
+    with pytest.raises(ValueError, match="only read"):
+        code_mode.grants([], [], work, False, [log])
+
+
 def test_a_link_to_such_a_folder_is_refused_as_the_folder_is(lab, home):
     (home / "data" / "keys").symlink_to(home / ".ssh")
     with pytest.raises(GatewayRefused):

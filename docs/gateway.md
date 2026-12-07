@@ -459,6 +459,19 @@ So keep anything that is not the operator out of that account:
   operator's account is a shell as the operator.
 - **A tool someone runs at the computer** (Claude Code, a script) is the operator as far as fibsem
   can tell. Run it under another Windows account to keep it apart.
+- **An agent with a shell outside a sandbox counts as the operator.** Claude Code, or any
+  other agent run in the operator's account, can read `~/.fibsem` like any program there.
+  `fibsem-agent --code` runs its commands in a sandbox kept to its own folder, and its
+  `--read` and `--write` refuse `~/.ssh`, `~/.claude` and fibsemOS's tokens and settings in
+  `~/.fibsem`. fibsemOS's experiments, logs and sessions may be given to read, never to write.
+- **A shared Windows account counts as one operator.** When several people log in to the
+  microscope computer as the same account, each of them, and anything each of them runs, is
+  the operator. History can't tell them apart. Give each person their own account where who
+  did what matters.
+
+History says where each of the operator's calls came from. **page** means the gateway's own
+page, which the browser marks as asked from the same site. **program** means anything else
+holding the operator's token. It is a label, not a check: a program can send the same mark.
 
 Another program on this computer connected to the same microscope is never refused, because
 secondary connections are normal. It is shown instead: the gateway page reads the microscope

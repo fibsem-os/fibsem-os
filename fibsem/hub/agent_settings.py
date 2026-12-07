@@ -29,7 +29,6 @@ import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-from fibsem import paths
 from fibsem.ai.agent import code_mode, extra_mcp
 from fibsem.gateway.gateway import GatewayRefused
 from fibsem.hub.hub import Hub
@@ -64,7 +63,7 @@ def read(hub: Hub) -> Dict[str, Any]:
     folders = [
         folder
         for folder in _list(saved.get(FOLDERS))
-        if not _refusal(code_mode.workdir(folder))
+        if not code_mode.folder_refusal(code_mode.workdir(folder))
     ]
     return {
         "offered": saved.get(OFFERED) is True,
@@ -73,56 +72,13 @@ def read(hub: Hub) -> Dict[str, Any]:
         "writable_folders": [
             folder
             for folder in _list(saved.get(WRITABLE))
-            if folder in folders and _own(code_mode.workdir(folder)) is None
+            if folder in folders
+            and code_mode.own_folder(code_mode.workdir(folder)) is None
         ],
         "allowed_sites": _list(saved.get(SITES)),
         "connectors": sorted(extra_mcp.usable()[0]),
         "code_mode": sys.platform != "win32",
     }
-
-
-# Never a data folder, nor anything in them: this account's keys, and the
-# settings an agent's own permissions are read from.
-_NEVER = (".ssh", ".claude")
-# The folders of fibsemOS's own that hold data and no token: the only ones in
-# it that may be listed, and never written.
-_OWN_DATA = (
-    "experiments",
-    "log",
-    "logs",
-    "knowledge",
-    "agent/sessions",
-    "hub/sessions",
-)
-
-
-def _within(folder: Path, top: Path) -> bool:
-    return folder == top or folder.is_relative_to(top)
-
-
-def _own(folder: Path) -> Optional[Path]:
-    """fibsemOS's own folder that *folder* is, is in, or holds: its tokens,
-    pairings and settings are kept there beside its data."""
-    # ~/.fibsem too when FIBSEM_HOME moves the root: it can still hold tokens.
-    for top in {(Path.home() / ".fibsem").resolve(), paths.state_root().resolve()}:
-        if _within(folder, top) or top.is_relative_to(folder):
-            return top
-    return None
-
-
-def _refusal(folder: Path) -> Optional[str]:
-    """Why *folder* is never a data folder, or None."""
-    home = Path.home().resolve()
-    for name in _NEVER:
-        if _within(folder, home / name):
-            return f"{home / name} holds this account's keys and settings."
-    top = _own(folder)
-    if top is not None and not any(_within(folder, top / one) for one in _OWN_DATA):
-        return (
-            f"{top} holds fibsemOS's tokens and settings: list one of its data "
-            "folders (experiments, logs, knowledge, agent/sessions, hub/sessions)."
-        )
-    return None
 
 
 def _folder(given: Any) -> str:
@@ -142,7 +98,7 @@ def _folder(given: Any) -> str:
             "bad_folder",
             f"{folder} holds everything of this account: list one data folder.",
         )
-    refusal = _refusal(folder)
+    refusal = code_mode.folder_refusal(folder)
     if refusal:
         raise GatewayRefused(422, "bad_folder", refusal)
     return str(folder)
@@ -202,7 +158,7 @@ def save(hub: Hub, body: Any) -> Dict[str, Any]:
                     "folder_not_listed",
                     f"{folder} is not one of this Hub's data folders: list it first.",
                 )
-            if _own(Path(folder)) is not None:
+            if code_mode.own_folder(Path(folder)) is not None:
                 raise GatewayRefused(
                     422,
                     "read_only_folder",
