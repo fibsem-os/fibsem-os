@@ -282,7 +282,7 @@ class StageDeviceSettings:
         if self.range is not None:
             ddict["range"] = device_axes_to_dict(self.range)
         if self.pose is not None:
-            ddict["pose"] = {
+            ddict["orientation"] = {
                 axis: float(np.degrees(getattr(self.pose, axis)))
                 for axis in ("r", "t")
                 if getattr(self.pose, axis) is not None
@@ -308,14 +308,14 @@ class StageDeviceSettings:
                     f"orientation. Name at least one of {list(KNOWN_ORIENTATIONS)}, "
                     "or leave the key out for the device's default."
                 )
-        elif "pose" in ddict:
+        elif "orientation" in ddict or "pose" in ddict:
             orientations = ["FM"]
         else:
             orientations = list(default_orientations) or list(BEAM_ORIENTATIONS)
-        pose = _device_pose_from_dict(ddict.get("pose"))
+        pose = _device_pose_from_dict(_orientation_entry(ddict))
         if pose is not None and "FM" not in orientations:
             raise ValueError(
-                f"pose is the FM orientation, but available_orientations is "
+                f"orientation is the FM orientation, but available_orientations is "
                 f"{orientations}: list FM there, or leave it out."
             )
         # Validated here, at the one place configuration enters, because a typo would
@@ -342,12 +342,22 @@ class StageDeviceSettings:
         )
 
 
+def _orientation_entry(ddict: dict) -> Optional[dict]:
+    """A device entry's ``orientation``, or ``pose``, its older name; not both."""
+    if "orientation" in ddict and "pose" in ddict:
+        raise ValueError(
+            "The device entry states both orientation and pose, its older name: "
+            "keep orientation only."
+        )
+    return ddict.get("orientation", ddict.get("pose"))
+
+
 def _device_pose_from_dict(ddict: Optional[dict]) -> Optional[FibsemStagePosition]:
-    """A device entry's ``pose``: r and t in degrees, read into radians."""
+    """A device entry's ``orientation``: r and t in degrees, read into radians."""
     if ddict is None:
         return None
     if not isinstance(ddict, dict) or not set(ddict) <= {"r", "t"} or not ddict:
-        raise ValueError(f"pose takes r and t, in degrees: {ddict!r}")
+        raise ValueError(f"orientation takes r and t, in degrees: {ddict!r}")
     return FibsemStagePosition(
         **{axis: float(np.radians(float(value))) for axis, value in ddict.items()}
     )
@@ -1234,7 +1244,13 @@ def offset_from_origin(entry: Dict[str, Any], name: Any = None) -> None:
 
 
 # The keys a device entry carries for where the stage travels for it to see the sample.
-STAGE_POSITION_KEYS = ("offset", "available_orientations", "range", "pose")
+STAGE_POSITION_KEYS = (
+    "offset",
+    "available_orientations",
+    "range",
+    "orientation",
+    "pose",  # the older name of orientation
+)
 
 
 def read_device_entries(settings: Mapping[str, Any]) -> Dict[str, DeviceEntry]:
@@ -1457,8 +1473,8 @@ class SystemSettings:
         if fm.camera_tilt is not None and fm_device is not None and fm_device.pose:
             # One fact, stated once: the camera sees the sample face on in the pose.
             raise ValueError(
-                "hardware.devices: 'fm' states both pose and camera_tilt. The camera's "
-                "tilt follows from the pose; leave camera_tilt out."
+                "hardware.devices: 'fm' states both orientation and camera_tilt. The "
+                "camera's tilt follows from the orientation; leave camera_tilt out."
             )
         objective = calibration.get("objective") or {}
         fm.focus_position = objective.get("focus_position")

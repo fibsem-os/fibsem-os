@@ -285,9 +285,11 @@ Once, on the support PC:
            available_orientations: [FIB] # the objective images in the FIB pose
    ```
 
-   If the objective images in another pose than FIB's, state that pose in place
-   of `available_orientations`, in degrees, for example `pose: {r: 107, t: 20.3}`;
-   a missing `r` or `t` is FIB's. The Fluorescence Microscope Travel calibration takes up to 15° from
+   If the objective images in another orientation than FIB's, state it in place
+   of `available_orientations`, in degrees, for example
+   `orientation: {r: 107, t: 20.3}` (`pose`, its older name, is still read);
+   a missing `r` or `t` is FIB's. `tfs-hydra2-meteor-configuration.yaml` is a
+   whole file for such a site. The Fluorescence Microscope Travel calibration takes up to 15° from
    FIB in each, and one site within 5°. See
    [Devices](docs/developers/devices.md#configuring-devices) for the other keys.
 

@@ -38,6 +38,7 @@ SHIPPED = (
     "tfs-arctis-configuration.yaml",
     "tfs-hydra-configuration.yaml",
     "tfs-hydra-meteor-configuration.yaml",
+    "tfs-hydra2-meteor-configuration.yaml",
 )
 
 
