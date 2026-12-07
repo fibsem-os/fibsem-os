@@ -24,6 +24,7 @@ import numpy as np
 
 import fibsem
 from fibsem.codec import NamedEnum, Timestamp, decode, encode, saved
+from fibsem.codec.upgrades.device_keys import older_device_keys
 from fibsem.structures.params import Configurable, Display, RangeLimit, param
 from fibsem.structures.settings import (
     BeamSettings,
@@ -1422,8 +1423,6 @@ class SystemSettings:
         # Device positions are on each device's entry (`offset`,
         # `available_orientations`, `range`), over the defaults.
         stage_settings = StageSystemSettings.from_dict(stage)
-        from fibsem.codec.upgrades.configuration import older_device_keys
-
         for name, entry in entries.items():
             older_device_keys(entry.options, name)
             position = {
