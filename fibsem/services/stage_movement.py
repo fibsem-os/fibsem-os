@@ -41,6 +41,7 @@ from fibsem.geometry.angles import (
 )
 from fibsem.geometry.frames import StageModel, pose_camera_tilt
 from fibsem.geometry.frames import fm_camera_tilt as derived_camera_tilt
+from fibsem.geometry.kinematics import shadow_device
 from fibsem.geometry.movement import (
     apply_delta,
     beam_view_tilt,
@@ -605,9 +606,9 @@ class StageMovement(Service):
             stage_position = self._position()
 
         by_pose = self._device_at_position_pose(stage_position)
-        if by_pose is not None:
-            return by_pose
-        return self._device_by_place(stage_position)
+        if by_pose is None:
+            by_pose = self._device_by_place(stage_position)
+        return shadow_device(self, stage_position, by_pose)
 
     def _device_by_place(self, stage_position: FibsemStagePosition) -> Optional[str]:
         """`current_device` by x, y and z alone: the containing device with the
@@ -1844,9 +1845,7 @@ class StageMovement(Service):
     ) -> float:
         """The stage tilt, in radians, that gives ``milling_angle`` (degrees) at
         ``rotation`` (radians). At the SEM rotation that is ``sem_tilt``, the
-        tilt-plane formula's answer; elsewhere the pre-tilt leans another way, so the
-        tilt is searched for with the same model ``current_milling_angle`` reads,
-        between -90 and 90 degrees, nearest ``sem_tilt`` on a tie."""
+        tilt-plane formula's answer; elsewhere `tilt_for_milling_angle` finds it."""
         reference = np.radians(self.parent.system.stage.rotation_reference)
         if np.isclose(wrap_angle(rotation - reference), 0.0):
             return sem_tilt

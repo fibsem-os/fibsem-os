@@ -406,6 +406,12 @@ CALLERS = (
         "Same move, as a move along the electron view. Works for any two views "
         "that do not look along the same line.",
     ),
+    (
+        "Which device the stage is at (shadow only)",
+        "StageMovement.current_device",
+        "Nothing changes: today's answer is always the one used, since it feeds "
+        "the guards. The tree is asked beside it and a different answer is logged.",
+    ),
 )
 
 

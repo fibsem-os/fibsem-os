@@ -490,3 +490,63 @@ def test_a_move_along_a_view_leaves_that_view_as_it_was():
 def test_a_move_along_a_view_is_refused_for_a_second_view_on_the_same_line():
     with pytest.raises(ValueError, match="same line"):
         _tree().move_along_view(0.0, 0.0, seen_tilt=math.pi, dy=1 * UM)
+
+
+def test_the_tree_says_which_device_the_stage_is_at():
+    tree = _tree()
+    at_beams = _at(FIB)
+    at_fm = tree.move_to_view(at_beams, FM, "FM")
+    assert tree.device_at(at_beams) == BEAMS
+    assert tree.device_at(at_fm) == "FM"
+
+
+def test_a_device_under_the_sample_is_told_by_the_tilt_the_stage_holds():
+    under = DeviceFrame("FM", tilt=R(-180), view_tilt=R(180))
+    beside = DeviceFrame("FM", tilt=R(17), view_tilt=R(52))
+    flipped = FibsemStagePosition(x=0.0, y=0.0, z=0.0, r=0.0, t=R(-180))
+    upright = FibsemStagePosition(x=0.0, y=0.0, z=0.0, r=0.0, t=R(17))
+    tree = StageTree(devices={BEAMS: DeviceFrame(BEAMS), "FM": under})
+    assert tree.device_at(flipped) == "FM"
+    assert tree.device_at(upright) == BEAMS
+    same_place = StageTree(devices={BEAMS: DeviceFrame(BEAMS), "FM": beside})
+    assert same_place.device_at(upright) == BEAMS
+
+
+class _Movement:
+    """Just enough of the stage movement service for the shadow to ask."""
+
+    def __init__(self, broken=False):
+        self.broken = broken
+
+    def _device(self, name):
+        if self.broken:
+            raise ValueError("no such device")
+        return name
+
+    def _resolved_origin(self, device):
+        return FibsemStagePosition(x=0.0, y=0.0, z=0.0)
+
+
+def test_the_shadow_never_changes_todays_answer(monkeypatch, caplog):
+    monkeypatch.setattr(
+        StageTree, "from_microscope", classmethod(lambda cls, microscope: _tree())
+    )
+    monkeypatch.setattr(_Movement, "parent", None, raising=False)
+    kinematics._SHADOWED.clear()
+    at_fm = _tree().move_to_view(_at(FIB), FM, "FM")
+    with kinematics.stage_model(False):
+        assert kinematics.shadow_device(_Movement(), at_fm, BEAMS) == BEAMS
+    assert not caplog.records
+    with kinematics.stage_model(True), caplog.at_level("WARNING"):
+        assert kinematics.shadow_device(_Movement(), at_fm, "FM") == "FM"
+        assert not caplog.records
+        assert kinematics.shadow_device(_Movement(), at_fm, BEAMS) == BEAMS
+        assert kinematics.shadow_device(_Movement(), at_fm, BEAMS) == BEAMS
+    assert len(caplog.records) == 1
+    assert "Today's answer is used" in caplog.text
+
+
+def test_a_shadow_that_cannot_answer_says_nothing(on_the_tree, caplog):
+    with caplog.at_level("WARNING"):
+        assert kinematics.shadow_device(_Movement(broken=True), _at(FIB), "FM") == "FM"
+    assert not caplog.records

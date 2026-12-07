@@ -15,6 +15,7 @@ when it says no, which is the default: set ``FIBSEM_STAGE_MODEL=1``, or call
 
 from __future__ import annotations
 
+import logging
 import os
 from contextlib import contextmanager
 from copy import deepcopy
@@ -27,6 +28,8 @@ from fibsem.geometry.angles import wrap_angle
 from fibsem.geometry.frames import UP, image_y_axis, rotate_x, rotate_z, view_axis
 from fibsem.structures.settings import FibsemStagePosition
 from fibsem.structures.system import BEAMS_STAGE_DEVICE as BEAMS
+
+logger = logging.getLogger(__name__)
 
 X_AXIS = np.array([1.0, 0.0, 0.0])
 
@@ -46,7 +49,7 @@ def stage_model_active(part: str = "") -> bool:
     ``FIBSEM_STAGE_MODEL=1`` turns every part on. A comma-separated list of part
     names turns on only those, so one part can be told from another when a result
     differs: ``drawing``, ``moves``, ``orientation``, ``views``, ``milling_angle``,
-    ``orientations``, ``along_view``.
+    ``orientations``, ``along_view``, ``shadow``.
     """
     if _ACTIVE is not None:
         return _ACTIVE
@@ -329,6 +332,35 @@ class StageTree:
         ``view_tilt`` square on, at rotation ``r``."""
         return self.tilt_for_milling_angle(90.0, r, view_tilt)
 
+    def device_at(
+        self,
+        position: FibsemStagePosition,
+        beams_origin: Tuple[float, float, float] = (0.0, 0.0, 0.0),
+        tilt_tolerance: float = 0.1,
+    ) -> str:
+        """The device whose focus the stage has carried the sample nearest to.
+
+        ``beams_origin`` is the stage (x, y, z) the beams' device entry states. Where
+        two devices focus at one point the stage does not travel between them: a
+        device under the sample is it while the stage holds that device's own tilt
+        (within ``tilt_tolerance``), and otherwise the beams are.
+        """
+        tilt = position.t or 0.0
+        carried = self.translation_sense * (_xyz(position) - np.array(beams_origin))
+        distance = {
+            name: float(np.linalg.norm(carried - rotate_x(-tilt) @ self.focus(name)))
+            for name in self.devices
+        }
+        nearest = min(distance.values())
+        near = [name for name in self.devices if distance[name] - nearest < 1e-6]
+        if len(near) == 1:
+            return near[0]
+        for name in near:
+            held = abs(wrap_angle(tilt - self.devices[name].tilt)) < tilt_tolerance
+            if name != BEAMS and held and self.looks_from_below(name):
+                return name
+        return BEAMS if BEAMS in near else near[0]
+
     # -- the operations ----------------------------------------------------------
 
     def move_to_view(
@@ -426,6 +458,36 @@ def looks_from_below(microscope, device: str = "FM") -> bool:
     if stage_model_active("views"):
         return StageTree.from_microscope(microscope).looks_from_below(device)
     return bool(microscope._fm_is_a_pose())
+
+
+_SHADOWED: set = set()
+
+
+def shadow_device(movement, position: FibsemStagePosition, today: Optional[str]):
+    """Today's answer to "which device is the stage at", unchanged.
+
+    With the ``shadow`` part on, the tree is asked the same question beside it and
+    a different answer is logged, once for each pair of answers. The tree's answer
+    is never used: what refuses a move stays on today's rules.
+    """
+    if not stage_model_active("shadow"):
+        return today
+    try:
+        origin = movement._resolved_origin(movement._device(BEAMS))
+        tree = StageTree.from_microscope(movement.parent)
+        model = tree.device_at(
+            position, (origin.x or 0.0, origin.y or 0.0, origin.z or 0.0)
+        )
+    except Exception:
+        logger.debug("The stage tree could not say which device", exc_info=True)
+        return today
+    if model != today and (today, model) not in _SHADOWED:
+        _SHADOWED.add((today, model))
+        logger.warning(
+            f"Stage tree shadow: the stage is at {today} by today's rules and at "
+            f"{model} by the tree, at {position}. Today's answer is used."
+        )
+    return today
 
 
 def sample_tree(shuttle_pre_tilt: float, rotation_reference: float) -> StageTree:
