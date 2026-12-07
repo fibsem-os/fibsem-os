@@ -335,9 +335,12 @@ def test_a_setup_placement_case_from_the_sim(tmp_path):
     target = case.key["target_px"]
     y, x = int(target["y"]), int(target["x"])
     assert ok[y, x]  # the target is a centre the scene allows
-    [hit] = score_case(case, {"x_px": x + 3.0, "y_px": float(y)})
-    assert hit.result == "hit"
-    [miss] = score_case(case, {"x_px": x + 100.0, "y_px": float(y)})
+    offset = 25 / case.data["inputs"]["fib_pixel_size_um"]  # the protocol's fiducial
+    fid = {"fiducial_x_px": x + offset, "fiducial_y_px": float(y)}
+    [hit] = score_case(case, {"x_px": x + 3.0, "y_px": float(y), **fid})
+    assert hit.result == "hit", hit.details
+    assert (folder / case.data["inputs"]["fib_patterns"]).is_file()
+    [miss] = score_case(case, {"x_px": x + 100.0, "y_px": float(y), **fid})
     assert miss.result == "miss"
 
 

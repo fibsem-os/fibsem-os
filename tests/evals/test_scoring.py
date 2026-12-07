@@ -539,13 +539,25 @@ def placement_case(tmp_path):
     folder = tmp_path / "place"
     (folder / "reference").mkdir(parents=True)
     ok = np.zeros((100, 200), np.uint8)
-    ok[40:60, 90:110] = 255  # on the cell, trenches clear
+    ok[45:55, 95:105] = 255  # on the cell, trenches clear
     Image.fromarray(ok).save(folder / "reference" / "ok.png")
     data = {
         **BASE,
         "id": "place",
         "task": "site-placement",
-        "inputs": {"fib_pixel_size_um": 0.05},
+        # 100 x 50 um at 0.5 um/px
+        "inputs": {
+            "fib_pixel_size_um": 0.5,
+            "fib_size_px": [200, 100],
+            "lamella_um": {
+                "width": 10.0,
+                "spacing": 4.6,
+                "upper_trench_height": 3.5,
+                "lower_trench_height": 3.5,
+                "fiducial_offset_x": 25.0,
+                "fiducial_height": 10.0,
+            },
+        },
         "key": {
             "ok_mask": "reference/ok.png",
             "target_px": {"x": 100, "y": 50},
@@ -555,14 +567,26 @@ def placement_case(tmp_path):
     return load_case(folder)
 
 
+def _placed(x, y, fx=None, fy=None):
+    # the fiducial where the protocol starts it, 25 um (50 px) to the right
+    return {
+        "x_px": x,
+        "y_px": y,
+        "fiducial_x_px": x + 50 if fx is None else fx,
+        "fiducial_y_px": y if fy is None else fy,
+    }
+
+
 def test_setup_placement(placement_case):
     assert check_case(placement_case).ok
-    # the mask is for the picture: an answer hits within 2 um of the mark
-    hit = result(placement_case, {"x_px": 104, "y_px": 47})
-    assert hit.result == "hit" and hit.details["to_target_um"] == 0.25
-    miss = result(placement_case, {"x_px": 150, "y_px": 50})
-    assert miss.result == "miss" and miss.details["to_target_um"] == 2.5
+    # the mask is for the picture: an answer hits within 2 um (4 px) of the mark
+    hit = result(placement_case, _placed(103, 50))
+    assert hit.result == "hit" and hit.details["to_target_um"] == 1.5
+    miss = result(placement_case, _placed(110, 50))
+    assert miss.result == "miss" and miss.details["to_target_um"] == 5.0
     assert result(placement_case, {"y_px": 50}).result == "invalid"
+    # the agent must say where the fiducial goes
+    assert result(placement_case, {"x_px": 100, "y_px": 50}).result == "invalid"
 
 
 def test_a_placement_key_outside_reference_is_a_problem(placement_case):
@@ -575,28 +599,29 @@ def test_a_real_placement_is_keyed_by_a_target_and_a_tolerance(placement_case):
     key = placement_case.data["key"]
     key.pop("ok_mask")
     assert check_case(placement_case).ok
-    # 2 um at 0.05 um/px is 40 px
-    near = result(placement_case, {"x_px": 130, "y_px": 50})
-    assert near.result == "hit" and near.details["tolerance_um"] == 2.0
-    assert result(placement_case, {"x_px": 141, "y_px": 50}).result == "miss"
+    assert result(placement_case, _placed(104, 50)).result == "hit"
+    assert result(placement_case, _placed(105, 50)).result == "miss"
     key["tolerance_um"] = 3.0
-    assert result(placement_case, {"x_px": 141, "y_px": 50}).result == "hit"
+    near = result(placement_case, _placed(105, 50))
+    assert near.result == "hit" and near.details["tolerance_um"] == 3.0
     key["tolerance_um"] = 0
     assert any("tolerance_um" in p for p in check_case(placement_case).problems)
 
 
-def test_a_placement_with_a_fiducial_mark_needs_both_to_hit(placement_case):
-    key = placement_case.data["key"]
-    key["fiducial_px"] = {"x": 310, "y": 50}
-    # the agent must say where the fiducial goes
-    assert result(placement_case, {"x_px": 100, "y_px": 50}).result == "invalid"
-    moved = {"x_px": 100, "y_px": 50, "fiducial_x_px": 600, "fiducial_y_px": 50}
-    miss = result(placement_case, moved)
-    assert miss.result == "miss" and miss.details["lamella_hit"]
-    assert miss.details["fiducial_to_mark_um"] == 14.5
-    moved["fiducial_x_px"] = 300
-    assert result(placement_case, moved).result == "hit"
-    # the lamella still has to hit on its own
-    assert result(placement_case, {**moved, "x_px": 200}).result == "miss"
-    key["fiducial_px"] = {"x": 310}
-    assert any("fiducial_px" in p for p in check_case(placement_case).problems)
+def test_the_fiducial_is_scored_by_its_rules(placement_case):
+    # clear of the lamella's milling: trenches and stress-relief cuts, whose
+    # box runs 10.25 um (20.5 px) either side of the centre
+    on_cuts = result(placement_case, _placed(100, 50, fx=125))
+    assert on_cuts.result == "miss" and on_cuts.details["lamella_hit"]
+    assert on_cuts.details["fiducial_broke"] == ["clear_of_lamella"]
+    # wholly inside the image: its 10 um (20 px) cross from 185 to 205 px
+    out = result(placement_case, _placed(100, 50, fx=195))
+    assert out.details["fiducial_broke"] == ["inside_image"]
+    # above the lamella is as good as beside it
+    assert result(placement_case, _placed(100, 50, fx=100, fy=10)).result == "hit"
+    # clear of a neighbour's milling
+    placement_case.data["inputs"]["neighbours_px"] = [{"x": 170, "y": 50}]
+    near = result(placement_case, _placed(100, 50))
+    assert near.details["fiducial_broke"] == ["clear_of_neighbours"]
+    del placement_case.data["inputs"]["lamella_um"]["fiducial_height"]
+    assert any("fiducial_height" in p for p in check_case(placement_case).problems)

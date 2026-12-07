@@ -23,6 +23,7 @@ from PIL import Image
 from fibsem.ai.evals.core.cases import FORMAT
 from fibsem.ai.evals.sim.grid import TIER
 from fibsem.ai.evals.tasks.site_correlation.make import _arctis, _FibMap
+from fibsem.ai.evals.tasks.site_placement import task as placement_task
 from fibsem.drivers.demo.sim import solid as sim_solid
 from fibsem.drivers.demo.sim.scene import SampleScene
 from fibsem.structures.settings import BeamType, FibsemStagePosition, ImageSettings
@@ -41,6 +42,9 @@ LAMELLA = {
     "lower_trench_height": 3.5e-6,
     "fiducial_offset_x": 25e-6,
     "fiducial_height": 10e-6,
+    "micro_expansion_width": 0.5e-6,
+    "micro_expansion_height": 18e-6,
+    "micro_expansion_distance": 10e-6,
 }
 ON_CELL = 0.7  # of the lamella's middle line on a cell, to be ok
 TRENCH_ON_BAR = 0.3  # of the trenches that may run onto a bar and still be ok
@@ -54,9 +58,41 @@ BRIEF = (
     "between the trenches; the upper and lower trenches are {u:.1f} um and "
     "{lo:.1f} um high, above and below it. The fiducial is {h:.0f} um high; "
     "the protocol starts it {f:.0f} um to the right of the lamella's centre. "
+    "The stress-relief cuts run {mh:.0f} um high, {md:.0f} um either side of "
+    "the centre. The protocol's patterns are drawn at their starting place, "
+    "the image's centre, on {patterns}. "
     "The lamella must not sit on a grid bar (the trenches may run a little "
     "onto one), and everything must stay inside the image."
 )
+
+
+PATTERNS = "experiment/setup_ib_patterns.png"
+
+
+def brief(lamella: Dict[str, float]) -> str:
+    """The brief for a lamella of these sizes (m)."""
+    um = {k: v * 1e6 for k, v in lamella.items()}
+    return BRIEF.format(
+        w=um["width"],
+        s=um["spacing"],
+        u=um["upper_trench_height"],
+        lo=um["lower_trench_height"],
+        f=um["fiducial_offset_x"],
+        h=um["fiducial_height"],
+        mh=um["micro_expansion_height"],
+        md=um["micro_expansion_distance"],
+        patterns=PATTERNS,
+    )
+
+
+def write_patterns(folder: Path, image: np.ndarray, pixel_um: float) -> None:
+    """The FIB image with the protocol's patterns at the image's centre, as
+    Setup shows them before the lamella is placed."""
+    lamella_um = {k: v * 1e6 for k, v in LAMELLA.items()}
+    h, w = image.shape[:2]
+    placement_task.pattern_picture(image, lamella_um, pixel_um, w / 2, h / 2).save(
+        folder / PATTERNS
+    )
 
 
 def scene_options(seed: int, overrides: Optional[Dict[str, Any]] = None) -> Dict:
@@ -248,8 +284,9 @@ def write_case(
     experiment.mkdir(parents=True, exist_ok=True)
     reference.mkdir(parents=True, exist_ok=True)
     image.save(str(experiment / "setup_ib.tif"))
-    _save_mask(ok, resolution, reference / "ok-mask.png")
     pixel_um = HFW / resolution[0] * 1e6
+    write_patterns(folder, np.asarray(image.data, dtype=float), pixel_um)
+    _save_mask(ok, resolution, reference / "ok-mask.png")
     case = {
         "id": f"sim-{int(seed):04d}-site-placement",
         "task": "site-placement",
@@ -264,16 +301,10 @@ def write_case(
                 "milling_angle_deg": milling_angle,
             }
         },
-        "brief": BRIEF.format(
-            w=LAMELLA["width"] * 1e6,
-            s=LAMELLA["spacing"] * 1e6,
-            u=LAMELLA["upper_trench_height"] * 1e6,
-            lo=LAMELLA["lower_trench_height"] * 1e6,
-            f=LAMELLA["fiducial_offset_x"] * 1e6,
-            h=LAMELLA["fiducial_height"] * 1e6,
-        ),
+        "brief": brief(LAMELLA),
         "inputs": {
             "fib_image": "experiment/setup_ib.tif",
+            "fib_patterns": PATTERNS,
             "fib_pixel_size_um": round(pixel_um, 4),
             "fib_size_px": list(resolution),
             "milling_angle_deg": milling_angle,

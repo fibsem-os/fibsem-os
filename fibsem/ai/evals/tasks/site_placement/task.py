@@ -20,8 +20,122 @@ from fibsem.ai.evals.core.visual import (
 from fibsem.ai.evals.tasks.base import EvalTask, Run, Sim
 
 # How far from a person's placement an answer may be and still hit, in um,
-# when the key has no masks and names no tolerance of its own.
+# when the key names no tolerance of its own.
 TOLERANCE_UM = 2.0
+# The protocol's stress-relief cuts (micro-expansion joints), in um, for a
+# case whose inputs don't give them: two cuts this far either side of the
+# lamella's centre.
+MICRO_EXPANSION_UM = {"width": 0.5, "height": 18.0, "distance": 10.0}
+
+Box = tuple  # (left, top, right, bottom), image px
+
+
+def milling_boxes(lamella: Dict[str, float], pixel_um: float, x: float, y: float):
+    """The lamella's milling patterns as boxes on the image, for a lamella
+    centred at x, y px: its two trenches and its two stress-relief cuts, by
+    the case's ``lamella_um``."""
+    p = 1.0 / pixel_um
+    w, gap = lamella["width"] * p, lamella["spacing"] * p
+    up, lo = lamella["upper_trench_height"] * p, lamella["lower_trench_height"] * p
+    me = {
+        k: float(lamella.get(f"micro_expansion_{k}", v)) * p
+        for k, v in MICRO_EXPANSION_UM.items()
+    }
+    boxes = {
+        "upper trench": (x - w / 2, y - gap / 2 - up, x + w / 2, y - gap / 2),
+        "lower trench": (x - w / 2, y + gap / 2, x + w / 2, y + gap / 2 + lo),
+    }
+    for side, sign in (("left", -1), ("right", 1)):
+        cx = x + sign * me["distance"]
+        boxes[f"{side} stress relief"] = (
+            cx - me["width"] / 2,
+            y - me["height"] / 2,
+            cx + me["width"] / 2,
+            y + me["height"] / 2,
+        )
+    return boxes
+
+
+def bounding(boxes) -> Box:
+    """The box around *boxes*: a lamella's whole milling footprint."""
+    boxes = list(boxes)
+    return (
+        min(b[0] for b in boxes),
+        min(b[1] for b in boxes),
+        max(b[2] for b in boxes),
+        max(b[3] for b in boxes),
+    )
+
+
+def fiducial_box(lamella: Dict[str, float], pixel_um: float, x: float, y: float) -> Box:
+    """The fiducial's box (its cross is as wide as it is high) centred at x, y."""
+    half = lamella["fiducial_height"] / pixel_um / 2
+    return (x - half, y - half, x + half, y + half)
+
+
+# The patterns' colours on a picture, as the overview drawing has them.
+PATTERN_COLOURS = {"trench": "yellow", "stress relief": "magenta", "fiducial": "lime"}
+
+
+def pattern_picture(
+    image: np.ndarray,
+    lamella: Dict[str, float],
+    pixel_um: float,
+    x: float,
+    y: float,
+    neighbours=(),
+) -> Image.Image:
+    """*image* (2D) as an 8-bit picture with the protocol's patterns drawn for
+    a lamella at x, y px, its fiducial where the protocol starts it, and each
+    neighbour's patterns: what Setup shows before it is placed."""
+    from PIL import ImageDraw
+
+    lo, hi = np.percentile(image, (1, 99))
+    grey = (np.clip((image - lo) / max(hi - lo, 1e-9), 0, 1) * 255).astype(np.uint8)
+    picture = Image.fromarray(grey).convert("RGB")
+    draw = ImageDraw.Draw(picture)
+    line = max(1, round(picture.width / 600))
+    offset = float(lamella.get("fiducial_offset_x", 0.0)) / pixel_um
+    for n, (cx, cy) in enumerate([(x, y), *neighbours]):
+        for name, box in milling_boxes(lamella, pixel_um, cx, cy).items():
+            kind = "trench" if "trench" in name else "stress relief"
+            draw.rectangle(box, outline=PATTERN_COLOURS[kind], width=line)
+        if n == 0:
+            fid = fiducial_box(lamella, pixel_um, cx + offset, cy)
+            mx, my = (fid[0] + fid[2]) / 2, (fid[1] + fid[3]) / 2
+            draw.line(
+                (fid[0], my, fid[2], my), fill=PATTERN_COLOURS["fiducial"], width=line
+            )
+            draw.line(
+                (mx, fid[1], mx, fid[3]), fill=PATTERN_COLOURS["fiducial"], width=line
+            )
+    return picture
+
+
+def _overlap(a: Box, b: Box) -> bool:
+    return a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]
+
+
+def fiducial_rules(case: Case, fiducial: Box, lamella_xy: tuple) -> Dict[str, bool]:
+    """Where a fiducial may go: wholly inside the image, clear of the
+    lamella's milling (trenches and stress-relief cuts, as one box), and clear
+    of each neighbouring lamella's milling (``neighbours_px``)."""
+    inputs = case.data.get("inputs") or {}
+    lamella, size = inputs.get("lamella_um") or {}, float(pixel_size_um(case))
+    width, height = (inputs.get("fib_size_px") or [math.inf, math.inf])[:2]
+    own = bounding(milling_boxes(lamella, size, *lamella_xy).values())
+    others = [
+        bounding(milling_boxes(lamella, size, n["x"], n["y"]).values())
+        for n in inputs.get("neighbours_px") or []
+    ]
+    return {
+        "inside_image": fiducial[0] >= 0
+        and fiducial[1] >= 0
+        and fiducial[2] <= width
+        and fiducial[3] <= height,
+        "clear_of_lamella": not _overlap(fiducial, own),
+        "clear_of_neighbours": not any(_overlap(fiducial, b) for b in others),
+    }
 
 
 def _mask(case: Case, rel: str) -> np.ndarray:
@@ -41,9 +155,9 @@ def score_setup_placement(
     case: Case, answer: Dict[str, Any], key: Dict[str, Any]
 ) -> tuple:
     """Pass or fail. A hit when the lamella's centre lands within the
-    tolerance of the key's mark (``target_px``) and, where the key marks the
-    fiducial (``fiducial_px``), the answer's fiducial does too; else a miss.
-    A simulator case's ``ok_mask`` is for the picture only."""
+    tolerance of the key's mark (``target_px``) and the answer's fiducial
+    keeps every rule (``fiducial_rules``); else a miss. A simulator case's
+    ``ok_mask`` is for the picture only."""
     x, y = _point(answer)
     size = float(pixel_size_um(case))
     target = key["target_px"]
@@ -54,12 +168,14 @@ def score_setup_placement(
     }
     hit = details["to_target_um"] <= tolerance
     details["lamella_hit"] = hit
-    mark = key.get("fiducial_px")
-    if mark:
-        fx, fy = _fiducial(answer)
-        off = math.hypot(fx - mark["x"], fy - mark["y"]) * size
-        details.update(fiducial_to_mark_um=round(off, 3), fiducial_hit=off <= tolerance)
-        hit = hit and off <= tolerance
+    fx, fy = _fiducial(answer)
+    lamella = (case.data.get("inputs") or {}).get("lamella_um") or {}
+    rules = fiducial_rules(case, fiducial_box(lamella, size, fx, fy), (x, y))
+    broken = [name for name, kept in rules.items() if not kept]
+    details["fiducial_hit"] = not broken
+    if broken:
+        details["fiducial_broke"] = broken
+    hit = hit and not broken
     return ("hit" if hit else "miss"), details
 
 
@@ -81,12 +197,9 @@ def draw_setup_placement(case: Case, runs: List[Run]):
     radius = float(case.key.get("tolerance_um") or TOLERANCE_UM) / size if size else 0
     from matplotlib.patches import Circle
 
-    for name in ("target_px", "fiducial_px"):
-        at = case.key.get(name) or {}
-        if "x" not in at:
-            continue
-        marker = "o" if name == "target_px" else "s"
-        ax.plot(at["x"], at["y"], marker, mfc="none", mec=KEY, ms=16, mew=2.5)
+    at = case.key.get("target_px") or {}
+    if "x" in at:
+        ax.plot(at["x"], at["y"], "o", mfc="none", mec=KEY, ms=16, mew=2.5)
         if radius:
             ax.add_patch(
                 Circle((at["x"], at["y"]), radius, fill=False, ec=KEY, ls="--")
@@ -106,7 +219,7 @@ def draw_setup_placement(case: Case, runs: List[Run]):
         )
     ax.set_title(
         (
-            "FIB image. circles: the marks and how close an answer must be"
+            "FIB image. circle: the lamella's mark and how close an answer must be"
             + ("; green: where the scene allows a lamella" if path else "")
         )
         + (f"\n{'; '.join(results)}" if results else ""),
@@ -130,9 +243,11 @@ def check_key(case: Case, key: Dict[str, Any]) -> List[str]:
         problems.append(f"key ok_mask {rel} is missing")
     if not {"x", "y"} <= set(key.get("target_px") or {}):
         problems.append("key has no target_px x, y")
-    fiducial = key.get("fiducial_px")
-    if fiducial is not None and not {"x", "y"} <= set(fiducial or {}):
-        problems.append("key fiducial_px needs x, y")
+    lamella = (case.data.get("inputs") or {}).get("lamella_um") or {}
+    needed = ("width", "spacing", "upper_trench_height", "lower_trench_height")
+    missing = [n for n in (*needed, "fiducial_height") if n not in lamella]
+    if missing:
+        problems.append(f"inputs lamella_um has no {', '.join(missing)}")
     tolerance = key.get("tolerance_um")
     if tolerance is not None and not (
         isinstance(tolerance, (int, float)) and tolerance > 0
@@ -147,8 +262,10 @@ def summary(d: Dict[str, Any]) -> str:
     if "to_target_um" not in d:
         return ""
     text = f"{d['to_target_um']} um from the target"
-    if "fiducial_to_mark_um" in d:
-        text += f", fiducial {d['fiducial_to_mark_um']} um from its mark"
+    if d.get("fiducial_broke"):
+        text += ", fiducial not " + ", ".join(
+            r.replace("_", " ") for r in d["fiducial_broke"]
+        )
     return text
 
 

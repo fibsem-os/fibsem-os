@@ -54,7 +54,7 @@ type Editor =
       mask: string | null;
       target_px: { x: number; y: number } | null;
       tolerance_um: number;
-      fiducial_px: { x: number; y: number } | null;
+      neighbours_px?: { x: number; y: number }[];
       pixel_size_um: number | null;
       lamella_um: Record<string, number>;
     }
@@ -656,68 +656,9 @@ function PointsEditor({
   );
 }
 
-/** One mark to place: click the row (or its key) to choose it, then click
- * the picture. */
-function MarkRow({
-  label,
-  hint,
-  colour,
-  active,
-  state,
-  title,
-  choose,
-  clear,
-}: {
-  label: string;
-  hint: string;
-  colour: string;
-  active: boolean;
-  state: string;
-  title?: string;
-  choose: () => void;
-  clear?: () => void;
-}) {
-  return (
-    <div
-      role="button"
-      tabIndex={0}
-      title={title}
-      onClick={choose}
-      onKeyDown={(ev) => ev.key === "Enter" && choose()}
-      className={cn(
-        "flex cursor-pointer items-center gap-2.5 rounded-md border px-2.5 py-2",
-        active
-          ? "border-link bg-muted"
-          : "border-transparent hover:bg-muted/50",
-      )}
-    >
-      <span
-        className="h-3 w-3 shrink-0 rounded-sm border-2"
-        style={{ borderColor: colour }}
-      />
-      <span className="text-foreground">{label}</span>
-      <span className="text-muted-foreground">{state}</span>
-      {clear && (
-        <button
-          className="cursor-pointer border-0 bg-transparent p-0 text-[12px] text-muted-foreground hover:text-foreground"
-          title="Clear the mark"
-          onClick={(ev) => {
-            ev.stopPropagation();
-            clear();
-          }}
-        >
-          clear
-        </button>
-      )}
-      <kbd className="ml-auto text-[11px] text-muted-foreground">{hint}</kbd>
-    </div>
-  );
-}
-
 /** Site placement: the FIB image, the key's mask on a simulator case (green:
- * a lamella centred here passes), and the person's marks for the lamella and
- * the fiducial; a click moves the chosen mark. Pass or fail: each mark
- * hits within the tolerance (the lamella by the mask where there is one). */
+ * where a lamella fits, a picture aid only), and the person's lamella mark
+ * with the protocol's milling drawn around it; drag it to move it. */
 function TargetEditor({
   d,
   e,
@@ -730,66 +671,26 @@ function TargetEditor({
   info: Panel;
 }) {
   const [target, setTarget] = useState(e.target_px);
-  const [fiducial, setFiducial] = useState(e.fiducial_px);
   const [tolerance, setTolerance] = useState(e.tolerance_um);
-  const [mark, setMark] = useState<"lamella" | "fiducial">("lamella");
   const [masks, setMasks] = useState(true);
   const reset = () => {
     setTarget(e.target_px);
-    setFiducial(e.fiducial_px);
     setTolerance(e.tolerance_um);
   };
   useEffect(reset, [e]);
   // a simulator case's mask is shown under the marks; it doesn't score
   const masked = !!e.mask;
-  useKeys({
-    m: () => setMasks((m) => !m),
-    l: () => setMark("lamella"),
-    f: () => setMark("fiducial"),
-  });
+  useKeys({ m: () => setMasks((m) => !m) });
   if (!e.picture)
     return (
       <p className="text-[13px] text-destructive">The FIB image is missing.</p>
     );
-  const changed =
-    JSON.stringify(target) !== JSON.stringify(e.target_px) ||
-    JSON.stringify(fiducial) !== JSON.stringify(e.fiducial_px) ||
-    tolerance !== e.tolerance_um;
+  const moved = JSON.stringify(target) !== JSON.stringify(e.target_px);
+  const changed = moved || tolerance !== e.tolerance_um;
   const px = e.pixel_size_um ? 1 / e.pixel_size_um : 0;
-  const lam = e.lamella_um;
-  const um = (name: string) => (lam[name] ?? 0) * px;
-  const [width, gap, upper, lower] = [
-    um("width"),
-    um("spacing"),
-    um("upper_trench_height"),
-    um("lower_trench_height"),
-  ];
-  const [fidX, fidH] = [um("fiducial_offset_x"), um("fiducial_height")];
-  // where the fiducial goes: the person's mark, else the protocol's offset
-  const fid =
-    fiducial ??
-    (target && fidH > 0 ? { x: target.x + fidX, y: target.y } : null);
   const stroke = e.picture.size[0] / 400;
-  // press on or near a mark to grab it (else the chosen mark jumps there),
-  // and drag to move it
-  const drag = (x: number, y: number, first: boolean, scale: number) => {
-    const at = { x: Math.round(x), y: Math.round(y) };
-    let which = mark;
-    if (first) {
-      const near = (p: { x: number; y: number } | null) =>
-        p ? Math.hypot(p.x - x, p.y - y) / scale : Infinity;
-      const grab = 24; // screen px
-      if (
-        near(fid) < Math.max(grab, fidH / 2 / scale) &&
-        near(fid) < near(target)
-      )
-        which = "fiducial";
-      else if (near(target) < grab) which = "lamella";
-      setMark(which);
-    }
-    if (which === "lamella") setTarget(at);
-    else setFiducial(at);
-  };
+  const drag = (x: number, y: number) =>
+    setTarget({ x: Math.round(x), y: Math.round(y) });
   return (
     <Split
       main={
@@ -808,100 +709,75 @@ function TargetEditor({
             )
           }
         >
-          {target && (
-            <g
-              fill="none"
-              stroke={
-                JSON.stringify(target) !== JSON.stringify(e.target_px)
-                  ? NEW
-                  : "#ffffff"
-              }
-              strokeWidth={stroke}
-            >
-              {width > 0 && (
-                <>
-                  <rect
-                    x={target.x - width / 2}
-                    y={target.y - gap / 2 - upper}
-                    width={width}
-                    height={upper}
-                  />
-                  <rect
-                    x={target.x - width / 2}
-                    y={target.y + gap / 2}
-                    width={width}
-                    height={lower}
-                  />
-                </>
-              )}
-              {px > 0 && (
-                <circle
-                  cx={target.x}
-                  cy={target.y}
-                  r={tolerance * px}
-                  strokeDasharray={`${stroke * 2} ${stroke * 2}`}
-                  opacity={0.7}
-                />
-              )}
-              <path
-                d={`M${target.x - stroke * 6} ${target.y}H${target.x + stroke * 6}M${target.x} ${target.y - stroke * 6}V${target.y + stroke * 6}`}
+          {(e.neighbours_px ?? []).map((n, i) => (
+            <Footprint
+              key={i}
+              at={n}
+              lam={e.lamella_um}
+              px={px}
+              stroke={stroke}
+              colour="#8b949e"
+            />
+          ))}
+          {target && px > 0 && (
+            <>
+              <Footprint
+                at={target}
+                lam={e.lamella_um}
+                px={px}
+                stroke={stroke}
+                colour={moved ? NEW : "#ffffff"}
+                fiducial
               />
-            </g>
-          )}
-          {fiducial && px > 0 && (
-            <circle
-              cx={fiducial.x}
-              cy={fiducial.y}
-              r={tolerance * px}
-              fill="none"
-              stroke="#58a6ff"
-              strokeWidth={stroke}
-              strokeDasharray={`${stroke * 2} ${stroke * 2}`}
-              opacity={0.7}
-            />
-          )}
-          {fid && fidH > 0 && (
-            <rect
-              x={fid.x - fidH / 2}
-              y={fid.y - fidH / 2}
-              width={fidH}
-              height={fidH}
-              fill="none"
-              stroke={fiducial ? "#58a6ff" : "#ffffff"}
-              strokeWidth={stroke}
-              strokeDasharray={
-                fiducial ? undefined : `${stroke * 3} ${stroke * 2}`
-              }
-            />
+              <circle
+                cx={target.x}
+                cy={target.y}
+                r={tolerance * px}
+                fill="none"
+                stroke={moved ? NEW : "#ffffff"}
+                strokeWidth={stroke}
+                strokeDasharray={`${stroke * 2} ${stroke * 2}`}
+                opacity={0.7}
+              />
+            </>
           )}
         </Canvas>
       }
       side={
         <>
-          <div className="flex flex-col gap-1">
-            <MarkRow
-              label="Lamella"
-              hint="L"
-              colour="#ffffff"
-              active={mark === "lamella"}
-              state={target ? "placed" : "not placed"}
-              choose={() => setMark("lamella")}
-            />
-            <MarkRow
-              label="Fiducial"
-              hint="F"
-              colour="#58a6ff"
-              active={mark === "fiducial"}
-              state={fiducial ? "placed" : "not marked"}
-              title={
-                fiducial
-                  ? undefined
-                  : "Without a mark only the lamella is scored"
-              }
-              choose={() => setMark("fiducial")}
-              clear={fiducial ? () => setFiducial(null) : undefined}
-            />
+          <p className="m-0 text-muted-foreground">
+            Drag the lamella to where you would place it.
+          </p>
+          <div className="flex items-center gap-2 text-muted-foreground">
+            <span title="The agent's lamella hits when it is this close">
+              Hit within
+            </span>
+            <span className="ml-auto flex items-center rounded border border-border">
+              {[-0.5, 0.5].map((step, i) => (
+                <button
+                  key={step}
+                  className={cn(
+                    "h-6 w-6 cursor-pointer border-0 bg-transparent text-foreground hover:bg-muted",
+                    i === 1 && "order-last",
+                  )}
+                  onClick={() =>
+                    setTolerance((t) => Math.min(10, Math.max(0.5, t + step)))
+                  }
+                >
+                  {step < 0 ? "−" : "+"}
+                </button>
+              ))}
+              <span className="w-12 text-center text-foreground">
+                {tolerance} µm
+              </span>
+            </span>
           </div>
+          <p
+            className="m-0 text-muted-foreground"
+            title="Wholly inside the image, clear of this lamella's milling (the dashed box) and of each neighbour's"
+          >
+            The agent's fiducial is checked against rules, not a mark.
+          </p>
           {masked && (
             <label
               className="flex items-center gap-2 text-muted-foreground"
@@ -915,39 +791,12 @@ function TargetEditor({
               <span>Where a lamella fits</span>
             </label>
           )}
-          {
-            <div className="flex items-center gap-2 text-muted-foreground">
-              <span title="A mark hits when the answer is this close">
-                Hit within
-              </span>
-              <span className="ml-auto flex items-center rounded border border-border">
-                {[-0.5, 0.5].map((step, i) => (
-                  <button
-                    key={step}
-                    className={cn(
-                      "h-6 w-6 cursor-pointer border-0 bg-transparent text-foreground hover:bg-muted",
-                      i === 1 && "order-last",
-                    )}
-                    onClick={() =>
-                      setTolerance((t) => Math.min(10, Math.max(0.5, t + step)))
-                    }
-                  >
-                    {step < 0 ? "−" : "+"}
-                  </button>
-                ))}
-                <span className="w-12 text-center text-foreground">
-                  {tolerance} µm
-                </span>
-              </span>
-            </div>
-          }
           <SaveRow
             changed={changed}
             saver={saver}
             save={() => {
               const key: Key = { ...d.key, target_px: target };
-              if (fiducial) key.fiducial_px = fiducial;
-              else delete key.fiducial_px;
+              delete key.fiducial_px;
               key.tolerance_um = tolerance;
               saver.save(key);
             }}
@@ -957,6 +806,76 @@ function TargetEditor({
       }
       info={info}
     />
+  );
+}
+
+/** A lamella's milling at a point: its trenches and stress-relief cuts, the
+ * dashed box around them that a fiducial must stay out of, and (for the
+ * lamella being placed) its fiducial where the protocol starts it. */
+function Footprint({
+  at,
+  lam,
+  px,
+  stroke,
+  colour,
+  fiducial,
+}: {
+  at: { x: number; y: number };
+  lam: Record<string, number>;
+  px: number;
+  stroke: number;
+  colour: string;
+  fiducial?: boolean;
+}) {
+  const um = (name: string, fallback = 0) => (lam[name] ?? fallback) * px;
+  const [w, gap, up, lo] = [
+    um("width"),
+    um("spacing"),
+    um("upper_trench_height"),
+    um("lower_trench_height"),
+  ];
+  const [mw, mh, md] = [
+    um("micro_expansion_width", 0.5),
+    um("micro_expansion_height", 18),
+    um("micro_expansion_distance", 10),
+  ];
+  const [fx, fh] = [um("fiducial_offset_x"), um("fiducial_height")];
+  const left = Math.min(at.x - w / 2, at.x - md - mw / 2);
+  const right = Math.max(at.x + w / 2, at.x + md + mw / 2);
+  const top = Math.min(at.y - gap / 2 - up, at.y - mh / 2);
+  const bottom = Math.max(at.y + gap / 2 + lo, at.y + mh / 2);
+  return (
+    <g fill="none" stroke={colour} strokeWidth={stroke}>
+      <rect x={at.x - w / 2} y={at.y - gap / 2 - up} width={w} height={up} />
+      <rect x={at.x - w / 2} y={at.y + gap / 2} width={w} height={lo} />
+      {[-1, 1].map((side) => (
+        <rect
+          key={side}
+          x={at.x + side * md - mw / 2}
+          y={at.y - mh / 2}
+          width={mw}
+          height={mh}
+        />
+      ))}
+      <rect
+        x={left}
+        y={top}
+        width={right - left}
+        height={bottom - top}
+        strokeDasharray={`${stroke * 3} ${stroke * 2}`}
+        opacity={0.5}
+      />
+      {fiducial && fh > 0 && (
+        <path
+          stroke="#7ee787"
+          strokeDasharray={`${stroke * 3} ${stroke * 2}`}
+          d={`M${at.x + fx - fh / 2} ${at.y}H${at.x + fx + fh / 2}M${at.x + fx} ${at.y - fh / 2}V${at.y + fh / 2}`}
+        />
+      )}
+      <path
+        d={`M${at.x - stroke * 6} ${at.y}H${at.x + stroke * 6}M${at.x} ${at.y - stroke * 6}V${at.y + stroke * 6}`}
+      />
+    </g>
   );
 }
 

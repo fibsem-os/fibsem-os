@@ -151,10 +151,10 @@ def editor(case: Case) -> Dict[str, Any]:
             if key.get("ok_mask") and (case.path / key["ok_mask"]).is_file()
             else None,
             "target_px": key.get("target_px"),
-            # an answer hits within this of the lamella (and fiducial) mark
+            # an answer hits within this of the lamella mark
             "tolerance_um": key.get("tolerance_um") or placement_task.TOLERANCE_UM,
-            # where a person would put the fiducial; none scores the lamella alone
-            "fiducial_px": key.get("fiducial_px"),
+            # other lamellae on the image, whose milling the fiducial must clear
+            "neighbours_px": inputs.get("neighbours_px") or [],
             "pixel_size_um": pixel_um,
             "lamella_um": lamella,
         }

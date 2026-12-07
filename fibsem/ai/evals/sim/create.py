@@ -303,6 +303,10 @@ def site_placement(
     (folder / "experiment").mkdir(parents=True, exist_ok=True)
     (folder / "reference").mkdir(parents=True, exist_ok=True)
     shutil.copy2(source, folder / "experiment" / "setup_ib.tif")
+    pixel_um = hfw / resolution[0] * 1e6
+    placement_make.write_patterns(
+        folder, tifffile.imread(source).astype(float), pixel_um
+    )
     step = placement_make.STEP
     placement_make._save_mask(ok, resolution, folder / "reference" / "ok-mask.png")
     # the target: the ok centre nearest the image's centre
@@ -320,17 +324,11 @@ def site_placement(
             "task": "site-placement",
             **_common(case, run, seed, record, _item(record, item)),
             "status": "draft",
-            "brief": placement_make.BRIEF.format(
-                w=lamella["width"] * 1e6,
-                s=lamella["spacing"] * 1e6,
-                u=lamella["upper_trench_height"] * 1e6,
-                lo=lamella["lower_trench_height"] * 1e6,
-                f=lamella["fiducial_offset_x"] * 1e6,
-                h=lamella["fiducial_height"] * 1e6,
-            ),
+            "brief": placement_make.brief(lamella),
             "inputs": {
                 "fib_image": "experiment/setup_ib.tif",
-                "fib_pixel_size_um": round(hfw / resolution[0] * 1e6, 4),
+                "fib_patterns": placement_make.PATTERNS,
+                "fib_pixel_size_um": round(pixel_um, 4),
                 "fib_size_px": list(resolution),
                 "milling_angle_deg": round(angle, 1),
                 "lamella_um": {k: round(v * 1e6, 2) for k, v in lamella.items()},
