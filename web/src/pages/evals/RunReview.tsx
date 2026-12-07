@@ -80,8 +80,8 @@ interface Log {
 // key's: a setup has the same colour on the picture and in the tables.
 const SETUP_COLOURS = ["#3987e5", "#d95926", "#9085e9", "#c98500", "#d55181"];
 const setupColour = (n: number) => SETUP_COLOURS[n % SETUP_COLOURS.length];
-const PASS = "#58a6ff";
-const FAIL = "#f0883e";
+const PASS = "#3fb950";
+const FAIL = "#f85149";
 const resultColour = (r: string) => (r === "pass" ? PASS : FAIL);
 
 const base = (run: string) => `/evals/results/${enc(run)}`;
@@ -711,7 +711,7 @@ function LogPage({
                   className={cn(
                     "break-words whitespace-pre-wrap",
                     e.kind === "said" ? "text-[13px]" : "font-mono text-[12px]",
-                    e.kind === "refused" && "text-[#f0883e]",
+                    e.kind === "refused" && "text-[#f85149]",
                   )}
                 >
                   {e.kind === "said" ? `“${e.text}”` : e.text}
