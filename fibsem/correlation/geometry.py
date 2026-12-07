@@ -32,6 +32,7 @@ import numpy as np
 
 from fibsem.fm.reprojection import project_image_point
 from fibsem.geometry.frames import fm_camera_tilt as derived_camera_tilt
+from fibsem.geometry.kinematics import StageTree, stage_model_active
 from fibsem.geometry.projection import BeamStageProjection
 from fibsem.structures.settings import BeamType, FibsemStagePosition, Point
 from fibsem.structures.system import CameraImageTransform, FibsemHardwareGeometry
@@ -304,6 +305,21 @@ def _depth_column(
     A wrong sign here would put every seeded fit on the mirror branch, which the
     fixture tests would show as a systematic failure rather than a subtle one.
     """
+    if stage_model_active("drawing"):
+        # The tree's surface normal has all three parts: away from the reference
+        # rotation and its half turn the pre-tilt slopes across the image as well.
+        # It turns the way the tree turns a site when it draws one, so the three
+        # columns stay the rows of one rotation.
+        tree = StageTree.from_geometry(beam.geometry)
+        direction = tree.surface_normal(fib_pose.r or 0.0, 0.0)
+        if direction[2] < 0:
+            direction = -direction
+        position = dataclasses.replace(fib_pose)
+        position.x = (fib_pose.x or 0.0) + direction[0] * length
+        position.y = (fib_pose.y or 0.0) + direction[1] * length
+        position.z = (fib_pose.z or 0.0) + direction[2] * length
+        dx, dy = beam.to_plane(position, fib_pose)
+        return np.array([dx, dy])
     probe = 1.0e-6
     moved = beam.from_plane(0.0, probe, fib_pose)
     along = np.array(
