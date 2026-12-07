@@ -697,6 +697,98 @@ def lattice(overview: Overview) -> List[Tuple[float, float]]:
 # --- the cases ---------------------------------------------------------------
 
 
+def _good_cells(overview: Overview, of: List[Square]) -> List[Dict[str, Any]]:
+    """Each clear cell in the good squares, where the overview shows it:
+    the grid-selection key marks good cells only."""
+    cells = []
+    for q in of:
+        for at in q.measures["mid"]["clear_cells_at"]:
+            for x, y in overview.seen_at(*at):
+                cells.append(
+                    {
+                        "square": q.number,
+                        "x_px": round(float(x), 1),
+                        "y_px": round(float(y), 1),
+                    }
+                )
+    return cells
+
+
+def _example_twin(
+    overview: Overview,
+    good: List[Square],
+    selection_case: Dict[str, Any],
+    out: Path,
+    name: str,
+    pitch_px: float,
+    tiles: Optional[Tuple[int, int]],
+) -> Dict[Path, Dict[str, Any]]:
+    """The grid-selection case's twin with an example: the good square
+    nearest the overview's centre, pointed at by its clear cell and shown in
+    a crop, and dropped from the key."""
+    w, h = overview.resolution
+    image_dir = out / "grid-selection" / name / "experiment"
+    # the example: the good square nearest the overview's centre
+    example = min(
+        good,
+        key=lambda q: math.hypot(q.point()["x_px"] - w / 2, q.point()["y_px"] - h / 2),
+    )
+    twin = dict(selection_case)
+    point = example.point()
+    # the example points at its clear cell, as a pick does: the square's
+    # centre is often bare film, and "the cell at" bare film taught agents
+    # to pick empty squares
+    cell = min(
+        example.measures["mid"]["clear_cells_at"],
+        key=lambda at: math.hypot(
+            *np.subtract(overview.px(*at), (point["x_px"], point["y_px"]))
+        ),
+    )
+    cx, cy = overview.px(*cell)
+    # and a picture of it: a crop about the square, a square and a half
+    # across, so the agent sees what "like it" means
+    crop, (x0, y0, x1, y1) = crop_example(
+        overview.image,
+        (point["x_px"], point["y_px"]),
+        round(1.5 * pitch_px),
+    )
+    example_dir = out / "grid-selection" / f"{name}-example" / "experiment"
+    example_dir.mkdir(parents=True, exist_ok=True)
+    crop.save(str(example_dir / EXAMPLE_IMAGE))
+    point = {
+        **point,
+        "cell_x_px": round(float(cx), 1),
+        "cell_y_px": round(float(cy), 1),
+        "crop_px": [x0, y0, x1, y1],
+    }
+    twin.update(
+        id=f"{name}-sites-example",
+        inputs={"overview": f"../{name}/experiment/overview.tif"},
+        brief=twin.get("brief", selection_task.BRIEF)
+        + EXAMPLE_BRIEF.format(
+            x=point["cell_x_px"],
+            y=point["cell_y_px"],
+            x0=x0,
+            x1=x1,
+            y0=y0,
+            y1=y1,
+        ),
+        key={
+            **twin["key"],
+            "good": _good_cells(overview, [q for q in good if q is not example]),
+            "example": point,
+        },
+    )
+    if tiles:
+        # the twin shares the overview; its tiles are copied beside it
+        shutil.copytree(
+            image_dir / "overview",
+            example_dir / "overview",
+            dirs_exist_ok=True,
+        )
+    return {example_dir.parent: twin}
+
+
 def write_cases(
     seed: int,
     out: Path,
@@ -710,8 +802,9 @@ def write_cases(
     stage_error: Optional[Dict[str, Any]] = None,
 ) -> List[Path]:
     """The grid cases for one seed and beam, under ``out/<task>/sim-<seed>``
-    (``sim-<seed>-fib`` for the FIB). The grid-squares case's ``reference/`` holds every square's measures and a
-    preview of the key, for checking by eye; the agent sees neither. On the
+    (``sim-<seed>-fib`` for the FIB). The grid-squares case's
+    ``reference/`` holds every square's measures and a preview of the key,
+    for checking by eye; the agent sees neither. On the
     FIB the grid is foreshortened, so the key holds both sides' pitch and angle.
     ``coated``: sputtered and GIS coated first (``COATED``), ``-gis`` cases.
     ``tiles`` (rows, columns): the overview taken tile by tile as the app
@@ -791,22 +884,6 @@ def write_cases(
         }.values()
     )
 
-    def good_cells(of: List[Square]) -> List[Dict[str, Any]]:
-        """Each clear cell in the good squares, where the overview shows it:
-        the grid-selection key marks good cells only."""
-        cells = []
-        for q in of:
-            for at in q.measures["mid"]["clear_cells_at"]:
-                for x, y in overview.seen_at(*at):
-                    cells.append(
-                        {
-                            "square": q.number,
-                            "x_px": round(float(x), 1),
-                            "y_px": round(float(y), 1),
-                        }
-                    )
-        return cells
-
     # on a FIB overview the film is seen at a slant: how much shorter a
     # length on it looks up the image than across
     slant = {"foreshortening": round(short_px / pitch_px, 3)} if beam == "FIB" else {}
@@ -819,7 +896,7 @@ def write_cases(
             # the task's brief, or the task's with the scene's note
             **({"brief": selection_task.BRIEF + note} if note else {}),
             **slant,
-            "key": {**keyed, "good": good_cells(good)},
+            "key": {**keyed, "good": _good_cells(overview, good)},
         },
         out / "grid-squares" / name: {
             "id": f"{name}-squares",
@@ -865,67 +942,9 @@ def write_cases(
         },
     }
     if good:
-        # the example: the good square nearest the overview's centre
-        example = min(
-            good,
-            key=lambda q: math.hypot(
-                q.point()["x_px"] - w / 2, q.point()["y_px"] - h / 2
-            ),
+        cases.update(
+            _example_twin(overview, good, cases[site], out, name, pitch_px, tiles)
         )
-        twin = dict(cases[site])
-        point = example.point()
-        # the example points at its clear cell, as a pick does: the square's
-        # centre is often bare film, and "the cell at" bare film taught agents
-        # to pick empty squares
-        cell = min(
-            example.measures["mid"]["clear_cells_at"],
-            key=lambda at: math.hypot(
-                *np.subtract(overview.px(*at), (point["x_px"], point["y_px"]))
-            ),
-        )
-        cx, cy = overview.px(*cell)
-        # and a picture of it: a crop about the square, a square and a half
-        # across, so the agent sees what "like it" means
-        crop, (x0, y0, x1, y1) = crop_example(
-            overview.image,
-            (point["x_px"], point["y_px"]),
-            round(1.5 * pitch_px),
-        )
-        example_dir = out / "grid-selection" / f"{name}-example" / "experiment"
-        example_dir.mkdir(parents=True, exist_ok=True)
-        crop.save(str(example_dir / EXAMPLE_IMAGE))
-        point = {
-            **point,
-            "cell_x_px": round(float(cx), 1),
-            "cell_y_px": round(float(cy), 1),
-            "crop_px": [x0, y0, x1, y1],
-        }
-        twin.update(
-            id=f"{name}-sites-example",
-            inputs={"overview": f"../{name}/experiment/overview.tif"},
-            brief=twin.get("brief", selection_task.BRIEF)
-            + EXAMPLE_BRIEF.format(
-                x=point["cell_x_px"],
-                y=point["cell_y_px"],
-                x0=x0,
-                x1=x1,
-                y0=y0,
-                y1=y1,
-            ),
-            key={
-                **twin["key"],
-                "good": good_cells([q for q in good if q is not example]),
-                "example": point,
-            },
-        )
-        cases[out / "grid-selection" / f"{name}-example"] = twin
-        if tiles:
-            # the twin shares the overview; its tiles are copied beside it
-            shutil.copytree(
-                image_dir / "overview",
-                example_dir / "overview",
-                dirs_exist_ok=True,
-            )
     squares_case = out / "grid-squares" / name
 
     written = []
