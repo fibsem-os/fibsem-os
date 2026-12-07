@@ -41,6 +41,7 @@ def microscope():
     scene.noise_sigma = 0.0
     scene.noise_fraction = 0.0
     scene.fib_charging = 0.0
+    scene.cell_shading = 0.0
     scene.features = []
     scene.__post_init__()
     scene.grids_from_holder = True
@@ -208,6 +209,7 @@ def _arctis(grid_position=GRID_POSITION, captured=None):
     scene.noise_sigma = 0.0
     scene.noise_fraction = 0.0
     scene.fib_charging = 0.0
+    scene.cell_shading = 0.0
     scene.features = []
     scene.__post_init__()
     scene.grids_from_holder = True
