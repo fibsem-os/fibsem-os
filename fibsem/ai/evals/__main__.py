@@ -178,6 +178,23 @@ def _parser() -> argparse.ArgumentParser:
         "grid)",
     )
     make_sim.add_argument(
+        "--tiles",
+        default=None,
+        metavar="RxC",
+        help="grid: take the overview as R x C tiles with the app's tiled "
+        "overview, such as 3x3 (default one image)",
+    )
+    make_sim.add_argument(
+        "--stage-error",
+        type=float,
+        nargs="+",
+        default=None,
+        metavar=("SCALE", "JITTER"),
+        help="grid, with --tiles: the simulator's stage error between tiles, a "
+        "scale (1.05 = moves 5%% long) and an optional jitter (0.01 = each "
+        "move off by about 1%% of its length)",
+    )
+    make_sim.add_argument(
         "--set",
         action="append",
         default=[],
@@ -267,6 +284,16 @@ def main(argv=None) -> int:
         for item in args.set:
             name, _, value = item.partition("=")
             overrides[name.strip()] = yaml.safe_load(value)
+        tiles = None
+        if args.tiles:
+            rows, _, cols = args.tiles.lower().partition("x")
+            tiles = (int(rows), int(cols))
+        stage_error = None
+        if args.stage_error:
+            scale = args.stage_error[0]
+            stage_error = {"scale": [scale, scale]}
+            if len(args.stage_error) > 1:
+                stage_error["jitter"] = args.stage_error[1]
         for seed in args.seeds:
             for sim in _sims():
                 if sim.name in args.task:
@@ -281,6 +308,8 @@ def main(argv=None) -> int:
                     beam=beam,
                     milling_angle=args.milling_angle,
                     coated=args.coated,
+                    tiles=tiles,
+                    stage_error=stage_error,
                 ):
                     print(f"Wrote {folder}")
         return 0

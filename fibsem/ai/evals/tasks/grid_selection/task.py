@@ -260,7 +260,8 @@ BRIEF = (
     "a cryo grid, best first: a cell on intact film, clear of the grid bars, "
     "with no thick ice. Answer each pick as the x, y px of the cell's centre "
     "on the full-size overview, with a reason. Pick only cells you would "
-    "mill: a pick that isn't one counts against you."
+    "mill: a pick that isn't one counts against you. Where the overview was "
+    "taken in tiles, the full-size tiles are in the overview/ folder."
 )
 
 TASK = EvalTask(

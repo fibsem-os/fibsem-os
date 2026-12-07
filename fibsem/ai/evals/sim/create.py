@@ -218,6 +218,10 @@ def grid_selection(
     folder = out / "grid-selection" / name
     (folder / "experiment").mkdir(parents=True, exist_ok=True)
     shutil.copy2(source, folder / "experiment" / "overview.tif")
+    tiles = source.with_suffix("")
+    if tiles.is_dir():
+        # the tiled overview's own tiles, full size, beside the stitched one
+        shutil.copytree(tiles, folder / "experiment" / "overview", dirs_exist_ok=True)
     seed = (case.data.get("source") or {}).get("simulator", {}).get("seed")
     return _write(
         folder,

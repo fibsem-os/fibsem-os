@@ -18,6 +18,7 @@ import json
 import logging
 import math
 import os
+import shutil
 from copy import deepcopy
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -227,13 +228,77 @@ def _face_on(microscope) -> None:
 class Overview:
     image: Any  # FibsemImage
     scene: Any  # SampleScene
-    to_px: np.ndarray  # 2 x 3: world (m) to overview px
+    to_px: np.ndarray  # 2 x 3: world (m) to overview px, as planned
     pixel_size: float  # m
     resolution: Tuple[int, int]
+    # a tiled overview's tiles: where each sits on the stitched image (px),
+    # its size, and the world-to-tile map from where the stage really was
+    tiles: List[Tuple[int, int, int, int, np.ndarray]] = field(default_factory=list)
 
     def px(self, x: float, y: float) -> Tuple[float, float]:
         u = self.to_px @ np.array([x, y, 1.0])
         return float(u[0]), float(u[1])
+
+    def seen_at(self, x: float, y: float) -> List[Tuple[float, float]]:
+        """Where the stitched overview shows world (x, y): once on a single
+        image; on a tiled one, in each tile that took it (twice where the
+        stage stepped short, nowhere where it stepped long), a later tile
+        over an earlier one as the stitch pastes them."""
+        w, h = self.resolution
+        if not self.tiles:
+            at = self.px(x, y)
+            return [at] if 0 <= at[0] < w and 0 <= at[1] < h else []
+        seen = []
+        for n, (cx, cy, tw, th, to_px) in enumerate(self.tiles):
+            u, v = to_px @ np.array([x, y, 1.0])
+            if not (0 <= u < tw and 0 <= v < th):
+                continue
+            X, Y = cx + float(u), cy + float(v)
+            # pasted over by a later tile
+            if any(
+                ox <= X < ox + ow and oy <= Y < oy + oh
+                for ox, oy, ow, oh, _ in self.tiles[n + 1 :]
+            ):
+                continue
+            seen.append((X, Y))
+        return seen
+
+
+def _view_map(
+    microscope, scene, beam_type, position, hfw: float, resolution
+) -> np.ndarray:
+    """World (m) to image px for an image taken with the stage at
+    ``position`` (where it really was): the map the render drew with,
+    inverted; view_to_world is affine in the view offset."""
+    projection = BeamStageProjection.from_microscope(microscope, beam_type=beam_type)
+    shift = microscope.beams[beam_type].shift.value
+    try:
+        current = float(microscope.beams[beam_type].current.value)
+    except Exception:
+        current = None
+
+    def world(dx, dy):
+        return scene.view_to_world(
+            beam_type,
+            position,
+            projection,
+            dx,
+            dy,
+            (float(shift.x), float(shift.y)),
+            current,
+        )
+
+    pixel_size = hfw / resolution[0]
+    o, ex, ey = world(0, 0), world(1e-4, 0), world(0, 1e-4)
+    forward = np.array(
+        [
+            [(ex[0] - o[0]) / 1e-4, (ey[0] - o[0]) / 1e-4],
+            [(ex[1] - o[1]) / 1e-4, (ey[1] - o[1]) / 1e-4],
+        ]
+    )
+    inverse = np.linalg.inv(forward) / pixel_size  # world offset -> px
+    centre = np.array([resolution[0] / 2, resolution[1] / 2])
+    return np.hstack([inverse, (centre - inverse @ np.array(o))[:, None]])
 
 
 def render_overview(
@@ -243,13 +308,29 @@ def render_overview(
     hfw: float = HFW,
     beam: str = "SEM",
     milling_angle: float = MILLING_ANGLE,
+    tiles: Optional[Tuple[int, int]] = None,
+    stage_error: Optional[Dict[str, Any]] = None,
+    folder: Optional[Path] = None,
 ):
     """An overview of a seed's scene on the Demo microscope, and the map from
     the scene's world to the overview's pixels: the SEM looking straight down,
-    or the FIB at the milling angle (foreshortened)."""
+    or the FIB at the milling angle (foreshortened).
+
+    ``tiles`` (rows, columns): taken as the app takes one, tile by tile with
+    the tiled overview and stitched where the tiles were meant to be, saved
+    under ``folder`` (the stitched image as overview.tif, its tiles in
+    overview/). ``stage_error``: the simulator's ``sim.stage_error`` block
+    (`fibsem.drivers.demo.stage_error`), so the stage steps further or less
+    far than it reports, as a real one does."""
     beam_type = BEAMS[beam]
     microscope = _demo_microscope()
     try:
+        if stage_error:
+            from fibsem.drivers.demo.stage_error import StageMoveError
+
+            error = StageMoveError.from_config({"enabled": True, **stage_error})
+            error.start_at(microscope.stage.position.get_value())
+            microscope.stage.sim_error = error
         if beam == "SEM":
             _face_on(microscope)
         else:
@@ -258,6 +339,10 @@ def render_overview(
         position = microscope.stage.position.get_value()
         scene.anchor(position)
         microscope._connection.sample_scene = scene
+        if tiles:
+            return _tiled(
+                microscope, scene, beam_type, resolution, hfw, tiles, Path(folder)
+            )
         settings = ImageSettings(
             resolution=resolution,
             hfw=hfw,
@@ -266,43 +351,82 @@ def render_overview(
             beam_type=beam_type,
         )
         image = microscope.imaging.acquire(image_settings=settings)
-        # the same mapping the render drew with, inverted: view_to_world is
-        # affine in the view offset
-        projection = BeamStageProjection.from_microscope(
-            microscope, beam_type=beam_type
-        )
-        shift = microscope.beams[beam_type].shift.value
-        try:
-            current = float(microscope.beams[beam_type].current.value)
-        except Exception:
-            current = None
         position = microscope._connection.scene_stage_position()
-
-        def world(dx, dy):
-            return scene.view_to_world(
-                beam_type,
-                position,
-                projection,
-                dx,
-                dy,
-                (float(shift.x), float(shift.y)),
-                current,
-            )
-
-        pixel_size = hfw / resolution[0]
-        o, ex, ey = world(0, 0), world(1e-4, 0), world(0, 1e-4)
-        forward = np.array(
-            [
-                [(ex[0] - o[0]) / 1e-4, (ey[0] - o[0]) / 1e-4],
-                [(ex[1] - o[1]) / 1e-4, (ey[1] - o[1]) / 1e-4],
-            ]
-        )
-        inverse = np.linalg.inv(forward) / pixel_size  # world offset -> px
-        centre = np.array([resolution[0] / 2, resolution[1] / 2])
-        to_px = np.hstack([inverse, (centre - inverse @ np.array(o))[:, None]])
-        return Overview(image, scene, to_px, pixel_size, tuple(resolution))
+        to_px = _view_map(microscope, scene, beam_type, position, hfw, resolution)
+        return Overview(image, scene, to_px, hfw / resolution[0], tuple(resolution))
     finally:
         microscope.disconnect()
+
+
+def _tiled(
+    microscope, scene, beam_type, resolution, hfw: float, tiles, folder: Path
+) -> Overview:
+    """The overview as the app takes it: the single overview's field cut into
+    tiles at its pixel size, stepped by the stage, stitched where they were
+    meant to be."""
+    from fibsem.imaging.tiled import acquire_tiled_overview
+    from fibsem.imaging.tiling.geometry import compute_tile_grid, order_tiles
+    from fibsem.structures.settings import (
+        AutoContrastMode,
+        AutoFocusMode,
+        OverviewAcquisitionSettings,
+    )
+
+    rows, cols = tiles
+    tile_res = (resolution[0] // cols, resolution[1] // rows)
+    pixel_size = hfw / resolution[0]
+    tile_hfw = tile_res[0] * pixel_size
+    settings = OverviewAcquisitionSettings(
+        image_settings=ImageSettings(
+            resolution=tile_res, hfw=tile_hfw, dwell_time=DWELL, beam_type=beam_type
+        ),
+        nrows=rows,
+        ncols=cols,
+        overlap=0.0,
+        autofocus_mode=AutoFocusMode.NONE,
+        autocontrast_mode=AutoContrastMode.NONE,
+    )
+    # where the stage really was (and where it said it was) for each tile
+    taken: List[Tuple[Any, Any]] = []
+    render = scene.render
+
+    def recording(*args, **kwargs):
+        if kwargs.get("beam_type") == beam_type:
+            taken.append(
+                (
+                    deepcopy(kwargs["stage_position"]),
+                    microscope.stage.position.get_value(),
+                )
+            )
+        return render(*args, **kwargs)
+
+    scene.render = recording
+    folder.mkdir(parents=True, exist_ok=True)
+    try:
+        result = acquire_tiled_overview(microscope, settings, str(folder), "overview")
+    finally:
+        scene.render = render
+    grid = order_tiles(compute_tile_grid(settings), settings.tile_order)
+    if len(grid) != len(taken):
+        raise RuntimeError(f"{len(taken)} images for {len(grid)} tiles")
+    placed = [
+        (
+            t.canvas_x,
+            t.canvas_y,
+            tile_res[0],
+            tile_res[1],
+            _view_map(microscope, scene, beam_type, actual, tile_hfw, tile_res),
+        )
+        for t, (actual, _) in zip(grid, taken)
+    ]
+    # the overview as planned: the first tile's map from where the stage
+    # said it was, moved to its place
+    first, (_, reported) = grid[0], taken[0]
+    to_px = _view_map(microscope, scene, beam_type, reported, tile_hfw, tile_res)
+    to_px[:, 2] += (first.canvas_x, first.canvas_y)
+    image = result.image
+    h, w = image.data.shape[:2]
+    return Overview(image, scene, to_px, pixel_size, (w, h), placed)
 
 
 # --- the key -----------------------------------------------------------------
@@ -523,12 +647,19 @@ def write_cases(
     beam: str = "SEM",
     milling_angle: float = MILLING_ANGLE,
     coated: bool = False,
+    tiles: Optional[Tuple[int, int]] = None,
+    stage_error: Optional[Dict[str, Any]] = None,
 ) -> List[Path]:
     """The grid cases for one seed and beam, under ``out/<task>/sim-<seed>``
     (``sim-<seed>-fib`` for the FIB). The grid-squares case's ``reference/`` holds every square's measures and a
     preview of the key, for checking by eye; the agent sees neither. On the
     FIB the grid is foreshortened, so the key holds both sides' pitch and angle.
-    ``coated``: sputtered and GIS coated first (``COATED``), ``-gis`` cases."""
+    ``coated``: sputtered and GIS coated first (``COATED``), ``-gis`` cases.
+    ``tiles`` (rows, columns): the overview taken tile by tile as the app
+    takes one, its tiles beside it in overview/ (`render_overview`), with the
+    simulator's ``stage_error`` if given. A stage that doesn't step where it
+    says leaves the stitch off, so then there is no grid-squares case: its
+    key reads the overview as planned."""
     out = Path(out)
     name = f"sim-{int(seed):04d}" + ("-fib" if beam == "FIB" else "")
     note = ""
@@ -539,7 +670,21 @@ def write_cases(
             "gis_thickness": GIS_RATE * COATED["gis_s"],
         }
         name, note = name + "-gis", COATED_NOTE
-    overview = render_overview(seed, overrides, resolution, hfw, beam, milling_angle)
+    site = out / "grid-selection" / name
+    image_dir = site / "experiment"
+    image_dir.mkdir(parents=True, exist_ok=True)
+    overview = render_overview(
+        seed,
+        overrides,
+        resolution,
+        hfw,
+        beam,
+        milling_angle,
+        tiles=tiles,
+        # the case's seed repeats the same jitter, unless the block names its own
+        stage_error={"seed": seed, **stage_error} if stage_error else None,
+        folder=image_dir,
+    )
     squares = find_squares(overview)
     (pitch_px, angle_deg), (short_px, short_deg) = lattice(overview)
     view = (
@@ -550,11 +695,9 @@ def write_cases(
     w, h = overview.resolution
     options = scene_options(seed, overrides, hfw)
 
-    site = out / "grid-selection" / name
-    image_dir = site / "experiment"
-    image_dir.mkdir(parents=True, exist_ok=True)
     image_path = image_dir / "overview.tif"
-    overview.image.save(str(image_path))
+    if not tiles:
+        overview.image.save(str(image_path))
     shared = f"../../grid-selection/{name}/experiment/overview.tif"
 
     common = {
@@ -574,6 +717,8 @@ def write_cases(
                 "hfw_m": hfw,
                 "dwell_s": DWELL,
                 **({"milling_angle_deg": milling_angle} if beam == "FIB" else {}),
+                **({"tiles": list(tiles)} if tiles else {}),
+                **({"stage_error": dict(stage_error)} if stage_error else {}),
             }
         },
         "size_px": [w, h],
@@ -588,8 +733,7 @@ def write_cases(
         cells = []
         for q in of:
             for at in q.measures["mid"]["clear_cells_at"]:
-                x, y = overview.px(*at)
-                if 0 <= x < w and 0 <= y < h:
+                for x, y in overview.seen_at(*at):
                     cells.append(
                         {
                             "square": q.number,
@@ -715,6 +859,17 @@ def write_cases(
             },
         )
         cases[out / "grid-selection" / f"{name}-example"] = twin
+        if tiles:
+            # the twin shares the overview; its tiles are copied beside it
+            shutil.copytree(
+                image_dir / "overview",
+                example_dir / "overview",
+                dirs_exist_ok=True,
+            )
+    squares_case = out / "grid-squares" / name
+    if stage_error:
+        # its key reads the overview as planned, which the stage missed
+        del cases[squares_case]
 
     written = []
     for folder, data in cases.items():
@@ -727,7 +882,10 @@ def write_cases(
         with open(folder / "case.yaml", "w") as f:
             yaml.safe_dump(case, f, sort_keys=False, width=100)
         written.append(folder)
-    reference = out / "grid-squares" / name / "reference"
+    if stage_error:
+        logger.info("sim cases for seed %s: no grid-squares case (stage error)", seed)
+        return written
+    reference = squares_case / "reference"
     reference.mkdir(exist_ok=True)
     write_preview(
         np.asarray(overview.image.data), squares, reference / "preview-key.jpg"

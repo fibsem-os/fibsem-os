@@ -495,3 +495,35 @@ def test_a_site_coincidence_case_from_the_sim(tmp_path):
     assert 0 < target["x"] < 384 and 0 < target["y"] < 256
     [hit] = score_case(case, {"fib_x_px": target["x"] + 2, "fib_y_px": target["y"]})
     assert hit.result == "hit", hit.details
+
+
+def test_a_tiled_overview_keys_its_cells_where_the_stage_really_took_them(tmp_path):
+    # a stage that steps 5% long puts the cells somewhere else on the stitched
+    # overview than one that steps true; each key follows its own overview
+    keys = {}
+    for name, error in (("true", None), ("long", {"scale": [1.05, 1.05]})):
+        out = tmp_path / name
+        sim_cases.write_cases(
+            4, out, {"cell_type": "rpe"}, tiles=(2, 2), stage_error=error, **SMALL
+        )
+        folder = out / "grid-selection" / "sim-0004"
+        case = load_case(folder)
+        assert check_case(case).ok, check_case(case).problems
+        assert (folder / "experiment" / "overview.tif").is_file()
+        tiles = sorted(
+            p.name for p in (folder / "experiment" / "overview").glob("tile_*")
+        )
+        assert len(tiles) == 4
+        assert case.data["source"]["simulator"]["tiles"] == [2, 2]
+        good = case.key["good"]
+        answer = {"picks": [{"x_px": g["x_px"], "y_px": g["y_px"]} for g in good]}
+        (score,) = score_case(case, answer)
+        assert score.result == "hit"
+        keys[name] = {g["square"]: (g["x_px"], g["y_px"]) for g in good}
+    shared = set(keys["true"]) & set(keys["long"])
+    assert shared
+    assert any(
+        np.hypot(*np.subtract(keys["true"][s], keys["long"][s])) > 3 for s in shared
+    )
+    # with a stage error there is no exhaustive squares case to key
+    assert not (tmp_path / "long" / "grid-squares").exists()

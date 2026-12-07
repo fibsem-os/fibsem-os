@@ -36,7 +36,7 @@ makes, as drafts:
 
 | Case | Inputs | Key |
 |---|---|---|
-| grid-selection | the run's first grid overview, with `foreshortening` on a FIB overview | each good cell (wholly on the film, clear of the bars, no crack by it, in a square surely good), projected onto it |
+| grid-selection | the run's first grid overview, with its tiles (`experiment/overview/`) when it was taken in tiles, and `foreshortening` on a FIB overview | each good cell (wholly on the film, clear of the bars, no crack by it, in a square surely good), projected onto it |
 | site-placement, one per lamella | its last FIB image at the milling angle before its first milling pass | the target at the ok centre (from the scene at that stage position) nearest the image's centre |
 | milling-polishing | each polishing pass's SEM and FIB images | `buffer_passes: 0` and the stop span from each pass's true gap |
 
@@ -56,7 +56,7 @@ case with `status: draft`:
 
 | Case | Take as inputs | Key from |
 |---|---|---|
-| grid-selection | the grid overview the agent picked sites on, its `pixel_size_um`, and on a FIB overview `foreshortening` (how much shorter the film looks up the image than across) | a person marks every good cell, and only good cells: a pick within `tolerance_um` (30 µm by default, on the film) of one is right, any other pick is wrong; it passes with at least one right pick and no more wrong than right |
+| grid-selection | the grid overview the agent picked sites on, its full-size tiles in `experiment/overview/` when it was tiled, its `pixel_size_um`, and on a FIB overview `foreshortening` (how much shorter the film looks up the image than across) | a person marks every good cell, and only good cells: a pick within `tolerance_um` (30 µm by default, on the film) of one is right, any other pick is wrong; it passes with at least one right pick and no more wrong than right |
 | site-placement | the FIB image Setup placed the lamella on (`ref_<task>_*_ib.tif`, the last before milling), and the lamella's own task configs from `experiment.yaml` saved as `experiment/task-config.yaml` (inputs `task_config`; the patterns picture and the rules take the lamella's sizes from it); the other lamellae whose milling reaches the image as `inputs.neighbours_px` (`site_placement.make.neighbours_on_image`) | the site-placement answer: Accept keeps the agent's centre (`target_px`), Reject's mark gives where it should go; the agent's lamella passes within `tolerance_um` (2 µm by default), its fiducial by rules (inside the image, clear of its own and its neighbours' milling) |
 | milling-polishing | each pass's SEM and FIB images, in order | the milling-polishing answer and the `site-outcome`: the pass it should have stopped after; a stop within `buffer_passes` (1 by default) either side is right, before it fails as early, after it as late |
 | site-coincidence | an SEM and FIB image pair taken at the milling angle from one stage position, before coincidence was corrected (e.g. Setup's first `ref_*_eb.tif` / `ref_*_ib.tif`), with both pixel sizes and the milling angle | a person marks, on the FIB image, the feature at the SEM image's centre (`target_px`); the answer hits within `tolerance_um` (5 µm by default) |
@@ -95,3 +95,10 @@ Cases from a run are cases like any other:
 ```
 python -m fibsem.ai.evals run <cases> --only <run id> --out <runs>
 ```
+
+Sim grid-selection cases can take the overview the way the app does:
+`make-sim --tiles 3x3 --stage-error 1.05 0.01` acquires the same field as
+3 x 3 tiles with the tiled overview, on a simulated stage that steps 5% long
+with 1% jitter, and stitches them where they were meant to go. The key
+follows each cell onto the tile that shows it, so a misplaced tile moves
+its cells' key with it. With a stage error there is no grid-squares case.
