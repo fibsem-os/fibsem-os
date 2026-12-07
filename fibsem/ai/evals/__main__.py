@@ -37,6 +37,74 @@ def _sims() -> list:
     return [sim for task in eval_tasks.all_tasks().values() for sim in task.sims]
 
 
+def _add_make_sim(sub) -> None:
+    """The make-sim command's options."""
+    make_sim = sub.add_parser(
+        "make-sim",
+        help="make grid cases (squares, labels, sites) from the simulator, one per seed",
+    )
+    make_sim.add_argument("--out", type=Path, required=True, help="the cases folder")
+    make_sim.add_argument("--seeds", type=int, nargs="+", required=True)
+    make_sim.add_argument(
+        "--beam",
+        nargs="+",
+        choices=("SEM", "FIB"),
+        default=["SEM"],
+        help="whose overview: the SEM face on, the FIB at the milling angle, or both",
+    )
+    make_sim.add_argument(
+        "--milling-angle",
+        type=float,
+        default=38.0,
+        help="the FIB overview's milling angle in degrees (default 38)",
+    )
+    make_sim.add_argument(
+        "--coated",
+        action="store_true",
+        help="grid: overviews of a sputtered and GIS coated grid (sim-NNNN-gis)",
+    )
+    make_sim.add_argument(
+        "--task",
+        nargs="+",
+        choices=["grid"] + sorted(sim.name for sim in _sims()),
+        default=["grid"],
+        help="grid: squares, labels and sites from an overview; "
+        "milling-polishing: a lamella milled pass by pass; site-correlation: "
+        "spot burns round an FM target, with the FIB image and FM stack; "
+        "site-placement: where the lamella goes on a FIB image at the milling "
+        "angle; site-fm-target: whether an FM stack has a target at the site, "
+        "and where; milling-rough: a lamella rough milled step by step, some "
+        "steps shallow or the lamella broken; milling-fm-check: a lamella "
+        "polished through an FM target with a stack each pass, is the target "
+        "still there; a -live task's case is run on the simulator (default "
+        "grid)",
+    )
+    make_sim.add_argument(
+        "--tiles",
+        default=None,
+        metavar="RxC",
+        help="grid: take the overview as R x C tiles with the app's tiled "
+        "overview, such as 3x3 (default one image)",
+    )
+    make_sim.add_argument(
+        "--stage-error",
+        type=float,
+        nargs="+",
+        default=None,
+        metavar=("SCALE", "JITTER"),
+        help="grid, with --tiles: the simulator's stage error between tiles, a "
+        "scale (1.05 = moves 5%% long) and an optional jitter (0.01 = each "
+        "move off by about 1%% of its length)",
+    )
+    make_sim.add_argument(
+        "--set",
+        action="append",
+        default=[],
+        metavar="NAME=VALUE",
+        help="a scene option for every seed, such as crack_density=0.5",
+    )
+
+
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="python -m fibsem.ai.evals")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -142,70 +210,7 @@ def _parser() -> argparse.ArgumentParser:
     )
     matrix_report.add_argument("out", type=Path)
     matrix_report.add_argument("--cases", type=Path, default=None)
-    make_sim = sub.add_parser(
-        "make-sim",
-        help="make grid cases (squares, labels, sites) from the simulator, one per seed",
-    )
-    make_sim.add_argument("--out", type=Path, required=True, help="the cases folder")
-    make_sim.add_argument("--seeds", type=int, nargs="+", required=True)
-    make_sim.add_argument(
-        "--beam",
-        nargs="+",
-        choices=("SEM", "FIB"),
-        default=["SEM"],
-        help="whose overview: the SEM face on, the FIB at the milling angle, or both",
-    )
-    make_sim.add_argument(
-        "--milling-angle",
-        type=float,
-        default=38.0,
-        help="the FIB overview's milling angle in degrees (default 38)",
-    )
-    make_sim.add_argument(
-        "--coated",
-        action="store_true",
-        help="grid: overviews of a sputtered and GIS coated grid (sim-NNNN-gis)",
-    )
-    make_sim.add_argument(
-        "--task",
-        nargs="+",
-        choices=["grid"] + sorted(sim.name for sim in _sims()),
-        default=["grid"],
-        help="grid: squares, labels and sites from an overview; "
-        "milling-polishing: a lamella milled pass by pass; site-correlation: "
-        "spot burns round an FM target, with the FIB image and FM stack; "
-        "site-placement: where the lamella goes on a FIB image at the milling "
-        "angle; site-fm-target: whether an FM stack has a target at the site, "
-        "and where; milling-rough: a lamella rough milled step by step, some "
-        "steps shallow or the lamella broken; milling-fm-check: a lamella "
-        "polished through an FM target with a stack each pass, is the target "
-        "still there; a -live task's case is run on the simulator (default "
-        "grid)",
-    )
-    make_sim.add_argument(
-        "--tiles",
-        default=None,
-        metavar="RxC",
-        help="grid: take the overview as R x C tiles with the app's tiled "
-        "overview, such as 3x3 (default one image)",
-    )
-    make_sim.add_argument(
-        "--stage-error",
-        type=float,
-        nargs="+",
-        default=None,
-        metavar=("SCALE", "JITTER"),
-        help="grid, with --tiles: the simulator's stage error between tiles, a "
-        "scale (1.05 = moves 5%% long) and an optional jitter (0.01 = each "
-        "move off by about 1%% of its length)",
-    )
-    make_sim.add_argument(
-        "--set",
-        action="append",
-        default=[],
-        metavar="NAME=VALUE",
-        help="a scene option for every seed, such as crack_density=0.5",
-    )
+    _add_make_sim(sub)
     create = sub.add_parser(
         "create",
         help="static cases from a live simulator run's folder, keyed from the "
@@ -317,16 +322,7 @@ def main(argv=None) -> int:
         for item in args.set:
             name, _, value = item.partition("=")
             overrides[name.strip()] = yaml.safe_load(value)
-        tiles = None
-        if args.tiles:
-            rows, _, cols = args.tiles.lower().partition("x")
-            tiles = (int(rows), int(cols))
-        stage_error = None
-        if args.stage_error:
-            scale = args.stage_error[0]
-            stage_error = {"scale": [scale, scale]}
-            if len(args.stage_error) > 1:
-                stage_error["jitter"] = args.stage_error[1]
+        tiles, stage_error = _tiling(args)
         for seed in args.seeds:
             for sim in _sims():
                 if sim.name in args.task:
@@ -348,23 +344,7 @@ def main(argv=None) -> int:
         return 0
 
     if args.command == "create":
-        from fibsem.ai.evals.sim.create import CreateError, create
-
-        try:
-            made = create(args.run, args.out)
-        except CreateError as error:
-            print(error, file=sys.stderr)
-            return 1
-        failed = 0
-        for folder in made:
-            result = check_case(load_case(folder))
-            print(f"{result.case.status:8} {'ok' if result.ok else 'BAD'}  {folder}")
-            for problem in result.problems:
-                print(f"    {problem}")
-            failed += not result.ok
-        if not made:
-            print("No cases: the run left nothing to make one from.")
-        return 1 if failed else 0
+        return _create(args)
 
     if args.command == "compare":
         print(visual.compare_table(args.outs, args.cases))
@@ -498,6 +478,43 @@ def main(argv=None) -> int:
     print(text)
     print(f"Wrote {visual.write_html(args.out, args.root)}")
     return 0
+
+
+def _create(args) -> int:
+    """Static cases from a simulator run's folder, each checked."""
+    from fibsem.ai.evals.sim.create import CreateError, create
+
+    try:
+        made = create(args.run, args.out)
+    except CreateError as error:
+        print(error, file=sys.stderr)
+        return 1
+    failed = 0
+    for folder in made:
+        result = check_case(load_case(folder))
+        print(f"{result.case.status:8} {'ok' if result.ok else 'BAD'}  {folder}")
+        for problem in result.problems:
+            print(f"    {problem}")
+        failed += not result.ok
+    if not made:
+        print("No cases: the run left nothing to make one from.")
+    return 1 if failed else 0
+
+
+def _tiling(args):
+    """make-sim's --tiles as (rows, columns) and --stage-error as the
+    simulator's stage_error block, each None when not given."""
+    tiles = None
+    if args.tiles:
+        rows, _, cols = args.tiles.lower().partition("x")
+        tiles = (int(rows), int(cols))
+    stage_error = None
+    if args.stage_error:
+        scale = args.stage_error[0]
+        stage_error = {"scale": [scale, scale]}
+        if len(args.stage_error) > 1:
+            stage_error["jitter"] = args.stage_error[1]
+    return tiles, stage_error
 
 
 def _missing_playbooks(names) -> list:

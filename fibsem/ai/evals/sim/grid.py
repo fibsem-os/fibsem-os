@@ -170,9 +170,21 @@ class Square:
     # differ is too close to call
     certain: bool = True
     measures: Dict[str, float] = field(default_factory=dict)
+    # on a tiled overview: inside the stitch but cut where two tiles meet
+    seam: bool = False
 
     def point(self) -> Dict[str, Any]:
         return {"square": self.number, "x_px": self.x_px, "y_px": self.y_px}
+
+    def grade(self) -> Dict[str, str]:
+        """Its grade in a grid-squares key: its label's when the overview
+        shows it whole; doubtful when a seam cuts it, as a person would grade
+        it; none when the overview's edge cuts it (optional)."""
+        if self.seam:
+            return {"grade": "doubtful", "reason": "seam_cut"}
+        if self.in_view and self.label:
+            return square_grade(self.label, self.certain)
+        return {}
 
 
 # --- the scene ---------------------------------------------------------------
@@ -244,10 +256,15 @@ class Overview:
         image; on a tiled one, in each tile that took it (twice where the
         stage stepped short, nowhere where it stepped long), a later tile
         over an earlier one as the stitch pastes them."""
+        return [(X, Y) for _n, X, Y in self.seen_in(x, y)]
+
+    def seen_in(self, x: float, y: float) -> List[Tuple[int, float, float]]:
+        """`seen_at`, each with the tile that shows it (-1 on a single
+        image)."""
         w, h = self.resolution
         if not self.tiles:
             at = self.px(x, y)
-            return [at] if 0 <= at[0] < w and 0 <= at[1] < h else []
+            return [(-1, *at)] if 0 <= at[0] < w and 0 <= at[1] < h else []
         seen = []
         for n, (cx, cy, tw, th, to_px) in enumerate(self.tiles):
             u, v = to_px @ np.array([x, y, 1.0])
@@ -260,8 +277,17 @@ class Overview:
                 for ox, oy, ow, oh, _ in self.tiles[n + 1 :]
             ):
                 continue
-            seen.append((X, Y))
+            seen.append((n, X, Y))
         return seen
+
+    def in_tile(self, n: int, x: float, y: float) -> Tuple[float, float]:
+        """World (x, y) on the stitched overview by tile *n*'s map, whether
+        or not the tile took it (the planned map when *n* is -1)."""
+        if n < 0:
+            return self.px(x, y)
+        cx, cy, _tw, _th, to_px = self.tiles[n]
+        u, v = to_px @ np.array([x, y, 1.0])
+        return cx + float(u), cy + float(v)
 
 
 def _view_map(
@@ -590,25 +616,58 @@ def find_squares(overview: Overview) -> List[Square]:
             x, y = _to_world(grid, np.array(i * pitch), np.array(j * pitch))
             if math.hypot(float(x) - grid.x, float(y) - grid.y) > grid.radius:
                 continue
-            px, py = overview.px(float(x), float(y))
-            if not (0 <= px < w and 0 <= py < h):
-                continue
-            # the square's corners, in px
-            inside = True
-            for a, b in ((-1, -1), (-1, 1), (1, -1), (1, 1)):
-                cx, cy = _to_world(
-                    grid,
-                    np.array(i * pitch + a * half_px * overview.pixel_size),
-                    np.array(j * pitch + b * half_px * overview.pixel_size),
+            corners = [
+                tuple(
+                    map(
+                        float,
+                        _to_world(
+                            grid,
+                            np.array(i * pitch + a * half_px * overview.pixel_size),
+                            np.array(j * pitch + b * half_px * overview.pixel_size),
+                        ),
+                    )
                 )
-                qx, qy = overview.px(float(cx), float(cy))
-                inside &= 0 <= qx < w and 0 <= qy < h
-            squares.append(Square(0, (i, j), round(px, 1), round(py, 1), bool(inside)))
+                for a, b in ((-1, -1), (-1, 1), (1, -1), (1, 1))
+            ]
+            # each place the overview shows the square's centre: whole when
+            # the same tile shows every corner, cut by the seam when a corner
+            # falls in another tile, by the edge when one is off the overview
+            placed = overview.seen_in(float(x), float(y))
+            if not placed and overview.tiles:
+                # the centre fell where the stage stepped long, between two
+                # tiles: the square is still there, cut, in the tile that
+                # shows the most of it
+                shown = [m for c in corners for m, _, _ in overview.seen_in(*c)]
+                if shown:
+                    n = max(set(shown), key=shown.count)
+                    cx, cy, tw, th, _ = overview.tiles[n]
+                    px, py = overview.in_tile(n, float(x), float(y))
+                    px = min(max(px, cx), cx + tw - 1)
+                    py = min(max(py, cy), cy + th - 1)
+                    placed = [(n, px, py)]
+            for n, px, py in placed:
+                whole = all(
+                    any(m == n for m, _, _ in overview.seen_in(*c)) for c in corners
+                )
+                on_overview = all(
+                    0 <= u < w and 0 <= v < h
+                    for u, v in (overview.in_tile(n, *c) for c in corners)
+                )
+                squares.append(
+                    Square(
+                        0,
+                        (i, j),
+                        round(px, 1),
+                        round(py, 1),
+                        whole,
+                        seam=not whole and on_overview,
+                    )
+                )
     row = pitch / overview.pixel_size / 2
     squares.sort(key=lambda q: (round(q.y_px / row), q.x_px))
     for n, square in enumerate(squares, start=1):
         square.number = n
-        if square.in_view:
+        if square.in_view or square.seam:
             measures = measure_square(scene, grid, square.index)
             square.label, square.certain = label_square(measures)
             square.measures = measures
@@ -638,6 +697,98 @@ def lattice(overview: Overview) -> List[Tuple[float, float]]:
 # --- the cases ---------------------------------------------------------------
 
 
+def _good_cells(overview: Overview, of: List[Square]) -> List[Dict[str, Any]]:
+    """Each clear cell in the good squares, where the overview shows it:
+    the grid-selection key marks good cells only."""
+    cells = []
+    for q in of:
+        for at in q.measures["mid"]["clear_cells_at"]:
+            for x, y in overview.seen_at(*at):
+                cells.append(
+                    {
+                        "square": q.number,
+                        "x_px": round(float(x), 1),
+                        "y_px": round(float(y), 1),
+                    }
+                )
+    return cells
+
+
+def _example_twin(
+    overview: Overview,
+    good: List[Square],
+    selection_case: Dict[str, Any],
+    out: Path,
+    name: str,
+    pitch_px: float,
+    tiles: Optional[Tuple[int, int]],
+) -> Dict[Path, Dict[str, Any]]:
+    """The grid-selection case's twin with an example: the good square
+    nearest the overview's centre, pointed at by its clear cell and shown in
+    a crop, and dropped from the key."""
+    w, h = overview.resolution
+    image_dir = out / "grid-selection" / name / "experiment"
+    # the example: the good square nearest the overview's centre
+    example = min(
+        good,
+        key=lambda q: math.hypot(q.point()["x_px"] - w / 2, q.point()["y_px"] - h / 2),
+    )
+    twin = dict(selection_case)
+    point = example.point()
+    # the example points at its clear cell, as a pick does: the square's
+    # centre is often bare film, and "the cell at" bare film taught agents
+    # to pick empty squares
+    cell = min(
+        example.measures["mid"]["clear_cells_at"],
+        key=lambda at: math.hypot(
+            *np.subtract(overview.px(*at), (point["x_px"], point["y_px"]))
+        ),
+    )
+    cx, cy = overview.px(*cell)
+    # and a picture of it: a crop about the square, a square and a half
+    # across, so the agent sees what "like it" means
+    crop, (x0, y0, x1, y1) = crop_example(
+        overview.image,
+        (point["x_px"], point["y_px"]),
+        round(1.5 * pitch_px),
+    )
+    example_dir = out / "grid-selection" / f"{name}-example" / "experiment"
+    example_dir.mkdir(parents=True, exist_ok=True)
+    crop.save(str(example_dir / EXAMPLE_IMAGE))
+    point = {
+        **point,
+        "cell_x_px": round(float(cx), 1),
+        "cell_y_px": round(float(cy), 1),
+        "crop_px": [x0, y0, x1, y1],
+    }
+    twin.update(
+        id=f"{name}-sites-example",
+        inputs={"overview": f"../{name}/experiment/overview.tif"},
+        brief=twin.get("brief", selection_task.BRIEF)
+        + EXAMPLE_BRIEF.format(
+            x=point["cell_x_px"],
+            y=point["cell_y_px"],
+            x0=x0,
+            x1=x1,
+            y0=y0,
+            y1=y1,
+        ),
+        key={
+            **twin["key"],
+            "good": _good_cells(overview, [q for q in good if q is not example]),
+            "example": point,
+        },
+    )
+    if tiles:
+        # the twin shares the overview; its tiles are copied beside it
+        shutil.copytree(
+            image_dir / "overview",
+            example_dir / "overview",
+            dirs_exist_ok=True,
+        )
+    return {example_dir.parent: twin}
+
+
 def write_cases(
     seed: int,
     out: Path,
@@ -651,15 +802,16 @@ def write_cases(
     stage_error: Optional[Dict[str, Any]] = None,
 ) -> List[Path]:
     """The grid cases for one seed and beam, under ``out/<task>/sim-<seed>``
-    (``sim-<seed>-fib`` for the FIB). The grid-squares case's ``reference/`` holds every square's measures and a
-    preview of the key, for checking by eye; the agent sees neither. On the
+    (``sim-<seed>-fib`` for the FIB). The grid-squares case's
+    ``reference/`` holds every square's measures and a preview of the key,
+    for checking by eye; the agent sees neither. On the
     FIB the grid is foreshortened, so the key holds both sides' pitch and angle.
     ``coated``: sputtered and GIS coated first (``COATED``), ``-gis`` cases.
     ``tiles`` (rows, columns): the overview taken tile by tile as the app
     takes one, its tiles beside it in overview/ (`render_overview`), with the
     simulator's ``stage_error`` if given. A stage that doesn't step where it
-    says leaves the stitch off, so then there is no grid-squares case: its
-    key reads the overview as planned."""
+    says leaves the stitch off: each key follows a square or cell onto the
+    tile that shows it, and a square a seam cuts is doubtful."""
     out = Path(out)
     name = f"sim-{int(seed):04d}" + ("-fib" if beam == "FIB" else "")
     note = ""
@@ -725,23 +877,12 @@ def write_cases(
         "pixel_size_um": round(overview.pixel_size * 1e6, 4),
     }
     keyed = {"status": "keyed", "keyed_by": "simulator", "rules": dict(RULES)}
-    good = [q for q in squares if q.label == "good" and q.certain]
-
-    def good_cells(of: List[Square]) -> List[Dict[str, Any]]:
-        """Each clear cell in the good squares, where the overview shows it:
-        the grid-selection key marks good cells only."""
-        cells = []
-        for q in of:
-            for at in q.measures["mid"]["clear_cells_at"]:
-                for x, y in overview.seen_at(*at):
-                    cells.append(
-                        {
-                            "square": q.number,
-                            "x_px": round(float(x), 1),
-                            "y_px": round(float(y), 1),
-                        }
-                    )
-        return cells
+    # a square whole on the overview, once (a short step can show it twice)
+    good = list(
+        {
+            q.index: q for q in squares if q.in_view and q.label == "good" and q.certain
+        }.values()
+    )
 
     # on a FIB overview the film is seen at a slant: how much shorter a
     # length on it looks up the image than across
@@ -755,7 +896,7 @@ def write_cases(
             # the task's brief, or the task's with the scene's note
             **({"brief": selection_task.BRIEF + note} if note else {}),
             **slant,
-            "key": {**keyed, "good": good_cells(good)},
+            "key": {**keyed, "good": _good_cells(overview, good)},
         },
         out / "grid-squares" / name: {
             "id": f"{name}-squares",
@@ -787,12 +928,8 @@ def write_cases(
                 "squares": [
                     {
                         **q.point(),
-                        **({} if q.in_view else {"optional": "edge"}),
-                        **(
-                            square_grade(q.label, q.certain)
-                            if q.in_view and q.label
-                            else {}
-                        ),
+                        **({} if q.in_view or q.seam else {"optional": "edge"}),
+                        **q.grade(),
                     }
                     for q in squares
                 ],
@@ -805,71 +942,10 @@ def write_cases(
         },
     }
     if good:
-        # the example: the good square nearest the overview's centre
-        example = min(
-            good,
-            key=lambda q: math.hypot(
-                q.point()["x_px"] - w / 2, q.point()["y_px"] - h / 2
-            ),
+        cases.update(
+            _example_twin(overview, good, cases[site], out, name, pitch_px, tiles)
         )
-        twin = dict(cases[site])
-        point = example.point()
-        # the example points at its clear cell, as a pick does: the square's
-        # centre is often bare film, and "the cell at" bare film taught agents
-        # to pick empty squares
-        cell = min(
-            example.measures["mid"]["clear_cells_at"],
-            key=lambda at: math.hypot(
-                *np.subtract(overview.px(*at), (point["x_px"], point["y_px"]))
-            ),
-        )
-        cx, cy = overview.px(*cell)
-        # and a picture of it: a crop about the square, a square and a half
-        # across, so the agent sees what "like it" means
-        crop, (x0, y0, x1, y1) = crop_example(
-            overview.image,
-            (point["x_px"], point["y_px"]),
-            round(1.5 * pitch_px),
-        )
-        example_dir = out / "grid-selection" / f"{name}-example" / "experiment"
-        example_dir.mkdir(parents=True, exist_ok=True)
-        crop.save(str(example_dir / EXAMPLE_IMAGE))
-        point = {
-            **point,
-            "cell_x_px": round(float(cx), 1),
-            "cell_y_px": round(float(cy), 1),
-            "crop_px": [x0, y0, x1, y1],
-        }
-        twin.update(
-            id=f"{name}-sites-example",
-            inputs={"overview": f"../{name}/experiment/overview.tif"},
-            brief=twin.get("brief", selection_task.BRIEF)
-            + EXAMPLE_BRIEF.format(
-                x=point["cell_x_px"],
-                y=point["cell_y_px"],
-                x0=x0,
-                x1=x1,
-                y0=y0,
-                y1=y1,
-            ),
-            key={
-                **twin["key"],
-                "good": good_cells([q for q in good if q is not example]),
-                "example": point,
-            },
-        )
-        cases[out / "grid-selection" / f"{name}-example"] = twin
-        if tiles:
-            # the twin shares the overview; its tiles are copied beside it
-            shutil.copytree(
-                image_dir / "overview",
-                example_dir / "overview",
-                dirs_exist_ok=True,
-            )
     squares_case = out / "grid-squares" / name
-    if stage_error:
-        # its key reads the overview as planned, which the stage missed
-        del cases[squares_case]
 
     written = []
     for folder, data in cases.items():
@@ -882,9 +958,6 @@ def write_cases(
         with open(folder / "case.yaml", "w") as f:
             yaml.safe_dump(case, f, sort_keys=False, width=100)
         written.append(folder)
-    if stage_error:
-        logger.info("sim cases for seed %s: no grid-squares case (stage error)", seed)
-        return written
     reference = squares_case / "reference"
     reference.mkdir(exist_ok=True)
     write_preview(
@@ -924,8 +997,7 @@ def write_preview(image: np.ndarray, squares: List[Square], path: Path) -> Path:
     fig, ax = plt.subplots(figsize=(16, 16 * h / w))
     ax.imshow(image[::2, ::2], cmap="gray", extent=(0, w, h, 0))
     for q in squares:
-        keyed = q.in_view and q.label
-        grade = square_grade(q.label, q.certain) if keyed else {}
+        grade = q.grade()
         colour = GRADE_COLOURS[grade.get("grade")]
         ax.plot(q.x_px, q.y_px, "+", ms=16, color=colour, mew=2.5, path_effects=outline)
     handles = [

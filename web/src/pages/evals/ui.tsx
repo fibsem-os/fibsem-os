@@ -81,7 +81,13 @@ export function Filter({
 }
 
 /** A horizontal bar filled to *fraction* (0 to 1). */
-export function Bar({ fraction, colour }: { fraction: number; colour: string }) {
+export function Bar({
+  fraction,
+  colour,
+}: {
+  fraction: number;
+  colour: string;
+}) {
   return (
     <span className="h-3 flex-1 rounded-sm bg-accent">
       <span
@@ -108,3 +114,13 @@ export const percent = (value: number | null | undefined) =>
 
 export const fraction = (part: number, whole: number) =>
   whole ? `${part}/${whole}` : "–";
+
+export function Dot({ colour, title }: { colour: string; title: string }) {
+  return (
+    <span
+      title={title}
+      className="inline-block h-2 w-2 shrink-0 rounded-full"
+      style={{ background: colour }}
+    />
+  );
+}
