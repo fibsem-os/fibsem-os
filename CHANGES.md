@@ -237,6 +237,8 @@ lists where each key went.
 - Grid workflows are now publicly available: the Grids tab (a card per grid with
   its overviews and history), the Workflow tab's Grids view, the Protocol tab's Grid
   page and the grid screening report.
+- Grid tasks run on grids the way lamella tasks run on lamellae. The first are Beam
+  overview (SEM or FIB) and Fluorescence overview.
 - New experiments' default protocol includes grid screening: an SEM overview (3 × 3 at
   500 µm) and a FIB overview (5 × 5 at 250 µm), sized to stay within the Arctis stage's
   reach.
