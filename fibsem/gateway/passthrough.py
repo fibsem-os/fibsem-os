@@ -1,7 +1,7 @@
 """The gateway's one port: the App Server's routes, passed through.
 
 A call to ``/app/...``, ``/microscope/...``, ``/services/...`` or
-``/capabilities`` on the gateway goes to the App Server running on this PC and
+``/capabilities`` on the gateway goes to the App Server running on this computer and
 its answer comes back unchanged: the status, the headers and the body,
 streamed both ways, so a long-poll, an image or a file read arrives as it
 would from the App Server itself. The caller's token goes on as it came, and
@@ -16,7 +16,7 @@ not answering (`fibsem.client.transport`), as it would reading it directly.
 
 A paired Hub's token is neither the operator's nor an agent's. What a Hub may
 ask (`fibsem.gateway.hub_remote`: reads, a message, an answer, Stop agent, and
-the level within this PC's limit) is passed on as the operator with the Hub's
+the level within this computer's limit) is passed on as the operator with the Hub's
 name beside it; anything else of a Hub's is refused here, 403.
 
 The agent's library (``/app/library``) always goes to the Agent Server, its
@@ -45,6 +45,7 @@ from starlette.background import BackgroundTask
 
 from fibsem.api import discovery
 from fibsem.gateway import child_secrets
+from fibsem.gateway.gateway import asked_from
 from fibsem.gateway.hub_remote import HEADER as HUB_HEADER
 from fibsem.gateway.hub_remote import HubRefused, HubRemote
 from fibsem.server.gateway_secret import HEADER, is_stop
@@ -190,7 +191,7 @@ def _found(path) -> Optional[dict]:
 
 
 def app_server_secret() -> Optional[str]:
-    """This PC's App Server's secret: the one the gateway started it with,
+    """This computer's App Server's secret: the one the gateway started it with,
     else the one in its discovery file (`fibsem.server.auth`); None while
     none runs or it has none."""
     return child_secrets.for_server(_found(discovery.DISCOVERY_FILE))
@@ -227,9 +228,10 @@ class PassThrough:
         # What a paired Hub may ask; None passes its token on as it came,
         # which the servers refuse.
         self._hub_remote = hub_remote
-        # Told of each call answered (method, path, status, bearer token):
-        # the gateway's History records the changes it cares about.
-        self.on_answered: Optional[Callable[[str, str, int, str], None]] = None
+        # Told of each call answered (method, path, status, bearer token, and
+        # where it came from, `asked_from`): the gateway's History records the
+        # changes it cares about.
+        self.on_answered: Optional[Callable[[str, str, int, str, str], None]] = None
         self._host = host
         # Each server's own secret (`fibsem.gateway.child_secrets`): every
         # call passed on carries the one for where it goes, so that server
@@ -299,7 +301,7 @@ class PassThrough:
                 return _hub_refused(refusal)
         url, to_host = self._url(path)
         if url is None and host_only(path):
-            return _no_app(503, "The Agent Server isn't running on this PC.")
+            return _no_app(503, "The Agent Server isn't running on this computer.")
         if url is None:
             return _no_app(
                 503, "The app isn't running: start it on the gateway's page."
@@ -384,7 +386,11 @@ class PassThrough:
         if self.on_answered is not None:
             try:
                 self.on_answered(
-                    request.method, path, answer.status_code, bearer[7:].strip()
+                    request.method,
+                    path,
+                    answer.status_code,
+                    bearer[7:].strip(),
+                    asked_from(request.headers),
                 )
             except Exception:  # noqa: BLE001 - a record never fails the call
                 logger.warning("could not record a passed call", exc_info=True)
@@ -460,7 +466,7 @@ class PassThrough:
         self, url: str, operator: Optional[str], secret: Optional[str]
     ) -> Optional[str]:
         """The agent's level now, as the server at *url* says; None when it
-        doesn't say, and a Hub's raise is then held to this PC's limit."""
+        doesn't say, and a Hub's raise is then held to this computer's limit."""
         headers = {"authorization": f"Bearer {operator}"}
         if secret:
             headers[HEADER] = secret

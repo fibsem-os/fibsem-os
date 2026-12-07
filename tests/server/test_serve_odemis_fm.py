@@ -133,6 +133,30 @@ def test_a_remote_fm_shows_power_and_gain_in_the_hardwares_units(odemis_stubs):
         server.stop()
 
 
+def test_a_remote_fm_brings_each_sources_full_power(odemis_stubs):
+    """A METEOR's light has one source per band, each with its own full power; they
+    cross the wire for a display to show a channel's power in mW on its own band."""
+    from fibsem.drivers.remote.devices import DeviceClient
+    from fibsem.fm.remote import RemoteFluorescenceMicroscope
+    from fibsem.server.devices import DeviceServer
+
+    components = stubs.default_components()
+    components["light"] = stubs.FakeLight(max_powers=(1.4, 0.525, 0.525, 0.3))
+    stubs.use_components(components)
+    server = DeviceServer(odemis_fm_devices()).start()
+    client = DeviceClient("127.0.0.1", server.port, heartbeat=0.5)
+    try:
+        fm = RemoteFluorescenceMicroscope.connect(
+            "127.0.0.1", server.port, client=client
+        )
+        by_band = fm.light_source.power_native_max_by_band
+        assert sorted(by_band) == pytest.approx([365.0, 450.0, 550.0, 635.0])
+        assert sorted(by_band.values()) == [0.3, 0.525, 0.525, 1.4]
+    finally:
+        client.close()
+        server.stop()
+
+
 def test_a_remote_fm_brings_how_its_camera_is_mounted(odemis_stubs):
     """The METEOR's server states the mount; a client applies it to every frame
     before the user's own transform, without being told it separately."""

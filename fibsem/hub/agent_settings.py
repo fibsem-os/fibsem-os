@@ -1,4 +1,4 @@
-"""What an agent started on this hub PC may be given beyond its own folder.
+"""What an agent started on this hub computer may be given beyond its own folder.
 
 Three things, picked in the start form for an agent with an instrument or
 without one:
@@ -6,9 +6,9 @@ without one:
 - **Folder**: one data folder the agent may read, from the folders listed in
   the Hub's settings. It never writes there (what it makes stays in its own
   work folder, in its session) unless the Hub's settings say that folder may
-  be written: a choice made per folder at the hub PC, never at a start.
-- **Connectors**: which of this hub PC's connectors it may use. Their tokens
-  stay in the hub PC's key store and are never shown.
+  be written: a choice made per folder at the hub computer, never at a start.
+- **Connectors**: which of this hub computer's connectors it may use. Their tokens
+  stay in the hub computer's key store and are never shown.
 - **Allow Code Execution** (code mode): the agent writes and runs its own code, always in the
   sandbox (`fibsem.ai.agent.code_mode`); there is no unsandboxed choice. Its
   network is off unless **Allow Network Access** is ticked, which gives the sandbox the
@@ -16,9 +16,9 @@ without one:
   settings, never a local address.
 
 The two lists, and whether any of this is offered at all
-(``offer_agent_settings``, off until the sandbox has been tried on this PC),
+(``offer_agent_settings``, off until the sandbox has been tried on this computer),
 are kept with the Hub's other settings in its file (``~/.fibsem/hub.yaml``)
-and changed only at the hub PC. Every start is checked against
+and changed only at the hub computer. Every start is checked against
 them here, whatever page asked: a folder outside the list, a site not on it
 and a local address are each refused by name.
 """
@@ -29,7 +29,6 @@ import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-from fibsem import paths
 from fibsem.ai.agent import code_mode, extra_mcp
 from fibsem.gateway.gateway import GatewayRefused
 from fibsem.hub.hub import Hub
@@ -58,13 +57,13 @@ def _same(a: str, b: str) -> bool:
 def read(hub: Hub) -> Dict[str, Any]:
     """``{offered, data_folders, writable_folders, allowed_sites, connectors,
     code_mode}``: *hub*'s settings, the usable connectors by name, and
-    whether this PC has a sandbox for code mode (macOS and Linux)."""
+    whether this computer has a sandbox for code mode (macOS and Linux)."""
     saved = hub.settings()
     # One listed before it was refused is no longer given.
     folders = [
         folder
         for folder in _list(saved.get(FOLDERS))
-        if not _refusal(code_mode.workdir(folder))
+        if not code_mode.folder_refusal(code_mode.workdir(folder))
     ]
     return {
         "offered": saved.get(OFFERED) is True,
@@ -73,56 +72,13 @@ def read(hub: Hub) -> Dict[str, Any]:
         "writable_folders": [
             folder
             for folder in _list(saved.get(WRITABLE))
-            if folder in folders and _own(code_mode.workdir(folder)) is None
+            if folder in folders
+            and code_mode.own_folder(code_mode.workdir(folder)) is None
         ],
         "allowed_sites": _list(saved.get(SITES)),
         "connectors": sorted(extra_mcp.usable()[0]),
         "code_mode": sys.platform != "win32",
     }
-
-
-# Never a data folder, nor anything in them: this account's keys, and the
-# settings an agent's own permissions are read from.
-_NEVER = (".ssh", ".claude")
-# The folders of fibsemOS's own that hold data and no token: the only ones in
-# it that may be listed, and never written.
-_OWN_DATA = (
-    "experiments",
-    "log",
-    "logs",
-    "knowledge",
-    "agent/sessions",
-    "hub/sessions",
-)
-
-
-def _within(folder: Path, top: Path) -> bool:
-    return folder == top or folder.is_relative_to(top)
-
-
-def _own(folder: Path) -> Optional[Path]:
-    """fibsemOS's own folder that *folder* is, is in, or holds: its tokens,
-    pairings and settings are kept there beside its data."""
-    # ~/.fibsem too when FIBSEM_HOME moves the root: it can still hold tokens.
-    for top in {(Path.home() / ".fibsem").resolve(), paths.state_root().resolve()}:
-        if _within(folder, top) or top.is_relative_to(folder):
-            return top
-    return None
-
-
-def _refusal(folder: Path) -> Optional[str]:
-    """Why *folder* is never a data folder, or None."""
-    home = Path.home().resolve()
-    for name in _NEVER:
-        if _within(folder, home / name):
-            return f"{home / name} holds this account's keys and settings."
-    top = _own(folder)
-    if top is not None and not any(_within(folder, top / one) for one in _OWN_DATA):
-        return (
-            f"{top} holds fibsemOS's tokens and settings: list one of its data "
-            "folders (experiments, logs, knowledge, agent/sessions, hub/sessions)."
-        )
-    return None
 
 
 def _folder(given: Any) -> str:
@@ -133,7 +89,7 @@ def _folder(given: Any) -> str:
     folder = code_mode.workdir(given.strip())
     if not folder.is_dir():
         raise GatewayRefused(
-            422, "bad_folder", f"{given} is not a folder on this hub PC."
+            422, "bad_folder", f"{given} is not a folder on this hub computer."
         )
     home = Path.home().resolve()
     if folder in (home, Path(folder.anchor)) or home.is_relative_to(folder):
@@ -142,7 +98,7 @@ def _folder(given: Any) -> str:
             "bad_folder",
             f"{folder} holds everything of this account: list one data folder.",
         )
-    refusal = _refusal(folder)
+    refusal = code_mode.folder_refusal(folder)
     if refusal:
         raise GatewayRefused(422, "bad_folder", refusal)
     return str(folder)
@@ -202,7 +158,7 @@ def save(hub: Hub, body: Any) -> Dict[str, Any]:
                     "folder_not_listed",
                     f"{folder} is not one of this Hub's data folders: list it first.",
                 )
-            if _own(Path(folder)) is not None:
+            if code_mode.own_folder(Path(folder)) is not None:
                 raise GatewayRefused(
                     422,
                     "read_only_folder",
@@ -226,7 +182,7 @@ def launch(
     hub: Hub, asked: Optional[Dict[str, Any]]
 ) -> Tuple[List[str], Dict[str, Any]]:
     """What one start asked for (``{folder, connectors, code, network,
-    sites}``), checked against this hub PC's settings as they are now:
+    sites}``), checked against this hub computer's settings as they are now:
     ``fibsem-agent``'s arguments for it, and the same in a few words for the
     session's record (which a resume is checked from again). Raises
     `GatewayRefused`."""
@@ -243,8 +199,8 @@ def launch(
             403,
             "not_offered",
             "A folder, connectors and code execution are not switched on for agents "
-            "on this hub PC. They are switched on in the Hub's Settings, at "
-            "the hub PC, once the sandbox has been tried there.",
+            "on this hub computer. They are switched on in the Hub's Settings, at "
+            "the hub computer, once the sandbox has been tried there.",
         )
     args: List[str] = []
     said: Dict[str, Any] = {}
@@ -254,7 +210,7 @@ def launch(
                 409,
                 "no_sandbox",
                 "Code execution needs the sandbox, which Windows doesn't have: the "
-                "hub PC must run macOS or Linux.",
+                "hub computer must run macOS or Linux.",
             )
         args.append("--code")
         said["code"] = True
@@ -282,7 +238,7 @@ def launch(
                 409,
                 "no_sites",
                 "No site is allowed yet: list the allowed sites in the Hub's "
-                "Settings, at the hub PC.",
+                "Settings, at the hub computer.",
             )
         for site in sites:
             args += ["--allow-site", site]
@@ -298,7 +254,7 @@ def launch(
             )
         if not Path(listed).is_dir():
             raise GatewayRefused(
-                409, "no_folder", f"{listed} is not on this hub PC any more."
+                409, "no_folder", f"{listed} is not on this hub computer any more."
             )
         if not code:
             # Its own work folder, which the read folder goes beside.
@@ -315,7 +271,7 @@ def launch(
                 raise GatewayRefused(
                     409,
                     "no_connector",
-                    f"{name} is not a usable connector on this hub PC.",
+                    f"{name} is not a usable connector on this hub computer.",
                 )
             args += ["--connector", name]
         said["connectors"] = connectors

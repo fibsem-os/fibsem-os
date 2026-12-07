@@ -48,10 +48,12 @@ from fibsem.ui import stylesheets
 from fibsem.ui.fm.widgets.emission_filter_combo import EmissionFilterComboBox
 from fibsem.ui.fm.widgets.fm_limits import (
     NativeScale,
+    PowerBox,
+    PowerScales,
     channel_ranges,
     channel_spinbox,
     gain_scale,
-    power_scale,
+    power_scales,
     show_native_units,
     shown_channel_value,
     stored_channel_value,
@@ -144,7 +146,7 @@ class ChannelRowWidget(QWidget):
         enabled: bool = True,
         parent: Optional[QWidget] = None,
         ranges: Optional[Mapping[str, Tuple[float, float]]] = None,
-        power_units: Optional[NativeScale] = None,
+        power_units: Optional[PowerScales] = None,
         gain_units: Optional[NativeScale] = None,
     ) -> None:
         super().__init__(parent)
@@ -203,7 +205,7 @@ class ChannelRowWidget(QWidget):
         self.power_spin = channel_spinbox("power", ranges["power"])
         self.power_spin.setFixedWidth(_POWER_FIXED_WIDTH)
         self.power_spin.setToolTip("Light source power (%)")
-        show_native_units(self.power_spin, power_units)
+        self.power_box = PowerBox(self.power_spin, power_units, ranges["power"])
         self.power_spin.setVisible(False)
         layout.addWidget(self.power_spin)
 
@@ -310,9 +312,10 @@ class ChannelRowWidget(QWidget):
         for name, spin in (
             ("exposure_time", self.exposure_spin),
             ("gain", self.gain_spin),
-            ("power", self.power_spin),
         ):
             spin.setValue(shown_channel_value(self.channel, name))
+        self.power_box.set_band(self.channel.excitation_wavelength)
+        self.power_box.show(self.channel.power)
 
         color = self.channel.color if self.channel.color in AVAILABLE_COLORS else "gray"
         self.btn_color.setIcon(_make_color_icon(color))
@@ -343,6 +346,7 @@ class ChannelRowWidget(QWidget):
         if value is None or value == self.channel.excitation_wavelength:
             return
         self.channel.excitation_wavelength = value
+        self.power_box.set_band(self.channel.excitation_wavelength)
         self.channel_field_changed.emit(self.channel, "excitation_wavelength", value)
         self.channel_changed.emit(self.channel)
 
@@ -371,7 +375,7 @@ class ChannelRowWidget(QWidget):
         self.channel_changed.emit(self.channel)
 
     def _on_power_changed(self) -> None:
-        value = stored_channel_value(self.power_spin, "power")
+        value = self.power_box.fraction()
         if value == self.channel.power:
             return
         self.channel.power = value
@@ -597,7 +601,7 @@ class ChannelListWidget(QWidget):
             else []
         )
         self._ranges = channel_ranges(fm)
-        self._power_units = power_scale(fm)
+        self._power_units = power_scales(fm)
         self._gain_units = gain_scale(fm)
 
         layout = QVBoxLayout(self)
@@ -678,6 +682,9 @@ class ChannelListWidget(QWidget):
             if fm is not None
             else []
         )
+        self._ranges = channel_ranges(fm)
+        self._power_units = power_scales(fm)
+        self._gain_units = gain_scale(fm)
         self.channel_settings = list(self._channel_list)
 
     @channel_settings.setter

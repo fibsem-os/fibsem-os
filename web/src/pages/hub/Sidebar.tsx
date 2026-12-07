@@ -1,8 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ListFilter, Menu, MessageSquare, MoreHorizontal, PanelLeftClose, Pin, Plus } from "lucide-react";
-import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
+import { type CSSProperties, type ReactNode, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { MENU_ITEM, MenuAt } from "@/components/ui/menu";
 import { ownApi } from "@/lib/api";
 import * as fmt from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -40,7 +41,7 @@ export interface Instrument {
     goal?: string;
     level?: string;
   } | null;
-  /** Its tunnel, when the Hub opens one: the port on this PC that reaches
+  /** Its tunnel, when the Hub opens one: the port on this computer that reaches
    * its gateway. */
   tunnel: { open?: boolean; gateway_port?: number } | null;
   health: { app?: Piece; microscope?: Piece } | null;
@@ -51,7 +52,7 @@ export interface Instrument {
 
 export interface HubState {
   instruments: Instrument[];
-  /** This hub PC's simulated instrument: whether the Hub runs it now, and
+  /** This hub computer's simulated instrument: whether the Hub runs it now, and
    * whether it is in the list. */
   simulator: { name: string; running: boolean; listed: boolean } | null;
 }
@@ -101,7 +102,7 @@ export function colour(i: Instrument): Colour {
   return "ok";
 }
 
-/** An agent on this hub PC, for an instrument or for none
+/** An agent on this hub computer, for an instrument or for none
  * (`fibsem.hub.agents`). */
 export interface HubPcAgent {
   instrument: string | null;
@@ -182,7 +183,7 @@ function instrumentLine(i: Instrument, onHubPc?: HubPcAgent): string {
   return goal ? `Agent · ${goal}` : "Agent running";
 }
 
-/** Everything else about an instrument's agent on the hub PC, said on hover. */
+/** Everything else about an instrument's agent on the hub computer, said on hover. */
 const about = (a: HubPcAgent) =>
   [
     a.goal || "No goal given",
@@ -327,47 +328,6 @@ const startedShort = (started: string | null) =>
     : fmt.day(started) === "Today"
       ? fmt.clock(started, true)
       : fmt.day(started);
-
-const MENU_ITEM =
-  "w-full cursor-pointer rounded border-0 bg-transparent px-2.5 py-1.5 text-left text-[13px] text-foreground hover:bg-accent";
-
-/** A small menu at a point of the window; a click elsewhere or Escape closes it. */
-function MenuAt({
-  at,
-  onClose,
-  children,
-  height = 140,
-}: {
-  at: { x: number; y: number };
-  onClose: () => void;
-  children: ReactNode;
-  height?: number;
-}) {
-  useEffect(() => {
-    const key = (event: KeyboardEvent) => event.key === "Escape" && onClose();
-    addEventListener("keydown", key);
-    return () => removeEventListener("keydown", key);
-  }, [onClose]);
-  return (
-    <>
-      <div
-        className="fixed inset-0 z-40"
-        onClick={onClose}
-        onContextMenu={(event) => {
-          event.preventDefault();
-          onClose();
-        }}
-      />
-      <div
-        role="menu"
-        className="fixed z-50 flex w-40 flex-col rounded-md border border-border bg-popover p-1 shadow-lg"
-        style={{ left: Math.min(at.x, innerWidth - 172), top: Math.min(at.y, innerHeight - height) }}
-      >
-        {children}
-      </div>
-    </>
-  );
-}
 
 type Asked = "rename" | "resume" | "end" | null;
 

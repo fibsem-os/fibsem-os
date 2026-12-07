@@ -507,15 +507,35 @@ TOOLS: Tuple[ToolSpec, ...] = (
         name="grid_move_to_slot",
         description=(
             "Move the stage to a holder slot, by name from grid_get_holder_slots: "
-            "its calibrated position, rotation and tilt included. A slot not "
-            "calibrated is refused."
+            "its calibrated position, rotation and tilt included. orientation "
+            "and device carry the slot across first, as the grid canvas draws it: "
+            "orientation FIB puts the slot centre under the beams in the FIB pose, "
+            "device FM puts it under the FM (travelling, objective out on the "
+            "way, where the FM is beside the FIB-SEM). A slot not calibrated is "
+            "refused."
         ),
         method="POST",
         path="/microscope/services/sample_handling/commands/move_to_slot",
         result_key="position",
         level="drive",
         hardware=True,
-        params={"slot_name": "the holder slot's name"},
-        call=lambda a: ({}, kwargs_body(slot_name=str(a["slot_name"]))),
+        params={
+            "slot_name": "the holder slot's name",
+            "orientation": "the pose to arrive in (SEM, FIB, MILLING); left out, "
+            "as calibrated, or the device's own when device is given",
+            "device": "the device to arrive at (FIBSEM or FM, as "
+            "stage_get_geometry names them); left out, the beams",
+        },
+        optional=("orientation", "device"),
+        call=lambda a: (
+            {},
+            kwargs_body(
+                slot_name=str(a["slot_name"]),
+                orientation=(
+                    str(a["orientation"]).upper() if a.get("orientation") else None
+                ),
+                device=str(a["device"]) if a.get("device") else None,
+            ),
+        ),
     ),
 )

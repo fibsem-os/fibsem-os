@@ -78,6 +78,8 @@ import httpx
 import numpy as np
 from psygnal import Signal
 
+from fibsem.acting import current_call_id
+from fibsem.api.headers import CALL_HEADER
 from fibsem.client.events import HEARTBEAT, EventStream
 from fibsem.client.transport import ServerError, ServerUnreachable, Transport
 from fibsem.codec import decode
@@ -110,7 +112,7 @@ from fibsem.drivers.registry import (
 )
 from fibsem.drivers.remote.link import link_halt
 from fibsem.structures.image import FibsemImage, FibsemImageMetadata
-from fibsem.structures.params import Limits, RangeLimit
+from fibsem.structures.params import Limits, RangeLimit, band_maxes_from_wire
 from fibsem.structures.settings import (
     BeamType,
     FibsemManipulatorPosition,
@@ -180,6 +182,7 @@ def _metadata(payload: Dict[str, Any], type_: type) -> ParameterMetadata:
         settable=payload.get("settable", True),
         native_max=payload.get("native_max"),
         native_unit=payload.get("native_unit"),
+        native_max_by_band=band_maxes_from_wire(payload.get("native_max_by_band")),
         reason=payload.get("reason", ""),
     )
 
@@ -260,9 +263,16 @@ class DeviceClient:
     def request(self, method: str, path: str, timeout: Any, json: Any = None) -> Any:
         """The answer as data (`Transport.fetch`). *timeout* is seconds, or
         (connect, read) with None for no read limit."""
+        # The agent's call this serves, so the Device Server's log lines name
+        # it too (fibsem.util.log_fields).
+        call_id = current_call_id()
         try:
             return self._transport.fetch(
-                method, f"{self.root}/{path}", json, timeout=_timeout(timeout)
+                method,
+                f"{self.root}/{path}",
+                json,
+                headers={CALL_HEADER: call_id} if call_id else None,
+                timeout=_timeout(timeout),
             )
         except ServerUnreachable as error:
             # One line saying what is unreachable and why.

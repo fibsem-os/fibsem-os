@@ -343,6 +343,7 @@ def _collect_files(experiment_path: str, content: BugReportContent) -> List[str]
 
     if content.include_logfile:
         _add(os.path.join(exp_path, "logfile.log"))
+        _add(os.path.join(exp_path, "logfile.jsonl"))
     if content.include_experiment_yaml:
         _add(os.path.join(exp_path, "experiment.yaml"))
     if content.include_protocol:

@@ -445,7 +445,11 @@ class SpotBurnCoordinatesWidget(QWidget):
 
     def hideEvent(self, event):
         super().hideEvent(event)
-        self._set_active(False)
+        # A widget being torn down can still be sent a hide after its attributes are
+        # gone (a garbage collection inside another widget's constructor): nothing is
+        # armed then, so there is nothing to disarm.
+        if hasattr(self, "_active"):
+            self._set_active(False)
 
     def closeEvent(self, event):
         if self._wired:

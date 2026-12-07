@@ -1,12 +1,12 @@
 """Every agent session the Hub knows of, in one list.
 
-The sessions that ran on this hub PC are read from their folders here
+The sessions that ran on this hub computer are read from their folders here
 (``~/.fibsem/hub/sessions/``); each one's record says its instrument, or that
-it has none. Those that ran on a microscope PC are read from that
+it has none. Those that ran on a microscope computer are read from that
 instrument's gateway (``GET /gateway/agent/sessions``), side by
 side, and an instrument that doesn't answer is named rather than waited for.
 Each row says which instrument, where it ran, its status, who started it and
-what it spent, and one on this hub PC lists its runs; the totals add the spend up by instrument and by day. A row
+what it spent, and one on this hub computer lists its runs; the totals add the spend up by instrument and by day. A row
 also has the name a person gave the session here and whether they pinned it
 (`fibsem.hub.marks`).
 """
@@ -42,7 +42,7 @@ RECENT = 10
 
 
 def hub_pc_sessions(root: Path, limit: int) -> List[Dict[str, Any]]:
-    """The newest *limit* sessions that ran on this hub PC under *root*,
+    """The newest *limit* sessions that ran on this hub computer under *root*,
     each for its instrument or for none (``instrument`` is then None)."""
     rows = []
     for found in records.list_sessions(limit, root=root):
@@ -93,7 +93,7 @@ def _marked(rows: List[Dict[str, Any]], marks: Optional[Marks]) -> None:
 def recent(
     root: Path, marks: Optional[Marks] = None, limit: int = RECENT
 ) -> Dict[str, Any]:
-    """``{sessions}``: the sessions with no instrument on this hub PC that
+    """``{sessions}``: the sessions with no instrument on this hub computer that
     the sidebar lists: the pinned ones, then the newest *limit* others."""
     rows = [
         row for row in hub_pc_sessions(root, SESSIONS_MAX) if row["instrument"] is None
@@ -156,7 +156,7 @@ def list_sessions(
     marks: Optional[Marks] = None,
 ) -> Dict[str, Any]:
     """``{sessions, totals, unread, more}``: the newest *limit* sessions on
-    this hub PC (each for its instrument or for none) and on each paired
+    this hub computer (each for its instrument or for none) and on each paired
     instrument, newest first; the spend of the
     sessions read, by instrument and by day; and the instruments whose list
     could not be read, each with why."""

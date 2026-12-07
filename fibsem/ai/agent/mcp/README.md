@@ -148,8 +148,7 @@ fibsem-agent
   one on (a lamella's polishing passes, one Verifier). Nothing else, for those
   agents either: no shell, no file reads or writes, no web, and no other MCP
   server unless the lab adds one (below). Nothing waits on a permission
-  prompt; anything else is denied. So the offline `read_record.py` reader
-  stays with Claude Code.
+  prompt; anything else is denied.
 - **Extra MCP servers.** A lab can give the agent another MCP server, a lab
   notebook say, set up in one place: `~/.fibsem/agent/mcp.yaml` (under
   `FIBSEM_HOME` when that is set). Each server gives its address (`url`) or

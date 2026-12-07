@@ -1,10 +1,10 @@
-"""The hub's HTTP routes, on this PC only (127.0.0.1).
+"""The hub's HTTP routes, on this computer only (127.0.0.1).
 
 ``GET /hub`` lists the instruments as they were last read, for anyone signed
 in. The operator alone changes the list or pairs with an instrument: the
 install's operator token, or a browser paired as the operator with a code from
 ``agent-hub pair``. The hub keeps its own paired computers
-(``~/.fibsem/hub/paired.json``), apart from a gateway's on the same PC.
+(``~/.fibsem/hub/paired.json``), apart from a gateway's on the same computer.
 """
 
 from __future__ import annotations
@@ -83,14 +83,12 @@ def _asked(route: str, body: Dict[str, Any]) -> str:
         return "Stopped the app"
     if route == "gateway/agent/start":
         return (
-            "Started an agent on the microscope PC "
+            "Started an agent on the microscope computer "
             f"({body.get('playbook') or 'default'}, {body.get('level') or 'watch'})"
         )
     if route == "gateway/agent/resume":
-        return (
-            f"Resumed a session on the microscope PC ({body.get('level') or 'watch'})"
-        )
-    return "Ended the agent on the microscope PC"
+        return f"Resumed a session on the microscope computer ({body.get('level') or 'watch'})"
+    return "Ended the agent on the microscope computer"
 
 
 def _refused(status: int, error_type: str, message: str) -> HTTPException:
@@ -208,7 +206,7 @@ def build_hub_app(
 
         @app.post("/hub/simulator/start", response_model=HubState)
         def start_simulator(who: str = Depends(operator)):
-            """Start a simulated instrument on this hub PC: a gateway here
+            """Start a simulated instrument on this hub computer: a gateway here
             with the Demo microscope, listed as "Simulator"."""
             noted(
                 INSTRUMENT,
@@ -255,11 +253,11 @@ def build_hub_app(
             raise _refused(
                 403,
                 "at_this_pc_only",
-                "The agent's setup is changed only at this PC, on the Hub's own page.",
+                "The agent's setup is changed only at this computer, on the Hub's own page.",
             )
 
-    # The playbooks, skills and subagents an agent on this PC runs with: the
-    # same routes the Agent page's Knowledge window reads on a microscope PC.
+    # The playbooks, skills and subagents an agent on this computer runs with: the
+    # same routes the Agent page's Knowledge window reads on a microscope computer.
     app.include_router(
         build_library_router(read=[Depends(operator)], write=[Depends(this_pc_only)])
     )
@@ -275,12 +273,12 @@ def build_hub_app(
             raise _refused(
                 403,
                 "at_this_pc_only",
-                "Keys are set only at this PC, on the Hub's own page.",
+                "Keys are set only at this computer, on the Hub's own page.",
             )
 
     @app.get("/hub/secrets")
     def get_secrets(request: Request, who: str = Depends(operator)) -> list:
-        """The keys the agents on this hub PC use (the API key, and each
+        """The keys the agents on this hub computer use (the API key, and each
         connector's token): whether each is set and where from, and whether
         this caller may change it. Never a key."""
         here = at_this_pc(request)
@@ -298,7 +296,7 @@ def build_hub_app(
 
     @app.get("/hub/connectors")
     def get_connectors(request: Request, who: str = Depends(operator)) -> dict:
-        """This hub PC's connectors (``mcp.yaml``), the ones an agent started
+        """This hub computer's connectors (``mcp.yaml``), the ones an agent started
         here may use, as a gateway shows its own."""
         return {**gateway_settings.connectors(), "at_this_pc": at_this_pc(request)}
 
@@ -332,7 +330,7 @@ def build_hub_app(
     def put_secret(
         name: str, body: Dict[str, Any], request: Request, who: str = Depends(operator)
     ):
-        """``{value}``: store the key in this PC's key store. Write-only."""
+        """``{value}``: store the key in this computer's key store. Write-only."""
         _key(name, request)
         try:
             row = gateway_settings.set_key(name, (body or {}).get("value"))
@@ -344,7 +342,7 @@ def build_hub_app(
 
     @app.delete("/hub/secrets/{name}")
     def delete_secret(name: str, request: Request, who: str = Depends(operator)):
-        """Remove the stored key: this PC's agents stop using it."""
+        """Remove the stored key: this computer's agents stop using it."""
         _key(name, request)
         try:
             row = gateway_settings.remove_key(name)
@@ -366,7 +364,7 @@ def build_hub_app(
 
     @app.get("/hub/agent-settings")
     def get_agent_settings(request: Request, who: str = Depends(operator)) -> dict:
-        """What an agent started on this hub PC may be given beyond its own
+        """What an agent started on this hub computer may be given beyond its own
         folder: the data folders, the allowed sites, the usable connectors,
         and whether the start form offers them (`fibsem.hub.agent_settings`)."""
         return {**agent_settings.read(hub), "at_this_pc": at_this_pc(request)}
@@ -374,11 +372,11 @@ def build_hub_app(
     @app.put("/hub/agent-settings", dependencies=[Depends(this_pc_only)])
     def put_agent_settings(body: Dict[str, Any], who: str = Depends(operator)):
         """``{data_folders, allowed_sites, offered}``: changed only at this
-        PC. A folder that isn't one, and a site that is a local address, are
+        computer. A folder that isn't one, and a site that is a local address, are
         refused."""
         answer = noted(
             SETUP,
-            "Changed what agents on this hub PC may be given ("
+            "Changed what agents on this hub computer may be given ("
             + ", ".join(sorted(body or {}))
             + ")",
             who,
@@ -431,7 +429,7 @@ def build_hub_app(
         @app.get("/hub/agents")
         def hub_agents(request: Request, who: str = Depends(operator)) -> dict:
             """``{limit, agents, at_this_pc, default_budget_usd}``: the
-            agents this hub PC runs, each for an instrument or for none,
+            agents this hub computer runs, each for an instrument or for none,
             then what ended while this Hub ran; and how many with no
             instrument may run at once."""
             return {
@@ -443,7 +441,7 @@ def build_hub_app(
         @app.post("/hub/agents/start")
         def start_hub_agent(body: Dict[str, Any], who: str = Depends(operator)):
             """``{instrument, playbook, goal, level, budget_usd, replace,
-            settings}``: run an agent on this hub PC, for *instrument* or
+            settings}``: run an agent on this hub computer, for *instrument* or
             with none. An instrument's gateway gives the slot, or refuses in
             its own words; with no instrument the playbook and level are not
             used. *settings* is what it is given beyond its folder."""
@@ -464,7 +462,7 @@ def build_hub_app(
         @app.post("/hub/agents/resume")
         def resume_hub_agent(body: Dict[str, Any], who: str = Depends(operator)):
             """``{session_id, level, budget_usd, replace}``: carry on a
-            session that ended on this hub PC, for the instrument it ran
+            session that ended on this hub computer, for the instrument it ran
             for or for none."""
             body = body or {}
             return _act(
@@ -480,14 +478,14 @@ def build_hub_app(
 
         @app.post("/hub/agents/{session_id}/end")
         def end_hub_agent(session_id: str, who: str = Depends(operator)):
-            """End the agent of that session on this hub PC; an instrument's
+            """End the agent of that session on this hub computer; an instrument's
             slot is given back to its gateway."""
             return _act(lambda: agents.end(session_id, who))
 
         @app.put("/hub/agents/limit", dependencies=[Depends(this_pc_only)])
         def put_agents_limit(body: Dict[str, Any], who: str = Depends(operator)):
             """``{limit}``: how many agents with no instrument run here at
-            once. Changed only at this PC."""
+            once. Changed only at this computer."""
             answer = _act(lambda: agents.set_limit((body or {}).get("limit")))
             note(SETUP, f"Set the limit of agents with no instrument to {answer}", who)
             return {"limit": answer}
@@ -495,7 +493,7 @@ def build_hub_app(
         @app.get("/hub/sessions")
         def get_sessions(limit: int = 50, who: str = Depends(operator)) -> dict:
             """``{sessions, totals, unread, more}``: the agent sessions on
-            this hub PC and on every paired instrument, newest first, with
+            this hub computer and on every paired instrument, newest first, with
             what they spent by instrument and by day
             (`fibsem.hub.sessions`)."""
             return hub_sessions.list_sessions(hub, agents.root, limit, marks)
@@ -503,7 +501,7 @@ def build_hub_app(
         @app.get("/hub/agents/recent")
         def get_recent_agents(who: str = Depends(operator)) -> dict:
             """``{sessions}``: the sessions with no instrument the sidebar
-            lists, read from this hub PC only: the pinned ones, then the
+            lists, read from this hub computer only: the pinned ones, then the
             newest ten."""
             return hub_sessions.recent(agents.root, marks)
 
@@ -511,7 +509,7 @@ def build_hub_app(
         def put_session_mark(
             session_id: str, body: Dict[str, Any], who: str = Depends(operator)
         ) -> dict:
-            """``{title, pinned}``: name a session on this hub PC, or pin it
+            """``{title, pinned}``: name a session on this hub computer, or pin it
             in the sidebar; what is left out stays as it is, and an empty
             title takes the name away. The Hub's own note: the session's
             record is not changed."""
@@ -528,7 +526,7 @@ def build_hub_app(
         @app.get("/hub/sessions/{session_id}/files")
         def get_session_files(session_id: str, who: str = Depends(operator)) -> dict:
             """``{files, more}``: the files in the work folder of a session
-            on this hub PC, to look at (`fibsem.hub.files`)."""
+            on this hub computer, to look at (`fibsem.hub.files`)."""
             return _act(
                 lambda: hub_files.listing(
                     hub_files.work_folder(agents.root, session_id)
@@ -562,7 +560,7 @@ def build_hub_app(
             session_id: str, name: str, request: Request, who: str = Depends(operator)
         ) -> dict:
             """A file a person attaches for the agent of a session on this
-            hub PC: the body is the file as it is, saved under ``uploads/``
+            hub computer: the body is the file as it is, saved under ``uploads/``
             in that session's work folder. Answers ``{path, size}``, the
             path as the agent reads it."""
             upload = _act(

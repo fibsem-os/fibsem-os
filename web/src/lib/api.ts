@@ -36,7 +36,7 @@ async function reach(path: string, init: RequestInit): Promise<Response> {
   try {
     return await fetch(path, init);
   } catch {
-    throw new ApiError(0, "Can't reach the microscope PC.", "unreachable");
+    throw new ApiError(0, "Can't reach the microscope computer.", "unreachable");
   }
 }
 const listeners = new Set<() => void>();
@@ -233,7 +233,7 @@ export function browserName(): string {
 
 /** Which server a card's calls reach: the one that serves the page, or, on the
  * hub's page, one instrument's gateway through the hub (*prefix*). *pc* is how
- * the card names the PC its agent runs on. */
+ * the card names the computer its agent runs on. */
 export interface Reached {
   prefix: string;
   pc: string;
@@ -248,7 +248,7 @@ export interface Reached {
   settings?: Record<string, unknown>;
 }
 
-const ReachedContext = createContext<Reached>({ prefix: "", pc: "this PC" });
+const ReachedContext = createContext<Reached>({ prefix: "", pc: "this computer" });
 export const ReachedProvider = ReachedContext.Provider;
 export const useReached = () => useContext(ReachedContext);
 

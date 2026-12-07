@@ -1,4 +1,4 @@
-"""Show the gateway at this PC: the "Agent Gateway" desktop shortcut and
+"""Show the gateway at this computer: the "fibsemOS Gateway" desktop shortcut and
 ``fibsem-gateway open`` run it.
 
 It starts the gateway when none runs, then brings the gateway's window to the
@@ -151,6 +151,6 @@ def open_page(
 
 
 def open_gateway_page() -> None:
-    """``fibsem-gateway-open``: the "Agent Gateway" desktop shortcut."""
+    """``fibsem-gateway-open``: the "fibsemOS Gateway" desktop shortcut."""
     refuse("fibsem-gateway-open")
     sys.exit(open_gateway())

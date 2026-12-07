@@ -1,11 +1,12 @@
-"""The gateway's calls to the App Server on this PC, as the operator: the
+"""The gateway's calls to the App Server on this computer, as the operator: the
 host's answer, or its refusal as a `GatewayRefused`. `HostMicroscope` is the
 host's connect and disconnect, and the link to its Agent page, for the
 gateway's page."""
 
 from __future__ import annotations
 
-from typing import Any, Callable, Optional
+from pathlib import Path
+from typing import Any, Callable, Dict, Optional, Sequence
 
 from fibsem.api.discovery import read_discovery_file
 from fibsem.api.operator_token import read_operator_token
@@ -75,6 +76,31 @@ class HostMicroscope:
     def connect(self, configuration: Optional[str]) -> dict:
         body = {"configuration": configuration} if configuration else {}
         return self._call(self._url(), "POST", "/microscope/connect", body)
+
+    def devices(self, path: Path, names: Sequence[str]) -> Optional[Dict[str, dict]]:
+        """Each of *names*' parameters as the app's microscope describes
+        them, when the app is connected with the configuration at *path*;
+        else None. Nothing is connected for it."""
+        try:
+            url = self._url()
+            connection = self._call(url, "GET", "/microscope/connection")
+        except GatewayRefused:
+            return None
+        configuration = connection.get("configuration") or {}
+        same = (
+            configuration.get("path")
+            and Path(configuration["path"]).resolve() == path.resolve()
+        )
+        if not connection.get("connected") or not same:
+            return None
+        found = {}
+        for name in names:
+            try:
+                answer = self._call(url, "GET", f"/microscope/devices/{name}")
+            except GatewayRefused:
+                continue
+            found[name] = answer.get("parameters") or {}
+        return found
 
     def disconnect(self) -> dict:
         return self._call(self._url(), "POST", "/microscope/disconnect", {})

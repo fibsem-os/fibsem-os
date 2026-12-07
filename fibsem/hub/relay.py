@@ -1,7 +1,7 @@
 """An instrument's Agent page, served by the Hub.
 
 The page a person opens at the Hub (``/ui/hub/agent/<instrument>``) is the
-same Agent page a microscope PC serves. Its calls come to the Hub under
+same Agent page a microscope computer serves. Its calls come to the Hub under
 ``/hub/instruments/<name>/`` and go on to that instrument's gateway, through
 its tunnel, with the token that gateway gave this Hub; the answer comes back
 unchanged and streamed, as the gateway's own pass-through does it
@@ -9,7 +9,7 @@ unchanged and streamed, as the gateway's own pass-through does it
 the Hub only, so nobody pairs it with the gateway.
 
 The gateway decides what a Hub may ask (`fibsem.gateway.hub_remote`): reads, a
-message, an answer, Stop agent, and the level within what the microscope PC
+message, an answer, Stop agent, and the level within what the microscope computer
 allows. Its refusal comes back in its own words. A gateway that no longer
 knows this Hub answers 401: that is passed back as 409 ``not_paired``, never
 as a 401 of the Hub's own, which would sign the page out.

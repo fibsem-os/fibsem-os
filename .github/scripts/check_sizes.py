@@ -1,4 +1,4 @@
-"""Check that no file or function is over its size limit (CONTRIBUTING.md, "Size").
+"""Check that no file or function is over its size limit (CONTRIBUTING.md, "Checks").
 
 A Python file may be 2,000 lines (a test file 3,000) and a function 100. The ones
 already over a limit are listed in ``size_baseline.json`` beside this script with the

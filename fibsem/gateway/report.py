@@ -1,6 +1,6 @@
 """``POST /app/report``: the operator's Report an Issue from the web page.
 
-The bundle describes this PC (its logs, error records, settings and the agent's
+The bundle describes this computer (its logs, error records, settings and the agent's
 newest session), so the gateway builds it, with or without an app running.
 When one runs it adds the app's part, which the App Server answers at
 ``GET /app/context``: the microscope and the open experiment. The

@@ -1,4 +1,5 @@
 import logging
+from copy import deepcopy
 from typing import Any, Callable, List, Optional
 
 from qtpy import QtCore, QtWidgets
@@ -8,6 +9,7 @@ from fibsem import acquire, utils
 from fibsem.constants import TIME_FILE
 from fibsem.imaging.latest import LatestImages
 from fibsem.microscope import FibsemMicroscope
+from fibsem.session_state import session_state_for
 from fibsem.structures.image import FibsemImage
 from fibsem.structures.settings import (
     BeamSettings,
@@ -27,6 +29,7 @@ from fibsem.ui.qt.threading import FunctionWorker, thread_worker
 from fibsem.ui.widgets.custom_widgets import IconToolButton, TitledPanel, _SpinnerLabel
 from fibsem.ui.widgets.dual_beam_widget import FibsemDualBeamWidget
 from fibsem.ui.widgets.image_settings_widget import ImageSettingsWidget
+from fibsem.ui.widgets.imaging_profiles_widget import ImagingProfilesWidget
 
 logger = logging.getLogger(__name__)
 
@@ -99,6 +102,8 @@ class FibsemImageSettingsWidget(QtWidgets.QWidget):
             self.image_settings = image_settings
             self._set_image_settings_to_ui(image_settings)
             self.update_ui_saving_settings()
+            # what the configuration opens with, offered again as "Default"
+            self.imaging_profiles.set_default(deepcopy(image_settings))
 
         # NOTE: the canvases are intentionally left empty ("No image") on connect — no
         # blank placeholder is seeded. eb_image / ib_image remain as internal fallbacks
@@ -211,6 +216,23 @@ class FibsemImageSettingsWidget(QtWidgets.QWidget):
         self.gridLayout.addWidget(self.pushButton_acquire_fib_image, 5, 1)
         self.gridLayout.addWidget(self.pushButton_take_all_images, 6, 0, 1, 2)
 
+        self._build_image_panel()
+
+        # --- FibsemDualBeamWidget (SEM + FIB beam & detector settings) ---
+        self.dual_beam_widget = FibsemDualBeamWidget(
+            microscope=self.microscope,
+            initial_beam_type=BeamType.ELECTRON,
+            parent=self.scrollAreaWidgetContents,
+        )
+        self.dual_beam_widget.populate_combos()
+        self.dual_beam_widget.sync_from_microscope()
+        self._use_selected_beam()
+
+        self.gridLayout_2.addWidget(self.dual_beam_widget, 2, 0, 1, 3)
+        self.gridLayout_2.addWidget(self.image_group, 3, 0, 1, 3)
+
+    def _build_image_panel(self) -> None:
+        """The Image panel: its profiles icon, then the image settings."""
         # --- ImageSettingsWidget (resolution, dwell, hfw, integration, save) ---
         self.image_settings_widget = ImageSettingsWidget(
             parent=self.scrollAreaWidgetContents,
@@ -227,22 +249,15 @@ class FibsemImageSettingsWidget(QtWidgets.QWidget):
             checked_tooltip="Hide advanced settings",
         )
 
+        # Named imaging settings to switch between, kept for this instrument.
+        self.imaging_profiles = ImagingProfilesWidget(
+            self.image_settings_widget,
+            lambda writable: session_state_for(self.microscope, writable=writable),
+        )
         self.image_group = TitledPanel("Image", content=self.image_settings_widget)
+        self.image_group.add_header_widget(self.imaging_profiles)
         self.image_group.add_header_widget(self._btn_advanced_image)
         self.image_group._btn_collapse.setChecked(True)  # expanded by default
-
-        # --- FibsemDualBeamWidget (SEM + FIB beam & detector settings) ---
-        self.dual_beam_widget = FibsemDualBeamWidget(
-            microscope=self.microscope,
-            initial_beam_type=BeamType.ELECTRON,
-            parent=self.scrollAreaWidgetContents,
-        )
-        self.dual_beam_widget.populate_combos()
-        self.dual_beam_widget.sync_from_microscope()
-        self._use_selected_beam()
-
-        self.gridLayout_2.addWidget(self.dual_beam_widget, 2, 0, 1, 3)
-        self.gridLayout_2.addWidget(self.image_group, 3, 0, 1, 3)
 
     def _use_selected_beam(self, *_) -> None:
         self.image_settings_widget.use_beam(
@@ -357,9 +372,15 @@ class FibsemImageSettingsWidget(QtWidgets.QWidget):
                 if beam is BeamType.ELECTRON
                 else self.dual_beam_widget.fib_widget
             )
-            slot = beam_widget.beam_settings_widget._on_canvas_scroll
-            canvas.canvas_scrolled.connect(slot)
-            self._wd_scroll_connections.append((canvas, slot))
+            settings = beam_widget.beam_settings_widget
+            # Shift+drag stigmation and Ctrl+drag beam shift, beside the WD nudge.
+            canvas.set_drag_modifiers(("Shift", "Control"))
+            for signal, slot in (
+                (canvas.canvas_scrolled, settings._on_canvas_scroll),
+                (canvas.canvas_dragged, settings._on_canvas_drag),
+            ):
+                signal.connect(slot)
+                self._wd_scroll_connections.append((canvas, signal, slot))
 
         # Two-way sync between the quad-view selection and the SEM/FIB beam radios:
         # selecting a canvas checks its radio (revealing that beam's settings), and checking
@@ -600,6 +621,7 @@ class FibsemImageSettingsWidget(QtWidgets.QWidget):
     def _set_image_settings_to_ui(self, image_settings: ImageSettings) -> None:
         """Set the image settings to the UI components."""
         self.image_settings_widget.update_from_settings(image_settings)
+        self.imaging_profiles.sync()
 
     def update_ui_saving_settings(self) -> None:
         """Toggle the visibility / state of the image saving settings"""
@@ -795,9 +817,10 @@ class FibsemImageSettingsWidget(QtWidgets.QWidget):
 
         # WD Shift+scroll: disconnect from the (persistent) canvases and cancel any pending
         # debounced move so it can't fire on a torn-down beam-settings widget.
-        for canvas, slot in getattr(self, "_wd_scroll_connections", []):
+        for canvas, signal, slot in getattr(self, "_wd_scroll_connections", []):
             try:
-                canvas.canvas_scrolled.disconnect(slot)
+                signal.disconnect(slot)
+                canvas.set_drag_modifiers(())
             except (TypeError, RuntimeError):
                 pass
         self._wd_scroll_connections = []
@@ -807,6 +830,7 @@ class FibsemImageSettingsWidget(QtWidgets.QWidget):
         ):
             try:
                 beam_widget.beam_settings_widget._execute_wd_wheel_move.cancel()
+                beam_widget.beam_settings_widget._drag_timer.stop()
             except Exception:
                 pass
 

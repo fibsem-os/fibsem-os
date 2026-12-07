@@ -702,3 +702,11 @@ def test_a_setting_an_app_doesnt_take_is_refused(tmp_path, fakes):
         gateway.start_app("operator", "page", app="other", settings={"port": "1"})
     assert refused.value.error_type == "bad_setting"
     assert "takes no setting port" in str(refused.value)
+
+
+def test_what_the_gateway_notices_itself_is_an_event_in_its_history(tmp_path, fakes):
+    gateway = _gateway(tmp_path, fakes)
+    gateway.record_event("The Device Server at 127.0.0.1:8765 is up")
+    (line,) = gateway.history().switches
+    assert line.kind == "event" and line.who == "gateway"
+    assert line.result == "The Device Server at 127.0.0.1:8765 is up"

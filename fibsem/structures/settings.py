@@ -939,7 +939,7 @@ class ImageSettings(Configurable):
             Converts the ImageSettings object to a dictionary of image settings.
     """
 
-    # No gamma here: gamma is a display correction (the canvas's ContrastGammaControl),
+    # No gamma here: gamma is a display correction (the canvas's contrast panel),
     # and baking it into stored pixels cannot be undone.
     # The beam-bound fields take their unit, limits, choices, scale, step and decimals
     # from the beam's parameter, and an instrument's limits win over these.

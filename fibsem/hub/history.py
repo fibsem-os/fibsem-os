@@ -1,11 +1,11 @@
 """The Hub's history: what was asked of it and what its agents did.
 
-One line each time an agent is started, resumed or ends on this hub PC, an
+One line each time an agent is started, resumed or ends on this hub computer, an
 instrument's app or agent is started or stopped through the Hub, an
 instrument is added, paired or removed, the simulator is started or stopped,
 and what the agents here run with is changed (a playbook, a connector, a key:
 its name, never its value). Kept in ``~/.fibsem/hub/history.jsonl``, newest
-read first. What happens at a microscope PC itself is in that gateway's own
+read first. What happens at a microscope computer itself is in that gateway's own
 history.
 """
 

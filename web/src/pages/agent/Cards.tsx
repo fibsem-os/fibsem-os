@@ -203,7 +203,7 @@ export function RequestCard({ request, agent }: { request: AgentRequest; agent: 
   );
 }
 
-/** The agent on this PC asking the gateway to connect, or none: the gateway
+/** The agent on this computer asking the gateway to connect, or none: the gateway
  * pairs every agent. None where the page isn't the gateway's (an agent host). */
 export function useGatewayAsk(): ConnectAsk | null {
   const asks = useQuery({
@@ -215,7 +215,7 @@ export function useGatewayAsk(): ConnectAsk | null {
   return asks.data?.asking ?? null;
 }
 
-/** An agent on this PC asking to connect: until it is allowed it reaches nothing.
+/** An agent on this computer asking to connect: until it is allowed it reaches nothing.
  * Allow and Deny go to the gateway, which holds the door. */
 export function ConnectCard({ ask }: { ask: ConnectAsk }) {
   const { act, busy, error } = useAct();

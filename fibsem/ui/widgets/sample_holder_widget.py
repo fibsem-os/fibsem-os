@@ -13,10 +13,11 @@ rotation come from the system configuration and are shown as facts, not as input
 from __future__ import annotations
 
 import logging
-from typing import Callable, List, Optional
+from typing import Callable, List, Optional, Tuple
 
 from qtpy.QtCore import QSize, Qt, Signal
 from qtpy.QtWidgets import (
+    QDialog,
     QHBoxLayout,
     QLabel,
     QLineEdit,
@@ -46,6 +47,7 @@ from fibsem.theme.tokens import (
 from fibsem.ui import stylesheets
 from fibsem.ui.icon import ICON_MOVE_TO_POSITION, fibsem_icon
 from fibsem.ui.widgets.custom_widgets import TitledPanel, style_with_tooltip
+from fibsem.ui.widgets.slot_move_dialog import SlotMove, SlotMoveDialog
 from fibsem.util.timestamps import to_datetime
 
 logger = logging.getLogger(__name__)
@@ -231,7 +233,7 @@ class _SlotRow(QWidget):
         movable = self._has_microscope and slot.is_calibrated
         self.btn_move.setEnabled(movable)
         if movable:
-            tip = f"Move to {slot.name}\n{slot.position.pretty}"
+            tip = f"Move to {slot.name}: choose the orientation and device"
         elif self._has_microscope:
             tip = f"{slot.name} is not calibrated: nothing to move to"
         else:
@@ -453,14 +455,38 @@ class SampleHolderWidget(QWidget):
     def _on_move_slot(self, slot: GridSlot) -> None:
         if self._microscope is None or slot.position is None:
             return
-        position: FibsemStagePosition = slot.position
+        chosen = self._choose_move(slot)
+        if chosen is None:
+            return
+        move, position = chosen
         if self._move_directly:
             try:
-                self._microscope.sample_handling.move_to_slot(slot.name)
+                self._microscope.sample_handling.move_to_slot(
+                    slot.name, move.orientation, move.device
+                )
             except Exception as e:  # noqa: BLE001 - a refused or failed move is reported
                 logger.warning(f"Failed to move to slot '{slot.name}': {e}")
             return
         self.move_to_requested.emit(position)
+
+    def _choose_move(
+        self, slot: GridSlot
+    ) -> Optional[Tuple[SlotMove, FibsemStagePosition]]:
+        """The orientation and device to arrive in, and where that is, from the
+        dialog; None when cancelled."""
+        dialog = SlotMoveDialog(self._microscope, slot, parent=self)
+        if dialog.exec() != QDialog.DialogCode.Accepted or dialog.target is None:
+            return None
+        return dialog.move, dialog.target
+
+    def _say_refused(self, slot: GridSlot, reason: str) -> None:
+        logger.warning(reason)
+        for row in self._rows:
+            if row.slot is slot:
+                button = row.btn_move
+                QToolTip.showText(
+                    button.mapToGlobal(button.rect().bottomLeft()), reason, button
+                )
 
     # -- calibration -----------------------------------------------------------
 

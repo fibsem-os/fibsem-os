@@ -247,3 +247,68 @@ def test_a_holder_slot_is_reached_from_the_fm_with_the_objective_out():
     assert microscope.stage_movement.current_device() == "FIBSEM"
     assert seen
     assert all(state is not InsertableDeviceState.INSERTED for state, _ in seen)
+
+
+# ── a slot in a chosen orientation, or at a chosen device ──────────────
+
+
+def _calibrated_slot(microscope):
+    slot = microscope.sample_handling.holder.slots["Slot-01"]
+    slot.position = _at(microscope, "SEM")
+    return slot
+
+
+def test_a_slot_is_reached_in_the_fib_orientation():
+    """'Slot 1 in the FIB orientation': the slot centre carried to the FIB pose,
+    as the grid canvas draws it, rather than its SEM-frame position."""
+    microscope = _microscope(IFLM_CONFIG)
+    slot = _calibrated_slot(microscope)
+    expected = microscope.stage_movement.target_position(slot.position, "FIB")
+
+    microscope.sample_handling.move_to_slot("Slot-01", orientation="fib")
+
+    movement = microscope.stage_movement
+    assert movement.stage_orientation() == "FIB"
+    assert movement.current_device() == "FIBSEM"
+    now = microscope.stage.position.get_value()
+    assert abs(now.x - expected.x) < 1e-9 and abs(now.y - expected.y) < 1e-9
+
+
+def test_a_slot_is_reached_at_the_fm_with_the_objective_out_on_the_way():
+    """'Slot 1 at the FM': where the FM canvas draws the slot, by the safe route."""
+    microscope = _microscope(IFLM_CONFIG)
+    slot = _calibrated_slot(microscope)
+    microscope.stage_movement.safe_absolute_stage_movement(_at(microscope, "SEM"))
+    expected = microscope.stage_movement.to_device(slot.position, "FM")
+    seen = _objective_at_moves(microscope)
+
+    target = microscope.sample_handling.slot_target("Slot-01", device="FM")
+    microscope.sample_handling.move_to_slot("Slot-01", device="FM")
+
+    movement = microscope.stage_movement
+    assert movement.current_device() == "FM"
+    now = microscope.stage.position.get_value()
+    for axis in ("x", "y", "z"):
+        assert abs(getattr(target, axis) - getattr(expected, axis)) < 1e-9
+        assert abs(getattr(now, axis) - getattr(expected, axis)) < 1e-6
+    assert microscope.fm.objective.state is InsertableDeviceState.INSERTED
+    assert seen
+    assert all(
+        state is not InsertableDeviceState.INSERTED
+        for state, device in seen
+        if device == "FIBSEM"
+    )
+
+
+def test_a_slot_target_without_a_choice_is_the_calibrated_position():
+    microscope = _microscope(IFLM_CONFIG)
+    slot = _calibrated_slot(microscope)
+    assert microscope.sample_handling.slot_target("Slot-01") == slot.position
+
+
+def test_a_slot_in_the_fm_orientation_is_refused_where_the_fm_is_a_place():
+    """On an offset mount the FM is a device, not a pose: ask for device=FM."""
+    microscope = _microscope(IFLM_CONFIG)
+    _calibrated_slot(microscope)
+    with pytest.raises(ValueError, match="travelling"):
+        microscope.sample_handling.slot_target("Slot-01", orientation="FM")

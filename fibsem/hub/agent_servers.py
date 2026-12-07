@@ -1,4 +1,4 @@
-"""The Agent Server of each session with no instrument on this hub PC.
+"""The Agent Server of each session with no instrument on this hub computer.
 
 An agent for an instrument keeps its chat, plan and record at its
 instrument's own servers. One with no instrument has no such server, so the
@@ -12,7 +12,7 @@ again: nothing of an ended session is held in memory.
 The agent's token there is made at each start, kept in memory and handed to
 the agent through its environment, as a gateway hands a local agent its own:
 never in a file, never shown. A server opened for reading has a token nobody
-holds. The people who may use the Hub (this PC's operator, and the browsers
+holds. The people who may use the Hub (this computer's operator, and the browsers
 paired here) are the operator there.
 """
 
@@ -132,7 +132,7 @@ class AgentServers:
 
     def get(self, session_id: str) -> Optional[Any]:
         """Session *session_id*'s Agent Server: its running agent's, else one
-        opened now over its folder for reading. None when this hub PC has no
+        opened now over its folder for reading. None when this hub computer has no
         such session with no instrument."""
         with self._lock:
             server = self._running.get(session_id)
@@ -168,7 +168,7 @@ class AgentServers:
             start, body = _answer(
                 404,
                 "no_session",
-                "This hub PC has no session with no instrument by that id.",
+                "This hub computer has no session with no instrument by that id.",
             )
             await send(start)
             await send(body)

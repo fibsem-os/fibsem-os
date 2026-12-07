@@ -50,7 +50,7 @@ On a METEOR's Linux PC, serving its real FM to the PC that drives the beams (see
 INSTALLATION.md, "Delmic METEOR"), from a file naming the FM and where to serve it:
 
     # ~/.fibsem/device-server.yaml
-    info: {manufacturer: Odemis}
+    info: {manufacturer: Odemis, name: METEOR computer}   # name: what the gateway shows
     server: {host: 127.0.0.1, port: 8765}
     hardware:
       devices:
@@ -71,6 +71,7 @@ import json
 import logging
 import os
 import shutil
+import socket
 import sys
 import threading
 from functools import partial
@@ -103,11 +104,14 @@ from fastapi import (
 )
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import Response
+from starlette.datastructures import Headers
 
 import fibsem
 from fibsem import config as fcfg
 from fibsem import diagnostics, paths
+from fibsem.acting import tagged
 from fibsem.api import operator_token
+from fibsem.api.headers import CALL_HEADER
 from fibsem.api.images import (
     IMAGES_MEDIA_TYPE,
     TIFF_MEDIA_TYPE,
@@ -183,12 +187,13 @@ from fibsem.server.device_contact import (
     build_contact_router,
     contact_timeout,
 )
+from fibsem.server.device_pair_ask import build_pair_ask_router
 from fibsem.server.kept_reads import KeptReads, read_wait, with_age
 from fibsem.server.pairing import Pairing
 from fibsem.server.pairing_routes import build_pairing_router
 from fibsem.server.uvicorn_server import Server
 from fibsem.structures.image import FibsemImage
-from fibsem.structures.params import Limits
+from fibsem.structures.params import Limits, band_maxes_to_wire
 from fibsem.structures.system import read_device_entries
 
 logger = logging.getLogger(__name__)
@@ -397,6 +402,7 @@ def metadata_payload(metadata: ParameterMetadata) -> MetadataAnswer:
         native_max=metadata.native_max,
         native_unit=metadata.native_unit,
         reason=metadata.reason,
+        native_max_by_band=band_maxes_to_wire(metadata.native_max_by_band),
     )
 
 
@@ -1017,18 +1023,40 @@ def live_source(devices: Mapping[str, Device], name: str) -> Any:
     return device
 
 
+class _TagsCall:
+    """The agent's call a request serves, as the App Server names it
+    (``X-Agent-Call``), on everything the request causes here: this program's
+    log lines (`fibsem.util.log_fields`), and a long command's run, which
+    starts with the request's context. Pure ASGI middleware, as the App
+    Server's: a sync route runs in a worker thread with a copy of the context."""
+
+    def __init__(self, app: Any) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Any, receive: Any, send: Any) -> None:
+        call_id = None
+        if scope["type"] == "http":
+            call_id = Headers(scope=scope).get(CALL_HEADER)
+        # A tool call's id is short; anything else is not one.
+        with tagged(call_id if call_id and len(call_id) <= 128 else None):
+            await self.app(scope, receive, send)
+
+
 def build_device_app(
     devices: Iterable[Device],
     auth: Optional[DeviceAuth] = None,
     services: Iterable[Any] = (),
     contact_timeout: float = CONTACT_TIMEOUT_S,
+    computer: Optional[str] = None,
 ) -> FastAPI:
     """The server's routes over these devices, looked up by ``device.name``,
     behind *auth*: this install's token and paired computers by default.
     *services* (`driver_services`) are served the same way under ``/services``.
     They all share one Safety Halt, linked with the App Server's at ``/contact``
     (`fibsem.server.device_contact`); *contact_timeout* is how long without the
-    App Server before work marked for it is stopped."""
+    App Server before work marked for it is stopped. Its health names
+    *computer* as where it serves from, else this computer's own name."""
+    computer = computer or socket.gethostname()
     by_name: Dict[str, Device] = {device.name: device for device in devices}
     service_by_name: Dict[str, Any] = {service.name: service for service in services}
     contact = Contact(
@@ -1036,12 +1064,15 @@ def build_device_app(
     ).start()
     auth = auth if auth is not None else DeviceAuth.from_disk()
     app = FastAPI(title="fibsem devices")
+    app.add_middleware(_TagsCall)
     refuse_invalid_requests(app)
     app.state.auth = auth
     app.state.contact = contact
     token = Depends(require_operator())
     # DeviceAuth has what the pairing routes read from an AuthConfig.
     app.include_router(build_pairing_router(cast(AuthConfig, auth)))
+    # Asking to pair goes on to this computer's gateway, where it is allowed.
+    app.include_router(build_pair_ask_router(auth.token))
     app.include_router(build_contact_router(contact), dependencies=[token])
 
     @app.get("/health", dependencies=[token], response_model=Health)
@@ -1057,6 +1088,7 @@ def build_device_app(
                 api_version=DEVICE_API_VERSION,
                 halted=contact.halted,
                 lost_contact=contact.lost,
+                computer=computer,
             )
         )
 
@@ -1460,7 +1492,13 @@ def main(
     )
     timeout = contact_timeout(settings)
     try:
-        app = build_device_app(devices.values(), auth, services.values(), timeout)
+        app = build_device_app(
+            devices.values(),
+            auth,
+            services.values(),
+            timeout,
+            computer=(settings.get("info") or {}).get("name"),
+        )
         _serve(app, host, port, stop)
     finally:
         switch_off_fms(devices.values())

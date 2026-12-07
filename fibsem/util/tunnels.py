@@ -27,7 +27,7 @@ from collections import deque
 from dataclasses import dataclass
 from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
-from fibsem.util.process import end
+from fibsem.util.process import end, ends_with_this_process
 
 __all__ = ["Tunnel", "TunnelDown", "Tunnels", "valid_destination"]
 
@@ -124,6 +124,9 @@ def _spawn(command: List[str]) -> subprocess.Popen:
         stderr=subprocess.PIPE,
         text=True,
     )
+    # A gateway ended without its shutdown (its console closed) must not
+    # leave a forward holding the port for the next one.
+    ends_with_this_process(process)
     _listen(process)
     return process
 

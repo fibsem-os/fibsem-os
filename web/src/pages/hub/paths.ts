@@ -20,7 +20,7 @@ export const agentSession = (path: string) => named(path, SESSION_AT);
 /** Where the Hub serves the Agent page of a session with no instrument. */
 export const sessionPagePath = (id: string) => SESSION_AT + encodeURIComponent(id);
 
-/** Where the calls of that session's Agent page go: its own Agent Server on the hub PC. */
+/** Where the calls of that session's Agent page go: its own Agent Server on the hub computer. */
 export const sessionApiBase = (id: string) => `/hub/agent-server/${encodeURIComponent(id)}`;
 
 /** A part of the Hub's own page. */

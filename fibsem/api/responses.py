@@ -218,6 +218,8 @@ class ParameterDescription:
     display: Optional[Dict[str, Any]] = None
     native_max: Optional[float] = None
     native_unit: Optional[str] = None
+    # [band centre nm, maximum] pairs, for a light with one source per band.
+    native_max_by_band: Optional[List[List[float]]] = None
     # Whether the agent may set it; None where the server has no blocklist.
     agent: Optional[bool] = None
     # Why it can't be set now, when it can at other times.
@@ -280,6 +282,7 @@ class MetadataAnswer:
     native_max: Optional[float]
     native_unit: Optional[str]
     reason: str = ""
+    native_max_by_band: Optional[List[List[float]]] = None
 
 
 @dataclass
@@ -367,6 +370,9 @@ class Health:
     # when neither, and absent from a server without the link.
     halted: Optional[str] = None
     lost_contact: Optional[str] = None
+    # The name of the computer it serves from: its file's ``info.name``, else
+    # the computer's own name; absent from an older server.
+    computer: Optional[str] = None
 
 
 @dataclass
@@ -675,6 +681,13 @@ class LogRecord:
     # one line, or a record's lines with what was logged under it
     text: Optional[str] = None
     lines: Optional[List[str]] = None
+    # From the JSON log, when it was read: the agent's call that caused the
+    # line, who acted, the agent's name, and the item and task running.
+    call_id: Optional[str] = None
+    actor: Optional[str] = None
+    agent: Optional[str] = None
+    item: Optional[str] = None
+    task: Optional[str] = None
 
 
 @dataclass
@@ -1633,15 +1646,15 @@ class NotificationSettings:
 
     settings: NotificationPreferences
     token_set: bool
-    # Where the token is read from: an environment variable on this PC.
+    # Where the token is read from: an environment variable on this computer.
     token_from: str
 
 
 @dataclass
 class RunningApp:
-    """What the gateway asks a running app for, to build what this PC serves
+    """What the gateway asks a running app for, to build what this computer serves
     (the bug report, a knowledge entry): ids and names, and the open
-    experiment's folder on this PC."""
+    experiment's folder on this computer."""
 
     # the environment, with the microscope's part
     system: Dict[str, str]

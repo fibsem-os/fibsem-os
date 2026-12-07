@@ -151,8 +151,8 @@ class ExportOptions:
     # Keys of ExportImage.provenance; empty hides the row.
     provenance: Sequence[str] = ()
     scale: int = 1  # 1 or 2: each pixel repeated, never interpolated
-    # Display contrast, as the canvas's ContrastGammaControl: limits on the [0, 1]
-    # data, then gamma. The defaults leave the image as acquired.
+    # Display contrast: limits on the image stretched to [0, 1], then gamma. The
+    # defaults leave the image as acquired.
     contrast_min: float = 0.0
     contrast_max: float = 1.0
     gamma: float = 1.0
@@ -256,7 +256,7 @@ def _to_uint8(data: np.ndarray) -> np.ndarray:
 
 
 def _normalize(data: np.ndarray) -> Optional[np.ndarray]:
-    """Greyscale data scaled to [0, 1], as ContrastGammaControl.normalize; None for
+    """Greyscale data stretched to [0, 1], its minimum to its maximum; None for
     colour data."""
     data = np.asarray(data)
     if data.ndim != 2:
@@ -271,9 +271,8 @@ def adjust_contrast(
 ) -> np.ndarray:
     """Clip to [lo, hi], rescale to [0, 1], then gamma: the canvas's contrast.
 
-    The same arithmetic as ``ContrastGammaControl.apply``, which this module cannot
-    import -- it is a Qt widget. tests/ui checks the two agree, so an image adjusted
-    to look the same in both places is the same.
+    The canvases' contrast panel draws through this too (``ContrastPanel.apply``),
+    so an image adjusted to look the same in both places is the same.
     """
     out = np.clip(norm, lo, hi)
     if hi > lo:

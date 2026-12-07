@@ -146,7 +146,7 @@ def test_the_operator_starts_and_forces(setup):
     r = client.post(
         "/gateway/start",
         json={"app": "autolamella", "window": False, "last": True, "force": True},
-        headers=_as(OPERATOR_TOKEN),
+        headers={**_as(OPERATOR_TOKEN), "Sec-Fetch-Site": "same-origin"},
     )
     assert r.status_code == 200
     assert gateway.calls == [
@@ -265,7 +265,8 @@ def test_the_operators_stop_may_close_a_window(setup):
     client, gateway, _ = setup
     r = client.post("/gateway/stop", json={}, headers=_as(OPERATOR_TOKEN))
     assert r.status_code == 200
-    assert gateway.calls == [(OFF, "operator", "page", False, True)]
+    # Without a browser's mark it is a program with the operator token.
+    assert gateway.calls == [(OFF, "operator", "program", False, True)]
 
 
 def test_a_refusal_keeps_its_status(setup):
@@ -447,13 +448,13 @@ def test_the_operator_opens_the_apps_agent_page_signed_in(host_setup):
 
 def test_install_writes_a_startup_shortcut_running_pythonw_minimised(tmp_path):
     command = gateway_main.shortcut_command(
-        tmp_path / "Agent Gateway.lnk", ["--manufacturer", "Thermo"]
+        tmp_path / "fibsemOS Gateway.lnk", ["--manufacturer", "Thermo"]
     )
     assert command[:2] == ["powershell", "-NoProfile"]
     script = command[-1]
     assert "pythonw" in script
     assert "-m fibsem.gateway run --minimised --manufacturer Thermo" in script
-    assert str(tmp_path / "Agent Gateway.lnk") in script
+    assert str(tmp_path / "fibsemOS Gateway.lnk") in script
 
 
 def test_the_app_server_and_the_gateway_share_one_paired_file(tmp_path):
@@ -533,8 +534,8 @@ def test_the_operator_starts_and_ends_the_agent(with_agent):
     )
     assert r.status_code == 200
     assert agent.calls == [
-        ("start", "overnight", "Mill 01", "assist", "operator", "page", None, False),
-        ("end", "operator", "page", True, False, True),
+        ("start", "overnight", "Mill 01", "assist", "operator", "program", None, False),
+        ("end", "operator", "program", True, False, True),
     ]
 
 
@@ -553,7 +554,7 @@ def test_a_start_with_no_playbook_takes_the_default_and_checks_the_budget(with_a
         headers=_as(OPERATOR_TOKEN),
     )
     assert agent.calls == [
-        ("start", "fibsem-agent", None, "watch", "operator", "page", 7.5, True)
+        ("start", "fibsem-agent", None, "watch", "operator", "program", 7.5, True)
     ]
 
 
@@ -573,7 +574,9 @@ def test_the_operator_resumes_a_session(with_agent):
         headers=_as(OPERATOR_TOKEN),
     )
     assert r.status_code == 200
-    assert agent.calls == [("resume", "abc", "assist", "operator", "page", 3.0, False)]
+    assert agent.calls == [
+        ("resume", "abc", "assist", "operator", "program", 3.0, False)
+    ]
 
 
 def test_a_hub_needs_the_grant_to_resume_the_agent(with_agent):
@@ -1044,20 +1047,30 @@ def test_library_changes_through_the_gateway_go_in_history():
         operator=lambda token: "operator" if token == "op" else None,
         hub=lambda token: SimpleNamespace(name="lab-hub") if token == "hub" else None,
     )
-    _record_library(
-        gateway, auth, "PUT", "/app/library/playbooks/autolamella", 200, "op"
-    )
-    _record_library(gateway, auth, "DELETE", "/app/library/agents/checker", 200, "hub")
+
+    def record(method, path, status, token, via="page"):
+        _record_library(gateway, auth, method, path, status, token, via)
+
+    record("PUT", "/app/library/playbooks/autolamella", 200, "op")
+    record("PUT", "/app/library/skills/milling", 200, "op", "program")
+    record("DELETE", "/app/library/agents/checker", 200, "hub", "program")
     # Reads, refusals and other routes are not changes.
-    _record_library(
-        gateway, auth, "GET", "/app/library/playbooks/autolamella", 200, "op"
-    )
-    _record_library(gateway, auth, "PUT", "/app/library/playbooks/x", 403, "op")
-    _record_library(gateway, auth, "PUT", "/app/agent/level", 200, "op")
+    record("GET", "/app/library/playbooks/autolamella", 200, "op")
+    record("PUT", "/app/library/playbooks/x", 403, "op")
+    record("PUT", "/app/agent/level", 200, "op")
     assert kept == [
         ("operator", "page", "saved playbook autolamella"),
-        ("lab-hub", "page", "removed subagent checker"),
+        ("operator", "program", "saved skill milling"),
+        ("lab-hub", "hub", "removed subagent checker"),
     ]
+
+
+def test_history_says_whether_the_operator_used_the_page_or_a_program():
+    from fibsem.gateway.gateway import asked_from
+
+    assert asked_from({"sec-fetch-site": "same-origin"}) == "page"
+    for headers in ({}, {"sec-fetch-site": "cross-site"}, {"sec-fetch-site": "none"}):
+        assert asked_from(headers) == "program"
 
 
 def test_a_connector_that_fails_its_test_says_the_error_under_the_group(
