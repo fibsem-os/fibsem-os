@@ -145,15 +145,15 @@ const renderer = new THREE.WebGLRenderer({antialias: true, alpha: true});
 view.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(35, 1, 1, 2000);
-camera.up.set(0, 0, 1); camera.position.set(-90, 150, 90);
+camera.up.set(0, 0, 1); camera.position.set(90, -150, 90);
 const controls = new THREE.OrbitControls(camera, renderer.domElement);
 scene.add(new THREE.HemisphereLight(0xffffff, 0x555555, 1.1));
 const sun = new THREE.DirectionalLight(0xffffff, 0.5); sun.position.set(40, -60, 120);
 scene.add(sun);
 // Where the camera stands for each button, in mm, looking at the beams' focus. The
 // tilt axis is x, so "side on" looks along it and shows the tilt as a turn in the page.
-// The ion column leans towards -y, so the front, where a person stands, is +y.
-const LOOKS = {"angled": [-90, 150, 90], "side on": [220, 0, 0], "side on, flipped": [-220, 0, 0], "front on": [0, 220, 0],
+// Front on stands on the ion column's side, looking down it.
+const LOOKS = {"angled": [90, -150, 90], "side on": [-220, 0, 0], "side on, flipped": [220, 0, 0], "front on": [0, -220, 0],
   "top down": [0, -.2, 220]};
 for (const [name, from] of Object.entries(LOOKS)) {
   const b = document.createElement("button"); b.textContent = name;
@@ -166,7 +166,7 @@ let root = null, nodes = {}, joints = [0, 0, 0, 0, 0], current = null, tween = n
 
 function mat(color, opacity) {
   return new THREE.MeshStandardMaterial({color, transparent: opacity < 1, opacity,
-    roughness: .7});
+    roughness: .7, side: THREE.DoubleSide});
 }
 function column(focus, tilt, color, length, radius, shape) {
   // A view's axis points from its focus back towards the device: up, tilted about x.
@@ -189,6 +189,10 @@ function build(name) {
   current = DATA[name];
   if (root) scene.remove(root);
   root = new THREE.Group(); scene.add(root); nodes = {};
+  // The model's frame takes image x as chamber x and a stage coordinate as where the
+  // beams sit on the sample, which together describe the chamber's mirror image. The
+  // numbers are unchanged by that; the drawing is mirrored back so left is left.
+  root.scale.x = -1;
   for (const link of current.links) {
     const node = new THREE.Group();
     nodes[link.name] = node;
