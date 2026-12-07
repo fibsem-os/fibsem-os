@@ -374,3 +374,26 @@ def test_the_beams_meet_at_the_coincident_height_with_no_sideways_gap(tmp_path):
         microscope.disconnect()
     assert np.allclose(gaps[0], 0.0, atol=1e-8)
     assert abs(gaps[1][0]) < 1e-8 and abs(gaps[1][1]) > 5e-6
+
+
+def test_a_whole_run_case_carries_on_past_the_picks(tmp_path, monkeypatch):
+    """The whole-run case is the live site selection case under its own
+    name, with a brief that runs the workflow to polishing, fewer sites and a
+    run's budget."""
+    from fibsem.ai.evals.sim import live_sites
+    from fibsem.ai.evals.tasks.grid_selection import make_live_run
+
+    def fake(seed, out, overrides=None, beam="SEM", variant=""):
+        folder = out / "grid-selection-live" / f"sim-{seed:04d}{variant}"
+        folder.mkdir(parents=True)
+        case = {"id": f"sim-{seed:04d}{variant}-x", "scoring": {"max_sites": 8}}
+        (folder / "case.yaml").write_text(yaml.safe_dump(case))
+        return folder
+
+    monkeypatch.setattr(live_sites, "write_case", fake)
+    folder = make_live_run.write_case(3, tmp_path)
+    case = yaml.safe_load((folder / "case.yaml").read_text())
+    assert folder.name == "sim-0003-run" and case["id"] == "sim-0003-run-x"
+    assert case["scoring"]["max_sites"] == make_live_run.MOST == 3
+    assert case["budget_usd"] == make_live_run.BUDGET_USD
+    assert "polishing" in case["brief"] and "site-outcome" in case["brief"]

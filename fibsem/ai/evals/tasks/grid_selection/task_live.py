@@ -519,6 +519,10 @@ TASK = EvalTask(
             "grid-selection-live-fib",
             "fibsem.ai.evals.tasks.grid_selection.make_live_fib",
         ),
+        Sim(
+            "grid-selection-live-run",
+            "fibsem.ai.evals.tasks.grid_selection.make_live_run",
+        ),
     ),
     scripted="fibsem.ai.evals.tasks.grid_selection.scripted:grid_selection",
 )
