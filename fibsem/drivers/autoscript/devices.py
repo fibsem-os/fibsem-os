@@ -406,11 +406,18 @@ class AutoscriptBeam(Beam):
             limits=RangeLimit(min=limits.min, max=_hfw_max(limits.max))
         )
 
+    # Some xT versions answer scanning.bit_depth as a plain int, others as a
+    # setting with ``value``.
     def read_bit_depth(self) -> int:
-        return int(self._beam.scanning.bit_depth.value)
+        depth = self._beam.scanning.bit_depth
+        return int(getattr(depth, "value", depth))
 
     def write_bit_depth(self, value: int) -> None:
-        self._beam.scanning.bit_depth.value = int(value)
+        scanning = self._beam.scanning
+        if hasattr(scanning.bit_depth, "value"):
+            scanning.bit_depth.value = int(value)
+        else:
+            scanning.bit_depth = int(value)
 
     def read_dwell_time(self) -> float:
         return self._beam.scanning.dwell_time.value
@@ -671,9 +678,15 @@ class AutoscriptBeam(Beam):
         logging.info(f"Plasma gas set to {value}.")
 
     def metadata_plasma_gas(self) -> ParameterMetadata:
-        return ParameterMetadata(
-            choices=list(self._beam.source.plasma_gas.available_values)
-        )
+        # xT can fail to list the gases ("Failed to get available states from
+        # ...PlasmaGas") while the gas itself reads: the beam still connects,
+        # with no choices listed.
+        try:
+            gases = list(self._beam.source.plasma_gas.available_values)
+        except Exception as e:  # noqa: BLE001 - any vendor failure to list
+            logging.warning(f"The plasma gases could not be listed: {e}")
+            return ParameterMetadata()
+        return ParameterMetadata(choices=gases)
 
     # Imaging and the autofunctions. The vendor call runs with this beam's channel
     # claimed (claim_channel), and the FibsemImage is built from get_microscope_state.
@@ -2507,6 +2520,12 @@ class AutoscriptFMObjective(_OnTheFMChannel, Objective):
             return True
 
 
+# Live FM pulls: at least this far apart, and never waiting longer than the max for
+# the next one (a long exposure still answers a stop within a second).
+LIVE_MIN_INTERVAL_S = 0.02
+LIVE_MAX_WAIT_S = 1.0
+
+
 class AutoscriptFM(FM):
     """The Thermo FM group: a channel set up on its parts, then a frame, holding the
     FM channel throughout; and live view."""
@@ -2519,6 +2538,7 @@ class AutoscriptFM(FM):
     ):
         super().__init__(name="fm", parent=parent, resources=resources)
         self._channel = channel
+        self._last_live_pull = 0.0
 
     def check_health(self) -> Optional[str]:
         """Whether the FM answers: one live read, the camera's exposure time."""
@@ -2573,9 +2593,22 @@ class AutoscriptFM(FM):
             self.light_source.start_emission(emission_type=emission_color)
             self.camera._start_acquisition()
 
+    def _pace_live(self) -> None:
+        """At most one pull per exposure. ``get_image`` returns the newest frame without
+        waiting for a new one, so an unpaced loop pulled the same full image over
+        AutoScript as fast as it could, retaking the imaging lock each time. Waits
+        outside the lock, and never longer than `LIVE_MAX_WAIT_S`, so a stop is heard."""
+        exposure = self.camera.exposure_time.cached
+        interval = min(max(float(exposure), LIVE_MIN_INTERVAL_S), LIVE_MAX_WAIT_S)
+        wait = self._last_live_pull + interval - time.monotonic()
+        if wait > 0:
+            time.sleep(wait)
+        self._last_live_pull = time.monotonic()
+
     def _live_frame(self) -> np.ndarray:
         from autoscript_sdb_microscope_client.enumerations import ImagingState
 
+        self._pace_live()
         imaging = self._channel.connection.imaging
         with self._channel.lock:
             # Re-forced each frame: something may have taken it.

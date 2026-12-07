@@ -2,8 +2,7 @@
 
 ## v0.6.0 (unreleased)
 
-0.6.0 is everything on main since v0.5.3 except the agent, the gateway and the App Server
-(with what runs through it), which are not part of this release. Its headlines:
+0.6.0 is everything since v0.5.3. Its headlines:
 
 - **Python 3.10 or newer**, and the old `microscope.get`/`set` scripting calls are gone
   (see Requirements and Scripting API below).
@@ -13,14 +12,6 @@
 - **A new image file format** (0.60), smaller and quicker to preview. 0.5.x opens its
   FIB/SEM images without their metadata.
 - **Settings and experiments move to `~/.fibsem`**, out of the installed package.
-
-The agent, the gateway and the App Server stay in the code, and a git checkout of
-fibsem-os runs them as before. An install from PyPI shows none of them: there is no
-agent chip, Agent page or Tools → Host, and the App Server never starts, so there is no
-web app and no Slack notifications. `fibsem-agent`, `fibsem-mcp`, `fibsem-gateway`,
-`fibsem-autolamella-server` and `fibsem-volume` say they are not part of this release,
-and so do `fibsem-cli`'s microscope commands and `fibsem-cli notify` (see fibsem-cli
-below). `FIBSEM_UNRELEASED=1` turns them all on.
 
 METEOR and other offset fluorescence microscopes are a preview in 0.6.0: the support
 below is in, and tested on the simulator and in one session at a METEOR, but not yet
@@ -110,8 +101,7 @@ lists where each key went.
   removed.** Show an image in the app's SEM or FIB view with
   `microscope.imaging.show(image)`; its own beam type picks the view. Listen on
   `microscope.imaging.image_shown`. As before, only images sent there are shown,
-  never every acquisition, and the App Server event kinds are still
-  `sem_acquisition` and `fib_acquisition`.
+  never every acquisition.
 - **`microscope.stage_position_changed` is removed.** Listen on the stage device
   instead: `microscope.stage.position.changed.connect(slot)`. It fires on any read or
   move of the stage, not only from `get_stage_position()`. The last position is
@@ -119,10 +109,9 @@ lists where each key went.
   read); the private `microscope._stage_position` cache is gone.
 - **A stage or manipulator position's `changed` signal ignores moves under 1e-6** on
   every axis (metres and radians), compared with the position it last signalled, so
-  readback jitter no longer signals a move. The overviews, the stage readout, the
-  holder calibration dialog and the App Server feed now follow
-  `microscope.stage.position.changed`, so a move made through the stage device is
-  seen at once. The App Server event kind is still `stage_position_changed`.
+  readback jitter no longer signals a move. The overviews, the stage readout and the
+  holder calibration dialog now follow `microscope.stage.position.changed`, so a move
+  made through the stage device is seen at once.
 - **`microscope.move_to_microscope(target)` is removed.** Call
   `microscope.move_to_device(target)`; pass `orientation="SEM"` to land at SEM when
   returning to the beams, as the old method did on a compustage.
@@ -172,9 +161,6 @@ lists where each key went.
   `fibsem.strategies`), AutoLamella tasks under `fibsem.autolamella.tasks` (was
   `fibsem.tasks`), and grid tasks under `fibsem.grid.tasks`. Grid task plugins import
   from `fibsem.workflows.grid`, and `Attention` from `fibsem.workflows.attention`.
-- `FibsemClient.wait_for_run` raises the run's own exception
-  (`OperationCancelledError` for a stopped run, `DeviceFault` for a hardware refusal)
-  instead of `RuntimeError`.
 - A new image-based brightness and contrast routine,
   `microscope.imaging.auto_brightness_contrast`, limits how many images it takes and
   raises rather than leave a mostly black or white image.
@@ -440,8 +426,7 @@ Not yet checked end to end on a METEOR; expect fixes in 0.6.1.
 
 - **`fibsem-cli` no longer controls the microscope in this release.** Its microscope
   commands (`microscope`, `stage`, `beam`, `hardware-check`, `experiment`, `device`,
-  `service`) now act through the App Server, which is not part of 0.6.0, so they say so
-  and exit. Stay on 0.5.3 for them, or set `FIBSEM_UNRELEASED=1`.
+  `service`) say so and exit. Stay on 0.5.3 for them.
 - Still here: `plugins`, `pair-device` (pair with a Device Server) and `key` (store a key
   or token in this computer's credential store).
 
