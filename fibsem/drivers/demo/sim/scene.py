@@ -45,6 +45,7 @@ from scipy.ndimage import zoom as ndi_zoom
 from fibsem.devices.fm import mount_transform_from_name
 from fibsem.drivers.demo.sim import faults as sim_faults
 from fibsem.drivers.demo.sim import optics as sim_optics
+from fibsem.drivers.demo.sim import shading as sim_shading
 from fibsem.drivers.demo.sim import solid as sim_solid
 from fibsem.drivers.demo.sim import view as sim_view
 from fibsem.geometry.projection import (
@@ -387,11 +388,6 @@ class FeatureIndex:
         return self.features is scene.features and len(self.features) == len(self._x)
 
 
-# the radius of an adherent RPE cell in a configured simulator (m): a scene
-# built in code keeps the smaller default its tests are laid out with
-RPE_RADIUS_CONFIGURED = (14e-6, 26e-6)
-
-
 @dataclass
 class SampleScene:
     """A synthetic cryo-grid scene rendered per-beam by projection.
@@ -506,10 +502,8 @@ class SampleScene:
     # scan lines slip sideways, a little differently every frame. 0 = never;
     # on for a scene from the configuration
     fib_charging: float = 0.0
-    # cells as real grids show them in an overview (0..1): a little darker
-    # than the open film, not glowing, and every slope lit from the
-    # detector's side. 0 = the old bright cells; on for a scene from the
-    # configuration
+    # cells as real overviews show them (see sim_shading), 0..1; on for a
+    # scene from the configuration
     cell_shading: float = 0.0
     # milling is not perfect: each pass drifts by a seeded offset (m, sigma)
     # and a pattern cuts a little past its edges (m, up to)
@@ -2876,8 +2870,7 @@ class SampleScene:
             "mill_depth_scale": MILL_DEPTH_SCALE,
             "fib_charging": 1.0,
             "cell_shading": 1.0,
-            # RPE cells as big as they spread on real grids
-            "rpe_radius": RPE_RADIUS_CONFIGURED,
+            "rpe_radius": sim_shading.RPE_RADIUS,
         }
 
     @classmethod
