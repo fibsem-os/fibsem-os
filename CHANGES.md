@@ -375,7 +375,7 @@ lists where each key went.
 ### fibsem-cli
 
 - `fibsem-cli` microscope commands (`microscope`, `stage`, `beam`, `hardware-check`, `experiment`, `device`,
-  `service`) are disabled in this release. Use 0.5.3 for them.
+  `service`) are temporarily disabled in this release. Use 0.5.3 for them.
 - Still available: `plugins`, `pair-device` (pair with a Device Server) and `key` (store a key
   or token in this computer's credential store).
 
