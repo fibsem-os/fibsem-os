@@ -195,6 +195,7 @@ def detail(case: Case) -> Dict[str, Any]:
         "id": case.id,
         "task": case.task,
         "tier": case.tier,
+        "folder": str(case.path),
         "brief": case.data.get("brief") or "",
         "status": str(case.data.get("status") or ""),
         "key_status": case.status,

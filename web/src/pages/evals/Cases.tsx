@@ -76,6 +76,7 @@ interface CaseDetail {
   id: string;
   task: string;
   tier: string;
+  folder: string;
   brief: string;
   status: string;
   problems: string[];
@@ -931,37 +932,83 @@ function ViewOnly({
 // --- one case ---------------------------------------------------------------
 
 /** The brief, and where the case came from, as quiet rows. */
+type Row = [string, string | null | undefined];
+
+/** A folder by its last part; the whole path shows on hover. */
+const folderName = (path?: string | null) =>
+  path ? path.replace(/\/+$/, "").split(/[\\/]/).pop() : path;
+
+/** One titled group of rows: each label over its value. */
+function Section({
+  title,
+  rows,
+  children,
+}: {
+  title: string;
+  rows?: Row[];
+  children?: ReactNode;
+}) {
+  const shown = (rows ?? []).filter(([, value]) => value);
+  if (!shown.length && !children) return null;
+  return (
+    <section className="flex flex-col gap-2">
+      <h3 className="m-0 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
+        {title}
+      </h3>
+      {children}
+      {shown.map(([label, value], i) => (
+        <div key={i} className="flex flex-col">
+          <span className="text-[11px] text-muted-foreground">{label}</span>
+          <span className="truncate" title={value ?? undefined}>
+            {label.endsWith("folder") || label === "Made from"
+              ? folderName(value)
+              : value}
+          </span>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+/** The brief, where the case came from, and the case itself. */
 function Info({ d }: { d: CaseDetail }) {
   const { run, experiment, item, simulator } = d.source;
   const sessions = d.source.agent_sessions ?? [];
-  const rows: [string, string | undefined, string?][] = [
-    [
-      "Experiment",
-      experiment?.name,
-      [experiment?.id, experiment?.path].filter(Boolean).join("\n"),
-    ],
-    ...sessions.map((s): [string, string, string?] => [
-      "Agent session",
-      s.id.slice(0, 8),
-      [s.id, s.folder].filter(Boolean).join("\n"),
-    ]),
-    ["Item", item?.name, item?.id],
-    ["Sim seed", simulator?.seed != null ? String(simulator.seed) : undefined],
-    ["Eval run", run?.case, run?.folder],
-  ];
   return (
-    <div className="flex flex-col gap-4 border-t border-border pt-4 text-muted-foreground">
-      <p className="m-0 leading-relaxed">{d.brief}</p>
-      <div className="flex flex-col gap-1">
-        {rows
-          .filter(([, value]) => value)
-          .map(([label, value, more], i) => (
-            <div key={i} className="flex gap-2" title={more}>
-              <span className="w-24 shrink-0">{label}</span>
-              <span className="min-w-0 truncate text-foreground">{value}</span>
-            </div>
-          ))}
-      </div>
+    <div className="flex flex-col gap-5 border-t border-border pt-4">
+      <Section title="Brief">
+        <p className="m-0 leading-relaxed text-muted-foreground">{d.brief}</p>
+      </Section>
+      <Section
+        title="Experiment"
+        rows={[
+          ["Name", experiment?.name],
+          ["Id", experiment?.id],
+          ["Experiment folder", experiment?.path],
+          ["Lamella", item?.name],
+          ["Sample", d.sample],
+          ["Instrument", d.instrument],
+        ]}
+      />
+      <Section
+        title="Agent"
+        rows={sessions.flatMap((s): Row[] => [
+          ["Session", s.id],
+          ["Session folder", s.folder],
+        ])}
+      />
+      <Section
+        title="Case"
+        rows={[
+          ["Task", taskName(d.task)],
+          ["Kind", d.tier],
+          ["Status", d.status],
+          ["Key edits", d.edits ? String(d.edits) : null],
+          ["Sim seed", simulator?.seed != null ? String(simulator.seed) : null],
+          ["Made from", run?.folder],
+          ["Case folder", d.folder],
+        ]}
+      />
     </div>
   );
 }
