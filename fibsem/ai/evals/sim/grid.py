@@ -98,7 +98,8 @@ VARIED = {
     "cell_type": ["mammalian", "rpe", "neuron"],
     "mammalian_density": (1.5, 4.0),
     "rip_fraction": (0.03, 0.1),
-    "ice_density": (0.2, 0.8),
+    # hexagonal ice plates are rare on a good grid
+    "ice_density": (0.02, 0.1),
     "frost_density": (0.1, 0.6),
     "crack_density": (0.2, 1.0),
     "rpe_density": (2.0, 4.0),
