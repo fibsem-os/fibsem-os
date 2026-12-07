@@ -206,6 +206,13 @@ def _parser() -> argparse.ArgumentParser:
     matrix_report.add_argument("out", type=Path)
     matrix_report.add_argument("--cases", type=Path, default=None)
     _add_make_sim(sub)
+    create = sub.add_parser(
+        "create",
+        help="static cases from a live simulator run's folder, keyed from the "
+        "simulator: its grid overview, each Setup placement, the polishing",
+    )
+    create.add_argument("run", type=Path, help="one repeat's folder (.../r1)")
+    create.add_argument("--out", type=Path, required=True, help="a cases folder")
     report = sub.add_parser("report", help="the results of a run folder, as a table")
     report.add_argument("out", type=Path)
     report.add_argument(
@@ -299,6 +306,9 @@ def main(argv=None) -> int:
                 ):
                     print(f"Wrote {folder}")
         return 0
+
+    if args.command == "create":
+        return _create(args)
 
     if args.command == "compare":
         print(visual.compare_table(args.outs, args.cases))
@@ -397,6 +407,27 @@ def main(argv=None) -> int:
     print(text)
     print(f"Wrote {visual.write_html(args.out, args.root)}")
     return 0
+
+
+def _create(args) -> int:
+    """Static cases from a simulator run's folder, each checked."""
+    from fibsem.ai.evals.sim.create import CreateError, create
+
+    try:
+        made = create(args.run, args.out)
+    except CreateError as error:
+        print(error, file=sys.stderr)
+        return 1
+    failed = 0
+    for folder in made:
+        result = check_case(load_case(folder))
+        print(f"{result.case.status:8} {'ok' if result.ok else 'BAD'}  {folder}")
+        for problem in result.problems:
+            print(f"    {problem}")
+        failed += not result.ok
+    if not made:
+        print("No cases: the run left nothing to make one from.")
+    return 1 if failed else 0
 
 
 def _tiling(args):
