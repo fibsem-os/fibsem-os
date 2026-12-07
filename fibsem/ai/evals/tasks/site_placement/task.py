@@ -7,7 +7,7 @@ import numpy as np
 from PIL import Image
 
 from fibsem.ai.evals.core.cases import Case
-from fibsem.ai.evals.core.scoring import _point, score_case
+from fibsem.ai.evals.core.scoring import InvalidAnswer, _point, score_case
 from fibsem.ai.evals.core.visual import (
     KEY,
     _colour,
@@ -24,26 +24,17 @@ from fibsem.ai.evals.tasks.base import EvalTask, Run, Sim
 TOLERANCE_UM = 2.0
 
 
-# Where the fiducial goes when the agent doesn't move it: this far to the right
-# of the lamella's centre, in um, unless the case's inputs say otherwise.
-FIDUCIAL_OFFSET_UM = 25.0
-
-
 def _mask(case: Case, rel: str) -> np.ndarray:
     with Image.open(case.path / rel) as image:
         return np.asarray(image.convert("L")) > 0
 
 
-def _fiducial(case: Case, answer: Dict[str, Any], x: float, y: float) -> tuple:
-    """The answer's fiducial centre, or the protocol's place for it beside the
-    lamella when it gives none; and whether it gave one."""
+def _fiducial(answer: Dict[str, Any]) -> tuple:
+    """The answer's fiducial centre."""
     try:
-        return (float(answer["fiducial_x_px"]), float(answer["fiducial_y_px"])), True
-    except (KeyError, TypeError, ValueError):
-        pass
-    lamella = (case.data.get("inputs") or {}).get("lamella_um") or {}
-    offset = float(lamella.get("fiducial_offset_x") or FIDUCIAL_OFFSET_UM)
-    return (x + offset / float(pixel_size_um(case)), y), False
+        return float(answer["fiducial_x_px"]), float(answer["fiducial_y_px"])
+    except (KeyError, TypeError, ValueError) as e:
+        raise InvalidAnswer(f"no fiducial_x_px, fiducial_y_px: {e}") from e
 
 
 def score_setup_placement(
@@ -65,13 +56,9 @@ def score_setup_placement(
     details["lamella_hit"] = hit
     mark = key.get("fiducial_px")
     if mark:
-        (fx, fy), given = _fiducial(case, answer, x, y)
+        fx, fy = _fiducial(answer)
         off = math.hypot(fx - mark["x"], fy - mark["y"]) * size
-        details.update(
-            fiducial_to_mark_um=round(off, 3),
-            fiducial_given=given,
-            fiducial_hit=off <= tolerance,
-        )
+        details.update(fiducial_to_mark_um=round(off, 3), fiducial_hit=off <= tolerance)
         hit = hit and off <= tolerance
     return ("hit" if hit else "miss"), details
 
@@ -109,8 +96,8 @@ def draw_setup_placement(case: Case, runs: List[Run]):
         try:
             x, y = float(answer["x_px"]), float(answer["y_px"])
             ax.plot(x, y, "x", color=_colour(n), ms=14, mew=3)
-            if case.key.get("fiducial_px") and size:
-                (fx, fy), _ = _fiducial(case, answer, x, y)
+            if "fiducial_x_px" in answer:
+                fx, fy = _fiducial(answer)
                 ax.plot(fx, fy, "+", color=_colour(n), ms=14, mew=3)
         except (KeyError, TypeError, ValueError):
             pass
@@ -179,8 +166,7 @@ TASK = EvalTask(
     answer_notes=(
         "x_px, y_px is the lamella's centre on the FIB image; the trenches sit "
         "above and below it as the protocol sets. fiducial_x_px, fiducial_y_px "
-        "is the fiducial's centre; leave them out to keep the protocol's place "
-        "for it."
+        "is the fiducial's centre, where Setup's alignment area would put it."
     ),
     score=score_setup_placement,
     check_key=check_key,

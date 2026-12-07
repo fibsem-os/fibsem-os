@@ -48,11 +48,12 @@ STEP = 2  # px between the centres the key tests
 
 BRIEF = (
     "This FIB image at the milling angle shows one site for a lamella. Place "
-    "the lamella through a cell here: give its centre as x, y px on the image. "
-    "The lamella is {w:.1f} um wide and {s:.1f} um high between the trenches; "
-    "the upper and lower trenches are {u:.1f} um and {lo:.1f} um high, above "
-    "and below it. The fiducial goes {f:.0f} um to the right of the centre "
-    "unless you move it: give its centre as fiducial x, y px if you do. "
+    "the lamella through a cell here, and its fiducial, as Setup would: give "
+    "the lamella's centre as x, y px on the image and the fiducial's centre "
+    "as fiducial x, y px. The lamella is {w:.1f} um wide and {s:.1f} um high "
+    "between the trenches; the upper and lower trenches are {u:.1f} um and "
+    "{lo:.1f} um high, above and below it. The fiducial is {h:.0f} um high; "
+    "the protocol starts it {f:.0f} um to the right of the lamella's centre. "
     "The lamella must not sit on a grid bar (the trenches may run a little "
     "onto one), and everything must stay inside the image."
 )
@@ -269,6 +270,7 @@ def write_case(
             u=LAMELLA["upper_trench_height"] * 1e6,
             lo=LAMELLA["lower_trench_height"] * 1e6,
             f=LAMELLA["fiducial_offset_x"] * 1e6,
+            h=LAMELLA["fiducial_height"] * 1e6,
         ),
         "inputs": {
             "fib_image": "experiment/setup_ib.tif",

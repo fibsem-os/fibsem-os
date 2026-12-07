@@ -326,6 +326,7 @@ def site_placement(
                 u=lamella["upper_trench_height"] * 1e6,
                 lo=lamella["lower_trench_height"] * 1e6,
                 f=lamella["fiducial_offset_x"] * 1e6,
+                h=lamella["fiducial_height"] * 1e6,
             ),
             "inputs": {
                 "fib_image": "experiment/setup_ib.tif",

@@ -587,19 +587,16 @@ def test_a_real_placement_is_keyed_by_a_target_and_a_tolerance(placement_case):
 
 def test_a_placement_with_a_fiducial_mark_needs_both_to_hit(placement_case):
     key = placement_case.data["key"]
-    key.pop("ok_mask")
-    # the protocol's fiducial is 25 um (500 px) right of the lamella
-    key["fiducial_px"] = {"x": 600, "y": 50}
-    plain = result(placement_case, {"x_px": 100, "y_px": 50})
-    assert plain.result == "hit" and plain.details["fiducial_given"] is False
-    moved = {"x_px": 100, "y_px": 50, "fiducial_x_px": 300, "fiducial_y_px": 50}
+    key["fiducial_px"] = {"x": 310, "y": 50}
+    # the agent must say where the fiducial goes
+    assert result(placement_case, {"x_px": 100, "y_px": 50}).result == "invalid"
+    moved = {"x_px": 100, "y_px": 50, "fiducial_x_px": 600, "fiducial_y_px": 50}
     miss = result(placement_case, moved)
     assert miss.result == "miss" and miss.details["lamella_hit"]
-    assert miss.details["fiducial_to_mark_um"] == 15.0
-    key["fiducial_px"] = {"x": 310, "y": 50}
+    assert miss.details["fiducial_to_mark_um"] == 14.5
+    moved["fiducial_x_px"] = 300
     assert result(placement_case, moved).result == "hit"
     # the lamella still has to hit on its own
-    off = {**moved, "x_px": 200}
-    assert result(placement_case, off).result == "miss"
+    assert result(placement_case, {**moved, "x_px": 200}).result == "miss"
     key["fiducial_px"] = {"x": 310}
     assert any("fiducial_px" in p for p in check_case(placement_case).problems)

@@ -473,14 +473,13 @@ function Split({
 }: {
   main: ReactNode;
   side: ReactNode;
-  info: ReactNode;
+  info: Panel;
 }) {
   return (
     <div className="flex min-h-0 flex-1 flex-wrap gap-4">
       <div className="min-w-0 flex-[999_1_560px]">{main}</div>
       <aside className="flex flex-[1_1_240px] flex-col gap-5 text-[12px] lg:max-w-[280px]">
-        {side}
-        {info}
+        {info(side)}
       </aside>
     </div>
   );
@@ -551,7 +550,7 @@ function PointsEditor({
   d: CaseDetail;
   e: Extract<Editor, { kind: "points" }>;
   saver: Saver;
-  info: ReactNode;
+  info: Panel;
 }) {
   const [good, setGood] = useState(e.good);
   const [bad, setBad] = useState(e.bad);
@@ -728,7 +727,7 @@ function TargetEditor({
   d: CaseDetail;
   e: Extract<Editor, { kind: "target" }>;
   saver: Saver;
-  info: ReactNode;
+  info: Panel;
 }) {
   const [target, setTarget] = useState(e.target_px);
   const [fiducial, setFiducial] = useState(e.fiducial_px);
@@ -975,7 +974,7 @@ function StopEditor({
   d: CaseDetail;
   e: Extract<Editor, { kind: "stop" }>;
   saver: Saver;
-  info: ReactNode;
+  info: Panel;
 }) {
   const names = e.passes.map((p) => p.name);
   const [stop, setStop] = useState(e.stop_after);
@@ -1118,7 +1117,7 @@ function ViewOnly({
 }: {
   d: CaseDetail;
   e: Extract<Editor, { kind: "view" }>;
-  info: ReactNode;
+  info: Panel;
 }) {
   return (
     <Split
@@ -1165,9 +1164,11 @@ function Section({
   if (!shown.length && !children) return null;
   return (
     <section className="flex flex-col gap-2">
-      <h3 className="m-0 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
-        {title}
-      </h3>
+      {title && (
+        <h3 className="m-0 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
+          {title}
+        </h3>
+      )}
       {children}
       {shown.map(([label, value], i) => (
         <div key={i} className="flex flex-col">
@@ -1183,51 +1184,24 @@ function Section({
   );
 }
 
-/** The brief, beside the tools. */
-function Info({ d }: { d: CaseDetail }) {
-  return (
-    <div className="flex flex-col gap-5 border-t border-border pt-4">
-      <Section title="Brief">
-        <p className="m-0 leading-relaxed text-muted-foreground">{d.brief}</p>
-      </Section>
-    </div>
-  );
-}
+/** The side panel, given the editor's tools. */
+type Panel = (tools: ReactNode) => ReactNode;
 
-/** Over the picture: what the case is, or where it came from, as one row of
- * labels over values. */
-function CaseBar({ d }: { d: CaseDetail }) {
+/** The side panel: the case (its tools, brief and details) or where it came
+ * from, as two tabs. */
+function Info({ d, tools }: { d: CaseDetail; tools: ReactNode }) {
   const [tab, setTab] = useState<"case" | "experiment">("case");
   const { run, simulator, experiment, item } = d.source;
   const sessions = d.source.agent_sessions ?? [];
-  const rows: Row[] =
-    tab === "case"
-      ? [
-          ["Task", taskName(d.task)],
-          ["Kind", d.tier],
-          ["Status", d.status],
-          ["Key edits", d.edits ? String(d.edits) : null],
-          ["Sim seed", simulator?.seed != null ? String(simulator.seed) : null],
-          ["Made from", run?.folder],
-          ["Case folder", d.folder],
-        ]
-      : [
-          ["Experiment", experiment?.name ?? experiment?.path],
-          ["Lamella", item?.name],
-          ["Sample", d.sample],
-          ["Instrument", d.instrument],
-          ...sessions.map((s): Row => ["Agent session", s.id]),
-          ["Experiment id", experiment?.id],
-        ];
   return (
-    <div className="flex flex-col gap-2 text-[12px]">
-      <div className="flex gap-4">
+    <>
+      <div className="flex gap-4 border-b border-border">
         {(["case", "experiment"] as const).map((t) => (
           <button
             key={t}
             onClick={() => setTab(t)}
             className={cn(
-              "cursor-pointer border-0 border-b-2 bg-transparent px-0 pb-1 text-[12px] capitalize",
+              "-mb-px cursor-pointer border-0 border-b-2 bg-transparent px-0 pb-1.5 text-[12px] capitalize",
               tab === t
                 ? "border-link text-foreground"
                 : "border-transparent text-muted-foreground hover:text-foreground",
@@ -1237,21 +1211,45 @@ function CaseBar({ d }: { d: CaseDetail }) {
           </button>
         ))}
       </div>
-      <div className="flex flex-wrap gap-x-7 gap-y-2">
-        {rows
-          .filter(([, value]) => value)
-          .map(([label, value], i) => (
-            <span key={i} className="flex min-w-0 max-w-[24rem] flex-col">
-              <span className="text-[11px] text-muted-foreground">{label}</span>
-              <span className="truncate" title={value ?? undefined}>
-                {label.endsWith("folder") || label === "Made from"
-                  ? folderName(value)
-                  : value}
-              </span>
-            </span>
-          ))}
-      </div>
-    </div>
+      {tab === "case" ? (
+        <>
+          {tools}
+          <Section title="Brief">
+            <p className="m-0 leading-relaxed text-muted-foreground">
+              {d.brief}
+            </p>
+          </Section>
+          <Section
+            title="Case"
+            rows={[
+              ["Task", taskName(d.task)],
+              ["Kind", d.tier],
+              ["Status", d.status],
+              ["Key edits", d.edits ? String(d.edits) : null],
+              [
+                "Sim seed",
+                simulator?.seed != null ? String(simulator.seed) : null,
+              ],
+              ["Made from", run?.folder],
+              ["Case folder", d.folder],
+            ]}
+          />
+        </>
+      ) : (
+        <Section
+          title=""
+          rows={[
+            ["Name", experiment?.name],
+            ["Lamella", item?.name],
+            ["Sample", d.sample],
+            ["Instrument", d.instrument],
+            ...sessions.map((s): Row => ["Agent session", s.id]),
+            ["Experiment folder", experiment?.path],
+            ["Id", experiment?.id],
+          ]}
+        />
+      )}
+    </>
   );
 }
 
@@ -1295,7 +1293,7 @@ function CaseView({ id }: { id: string }) {
     undo: () => undo.mutate(),
     canUndo: d.edits > 0 && d.last?.action === "edit",
   };
-  const info = <Info d={d} />;
+  const info: Panel = (tools) => <Info d={d} tools={tools} />;
   return (
     <div className="flex flex-col gap-3 p-4">
       <header className="flex items-center gap-2">
@@ -1328,7 +1326,6 @@ function CaseView({ id }: { id: string }) {
           )}
         </span>
       </header>
-      <CaseBar d={d} />
       {d.problems.map((p, i) => (
         <div key={i} className="text-[12px] text-destructive">
           {p}
