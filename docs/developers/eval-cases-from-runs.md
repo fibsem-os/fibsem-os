@@ -81,9 +81,10 @@ run's own choice, or anything the agent wrote after the decision.
 key's shape. Then a person opens the case on the Cases page
 (`python -m fibsem.ai.evals serve --cases <cases>`, add a runs folder for the
 Results page), looks at the key on its images and corrects it in the task's
-editor: grid squares marked good or bad and the hit radius, the placement
-target, the polishing stop pass or span. Each save goes on the
-case's review log with the key as it was, and Undo puts it back. A case made from a run must not leak its answer:
+editor: the good cells and their tolerance, the placement target, the
+polishing stop pass or span and its buffer. Each save goes on the case's
+review log with the key as it was, and Undo puts it back. A case made from a
+run must not leak its answer:
 nothing from after the decision goes in `experiment/`, and the knowledge store
 a run starts from must not hold an entry the same run wrote about that
 decision.
