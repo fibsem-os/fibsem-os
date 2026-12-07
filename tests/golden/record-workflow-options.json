@@ -1,4 +1,5 @@
 {
+  "return_to_safe_position": false,
   "show_run_summary": false,
   "turn_beams_off": true
 }

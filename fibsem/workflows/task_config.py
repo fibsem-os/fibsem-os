@@ -128,9 +128,14 @@ SCHEDULE_DAYS_AHEAD = 2
 @evented
 @dataclass
 class WorkflowOptions:
-    """How a run ends: whether the beams go off and the summary dialog opens."""
+    """How a run ends: whether the stage returns to the safe position, the beams go
+    off and the summary dialog opens."""
 
     turn_beams_off: bool = False
+    # Move to the grid under the stage in the SEM orientation, objective out, when
+    # a run completes or is stopped; never after a failure
+    # (`fibsem.workflows.safe_position`).
+    return_to_safe_position: bool = False
     # Open the run summary dialog when a run ends. The run-end toast, with its
     # Show summary link, comes either way; off is for runs nobody is watching
     # the end of -- an agent starting many short runs, or overnight.
