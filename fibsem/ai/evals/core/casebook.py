@@ -56,6 +56,7 @@ def listing(root: Path) -> List[Dict[str, Any]]:
     """One row per case, in folder order."""
     rows = []
     for case in find_cases(root):
+        source = case.data.get("source") or {}
         rows.append(
             {
                 "id": case.id,
@@ -65,6 +66,9 @@ def listing(root: Path) -> List[Dict[str, Any]]:
                 "status": str(case.data.get("status") or ""),
                 "key_status": case.status,
                 "problems": len(check_case(case).problems),
+                # what else a search finds a case by
+                "experiment": (source.get("experiment") or {}).get("name") or "",
+                "item": (source.get("item") or {}).get("name") or "",
             }
         )
     return rows
