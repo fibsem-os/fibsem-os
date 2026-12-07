@@ -168,6 +168,7 @@ lists where each key went.
 
 ### Devices
 
+- **JEOL**: first release with a JEOL driver (`jeol-configuration.yaml`).
 - **Arctis**: the gas injection system (GIS port or multichem) is the `gis` device, with
   its needle, heater, valve and temperature, and the sputter coater is the
   `sputter_coater` device. The autoloader's working slot can be calibrated from the
@@ -358,6 +359,9 @@ lists where each key went.
 
 ### Microscope tab
 
+- A bar under each SEM, FIB and FM view shows the displayed image's acquisition details
+  (detector or objective, up to five values, time taken). Its menu chooses the fields,
+  kept per kind of view.
 - The quad view's fourth cell (was "No Data") has pages, switched with the arrows in
   its title.
 - Chamber page: a drawing of the stage and beams from the stage position and the
