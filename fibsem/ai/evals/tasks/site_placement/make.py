@@ -14,7 +14,7 @@ ok centres are worked out here only to pick the target, not kept.
 import logging
 from copy import deepcopy
 from pathlib import Path
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 import yaml
@@ -79,6 +79,56 @@ def shipped_task_config() -> Dict[str, Any]:
     return lamella_task_config(
         {name: task.to_dict() for name, task in protocol.task_config.items()}
     )
+
+
+def neighbours_on_image(
+    experiment: Dict[str, Any],
+    item: str,
+    image_path: Path,
+    lamella_um: Dict[str, float],
+) -> List[Dict[str, float]]:
+    """The other lamellae whose milling reaches onto the saved FIB image at
+    *image_path*: each one's milling position (its ``MILLING`` pose) projected
+    onto the image, as x, y px. *experiment* is the experiment.yaml's data;
+    *item* the lamella the case is for (left out). A lamella whose pose
+    can't be projected is left out and logged."""
+    from fibsem.geometry.saved_images import stage_projector
+
+    block, project = stage_projector(str(image_path))
+    w, h = int(block["width"]), int(block["height"])
+    pixel_um = float(block["pixel_size"]) * 1e6
+    # how far past the edge a lamella's milling still reaches onto the image
+    reach = (
+        max(
+            lamella_um.get("micro_expansion_distance", 0.0)
+            + lamella_um.get("micro_expansion_width", 0.0),
+            lamella_um.get("width", 0.0) / 2,
+            lamella_um.get("micro_expansion_height", 0.0) / 2,
+        )
+        / pixel_um
+    )
+    found = []
+    for lamella in experiment.get("positions") or []:
+        name = lamella.get("petname") or lamella.get("name")
+        if item in (lamella.get("petname"), lamella.get("name")):
+            continue
+        pose = (lamella.get("poses") or {}).get("MILLING") or {}
+        at = pose.get("stage_position")
+        if not at:
+            continue
+        try:
+            point = project(
+                FibsemStagePosition(
+                    **{k: float(at[k]) for k in ("x", "y", "z", "r", "t")}
+                )
+            )
+        except Exception as e:  # a pose the image's metadata can't project
+            logger.info("%s: not placed on %s: %s", name, image_path.name, e)
+            continue
+        x, y = float(point.x), float(point.y)
+        if -reach <= x <= w + reach and -reach <= y <= h + reach:
+            found.append({"x": round(x, 1), "y": round(y, 1), "name": name})
+    return found
 
 
 def write_task_config(folder: Path, config: Dict[str, Any]) -> Dict[str, float]:

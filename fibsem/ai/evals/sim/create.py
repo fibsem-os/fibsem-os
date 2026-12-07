@@ -340,6 +340,21 @@ def site_placement(
         np.argmin((xs - resolution[0] / 2) ** 2 + (ys - resolution[1] / 2) ** 2)
     )
     seed = (case.data.get("source") or {}).get("simulator", {}).get("seed")
+    inputs: Dict[str, Any] = {
+        "fib_image": "experiment/setup_ib.tif",
+        "fib_patterns": placement_make.PATTERNS,
+        "fib_pixel_size_um": round(pixel_um, 4),
+        "fib_size_px": list(resolution),
+        "milling_angle_deg": round(angle, 1),
+        "task_config": placement_make.TASK_CONFIG,
+    }
+    try:
+        data = yaml.safe_load((experiment / "experiment.yaml").read_text()) or {}
+    except (OSError, yaml.YAMLError):
+        data = {}
+    neighbours = placement_make.neighbours_on_image(data, item, source, lamella_um)
+    if neighbours:
+        inputs["neighbours_px"] = neighbours
     return _write(
         folder,
         {
@@ -347,14 +362,7 @@ def site_placement(
             "task": "site-placement",
             **_common(case, run, seed, record, _item(record, item)),
             "status": "draft",
-            "inputs": {
-                "fib_image": "experiment/setup_ib.tif",
-                "fib_patterns": placement_make.PATTERNS,
-                "fib_pixel_size_um": round(pixel_um, 4),
-                "fib_size_px": list(resolution),
-                "milling_angle_deg": round(angle, 1),
-                "task_config": placement_make.TASK_CONFIG,
-            },
+            "inputs": inputs,
             "key": {
                 "status": "keyed",
                 "keyed_by": "simulator",

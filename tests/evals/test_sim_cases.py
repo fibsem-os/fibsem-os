@@ -448,3 +448,37 @@ def test_the_example_comes_with_a_crop_of_it(tmp_path):
     assert np.array_equal(image, overview[y0 : y0 + side, x0 : x0 + side])
     assert x0 <= example["cell_x_px"] < x0 + side
     assert y0 <= example["cell_y_px"] < y0 + side
+
+
+def test_neighbours_are_the_other_lamellae_whose_milling_reaches_the_image(
+    monkeypatch, tmp_path
+):
+    from types import SimpleNamespace
+
+    from fibsem.ai.evals.tasks.site_placement import make as placement_make
+    from fibsem.geometry import saved_images
+
+    block = {"width": 200, "height": 100, "pixel_size": 0.5e-6}
+    # 1 um of stage x is 2 px of image x, with the image's centre at 0, 0
+    project = lambda p: SimpleNamespace(x=100 + p.x * 2e6, y=50 + p.y * 2e6)  # noqa: E731
+    monkeypatch.setattr(saved_images, "stage_projector", lambda path: (block, project))
+
+    def lamella(name, x):
+        at = {"x": x, "y": 0.0, "z": 0.0, "r": 0.0, "t": 0.0}
+        return {"petname": name, "poses": {"MILLING": {"stage_position": at}}}
+
+    experiment = {
+        "positions": [
+            lamella("Site-01", 0.0),  # the case's own: left out
+            lamella("Site-02", 30e-6),  # on the image
+            lamella("Site-03", 58e-6),  # off it, but its cuts reach on
+            lamella("Site-04", 500e-6),  # far away
+            {"petname": "Site-05", "poses": {}},  # no milling pose yet
+        ]
+    }
+    sizes = {"width": 10.0, "micro_expansion_distance": 10.0}
+    found = placement_make.neighbours_on_image(
+        experiment, "Site-01", tmp_path / "ib.tif", sizes
+    )
+    assert [n["name"] for n in found] == ["Site-02", "Site-03"]
+    assert found[0]["x"] == 160.0 and found[0]["y"] == 50.0
