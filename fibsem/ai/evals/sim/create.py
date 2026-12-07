@@ -41,6 +41,9 @@ from fibsem.ai.evals.tasks.milling_polishing import make as polishing_make
 from fibsem.ai.evals.tasks.site_placement import make as placement_make
 from fibsem.ai.evals.tasks.site_placement import task as placement_task
 from fibsem.ai.evals.tasks.site_placement.make import _FibMap
+from fibsem.geometry.saved_images import stage_projector
+from fibsem.image_format import read_metadata_dict
+from fibsem.structures.settings import BeamType, FibsemStagePosition, Point
 
 log = logging.getLogger(__name__)
 
@@ -161,8 +164,6 @@ def grid_selection(
     case: Case, run: Path, record: Dict[str, Any], out: Path, name: str
 ) -> Optional[Path]:
     """The run's first overview, with the grid's squares as the key."""
-    from fibsem.geometry.saved_images import stage_projector
-    from fibsem.structures.settings import FibsemStagePosition
 
     experiment = Path(record["experiment"])
     names = record.get("overviews") or []
@@ -273,8 +274,6 @@ def _beam_shift(path: Path) -> Tuple[float, float]:
     """The FIB's beam shift when *path* was taken (m); none if unread."""
     import tifffile
 
-    from fibsem.image_format import read_metadata_dict
-
     with tifffile.TiffFile(path) as tif:
         metadata = read_metadata_dict(tif) or {}
     shift = ((metadata.get("microscope_state") or {}).get("ion_beam") or {}).get(
@@ -294,7 +293,6 @@ def site_placement(
 ) -> Optional[Path]:
     """*item*'s Setup FIB image and task configs, with the target from the
     scene at the image's stage position."""
-    from fibsem.structures.settings import BeamType, FibsemStagePosition, Point
 
     experiment = Path(record["experiment"])
     chosen = _setup_image(_item_images(record, item), first_pass)
