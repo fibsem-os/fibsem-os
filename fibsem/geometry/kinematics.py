@@ -1,0 +1,245 @@
+"""The stage as one kinematic tree, and the three things every caller asks of it.
+
+Links are the rigid parts, in order from the chamber: tilt cradle, x/y/z carriage,
+rotation stage, shuttle (with its fixed pre-tilt). Joints are the axes between them: t,
+x, y, z, r. A device is a frame in the chamber: where it focuses and which way it
+looks. From the chain come `place` (a site at a device, in an orientation), `draw` (a
+position in a view) and `step` (a move along the surface). The chamber frame is that of
+`fibsem.geometry.frames`, with its origin at the beams' coincidence point; metres and
+radians throughout. Nothing that moves or draws calls this yet.
+"""
+
+from __future__ import annotations
+
+from copy import deepcopy
+from dataclasses import dataclass, field
+from typing import Dict, List, Mapping, Optional, Tuple
+
+import numpy as np
+
+from fibsem.geometry.frames import UP, image_y_axis, rotate_x, rotate_z
+from fibsem.structures.settings import FibsemStagePosition
+from fibsem.structures.system import BEAMS_STAGE_DEVICE as BEAMS
+
+X_AXIS = np.array([1.0, 0.0, 0.0])
+
+
+@dataclass(frozen=True)
+class Joint:
+    """An axis between two links: its kind and its direction in the parent link."""
+
+    name: str
+    kind: str  # "prismatic", "revolute" or "fixed"
+    axis: Tuple[float, float, float]
+
+
+@dataclass(frozen=True)
+class Link:
+    """A rigid part, hung from its parent by one joint. The chamber has neither."""
+
+    name: str
+    parent: Optional[str] = None
+    joint: Optional[Joint] = None
+
+
+@dataclass(frozen=True)
+class DeviceFrame:
+    """A device in the chamber: its focus point and its view.
+
+    Args:
+        name: the stage device's name.
+        travel: the stage (x, y, z) move from the beams to the device, at ``tilt``.
+        tilt: the stage tilt ``travel`` was stated at, in radians.
+        view_tilt: tilt of the viewing axis from the electron column, in radians.
+    """
+
+    name: str
+    travel: Tuple[float, float, float] = (0.0, 0.0, 0.0)
+    tilt: float = 0.0
+    view_tilt: float = 0.0
+
+
+@dataclass(frozen=True)
+class StageTree:
+    """The stage's joints and the devices around it.
+
+    Args:
+        shuttle_pre_tilt: the fixed pre-tilt joint, in radians.
+        rotation_reference: the rotation at which the pre-tilt leans towards the
+            electron column's side, in radians.
+        rotation_centre: the stage (x, y) that puts the rotation axis under the beams.
+        has_rotation: False for a stage with no rotation joint.
+        rotation_sense: +1 where the sample turns counter-clockwise in stage x-y as
+            ``r`` grows, -1 where it turns clockwise.
+        translation_sense: -1 where a growing stage coordinate carries the sample
+            against the chamber's axis (the stage reports where the beams are on the
+            sample), +1 where it carries it along.
+        tilt_axis_height: the tilt axis's height above the coincidence point.
+        devices: the device frames, by name. The beams are always present.
+    """
+
+    shuttle_pre_tilt: float = 0.0
+    rotation_reference: float = 0.0
+    rotation_centre: Tuple[float, float] = (0.0, 0.0)
+    has_rotation: bool = True
+    rotation_sense: float = -1.0
+    translation_sense: float = -1.0
+    tilt_axis_height: float = 0.0
+    devices: Mapping[str, DeviceFrame] = field(
+        default_factory=lambda: {BEAMS: DeviceFrame(BEAMS)}
+    )
+
+    @classmethod
+    def from_geometry(
+        cls,
+        geometry,
+        devices: Optional[Mapping[str, DeviceFrame]] = None,
+        has_rotation: bool = True,
+    ) -> "StageTree":
+        """The tree for a stamped `FibsemHardwareGeometry` (degrees there).
+
+        The geometry holds no device focus points, so a device away from the beams
+        comes in through ``devices``.
+        """
+        frames: Dict[str, DeviceFrame] = {BEAMS: DeviceFrame(BEAMS)}
+        centre = geometry.rotation_centre or (0.0, 0.0)
+        frames.update(devices or {})
+        return cls(
+            shuttle_pre_tilt=float(np.deg2rad(geometry.shuttle_pre_tilt)),
+            rotation_reference=float(np.deg2rad(geometry.rotation_reference)),
+            rotation_centre=(float(centre[0]), float(centre[1])),
+            has_rotation=has_rotation,
+            devices=frames,
+        )
+
+    # -- the tree ----------------------------------------------------------------------
+
+    def links(self) -> List[Link]:
+        """The links and joints, in order from the chamber."""
+        chain = [
+            Link("chamber"),
+            Link("tilt_cradle", "chamber", Joint("t", "revolute", (1.0, 0.0, 0.0))),
+            Link("carriage_x", "tilt_cradle", Joint("x", "prismatic", (1.0, 0.0, 0.0))),
+            Link("carriage_y", "carriage_x", Joint("y", "prismatic", (0.0, 1.0, 0.0))),
+            Link("carriage_z", "carriage_y", Joint("z", "prismatic", (0.0, 0.0, 1.0))),
+        ]
+        top = "carriage_z"
+        if self.has_rotation:
+            axis = (0.0, 0.0, float(self.rotation_sense))
+            chain.append(Link("rotation_stage", top, Joint("r", "revolute", axis)))
+            top = "rotation_stage"
+        chain.append(Link("shuttle", top, Joint("pre_tilt", "fixed", (1.0, 0.0, 0.0))))
+        return chain
+
+    # -- the chain ---------------------------------------------------------------------
+
+    def _turn(self, r: Optional[float]) -> np.ndarray:
+        """The rotation joint: the shuttle's turn on the carriage."""
+        if not self.has_rotation or r is None:
+            return np.eye(3)
+        return rotate_z(self.rotation_sense * (r - self.rotation_reference))
+
+    def _centre(self) -> np.ndarray:
+        return np.array([self.rotation_centre[0], self.rotation_centre[1], 0.0])
+
+    def _axis(self) -> np.ndarray:
+        return np.array([0.0, 0.0, self.tilt_axis_height])
+
+    def focus(self, device: str) -> np.ndarray:
+        """A device's focus point in the chamber, from the coincidence point."""
+        frame = self.devices[device]
+        travel = np.array(frame.travel, dtype=float)
+        return rotate_x(frame.tilt) @ (self.translation_sense * travel)
+
+    def forward(self, position: FibsemStagePosition, point: np.ndarray) -> np.ndarray:
+        """Where a shuttle point is in the chamber with the stage at ``position``."""
+        stage = _xyz(position)
+        travelled = self.translation_sense * (stage - self._centre())
+        on_carriage = self._turn(position.r) @ point + travelled
+        return rotate_x(position.t or 0.0) @ (on_carriage - self._axis()) + self._axis()
+
+    def point_at(
+        self, position: FibsemStagePosition, chamber: np.ndarray
+    ) -> np.ndarray:
+        """The shuttle point that sits at a chamber point with the stage at ``position``."""
+        on_carriage = rotate_x(-(position.t or 0.0)) @ (chamber - self._axis())
+        travelled = self.translation_sense * (_xyz(position) - self._centre())
+        return self._turn(position.r).T @ (on_carriage + self._axis() - travelled)
+
+    def solve(
+        self, point: np.ndarray, chamber: np.ndarray, r: float, t: float
+    ) -> Tuple[float, float, float]:
+        """The stage (x, y, z) that puts a shuttle point at a chamber point, at (r, t).
+
+        Linear, because the orientation fixes both rotary joints.
+        """
+        on_carriage = rotate_x(-t) @ (chamber - self._axis()) + self._axis()
+        travelled = on_carriage - self._turn(r) @ point
+        stage = self._centre() + self.translation_sense * travelled
+        return float(stage[0]), float(stage[1]), float(stage[2])
+
+    def surface_normal(self, r: float, t: float) -> np.ndarray:
+        """The sample surface normal in the chamber."""
+        return rotate_x(t) @ self._surface_normal_on_carriage(r)
+
+    def _surface_normal_on_carriage(self, r: float) -> np.ndarray:
+        return self._turn(r) @ rotate_x(-self.shuttle_pre_tilt) @ UP
+
+    # -- the three operations ----------------------------------------------------------
+
+    def place(
+        self,
+        position: FibsemStagePosition,
+        orientation: Tuple[float, float],
+        device: str = BEAMS,
+        source: str = BEAMS,
+    ) -> FibsemStagePosition:
+        """The stage position that holds the site ``position`` has at ``source``'s
+        focus at ``device``'s focus instead, in ``orientation`` (r, t). A new position.
+        """
+        r, t = orientation
+        point = self.point_at(position, self.focus(source))
+        placed = deepcopy(position)
+        placed.x, placed.y, placed.z = self.solve(point, self.focus(device), r, t)
+        placed.r, placed.t = r, t
+        return placed
+
+    def draw(
+        self,
+        position: FibsemStagePosition,
+        base: FibsemStagePosition,
+        view_tilt: float,
+        device: str = BEAMS,
+    ) -> Tuple[float, float]:
+        """Where the site at ``position`` appears in a view taken with the stage at
+        ``base``: image (x, y) from the view's centre, y up, in metres.
+
+        The site is the one ``position`` holds at ``device``'s focus, carried through
+        its own r and t and then through the base's, so any difference in rotation or
+        tilt between the two is handled the same way.
+        """
+        focus = self.focus(device)
+        seen = self.forward(base, self.point_at(position, focus)) - focus
+        return float(X_AXIS @ seen), float(image_y_axis(view_tilt) @ seen)
+
+    def step(
+        self, dx: float, dy: float, view_tilt: float, r: float, t: float
+    ) -> Tuple[float, float, float]:
+        """The stage (x, y, z) move along the sample surface that shifts the image by
+        (dx, dy), y up, at the orientation (r, t)."""
+        tilt = rotate_x(t)
+        # A site the stage steps to appears where `draw` puts it: against the travel.
+        seen = -self.translation_sense * tilt
+        rows = np.array(
+            [
+                X_AXIS @ seen,
+                image_y_axis(view_tilt) @ seen,
+                self._surface_normal_on_carriage(r),
+            ]
+        )
+        move = np.linalg.solve(rows, np.array([dx, dy, 0.0]))
+        return float(move[0]), float(move[1]), float(move[2])
+
+
+def _xyz(position: FibsemStagePosition) -> np.ndarray:
+    return np.array([position.x or 0.0, position.y or 0.0, position.z or 0.0])

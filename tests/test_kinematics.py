@@ -1,0 +1,155 @@
+"""The stage tree: its chain inverts, its three operations agree with each other, and
+it gives today's answers wherever today's code has one."""
+
+import importlib.util
+import json
+import math
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from fibsem.geometry.frames import StageModel, in_plane_slide, rotate_x
+from fibsem.geometry.kinematics import BEAMS, DeviceFrame, StageTree
+from fibsem.geometry.orientations import repose, rotate_about_centre
+from fibsem.structures.settings import FibsemStagePosition
+
+R = math.radians
+UM, MM = 1e-6, 1e-3
+CENTRE = (-422.66 * UM, 383.17 * UM)
+SEM, FIB, FM = (R(-70), R(35)), (R(110), R(17)), (R(107), R(20.3))
+TRAVEL = (48.7852 * MM, -0.087 * MM, 0.0)
+ROOT = Path(__file__).parent.parent
+GOLDEN = ROOT / "tests" / "fixtures" / "stage-model-golden.json"
+
+
+def _tree(**changes) -> StageTree:
+    fm = DeviceFrame("FM", travel=TRAVEL, tilt=FM[1], view_tilt=R(55.26))
+    settings = dict(
+        shuttle_pre_tilt=R(35),
+        rotation_reference=SEM[0],
+        rotation_centre=CENTRE,
+        devices={BEAMS: DeviceFrame(BEAMS), "FM": fm},
+    )
+    settings.update(changes)
+    return StageTree(**settings)
+
+
+def _at(orientation, x=2.038 * MM, y=-3.013 * MM, z=4 * MM) -> FibsemStagePosition:
+    return FibsemStagePosition(x=x, y=y, z=z, r=orientation[0], t=orientation[1])
+
+
+def _xyz(position) -> tuple:
+    return position.x, position.y, position.z
+
+
+@pytest.mark.parametrize("height", [0.0, 1 * MM])
+def test_the_chain_inverts(height):
+    tree = _tree(tilt_axis_height=height)
+    rng = np.random.default_rng(0)
+    for _ in range(20):
+        point, chamber = rng.normal(0, 5 * MM, 3), rng.normal(0, 5 * MM, 3)
+        r, t = rng.uniform(-np.pi, np.pi, 2)
+        x, y, z = tree.solve(point, chamber, r, t)
+        position = FibsemStagePosition(x=x, y=y, z=z, r=r, t=t)
+        assert tree.forward(position, point) == pytest.approx(chamber, abs=1e-12)
+        assert tree.point_at(position, chamber) == pytest.approx(point, abs=1e-12)
+
+
+@pytest.mark.parametrize("target", [SEM, FM, (R(15), R(-5))])
+def test_a_placed_site_is_drawn_at_the_centre_of_the_view(target):
+    tree, site = _tree(), _at(FIB)
+    placed = tree.place(site, target)
+    assert tree.draw(site, placed, R(52)) == pytest.approx((0.0, 0.0), abs=1e-12)
+
+
+def test_a_half_turn_is_todays_change_of_orientation():
+    tree, site = _tree(), _at(FIB)
+    today = repose(site, _at(FIB), _at(SEM), CENTRE)
+    assert _xyz(tree.place(site, SEM)) == pytest.approx(_xyz(today), abs=1e-12)
+
+
+def test_a_few_degrees_is_todays_exact_rotation():
+    tree, site = _tree(), _at(FIB)
+    today = repose(site, _at(FIB), _at(FM), CENTRE, exact_rotation=True)
+    assert _xyz(tree.place(site, FM)) == pytest.approx(_xyz(today), abs=1e-12)
+
+
+def test_a_device_is_its_travel_from_the_beams_and_back():
+    tree, site = _tree(), _at(FIB)
+    at_fm = tree.place(site, FM, "FM")
+    turned = rotate_about_centre(site, CENTRE, R(3))
+    travel = [a - b for a, b in zip(_xyz(at_fm), _xyz(turned))]
+    assert travel == pytest.approx(TRAVEL, abs=1e-12)
+    back = tree.place(at_fm, FIB, BEAMS, "FM")
+    assert _xyz(back) == pytest.approx(_xyz(site), abs=1e-12)
+
+
+def test_a_stage_without_rotation_keeps_its_place_when_turned_over():
+    tree = StageTree(has_rotation=False)
+    site = FibsemStagePosition(x=1 * MM, y=2 * MM, z=3 * MM, r=0.0, t=R(-128))
+    assert _xyz(tree.place(site, (0.0, R(-180)))) == pytest.approx(_xyz(site))
+    assert [link.name for link in tree.links()][-2:] == ["carriage_z", "shuttle"]
+
+
+@pytest.mark.parametrize("orientation", [SEM, FIB, FM])
+@pytest.mark.parametrize("view", [0.0, R(52), R(55.26)])
+def test_a_step_stays_on_the_surface_and_lands_where_asked(orientation, view):
+    tree, base = _tree(), _at(orientation)
+    dx, dy, dz = tree.step(120 * UM, -80 * UM, view, *orientation)
+    # A stage move, as the direction the site it reaches lies in the chamber.
+    carried = -tree.translation_sense * rotate_x(orientation[1]) @ [dx, dy, dz]
+    assert carried @ tree.surface_normal(*orientation) == pytest.approx(0, abs=1e-15)
+    moved = _at(orientation, base.x + dx, base.y + dy, base.z + dz)
+    assert tree.draw(moved, base, view) == pytest.approx((120 * UM, -80 * UM))
+
+
+@pytest.mark.parametrize("orientation", [SEM, FIB])
+def test_a_step_is_todays_at_the_reference_and_its_half_turn(orientation):
+    tree, today = _tree(), StageModel(R(35), SEM[0])
+    args = (120 * UM, 120 * UM, R(55.26), *orientation)
+    assert tree.step(*args) == pytest.approx(in_plane_slide(today, *args), abs=1e-12)
+
+
+def test_the_lean_away_from_the_half_turn_is_the_open_question():
+    """Three degrees from the half turn the tree leans the surface the other way from
+    today's step: twice the lean, in the surface normal."""
+    tree, today = _tree(), StageModel(R(35), SEM[0])
+    args = (120 * UM, 0.0, R(55.26), *FM)
+    gap = np.subtract(tree.step(*args), in_plane_slide(today, *args))
+    lean = 120 * UM * math.sin(R(3)) * math.sin(R(35))
+    assert np.linalg.norm(gap) == pytest.approx(2 * lean, rel=0.02)
+
+
+def _board():
+    path = ROOT / "scripts" / "stage_model_board.py"
+    spec = importlib.util.spec_from_file_location("stage_model_board", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+@pytest.mark.parametrize("label", ["sim-arctis", "offset-fm-own-orientation"])
+def test_todays_outputs_are_the_golden_values(label):
+    board = _board()
+    shipped, change = next(row[1:] for row in board.configurations() if row[0] == label)
+    cells = board.collect(board.session(shipped, change))
+    golden = json.loads(GOLDEN.read_text())[label]
+    for key, cell in cells.items():
+        assert np.allclose(cell["today"], golden[key], atol=1e-9), key
+
+
+def test_the_board_names_every_difference():
+    board = _board()
+    shipped, change = next(
+        row[1:] for row in board.configurations() if row[0] == board.OWN_ORIENTATION
+    )
+    cells = board.collect(board.session(shipped, change))
+    kinds = {key: board.status(cell)[0] for key, cell in cells.items()}
+    assert kinds == {
+        "orientation": "match",
+        "device": "match",
+        "step": "open",
+        "image": "fixed",
+        "map": "match",
+    }
