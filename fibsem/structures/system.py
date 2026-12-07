@@ -25,6 +25,11 @@ import numpy as np
 import fibsem
 from fibsem.codec import NamedEnum, Timestamp, decode, encode, saved
 from fibsem.codec.upgrades.device_keys import older_device_keys
+from fibsem.structures.device_calibration import (  # noqa: F401 - their home
+    DEVICE_AXES,
+    DeviceCalibration,
+    _stage_position_to_dict,
+)
 from fibsem.structures.params import Configurable, Display, RangeLimit, param
 from fibsem.structures.settings import (
     BeamSettings,
@@ -72,17 +77,6 @@ class ChamberState(Enum):
             return cls(str(name).lower())
         except ValueError:
             return cls.UNKNOWN
-
-
-# The axes a device is allowed to constrain.
-#
-# Linear only, and that is the model rather than a shortcut: a device is a *place*,
-# and the pose the sample is held in once the stage is there is the orientation, which
-# is the other axis of this model entirely. A device that also fixed r or t would be
-# the same conflation this is here to undo. It also sidesteps a units question --
-# x/y/z are metres in the configuration, while `rotation_reference` and
-# `shuttle_pre_tilt` are degrees, converted at use.
-DEVICE_AXES = ("x", "y", "z")
 
 
 # The named orientations the microscope derives poses for -- see
@@ -354,81 +348,6 @@ def _device_pose_from_dict(ddict: Optional[dict]) -> Optional[FibsemStagePositio
     )
 
 
-def _stage_position_to_dict(position: FibsemStagePosition) -> Dict[str, float]:
-    return {
-        axis: float(getattr(position, axis))
-        for axis in ("x", "y", "z", "r", "t")
-        if getattr(position, axis) is not None
-    }
-
-
-@dataclass
-class DeviceCalibration:
-    """Where the stage travels between the beams and an offset FM, measured.
-
-    Both origins are the centre of the holder's slot 1: ``fibsem`` with it at the
-    beams' coincidence point, in the pose the FM images from, and ``fm`` with it
-    under the objective, read at the FM. The stage travels by ``fm - fibsem``, in
-    place of the FM entry's nominal ``offset``, which stays for the calibration's
-    own first trip. ``holder`` is the holder it was measured on (None: any, as
-    the simulator's file states); ``sites`` are each site's measurements, and
-    ``checked`` is False when one site measured it, with none to agree.
-    """
-
-    fibsem: FibsemStagePosition
-    fm: FibsemStagePosition
-    holder: Optional[str] = None
-    when: Optional[str] = None
-    sites: List[Dict[str, Any]] = field(default_factory=list)
-    checked: bool = True
-
-    def translation(self) -> FibsemStagePosition:
-        """The stage move from the beams to the FM, on the device axes."""
-        return FibsemStagePosition(
-            **{
-                axis: getattr(self.fm, axis) - getattr(self.fibsem, axis)
-                for axis in DEVICE_AXES
-                if getattr(self.fm, axis) is not None
-                and getattr(self.fibsem, axis) is not None
-            }
-        )
-
-    def holds_for(self, holder: str) -> bool:
-        """Was it measured on *holder*, or on no holder in particular?"""
-        return self.holder is None or self.holder == holder
-
-    def to_dict(self) -> dict:
-        ddict: Dict[str, Any] = {
-            "fibsem": {"origin": _stage_position_to_dict(self.fibsem)},
-            "fm": {"origin": _stage_position_to_dict(self.fm)},
-            "holder": self.holder,
-        }
-        if self.when is not None:
-            ddict["when"] = self.when
-        if self.sites:
-            ddict["sites"] = list(self.sites)
-        if not self.checked:
-            ddict["checked"] = False
-        return ddict
-
-    @staticmethod
-    def from_dict(ddict: dict) -> "DeviceCalibration":
-        def origin(name: str) -> FibsemStagePosition:
-            values = (ddict.get(name) or {}).get("origin")
-            if not values:
-                raise ValueError(f"calibration.devices.{name} states no origin.")
-            return FibsemStagePosition(**{k: float(v) for k, v in values.items()})
-
-        return DeviceCalibration(
-            fibsem=origin("fibsem"),
-            fm=origin("fm"),
-            holder=ddict.get("holder"),
-            when=ddict.get("when"),
-            sites=list(ddict.get("sites") or []),
-            checked=bool(ddict.get("checked", True)),
-        )
-
-
 # What a configured device's range is when it states none: 1 mm on each axis its origin
 # sets.
 DEFAULT_DEVICE_RANGE_EXTENT: float = 1.0e-3
@@ -620,9 +539,20 @@ class StageSystemSettings(Configurable):
     # until it is run.
     device_calibration: Optional[DeviceCalibration] = None
 
-    def fm_calibrated(self) -> bool:
-        """Is there an Fluorescence Microscope Travel calibration that holds for the fitted holder?"""
-        calibration = self.device_calibration
+    def calibration_in(
+        self, orientation: Optional[str] = None
+    ) -> Optional[DeviceCalibration]:
+        """The Fluorescence Microscope Travel calibration measured in *orientation* (None: the FM's
+        first listed), or None where there is none."""
+        fm = self.devices.get("FM")
+        default = fm.available_orientations[0] if fm is not None else None
+        record = self.device_calibration
+        return None if record is None else record.in_orientation(orientation, default)
+
+    def fm_calibrated(self, orientation: Optional[str] = None) -> bool:
+        """Is there an Fluorescence Microscope Travel calibration that holds for the fitted holder,
+        measured in *orientation* (None: the FM's first listed)?"""
+        calibration = self.calibration_in(orientation)
         return calibration is not None and calibration.holds_for(self.active_holder)
 
     def calibrated_device(self, name: str) -> StageDeviceSettings:

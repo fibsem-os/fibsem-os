@@ -58,6 +58,11 @@ from fibsem.geometry.orientations import (
     tilt_for_milling_angle,
 )
 from fibsem.services.core import Service
+from fibsem.services.device_arrival import (
+    arrival_orientation,
+    refuse_uncalibrated_fm_travel,
+    travelling_in,
+)
 from fibsem.services.stage_route import RouteStep, absolute_route
 from fibsem.structures.settings import BeamType, FibsemStagePosition
 from fibsem.structures.system import (
@@ -730,26 +735,10 @@ class StageMovement(Service):
         stage_position: FibsemStagePosition,
         orientation: Optional[str] = None,
     ) -> Optional[str]:
-        """The orientation a position has to be re-posed into for `device`, or None.
-
-        One rule, shared by the move (`move_to_device`) and the conversion
-        (`to_device`) so the stage arrives where the conversion said it would. An
-        explicit ask is honoured as asked. Otherwise the pose is kept whenever the
-        device can image from it -- a traverse must not discard a tilt somebody
-        dialled in -- and the device's first declared acquisition orientation stands
-        in when it cannot. None means "keep the pose".
-        """
-        if orientation is not None:
-            return orientation
-        allowed = self._device(device).available_orientations
-        current = self.stage_orientation(stage_position)
-        if allowed and current not in allowed:
-            # Back from an offset FM's own pose, the beam pose beside it: a tilt at
-            # the same rotation, not a turn to the first the beams list.
-            if current == "FM" and not self.fm_is_a_pose() and "FIB" in allowed:
-                return "FIB"
-            return allowed[0]
-        return None
+        """The orientation a position has to be re-posed into for `device`, or None
+        to keep it. One rule, shared by the move (`move_to_device`) and the conversion
+        (`to_device`) so the stage arrives where the conversion said it would."""
+        return arrival_orientation(self, device, stage_position, orientation)
 
     @query
     def target_position(
@@ -1886,21 +1875,8 @@ class StageMovement(Service):
         compustage or a system with no FM."""
         return self.travels_to_fm() and not self.parent.system.stage.fm_calibrated()
 
-    def _refuse_uncalibrated_fm_travel(self) -> None:
-        if getattr(self._calibrating, "on", False) or not self.fm_calibration_needed():
-            return
-        stage = self.parent.system.stage
-        calibration = stage.device_calibration
-        if calibration is not None:
-            raise ValueError(
-                f"Recheck Fluorescence Microscope Travel first: it was calibrated on the holder "
-                f"'{calibration.holder}', and '{stage.active_holder}' is fitted. "
-                "Travel to the fluorescence microscope stays off until then."
-            )
-        raise ValueError(
-            "Calibrate Fluorescence Microscope Travel first: travel to the fluorescence microscope stays "
-            "off until the Fluorescence Microscope Travel calibration is run for this holder."
-        )
+    def _refuse_uncalibrated_fm_travel(self, orientation: Optional[str] = None) -> None:
+        refuse_uncalibrated_fm_travel(self, orientation)
 
     @contextmanager
     def calibrating(self) -> Iterator[None]:
@@ -1956,7 +1932,8 @@ class StageMovement(Service):
             )
 
         if device == "FM" and source != "FM":
-            self._refuse_uncalibrated_fm_travel()
+            held = desired or self.stage_orientation(stage_position)
+            self._refuse_uncalibrated_fm_travel(held)
 
         steps: List[RouteStep] = []
         if desired is None and source == device:
@@ -2033,7 +2010,8 @@ class StageMovement(Service):
     ) -> List[RouteStep]:
         """The traverse from one device to another, or none where they share a place.
         Ends at *start* moved by it, where *start* is known."""
-        translation = self._device_translation(source, target)
+        with travelling_in(self, start):
+            translation = self._device_translation(source, target)
         if not _moves(translation):
             return []
         return [
