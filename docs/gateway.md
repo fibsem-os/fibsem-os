@@ -127,16 +127,22 @@ The page (`/ui/gateway`) is a launcher: it starts and stops the app and the agen
 computer. What a running agent is doing, and its questions, are on the app's Agent page. The list
 on the left has four pages:
 
-- **Overview.** While nothing runs: the **Microscope** (a configuration saved on this computer,
-  the default first, and **Connect when the app starts**) and the **App** (an app, an
-  experiment folder and **Show the window on this computer**), with **Start the app**. An app
+- **Overview.** A card each for the **Microscope**, the **App**, the **Device computers** and
+  the **Agent**. While nothing runs, the Microscope card says whether the app connects as it
+  starts and has the configuration picker (the default first), with **Edit configurations**
+  in its title; the App card has the app, then the experiment folder, then one row of start
+  choices (**Show the window on this computer**, **Connect to the microscope**, and **Also
+  start device computers** when one is down) beside **Start**. An app
   shows only what its start takes: an app for an instrument that isn't a FIB-SEM may open
   no experiment, take no microscope connection, have no window of its own (it then runs
   without one), and have settings of its own (its server, a folder), passed to it as
   `--<name> <value>`. While it
-  runs: one row for the microscope, with Connect or Disconnect, and one for the app, with
-  **Open the app** and **Stop** (Stop asks first in a dialog; with its window, it closes the window).
-  Under them, the **Agent** card (below). Beside them, on the right (on top in a narrow
+  runs: the Microscope card is one row, with Connect or Disconnect, and the App card one
+  row, with **Open the app** and **Stop app** (it asks first in a dialog; with its window,
+  it closes the window). The Device computers card lists every Device Server, with how many
+  are up in its title, and **New**. A running agent is one row too: its goal, what it runs
+  with, **Open the Agent page** and **End**.
+  Beside them, on the right (on top in a narrow
   window): **Waiting for you**, every ask that waits for someone at this computer in one
   list (what this computer is for, until someone picks; a computer asking to pair with
   its Device Server; an agent asking to connect), and **Recent events**, the last lines of
@@ -228,10 +234,9 @@ server:
   python: C:\vendor\envs\sdk\python.exe
 ```
 
-Overview shows it under Microscope, in Devices: a line with how many Device Servers and
-devices, which opens to each Device Server (running, starting or stopped, its address and
-version) and whether each device it serves answers (from its `/health`, read with this install's Device
-Server token). The list opens by itself when one is not well.
+Overview shows it in the Device computers card, a row for each Device Server (running,
+starting or stopped, and since when) and whether each device it serves answers (from its
+`/health`, read with this install's Device Server token).
 One that ends is not started again by itself: it shows stopped with its last
 log lines, until Start. Stop ends it by its stop file, so it switches its devices off as it
 ends. Only the operator starts and stops it; a hub reads it at `GET /gateway/device-server`.
@@ -246,7 +251,7 @@ Device Server, named by a `remote: <address>:<port>` entry in the microscope con
 The gateway reads those entries from the configuration the app connects with (the app's own,
 else the one chosen on Overview, else the default), so there is no second list, and asks
 each Device Server how it is every 10 seconds, with the token this computer was paired with there.
-Overview lists them under Microscope, in Devices, beside this computer's own: running, not
+Overview lists them in the Device computers card, beside this computer's own: running, not
 answering, not paired, another version (its routes are another minor version's), or tunnel
 down, and whether each of its devices answers. `GET /gateway` has the same list in
 `device_servers`, which is what a hub reads.
@@ -270,7 +275,7 @@ accept its host key). The gateway stores no secret and makes no key; when ssh ca
 the row says what ssh said. A port that already answers here, such as a tunnel opened by
 hand, is used as it is.
 
-New, beside Devices, points one device at a Device Server (its name, the address and port, and
+New, in the Device computers card's title, points one device at a Device Server (its name, the address and port, and
 the tunnel if any), and Remove, in a Device Server row's menu (**…**), takes it off. Each changes only that
 device's entry in the configuration (its `remote:` and `tunnel:`), keeping the file as it was
 beside it the first time (`<name>.yaml.bak`), and counts from the app's next connect. Only the
