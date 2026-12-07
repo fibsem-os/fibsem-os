@@ -1,63 +1,128 @@
 # Changes
 
-## v0.6.0 (unreleased)
+## v0.7.0 (unreleased)
 
-0.6.0 is everything on main since v0.5.3 except the agent and the gateway, which are not
-part of this release. Its headlines:
+On main since 0.6.0 was branched. Notes are added here as changes land.
 
-- **Python 3.10 or newer**, and the old `microscope.get`/`set` scripting calls are gone
-  (see Requirements and Scripting API below).
-- **A web app.** The App Server (Tools → Host, off until you turn it on) serves a web app
-  in the browser: the microscope, the open experiment and its files, lamellae, grids and
-  Slack notifications.
-- **Grid screening for everyone**: a Grids tab, grid tasks and a screening report, no
-  longer behind a preference.
-- **A record of every run** (`events.jsonl`), an experiment replay and a new HTML report.
-- **A new image file format** (0.60), smaller and quicker to preview. 0.5.x opens its
-  FIB/SEM images without their metadata.
-- **Settings and experiments move to `~/.fibsem`**, out of the installed package.
+### Web app and App Server
 
-The agent and the gateway stay in the code, and a git checkout of fibsem-os runs them
-as before. An install from PyPI shows neither: there is no agent chip or Agent page,
-`fibsem-agent`, `fibsem-mcp` and `fibsem-gateway` say they are not part of this release,
-and a `FibsemClient` script acts as the operator. `FIBSEM_UNRELEASED=1` turns them on.
+- **The web app** is at `/ui/` on the App Server. Its pages:
+  - **Microscope**: connect and disconnect the microscope (refused while a run is on),
+    and the latest SEM, FIB and FM images with a scalebar and the same metadata bar as
+    the window.
+  - **Experiment**: what the open experiment is and a file explorer for its files.
+    TIFF images open in a full image viewer.
+  - **Lamellae** and **Grids**: each lamella's History and each grid's overview,
+    read-only. Grid overviews open in the image viewer.
+  - Volume experiments show their positions with a slice scrubber.
+  - **Settings**, including Slack notifications (below).
+- A browser pairs with a code shown in the window. Decisions made from the web app are
+  recorded as the operator's.
+- `FibsemClient` and the App Server's routes can insert the FM objective at a safe tilt,
+  plan a lamella run or a queue addition with its time estimate, save and return to
+  named stage positions, set and move to Volume positions, and export an image with its
+  scalebar or a lamella's animation as the window does.
+- The microscope routes are under `/microscope` (`/microscope/state`,
+  `/microscope/devices`, `/microscope/services`); read-only queries are at
+  `/services/{service}/queries/{query}`. A refused move or bad value answers 4xx with
+  `error_type` and `message`, a cancelled command 409, a bad argument 422 naming the
+  parameter, and a key the command does not read is refused naming where it belongs.
+- `fibsem-autolamella-server` and `fibsem-volume` with `--config` connect to that
+  configuration's microscope instead of the Demo one.
+- Turn the microscope's devices on or off for the session in Tools → Host; Preferences
+  sets what a new session starts with. Disabling a beam in an applied configuration
+  now takes effect.
+- `FibsemClient.wait_for_run` raises the run's own exception
+  (`OperationCancelledError` for a stopped run, `DeviceFault` for a hardware refusal)
+  instead of `RuntimeError`.
 
-METEOR and other offset fluorescence microscopes are a preview in 0.6.0: the support
-below is in, and tested on the simulator and in one session at a METEOR, but not yet
-checked end to end on one. 0.6.1 is the release that says it works.
+### Slack
 
-Fixes for 0.6 are cut from `release/v0.6.x`, and fixes for v0.5 from `release/v0.5.x`, the branch v0.5.2 and v0.5.3 were tagged
-from, and are listed under their own version below; a fix that belongs in both lands on
-main first and is cherry-picked there.
+- **The instrument can post to a Slack channel**: what needs an answer, what failed and
+  when a run finishes. Set it up in the web app's Settings → Notifications, or with
+  `fibsem-cli notify setup '#channel'`, which sends a test.
+- **Store the Slack token once** with `fibsem-cli key set FIBSEM_SLACK_TOKEN`. It is kept
+  in Windows Credential Manager or the macOS Keychain instead of an environment
+  variable.
+
+### fibsem-cli
+
+- **`fibsem-cli` acts through the App Server, as the operator.** It no longer connects
+  to the microscope itself: it reaches the App Server running on this machine (or
+  `--url`) with the operator token, so its moves and writes take the same routes and
+  checks as the window, and go on the experiment's record. `--manufacturer`,
+  `--ip-address` and `--config` are gone from it (the headless servers keep them).
+- Commands are in groups: `microscope get-info` and `get-state`; `stage get-position`,
+  `move-absolute`, `move-relative`, `move-to-orientation`, `move-to-device`,
+  `move-to-milling-angle`; `beam acquire-image`, `auto-focus`, `auto-contrast`, `blank`,
+  `unblank`, `set-parameters`, `turn-on`, `turn-off`; `hardware-check`;
+  `experiment list-all`; `device` and `service` with `list`, `describe`,
+  `get-parameter`, `set-parameter`, `call-command`, `call-query`. Beams are chosen with
+  `--beam-type ELECTRON|ION`, stage axes with `--x --y --z --r --t`.
+- `stage move-absolute` is the safe move, and crosses to another device by the
+  traverse. `beam set-parameters` refuses a read-only or invalid value and says when a
+  value was clipped to its limits.
+- Every length is in µm and dwell times in µs (`acquire --hfw` was in metres). `beam
+  acquire-image --out DIR` saves the images on this machine.
+- `device`/`service call-command` waits for a long command; Ctrl-C stops it.
+- `experiment list-all` lists the app's experiments folder, filtered by `--instrument`,
+  `--operator`, `--days`, `--since` and `--until`. `--root` and `--recent` are gone.
+- `hardware-check` checks the devices the App Server serves, including every
+  fluorescence setting; it never moves the objective or the stage.
+- New commands that need no App Server: `pair-device` (pair with a Device Server),
+  `notify` (Slack notifications) and `key` (store a key or token in this PC's
+  credential store).
+
+### Examples
+
+- The examples live in one folder, `examples/`: the API scripts that were in `example/`
+  (`example_imaging.py` is now `imaging.py`, `example.py` is `quickstart.py`, and the
+  slice and view, lithography and AutoLamella V1 examples each have a folder with their
+  protocol) and the Script Manager examples, now in `examples/app_scripts/`. The
+  remaining notebooks are removed: the getting-started notebooks in `example/`, the
+  AutoLamella exports notebook, the segmentation example and the Tescan test notebook,
+  none of which ran against this release.
+
+## v0.6.0 (07/12/2026)
+
+All changes since v0.5.3. Main changes:
+
+- Python 3.10 or newer required; `microscope.get`/`set` removed (see Requirements and
+  Scripting API).
+- Grid workflows (Grids tab, grid tasks, screening report) are now publicly available.
+- Each experiment records `events.jsonl`; new experiment replay and HTML report.
+- New image file format (0.60). 0.5.x opens 0.6 FIB/SEM images without their metadata.
+- Settings and experiments move to `~/.fibsem`.
+
+v0.5 fixes are released from `release/v0.5.x` and listed under their own versions.
 
 ### Requirements
 
 - **Python 3.10 or newer is required.** 0.5.3 is the last release that supports
   Python 3.8 and 3.9, and pip on those versions keeps installing it. Windows 7
-  cannot run Python 3.10: a Windows 7 support PC can stay on 0.5.3, or fibsemOS can
-  run on a Windows 10 or newer computer on the microscope network.
+  cannot run Python 3.10: stay on 0.5.3 there, or run fibsemOS on a Windows 10 or newer
+  computer on the microscope network.
 - **AutoScript 4.9 or later is required**, up from 4.7. With an older AutoScript the
   ThermoFisher microscope is unavailable, and the connection error names the version
   found.
 - `imagecodecs` is now installed with fibsemOS, so compressed TIFFs (Zeiss ZEN exports,
   METEOR ImageJ stacks) open on a fresh install. The reports no longer need the
   `reporting` extra.
+- `cryptography` and `colorama` are now installed with fibsemOS, because AutoScript 4.14
+  imports them without installing them.
 
 ### Files and folders
 
-- **fibsemOS keeps its settings, session state, logs, new experiments, and your
-  protocols and scripts in `~/.fibsem`** instead of inside the
-  installed package. The first start copies or moves them there and logs what it did.
-- **Images are saved in the 0.60 format.** FIB/SEM images are OME-TIFF with fibsemOS's
-  metadata inside, like the FM stacks already were. Pages are zlib-compressed, and a
-  large image or a z-stack carries 1/4 and 1/8 size copies so previews open quickly.
-  Every image saved by an earlier version opens as before and is never rewritten.
-  **fibsemOS 0.5.x opens a FIB/SEM image saved by 0.6 without its metadata** (no pixel
-  size, stage position or beam settings), so update every computer that opens your
-  experiments. FM stacks open fully in either version.
-- **Each run of a task saves into its own folder**, `<lamella>/<task name>/<date-time>/`,
-  so running a task again keeps the earlier run's images. Experiments from earlier
-  versions keep their files where they are.
+- Settings, session state, logs, new experiments, protocols and scripts are stored in
+  `~/.fibsem` (or `FIBSEM_HOME`) instead of the installed package. The first start moves
+  them and logs what it moved.
+- Images are saved in the 0.60 format: FIB/SEM images are OME-TIFF with fibsemOS
+  metadata (as FM stacks already were), zlib-compressed, with 1/4 and 1/8 size copies
+  for large images and z-stacks. Older images open as before and are never rewritten.
+- 0.5.x opens a FIB/SEM image saved by 0.6 without its metadata (pixel size, stage
+  position, beam settings). FM stacks open fully in both versions.
+- Each run of a task saves to its own folder, `<lamella>/<task name>/<date-time>/`.
+  Experiments from earlier versions keep their existing layout.
 - Correlation runs are saved as `correlation.json` version 2. Runs saved by earlier
   versions open and are converted the next time they are saved; earlier versions cannot
   fully open runs saved by 0.6.
@@ -74,9 +139,8 @@ main first and is cherry-picked there.
 
 ### Scripting API: the old string-key calls are removed
 
-Scripts and plugins that drive the microscope directly need these changes. 0.5.3 still
-has every call below and does not warn about any of them; 0.6.0 removes them without a
-warning release in between. The [device guide](docs/developers/devices.md#from-getset-to-devices)
+Scripts and plugins that drive the microscope directly need these changes. 0.5.3 has
+every call below without a deprecation warning. The [device guide](docs/developers/devices.md#from-getset-to-devices)
 lists where each key went.
 
 - **`microscope.get("key", beam_type)` and `microscope.set("key", value, beam_type)`
@@ -110,8 +174,7 @@ lists where each key went.
   removed.** Show an image in the app's SEM or FIB view with
   `microscope.imaging.show(image)`; its own beam type picks the view. Listen on
   `microscope.imaging.image_shown`. As before, only images sent there are shown,
-  never every acquisition, and the App Server event kinds are still
-  `sem_acquisition` and `fib_acquisition`.
+  never every acquisition.
 - **`microscope.stage_position_changed` is removed.** Listen on the stage device
   instead: `microscope.stage.position.changed.connect(slot)`. It fires on any read or
   move of the stage, not only from `get_stage_position()`. The last position is
@@ -119,10 +182,9 @@ lists where each key went.
   read); the private `microscope._stage_position` cache is gone.
 - **A stage or manipulator position's `changed` signal ignores moves under 1e-6** on
   every axis (metres and radians), compared with the position it last signalled, so
-  readback jitter no longer signals a move. The overviews, the stage readout, the
-  holder calibration dialog and the App Server feed now follow
-  `microscope.stage.position.changed`, so a move made through the stage device is
-  seen at once. The App Server event kind is still `stage_position_changed`.
+  readback jitter no longer signals a move. The overviews, the stage readout and the
+  holder calibration dialog now follow `microscope.stage.position.changed`, so a move
+  made through the stage device is seen at once.
 - **`microscope.move_to_microscope(target)` is removed.** Call
   `microscope.move_to_device(target)`; pass `orientation="SEM"` to land at SEM when
   returning to the beams, as the old method did on a compustage.
@@ -172,9 +234,6 @@ lists where each key went.
   `fibsem.strategies`), AutoLamella tasks under `fibsem.autolamella.tasks` (was
   `fibsem.tasks`), and grid tasks under `fibsem.grid.tasks`. Grid task plugins import
   from `fibsem.workflows.grid`, and `Attention` from `fibsem.workflows.attention`.
-- `FibsemClient.wait_for_run` raises the run's own exception
-  (`OperationCancelledError` for a stopped run, `DeviceFault` for a hardware refusal)
-  instead of `RuntimeError`.
 - A new image-based brightness and contrast routine,
   `microscope.imaging.auto_brightness_contrast`, limits how many images it takes and
   raises rather than leave a mostly black or white image.
@@ -182,13 +241,6 @@ lists where each key went.
   objective or changing the filter. The example scripts and demos run again.
 - The two FM notebooks (`fibsem/fm/fm-notebook.ipynb`, `fm-example-notebook.ipynb`) are
   removed.
-- The examples live in one folder, `examples/`: the API scripts that were in `example/`
-  (`example_imaging.py` is now `imaging.py`, `example.py` is `quickstart.py`, and the
-  slice and view, lithography and AutoLamella V1 examples each have a folder with their
-  protocol) and the Script Manager examples, now in `examples/app_scripts/`. The
-  remaining notebooks are removed: the getting-started notebooks in `example/`, the
-  AutoLamella exports notebook, the segmentation example and the Tescan test notebook,
-  none of which ran against this release.
 - **For task and plugin authors:** a task type lists the questions it asks in `asks`
   (was `questions`) and asks them with `ask`; every decision lands through
   `Experiment.decide`. Milling stages can list monitors (plugins that run during each
@@ -197,72 +249,9 @@ lists where each key went.
   choices, a doc); plugins written with the v0.5 field metadata still load, and log
   what replaced it.
 
-### Web app and App Server
-
-The App Server lets a browser on this PC, or one you pair, see and run the microscope.
-It is off by default: turn it on, and choose whether it serves the microscope and its
-devices, in Tools → Host. Both choices are remembered.
-
-- **The web app** is at `/ui/` on the App Server. Its pages:
-  - **Microscope**: connect and disconnect the microscope (refused while a run is on),
-    and the latest SEM, FIB and FM images with a scalebar and the same metadata bar as
-    the window.
-  - **Experiment**: what the open experiment is and a file explorer for its files.
-    TIFF images open in a full image viewer.
-  - **Lamellae** and **Grids**: each lamella's History and each grid's overview,
-    read-only. Grid overviews open in the image viewer.
-  - Volume experiments show their positions with a slice scrubber.
-  - **Settings**, including Slack notifications (below).
-- A browser pairs with a code shown in the window. Decisions made from the web app are
-  recorded as the operator's.
-- `FibsemClient` and the App Server's routes can insert the FM objective at a safe tilt,
-  plan a lamella run or a queue addition with its time estimate, save and return to
-  named stage positions, set and move to Volume positions, and export an image with its
-  scalebar or a lamella's animation as the window does.
-- The microscope routes are under `/microscope` (`/microscope/state`,
-  `/microscope/devices`, `/microscope/services`); read-only queries are at
-  `/services/{service}/queries/{query}`. A refused move or bad value answers 4xx with
-  `error_type` and `message`, a cancelled command 409, a bad argument 422 naming the
-  parameter, and a key the command does not read is refused naming where it belongs.
-- `fibsem-autolamella-server` and `fibsem-volume` with `--config` connect to that
-  configuration's microscope instead of the Demo one.
-
-### Slack notifications
-
-- **The instrument can post to a Slack channel**: what needs an answer, what failed and
-  when a run finishes. Set it up in the web app's Settings → Notifications, or with
-  `fibsem-cli notify setup '#channel'`, which sends a test.
-- **Store the Slack token once** with `fibsem-cli key set FIBSEM_SLACK_TOKEN`. It is kept
-  in Windows Credential Manager or the macOS Keychain instead of an environment
-  variable.
-
-### METEOR and offset fluorescence microscopes (preview)
-
-Not yet checked end to end on a METEOR; expect fixes in 0.6.1.
-
-- **A Device Server on the METEOR PC serves its FM.** Name it as an `fm` entry in
-  `~/.fibsem/device-server.yaml` and start the server with `--config`. Pair the
-  microscope PC with it once with `fibsem-cli pair-device <address>:<port> <code>`;
-  remote entries no longer take `code:` or `token:`.
-- **SEM to FM calibration.** Microscope Configuration → Calibration has "Calibrate SEM
-  to FM…", and the Movement tab has "Move to FM", off until the fitted holder is
-  calibrated. The way back to the beams is always allowed, and a move that travels
-  between the beams and the FM asks first, listing the route.
-- **Moves at the FM are guarded.** A stage move that would leave the FM, or rotate there,
-  with the objective inserted is refused: retract it first or use move to device.
-- Moving to the SEM, FIB or milling orientation by name keeps the sample under the
-  beam, rather than turning the stage and leaving it off-centre.
-- Lamellae marked at the beams get a fluorescence pose, and lamellae can be marked from
-  the FM view. Update position keeps a lamella's stored FM objective position.
-- Light power in watts matches the selected source, and a relative focus move stops at
-  the objective's user-defined limit.
-- On Odemis systems, drawing the fiducial pattern and any move or setting computed with
-  numpy no longer fail with "No module named 'numpy._core'" or hang.
-- The microscope configuration can turn the FM off with `fm.enabled: false` on every
-  system, including compustage and Odemis systems.
-
 ### Devices
 
+- **JEOL**: first release with a JEOL driver (`jeol-configuration.yaml`).
 - **Arctis**: the gas injection system (GIS port or multichem) is the `gis` device, with
   its needle, heater, valve and temperature, and the sputter coater is the
   `sputter_coater` device. The autoloader's working slot can be calibrated from the
@@ -284,33 +273,28 @@ Not yet checked end to end on a METEOR; expect fixes in 0.6.1.
   to the microscope. A rotation of 359.9° counts as the same place as 0.1°.
 - On a stage with a built-in shuttle, its slot is "Shuttle" and its holder "Built-in
   holder" (a slot calibrated under the old name is kept).
-- Turn the microscope's devices on or off for the session in Tools → Host; Preferences
-  sets what a new session starts with. Disabling a beam in an applied configuration
-  now takes effect.
+- Preferences sets which of the microscope's devices a session starts with. Disabling a
+  beam in an applied configuration now takes effect.
 
 ### Workflow
 
-- **What a task asks is on the record.** Each question a task asks while it runs (a
-  position, a point of interest, an alignment area, a detection, a mill's result) stays
-  in the experiment record with who decided it: your answer when supervised; nobody
-  when automated, in which case the value is used as proposed and recorded as
-  unreviewed. The Review tab is always on, and the "Review workflow (early access)"
+- Each question a task asks (a position, a point of interest, an alignment area, a
+  detection, a mill's result) is saved in the experiment record with who answered it.
+  Automated tasks use the proposed value and record it as unreviewed. The Review tab is always on, and the "Review workflow (early access)"
   preference is gone.
-- **One `attention` per task in the protocol**: `automated` or `supervised`, in place
+- Each task in a protocol has one `attention` setting, `automated` or `supervised`, in place
   of the `supervise` and `review` flags. Protocols saved with the flags still load and
   are written back in the new form. A supervised question always waits for an answer.
-- **The milling question reads Run Milling / Skip, then Mill Again / Accept**, and the
+- The milling question offers Run Milling / Skip, then Mill Again / Accept, and the
   spot burn question works the same way, with a fresh FIB image after each burn. Skip
   records the task as Skipped, so later tasks don't run on a lamella that was never
   milled.
-- **Setup's confirmations each have a switch.** The tilt to the milling angle and the
-  move to the milling position are asked as before, and each answer is recorded with
-  the stage position. `confirm_tilt` and `confirm_position` (both on) turn either
+- Setup's tilt and position confirmations each have a switch, and each answer is
+  recorded with the stage position. `confirm_tilt` and `confirm_position` (both on) turn either
   prompt off. Setup and Mill Fiducial ask you to check the alignment area, with a
   Confirm Alignment Area setting; the fluorescence tasks' position and autofocus
   confirmations and Mill Undercut's four detections are recorded the same way.
-- A question the app closed on is withdrawn when the experiment loads, instead of
-  reappearing as a decision to make.
+- A question left open when the app closed is withdrawn when the experiment loads.
 - On the Workflow tab, a task can't be dragged above a task it requires. Run again no
   longer queues a task twice. Mill Fiducial requires Setup Lamella Position in the
   default protocol.
@@ -319,7 +303,7 @@ Not yet checked end to end on a METEOR; expect fixes in 0.6.1.
   currents and task settings.
 - With no lamella card selected, the Lamella tab's Protocol page is empty instead of
   showing (and editing) the last lamella.
-- A lamella card's menu has **Export GIF**: the images its tasks took as an animated GIF
+- Lamella card menu: Export GIF, the images its tasks took as an animated GIF
   or WebP, one labelled frame per task, or its fluorescence z-stacks by channel.
 - A workflow that fails before its first task, or dies with an error, now says it
   failed. A save that fails during a run (a read-only or locked file, a full disk) fails
@@ -334,9 +318,11 @@ Not yet checked end to end on a METEOR; expect fixes in 0.6.1.
 
 ### Grids
 
-- **The grid workflow is available to everyone**: the Grids tab (a card per grid with
+- Grid workflows are now publicly available: the Grids tab (a card per grid with
   its overviews and history), the Workflow tab's Grids view, the Protocol tab's Grid
-  page and the grid screening report no longer need a preference.
+  page and the grid screening report.
+- Grid tasks run on grids the way lamella tasks run on lamellae. The first are Beam
+  overview (SEM or FIB) and Fluorescence overview.
 - New experiments' default protocol includes grid screening: an SEM overview (3 × 3 at
   500 µm) and a FIB overview (5 × 5 at 250 µm), sized to stay within the Arctis stage's
   reach.
@@ -344,7 +330,7 @@ Not yet checked end to end on a METEOR; expect fixes in 0.6.1.
   the ones it skipped, and the Grid page warns about it beforehand.
 - A grid can be marked Rework or Failed as well as Poor, a verdict records who set it,
   and a grid's card has Edit note; the note shows in the screening report.
-- **The grid screening report** opens as a page in the browser, with a PDF beside it
+- The grid screening report opens in the browser, with a PDF beside it
   where Edge or Chrome is installed.
 - A grid can't be renamed once a task has run on it, and naming a grid on the Sample
   view renames the experiment's grid instead of adding a second one.
@@ -356,12 +342,11 @@ Not yet checked end to end on a METEOR; expect fixes in 0.6.1.
 
 ### Overview tab and correlation
 
-- **An image from another microscope can be laid over the Overview tab**: a fluorescence
-  image, or any TIFF, PNG or JPEG. An import dialog confirms its axes, pixel size,
+- Images from another microscope (fluorescence, TIFF, PNG or JPEG) can be placed on the
+  Overview tab. An import dialog confirms its axes, pixel size,
   channels and mirroring; place it from its metadata, by dragging and turning, by
   clicking three matching points, or by resizing a corner. It is saved with the grid,
-  and each channel can be recoloured, hidden or re-contrasted. Large images open and
-  respond quickly.
+  and each channel can be recoloured, hidden or re-contrasted.
 - The grid bars can be dragged and turned into place with Align bars, are drawn
   foreshortened in a tilted view, and are saved with the grid. These controls are under
   a new Align button on the canvas toolbar.
@@ -381,12 +366,11 @@ Not yet checked end to end on a METEOR; expect fixes in 0.6.1.
 
 ### Milling
 
-- **Milling monitors** watch a stage while it mills and can pause it, report or end it.
+- Milling monitors run during a stage and can pause, report or end it.
   Two are built in: FM Intensity (ends or flags the stage on a fluorescence drop) and
   SEM Peek (an SEM image every N seconds). The History tab shows what each one said.
 - Alignment can use the whole frame for stages at or below a chosen current ("Full
-  Frame At Or Below", off by default). Alignment scores now say how good each match
-  was.
+  Frame At Or Below", off by default). Alignment scores report the match quality.
 - Prepare and the time estimate say which ion current the patterns mill at, and warn
   when the recipe asks for one the instrument doesn't list. A pattern the instrument
   can't draw (a bitmap on Tescan) stops with an error before anything is drawn.
@@ -394,7 +378,7 @@ Not yet checked end to end on a METEOR; expect fixes in 0.6.1.
   coincidence mill stopped.
 - The trench bitmap's image paths can be chosen in the form; the coincidence strategy's
   counts are whole numbers; the overtilt strategy offers the beam's own resolutions.
-- Fixes a stage that could hang after a failed pause, and the Arctis FM live view ending
+- Fixed: a stage could hang after a failed pause; and the Arctis FM live view ending
   during FM-monitored milling. Double-clicking a beam view during milling is refused in
   AutoLamella, as in the standalone UI.
 
@@ -413,23 +397,21 @@ Not yet checked end to end on a METEOR; expect fixes in 0.6.1.
 
 ### The experiment's record and reports
 
-- **Each experiment records `events.jsonl`** beside `logfile.log`: task starts and ends,
+- Each experiment records `events.jsonl` beside `logfile.log`: task starts and ends,
   each question and decision, stage moves and beam shifts, images and FM stacks with
   their files, milling stages and their results, alignments, autofocus, spot burns,
   grid loads, every edit to a lamella's plan with its value before and after, and who
   did each (the operator or the task). Runs from scripts record it too.
-- **The experiment replay** reads it: stage moves, alignment, milling and FM activity,
+- The experiment replay reads it: stage moves, alignment, milling and FM activity,
   each question and its decision, each plan edit, and who took each action.
-- **Tools → Reporting → Generate Report** writes an HTML report from the record, and its
-  PDF where Edge, Chrome or Chromium is installed: where the session's time went, a card
-  per lamella with its final images, runs and decisions, and what is worth a look. The
-  older report built from the log file is gone, so an experiment saved by 0.5.x, which
-  has no `events.jsonl`, has no report in 0.6: make its report with 0.5.3.
-- **The History tab** shows each milling run and how its stages ended, drift correction
+- Tools → Reporting → Generate Report writes an HTML report from the record, and its
+  PDF where Edge, Chrome or Chromium is installed: time per step, a card per lamella
+  with its final images, runs and decisions, and items to check. The log-file report is
+  removed; experiments saved by 0.5.x have no `events.jsonl`, so report them with 0.5.3.
+- The History tab shows each milling run and how its stages ended, drift correction
   under each mill, autofocus and alignment done outside a task, and folds a run's steps
   into one line when they all completed. It can show newest first.
-- The event log opens on the experiment's whole record, so an overnight run can be read
-  the next morning. The dashboard shows when a run stopped, stalled or failed.
+- The event log opens on the experiment's whole record. The dashboard shows when a run stopped, stalled or failed.
 - The fibsem revision recorded in experiments and shown in About is the commit alone.
 
 ### The app
@@ -448,78 +430,90 @@ Not yet checked end to end on a METEOR; expect fixes in 0.6.1.
 
 ### Image export
 
-- **File › Export Image saves an image with its scalebar and a bar of its acquisition
-  details**, to a PNG or TIFF or the clipboard, for a slide, a message or a figure. It
-  opens on the experiment's folder and takes an SEM/FIB image or a fluorescence stack.
+- File › Export Image saves an SEM/FIB image or fluorescence stack with a scalebar and
+  an acquisition details bar, to PNG, TIFF or the clipboard.
   The bar shows the detector or objective and up to five values (HFW, pixel size,
   voltage, current, working distance, dwell time, z-stack); a second row, off by
   default, says where the image came from: experiment, lamella or grid, task, date,
-  instrument, user, version. A value the file does not record is left out rather than
-  guessed. SEM/FIB images have contrast and gamma; a fluorescence stack shows a channel
+  instrument, user, version. Values the file does not record are left out. SEM/FIB images have contrast and gamma; a fluorescence stack shows a channel
   legend, and any channel can be left out. The export is drawn from the image file, not
   from the canvas, so canvas overlays (milling patterns, points, the ruler) are not in
   it.
 
 ### Microscope tab
 
-- **The quad view's fourth cell has pages**, in place of the empty "No Data" panel. The
-  arrows in its title step from one page to the next.
-- **Chamber: a drawing of the stage and the beams.** It is drawn from the stage position
-  the Microscope tab already reads and from the configuration, not from a camera, so it
-  works on every microscope. A side view shows the stage tilt and the two columns, turned
-  round when the stage is a half turn from its reference. A map of the stage from above
-  shows the travel limits, the calibrated holder slots with their grid boundaries, the
-  holder as a square round them, a separate station such as an offset fluorescence
-  microscope, the lamellae and the stage. One fills the cell and the other sits in the
-  corner; click the corner to swap them. The map has three zoom steps (travel, holder,
-  grid), on the − and + buttons or the wheel. At holder zoom it shows the whole holder
-  while the stage is on it, and anything off the map gets an arrow at its edge. The
-  holder's square is drawn from the slots, not measured: a holder file has no outline.
-- **Overview: the newest overviews of the grid the stage is on**, with that grid's
-  lamellae, the stage and the grid's edge marked. It follows the stage from grid to grid,
-  and the grid selector holds it on one. Chips switch between the grid's views. Overviews
-  from grid tasks and from the Overview tab both appear, as soon as they are saved; one
-  from the Overview tab is placed on the grid it was taken over, or listed under "Not on
-  a grid" when no grid can be found for it. Clicking a lamella selects it. Nothing on the
-  page moves the stage. Overviews from the fluorescence Overview tab are not shown yet.
+- A bar under each SEM, FIB and FM view shows the displayed image's acquisition details
+  (detector or objective, up to five values, time taken). Its menu chooses the fields,
+  kept per kind of view.
+- The quad view's fourth cell (was "No Data") has pages, switched with the arrows in
+  its title.
+- Chamber page: a drawing of the stage and beams from the stage position and the
+  configuration (no camera needed). Side view: stage tilt and both columns. Top view:
+  travel limits, calibrated holder slots and grid boundaries, the holder outline
+  (drawn from the slots), offset stations such as an FM, lamellae and the stage. Click
+  the corner view to swap. Three zoom steps (travel, holder, grid) with − / + or the
+  wheel; off-map items get an edge arrow.
+- Overview page: the newest overviews of the grid under the stage, with its lamellae,
+  the stage and the grid edge. Follows the stage between grids unless a grid is
+  selected. Shows overviews from grid tasks and the Overview tab as soon as they are
+  saved; ones not over a grid are listed under "Not on a grid". Clicking a lamella
+  selects it; the page never moves the stage. FM overviews are not shown yet.
 
 ### fibsem-cli
 
-- **`fibsem-cli` acts through the App Server, as the operator.** It no longer connects
-  to the microscope itself: it reaches the App Server running on this machine (or
-  `--url`) with the operator token, so its moves and writes take the same routes and
-  checks as the window, and go on the experiment's record. `--manufacturer`,
-  `--ip-address` and `--config` are gone from it (the headless servers keep them).
-- Commands are in groups: `microscope get-info` and `get-state`; `stage get-position`,
-  `move-absolute`, `move-relative`, `move-to-orientation`, `move-to-device`,
-  `move-to-milling-angle`; `beam acquire-image`, `auto-focus`, `auto-contrast`, `blank`,
-  `unblank`, `set-parameters`, `turn-on`, `turn-off`; `hardware-check`;
-  `experiment list-all`; `device` and `service` with `list`, `describe`,
-  `get-parameter`, `set-parameter`, `call-command`, `call-query`. Beams are chosen with
-  `--beam-type ELECTRON|ION`, stage axes with `--x --y --z --r --t`.
-- `stage move-absolute` is the safe move, and crosses to another device by the
-  traverse. `beam set-parameters` refuses a read-only or invalid value and says when a
-  value was clipped to its limits.
-- Every length is in µm and dwell times in µs (`acquire --hfw` was in metres). `beam
-  acquire-image --out DIR` saves the images on this machine.
-- `device`/`service call-command` waits for a long command; Ctrl-C stops it.
-- `experiment list-all` lists the app's experiments folder, filtered by `--instrument`,
-  `--operator`, `--days`, `--since` and `--until`. `--root` and `--recent` are gone.
-- `hardware-check` checks the devices the App Server serves, including every
-  fluorescence setting; it never moves the objective or the stage.
-- New commands that need no App Server: `pair-device` (pair with a Device Server),
-  `notify` (Slack notifications) and `key` (store a key or token in this PC's
-  credential store).
+- `fibsem-cli` microscope commands (`microscope`, `stage`, `beam`, `hardware-check`, `experiment`, `device`,
+  `service`) are temporarily disabled in this release. Use 0.5.3 for them.
+- Still available: `plugins`, `pair-device` (pair with a Device Server) and `key` (store a key
+  or token in this computer's credential store).
+
+### Fixed since 0.6.0rc1
+
+- AutoScript: a beam's bit depth reads on xT versions that report it as a plain number.
+- A device parameter whose choices can't be read no longer takes the whole device down.
+- A camera gain that isn't one of the camera's choices is set to the nearest one, with a
+  warning.
+- The FM live view no longer floods the window during milling.
+- Importing an FM image works with an offset FM's pose, and with files that have no
+  excitation wavelength.
+- Two fixes to Fit from points.
+- An image imported onto the Overview tab no longer lands stretched into an ellipse on a
+  pre-tilted stage whose SEM image is turned 180°, or on an instrument with an FM
+  position but no FM fitted. Re-import copies made before.
+- On a METEOR, the FM overview is anchored on the sample at the FM (double-clicks land
+  where aimed), and a dragged tile grid far from the stage height is refused.
 
 ### Changes to what v0.5.2 shipped
 
-- **Grid boundaries and holder slot markers are drawn when the holder has a calibrated
-  slot**, rather than never. v0.5.2 turned them off for everyone, which also took them
-  from an Arctis, whose working slot is always calibrated. Either way they toggle under
-  the overlays button on the canvas.
-- **The "Report an Issue" bug reporter and user scripts are on for everyone**, and their
-  flags are gone. In v0.5.2 both were opt-in. A user script still has the application's
-  access to the microscope and none of its checks, so read one before running it.
+- Grid boundaries and holder slot markers are drawn when the holder has a calibrated
+  slot (v0.5.2 hid them on every system). They toggle under the canvas overlays button.
+- The "Report an Issue" bug reporter and user scripts are always on (opt-in in v0.5.2).
+  A user script has full microscope access and no safety checks.
+
+### METEOR and offset fluorescence microscopes (preview)
+
+Support for METEOR and other offset fluorescence microscopes is included but has not been
+tested end to end on a METEOR. Expect fixes in 0.6.1.
+
+- The METEOR's FM runs on a Device Server on the METEOR computer. Name it as an `fm` entry in
+  `~/.fibsem/device-server.yaml` and start the server with `--config`. Pair the
+  microscope computer with it once with `fibsem-cli pair-device <address>:<port> <code>`;
+  remote entries no longer take `code:` or `token:`.
+- SEM to FM calibration: Microscope Configuration → Calibration has "Calibrate SEM
+  to FM…", and the Movement tab has "Move to FM", off until the fitted holder is
+  calibrated. The way back to the beams is always allowed, and a move that travels
+  between the beams and the FM asks first, listing the route.
+- With the objective inserted, a stage move that would leave the FM or rotate there is
+  refused: retract it first or use move to device.
+- Moving to the SEM, FIB or milling orientation by name keeps the sample under the
+  beam.
+- Lamellae marked at the beams get a fluorescence pose, and lamellae can be marked from
+  the FM view. Update position keeps a lamella's stored FM objective position.
+- Light power in watts matches the selected source, and a relative focus move stops at
+  the objective's user-defined limit.
+- On Odemis systems, drawing the fiducial pattern and any move or setting computed with
+  numpy no longer fail with "No module named 'numpy._core'" or hang.
+- The microscope configuration can turn the FM off with `fm.enabled: false` on every
+  system, including compustage and Odemis systems.
 
 ## v0.5.3 (30/09/2026)
 
