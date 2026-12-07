@@ -1,7 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
-import { Search } from "lucide-react";
 import { type ReactNode, useMemo, useState } from "react";
 import { cn } from "@/lib/utils";
+import {
+  Bar,
+  call,
+  duration,
+  Filter,
+  fraction,
+  percent,
+  SearchBox,
+} from "@/pages/evals/ui";
 
 // Lab runs: real AutoLamella runs on a microscope, by the agent or by
 // AutoLamella alone, each made into a folder by `python -m fibsem.ai.evals
@@ -40,58 +48,11 @@ interface LabRun {
   sites: Site[];
 }
 
-async function get<T>(path: string): Promise<T> {
-  const response = await fetch(path);
-  if (!response.ok)
-    throw new Error(
-      (await response.json().catch(() => null))?.detail ?? response.statusText,
-    );
-  return response.json();
-}
-
 const AGENT = "#58a6ff";
 const PLAIN = "#8b949e";
 const colour = (ranBy: string) => (ranBy === "agent" ? AGENT : PLAIN);
 
-function duration(seconds: number | null | undefined): string {
-  if (seconds == null) return "–";
-  const minutes = Math.round(seconds / 60);
-  if (minutes < 60) return `${minutes} min`;
-  return `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, "0")}`;
-}
-
-const percent = (value: number | null) =>
-  value == null ? "–" : `${Math.round(value * 100)}%`;
 const day = (date: string | null) => (date ? date.slice(0, 10) : "undated");
-const fraction = (a: number, b: number) => (b ? `${a}/${b}` : "–");
-
-function Choose({
-  label,
-  value,
-  options,
-  set,
-}: {
-  label: string;
-  value: string;
-  options: string[];
-  set: (value: string) => void;
-}) {
-  return (
-    <select
-      aria-label={label}
-      value={value}
-      onChange={(e) => set(e.target.value)}
-      className="rounded border border-input bg-accent px-2 py-1 text-[13px] text-foreground"
-    >
-      <option value="">{label}: all</option>
-      {options.map((o) => (
-        <option key={o} value={o}>
-          {o}
-        </option>
-      ))}
-    </select>
-  );
-}
 
 const distinct = (runs: LabRun[], pick: (r: LabRun) => string) =>
   [...new Set(runs.map(pick))].sort();
@@ -99,7 +60,7 @@ const distinct = (runs: LabRun[], pick: (r: LabRun) => string) =>
 export function LabRunsView() {
   const runs = useQuery({
     queryKey: ["evals-lab-runs"],
-    queryFn: () => get<{ folder: string | null; runs: LabRun[] }>("/evals/lab/runs"),
+    queryFn: () => call<{ folder: string | null; runs: LabRun[] }>("/evals/lab/runs"),
   });
   const all = runs.data?.runs ?? [];
   const [text, setText] = useState("");
@@ -127,35 +88,26 @@ export function LabRunsView() {
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-auto">
       <header className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-3">
-        <label className="flex items-center gap-1 rounded border border-input bg-accent px-2 py-1">
-          <Search className="size-3.5 text-muted-foreground" />
-          <input
-            aria-label="Search runs"
-            placeholder="Search"
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            className="w-40 border-0 bg-transparent text-[13px] text-foreground outline-none"
-          />
-        </label>
-        <Choose
+        <SearchBox value={text} set={setText} label="Search runs" className="w-48" />
+        <Filter
           label="Instrument"
           value={instrument}
           options={distinct(all, (r) => r.instrument)}
           set={setInstrument}
         />
-        <Choose
+        <Filter
           label="Sample"
           value={sample}
           options={distinct(all, (r) => r.sample)}
           set={setSample}
         />
-        <Choose
+        <Filter
           label="Month"
           value={month}
           options={distinct(all, (r) => day(r.date).slice(0, 7))}
           set={setMonth}
         />
-        <Choose
+        <Filter
           label="Ran by"
           value={ranBy}
           options={distinct(all, (r) => r.ran_by)}
@@ -299,15 +251,7 @@ function YieldBars({
           <span className="w-24 truncate text-[11px] text-muted-foreground">
             {r.label}
           </span>
-          <span className="h-3 flex-1 rounded-sm bg-accent">
-            <span
-              className="block h-3 rounded-sm"
-              style={{
-                width: `${Math.round((r.yield ?? 0) * 100)}%`,
-                background: colour(r.ran_by),
-              }}
-            />
-          </span>
+          <Bar fraction={r.yield ?? 0} colour={colour(r.ran_by)} />
           <span className="w-9 text-right text-[11px] tabular-nums">
             {percent(r.yield)}
           </span>
@@ -429,15 +373,7 @@ function Details({ run }: { run: LabRun }) {
                 <span className="w-28 truncate text-[11px] text-muted-foreground">
                   {task}
                 </span>
-                <span className="h-3 flex-1 rounded-sm bg-accent">
-                  <span
-                    className="block h-3 rounded-sm"
-                    style={{
-                      width: `${Math.round((seconds / longest) * 100)}%`,
-                      background: colour(run.ran_by),
-                    }}
-                  />
-                </span>
+                <Bar fraction={seconds / longest} colour={colour(run.ran_by)} />
                 <span className="w-14 text-right text-[11px] tabular-nums">
                   {duration(seconds)}
                 </span>

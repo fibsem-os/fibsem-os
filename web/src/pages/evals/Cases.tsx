@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CircleCheck, CircleDashed, ListFilter, Search } from "lucide-react";
+import { CircleCheck, CircleDashed, ListFilter } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Popup } from "@/components/ui/popup";
 import { cn } from "@/lib/utils";
+import { call, enc, SearchBox } from "@/pages/evals/ui";
 
 // The cases: every case under the cases folder, viewed and its key edited in
 // its task's own editor. Served by `python -m fibsem.ai.evals serve --cases
@@ -130,24 +131,9 @@ const GOOD = "#3fb950";
 const BAD = "#f85149";
 const NEW = "#f0883e";
 
-const enc = encodeURIComponent;
 const casePath = (id: string) => `/evals/cases/${enc(id)}`;
 const imageUrl = (id: string, path: string) =>
   `${casePath(id)}/image.png?path=${enc(path)}`;
-
-async function call<T>(path: string, body?: unknown): Promise<T> {
-  const response = await fetch(path, {
-    method: body === undefined ? "GET" : "POST",
-    headers:
-      body === undefined ? undefined : { "Content-Type": "application/json" },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
-  if (!response.ok)
-    throw new Error(
-      (await response.json().catch(() => null))?.detail ?? response.statusText,
-    );
-  return response.json();
-}
 
 /** A case's status as an icon: ready (checked), draft (dashed), or none. */
 function StatusIcon({ status }: { status: string }) {
@@ -239,16 +225,12 @@ function CaseList({
   return (
     <nav className="flex flex-col gap-4">
       <div className="flex items-center gap-1">
-        <label className="flex min-w-0 flex-1 items-center gap-1.5 rounded border border-input px-2 py-1 text-muted-foreground focus-within:border-primary">
-          <Search size={14} className="shrink-0" />
-          <input
-            value={query}
-            onChange={(ev) => setQuery(ev.target.value)}
-            placeholder="Search"
-            aria-label="Search cases"
-            className="min-w-0 flex-1 border-0 bg-transparent text-[13px] text-foreground outline-none"
-          />
-        </label>
+        <SearchBox
+          value={query}
+          set={setQuery}
+          label="Search cases"
+          className="flex-1"
+        />
         <Popup
           label="Filter"
           align="right"

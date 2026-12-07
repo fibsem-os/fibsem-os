@@ -6,6 +6,7 @@ import { Popup } from "@/components/ui/popup";
 import { cn } from "@/lib/utils";
 import { CasesView } from "@/pages/evals/Cases";
 import { LabRunsView } from "@/pages/evals/LabRuns";
+import { call as get, enc, SELECT } from "@/pages/evals/ui";
 
 // The evals page, served by `python -m fibsem.ai.evals serve` on this
 // computer. Cases: each case viewed, its key edited, and feedback on it.
@@ -105,16 +106,6 @@ const COLOURS: Record<string, string> = {
   invalid: "text-muted-foreground",
 };
 
-async function get<T>(path: string): Promise<T> {
-  const response = await fetch(path);
-  if (!response.ok)
-    throw new Error(
-      (await response.json().catch(() => null))?.detail ?? response.statusText,
-    );
-  return response.json();
-}
-
-const enc = encodeURIComponent;
 const runPath = (run: string) => `/evals/runs/${enc(run)}`;
 const casePath = (run: string, id: string) =>
   `${runPath(run)}/cases/${enc(id)}`;
@@ -824,7 +815,7 @@ function ResultsView() {
               setPicked(null);
               if (e.target.value === against) setAgainst(null);
             }}
-            className="rounded border border-input bg-accent px-2 py-1 text-[13px] text-foreground"
+            className={SELECT}
           >
             {runs.data.map((r) => (
               <option key={r.name} value={r.name}>
@@ -840,7 +831,7 @@ function ResultsView() {
               aria-label="Compare with"
               value={against ?? ""}
               onChange={(e) => setAgainst(e.target.value || null)}
-              className="rounded border border-input bg-accent px-2 py-1 text-[13px] text-foreground"
+              className={SELECT}
             >
               <option value="">nothing</option>
               {runs.data
