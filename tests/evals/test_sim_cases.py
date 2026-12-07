@@ -457,12 +457,13 @@ def test_neighbours_are_the_other_lamellae_whose_milling_reaches_the_image(
     from types import SimpleNamespace
 
     from fibsem.ai.evals.tasks.site_placement import make as placement_make
-    from fibsem.geometry import saved_images
 
     block = {"width": 200, "height": 100, "pixel_size": 0.5e-6}
     # 1 um of stage x is 2 px of image x, with the image's centre at 0, 0
     project = lambda p: SimpleNamespace(x=100 + p.x * 2e6, y=50 + p.y * 2e6)  # noqa: E731
-    monkeypatch.setattr(saved_images, "stage_projector", lambda path: (block, project))
+    monkeypatch.setattr(
+        placement_make, "stage_projector", lambda path: (block, project)
+    )
 
     def lamella(name, x):
         at = {"x": x, "y": 0.0, "z": 0.0, "r": 0.0, "t": 0.0}
