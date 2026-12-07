@@ -45,6 +45,11 @@ class KeyEdit(BaseModel):
     by: str = ""
 
 
+class StatusChange(BaseModel):
+    status: str
+    by: str = ""
+
+
 class Reviewer:
     """The run folders under *runs* and the cases under *cases*."""
 
@@ -527,6 +532,13 @@ def cases_router(root: Optional[Path]) -> APIRouter:
         found = case(case_id)
         return casebook.detail(
             doing(lambda: casebook.save_key(found, body.key, body.by))
+        )
+
+    @api.post("/{case_id}/status")
+    def status(case_id: str, body: StatusChange):
+        found = case(case_id)
+        return casebook.detail(
+            doing(lambda: casebook.set_status(found, body.status, body.by))
         )
 
     @api.post("/{case_id}/undo")

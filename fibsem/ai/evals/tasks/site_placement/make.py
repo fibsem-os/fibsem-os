@@ -4,10 +4,11 @@ One site on a grid of cells, seen by the FIB at the milling angle, as the
 Setup task sees it. The agent places the lamella: its centre on the FIB image,
 with the trenches above and below it as the protocol sets them.
 
-The key is a mask the size of the image, from the scene: where the centre
-runs the lamella's middle line across a cell for most of its width, with the
-lamella off the grid bars, the trenches at most a little onto them, and all of
-it inside the image (ok). A centre there passes; anywhere else fails.
+The key is the ok centre nearest the cell's centre as the target (an answer within the tolerance
+passes), and, for the picture only, a mask the size of the image from the
+scene: where the centre runs the lamella's middle line across a cell for most
+of its width, with the lamella off the grid bars, the trenches at most a
+little onto them, and all of it inside the image (ok).
 """
 
 import logging
@@ -232,7 +233,12 @@ def write_case(
                 beam_type=BeamType.ION,
             )
         )
-        target_px = fib.px(target.x, target.y, 0.0)
+        # the target: the ok centre nearest the cell's own centre
+        cx, cy = fib.px(target.x, target.y, 0.0)
+        rows, cols = np.nonzero(ok)
+        ys, xs = rows * STEP + STEP / 2, cols * STEP + STEP / 2
+        nearest = int(np.argmin((xs - cx) ** 2 + (ys - cy) ** 2))
+        target_px = (float(xs[nearest]), float(ys[nearest]))
     finally:
         microscope.disconnect()
 

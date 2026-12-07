@@ -46,30 +46,13 @@ def _fiducial(case: Case, answer: Dict[str, Any], x: float, y: float) -> tuple:
     return (x + offset / float(pixel_size_um(case)), y), False
 
 
-def _lamella_hit(case, key, x, y, details) -> bool:
-    """With a mask (a simulator case): the centre is where the whole lamella
-    sits on the target with both trenches clear. Without (a real case): it is
-    within the tolerance of where a person would place it."""
-    if not key.get("ok_mask"):
-        return details["to_target_um"] <= details["tolerance_um"]
-    ok = _mask(case, key["ok_mask"])
-    col, row = int(round(x)), int(round(y))
-    if not (0 <= row < ok.shape[0] and 0 <= col < ok.shape[1]):
-        details["outside_image"] = True
-        return False
-    rows, cols = np.nonzero(ok)
-    if rows.size:
-        nearest = np.hypot(cols - x, rows - y).min()
-        details["to_ok_um"] = round(float(nearest) * float(pixel_size_um(case)), 3)
-    return bool(ok[row, col])
-
-
 def score_setup_placement(
     case: Case, answer: Dict[str, Any], key: Dict[str, Any]
 ) -> tuple:
-    """Pass or fail. A hit when the lamella's centre hits (``_lamella_hit``)
-    and, where the key marks the fiducial (``fiducial_px``), the answer's
-    fiducial lands within the tolerance of that mark too; else a miss."""
+    """Pass or fail. A hit when the lamella's centre lands within the
+    tolerance of the key's mark (``target_px``) and, where the key marks the
+    fiducial (``fiducial_px``), the answer's fiducial does too; else a miss.
+    A simulator case's ``ok_mask`` is for the picture only."""
     x, y = _point(answer)
     size = float(pixel_size_um(case))
     target = key["target_px"]
@@ -78,7 +61,7 @@ def score_setup_placement(
         "to_target_um": round(math.hypot(x - target["x"], y - target["y"]) * size, 3),
         "tolerance_um": tolerance,
     }
-    hit = _lamella_hit(case, key, x, y, details)
+    hit = details["to_target_um"] <= tolerance
     details["lamella_hit"] = hit
     mark = key.get("fiducial_px")
     if mark:
@@ -111,13 +94,13 @@ def draw_setup_placement(case: Case, runs: List[Run]):
     radius = float(case.key.get("tolerance_um") or TOLERANCE_UM) / size if size else 0
     from matplotlib.patches import Circle
 
-    for name, ring in (("target_px", not path), ("fiducial_px", True)):
+    for name in ("target_px", "fiducial_px"):
         at = case.key.get(name) or {}
         if "x" not in at:
             continue
         marker = "o" if name == "target_px" else "s"
         ax.plot(at["x"], at["y"], marker, mfc="none", mec=KEY, ms=16, mew=2.5)
-        if ring and radius:
+        if radius:
             ax.add_patch(
                 Circle((at["x"], at["y"]), radius, fill=False, ec=KEY, ls="--")
             )
@@ -136,9 +119,8 @@ def draw_setup_placement(case: Case, runs: List[Run]):
         )
     ax.set_title(
         (
-            "FIB image. green: lamella centres that pass"
-            if path
-            else "FIB image. circles: where a person would place it, and the tolerance"
+            "FIB image. circles: the marks and how close an answer must be"
+            + ("; green: where the scene allows a lamella" if path else "")
         )
         + (f"\n{'; '.join(results)}" if results else ""),
         fontsize=9,

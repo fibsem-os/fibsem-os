@@ -134,6 +134,25 @@ def test_a_key_the_task_cannot_read_is_refused(root):
     assert load_case(case.path).key == case.key
 
 
+def test_a_case_is_marked_ready_and_back(root):
+    case = casebook.find(root, "g1")
+    ready = casebook.set_status(case, "ready", by="Ann")
+    assert ready.data["status"] == "ready"
+    text = (ready.path / "case.yaml").read_text()
+    assert text.startswith("# made for a test")  # the rest of the file is kept
+    with pytest.raises(casebook.CaseBookError):
+        casebook.set_status(ready, "done")
+    from fibsem.ai.evals.core import review
+
+    back = review.undo(ready)
+    assert back.data.get("status") == case.data.get("status")
+    # a key with problems can't be ready
+    broken = casebook.find(root, "s1")
+    (broken.path / "reference" / "ok-mask.png").unlink()
+    with pytest.raises(casebook.CaseBookError, match="not ready"):
+        casebook.set_status(broken, "ready")
+
+
 def test_the_routes(root):
     client = TestClient(build_app(None, root))
     listed = client.get("/evals/cases").json()
@@ -160,6 +179,11 @@ def test_the_routes(root):
     assert saved["editor"]["stop_after"] == ["P01", "P02"] and saved["edits"] == 1
     undone = client.post("/evals/cases/p1/undo", json={}).json()
     assert undone["editor"]["stop_after"] == ["P01"]
+    marked = client.post("/evals/cases/p1/status", json={"status": "ready"})
+    assert marked.json()["status"] == "ready"
+    assert (
+        client.post("/evals/cases/p1/status", json={"status": "x"}).status_code == 409
+    )
 
 
 def test_serve_without_a_cases_folder_says_so(tmp_path):

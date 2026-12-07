@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ListFilter, Search } from "lucide-react";
+import { CircleCheck, CircleDashed, ListFilter, Search } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Popup } from "@/components/ui/popup";
@@ -106,7 +106,6 @@ const taskName = (task: string) => TASKS[task] ?? task;
 const GOOD = "#3fb950";
 const BAD = "#f85149";
 const NEW = "#f0883e";
-const QUIET = "#8b949e";
 
 const enc = encodeURIComponent;
 const casePath = (id: string) => `/evals/cases/${enc(id)}`;
@@ -127,8 +126,22 @@ async function call<T>(path: string, body?: unknown): Promise<T> {
   return response.json();
 }
 
-const statusColour = (status: string) =>
-  status === "draft" ? NEW : status ? GOOD : QUIET;
+/** A case's status as an icon: ready (checked), draft (dashed), or none. */
+function StatusIcon({ status }: { status: string }) {
+  if (status === "ready")
+    return (
+      <span title="Ready" className="flex shrink-0">
+        <CircleCheck size={14} color={GOOD} />
+      </span>
+    );
+  if (status === "draft")
+    return (
+      <span title="Draft: not checked yet" className="flex shrink-0">
+        <CircleDashed size={14} className="text-muted-foreground" />
+      </span>
+    );
+  return <span className="w-[14px] shrink-0" />;
+}
 
 function Dot({ colour, title }: { colour: string; title: string }) {
   return (
@@ -267,10 +280,7 @@ function CaseList({
                     : "bg-transparent hover:bg-accent",
                 )}
               >
-                <Dot
-                  colour={statusColour(r.status)}
-                  title={r.status || "no status"}
-                />
+                <StatusIcon status={r.status} />
                 <span className="truncate">{r.id}</span>
                 {r.problems > 0 && (
                   <span className="ml-auto text-[11px] text-destructive">
@@ -292,23 +302,45 @@ function Canvas({
   src,
   size,
   onPick,
+  onDrag,
   children,
   layers,
 }: {
   src: string;
   size: [number, number];
   onPick?: (x: number, y: number) => void;
+  /** Press, then move while held: the image px under the pointer, and how
+   * many image px one screen px is (to grab a mark near the pointer). */
+  onDrag?: (x: number, y: number, first: boolean, perScreenPx: number) => void;
   children?: ReactNode;
   layers?: ReactNode;
 }) {
   const [w, h] = size;
-  const click = (e: React.MouseEvent<SVGSVGElement>) => {
-    if (!onPick) return;
+  const [held, setHeld] = useState(false);
+  const at = (e: React.MouseEvent<SVGSVGElement>) => {
     const box = e.currentTarget.getBoundingClientRect();
-    onPick(
+    return [
       ((e.clientX - box.left) / box.width) * w,
       ((e.clientY - box.top) / box.height) * h,
-    );
+      w / box.width,
+    ] as const;
+  };
+  const click = (e: React.MouseEvent<SVGSVGElement>) => {
+    if (!onPick || onDrag) return;
+    const [x, y] = at(e);
+    onPick(x, y);
+  };
+  const down = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (!onDrag || e.button !== 0) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    setHeld(true);
+    const [x, y, scale] = at(e);
+    onDrag(x, y, true, scale);
+  };
+  const move = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (!onDrag || !held) return;
+    const [x, y, scale] = at(e);
+    onDrag(x, y, false, scale);
   };
   return (
     <div
@@ -330,9 +362,14 @@ function Canvas({
         preserveAspectRatio="none"
         className={cn(
           "absolute inset-0 h-full w-full",
-          onPick && "cursor-crosshair",
+          (onPick || onDrag) && "cursor-crosshair",
+          held && "cursor-grabbing",
         )}
         onClick={click}
+        onPointerDown={down}
+        onPointerMove={move}
+        onPointerUp={() => setHeld(false)}
+        onPointerCancel={() => setHeld(false)}
       >
         {children}
       </svg>
@@ -620,6 +657,64 @@ function PointsEditor({
   );
 }
 
+/** One mark to place: click the row (or its key) to choose it, then click
+ * the picture. */
+function MarkRow({
+  label,
+  hint,
+  colour,
+  active,
+  state,
+  title,
+  choose,
+  clear,
+}: {
+  label: string;
+  hint: string;
+  colour: string;
+  active: boolean;
+  state: string;
+  title?: string;
+  choose: () => void;
+  clear?: () => void;
+}) {
+  return (
+    <div
+      role="button"
+      tabIndex={0}
+      title={title}
+      onClick={choose}
+      onKeyDown={(ev) => ev.key === "Enter" && choose()}
+      className={cn(
+        "flex cursor-pointer items-center gap-2.5 rounded-md border px-2.5 py-2",
+        active
+          ? "border-link bg-muted"
+          : "border-transparent hover:bg-muted/50",
+      )}
+    >
+      <span
+        className="h-3 w-3 shrink-0 rounded-sm border-2"
+        style={{ borderColor: colour }}
+      />
+      <span className="text-foreground">{label}</span>
+      <span className="text-muted-foreground">{state}</span>
+      {clear && (
+        <button
+          className="cursor-pointer border-0 bg-transparent p-0 text-[12px] text-muted-foreground hover:text-foreground"
+          title="Clear the mark"
+          onClick={(ev) => {
+            ev.stopPropagation();
+            clear();
+          }}
+        >
+          clear
+        </button>
+      )}
+      <kbd className="ml-auto text-[11px] text-muted-foreground">{hint}</kbd>
+    </div>
+  );
+}
+
 /** Site placement: the FIB image, the key's mask on a simulator case (green:
  * a lamella centred here passes), and the person's marks for the lamella and
  * the fiducial; a click moves the chosen mark. Pass or fail: each mark
@@ -646,10 +741,8 @@ function TargetEditor({
     setTolerance(e.tolerance_um);
   };
   useEffect(reset, [e]);
-  // a simulator case scores the lamella by its mask; a real one by the mark
+  // a simulator case's mask is shown under the marks; it doesn't score
   const masked = !!e.mask;
-  // the tolerance counts for the lamella mark without a mask, and the fiducial mark
-  const tolerant = !masked || !!fiducial;
   useKeys({
     m: () => setMasks((m) => !m),
     l: () => setMark("lamella"),
@@ -662,7 +755,7 @@ function TargetEditor({
   const changed =
     JSON.stringify(target) !== JSON.stringify(e.target_px) ||
     JSON.stringify(fiducial) !== JSON.stringify(e.fiducial_px) ||
-    (tolerant && tolerance !== e.tolerance_um);
+    tolerance !== e.tolerance_um;
   const px = e.pixel_size_um ? 1 / e.pixel_size_um : 0;
   const lam = e.lamella_um;
   const um = (name: string) => (lam[name] ?? 0) * px;
@@ -678,9 +771,24 @@ function TargetEditor({
     fiducial ??
     (target && fidH > 0 ? { x: target.x + fidX, y: target.y } : null);
   const stroke = e.picture.size[0] / 400;
-  const pick = (x: number, y: number) => {
+  // press on or near a mark to grab it (else the chosen mark jumps there),
+  // and drag to move it
+  const drag = (x: number, y: number, first: boolean, scale: number) => {
     const at = { x: Math.round(x), y: Math.round(y) };
-    if (mark === "lamella") setTarget(at);
+    let which = mark;
+    if (first) {
+      const near = (p: { x: number; y: number } | null) =>
+        p ? Math.hypot(p.x - x, p.y - y) / scale : Infinity;
+      const grab = 24; // screen px
+      if (
+        near(fid) < Math.max(grab, fidH / 2 / scale) &&
+        near(fid) < near(target)
+      )
+        which = "fiducial";
+      else if (near(target) < grab) which = "lamella";
+      setMark(which);
+    }
+    if (which === "lamella") setTarget(at);
     else setFiducial(at);
   };
   return (
@@ -689,7 +797,7 @@ function TargetEditor({
         <Canvas
           src={imageUrl(d.id, e.picture.path)}
           size={e.picture.size}
-          onPick={pick}
+          onDrag={drag}
           layers={
             masks &&
             e.mask && (
@@ -704,7 +812,11 @@ function TargetEditor({
           {target && (
             <g
               fill="none"
-              stroke={changed ? NEW : "#ffffff"}
+              stroke={
+                JSON.stringify(target) !== JSON.stringify(e.target_px)
+                  ? NEW
+                  : "#ffffff"
+              }
               strokeWidth={stroke}
             >
               {width > 0 && (
@@ -723,7 +835,7 @@ function TargetEditor({
                   />
                 </>
               )}
-              {!masked && px > 0 && (
+              {px > 0 && (
                 <circle
                   cx={target.x}
                   cy={target.y}
@@ -767,47 +879,30 @@ function TargetEditor({
       }
       side={
         <>
-          <Segmented
-            options={[
-              {
-                value: "lamella",
-                label: "Lamella",
-                hint: "Click to place the lamella's centre (L)",
-              },
-              {
-                value: "fiducial",
-                label: "Fiducial",
-                hint: "Click to place the fiducial (F)",
-              },
-            ]}
-            value={mark}
-            set={setMark}
-          />
-          {target && (
-            <div className="flex flex-col gap-0.5">
-              <span>
-                Lamella {Math.round(target.x)}, {Math.round(target.y)} px
-              </span>
-              <span className="text-muted-foreground">
-                Fiducial{" "}
-                {fiducial ? (
-                  <>
-                    {fiducial.x}, {fiducial.y} px{" "}
-                    <button
-                      className="cursor-pointer border-0 bg-transparent p-0 text-[12px] text-link"
-                      onClick={() => setFiducial(null)}
-                    >
-                      reset
-                    </button>
-                  </>
-                ) : (
-                  <span title="Without a mark only the lamella is scored">
-                    not marked
-                  </span>
-                )}
-              </span>
-            </div>
-          )}
+          <div className="flex flex-col gap-1">
+            <MarkRow
+              label="Lamella"
+              hint="L"
+              colour="#ffffff"
+              active={mark === "lamella"}
+              state={target ? "placed" : "not placed"}
+              choose={() => setMark("lamella")}
+            />
+            <MarkRow
+              label="Fiducial"
+              hint="F"
+              colour="#58a6ff"
+              active={mark === "fiducial"}
+              state={fiducial ? "placed" : "not marked"}
+              title={
+                fiducial
+                  ? undefined
+                  : "Without a mark only the lamella is scored"
+              }
+              choose={() => setMark("fiducial")}
+              clear={fiducial ? () => setFiducial(null) : undefined}
+            />
+          </div>
           {masked && (
             <label
               className="flex items-center gap-2 text-muted-foreground"
@@ -818,30 +913,35 @@ function TargetEditor({
                 checked={masks}
                 onChange={(ev) => setMasks(ev.target.checked)}
               />
-              <span>
-                <span style={{ color: GOOD }}>Mask</span>: lamella centres that
-                pass
-              </span>
+              <span>Where a lamella fits</span>
             </label>
           )}
-          {tolerant && (
-            <label className="flex flex-col gap-1 text-muted-foreground">
-              <span className="flex">
+          {
+            <div className="flex items-center gap-2 text-muted-foreground">
+              <span title="A mark hits when the answer is this close">
                 Hit within
-                <span className="ml-auto text-foreground">
-                  {tolerance.toFixed(1)} µm
+              </span>
+              <span className="ml-auto flex items-center rounded border border-border">
+                {[-0.5, 0.5].map((step, i) => (
+                  <button
+                    key={step}
+                    className={cn(
+                      "h-6 w-6 cursor-pointer border-0 bg-transparent text-foreground hover:bg-muted",
+                      i === 1 && "order-last",
+                    )}
+                    onClick={() =>
+                      setTolerance((t) => Math.min(10, Math.max(0.5, t + step)))
+                    }
+                  >
+                    {step < 0 ? "−" : "+"}
+                  </button>
+                ))}
+                <span className="w-12 text-center text-foreground">
+                  {tolerance} µm
                 </span>
               </span>
-              <input
-                type="range"
-                min={0.5}
-                max={10}
-                step={0.5}
-                value={tolerance}
-                onChange={(ev) => setTolerance(Number(ev.target.value))}
-              />
-            </label>
-          )}
+            </div>
+          }
           <SaveRow
             changed={changed}
             saver={saver}
@@ -849,7 +949,7 @@ function TargetEditor({
               const key: Key = { ...d.key, target_px: target };
               if (fiducial) key.fiducial_px = fiducial;
               else delete key.fiducial_px;
-              if (tolerant) key.tolerance_um = tolerance;
+              key.tolerance_um = tolerance;
               saver.save(key);
             }}
             discard={reset}
@@ -1083,61 +1183,74 @@ function Section({
   );
 }
 
-/** The brief and where the case came from. */
+/** The brief, beside the tools. */
 function Info({ d }: { d: CaseDetail }) {
-  const { experiment, item } = d.source;
-  const sessions = d.source.agent_sessions ?? [];
   return (
     <div className="flex flex-col gap-5 border-t border-border pt-4">
       <Section title="Brief">
         <p className="m-0 leading-relaxed text-muted-foreground">{d.brief}</p>
       </Section>
-      <Section
-        title="Experiment"
-        rows={[
-          ["Name", experiment?.name],
-          ["Id", experiment?.id],
-          ["Experiment folder", experiment?.path],
-          ["Lamella", item?.name],
-          ["Sample", d.sample],
-          ["Instrument", d.instrument],
-        ]}
-      />
-      <Section
-        title="Agent"
-        rows={sessions.flatMap((s): Row[] => [
-          ["Session", s.id],
-          ["Session folder", s.folder],
-        ])}
-      />
     </div>
   );
 }
 
-/** One line over the picture: what the case is and where it lives. */
+/** Over the picture: what the case is, or where it came from, as one row of
+ * labels over values. */
 function CaseBar({ d }: { d: CaseDetail }) {
-  const { run, simulator } = d.source;
-  const rows: Row[] = [
-    ["Task", taskName(d.task)],
-    ["Kind", d.tier],
-    ["Status", d.status],
-    ["Key edits", d.edits ? String(d.edits) : null],
-    ["Sim seed", simulator?.seed != null ? String(simulator.seed) : null],
-    ["Made from", run?.folder ? folderName(run.folder) : null],
-    ["Case folder", folderName(d.folder)],
-  ];
+  const [tab, setTab] = useState<"case" | "experiment">("case");
+  const { run, simulator, experiment, item } = d.source;
+  const sessions = d.source.agent_sessions ?? [];
+  const rows: Row[] =
+    tab === "case"
+      ? [
+          ["Task", taskName(d.task)],
+          ["Kind", d.tier],
+          ["Status", d.status],
+          ["Key edits", d.edits ? String(d.edits) : null],
+          ["Sim seed", simulator?.seed != null ? String(simulator.seed) : null],
+          ["Made from", run?.folder],
+          ["Case folder", d.folder],
+        ]
+      : [
+          ["Experiment", experiment?.name ?? experiment?.path],
+          ["Lamella", item?.name],
+          ["Sample", d.sample],
+          ["Instrument", d.instrument],
+          ...sessions.map((s): Row => ["Agent session", s.id]),
+          ["Experiment id", experiment?.id],
+        ];
   return (
-    <div className="flex flex-wrap items-center gap-x-5 gap-y-1 rounded-md border border-border bg-muted/40 px-3 py-1.5 text-[12px]">
-      {rows
-        .filter(([, value]) => value)
-        .map(([label, value], i) => (
-          <span key={i} className="flex min-w-0 gap-1.5">
-            <span className="text-muted-foreground">{label}</span>
-            <span className="truncate" title={value ?? undefined}>
-              {value}
-            </span>
-          </span>
+    <div className="flex flex-col gap-2 text-[12px]">
+      <div className="flex gap-4">
+        {(["case", "experiment"] as const).map((t) => (
+          <button
+            key={t}
+            onClick={() => setTab(t)}
+            className={cn(
+              "cursor-pointer border-0 border-b-2 bg-transparent px-0 pb-1 text-[12px] capitalize",
+              tab === t
+                ? "border-link text-foreground"
+                : "border-transparent text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {t}
+          </button>
         ))}
+      </div>
+      <div className="flex flex-wrap gap-x-7 gap-y-2">
+        {rows
+          .filter(([, value]) => value)
+          .map(([label, value], i) => (
+            <span key={i} className="flex min-w-0 max-w-[24rem] flex-col">
+              <span className="text-[11px] text-muted-foreground">{label}</span>
+              <span className="truncate" title={value ?? undefined}>
+                {label.endsWith("folder") || label === "Made from"
+                  ? folderName(value)
+                  : value}
+              </span>
+            </span>
+          ))}
+      </div>
     </div>
   );
 }
@@ -1158,6 +1271,11 @@ function CaseView({ id }: { id: string }) {
   });
   const undo = useMutation({
     mutationFn: () => call<CaseDetail>(`${casePath(id)}/undo`, {}),
+    onSuccess: done,
+  });
+  const mark = useMutation({
+    mutationFn: (status: string) =>
+      call<CaseDetail>(`${casePath(id)}/status`, { status }),
     onSuccess: done,
   });
   if (detail.isError)
@@ -1181,8 +1299,34 @@ function CaseView({ id }: { id: string }) {
   return (
     <div className="flex flex-col gap-3 p-4">
       <header className="flex items-center gap-2">
-        <Dot colour={statusColour(d.status)} title={d.status || "no status"} />
+        <StatusIcon status={d.status} />
         <h2 className="m-0 truncate text-[15px] font-semibold">{d.id}</h2>
+        <span className="ml-auto flex items-center gap-2 text-[12px]">
+          {mark.error && (
+            <span className="text-destructive">{String(mark.error)}</span>
+          )}
+          {d.status === "ready" ? (
+            <Button
+              variant="ghost"
+              disabled={mark.isPending}
+              onClick={() => mark.mutate("draft")}
+            >
+              Back to draft
+            </Button>
+          ) : (
+            <Button
+              disabled={mark.isPending || d.problems.length > 0}
+              title={
+                d.problems.length
+                  ? "Fix the key's problems first"
+                  : "The key is right: use this case"
+              }
+              onClick={() => mark.mutate("ready")}
+            >
+              Mark ready
+            </Button>
+          )}
+        </span>
       </header>
       <CaseBar d={d} />
       {d.problems.map((p, i) => (

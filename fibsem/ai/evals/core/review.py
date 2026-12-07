@@ -355,7 +355,9 @@ def undo(case: Case, run: str = "") -> Case:
     last = last_settled(case)
     if last is None:
         raise SettleError("nothing to undo")
-    if last.get("action") != "keep" and "key_before" in last:
+    if last.get("action") == "status":
+        _write_status(case, last.get("status_before") or "")
+    elif last.get("action") != "keep" and "key_before" in last:
         _write_key(case, last["key_before"])
     _log(
         case,
@@ -376,6 +378,21 @@ def _log(case: Case, entry: Dict[str, Any]) -> None:
     log.parent.mkdir(parents=True, exist_ok=True)
     with open(log, "a", encoding="utf-8") as f:
         f.write(json.dumps(entry) + "\n")
+
+
+def _write_status(case: Case, status: str) -> None:
+    """Rewrite only the top-level ``status:`` line of case.yaml (none drops it)."""
+    path = case.path / "case.yaml"
+    lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
+    at = next(
+        (n for n, line in enumerate(lines) if re.match(r"status\s*:", line)), None
+    )
+    new = [f"status: {status}\n"] if status else []
+    if at is None:
+        lines[:0] = new
+    else:
+        lines[at : at + 1] = new
+    path.write_text("".join(lines), encoding="utf-8")
 
 
 def _write_key(case: Case, key: Dict[str, Any]) -> None:

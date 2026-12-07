@@ -557,13 +557,11 @@ def placement_case(tmp_path):
 
 def test_setup_placement(placement_case):
     assert check_case(placement_case).ok
+    # the mask is for the picture: an answer hits within 2 um of the mark
     hit = result(placement_case, {"x_px": 104, "y_px": 47})
     assert hit.result == "hit" and hit.details["to_target_um"] == 0.25
-    assert hit.details["to_ok_um"] == 0.0
     miss = result(placement_case, {"x_px": 150, "y_px": 50})
-    assert miss.result == "miss" and miss.details["to_ok_um"] == 2.05
-    assert result(placement_case, {"x_px": 5, "y_px": 50}).result == "miss"
-    assert result(placement_case, {"x_px": 500, "y_px": 50}).result == "miss"
+    assert miss.result == "miss" and miss.details["to_target_um"] == 2.5
     assert result(placement_case, {"y_px": 50}).result == "invalid"
 
 

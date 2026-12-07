@@ -146,12 +146,12 @@ def editor(case: Case) -> Dict[str, Any]:
         return {
             "kind": "target",
             "picture": _picture(case, inputs.get("fib_image") or _first_image(case)),
-            # a simulator case passes inside its mask; a real one near the target
+            # a simulator case's mask, shown under the marks; it doesn't score
             "mask": key.get("ok_mask")
             if key.get("ok_mask") and (case.path / key["ok_mask"]).is_file()
             else None,
             "target_px": key.get("target_px"),
-            # a key without a mask hits within this of the target (and fiducial)
+            # an answer hits within this of the lamella (and fiducial) mark
             "tolerance_um": key.get("tolerance_um") or placement_task.TOLERANCE_UM,
             # where a person would put the fiducial; none scores the lamella alone
             "fiducial_px": key.get("fiducial_px"),
@@ -265,6 +265,37 @@ def mask_png(case: Case, rel: str) -> bytes:
 
 def _now() -> str:
     return time.strftime("%Y-%m-%dT%H:%M:%S%z")
+
+
+STATUSES = ("draft", "ready")
+
+
+def set_status(case: Case, status: str, by: str = "") -> Case:
+    """Mark the case draft or ready; ready only once its key has no problems.
+    The old status goes on the review log so Undo puts it back."""
+    if status not in STATUSES:
+        raise CaseBookError(f"status {status!r} is not one of {', '.join(STATUSES)}")
+    before = str(case.data.get("status") or "")
+    if status == before:
+        return case
+    if status == "ready":
+        problems = check_case(case).problems
+        if problems:
+            raise CaseBookError("not ready: " + "; ".join(problems))
+    review._write_status(case, status)
+    review._log(
+        case,
+        {
+            "at": _now(),
+            "id": "status",
+            "kind": "status",
+            "action": "status",
+            "by": by,
+            "status_before": before,
+            "status": status,
+        },
+    )
+    return load_case(case.path)
 
 
 def save_key(case: Case, key: Dict[str, Any], by: str = "") -> Case:

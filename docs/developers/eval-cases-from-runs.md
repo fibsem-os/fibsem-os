@@ -37,7 +37,7 @@ makes, as drafts:
 | Case | Inputs | Key |
 |---|---|---|
 | grid-selection | the run's first grid overview | the grid's square labels, projected onto it |
-| site-placement, one per lamella | its last FIB image at the milling angle before its first milling pass | the ok mask from the scene at that stage position (pass inside it, fail outside) |
+| site-placement, one per lamella | its last FIB image at the milling angle before its first milling pass | the target at the nearest ok centre, with the ok mask from the scene at that stage position shown in the editor |
 | milling-polishing | each polishing pass's SEM and FIB images | the stop span from each pass's true gap |
 
 Only one lamella's polishing is keyed: the simulator measures a pass's gap

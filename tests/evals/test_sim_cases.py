@@ -332,11 +332,12 @@ def test_a_setup_placement_case_from_the_sim(tmp_path):
 
     ok = np.array(Image.open(folder / case.key["ok_mask"])) > 0
     assert ok.shape == (256, 384) and ok.any() and "bad_mask" not in case.key
-    y, x = np.argwhere(ok)[len(np.argwhere(ok)) // 2]
-    [hit] = score_case(case, {"x_px": float(x), "y_px": float(y)})
+    target = case.key["target_px"]
+    y, x = int(target["y"]), int(target["x"])
+    assert ok[y, x]  # the target is a centre the scene allows
+    [hit] = score_case(case, {"x_px": x + 3.0, "y_px": float(y)})
     assert hit.result == "hit"
-    y, x = np.argwhere(~ok)[0]
-    [miss] = score_case(case, {"x_px": float(x), "y_px": float(y)})
+    [miss] = score_case(case, {"x_px": x + 100.0, "y_px": float(y)})
     assert miss.result == "miss"
 
 
