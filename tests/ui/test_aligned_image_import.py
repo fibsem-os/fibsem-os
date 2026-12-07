@@ -98,9 +98,9 @@ def _foreign_tiff(folder, name="foreign.tif"):
     return path
 
 
-def _placeable_fm(scope, folder):
+def _placeable_fm(scope, folder, orientation="FM"):
     """One of our own acquisitions: it says where it was taken."""
-    pose = scope.stage_movement.orientation("FM")
+    pose = scope.stage_movement.orientation(orientation)
     image = FluorescenceImage(
         data=np.ones((1, 1, 16, 16), dtype=np.uint16),
         metadata=FluorescenceImageMetadata(
@@ -426,7 +426,7 @@ class TestTheAssumedCamera:
                 device.pop("port", None)
                 device["enabled"] = False
                 device["available_orientations"] = ["FM"]
-                device["pose"] = {"r": 0.0, "t": 0.0}
+                device["orientation"] = {"r": 0.0, "t": 0.0}
         path = str(tmp_path / "no-fm-fitted.yaml")
         utils.save_yaml(path, data)
         scope = demo_session(path)
@@ -552,3 +552,55 @@ class TestTheCopyIsCompressed:
         with tifffile.TiffFile(widget.aligned_images.get(key).path) as tif:
             assert tif.pages.first.compression.name == "ADOBE_DEFLATE"
             assert tifffile.PREDICTOR(tif.pages.first.predictor).name == "HORIZONTAL"
+
+
+class TestAnOffsetFmImageIsImportedNotPlacedFromItsPosition:
+    """An image taken at an offset FM's station is tens of millimetres from the
+    overview's frame: it is imported like one with no position, at the view centre."""
+
+    @pytest.fixture
+    def offset(self, tmp_path):
+        from fibsem import utils
+
+        config = os.path.join(
+            os.path.dirname(__file__),
+            "..",
+            "..",
+            "fibsem",
+            "config",
+            "sim-iflm-configuration.yaml",
+        )
+        scope, _ = utils.setup_session(manufacturer="Demo", config_path=config)
+        w = FibsemOverviewWidget(OverviewSession(scope))
+        w.resize(900, 700)
+        w.set_save_directory(str(tmp_path / "experiment"))
+        w.set_image(_beam_image(scope, *SQUARE))
+        yield scope, w
+        w.close()
+        scope.disconnect()
+
+    def _taken_at(self, scope, folder, x):
+        path = _placeable_fm(scope, folder, orientation="FIB")
+        image = FluorescenceImage.load(path)
+        pose = scope.stage_movement.orientation("FIB")
+        image.metadata.stage_position = FibsemStagePosition(
+            x=x, y=0.0, z=0.0, r=pose.r, t=pose.t
+        )
+        return image
+
+    def test_at_the_fm_station_it_is_asked_about(self, offset, tmp_path, accept):
+        scope, widget = offset
+        travel = scope.stage_movement.device_origin("FM").x
+        image = self._taken_at(scope, str(tmp_path), travel)
+        assert not widget._can_place(image)
+
+        path = image.save(os.path.join(str(tmp_path), "at-fm.ome.tiff"))
+        key = widget.open_aligned_image(path)
+
+        assert len(accept.seen) == 1
+        record = widget.aligned_images.get(key)
+        assert record.overlay.centre == pytest.approx(_view_centre(widget), abs=1e-6)
+
+    def test_at_the_beams_it_is_placed_from_its_position(self, offset, tmp_path):
+        scope, widget = offset
+        assert widget._can_place(self._taken_at(scope, str(tmp_path), 0.0))

@@ -16,6 +16,8 @@ none was written before versioning. What changed, oldest first:
   stored ``rotation_180``, which is now derived.
 - A device's place on the stage was its ``origin``; it is its ``offset`` now, the
   stage travel from the beams, which is what it always was.
+- A device's r and t were its ``pose``; they are its ``orientation`` now, which is
+  what r and t are (a pose is a position and an orientation).
 
 Where a file states a value in both an old and a new place, the new one wins, as the
 readers had it. Presence, not the version, decides each step, so a file half way
@@ -32,12 +34,12 @@ import copy
 import logging
 from typing import Any, Dict, List
 
+from fibsem.codec.upgrades.device_keys import older_device_keys
 from fibsem.structures.settings import BeamSettings
 from fibsem.structures.system import (
     CONFIGURATION_VERSION,
     CONFIGURED_DEVICES,
     DeviceEntry,
-    offset_from_origin,
 )
 
 logger = logging.getLogger(__name__)
@@ -75,7 +77,7 @@ def upgrade(config: Dict[str, Any]) -> Dict[str, Any]:
 
     entries = _device_list(config, hardware)
     for entry in entries.values():
-        offset_from_origin(entry)
+        older_device_keys(entry)
     stage = entries.get("stage")
     if stage is not None:
         for key in CALIBRATION_KEYS:

@@ -45,6 +45,7 @@ from starlette.background import BackgroundTask
 
 from fibsem.api import discovery
 from fibsem.gateway import child_secrets
+from fibsem.gateway.gateway import asked_from
 from fibsem.gateway.hub_remote import HEADER as HUB_HEADER
 from fibsem.gateway.hub_remote import HubRefused, HubRemote
 from fibsem.server.gateway_secret import HEADER, is_stop
@@ -227,9 +228,10 @@ class PassThrough:
         # What a paired Hub may ask; None passes its token on as it came,
         # which the servers refuse.
         self._hub_remote = hub_remote
-        # Told of each call answered (method, path, status, bearer token):
-        # the gateway's History records the changes it cares about.
-        self.on_answered: Optional[Callable[[str, str, int, str], None]] = None
+        # Told of each call answered (method, path, status, bearer token, and
+        # where it came from, `asked_from`): the gateway's History records the
+        # changes it cares about.
+        self.on_answered: Optional[Callable[[str, str, int, str, str], None]] = None
         self._host = host
         # Each server's own secret (`fibsem.gateway.child_secrets`): every
         # call passed on carries the one for where it goes, so that server
@@ -384,7 +386,11 @@ class PassThrough:
         if self.on_answered is not None:
             try:
                 self.on_answered(
-                    request.method, path, answer.status_code, bearer[7:].strip()
+                    request.method,
+                    path,
+                    answer.status_code,
+                    bearer[7:].strip(),
+                    asked_from(request.headers),
                 )
             except Exception:  # noqa: BLE001 - a record never fails the call
                 logger.warning("could not record a passed call", exc_info=True)

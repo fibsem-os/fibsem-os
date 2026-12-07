@@ -23,7 +23,7 @@ import threading
 import time
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Tuple, cast
+from typing import Any, Callable, Dict, List, Mapping, Optional, Tuple, cast
 
 import fibsem
 from fibsem.api.discovery import (
@@ -88,6 +88,20 @@ class GatewayRefused(Exception):
         super().__init__(message)
         self.status = status
         self.error_type = error_type
+
+
+# Where an operator's call came from, as History shows it: the gateway's own
+# page, which a browser marks as asked from the same site, or any other
+# program holding an operator token. A label, not a check: a program can send
+# the same mark.
+PAGE = "page"
+PROGRAM = "program"
+
+
+def asked_from(headers: Mapping[str, str]) -> str:
+    """`PAGE` when a browser says the call came from the gateway's own page,
+    else `PROGRAM`."""
+    return PAGE if headers.get("sec-fetch-site") == "same-origin" else PROGRAM
 
 
 @dataclass

@@ -36,7 +36,7 @@ def _uncalibrated(tmp_path, fm_pose=None, **sim):
     settings["sim"].update(sim)
     if fm_pose is not None:
         (fm,) = [d for d in settings["hardware"]["devices"] if d["name"] == "fm"]
-        fm["pose"] = fm_pose
+        fm["orientation"] = fm_pose
         fm["available_orientations"] = ["FM"]
     path = tmp_path / "configuration.yaml"
     utils.save_yaml(path, settings)

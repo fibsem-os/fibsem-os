@@ -531,7 +531,8 @@ function Start({
   );
 }
 
-/** The running agent in one line, with the app's Agent page for the rest:
+/** The running agent in one row (its goal, what it runs with, Open and End),
+ * with the app's Agent page for the rest:
  * what it is doing, and its questions, live there. */
 function Run({ running, noApp }: { running: Running; noApp?: boolean }) {
   const api = useApi();
@@ -568,13 +569,32 @@ function Run({ running, noApp }: { running: Running; noApp?: boolean }) {
   const lastRestart = running.restarts[running.restarts.length - 1];
   return (
     <>
-      <div className="flex flex-col gap-1">
-        <p className="m-0 whitespace-pre-wrap text-[15px] text-foreground">
-          {running.goal ?? "No goal given"}
-        </p>
-        <p className="m-0 text-[13px] text-muted-foreground">
-          {about.join(" · ")}
-        </p>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[13px]">
+        <span
+          aria-hidden
+          className={cn(
+            "size-2 shrink-0 rounded-full",
+            running.state === "waiting"
+              ? "bg-[var(--fibsem-semantic-warning-color)]"
+              : "bg-[var(--fibsem-ok-color)]",
+          )}
+        />
+        <div className="min-w-0 flex-1">
+          <p className="m-0 truncate text-foreground" title={running.goal ?? ""}>
+            {running.goal ?? "No goal given"}
+          </p>
+          <p className="m-0 text-muted-foreground">{about.join(" · ")}</p>
+        </div>
+        <span className="flex gap-2.5">
+          {page.data && (
+            <Button onClick={() => window.open(page.data.url, "_blank", "noopener")}>
+              Open the Agent page
+            </Button>
+          )}
+          <Button variant="danger" disabled={end.isPending} onClick={() => setConfirm(true)}>
+            {end.isPending ? "Ending…" : "End"}
+          </Button>
+        </span>
       </div>
       {running.state === "waiting" && (
         <p className="m-0 text-[13px] text-[var(--fibsem-semantic-warning-color)]">
@@ -604,22 +624,6 @@ function Run({ running, noApp }: { running: Running; noApp?: boolean }) {
           {(end.error as Error).message}
         </p>
       )}
-      <div className="flex flex-wrap items-center justify-end gap-2.5">
-        {page.data && (
-          <Button
-            onClick={() => window.open(page.data.url, "_blank", "noopener")}
-          >
-            Open the Agent page
-          </Button>
-        )}
-        <Button
-          variant="danger"
-          disabled={end.isPending}
-          onClick={() => setConfirm(true)}
-        >
-          {end.isPending ? "Ending…" : "End"}
-        </Button>
-      </div>
       <Dialog
         open={confirm}
         onOpenChange={(open) => {
@@ -739,6 +743,22 @@ export function AgentCard({
   const state = agent.data;
   const last = state?.sessions.find((s) => s.ended != null);
   const waiting = state?.running?.state === "waiting";
+  if (state?.running)
+    // While one runs, a card like the app's: its title, then one row.
+    return (
+      <Card className="flex flex-col gap-0 py-0">
+        <div className="flex min-h-12 items-center border-b border-border py-2">
+          <CardTitle>{waiting ? "Agent, waiting for the app" : "Agent"}</CardTitle>
+        </div>
+        <div className="flex flex-col gap-2 py-2.5">
+          <Holder slot={state.slot} />
+          {agent.error && (
+            <p className="m-0 text-[13px] text-destructive">{(agent.error as Error).message}</p>
+          )}
+          <Run running={state.running} noApp={!appRunning || appStarting} />
+        </div>
+      </Card>
+    );
   return (
     <Card className="flex flex-col gap-3">
       <div className="flex items-center gap-2">
@@ -746,20 +766,10 @@ export function AgentCard({
           aria-hidden
           className={cn(
             "size-2 rounded-full",
-            !state?.running
-              ? "bg-[var(--fibsem-pending-color)]"
-              : waiting
-                ? "bg-[var(--fibsem-semantic-warning-color)]"
-                : "bg-[var(--fibsem-ok-color)]",
+            "bg-[var(--fibsem-pending-color)]",
           )}
         />
-        <CardTitle>
-          {state?.running
-            ? waiting
-              ? "Agent, waiting for the app"
-              : "Agent"
-            : "No agent is running"}
-        </CardTitle>
+        <CardTitle>No agent is running</CardTitle>
       </div>
       <Holder slot={state?.slot} />
       {agent.error && (
@@ -767,13 +777,7 @@ export function AgentCard({
           {(agent.error as Error).message}
         </p>
       )}
-      {state &&
-        (state.running ? (
-          <Run
-            running={state.running}
-            noApp={!appRunning || appStarting}
-          />
-        ) : (
+      {state && (
           <>
             <Start
               state={state}
@@ -788,7 +792,7 @@ export function AgentCard({
               />
             )}
           </>
-        ))}
+      )}
     </Card>
   );
 }

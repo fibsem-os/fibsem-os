@@ -24,7 +24,13 @@ from typing import Optional, Tuple
 
 import numpy as np
 
-from fibsem.geometry.frames import StageModel, image_y_shift, in_plane_move, views_back
+from fibsem.geometry.frames import (
+    StageModel,
+    image_y_shift,
+    in_plane_move,
+    in_plane_slide,
+    views_back,
+)
 from fibsem.structures.settings import BeamType, FibsemStagePosition
 from fibsem.structures.system import FibsemHardwareGeometry
 
@@ -178,7 +184,9 @@ def image_to_stage_delta(
     """Relative stage movement that slides the sample by (dx, dy) in a view.
 
     The image x-axis is the stage x-axis. The y-displacement moves the sample along its
-    own tilted surface, so it is split across the stage y- and z-axes.
+    own tilted surface, so it is split across the stage y- and z-axes. Where the
+    surface also leans along x (a rotation away from the reference and its half turn),
+    the x-displacement takes a little y and z as well, to stay on the surface.
 
     Args:
         dx: displacement along the image x-axis, in metres, display transform undone.
@@ -191,14 +199,16 @@ def image_to_stage_delta(
     Returns:
         FibsemStagePosition: relative movement along the stage axes.
     """
-    y_move, z_move = view_corrected_stage_movement(
-        expected_y=dy,
-        view_tilt=view_tilt,
-        geometry=geometry,
-        stage_rotation=stage_rotation,
-        stage_tilt=stage_tilt,
+    flip = _image_y_flip(geometry, view_tilt, stage_rotation, stage_tilt)
+    x_move, y_move, z_move = in_plane_slide(
+        StageModel.from_geometry(geometry),
+        dx,
+        flip * dy,
+        view_tilt,
+        stage_rotation,
+        stage_tilt,
     )
-    return FibsemStagePosition(x=dx, y=y_move, z=z_move, r=0, t=0)
+    return FibsemStagePosition(x=x_move, y=y_move, z=z_move, r=0, t=0)
 
 
 def vertical_move_delta(

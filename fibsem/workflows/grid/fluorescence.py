@@ -120,6 +120,9 @@ class FluorescenceOverviewGridTask(GridTask):
         fm = getattr(self.microscope, "fm", None)
         if fm is None:
             raise RuntimeError("This system has no fluorescence microscope.")
+        refusal = fm.channel_refusal(self.config.channels)
+        if refusal is not None:
+            raise RuntimeError(refusal)
         centre = self.grid_centre()
 
         # Read before the travel: on a compustage `move_to_device("FM")` inserts the

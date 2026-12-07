@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import contextlib
 import logging
-from typing import TYPE_CHECKING, Any, Dict, Optional, Sequence, Tuple, Union
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Sequence, Tuple, Union
 
 from fibsem import constants
 from fibsem.cancellation import AnyStopEvent, OperationCancelledError
@@ -33,6 +33,7 @@ from fibsem.milling.progress import MillingProgress
 from fibsem.services.milling import Milling, bind_milling, progress_update
 from fibsem.services.spot_burn import SpotBurn, bind_spot_burn
 from fibsem.services.stage_movement import StageMovement
+from fibsem.services.stage_route import RouteStep
 from fibsem.structures.settings import (
     BeamType,
     CrossSectionPattern,
@@ -358,8 +359,11 @@ class JeolStageMovement(StageMovement):
     old driver moved straight to the position, and the JEOL stage reaches the FIB by
     tilting, not turning."""
 
-    def _safe_rotation(self, stage_position: FibsemStagePosition) -> None:
+    def _rotation_steps(
+        self, stage_position: FibsemStagePosition, current: FibsemStagePosition
+    ) -> List[RouteStep]:
         """Nothing before the move itself."""
+        return []
 
 
 class JeolSpotBurn(SpotBurn):

@@ -40,6 +40,7 @@
   },
   "name": "autolamella-on-grid-baseline",
   "options": {
+    "return_to_safe_position": false,
     "show_run_summary": true,
     "turn_beams_off": false
   },

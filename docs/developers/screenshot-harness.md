@@ -122,13 +122,14 @@ Several parts of the application require workarounds:
   completion summary is suppressed and then shown with `show()` for its own
   screenshot.
 - **Supervised proposals appear on the Experiment tab** under the Microscope
-  tab. Poll `ui.hold` (a `Hold` while a proposal is up, None otherwise), switch there, capture, then
-  decide with `pushButton_yes` or `pushButton_no`. A milling prompt is
+  tab. Poll `ui.proposals` for the proposal up (`_proposal_up` in
+  `render_user_guide.py`), switch there, capture, then decide with
+  `ui.panel.prompt_bar.yes` or `ui.panel.prompt_bar.no`. A milling prompt is
   repeated after the run (Yes runs milling again, No continues), so the
   Workflows page answers Yes once per task name and Continue afterwards.
 - **Lists are rebuilt after a run.** The Workflow tab's lamella and task
   checkboxes are cleared when a run finishes. Re-tick both before the next
-  run, and check `ui.is_workflow_running` immediately after pressing Run;
+  run, and check `ui.session.runner.is_running` immediately after pressing Run;
   otherwise a run that did not start is indistinguishable from one that
   finished instantly.
 - **Acquire Image on the Fluorescence tab takes every channel in the list**,
