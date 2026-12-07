@@ -78,8 +78,19 @@ interface Log {
 
 // The figures' series (the image theme's), without its green, which is the
 // key's: a setup has the same colour on the picture and in the tables.
-const SETUP_COLOURS = ["#3987e5", "#d95926", "#9085e9", "#c98500", "#d55181"];
+// The figure's setup colours: blue, amber and purple, away from the green
+// and red that mean pass and fail.
+const SETUP_COLOURS = ["#3987e5", "#c98500", "#9085e9"];
 const setupColour = (n: number) => SETUP_COLOURS[n % SETUP_COLOURS.length];
+function SetupDot({ n }: { n: number }) {
+  return (
+    <span
+      className="mr-1.5 inline-block size-2 rounded-full align-middle"
+      style={{ background: setupColour(n) }}
+    />
+  );
+}
+
 const PASS = "color-mix(in srgb, var(--fibsem-ok-color) 60%, var(--background))";
 const FAIL = "color-mix(in srgb, var(--fibsem-error-text-color) 65%, var(--background))";
 const resultColour = (r: string) => (r === "pass" ? PASS : FAIL);
@@ -486,10 +497,8 @@ function CasePage({ id, nav }: { id: string; nav: Nav }) {
                           r === row && "bg-accent",
                         )}
                       >
-                        <td
-                          className={cn(TD, "whitespace-nowrap")}
-                          style={{ color: setupColour(r.colour) }}
-                        >
+                        <td className={cn(TD, "whitespace-nowrap")}>
+                          <SetupDot n={r.colour} />
                           {r.setup} r{r.repeat}
                         </td>
                         <td
@@ -557,7 +566,8 @@ function TraceBox({ row, open }: { row: RepeatRow; open: () => void }) {
   const t = got.data;
   return (
     <div className="rounded-md border border-border bg-card px-4 py-3 text-[13px]">
-      <div className="mb-1.5 font-medium" style={{ color: setupColour(row.colour) }}>
+      <div className="mb-1.5 font-medium">
+        <SetupDot n={row.colour} />
         {row.setup} r{row.repeat}
       </div>
       {!t ? (
@@ -641,10 +651,8 @@ function LogPage({
         />
       </div>
       <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-        <h2
-          className="m-0 text-[18px] font-semibold"
-          style={{ color: setupColour(row.colour) }}
-        >
+        <h2 className="m-0 text-[18px] font-semibold">
+          <SetupDot n={row.colour} />
           {row.setup}, repeat {row.repeat}
         </h2>
         <span className="font-semibold" style={{ color: resultColour(row.result) }}>

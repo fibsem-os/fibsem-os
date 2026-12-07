@@ -72,6 +72,8 @@ def _colour(n: int) -> str:
     picks = [c for i, c in enumerate(THEME.series) if i != 2]
     groups = _GROUPS.get()
     if groups is not None and n < len(groups[0]):
+        # by setup: blue, amber and purple, away from pass green and fail red
+        picks = [THEME.series[i] for i in (0, 4, 3)]
         n = groups[0][n]
     return picks[n % len(picks)]
 
