@@ -4,7 +4,17 @@ import threading
 import time
 from copy import deepcopy
 from dataclasses import dataclass, replace
-from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Tuple, Union
+from typing import (
+    TYPE_CHECKING,
+    Any,
+    Callable,
+    Dict,
+    List,
+    Optional,
+    Tuple,
+    Union,
+    cast,
+)
 
 import numpy as np
 
@@ -29,6 +39,7 @@ from fibsem.fm.structures import (
     ZStackOrder,
 )
 from fibsem.fm.timing import estimate_tileset_acquisition_time
+from fibsem.geometry.frames import StageModel, off_surface
 from fibsem.imaging.reduce import (
     PreviewMosaic,
 )
@@ -55,6 +66,10 @@ if TYPE_CHECKING:
     from fibsem.microscope import FibsemMicroscope
 
 logger = logging.getLogger(__name__)
+
+# How far a tile may sit off the sample plane through the stage, along its normal. A
+# grid is flat to tens of microns; a tile further off is a centre from somewhere else.
+MAX_TILE_OFF_PLANE = 100e-6
 
 
 def acquire_channels(
@@ -882,6 +897,8 @@ class FMTiledAcquisitionRunner:
         # different conclusions about the same limits. Only the tiles that will be
         # visited: `_ordered` has the masked-off ones dropped already, so excluding a
         # corner is a legitimate way to bring a grid back into range.
+        self._refuse_tiles_off_the_focal_plane()
+
         stage = self.microscope.stage
         limits = stage.position.limits if stage is not None else None
         if limits:
@@ -1066,6 +1083,38 @@ class FMTiledAcquisitionRunner:
 
             if tile is not self._ordered[-1]:
                 self._emit(TiledStatus.MOVING)
+
+    def _refuse_tiles_off_the_focal_plane(self) -> None:
+        """Refuse a grid whose tiles leave the sample plane the objective is focused on.
+
+        Every tile is a move under the inserted objective. A centre named elsewhere on
+        the grid is fine however far away in z, because the surface slopes; one off the
+        surface plane through the stage's position is out of focus at best, and drives
+        the sample at the objective at worst. Measured along the surface normal.
+
+        Raises:
+            ValueError: if any tile to be visited is more than MAX_TILE_OFF_PLANE off it.
+        """
+        here = self._initial_position
+        if None in (here.x, here.y, here.z, here.r):
+            return
+        model = StageModel.from_geometry(self.microscope.hardware_geometry())
+        off = []
+        for tile in self._ordered:
+            to = self._tile_stage_positions[(tile.row, tile.col)]
+            if None in (to.x, to.y, to.z):
+                continue
+            distance = off_surface(
+                model, to.x - here.x, to.y - here.y, to.z - here.z, cast(float, here.r)
+            )
+            if abs(distance) > MAX_TILE_OFF_PLANE:
+                off.append(f"({tile.row},{tile.col}) {distance * 1e6:+.0f} um")
+        if off:
+            raise ValueError(
+                f"{len(off)} tile(s) are off the sample plane the objective is focused "
+                f"on by more than {MAX_TILE_OFF_PLANE * 1e6:.0f} um: {', '.join(off)}. "
+                "Centre the grid on the stage position and try again."
+            )
 
     def _acquire_tile(self, row: int, col: int) -> FluorescenceImage:
         """Move to one tile and acquire it.

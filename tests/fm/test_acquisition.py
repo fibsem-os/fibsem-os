@@ -1,6 +1,7 @@
 import json
 import os
 import threading
+from copy import deepcopy
 from unittest.mock import Mock
 
 import numpy as np
@@ -1794,6 +1795,47 @@ def test_a_grid_within_the_limits_is_untouched(fm_microscope):
         channel_settings=ChannelSettings(name="DAPI", exposure_time=0.001),
         overview_parameters=OverviewParameters(rows=2, cols=2, overlap=0.1),
     )
+
+    runner.run()
+
+    assert sum(t is not None for row in runner.tileset for t in row) == 4
+
+
+def _centred_at(microscope, **offset):
+    centre = deepcopy(microscope.stage.position.get_value())
+    for axis, delta in offset.items():
+        setattr(centre, axis, getattr(centre, axis) + delta)
+    return FMTiledAcquisitionRunner(
+        microscope=microscope,
+        channel_settings=ChannelSettings(name="DAPI", exposure_time=0.001),
+        overview_parameters=OverviewParameters(rows=2, cols=2, overlap=0.1),
+        centre_position=centre,
+    )
+
+
+def test_a_centre_off_the_focal_plane_is_refused_before_anything_moves(fm_microscope):
+    """A canvas centre resolved through a wrong anchor came back 1.3 mm off in z, and
+    every tile went there under the inserted objective."""
+    start = fm_microscope.stage.position.get_value()
+    runner = _centred_at(fm_microscope, z=-1.3e-3)
+
+    with pytest.raises(ValueError, match="off the sample plane"):
+        runner.run()
+
+    after = fm_microscope.stage.position.get_value()
+    assert (after.x, after.y, after.z) == pytest.approx(
+        (start.x, start.y, start.z), abs=1e-12
+    )
+
+
+def test_a_centre_elsewhere_on_the_surface_is_not(fm_microscope):
+    """Moved along the surface, further than the plane tolerance: on the sample."""
+    from fibsem.geometry.frames import StageModel
+
+    here = fm_microscope.stage.position.get_value()
+    model = StageModel.from_geometry(fm_microscope.hardware_geometry())
+    dy, dz = model.in_plane_direction(here.r)
+    runner = _centred_at(fm_microscope, y=150e-6 * dy, z=150e-6 * dz)
 
     runner.run()
 

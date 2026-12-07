@@ -238,29 +238,34 @@ class AcquireFluorescenceImageTask(AutoLamellaTask):
         return result
 
     def _move_to_stage_position(self):
-        """Move the stage to the fluorescence pose stage position, or the lamella stage position if fluorescence pose is not set."""
-        if (
-            self.lamella.fluorescence_pose is not None
-            and self.lamella.fluorescence_pose.stage_position is not None
-        ):
-            stage_position = self.lamella.fluorescence_pose.stage_position
-        else:
-            stage_position = self.lamella.stage_position
+        """Move the stage to the lamella's fluorescence pose.
+
+        A lamella without one, or with one the fluorescence microscope cannot
+        acquire from, is an error: imaging from the milling pose instead would
+        look at the sample from the beams, which on an offset FM is nowhere near
+        the objective.
+        """
+        pose = self.lamella.fluorescence_pose
+        if pose is None or pose.stage_position is None:
+            raise ValueError(
+                f"Fluorescence pose for {self.lamella.name} has no stage position. "
+                "Set the fluorescence position before acquiring fluorescence images."
+            )
+        stage_position = pose.stage_position
 
         if self.config.orientation is not None:
             stage_position = self.microscope.stage_movement.target_position(
                 stage_position=stage_position,
                 target_orientation=self.config.orientation,
             )
-        elif not self.microscope.stage_movement.device_imaging_state(
+        state = self.microscope.stage_movement.device_imaging_state(
             "FM", stage_position
-        ).allows_acquisition:
-            logger.warning(
-                f"Stage Position {self.lamella.name} is not one the fluorescence "
-                f"microscope can acquire from: {stage_position}, moving to SEM orientation..."
-            )
-            stage_position = self.microscope.stage_movement.target_position(
-                stage_position=stage_position, target_orientation="SEM"
+        )
+        if not state.allows_acquisition:
+            raise ValueError(
+                f"The fluorescence pose for {self.lamella.name} is not one the "
+                f"fluorescence microscope can acquire from ({state.value}): "
+                f"{stage_position}. Set the fluorescence position again at the FM."
             )
 
         # Check for cancellation before each position

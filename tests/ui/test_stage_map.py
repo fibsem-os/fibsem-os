@@ -422,3 +422,20 @@ def test_the_holder_box_is_centred_on_its_slots(controller, microscope):
     )
     assert _centre(stage_map.holder_box(frame)) == pytest.approx(middle, abs=1e-6)
     assert middle[0] != pytest.approx(0.0, abs=1.0)
+
+
+def test_the_fm_station_is_where_the_first_slot_sits_at_the_fm(qapp):
+    """The FM's origin is the travel from the beams, not a place: the station is the
+    first calibrated slot carried there, a slot's offset from the travel alone."""
+    microscope, _ = utils.setup_session(
+        manufacturer="Demo", config_path=_config("sim-iflm")
+    )
+    _calibrate(microscope, xs=(2e-3, 6e-3))
+    stage_map = _update(MicroscopeViewController(), microscope).map
+
+    [(name, station)] = stage_map._device_stations()
+    slot = holder_slots(microscope)[0].position
+    travel = microscope.stage_movement.device_origin("FM").x
+    assert name == "FM"
+    assert station.x == pytest.approx(slot.x + travel)
+    assert station.y == pytest.approx(slot.y)

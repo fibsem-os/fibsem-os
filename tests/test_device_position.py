@@ -1,9 +1,9 @@
-"""A device's place as a whole position: the origin's axes, the sample's for the rest.
+"""The sample at an offset FM as a real stage position, never the FM's origin.
 
-The FM origin is partial on purpose -- a METEOR's is odemis's CALIB dx, dy -- and a
-reader that filled the gaps with 0 put the FM overview's sample plane 32 mm below the
-sample (odemis simulator, 2026-10-26). `device_position` fills them from the sample,
-as odemis takes z from each grid's SAMPLE_CENTERS; `sample_height` is that z.
+An offset FM's origin is the travel from the beams (odemis's CALIB dx, dy), not a
+place: read as one it put the FM overview's canvas millimetres from the sample.
+`sample_at_fm` is the stage's sample converted whole (`StageMovement.to_device`: re-posed,
+then the travel), at the sample's height; `sample_height` is that height.
 """
 
 import os
@@ -14,7 +14,7 @@ import pytest
 
 import fibsem.config as cfg
 from fibsem import utils
-from fibsem.geometry.stage_places import sample_height
+from fibsem.geometry.stage_places import sample_at_fm, sample_height
 from fibsem.structures.settings import FibsemStagePosition, SlotCalibration
 
 SAMPLE_Z = 32.0e-3
@@ -28,33 +28,45 @@ def microscope():
     return microscope
 
 
-def test_the_origin_axes_are_kept_and_the_rest_are_the_samples(microscope):
-    origin = microscope.stage_movement.device_origin("FM")
-    sample = FibsemStagePosition(x=1e-3, y=2e-3, z=SAMPLE_Z, r=0.0, t=0.6)
+def test_a_sample_at_the_beams_lands_where_the_move_would(microscope):
+    movement = microscope.stage_movement
+    fib = movement.orientation("FIB")
+    stage = FibsemStagePosition(x=1e-3, y=2e-3, z=SAMPLE_Z, r=fib.r, t=fib.t)
 
-    place = microscope.stage_movement.device_position("FM", sample)
+    place = sample_at_fm(microscope, stage)
 
-    for axis in ("x", "y", "z"):
-        expected = getattr(origin, axis)
-        expected = getattr(sample, axis) if expected is None else expected
-        assert getattr(place, axis) == pytest.approx(expected), axis
-    assert place.z == pytest.approx(SAMPLE_Z), "z invented rather than the sample's"
+    expected = movement.to_device(stage, "FM")
+    for axis in ("x", "y", "z", "r", "t"):
+        assert getattr(place, axis) == pytest.approx(getattr(expected, axis)), axis
+    assert movement.is_at_device("FM", place)
+    travel = movement._device_translation(movement.current_device(stage), "FM")
+    assert place.y == pytest.approx(stage.y + (travel.y or 0.0))
 
 
-def test_the_pose_is_the_devices_imaging_pose(microscope):
-    fib = microscope.stage_movement.orientation("FIB")
-    place = microscope.stage_movement.device_position(
-        "FM", FibsemStagePosition(x=0.0, y=0.0, z=SAMPLE_Z, r=0.0, t=0.6)
+def test_a_sample_in_the_sem_pose_is_re_posed_before_the_travel(microscope):
+    """The same point seen in the SEM pose is elsewhere in x/y once turned to the
+    FM's imaging pose, so a translation alone would land beside it."""
+    movement = microscope.stage_movement
+    sem = movement.orientation("SEM")
+    stage = FibsemStagePosition(x=1e-3, y=2e-3, z=SAMPLE_Z, r=sem.r, t=sem.t)
+    travel = movement._device_translation(movement.current_device(stage), "FM")
+
+    place = sample_at_fm(microscope, stage)
+
+    assert place.y != pytest.approx(stage.y + (travel.y or 0.0), abs=1e-6)
+    assert movement.is_at_device("FM", place)
+
+
+def test_a_stage_already_at_the_fm_is_its_own_place(microscope):
+    movement = microscope.stage_movement
+    fib = movement.orientation("FIB")
+    there = movement.to_device(
+        FibsemStagePosition(x=1e-3, y=2e-3, z=SAMPLE_Z, r=fib.r, t=fib.t), "FM"
     )
-    assert (place.r, place.t) == pytest.approx((fib.r, fib.t))
 
+    place = sample_at_fm(microscope, there)
 
-def test_without_a_position_it_is_the_stages(microscope):
-    sem = microscope.stage_movement.orientation("SEM")
-    microscope.stage.move_absolute(
-        FibsemStagePosition(x=0.0, y=0.0, z=SAMPLE_Z, r=sem.r, t=sem.t)
-    )
-    assert microscope.stage_movement.device_position("FM").z == pytest.approx(SAMPLE_Z)
+    assert (place.x, place.y, place.z) == pytest.approx((there.x, there.y, there.z))
 
 
 def test_the_sample_height_is_a_calibrated_slots(microscope):
