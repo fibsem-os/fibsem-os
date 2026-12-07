@@ -23,8 +23,11 @@ from fibsem.ai.evals.core.cases import FORMAT
 from fibsem.ai.evals.sim.grid import TIER
 from fibsem.ai.evals.tasks.site_correlation.make import _arctis, _FibMap
 from fibsem.ai.evals.tasks.site_placement import task as placement_task
+from fibsem.applications.autolamella.config import TASK_PROTOCOL_PATH
+from fibsem.applications.autolamella.structures import AutoLamellaTaskProtocol
 from fibsem.drivers.demo.sim import solid as sim_solid
 from fibsem.drivers.demo.sim.scene import SampleScene
+from fibsem.geometry.saved_images import stage_projector
 from fibsem.structures.settings import BeamType, FibsemStagePosition, ImageSettings
 
 logger = logging.getLogger(__name__)
@@ -72,8 +75,6 @@ def lamella_task_config(config: Dict[str, Any]) -> Dict[str, Any]:
 
 def shipped_task_config() -> Dict[str, Any]:
     """The shipped AutoLamella protocol's lamella task configs."""
-    from fibsem.applications.autolamella.config import TASK_PROTOCOL_PATH
-    from fibsem.applications.autolamella.structures import AutoLamellaTaskProtocol
 
     protocol = AutoLamellaTaskProtocol.load(TASK_PROTOCOL_PATH)
     return lamella_task_config(
@@ -92,7 +93,6 @@ def neighbours_on_image(
     onto the image, as x, y px. *experiment* is the experiment.yaml's data;
     *item* the lamella the case is for (left out). A lamella whose pose
     can't be projected is left out and logged."""
-    from fibsem.geometry.saved_images import stage_projector
 
     block, project = stage_projector(str(image_path))
     w, h = int(block["width"]), int(block["height"])
