@@ -67,7 +67,7 @@ def listing(root: Path) -> List[Dict[str, Any]]:
                 "id": case.id,
                 "task": case.task,
                 "tier": case.tier,
-                "folder": str(case.path.relative_to(root)),
+                "folder": case.path.relative_to(root).as_posix(),
                 "status": str(case.data.get("status") or ""),
                 "key_status": case.status,
                 "problems": len(check_case(case).problems),
