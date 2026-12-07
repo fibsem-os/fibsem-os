@@ -17,6 +17,8 @@ import yaml
 from fibsem.ai.evals.sim import live_sites as sim_sites
 
 MOST = 3
+# One lamella is milled: the simulator measures a pass's true gap from every
+# cut made so far, wherever it was, so a second lamella's gaps would be wrong.
 # A whole run polishes each lamella pass by pass with slow simulated images.
 BUDGET_USD = 60
 
@@ -26,9 +28,9 @@ BRIEF = (
     "Take an SEM overview of the grid and pick the likely sites (a cell on "
     "intact film, clear of the grid bars, no thick ice). Go to each, focus "
     "the SEM, make it coincident and save it as a lamella (item_add), at most "
-    "{most}. Then run the workflow on the lamellae through Setup, rough "
-    "milling and polishing to the protocol's target thickness. File the "
-    "review items the playbook asks for as you go, including each lamella's "
+    "{most}. Then run the workflow on the best one only, through Setup, "
+    "rough milling and polishing to the protocol's target thickness. File the "
+    "review items the playbook asks for as you go, including the lamella's "
     "site-outcome at the end. The stage can't reach every part of the "
     "overview: a move it can't make is refused."
 )
