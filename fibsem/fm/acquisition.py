@@ -310,6 +310,12 @@ def acquire_image(
         raise ValueError(
             "Cannot start acquisition. " + movement.explain_imaging_state("FM", state)
         )
+    channels = (
+        channel_settings if isinstance(channel_settings, list) else [channel_settings]
+    )
+    refusal = microscope.channel_refusal(channels)
+    if refusal is not None:
+        raise ValueError(refusal)
 
     if zparams is not None:
         image = acquire_z_stack(microscope, channel_settings, zparams, stop_event)
@@ -641,6 +647,9 @@ class FMTiledAcquisitionRunner:
 
         if not isinstance(self.channel_settings, list):
             self.channel_settings = [self.channel_settings]
+        refusal = microscope.fm.channel_refusal(self.channel_settings)
+        if refusal is not None:
+            raise ValueError(refusal)
 
         self._rows = self.overview_parameters.rows
         self._cols = self.overview_parameters.cols

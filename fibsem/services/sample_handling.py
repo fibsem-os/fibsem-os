@@ -47,6 +47,7 @@ from fibsem.devices.sample_loader import (
 )
 from fibsem.devices.stage import Stage
 from fibsem.services.core import Service
+from fibsem.services.stage_route import route_lines
 from fibsem.session_state import SessionState, session_state_for
 from fibsem.structures.settings import (
     GIS_DEPOSITION_POSITION,
@@ -676,7 +677,7 @@ def _to_slot_line(kwargs: Dict[str, Any], ctx: wording.ActionContext) -> Dict[st
     orientation, device = kwargs.get("orientation"), kwargs.get("device")
     if not orientation and not device:
         change = _slot_move(f"Move to slot '{name}'", slot, ctx.stage_now())
-        return {"what": "Stage", "change": change}
+        return {"what": "Stage", "change": change + _slot_route(name, None, None, ctx)}
     change = f"Move to slot '{name}'" + slot_where(orientation, device)
     target = wording.result_of(
         ctx.get(
@@ -691,7 +692,29 @@ def _to_slot_line(kwargs: Dict[str, Any], ctx: wording.ActionContext) -> Dict[st
     now = ctx.stage_now()
     if isinstance(target, dict) and now:
         change += f"\nfrom {wording.position_text(now)}"
-    return {"what": "Stage", "change": change}
+    return {
+        "what": "Stage",
+        "change": change + _slot_route(name, orientation, device, ctx),
+    }
+
+
+def _slot_route(
+    name: str,
+    orientation: Optional[str],
+    device: Optional[str],
+    ctx: wording.ActionContext,
+) -> str:
+    """The move's own plan, one numbered line a step, where it takes more than the
+    move itself; nothing where the plan can't be read."""
+    steps = wording.result_of(
+        ctx.get(
+            "/microscope/services/sample_handling/queries/plan_move_to_slot",
+            {"slot_name": name, "orientation": orientation, "device": device},
+        )
+    )
+    if not isinstance(steps, list) or len(steps) < 2:
+        return ""
+    return "\nThe stage will:\n" + "\n".join(route_lines(steps))
 
 
 def slot_where(orientation: Optional[str], device: Optional[str]) -> str:
@@ -959,6 +982,19 @@ class SampleHandling(Service):
         refuses."""
         target = self.slot_target(slot_name, orientation, device)
         return self.parent.stage_movement.safe_absolute_stage_movement(target)
+
+    @query
+    def plan_move_to_slot(
+        self,
+        slot_name: str,
+        orientation: Optional[str] = None,
+        device: Optional[str] = None,
+    ) -> List[Dict[str, Any]]:
+        """The steps `move_to_slot` would take, in order, without moving: the stage
+        movement's own plan (`plan_absolute_move`) to `slot_target`. Refuses what
+        `move_to_slot` refuses before anything moves."""
+        target = self.slot_target(slot_name, orientation, device)
+        return self.parent.stage_movement.plan_absolute_move(target)
 
     def _holder_slot_name(self, slot_name: str) -> str:
         """The shuttle's slot under the name a script written before it had its

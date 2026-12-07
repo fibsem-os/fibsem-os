@@ -863,7 +863,9 @@ class FluorescenceCoincidenceViewerWidget(QWidget):
 
         self.fm_channel_widget = FluorescenceMultiChannelWidget(
             fm=fm,
-            channel_settings=[ChannelSettings()],
+            channel_settings=[
+                fm.default_channel() if fm is not None else ChannelSettings()
+            ],
         )
         channel_panel = TitledPanel(
             "Channel", content=self.fm_channel_widget, collapsible=True

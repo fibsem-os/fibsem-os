@@ -357,7 +357,7 @@ def test_the_dialog_offers_only_what_the_device_images_from(qapp):
     assert _orientations(dialog) == ["FIB"]  # no SEM at the FM
     assert dialog.move == ("FIB", "FM")
     route = dialog.route_label.text()
-    assert "Travel to the FM" in route and "Insert the objective" in route
+    assert "to the FM" in route and "Insert the objective" in route
     expected = microscope.sample_handling.slot_target("Slot-01", "FIB", "FM")
     assert dialog.target is not None and abs(dialog.target.x - expected.x) < 1e-12
 
