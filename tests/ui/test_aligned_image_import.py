@@ -426,7 +426,7 @@ class TestTheAssumedCamera:
                 device.pop("port", None)
                 device["enabled"] = False
                 device["available_orientations"] = ["FM"]
-                device["pose"] = {"r": 0.0, "t": 0.0}
+                device["orientation"] = {"r": 0.0, "t": 0.0}
         path = str(tmp_path / "no-fm-fitted.yaml")
         utils.save_yaml(path, data)
         scope = demo_session(path)
