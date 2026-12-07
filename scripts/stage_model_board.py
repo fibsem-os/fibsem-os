@@ -298,7 +298,53 @@ def board(rows: Dict[str, Dict[str, dict]]) -> str:
         for key, _ in OPERATIONS:
             counts[status(cells[key])[0]] += 1
     summary = " · ".join(f"{n} {LABELS[kind]}" for kind, n in counts.items() if n)
-    return _PAGE.format(head=head, body="".join(body), summary=summary)
+    callers = "".join(
+        f"<tr><td>{html.escape(what)}</td><td><code>{html.escape(where)}</code></td>"
+        f"<td>{html.escape(note)}</td></tr>"
+        for what, where, note in CALLERS
+    )
+    return _PAGE.format(head=head, body="".join(body), summary=summary, callers=callers)
+
+
+# What runs on the tree when FIBSEM_STAGE_MODEL=1: (what, where, what changes).
+CALLERS = (
+    (
+        "Draw a position on a beam image",
+        "BeamStageProjection.to_plane",
+        "Any rotation between the position and the image is turned, not only a "
+        "half turn.",
+    ),
+    (
+        "Draw a position on a saved overview",
+        "tiling.reprojection.calculate_reprojected_stage_position2",
+        "The same, from the geometry the image carries. An image saved without "
+        "its geometry keeps today's path.",
+    ),
+    (
+        "Draw a position on an FM image",
+        "fm.reprojection.project_stage_position",
+        "Same result within one orientation. A live view knows where the objective "
+        "focuses; an image read from disk does not yet.",
+    ),
+    (
+        "Draw a position on the stage map",
+        "StagePlane.point",
+        "Same result; the map's own turn is no longer needed.",
+    ),
+    (
+        "Click to move, stable moves, tiles",
+        "movement.image_to_stage_delta, view_corrected_stage_movement",
+        "Same result by default. FIBSEM_STAGE_MODEL_PITCH=rigid turns the surface "
+        "the way sites turn, the open question.",
+    ),
+    (
+        "Change orientation",
+        "orientations.repose",
+        "The site stays under the beams through any rotation, by the position's "
+        "own recorded rotation. Today a few degrees are left as slop unless a "
+        "caller asks.",
+    ),
+)
 
 
 _PAGE = """<!DOCTYPE html>
@@ -313,12 +359,18 @@ td span {{ display: block; font-size: 12px; opacity: .8; margin-top: 2px; }}
 td.match b {{ color: #2a8a4a; }} td.fixed b {{ color: #2f6fd0; }}
 td.open b {{ color: #c07a00; }} td.differs b {{ color: #c03030; }}
 td.none b {{ opacity: .5; }}
+h2 {{ font-size: 16px; margin-top: 28px; }}
 </style></head><body>
 <h1>Stage model parity board</h1>
 <p>Each cell compares the stage tree with the code that runs today, for one
 configuration and one operation. {summary}.</p>
 <table><thead><tr><th>Configuration</th>{head}</tr></thead>
 <tbody>{body}</tbody></table>
+<h2>What runs on the tree</h2>
+<p>Off by default. With <code>FIBSEM_STAGE_MODEL=1</code> these callers take their
+geometry from the tree; today's code stays in place beside them.</p>
+<table><thead><tr><th>Operation</th><th>Where</th><th>What changes</th></tr></thead>
+<tbody>{callers}</tbody></table>
 <p>Every configuration runs on the Demo driver, so driver-reported facts are the
 Demo's. The last row is an offset FM with its own orientation, three degrees from the
 FIB's.</p>
