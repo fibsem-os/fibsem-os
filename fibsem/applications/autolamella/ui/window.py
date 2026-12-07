@@ -419,7 +419,6 @@ class AutoLamellaWindow(AppWindow):
         experiment = self.experiment
         self.quad_overview_page.set_experiment(experiment)
         self.attention.listen(experiment)
-        self.agent_host.listen(experiment)
         if experiment is not None and experiment.task_protocol is not None:
             self.workflow_tab.lamella_workflow_widget.set_experiment(experiment)
             self.workflow_tab.lamella_workflow_widget.set_workflow_config(
@@ -684,9 +683,27 @@ class AutoLamellaWindow(AppWindow):
         ):
             if widget is not None:
                 widget.set_grid_context(context)
+        self._refresh_workflow_done()
         # The Overview canvases mark only the lamellae on the stage, so what
         # they draw changes with every load and unload too.
         self._refresh_overview_positions()
+
+    def _refresh_workflow_done(self) -> None:
+        """Tell every lamella display the workflow's required tasks, so a
+        lamella that has completed them all reads "Done"."""
+        protocol = getattr(self.experiment, "task_protocol", None)
+        workflow = (
+            [t.name for t in protocol.workflow_config.tasks if t.required]
+            if protocol is not None
+            else []
+        )
+        for widget in (
+            getattr(getattr(self, "lamella_tab", None), "cards", None),
+            self.workflow_tab.lamella_workflow_widget.lamella_list,
+            self.panel.experiment_tab.lamella_list,
+        ):
+            if widget is not None and hasattr(widget, "set_workflow"):
+                widget.set_workflow(workflow)
 
     def _refresh_sample_view(self) -> None:
         """Redraw Microscope → Sample from the stage. Looked up each time: the
@@ -840,6 +857,11 @@ class AutoLamellaWindow(AppWindow):
             # this they sat stale for the whole run.
             for lamella_list in self.overview_tab.lamella_lists():
                 lamella_list.refresh_lamella(lamella)
+            # A task writes the lamella's pose in place on the workflow's thread
+            # (Setup stores where the operator left it), which emits nothing, so
+            # the canvases that mark the lamellae re-mark them once it is done.
+            if status is TaskStatus.Completed:
+                self._refresh_overview_positions()
         else:
             self.workflow_tab.lamella_workflow_widget.lamella_list.refresh_all()
             self.panel.experiment_tab.lamella_list.refresh_all()
@@ -1422,6 +1444,7 @@ class AutoLamellaWindow(AppWindow):
             save_workflow_change(self.experiment, change, self.session.record_event)
 
         self.panel.refresh()
+        self._refresh_workflow_done()
 
     #### PROTOCOL
     def load_protocol(self):

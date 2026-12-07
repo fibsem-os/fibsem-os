@@ -365,8 +365,20 @@ OFFSET_FM = os.path.join(cfg.SHIPPED_CONFIG_PATH, "sim-iflm-configuration.yaml")
 
 def _offset_fm_entry(**keys) -> dict:
     return {
-        "hardware": {"devices": [dict({"name": "fm", "origin": {"x": 0.05}}, **keys)]}
+        "hardware": {"devices": [dict({"name": "fm", "offset": {"x": 0.05}}, **keys)]}
     }
+
+
+def test_a_device_s_origin_is_read_as_its_offset():
+    """`origin` is the older name of a device's offset: a file that still says it
+    reads the same, and is upgraded to say `offset`."""
+    old = {"hardware": {"devices": [{"name": "fm", "origin": {"x": 0.05}}]}}
+
+    system = SystemSettings.from_dict(old)
+    (entry,) = upgrade(old)["hardware"]["devices"]
+
+    assert system.stage.devices["FM"].offset.x == pytest.approx(0.05)
+    assert entry["offset"] == {"x": 0.05} and "origin" not in entry
 
 
 def test_a_version_1_stage_devices_block_is_not_read_and_is_reported():
@@ -493,3 +505,23 @@ def test_remote_is_kept_on_save_with_or_without_a_driver():
     assert "remote" not in utils.configuration_device(written, "ion")
     assert utils.unrecognised_configuration_keys(written) == []
     assert SystemSettings.from_dict(written).to_dict() == written
+
+
+def test_the_fm_s_tunnel_is_kept_on_save():
+    """The gateway opens its SSH tunnel to a remote FM's PC from the entry's
+    `tunnel:`; a full save must write it back, and loading it reports nothing."""
+    fm_entry = {
+        "name": "fm",
+        "driver": "Odemis",
+        "remote": "127.0.0.1:8765",
+        "tunnel": "user@meteor-pc",
+    }
+    config = {"hardware": {"devices": [fm_entry]}}
+
+    assert utils.unrecognised_configuration_keys(config) == []
+    written = SystemSettings.from_dict(config).to_dict()
+
+    assert utils.configuration_device(written, "fm")["tunnel"] == "user@meteor-pc"
+    assert SystemSettings.from_dict(written).to_dict() == written
+    no_tunnel = SystemSettings.from_dict({}).to_dict()
+    assert "tunnel" not in utils.configuration_device(no_tunnel, "fm")

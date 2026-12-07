@@ -23,6 +23,14 @@ from fibsem.ui.fm.widgets import fm_limits  # noqa: E402
 CHANNEL = ChannelSettings(name="green", excitation_wavelength=488, exposure_time=0.1)
 
 
+@pytest.fixture(autouse=True)
+def power_in_percent():
+    """Power boxes in %, whatever this computer's preference says."""
+    fm_limits.power_units._in_mw = False
+    yield
+    fm_limits.power_units._in_mw = None
+
+
 @pytest.fixture
 def fm(monkeypatch):
     """An FM whose camera takes 5 ms to 2 s at binning 1 or 2, and whose light
@@ -136,6 +144,12 @@ def _tooltip(spin, percent):
     return spin._native_units_tooltip.text(spin)
 
 
+def _power_tooltip(box, percent):
+    box._spin.setValue(percent)
+    box.fraction()
+    return box.text()
+
+
 def test_the_units_read_as_a_person_would_say_them():
     assert fm_limits.in_native_units(50.0, (0.4, "W")) == "0.2 W"
     assert fm_limits.in_native_units(25.0, (16.0, None)) == "4 of 16"
@@ -148,7 +162,7 @@ def test_the_channel_settings_show_power_and_gain_in_hardware_units(
 
     widget = ChannelSettingsWidget(fm_with_units)
 
-    assert _tooltip(widget.power_spin, 50.0) == "Light source power (%): 0.2 W"
+    assert _power_tooltip(widget.power_box, 50.0) == "Light source power (%): 0.2 W"
     assert _tooltip(widget.gain_spin, 25.0) == "Detector gain (%): 4 of 16"
 
 
@@ -158,7 +172,7 @@ def test_each_channel_row_shows_power_and_gain_in_hardware_units(qapp, fm_with_u
     widget = ChannelListWidget(fm_with_units, [CHANNEL])
     row = widget._list.itemWidget(widget._list.item(0))
 
-    assert _tooltip(row.power_spin, 10.0) == "Light source power (%): 0.04 W"
+    assert _power_tooltip(row.power_box, 10.0) == "Light source power (%): 0.04 W"
     assert _tooltip(row.gain_spin, 50.0) == "Gain (%): 8 of 16"
 
 
@@ -177,7 +191,7 @@ def test_without_hardware_units_the_tooltips_stay_as_they_were(qapp):
     widget = ChannelSettingsWidget(sim)
 
     assert widget.power_spin.toolTip() == "Light source power (%)"
-    assert not hasattr(widget.power_spin, "_native_units_tooltip")
+    assert widget.power_box.text() == "Light source power (%)"
 
 
 def test_hovering_shows_the_value_it_has_now(qapp, fm_with_units):
@@ -201,7 +215,9 @@ def test_hovering_shows_the_value_it_has_now(qapp, fm_with_units):
         QHelpEvent(QEvent.Type.ToolTip, QPoint(5, 5), spin.mapToGlobal(QPoint(5, 5))),
     )
 
-    assert QToolTip.text() == "Light source power (%): 0.12 W"
+    assert QToolTip.text() == (
+        "Light source power (%): 0.12 W\nRight-click to show power in mW"
+    )
     QToolTip.hideText()
 
 

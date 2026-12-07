@@ -14,6 +14,7 @@ import os
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
+from fibsem import shipped_copies
 from fibsem.applications.autolamella import config as cfg
 from fibsem.applications.autolamella.structures import (
     AutoLamellaTaskProtocol,
@@ -27,7 +28,8 @@ logger = logging.getLogger(__name__)
 
 def default_protocol_path() -> str:
     """The protocol a new experiment starts with: the preference when the file
-    exists, else the shipped task protocol."""
+    exists, else the task protocol's copy in the protocol folder (the shipped
+    one when there is no copy)."""
     preferred = load_user_preferences().shared.default_protocol_path
     if preferred and os.path.isfile(preferred):
         return str(preferred)
@@ -35,7 +37,12 @@ def default_protocol_path() -> str:
         logger.warning(
             f"Preference default_protocol_path '{preferred}' does not exist; using default."
         )
-    return str(cfg.TASK_PROTOCOL_PATH)
+    shipped = str(cfg.TASK_PROTOCOL_PATH)
+    return str(
+        shipped_copies.home_copy(
+            shipped, os.path.dirname(shipped), str(cfg.USER_PROTOCOL_PATH)
+        )
+    )
 
 
 def protocol_directory() -> str:

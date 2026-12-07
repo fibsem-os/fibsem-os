@@ -939,7 +939,7 @@ class ImageSettings(Configurable):
             Converts the ImageSettings object to a dictionary of image settings.
     """
 
-    # No gamma here: gamma is a display correction (the canvas's ContrastGammaControl),
+    # No gamma here: gamma is a display correction (the canvas's contrast panel),
     # and baking it into stored pixels cannot be undone.
     # The beam-bound fields take their unit, limits, choices, scale, step and decimals
     # from the beam's parameter, and an instrument's limits win over these.
@@ -1344,7 +1344,7 @@ class OverviewAcquisitionSettings(Configurable):
 # (`GridSlotState`, `GridInventoryEntry`) sit here with them.
 # ---------------------------------------------------------------------------
 
-GRID_RADIUS = 1e-3  # 1mm
+GRID_RADIUS = 1.5e-3  # m, a standard 3 mm grid, rim included
 
 
 @dataclass

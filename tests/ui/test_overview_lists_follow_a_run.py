@@ -63,3 +63,39 @@ def test_a_status_report_reaches_both_overview_lists(main_ui, tmp_path):
     assert [
         r.status_label.text() for r in ui.panel.experiment_tab.lamella_list._rows()
     ] == ["Trench", ""]
+
+
+def test_a_finished_task_re_marks_the_overview(main_ui, tmp_path, monkeypatch):
+    """A task writes the lamella's pose in place (Setup stores where the
+    operator left it), which emits nothing: the Overview canvases re-mark the
+    lamellae when its report says it finished, not while it runs."""
+    ui = main_ui
+    exp = Experiment(path=tmp_path, name="exp")
+    (tmp_path / "exp").mkdir()
+    exp.task_protocol = AutoLamellaTaskProtocol()
+    ui.experiment = exp
+    main_ui._on_experiment_update()
+    ui.panel.experiment_tab.add_new_lamella(
+        stage_position=FibsemStagePosition(x=0, y=0, z=0, r=0, t=0), name="one"
+    )
+    marked = []
+    monkeypatch.setattr(
+        main_ui.overview_tab, "refresh_positions", lambda: marked.append(1)
+    )
+
+    def report(status):
+        main_ui._apply_status_report(
+            WorkflowStatusUpdate(
+                task_name="Setup",
+                item_name="one",
+                status=status,
+                queue_position=1,
+                queue_total=1,
+            )
+        )
+
+    report(TaskStatus.InProgress)
+    assert marked == []
+    exp.positions[0].stage_position.x = 5e-5  # moved during the task
+    report(TaskStatus.Completed)
+    assert marked == [1]

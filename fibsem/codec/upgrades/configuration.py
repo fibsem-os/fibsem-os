@@ -14,6 +14,8 @@ none was written before versioning. What changed, oldest first:
   no gas as the string ``None``. Version 2 has ``plasma_gas``, null for none.
 - A detector was once spelt with bare names (``mode``, ``contrast``), and the stage once
   stored ``rotation_180``, which is now derived.
+- A device's place on the stage was its ``origin``; it is its ``offset`` now, the
+  stage travel from the beams, which is what it always was.
 
 Where a file states a value in both an old and a new place, the new one wins, as the
 readers had it. Presence, not the version, decides each step, so a file half way
@@ -35,6 +37,7 @@ from fibsem.structures.system import (
     CONFIGURATION_VERSION,
     CONFIGURED_DEVICES,
     DeviceEntry,
+    offset_from_origin,
 )
 
 logger = logging.getLogger(__name__)
@@ -71,6 +74,8 @@ def upgrade(config: Dict[str, Any]) -> Dict[str, Any]:
     calibration = _section(config, "calibration")
 
     entries = _device_list(config, hardware)
+    for entry in entries.values():
+        offset_from_origin(entry)
     stage = entries.get("stage")
     if stage is not None:
         for key in CALIBRATION_KEYS:

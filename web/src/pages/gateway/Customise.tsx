@@ -28,7 +28,7 @@ const OPENS: [KnowledgeTab, string, string][] = [
   ],
 ];
 
-/** What shapes the agent's work on this PC: the Agent page's Knowledge
+/** What shapes the agent's work on this computer: the Agent page's Knowledge
  * window, opened on the part chosen. Through the gateway, its playbooks,
  * skills, subagents and connectors work with no app running. */
 export function Customise({ only }: { only?: KnowledgeTab[] }) {

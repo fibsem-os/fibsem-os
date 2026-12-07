@@ -70,8 +70,11 @@ def check_name(name: str, connector_tokens: Iterable[str] = ()) -> None:
         return
     known = ", ".join(KEYS)
     raise KeyNameRefused(
-        f"{name} is not a key fibsemOS reads. The keys are {known}, and the token "
-        "name of each connector in mcp.yaml: add the connector first."
+        f"{name} is not a key fibsemOS reads yet. A connector's token is stored "
+        "only once a connector names it, so add the connector first: on the "
+        f"gateway page under Customise, Connectors, with token name {name}, or in "
+        f"mcp.yaml with 'token: {name}'. Then set it again. The built-in keys "
+        f"are {known}."
     )
 
 

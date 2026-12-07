@@ -3,7 +3,8 @@
 A Python file may be 2,000 lines (a test file 3,000) and a function 100. The ones
 already over a limit are listed in ``size_baseline.json`` beside this script with the
 size they had; each may shrink, may grow by ten lines and no more, and a new one may
-not join them.
+not join them. The list only gets shorter: one that shrank, or is back inside its
+limit, fails the check until ``--update`` lowers or drops it.
 
 Usage, from the repository root:
 
@@ -101,6 +102,27 @@ def problems(
     return found
 
 
+def stale(
+    files: Dict[str, int],
+    funcs: Dict[str, int],
+    baseline: Dict[str, Dict[str, int]],
+) -> List[str]:
+    """The listed entries that shrank or are back inside their limit: the list is
+    lowered as they shrink, so a later change cannot grow them back for free."""
+    new = shrunk(files, funcs, baseline)
+    found: List[str] = []
+    for kind in ("files", "functions"):
+        for key, listed in sorted(baseline[kind].items()):
+            now = new[kind].get(key)
+            if now is None:
+                found.append(f"{key}: back inside its limit, so off the list")
+            elif now < listed:
+                found.append(f"{key}: {now} lines, listed at {listed}")
+    if found:
+        found.append("run: python .github/scripts/check_sizes.py --update")
+    return found
+
+
 def flags(files: Dict[str, int], funcs: Dict[str, int], only: List[str]) -> List[str]:
     """What in the files of *only* is past a flag and still inside its limit."""
     said: List[str] = []
@@ -161,7 +183,7 @@ def main(argv: List[str]) -> int:
         for line in flags(files, funcs, argv[argv.index("--flags") + 1 :]):
             # A GitHub annotation on the pull request, and a plain line elsewhere.
             print(f"::warning::{line}")
-    found = problems(files, funcs, baseline)
+    found = problems(files, funcs, baseline) + stale(files, funcs, baseline)
     for line in found:
         print(line)
     # Said so that a run that read nothing can be disbelieved.

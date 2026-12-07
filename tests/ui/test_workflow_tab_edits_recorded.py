@@ -83,6 +83,7 @@ def test_the_window_saves_and_records_each_change(tmp_path):
         experiment=experiment,
         session=SimpleNamespace(record_event=lambda *e: recorded.append(e)),
         panel=SimpleNamespace(refresh=lambda: None),
+        _refresh_workflow_done=lambda: None,
     )
     config = object()
     change = {"field": "turn_beams_off", "value": True}

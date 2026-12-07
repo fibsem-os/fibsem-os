@@ -39,6 +39,7 @@ from typing import (
     Optional,
     Tuple,
     Union,
+    cast,
 )
 
 import numpy as np
@@ -64,6 +65,7 @@ from fibsem.util.timestamps import now_iso
 
 if TYPE_CHECKING:
     from fibsem.devices.core import BoundParameter, Device
+    from fibsem.devices.fm import FM
     from fibsem.microscope import FibsemMicroscope
     from fibsem.structures.settings import FibsemStagePosition
 
@@ -379,6 +381,14 @@ class Camera:
         return _native_scale(self._device, "gain")
 
     @property
+    def max_value(self) -> Optional[int]:
+        """The largest value a pixel can hold, when the driver knows."""
+        device = self._device
+        if device is None or "max_value" not in device.parameters:
+            return None
+        return int(_param(device, "max_value").get_value())
+
+    @property
     def offset(self) -> float:
         return _param(self._device, "offset").get_value()
 
@@ -441,6 +451,16 @@ class LightSource:
     @property
     def power_native_scale(self) -> Optional[Tuple[float, Optional[str]]]:
         return _native_scale(self._device, "power")
+
+    @property
+    def power_native_max_by_band(self) -> Optional[Dict[float, float]]:
+        """Each source's full power in the light's own units, by its band's
+        centre in nm, for a light with one source per band; else None."""
+        device = self._device
+        if device is None or "power" not in device.parameters:
+            return None
+        maxes = _param(device, "power").metadata.native_max_by_band
+        return None if maxes is None else dict(maxes)
 
 
 class FilterSet:
@@ -624,6 +644,31 @@ class FluorescenceMicroscope:
             return list(devices["FM"].available_orientations)
         except (AttributeError, KeyError, TypeError):
             return [self.default_orientation]
+
+    @property
+    def _group(self) -> Optional["FM"]:
+        return cast(Optional["FM"], (self.devices or {}).get("fm"))
+
+    @property
+    def placement_source(self) -> Optional[str]:
+        """The vendor software that states where this FM is beside the beams, also
+        when the FM is on another computer; None: nothing to read."""
+        return self._group.placement_source if self._group is not None else None
+
+    def vendor_placement(
+        self,
+    ) -> Tuple[Optional[Tuple[float, float]], Optional[Tuple[float, float]]]:
+        """The FM's offset from the beams (x, y, metres) and pose (r, t, degrees) as its vendor
+        software states them, each None where it states none."""
+        group = self._group
+        if group is None or group.placement_source is None:
+            return None, None
+        answer = group.vendor_placement()
+        origin, pose = answer.get("offset"), answer.get("pose")
+        return (
+            (float(origin[0]), float(origin[1])) if origin else None,
+            (float(pose[0]), float(pose[1])) if pose else None,
+        )
 
     def __repr__(self):
         """Return a string representation of the fluorescence microscope.

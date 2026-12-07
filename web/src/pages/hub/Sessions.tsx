@@ -15,17 +15,17 @@ import { agentPagePath, sessionPagePath } from "@/pages/hub/paths";
 import { type Instrument, NO_INSTRUMENT } from "@/pages/hub/Sidebar";
 
 /** A session in the Hub's list: the gateway's own row, with the instrument
- * it ran for and the PC it ran on. */
+ * it ran for and the computer it ran on. */
 interface HubSession extends Session {
   /** null for a session with no instrument. */
   instrument: string | null;
   runs_on: "hub" | "pc";
-  /** What a session on the hub PC was given beyond its folder. */
+  /** What a session on the hub computer was given beyond its folder. */
   settings?: Given | null;
   /** The name a person gave it on this Hub, and whether they pinned it. */
   title?: string | null;
   pinned?: boolean;
-  /** Each run of a session on the hub PC, oldest first. */
+  /** Each run of a session on the hub computer, oldest first. */
   runs?: Run[];
 }
 
@@ -79,7 +79,7 @@ const lastPart = (folder: string) => folder.split(/[\\/]/).filter(Boolean).pop()
 function givenShort(s: HubSession): string {
   const given = s.settings;
   return [
-    s.runs_on === "pc" && "microscope PC",
+    s.runs_on === "pc" && "microscope computer",
     given?.code && (given.network ? "code, network" : "code"),
     given?.folder && `${given.write ? "writes" : "reads"} ${lastPart(given.folder)}`,
   ]
@@ -136,7 +136,7 @@ function SessionRow({ session, canResume }: { session: HubSession; canResume: bo
   const rows: [string, ReactNode][] = [["Goal", session.goal ?? "None given"]];
   if (session.playbook) rows.push(["Playbook", session.playbook]);
   if (given.length) rows.push(["Given", given.join(" · ")]);
-  rows.push(["Ran on", onHub ? "this hub PC" : "the microscope PC"]);
+  rows.push(["Ran on", onHub ? "this hub computer" : "the microscope computer"]);
   if (session.who) rows.push(["Started by", session.who]);
   if (said.why) rows.push([said.shown === "off" ? "Ended" : "Status", said.why]);
   if (session.runs?.length) rows.push(["Runs", <Runs runs={session.runs} />]);
@@ -219,8 +219,8 @@ const flip = (list: string[], value: string) =>
 const RUNNING = "status:running";
 const ENDED = "status:ended";
 
-/** Every agent session the Hub knows of, on this hub PC and on each
- * instrument's PC, newest first by day, with what they spent. Resume is asked
+/** Every agent session the Hub knows of, on this hub computer and on each
+ * instrument's computer, newest first by day, with what they spent. Resume is asked
  * where the session ran. */
 export function HubSessions({ instruments }: { instruments: Instrument[] }) {
   const [pages, setPages] = useState(1);
@@ -327,7 +327,7 @@ export function HubSessions({ instruments }: { instruments: Instrument[] }) {
           className="m-0 text-[13px] text-muted-foreground"
           title={data.unread.map((u) => `${u.instrument}: ${u.why}`).join("\n")}
         >
-          Sessions run on {data.unread.map((u) => `${u.instrument}'s`).join(" and ")} PC are not listed: Not
+          Sessions run on {data.unread.map((u) => `${u.instrument}'s`).join(" and ")} computer are not listed: Not
           Available.
         </p>
       )}
@@ -359,12 +359,12 @@ export function HubSessions({ instruments }: { instruments: Instrument[] }) {
               <ReachedProvider
                 key={`${s.instrument}-${s.runs_on}-${s.session_id}`}
                 value={{
-                  // A session that ran on this hub PC is the Hub's own to resume.
+                  // A session that ran on this hub computer is the Hub's own to resume.
                   prefix:
                     s.runs_on === "hub" || s.instrument === null
                       ? "/hub/agents"
                       : `/hub/instruments/${encodeURIComponent(s.instrument)}`,
-                  pc: s.runs_on === "hub" ? "this hub PC" : "the microscope PC",
+                  pc: s.runs_on === "hub" ? "this hub computer" : "the microscope computer",
                 }}
               >
                 <SessionRow

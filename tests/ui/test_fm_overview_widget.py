@@ -2176,6 +2176,7 @@ class _StubHost(OverviewHost):
     # The rebuild pushes the grid context to the lamella displays first.
     _grid_context = _Real._grid_context
     _refresh_grid_context = _Real._refresh_grid_context
+    _refresh_workflow_done = _Real._refresh_workflow_done
 
     def __init__(self, microscope=None, experiment=None):
         from qtpy.QtWidgets import QTabWidget
@@ -2668,10 +2669,10 @@ def test_the_info_bar_states_the_stage_pose(qapp, interactive_widget):
     widget._refresh_current_position()
     qapp.processEvents()
 
-    info = widget.canvas.canvas._info_text
+    info = widget.stage_bar.live_text()
     assert info
-    assert "X:" in info and "Y:" in info
-    assert "objective" in info
+    assert "X " in info and "Y " in info
+    assert "OBJ" in info
 
 
 def test_the_info_bar_leaves_out_the_milling_angle(qapp, interactive_widget):
@@ -2681,7 +2682,7 @@ def test_the_info_bar_leaves_out_the_milling_angle(qapp, interactive_widget):
 
     widget._refresh_current_position()
 
-    assert "milling" not in (widget.canvas.canvas._info_text or "")
+    assert "MA " not in widget.stage_bar.live_text()
 
 
 def test_an_unreadable_objective_does_not_cost_the_stage_position(
@@ -2703,12 +2704,12 @@ def test_an_unreadable_objective_does_not_cost_the_stage_position(
         # there when it stopped happening on every stage poll. This is still
         # the same question -- a field that cannot be read is dropped, not the line.
         widget._refresh_objective_info()
-        info = widget.canvas.canvas._info_text
+        info = widget.stage_bar.live_text()
     finally:
         widget.fm.objective = original
 
-    assert info and "X:" in info
-    assert "objective" not in info
+    assert info and "X " in info
+    assert "OBJ" not in info
 
 
 def test_a_move_updates_the_info_bar_without_reading_the_device(
@@ -2735,11 +2736,11 @@ def test_a_move_updates_the_info_bar_without_reading_the_device(
     widget.fm.objective = _Counting(original)
     try:
         widget._on_objective_moved(1.2345e-2, InsertableDeviceState.INSERTED)
-        info = widget.canvas.canvas._info_text
+        info = widget.stage_bar.live_text()
     finally:
         widget.fm.objective = original
 
-    assert "objective 12.345 mm (inserted)" in (info or "")
+    assert "OBJ 12345.0 µm (inserted)" in info
     assert "position" not in reads and "state" not in reads, (
         f"the info bar re-read the device after being told: {reads}"
     )

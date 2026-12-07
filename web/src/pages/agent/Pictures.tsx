@@ -282,8 +282,8 @@ export function EvidenceImage({ id }: { id: string }) {
   );
 }
 
-/** The window's drawing of the request or suggestion, values on the live image. */
-export function CardPicture({ kind, version }: { kind: "request" | "suggestion"; version: number }) {
+/** The window's drawing of the request, values on the live image. */
+export function CardPicture({ kind, version }: { kind: "request"; version: number }) {
   const answer = useQuery({
     queryKey: ["app/agent/pictures", kind, version],
     queryFn: () => api<{ image_b64_png: string }>(`/app/agent/pictures/${kind}`),
@@ -293,7 +293,7 @@ export function CardPicture({ kind, version }: { kind: "request" | "suggestion";
   });
   if (!answer.data) return null;
   return (
-    <Enlargeable title={kind === "request" ? "What the agent asks for" : "What the agent suggests"}>
+    <Enlargeable title="What the agent asks for">
       {() => (
         <img
           className="block w-full rounded"

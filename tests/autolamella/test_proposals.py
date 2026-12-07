@@ -358,6 +358,42 @@ def test_items_persist_their_proposals(tmp_path):
     assert again.pending_proposals() == []
 
 
+def test_a_save_keeps_each_tasks_current_proposals_and_any_still_pending(tmp_path):
+    """A re-run's proposals replace the earlier run's on the item; the earlier
+    ones and their decisions are in the event file, not experiment.yaml."""
+    exp = _experiment(tmp_path)
+    lamella = exp.positions[0]
+
+    def point(run: str, decided: bool = True) -> Proposal:
+        proposal = _proposal()
+        proposal.provenance["task_id"] = run
+        if decided:
+            proposal.decisions.append(
+                Decision(
+                    task_id=run,
+                    outcome=DecisionOutcome.Confirmed,
+                    actor="operator:op",
+                )
+            )
+        return proposal
+
+    first, second = point("run-1"), point("run-2")
+    open_rough = point("run-3", decided=False)
+    set_proposals(lamella, SETUP, [first, second])
+    set_proposals(lamella, ROUGH, [open_rough])
+    unasked = point("run-0")
+    lamella.proposals.insert(0, unasked)
+    exp.save()
+
+    again = Experiment.load(Path(exp.path) / "experiment.yaml")
+    assert [p.id for p in again.positions[0].proposals] == [
+        unasked.id,
+        second.id,
+        open_rough.id,
+    ], "the replaced run-1 proposal is not saved; one no task asked is kept"
+    assert lamella.proposals == [unasked, second, open_rough]
+
+
 def test_old_experiments_load_with_no_proposals(tmp_path):
     exp = _experiment(tmp_path)
     data = exp.to_dict()

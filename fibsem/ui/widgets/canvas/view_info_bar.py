@@ -40,6 +40,7 @@ from qtpy.QtWidgets import (
 )
 
 from fibsem import config as cfg
+from fibsem import constants
 from fibsem.imaging.export import (
     BAR_DEFAULT_FIELDS,
     BAR_TIME_KEY,
@@ -311,6 +312,12 @@ class ViewInfoBar(QWidget):
             self._live[key] = ExportField(key=key, name=name, label=label, value=value)
         self._rebuild()
 
+    def live_text(self) -> str:
+        """The live values as one line, label then value: `SEM X 1.230 mm ...`."""
+        return "  ".join(
+            f"{f.label} {f.value}" if f.label else f.value for f in self._live.values()
+        )
+
     def set_field_keys(self, keys: Sequence[str]) -> None:
         """Which fields to show, in order. Unlabelled ones (the detector, the
         objective) go in the header; at most :data:`MAX_FIELDS` labelled ones follow."""
@@ -523,6 +530,41 @@ class ViewInfoBar(QWidget):
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)
         self._fit()
+
+
+def show_stage(
+    bar: "ViewInfoBar",
+    position,
+    orientation: Optional[str] = None,
+    grid: Optional[str] = None,
+    milling_angle: Optional[float] = None,
+) -> None:
+    """Where the stage is, on a stage bar: `SEM · GRID-01 | X 1.230 mm ...`.
+
+    The orientation and grid unlabelled in the header, as an image bar has its
+    detector; then the axes, millimetres to the micrometre and degrees to a tenth,
+    and the milling angle as `MA`. An axis the stage did not report is dropped, as an
+    image's missing value is. The chamber view's bar and the overviews' share it, so
+    the stage reads the same everywhere.
+    """
+    bar.set_live_field("orientation", "", orientation or None, "Stage orientation")
+    # `current_grid` says "NONE" when no grid is loaded.
+    has_grid = grid and str(grid) != "NONE"
+    bar.set_live_field("grid", "", str(grid) if has_grid else None, "Grid")
+    mm, deg = constants.METRE_TO_MILLIMETRE, constants.RADIANS_TO_DEGREES
+    for axis, scale, unit, digits in (
+        ("x", mm, " mm", 3),
+        ("y", mm, " mm", 3),
+        ("z", mm, " mm", 3),
+        ("r", deg, "°", 1),
+        ("t", deg, "°", 1),
+    ):
+        value = None if position is None else getattr(position, axis, None)
+        text = None if value is None else f"{value * scale:.{digits}f}{unit}"
+        label = axis.upper()
+        bar.set_live_field(f"stage_{axis}", label, text, f"Stage {label}")
+    ma = None if milling_angle is None else f"{milling_angle:.1f}°"
+    bar.set_live_field("milling_angle", "MA", ma, "Milling angle")
 
 
 class FieldPicker(QFrame):

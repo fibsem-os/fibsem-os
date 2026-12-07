@@ -392,16 +392,16 @@ def test_a_calibration_with_an_offset_shows_in_the_viewers_zone(qapp, microscope
     assert rows[0][4] == f"{local:%Y-%m-%d %H:%M:%S}"
 
 
-# The FM's place: an offset FM's origin and pose, saved by the same Save
+# The FM's place: an offset FM's offset and pose, saved by the same Save
 # ---------------------------------------------------------------------------
 
 
-def test_the_fm_place_shows_the_configured_origin(qapp, site, toasts):
+def test_the_fm_place_shows_the_configured_offset(qapp, site, toasts):
     window = MicroscopeConfigurationWindow(site)
-    origin = site.system.stage.devices["FM"].origin
+    offset = site.system.stage.devices["FM"].offset
 
-    assert window.fm_place.origin_x.value() == pytest.approx(origin.x * 1e3)
-    assert window.fm_place.origin_y.value() == pytest.approx((origin.y or 0.0) * 1e3)
+    assert window.fm_place.offset_x.value() == pytest.approx(offset.x * 1e3)
+    assert window.fm_place.offset_y.value() == pytest.approx((offset.y or 0.0) * 1e3)
     fib = site.stage_movement.orientation("FIB")
     assert window.fm_place.pose_r.value() == pytest.approx(np.degrees(fib.r), abs=0.01)
     assert window.fm_place.pose_t.value() == pytest.approx(np.degrees(fib.t), abs=0.01)
@@ -411,7 +411,7 @@ def test_the_fm_place_shows_the_configured_origin(qapp, site, toasts):
 def test_an_fm_place_edit_is_unsaved_on_the_calibration_tab(qapp, site, toasts):
     window = MicroscopeConfigurationWindow(site)
 
-    window.fm_place.origin_x.setValue(48.7852)
+    window.fm_place.offset_x.setValue(48.7852)
 
     assert window.has_unsaved_changes()
     assert (
@@ -420,12 +420,12 @@ def test_an_fm_place_edit_is_unsaved_on_the_calibration_tab(qapp, site, toasts):
     assert window.tabs.tabText(1) == "Calibration •"
 
 
-def test_save_writes_the_fm_origin_and_pose(qapp, site, toasts):
+def test_save_writes_the_fm_offset_and_pose(qapp, site, toasts):
     """The METEOR of 2026-10-29: CALIB dx, dy, and odemis's FM posture."""
     window = MicroscopeConfigurationWindow(site)
     form = window.fm_place
-    form.origin_x.setValue(48.7852)
-    form.origin_y.setValue(-0.087)
+    form.offset_x.setValue(48.7852)
+    form.offset_y.setValue(-0.087)
     form.pose_r.setValue(107.0)
     form.pose_t.setValue(20.3)
 
@@ -433,8 +433,8 @@ def test_save_writes_the_fm_origin_and_pose(qapp, site, toasts):
 
     devices = utils.load_yaml(site.configuration_path)["hardware"]["devices"]
     (fm,) = [d for d in devices if d["name"] == "fm"]
-    assert fm["origin"]["x"] == pytest.approx(48.7852e-3)
-    assert fm["origin"]["y"] == pytest.approx(-0.087e-3)
+    assert fm["offset"]["x"] == pytest.approx(48.7852e-3)
+    assert fm["offset"]["y"] == pytest.approx(-0.087e-3)
     assert fm["pose"] == pytest.approx({"r": 107.0, "t": 20.3})
     assert "available_orientations" not in fm
     assert not window.has_unsaved_changes()
@@ -454,7 +454,7 @@ def test_a_pose_put_back_to_fib_s_saves_no_pose(qapp, site, toasts):
     form.pose_r.setValue(107.0)
     fib = site.stage_movement.orientation("FIB")
     form.pose_r.setValue(float(np.degrees(fib.r)))
-    form.origin_x.setValue(49.0)
+    form.offset_x.setValue(49.0)
 
     window.pushButton_save.click()
 
@@ -490,8 +490,10 @@ def test_use_the_stage_s_pose_takes_r_and_t_from_the_stage(qapp, site, toasts):
     )
 
 
-def test_read_from_the_vendor_fills_the_origin_and_pose(qapp, site, toasts):
-    site.fm_placement_source = "odemis"
+def test_read_from_the_vendor_fills_the_offset_and_pose(
+    qapp, site, toasts, monkeypatch
+):
+    monkeypatch.setattr(type(site), "fm_placement_source", "odemis")
     site.vendor_fm_placement = lambda: ((0.0487852, -8.7e-05), (107.0, 20.3))
     window = MicroscopeConfigurationWindow(site)
     form = window.fm_place

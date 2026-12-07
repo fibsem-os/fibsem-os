@@ -402,35 +402,6 @@ def test_a_message_the_agent_stops_on_is_marked_as_waiting():
     ]
 
 
-def test_a_request_on_the_record_as_a_proposal_is_one_row():
-    recent = RecentActions()
-    actions = [{"tool": "stage_move_relative", "arguments": {"dx": 5e-6}}]
-
-    def asked(proposal_id):
-        payload = {"proposal_id": proposal_id, "kind": "actions"}
-        return _record("proposal_asked", {**payload, "proposed": {"actions": actions}})
-
-    def decided(proposal_id, outcome, reason="", actor="operator:op"):
-        payload = dict(proposal_id=proposal_id, kind="actions", outcome=outcome)
-        return _record(
-            "proposal_decided", {**payload, "reason": reason, "actor": actor}, OPERATOR
-        )
-
-    recent.add(asked("r1"))
-    assert _rows(recent) == [("Asked: Stage · Move 5 µm in x", "waiting", WAITING)]
-    recent.add(decided("r1", "Confirmed"))
-    assert _ended(recent) == ("approved", "", RUNNING)
-    recent.add(asked("r2"))
-    recent.add(decided("r2", "Rejected", "not now"))
-    assert _ended(recent) == ("rejected", "not now", MUTED)
-    recent.add(asked("r3"))
-    recent.add(decided("r3", "Withdrawn", "withdrawn by the agent: moved", "agent:c"))
-    assert _ended(recent) == ("withdrawn", "", MUTED)
-    recent.add(asked("r4"))
-    recent.add(decided("r4", "Withdrawn", "the operator stopped the agent", "task:x"))
-    assert _ended(recent) == ("cancelled", "the operator stopped the agent", MUTED)
-
-
 def test_actions_and_notes_on_the_record_make_the_same_rows():
     recent = RecentActions()
     recent.add(
@@ -506,35 +477,18 @@ def test_a_row_carries_the_evidence_its_call_cites():
     assert uncited.evidence is None
 
 
-def test_a_suggestion_says_what_it_is_on():
-    """Rounds 11-12 R6: "Suggested on 01 · Setup: confirm it", with no word
-    of what; a tilt asked as a position reads as the tilt."""
+def test_a_suggestion_is_a_request_that_says_so():
+    """A request whose only action decides a proposal is the agent's
+    suggestion, at whatever level it was filed."""
     recent = RecentActions()
-    item = {"name": "01-meet-tapir"}
-    recent.add(
-        _record(
-            "proposal_suggested",
-            {
-                "item": item,
-                "task": "Setup",
-                "proposal_id": "p1",
-                "kind": "state",
-                "label": "Tilt",
-            },
-        )
-    )
-    recent.add(
-        _record(
-            "proposal_suggested",
-            {
-                "item": item,
-                "task": "Setup",
-                "proposal_id": "p2",
-                "kind": "alignment_area",
-            },
-        )
-    )
-    assert [text for text, _, _ in _rows(recent)] == [
-        "Suggested on 01-meet-tapir · Setup · Tilt: confirm it",
-        "Suggested on 01-meet-tapir · Setup · Alignment area: confirm it",
-    ]
+    recent.add(_record("agent_level_set", {"level": "drive"}))
+    decide = {
+        "tool": "proposal_decide",
+        "what": "01-meet-tapir · Setup",
+        "change": "Confirm the alignment area",
+    }
+    recent.add(_record("request_raised", {"request_id": "r1", "actions": [decide]}))
+    (row,) = recent.rows
+    assert row.text == "Suggested: 01-meet-tapir · Setup · Confirm the alignment area"
+    assert (row.outcome, row.tone) == ("waiting", "waiting")
+    assert row.level == "drive"

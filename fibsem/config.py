@@ -10,7 +10,7 @@ from typing import Any, Callable, Dict, List, Optional
 import yaml
 
 import fibsem.util.numpy_yaml  # noqa: F401  numpy scalars dump as numbers
-from fibsem import paths, state_move
+from fibsem import paths, shipped_copies, state_move
 from fibsem.codec.saved_format import read_summary, saved_app, summary_of
 from fibsem.util import fast_yaml
 from fibsem.util.files import read_whole, write_atomic
@@ -80,6 +80,8 @@ USER_PREFERENCES_PATH = os.path.join(CONFIG_PATH, "user-preferences.yaml")
 MICROSCOPE_CONFIGURATION_PATH = os.path.join(
     SHIPPED_CONFIG_PATH, "microscope-configuration.yaml"
 )
+# The shipped configurations, copied here; the copy is what loads.
+HOME_MICROSCOPE_CONFIG_PATH = os.path.join(CONFIG_PATH, "microscope")
 # fluorescence settings persistence
 FM_RECENT_CHANNELS_PATH = os.path.join(
     CONFIG_PATH, "fm-recent-channels.yaml"
@@ -102,6 +104,22 @@ except OSError as e:
         f"fibsemOS cannot write to its settings folder {STATE_PATH} ({e}). "
         f"Set {paths.STATE_ROOT_ENV} to a folder this account can write."
     ) from e
+
+
+try:
+    shipped_copies.copy_shipped(SHIPPED_CONFIG_PATH, HOME_MICROSCOPE_CONFIG_PATH)
+except Exception:
+    logging.getLogger(__name__).exception(
+        "Could not copy the shipped configurations into the settings folder."
+    )
+
+
+def home_configuration(path: Optional[str]) -> Optional[str]:
+    """A shipped configuration's copy in the settings folder when there is
+    one, else *path*."""
+    return shipped_copies.home_copy(
+        path, SHIPPED_CONFIG_PATH, HOME_MICROSCOPE_CONFIG_PATH
+    )
 
 
 DEFAULT_IP_ADDRESS = "192.168.0.1"
@@ -134,6 +152,9 @@ if not os.path.exists(DEFAULT_CONFIGURATION_PATH):
     )
     DEFAULT_CONFIGURATION_PATH = MICROSCOPE_CONFIGURATION_PATH
 
+DEFAULT_CONFIGURATION_PATH = home_configuration(DEFAULT_CONFIGURATION_PATH)
+USER_CONFIGURATIONS[DEFAULT_CONFIGURATION_NAME]["path"] = DEFAULT_CONFIGURATION_PATH
+
 
 def saved_configurations() -> List[Dict[str, Any]]:
     """The registered configurations as ``{name, path, default}``, read from
@@ -150,7 +171,11 @@ def saved_configurations() -> List[Dict[str, Any]]:
         default = DEFAULT_CONFIGURATION_NAME
         configurations[default] = {"path": DEFAULT_CONFIGURATION_PATH}
     return [
-        {"name": name, "path": entry["path"], "default": name == default}
+        {
+            "name": name,
+            "path": home_configuration(entry["path"]),
+            "default": name == default,
+        }
         for name, entry in configurations.items()
         if (entry or {}).get("path")
     ]
@@ -201,6 +226,143 @@ def set_default_configuration(configuration_name: str):
 
     USER_CONFIGURATIONS_YAML["default"] = configuration_name
     write_atomic(USER_CONFIGURATIONS_PATH, yaml.dump(USER_CONFIGURATIONS_YAML))
+
+
+def _edit_user_configurations(change: Callable[[Dict[str, Any], str], str]) -> None:
+    """Apply *change* to the configurations list as the file holds it now, and
+    write it: another process (the app, the gateway) may have changed it since
+    this one imported the module. *change* gets the ``{name: {path}}`` dict and
+    the default's name, edits the dict in place and returns the default's name.
+    This process's own copy follows."""
+    data: Dict[str, Any] = {}
+    if os.path.exists(USER_CONFIGURATIONS_PATH):
+        data = yaml.safe_load(read_whole(USER_CONFIGURATIONS_PATH)) or {}
+    configurations = dict(data.get("configurations") or USER_CONFIGURATIONS)
+    default = str(data.get("default") or USER_CONFIGURATIONS_YAML.get("default") or "")
+    default = change(configurations, default)
+    write_atomic(
+        USER_CONFIGURATIONS_PATH,
+        yaml.dump({"configurations": configurations, "default": default}),
+    )
+    USER_CONFIGURATIONS.clear()
+    USER_CONFIGURATIONS.update(configurations)
+    USER_CONFIGURATIONS_YAML["configurations"] = USER_CONFIGURATIONS
+    USER_CONFIGURATIONS_YAML["default"] = default
+
+
+def _check_new_name(configurations: Dict[str, Any], name: str) -> str:
+    name = (name or "").strip()
+    if not name or len(name) > 64 or any(c in name for c in "\n\r\t"):
+        raise ValueError("A configuration's name is 1 to 64 characters on one line.")
+    if name in configurations:
+        raise ValueError(f"A configuration named '{name}' is already listed.")
+    return name
+
+
+def _listed(configurations: Dict[str, Any], name: str) -> Dict[str, Any]:
+    entry = configurations.get(name)
+    if not entry or not entry.get("path"):
+        raise ValueError(f"No configuration named '{name}' is listed.")
+    return entry
+
+
+def rename_configuration(name: str, new_name: str) -> None:
+    """List *name* as *new_name*: the file and its path stay as they are."""
+
+    def change(configurations: Dict[str, Any], default: str) -> str:
+        _listed(configurations, name)
+        new = _check_new_name(configurations, new_name)
+        renamed = {
+            (new if key == name else key): value
+            for key, value in configurations.items()
+        }
+        configurations.clear()
+        configurations.update(renamed)
+        return new if default == name else default
+
+    _edit_user_configurations(change)
+
+
+def make_default_configuration(name: str) -> None:
+    """Make *name* the configuration a start connects when none is picked."""
+
+    def change(configurations: Dict[str, Any], default: str) -> str:
+        _listed(configurations, name)
+        return name
+
+    _edit_user_configurations(change)
+
+
+def remove_configuration(name: str) -> None:
+    """Take *name* off the list. Its file stays on disk; the default can't
+    be removed until another is the default."""
+
+    def change(configurations: Dict[str, Any], default: str) -> str:
+        _listed(configurations, name)
+        if name == default:
+            raise ValueError(
+                f"'{name}' is the default: make another one the default first."
+            )
+        del configurations[name]
+        return default
+
+    _edit_user_configurations(change)
+
+
+def duplicate_configuration(name: str, new_name: str) -> str:
+    """Copy *name*'s file beside it as ``<new_name>.yaml`` and list the copy
+    as *new_name*. Returns the copy's path; an existing file is never
+    overwritten."""
+    copied: List[str] = []
+
+    def change(configurations: Dict[str, Any], default: str) -> str:
+        entry = _listed(configurations, name)
+        new = _check_new_name(configurations, new_name)
+        source = home_configuration(entry["path"]) or entry["path"]
+        stem = "".join(c if c.isalnum() or c in "-_" else "-" for c in new)
+        target = os.path.join(os.path.dirname(source), f"{stem}.yaml")
+        if os.path.exists(target):
+            raise ValueError(f"{target} already exists: pick another name.")
+        write_atomic(target, read_whole(source))
+        configurations[new] = {"path": target}
+        copied.append(target)
+        return default
+
+    _edit_user_configurations(change)
+    return copied[0]
+
+
+def add_configuration_file(path: str, name: Optional[str] = None) -> str:
+    """List the configuration file at *path* (under *name*, else its file
+    name), and return the name it is listed under. A path already listed
+    keeps its name."""
+    path = os.path.abspath(os.path.expanduser((path or "").strip()))
+    if not path.endswith((".yaml", ".yml")) or not os.path.isfile(path):
+        raise ValueError(f"{path} is no configuration file (.yaml) on this computer.")
+    try:
+        settings = yaml.safe_load(read_whole(path))
+    except (OSError, yaml.YAMLError) as error:
+        raise ValueError(f"{path} can't be read: {error}") from None
+    if not isinstance(settings, dict) or not ({"info", "hardware"} & set(settings)):
+        raise ValueError(f"{path} is no microscope configuration.")
+    listed: List[str] = []
+
+    def change(configurations: Dict[str, Any], default: str) -> str:
+        for key, entry in configurations.items():
+            if _is_same_path((entry or {}).get("path"), path):
+                listed.append(key)
+                return default
+        wanted = (name or "").strip() or os.path.splitext(os.path.basename(path))[0]
+        new, index = wanted, 2
+        while new in configurations:
+            new = f"{wanted} ({index})"
+            index += 1
+        configurations[_check_new_name(configurations, new)] = {"path": path}
+        listed.append(new)
+        return default
+
+    _edit_user_configurations(change)
+    return listed[0]
 
 
 # machine learning
@@ -294,12 +456,18 @@ class QtPreferences:
     acquire_fib_after_stage_movement: bool = True
     # Pre-filled into Help -> Report an Issue.
     contact_email: str = ""
+    # Show and enter FM light power in mW rather than % of full power, where the
+    # light reports its full power in watts.
+    fm_power_in_mw: bool = False
 
 
 # Maximum number of recent experiments to remember for quick-select
 MAX_RECENT_EXPERIMENTS = 10
 # Their section in the per-account session state.
 RECENT_EXPERIMENTS = "recent_experiments"
+# The task protocol files last chosen, kept the same way.
+MAX_RECENT_PROTOCOLS = 10
+RECENT_PROTOCOLS = "recent_protocols"
 
 
 @dataclass
@@ -320,29 +488,39 @@ class AppServerPreferences:
     # /microscope, local devices or a Device Server's, reads included. The
     # agent's level still gates each call.
     microscope: bool = True
-    # Allow an agent on this PC that asks to connect without the operator's
+    # Allow an agent on this computer that asks to connect without the operator's
     # click (fibsem.server.connections). Off by default.
     allow_local_agents: bool = False
 
 
 @dataclass
 class GatewayPreferences:
-    """The gateway (``fibsem-gateway``): this PC's one way in for agents,
+    """The gateway (``fibsem-gateway``): this computer's one way in for agents,
     browsers and other computers."""
 
     # The port it listens on, localhost only. Its shortcut and scheduled task
     # start it here; ``fibsem-gateway run --port`` overrides it for one run.
-    # Agents on this PC find it by gateway.json, whatever the port; a second
+    # Agents on this computer find it by gateway.json, whatever the port; a second
     # computer's SSH forward names it.
     port: int = 8010
     # How long an agent a paired Hub runs keeps the slot and its level after
     # the Hub's last renewal (fibsem.gateway.hub_agent); then Watch.
     hub_agent_grace_s: float = 120.0
-    # What a paired Hub may do to this PC's agent from its own Agent page
+    # What a paired Hub may do to this computer's agent from its own Agent page
     # (fibsem.gateway.hub_remote): "off" for reads only; else it may message,
     # answer and stop the agent, and raise its level as far as this one
     # ("watch", "assist" or "drive"). Lowering is never limited.
     hub_remote: str = "drive"
+    # What this computer is for (fibsem.gateway.roles): "microscope",
+    # "device" or "hub"; empty until someone at this computer picks one.
+    role: str = ""
+    # The gateway's parts, which a role sets and the operator at this
+    # computer may change. A part that is off isn't started and its section
+    # is hidden. All on is how a gateway ran before roles.
+    app: bool = True
+    agent: bool = True
+    devices: bool = True
+    device_computers: bool = True
 
 
 @dataclass
@@ -361,7 +539,7 @@ class NotificationPreferences:
     # which survives a rename. The ID wins when both are set.
     channel: str = ""
     channel_id: str = ""
-    # How long an ask waits for someone at the PC before anyone is told.
+    # How long an ask waits for someone at the computer before anyone is told.
     wait_minutes: float = 5.0
     answers: bool = True
     messages: bool = True
@@ -375,19 +553,23 @@ class NotificationPreferences:
 
 @dataclass
 class InstallPreferences:
-    """About the program on this PC rather than how it looks."""
+    """About the program on this computer rather than how it looks."""
 
     # May the application make outbound network calls at start-up? Opt-in: these
-    # run on instrument PCs, sometimes on institutional networks where an
+    # run on instrument computers, sometimes on institutional networks where an
     # unannounced connection is a compliance question. Skipped entirely for source
     # installs regardless of this setting (see fibsem.update_check.is_enabled).
     update_check_enabled: bool = False
+    # Write a JSON-lines file beside each text log (``fibsem.util.log_fields``):
+    # the same lines, with who acted, the call and the computer on each. Off for a computer
+    # short on disk; the text logs are written either way.
+    json_logs: bool = True
     app_server: AppServerPreferences = field(default_factory=AppServerPreferences)
     gateway: GatewayPreferences = field(default_factory=GatewayPreferences)
     notifications: NotificationPreferences = field(
         default_factory=NotificationPreferences
     )
-    # The folder of each driver's vendor library on this PC, by driver name
+    # The folder of each driver's vendor library on this computer, by driver name
     # (``fibsem.vendor_libraries``).
     vendor_libraries: Dict[str, str] = field(default_factory=dict)
 
@@ -728,6 +910,26 @@ def get_recent_experiments(
     if app is not None:
         infos = [info for info in infos if info.app in (None, app)]
     return infos
+
+
+def recent_protocol_paths() -> List[str]:
+    """The protocol files chosen most recently, most-recent-first, those no
+    longer on disk left out."""
+    paths = _recent_state().load_section(RECENT_PROTOCOLS, []) or []
+    return [str(p) for p in paths if os.path.isfile(str(p))]
+
+
+def record_recent_protocol(protocol_path: str) -> None:
+    """Put a protocol file at the front of the recent protocols, keeping at
+    most ``MAX_RECENT_PROTOCOLS``."""
+    if not protocol_path:
+        return
+    path = os.path.normpath(str(protocol_path))
+    recent = [p for p in recent_protocol_paths() if os.path.normpath(p) != path]
+    recent.insert(0, path)
+    _recent_state(writable=True).save_section(
+        RECENT_PROTOCOLS, recent[:MAX_RECENT_PROTOCOLS]
+    )
 
 
 def get_last_experiment_file() -> Optional[str]:

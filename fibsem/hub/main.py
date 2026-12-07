@@ -1,8 +1,8 @@
-"""``agent-hub``: run the hub on this PC, and ask the one that runs.
+"""``agent-hub``: run the hub on this computer, and ask the one that runs.
 
 ``agent-hub`` (or ``run``) runs it in a small window (the gateway's, with the
 Hub's rows), or until Ctrl-C with ``--no-window`` or where no window can open.
-``open`` opens its page in this PC's browser, ``status`` lists the instruments
+``open`` opens its page in this computer's browser, ``status`` lists the instruments
 as the running hub last read them, ``pair`` shows a code that signs a browser
 on another computer in, ``shortcut`` puts an "Agent Hub" shortcut on the
 Desktop, and ``stop`` stops it. The shortcut runs ``agent-hub-open``: it starts
@@ -39,6 +39,7 @@ from fibsem.hub.simulator import Simulator
 from fibsem.server.uvicorn_server import Server
 from fibsem.tools.apps import HUB
 from fibsem.tools.desktop_shortcut import create_desktop_shortcut
+from fibsem.util.files import write_atomic
 from fibsem.util.process import pid_alive
 
 logger = logging.getLogger(__name__)
@@ -81,8 +82,8 @@ def _ask(route: str, method: str = "GET", body: Optional[dict] = None):
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="agent-hub",
-        description="Reach a lab's microscope PCs from this one. Run it on a PC "
-        "away from the microscopes: each microscope PC runs fibsem-gateway.",
+        description="Reach a lab's microscope computers from this one. Run it on a computer "
+        "away from the microscopes: each microscope computer runs fibsem-gateway.",
     )
     commands = parser.add_subparsers(dest="command")
     run_ = commands.add_parser("run", help="Run the hub (the default).")
@@ -93,7 +94,7 @@ def _parser() -> argparse.ArgumentParser:
     run_.add_argument(
         "--minimised", action="store_true", help="Start with the window minimised."
     )
-    commands.add_parser("open", help="Open the hub's page in this PC's browser.")
+    commands.add_parser("open", help="Open the hub's page in this computer's browser.")
     commands.add_parser("status", help="List the instruments as last read.")
     commands.add_parser("pair", help="Show a code that signs a browser in.")
     commands.add_parser(
@@ -162,8 +163,9 @@ def run(port: int, window: bool = True, minimised: bool = False) -> int:
     thread = threading.Thread(target=server.run, name="hub-http", daemon=True)
     thread.start()
     RUNNING_FILE.parent.mkdir(parents=True, exist_ok=True)
-    RUNNING_FILE.write_text(
-        json.dumps({"url": f"http://127.0.0.1:{port}", "pid": os.getpid()})
+    write_atomic(
+        RUNNING_FILE,
+        json.dumps({"url": f"http://127.0.0.1:{port}", "pid": os.getpid()}),
     )
     hub.start()
     agents.start_keeping()

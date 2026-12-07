@@ -218,6 +218,8 @@ class ParameterDescription:
     display: Optional[Dict[str, Any]] = None
     native_max: Optional[float] = None
     native_unit: Optional[str] = None
+    # [band centre nm, maximum] pairs, for a light with one source per band.
+    native_max_by_band: Optional[List[List[float]]] = None
     # Whether the agent may set it; None where the server has no blocklist.
     agent: Optional[bool] = None
     # Why it can't be set now, when it can at other times.
@@ -280,6 +282,7 @@ class MetadataAnswer:
     native_max: Optional[float]
     native_unit: Optional[str]
     reason: str = ""
+    native_max_by_band: Optional[List[List[float]]] = None
 
 
 @dataclass
@@ -367,6 +370,9 @@ class Health:
     # when neither, and absent from a server without the link.
     halted: Optional[str] = None
     lost_contact: Optional[str] = None
+    # The name of the computer it serves from: its file's ``info.name``, else
+    # the computer's own name; absent from an older server.
+    computer: Optional[str] = None
 
 
 @dataclass
@@ -675,6 +681,13 @@ class LogRecord:
     # one line, or a record's lines with what was logged under it
     text: Optional[str] = None
     lines: Optional[List[str]] = None
+    # From the JSON log, when it was read: the agent's call that caused the
+    # line, who acted, the agent's name, and the item and task running.
+    call_id: Optional[str] = None
+    actor: Optional[str] = None
+    agent: Optional[str] = None
+    item: Optional[str] = None
+    task: Optional[str] = None
 
 
 @dataclass
@@ -1236,11 +1249,6 @@ class Decided(Edit):
 
 
 @dataclass
-class Suggested(Edit):
-    suggestion_id: Optional[str] = None
-
-
-@dataclass
 class RunStarted:
     started: bool
     grid_names: Optional[List[str]] = None
@@ -1474,17 +1482,6 @@ class PictureInfo:
 
 
 @dataclass
-class SuggestionCard:
-    proposal_id: str
-    proposal: str
-    decision: str
-    reason: str
-    evidence: Optional[Dict[str, Any]] = None
-    # what the picture is, when no evidence is cited
-    no_evidence: Optional[str] = None
-
-
-@dataclass
 class Waiting:
     """The decision a run waits on, and who can make it."""
 
@@ -1506,7 +1503,6 @@ class AgentView:
     # its model, mode and start, as the Agent page's session line shows them
     session: Optional[str]
     request: Optional[AgentRequestView]
-    suggestion: Optional[SuggestionCard]
     now: Optional[str]
     waiting: Optional[Waiting]
     pictures: Dict[str, PictureInfo]
@@ -1515,7 +1511,7 @@ class AgentView:
     facts: List[List[str]] = field(default_factory=list)
     # whether it has spent most of its budget: the card and the side panel warn
     budget_low: bool = False
-    # the chip's word: what it asks for or is applying, or its level
+    # the chip's word: what it asks for, suggests or is applying, or its level
     chip: str = ""
 
 
@@ -1650,15 +1646,15 @@ class NotificationSettings:
 
     settings: NotificationPreferences
     token_set: bool
-    # Where the token is read from: an environment variable on this PC.
+    # Where the token is read from: an environment variable on this computer.
     token_from: str
 
 
 @dataclass
 class RunningApp:
-    """What the gateway asks a running app for, to build what this PC serves
+    """What the gateway asks a running app for, to build what this computer serves
     (the bug report, a knowledge entry): ids and names, and the open
-    experiment's folder on this PC."""
+    experiment's folder on this computer."""
 
     # the environment, with the microscope's part
     system: Dict[str, str]
@@ -1723,9 +1719,3 @@ class AgentPlaybookFile:
     name: Optional[str] = None
     hash: Optional[str] = None
     edited: bool = False
-
-
-@dataclass
-class SuggestionDecided:
-    proposal_id: str
-    applied: bool

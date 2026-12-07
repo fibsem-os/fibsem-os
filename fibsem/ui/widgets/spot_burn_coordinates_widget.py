@@ -266,21 +266,27 @@ class SpotBurnCoordinatesWidget(QWidget):
         return PointsSpec(
             id=self.OVERLAY_ID,
             points=px_points,
+            # the app's item and selected colours
             color="cyan",
             selected_color="lime",
-            marker="o",
-            # markersize, in points. Deliberately small: fiducial patterns put spots
-            # ~0.01 of the frame apart, and a larger marker merges the cluster into one
-            # blob at full-frame zoom. Picking is unaffected — PointOverlay hit-tests
+            # a ring and crosshair, open at the centre: the burn under it stays
+            # visible, and it reads apart from the milling stages' colour swatches
+            # in the canvas legend
+            marker="crosshair-circle",
+            # markersize, in points. Kept small: fiducial patterns put spots ~0.01
+            # of the frame apart, and a larger marker merges the cluster at
+            # full-frame zoom. Picking is unaffected — PointOverlay hit-tests
             # against a fixed screen-space radius, not the marker size — and the
             # selected point still stands out at size * 1.4.
-            size=6,
+            size=9,
+            edge_width=1.2,
             add_on_right_click=True,
             removable=True,
             modal=True,
             numbered=True,
             multi_select=True,
             selection=tuple(self._selection),
+            legend_label="Spot Burn",
         )
 
     def _sync_overlay(self):
@@ -439,7 +445,11 @@ class SpotBurnCoordinatesWidget(QWidget):
 
     def hideEvent(self, event):
         super().hideEvent(event)
-        self._set_active(False)
+        # A widget being torn down can still be sent a hide after its attributes are
+        # gone (a garbage collection inside another widget's constructor): nothing is
+        # armed then, so there is nothing to disarm.
+        if hasattr(self, "_active"):
+            self._set_active(False)
 
     def closeEvent(self, event):
         if self._wired:

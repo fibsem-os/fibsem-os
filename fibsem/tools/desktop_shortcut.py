@@ -9,14 +9,18 @@ Pure Python, no Qt -- the UI wires this into a menu action, and tests exercise
 it headlessly.
 """
 
+import logging
 import os
 import stat
 import subprocess
 import sys
+from dataclasses import replace
 from pathlib import Path
 from typing import Optional
 
 from fibsem.tools.apps import AUTOLAMELLA, App
+
+logger = logging.getLogger(__name__)
 
 
 def find_entry_point(name: str = AUTOLAMELLA.command) -> Optional[Path]:
@@ -146,7 +150,21 @@ def create_desktop_shortcut(
             f"Icon={app.icon}\n"
             "Terminal=false\n",
         )
+    _remove_former(destination, app)
     return destination
+
+
+def _remove_former(destination: Path, app: App) -> None:
+    """Remove the shortcuts ``app`` had under its former names beside
+    *destination*, so a renamed app isn't on the Desktop twice."""
+    for name in app.former_names:
+        old = shortcut_path(destination.parent, replace(app, name=name))
+        if old == destination:
+            continue
+        try:
+            old.unlink(missing_ok=True)
+        except OSError as error:
+            logger.warning("Could not remove the old shortcut %s: %s", old, error)
 
 
 def _posix_quote(path: Path) -> str:

@@ -72,6 +72,11 @@ class Camera(Device):
         display=Display("Gain", scale=100, unit="%", step=1.0, decimals=1),
     )
     offset = DeviceParameter(float)
+    max_value = DeviceParameter(
+        int,
+        doc="The largest value a pixel can hold, from the camera's bit depth: "
+        "a pixel at it is saturated.",
+    )
     pixel_size = DeviceParameter(tuple, unit="m", doc="(x, y), after binning.")
     resolution = DeviceParameter(tuple, doc="(width, height) in pixels, after binning.")
     mount_transform = DeviceParameter(
@@ -312,6 +317,17 @@ class FM(Device):
     """Seconds live view may go without a frame being asked for before it stops by
     itself, switching the light off: the viewer has gone (a closed window, a crashed
     or disconnected client). None never stops it."""
+
+    placement_source: Optional[str] = None
+    """The vendor software that states where this FM is beside the beams, for the
+    configuration window's "Read from ..." (`vendor_placement`). None: nothing to
+    read."""
+
+    def vendor_placement(self) -> Dict[str, Optional[List[float]]]:
+        """Where the vendor software puts this FM: ``offset`` [x, y] in metres from
+        the beams and ``pose`` [r, t] in degrees, each None where it states none.
+        Read for an operator to review and save; nothing uses them unsaved."""
+        return {"offset": None, "pose": None}
 
     def __init__(self, *args: Any, **kwargs: Any):
         super().__init__(*args, **kwargs)

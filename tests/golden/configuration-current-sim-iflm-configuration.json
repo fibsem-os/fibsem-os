@@ -104,7 +104,7 @@
         "driver": null,
         "enabled": true,
         "name": "fm",
-        "origin": {
+        "offset": {
           "x": 0.0488
         },
         "port": null,
@@ -157,7 +157,7 @@
       "film": "holey",
       "grid_bar_width": 3.5e-05,
       "grid_pitch": 0.000125,
-      "grid_radius": 0.0014,
+      "grid_radius": 0.00135,
       "grid_rotation": null,
       "grids_from_holder": false,
       "ice_density": 0.4,

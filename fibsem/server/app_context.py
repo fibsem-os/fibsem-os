@@ -14,7 +14,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple, Union, cast
 
-from fibsem.acting import OPERATOR, WORKFLOW, Actor, current_actor, signer
+from fibsem.acting import OPERATOR, WORKFLOW, current_actor, signer
 from fibsem.analysis.tools import ImageRefused, ImageTools
 from fibsem.api.responses import (
     AppStatus,
@@ -43,7 +43,6 @@ from fibsem.codec import decode, encode
 from fibsem.config import get_recent_experiments, load_user_preferences
 from fibsem.imaging.evidence import (
     EVIDENCE,
-    frame_path,
 )
 from fibsem.inference.library import models_folder
 from fibsem.inference.tools import ModelTools
@@ -93,7 +92,6 @@ from fibsem.workflows.progress_line import ProgressLine, ProgressLines
 from fibsem.workflows.proposals import (
     Decision,
     DecisionOutcome,
-    Suggestion,
     ValueRefused,
     _decode_values,
     patch_values,
@@ -583,10 +581,12 @@ class AppContext:
         task_id: Optional[str] = None,
         level: Optional[str] = None,
         lines: int = 200,
+        keep: Optional[log_tail.LogFilter] = None,
     ) -> Union[Dict[str, Any], Refusal]:
         """The session's log in a time window: ``since``/``until``, or the run
         ``task_id`` (from its start to its end, a few seconds either side), or
-        the tail when neither is given. See ``log_tail`` for what is served."""
+        the tail when neither is given; only the lines *keep* keeps, read from
+        the JSON log, when given. See ``log_tail`` for what is served."""
         from pathlib import Path
 
         experiment = self._experiment
@@ -617,10 +617,23 @@ class AppContext:
             # A run's window at DEBUG is mostly noise, and the cap keeps its
             # end: the start of the run would be the part dropped.
             level = level or "INFO"
-        path = Path(experiment.path) / log_tail.LOG_FILENAME
-        if not path.is_file():
-            return {"records": []}
-        result = log_tail.read_log(path, level=level, lines=lines, **window)
+        if keep is not None and not keep.empty:
+            path = Path(experiment.path) / log_tail.JSON_LOG_FILENAME
+            if not path.is_file():
+                return refused(
+                    "not_found",
+                    "This experiment has no JSON log (logfile.jsonl): it was made "
+                    "before there was one, or JSON logs are off on this PC. Read "
+                    "the log by time and level instead.",
+                )
+            result = log_tail.read_json_log(
+                path, level=level, lines=lines, keep=keep, **window
+            )
+        else:
+            path = Path(experiment.path) / log_tail.LOG_FILENAME
+            if not path.is_file():
+                return {"records": []}
+            result = log_tail.read_log(path, level=level, lines=lines, **window)
         start, end = window.get("since"), window.get("until")
         return {
             "since": start.isoformat() if start is not None else None,
@@ -946,7 +959,40 @@ class AppContext:
         experiment = self._experiment
         if experiment is None:
             return no_experiment()
+        decision = self._decision(
+            item_id,
+            task_name,
+            outcome,
+            values,
+            reason,
+            actor,
+            task_id,
+            proposal_id,
+            action,
+            patch,
+            evidence,
+        )
+        if isinstance(decision, Refusal):
+            return decision
+        return decision_answer(experiment.decide(item_id, task_name, decision))
 
+    def _decision(
+        self,
+        item_id: str,
+        task_name: str,
+        outcome: str,
+        values: Optional[Dict[str, Any]],
+        reason: str,
+        actor: str,
+        task_id: str,
+        proposal_id: str,
+        action: str,
+        patch: Optional[Dict[str, Any]],
+        evidence: str,
+    ) -> Union[Decision, Refusal]:
+        """The decision ``decide`` would make of its arguments, or why its
+        values are refused."""
+        experiment = self._experiment
         try:
             decided = DecisionOutcome[outcome]
         except KeyError:
@@ -988,59 +1034,7 @@ class AppContext:
             action=str(action or ""),
             evidence=evidence,
         )
-        return decision_answer(experiment.decide(item_id, task_name, decision))
-
-    def suggest(
-        self,
-        item_id: str,
-        task_name: str,
-        proposal_id: str,
-        reason: str,
-        outcome: str = "Confirmed",
-        values: Optional[Dict[str, Any]] = None,
-        patch: Optional[Dict[str, Any]] = None,
-        action: str = "",
-        evidence: Optional[Dict[str, Any]] = None,
-        actor: str = "",
-    ) -> Union[Dict[str, Any], Refusal]:
-        """Suggest a decision on a pending proposal, for the operator to
-        approve or decline in the window. Nothing is decided. Checked as the
-        decision would be, so one that could not be approved is refused now."""
-        experiment = self._experiment
-        if experiment is None:
-            return no_experiment()
-
-        if outcome not in ("Confirmed", "Rejected"):
-            return refused(
-                "invalid_value", f"outcome is Confirmed or Rejected, not {outcome!r}"
-            )
-        try:
-            decoded = _decode_values(values or {})
-        except Exception as exc:  # noqa: BLE001 - any bad document is refused
-            return refused("invalid_value", f"values could not be read: {exc}")
-        # The beam image of the cited evidence, to draw the value on.
-        image = frame_path(evidence)
-        if image:
-            root = self.experiment_path
-            image = os.path.relpath(image, root).replace(os.sep, "/") if root else image
-        suggestion = Suggestion(
-            actor=Actor.agent(actor or "remote"),
-            reason=reason,
-            outcome=DecisionOutcome[outcome],
-            values=decoded,
-            patch=dict(patch or {}),
-            action=action,
-            image=image or "",
-            evidence=(evidence or {}).get("evidence_id", ""),
-        )
-        result = experiment.suggest(item_id, task_name, proposal_id, suggestion)
-        if not result.applied:
-            return decision_answer(result)
-        # Nothing was decided, so nothing ran or synced.
-        doc = {"applied": True, "suggestion_id": suggestion.id}
-        if result.save_error:
-            doc["save_error"] = result.save_error
-        return doc
+        return decision
 
     def add_note(
         self,
@@ -1150,8 +1144,44 @@ class AppContext:
 
     def check_action(self, tool: str, arguments: Dict[str, Any]) -> Optional[str]:
         """Why the app would refuse an action in an agent's request when it
-        runs, checked at filing; None when it has no objection."""
-        return None
+        runs, checked at filing; None when it has no objection. A decision is
+        checked as ``decide`` would check it, writing nothing."""
+        if tool != "proposal_decide":
+            return None
+        experiment = self._experiment
+        if experiment is None:
+            return None
+        item_id = str(arguments.get("item_id") or "")
+        task_name = str(arguments.get("task_name") or "")
+        decision = self._decision(
+            item_id,
+            task_name,
+            str(arguments.get("outcome") or ""),
+            arguments.get("values"),
+            str(arguments.get("reason") or ""),
+            "",
+            str(arguments.get("task_id") or ""),
+            str(arguments.get("proposal_id") or ""),
+            str(arguments.get("action") or ""),
+            arguments.get("patch"),
+            "",
+        )
+        if isinstance(decision, Refusal):
+            return decision.message
+        result = experiment.check_decision(item_id, task_name, decision)
+        return None if result.applied else result.reason
+
+    def proposal_pending(self, item_id: str, task_name: str, proposal_id: str) -> bool:
+        """Whether the proposal an agent's request would decide still waits: a
+        request to decide one decided another way is cancelled."""
+        experiment = self._experiment
+        item = experiment.get_item_by_id(item_id) if experiment is not None else None
+        if item is None:
+            return False
+        return any(
+            p.pending and (p.id == proposal_id or not proposal_id)
+            for p in item.current_proposals(task_name)
+        )
 
     def set_agent_session(self, session_id: Optional[str]) -> None:
         """The agent session running now, None for none: its conversation is

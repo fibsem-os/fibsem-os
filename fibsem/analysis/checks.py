@@ -40,18 +40,24 @@ DETAIL_MAX_PX = 4.0
 NOISE_MIN_RATIO = 6.0
 
 
-def _noise_ratio(data: np.ndarray) -> Optional[float]:
-    """The 5th-95th percentile range over the pixel noise, the noise taken
-    from the median absolute difference of horizontal neighbours (robust to
-    edges, which are few)."""
-    values = data.astype(np.float64)
-    if values.shape[1] < 2:
+def pixel_noise(data: np.ndarray) -> Optional[float]:
+    """The pixel noise of *data* (2D) as a standard deviation, from the median
+    absolute difference of horizontal neighbours: robust to edges, which are
+    few, and blind to structure wider than a pixel. None when it can't be
+    measured (under two columns) or comes out zero."""
+    if data.ndim != 2 or data.shape[1] < 2:
         return None
-    diff = np.diff(values, axis=1)
+    diff = np.diff(data.astype(np.float64), axis=1)
     sigma = 1.4826 * float(np.median(np.abs(diff - np.median(diff)))) / np.sqrt(2)
-    p5, p95 = np.percentile(values, (5, 95))
-    if sigma <= 0:
+    return sigma if sigma > 0 else None
+
+
+def _noise_ratio(data: np.ndarray) -> Optional[float]:
+    """The 5th-95th percentile range over the pixel noise."""
+    sigma = pixel_noise(data)
+    if sigma is None:
         return None
+    p5, p95 = np.percentile(data.astype(np.float64), (5, 95))
     return float(p95 - p5) / sigma
 
 

@@ -2,6 +2,10 @@
 
 At Assist the agent acts by asking. It files a request -- one or more of its
 own tool calls, and why -- and the operator approves or rejects it in the app.
+A decision on a pending proposal (``proposal_decide``) goes in one too; on
+its own it is the agent's suggestion, which it may file at Drive as well, for a
+decision that is the operator's to make. A suggestion whose proposal is decided
+another way, or withdrawn, is cancelled.
 Approve runs each action through the App Server's own route, in order, with
 Drive lent for that call only (``auth.lending_drive``). So an
 approved action is validated, versioned, takes control of the microscope and is
@@ -37,7 +41,7 @@ from enum import Enum
 from typing import Any, Callable, Dict, List, Optional
 from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException
 
 from fibsem.acting import AGENT, Actor, acting
 from fibsem.ai.agent.evidence import load as load_evidence
@@ -63,7 +67,7 @@ from fibsem.server.access.calls import (
     join_line,
     turned_away,
 )
-from fibsem.server.access.levels import AgentLevel
+from fibsem.server.access.levels import DECIDE, AgentLevel
 from fibsem.server.auth import AuthConfig, lending_drive, refusal_error, require_level
 from fibsem.server.bodies import AgentRequestBody, WithdrawBody
 from fibsem.workflows.actions import ACTION, action_record
@@ -185,6 +189,13 @@ class AgentRequest:
     # the agent can't withdraw it and a cancel stops it before it runs.
     _deciding: bool = field(default=False, repr=False)
     _done: threading.Event = field(default_factory=threading.Event, repr=False)
+    # Stops following the proposal a decision request is on, once it ends.
+    _unwatch: Optional[Callable[[], None]] = field(default=None, repr=False)
+
+    @property
+    def decides(self) -> bool:
+        """Whether it only decides a proposal: the agent's suggestion."""
+        return len(self.actions) == 1 and self.actions[0].tool == DECIDE
 
     def view(self) -> AgentRequestView:
         return AgentRequestView(
@@ -329,8 +340,12 @@ class RequestStore:
         experiment_path: Optional[Callable[[], Optional[str]]] = None,
         experiment: Optional[Callable[[], Any]] = None,
         path_refused: Optional[Callable[[Dict[str, Any]], Optional[str]]] = None,
+        proposal_pending: Optional[Callable[[str, str, str], bool]] = None,
     ) -> None:
         self._app = app
+        # Whether the proposal a decision request is on still waits (item id,
+        # task name, proposal id): one that does not is cancelled.
+        self._proposal_pending = proposal_pending
         # Why a command's or query's path would be refused when it runs (outside
         # the open experiment), or None: refused at filing.
         self._path_refused = path_refused
@@ -404,6 +419,7 @@ class RequestStore:
         reason: Any,
         evidence: Any = None,
     ) -> AgentRequest:
+        self._check_level(actions)
         resolved = self._resolve(actions)
         cited = self._evidence(evidence)
         if (
@@ -426,6 +442,7 @@ class RequestStore:
                     f"Action {index + 1}: {line['refused']}.",
                     tool=resolved[index].tool,
                 )
+        self._drop_decided()
         with self._lock:
             waiting = self._pending_locked()
             if waiting is not None:
@@ -446,6 +463,8 @@ class RequestStore:
             self._requests[request.id] = request
             self._trim_locked()
         request.experiment = experiment
+        if request.decides:
+            self._follow(request)
         raised: Dict[str, Any] = {
             "request_id": request.id,
             # With the card's own words, so a line about it later (the app's
@@ -470,6 +489,33 @@ class RequestStore:
         self._changed(request)
         return request
 
+    def _check_level(self, actions: Any) -> None:
+        """Refuse a request the level does not take: any at Assist, and only a
+        decision at Drive, where the agent makes its other calls itself."""
+        level = self._auth.level
+        if level is AgentLevel.ASSIST:
+            return
+        if level is AgentLevel.DRIVE:
+            if (
+                isinstance(actions, list)
+                and len(actions) == 1
+                and isinstance(actions[0], dict)
+                and actions[0].get("tool") == DECIDE
+            ):
+                return
+            why = (
+                "At Drive, make the call itself; a request holds only a "
+                "decision put to the operator (proposal_decide alone)."
+            )
+        else:
+            why = "The operator sets the level from the Agent chip."
+        raise RequestRefused(
+            403,
+            "level",
+            f"Requests are how the agent acts at Assist. {why}",
+            level=level.value,
+        )
+
     def _resolve(self, actions: Any) -> List[Action]:
         if (
             not isinstance(actions, list)
@@ -491,14 +537,6 @@ class RequestStore:
             if spec is None:
                 raise RequestRefused(
                     422, "unknown_tool", f"Action {index + 1}: no tool named {tool!r}."
-                )
-            if tool == "proposal_decide":
-                raise RequestRefused(
-                    422,
-                    "not_an_action",
-                    f"Action {index + 1}: at Assist the operator decides "
-                    "proposals, so proposal_decide can't go in a request: "
-                    "suggest the decision with proposal_suggest instead.",
                 )
             if spec.level == "assist":
                 raise RequestRefused(
@@ -582,7 +620,7 @@ class RequestStore:
             if why is not None:
                 raise RequestRefused(
                     422,
-                    "invalid_patch",
+                    "invalid_value" if tool == DECIDE else "invalid_patch",
                     f"Action {index + 1}: {why}",
                     tool=tool,
                 )
@@ -594,11 +632,12 @@ class RequestStore:
     def approve(self, request_id: str, by: str = "operator") -> AgentRequest:
         """Approve a pending request and start running its actions, on a worker
         thread: never the GUI thread, which the actions marshal onto."""
+        self._drop_decided()
         with self._lock:
             request = self._pending_or_refuse(request_id)
-            assisting = self._assisting()
-            request._deciding = assisting
-        if not assisting:
+            allowed = self._allowed(request)
+            request._deciding = allowed
+        if not allowed:
             self._close(request, CANCELLED, "the agent is no longer at Assist")
             raise RequestRefused(
                 409,
@@ -688,14 +727,15 @@ class RequestStore:
         status = APPLIED
         with acting(AGENT):
             for index, action in enumerate(request.actions):
-                if request._abort is not None or not self._assisting():
+                if request._abort is not None or not self._allowed(request):
                     status = CANCELLED
                     break
                 call = AgentCall(
                     tool=action.tool,
                     arguments=action.arguments,
                     action=join_line(action.what, action.change),
-                    level=AgentLevel.ASSIST.value,
+                    level=self._auth.level.value,
+                    approved=True,
                 )
                 with lending_drive(), calling(call):
                     code, answer = self._call(action.method, action.path, action.body)
@@ -771,7 +811,7 @@ class RequestStore:
         # its command answered says how it failed only there.
         read = False
         while run.get("state") == "running" or not read:
-            stopping = request._abort is not None or not self._assisting()
+            stopping = request._abort is not None or not self._allowed(request)
             if stopping and run.get("state") == "running":
                 return 200, {"result": run}
             read = True
@@ -857,8 +897,48 @@ class RequestStore:
         )
         return answer if code < 400 and isinstance(answer, dict) else None
 
-    def _assisting(self) -> bool:
-        return self._auth.level is AgentLevel.ASSIST and not self._auth.stopped
+    def _allowed(self, request: AgentRequest) -> bool:
+        """Whether the level still lets *request* run: Assist, or Drive for a
+        decision."""
+        if self._auth.stopped:
+            return False
+        level = self._auth.level
+        return level is AgentLevel.ASSIST or (
+            level is AgentLevel.DRIVE and request.decides
+        )
+
+    def _follow(self, request: AgentRequest) -> None:
+        """Cancel *request*, a decision, once its proposal is decided another
+        way or withdrawn: the experiment says so when one is."""
+        signal = getattr(request.experiment, "decided", None)
+        if signal is None:
+            return
+
+        def decided(_item_id: str, _task_name: str) -> None:
+            self._drop_decided()
+
+        signal.connect(decided)
+        request._unwatch = lambda: signal.disconnect(decided)
+
+    def _drop_decided(self) -> None:
+        """Cancel the waiting decision request whose proposal no longer waits."""
+        with self._lock:
+            request = self._pending_locked()
+        if request is None or not request.decides or self._proposal_pending is None:
+            return
+        arguments = request.actions[0].arguments
+        try:
+            waits = self._proposal_pending(
+                str(arguments.get("item_id") or ""),
+                str(arguments.get("task_name") or ""),
+                str(arguments.get("proposal_id") or ""),
+            )
+        except Exception:  # noqa: BLE001 - kept waiting; approving checks again
+            logger.warning("could not read whether a proposal waits", exc_info=True)
+            return
+        if not waits:
+            why = "the proposal was decided another way, or withdrawn"
+            self._close(request, CANCELLED, why)
 
     def _pending_locked(self) -> Optional[AgentRequest]:
         for request in self._requests.values():
@@ -984,6 +1064,12 @@ class RequestStore:
             self._emit_fn(kind, payload)
 
     def _changed(self, request: AgentRequest) -> None:
+        if request.status.finished and request._unwatch is not None:
+            unwatch, request._unwatch = request._unwatch, None
+            try:
+                unwatch()
+            except Exception:  # noqa: BLE001 - already disconnected
+                pass
         for listener in list(self._listeners):
             try:
                 listener(request)
@@ -1002,20 +1088,7 @@ def build_request_router(store: RequestStore) -> APIRouter:
         return HTTPException(status_code=refusal.status_code, detail=refusal.detail)
 
     @router.post("/requests", status_code=202, response_model=AgentRequestView)
-    def create_request(request: Request, body: AgentRequestBody):
-        auth: AuthConfig = request.app.state.auth
-        if auth.level is not AgentLevel.ASSIST:
-            raise refusal_error(
-                403,
-                "level",
-                "Requests are how the agent acts at Assist. "
-                + (
-                    "At Drive, make the call itself."
-                    if auth.level is AgentLevel.DRIVE
-                    else "The operator sets the level from the Agent chip."
-                ),
-                level=auth.level.value,
-            )
+    def create_request(body: AgentRequestBody):
         try:
             call = current_call()
             created = store.create(

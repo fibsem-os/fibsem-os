@@ -1,4 +1,4 @@
-"""What an agent on this hub PC has in its own work folder, to look at.
+"""What an agent on this hub computer has in its own work folder, to look at.
 
 The Agent page's Files tab lists the files of one session's ``work/`` folder
 and opens one. Reading only: nothing here writes, moves or deletes. A path
@@ -47,10 +47,10 @@ def work_folder(root: Path, session_id: str) -> Optional[Path]:
     """The work folder of session *session_id* under *root*; None when the
     session has none. An id that is not one is refused."""
     if not _SESSION_ID.fullmatch(session_id or ""):
-        raise GatewayRefused(404, "no_session", "No such session on this hub PC.")
+        raise GatewayRefused(404, "no_session", "No such session on this hub computer.")
     folder = find_folder(session_id, root)
     if folder is None:
-        raise GatewayRefused(404, "no_session", "No such session on this hub PC.")
+        raise GatewayRefused(404, "no_session", "No such session on this hub computer.")
     work = folder / WORK
     return work if work.is_dir() and not work.is_symlink() else None
 

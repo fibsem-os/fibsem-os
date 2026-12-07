@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { CircleAlert, CircleHelp, Info, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
+import { suggests } from "@/lib/requests";
 import { chime, systemNotices, useNoticePrefs } from "@/lib/notify";
 import type { Go, Page } from "@/lib/route";
 import type { AgentState, RecentRow } from "@/lib/types";
@@ -75,16 +76,8 @@ function askNotices(a: AgentState | undefined, rows?: RecentRow[]): Notice[] {
     out.push({
       id: `request|${a.request.request_id}`,
       kind: "ask",
-      title: "The agent asks",
+      title: suggests(a.request) ? "The agent suggests" : "The agent asks",
       text: a.request.actions.map((x) => x.what || x.tool).join(", "),
-      link: "Open in Agent page",
-    });
-  if (a?.suggestion && a.request?.status !== "pending")
-    out.push({
-      id: `suggestion|${a.suggestion.proposal_id}`,
-      kind: "ask",
-      title: "The agent suggests",
-      text: `${a.suggestion.decision} · ${a.suggestion.proposal}`,
       link: "Open in Agent page",
     });
   return out;

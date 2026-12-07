@@ -35,10 +35,7 @@ PLUGIN_GROUP = "fibsem.agent"
 # wheel leaves them out. Every other skill is named by a playbook.
 DEVELOPER_SKILLS = (
     "getting-started-dev",
-    "linear",
-    "new-widget",
-    "review-changes",
-    "review-widget",
+    "review-pr",
 )
 
 

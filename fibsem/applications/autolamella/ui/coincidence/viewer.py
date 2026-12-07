@@ -195,8 +195,8 @@ class _FibImageCanvas(QWidget):
         layout.addWidget(self.canvas)
 
     def set_image(self, image: FibsemImage):
-        # Contrast/gamma is the canvas' own (btn_contrast + ContrastGammaControl); it
-        # normalises and clims internally, so hand it the raw frame.
+        # Contrast/gamma is the canvas' own (btn_contrast + its contrast panel); it
+        # sets limits on the raw values, so hand it the raw frame.
         self.canvas.set_image(image)
 
     def set_scan_direction(

@@ -229,3 +229,149 @@ def test_the_tool_passes_the_window(client):
     body = json.loads(text)
     assert body["since"] == (T0 + timedelta(seconds=100)).isoformat()
     assert len(body["records"]) == 2
+
+
+# ── the JSON log: lines kept by who or what caused them ───────────────────────
+
+
+def _json_line(seconds, msg, level="INFO", logger="fibsem.somewhere", **fields):
+    time = T0 + timedelta(seconds=seconds)
+    line = {
+        "ts": time.isoformat(timespec="milliseconds") + "+11:00",
+        "level": level,
+        "logger": logger,
+        "func": "run",
+        "line": 10,
+        "msg": msg,
+        **fields,
+    }
+    return json.dumps(line) + "\n"
+
+
+def _write_json_log(path):
+    worker = {"name": "fibsem-worker", "id": "w1"}
+    lamella = {"id": "L1", "name": "01-lamella"}
+    lines = [
+        _json_line(0, "connected"),
+        _json_line(1, "moving", actor="agent", call_id="tu_1", agent=worker),
+        _json_line(
+            2,
+            "pattern drawn",
+            logger="fibsem.milling.base",
+            actor="task",
+            item=lamella,
+            task={"id": "T1", "name": "Mill Rough"},
+        ),
+        _json_line(3, "half a line", level="INFO")[:30] + "\n",  # cut short
+        _json_line(
+            4,
+            "Milling failed",
+            level="ERROR",
+            logger="fibsem.milling",
+            actor="agent",
+            call_id="tu_2",
+            agent={"name": "autolamella-verifier"},
+            exc="Traceback ...\nRuntimeError: Beam Blanked",
+        ),
+        _json_line(5, "not milling", logger="fibsem.millingtools"),
+    ]
+    path.write_text("".join(lines), encoding="utf-8")
+    return path
+
+
+def _msgs(out):
+    return [r["text"].split(" — ")[-1].splitlines()[0] for r in out["records"]]
+
+
+@pytest.mark.parametrize(
+    "keep, expected",
+    [
+        (log_tail.LogFilter(call_id="tu_1"), ["moving"]),
+        (log_tail.LogFilter(agent="fibsem-worker"), ["moving"]),
+        (log_tail.LogFilter(agent="w1"), ["moving"]),
+        (log_tail.LogFilter(actor="agent"), ["moving", "Milling failed"]),
+        (log_tail.LogFilter(actor="none"), ["connected", "not milling"]),
+        (log_tail.LogFilter(item="01-lamella"), ["pattern drawn"]),
+        (log_tail.LogFilter(item="L1"), ["pattern drawn"]),
+        # A module and those under it; not one that only starts the same.
+        (
+            log_tail.LogFilter(logger="fibsem.milling"),
+            ["pattern drawn", "Milling failed"],
+        ),
+        # The traceback is searched too, in any case.
+        (log_tail.LogFilter(match="beam blanked"), ["Milling failed"]),
+        (log_tail.LogFilter(actor="agent", match="moving"), ["moving"]),
+    ],
+)
+def test_the_json_log_keeps_the_lines_asked_for(tmp_path, keep, expected):
+    log = _write_json_log(tmp_path / "logfile.jsonl")
+    assert _msgs(log_tail.read_json_log(log, keep=keep)) == expected
+
+
+def test_a_json_record_reads_as_the_text_log_s_and_says_who(tmp_path):
+    log = _write_json_log(tmp_path / "logfile.jsonl")
+    (record,) = log_tail.read_json_log(log, keep=log_tail.LogFilter(call_id="tu_2"))[
+        "records"
+    ]
+    assert record["text"].splitlines()[0] == "fibsem.milling — run:10 — Milling failed"
+    assert record["text"].splitlines()[-1] == "RuntimeError: Beam Blanked"
+    # The instrument's wall clock, as the text log's times are.
+    assert record["time"] == (T0 + timedelta(seconds=4)).isoformat()
+    assert (record["call_id"], record["actor"], record["agent"]) == (
+        "tu_2",
+        "agent",
+        "autolamella-verifier",
+    )
+
+
+def test_a_json_window_and_level(tmp_path):
+    log = _write_json_log(tmp_path / "logfile.jsonl")
+    out = log_tail.read_json_log(
+        log,
+        since=T0 + timedelta(seconds=1),
+        until=T0 + timedelta(seconds=4),
+        level="ERROR",
+        keep=log_tail.LogFilter(actor="agent"),
+    )
+    assert _msgs(out) == ["Milling failed"]
+
+
+def test_a_json_window_deep_in_a_long_file(tmp_path):
+    lines = [
+        _json_line(i, f"step {i} " + "x" * 80, actor="agent", call_id=f"tu_{i}")
+        for i in range(20000)
+    ]
+    log = tmp_path / "logfile.jsonl"
+    log.write_text("".join(lines), encoding="utf-8")
+    out = log_tail.read_json_log(
+        log,
+        since=T0 + timedelta(seconds=15000),
+        until=T0 + timedelta(seconds=15002),
+        keep=log_tail.LogFilter(actor="agent"),
+    )
+    assert [r["call_id"] for r in out["records"]] == [
+        "tu_15000",
+        "tu_15001",
+        "tu_15002",
+    ]
+    # Bisected: it did not read from the start.
+    assert out["read_from"] > (T0 + timedelta(seconds=14000)).isoformat()
+
+
+def test_filters_over_http_read_the_json_log(client, host):
+    _write_json_log(host.experiment.path / "logfile.jsonl")
+    get = lambda **q: client.get("/app/log", params=q, headers=AUTH)  # noqa: E731
+
+    body = get(call_id="tu_2").json()
+    assert [r["agent"] for r in body["records"]] == ["autolamella-verifier"]
+    # A plain read is the text log's, and its records carry no empty fields.
+    plain = get(lines=1).json()["records"][0]
+    assert set(plain) == {"time", "level", "text"}
+    # A run's window narrows a filter too.
+    assert get(task_id="run-1", match="milling").json()["records"] == []
+
+
+def test_a_filter_with_no_json_log_says_why(client):
+    answer = client.get("/app/log", params={"agent": "fibsem-worker"}, headers=AUTH)
+    assert answer.status_code == 404
+    assert "logfile.jsonl" in answer.json()["detail"]["message"]

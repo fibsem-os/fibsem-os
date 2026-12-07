@@ -300,6 +300,7 @@ def test_sim_cases_leave_the_playbook_to_the_run(bare):
     assert not any("playbook" in load_case(f).data for f in folders)
 
 
+@pytest.mark.slow
 def test_a_correlation_case_from_the_sim(tmp_path):
     folder = sim_correlation.write_case(
         1,
@@ -341,6 +342,7 @@ def test_a_setup_placement_case_from_the_sim(tmp_path):
         assert miss.result == "miss" and miss.details["costly"] == 1
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize(
     "seed, kind, usable",
     [

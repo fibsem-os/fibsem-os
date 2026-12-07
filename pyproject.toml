@@ -116,8 +116,12 @@ agent = [
     "claude-agent-sdk>=0.2.168",
 ]
 
+# Importing Zeiss .czi images onto the Overview tab. Python 3.11 takes czifile
+# 2019.7.2.3, and so does a numpy 1 install; the reader reads both APIs.
+czi = ["czifile>=2019.7.2.3; python_version >= '3.11'"]
+
 # Everything a development machine runs except the METEOR's odemis packages.
-all = ["fibsem[labelling,agent]"]
+all = ["fibsem[labelling,agent,czi]"]
 
 # Test tooling. Install with `pip install .[test]` (CI does this).
 test = [
@@ -155,7 +159,7 @@ fibsem-gateway = "fibsem.gateway.main:main"
 fibsem-device-server = "fibsem.server.devices:main"
 agent-hub = "fibsem.hub.main:main"
 
-# No console: the "Agent Gateway" desktop shortcut runs it.
+# No console: the "fibsemOS Gateway" desktop shortcut runs it.
 [project.gui-scripts]
 fibsem-gateway-open = "fibsem.gateway.launch:open_gateway_page"
 agent-hub-open = "fibsem.hub.main:open_hub_command"
@@ -200,6 +204,9 @@ filterwarnings = [
     # warning class: it isn't importable on every version and breaks the filter
     # at startup.
     "ignore:'[^']*' deprecated - use:DeprecationWarning",
+    # FastAPI's telemetry imports opentelemetry._logs, deprecated in opentelemetry
+    # 1.46 for opentelemetry.logs: third-party, raised at import.
+    "ignore:The opentelemetry._logs module is deprecated:DeprecationWarning",
     # The same family under its other wording, "'<arg>' argument is deprecated, use
     # '<new_arg>'": matplotlib's mathtext parser passes pyparsing a renamed keyword
     # (endQuoteChar) on the 3.9 build's resolution. Raised the first time anything

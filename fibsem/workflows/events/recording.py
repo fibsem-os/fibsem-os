@@ -42,6 +42,7 @@ from typing import (
 )
 
 from fibsem.acting import TASK, ActorKind, current_actor, current_call_id
+from fibsem.util import log_fields
 from fibsem.workflows.actions import NOTE, is_session_record
 from fibsem.workflows.events import (
     EventBuffer,
@@ -511,9 +512,7 @@ def _workflow_ends() -> frozenset:
 _WORKFLOW_ENDS = _workflow_ends()
 
 
-_PROPOSAL_EVENTS = frozenset(
-    ("proposal_asked", "proposal_decided", "proposal_suggested", "suggestion_declined")
-)
+_PROPOSAL_EVENTS = frozenset(("proposal_asked", "proposal_decided"))
 
 
 class _HookRef:
@@ -527,6 +526,23 @@ class _HookRef:
         self.task_id = payload.get("task_id")
         self.task_name = payload.get("task_name")
         self.iteration = payload.get("iteration")
+
+
+def _place(ref: Any) -> Tuple[Optional[dict], Optional[dict], Optional[dict]]:
+    """The experiment, item and task *ref* (``microscope.experiment``) names,
+    each ``{"id", "name"}``, the task with its iteration; None where it names
+    none."""
+    experiment = item = task = None
+    if ref is not None:
+        if getattr(ref, "id", None) or getattr(ref, "name", None):
+            experiment = {"id": ref.id, "name": ref.name}
+        if getattr(ref, "item_id", None) or getattr(ref, "item_name", None):
+            item = {"id": ref.item_id, "name": ref.item_name}
+        if getattr(ref, "task_id", None) or getattr(ref, "task_name", None):
+            task = {"id": ref.task_id, "name": ref.task_name}
+            if getattr(ref, "iteration", None) is not None:
+                task["iteration"] = ref.iteration
+    return experiment, item, task
 
 
 class EventRecorder:
@@ -570,9 +586,19 @@ class EventRecorder:
             # running: nothing holds it to close it.
             self.close()
             raise
-        # The first one open for a microscope is the one a run finds.
+        # The first one open for a microscope is the one a run finds, and the
+        # one that says where in the run each log line was written.
+        # Weakly: the provider list must not keep a recorder nobody closed.
+        place = weakref.WeakMethod(self._place_fields)
+
+        def log_place() -> Optional[Dict[str, Any]]:
+            method = place()
+            return method() if method is not None else None
+
+        self._log_place = log_place
         if recorder_for(microscope) is None:
             _RECORDERS[id(microscope)] = self
+            log_fields.provide("where", self._log_place)
 
     @property
     def microscope(self):
@@ -634,6 +660,7 @@ class EventRecorder:
         """Detach every tap, write what is queued, and stop the writers."""
         if _RECORDERS.get(id(self._microscope)) is self:
             del _RECORDERS[id(self._microscope)]
+        log_fields.withdraw("where", getattr(self, "_log_place", None))
         if self._proposals is not None:
             self._proposals.dispose()
             self._proposals = None
@@ -646,6 +673,14 @@ class EventRecorder:
         self._disposers = []
         self.writer.close()
         self.session_writer.close()
+
+    def _place_fields(self) -> Optional[Dict[str, Any]]:
+        """The experiment, item and task running now, for a log line
+        (`fibsem.util.log_fields`). The app's, as for an event: a line the
+        operator's thread writes during a run names the running item too."""
+        experiment, item, task = _place(getattr(self._microscope, "experiment", None))
+        fields = {"experiment": experiment, "item": item, "task": task}
+        return {name: value for name, value in fields.items() if value is not None}
 
     def _stamp(
         self, kind: str, payload: Dict[str, Any], actor: Optional[str] = None
@@ -675,16 +710,7 @@ class EventRecorder:
         ref = getattr(self._microscope, "experiment", None)
         if kind in _LIFECYCLE_EVENTS and isinstance(payload, dict):
             ref = _HookRef(payload)
-        experiment = item = task = None
-        if ref is not None:
-            if getattr(ref, "id", None) or getattr(ref, "name", None):
-                experiment = {"id": ref.id, "name": ref.name}
-            if getattr(ref, "item_id", None) or getattr(ref, "item_name", None):
-                item = {"id": ref.item_id, "name": ref.item_name}
-            if getattr(ref, "task_id", None) or getattr(ref, "task_name", None):
-                task = {"id": ref.task_id, "name": ref.task_name}
-                if getattr(ref, "iteration", None) is not None:
-                    task["iteration"] = ref.iteration
+        experiment, item, task = _place(ref)
         if (
             kind in ("agent_note", NOTE)
             and isinstance(payload, dict)
@@ -753,27 +779,19 @@ class ProposalTap:
         self._asked = set()
         # (proposal id, decision index) -> whether it was recorded with values
         self._decided: Dict[Tuple[str, int], bool] = {}
-        # suggestion id -> whether it was recorded declined
-        self._suggested: Dict[str, bool] = {}
-        for item in [*experiment.items(), experiment]:
+        for item in experiment.items():
             for proposal in list(getattr(item, "proposals", [])):
                 if proposal.asking:
                     self._asked.add(proposal.id)
                 for index, decision in enumerate(list(proposal.decisions)):
                     self._decided[(proposal.id, index)] = bool(decision.values)
-                if proposal.suggestion is not None:
-                    self._suggested[proposal.suggestion.id] = (
-                        proposal.suggestion.declined
-                    )
         experiment.asked.connect(self._on_asked)
         experiment.decided.connect(self._on_decided)
-        experiment.suggested.connect(self._on_suggested)
 
     def dispose(self) -> None:
         for signal, slot in (
             (self._experiment.asked, self._on_asked),
             (self._experiment.decided, self._on_decided),
-            (self._experiment.suggested, self._on_suggested),
         ):
             try:
                 signal.disconnect(slot)
@@ -818,32 +836,6 @@ class ProposalTap:
         except Exception:  # noqa: BLE001 - recording must not matter
             logger.debug(f"could not record a {task_name} decision", exc_info=True)
 
-    def _on_suggested(self, item_id: str, task_name: str) -> None:
-        try:
-            item = self._experiment.get_item_by_id(item_id)
-            for proposal in item.proposals_from(task_name):
-                suggestion = proposal.suggestion
-                if suggestion is None:
-                    continue
-                seen = self._suggested.get(suggestion.id)
-                if seen is None:
-                    payload = _proposal_payload(item, task_name, proposal)
-                    payload.update(_suggestion_payload(suggestion))
-                    self._buffer.append(
-                        "proposal_suggested", payload, actor=suggestion.actor.kind
-                    )
-                if suggestion.declined and not seen:
-                    payload = _proposal_payload(item, task_name, proposal)
-                    payload.update(
-                        suggestion_id=suggestion.id,
-                        suggested_by=str(suggestion.actor),
-                        reason=suggestion.declined_reason,
-                    )
-                    self._buffer.append("suggestion_declined", payload)
-                self._suggested[suggestion.id] = suggestion.declined
-        except Exception:  # noqa: BLE001 - recording must not matter
-            logger.debug(f"could not record a {task_name} suggestion", exc_info=True)
-
     def _record(self, item, task_name, proposal, index, decision, seen) -> None:
         record = decision.to_dict()
         payload = _proposal_payload(item, task_name, proposal)
@@ -857,28 +849,9 @@ class ProposalTap:
         )
         if record.get("action"):
             payload["action"] = record["action"]
-        suggestion = proposal.suggestion
-        if decision.suggestion_id and suggestion is not None:
-            payload["suggestion_id"] = decision.suggestion_id
-            payload["suggested_by"] = str(suggestion.actor)
         if seen is False:  # recorded before its values were filled in
             payload["filled_in"] = True
         self._buffer.append("proposal_decided", payload, actor=decision.actor.kind)
-
-
-def _suggestion_payload(suggestion: Any) -> Dict[str, Any]:
-    doc = suggestion.to_dict()
-    return {
-        "suggestion_id": doc["id"],
-        "suggested_by": doc["actor"],
-        "outcome": doc["outcome"],
-        "reason": doc["reason"],
-        **{
-            k: doc[k]
-            for k in ("values", "patch", "action", "image", "evidence")
-            if k in doc
-        },
-    }
 
 
 def _proposal_payload(item: Any, task_name: str, proposal: Any) -> Dict[str, Any]:
@@ -886,6 +859,9 @@ def _proposal_payload(item: Any, task_name: str, proposal: Any) -> Dict[str, Any
         "item": {"id": item.id, "name": item.name} if item is not None else None,
         "task": task_name,
         "proposal_id": proposal.id,
+        # The run that asked, which the record's own task stamp may not be:
+        # the run history reads who decided each run from here.
+        "task_id": proposal.task_id,
         "kind": proposal.kind,
         "proposed": _encode_values(proposal.values),
     }

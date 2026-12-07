@@ -96,7 +96,7 @@ function MicroscopeLine({ instrument }: { instrument: Instrument }) {
               !microscope
                 ? "off"
                 : microscope.status in UNWELL
-                  ? "warn"
+                  ? "bad"
                   : microscope.status === "ok"
                     ? "ok"
                     : "off"
@@ -215,17 +215,17 @@ function PairCard({ instrument, simulated }: { instrument: Instrument; simulated
   return (
     <Card className="flex flex-col gap-3">
       <div className="flex items-center gap-2">
-        <Dot colour="warn" />
+        <Dot colour="off" />
         <CardTitle>Not paired</CardTitle>
         <Hint>
           {simulated
             ? "The Hub pairs with its own simulator by itself. If that didn't work, its gateway makes a code and you type it here."
-            : "On the instrument's PC, open the gateway's page, go to Pairing and make a code for a Hub. Type that code here."}
+            : "On the instrument's computer, open the gateway's page, go to Pairing and make a code for a Hub. Type that code here."}
         </Hint>
       </div>
       {simulated && (
         <p className="m-0 text-[13px]">
-          In a terminal on this PC, run{" "}
+          In a terminal on this computer, run{" "}
           <span className="font-mono text-xs">fibsem-gateway pair --hub --may-switch</span> and
           type the code it shows.
         </p>
@@ -312,7 +312,7 @@ function Remove({ instrument, onDone }: { instrument: Instrument; onDone: () => 
  * instrument's answers never show under another's name. */
 /** What is inside reaches one instrument's gateway through the Hub, with a
  * cache of its own. With *hubOnly*, an agent started inside runs on this hub
- * PC; else where the form says. */
+ * computer; else where the form says. */
 function InstrumentScope({
   instrument,
   simulated,
@@ -345,12 +345,12 @@ function InstrumentScope({
       more: <GivenFields value={given} onChange={setGiven} />,
       settings: { ...given },
       prefix: `/hub/instruments/${encodeURIComponent(instrument.name)}`,
-      pc: simulated ? "this hub PC" : "the microscope PC",
+      pc: simulated ? "this hub computer" : "the microscope computer",
       places: [
-        { key: "pc", label: simulated ? "The simulator's gateway" : "The microscope PC" },
+        { key: "pc", label: simulated ? "The simulator's gateway" : "The microscope computer" },
         {
           key: "hub",
-          label: "This hub PC",
+          label: "This hub computer",
           start: "/hub/agents/start",
           sent: { instrument: instrument.name },
         },
@@ -430,7 +430,7 @@ function InstrumentParts({ instrument }: { instrument: Instrument }) {
 }
 
 /** What the instrument's gateway says of itself, read only: it is set at
- * the microscope PC. */
+ * the microscope computer. */
 function InstrumentAbout({
   instrument,
   state,
@@ -487,7 +487,7 @@ function InstrumentAbout({
     <Card className="flex flex-col gap-2.5">
       <CardTitle className="flex items-center gap-1.5">
         About
-        <Hint>As this instrument's gateway says. It is set at the microscope PC, not here.</Hint>
+        <Hint>As this instrument's gateway says. It is set at the microscope computer, not here.</Hint>
       </CardTitle>
       {state ? (
         <Facts className="[&_dd]:text-left" rows={rows} />
@@ -504,7 +504,7 @@ function AgentPageLink({ instrument }: { instrument: Instrument }) {
       <a
         href={agentPagePath(instrument.name)}
         className="text-link underline underline-offset-2"
-        title="The agent's chat, plan and review list, read through this Hub. No pairing with the microscope PC is needed."
+        title="The agent's chat, plan and review list, read through this Hub. No pairing with the microscope computer is needed."
       >
         Open the Agent page
       </a>
@@ -513,7 +513,7 @@ function AgentPageLink({ instrument }: { instrument: Instrument }) {
 }
 
 /** An instrument's SSH tunnel, in a few words beside its address: open and
- * on which port of this PC, or down. */
+ * on which port of this computer, or down. */
 function Tunnel({ tunnel }: { tunnel: Instrument["tunnel"] }) {
   if (!tunnel) return null;
   const words = tunnel.open ? `SSH tunnel open, port ${tunnel.gateway_port}` : "SSH tunnel down";
@@ -522,8 +522,8 @@ function Tunnel({ tunnel }: { tunnel: Instrument["tunnel"] }) {
       className="font-sans"
       title={
         tunnel.open
-          ? `The Hub holds an SSH tunnel to this PC: 127.0.0.1:${tunnel.gateway_port} here reaches its gateway. It closes when the Hub stops.`
-          : "The Hub's SSH tunnel to this PC is not open. It is tried again every 15 s."
+          ? `The Hub holds an SSH tunnel to this computer: 127.0.0.1:${tunnel.gateway_port} here reaches its gateway. It closes when the Hub stops.`
+          : "The Hub's SSH tunnel to this computer is not open. It is tried again every 15 s."
       }
     >
       {" · "}
@@ -532,7 +532,7 @@ function Tunnel({ tunnel }: { tunnel: Instrument["tunnel"] }) {
   );
 }
 
-/** Start or stop this hub PC's simulator: its gateway here, with the Demo
+/** Start or stop this hub computer's simulator: its gateway here, with the Demo
  * microscope. */
 function useSimulator(onDone?: (state: HubState) => void) {
   const client = useQueryClient();
@@ -547,7 +547,7 @@ function useSimulator(onDone?: (state: HubState) => void) {
 }
 
 const SIMULATOR_HINT =
-  "A simulated instrument on this hub PC: a gateway here with the Demo microscope. Nothing real is connected, and it stops when the Hub stops.";
+  "A simulated instrument on this hub computer: a gateway here with the Demo microscope. Nothing real is connected, and it stops when the Hub stops.";
 
 /** An instrument the Hub can't reach: why, a test that says which step
  * fails, and for the simulator, starting it. */
@@ -615,7 +615,7 @@ function InstrumentView({
         {simulated && simulator?.running && (
           <Button
             disabled={stop.isPending}
-            title="Stops the simulator's gateway on this PC, and an app it runs with no window. It stays in the list."
+            title="Stops the simulator's gateway on this computer, and an app it runs with no window. It stays in the list."
             onClick={() => stop.mutate("stop")}
           >
             {stop.isPending ? "Stopping…" : "Stop the simulator"}
@@ -649,7 +649,7 @@ function InstrumentView({
   );
 }
 
-/** Add an instrument: its name here, and where its PC is reached. */
+/** Add an instrument: its name here, and where its computer is reached. */
 function NewInstrument({
   open,
   onOpenChange,
@@ -716,7 +716,7 @@ function NewInstrument({
               <span className="inline-flex items-center gap-1.5">
                 SSH address
                 <Hint>
-                  Where ssh connects to the instrument's PC, such as user@host. The Hub opens the connection itself, with the SSH key this account already has.
+                  Where ssh connects to the instrument's computer, such as user@host. The Hub opens the connection itself, with the SSH key this account already has.
                 </Hint>
               </span>
             }
@@ -763,7 +763,7 @@ function NewInstrument({
   );
 }
 
-/** The key the agents on this hub PC use. Write-only, as a gateway's keys. */
+/** The key the agents on this hub computer use. Write-only, as a gateway's keys. */
 function HubKeys() {
   const secrets = useQuery({
     queryKey: ["hub/secrets"],
@@ -806,8 +806,8 @@ function HubSettings({ version, onQuit }: { version?: string; onQuit: () => void
         <DialogContent title="Stop the Hub?" className="w-[min(460px,calc(100vw-32px))]">
           <div className="flex flex-col gap-2 px-4 py-3.5 text-[13px]">
             <p className="m-0">
-              Its connections close, and any agent running on this hub PC is ended. Apps and agents
-              on the microscope PCs keep running. You need to start it again at the hub PC.
+              Its connections close, and any agent running on this hub computer is ended. Apps and agents
+              on the microscope computers keep running. You need to start it again at the hub computer.
             </p>
             {quit.error && <p className="m-0 text-destructive">{(quit.error as Error).message}</p>}
             <div className="flex justify-end gap-2.5 pt-2">
@@ -833,7 +833,7 @@ function Stopped({ at }: { at: number }) {
           Stopped at {fmt.clock(at)} from this page. Every instrument carries on as it was.
         </p>
         <p className="m-0 mt-2 text-[13px]">
-          Start it again at the hub PC: <span className="font-mono text-xs">agent-hub</span>.
+          Start it again at the hub computer: <span className="font-mono text-xs">agent-hub</span>.
         </p>
       </div>
     </div>
@@ -874,7 +874,7 @@ function HubChanges() {
     <Card className="flex flex-col gap-2">
       <div className="flex items-center">
         <CardTitle className="flex-1">
-          <span title="What was changed through this Hub. What its agents did is in Sessions; what happens at a microscope PC itself is in that gateway's own History.">
+          <span title="What was changed through this Hub. What its agents did is in Sessions; what happens at a microscope computer itself is in that gateway's own History.">
             Changes
           </span>
         </CardTitle>
@@ -933,7 +933,7 @@ function HubChanges() {
   );
 }
 
-/** Start an agent on this hub PC: for an instrument, with that instrument's
+/** Start an agent on this hub computer: for an instrument, with that instrument's
  * own start form, or for none, with a goal and a budget. */
 function NewAgent({
   open,
@@ -988,7 +988,7 @@ function NewAgent({
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
             <Field
               label={
-                <span title="An agent with no instrument acts on no microscope: you give it a goal and talk to it on its Agent page. It runs on this hub PC and uses its API key. An agent for an instrument takes that instrument's one agent slot.">
+                <span title="An agent with no instrument acts on no microscope: you give it a goal and talk to it on its Agent page. It runs on this hub computer and uses its API key. An agent for an instrument takes that instrument's one agent slot.">
                   Instrument
                 </span>
               }
@@ -1040,7 +1040,7 @@ function NewAgent({
               {start.error && <p className="m-0 text-[13px] text-destructive">{(start.error as Error).message}</p>}
               <div className="flex flex-wrap items-center justify-end gap-2.5">
                 <span className="text-xs text-muted-foreground">
-                  {found ? `${running} of ${found.limit} running. ` : ""}Uses ANTHROPIC_API_KEY on this hub PC.
+                  {found ? `${running} of ${found.limit} running. ` : ""}Uses ANTHROPIC_API_KEY on this hub computer.
                 </span>
                 <Button variant="primary" disabled={start.isPending} onClick={() => start.mutate()}>
                   {start.isPending ? "Starting…" : "Start the agent"}
@@ -1054,7 +1054,7 @@ function NewAgent({
   );
 }
 
-/** How many agents with no instrument run on this hub PC at once. */
+/** How many agents with no instrument run on this hub computer at once. */
 function AgentsLimit() {
   const client = useQueryClient();
   const found = useHubAgents();
@@ -1078,7 +1078,7 @@ function AgentsLimit() {
         <span className="flex items-center gap-1.5">
           Agents with no instrument at once
           <Hint>
-            How many agents with no instrument this hub PC runs at the same time. An instrument's agent is not counted. Changed only at this PC, on the Hub's own page.
+            How many agents with no instrument this hub computer runs at the same time. An instrument's agent is not counted. Changed only at this computer, on the Hub's own page.
           </Hint>
         </span>
         <span className="flex-1" />
@@ -1194,7 +1194,7 @@ export function HubPage() {
             <>
               <h1 className="m-0 text-[17px] font-semibold">Browsers</h1>
               <p className="m-0 text-[13px] text-muted-foreground">
-                The browsers that may use this Hub. The browser on this PC is signed in by{" "}
+                The browsers that may use this Hub. The browser on this computer is signed in by{" "}
                 <span className="font-mono text-xs">agent-hub open</span>. To let another one in,
                 make a code here and type it in that browser. This is separate from pairing an
                 instrument.
@@ -1208,8 +1208,8 @@ export function HubPage() {
             <>
               <h1 className="m-0 text-[17px] font-semibold">Customise</h1>
               <p className="m-0 text-[13px] text-muted-foreground">
-                What an agent started on this hub PC runs with. An agent started on a microscope
-                PC uses that PC's own, set on its gateway page. Changes are made at this PC only.
+                What an agent started on this hub computer runs with. An agent started on a microscope
+                computer uses that computer's own, set on its gateway page. Changes are made at this computer only.
               </p>
               <SetupAt.Provider value={{ at: "/hub", page: "the Hub's own page" }}>
                 <Customise only={["playbooks", "skills", "agents", "connectors"]} />

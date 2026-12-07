@@ -10,10 +10,10 @@ it would block the agent from acting on what it prints.
     fibsem-mcp watch --since 42          # resume after event 42
     python -m fibsem.ai.agent.mcp.server watch   # where fibsem-mcp is not on PATH
 
-The lines: ``PROPOSAL``, ``PROPOSAL RELEASED``, ``SUGGESTION APPROVED`` and
-``DECLINED``, ``REQUEST`` (the agent's request decided, finished or
-cancelled), ``COMMAND ENDED`` (unless a caller was waiting for it
-with ``service_wait_for_run``, so has the end), the instrument kind's own
+The lines: ``PROPOSAL``, ``PROPOSAL RELEASED``, ``REQUEST`` (the agent's
+request decided, finished or cancelled, its suggestions among them),
+``COMMAND ENDED`` (unless a caller was waiting for it with
+``service_wait_for_run``, so has the end), the instrument kind's own
 (`wake_lines`: a FIB-SEM's ``MILL STAGE STARTED``, ``MILL ENDED`` and
 ``MILL READING``), ``AUTOFOCUS`` and ``ALIGNMENT`` (every one, with
 its check: passed, doubtful and why, or unchecked), task ``EVENT`` lines,
@@ -124,7 +124,6 @@ def kinds(lines) -> set:
 
 PROPOSAL = "proposal"
 PROPOSAL_RELEASED = "proposal_released"
-SUGGESTION = "suggestion"
 REQUEST = "request"
 COMMAND_ENDED = "command_ended"
 COMMAND_FAILED = "command_failed"
@@ -255,6 +254,159 @@ def _error_type(response):
     return detail.get("error_type") if isinstance(detail, dict) else None
 
 
+# The wake-up each event kind gives, every instrument's: from the event, its
+# payload as a dict and as its type (`payloads`), and the marked images. None
+# for no line. An instrument kind adds its own (`wake_lines`).
+LINES: dict = {}
+
+
+def _on(*kinds):
+    def register(line):
+        for kind in kinds:
+            if kind in LINES:
+                raise ValueError(f"{kind} already has a wake-up line")
+            LINES[kind] = line
+        return line
+
+    return register
+
+
+@_on(event_kinds.PROPOSAL_HELD)
+def _proposal_held(event, data, p, marked):
+    return _proposal_line(p.item_name, p.task_name)
+
+
+@_on(event_kinds.PROPOSAL_RELEASED)
+def _proposal_released(event, data, p, marked):
+    return Wake(
+        PROPOSAL_RELEASED, f"PROPOSAL RELEASED item={p.item_name} task={p.task_name}"
+    )
+
+
+@_on(
+    event_kinds.REQUEST_DECIDED,
+    event_kinds.REQUEST_FINISHED,
+    event_kinds.REQUEST_CANCELLED,
+)
+def _request(event, data, p, marked):
+    return Wake(REQUEST, _request_line(event.get("kind", ""), data))
+
+
+@_on(event_kinds.COMMAND_ENDED)
+def _command_ended(event, data, p, marked):
+    """A long command the agent started (a mill, a spot burn) ended."""
+    if p.waited:
+        return None  # a caller waiting for it (service_wait_for_run) has the end
+    line = f"COMMAND ENDED {p.service}.{p.command} run={p.run_id} state={p.state}"
+    # The agent's own (its call's labels name its level): it waits for that
+    # end, so it is not routine.
+    mine = str(event.get("actor") or "").startswith("agent") or ("level" in data)
+    return Wake(
+        COMMAND_FAILED if p.state == "failed" else COMMAND_ENDED,
+        f"{line} ({p.error})" if p.error else line,
+        run_id=p.run_id,
+        state=p.state,
+        ok=p.state == "done" and not mine,
+    )
+
+
+@_on(ACTION)
+def _action(event, data, p, marked):
+    if event.get("actor") != "operator":
+        return None
+    if data.get("interrupts"):
+        return Wake(
+            INTERRUPT,
+            f"INTERRUPT the operator stopped your turn so you read their "
+            f"message id={data['interrupts']} now",
+        )
+    if data.get("stops"):
+        stopped_agent = data.get("stops") == "agent" and data.get("level")
+        facts = {"level": str(data["level"])} if stopped_agent else {}
+        return Wake(OPERATOR_STOP, _operator_stop_line(data), **facts)
+    return None
+
+
+@_on(event_kinds.AUTOFOCUS)
+def _autofocus(event, data, p, marked):
+    return Wake(AUTOFOCUS, _autofocus_line(event, data), ok=_passed(data))
+
+
+@_on(event_kinds.ALIGNMENT)
+def _alignment(event, data, p, marked):
+    return Wake(ALIGNMENT, _alignment_line(event, data), ok=_passed(data))
+
+
+@_on(event_kinds.MICROSCOPE_SHARED)
+def _microscope_shared(event, data, p, marked):
+    return Wake(MICROSCOPE_SHARED, _shared_line(data))
+
+
+@_on(event_kinds.NOTE, event_kinds.OPERATOR_MESSAGE)
+def _note(event, data, p, marked):
+    operator_note = (
+        event.get("kind") == event_kinds.NOTE and event.get("actor") == "operator"
+    )
+    if operator_note and data.get(aside.FOR_RECORD):
+        # The operator's /note: for the record, said with the next turn.
+        return Wake(
+            RECORD_NOTE,
+            f"NOTE from the operator, for the record: {data.get('text', '')} "
+            "-- not to you and nothing to answer; keep it in mind",
+        )
+    if operator_note and not is_message(event):
+        # A note the operator kept on an item (a grid's note), not to the agent.
+        text = " ".join(str(data.get("text", "")).split())
+        return Wake(NOTE, f"NOTE from the operator on {data.get('item_name')}: {text}")
+    if _is_message(event):
+        return _message_line(data, marked)
+    return None
+
+
+@_on(event_kinds.AGENT_PLAN_EDITED)
+def _plan_edited(event, data, p, marked):
+    sections = ", ".join(str(s) for s in p.sections or [])
+    return Wake(PLAN_EDITED, f"PLAN EDITED by the operator: {sections}")
+
+
+@_on(event_kinds.AGENT_CONTEXT_RESET_ASKED)
+def _context_reset(event, data, p, marked):
+    return Wake(CONTEXT_RESET, CONTEXT_RESET_LINE)
+
+
+@_on(event_kinds.AGENT_LEVEL_SET)
+def _level_set(event, data, p, marked):
+    line = _level_line(p)
+    if not line:
+        return None
+    return Wake(LEVEL_LOWERED if _lowered(p) else LEVEL, line, level=p.level)
+
+
+@_on(event_kinds.WORKFLOW_STARTED)
+def _workflow_started(event, data, p, marked):
+    return Wake(WORKFLOW_STARTED, "WORKFLOW STARTED")
+
+
+@_on(*WORKFLOW_ENDS)
+def _workflow_ended(event, data, p, marked):
+    kind = event.get("kind", "")
+    detail = p.error or _counts(p.task_counts)
+    return Wake(
+        WORKFLOW_FAILED if kind == event_kinds.WORKFLOW_FAILED else WORKFLOW_ENDED,
+        f"{ENDED} ({kind}: {detail})" if detail else f"{ENDED} ({kind})",
+    )
+
+
+@_on(*INTERESTING)
+def _task(event, data, p, marked):
+    kind = event.get("kind", "")
+    task = p.task_name
+    line = f"EVENT {kind} {p.item_name or ''}"
+    line = f"{line} {task}" if task else line
+    reason = _skip_reason(p) if kind == event_kinds.TASK_SKIPPED else None
+    return Wake(kind, f"{line} ({reason})" if reason else line)
+
+
 def _print_events(events, since, say, marked=None, lines=None):
     """Say the wake-ups (`Wake`) of *events*; returns (new_since, running).
 
@@ -266,137 +418,34 @@ def _print_events(events, since, say, marked=None, lines=None):
     running = None
     marked = {} if marked is None else marked
     lines = wake_lines.for_kind(None) if lines is None else lines
-
-    def out(kind, line, facts=None):
-        say(Wake(kind, line, **(facts or {})))
-
     for event in events:
         kind = event.get("kind", "")
-        data = event.get("payload") or {}
-        # The kinds typed in `payloads`, read as their type.
-        p = typed.read_payload(event)
         since = max(since, event.get("seq", since))
         _keep_marked(event, marked)
-        if kind == event_kinds.PROPOSAL_HELD:
-            say(_proposal_line(p.item_name, p.task_name))
-        elif kind == event_kinds.PROPOSAL_RELEASED:
-            out(
-                PROPOSAL_RELEASED,
-                f"PROPOSAL RELEASED item={p.item_name} task={p.task_name}",
-            )
-        elif kind == event_kinds.SUGGESTION_DECLINED:
-            reason = " ".join(str(p.reason or "").split())
-            line = f"SUGGESTION DECLINED{item_of(data)} task={p.task}"
-            out(SUGGESTION, f"{line}: {reason}" if reason else line)
-        elif kind == event_kinds.PROPOSAL_DECIDED and p.kind == "actions":
-            out(REQUEST, _request_decided_line(p))
-        elif kind == event_kinds.PROPOSAL_DECIDED and p.suggestion_id:
-            out(SUGGESTION, f"SUGGESTION APPROVED{item_of(data)} task={p.task}")
-        elif kind in (
-            event_kinds.REQUEST_DECIDED,
-            event_kinds.REQUEST_FINISHED,
-            event_kinds.REQUEST_CANCELLED,
-        ):
-            out(REQUEST, _request_line(kind, data))
-        elif kind == event_kinds.COMMAND_ENDED and p.waited:
-            pass  # a caller waiting for it (service_wait_for_run) has the end
-        elif kind == event_kinds.COMMAND_ENDED:
-            # A long command the agent started (a mill, a spot burn) ended.
-            line = (
-                f"COMMAND ENDED {p.service}.{p.command} run={p.run_id} state={p.state}"
-            )
-            # The agent's own (its call's labels name its level): it waits
-            # for that end, so it is not routine.
-            mine = str(event.get("actor") or "").startswith("agent") or (
-                "level" in data
-            )
-            out(
-                COMMAND_FAILED if p.state == "failed" else COMMAND_ENDED,
-                f"{line} ({p.error})" if p.error else line,
-                {
-                    "run_id": p.run_id,
-                    "state": p.state,
-                    "ok": p.state == "done" and not mine,
-                },
-            )
-        elif kind in lines:
-            # The instrument kind's own (`wake_lines`): the FIB-SEM's mills.
-            said = lines[kind](event)
-            if said is not None:
-                out(*said)
-        elif (
-            kind == ACTION
-            and event.get("actor") == "operator"
-            and data.get("interrupts")
-        ):
-            message_id = str(data["interrupts"])
-            out(
-                INTERRUPT,
-                f"INTERRUPT the operator stopped your turn so you read their "
-                f"message id={message_id} now",
-            )
-        elif kind == ACTION and event.get("actor") == "operator" and data.get("stops"):
-            stopped_agent = data.get("stops") == "agent" and data.get("level")
-            out(
-                OPERATOR_STOP,
-                _operator_stop_line(data),
-                {"level": str(data["level"])} if stopped_agent else None,
-            )
-        elif kind == event_kinds.AUTOFOCUS:
-            out(AUTOFOCUS, _autofocus_line(event, data), {"ok": _passed(data)})
-        elif kind == event_kinds.ALIGNMENT:
-            out(ALIGNMENT, _alignment_line(event, data), {"ok": _passed(data)})
-        elif kind == event_kinds.MICROSCOPE_SHARED:
-            out(MICROSCOPE_SHARED, _shared_line(data))
-        elif (
-            kind == event_kinds.NOTE
-            and event.get("actor") == "operator"
-            and data.get(aside.FOR_RECORD)
-        ):
-            # The operator's /note: for the record, said with the next turn.
-            out(
-                RECORD_NOTE,
-                f"NOTE from the operator, for the record: {data.get('text', '')} "
-                "-- not to you and nothing to answer; keep it in mind",
-            )
-        elif (
-            kind == event_kinds.NOTE
-            and event.get("actor") == "operator"
-            and not is_message(event)
-        ):
-            # A note the operator kept on an item (a grid's note), not to the agent.
-            text = " ".join(str(data.get("text", "")).split())
-            out(NOTE, f"NOTE from the operator on {data.get('item_name')}: {text}")
-        elif _is_message(event):
-            say(_message_line(data, marked))
-        elif kind == event_kinds.AGENT_PLAN_EDITED:
-            sections = ", ".join(str(s) for s in p.sections or [])
-            out(PLAN_EDITED, f"PLAN EDITED by the operator: {sections}")
-        elif kind == event_kinds.AGENT_CONTEXT_RESET_ASKED:
-            out(CONTEXT_RESET, CONTEXT_RESET_LINE)
-        elif kind == event_kinds.AGENT_LEVEL_SET:
-            line = _level_line(p)
-            if line:
-                out(LEVEL_LOWERED if _lowered(p) else LEVEL, line, {"level": p.level})
-        elif kind == event_kinds.WORKFLOW_STARTED:
-            out(WORKFLOW_STARTED, "WORKFLOW STARTED")
+        if kind == event_kinds.WORKFLOW_STARTED:
             running = True
         elif kind in WORKFLOW_ENDS:
-            detail = p.error or _counts(p.task_counts)
-            out(
-                WORKFLOW_FAILED
-                if kind == event_kinds.WORKFLOW_FAILED
-                else WORKFLOW_ENDED,
-                f"{ENDED} ({kind}: {detail})" if detail else f"{ENDED} ({kind})",
-            )
             running = False
-        elif kind in INTERESTING:
-            task = p.task_name
-            line = f"EVENT {kind} {p.item_name or ''}"
-            line = f"{line} {task}" if task else line
-            reason = _skip_reason(p) if kind == event_kinds.TASK_SKIPPED else None
-            out(kind, f"{line} ({reason})" if reason else line)
+        wake = _wake(event, kind, marked, lines)
+        if wake is not None:
+            say(wake)
     return since, running
+
+
+def _wake(event, kind, marked, lines):
+    """*event*'s wake-up, or None: every instrument's line for its kind, else
+    the instrument kind's own (*lines*)."""
+    if kind in LINES:
+        data = event.get("payload") or {}
+        # The kinds typed in `payloads`, read as their type.
+        return LINES[kind](event, data, typed.read_payload(event), marked)
+    if kind in lines:
+        said = lines[kind](event)
+        if said is None:
+            return None
+        line_kind, text, *facts = said
+        return Wake(line_kind, text, **((facts[0] if facts else None) or {}))
+    return None
 
 
 def _shared_line(data) -> str:
@@ -728,19 +777,6 @@ def _alignment_line(event, data):
     return f"{line} path={data['path']}" if data.get("path") else line
 
 
-def _request_decided_line(p: typed.ProposalDecided):
-    """The operator approved or rejected the agent's request, or it was
-    withdrawn, as older records hold it: its ``actions`` proposal's decision."""
-    head = f"REQUEST {p.proposal_id}"
-    reason = " ".join(str(p.reason or "").split())
-    outcome = p.outcome
-    if outcome == "Confirmed":
-        return f"{head} approved"
-    if outcome == "Rejected":
-        return f"{head} rejected" + (f": {reason}" if reason else "")
-    return f"{head} cancelled: {reason}"
-
-
 def _request_line(kind, data):
     """The agent's request moved on: decided, finished, cancelled."""
     head = f"REQUEST {data.get('request_id')}"
@@ -787,7 +823,7 @@ def _proposal_line(item_name, task_name):
         PROPOSAL,
         f"PROPOSAL item={item_name} task={task_name} "
         "-- the run is stopped on a proposal: find it in proposal_list; "
-        "decide it at Drive, suggest a decision at Assist",
+        "decide it at Drive, suggest a decision in a request at Assist",
     )
 
 

@@ -107,7 +107,6 @@ from fibsem.api.responses import (
     SavedImagePixels,
     SavedImagePosition,
     Stopped,
-    Suggested,
     TaskConfigRead,
     TaskEdit,
     TaskHistory,
@@ -173,7 +172,6 @@ from fibsem.server.bodies import (
     StageOrderBody,
     StopBody,
     StopTaskBody,
-    SuggestBody,
     SupervisionBody,
     TaskOrderBody,
     ThicknessBody,
@@ -181,6 +179,7 @@ from fibsem.server.bodies import (
     WorkflowOptionsBody,
 )
 from fibsem.server.knowledge_routes import entry_source, request_instrument
+from fibsem.server.log_tail import LogFilter
 from fibsem.server.record_routes import build_record_router, described
 from fibsem.tools import bug_report
 from fibsem.util.timestamps import to_datetime
@@ -213,7 +212,6 @@ __all__ = [
     "build_app_control_router",
     "build_app_router",
     "build_app_stop_router",
-    "build_app_suggest_router",
 ]
 
 
@@ -798,13 +796,15 @@ def build_app_router(context: "AppContext", agent: AgentPart) -> APIRouter:
     def protocol():
         return context.protocol()
 
-    @router.get("/log", response_model=LogRead)
+    # A text log line has none of the JSON log's fields: left out, not nulls.
+    @router.get("/log", response_model=LogRead, response_model_exclude_none=True)
     def log(
         since: Optional[str] = None,
         until: Optional[str] = None,
         task_id: Optional[str] = None,
         level: Optional[str] = None,
         lines: int = 200,
+        keep: LogFilter = Depends(),  # its fields are query parameters
     ):
         # The record cap is the transport's, as the events long-poll's
         # timeout is: it bounds what one answer can carry.
@@ -814,6 +814,7 @@ def build_app_router(context: "AppContext", agent: AgentPart) -> APIRouter:
             task_id=task_id,
             level=level,
             lines=min(max(lines, 1), 2000),
+            keep=keep,
         )
         return _answer_or_refusal(result)
 
@@ -1283,8 +1284,9 @@ def build_app_control_router(context: "AppContext", agent: AgentPart) -> APIRout
         if body.outcome == "Rejected" and not body.reason.strip():
             raise _missing_field("A reject needs a reason; it is recorded on the item.")
         cited = agent.cited_evidence(context)
-        # Only the agent's decision: the operator's wants no second look.
-        agents = current_call() is not None
+        # The operator's decision, or one they approved, wants no second look.
+        call = current_call()
+        agents = call is not None and not call.approved
         looks = agent.second_looks(request.app.state.auth) if agents else []
         wanted = _second_look_asked(context, looks, body, proposal_id)
         result = context.decide(
@@ -1352,41 +1354,6 @@ def build_app_control_router(context: "AppContext", agent: AgentPart) -> APIRout
     def queue_grid_tasks(body: QueueGridsBody):
         # The Grids view's Add to queue on a running grid run: at the end.
         return context.queue_grid_tasks(body.task_names, body.grid_names)
-
-    return _served(router, context)
-
-
-def build_app_suggest_router(context: "AppContext", agent: AgentPart) -> APIRouter:
-    """Suggesting on a pending proposal. Mounted (by build_server) for Assist
-    and Drive: a suggestion decides nothing, so it needs no request."""
-    router = _router()
-
-    @router.post("/workflow/proposals/suggest", response_model=Suggested)
-    def suggest(body: SuggestBody):
-        if not all((body.item_id, body.task_name, body.proposal_id)):
-            raise _missing_field(
-                "Pass item_id, task_name and proposal_id from "
-                "GET /app/workflow/proposals."
-            )
-        if not body.reason.strip():
-            raise _missing_field(
-                "Pass a reason: the operator reads it when deciding whether to "
-                "approve the suggestion."
-            )
-        cited = agent.cited_evidence(context)
-        result = context.suggest(
-            body.item_id,
-            body.task_name,
-            body.proposal_id,
-            reason=body.reason.strip(),
-            outcome=body.outcome or "Confirmed",
-            values=body.values,
-            patch=body.patch,
-            action=body.action or "",
-            evidence=cited,
-            actor=body.actor,
-        )
-        return _answer_or_refusal(result)
 
     return _served(router, context)
 

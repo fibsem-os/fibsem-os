@@ -30,6 +30,7 @@ from fibsem.api.discovery import (
     read_discovery_file,
 )
 from fibsem.api.operator_token import read_operator_token
+from fibsem.gateway import roles
 from fibsem.gateway.agent import GatewayAgent
 from fibsem.gateway.agent_process import AgentHostProcess
 from fibsem.gateway.defaults import read_defaults
@@ -57,11 +58,13 @@ logger = logging.getLogger(__name__)
 
 __all__ = ["call", "main", "shortcut_command", "start_gateway", "stop"]
 
-SHORTCUT_NAME = "Agent Gateway"
+SHORTCUT_NAME = "fibsemOS Gateway"
+# Its names before: install and uninstall remove these logon shortcuts too.
+FORMER_SHORTCUT_NAMES = ("Agent Gateway",)
 
 
 def call(method: str, route: str, body: Optional[dict] = None, timeout: float = 3.0):
-    """Call the gateway on this PC as the operator: its answer, or None when no
+    """Call the gateway on this computer as the operator: its answer, or None when no
     gateway runs. Raises `urllib.error.HTTPError` for a refusal. Standard
     library only, so a desktop launch stays cheap to import."""
     found = read_gateway_file()
@@ -83,7 +86,7 @@ def call(method: str, route: str, body: Optional[dict] = None, timeout: float = 
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="fibsem-gateway",
-        description="Start and stop the app on this microscope PC, here or for a hub.",
+        description="Start and stop the app on this microscope computer, here or for a hub.",
     )
     commands = parser.add_subparsers(dest="command")
     run = commands.add_parser("run", help="Run the gateway (the default).")
@@ -130,7 +133,7 @@ def _parser() -> argparse.ArgumentParser:
     )
     commands.add_parser(
         "shortcut",
-        help='Put a "Agent Gateway" shortcut on the Desktop that opens it.',
+        help='Put a "fibsemOS Gateway" shortcut on the Desktop that opens it.',
     )
     return parser
 
@@ -144,7 +147,7 @@ def _connection(extra: List[str]) -> List[str]:
 
 
 def _app_url() -> Optional[str]:
-    """The App Server running on this PC, whoever started it: the gateway
+    """The App Server running on this computer, whoever started it: the gateway
     passes calls to it, else to the Agent Server (`AgentHostProcess`)."""
     found = read_discovery_file()
     return found.get("url") if found else None
@@ -193,24 +196,24 @@ def run(port: int, window: bool, connection: List[str], minimised: bool = False)
     auth = GatewayAuth.from_disk()
     # The agent's routes while no app runs: the agent works with no app.
     agent_host = AgentHostProcess(_python())
-    # This PC's devices, when it has a device-server.yaml (a device PC).
+    # This computer's devices, when it has a device-server.yaml (a device computer).
     device_server = DeviceServerProcess(_python())
-    # The Device Servers the microscope reaches, from its configuration's
-    # remote entries; this PC's own first.
+    # The Device Servers the microscope reaches, from the remote entries of
+    # the configuration the running app connects with, else of the one the
+    # page's Overview shows, else of the Defaults' one; this computer's own first.
     remote_servers = DeviceServers(
         lambda: configuration_file(
             gateway.connection_flags(),
-            read_defaults().configuration,
+            remote_servers.shown or read_defaults().configuration,
             saved_configurations(),
-        )
+        ),
+        said=lambda what: gateway.record_event(what),
     )
-    # A SEM PC's gateway asking to pair with this PC's Device Server.
+    # A microscope computer's gateway asking to pair with this computer's Device Server.
     peer_asks = PeerAsks(auth.pairing.tokens, lambda: PairedTokens(DEVICE_PAIRED_FILE))
     gateway.device_servers_file = remote_servers.file
-    gateway.device_servers = lambda: [
-        *device_server.listed(),
-        *remote_servers.state(),
-    ]
+    gateway.device_servers = lambda: _device_servers(device_server, remote_servers)
+    gateway.role = lambda: roles.state(saved_configurations)
     agent = GatewayAgent(
         gateway,
         auth.pairing.tokens,
@@ -236,6 +239,8 @@ def run(port: int, window: bool, connection: List[str], minimised: bool = False)
         if restart:
             again.set()
         stopping.set()
+
+    _stop_on_console_close(lambda: on_quit(False))
 
     server = Server(
         uvicorn.Config(
@@ -284,11 +289,11 @@ def run(port: int, window: bool, connection: List[str], minimised: bool = False)
         return 1
     write_gateway_file(f"http://127.0.0.1:{port}", auth.connect_token)
     # Started once the gateway listens: it passes the host's calls on.
-    gateway.watchers.append(agent_host.ensure)
-    gateway.watchers.append(device_server.ensure)
-    gateway.watchers.append(remote_servers.ensure)
+    gateway.watchers.append(
+        lambda: _run_parts(agent_host, device_server, remote_servers)
+    )
     gateway.watchers.append(mcp.ensure)
-    # Unpairing a SEM PC's gateway in Pairing ends its Device Server pairing.
+    # Unpairing a microscope computer's gateway in Pairing ends its Device Server pairing.
     gateway.watchers.append(peer_asks.forget_orphans)
     gateway.start()
     print(f"Gateway at http://127.0.0.1:{port}/ui/gateway")
@@ -305,24 +310,23 @@ def run(port: int, window: bool, connection: List[str], minimised: bool = False)
                 microscope,
                 (has_window, bring_forward),
                 lambda: on_quit(True),
+                lambda: _waiting(peer_asks, auth),
             )
         ):
+            if window:
+                print("No window here (the log says why): use the gateway's page.")
             # in short waits: Ctrl-C does not break a bare wait on Windows
             while not stopping.wait(0.5):
                 pass
     except KeyboardInterrupt:
         pass
     finally:
-        # A restart leaves the app running for the next gateway to take back.
-        if not again.is_set():
-            # Closed on purpose: an agent left unfinished waits for Resume.
-            agent.left()
-            quit_gateway(gateway)
-        gateway.close()
-        agent_host.close()
-        mcp.close()
-        device_server.close()
-        remote_servers.close()
+        _close_all(
+            again.is_set(),
+            agent,
+            gateway,
+            [agent_host, mcp, device_server, remote_servers],
+        )
         server.should_exit = True
         GATEWAY_FILE.unlink(missing_ok=True)
         # the port is free for the next gateway once the server has stopped
@@ -333,6 +337,83 @@ def run(port: int, window: bool, connection: List[str], minimised: bool = False)
             flags += ["--port", str(port)]
         start_gateway([*flags, *connection])
     return 0
+
+
+def _close_all(restarting: bool, agent, gateway: Gateway, parts) -> None:
+    """Close what the gateway runs, the tunnels last (*parts*: the agent host,
+    MCP, this computer's Device Server, the remote Device Servers' tunnels)."""
+    agent_host, mcp, device_server, remote_servers = parts
+    # A restart leaves the app running for the next gateway to take back;
+    # closed on purpose, an agent left unfinished waits for Resume.
+    steps = (
+        []
+        if restarting
+        else [("the agent", agent.left), ("the app", lambda: quit_gateway(gateway))]
+    )
+    _shut_down(
+        [
+            *steps,
+            ("the gateway", gateway.close),
+            ("the agent host", agent_host.close),
+            ("MCP", mcp.close),
+            ("this computer's Device Server", device_server.close),
+            ("the tunnels", remote_servers.close),
+        ]
+    )
+
+
+def _shut_down(steps) -> None:
+    """Run each (name, step) in turn; one that fails is logged and the rest
+    still run, so a failure early on never leaves the tunnels open."""
+    for name, step in steps:
+        try:
+            step()
+        except Exception:  # noqa: BLE001 - every later step must still run
+            logger.exception(f"Stopping the gateway: closing {name} failed")
+        else:
+            logger.info(f"Stopping the gateway: closed {name}")
+
+
+def _stop_on_console_close(stop) -> None:
+    """On Windows, run *stop* on Ctrl-Break or the console window's close.
+
+    Both reach Python as SIGBREAK, not KeyboardInterrupt, so the shutdown
+    never ran. Windows may end the process before it finishes after a close;
+    the ssh tunnels end with it anyway (`ends_with_this_process`)."""
+    sigbreak = getattr(signal, "SIGBREAK", None)
+    if sigbreak is None:
+        return
+    try:
+        signal.signal(sigbreak, lambda *_: stop())
+    except ValueError:  # not the main thread
+        logger.debug("The console's close can't be caught here")
+
+
+def _device_servers(device_server, remote_servers) -> List[Dict[str, Any]]:
+    """The Device Servers the page lists: this computer's own, then the ones
+    on other computers, each while its part is on."""
+    on = roles.parts()
+    return [
+        *(device_server.listed() if on["devices"] else []),
+        *(remote_servers.state() if on["device_computers"] else []),
+    ]
+
+
+def _run_parts(agent_host, device_server, remote_servers) -> None:
+    """Start the parts that are on (`fibsem.gateway.roles`), and stop the
+    Device Server and the watching of other computers once theirs is off.
+    An Agent Server already running is left to end with the gateway."""
+    on = roles.parts()
+    if on["agent"]:
+        agent_host.ensure()
+    if on["devices"]:
+        device_server.ensure()
+    else:
+        device_server.turn_off()
+    if on["device_computers"]:
+        remote_servers.ensure()
+    else:
+        remote_servers.pause()
 
 
 def quit_gateway(gateway: Gateway) -> None:
@@ -355,6 +436,7 @@ def _run_window(
     microscope,
     shown,
     restart,
+    waiting,
 ) -> bool:
     """The window until it closes (or *stopping*); False when Qt or a display
     isn't there."""
@@ -363,7 +445,27 @@ def _run_window(
     except ImportError:
         return False
     return run_window(
-        gateway, auth, port, agent, stopping, minimised, microscope, shown, restart
+        gateway,
+        auth,
+        port,
+        agent,
+        stopping,
+        minimised,
+        microscope,
+        shown,
+        restart,
+        waiting,
+    )
+
+
+def _waiting(peer_asks: PeerAsks, auth) -> int:
+    """How many asks wait for the operator: computers asking to pair, agents
+    on this computer asking to connect, and the role question."""
+    connections = auth.connections
+    return (
+        len(peer_asks.asking())
+        + (len(connections.asking()) if connections is not None else 0)
+        + (0 if roles.state(saved_configurations)["role"] else 1)
     )
 
 
@@ -422,7 +524,7 @@ def shortcut_command(path: Path, connection: List[str]) -> List[str]:
         f"$s.TargetPath = {quoted(str(pythonw()))}; "
         f"$s.Arguments = {quoted(arguments)}; "
         f"$s.WorkingDirectory = {quoted(str(Path.home()))}; "
-        f"$s.Description = {quoted('Runs apps on this microscope PC for a hub')}; "
+        f"$s.Description = {quoted('Runs apps on this microscope computer for a hub')}; "
         "$s.Save()"
     )
     return ["powershell", "-NoProfile", "-NonInteractive", "-Command", script]
@@ -435,22 +537,27 @@ def install(connection: List[str]) -> int:
         return 0
     path = _startup_folder() / f"{SHORTCUT_NAME}.lnk"
     subprocess.run(shortcut_command(path, connection), check=True)
+    for name in FORMER_SHORTCUT_NAMES:
+        (_startup_folder() / f"{name}.lnk").unlink(missing_ok=True)
     print(f"The gateway starts at logon: {path}")
     return 0
 
 
 def uninstall() -> int:
-    path = _startup_folder() / f"{SHORTCUT_NAME}.lnk"
-    if path.exists():
-        path.unlink()
-        print(f"Removed {path}")
-    else:
+    removed = False
+    for name in (SHORTCUT_NAME, *FORMER_SHORTCUT_NAMES):
+        path = _startup_folder() / f"{name}.lnk"
+        if path.exists():
+            path.unlink()
+            print(f"Removed {path}")
+            removed = True
+    if not removed:
         print("The gateway isn't set to start at logon.")
     return 0
 
 
 def gateway_shortcut() -> int:
-    """The "Agent Gateway" desktop shortcut, running ``fibsem-gateway-open``."""
+    """The "fibsemOS Gateway" desktop shortcut, running ``fibsem-gateway-open``."""
     from fibsem.tools.apps import GATEWAY
     from fibsem.tools.desktop_shortcut import create_desktop_shortcut
 

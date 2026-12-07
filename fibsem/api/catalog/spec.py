@@ -211,8 +211,8 @@ class ToolSpec:
     @property
     def takes_evidence(self) -> bool:
         """Takes the optional ``evidence`` (`EVIDENCE_PARAM`): any tool that
-        acts or adds to the record, but review_add, whose images carry their
-        own marks. The MCP server keeps it and the call cites it."""
+        acts or adds to the record, but review_add, which keeps its marked
+        images as evidence itself. The MCP server keeps it and the call cites it."""
         return not self.read_only and self.name != "review_add"
 
     @property
@@ -355,7 +355,6 @@ _WRITES_AT_WATCH = frozenset(
 # Writes that only add: notes, the agent's own requests, a new
 # item or experiment. Every other write changes or removes something.
 _ADDITIVE = _WRITES_AT_WATCH | {
-    "proposal_suggest",
     "item_add",
     "experiment_create",
     "protocol_add_task",

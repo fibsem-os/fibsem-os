@@ -7,6 +7,9 @@ from fibsem.theme.tokens import (
     CANVAS_BG,
     DISABLED_BG_COLOR,
     DISABLED_TEXT_COLOR,
+    GRAY_FOREGROUND_COLOR,
+    GRAY_HIGHLIGHT_COLOR,
+    GRAY_PRIMARY_COLOR,
     GRAY_TEXT_COLOR,
     NEUTRAL_300,
     NEUTRAL_650,
@@ -14,6 +17,7 @@ from fibsem.theme.tokens import (
     ORANGE_COLOR,
     PANEL_COLOR,
     PENDING_COLOR,
+    PRIMARY_ACCENT,
     PRIMARY_COLOR,
     PRIMARY_COLOR_HOVER,
     PRIMARY_COLOR_PRESSED,
@@ -526,15 +530,50 @@ QDateTimeEdit::down-arrow {{
 """.replace("__ICONS_DIR__", _ICONS_DIR)
 
 
+# The checked Auto pill needs a dark tinted-blue *surface*, which the palette has
+# no token for. Deriving it as a low-alpha wash of the accent means a retune of
+# ACCENT_COLOR carries the pill with it; a hand-picked hex would silently fall
+# out of step.
+ACCENT_WASH = "rgba({}, {}, {}, 0.16)".format(
+    *(int(ACCENT_COLOR[i : i + 2], 16) for i in (1, 3, 5))
+)
+
+# The labels, title, Auto pill, Reset button and sliders of a canvas panel: shared by
+# CANVAS_PANEL_STYLE and the FM channels panel, which has its own frame. An f-string,
+# so every literal QSS brace is doubled -- Qt discards a malformed rule silently, so a
+# missed pair shows up as an unstyled widget rather than an error.
+CANVAS_CONTROLS_QSS = f"""
+QLabel {{ color: {TEXT_STRONG_COLOR}; background: transparent; }}
+#panelTitle {{ color: {TEXT_MUTED_COLOR}; font-size: 12px; font-weight: 500; letter-spacing: 1px; }}
+#ctrlLbl {{ color: {TEXT_MUTED_COLOR}; font-size: 12px; }}
+#valLbl {{ color: {TEXT_COLOR}; font-size: 12px; }}
+#valSm {{ color: {GRAY_HIGHLIGHT_COLOR}; font-size: 11px; }}
+QPushButton#autoPill {{ color: {ACCENT_COLOR}; background: {ACCENT_WASH}; border: 1px solid {PRIMARY_ACCENT};
+            border-radius: 11px; padding: 3px 11px; font-size: 11px; }}
+QPushButton#autoPill:!checked {{ color: {TEXT_MUTED_COLOR}; background: transparent; border: 1px solid {BORDER_COLOR}; }}
+QPushButton#resetBtn {{ background: transparent; color: {TEXT_COLOR}; border: 1px solid {BORDER_COLOR};
+            border-radius: 6px; padding: 8px; font-size: 12px; }}
+QPushButton#resetBtn:hover {{ background: {BORDER_COLOR}; }}
+QSlider {{ background: transparent; }}
+QSlider::groove:horizontal {{ height: 4px; background: {BORDER_COLOR}; border-radius: 2px; }}
+QSlider::sub-page:horizontal {{ background: {ACCENT_COLOR}; border-radius: 2px; }}
+QSlider::add-page:horizontal {{ background: {BORDER_COLOR}; border-radius: 2px; }}
+QSlider::handle:horizontal {{ width: 13px; height: 13px; margin: -5px 0; border-radius: 7px;
+            background: {TEXT_STRONG_COLOR}; border: 1px solid {ACCENT_COLOR}; }}
+QSlider::handle:horizontal:disabled {{ background: {GRAY_PRIMARY_COLOR}; border-color: {GRAY_PRIMARY_COLOR}; }}
+QSlider::sub-page:horizontal:disabled {{ background: {GRAY_FOREGROUND_COLOR}; }}
+"""
+
 # A small panel floating over a canvas, opened from a toolbar button. Shared so the
 # canvas's panels cannot drift apart -- contrast, the overlay switches, the tile grid
-# and the align controls are the same kind of thing in the same corner. One frame
-# style, one label scale, one button, one slider; a panel opts in by naming its frame
-# `canvasPanel`, and marks its title, section headings and hints by object name.
-CANVAS_PANEL_STYLE = f"""
-QFrame#canvasPanel {{ background: {PANEL_COLOR}; border: 1px solid {BORDER_COLOR}; border-radius: 6px; }}
-QLabel {{ color: {TEXT_COLOR}; font-size: 11px; background: transparent; border: none; }}
-QLabel#panelTitle {{ color: {TEXT_MUTED_COLOR}; font-size: 10px; font-weight: 600; letter-spacing: 1px; }}
+# and the align controls are the same kind of thing in the same corner, and look like
+# the FM channels panel. One frame style, one label scale, one button, one slider; a
+# panel opts in by naming its frame `canvasPanel`, and marks its title, section
+# headings and hints by object name.
+CANVAS_PANEL_STYLE = (
+    f"""
+QFrame#canvasPanel {{ background: {SURFACE_COLOR}; border: 1px solid {BORDER_COLOR}; border-radius: 10px; }}
+QLabel {{ font-size: 11px; border: none; }}
 QLabel#panelSection {{ color: {TEXT_MUTED_COLOR}; font-size: 10px; font-weight: 600; letter-spacing: 1px; padding-top: 2px; }}
 QLabel#panelHint {{ color: {TEXT_MUTED_COLOR}; font-size: 10px; font-style: italic; }}
 QCheckBox {{ color: {TEXT_COLOR}; font-size: 11px; background: transparent; border: none; spacing: 6px; }}
@@ -562,8 +601,7 @@ QAbstractSpinBox::up-button, QAbstractSpinBox::down-button {{
     width: 14px; background: transparent; border: none;
 }}
 QAbstractSpinBox::up-arrow, QAbstractSpinBox::down-arrow {{ width: 8px; height: 8px; }}
-QSlider::groove:horizontal {{ height: 4px; background: {BORDER_COLOR}; border-radius: 2px; }}
-QSlider::sub-page:horizontal {{ background: {ACCENT_COLOR}; border-radius: 2px; }}
-QSlider::handle:horizontal {{ width: 12px; margin: -5px 0; background: {TEXT_COLOR}; border-radius: 6px; }}
 QFrame#panelSeparator {{ background: {BORDER_COLOR}; border: none; max-height: 1px; min-height: 1px; }}
 """
+    + CANVAS_CONTROLS_QSS
+)

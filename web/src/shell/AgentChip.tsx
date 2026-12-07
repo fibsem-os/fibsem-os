@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
+import { suggests } from "@/lib/requests";
 import type { Go } from "@/lib/route";
 import type { AgentLevel, AgentState } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -23,11 +24,12 @@ export function AgentChip({ go }: { go: Go }) {
   if (!a?.level) return null;
   let look = LOOKS[a.level];
   let tip = "The agent's level: click to open the Agent page";
-  if (a.request) {
+  if (a.request && suggests(a.request) && a.request.status === "pending") {
+    // Not amber: the run's own attention already is, for the same proposal.
+    tip = "The agent suggests a decision on the proposal: click to see it";
+  } else if (a.request) {
     look = ASKING;
     tip = "The agent is asking: click to see what, and decide";
-  } else if (a.suggestion) {
-    tip = "The agent suggests a decision on the proposal: click to see it";
   }
   const acting = !a.request && !!a.now;
   return (

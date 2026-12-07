@@ -30,8 +30,8 @@ interface ConnectorFile {
   at_this_pc: boolean;
 }
 
-/** Where this PC's connectors and keys are served: the gateway's routes,
- * or the Hub's for the hub PC (`{at, page}`: the route prefix, and the page
+/** Where this computer's connectors and keys are served: the gateway's routes,
+ * or the Hub's for the hub computer (`{at, page}`: the route prefix, and the page
  * a key is set on, in words). */
 export const SetupAt = createContext({ at: "/gateway", page: "the gateway's own page" });
 
@@ -170,7 +170,7 @@ function ConnectorForm({
       onDone();
     },
     onError: (error: Error & { status?: number }) => {
-      if (error.message.includes("runs this on this PC"))
+      if (error.message.includes("runs this on this computer"))
         setConfirm(lines(f.command).join(" "));
     },
   });
@@ -206,7 +206,7 @@ function ConnectorForm({
               />
               {kind === "url"
                 ? "A server at an address"
-                : "A program on this PC"}
+                : "A program on this computer"}
             </label>
           ))}
         </span>
@@ -226,7 +226,7 @@ function ConnectorForm({
           hint={
             atThisPc
               ? "One argument per line. It runs as this Windows user at each agent start."
-              : "A program on this PC is changed only at this PC."
+              : "A program on this computer is changed only at this computer."
           }
         >
           <textarea
@@ -261,7 +261,7 @@ function ConnectorForm({
               onChange={(e) => setTokenValue(e.target.value)}
               placeholder={`Paste ${f.token.trim()} (optional)`}
               aria-label={`The ${f.token.trim()} token`}
-              title="Stored in this PC's key store with the connector, and not shown again."
+              title="Stored in this computer's key store with the connector, and not shown again."
               className={cn(FIELD, "w-full sm:w-64")}
             />
           )}
@@ -319,7 +319,7 @@ function ConnectorForm({
             WARN,
           )}
         >
-          <span>Saving this runs, on this PC at each agent start:</span>
+          <span>Saving this runs, on this computer at each agent start:</span>
           <span className="font-mono text-xs text-foreground">{confirm}</span>
         </div>
       )}
@@ -394,8 +394,8 @@ function ConnectorRow({
     c.entry.about,
     tools,
     `needs ${c.entry.level === "watch" ? "Watch" : "Drive"}`,
-    isCommand ? "a program on this PC" : null,
-    !local ? "changed only at this PC" : null,
+    isCommand ? "a program on this computer" : null,
+    !local ? "changed only at this computer" : null,
   ]
     .filter(Boolean)
     .join(" · ");

@@ -124,7 +124,8 @@ def _isolate_sample_holder_config(tmp_path_factory, monkeypatch):
 
 @pytest.fixture(autouse=True, scope="session")
 def _isolate_user_configurations(tmp_path_factory):
-    """Pin the default configuration to the shipped `microscope-configuration.yaml`.
+    """Pin the default configuration to the copy of the shipped
+    `microscope-configuration.yaml`.
 
     ``fibsem/config/user-configurations.yaml`` is the operator's list of
     configurations and which one is the default, ignored by git and read once at
@@ -141,9 +142,8 @@ def _isolate_user_configurations(tmp_path_factory):
     """
     import fibsem.config as cfg
 
-    configurations = {
-        "default-configuration": {"path": cfg.MICROSCOPE_CONFIGURATION_PATH}
-    }
+    default = cfg.home_configuration(cfg.MICROSCOPE_CONFIGURATION_PATH)
+    configurations = {"default-configuration": {"path": default}}
     yaml_state = {"configurations": configurations, "default": "default-configuration"}
     # Absent until written, as in a fresh checkout.
     directory = tmp_path_factory.mktemp("user-configurations")
@@ -151,10 +151,40 @@ def _isolate_user_configurations(tmp_path_factory):
         mp.setattr(cfg, "USER_CONFIGURATIONS_YAML", yaml_state)
         mp.setattr(cfg, "USER_CONFIGURATIONS", configurations)
         mp.setattr(cfg, "DEFAULT_CONFIGURATION_NAME", "default-configuration")
-        mp.setattr(cfg, "DEFAULT_CONFIGURATION_PATH", cfg.MICROSCOPE_CONFIGURATION_PATH)
+        mp.setattr(cfg, "DEFAULT_CONFIGURATION_PATH", default)
         mp.setattr(
             cfg, "USER_CONFIGURATIONS_PATH", str(directory / "user-configurations.yaml")
         )
+        yield
+
+
+@pytest.fixture(autouse=True, scope="session")
+def _default_demo_images_noise():
+    """A Demo whose `sim.sample` block is the shipped default's connects without it.
+
+    Users get the synthetic grid; the tests run on the noise images, which are
+    faster and hold no sample a test did not ask for. Tests reach the shipped
+    `microscope-configuration.yaml` by many routes, copies included, so the block
+    is recognised by its content when the Demo is built. A test that wants the
+    scene sets the block after connecting, or connects with a configuration whose
+    block says more.
+    """
+    import yaml
+
+    import fibsem.config as cfg
+    from fibsem.drivers.demo.microscope import DemoMicroscope
+
+    with open(cfg.MICROSCOPE_CONFIGURATION_PATH) as f:
+        shipped = yaml.safe_load(f)["sim"]["sample"]
+    build = DemoMicroscope.__init__
+
+    def build_without_the_shipped_scene(self, system_settings):
+        if system_settings.sim.get("sample") == shipped:
+            del system_settings.sim["sample"]
+        build(self, system_settings)
+
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(DemoMicroscope, "__init__", build_without_the_shipped_scene)
         yield
 
 

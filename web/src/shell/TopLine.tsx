@@ -114,7 +114,7 @@ export function TopLine({ go }: { go: Go }) {
           className="h-2 w-2 shrink-0 rounded-full"
           style={{ background: running ? "var(--fibsem-primary-color)" : "var(--fibsem-gray-primary-color)" }}
         />
-        {!reachable && <span className="shrink-0 text-destructive">Can't reach the microscope PC · trying again</span>}
+        {!reachable && <span className="shrink-0 text-destructive">Can't reach the microscope computer · trying again</span>}
         {reachable && data && (
           <HoverCard
             align="start"

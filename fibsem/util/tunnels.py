@@ -16,6 +16,7 @@ gateway to a device's PC.
 from __future__ import annotations
 
 import logging
+import os
 import re
 import shutil
 import socket
@@ -26,7 +27,7 @@ from collections import deque
 from dataclasses import dataclass
 from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
-from fibsem.util.process import end
+from fibsem.util.process import end, ends_with_this_process
 
 __all__ = ["Tunnel", "TunnelDown", "Tunnels", "valid_destination"]
 
@@ -115,11 +116,17 @@ def _listen(process: subprocess.Popen) -> None:
 def _spawn(command: List[str]) -> subprocess.Popen:
     process = subprocess.Popen(
         command,
+        # Why ssh failed is read from its words, so they are asked for in
+        # English whatever language this PC is set to.
+        env={**os.environ, "LC_ALL": "C"},
         stdin=subprocess.DEVNULL,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.PIPE,
         text=True,
     )
+    # A gateway ended without its shutdown (its console closed) must not
+    # leave a forward holding the port for the next one.
+    ends_with_this_process(process)
     _listen(process)
     return process
 

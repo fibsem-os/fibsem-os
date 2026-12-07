@@ -10,7 +10,9 @@ rectangle the view fits to. :class:`~fibsem.ui.widgets.canvas.image_canvas.Fibse
 answers it with a single image at the origin.
 
 Zoom: scroll wheel centred on cursor.
-Pan: left-drag on empty canvas area.
+Pan: left-drag on empty canvas area. A left drag with a modifier a host claimed
+(:meth:`FibsemCanvasBase.set_drag_modifiers`) is reported as :class:`CanvasDrag`
+instead, for a control that follows the mouse (the beam's stigmation and shift).
 
 Overlays implement a simple duck-typed protocol::
 
@@ -33,7 +35,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, List, Optional, Tuple
+from typing import TYPE_CHECKING, Callable, Iterable, List, Optional, Tuple
 
 import numpy as np
 from matplotlib.backend_bases import MouseEvent
@@ -55,7 +57,8 @@ from fibsem.theme.tokens import (
 from fibsem.theme.tokens import CANVAS_BG as _BG
 from fibsem.theme.tokens import PRIMARY_ACCENT as _ACCENT
 from fibsem.ui.icon import fibsem_icon
-from fibsem.ui.widgets.canvas.contrast_gamma_control import ContrastGammaControl
+from fibsem.ui.widgets.canvas.contrast_panel import ContrastPanel
+from fibsem.ui.widgets.canvas.measure_menu import MeasureMenu
 from fibsem.ui.widgets.canvas.overlays.base import _modifiers_from_event
 from fibsem.ui.widgets.canvas.overlays.ruler_overlay import RulerOverlay
 
@@ -63,6 +66,23 @@ if TYPE_CHECKING:
     from fibsem.ui.widgets.canvas.overlays.base import CanvasOverlay
 
 _logger = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class CanvasDrag:
+    """One step of a left drag made with a claimed modifier held.
+
+    *phase* is "start", "move" or "end". *dx*, *dy* are how far the pointer has moved
+    since the press, in canvas units (image pixels: x right, y down); *fx*, *fy* the
+    same as a share of the view's width and height on screen, with y up, so a control
+    can be as sensitive at any zoom."""
+
+    phase: str
+    dx: float
+    dy: float
+    fx: float
+    fy: float
+    modifiers: Tuple[str, ...]
 
 
 @dataclass(frozen=True)
@@ -125,6 +145,11 @@ _OVERLAY_BTN_STYLE = (
     "QPushButton:hover { background: rgba(74,74,74,200); }"
     "QPushButton:pressed { background: rgba(30,30,30,220); }"
     f"QPushButton:checked {{ background: rgba(90,92,100,200); border-color: {GRAY_WHITE_COLOR}; }}"
+)
+# The zoom chip: a toolbar button that reads as a value, not an icon.
+_ZOOM_CHIP_STYLE = (
+    "QPushButton { color: #d0d0d0; font-size: 10px; font-family: monospace;"
+    " padding: 0px 4px; }"
 )
 _OVERLAY_ICON_SIZE = QSize(14, 14)
 _OVERLAY_BTN_SIZE = 22
@@ -229,6 +254,7 @@ class FibsemCanvasBase(FigureCanvasQTAgg):
         float, float, object
     )  # right single-click (x, y) px, mods
     canvas_scrolled = Signal(float, float, int, object)  # (x, y) px, dir +1/-1, mods
+    canvas_dragged = Signal(object)  # CanvasDrag: a left drag with a claimed modifier
     # Where the cursor is, in canvas coordinates, or (None, None) once it leaves the
     # axes -- so a readout can blank rather than freeze on the last point it saw.
     # Typed `object` for exactly that: Signal(float, float) cannot carry None.
@@ -261,6 +287,8 @@ class FibsemCanvasBase(FigureCanvasQTAgg):
         self._pan_start: Optional[Tuple] = None
         # Modifiers captured at left-press, emitted with canvas_clicked on release
         self._press_modifiers: Tuple[str, ...] = ()
+        self._drag_modifiers: frozenset = frozenset()  # see set_drag_modifiers
+        self._modifier_drag: Optional[dict] = None  # the claimed drag under way
 
         # Overlays set this True on press to suppress canvas pan
         self._overlay_consuming_event: bool = False
@@ -326,7 +354,6 @@ class FibsemCanvasBase(FigureCanvasQTAgg):
 
         # Contrast / gamma (display-only; applied to the downsampled grayscale frame)
         self._display_base: Optional[np.ndarray] = None
-        self._norm: Optional[np.ndarray] = None  # normalized base, computed lazily
         self._is_gray: bool = True
 
         self._redraw_timer = QTimer(self)
@@ -369,9 +396,17 @@ class FibsemCanvasBase(FigureCanvasQTAgg):
         self.btn_contrast = self._add_overlay_button(
             "mdi:contrast-box", "Contrast / Gamma", self.toggle_contrast, checkable=True
         )
-        self.btn_toggle_ruler = self._add_overlay_button(
-            "mdi:ruler", "Measure (ruler)", self.toggle_ruler, checkable=True
+        # One button for the tools that read the picture: the ruler here, and the
+        # loupe and image stats on an image canvas. A host takes one away by hiding
+        # its row (``btn_toggle_ruler.hide()``); with none left the button goes too.
+        self._measure = MeasureMenu(self)
+        self.btn_measure = self._add_overlay_button(
+            "mdi:ruler", "Measure", self.toggle_measure, checkable=True
         )
+        self.btn_toggle_ruler = self._measure.add_tool(
+            "mdi:ruler", "Ruler", "M", self.toggle_ruler
+        )
+        self._measure.changed.connect(self._sync_measure_button)
         # Contextual mode toggle — shown only while an overlay owns input
         # (enter_overlay_mode). Checked = active; unchecking returns to Move.
         self.btn_mode = self._add_overlay_button(
@@ -379,10 +414,7 @@ class FibsemCanvasBase(FigureCanvasQTAgg):
         )
         self.btn_mode.hide()
 
-        # Floating contrast / gamma popover, anchored under btn_contrast
-        self._contrast = ContrastGammaControl(self)
-        self._contrast.changed.connect(self._apply_contrast)
-
+        self._add_view_tools()
         self._plot_empty()
 
     # ── properties ────────────────────────────────────────────────────────
@@ -394,6 +426,12 @@ class FibsemCanvasBase(FigureCanvasQTAgg):
     @property
     def img_height(self) -> Optional[int]:
         return self._img_h
+
+    def set_drag_modifiers(self, modifiers: Iterable[str]) -> None:
+        """Claim left drags made with any of *modifiers* (e.g. ``("Shift",)``): they
+        are reported on :attr:`canvas_dragged` and no longer pan. A drag an overlay
+        takes stays the overlay's, and a click stays a click. Empty gives them back."""
+        self._drag_modifiers = frozenset(modifiers)
 
     @property
     def pixel_size(self) -> Optional[float]:
@@ -818,7 +856,7 @@ class FibsemCanvasBase(FigureCanvasQTAgg):
         """Clear the image and show placeholder text."""
         self._img_w = self._img_h = None
         self._display_base = None
-        self._norm = None
+        self._refresh_zoom_chip()
         self._ax.cla()
         self._scalebar_artist = None
         self._crosshair_artists = []
@@ -883,6 +921,149 @@ class FibsemCanvasBase(FigureCanvasQTAgg):
         self._reposition_overlay_buttons()
         return btn
 
+    def _add_view_tools(self) -> None:
+        """The floating contrast panel, anchored under btn_contrast, and the zoom
+        chip left of the toolbar: how far in the view is, a click for 1:1 pixels
+        or back to the fit."""
+        self._contrast = ContrastPanel(self)
+        self._contrast.changed.connect(self._apply_contrast)
+        # What C opens and A switches: the contrast panel here; replaced by a host
+        # with its own contrast controls (the FM canvas's channels panel).
+        self.contrast_button: QPushButton = self.btn_contrast
+        self.contrast_auto: Callable[[], QPushButton] = lambda: (
+            self._contrast.section.auto
+        )
+        self.btn_zoom = QPushButton("", self)
+        self.btn_zoom.setFixedHeight(_OVERLAY_BTN_SIZE)
+        self.btn_zoom.setStyleSheet(_OVERLAY_BTN_STYLE + _ZOOM_CHIP_STYLE)
+        self.btn_zoom.setToolTip("Zoom: click for 1:1 pixels, or back to the fit")
+        self.btn_zoom.clicked.connect(self._on_zoom_chip)
+        self.btn_zoom.hide()
+
+    def zoom_percent(self) -> Optional[float]:
+        """Screen pixels per image pixel, as a percentage; None on a canvas that
+        does not hold one image."""
+        if self._img_w is None:
+            return None
+        span = abs(self._ax.get_xlim()[1] - self._ax.get_xlim()[0])
+        return 100.0 * self._ax.bbox.width / span if span > 0 else None
+
+    def zoom_to_pixels(self) -> None:
+        """One image pixel to one screen pixel, about the view's centre."""
+        percent = self.zoom_percent()
+        if not percent:
+            return
+        factor = percent / 100.0
+        for get, set_ in (
+            (self._ax.get_xlim, self._ax.set_xlim),
+            (self._ax.get_ylim, self._ax.set_ylim),
+        ):
+            a, b = get()
+            mid, half = (a + b) / 2, (b - a) / 2 * factor
+            set_(mid - half, mid + half)
+        self._view_moved_by_user()
+        self._schedule_redraw()
+
+    def _on_zoom_chip(self) -> None:
+        percent = self.zoom_percent()
+        if percent is not None and abs(percent - 100.0) < 0.5:
+            self.reset_view()
+        else:
+            self.zoom_to_pixels()
+
+    def _refresh_zoom_chip(self) -> None:
+        chip = getattr(self, "btn_zoom", None)
+        if chip is None:  # still being built
+            return
+        percent = self.zoom_percent()
+        shown = percent is not None and self._toolbar_visible
+        if not shown:
+            if not chip.isHidden():
+                chip.hide()
+                self._reposition_overlay_buttons()
+            return
+        assert percent is not None
+        text = f"{percent:.0f}%" if percent >= 10 else f"{percent:.1f}%"
+        if chip.text() != text or chip.isHidden():
+            chip.setText(text)
+            chip.setFixedWidth(QFontMetrics(chip.font()).horizontalAdvance(text) + 14)
+            chip.show()
+            self._reposition_overlay_buttons()
+
+    def keyPressEvent(self, event) -> None:
+        """F fits the view, C opens contrast (or the host's own contrast controls),
+        A switches its Auto, M the ruler, and Esc leaves whichever of those is on
+        (the Measure panel too). Only without modifiers, so an overlay's own keys
+        (Ctrl+Z, Delete) pass by."""
+        if event.modifiers() & ~Qt.KeyboardModifier.KeypadModifier:
+            super().keyPressEvent(event)
+            return
+        key = event.key()
+        contrast = self.contrast_button
+        handled = True
+        if key == Qt.Key.Key_F:
+            self.reset_view()
+        elif key == Qt.Key.Key_C and contrast.isVisibleTo(self):
+            contrast.click()
+        elif key == Qt.Key.Key_A and contrast.isChecked():
+            self.contrast_auto().click()
+        elif key == Qt.Key.Key_M and self._tool_ready(self.btn_toggle_ruler):
+            self.btn_toggle_ruler.click()
+        elif key == Qt.Key.Key_Escape:
+            handled = self._escape()
+        else:
+            handled = False
+        if handled:
+            event.accept()
+        else:
+            super().keyPressEvent(event)
+
+    def _escape(self) -> bool:
+        """Close the first found open: contrast, the Measure panel, then the ruler.
+        True if one was."""
+        if self.contrast_button.isChecked():
+            self.contrast_button.click()
+            return True
+        if self._measure.isVisible():
+            self._measure.set_open(False)
+            return True
+        if self.btn_toggle_ruler.isChecked():
+            self.btn_toggle_ruler.click()
+            return True
+        return False
+
+    # ── measure ───────────────────────────────────────────────────────────
+
+    def toggle_measure(self) -> None:
+        """Open or close the Measure panel, closing contrast so the two never
+        stack in the same corner."""
+        opening = self._measure.isHidden()
+        if opening and self.contrast_button.isChecked():
+            self.contrast_button.click()
+        self._measure.set_open(opening, self.btn_measure)
+
+    def _sync_measure_button(self) -> None:
+        """Lit while the panel is open or a tool is on; gone with no tool left."""
+        button = self.btn_measure
+        lit = self._measure.isVisible() or self._measure.any_on()
+        if button.isChecked() != lit:
+            button.setChecked(lit)
+        shown = self._measure.any_shown() and self._toolbar_visible
+        if button.isHidden() == shown:
+            button.setVisible(shown)
+            self._reposition_overlay_buttons()
+
+    def hide_measure_tools(self) -> None:
+        """Offer no measuring here: every Measure row goes, and the button with
+        them."""
+        for row in self._measure.tools():
+            row.hide()
+
+    def _tool_ready(self, row: QPushButton) -> bool:
+        """Whether a Measure row's key may switch it: the row is offered and the
+        toolbar is showing."""
+        return not row.isHidden() and not self.btn_measure.isHidden()
+
     def _reposition_overlay_buttons(self) -> None:
         """Place overlay buttons right-to-left in the top-right corner.
 
@@ -896,6 +1077,11 @@ class FibsemCanvasBase(FigureCanvasQTAgg):
                 continue
             x -= btn.width()
             btn.move(x, _OVERLAY_MARGIN)
+            x -= _OVERLAY_GAP
+        zoom = getattr(self, "btn_zoom", None)  # placed before it exists, once
+        if zoom is not None and not zoom.isHidden():
+            x -= zoom.width()
+            zoom.move(x, _OVERLAY_MARGIN)
             x -= _OVERLAY_GAP
         badge = self._live_badge
         if badge is not None and not badge.isHidden():
@@ -926,13 +1112,15 @@ class FibsemCanvasBase(FigureCanvasQTAgg):
         padding = max(
             label.sizeHint().width() - metrics.width(self._status_full_text), 0
         )
-        label.setText(
-            metrics.elidedText(
-                self._status_full_text,
-                Qt.TextElideMode.ElideRight,
-                max(available - padding, 0),
-            )
+        elided = metrics.elidedText(
+            self._status_full_text,
+            Qt.TextElideMode.ElideRight,
+            max(available - padding, 0),
         )
+        if not elided:
+            label.hide()  # not even room for the ellipsis; the controls win
+            return
+        label.setText(elided)
         label.adjustSize()
         label.resize(min(label.width(), available), _OVERLAY_BTN_SIZE)
         label.move(_OVERLAY_MARGIN, _OVERLAY_MARGIN)
@@ -957,22 +1145,30 @@ class FibsemCanvasBase(FigureCanvasQTAgg):
             ]
             for b in self._toolbar_hidden:
                 b.hide()
+            self.btn_zoom.hide()
+            self._measure.set_open(False)
         else:
             for b in self._toolbar_hidden:
                 b.show()
             self._toolbar_hidden = []
+            self._refresh_zoom_chip()
+            self._sync_measure_button()
         self._reposition_overlay_buttons()
 
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)
+        self._refresh_zoom_chip()
         self._reposition_overlay_buttons()
         # The top-centre chrome is inset by a pixel count, so its figure fraction has to
         # be recomputed when the figure changes size or it drifts across the toolbar row.
         if self._title_text:
             self._refresh_title()  # still an artist: the caption belongs over the image
-        contrast = getattr(self, "_contrast", None)
-        if contrast is not None and contrast.isVisible():
-            contrast.reposition()
+        for panel in (
+            getattr(self, "_contrast", None),
+            getattr(self, "_measure", None),
+        ):
+            if panel is not None and panel.isVisible():
+                panel.reposition()
 
     def _content_rect(self) -> ContentRect:
         """The rectangle overlays clamp and anchor to.
@@ -1247,7 +1443,6 @@ class FibsemCanvasBase(FigureCanvasQTAgg):
                 self.add_overlay(self._ruler_overlay)
             self._ruler_overlay.set_visible(True)
             self.set_active_overlay(self._ruler_overlay)
-            self.btn_toggle_ruler.setToolTip("Hide ruler")
         else:
             if self._ruler_overlay is not None:
                 self._ruler_overlay.set_visible(False)
@@ -1257,12 +1452,13 @@ class FibsemCanvasBase(FigureCanvasQTAgg):
             # arm, or re-activate a now-detached overlay and suppress input permanently.
             restore = self._mode_overlay if self.btn_mode.isChecked() else None
             self.set_active_overlay(restore)
-            self.btn_toggle_ruler.setToolTip("Measure (ruler)")
 
     # ── contrast / gamma ──────────────────────────────────────────────────
 
     def toggle_contrast(self) -> None:
-        """Show or hide the floating contrast / gamma popover."""
+        """Show or hide the floating contrast panel."""
+        if self.btn_contrast.isChecked() and self._measure.isVisible():
+            self._measure.set_open(False)
         self._contrast.set_open(self.btn_contrast.isChecked(), self.btn_contrast)
 
     def _contrast_display(
@@ -1270,17 +1466,13 @@ class FibsemCanvasBase(FigureCanvasQTAgg):
     ) -> Tuple[Optional[np.ndarray], Optional[Tuple[float, float]]]:
         """Return (array_to_show, clim) for the current contrast state.
 
-        When the control is at its defaults (or the image is RGB) the raw
-        downsampled frame is returned with ``clim=None`` — i.e. no change.
+        When nothing is adjusted (or the image is RGB) the raw downsampled frame
+        is returned with ``clim=None`` — i.e. no change.
         """
         base = self._display_base
-        if base is None:
-            return None, None
-        if self._is_gray and not self._contrast.is_default():
-            if self._norm is None:
-                self._norm = ContrastGammaControl.normalize(base)
-            return self._contrast.apply(self._norm), (0.0, 1.0)
-        return base, None
+        if base is None or not self._is_gray:
+            return base, None
+        return self._contrast.display(base)
 
     def _apply_contrast(self) -> None:
         """Re-apply contrast/gamma to the live image without a full redraw."""
@@ -1351,6 +1543,7 @@ class FibsemCanvasBase(FigureCanvasQTAgg):
         self._crosshair_artists = [h_line, v_line]
 
     def _schedule_redraw(self):
+        self._refresh_zoom_chip()
         if not self._redraw_timer.isActive():
             self._redraw_timer.start()
 
@@ -1387,6 +1580,9 @@ class FibsemCanvasBase(FigureCanvasQTAgg):
             self._ax.get_ylim(),
             inv,
         )
+        self._modifier_drag = None
+        if self._drag_modifiers.intersection(mods) and self._active_overlay is None:
+            self._modifier_drag = {"started": False, "mods": mods}
 
     def _on_motion(self, event):
         # Before every early return below: a readout of where the cursor is should not
@@ -1398,10 +1594,14 @@ class FibsemCanvasBase(FigureCanvasQTAgg):
         # Overlay in drag mode — cancel any pending pan
         if self._overlay_consuming_event:
             self._pan_start = None
+            self._modifier_drag = None
             return
         if self._pan_start is None:
             return
         if event.x is None or event.y is None:
+            return
+        if self._modifier_drag is not None:
+            self._report_drag(event, "move")
             return
         sx0, sy0, xlim0, ylim0, inv0 = self._pan_start
         x0, y0 = inv0.transform((sx0, sy0))
@@ -1415,6 +1615,14 @@ class FibsemCanvasBase(FigureCanvasQTAgg):
     def _on_release(self, event):
         was_consuming = self._overlay_consuming_event
         self._overlay_consuming_event = False
+        drag = self._modifier_drag
+        if event.button == 1 and drag is not None and drag["started"]:
+            if self._pan_start is not None:
+                self._report_drag(event, "end")
+            self._modifier_drag = None
+            self._pan_start = None
+            return
+        self._modifier_drag = None
         if event.button == 1 and self._pan_start is not None:
             sx0, sy0, *_ = self._pan_start
             dist = ((event.x - sx0) ** 2 + (event.y - sy0) ** 2) ** 0.5
@@ -1429,6 +1637,41 @@ class FibsemCanvasBase(FigureCanvasQTAgg):
                     event.xdata, event.ydata, self._press_modifiers
                 )
         self._pan_start = None
+
+    def _report_drag(self, event, phase: str) -> None:
+        """Emit the claimed drag's step, once it has gone past a click's 3 pixels."""
+        drag, start = self._modifier_drag, self._pan_start
+        if drag is None or start is None:
+            return
+        sx0, sy0, _xlim, _ylim, inv0 = start
+        sx, sy = event.x, event.y
+        if sx is None or sy is None:
+            if phase != "end":
+                return
+            sx, sy = drag.get("last", (sx0, sy0))
+        if not drag["started"]:
+            if ((sx - sx0) ** 2 + (sy - sy0) ** 2) ** 0.5 < 3:
+                return
+            drag["started"] = True
+            self._emit_drag("start", sx0, sy0, sx0, sy0, inv0, drag["mods"])
+        drag["last"] = (sx, sy)
+        self._emit_drag(phase, sx0, sy0, sx, sy, inv0, drag["mods"])
+
+    def _emit_drag(self, phase, sx0, sy0, sx, sy, inv0, mods) -> None:
+        # The view does not move during the drag, so the press's transform holds.
+        x0, y0 = inv0.transform((sx0, sy0))
+        x1, y1 = inv0.transform((sx, sy))
+        box = self._ax.bbox
+        self.canvas_dragged.emit(
+            CanvasDrag(
+                phase,
+                float(x1 - x0),
+                float(y1 - y0),
+                float((sx - sx0) / max(box.width, 1.0)),
+                float((sy - sy0) / max(box.height, 1.0)),
+                tuple(mods),
+            )
+        )
 
     def wheelEvent(self, event):
         """Rescue the modified wheel event matplotlib declines to deliver.

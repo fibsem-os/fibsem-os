@@ -17,8 +17,11 @@ Accept is a pass and Reject a fail, with the note saying why. The run's scores
 are counted from these. A playbook with no kinds takes no scored items.
 
 An item's pictures may carry the agent's marks (``images`` entries of
-``{image, marks}``); a picture the draw tools drew shows the image it was
-drawn on with the marks drawn there.
+``{image, marks}``). Marked pictures are kept as the agent's evidence
+(`fibsem.ai.agent.evidence`), a drawn picture the item cites by its path, so
+a marked picture is saved one way only; a picture the draw tools drew is
+cited as it is. The list shows each drawn picture as the image it was drawn
+on, with the marks drawn there.
 
 Kept at ``agent/review-<session id>.jsonl`` beside the plan (`AgentFiles`):
 one line per item added, answered or closed, read back in order.
@@ -96,12 +99,11 @@ def _relative(path: str) -> str:
     return path
 
 
-def _marked(
-    entry: Dict[str, Any], root: Optional[str]
-) -> Tuple[str, Optional[Dict[str, Any]]]:
-    """An ``{image, marks?}`` entry as the path shown and the agent's marks on
-    it: a drawn picture shows the image it was drawn on, with the marks drawn
-    there; any other image, the marks given (checked as evidence checks them)."""
+def _marked(entry: Dict[str, Any], root: Optional[str]) -> str:
+    """An ``{image, marks?}`` entry as the path the item cites: the image
+    itself when unmarked or already a drawn picture; else the marks are kept
+    as evidence (checked and drawn as evidence is) and its drawn picture is
+    cited."""
     if set(entry) - {"image", "marks"} or not isinstance(entry.get("image"), str):
         raise _invalid("An image with marks is {image, marks?}.")
     path = _relative(entry["image"])
@@ -113,67 +115,61 @@ def _marked(
     full = os.path.realpath(os.path.join(root, path))
     if os.path.commonpath([root, full]) != root or not os.path.isfile(full):
         raise _invalid(f"No image {path!r} in the experiment.")
-    drawn = drawn_from(full)
-    if drawn is not None:
-        source = os.path.relpath(os.path.realpath(drawn["source"]), root)
-        if not source.startswith(".."):
-            return source.replace(os.sep, "/"), drawn.get("marks") or None
-    if entry.get("marks") is None:
-        return path, None
+    if entry.get("marks") is None or drawn_from(full) is not None:
+        return path
     try:
-        return path, evidence.checked_marks(entry["marks"], full) or None
+        kept = evidence_record.save(lambda: root, image=path, marks=entry["marks"])
     except evidence.EvidenceRefused as refusal:
         raise refusal_error(
             refusal.status_code, refusal.error_type, refusal.message
         ) from refusal
+    return kept["evidence_id"]
 
 
-def _images(
-    raw: Optional[List[Any]], root: Optional[str] = None
-) -> Tuple[List[str], Dict[str, Dict[str, Any]]]:
-    """The item's image paths, the key one first, and the agent's marks on
-    them by path."""
+def _shown(path: str, root: Optional[str]) -> Tuple[str, Optional[Dict[str, Any]]]:
+    """A cited picture as the list shows it: a drawn picture as the image it
+    was drawn on, with the marks drawn there; any other as it is."""
+    if not root:
+        return path, None
+    root = os.path.realpath(root)
+    drawn = drawn_from(os.path.join(root, path))
+    if drawn is None:
+        return path, None
+    source = os.path.relpath(os.path.realpath(drawn["source"]), root)
+    if source.startswith(".."):
+        return path, None
+    return source.replace(os.sep, "/"), drawn.get("marks") or None
+
+
+def _images(raw: Optional[List[Any]], root: Optional[str] = None) -> List[str]:
+    """The paths the item cites, the key one first."""
     paths: List[str] = []
-    marks: Dict[str, Dict[str, Any]] = {}
     for entry in raw or []:
         if isinstance(entry, dict):
-            path, on = _marked(entry, root)
+            path = _marked(entry, root)
         elif isinstance(entry, str) and entry.strip():
-            path, on = _relative(entry), None
+            path = _relative(entry)
         else:
             continue
-        if path in paths:
-            if on:
-                marks[path] = on
-            continue
-        paths.append(path)
-        if on:
-            marks[path] = on
+        if path not in paths:
+            paths.append(path)
     if len(paths) > MAX_IMAGES:
         raise _invalid(f"images is at most {MAX_IMAGES} images.")
-    return paths, marks
+    return paths
 
 
-def _old_evidence(item: Dict[str, Any], root: Optional[str]) -> Dict[str, Any]:
-    """An item saved with an evidence id, its marked picture first among its
-    images with the marks on it, as items now keep them."""
-    found = evidence_record.find(root, item.get("evidence"))
-    item = {k: v for k, v in item.items() if k != "evidence"}
-    if found is None:
-        return item
-    image = found.get("source") or found.get("image")
-    marks = evidence.marked_on(found)[1] if found.get("source") else found.get("marks")
-    if not image or (found.get("uploaded") and not found.get("source")):
-        return item
-    # Evidence was found, so there is a folder.
-    folder = cast(str, root)
-    path = os.path.relpath(image, os.path.realpath(folder)).replace(os.sep, "/")
-    if path.startswith(".."):
-        return item
-    item["images"] = [path] + [p for p in item.get("images", []) if p != path]
-    if marks:
-        item["marks"] = {**item.get("marks", {}), path: marks}
-    return item
+def _view_images(item: Dict[str, Any], root: Optional[str]) -> Dict[str, Any]:
+    """*item* with each drawn picture it cites shown as the image it was drawn
+    on and the marks there (`_shown`), beside any marks it holds itself."""
+    images: List[str] = []
+    marks: Dict[str, Any] = dict(item.get("marks") or {})
+    for cited in item.get("images", []):
+        path, on = _shown(cited, root)
+        if path not in images:
+            images.append(path)
+        if on:
+            marks[path] = on
+    return {**item, "images": images, "marks": marks}
 
 
 def _facts(raw: Optional[List[Dict[str, Any]]]) -> List[Dict[str, str]]:
@@ -319,10 +315,9 @@ class ReviewStore:
             return cast(Dict[str, Any], self.find(item_id))
 
     def view(self, item: Dict[str, Any]) -> Dict[str, Any]:
-        if item.get("evidence"):
-            item = _old_evidence(item, self._experiment_path())
         item = {k: v for k, v in item.items() if k != "evidence"}
-        return {"marks": {}, **item, "state": state(item)}
+        item = _view_images(item, self._experiment_path())
+        return {**item, "state": state(item)}
 
     def counts(
         self,
@@ -733,14 +728,13 @@ def build_agent_review_router(
         kind = _score_kind(_kinds(request), score, body, item_name) if score else None
         found = _resolve(item_name, task_name, kind)
         about = _line(body.about, "about", MAX_ABOUT) or found.get("item_name") or ""
-        images, marks = _images(body.images, experiment_path())
+        images = _images(body.images, experiment_path())
         item = {
             "level": body.level,
             "title": _line(body.title, "title", MAX_TITLE, True),
             "text": body.text.strip(),
             "about": about,
             "images": images,
-            "marks": marks,
             "facts": _facts(body.facts),
             "options": _options(body.options),
         }

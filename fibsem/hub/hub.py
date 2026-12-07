@@ -1,6 +1,6 @@
 """The hub's list of instruments, and what it reads from each.
 
-Each instrument is another PC's gateway, named in ``~/.fibsem/hub.yaml`` with
+Each instrument is another computer's gateway, named in ``~/.fibsem/hub.yaml`` with
 where ssh connects to it: the hub opens a tunnel to each and picks the port
 (`fibsem.util.tunnels`). An instrument can instead give an address to use
 as it is. The hub pairs with each one as a hub (the
@@ -48,11 +48,11 @@ HUB_FILE = DISCOVERY_DIR / "hub.yaml"
 TOKENS_DIR = DISCOVERY_DIR / "hub"
 # The local ports each instrument's tunnel last had, kept beside the tokens.
 PORTS_FILE = "_ports.json"
-# The port an instrument PC's gateway serves on, on that PC only: the one
+# The port an instrument computer's gateway serves on, on that computer only: the one
 # port a tunnel to an instrument forwards.
 GATEWAY_PORT = 8010
 CHECK_EVERY_S = 5.0
-# One instrument's read: a PC that is off answers nothing, and the others
+# One instrument's read: a computer that is off answers nothing, and the others
 # are read beside it, not after it.
 TIMEOUT_S = 3.0
 # A page's read of one instrument, and a start or an end asked of it: a
@@ -72,8 +72,8 @@ _AGENT_KEYS = ("session_id", "state", "playbook", "goal", "level", "started")
 _TRIAL = "_test"
 # What a test of how an instrument is reached goes through, in order.
 TEST_STEPS = (
-    ("ssh", "SSH reaches its PC"),
-    ("key", "Its PC accepts this account's SSH key"),
+    ("ssh", "SSH reaches its computer"),
+    ("key", "Its computer accepts this account's SSH key"),
     ("gateway", "Its gateway answers"),
     ("version", "Its gateway is a version this Hub was written for"),
     ("paired", "This Hub is paired with it"),
@@ -84,25 +84,25 @@ _SSH_SAID = (
     (
         ("could not resolve hostname", "name or service not known"),
         "ssh",
-        "This PC doesn't know that host name. Check the address, or use the "
-        "PC's IP address.",
+        "This computer doesn't know that host name. Check the address, or use the "
+        "computer's IP address.",
     ),
     (
         ("host key verification failed",),
         "key",
-        "This PC hasn't met that PC before. Connect to it once by hand in a "
+        "This computer hasn't met that computer before. Connect to it once by hand in a "
         "terminal (ssh user@host) and accept its key.",
     ),
     (
         ("permission denied", "too many authentication failures"),
         "key",
-        "Its PC didn't accept this account's SSH key. Add this PC's public key "
+        "Its computer didn't accept this account's SSH key. Add this computer's public key "
         "to that account's authorized_keys there.",
     ),
     (
         ("connection refused",),
         "ssh",
-        "Its PC answered but takes no SSH connections. Turn on its SSH server "
+        "Its computer answered but takes no SSH connections. Turn on its SSH server "
         "(OpenSSH Server on Windows).",
     ),
     (
@@ -113,7 +113,7 @@ _SSH_SAID = (
             "network is unreachable",
         ),
         "ssh",
-        "Its PC didn't answer. Check that it is on and on the same network "
+        "Its computer didn't answer. Check that it is on and on the same network "
         "(or VPN), and that the address is right.",
     ),
 )
@@ -149,7 +149,7 @@ def _health(read: Any) -> Optional[Dict[str, Any]]:
 
 @dataclass
 class Instrument:
-    """One instrument in the hub's list: its name there, and how this PC
+    """One instrument in the hub's list: its name there, and how this computer
     reaches its gateway. With *ssh* (``user@host``) the hub opens a tunnel to
     it and picks the port; without, *url* is the address to use as it is."""
 
@@ -185,7 +185,7 @@ class InstrumentState:
     same_version: Optional[bool] = None
     """Whether this hub was written for that version (the same major and
     minor number); None when its gateway gave none. An agent runs on the hub
-    PC only for an instrument whose gateway it was written for."""
+    computer only for an instrument whose gateway it was written for."""
     health: Optional[Dict[str, Any]] = None
     """How its App Server (``app``) and its microscope (``microscope``) are,
     as its gateway says: each a status, why in a line, and since when."""
@@ -195,7 +195,7 @@ class InstrumentState:
 class HubState:
     instruments: List[InstrumentState] = field(default_factory=list)
     simulator: Optional[Dict[str, Any]] = None
-    """This hub PC's simulated instrument (`fibsem.hub.simulator`): its name,
+    """This hub computer's simulated instrument (`fibsem.hub.simulator`): its name,
     whether this Hub runs it now, and whether it is in the list."""
 
 
@@ -285,8 +285,8 @@ def _address(instrument: "Instrument") -> str:
 
 def crosses_in_clear(instrument: "Instrument") -> bool:
     """Whether what this hub and *instrument*'s gateway say to each other
-    crosses a network unprotected: plain http to another PC. A tunnel, https
-    and an address on this PC do not."""
+    crosses a network unprotected: plain http to another computer. A tunnel, https
+    and an address on this computer do not."""
     if instrument.ssh:
         return False
     split = urlsplit(instrument.url or "")
@@ -323,6 +323,7 @@ class Hub:
         self._tunnels = tunnels or Tunnels()
         self._lock = threading.Lock()
         self._settings_lock = threading.Lock()
+        self._trial_lock = threading.Lock()
         self._read: Dict[str, InstrumentState] = {}
         self._stop = threading.Event()
         self._thread: Optional[threading.Thread] = None
@@ -432,44 +433,48 @@ class Hub:
             raise GatewayRefused(
                 422, "bad_url", "Give its gateway's address, such as http://host:8010."
             )
-        instruments = self.instruments()
-        kept = [i for i in instruments if i.name != name]
-        for other in kept:
-            # Each instrument's token is kept under its name in this form,
-            # so two names that come to the same one would share a token.
-            if _slug(other.name) == _slug(name):
+        # One change to the file at a time: each reads it, then writes it whole.
+        with self._settings_lock:
+            instruments = self.instruments()
+            kept = [i for i in instruments if i.name != name]
+            for other in kept:
+                # Each instrument's token is kept under its name in this form,
+                # so two names that come to the same one would share a token.
+                if _slug(other.name) == _slug(name):
+                    raise GatewayRefused(
+                        409,
+                        "name_taken",
+                        f"That name is too close to {other.name}: pick another.",
+                    )
+            if len(kept) >= MAX_INSTRUMENTS:
                 raise GatewayRefused(
-                    409,
-                    "name_taken",
-                    f"That name is too close to {other.name}: pick another.",
+                    409, "too_many", f"A hub lists up to {MAX_INSTRUMENTS} instruments."
                 )
-        if len(kept) >= MAX_INSTRUMENTS:
-            raise GatewayRefused(
-                409, "too_many", f"A hub lists up to {MAX_INSTRUMENTS} instruments."
-            )
-        if len(kept) == len(instruments):
-            kept.append(Instrument(name, url, ssh))
-        else:
-            before = next(i for i in instruments if i.name == name)
-            if _address(before) != _address(Instrument(name, url, ssh)):
-                # Its token was issued at the old address, and stays there.
-                try:
-                    self._token_file(name).unlink()
-                except OSError:
-                    pass
-                log.info("%s is reached somewhere new: pair with it again.", name)
-            kept = [
-                Instrument(name, url, ssh) if i.name == name else i for i in instruments
-            ]
-        self._write(kept)
+            if len(kept) == len(instruments):
+                kept.append(Instrument(name, url, ssh))
+            else:
+                before = next(i for i in instruments if i.name == name)
+                if _address(before) != _address(Instrument(name, url, ssh)):
+                    # Its token was issued at the old address, and stays there.
+                    try:
+                        self._token_file(name).unlink()
+                    except OSError:
+                        pass
+                    log.info("%s is reached somewhere new: pair with it again.", name)
+                kept = [
+                    Instrument(name, url, ssh) if i.name == name else i
+                    for i in instruments
+                ]
+            self._write(kept)
         with self._lock:
             self._read.pop(name, None)
         return self.state()
 
     def remove(self, name: str) -> HubState:
         """Take *name* off the list, and drop this hub's token for it."""
-        self._instrument(name)
-        self._write([i for i in self.instruments() if i.name != name])
+        with self._settings_lock:
+            self._instrument(name)
+            self._write([i for i in self.instruments() if i.name != name])
         try:
             self._token_file(name).unlink()
         except OSError:
@@ -539,7 +544,7 @@ class Hub:
     # -- reaching and reading an instrument -----------------------------------
 
     def reach(self, instrument: Instrument) -> str:
-        """The address this PC reaches *instrument*'s gateway at, through
+        """The address this computer reaches *instrument*'s gateway at, through
         its tunnel when it has one: the one place that decides how an
         instrument is reached. Raises `TunnelDown` when the tunnel isn't open."""
         if instrument.ssh:
@@ -739,11 +744,16 @@ class Hub:
             instrument = Instrument(_TRIAL, None if ssh else url, ssh)
         listed = instrument.name != _TRIAL
         found: Dict[str, Tuple[Optional[bool], Optional[str]]] = {}
-        try:
+        if listed:
             self._test(instrument, listed, found)
-        finally:
-            if not listed:
-                self._tunnels.close(_TRIAL)
+        else:
+            # One at a time: they share a tunnel name, and a second would
+            # close the first's tunnel under it.
+            with self._trial_lock:
+                try:
+                    self._test(instrument, listed, found)
+                finally:
+                    self._tunnels.close(_TRIAL)
         if listed:
             self._safely(instrument)
         steps = [
@@ -784,14 +794,14 @@ class Hub:
             found["ssh"] = found["key"] = (True, None)
         else:
             url = instrument.url or ""
-        there = "on its PC" if instrument.ssh else "at that address"
+        there = "on its computer" if instrument.ssh else "at that address"
         try:
             status, health = self._fetch(url, "/health", None, TIMEOUT_S)
         except OSError as error:
             found["gateway"] = (
                 False,
                 f"No gateway answers {there}. Start fibsem-gateway on the "
-                f"microscope PC. ({error})",
+                f"microscope computer. ({error})",
             )
             return
         program = health.get("program") if isinstance(health, dict) else None

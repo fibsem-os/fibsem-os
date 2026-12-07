@@ -939,7 +939,7 @@ listen, `127.0.0.1` by default: its own computer only, reached through an SSH tu
 or over a private cable at its address on that link. Not `0.0.0.0`: that listens on
 every network and nothing is encrypted (INSTALLATION.md, "Delmic METEOR"). An entry
 the server can't serve (a remote one, or an `fm` entry stating keys the host's entry
-owns, such as `origin`) is refused at start-up.
+owns, such as `offset`) is refused at start-up.
 
 On the microscope's computer, the `fm` entry gives the server as
 `remote: <address>:<port>`, as in the example under
@@ -1008,12 +1008,15 @@ Every route and stream needs a token: the one the server keeps for its install
 (`~/.fibsem/device-server-token.json`, made on first start), which a client on the
 same computer reads by itself, or one paired by command: `--pair` prints a code, and
 `fibsem-cli pair-device ADDRESS:PORT CODE` on the other computer keeps the token for
-every later connect. A remote entry names only where the server is. Keep the server
+every later connect. With a gateway on both computers, Pair on the microscope
+computer's gateway asks instead (`POST /pair/ask`, unauthenticated, passed on to the
+gateway on the server's computer, where the operator allows it), so no code is copied.
+A remote entry names only where the server is. Keep the server
 on the microscope's private network all the same: the traffic is not encrypted.
 
-### A service on the device PC
+### A service on the device computer
 
-Work that uses only the devices of one device PC can run there, next to the hardware,
+Work that uses only the devices of one device computer can run there, next to the hardware,
 as a service: a scan, an approach, an autofocus of its own. The driver that builds the
 devices says which services it builds over them:
 
@@ -1045,7 +1048,7 @@ the file.
 The App Server that reaches the Device Server through a `remote:` entry takes these
 services on as its own when it connects: they are listed in `microscope.services` and
 served under `/microscope/services` with its other services, behind the same level
-and lock. No code for them is needed on the microscope PC. A name the microscope
+and lock. No code for them is needed on the microscope computer. A name the microscope
 already has (`milling`, say) is left out with a warning.
 
 ### Safety Halt and lost contact between the two computers
@@ -1101,11 +1104,11 @@ This is software, and only as good as each part's own `stop`. It is not an inter
 An App Server connected to a Device Server too old to have `/contact` says so in its
 log and works as before.
 
-Keep to the rule: a service on a device PC uses that PC's devices and nothing else.
+Keep to the rule: a service on a device computer uses that computer's devices and nothing else.
 Work that also needs the microscope's devices, or decides when something may move,
 is a service of the microscope.
 
-Not yet: a parameter of such a service is not read on the microscope PC (its commands
+Not yet: a parameter of such a service is not read on the microscope computer (its commands
 and queries are), and a Device Server that comes up after the App Server connected
 has its services picked up at the next connect.
 

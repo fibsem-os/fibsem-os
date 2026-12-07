@@ -22,6 +22,7 @@ from dataclasses import dataclass, field
 from typing import Any, Dict, Iterator, Mapping, Optional
 from urllib.parse import unquote
 
+from fibsem.acting import current_call_id
 from fibsem.api.headers import (
     ARGUMENTS_HEADER,
     CALL_HEADER,
@@ -39,7 +40,8 @@ class AgentCall:
     command it started, whose own events then say how it went; ``recorded``,
     a route that puts the call on the record itself (a stop); ``evidence``, the
     id of the evidence it cites; ``call_id``, the agent's own id for the tool
-    call, as its transcript names it."""
+    call, as its transcript names it; ``approved``, a call the operator
+    approved in the agent's request."""
 
     tool: Optional[str] = None
     arguments: Dict[str, Any] = field(default_factory=dict)
@@ -49,6 +51,7 @@ class AgentCall:
     recorded: bool = False
     evidence: Optional[str] = None
     call_id: Optional[str] = None
+    approved: bool = False
 
 
 _current: "ContextVar[Optional[AgentCall]]" = ContextVar(
@@ -142,6 +145,13 @@ def name_agent(call_id: str, agent: Mapping[str, str]) -> None:
         _agents.move_to_end(call_id)
         while len(_agents) > CALLS_KEPT:
             _agents.popitem(last=False)
+
+
+def agent_fields() -> Optional[Dict[str, Any]]:
+    """The agent that made the call this thread serves, for the log line being
+    written (a `fibsem.util.log_fields` provider); None outside a named call."""
+    found = agent_of(current_call_id())
+    return {"agent": found} if found is not None else None
 
 
 def agent_of(call_id: Optional[str]) -> Optional[Dict[str, str]]:

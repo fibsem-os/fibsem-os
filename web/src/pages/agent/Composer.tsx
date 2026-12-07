@@ -120,7 +120,7 @@ function Connect() {
             ) : text ? (
               <>
                 <p className="m-0">
-                  Paste this into Claude Code on the microscope PC. It registers the fibsem MCP server, checks the
+                  Paste this into Claude Code on the microscope computer. It registers the fibsem MCP server, checks the
                   connection and tells you its level.
                 </p>
                 <pre className="m-0 max-h-[40vh] overflow-auto rounded bg-background p-3 text-[12px] whitespace-pre-wrap">{text}</pre>
@@ -135,7 +135,7 @@ function Connect() {
               </>
             ) : (
               <p className="m-0">
-                fibsem-mcp isn't installed on the microscope PC. Install it there with: pip install fibsem[mcp]
+                fibsem-mcp isn't installed on the microscope computer. Install it there with: pip install fibsem[mcp]
               </p>
             )}
           </div>

@@ -57,6 +57,7 @@ from fibsem.instrument import Instrument
 from fibsem.microscope import FibsemMicroscope
 from fibsem.server.access import blocklist
 from fibsem.server.access.calls import (
+    agent_fields,
     agent_of,
     calling,
     current_call,
@@ -69,7 +70,6 @@ from fibsem.server.app_routes import (
     build_app_control_router,
     build_app_router,
     build_app_stop_router,
-    build_app_suggest_router,
 )
 from fibsem.server.auth import (
     AgentLevel,
@@ -103,6 +103,7 @@ from fibsem.server.knowledge_routes import app_server_knowledge_router
 from fibsem.server.leases import LEASE_HEADER
 from fibsem.server.models import ControlRequest, MicroscopeStateRequest
 from fibsem.structures.settings import BeamType, MicroscopeState
+from fibsem.util import log_fields
 from fibsem.workflows.actions import ACTION, action_record
 
 if TYPE_CHECKING:
@@ -348,7 +349,6 @@ def _words(name) -> str:
 # little ("Tried to requests").
 _REFUSED_ACTIONS = {
     "/app/agent/requests": "file a request",
-    "/app/workflow/proposals/suggest": "suggest on a proposal",
 }
 
 
@@ -400,13 +400,12 @@ def _record_refusal(request: Request, exc: StarletteHTTPException) -> None:
 
 
 # Routes that put the agent's call on the record themselves: its requests, its
-# notes, its suggestions. A stop says so as it stops (`_stop_reason`).
+# notes. A stop says so as it stops (`_stop_reason`).
 _RECORDS_ITSELF = (
     "/app/agent/",
     "/app/experiment/notes",
     "/app/experiment/messages",
     "/app/experiment/evidence",
-    "/app/workflow/proposals/suggest",
 )
 # POST routes that only read: a query, the grid run's plan, the experiment
 # image routes (points on an image, the items drawn on one) and an item's
@@ -635,6 +634,8 @@ def build_server(
         auth = AuthConfig.generate()
 
     app = FastAPI(title="fibsem server", version=API_VERSION)
+    # Each log line written for an agent's call names the agent that made it.
+    log_fields.provide("agent", agent_fields)
     app.add_middleware(_AgentActs)
     # Outermost: a call that skipped the gateway that started this server
     # reaches nothing.
@@ -966,12 +967,6 @@ def build_server(
         app.include_router(
             build_app_stop_router(app_context),
             dependencies=[Depends(_drive), Depends(_stop_reason, scope="function")],
-        )
-        # Suggesting on a pending proposal: Assist and Drive, with no request,
-        # since the operator's approval is what decides.
-        app.include_router(
-            build_app_suggest_router(app_context, agent),
-            dependencies=[Depends(_assist)],
         )
         # The agent's requests (run through the routes above), session,
         # plan and transcript. The library is the Agent Server's alone.

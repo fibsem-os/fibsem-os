@@ -42,7 +42,7 @@ import type {
 } from "@/lib/types";
 import { cn, scrollMotion } from "@/lib/utils";
 import { Announce } from "./agent/Announce";
-import { ConnectCard, RequestCard, SuggestionCard, useGatewayAsk } from "./agent/Cards";
+import { ConnectCard, RequestCard, useGatewayAsk } from "./agent/Cards";
 import { type AgentFolder, carriesFiles, splitAttached, useAttachments } from "./agent/attach";
 import { SentFiles } from "./agent/Attachments";
 import { useAct } from "./agent/act";
@@ -1398,7 +1398,7 @@ function paletteEntries(p: {
 }
 
 /** *extraTabs* go at the end of the side column: what the page's host adds
- * (the Hub's Files, for an agent on the hub PC). */
+ * (the Hub's Files, for an agent on the hub computer). */
 export function AgentPage({
   extraTabs,
   noInstrument = false,
@@ -1566,7 +1566,6 @@ export function AgentPage({
   // A failed read keeps the last answer on screen; the top line says why.
   if (!a) return agent.error ? <div className="p-5 text-destructive">{agent.error.message}</div> : null;
   const request = a.request && ["pending", "applying"].includes(a.request.status) ? a.request : null;
-  const suggestion = a.suggestion && a.request?.status !== "pending" ? a.suggestion : null;
   const label = SHOWS.find(([key]) => key === show)![1];
   // The newest step, unanswered, is the one the record shows running.
   const entries = transcript.data?.entries ?? [];
@@ -1631,7 +1630,7 @@ export function AgentPage({
       icon: <MessageSquare size={14} />,
       // Shown on the tab and the folded rail, as the chat may be behind another tab.
       badge:
-        request || suggestion || gatewayAsk ? (
+        request || gatewayAsk ? (
           <span className="block size-1.5 rounded-full bg-[#e0a030]" aria-label="waiting on you" />
         ) : undefined,
       fill: true,
@@ -1970,8 +1969,7 @@ export function AgentPage({
           ))}
         {gatewayAsk && <ConnectCard key={gatewayAsk.id} ask={gatewayAsk} />}
         {request && <RequestCard key={request.request_id} request={request} agent={a} />}
-        {!request && suggestion && <SuggestionCard key={suggestion.proposal_id} suggestion={suggestion} agent={a} />}
-        <Announce rows={recent.data?.rows.filter((r) => !r.aside)} request={request} suggestion={suggestion} />
+        <Announce rows={recent.data?.rows.filter((r) => !r.aside)} request={request} />
         {waits && (
           <div
             role="status"

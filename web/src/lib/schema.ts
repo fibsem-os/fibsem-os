@@ -100,7 +100,6 @@ export interface components {
             request: components["schemas"]["AgentRequestView"] | null;
             session: string | null;
             stopped: boolean;
-            suggestion: components["schemas"]["SuggestionCard"] | null;
             waiting: components["schemas"]["Waiting"] | null;
         };
         /** @description POST /app/experiment/export/animation. */
@@ -1436,8 +1435,13 @@ export interface components {
             until: string | null;
         };
         LogRecord: {
+            actor: string | null;
+            agent: string | null;
+            call_id: string | null;
+            item: string | null;
             level: string;
             lines: string[] | null;
+            task: string | null;
             text: string | null;
             time: string;
         };
@@ -1517,6 +1521,7 @@ export interface components {
                 [key: string]: components["schemas"]["RangeLimit"];
             } | null;
             native_max: number | null;
+            native_max_by_band: number[][] | null;
             native_unit: string | null;
             /** @default  */
             reason: string;
@@ -1798,6 +1803,7 @@ export interface components {
                 [key: string]: components["schemas"]["RangeLimit"];
             } | null;
             native_max: number | null;
+            native_max_by_band: number[][] | null;
             native_unit: string | null;
             /** @default  */
             reason: string;
@@ -2418,9 +2424,9 @@ export interface components {
                 [key: string]: unknown;
             }[];
         };
-        /** @description What the gateway asks a running app for, to build what this PC serves
+        /** @description What the gateway asks a running app for, to build what this computer serves
          *     (the bug report, a knowledge entry): ids and names, and the open
-         *     experiment's folder on this PC. */
+         *     experiment's folder on this computer. */
         RunningApp: {
             agent_session: string | null;
             experiment: string | null;
@@ -2688,45 +2694,6 @@ export interface components {
             reason: string | null;
             stopped: boolean;
             task_name: string | null;
-        };
-        /** @description POST /app/workflow/proposals/suggest: what the agent would decide, for
-         *     the operator to approve. */
-        SuggestBody: {
-            action?: string | null;
-            /** @default  */
-            actor?: string;
-            item_id: string;
-            outcome?: string | null;
-            patch?: {
-                [key: string]: unknown;
-            } | null;
-            proposal_id: string;
-            reason: string;
-            task_name: string;
-            values?: {
-                [key: string]: unknown;
-            } | null;
-        };
-        Suggested: {
-            /** @default false */
-            applied: boolean;
-            save_error: string | null;
-            saved: boolean | null;
-            suggestion_id: string | null;
-        };
-        SuggestionCard: {
-            decision: string;
-            evidence: {
-                [key: string]: unknown;
-            } | null;
-            no_evidence: string | null;
-            proposal: string;
-            proposal_id: string;
-            reason: string;
-        };
-        SuggestionDecided: {
-            applied: boolean;
-            proposal_id: string;
         };
         /** @description POST /app/experiment/protocol/supervision. */
         SupervisionBody: {

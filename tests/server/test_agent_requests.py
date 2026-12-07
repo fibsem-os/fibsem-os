@@ -388,9 +388,7 @@ def test_assist_asks_to_stop_as_it_asks_for_the_rest(
         refused = client.post(path, headers=AGENT, json=body)
         assert refused.status_code == 403, path
         assert _detail(refused)["error_type"] == "ask_first"
-        # the operator decides at Assist: the agent suggests
-        asks = "proposal_suggest" if path.endswith("decide") else "request_create"
-        assert asks in _detail(refused)["message"]
+        assert "request_create" in _detail(refused)["message"]
     filed = _file(client, STOP_MILL)
     assert filed.status_code == 202, filed.text
     # Something to stop.
@@ -1510,16 +1508,22 @@ def test_a_finished_request_never_moves_again(client, app):
     assert request.status == "cancelled"
 
 
-def test_a_request_can_t_decide_a_proposal(client, app):
-    """At Assist the operator decides; the agent suggests."""
+def test_a_decision_that_would_not_land_is_refused_at_filing(client, app):
+    """A decision goes in a request, after what it needs first, and is checked
+    as proposal_decide checks it: one on no pending proposal is refused."""
     decide = {
         "tool": "proposal_decide",
-        "arguments": {"item_id": "x", "task_name": "t", "proposal_id": "p"},
+        "arguments": {
+            "item_id": "x",
+            "task_name": "t",
+            "proposal_id": "p",
+            "outcome": "Confirmed",
+        },
     }
     refused = _file(client, NUDGE, decide)
     assert refused.status_code == 422, refused.text
-    assert _detail(refused)["error_type"] == "not_an_action"
-    assert "proposal_suggest" in _detail(refused)["message"]
+    assert _detail(refused)["error_type"] == "invalid_value"
+    assert _detail(refused)["tool"] == "proposal_decide"
     assert app.state.requests.pending() is None
 
 

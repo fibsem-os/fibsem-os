@@ -21,7 +21,7 @@ from __future__ import annotations
 import logging
 import math
 from dataclasses import dataclass, replace
-from typing import TYPE_CHECKING, Callable, List, Optional, Sequence, Tuple
+from typing import TYPE_CHECKING, Callable, Dict, List, Optional, Sequence, Tuple
 
 import matplotlib.lines as mlines
 import matplotlib.patches as mpatches
@@ -32,6 +32,8 @@ from fibsem.conversions import (
     image_to_microscope_image_coordinates,
     microscope_image_to_image_coordinates,
 )
+from fibsem.geometry import drawn
+from fibsem.milling.patterning import handles as edge_handles
 from fibsem.milling.patterning.plotting import bitmap_to_rgba
 from fibsem.milling.patterning.shapes import (
     COLOURS,
@@ -70,6 +72,7 @@ _BACKGROUND_COLOUR = "black"  # background milling stages
 _EXCLUSION_COLOUR = "black"  # exclusion shapes, whatever their stage's colour
 _DASHED_FILL_ALPHA = 0.15  # a preview's fill: there, but not milled yet
 _LINE_GRAB_PX = 6  # how near a line pattern a press grabs it, pixels
+_HANDLE_PX = 7  # an edge handle's square, pixels; a press this near grabs it
 # A stage's own style, over the spec's: (linestyle, fill alpha).
 STAGE_STYLES = {
     "filled": ("-", _FILL_ALPHA),
@@ -88,7 +91,13 @@ class PatternDrag:
     dy: float = 0.0
     phase: str = "press"  # then "move"s, then one "release"
     modifiers: Tuple[str, ...] = ()
-    part: str = "body"  # what was grabbed; the body moves the pattern
+    part: str = "body"  # what was grabbed: the body moves it, an edge resizes it,
+    # and "background" is a press on a background stage (index into those).
+    # For a pattern of drawn shapes: "draw" starts a new shape where the press
+    # was, and "shape:<handle>" drags a handle of the selected shape.
+    x: float = 0.0  # where the press was, metres (y up)
+    y: float = 0.0
+    item: Optional[int] = None  # the drawn shape under the press, if any
 
 
 class MillingPatternOverlay(CanvasOverlay):
@@ -108,6 +117,8 @@ class MillingPatternOverlay(CanvasOverlay):
         self._selected_index: Optional[int] = None
         self._image: Optional[FibsemImage] = None
         self._legend = None
+        # rows other overlays on this canvas show in this legend, by source
+        self._extra_legend: Dict[int, Tuple[list, list]] = {}
         self._colour: Optional[str] = None
         self._dashed = False
         self._stage_styles: List[str] = []
@@ -115,6 +126,8 @@ class MillingPatternOverlay(CanvasOverlay):
         self._style_index: Optional[int] = None
         self._legend_loc = "upper right"
         self._draggable = True
+        self._draw_kind: Optional[str] = None
+        self._selected_item: Optional[int] = None
         self.on_drag: Optional[Callable[[PatternDrag], None]] = None
         self._drag: Optional[PatternDrag] = None
         self._drag_from = (0.0, 0.0)  # where the drag pressed, metres
@@ -147,12 +160,11 @@ class MillingPatternOverlay(CanvasOverlay):
     def on_content_changed(self, rect: "ContentRect") -> None:
         # ax was cleared + new content drawn; re-create artists from cached stages
         self._remove_artists()
-        if (
-            not rect.is_empty
-            and (self._stages or self._background_stages)
-            and self._image is not None
-        ):
-            self._draw()
+        if rect.is_empty:
+            return
+        if (self._stages or self._background_stages) and self._image is not None:
+            self._draw_patterns()
+        self._draw_legend()
 
     # ── public API ────────────────────────────────────────────────────────
 
@@ -169,6 +181,8 @@ class MillingPatternOverlay(CanvasOverlay):
         stage_styles: Sequence[str] = (),
         stage_colours: Sequence[str] = (),
         draggable: bool = True,
+        draw_kind: Optional[str] = None,
+        selected_item: Optional[int] = None,
     ) -> None:
         """Display *stages* against *image*.
 
@@ -180,8 +194,13 @@ class MillingPatternOverlay(CanvasOverlay):
         ``STAGE_STYLES``, by index: a volume's slices cut, next and still to cut;
         ``stage_colours`` a stage its own colour, by index, over ``colour``.
         ``draggable`` lets a left-drag on a stage's pattern report to ``on_drag``.
+        When the selected stage's pattern is drawn shapes, ``draw_kind`` makes a
+        press anywhere start a new shape of that kind, and ``selected_item`` is
+        the shape whose handles are shown.
         """
         self._draggable = draggable
+        self._draw_kind = draw_kind
+        self._selected_item = selected_item
         self._stage_styles = list(stage_styles)
         self._stage_colours = list(stage_colours)
         self._colour = colour
@@ -202,6 +221,21 @@ class MillingPatternOverlay(CanvasOverlay):
         self._background_stages = []
         self._selected_index = None
         self._remove_artists()
+        self._draw_legend()  # rows from other overlays stay
+        if self._canvas is not None:
+            self._canvas.draw_idle()
+
+    def set_extra_legend_entries(
+        self, source: int, handles: Sequence, labels: Sequence[str]
+    ) -> None:
+        """Show another overlay's legend rows (*source* names it) above the
+        stages, so the canvas has one legend: the point of interest, the spot
+        burns. Empty rows take them out."""
+        if handles:
+            self._extra_legend[source] = (list(handles), list(labels))
+        elif self._extra_legend.pop(source, None) is None:
+            return
+        self._draw_legend()
         if self._canvas is not None:
             self._canvas.draw_idle()
 
@@ -209,16 +243,96 @@ class MillingPatternOverlay(CanvasOverlay):
 
     def press(self, x: float, y: float, modifiers: Sequence[str] = ()) -> bool:
         """Grab the pattern under (x, y), the selected stage's first. False, and
-        nothing grabbed, where there is none to move."""
-        if not self._draggable or self._image is None:
+        nothing grabbed, where there is none to move.
+
+        A press on a background stage only, with nothing of this task's under it,
+        reports one ``part="background"`` press (its index into the background
+        stages) and no drag: a click there picks that stage, it does not move it."""
+        if self._image is None:
             return False
-        tolerance = _LINE_GRAB_PX * self._image.metadata.pixel_size.x
-        index = stage_at(self._stages, x, y, tolerance, prefer=self._selected_index)
+        pixel = self._image.metadata.pixel_size.x
+        mods = tuple(modifiers)
+        part = self._handle_at(x, y, _HANDLE_PX * pixel)
+        if part is None and self._draw_kind and self._selected_drawn() is not None:
+            part = "draw"
+        if part is not None:
+            assert self._selected_index is not None  # handles are the selected's
+            self._drag_from = (x, y)
+            self._report(
+                PatternDrag(
+                    self._selected_index,
+                    modifiers=mods,
+                    part=part,
+                    x=x,
+                    y=y,
+                    item=self._selected_item,
+                )
+            )
+            return True
+        tolerance = _LINE_GRAB_PX * pixel
+        index = None
+        if self._draggable:
+            index = stage_at(self._stages, x, y, tolerance, prefer=self._selected_index)
         if index is None or getattr(self._stages[index], "pattern", None) is None:
-            return False
+            return self._press_background(x, y, tolerance)
         self._drag_from = (x, y)
-        self._report(PatternDrag(index, modifiers=tuple(modifiers)))
+        item = self._drawn_at(index, x, y, tolerance)
+        self._report(PatternDrag(index, modifiers=mods, x=x, y=y, item=item))
         return True
+
+    def _drawn_at(self, index: int, x: float, y: float, tolerance: float):
+        """The drawn shape of stage *index* under (x, y), or None."""
+        pattern = getattr(self._stages[index], "pattern", None)
+        shapes = getattr(pattern, "drawn", None)
+        if not shapes:
+            return None
+        point = pattern.point
+        return drawn.pick(shapes, x - point.x, y - point.y, tolerance)
+
+    def _selected_drawn(self):
+        """The selected stage's pattern, when it is made of drawn shapes."""
+        if not self._draggable or self._selected_index is None:
+            return None
+        if not 0 <= self._selected_index < len(self._stages):
+            return None
+        pattern = getattr(self._stages[self._selected_index], "pattern", None)
+        return pattern if getattr(pattern, "drawn", None) is not None else None
+
+    def _press_background(self, x: float, y: float, tolerance: float) -> bool:
+        index = stage_at(self._background_stages, x, y, tolerance)
+        if index is None or self.on_drag is None:
+            return False
+        self.on_drag(PatternDrag(index, part="background"))
+        return True
+
+    def _selected_handles(self) -> list:
+        """The selected stage's edge handles, when its patterns can be dragged."""
+        if not self._draggable or self._selected_index is None:
+            return []
+        if not 0 <= self._selected_index < len(self._stages):
+            return []
+        pattern = getattr(self._stages[self._selected_index], "pattern", None)
+        if pattern is None:
+            return []
+        if getattr(pattern, "drawn", None) is not None:
+            item = self._selected_item
+            if item is None or not 0 <= item < len(pattern.drawn):
+                return []
+            px, py = pattern.point.x, pattern.point.y
+            return [
+                edge_handles.Handle(f"shape:{part}", px + hx, py + hy, 0.0, 0.0)
+                for part, hx, hy in drawn.handles(pattern.drawn[item])
+            ]
+        return edge_handles.handles(pattern)
+
+    def _handle_at(self, x: float, y: float, tolerance: float) -> Optional[str]:
+        """The selected stage's handle under (x, y), the nearest, or None."""
+        near = [
+            (math.hypot(h.x - x, h.y - y), h.part)
+            for h in self._selected_handles()
+            if abs(h.x - x) <= tolerance and abs(h.y - y) <= tolerance
+        ]
+        return min(near)[1] if near else None
 
     def move(self, x: float, y: float) -> None:
         if self._drag is not None:
@@ -281,6 +395,9 @@ class MillingPatternOverlay(CanvasOverlay):
             except Exception:
                 pass
         self._artists.clear()
+        self._remove_legend()
+
+    def _remove_legend(self) -> None:
         if self._legend is not None:
             try:
                 self._legend.remove()
@@ -289,6 +406,10 @@ class MillingPatternOverlay(CanvasOverlay):
             self._legend = None
 
     def _draw(self) -> None:
+        self._draw_patterns()
+        self._draw_legend()
+
+    def _draw_patterns(self) -> None:
         if self._ax is None or self._image is None:
             return
         if not self._stages and not self._background_stages:
@@ -331,7 +452,27 @@ class MillingPatternOverlay(CanvasOverlay):
                     getattr(stage, "name", i),
                 )
         self._style_index = None
-        self._draw_legend()
+        self._draw_handles(shape, pixelsize)
+
+    def _draw_handles(self, shape, pixelsize: float) -> None:
+        """A small square on each resizable edge of the selected stage."""
+        if self._ax is None:
+            return
+        for h in self._selected_handles():
+            centre = microscope_image_to_image_coordinates(
+                Point(h.x, h.y), shape, pixelsize
+            )
+            artist = mpatches.Rectangle(
+                (centre.x - _HANDLE_PX / 2, centre.y - _HANDLE_PX / 2),
+                _HANDLE_PX,
+                _HANDLE_PX,
+                facecolor="white",
+                edgecolor=self._stage_colour(self._selected_index or 0),
+                linewidth=1.0,
+                zorder=_PATTERN_ZORDER + 4,
+            )
+            self._ax.add_artist(artist)
+            self._artists.append(artist)
 
     def _stage_colour(self, index: int) -> str:
         if index < len(self._stage_colours):
@@ -356,8 +497,13 @@ class MillingPatternOverlay(CanvasOverlay):
         return "--" if self._dashed else "-"
 
     def _draw_legend(self) -> None:
-        """Colour-keyed legend of stage names, top-right."""
-        handles = [
+        """Colour-keyed legend of stage names, top-right, below the rows of
+        the other overlays that share it."""
+        self._remove_legend()
+        if self._ax is None:
+            return
+        extra = [h for rows, _ in self._extra_legend.values() for h in rows]
+        handles = extra + [
             mpatches.Patch(
                 facecolor=to_rgba(self._stage_colour(i), self._fill_alpha(i)),
                 edgecolor=self._stage_colour(i),

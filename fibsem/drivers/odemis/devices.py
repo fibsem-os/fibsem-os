@@ -33,7 +33,13 @@ import numpy as np
 
 from fibsem.devices.beam import UNBOUNDED_SHIFT_LIMITS, Beam
 from fibsem.devices.chamber import Chamber
-from fibsem.devices.core import Device, ParameterMetadata, Resources, resources_of
+from fibsem.devices.core import (
+    Device,
+    ParameterMetadata,
+    Resources,
+    query,
+    resources_of,
+)
 from fibsem.devices.entries import beam_type_of
 from fibsem.devices.fm import FM, Camera, FilterSet, LightSource, Objective
 from fibsem.devices.stage import Stage, axis_limits_from_degrees
@@ -605,6 +611,11 @@ class OdemisFMCamera(Camera):
         # not all cameras publish a baseline (only some drivers set MD_BASELINE)
         self._offset = camera_md.get(model.MD_BASELINE, 0)
 
+    def read_max_value(self) -> int:
+        # odemis gives a detector's depth as the last entry of its shape: 4096
+        # for a 12-bit camera
+        return int(self._camera.shape[-1]) - 1
+
     def read_exposure_time(self) -> float:
         return self._camera.exposureTime.value
 
@@ -755,7 +766,21 @@ class OdemisFMLightSource(LightSource):
             limits=RangeLimit(min=0.0, max=1.0),
             native_max=power.range[1],
             native_unit=getattr(power, "unit", None),
+            native_max_by_band=self._max_power_by_band(),
         )
+
+    def _max_power_by_band(self) -> Optional[Dict[float, float]]:
+        """Each source's full power, by its band's centre in nm, as the filter set
+        names the bands: odemis keeps one maximum per source and changes the
+        stream's power range to the selected one's. None when it can't say."""
+        try:
+            emitter = self._stream.emitter
+            bands = emitter.spectra.value
+            tops = emitter.power.range[1]
+            return {band[2] * 1e9: float(top) for band, top in zip(bands, tops)}
+        except Exception as e:  # a display help, never a reason to fail metadata
+            logger.debug(f"No per-band power maximum from odemis: {e}")
+            return None
 
 
 class OdemisFMFilterSet(FilterSet):
@@ -1010,6 +1035,28 @@ class OdemisFMObjective(Objective):
         return True
 
 
+def fm_placement_from_metadata(
+    metadata: dict,
+) -> Tuple[Optional[Tuple[float, float]], Optional[Tuple[float, float]]]:
+    """The FM's origin (CALIB dx, dy, metres) and imaging pose (FM posture rz, rx, as
+    r, t in degrees) from stage-bare's metadata, each None where it is not stated."""
+    from odemis import model
+
+    calib = metadata.get(model.MD_CALIB) or {}
+    posture = metadata.get(model.MD_FAV_FM_POS_ACTIVE) or {}
+    origin = (
+        (float(calib["dx"]), float(calib["dy"]))
+        if "dx" in calib and "dy" in calib
+        else None
+    )
+    pose = (
+        (math.degrees(posture["rz"]) % 360.0, math.degrees(posture["rx"]))
+        if "rz" in posture and "rx" in posture
+        else None
+    )
+    return origin, pose
+
+
 class OdemisFM(FM):
     """The Odemis FM group: a channel set up on the stream, then a frame; and live
     view, as the stream running with the camera's frames pulled."""
@@ -1020,10 +1067,33 @@ class OdemisFM(FM):
         parent: Any = None,
         resources: Optional[Resources] = None,
         emitter: Any = None,
+        vendor_stage: Any = None,
     ):
         super().__init__(name="fm", parent=parent, resources=resources)
         self._stream = stream
         self._emitter = emitter
+        # stage-bare, whose metadata states where the FM is; None where odemis has
+        # none, and then there is nothing to read.
+        self._vendor_stage = vendor_stage
+        self.placement_source = "odemis" if vendor_stage is not None else None
+
+    def facts(self) -> Dict[str, Any]:
+        """Whether odemis states the FM's place, so a computer reaching this FM
+        through its Device Server offers "Read from odemis" too."""
+        return {**super().facts(), "placement_source": self.placement_source}
+
+    @query
+    def vendor_placement(self) -> Dict[str, Optional[List[float]]]:
+        """stage-bare's CALIB dx, dy (metres) as ``offset`` and its FM posture rz,
+        rx (degrees) as ``pose``, each None where odemis states none. It moves
+        nothing."""
+        if self._vendor_stage is None:
+            return {"offset": None, "pose": None}
+        origin, pose = fm_placement_from_metadata(self._vendor_stage.getMetadata())
+        return {
+            "offset": list(origin) if origin is not None else None,
+            "pose": list(pose) if pose is not None else None,
+        }
 
     def check_health(self) -> Optional[str]:
         """Whether odemis answers: one live read, the camera's exposure time."""
@@ -1168,6 +1238,11 @@ def bind_odemis_fm(
             "that odemis is running (odemis-start) and that this user is in the "
             "'odemis' group."
         ) from e
+    try:
+        vendor_stage = model.getComponent(role="stage-bare")
+    except LookupError:
+        # Not every odemis has one; the FM works without, with nothing to read.
+        vendor_stage = None
     stream = FluoStream(
         name="fm-stream",
         detector=camera,
@@ -1189,7 +1264,9 @@ def bind_odemis_fm(
         "filter_set": OdemisFMFilterSet(stream, **common),
     }
     parts["camera"].configure(config)
-    group = OdemisFM(stream, emitter=light_source, **common).fill_roles(**parts)
+    group = OdemisFM(
+        stream, emitter=light_source, vendor_stage=vendor_stage, **common
+    ).fill_roles(**parts)
     devices = {device.name: device.connect() for device in [group, *parts.values()]}
     # Full power is the selected source's (each LED has its own maximum), and the
     # stream's power range follows the excitation: read the power's scale again.

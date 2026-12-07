@@ -206,7 +206,7 @@ def test_toolbar_shows_only_view_scalebar_crosshair():
     assert w.canvas.btn_toggle_scalebar.isHidden() is False  # scalebar toggle
     assert w.canvas.btn_toggle_crosshair.isHidden() is False  # crosshair toggle
     assert w.canvas.btn_contrast.isHidden() is True  # dropped
-    assert w.canvas.btn_toggle_ruler.isHidden() is True  # dropped
+    assert w.canvas.btn_measure.isHidden() is True  # dropped
 
 
 def test_legend_entries_markers_and_patch():

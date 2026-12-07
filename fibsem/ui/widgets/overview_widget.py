@@ -59,7 +59,6 @@ from fibsem.config import (
     POSITION_FOV_HEIGHT,
     POSITION_FOV_WIDTH,
 )
-from fibsem.fm.composite import auto_clim
 from fibsem.geometry.projection import (
     BeamStageProjection,
     lifted,
@@ -102,7 +101,7 @@ from fibsem.ui.control import control_of
 from fibsem.ui.qt.threading import FunctionWorker
 from fibsem.ui.widgets.aligned_image_panel import AlignedImagePanel
 from fibsem.ui.widgets.canvas.aligned_images import AlignedImages
-from fibsem.ui.widgets.canvas.contrast_gamma_control import ContrastGammaControl
+from fibsem.ui.widgets.canvas.contrast_panel import ContrastPanel
 from fibsem.ui.widgets.canvas.overlay_controls import (
     CanvasOverlayControls,
     CanvasPopover,
@@ -130,6 +129,7 @@ from fibsem.ui.widgets.canvas.real_space_canvas import (
     ImageRegion,
 )
 from fibsem.ui.widgets.canvas.stage_frame import StageFrame
+from fibsem.ui.widgets.canvas.view_info_bar import ViewInfoBar, show_stage
 from fibsem.ui.widgets.custom_widgets import (
     IconToolButton,
     ValueSpinBox,
@@ -139,6 +139,7 @@ from fibsem.ui.widgets.fibsem_overview_settings_widget import (
 )
 from fibsem.ui.widgets.overview_base import OverviewWidgetBase
 from fibsem.ui.widgets.overview_confirmation_dialog import OverviewConfirmationDialog
+from fibsem.ui.widgets.overview_contrast import contrast_limits, stretched_sample
 from fibsem.ui.widgets.overview_list_widget import OverviewListWidget
 from fibsem.ui.widgets.progress_widget import FibsemProgressWidget, ProgressUpdate
 from fibsem.ui.widgets.stage_control_widget import beam_move_refusal
@@ -248,36 +249,6 @@ DEFAULT_GRIDBAR_WIDTH_UM = 20.0
 # How much ground the working area gives the planned grid, as a multiple of its size:
 # a quarter of the grid spare on each side. See `_declare_working_area`.
 _PLAN_FRAMING = 1.5
-
-
-# How many pixels the contrast limits are taken from. `auto_clim`'s own cap, and for
-# the same reason: the percentile over a full mosaic is the expensive part, and it is
-# visually identical on a subsample.
-_CLIM_SAMPLES = 250_000
-
-
-def _contrast_limits(values: np.ndarray, acquired: np.ndarray) -> Tuple[float, float]:
-    """Where to put black and white, taken from the acquired pixels only.
-
-    The unacquired zeros are most of a part-finished mosaic and are not drawn, so letting
-    them win the minimum squeezes what *is* there into the top of the range -- which
-    renders a half-done overview visibly bleached.
-
-    Percentiles rather than min/max, and the same 1st/99th `fibsem.fm.composite.auto_clim`
-    picks: the boundary between an acquired tile and the nothing beside it is not
-    perfectly sharp once a display filter has run over it, and a handful of pixels should
-    not decide the whole stretch.
-    """
-    sample = values[acquired]
-    if sample.size == 0:
-        # Nothing acquired. Any limits will do -- every pixel is about to be transparent
-        # -- but they have to be finite, and `auto_clim` indexes into what it is given.
-        return 0.0, 1.0
-    if sample.size > _CLIM_SAMPLES:
-        # `auto_clim` strides a 2-D frame down before taking percentiles, for the same
-        # reason; masking has already flattened this one, so it is done here.
-        sample = sample[:: int(np.ceil(sample.size / _CLIM_SAMPLES))]
-    return auto_clim(sample)
 
 
 def _as_colour_and_coverage(
@@ -447,7 +418,7 @@ class OverviewRecord:
     the run, because that is the thing a user acquired and the thing they mean.
 
     Structurally compatible with the fluorescence side's `PlacedOverviewImageRecord`:
-    `OverviewListWidget` reads `id`, `label`, `detail`, `visible` and `flag` off
+    `OverviewListWidget` reads `id`, `label`, `detail`, `visible`, `opacity` and `flag` off
     whatever it is given, and both overviews use the same list.
     """
 
@@ -462,6 +433,7 @@ class OverviewRecord:
         self.label = label
         self.keys = list(keys)
         self.visible = True
+        self.opacity = 1.0  # 0 to 1: how much of an overview under it shows through
         self.pixel_size: Optional[float] = None
         # Which way of looking at the sample this was acquired in. Records outlive the
         # canvas's contents -- switching view clears the images and re-places only the
@@ -678,7 +650,10 @@ class FibsemOverviewWidget(OverviewWidgetBase):
             self._toggle_contrast,
             checkable=True,
         )
-        self.contrast_control = ContrastGammaControl(self.canvas)
+        # In each tile's stretched values, 0 to 1: tiles are stretched one by one.
+        self.contrast_control = ContrastPanel(self.canvas, value_range=(0.0, 1.0))
+        # Under the canvas, as under the chamber view: the same stage bar.
+        self.stage_bar = ViewInfoBar("Stage", choosable=False, highlight_changes=True)
         self.contrast_control.changed.connect(self._reapply_contrast)
 
         # The grid's bars, where they should be. Off by default: it is a reference you
@@ -1011,6 +986,7 @@ class FibsemOverviewWidget(OverviewWidgetBase):
         self.overview_list = OverviewListWidget()
         self.overview_list.visibility_toggled.connect(self.set_overview_visible)
         self.overview_list.remove_requested.connect(self.remove_overview)
+        self.overview_list.opacity_changed.connect(self.set_overview_opacity)
         overviews_panel = self._section("Overviews", self.overview_list)
         # In the panel header rather than under the list: loading acts on the section
         # as a whole, not on any row in it, and a full-width button below the rows read
@@ -1073,6 +1049,7 @@ class FibsemOverviewWidget(OverviewWidgetBase):
         pane_layout.setSpacing(0)
         pane_layout.addWidget(self.view_strip)
         pane_layout.addWidget(self.canvas, stretch=1)
+        pane_layout.addWidget(self.stage_bar)
 
         # A splitter rather than a fixed column, so a user can give the canvas the whole
         # window on a small screen. The canvas takes the extra room as the window grows.
@@ -1500,10 +1477,12 @@ class FibsemOverviewWidget(OverviewWidgetBase):
         return record.overlay if record is not None else None
 
     def _prompt_for_aligned_image(self) -> None:
+        from fibsem.fm.reader import SUFFIXES
+
         path = ui_utils.open_existing_file_dialog(
             msg="Select a fluorescence image to lay over the overview",
             path=str(self._save_directory or os.getcwd()),
-            _filter="Images (*.ome.tiff *.ome.tif *.tiff *.tif *.png *.jpg *.jpeg)",
+            _filter=f"Images ({' '.join('*' + s for s in SUFFIXES)})",
             parent=self,
         )
         if not path:
@@ -1517,9 +1496,9 @@ class FibsemOverviewWidget(OverviewWidgetBase):
         :meth:`load_aligned_image` does. Any other -- a file from another microscope,
         a screenshot -- goes through the import dialog first. Returns its key.
         """
-        from fibsem.fm.reader import RASTER_SUFFIXES
+        from fibsem.fm.reader import TIFF_SUFFIXES
 
-        if not path.lower().endswith(RASTER_SUFFIXES):
+        if path.lower().endswith(TIFF_SUFFIXES):
             image = self._read_fluorescence_image(path)
             if image is not None and self._can_place(image):
                 return self.add_aligned_image(
@@ -1552,7 +1531,7 @@ class FibsemOverviewWidget(OverviewWidgetBase):
         except Exception as e:  # noqa: BLE001 - said, not fatal
             logger.error(f"Could not read {path} for import: {e}")
             notification_service.show_toast(
-                f"Could not read {os.path.basename(path)}.", "error"
+                f"Could not read {os.path.basename(path)}: {e}", "error"
             )
             return None
         dialog = ImportImageDialog(source, parent=self)
@@ -1566,8 +1545,9 @@ class FibsemOverviewWidget(OverviewWidgetBase):
 
         source = dialog.source
         try:
-            geometry = assumed_geometry(self.microscope)
-            pose = assumed_pose(self.microscope)
+            own_camera = not source.from_other_microscope
+            geometry = assumed_geometry(self.microscope, own_camera)
+            pose = assumed_pose(self.microscope, own_camera)
             roles, shape = dialog.roles, source.data.shape
             height, width = shape[roles.index("Y")], shape[roles.index("X")]
             projection = FMStageProjection(
@@ -1604,10 +1584,9 @@ class FibsemOverviewWidget(OverviewWidgetBase):
         over, anything already there."""
         folder = self.aligned_image_folder()
         os.makedirs(folder, exist_ok=True)
-        stem = name
-        for suffix in (".tiff", ".tif", ".png", ".jpeg", ".jpg", ".ome"):
-            if stem.lower().endswith(suffix):
-                stem = stem[: -len(suffix)]
+        stem = os.path.splitext(name)[0]
+        if stem.lower().endswith(".ome"):
+            stem = stem[: -len(".ome")]
         path = os.path.join(folder, f"{stem}.ome.tiff")
         count = 1
         while os.path.exists(path):
@@ -2321,6 +2300,7 @@ class FibsemOverviewWidget(OverviewWidgetBase):
                     record.keys.append(key)
             for key in record.keys:
                 self.canvas.set_image_visible(key, record.visible)
+                self.canvas.set_image_opacity(key, record.opacity)
         self._refresh_view_selector()
         self._refresh_context_overlays()
         self._refresh_overview_list()
@@ -2429,8 +2409,23 @@ class FibsemOverviewWidget(OverviewWidgetBase):
     # ── contrast and gamma ────────────────────────────────────────────────
 
     def _toggle_contrast(self) -> None:
-        """Show or hide the floating contrast popover, anchored under its button."""
+        """Show or hide the floating contrast panel, anchored under its button."""
         self.contrast_control.set_open(self.btn_contrast.isChecked(), self.btn_contrast)
+        self._feed_contrast()
+
+    def _feed_contrast(self) -> None:
+        """Give the contrast panel the shown mosaic's stretched values, for its
+        histogram and Auto. Only while it is open or on Auto: the sample is a pass
+        over every shown tile."""
+        panel = self.contrast_control
+        if not (panel.isVisible() or panel.auto):
+            return
+        shown = (
+            r
+            for r in self._records.values()
+            if r.visible and r.view == self._current_view
+        )
+        panel.set_data(stretched_sample(t for r in shown for t in r.images))
 
     def _patch(
         self, tile: "_PlacedTile", region: ImageRegion, max_px: int
@@ -2607,7 +2602,7 @@ class FibsemOverviewWidget(OverviewWidgetBase):
         source = np.asarray(image.data)
         raw = downsample(source, max_px)
         acquired = downsample_mask(source > 0, max_px)
-        clim = _contrast_limits(raw, acquired)
+        clim = contrast_limits(raw, acquired)
         return _PlacedTile(
             grey=downsample(data, max_px),
             acquired=acquired,
@@ -2719,8 +2714,10 @@ class FibsemOverviewWidget(OverviewWidgetBase):
         """Rebuild the list from the records.
 
         Called wherever a record appears, disappears or gains a tile -- the row shows a
-        tile count, so a run in progress has to keep up with itself.
+        tile count, so a run in progress has to keep up with itself. The contrast
+        panel's histogram follows the mosaic for the same reason.
         """
+        self._feed_contrast()
         for record in self._records.values():
             self._flag_scan_rotation(record)
         self.overview_list.set_records(self.overviews)
@@ -3223,39 +3220,22 @@ class FibsemOverviewWidget(OverviewWidgetBase):
         self._target = self._lifted(frame, deepcopy(sent_to), sign=-1.0)
 
     def _refresh_stage_info(self) -> None:
-        """Say where the stage is, in the canvas's bottom-left info bar.
+        """Say where the stage is, on the stage bar under the canvas, as the chamber
+        view does: the view the stage is in (the canvas can be showing another), the
+        axes, and the milling angle, which is what the tilt means on the beam side.
 
-        The marker shows *where*; this says the numbers, which is what you need to write
-        one down, or to check you are where you meant to be. On the canvas rather than
-        in the settings column because it describes what is being looked at.
-
-        The view rides along because on this tab it is not a given: the canvas can be
-        showing one view while the stage sits in another, and a position without the
-        direction it was read from is half an answer.
-
-        So does the milling angle, which is what the stage tilt *means* on the beam
-        side -- the angle the ion beam makes with the sample surface, and the number a
-        milling pose is actually chosen for. The fluorescence tab deliberately leaves it
-        out, on the grounds that it is meaningless through a camera and belongs here if
-        anywhere.
-
-        No hardware: `get_current_milling_angle` is arithmetic over the pose it is
-        given, the same as `get_stage_orientation`. It can refuse -- a position with no
-        tilt has no angle -- and is dropped on its own rather than taking the rest of
-        the line with it.
+        No hardware: `current_milling_angle` is arithmetic over the pose it is given.
+        It can refuse -- a position with no tilt has no angle -- and is dropped on its
+        own rather than taking the rest of the bar with it.
         """
         position = self.session.stage_position
-        if position is None:
-            self.canvas.set_info_text(None)
-            return
-        parts = [position.pretty]
         view = self.acquisition_view
-        if view is not None:
-            parts.append(view.label)
-        angle = self._milling_angle()
-        if angle is not None:
-            parts.append(f"milling {angle:.1f}°")
-        self.canvas.set_info_text("   |   ".join(parts))
+        show_stage(
+            self.stage_bar,
+            position,
+            orientation=None if view is None or position is None else view.label,
+            milling_angle=self._milling_angle(),
+        )
 
     def _milling_angle(self) -> Optional[float]:
         """The milling angle for the cached pose, in degrees, or None if it has none."""

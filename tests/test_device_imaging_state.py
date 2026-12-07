@@ -212,12 +212,12 @@ def test_an_offset_fm_with_no_declared_geometry_warns_at_connect(tmp_path):
 
     def drop_devices(data):
         fm = utils.configuration_device(data, "fm")
-        for key in ("origin", "available_orientations", "range"):
+        for key in ("offset", "available_orientations", "range"):
             del fm[key]
 
     path = _write_config(tmp_path, IFLM_CONFIG, drop_devices)
 
-    assert "declares no `origin`" in _warnings_from(_microscope(path))
+    assert "declares no `offset`" in _warnings_from(_microscope(path))
 
 
 def test_a_compustage_fm_origin_is_an_offset_not_a_phantom(tmp_path):
@@ -225,7 +225,7 @@ def test_a_compustage_fm_origin_is_an_offset_not_a_phantom(tmp_path):
     the objective's centre, travelled by after the flip, so it no longer warns."""
 
     def add_offset(data):
-        utils.configuration_device(data, "fm")["origin"] = {"x": 50e-6}
+        utils.configuration_device(data, "fm")["offset"] = {"x": 50e-6}
 
     path = _write_config(tmp_path, ARCTIS_CONFIG, add_offset)
     microscope = _microscope(path)

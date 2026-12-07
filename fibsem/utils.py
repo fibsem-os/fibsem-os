@@ -26,7 +26,7 @@ from fibsem.structures.system import (
     DeviceEntry,
     MicroscopeSettings,
 )
-from fibsem.util import app_log
+from fibsem.util import app_log, log_fields
 
 if TYPE_CHECKING:
     from fibsem.microscope import FibsemMicroscope
@@ -256,13 +256,16 @@ def configure_logging(
     file_handler = logging.FileHandler(logfile, encoding="utf-8")
     stream_handler = logging.StreamHandler(sys.stdout)
     stream_handler.setLevel(logging.INFO if _DEBUG is False else logging.DEBUG)
+    # The same lines as JSON, beside the text log (fibsem.util.log_fields).
+    json_handler = log_fields.json_handler(logfile)
 
     logging.basicConfig(
         format="%(asctime)s — %(name)s — %(levelname)s — %(funcName)s:%(lineno)d — %(message)s",
         level=log_level,
         # Multiple handlers can be added to your logging configuration.
         # By default log messages are appended to the file if it exists already
-        handlers=[file_handler, stream_handler],
+        handlers=[file_handler, stream_handler]
+        + ([json_handler] if json_handler is not None else []),
         force=True,
     )
     # force=True closed the program's own log with the rest: open it again.
@@ -589,6 +592,7 @@ def written_configuration_keys() -> Set[str]:
                         keys.add(f"{device}.mount_transform")
                         keys.add(f"{device}.camera_tilt")
                         keys.add(f"{device}.remote")
+                        keys.add(f"{device}.tunnel")
                     keys.update(
                         f"{device}.{k}"
                         for k in entry
@@ -880,13 +884,14 @@ def write_device_calibration(
 
 def write_fm_placement(
     path: Union[str, Path],
-    origin: Tuple[float, float],
+    offset: Tuple[float, float],
     pose: Optional[Tuple[float, float]],
 ) -> None:
     """Record where an offset FM is from the beams and the pose it images in, on the
     ``fm`` entry of the configuration at *path*.
 
-    *origin* is (x, y) in metres; a z the entry states is kept. *pose* is (r, t) in
+    *offset* is (x, y) in metres, the stage travel from the beams; a z the entry
+    states is kept. *pose* is (r, t) in
     degrees, or None for the FIB pose (``available_orientations: [FIB]``).
 
     Raises:
@@ -897,9 +902,9 @@ def write_fm_placement(
     entry = next((d for d in devices if d.get("name") == "fm"), None)
     if entry is None:
         raise ValueError(f"{path} has no fm device to write the FM's place into.")
-    origin_dict = dict(entry.get("origin") or {})
-    origin_dict["x"], origin_dict["y"] = float(origin[0]), float(origin[1])
-    entry["origin"] = origin_dict
+    offset_dict = dict(entry.get("offset") or {})
+    offset_dict["x"], offset_dict["y"] = float(offset[0]), float(offset[1])
+    entry["offset"] = offset_dict
     if pose is None:
         entry.pop("pose", None)
         entry["available_orientations"] = ["FIB"]

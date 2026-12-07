@@ -41,6 +41,7 @@ from typing import Annotated, Dict, List, Optional, Tuple, Union
 from urllib.parse import quote, unquote
 
 from fibsem import diagnostics
+from fibsem.acting import tagged
 from fibsem.ai.agent import instruments, sources
 from fibsem.ai.agent.mcp import agent_view
 from fibsem.api.catalog import (
@@ -421,12 +422,15 @@ def _name_the_client(mcp, client):
         return await call_next(ctx)
 
     async def tag_call(ctx, call_next):
-        # The tool call's id, for the server's record of it.
+        # The tool call's id, for the server's record of it, and on this
+        # process's log lines while the call runs (fibsem.util.log_fields).
         meta = getattr(ctx, "meta", None)
         found = meta.get(TOOL_USE_ID) if isinstance(meta, dict) else None
-        token = _call_id.set(found if isinstance(found, str) else None)
+        found = found if isinstance(found, str) else None
+        token = _call_id.set(found)
         try:
-            return await call_next(ctx)
+            with tagged(found):
+                return await call_next(ctx)
         finally:
             _call_id.reset(token)
 
@@ -601,30 +605,6 @@ def build_mcp_server(
         known_root["root"] = (experiment or {}).get("path")
         return known_root["root"]
 
-    def server_report_session(
-        session_id: Optional[str] = None,
-        model: Optional[str] = None,
-        goal: Optional[str] = None,
-        budget_usd: Optional[float] = None,
-        spent_usd: Optional[float] = None,
-        turns: Optional[int] = None,
-        ended: Optional[bool] = None,
-        reason: Optional[str] = None,
-    ):
-        return _tool(
-            "server_report_session",
-            **_given(
-                session_id=session_id,
-                model=model,
-                goal=goal,
-                budget_usd=budget_usd,
-                spent_usd=spent_usd,
-                turns=turns,
-                ended=ended,
-                reason=reason,
-            ),
-        )
-
     def stage_get_position():
         data, err = _route("stage_get_position")
         return err if err else {"position": data["value"]}
@@ -712,17 +692,6 @@ def build_mcp_server(
             filename=filename,
         )
         return err if err else _with_images(data["result"])
-
-    def microscope_set_state(microscope_state: dict):
-        return _routed("microscope_set_state", microscope_state=dict(microscope_state))
-
-    def service_wait_for_run(
-        service: str, run_id: Optional[str] = None, wait: float = 60.0
-    ):
-        data, err = _route(
-            "service_wait_for_run", service=service, run_id=run_id, wait=wait
-        )
-        return err if err else _with_images(data)
 
     def _given(**params):
         """The *params* that are given (not None): a body that leaves out the rest."""
@@ -1040,9 +1009,6 @@ def build_mcp_server(
         meta = {"grid_name": grid_name, "filename": filename, **_image_header(resp)}
         return [_viewed(meta), Image(data=resp.content, format="jpeg")]
 
-    def experiment_add_note(text: str, item_name: Optional[str] = None):
-        return _tool("experiment_add_note", text=str(text), item_name=item_name)
-
     def experiment_message_operator(
         text: str,
         item_name: Optional[str] = None,
@@ -1056,190 +1022,11 @@ def build_mcp_server(
             body["waits"] = True
         return _tool("experiment_message_operator", **body)
 
-    def request_create(actions: list, reason: str):
-        body = {"actions": list(actions), "reason": str(reason)}
-        return _tool("request_create", **body)
-
-    def request_withdraw(request_id: str, reason: str):
-        return _routed("request_withdraw", request_id=request_id, reason=str(reason))
-
-    def request_list():
-        data, err = _route("request_list")
-        return err if err else _with_images(data)
-
     def item_apply_protocol(item_name: str, task_names: Optional[List[str]] = None):
         return _routed(
             "item_apply_protocol",
             item_name=item_name,
             task_names=list(task_names) if task_names else None,
-        )
-
-    def item_reorder_milling_stages(
-        item_name: str, task_name: str, milling_key: str, order: list, version: str
-    ):
-        return _routed(
-            "item_reorder_milling_stages",
-            item_name=item_name,
-            task_name=task_name,
-            milling_key=milling_key,
-            order=list(order),
-            version=version,
-        )
-
-    def protocol_reorder_milling_stages(
-        task_name: str, milling_key: str, order: list, version: str
-    ):
-        return _routed(
-            "protocol_reorder_milling_stages",
-            task_name=task_name,
-            milling_key=milling_key,
-            order=list(order),
-            version=version,
-        )
-
-    def item_update(item_name: str, patch: dict, version: str):
-        return _routed(
-            "item_update", item_name=item_name, patch=dict(patch), version=str(version)
-        )
-
-    def protocol_update_task_config(task_name: str, patch: dict, version: str):
-        return _routed(
-            "protocol_update_task_config",
-            task_name=task_name,
-            patch=dict(patch),
-            version=str(version),
-        )
-
-    def item_update_task_config(
-        item_name: str, task_name: str, patch: dict, version: str
-    ):
-        return _routed(
-            "item_update_task_config",
-            item_name=item_name,
-            task_name=task_name,
-            patch=dict(patch),
-            version=str(version),
-        )
-
-    def protocol_reorder_tasks(order: list):
-        return _tool("protocol_reorder_tasks", order=list(order))
-
-    def protocol_set_task_requirements(
-        task_name: str, requires: Optional[list] = None, required: Optional[bool] = None
-    ):
-        return _routed(
-            "protocol_set_task_requirements",
-            task_name=task_name,
-            **_given(
-                requires=None if requires is None else list(requires),
-                required=None if required is None else bool(required),
-            ),
-        )
-
-    def protocol_set_lamella_defaults(
-        use_petname: Optional[bool] = None,
-        name_prefix: Optional[str] = None,
-        poi: Optional[dict] = None,
-        alignment_area: Optional[dict] = None,
-    ):
-        return _tool(
-            "protocol_set_lamella_defaults",
-            **_given(
-                use_petname=use_petname,
-                name_prefix=name_prefix,
-                poi=poi,
-                alignment_area=alignment_area,
-            ),
-        )
-
-    def protocol_save(name: str, overwrite: bool = False):
-        return _tool("protocol_save", name=name, overwrite=bool(overwrite))
-
-    def protocol_reorder_grid_tasks(order: list):
-        return _tool("protocol_reorder_grid_tasks", order=list(order))
-
-    def protocol_set_grid_task_requirements(task_name: str, requires: list):
-        return _routed(
-            "protocol_set_grid_task_requirements",
-            task_name=task_name,
-            requires=list(requires),
-        )
-
-    def workflow_queue_grids(task_names: list, grid_names: list):
-        return _tool(
-            "workflow_queue_grids",
-            task_names=list(task_names),
-            grid_names=list(grid_names),
-        )
-
-    def workflow_start(task_names: list, item_names: Optional[list] = None):
-        payload = {"task_names": list(task_names)}
-        if item_names is not None:
-            payload["item_names"] = list(item_names)
-        return _tool("workflow_start", **payload)
-
-    def workflow_plan(
-        task_names: list,
-        item_names: Optional[list] = None,
-        add: bool = False,
-        run_next: bool = False,
-    ):
-        payload = {
-            "task_names": list(task_names),
-            "add": bool(add),
-            "run_next": bool(run_next),
-        }
-        if item_names is not None:
-            payload["item_names"] = list(item_names)
-        return _tool("workflow_plan", **payload)
-
-    def workflow_plan_grids(
-        task_names: list, grid_names: Optional[list] = None, screen_all: bool = False
-    ):
-        payload = {"task_names": list(task_names), "screen_all": bool(screen_all)}
-        if grid_names is not None:
-            payload["grid_names"] = list(grid_names)
-        return _tool("workflow_plan_grids", **payload)
-
-    def workflow_start_grids(
-        task_names: list,
-        grid_names: Optional[list] = None,
-        screen_all: bool = False,
-        unload_at_end: bool = False,
-        report_at_end: bool = False,
-    ):
-        payload = {
-            "task_names": list(task_names),
-            "screen_all": bool(screen_all),
-            "unload_at_end": bool(unload_at_end),
-            "report_at_end": bool(report_at_end),
-        }
-        if grid_names is not None:
-            payload["grid_names"] = list(grid_names)
-        return _tool("workflow_start_grids", **payload)
-
-    def workflow_set_options(
-        show_run_summary: Optional[bool] = None,
-        turn_beams_off: Optional[bool] = None,
-    ):
-        payload: dict = {}
-        if show_run_summary is not None:
-            payload["show_run_summary"] = bool(show_run_summary)
-        if turn_beams_off is not None:
-            payload["turn_beams_off"] = bool(turn_beams_off)
-        return _tool("workflow_set_options", **payload)
-
-    def protocol_set_supervision(task_name: str, supervise: bool):
-        return _tool(
-            "protocol_set_supervision", task_name=task_name, supervise=bool(supervise)
-        )
-
-    def workflow_requeue(item_name: str, task_name: str, front: bool = False):
-        return _tool(
-            "workflow_requeue",
-            item_name=item_name,
-            task_name=task_name,
-            front=bool(front),
         )
 
     def app_get_display_images():
@@ -1260,10 +1047,6 @@ def build_mcp_server(
                 entry["same_as"] = shown[entry.pop("image_b64_jpeg")]
         images = [Image(data=jpeg, format="jpeg") for jpeg in _pop_previews(data)]
         return [json.dumps(data), *images]
-
-    def proposal_list():
-        data, err = _route("proposal_list")
-        return err if err else _with_images(data)
 
     def proposal_decide(
         item_id: str,
@@ -1298,33 +1081,6 @@ def build_mcp_server(
             body["patch"] = dict(patch)
         return _tool("proposal_decide", **body)
 
-    def proposal_suggest(
-        item_id: str,
-        task_name: str,
-        proposal_id: str,
-        reason: str,
-        outcome: str = "Confirmed",
-        values: Optional[dict] = None,
-        patch: Optional[dict] = None,
-        action: str = "",
-        actor: str = "",
-    ):
-        body = {
-            "item_id": str(item_id),
-            "task_name": str(task_name),
-            "proposal_id": str(proposal_id),
-            "reason": str(reason),
-            "outcome": str(outcome),
-            "actor": str(actor),
-        }
-        if values is not None:
-            body["values"] = dict(values)
-        if patch is not None:
-            body["patch"] = dict(patch)
-        if action:
-            body["action"] = str(action)
-        return _tool("proposal_suggest", **body)
-
     def _answered(spec):
         """A tool that answers its route's answer as it stands, or its
         ``result`` under `ToolSpec.result_key`, as `ToolSpec.shape` shapes
@@ -1357,26 +1113,17 @@ def build_mcp_server(
             milling_estimate_time,
             correlation_correlate,
             correlation_find_spot_burns,
-            microscope_set_state,
             analysis_map_pixel_to_stage,
             experiment_render_markers,
             analysis_draw_image,
             analysis_draw_pair,
             item_draw_milling,
             analysis_map_stage_to_pixel,
-            protocol_reorder_tasks,
-            protocol_set_task_requirements,
-            protocol_set_lamella_defaults,
-            protocol_save,
-            protocol_reorder_grid_tasks,
-            protocol_set_grid_task_requirements,
-            workflow_queue_grids,
             milling_stop,
             milling_end,
             milling_pause,
             milling_resume,
             beam_acquire_image,
-            service_wait_for_run,
             item_get_history,
             item_get_output_image,
             item_measure_thickness,
@@ -1384,29 +1131,10 @@ def build_mcp_server(
             analysis_crop_image,
             experiment_fetch_file,
             grid_get_output_image,
-            item_update_task_config,
-            protocol_update_task_config,
-            item_update,
             item_apply_protocol,
-            experiment_add_note,
             experiment_message_operator,
-            server_report_session,
-            request_create,
-            request_withdraw,
-            request_list,
-            item_reorder_milling_stages,
-            protocol_reorder_milling_stages,
             app_get_display_images,
-            proposal_list,
             proposal_decide,
-            proposal_suggest,
-            workflow_plan,
-            workflow_plan_grids,
-            workflow_start_grids,
-            protocol_set_supervision,
-            workflow_set_options,
-            workflow_requeue,
-            workflow_start,
         )
     }
     unknown = set(overrides) - set(by_name)

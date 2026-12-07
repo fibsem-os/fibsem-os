@@ -41,9 +41,9 @@ hardware:                                                   # what the instrumen
       - name: fm
         type: fm
         enabled:                    true                        # this site has a fluorescence microscope                       [USER]
-        origin:                     {x: 48.8e-3}                # the FM: offset along x from the beams                [metres][SPECIFIED]
+        offset:                     {x: 48.8e-3}                # the FM: offset along x from the beams                [metres][SPECIFIED]
         available_orientations:     [FIB]                       # the objective images the sample in the FIB pose              [SPECIFIED]
-        range:                      {x: 20.0e-3}                # the FM's window, a half-width from its origin         [metres][SPECIFIED]
+        range:                      {x: 20.0e-3}                # the FM's window, a half-width from its offset         [metres][SPECIFIED]
 calibration:                                                # measured at this instrument
     shuttle_pre_tilt:           35.0                        # the pre-tilt of the shuttle                                   [SPECIFIED]
     devices:                                                # Fluorescence Microscope Travel: slot 1 at the beams and under the objective        [MEASURED]
@@ -99,7 +99,7 @@ sim:
         film: holey                                        # holey (Quantifoil-style lattice: hole_diameter, hole_pitch) | continuous
         rip_fraction: 0.03                                 # squares with the film torn away
         ice_density: 0.4                                   # ice plates per 100 x 100 um
-        grid_radius: 1.4e-3                                # usable radius (m); beyond it the rim, then the holder
+        grid_radius: 1.35e-3                               # usable radius (m); beyond it the 150 um rim (a 3 mm grid), then the holder
         beam_offset: {ion: [1.3e-6, 0.0]}                  # fixed per-beam misalignment (m): the coincidence measurement's dx
         current_offset_scale: 1.5e-6                       # sigma (m) of a seeded per-beam-current offset; 0 = off
     is_compustage: false                                    # this stage rotates; the objective is off to the side          [USER]

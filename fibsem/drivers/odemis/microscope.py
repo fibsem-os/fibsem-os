@@ -1,13 +1,13 @@
 from __future__ import annotations
 
 import logging
-import math
 import os
 from copy import deepcopy
 from typing import TYPE_CHECKING, Optional, Tuple
 
 from fibsem.drivers.odemis import add_odemis_path
 from fibsem.drivers.odemis.connection import OdemisConnection
+from fibsem.drivers.odemis.devices import fm_placement_from_metadata
 from fibsem.drivers.tescan.microscope import TescanMicroscope
 from fibsem.microscope import (
     FibsemMicroscope,
@@ -220,26 +220,6 @@ ODEMIS_DEVICES = (
 # The FM is built on its own path; any other type a configuration adds is built
 # after these.
 _FM_TYPES = ("fm",)
-
-
-def fm_placement_from_metadata(
-    metadata: dict,
-) -> Tuple[Optional[Tuple[float, float]], Optional[Tuple[float, float]]]:
-    """The FM's origin (CALIB dx, dy, metres) and imaging pose (FM posture rz, rx, as
-    r, t in degrees) from stage-bare's metadata, each None where it is not stated."""
-    calib = metadata.get(model.MD_CALIB) or {}
-    posture = metadata.get(model.MD_FAV_FM_POS_ACTIVE) or {}
-    origin = (
-        (float(calib["dx"]), float(calib["dy"]))
-        if "dx" in calib and "dy" in calib
-        else None
-    )
-    pose = (
-        (math.degrees(posture["rz"]) % 360.0, math.degrees(posture["rx"]))
-        if "rz" in posture and "rx" in posture
-        else None
-    )
-    return origin, pose
 
 
 class OdemisThermoMicroscope(FibsemMicroscope):

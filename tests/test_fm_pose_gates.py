@@ -54,7 +54,7 @@ def test_a_stage_that_declares_an_fm_pose_reaches_the_fm_by_re_posing():
         "t": STAGE_LIMITS_COMPUSTAGE["t"],
     }
     microscope.stage.position.refresh_metadata()
-    microscope.system.stage.devices["FM"].origin = FibsemStagePosition(x=0.0)
+    microscope.system.stage.devices["FM"].offset = FibsemStagePosition(x=0.0)
     microscope.system.stage.devices["FM"].available_orientations = ["FM"]
     microscope.system.stage.device_calibration = None  # the entry's origin decides
     start = microscope.stage.position.get_value()

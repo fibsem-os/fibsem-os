@@ -54,3 +54,6 @@ sim:
     sem: null # "/path/to/sem/image/data"                   # the path to the SEM image data for simulation                 [USER]
     fib: null # "/path/to/fib/image/data"                   # the path to the FIB image data for simulation                 [USER]
     use_cycle: true                                         # infinitely cycle sem/fib dataset                              [USER]
+    sample:                                                 # a synthetic cryo-grid both beams image and mill (docs/simulator.md) [USER]
+        enabled: true                                       # false: the beams return noise images                          [USER]
+        cell_type: yeast                                    # rpe | mammalian | neuron | yeast | bacteria | mixed | none     [USER]

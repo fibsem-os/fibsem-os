@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 from qtpy.QtCore import QEvent, QSize, Qt, QTimer, Signal
@@ -135,6 +135,7 @@ class LamellaRow(QWidget):
         super().__init__(parent)
         self.lamella = lamella
         self._grid_context: Optional[GridContext] = None
+        self._workflow: Sequence[str] = ()
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
 
         layout = QHBoxLayout(self)
@@ -293,6 +294,11 @@ class LamellaRow(QWidget):
         self.grid_menu.menuAction().setVisible(bool(context))
         self.refresh()
 
+    def set_workflow(self, workflow: Sequence[str]) -> None:
+        """The workflow's required tasks: all completed reads "Done"."""
+        self._workflow = tuple(workflow)
+        self.refresh()
+
     def _title_grid_menu(self) -> None:
         count = self.assign_count()
         self.grid_menu.setTitle(
@@ -331,7 +337,7 @@ class LamellaRow(QWidget):
         )
 
         grid = grid_of(self.lamella, self._grid_context)
-        status_text, status_style = status_look(self.lamella)
+        status_text, status_style = status_look(self.lamella, self._workflow)
         apply_grid_label(
             self.grid_label,
             grid,
@@ -514,6 +520,13 @@ class LamellaListWidget(QWidget):
             self._row(i).set_grid_context(context)
         self._refresh_grid_filter()
 
+    def set_workflow(self, workflow: Sequence[str]) -> None:
+        """The workflow's required tasks, for each row's "Done". Kept for rows
+        added later."""
+        self._workflow = tuple(workflow)
+        for i in range(self._list.count()):
+            self._row(i).set_workflow(self._workflow)
+
     # ------------------------------------------------------------------
     # Filtering by grid
     # ------------------------------------------------------------------
@@ -562,6 +575,7 @@ class LamellaListWidget(QWidget):
     def add_lamella(self, lamella: Lamella, checked: bool = False) -> LamellaRow:
         row = LamellaRow(lamella, checkable=True, checked=checked, thumbnail=True)
         row.set_grid_context(getattr(self, "_grid_context", None))
+        row.set_workflow(getattr(self, "_workflow", ()))
         item = QListWidgetItem()
         item.setSizeHint(QSize(0, ROW_HEIGHT))
         self._list.addItem(item)
@@ -771,6 +785,13 @@ class LamellaNameListWidget(QWidget):
         for row in self._rows():
             row.set_grid_context(context)
 
+    def set_workflow(self, workflow: Sequence[str]) -> None:
+        """The workflow's required tasks, for each row's "Done". Kept for rows
+        added later."""
+        self._workflow = tuple(workflow)
+        for row in self._rows():
+            row.set_workflow(self._workflow)
+
     def set_lamella(self, positions, preferred_name: str = "") -> None:
         """Populate the list from *positions*, restoring selection by name.
 
@@ -783,6 +804,7 @@ class LamellaNameListWidget(QWidget):
         for pos in positions:
             row = LamellaRow(pos, stage_actions=True)
             row.set_grid_context(getattr(self, "_grid_context", None))
+            row.set_workflow(getattr(self, "_workflow", ()))
             row.move_to_clicked.connect(self.move_to_requested)
             row.update_clicked.connect(self.update_requested)
             row.remove_clicked.connect(self.remove_requested)

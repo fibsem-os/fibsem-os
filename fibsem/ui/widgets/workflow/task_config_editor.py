@@ -165,6 +165,19 @@ class TaskConfigEditor(QWidget):
         self.milling.set_config(copy.deepcopy(milling_paths(self._config())[path]))
         self.milling.setVisible(True)
 
+    def select_milling_stage(self, path: str, index: int) -> None:
+        """Show the milling config at *path* (``milling_paths``) and select its
+        *index*-th enabled stage."""
+        combo_index = self._milling_combo.findData(path)
+        if combo_index < 0:
+            return
+        if path != self._milling_path:
+            self._milling_combo.setCurrentIndex(combo_index)  # shows it
+        stages_widget = self.milling.config_widget.milling_stages_widget
+        stages = stages_widget.get_enabled_stages()
+        if 0 <= index < len(stages):
+            stages_widget._list.select_stage(stages[index])
+
     def add_form(self, widget: QWidget) -> None:
         """A form of the host's own, laid under the task parameters: the Lamella
         tab's spot-burn coordinates, which are placed on its canvas."""

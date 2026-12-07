@@ -205,9 +205,12 @@ class FibsemMicroscope(Instrument):
     # known: stage moves and image reprojection assume the stage origin.
     rotation_centre: Optional[Tuple[float, float]] = None
 
-    # The vendor software that states an offset FM's place, for the configuration
-    # window's "Read from ..." (`vendor_fm_placement`). None: nothing to read.
-    fm_placement_source: Optional[str] = None
+    @property
+    def fm_placement_source(self) -> Optional[str]:
+        """The vendor software that states an offset FM's place, for the
+        configuration window's "Read from ..." (`vendor_fm_placement`). None:
+        nothing to read."""
+        return self.fm.placement_source if self.fm is not None else None
 
     # An image for the app's SEM and FIB views is sent with ``imaging.show(image)``.
     # One acquisition at a time on this microscope's imaging view. Devices claim the
@@ -2017,7 +2020,7 @@ class FibsemMicroscope(Instrument):
         """The FM's origin (x, y, metres) and imaging pose (r, t, degrees) as the
         vendor software states them, each None where it states none. Read for an
         operator to review and save; nothing uses them unsaved."""
-        return None, None
+        return self.fm.vendor_placement() if self.fm is not None else (None, None)
 
     def fm_image_geometry(self) -> FibsemHardwareGeometry:
         """The geometry the FM is currently imaging under.
@@ -2132,8 +2135,8 @@ class FibsemMicroscope(Instrument):
         if not self._fm_is_a_pose() and devices == DEFAULT_STAGE_DEVICES:
             logger.warning(
                 "A fluorescence microscope is enabled but its device entry declares "
-                "no `origin`, so the FM defaults to the beams' origin. An FM on an "
-                "offset mount must declare where it is, as the `origin` of its "
+                "no `offset`, so the FM defaults to the beams' place. An FM on an "
+                "offset mount must declare where it is, as the `offset` of its "
                 "stage device entry."
             )
 

@@ -37,6 +37,8 @@ def places(tmp_path, monkeypatch):
     shutil.copy(SHIPPED_PROTOCOL, protocols / "standard.yaml")
     shutil.copy(SHIPPED_PROTOCOL, protocols / "other.yaml")
     monkeypatch.setattr(cfg, "TASK_PROTOCOL_PATH", str(protocols / "standard.yaml"))
+    # the protocol folder of the session's settings holds the shipped copies
+    monkeypatch.setattr(cfg, "USER_PROTOCOL_PATH", str(tmp_path / "own-protocols"))
     return experiments
 
 

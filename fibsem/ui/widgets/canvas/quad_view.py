@@ -59,7 +59,11 @@ from fibsem.ui.widgets.canvas.overlays.alignment_overlay import AlignmentAreaOve
 from fibsem.ui.widgets.canvas.overlays.mask_overlay import MaskOverlay
 from fibsem.ui.widgets.canvas.overlays.milling_overlay import MillingPatternOverlay
 from fibsem.ui.widgets.canvas.overlays.point_overlay import PointOverlay
-from fibsem.ui.widgets.canvas.view_info_bar import ViewInfoBar, show_fm_plane
+from fibsem.ui.widgets.canvas.view_info_bar import (
+    ViewInfoBar,
+    show_fm_plane,
+    show_stage,
+)
 
 if TYPE_CHECKING:
     from fibsem.fm.structures import FluorescenceImage
@@ -529,6 +533,10 @@ class MicroscopeViewController(QObject):
     # Emitted when the user selects a point on a PointsSpec overlay:
     # (beam, overlay_id, index). Producers subscribe to mirror selection (e.g. a table).
     overlay_point_selected = Signal(object, str, int)
+
+    # Emitted at each step of a point's drag on a PointsSpec overlay, before it is
+    # dropped: (beam, overlay_id, index, x, y). For showing what the drop would do.
+    overlay_point_dragging = Signal(object, str, int, float, float)
 
     # Emitted on any selection change the user makes on a PointsSpec overlay, including
     # clearing it: (beam, overlay_id, indices). The multi-select counterpart of
@@ -1104,32 +1112,9 @@ class MicroscopeViewController(QObject):
             )
 
     def _show_stage(self, position, orientation, grid, milling_angle) -> None:
-        """Where the stage is, on the stage bar: `SEM · GRID-01 | X 1.230 mm ...`.
-
-        The orientation and grid unlabelled in the header, as an image bar has its
-        detector; then the axes, millimetres to the micrometre and degrees to a
-        tenth, and the milling angle as `MA`. An axis the stage did not report is
-        dropped, as an image's missing value is.
-        """
-        bar = self._stage_bar
-        bar.set_live_field("orientation", "", orientation or None, "Stage orientation")
-        # `current_grid` says "NONE" when no grid is loaded.
-        has_grid = grid and str(grid) != "NONE"
-        bar.set_live_field("grid", "", str(grid) if has_grid else None, "Grid")
-        mm, deg = constants.METRE_TO_MILLIMETRE, constants.RADIANS_TO_DEGREES
-        for axis, scale, unit, digits in (
-            ("x", mm, " mm", 3),
-            ("y", mm, " mm", 3),
-            ("z", mm, " mm", 3),
-            ("r", deg, "°", 1),
-            ("t", deg, "°", 1),
-        ):
-            value = getattr(position, axis, None)
-            text = None if value is None else f"{value * scale:.{digits}f}{unit}"
-            label = axis.upper()
-            bar.set_live_field(f"stage_{axis}", label, text, f"Stage {label}")
-        ma = None if milling_angle is None else f"{milling_angle:.1f}°"
-        bar.set_live_field("milling_angle", "MA", ma, "Milling angle")
+        """Where the stage is, on the stage bar (see `view_info_bar.show_stage`)."""
+        assert self._stage_bar is not None
+        show_stage(self._stage_bar, position, orientation, grid, milling_angle)
 
     def _show_objective(self, position: float) -> None:
         """The objective's position on the FM bar: `OBJ 200.0 µm`.
@@ -1225,6 +1210,13 @@ class MicroscopeViewController(QObject):
                 objs[oid] = obj
                 canvas.add_overlay(obj)
             self._drive_overlay(obj, spec, image)
+        # one legend: the points' rows go in the milling patterns' legend
+        host = next(
+            (o for o in objs.values() if isinstance(o, MillingPatternOverlay)), None
+        )
+        for obj in objs.values():
+            if isinstance(obj, PointOverlay):
+                obj.set_legend_host(host)
         self._apply_arming(canvas, state, objs)
         info_text = "\n".join(text for _, text in state.info if text)
         if (canvas._info_text or "") != info_text:
@@ -1286,6 +1278,11 @@ class MicroscopeViewController(QObject):
                     self.overlay_point_selected.emit(b, i, idx)
                 )
             )
+            obj.point_dragging.connect(
+                lambda idx, x, y, b=beam, i=overlay_id: (
+                    self.overlay_point_dragging.emit(b, i, idx, x, y)
+                )
+            )
             obj.selection_changed.connect(
                 lambda indices, b=beam, i=overlay_id: (
                     self._on_overlay_selection_changed(b, i, indices)
@@ -1316,6 +1313,8 @@ class MicroscopeViewController(QObject):
                 stage_styles=spec.stage_styles,
                 stage_colours=spec.stage_colours,
                 draggable=spec.draggable,
+                draw_kind=spec.draw_kind,
+                selected_item=spec.selected_item,
             )
         elif isinstance(spec, AlignmentSpec):
             if spec.rect is not None:

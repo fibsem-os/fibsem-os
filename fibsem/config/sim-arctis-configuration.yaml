@@ -25,11 +25,11 @@ hardware:                                                   # what the instrumen
         enabled: true
     #   The FM is reached by turning the grid over to face the objective. Where the
     #   objective's centre is offset from the beams' coincidence point, declare that
-    #   offset as the FM's origin: the stage position that puts a mark under the
+    #   as the FM's offset: the stage position that puts a mark under the
     #   objective, minus the one the flip arrives at with that mark under the beams,
     #   both at the FM pose. Moves to and from the FM then travel by it. Omitted, the
     #   FM shares the beams' origin. No range: the stage limits bound it.
-    #   origin:                     {x: 50.0e-6, y: -30.0e-6}  # [metres][MEASURED]
+    #   offset:                     {x: 50.0e-6, y: -30.0e-6}  # [metres][MEASURED]
     #   config: /home/patrick/github/fibsem/fibsem/config/fm/fm-configuration-default.yaml
       - name: sample_loader                                # the simulated autoloader magazine (a compustage has one)
         type: sample_loader
@@ -98,7 +98,7 @@ sim:
         film: holey                                        # holey (Quantifoil-style lattice: hole_diameter, hole_pitch) | continuous
         rip_fraction: 0.03                                 # squares with the film torn away
         ice_density: 0.4                                   # ice plates per 100 x 100 um
-        grid_radius: 1.4e-3                                # usable radius (m); beyond it the rim, then the holder
+        grid_radius: 1.35e-3                               # usable radius (m); beyond it the 150 um rim (a 3 mm grid), then the holder
         beam_offset: {ion: [1.3e-6, 0.0]}                  # fixed per-beam misalignment (m): the coincidence measurement's dx
         current_offset_scale: 1.5e-6                       # sigma (m) of a seeded per-beam-current offset; 0 = off
     stage_error:                                            # the stage goes further than it reports, as the Arctis overviews showed; the read-back stays as sent, only the scene sees it

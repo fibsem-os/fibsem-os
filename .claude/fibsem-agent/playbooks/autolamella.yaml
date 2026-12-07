@@ -44,19 +44,19 @@ optional:
 # AutoLamella's own hooks, for this playbook and those that extend it: when
 # its reminders below fire, by its tasks' names in the protocol.
 hooks:
-  # Deciding or suggesting one of Setup's proposals: its position, point of
+  # Deciding one of Setup's proposals, or asking the operator to: its position, point of
   # interest or alignment area.
   setup_placement:
     label: Placing a lamella at Setup
     event: before
-    tools: proposal_decide|proposal_suggest
+    tools: proposal_decide|request_create
     arguments: {task_name: setup|select.*position}
     instrument: fibsem
-  # Deciding or suggesting a pass of the Polishing task's mill.
+  # Deciding a pass of the Polishing task's mill, or asking the operator to.
   polishing_pass:
     label: Deciding a polishing pass
     event: before
-    tools: proposal_decide|proposal_suggest
+    tools: proposal_decide|request_create
     arguments: {task_name: polish}
     instrument: fibsem
   # An Iterative Polishing pass has ended: only its facts carry "Pass data".

@@ -100,8 +100,8 @@ fibsem-mcp watch
 It finds the App Server as the MCP server does (`--url`/`--token`, the environment
 variables, the discovery file) and follows a restarted app the same way;
 `--since N` resumes after event N. It
-prints `PROPOSAL`, `PROPOSAL RELEASED`, `SUGGESTION APPROVED`/`DECLINED`,
-`REQUEST` (the agent's request decided, finished or cancelled), `COMMAND ENDED`
+prints `PROPOSAL`, `PROPOSAL RELEASED`, `REQUEST` (the agent's request,
+its suggestions among them, decided, finished or cancelled), `COMMAND ENDED`
 (a long command's end), `MILL STAGE STARTED`, `MILL ENDED` and `MILL READING`,
 `AUTOFOCUS` and `ALIGNMENT` (with their check), task `EVENT` lines,
 `WORKFLOW STARTED`, `WORKFLOW ENDED`, `MESSAGE` (the operator wrote to the
@@ -279,7 +279,7 @@ fibsem-agent
   it. `--show-config` prints what the agent would run with and starts nothing,
   `--list-playbooks` lists them, and `--json` gives either as JSON.
 - **What wakes it.** A playbook's `wakes` names the lines that wake the
-  agent, by group: `decisions` (proposals, suggestions, requests), `run`
+  agent, by group: `decisions` (proposals and requests), `run`
   (workflows, tasks, long commands), `checks` (autofocus, alignment, mills)
   and `notes` (the operator's notes and plan edits). The
   nearest playbook that names them wins; with none, every line wakes it, as

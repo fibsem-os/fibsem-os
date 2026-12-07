@@ -388,7 +388,7 @@ def _geometry_rows(
     for name, device in stage.devices.items():
         if name in skip:
             continue
-        where = _axes_mm(device.origin)
+        where = _axes_mm(device.offset)
         if device.range is not None:
             where += f",  range {_axes_mm(device.range, '± ')}"
         if device.available_orientations:

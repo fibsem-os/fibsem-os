@@ -115,6 +115,11 @@ def test_key_takes_only_the_keys_fibsem_reads(store, run):
     code, out = run("key", "set", "SOME_OTHER_KEY", typed="x")
     assert code == 1 and store.kept == {}
     assert "add the connector first" in out
+    assert (
+        "Connectors" in out
+        and "token: SOME_OTHER_KEY" in out
+        and "mcp.yaml here:" in out
+    )
 
 
 def test_the_pairing_tokens_are_never_set_by_hand(store, run):

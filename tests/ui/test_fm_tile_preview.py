@@ -342,7 +342,7 @@ def test_an_fm_origin_carries_the_plan_and_the_grid_but_not_the_limits(microscop
     plain.setFixedSize(316, 386)
     plan = select(plain, microscope, *TWO_REGIONS)
 
-    microscope.system.stage.devices["FM"].origin = FibsemStagePosition(
+    microscope.system.stage.devices["FM"].offset = FibsemStagePosition(
         x=50e-6, y=-30e-6
     )
     moved = FMTilePreviewWidget(microscope)

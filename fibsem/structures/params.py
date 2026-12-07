@@ -95,6 +95,22 @@ class Display:
 DisplayHint = Union[Display, Mapping[str, Display]]
 
 
+def band_maxes_to_wire(
+    maxes: Optional[Mapping[float, float]],
+) -> Optional[list]:
+    """``native_max_by_band`` as [nm, maximum] pairs: JSON keys are only strings."""
+    if maxes is None:
+        return None
+    return [[float(nm), float(top)] for nm, top in sorted(maxes.items())]
+
+
+def band_maxes_from_wire(pairs: Optional[Sequence]) -> Optional[Dict[float, float]]:
+    """``band_maxes_to_wire`` read back."""
+    if pairs is None:
+        return None
+    return {float(nm): float(top) for nm, top in pairs}
+
+
 @dataclass(frozen=True)
 class ParameterMetadata:
     """What a parameter allows. Filled from the vendor API once, then cached.
@@ -106,6 +122,11 @@ class ParameterMetadata:
     hardware's maximum (power, gain): what 1.0 is in the hardware's own units, when
     the driver knows. A display can then show both.
 
+    ``native_max_by_band`` is for a light with one source per excitation band, each
+    with its own maximum: the maximum for each band, by its centre in nm, so a
+    channel on another band than the one selected now shows its own. ``native_max``
+    is the selected band's.
+
     ``reason`` says why a parameter that can be set at other times can't be now
     (``settable`` False): "locked after alignment", or the instrument's Safety Halt.
     Empty when it is settable, or when it never is.
@@ -116,6 +137,7 @@ class ParameterMetadata:
     settable: bool = True
     native_max: Optional[float] = None
     native_unit: Optional[str] = None
+    native_max_by_band: Optional[Mapping[float, float]] = None
     reason: str = ""
 
 

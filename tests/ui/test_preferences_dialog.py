@@ -25,7 +25,8 @@ from fibsem.config import MODE_COMPACT, QtPreferences, UserPreferences
 
 # Qt switches deliberately not offered in the dialog. Anything here is a decision,
 # not an oversight — which is the point of listing them rather than skipping the check.
-NOT_IN_DIALOG: set = set()
+# fm_power_in_mw: switched by right-clicking a power box, where the power is shown.
+NOT_IN_DIALOG: set = {"fm_power_in_mw"}
 
 QT_SWITCHES = [
     f.name
@@ -120,14 +121,21 @@ def _every_field_changed() -> UserPreferences:
     prefs.qt.acquire_sem_after_stage_movement = False
     prefs.qt.acquire_fib_after_stage_movement = False
     prefs.qt.contact_email = "someone@example.com"
+    prefs.qt.fm_power_in_mw = True
 
     prefs.install.update_check_enabled = True
+    prefs.install.json_logs = False
     prefs.install.app_server.enabled = True
     prefs.install.app_server.microscope = False
     prefs.install.app_server.allow_local_agents = True
     prefs.install.gateway.port = 8020
     prefs.install.gateway.hub_agent_grace_s = 300.0
     prefs.install.gateway.hub_remote = "watch"
+    prefs.install.gateway.role = "device"
+    prefs.install.gateway.app = False
+    prefs.install.gateway.agent = False
+    prefs.install.gateway.devices = False
+    prefs.install.gateway.device_computers = False
     n = prefs.install.notifications
     n.enabled = True
     n.channel = "#microscope-alerts"

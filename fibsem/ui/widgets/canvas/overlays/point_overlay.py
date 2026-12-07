@@ -22,6 +22,39 @@ if TYPE_CHECKING:
     from fibsem.ui.widgets.canvas.image_canvas import FibsemImageCanvas
 
 
+def _crosshair_circle():
+    """A ring with a crosshair through it, open at the centre so the spot under
+    it stays visible."""
+    from matplotlib.path import Path
+
+    ring = Path.circle((0, 0), 0.55)
+    arms = [
+        (-1, 0),
+        (-0.25, 0),
+        (0.25, 0),
+        (1, 0),
+        (0, -1),
+        (0, -0.25),
+        (0, 0.25),
+        (0, 1),
+    ]
+    return Path(
+        list(ring.vertices) + arms,
+        list(ring.codes) + [Path.MOVETO, Path.LINETO] * 4,
+    )
+
+
+# Marker names of the canvas's own, beside matplotlib's ("o", "+", ...); all
+# unfilled, drawn in their colour.
+GLYPHS = {"crosshair-circle": _crosshair_circle}
+
+
+def glyph(marker: str):
+    """What matplotlib draws for *marker*: one of GLYPHS, or the name itself."""
+    make = GLYPHS.get(marker)
+    return make() if make is not None else marker
+
+
 class PointsOverlay(CanvasOverlay):
     """Non-interactive scatter points.  Call set_points() to update."""
 
@@ -465,6 +498,8 @@ class PointOverlay(QObject):
         self._blit_bg = None
 
         self._cids: List[int] = []
+        # another overlay that shows this one's legend rows in its own legend
+        self._legend_host = None
 
     # ── overlay protocol ──────────────────────────────────────────────────
 
@@ -476,9 +511,11 @@ class PointOverlay(QObject):
             canvas.mpl_connect("motion_notify_event", self._on_motion),
             canvas.mpl_connect("button_release_event", self._on_release),
             canvas.mpl_connect("key_press_event", self._on_key),
+            canvas.mpl_connect("draw_event", self._on_draw),
         ]
 
     def detach(self) -> None:
+        self.set_legend_host(None)
         if self._canvas is not None:
             for cid in self._cids:
                 try:
@@ -726,20 +763,35 @@ class PointOverlay(QObject):
             [],
             [],
             linestyle="None",
-            marker=self._marker,
-            markersize=9,
+            marker=glyph(self._marker),
+            markerfacecolor="none" if self._marker in GLYPHS else self._color,
+            markersize=min(9, self._size),  # no bigger than the points it names
             color=self._color,
             markeredgewidth=(self._edge_width if self._edge_width is not None else 2.0),
             label=self._legend_label,
         )
         return [handle], [self._legend_label]
 
-    def _draw_legend(self) -> None:
-        """Opt-in legend (top-left), styled like the milling-stage legend."""
-        self._remove_legend()
-        if self._ax is None or not self._visible:
+    def set_legend_host(self, host) -> None:
+        """Show this overlay's legend rows in *host*'s legend (the milling
+        patterns', on the same canvas), not in a box of its own; None draws
+        its own again."""
+        if host is self._legend_host:
             return
-        handles, labels = self._legend_entries()
+        if self._legend_host is not None:
+            self._legend_host.set_extra_legend_entries(id(self), [], [])
+        self._legend_host = host
+        self._draw_legend()
+
+    def _draw_legend(self) -> None:
+        """Opt-in legend (top-left), styled like the milling-stage legend, or
+        rows in the host's legend."""
+        self._remove_legend()
+        shown = self._ax is not None and self._visible
+        handles, labels = self._legend_entries() if shown else ([], [])
+        if self._legend_host is not None:
+            self._legend_host.set_extra_legend_entries(id(self), handles, labels)
+            return
         if not handles:
             return
         from matplotlib.legend import Legend
@@ -828,12 +880,14 @@ class PointOverlay(QObject):
         color = self._point_color(idx, selected)
         ms = self._size * 1.4 if selected else self._size
         edge_color, mew = self._marker_edge(idx, color, selected)
+        marker = self._point_marker(idx)
         (line,) = self._ax.plot(
             x,
             y,
-            marker=self._point_marker(idx),
+            marker=glyph(marker),
             markersize=ms,
             color=color,
+            markerfacecolor="none" if marker in GLYPHS else color,
             markeredgecolor=edge_color,
             markeredgewidth=mew,
             linestyle="none",
@@ -949,6 +1003,16 @@ class PointOverlay(QObject):
             if ann is not None:
                 artists.append(ann)
         return artists
+
+    def _on_draw(self, event) -> None:
+        """A whole redraw during a drag (what is under the point changed, such as
+        patterns following it): keep the new background for the drag's steps,
+        so they don't put the old one back, and draw the dragged point on it."""
+        if self._blit_bg is None or self._drag_idx is None or self._ax is None:
+            return
+        self._blit_bg = self._canvas.copy_from_bbox(self._ax.bbox)
+        for artist in self._blit_artists():
+            self._ax.draw_artist(artist)
 
     def _blit(self):
         if self._canvas is None or self._ax is None:

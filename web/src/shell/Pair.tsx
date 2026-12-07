@@ -23,7 +23,7 @@ function browserId(): string {
   }
 }
 
-/** No token: pair this browser with the code the microscope PC shows. */
+/** No token: pair this browser with the code the microscope computer shows. */
 export function Pair({ note }: { note?: string }) {
   const can = useQuery({
     queryKey: ["pair"],
@@ -76,7 +76,7 @@ export function Pair({ note }: { note?: string }) {
           </Button>
         ) : (
           <p className="m-0 text-[13px] text-muted-foreground">
-            At the microscope PC: Tools → App Server → Pair a computer.
+            At the microscope computer: Tools → App Server → Pair a computer.
           </p>
         )}
         <label className="flex flex-col gap-1.5 text-[13px]">

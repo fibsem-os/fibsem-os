@@ -2,8 +2,7 @@
 
 An experiment has an identity (``name``, ``id``, ``path``, ``created_at``),
 free-text ``metadata`` from the create dialog, the ``session`` that last worked
-on it, ``items()``: what its tasks run on, and ``proposals``: what was asked
-about the experiment rather than one of its items. :class:`BaseExperiment`
+on it, and ``items()``: what its tasks run on. :class:`BaseExperiment`
 holds those, saves and stamps them, and finds an item by id. An application's
 experiment adds its items, its protocol and its saved keys.
 
@@ -37,12 +36,7 @@ from fibsem.util import fast_yaml
 from fibsem.util.files import write_atomic
 from fibsem.util.timestamps import now, to_datetime, to_iso
 from fibsem.utils import configure_logging as _configure_logging
-from fibsem.workflows.proposals import (
-    EXPERIMENT_WRITE_LOCK,
-    Proposal,
-    proposals_from_dict,
-    proposals_to_dict,
-)
+from fibsem.workflows.proposals import EXPERIMENT_WRITE_LOCK, kept_proposals
 from fibsem.workflows.status import INTERRUPTED, TaskStatus, take_back_finish
 
 if TYPE_CHECKING:
@@ -104,9 +98,6 @@ class BaseExperiment:
     # on the main thread. The window listens, to put the question up on the
     # widget it is answered on.
     asked = Signal(str, str)
-    # Fired after a suggestion on a pending proposal is made or declined, with
-    # (item_id, task_name), where the experiment is edited.
-    suggested = Signal(str, str)
 
     def __init__(
         self,
@@ -132,10 +123,6 @@ class BaseExperiment:
         # Why the last save failed, or None when the file holds what memory
         # does. Not written: it describes the file, not the experiment.
         self.save_error: Optional[str] = None
-        # What older versions asked about the experiment rather than one of
-        # its items (the agent's requests, now on the event record), kept as
-        # they were read so a save doesn't drop them.
-        self.proposals: List[Proposal] = []
 
     # -- items -----------------------------------------------------------------
 
@@ -194,7 +181,6 @@ class BaseExperiment:
             "created_at": to_iso(self.created_at),
             "metadata": self.metadata,
             "session": self.session.to_dict() if self.session is not None else None,
-            "proposals": proposals_to_dict(self.proposals),
         }
 
     def _read_identity(self, ddict: dict) -> None:
@@ -217,7 +203,6 @@ class BaseExperiment:
         # what produced this -- and None says that without guessing.
         session = ddict.get("session")
         self.session = SessionInfo.from_dict(session) if session else None
-        self.proposals = proposals_from_dict(ddict.get("proposals"))
 
     @property
     def unsaved(self) -> bool:
@@ -244,6 +229,10 @@ class BaseExperiment:
             if self.read_only:
                 raise NewerFormat(self.name, self.read_format)
             with EXPERIMENT_WRITE_LOCK:
+                for item in self.items():
+                    proposals = getattr(item, "proposals", None)
+                    if proposals:
+                        proposals[:] = kept_proposals(proposals)
                 data = self.to_dict()
             # Serialised in full, then swapped in whole: a value the writer
             # can't represent, or a crash part way, leaves the last saved file.
