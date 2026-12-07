@@ -347,9 +347,12 @@ def test_a_playbook_names_its_scores_and_second_looks(lab, checkout):
         "grid",
         "site",
         "site",
+        "site",
         "milling",
         "milling",
     ]
+    outcome = kinds["site-outcome"]
+    assert outcome.task_types == ("MILL_POLISHING", "MILL_COINCIDENT")
     # The correlative playbook adds its FM parts to autolamella's.
     correlative = [
         k.name for k in playbooks.load("autolamella-correlative", checkout).scores

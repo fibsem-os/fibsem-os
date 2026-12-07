@@ -109,6 +109,12 @@ scores:
     label: Coincidence
     item: lamella
     on_fail: Say how far off the beams were, and which way.
+  site-outcome:
+    score: site
+    label: Outcome
+    item: lamella
+    on_fail: "Say why in the note: broken, too thick, target missed, lost."
+    task_types: [MILL_POLISHING, MILL_COINCIDENT]
   milling-polishing:
     score: milling
     label: Polishing
