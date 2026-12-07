@@ -124,13 +124,24 @@ def input_paths(case: Case) -> List[str]:
     return list(_input_paths({k: case.data.get(k) for k in keys}))
 
 
+def case_brief(case: Case) -> str:
+    """What the agent is asked: the case's own brief, else its task's."""
+    own = str(case.data.get("brief") or "").strip()
+    if own:
+        return own
+    task = tasks.get(case.task)
+    return task.brief if task else ""
+
+
 def check_case(case: Case) -> CaseCheck:
     """What is missing or wrong in a case. Parked cases are only read."""
     check = CaseCheck(case)
     data = case.data
-    for name in ("id", "task", "brief"):
+    for name in ("id", "task"):
         if not data.get(name):
             check.problems.append(f"no {name}")
+    if not case_brief(case):
+        check.problems.append("no brief, and its task has none")
     if data.get("format") != FORMAT:
         check.problems.append(f"format {data.get('format')!r}, expected {FORMAT}")
     if tasks.get(case.task) is None:

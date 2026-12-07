@@ -36,7 +36,7 @@ from fibsem import __version__, paths
 from fibsem.ai.agent import files, manager, mirror, playbooks, sources
 from fibsem.ai.evals import tasks
 from fibsem.ai.evals.core import variants
-from fibsem.ai.evals.core.cases import Case, input_paths
+from fibsem.ai.evals.core.cases import Case, case_brief, input_paths
 from fibsem.ai.evals.core.scoring import score_case
 from fibsem.ai.evals.sim import live_runs as live
 from fibsem.api import discovery
@@ -116,7 +116,7 @@ def task_text(case: Case, inputs: Iterable[str]) -> str:
     """What the agent is told: the case's brief, its files and the answer's
     shape, never its key or what the run did."""
     data = case.data
-    lines = [f"# Eval task: {case.id}", "", str(data.get("brief", "")).strip(), ""]
+    lines = [f"# Eval task: {case.id}", "", case_brief(case), ""]
     for name in ("sample", "instrument", "mode"):
         if data.get(name):
             lines.append(f"- {name.capitalize()}: {data[name]}")

@@ -642,3 +642,14 @@ def test_the_lamella_sizes_come_from_the_shipped_task_config(placement_case):
     assert check_case(placement_case).problems == []
     inputs["task_config"] = "experiment/none.yaml"
     assert any("task_config" in p for p in check_case(placement_case).problems)
+
+
+def test_a_case_without_a_brief_gets_its_task_s(placement_case):
+    from fibsem.ai.evals.core.cases import case_brief
+    from fibsem.ai.evals.tasks.site_placement import task as placement_task
+
+    placement_case.data.pop("brief")
+    assert case_brief(placement_case) == placement_task.BRIEF
+    assert not any("brief" in p for p in check_case(placement_case).problems)
+    placement_case.data["brief"] = "its own"
+    assert case_brief(placement_case) == "its own"

@@ -27,8 +27,19 @@ TOLERANCE_UM = 2.0
 # case whose inputs don't give them: two cuts this far either side of the
 # lamella's centre.
 MICRO_EXPANSION_UM = {"width": 0.5, "height": 18.0, "distance": 10.0}
-# The lamella's task configs, as the run's protocol set them, beside the image.
+# A case's files: the FIB image, the protocol's patterns drawn at their
+# starting place, and the lamella's task configs as the run's protocol set them.
+IMAGE = "experiment/setup_ib.tif"
+PATTERNS = "experiment/setup_ib_patterns.png"
 TASK_CONFIG = "experiment/task-config.yaml"
+# Every case's brief, unless a case gives its own; the agent's experiment
+# holds the files without experiment/.
+BRIEF = (
+    "Place the milling patterns for this lamella and its fiducial on "
+    "setup_ib.tif as Setup would, and answer the lamella's and the "
+    "fiducial's centres in px. Its task config is task-config.yaml; "
+    "setup_ib_patterns.png shows its patterns at their starting place."
+)
 LAMELLA_SIZES = (
     "width",
     "spacing",
@@ -318,6 +329,7 @@ TASK = EvalTask(
     name="site-placement",
     title="Place the lamella on a FIB image at the milling angle",
     skill="autolamella",
+    brief=BRIEF,
     answer_shape={
         "x_px": 0,
         "y_px": 0,

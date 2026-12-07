@@ -87,6 +87,7 @@ interface CaseDetail {
   tier: string;
   folder: string;
   brief: string;
+  brief_own: boolean;
   status: string;
   problems: string[];
   source: Source;
@@ -1137,7 +1138,7 @@ function Info({
       {tab === "case" ? (
         <>
           {tools}
-          <Section title="Brief">
+          <Section title={d.brief_own ? "Brief (this case's own)" : "Brief"}>
             <p className="m-0 leading-relaxed text-muted-foreground">
               {d.brief}
             </p>

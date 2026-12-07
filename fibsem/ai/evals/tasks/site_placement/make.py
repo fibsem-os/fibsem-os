@@ -37,17 +37,10 @@ ON_CELL = 0.7  # of the lamella's middle line on a cell, to be ok
 TRENCH_ON_BAR = 0.3  # of the trenches that may run onto a bar and still be ok
 STEP = 2  # px between the centres the key tests
 
-BRIEF = (
-    "Place the milling patterns for this lamella and its fiducial on "
-    "{image} as Setup would, and answer the lamella's and the fiducial's "
-    "centres in px. Its task config is {config}; {patterns} shows its "
-    "patterns at their starting place."
-)
-
-
-# as the case holds them; the agent's experiment holds them without experiment/
-IMAGE = "experiment/setup_ib.tif"
-PATTERNS = "experiment/setup_ib_patterns.png"
+# as the case holds them; the agent's experiment holds them without
+# experiment/, by the names the task's brief gives
+IMAGE = placement_task.IMAGE
+PATTERNS = placement_task.PATTERNS
 TASK_CONFIG = placement_task.TASK_CONFIG
 # the lamella tasks a placement case carries the configs of
 TASK_TYPES = (
@@ -56,14 +49,6 @@ TASK_TYPES = (
     "MILL_ROUGH",
     "MILL_POLISHING",
 )
-
-
-def brief() -> str:
-    return BRIEF.format(
-        image=Path(IMAGE).name,
-        config=Path(TASK_CONFIG).name,
-        patterns=Path(PATTERNS).name,
-    )
 
 
 def _plain(value: Any) -> Any:
@@ -323,7 +308,6 @@ def write_case(
                 "milling_angle_deg": milling_angle,
             }
         },
-        "brief": brief(),
         "inputs": {
             "fib_image": "experiment/setup_ib.tif",
             "fib_patterns": PATTERNS,

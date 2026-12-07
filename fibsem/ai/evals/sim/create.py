@@ -347,7 +347,6 @@ def site_placement(
             "task": "site-placement",
             **_common(case, run, seed, record, _item(record, item)),
             "status": "draft",
-            "brief": placement_make.brief(),
             "inputs": {
                 "fib_image": "experiment/setup_ib.tif",
                 "fib_patterns": placement_make.PATTERNS,

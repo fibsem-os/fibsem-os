@@ -21,6 +21,7 @@ from fibsem.ai.evals import tasks
 from fibsem.ai.evals.core import report
 from fibsem.ai.evals.core.cases import (
     Case,
+    case_brief,
     find_cases,
     load_case,
 )
@@ -518,9 +519,7 @@ def write_html(out: Path, cases_root: Optional[Path] = None) -> Path:
         if case is None:
             parts.append("<p>Case not found: pass --cases to draw it.</p>")
         else:
-            parts.append(
-                f"<p class='brief'>{html.escape(str(case.data.get('brief', '')))}</p>"
-            )
+            parts.append(f"<p class='brief'>{html.escape(case_brief(case))}</p>")
             rows_live = live_rows(case, pairs)
             if rows_live:
                 parts.append(_live_html(case, rows_live))

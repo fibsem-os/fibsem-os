@@ -18,6 +18,7 @@ from fibsem.ai.evals.core import review, visual
 from fibsem.ai.evals.core.cases import (
     Case,
     _key_problems,
+    case_brief,
     check_case,
     find_cases,
     load_case,
@@ -231,7 +232,9 @@ def detail(case: Case) -> Dict[str, Any]:
         "task": case.task,
         "tier": case.tier,
         "folder": str(case.path),
-        "brief": case.data.get("brief") or "",
+        "brief": case_brief(case),
+        # the task's brief, or one this case gives itself
+        "brief_own": bool(str(case.data.get("brief") or "").strip()),
         "status": str(case.data.get("status") or ""),
         "key_status": case.status,
         "problems": check_case(case).problems,

@@ -21,7 +21,7 @@ from pydantic import BaseModel
 
 from fibsem.ai.evals import tasks
 from fibsem.ai.evals.core import casebook, review, trace, visual
-from fibsem.ai.evals.core.cases import Case, find_cases, pixel_size_um
+from fibsem.ai.evals.core.cases import Case, case_brief, find_cases, pixel_size_um
 from fibsem.ai.evals.core.runner import RESULT
 from fibsem.ai.evals.core.scoring import score_case
 from fibsem.server.web_app import web_app_router
@@ -173,7 +173,7 @@ class Reviewer:
             "task": case.task,
             "task_text": getattr(tasks.get(case.task), "title", case.task),
             "key_text": _key_text(case),
-            "brief": str(case.data.get("brief", "")),
+            "brief": case_brief(case),
             "figures": captions,
             "repeats": repeats,
             "live": visual.live_rows(case, pairs),

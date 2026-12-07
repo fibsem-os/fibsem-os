@@ -62,9 +62,12 @@ sessions joining it), and the item (`name`, `id`) for a lamella's case. Cases
 from a sim run add the eval run (`run`) and the simulator's `seed`.
 `fibsem.ai.evals.sim.create.origin(experiment)` reads the first two.
 
-The brief says only what the case shows and what to answer, in the task's own
-words (`fibsem/ai/evals/tasks/<task>/task.py`); never the answer, the run's
-own choice, or anything the agent wrote after the decision.
+Leave `brief:` out where the task has one (`brief` on the task in
+`fibsem/ai/evals/tasks/<task>/task.py`; site-placement has): every case then
+gets the task's current wording, so a change to it reaches them all. Give a
+case its own `brief:` only when it must say something the task's can't. A
+brief says only what the case shows and what to answer; never the answer, the
+run's own choice, or anything the agent wrote after the decision.
 
 ## Check and review
 
