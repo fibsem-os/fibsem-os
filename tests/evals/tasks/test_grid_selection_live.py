@@ -149,7 +149,7 @@ def test_sites_are_scored_where_the_run_saved_them(tmp_path):
     assert [s["truth"] for s in details["per_site"]] == ["good", "bad"]
 
 
-def test_a_bad_site_called_good_is_costly_and_a_miss(tmp_path):
+def test_a_bad_site_called_good_is_a_miss(tmp_path):
     case = _case(tmp_path)
     answer = {
         "sites": [
@@ -159,8 +159,8 @@ def test_a_bad_site_called_good_is_costly_and_a_miss(tmp_path):
         "record": {"items": [_item("Site-01", 0.0, 0.0), _item("Site-02", PITCH, 0.0)]},
     }
     result, details = score_live_site_selection(case, answer, KEY)
-    assert result == "miss" and details["costly"] == 1
-    assert details["per_site"][1]["costly"] is True
+    assert result == "miss" and details["bad_called_good"] == 1
+    assert details["per_site"][1]["bad_called_good"] is True
 
 
 def test_one_cell_saved_twice_is_one_good_site(tmp_path):
@@ -374,3 +374,31 @@ def test_the_beams_meet_at_the_coincident_height_with_no_sideways_gap(tmp_path):
         microscope.disconnect()
     assert np.allclose(gaps[0], 0.0, atol=1e-8)
     assert abs(gaps[1][0]) < 1e-8 and abs(gaps[1][1]) > 5e-6
+
+
+def test_a_whole_run_case_carries_on_past_the_picks(tmp_path, monkeypatch):
+    """The whole-run case is the live site selection case under its own
+    name, with a brief that runs the workflow to polishing, fewer sites and a
+    run's budget."""
+    from fibsem.ai.evals.sim import live_sites
+    from fibsem.ai.evals.tasks.grid_selection import make_live_run
+
+    def fake(seed, out, overrides=None, beam="SEM", variant=""):
+        folder = out / "grid-selection-live" / f"sim-{seed:04d}{variant}"
+        folder.mkdir(parents=True)
+        case = {
+            "id": f"sim-{seed:04d}{variant}-x",
+            "scoring": {"max_sites": 8},
+            "sim_run": {"seed": seed},
+        }
+        (folder / "case.yaml").write_text(yaml.safe_dump(case))
+        return folder
+
+    monkeypatch.setattr(live_sites, "write_case", fake)
+    folder = make_live_run.write_case(3, tmp_path)
+    case = yaml.safe_load((folder / "case.yaml").read_text())
+    assert folder.name == "sim-0003-run" and case["id"] == "sim-0003-run-x"
+    assert case["scoring"]["max_sites"] == make_live_run.MOST == 3
+    assert case["budget_usd"] == make_live_run.BUDGET_USD
+    assert "polishing" in case["brief"] and "site-outcome" in case["brief"]
+    assert case["sim_run"] == {"seed": 3, "most_sites": 3, "whole_run": True}

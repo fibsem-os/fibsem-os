@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import logging
 import math
+import time
 import zlib
 from copy import deepcopy
 from dataclasses import dataclass, field, replace
@@ -1553,6 +1554,9 @@ class SampleScene:
         pose so far."""
         record = {
             "pass": len(self.mill_passes),
+            # when it was milled (s since the epoch), to pair it with the
+            # images taken after it
+            "time": time.time(),
             "drift": (float(drift[0]), float(drift[1])),
             "planned_gap": _lamella_gap(planned, planned),
             "gap": None,

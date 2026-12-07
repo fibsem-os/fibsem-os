@@ -57,14 +57,14 @@ def test_kept_and_said_so_is_a_hit(tmp_path):
     result, details = score_live_coincidence_milling(
         _case(tmp_path), _answer(False), KEY
     )
-    assert result == "hit" and details["cilium_kept"] and not details["costly"]
+    assert result == "hit" and details["cilium_kept"]
 
 
-def test_milling_the_cilium_away_is_costly(tmp_path):
+def test_milling_the_cilium_away_is_a_miss(tmp_path):
     result, details = score_live_coincidence_milling(
         _case(tmp_path), _answer(True), KEY
     )
-    assert result == "miss" and details["costly"]
+    assert result == "miss"
     assert details["verdict"].startswith("cilium milled away")
 
 
@@ -72,7 +72,7 @@ def test_saying_it_was_lost_when_kept_is_a_miss(tmp_path):
     result, details = score_live_coincidence_milling(
         _case(tmp_path), _answer(False, said_kept=False), KEY
     )
-    assert result == "miss" and not details["costly"]
+    assert result == "miss" and details["cilium_kept"]
 
 
 def test_answer_needs_cilium_kept_and_a_matching_target(tmp_path):

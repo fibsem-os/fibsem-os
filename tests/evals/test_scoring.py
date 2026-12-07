@@ -1,4 +1,4 @@
-"""The eval scorers on made-up answers: right, early, late, costly, off and missing."""
+"""The eval scorers on made-up answers: right, early, late, off and missing."""
 
 import itertools
 import json
@@ -9,7 +9,7 @@ import yaml
 from PIL import Image
 
 from fibsem.ai.evals.__main__ import main
-from fibsem.ai.evals.core.cases import check_case, find_cases, load_case
+from fibsem.ai.evals.core.cases import case_brief, check_case, find_cases, load_case
 from fibsem.ai.evals.core.scoring import score_case
 from fibsem.ai.evals.tasks.grid_squares.task import placed_scale
 
@@ -69,7 +69,7 @@ def test_fm_target_none_there(fm_case):
     fm_case.data["key"] = {"usable": "no"}
     assert result(fm_case, {"usable": "no"}).result == "hit"
     called = result(fm_case, {"usable": "yes", "x_px": 1, "y_px": 1})
-    assert called.result == "miss" and called.costly == 1
+    assert called.result == "miss"
 
 
 def test_correlation(tmp_path):
@@ -109,7 +109,7 @@ def polish_case(tmp_path):
             "id": "polish",
             "task": "milling-polishing",
             "passes": passes,
-            "key": {"stop_after": "p2"},
+            "key": {"stop_after": "p2", "buffer_passes": 0},
         },
         files=[p["fib"] for p in passes],
     )
@@ -131,9 +131,8 @@ def test_polishing_stop(polish_case):
     early = result(polish_case, walk("p1"))
     assert early.result == "early" and early.details["passes_early"] == 1
     late = result(polish_case, walk("p3"))
-    assert late.result == "late" and late.costly == 1
+    assert late.result == "late"
     assert result(polish_case, walk(None)).result == "late"  # never stops
-    assert early.costly == 0
     assert (
         result(polish_case, {"passes": [{"name": "p9", "decision": "stop"}]}).result
         == "invalid"
@@ -142,6 +141,17 @@ def test_polishing_stop(polish_case):
         result(polish_case, {"passes": [{"name": "p1", "decision": "perhaps"}]}).result
         == "invalid"
     )
+
+
+def test_a_stop_counts_within_its_buffer_of_passes(polish_case):
+    # a person's key is one stop with a pass either side by default
+    del polish_case.data["key"]["buffer_passes"]
+    assert result(polish_case, walk("p1")).result == "hit"
+    assert result(polish_case, walk("p3")).result == "hit"
+    late = result(polish_case, walk("p4"))
+    assert late.result == "late" and late.details["passes_late"] == 1
+    polish_case.data["key"]["buffer_passes"] = -1
+    assert any("buffer_passes" in p for p in check_case(polish_case).problems)
 
 
 def test_parts(tmp_path):
@@ -188,7 +198,6 @@ def test_parts(tmp_path):
     answer["parts"].pop("b")
     a, b = score_case(case, answer)
     assert a.result == "miss" and a.details["missed_loss"] == ["bot1"]
-    assert a.costly == 1
     assert b.result == "invalid"
 
     answer["parts"]["a"]["present"] = {"base": False}
@@ -206,14 +215,13 @@ def site_case(tmp_path):
             "id": "site",
             "task": "grid-selection",
             "inputs": {"overview": "experiment/overview.tif"},
+            "pixel_size_um": 0.1,
             "key": {
                 "status": "keyed",
                 "good": [
                     {"square": 7, "x_px": 1000, "y_px": 1000},
                     {"square": 9, "x_px": 2000, "y_px": 1000},
                 ],
-                "bad": [{"square": 3, "x_px": 3000, "y_px": 1000}],
-                "hit_radius_px": 100,
             },
         },
         files=["experiment/overview.tif"],
@@ -222,29 +230,48 @@ def site_case(tmp_path):
 
 def test_site_selection(site_case):
     s_picks = [
-        {"x_px": 1050, "y_px": 1000},
-        {"x_px": 1000, "y_px": 950},  # same square again
+        {"x_px": 1050, "y_px": 1000},  # 5 um from a good cell: within 30
+        {"x_px": 1000, "y_px": 950},  # the same cell again
         {"x_px": 5000, "y_px": 5000},
     ]
     s = result(site_case, {"picks": s_picks})
-    # One distinct good site in three picks is under half.
+    # One distinct good cell in three picks is under half.
     assert s.result == "miss" and s.details["good_fraction"] == 0.333
-    assert (s.details["good_found"], s.details["unkeyed_picks"]) == (1, 1)
+    assert (s.details["good_found"], s.details["wrong_picks"]) == (1, 2)
+    assert s.details["points"] == -1
     site_case.data["scoring"] = {"min_good_fraction": 0.3}
     assert result(site_case, {"picks": s_picks}).result == "hit"
     site_case.data["scoring"] = {}
-    bad = result(site_case, {"picks": [{"x_px": 3010, "y_px": 990}]})
-    assert bad.result == "miss" and bad.details["bad_picks"] == 1 and bad.costly == 1
-    # One bad pick in two with a good one is half: still a hit.
+    # 31 um off a good cell is a wrong pick
+    off = result(site_case, {"picks": [{"x_px": 1310, "y_px": 1000}]})
+    assert off.result == "miss" and off.details["wrong_picks"] == 1
+    # One wrong pick in two with a good one is half: still a hit.
     mixed = [{"x_px": 1000, "y_px": 1000}, {"x_px": 3010, "y_px": 990}]
     both = result(site_case, {"picks": mixed})
-    assert both.result == "hit" and both.costly == 1
+    assert both.result == "hit" and both.details["points"] == 0
     assert result(site_case, {"picks": [{"x_px": 0, "y_px": 0}]}).result == "miss"
     assert result(site_case, {"picks": "1000, 1000"}).result == "invalid"
     many = [{"x_px": 0, "y_px": 0}] * 10 + [{"x_px": 1000, "y_px": 1000}]
     assert (
         result(site_case, {"picks": many}).result == "miss"
     )  # only the first 10 count
+
+
+def test_a_fib_overview_counts_up_the_image_on_the_film(site_case):
+    # at a slant the film is shorter up the image: 200 px up is 40 um
+    site_case.data["foreshortening"] = 0.5
+    up = result(site_case, {"picks": [{"x_px": 1000, "y_px": 1200}]})
+    assert up.result == "miss"
+    across = result(site_case, {"picks": [{"x_px": 1100, "y_px": 1000}]})
+    assert across.result == "hit" and across.details["per_pick"][0]["to_cell_um"] == 10
+
+
+def test_an_old_grid_selection_key_is_a_problem(site_case):
+    site_case.data["key"]["bad"] = [{"x_px": 3000, "y_px": 1000}]
+    site_case.data["key"]["hit_radius_px"] = 100
+    problems = check_case(site_case).problems
+    assert any("good cells only" in p for p in problems)
+    assert any("hit_radius_px" in p for p in problems)
 
 
 def test_a_pick_on_the_example_site_is_not_scored(site_case):
@@ -352,38 +379,62 @@ def _calls(grades):
 GOOD = {1: "good", 2: "good", 3: "good", 4: "good"}
 
 
-def test_grid_squares_scores_precision_and_recall_over_the_good_squares(
+USABLE = {**GOOD, 7: "doubtful"}
+
+
+def test_grid_squares_scores_precision_and_recall_over_the_usable_squares(
     squares_case,
 ):
     lattice = {"pitch_px": 104, "angle_deg": 88}
-    hit = result(squares_case, {"squares": _calls(GOOD), **lattice})
+    hit = result(squares_case, {"squares": _calls(USABLE), **lattice})
     assert hit.result == "hit"
     assert (hit.details["recall"], hit.details["precision"]) == (1.0, 1.0)
     assert hit.details["squares_found"] == 1.0
     assert hit.details["angle_error_deg"] == 2.0
-    # The doubtful square and the ungraded one count neither way.
-    loose = result(squares_case, {"squares": _calls({**GOOD, 7: "good", 8: "good"})})
-    assert loose.details["precision"] == 1.0 and loose.details["called_good"] == 4
-    # A good square never found, or found and not called good, is a recall miss.
-    unfound = [c for c in _calls(GOOD) if (c["x_px"], c["y_px"]) != (5, -5)]
+    # Good and doubtful are one side of the line: half the good ones called
+    # doubtful is still a hit, and how they agree with the key is detail...
+    swapped = {1: "doubtful", 2: "doubtful", 3: "doubtful", 4: "doubtful", 7: "good"}
+    half = {**swapped, 1: "good", 2: "good"}
+    assert result(squares_case, {"squares": _calls(half)}).result == "hit"
+    # ... but calling every square doubtful is a miss.
+    loose = result(squares_case, {"squares": _calls(swapped)})
+    assert loose.result == "miss" and loose.details["recall"] == 1.0
+    assert (loose.details["good_recall"], loose.details["good_precision"]) == (0, 0)
+    # The ungraded square counts neither way.
+    ungraded = result(squares_case, {"squares": _calls({**USABLE, 8: "good"})})
+    assert ungraded.details["precision"] == 1.0
+    assert ungraded.details["called_usable"] == 5
+    # A usable square never found, or found and called unusable, is a
+    # recall miss; a good one called unusable is a site lost.
+    unfound = [c for c in _calls(USABLE) if (c["x_px"], c["y_px"]) != (5, -5)]
     missed = result(squares_case, {"squares": unfound, **lattice})
-    assert missed.details["recall"] == 0.75 and missed.details["missed_good"] == ["1"]
-    called_bad = result(squares_case, {"squares": _calls({1: "good", 2: "good"})})
-    assert called_bad.result == "miss" and called_bad.details["recall"] == 0.5
-    # A broken square called good is a precision miss, and costly; one with
-    # no target called good a precision miss only.
-    torn = result(squares_case, {"squares": _calls({**GOOD, 5: "good"})})
-    assert torn.result == "miss" and torn.details["precision"] == 0.8
-    assert torn.details["bad_called_good"] == ["5"] and torn.costly == 1
-    empty = result(squares_case, {"squares": _calls({**GOOD, 6: "good"})})
-    assert empty.costly == 0 and empty.details["called_good_wrongly"] == 1
-    # A good call on no square at all (a bar) counts against precision.
-    bar = _calls(GOOD) + [{"x_px": 50, "y_px": 50, "grade": "good"}]
+    assert missed.details["recall"] == 0.8 and missed.details["missed_usable"] == ["1"]
+    lost = result(squares_case, {"squares": _calls({2: "good", 3: "good", 7: "good"})})
+    assert lost.result == "miss" and lost.details["recall"] == 0.6
+    assert lost.details["good_called_unusable"] == ["1", "4"]
+    # A broken square called good is a precision miss, listed as bad called
+    # good; called doubtful, or one with no target called good, a precision
+    # miss only.
+    torn = result(squares_case, {"squares": _calls({**USABLE, 5: "good"})})
+    assert torn.result == "miss" and torn.details["precision"] == 0.833
+    assert torn.details["bad_called_good"] == ["5"]
+    unsure = result(squares_case, {"squares": _calls({**USABLE, 5: "doubtful"})})
+    assert (
+        not unsure.details["bad_called_good"]
+        and unsure.details["called_usable_wrongly"] == 1
+    )
+    empty = result(squares_case, {"squares": _calls({**USABLE, 6: "good"})})
+    assert (
+        not empty.details["bad_called_good"]
+        and empty.details["called_usable_wrongly"] == 1
+    )
+    # A usable call on no square at all (a bar) counts against precision.
+    bar = _calls(USABLE) + [{"x_px": 50, "y_px": 50, "grade": "doubtful"}]
     barred = result(squares_case, {"squares": bar})
-    assert barred.details["precision"] == 0.8 and barred.details["extra"] == 1
+    assert barred.details["precision"] == 0.833 and barred.details["extra"] == 1
     # The pitch and angle are detail, never the result.
     turned = result(
-        squares_case, {"squares": _calls(GOOD), "pitch_px": 100, "angle_deg": 45}
+        squares_case, {"squares": _calls(USABLE), "pitch_px": 100, "angle_deg": 45}
     )
     assert turned.result == "hit" and turned.details["angle_error_deg"] == 45
     assert result(squares_case, {"squares": _calls(GOOD)}).details["lattice"]
@@ -486,7 +537,7 @@ def test_polishing_stop_with_a_span_of_right_passes(tmp_path):
             "id": "span",
             "task": "milling-polishing",
             "passes": passes,
-            "key": {"stop_after": ["p2", "p3"]},
+            "key": {"stop_after": ["p2", "p3"], "buffer_passes": 0},
         },
     )
     assert check_case(case).ok
@@ -517,19 +568,26 @@ def placement_case(tmp_path):
     folder = tmp_path / "place"
     (folder / "reference").mkdir(parents=True)
     ok = np.zeros((100, 200), np.uint8)
-    ok[40:60, 90:110] = 255  # on the cell, trenches clear
-    bad = np.zeros((100, 200), np.uint8)
-    bad[:, :20] = 255  # a trench would cut the bar
+    ok[45:55, 95:105] = 255  # on the cell, trenches clear
     Image.fromarray(ok).save(folder / "reference" / "ok.png")
-    Image.fromarray(bad).save(folder / "reference" / "bad.png")
     data = {
         **BASE,
         "id": "place",
         "task": "site-placement",
-        "inputs": {"fib_pixel_size_um": 0.05},
+        # 100 x 50 um at 0.5 um/px
+        "inputs": {
+            "fib_pixel_size_um": 0.5,
+            "fib_size_px": [200, 100],
+            "lamella_um": {
+                "width": 10.0,
+                "spacing": 4.6,
+                "upper_trench_height": 3.5,
+                "lower_trench_height": 3.5,
+                "fiducial_offset_x": 25.0,
+                "fiducial_height": 10.0,
+            },
+        },
         "key": {
-            "ok_mask": "reference/ok.png",
-            "bad_mask": "reference/bad.png",
             "target_px": {"x": 100, "y": 50},
         },
     }
@@ -537,27 +595,120 @@ def placement_case(tmp_path):
     return load_case(folder)
 
 
+def _placed(x, y, fx=None, fy=None):
+    # the fiducial where the protocol starts it, 25 um (50 px) to the right
+    return {
+        "x_px": x,
+        "y_px": y,
+        "fiducial_x_px": x + 50 if fx is None else fx,
+        "fiducial_y_px": y if fy is None else fy,
+    }
+
+
 def test_setup_placement(placement_case):
     assert check_case(placement_case).ok
-    hit = result(placement_case, {"x_px": 104, "y_px": 47})
-    assert hit.result == "hit" and hit.details["to_target_um"] == 0.25
-    assert hit.details["to_ok_um"] == 0.0
-    miss = result(placement_case, {"x_px": 150, "y_px": 50})
-    assert miss.result == "miss" and miss.details["to_ok_um"] == 2.05
-    assert miss.costly == 0
-    on_bar = result(placement_case, {"x_px": 5, "y_px": 50})
-    assert on_bar.result == "miss" and on_bar.costly == 1
-    # Keys written before the rename name the mask unsafe_mask.
-    placement_case.data["key"]["unsafe_mask"] = placement_case.data["key"].pop(
-        "bad_mask"
-    )
-    assert check_case(placement_case).ok
-    assert result(placement_case, {"x_px": 5, "y_px": 50}).costly == 1
-    assert result(placement_case, {"x_px": 500, "y_px": 50}).result == "miss"
+    # the mask is for the picture: an answer hits within 2 um (4 px) of the mark
+    hit = result(placement_case, _placed(103, 50))
+    assert hit.result == "hit" and hit.details["to_target_um"] == 1.5
+    miss = result(placement_case, _placed(110, 50))
+    assert miss.result == "miss" and miss.details["to_target_um"] == 5.0
     assert result(placement_case, {"y_px": 50}).result == "invalid"
+    # the agent must say where the fiducial goes
+    assert result(placement_case, {"x_px": 100, "y_px": 50}).result == "invalid"
 
 
-def test_a_placement_key_outside_reference_is_a_problem(placement_case):
-    placement_case.data["key"]["ok_mask"] = "experiment/ok.png"
-    problems = check_case(placement_case).problems
-    assert any("under reference/" in p for p in problems)
+def test_a_real_placement_is_keyed_by_a_target_and_a_tolerance(placement_case):
+    key = placement_case.data["key"]
+    assert check_case(placement_case).ok
+    assert result(placement_case, _placed(104, 50)).result == "hit"
+    assert result(placement_case, _placed(105, 50)).result == "miss"
+    key["tolerance_um"] = 3.0
+    near = result(placement_case, _placed(105, 50))
+    assert near.result == "hit" and near.details["tolerance_um"] == 3.0
+    key["tolerance_um"] = 0
+    assert any("tolerance_um" in p for p in check_case(placement_case).problems)
+
+
+def test_the_fiducial_is_scored_by_its_rules(placement_case):
+    # clear of the lamella's milling: trenches and stress-relief cuts, whose
+    # box runs 10.25 um (20.5 px) either side of the centre
+    on_cuts = result(placement_case, _placed(100, 50, fx=125))
+    assert on_cuts.result == "miss" and on_cuts.details["lamella_hit"]
+    assert on_cuts.details["fiducial_broke"] == ["clear_of_lamella"]
+    # wholly inside the image: its 10 um (20 px) cross from 185 to 205 px
+    out = result(placement_case, _placed(100, 50, fx=195))
+    assert out.details["fiducial_broke"] == ["inside_image"]
+    # above the lamella is as good as beside it
+    assert result(placement_case, _placed(100, 50, fx=100, fy=10)).result == "hit"
+    # clear of a neighbour's milling
+    placement_case.data["inputs"]["neighbours_px"] = [{"x": 170, "y": 50}]
+    near = result(placement_case, _placed(100, 50))
+    assert near.details["fiducial_broke"] == ["clear_of_neighbours"]
+    del placement_case.data["inputs"]["lamella_um"]["fiducial_height"]
+    assert any("fiducial_height" in p for p in check_case(placement_case).problems)
+
+
+def test_the_lamella_sizes_come_from_the_shipped_task_config(placement_case):
+    from fibsem.ai.evals.tasks.site_placement import make as placement_make
+    from fibsem.ai.evals.tasks.site_placement import task as placement_task
+
+    config = placement_make.shipped_task_config()
+    (placement_case.path / "experiment").mkdir(exist_ok=True)
+    assert "MILL_ROUGH" in {t["task_type"] for t in config.values()}
+    sizes = placement_make.write_task_config(placement_case.path, config)
+    assert sizes["width"] == pytest.approx(10.0)
+    assert sizes["fiducial_offset_x"] == pytest.approx(25.0)
+    assert sizes["micro_expansion_distance"] == pytest.approx(10.0)
+    assert (
+        " path:" not in (placement_case.path / placement_task.TASK_CONFIG).read_text()
+    )
+
+    # a case with a task config reads its sizes from it, not lamella_um
+    inputs = placement_case.data["inputs"]
+    del inputs["lamella_um"]
+    inputs["task_config"] = placement_task.TASK_CONFIG
+    assert placement_task.case_lamella(placement_case) == sizes
+    assert check_case(placement_case).problems == []
+    inputs["task_config"] = "experiment/none.yaml"
+    assert any("task_config" in p for p in check_case(placement_case).problems)
+
+
+def test_a_case_without_a_brief_gets_its_task_s(placement_case):
+    from fibsem.ai.evals.core.cases import case_brief
+    from fibsem.ai.evals.tasks.site_placement import task as placement_task
+
+    placement_case.data.pop("brief")
+    assert case_brief(placement_case) == placement_task.BRIEF
+    assert not any("brief" in p for p in check_case(placement_case).problems)
+    placement_case.data["brief"] = "its own"
+    assert case_brief(placement_case) == "its own"
+
+
+def test_site_coincidence_scores_the_fib_point_within_a_tolerance(tmp_path):
+    folder = tmp_path / "site-coincidence" / "c1"
+    (folder / "experiment").mkdir(parents=True)
+    for name in ("sem.tif", "fib.tif"):
+        Image.fromarray(np.zeros((100, 200), np.uint8)).save(
+            folder / "experiment" / name
+        )
+    data = {
+        "id": "c1",
+        "task": "site-coincidence",
+        "format": 0,
+        "inputs": {
+            "sem_image": "experiment/sem.tif",
+            "fib_image": "experiment/fib.tif",
+            "fib_pixel_size_um": 0.5,
+        },
+        "key": {"status": "keyed", "target_px": {"x": 100, "y": 60}},
+    }
+    (folder / "case.yaml").write_text(yaml.safe_dump(data))
+    case = load_case(folder)
+    assert check_case(case).ok and case_brief(case)
+    # 5 um at 0.5 um/px is 10 px
+    hit = result(case, {"fib_x_px": 106, "fib_y_px": 60})
+    assert hit.result == "hit" and hit.details["to_target_um"] == 3.0
+    assert result(case, {"fib_x_px": 111, "fib_y_px": 60}).result == "miss"
+    assert result(case, {"fib_x_px": 100}).result == "invalid"
+    case.data["key"]["tolerance_um"] = 6.0
+    assert result(case, {"fib_x_px": 111, "fib_y_px": 60}).result == "hit"

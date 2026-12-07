@@ -21,6 +21,7 @@ from fibsem.ai.evals import tasks
 from fibsem.ai.evals.core import report
 from fibsem.ai.evals.core.cases import (
     Case,
+    case_brief,
     find_cases,
     load_case,
 )
@@ -291,7 +292,6 @@ def _table_html(rows: List[Dict[str, Any]]) -> str:
         "Task",
         "Headline",
         "Hit rate",
-        "Costly",
         "Misses",
         "Invalid",
         "Not recorded",
@@ -309,7 +309,6 @@ def _table_html(rows: List[Dict[str, Any]]) -> str:
             name,
             "yes" if row["headline"] else "no",
             f"{row['hit']}/{row['runs']}",
-            row["costly"],
             report.misses_text(row.get("misses") or {}),
             row["invalid"],
             row.get("not_recorded", 0),
@@ -384,10 +383,28 @@ def _live_html(case: Case, rows: List[Dict[str, Any]]) -> str:
     return "\n".join(lines)
 
 
-def compare_table(outs: List[Path], cases_root: Optional[Path] = None) -> str:
+def aligned(head: List[str], rows: List[List[str]]) -> List[str]:
+    """A markdown table with its columns padded, so it reads in a terminal."""
+    widths = [max(len(r[i]) for r in [head, *rows]) for i in range(len(head))]
+
+    def line(cells):
+        return "| " + " | ".join(c.ljust(w) for c, w in zip(cells, widths)) + " |"
+
+    return [line(head), "|" + "|".join("-" * (w + 2) for w in widths) + "|"] + [
+        line(r) for r in rows
+    ]
+
+
+def compare_table(
+    outs: List[Path],
+    cases_root: Optional[Path] = None,
+    names: Optional[List[str]] = None,
+    with_ran: bool = True,
+) -> str:
     """A markdown table of each case (and part) against each run folder:
     hits of repeats, scored with the case's key as it is now, and the mean
-    cost of a run."""
+    cost of a run. *names* titles the columns (the folders' names by
+    default); *with_ran* adds what each folder ran with."""
     cases = {c.id: c for c in find_cases(cases_root)} if cases_root else {}
     columns = [load_runs(out) for out in outs]
     cells: Dict[str, Dict[int, str]] = defaultdict(dict)
@@ -407,19 +424,18 @@ def compare_table(outs: List[Path], cases_root: Optional[Path] = None) -> str:
             for part, got in hits.items():
                 name = f"{case_kind(case)}: {case_id}" + (f" ({part})" if part else "")
                 cells[name][n] = f"{sum(got)}/{len(got)} (${cost:.2f}{spent})"
-    names = [Path(out).name for out in outs]
-    lines = [
-        "| Case | " + " | ".join(names) + " |",
-        "|---" * (len(names) + 1) + "|",
+    folder_names = [Path(out).name for out in outs]
+    rows = [
+        [name] + [cells[name].get(n, "-") for n in range(len(outs))]
+        for name in sorted(cells, key=_row_order)
     ]
-    for name in sorted(cells, key=_row_order):
-        row = [cells[name].get(n, "-") for n in range(len(outs))]
-        lines.append(f"| {name} | " + " | ".join(row) + " |")
-    lines += ["", "Ran with:"]
-    for name, runs in zip(names, columns):
-        lines.append(
-            f"- {name}: {ran_with(r for items in runs.values() for _, (r, _) in items)}"
-        )
+    lines = aligned(["Case", *(names or folder_names)], rows)
+    if with_ran:
+        lines += ["", "Ran with:"]
+        for name, runs in zip(folder_names, columns):
+            lines.append(
+                f"- {name}: {ran_with(r for items in runs.values() for _, (r, _) in items)}"
+            )
     return "\n".join(lines)
 
 
@@ -463,6 +479,9 @@ def ran_with(results: Iterable[Dict[str, Any]]) -> str:
 
 def write_html(out: Path, cases_root: Optional[Path] = None) -> Path:
     """The page for the run folder *out*, written into it; its path."""
+    # trace reads run folders through this module
+    from fibsem.ai.evals.core import trace
+
     out = Path(out)
     cases = {c.id: c for c in find_cases(cases_root)} if cases_root else {}
     runs = load_runs(out)
@@ -500,9 +519,7 @@ def write_html(out: Path, cases_root: Optional[Path] = None) -> Path:
         if case is None:
             parts.append("<p>Case not found: pass --cases to draw it.</p>")
         else:
-            parts.append(
-                f"<p class='brief'>{html.escape(str(case.data.get('brief', '')))}</p>"
-            )
+            parts.append(f"<p class='brief'>{html.escape(case_brief(case))}</p>")
             rows_live = live_rows(case, pairs)
             if rows_live:
                 parts.append(_live_html(case, rows_live))
@@ -514,7 +531,7 @@ def write_html(out: Path, cases_root: Optional[Path] = None) -> Path:
                     )
         parts.append(
             "<table><tr><th>Repeat</th><th>Result</th><th>Cost</th>"
-            "<th>Time</th><th>Reason</th><th>Logs</th></tr>"
+            "<th>Time</th><th>Used</th><th>Reason</th><th>Logs</th></tr>"
         )
         for folder, (result, answer) in items:
             results = ", ".join(
@@ -537,6 +554,7 @@ def write_html(out: Path, cases_root: Optional[Path] = None) -> Path:
                 f"<tr><td>r{result.get('repeat')}</td><td>{results} ({html.escape(str(result.get('status')))})</td>"
                 f"<td>${float(result.get('spent_usd') or 0):.2f}</td>"
                 f"<td>{float(result.get('seconds') or 0):.0f} s</td>"
+                f"<td>{html.escape(trace.used_text(trace.read_run(folder)))}</td>"
                 f"<td>{html.escape(_reason(answer))}</td><td>{logs}</td></tr>"
             )
         parts.append("</table></section>")

@@ -4,59 +4,149 @@ One site on a grid of cells, seen by the FIB at the milling angle, as the
 Setup task sees it. The agent places the lamella: its centre on the FIB image,
 with the trenches above and below it as the protocol sets them.
 
-The key is two masks the size of the image, from the scene: where the centre
-runs the lamella's middle line across a cell for most of its width, with the
-lamella off the grid bars, the trenches at most a little onto them, and all of
-it inside the image (ok); and where the lamella itself would sit on a bar (bad,
-a costly miss). Anything else, such as a lamella in bare ice, is a plain miss.
+The key's target is the ok centre nearest the cell's centre (an answer within
+the tolerance passes). A centre is ok where the scene runs the lamella's middle
+line across a cell for most of its width, with the lamella off the grid bars,
+the trenches at most a little onto them, and all of it inside the image; the
+ok centres are worked out here only to pick the target, not kept.
 """
 
 import logging
 from copy import deepcopy
 from pathlib import Path
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 import yaml
-from PIL import Image
 
 from fibsem.ai.evals.core.cases import FORMAT
 from fibsem.ai.evals.sim.grid import TIER
 from fibsem.ai.evals.tasks.site_correlation.make import _arctis, _FibMap
+from fibsem.ai.evals.tasks.site_placement import task as placement_task
 from fibsem.drivers.demo.sim import solid as sim_solid
 from fibsem.drivers.demo.sim.scene import SampleScene
 from fibsem.structures.settings import BeamType, FibsemStagePosition, ImageSettings
 
 logger = logging.getLogger(__name__)
 
-PLAYBOOK = "autolamella"
 MILLING_ANGLE = 15.0  # degrees
 RESOLUTION = (1536, 1024)
 HFW = 80e-6  # m
 DWELL = 1e-6  # s
-# the shipped protocol's first rough mill, in the image plane (m)
-LAMELLA = {
-    "width": 10e-6,
-    "spacing": 4.6e-6,
-    "upper_trench_height": 3.5e-6,
-    "lower_trench_height": 3.5e-6,
-    "fiducial_offset_x": 25e-6,
-    "fiducial_height": 10e-6,
-}
 ON_CELL = 0.7  # of the lamella's middle line on a cell, to be ok
 TRENCH_ON_BAR = 0.3  # of the trenches that may run onto a bar and still be ok
-ON_BAR = 0.02  # of the lamella itself on a bar: bad
 STEP = 2  # px between the centres the key tests
 
-BRIEF = (
-    "This FIB image at the milling angle shows one site for a lamella. Place "
-    "the lamella through a cell here: give its centre as x, y px on the image. "
-    "The lamella is {w:.1f} um wide and {s:.1f} um high between the trenches; "
-    "the upper and lower trenches are {u:.1f} um and {lo:.1f} um high, above "
-    "and below it. The fiducial goes {f:.0f} um to the right of the centre. "
-    "The lamella must not sit on a grid bar (the trenches may run a little "
-    "onto one), and everything must stay inside the image."
+# as the case holds them; the agent's experiment holds them without
+# experiment/, by the names the task's brief gives
+IMAGE = placement_task.IMAGE
+PATTERNS = placement_task.PATTERNS
+TASK_CONFIG = placement_task.TASK_CONFIG
+# the lamella tasks a placement case carries the configs of
+TASK_TYPES = (
+    "SELECT_MILLING_POSITION",
+    "MILL_FIDUCIAL",
+    "MILL_ROUGH",
+    "MILL_POLISHING",
 )
+
+
+def _plain(value: Any) -> Any:
+    """*value* without the folders a saved config names (``path``)."""
+    if isinstance(value, dict):
+        return {k: _plain(v) for k, v in value.items() if k != "path"}
+    if isinstance(value, list):
+        return [_plain(v) for v in value]
+    return value
+
+
+def lamella_task_config(config: Dict[str, Any]) -> Dict[str, Any]:
+    """A lamella's placement and milling task configs from all its configs
+    (saved form, by task name)."""
+    return {
+        name: _plain(task)
+        for name, task in (config or {}).items()
+        if isinstance(task, dict) and task.get("task_type") in TASK_TYPES
+    }
+
+
+def shipped_task_config() -> Dict[str, Any]:
+    """The shipped AutoLamella protocol's lamella task configs."""
+    from fibsem.applications.autolamella.config import TASK_PROTOCOL_PATH
+    from fibsem.applications.autolamella.structures import AutoLamellaTaskProtocol
+
+    protocol = AutoLamellaTaskProtocol.load(TASK_PROTOCOL_PATH)
+    return lamella_task_config(
+        {name: task.to_dict() for name, task in protocol.task_config.items()}
+    )
+
+
+def neighbours_on_image(
+    experiment: Dict[str, Any],
+    item: str,
+    image_path: Path,
+    lamella_um: Dict[str, float],
+) -> List[Dict[str, float]]:
+    """The other lamellae whose milling reaches onto the saved FIB image at
+    *image_path*: each one's milling position (its ``MILLING`` pose) projected
+    onto the image, as x, y px. *experiment* is the experiment.yaml's data;
+    *item* the lamella the case is for (left out). A lamella whose pose
+    can't be projected is left out and logged."""
+    from fibsem.geometry.saved_images import stage_projector
+
+    block, project = stage_projector(str(image_path))
+    w, h = int(block["width"]), int(block["height"])
+    pixel_um = float(block["pixel_size"]) * 1e6
+    # how far past the edge a lamella's milling still reaches onto the image
+    reach = (
+        max(
+            lamella_um.get("micro_expansion_distance", 0.0)
+            + lamella_um.get("micro_expansion_width", 0.0),
+            lamella_um.get("width", 0.0) / 2,
+            lamella_um.get("micro_expansion_height", 0.0) / 2,
+        )
+        / pixel_um
+    )
+    found = []
+    for lamella in experiment.get("positions") or []:
+        name = lamella.get("petname") or lamella.get("name")
+        if item in (lamella.get("petname"), lamella.get("name")):
+            continue
+        pose = (lamella.get("poses") or {}).get("MILLING") or {}
+        at = pose.get("stage_position")
+        if not at:
+            continue
+        try:
+            point = project(
+                FibsemStagePosition(
+                    **{k: float(at[k]) for k in ("x", "y", "z", "r", "t")}
+                )
+            )
+        except Exception as e:  # a pose the image's metadata can't project
+            logger.info("%s: not placed on %s: %s", name, image_path.name, e)
+            continue
+        x, y = float(point.x), float(point.y)
+        if -reach <= x <= w + reach and -reach <= y <= h + reach:
+            found.append({"x": round(x, 1), "y": round(y, 1), "name": name})
+    return found
+
+
+def write_task_config(folder: Path, config: Dict[str, Any]) -> Dict[str, float]:
+    """Save the lamella's task configs in the case; its sizes in um."""
+    with open(Path(folder) / TASK_CONFIG, "w") as f:
+        yaml.safe_dump(config, f, sort_keys=False, width=100)
+    return placement_task.lamella_from_task_config(config)
+
+
+def write_patterns(
+    folder: Path, image: np.ndarray, pixel_um: float, lamella_um: Dict[str, float]
+) -> None:
+    """The FIB image with the protocol's patterns at the image's centre, as
+    Setup shows them before the lamella is placed."""
+    h, w = image.shape[:2]
+    placement_task.pattern_picture(image, lamella_um, pixel_um, w / 2, h / 2).save(
+        folder / PATTERNS
+    )
 
 
 def scene_options(seed: int, overrides: Optional[Dict[str, Any]] = None) -> Dict:
@@ -140,10 +230,18 @@ def _box_sum(table: np.ndarray, r0, r1, c0, c1) -> np.ndarray:
     return table[r1, c1] - table[r0, c1] - table[r1, c0] + table[r0, c0]
 
 
-def _masks(cell: np.ndarray, bars: np.ndarray, pixel: float, step: int = STEP):
-    """Ok and bad masks over the lamella centres, on the `step` grid."""
+def _masks(
+    cell: np.ndarray,
+    bars: np.ndarray,
+    pixel: float,
+    lamella_um: Dict[str, float],
+    step: int = STEP,
+):
+    """The ok mask over the lamella centres, on the `step` grid, for a
+    lamella of these sizes (um)."""
     rows, cols = cell.shape
-    p = pixel * step
+    p = pixel * step * 1e6  # um per step
+    lam = lamella_um
 
     def table(a):
         t = np.zeros((rows + 1, cols + 1))
@@ -151,12 +249,12 @@ def _masks(cell: np.ndarray, bars: np.ndarray, pixel: float, step: int = STEP):
         return t
 
     tc, tb = table(cell), table(bars)
-    half_w = int(round(LAMELLA["width"] / 2 / p))
-    half_s = int(round(LAMELLA["spacing"] / 2 / p))
-    up = int(round(LAMELLA["upper_trench_height"] / p))
-    lo = int(round(LAMELLA["lower_trench_height"] / p))
-    fid_x = int(round(LAMELLA["fiducial_offset_x"] / p))
-    fid_h = int(round(LAMELLA["fiducial_height"] / 2 / p))
+    half_w = int(round(lam.get("width", 0.0) / 2 / p))
+    half_s = int(round(lam.get("spacing", 0.0) / 2 / p))
+    up = int(round(lam.get("upper_trench_height", 0.0) / p))
+    lo = int(round(lam.get("lower_trench_height", 0.0) / p))
+    fid_x = int(round(lam.get("fiducial_offset_x", 0.0) / p))
+    fid_h = int(round(lam.get("fiducial_height", 0.0) / 2 / p))
     r, c = np.meshgrid(np.arange(rows), np.arange(cols), indexing="ij")
     inside = (
         (c - half_w >= 0)
@@ -186,13 +284,7 @@ def _masks(cell: np.ndarray, bars: np.ndarray, pixel: float, step: int = STEP):
         & (lamella_on_bar == 0)
         & (trench_on_bar <= TRENCH_ON_BAR)
     )
-    bad = lamella_on_bar > ON_BAR
-    return ok, bad & ~ok
-
-
-def _save_mask(mask: np.ndarray, size: Tuple[int, int], path: Path, step: int = STEP):
-    full = np.repeat(np.repeat(mask, step, 0), step, 1)[: size[1], : size[0]]
-    Image.fromarray((full * 255).astype(np.uint8)).save(path)
+    return ok
 
 
 def write_case(
@@ -205,6 +297,8 @@ def write_case(
     """The setup placement case for one seed under ``out/site-placement/``,
     or None when no centre is ok."""
     folder = Path(out) / "site-placement" / f"sim-{int(seed):04d}"
+    config = shipped_task_config()
+    lamella_um = placement_task.lamella_from_task_config(config)
     rng = np.random.default_rng([int(seed), 271])
     microscope = _arctis()
     try:
@@ -222,7 +316,7 @@ def write_case(
         microscope.stage.move_relative(FibsemStagePosition(x=tx, y=-ty, z=0))
         fib = _FibMap(microscope, scene, resolution, HFW)
         cell, bars = _maps(scene, fib)
-        ok, bad = _masks(cell, bars, fib.pixel)
+        ok = _masks(cell, bars, fib.pixel, lamella_um)
         if not ok.any():
             logger.warning("seed %s: no safe placement, no case", seed)
             return None
@@ -235,23 +329,25 @@ def write_case(
                 beam_type=BeamType.ION,
             )
         )
-        target_px = fib.px(target.x, target.y, 0.0)
+        # the target: the ok centre nearest the cell's own centre
+        cx, cy = fib.px(target.x, target.y, 0.0)
+        rows, cols = np.nonzero(ok)
+        ys, xs = rows * STEP + STEP / 2, cols * STEP + STEP / 2
+        nearest = int(np.argmin((xs - cx) ** 2 + (ys - cy) ** 2))
+        target_px = (float(xs[nearest]), float(ys[nearest]))
     finally:
         microscope.disconnect()
 
     experiment = folder / "experiment"
-    reference = folder / "reference"
     experiment.mkdir(parents=True, exist_ok=True)
-    reference.mkdir(parents=True, exist_ok=True)
     image.save(str(experiment / "setup_ib.tif"))
-    _save_mask(ok, resolution, reference / "ok-mask.png")
-    _save_mask(bad, resolution, reference / "bad-mask.png")
     pixel_um = HFW / resolution[0] * 1e6
+    write_task_config(folder, config)
+    write_patterns(folder, np.asarray(image.data, dtype=float), pixel_um, lamella_um)
     case = {
         "id": f"sim-{int(seed):04d}-site-placement",
         "task": "site-placement",
         "tier": TIER,
-        "playbook": PLAYBOOK,
         "format": FORMAT,
         "sample": "simulated RPE cells, GIS coated",
         "instrument": "Demo Arctis (simulator)",
@@ -262,27 +358,18 @@ def write_case(
                 "milling_angle_deg": milling_angle,
             }
         },
-        "brief": BRIEF.format(
-            w=LAMELLA["width"] * 1e6,
-            s=LAMELLA["spacing"] * 1e6,
-            u=LAMELLA["upper_trench_height"] * 1e6,
-            lo=LAMELLA["lower_trench_height"] * 1e6,
-            f=LAMELLA["fiducial_offset_x"] * 1e6,
-        ),
         "inputs": {
             "fib_image": "experiment/setup_ib.tif",
+            "fib_patterns": PATTERNS,
             "fib_pixel_size_um": round(pixel_um, 4),
             "fib_size_px": list(resolution),
             "milling_angle_deg": milling_angle,
-            "lamella_um": {k: round(v * 1e6, 2) for k, v in LAMELLA.items()},
+            "task_config": TASK_CONFIG,
         },
         "key": {
             "status": "keyed",
             "keyed_by": "simulator",
-            "ok_mask": "reference/ok-mask.png",
-            "bad_mask": "reference/bad-mask.png",
             "target_px": {"x": round(target_px[0], 1), "y": round(target_px[1], 1)},
-            "ok_fraction": round(float(ok.mean()), 4),
         },
         "traps": [
             "A cell over a bar: the cell looks fine but the lamella would be cut "
