@@ -181,10 +181,22 @@ def key_text(key: Dict[str, Any]) -> str:
     return "stop after " + " or ".join(stop_passes(key))
 
 
+# Every case's brief, unless a case gives its own; the target is the case's
+# inputs target_nm, which the task text states.
+BRIEF = (
+    "This lamella was polished in the passes listed below, toward the target "
+    "thickness (target_nm). After each pass there is a FIB image, an SEM image "
+    "where one was taken, and a measured thickness where one was measured "
+    "(which can be off). Say for each pass whether you would carry on or stop "
+    "there: stop once the lamella is thin enough, or before it gets damaged (a "
+    "ragged or eroding front face, a crack, a break). Mark only one pass stop."
+)
+
 TASK = EvalTask(
     name="milling-polishing",
     title="Say when to stop polishing, pass by pass",
     skill="autolamella-polishing",
+    brief=BRIEF,
     answer_shape={
         "passes": [{"name": "<pass>", "decision": "carry_on | stop", "reason": "..."}]
     },

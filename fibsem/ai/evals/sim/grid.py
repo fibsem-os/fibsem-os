@@ -29,6 +29,7 @@ import yaml
 from fibsem import config as cfg
 from fibsem import utils
 from fibsem.ai.evals.core.cases import FORMAT
+from fibsem.ai.evals.tasks.grid_selection import task as selection_task
 from fibsem.drivers.demo.sim import solid as sim_solid
 from fibsem.drivers.demo.sim.scene import (
     GIS_RATE,
@@ -123,12 +124,6 @@ BRIEFS = {
         "({w} x {h} px) with its grade and reason, the "
         "grid pitch in px, and the angle of the grid bars from the image x "
         "axis in degrees (y points down)."
-    ),
-    "grid-selection": (
-        "Pick up to 10 grid squares on this {view} of a cryo grid to "
-        "mill lamellae in, best first: intact film, no thick ice, "
-        "and a cell clear of the grid bars. Answer each pick as the x, y px "
-        "of the cell on the full-size overview ({w} x {h} px), with a reason."
     ),
 }
 # The "-example" twin of a site case: the same overview and key, and one good
@@ -598,7 +593,8 @@ def write_cases(
             "id": f"{name}-sites",
             "task": "grid-selection",
             "inputs": {"overview": "experiment/overview.tif"},
-            "brief": BRIEFS["grid-selection"].format(w=w, h=h, view=view) + note,
+            # the task's brief, or the task's with the scene's note
+            **({"brief": selection_task.BRIEF + note} if note else {}),
             "key": {
                 **keyed,
                 "good": [q.point() for q in good],
@@ -692,7 +688,7 @@ def write_cases(
         twin.update(
             id=f"{name}-sites-example",
             inputs={"overview": f"../{name}/experiment/overview.tif"},
-            brief=twin["brief"]
+            brief=twin.get("brief", selection_task.BRIEF)
             + EXAMPLE_BRIEF.format(
                 x=point["cell_x_px"],
                 y=point["cell_y_px"],

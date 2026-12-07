@@ -141,6 +141,11 @@ def editor(case: Case) -> Dict[str, Any]:
             or case.scoring.get("hit_radius_px")
             or 100,
             "example": key.get("example"),
+            "pixel_size_um": case.data.get("pixel_size_um"),
+            # how the picks are scored: the first max_picks, and at least
+            # min_good_fraction of them distinct good squares
+            "max_picks": int(case.scoring.get("max_picks", 10)),
+            "min_good_fraction": float(case.scoring.get("min_good_fraction", 0.5)),
         }
     if case.task == "site-placement":
         pixel_um = inputs.get("fib_pixel_size_um")
@@ -174,7 +179,8 @@ def editor(case: Case) -> Dict[str, Any]:
                 for n, p in enumerate(case.data.get("passes") or [])
             ],
             "stop_after": stop_passes(key),
-            "target_nm": key.get("target_nm"),
+            "target_nm": (case.data.get("inputs") or {}).get("target_nm")
+            or key.get("target_nm"),
         }
     return {"kind": "view", "picture": _picture(case, _first_image(case))}
 

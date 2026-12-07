@@ -48,6 +48,9 @@ type Editor =
       good: Point[];
       bad: Point[];
       hit_radius_px: number;
+      pixel_size_um: number | null;
+      max_picks: number;
+      min_good_fraction: number;
     }
   | {
       kind: "target";
@@ -631,19 +634,6 @@ function PointsEditor({
       side={
         <>
           <Segmented options={MARKS} value={mark} set={setMark} />
-          <label className="flex flex-col gap-1 text-muted-foreground">
-            <span className="flex">
-              Hit radius
-              <span className="ml-auto text-foreground">{radius} px</span>
-            </span>
-            <input
-              type="range"
-              min={10}
-              max={Math.round(e.picture.size[0] / 10)}
-              value={radius}
-              onChange={(ev) => setRadius(Number(ev.target.value))}
-            />
-          </label>
           <div>
             <span style={{ color: GOOD }}>{good.length} good</span>
             <span className="text-muted-foreground"> · </span>
@@ -662,6 +652,34 @@ function PointsEditor({
             }}
           />
         </>
+      }
+      scoring={
+        <div className="flex flex-col gap-2">
+          <Stepper
+            label="A pick hits within"
+            title="How far from a marked square's centre a pick still counts as that square"
+            value={radius}
+            text={
+              e.pixel_size_um
+                ? `${Math.round(radius * e.pixel_size_um)} µm`
+                : `${radius} px`
+            }
+            step={
+              e.pixel_size_um
+                ? Math.max(1, Math.round(5 / e.pixel_size_um))
+                : 10
+            }
+            min={5}
+            max={Math.round(e.picture.size[0] / 8)}
+            set={(v) => setRadius(Math.round(v))}
+          />
+          <p className="m-0 leading-relaxed text-muted-foreground">
+            The agent's first {e.max_picks} picks count. It passes when at least{" "}
+            {Math.round(e.min_good_fraction * 100)}% of them are different good
+            squares, and at least one is. A pick on a bad square or an unmarked
+            one counts against it.
+          </p>
+        </div>
       }
       info={info}
     />
@@ -761,30 +779,16 @@ function TargetEditor({
       }
       scoring={
         <div className="flex flex-col gap-2">
-          <div className="flex items-center gap-2 text-muted-foreground">
-            <span title="The agent's lamella hits when it is this close">
-              Lamella hits within
-            </span>
-            <span className="ml-auto flex items-center rounded border border-border">
-              {[-0.5, 0.5].map((step, i) => (
-                <button
-                  key={step}
-                  className={cn(
-                    "h-6 w-6 cursor-pointer border-0 bg-transparent text-foreground hover:bg-muted",
-                    i === 1 && "order-last",
-                  )}
-                  onClick={() =>
-                    setTolerance((t) => Math.min(10, Math.max(0.5, t + step)))
-                  }
-                >
-                  {step < 0 ? "−" : "+"}
-                </button>
-              ))}
-              <span className="w-12 text-center text-foreground">
-                {tolerance} µm
-              </span>
-            </span>
-          </div>
+          <Stepper
+            label="Lamella hits within"
+            title="The agent's lamella hits when it is this close"
+            value={tolerance}
+            text={`${tolerance} µm`}
+            step={0.5}
+            min={0.5}
+            max={10}
+            set={setTolerance}
+          />
           <p className="m-0 leading-relaxed text-muted-foreground">
             The fiducial passes when it is wholly inside the image and clear of
             this lamella's milling (the dashed box) and each neighbour's. Both
@@ -794,6 +798,52 @@ function TargetEditor({
       }
       info={info}
     />
+  );
+}
+
+/** A number set with − and + (no slider). */
+function Stepper({
+  label,
+  title,
+  value,
+  text,
+  step,
+  min,
+  max,
+  set,
+}: {
+  label: string;
+  title?: string;
+  value: number;
+  text: string;
+  step: number;
+  min: number;
+  max: number;
+  set: (v: number) => void;
+}) {
+  return (
+    <div className="flex items-center gap-2 text-muted-foreground">
+      <span title={title}>{label}</span>
+      <span className="ml-auto flex items-center rounded border border-border">
+        {[-step, step].map((d, i) => (
+          <button
+            key={d}
+            className={cn(
+              "h-6 w-6 cursor-pointer border-0 bg-transparent text-foreground hover:bg-muted",
+              i === 1 && "order-last",
+            )}
+            onClick={() =>
+              set(Math.min(max, Math.max(min, +(value + d).toFixed(3))))
+            }
+          >
+            {d < 0 ? "−" : "+"}
+          </button>
+        ))}
+        <span className="min-w-12 px-1 text-center text-foreground">
+          {text}
+        </span>
+      </span>
+    </div>
   );
 }
 
@@ -1019,6 +1069,13 @@ function StopEditor({
             discard={() => setStop(e.stop_after)}
           />
         </>
+      }
+      scoring={
+        <p className="m-0 leading-relaxed text-muted-foreground">
+          The agent passes when the first pass it says stop at is in the stop
+          span ({stop.length ? stop.join(" – ") : "not set"}). Stopping before
+          it scores early, after it late.
+        </p>
       }
       info={info}
     />

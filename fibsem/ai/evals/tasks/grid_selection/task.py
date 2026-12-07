@@ -219,10 +219,20 @@ def key_text(key: Dict[str, Any]) -> str:
     return f"{len(key.get('good') or [])} good squares, {len(key.get('bad') or [])} bad"
 
 
+# Every case's brief, unless a case gives its own (an example twin, a coated
+# scene's note).
+BRIEF = (
+    "Pick up to 10 grid squares on overview.tif, an overview of a cryo grid, "
+    "to mill lamellae in, best first: intact film, no thick ice, and a cell "
+    "clear of the grid bars. Answer each pick as the x, y px of the cell on "
+    "the full-size overview, with a reason."
+)
+
 TASK = EvalTask(
     name="grid-selection",
     title="Pick sites for lamellae on a grid overview",
     skill="screen-grids",
+    brief=BRIEF,
     answer_shape={"picks": [{"x_px": 0, "y_px": 0, "reason": "..."}]},
     score=score_site_selection,
     check_key=check_key,

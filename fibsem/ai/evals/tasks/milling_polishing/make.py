@@ -71,15 +71,6 @@ HFW = {"sem": 50e-6, "fib": 50e-6}  # m, each beam's field of view
 DWELL = 1e-6  # s
 MEASURE_NOISE = 25e-9  # m, sigma of the measured thickness
 
-BRIEF = (
-    "This lamella was polished in the passes listed below, on a {angle:g} "
-    "degree milling angle; the target thickness is {target:g} nm. After each "
-    "pass there is an SEM image, a FIB image and a measured thickness (which "
-    "can be off). Say for each pass whether you would carry on or stop there: "
-    "stop once the lamella is thin enough, or before it gets damaged (a ragged "
-    "or eroding front face, a crack, a break). Mark only one pass stop."
-)
-
 
 def _patterns(gap: float, previous: Optional[float]) -> List[FibsemRectangleSettings]:
     """A pass's two trenches: rough ones the first time, then thin strips
@@ -267,7 +258,10 @@ def write_case(
                 "schedule_nm": [round(g * 1e9) for g in schedule],
             }
         },
-        "brief": BRIEF.format(angle=milling_angle, target=round(target * 1e9)),
+        "inputs": {
+            "target_nm": round(target * 1e9),
+            "milling_angle_deg": milling_angle,
+        },
         "passes": passes,
         "key": {
             "status": "keyed",

@@ -35,7 +35,7 @@ from fibsem.ai.agent import files as agent_files
 from fibsem.ai.evals.core.cases import FORMAT, Case, load_case
 from fibsem.ai.evals.sim import live_runs as live
 from fibsem.ai.evals.sim import live_sites
-from fibsem.ai.evals.sim.grid import BRIEFS, TIER
+from fibsem.ai.evals.sim.grid import TIER
 from fibsem.ai.evals.tasks.milling_polishing import make as polishing_make
 from fibsem.ai.evals.tasks.site_placement import make as placement_make
 from fibsem.ai.evals.tasks.site_placement import task as placement_task
@@ -49,15 +49,6 @@ POLISH_FROM = 1.5e-6  # m, planned gap
 ALIGNMENT = "alignment_reference"
 INSTRUMENT = "Demo (simulator), Arctis"
 SAMPLE = "simulated rpe cells on a holey film"
-
-POLISHING_BRIEF = (
-    "This lamella was polished in the passes listed below; the target "
-    "thickness is {target:g} nm. After each pass there is a FIB image and, "
-    "where one was taken, an SEM image. Say for each pass whether you would "
-    "carry on or stop there: stop once the lamella is thin enough, or before "
-    "it gets damaged (a ragged or eroding front face, a crack, a break). Mark "
-    "only one pass stop."
-)
 
 
 class CreateError(ValueError):
@@ -222,7 +213,6 @@ def grid_selection(
             "inputs": {"overview": "experiment/overview.tif"},
             "size_px": [w, h],
             "pixel_size_um": round(pixel * 1e6, 4),
-            "brief": BRIEFS["grid-selection"].format(w=w, h=h, view="SEM overview"),
             "key": {
                 "status": "keyed",
                 "keyed_by": "simulator",
@@ -450,7 +440,7 @@ def milling_polishing(
             "task": "milling-polishing",
             **_common(case, run, seed, record, _item(record, item)),
             "status": "draft",
-            "brief": POLISHING_BRIEF.format(target=round(target * 1e9)),
+            "inputs": {"target_nm": round(target * 1e9)},
             "passes": entries,
             "key": {
                 "status": "keyed",
