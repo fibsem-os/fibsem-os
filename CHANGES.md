@@ -1,5 +1,7 @@
 # Changes
 
+## v0.6.1 (unreleased)
+
 ## v0.6.0 (07/12/2026)
 
 All changes since v0.5.3. Main changes:
