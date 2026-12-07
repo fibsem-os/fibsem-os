@@ -57,10 +57,15 @@ def test_the_older_pose_key_is_read_as_orientation():
     assert old.pose == new.pose and old.available_orientations == ["FM"]
 
 
-def test_orientation_and_pose_together_are_refused():
-    data = upgrade(_config(orientation={"t": 10}, pose={"t": 10}))
-    with pytest.raises(ValueError, match="keep orientation only"):
-        MicroscopeSettings.from_dict(data)
+def test_orientation_wins_over_the_older_pose():
+    data = upgrade(_config(orientation={"t": 10}, pose={"t": 12}))
+    fm = MicroscopeSettings.from_dict(data).system.stage.devices["FM"]
+    assert np.degrees(fm.pose.t) == pytest.approx(10)
+
+
+def test_the_older_pose_key_is_read_without_the_upgrade():
+    fm = MicroscopeSettings.from_dict(_config(pose={"t": 10})).system.stage
+    assert np.degrees(fm.devices["FM"].pose.t) == pytest.approx(10)
 
 
 def test_a_pose_with_only_the_fib_orientation_listed_is_refused():

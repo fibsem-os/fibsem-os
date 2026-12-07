@@ -308,11 +308,11 @@ class StageDeviceSettings:
                     f"orientation. Name at least one of {list(KNOWN_ORIENTATIONS)}, "
                     "or leave the key out for the device's default."
                 )
-        elif "orientation" in ddict or "pose" in ddict:
+        elif "orientation" in ddict:
             orientations = ["FM"]
         else:
             orientations = list(default_orientations) or list(BEAM_ORIENTATIONS)
-        pose = _device_pose_from_dict(_orientation_entry(ddict))
+        pose = _device_pose_from_dict(ddict.get("orientation"))
         if pose is not None and "FM" not in orientations:
             raise ValueError(
                 f"orientation is the FM orientation, but available_orientations is "
@@ -340,16 +340,6 @@ class StageDeviceSettings:
         return StageDeviceSettings(
             offset=origin, available_orientations=orientations, range=range_, pose=pose
         )
-
-
-def _orientation_entry(ddict: dict) -> Optional[dict]:
-    """A device entry's ``orientation``, or ``pose``, its older name; not both."""
-    if "orientation" in ddict and "pose" in ddict:
-        raise ValueError(
-            "The device entry states both orientation and pose, its older name: "
-            "keep orientation only."
-        )
-    return ddict.get("orientation", ddict.get("pose"))
 
 
 def _device_pose_from_dict(ddict: Optional[dict]) -> Optional[FibsemStagePosition]:
@@ -1236,21 +1226,8 @@ class DeviceEntry:
         )
 
 
-def offset_from_origin(entry: Dict[str, Any], name: Any = None) -> None:
-    """Read an entry's ``origin`` (the older name) as ``offset``, which wins if both."""
-    if "origin" in entry:
-        logger.info(f"'{name or entry.get('name')}': `origin` is read as `offset`.")
-        entry.setdefault("offset", entry.pop("origin"))
-
-
 # The keys a device entry carries for where the stage travels for it to see the sample.
-STAGE_POSITION_KEYS = (
-    "offset",
-    "available_orientations",
-    "range",
-    "orientation",
-    "pose",  # the older name of orientation
-)
+STAGE_POSITION_KEYS = ("offset", "available_orientations", "range", "orientation")
 
 
 def read_device_entries(settings: Mapping[str, Any]) -> Dict[str, DeviceEntry]:
@@ -1445,8 +1422,10 @@ class SystemSettings:
         # Device positions are on each device's entry (`offset`,
         # `available_orientations`, `range`), over the defaults.
         stage_settings = StageSystemSettings.from_dict(stage)
+        from fibsem.codec.upgrades.configuration import older_device_keys
+
         for name, entry in entries.items():
-            offset_from_origin(entry.options, name)
+            older_device_keys(entry.options, name)
             position = {
                 key: entry.options.pop(key)
                 for key in STAGE_POSITION_KEYS
