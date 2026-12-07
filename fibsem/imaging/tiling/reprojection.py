@@ -15,7 +15,12 @@ from typing import List, Optional, Tuple
 import numpy as np
 
 from fibsem.conversions import is_inside_image_bounds
-from fibsem.geometry.movement import beam_view_tilt, inverse_view_corrected_dy
+from fibsem.geometry.kinematics import StageTree, stage_model_active
+from fibsem.geometry.movement import (
+    _image_y_flip,
+    beam_view_tilt,
+    inverse_view_corrected_dy,
+)
 from fibsem.structures.image import FibsemImage
 from fibsem.structures.settings import BeamType, FibsemStagePosition, Point
 from fibsem.structures.system import LEGACY_ROTATION_CENTRE
@@ -234,20 +239,27 @@ def reproject_stage_positions_onto_image2(
 def _tree_point(image: FibsemImage, pos: FibsemStagePosition) -> Optional[Point]:
     """Where the stage tree draws ``pos`` on ``image``, in pixels, or None where the
     tree is off or the image carries no geometry to build it from."""
-    from fibsem.geometry.kinematics import stage_model_active
-    from fibsem.geometry.projection import BeamStageProjection
-
     if not stage_model_active():
         return None
-    projection = BeamStageProjection.from_image(image)
-    if projection is None:
+    metadata = image.metadata
+    geometry = getattr(metadata, "hardware_geometry", None)
+    if metadata is None or geometry is None or metadata.microscope_state is None:
         return None
-    base = image.metadata.microscope_state.stage_position
-    x, y = projection.to_plane(pos, base)
-    pixel_size = image.metadata.pixel_size.x
+    state = metadata.microscope_state
+    beam_type = metadata.image_settings.beam_type
+    beam = state.electron_beam if beam_type is BeamType.ELECTRON else state.ion_beam
+    base = state.stage_position
+    if beam is None or beam.scan_rotation is None or base is None:
+        return None
+    view = beam_view_tilt(beam_type, geometry)
+    x, y = StageTree.from_geometry(geometry).draw(pos, base, view)
+    y *= _image_y_flip(geometry, view, base.r or 0.0, base.t or 0.0)
+    if np.isclose(beam.scan_rotation, np.pi):
+        x, y = -x, -y
+    pixel_size = metadata.pixel_size.x
     return Point(
         x=image.data.shape[1] / 2 + x / pixel_size,
-        y=image.data.shape[0] / 2 + y / pixel_size,
+        y=image.data.shape[0] / 2 - y / pixel_size,
     )
 
 
