@@ -20,7 +20,7 @@ from PIL import Image
 from pydantic import BaseModel
 
 from fibsem.ai.evals import tasks
-from fibsem.ai.evals.core import casebook, review, trace, visual
+from fibsem.ai.evals.core import casebook, labruns, review, trace, visual
 from fibsem.ai.evals.core.cases import Case, case_brief, find_cases, pixel_size_um
 from fibsem.ai.evals.core.runner import RESULT
 from fibsem.ai.evals.core.scoring import score_case
@@ -432,7 +432,9 @@ def _item_png(
     return None
 
 
-def build_app(runs: Optional[Path], cases: Optional[Path] = None) -> FastAPI:
+def build_app(
+    runs: Optional[Path], cases: Optional[Path] = None, lab: Optional[Path] = None
+) -> FastAPI:
     reviewer = Reviewer(runs, cases)
     app = FastAPI(title="fibsem evals")
     api = APIRouter(prefix="/evals")
@@ -473,6 +475,7 @@ def build_app(runs: Optional[Path], cases: Optional[Path] = None) -> FastAPI:
 
     app.include_router(api)
     app.include_router(cases_router(reviewer.cases_root))
+    app.include_router(lab_router(lab))
 
     app.include_router(web_app_router())
 
@@ -481,6 +484,18 @@ def build_app(runs: Optional[Path], cases: Optional[Path] = None) -> FastAPI:
         return RedirectResponse("/ui/evals")
 
     return app
+
+
+def lab_router(root: Optional[Path]) -> APIRouter:
+    """The Lab runs tab's one route: every lab run under *root*."""
+    api = APIRouter(prefix="/evals/lab")
+    folder = Path(root).expanduser().resolve() if root else None
+
+    @api.get("/runs")
+    def lab_runs():
+        return {"folder": str(folder or ""), "runs": labruns.list_runs(folder)}
+
+    return api
 
 
 def cases_router(root: Optional[Path]) -> APIRouter:
@@ -552,9 +567,14 @@ def cases_router(root: Optional[Path]) -> APIRouter:
     return api
 
 
-def serve(runs: Optional[Path], cases: Optional[Path] = None, port: int = PORT) -> None:
+def serve(
+    runs: Optional[Path],
+    cases: Optional[Path] = None,
+    port: int = PORT,
+    lab: Optional[Path] = None,
+) -> None:
     import uvicorn
 
-    app = build_app(runs, cases)
+    app = build_app(runs, cases, lab)
     print(f"Evals: http://{HOST}:{port}/ui/evals  (Ctrl+C to stop)")
     uvicorn.run(app, host=HOST, port=port, log_level="warning")

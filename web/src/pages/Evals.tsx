@@ -5,10 +5,12 @@ import { Button } from "@/components/ui/button";
 import { Popup } from "@/components/ui/popup";
 import { cn } from "@/lib/utils";
 import { CasesView } from "@/pages/evals/Cases";
+import { LabRunsView } from "@/pages/evals/LabRuns";
 
 // The evals page, served by `python -m fibsem.ai.evals serve` on this
 // computer. Cases: each case viewed, its key edited, and feedback on it.
 // Results: a run's results against the keys, and settling the disagreements.
+// Lab runs: real runs on a microscope, their yield and time.
 
 interface RunListed {
   name: string;
@@ -769,7 +771,7 @@ function CaseView({ run, id }: { run: string; id: string }) {
   );
 }
 
-const PAGES = ["Cases", "Results"] as const;
+const PAGES = ["Cases", "Results", "Lab runs"] as const;
 
 export function EvalsPage() {
   const [page, setPage] = useState<(typeof PAGES)[number]>("Cases");
@@ -792,7 +794,9 @@ export function EvalsPage() {
           </button>
         ))}
       </header>
-      {page === "Cases" ? <CasesView /> : <ResultsView />}
+      {page === "Cases" && <CasesView />}
+      {page === "Results" && <ResultsView />}
+      {page === "Lab runs" && <LabRunsView />}
     </div>
   );
 }

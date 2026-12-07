@@ -15,12 +15,12 @@ import yaml
 from fibsem import paths
 from fibsem.ai.agent import playbooks, sources
 from fibsem.ai.evals import tasks as eval_tasks
+from fibsem.ai.evals.core import labruns, variants, visual
 from fibsem.ai.evals.core import matrix as matrix_mod
 from fibsem.ai.evals.core import replay as replay_mod
 from fibsem.ai.evals.core import report as report_mod
 from fibsem.ai.evals.core import serve as serve_mod
 from fibsem.ai.evals.core import trace as trace_mod
-from fibsem.ai.evals.core import variants, visual
 from fibsem.ai.evals.core.cases import check_case, find_cases, load_case
 from fibsem.ai.evals.core.runner import (
     RunConfig,
@@ -243,6 +243,27 @@ def _parser() -> argparse.ArgumentParser:
     )
     replay.add_argument("out", type=Path)
     replay.add_argument("--only", default=None, help="cases whose id contains this")
+    lab = sub.add_parser(
+        "import-run",
+        help="a lab run from a real AutoLamella experiment: its sites, how "
+        "they turned out and how long they took, for the Lab runs tab",
+    )
+    lab.add_argument("experiment", type=Path, help="the experiment's folder")
+    lab.add_argument("--out", type=Path, required=True, help="the lab runs folder")
+    lab.add_argument(
+        "--session",
+        type=Path,
+        default=None,
+        help="the agent session's folder, for its review list",
+    )
+    lab.add_argument(
+        "--grades",
+        type=Path,
+        default=None,
+        help='a YAML file of site name to good or "failed: why", for a run '
+        "with no agent",
+    )
+    lab.add_argument("--label", default=None, help="the run's name on the page")
     serve = sub.add_parser(
         "serve",
         help="the evals page on this computer: each case, to view and edit "
@@ -253,6 +274,7 @@ def _parser() -> argparse.ArgumentParser:
         "runs", type=Path, nargs="?", help="a run folder, or a folder of them"
     )
     serve.add_argument("--cases", type=Path, default=None, help="the cases folder")
+    serve.add_argument("--lab", type=Path, default=None, help="the lab runs folder")
     serve.add_argument("--port", type=int, default=8765)
     return parser
 
@@ -351,10 +373,21 @@ def main(argv=None) -> int:
         return 0
 
     if args.command == "serve":
-        if args.runs is None and args.cases is None:
-            print("serve needs a runs folder, --cases, or both")
+        if args.runs is None and args.cases is None and args.lab is None:
+            print("serve needs a runs folder, --cases or --lab")
             return 2
-        serve_mod.serve(args.runs, args.cases, args.port)
+        serve_mod.serve(args.runs, args.cases, args.port, args.lab)
+        return 0
+
+    if args.command == "import-run":
+        try:
+            folder = labruns.import_run(
+                args.experiment, args.out, args.session, args.grades, args.label
+            )
+        except (labruns.LabRunError, FileNotFoundError, ValueError) as e:
+            print(e)
+            return 2
+        print(f"Wrote {folder}")
         return 0
 
     if args.command == "matrix-report":
