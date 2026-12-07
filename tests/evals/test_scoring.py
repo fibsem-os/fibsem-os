@@ -230,7 +230,7 @@ def site_case(tmp_path):
 
 def test_site_selection(site_case):
     s_picks = [
-        {"x_px": 1050, "y_px": 1000},  # 5 um from a good cell: within 15
+        {"x_px": 1050, "y_px": 1000},  # 5 um from a good cell: within 30
         {"x_px": 1000, "y_px": 950},  # the same cell again
         {"x_px": 5000, "y_px": 5000},
     ]
@@ -242,8 +242,8 @@ def test_site_selection(site_case):
     site_case.data["scoring"] = {"min_good_fraction": 0.3}
     assert result(site_case, {"picks": s_picks}).result == "hit"
     site_case.data["scoring"] = {}
-    # 16 um off a good cell is a wrong pick
-    off = result(site_case, {"picks": [{"x_px": 1160, "y_px": 1000}]})
+    # 31 um off a good cell is a wrong pick
+    off = result(site_case, {"picks": [{"x_px": 1310, "y_px": 1000}]})
     assert off.result == "miss" and off.details["wrong_picks"] == 1
     # One wrong pick in two with a good one is half: still a hit.
     mixed = [{"x_px": 1000, "y_px": 1000}, {"x_px": 3010, "y_px": 990}]
@@ -258,9 +258,9 @@ def test_site_selection(site_case):
 
 
 def test_a_fib_overview_counts_up_the_image_on_the_film(site_case):
-    # at a slant the film is shorter up the image: 100 px up is 20 um
+    # at a slant the film is shorter up the image: 200 px up is 40 um
     site_case.data["foreshortening"] = 0.5
-    up = result(site_case, {"picks": [{"x_px": 1000, "y_px": 1100}]})
+    up = result(site_case, {"picks": [{"x_px": 1000, "y_px": 1200}]})
     assert up.result == "miss"
     across = result(site_case, {"picks": [{"x_px": 1100, "y_px": 1000}]})
     assert across.result == "hit" and across.details["per_pick"][0]["to_cell_um"] == 10

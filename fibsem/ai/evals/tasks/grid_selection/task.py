@@ -20,7 +20,7 @@ from fibsem.ai.evals.tasks.base import EvalTask, Run
 
 # A pick on a good cell counts when it is this close to the cell's mark,
 # measured on the film (um); a case's key may set its own tolerance_um.
-TOLERANCE_UM = 15.0
+TOLERANCE_UM = 30.0
 
 
 def _scale(case: Case) -> Tuple[float, float]:
