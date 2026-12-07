@@ -695,7 +695,8 @@ class ThermoMicroscope(FibsemMicroscope):
 
     def _build_thermo_coating(self) -> None:
         """The coating service, after the GIS and the sputter coater. An Arctis
-        deposits from its fixed position; any other deposits where the stage is."""
+        deposits from its fixed position; any other deposits where the stage is,
+        at a saved GIS position."""
         from fibsem.drivers.autoscript.devices import ARCTIS, thermo_variant
         from fibsem.services.coating import ARCTIS_DEPOSITION_POSITION
 

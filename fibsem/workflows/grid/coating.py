@@ -8,7 +8,8 @@ The procedures are the service's (`fibsem.services.coating.Coating`):
   elsewhere the task moves to the deposition position registered for the grid's
   holder slot (`GridSlot.named_positions`, ``gis_deposition``), and refuses a slot without one.
   A grid run with the task refuses to start for such a grid
-  (`missing_deposition_positions`).
+  (`missing_deposition_positions`). The service checks the stage reached it
+  before the needle goes in.
 * **Sputter Coating** sputters for ``seconds``. A coater that moves the stage to
   each grid itself is given this grid's number (`SputterCoater.grid_number`); a
   coater that coats whatever is under it is used after moving to the grid. The

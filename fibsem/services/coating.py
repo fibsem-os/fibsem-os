@@ -18,6 +18,15 @@ the whole procedure.
 The deposition position is the driver's: on an Arctis it is fixed
 (``ARCTIS_DEPOSITION_POSITION``), and elsewhere there is none and the deposition
 runs where the stage is.
+
+Before the needle goes in, a deposition refuses two things the instrument's own
+interlocks don't know about. Where there is no fixed position, the stage must be
+at a GIS position saved for a holder slot (`GIS_DEPOSITION_POSITION`), within
+``AT_POSITION_TOLERANCE`` and ``AT_POSITION_ANGLE_TOLERANCE``: the instrument
+checks the height but not the shuttle's pre-tilt, so only a position the operator
+checked for clearance is trusted. And an FM objective must read retracted: the
+instrument doesn't know about another vendor's objective, and one that can't be
+read counts as in.
 """
 
 from __future__ import annotations
@@ -35,7 +44,7 @@ from fibsem.devices.core import DeviceParameter, Role, command
 from fibsem.devices.gis import GasInjector
 from fibsem.devices.sputter_coater import SputterCoater
 from fibsem.services.core import Service
-from fibsem.structures.settings import FibsemStagePosition
+from fibsem.structures.settings import GIS_DEPOSITION_POSITION, FibsemStagePosition
 from fibsem.structures.system import InsertableDeviceState
 from fibsem.util import wording
 
@@ -47,6 +56,13 @@ ARCTIS_DEPOSITION_POSITION = FibsemStagePosition(
     x=0.0, y=0.0, z=-990e-6, t=math.radians(10), coordinate_system="RAW"
 )
 """Where an Arctis deposits from: x and y 0, z -990 µm, tilted 10°."""
+
+AT_POSITION_TOLERANCE = 20e-6
+"""Metres: how far the stage may be from a saved GIS position on x, y and z and
+still deposit there."""
+
+AT_POSITION_ANGLE_TOLERANCE = math.radians(0.5)
+"""Radians: the same for rotation and tilt."""
 
 
 class CoatingStatus(str, Enum):
@@ -75,9 +91,10 @@ class CoatingProgress:
 
 
 def position_text(position: Optional[FibsemStagePosition]) -> str:
-    """ "x 0 µm, y 0 µm, z −990 µm, tilt 10°", or "where the stage is"."""
+    """ "x 0 µm, y 0 µm, z −990 µm, tilt 10°", or "where the stage is, at a
+    saved GIS position"."""
     if position is None:
-        return "where the stage is"
+        return "where the stage is, at a saved GIS position"
     parts = [
         f"{axis} {wording.number(value * 1e6)} µm"
         for axis, value in (("x", position.x), ("y", position.y), ("z", position.z))
@@ -182,11 +199,15 @@ class Coating(Service):
     ) -> CoatingStatus:
         """Deposit with the GIS for *seconds* with the valve open: move to the
         deposition position, insert, warm, open, wait, close, retract, and move
-        back. A stop closes the valve early and ends the run as cancelled; the
-        valve, needle and stage are put back however it ends."""
+        back. Without a fixed deposition position it refuses unless the stage is
+        at a saved GIS position, and it always refuses with an FM objective in.
+        A stop closes the valve early and ends the run as cancelled; the valve,
+        needle and stage are put back however it ends."""
         seconds = float(seconds)
         if seconds <= 0:
             raise ValueError(f"A deposition cannot last {seconds} s.")
+        if self._position is None:
+            self._refuse_away_from_a_gis_position()
         self._stop_requested.clear()
         self.session.record(
             "coating_deposit_started",
@@ -199,6 +220,7 @@ class Coating(Service):
                 start = self.parent.stage.position.get_value()
                 self._step("Moving to the deposition position")
                 self._move_to(self._position)
+            self._refuse_with_the_objective_in()
             self._step("Inserting the needle")
             gis.insert()
             self._step("Warming the gas")
@@ -258,6 +280,51 @@ class Coating(Service):
         """End the deposition in progress as cancelled: the valve closes, the needle
         retracts and the stage moves back. A sputter coat can't be stopped."""
         self._stop_requested.set()
+
+    # -- what a deposition refuses ------------------------------------------------
+
+    def _refuse_away_from_a_gis_position(self) -> None:
+        """Refuse unless the stage is at a GIS position saved for a holder slot."""
+        sample_handling = getattr(self.parent, "sample_handling", None)
+        holder = getattr(sample_handling, "holder", None)
+        saved = [
+            (slot.name, position)
+            for slot in (holder.slots.values() if holder is not None else ())
+            if (position := slot.named_position(GIS_DEPOSITION_POSITION)) is not None
+        ]
+        if not saved:
+            raise RuntimeError(
+                "No GIS deposition position is saved for any holder slot. Save one "
+                "in the sample holder calibration (the pencil in the Sample Holder "
+                "panel on the Microscope tab), then move there to deposit."
+            )
+        here = self.parent.stage.position.get_value()
+        if any(_at(here, position) for _, position in saved):
+            return
+        names = ", ".join(name for name, _ in saved)
+        raise RuntimeError(
+            "The stage is not at a saved GIS deposition position, so the needle "
+            "could meet the shuttle. Move to one first (saved for "
+            f"{names}); GIS Deposition in a grid run moves there itself."
+        )
+
+    def _refuse_with_the_objective_in(self) -> None:
+        """Refuse while an FM objective reads anything but retracted, or can't
+        be read."""
+        fm = getattr(self.parent, "fm", None)
+        if fm is None:
+            return
+        try:
+            state = fm.objective.state
+        except Exception as e:
+            raise RuntimeError(
+                f"Can't read the FM objective, so the GIS needle stays out: {e}"
+            ) from e
+        if state is not InsertableDeviceState.RETRACTED:
+            raise RuntimeError(
+                f"The FM objective is {getattr(state, 'value', state)}: retract it "
+                "before a GIS deposition, so the needle can't meet it."
+            )
 
     # -- the run's parts ----------------------------------------------------------
 
@@ -346,6 +413,18 @@ class Coating(Service):
     def _wait(self, seconds: float) -> None:
         """Wait while the valve is open."""
         time.sleep(seconds)
+
+
+def _at(here: FibsemStagePosition, there: FibsemStagePosition) -> bool:
+    """Whether *here* is at *there*: x, y and z within ``AT_POSITION_TOLERANCE``,
+    rotation and tilt within ``AT_POSITION_ANGLE_TOLERANCE``. An axis *there* has
+    no value for isn't compared; one *here* can't read is not at it."""
+    linear = [a for a in ("x", "y", "z") if getattr(there, a) is not None]
+    angular = [a for a in ("r", "t") if getattr(there, a) is not None]
+    return here.is_close2(there, tol=AT_POSITION_TOLERANCE, axes=linear) and (
+        not angular
+        or here.is_close2(there, tol=AT_POSITION_ANGLE_TOLERANCE, axes=angular)
+    )
 
 
 def bind_coating(

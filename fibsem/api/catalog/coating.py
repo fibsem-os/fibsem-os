@@ -11,13 +11,15 @@ TOOLS: Tuple[ToolSpec, ...] = (
         description=(
             "Deposit with the GIS, as the Sample tab's Deposit does: move the "
             "stage to the instrument's deposition position (service_get_parameter "
-            "coating deposition_position; none means where the stage is), insert "
+            "coating deposition_position; with none, the stage must already be "
+            "at a GIS position saved for a holder slot, or it refuses), insert "
             "the needle, warm the gas, open the valve for seconds, close it, "
             "retract and move the stage back. The valve, needle and stage are put "
-            "back however it ends. The GIS's own commands are not the agent's. A "
-            "long command: it answers with its run at once; service_wait_for_run "
-            "coating says how it ended; service_call_command coating stop, with a "
-            "reason, closes the valve early."
+            "back however it ends. It refuses with the FM objective in. The GIS's "
+            "own commands are not the agent's. A long command: it answers with its "
+            "run at once; service_wait_for_run coating says how it ended; "
+            "service_call_command coating stop, with a reason, closes the valve "
+            "early."
         ),
         method="POST",
         path="/microscope/services/coating/commands/deposit",
