@@ -1,23 +1,19 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ListFilter } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Popup } from "@/components/ui/popup";
 import { cn } from "@/lib/utils";
 
 // The cases: every case under the cases folder, viewed and its key edited in
-// its task's own editor. Served by
-// `python -m fibsem.ai.evals serve --cases CASES` on this computer.
+// its task's own editor. Served by `python -m fibsem.ai.evals serve --cases
+// CASES` on this computer. The picture is the page: the tools, the brief and
+// where the case came from sit in a narrow column beside it.
 
 type Key = Record<string, unknown>;
 
 interface CaseRow {
   id: string;
   task: string;
-  tier: string;
-  folder: string;
   status: string;
-  key_status: string;
   problems: number;
 }
 
@@ -29,9 +25,15 @@ interface Picture {
 interface Point {
   x_px: number;
   y_px: number;
-  square?: number;
-  from?: string;
   [k: string]: unknown;
+}
+
+interface Pass {
+  name: string;
+  images: { sem?: string; fib?: string };
+  measured_nm?: number | null;
+  true_nm?: number | null;
+  damage?: string | null;
 }
 
 type Editor =
@@ -52,7 +54,7 @@ type Editor =
     }
   | {
       kind: "stop";
-      passes: { name: string; images: { sem?: string; fib?: string } }[];
+      passes: Pass[];
       stop_after: string[];
       target_nm: number | null;
     }
@@ -72,7 +74,6 @@ interface CaseDetail {
   tier: string;
   brief: string;
   status: string;
-  key_status: string;
   problems: string[];
   source: Source;
   sample: string;
@@ -98,6 +99,7 @@ const taskName = (task: string) => TASKS[task] ?? task;
 const GOOD = "#3fb950";
 const BAD = "#f85149";
 const NEW = "#f0883e";
+const QUIET = "#8b949e";
 
 const enc = encodeURIComponent;
 const casePath = (id: string) => `/evals/cases/${enc(id)}`;
@@ -118,16 +120,16 @@ async function call<T>(path: string, body?: unknown): Promise<T> {
   return response.json();
 }
 
-/** A case's status as written: "draft" for one made and not yet looked over. */
-function Status({ status }: { status: string }) {
-  if (!status) return null;
+const statusColour = (status: string) =>
+  status === "draft" ? NEW : status ? GOOD : QUIET;
+
+function Dot({ colour, title }: { colour: string; title: string }) {
   return (
     <span
-      className="text-[12px] font-semibold"
-      style={{ color: status === "draft" ? NEW : GOOD }}
-    >
-      {status}
-    </span>
+      title={title}
+      className="inline-block h-2 w-2 shrink-0 rounded-full"
+      style={{ background: colour }}
+    />
   );
 }
 
@@ -142,102 +144,47 @@ function CaseList({
   picked: string | null;
   pick: (id: string) => void;
 }) {
-  const [task, setTask] = useState<string | null>(null);
   const tasks = [...new Set(rows.map((r) => r.task))];
-  const shown = rows.filter((r) => task === null || r.task === task);
-  const item = (on: boolean) =>
-    cn(
-      "flex cursor-pointer items-center gap-2 rounded border-0 bg-transparent px-2 py-1.5 text-left text-[13px] text-foreground hover:bg-accent",
-      on && "bg-accent",
-    );
-  const filtered = task !== null;
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex items-center gap-2">
-        <span className="text-[12px] text-muted-foreground">
-          {filtered
-            ? `${shown.length} of ${rows.length} cases`
-            : `${rows.length} cases`}
-        </span>
-        <div className="ml-auto">
-          <Popup
-            label="Filter"
-            align="right"
-            className="top-[calc(100%+4px)] bottom-auto w-52"
-            trigger={(isOpen, toggle) => (
+    <nav className="flex flex-col gap-4">
+      {tasks.map((task) => (
+        <div key={task} className="flex flex-col gap-0.5">
+          <div className="px-2 pb-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
+            {taskName(task)}
+          </div>
+          {rows
+            .filter((r) => r.task === task)
+            .map((r) => (
               <button
+                key={r.id}
+                onClick={() => pick(r.id)}
+                title={r.id}
                 className={cn(
-                  "flex shrink-0 cursor-pointer items-center gap-1.5 rounded border-0 bg-transparent px-2 py-1 text-[12px] hover:bg-accent hover:text-foreground",
-                  filtered ? "text-link" : "text-muted-foreground",
+                  "flex cursor-pointer items-center gap-2 rounded border-0 px-2 py-1.5 text-left text-[13px] text-foreground",
+                  r.id === picked
+                    ? "bg-accent"
+                    : "bg-transparent hover:bg-accent",
                 )}
-                aria-label="Filter"
-                aria-haspopup="menu"
-                aria-expanded={isOpen}
-                onClick={toggle}
               >
-                <ListFilter size={14} />
-                {task !== null ? taskName(task) : "All"}
+                <Dot
+                  colour={statusColour(r.status)}
+                  title={r.status || "no status"}
+                />
+                <span className="truncate">{r.id}</span>
+                {r.problems > 0 && (
+                  <span className="ml-auto text-[11px] text-destructive">
+                    {r.problems}
+                  </span>
+                )}
               </button>
-            )}
-          >
-            {(close) => (
-              <div role="menu" className="flex flex-col">
-                {[null, ...tasks].map((t) => (
-                  <button
-                    key={t ?? "all"}
-                    role="menuitemradio"
-                    aria-checked={task === t}
-                    className={item(task === t)}
-                    onClick={() => {
-                      setTask(t);
-                      close();
-                    }}
-                  >
-                    {t === null ? "All tasks" : taskName(t)}
-                    <span className="ml-auto text-[12px] text-muted-foreground">
-                      {t === null
-                        ? rows.length
-                        : rows.filter((r) => r.task === t).length}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            )}
-          </Popup>
+            ))}
         </div>
-      </div>
-      {shown.map((r) => (
-        <button
-          key={r.id}
-          onClick={() => pick(r.id)}
-          className={cn(
-            "flex cursor-pointer flex-col gap-1 rounded border px-3 py-2 text-left",
-            r.id === picked
-              ? "border-primary bg-accent"
-              : "border-border bg-transparent hover:bg-accent",
-          )}
-        >
-          <span className="flex items-center gap-2">
-            <span className="text-[12px] text-muted-foreground">
-              {taskName(r.task)}
-            </span>
-            <span className="ml-auto">
-              <Status status={r.status} />
-            </span>
-          </span>
-          <span className="truncate text-[13px]">{r.id}</span>
-          {r.problems > 0 && (
-            <span className="text-[11px] text-destructive">
-              {r.problems} problems
-            </span>
-          )}
-        </button>
       ))}
-    </div>
+    </nav>
   );
 }
 
-// --- the editors ------------------------------------------------------------
+// --- shared pieces ----------------------------------------------------------
 
 /** An image with an SVG over it in the image's own px. */
 function Canvas({
@@ -264,8 +211,11 @@ function Canvas({
   };
   return (
     <div
-      className="relative w-full overflow-hidden rounded border border-border bg-black"
-      style={{ aspectRatio: `${w} / ${h}` }}
+      className="relative w-full overflow-hidden rounded bg-black"
+      style={{
+        aspectRatio: `${w} / ${h}`,
+        width: `min(100%, calc((100vh - 120px) * ${w / h}))`,
+      }}
     >
       <img
         src={src}
@@ -276,6 +226,7 @@ function Canvas({
       {layers}
       <svg
         viewBox={`0 0 ${w} ${h}`}
+        preserveAspectRatio="none"
         className={cn(
           "absolute inset-0 h-full w-full",
           onPick && "cursor-crosshair",
@@ -288,52 +239,6 @@ function Canvas({
   );
 }
 
-function SaveBar({
-  changed,
-  busy,
-  error,
-  save,
-  discard,
-  canUndo,
-  undo,
-  children,
-}: {
-  changed: boolean;
-  busy: boolean;
-  error: unknown;
-  save: () => void;
-  discard: () => void;
-  canUndo: boolean;
-  undo: () => void;
-  children?: ReactNode;
-}) {
-  return (
-    <div className="flex flex-wrap items-center gap-2 text-[12px] text-muted-foreground">
-      {children}
-      <span className="ml-auto" />
-      {changed && <span style={{ color: NEW }}>Not saved</span>}
-      <Button disabled={!changed || busy} variant="primary" onClick={save}>
-        Save key
-      </Button>
-      <Button disabled={!changed || busy} onClick={discard}>
-        Discard
-      </Button>
-      <Button
-        disabled={changed || busy || !canUndo}
-        variant="ghost"
-        onClick={undo}
-      >
-        Undo last save
-      </Button>
-      {error ? (
-        <p className="m-0 w-full text-[13px] text-destructive">
-          {String(error)}
-        </p>
-      ) : null}
-    </div>
-  );
-}
-
 type Saver = {
   save: (key: Key) => void;
   busy: boolean;
@@ -341,6 +246,109 @@ type Saver = {
   undo: () => void;
   canUndo: boolean;
 };
+
+/** Save and Discard while there is a change; Undo of the last save when not. */
+function SaveRow({
+  changed,
+  saver,
+  save,
+  discard,
+}: {
+  changed: boolean;
+  saver: Saver;
+  save: () => void;
+  discard: () => void;
+}) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      {changed ? (
+        <div className="flex gap-2">
+          <Button disabled={saver.busy} variant="primary" onClick={save}>
+            Save
+          </Button>
+          <Button disabled={saver.busy} variant="ghost" onClick={discard}>
+            Discard
+          </Button>
+        </div>
+      ) : (
+        saver.canUndo && (
+          <Button
+            className="self-start"
+            disabled={saver.busy}
+            variant="ghost"
+            onClick={saver.undo}
+          >
+            Undo last save
+          </Button>
+        )
+      )}
+      {saver.error ? (
+        <p className="m-0 text-[12px] text-destructive">
+          {String(saver.error)}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+function Segmented<T extends string>({
+  options,
+  value,
+  set,
+}: {
+  options: { value: T; label: string; colour?: string; hint?: string }[];
+  value: T;
+  set: (v: T) => void;
+}) {
+  return (
+    <div className="flex rounded border border-border p-0.5">
+      {options.map((o) => (
+        <button
+          key={o.value}
+          title={o.hint}
+          onClick={() => set(o.value)}
+          className={cn(
+            "flex-1 cursor-pointer rounded-sm border-0 px-2 py-1 text-[12px]",
+            value === o.value
+              ? "bg-accent text-foreground"
+              : "bg-transparent text-muted-foreground hover:text-foreground",
+          )}
+        >
+          <span
+            style={
+              value === o.value && o.colour ? { color: o.colour } : undefined
+            }
+          >
+            {o.label}
+          </span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** The page's two parts: the picture, and the column beside it. */
+function Split({
+  main,
+  side,
+  info,
+}: {
+  main: ReactNode;
+  side: ReactNode;
+  info: ReactNode;
+}) {
+  return (
+    <div className="flex min-h-0 flex-1 flex-wrap gap-4">
+      <div className="min-w-0 flex-[999_1_560px]">{main}</div>
+      <aside className="flex flex-[1_1_240px] flex-col gap-5 text-[12px] lg:max-w-[280px]">
+        {side}
+        {info}
+      </aside>
+    </div>
+  );
+}
+
+// --- the editors ------------------------------------------------------------
 
 const near = (points: Point[], x: number, y: number, r: number) => {
   let best = -1;
@@ -355,11 +363,44 @@ const near = (points: Point[], x: number, y: number, r: number) => {
   return best;
 };
 
-const MODES = [
-  { mode: "good", label: "Good", key: "g" },
-  { mode: "bad", label: "Bad", key: "b" },
-  { mode: "clear", label: "Clear", key: "c" },
-] as const;
+type Mark = "good" | "bad" | "clear";
+const MARKS: { value: Mark; label: string; colour?: string; hint: string }[] = [
+  {
+    value: "good",
+    label: "Good",
+    colour: GOOD,
+    hint: "Click a square to mark it good (G)",
+  },
+  {
+    value: "bad",
+    label: "Bad",
+    colour: BAD,
+    hint: "Click a square to mark it bad (B)",
+  },
+  {
+    value: "clear",
+    label: "Clear",
+    hint: "Click a square to take it out of the key (C)",
+  },
+];
+
+function useKeys(keys: Record<string, () => void>) {
+  useEffect(() => {
+    const onKey = (ev: KeyboardEvent) => {
+      const target = ev.target as HTMLElement | null;
+      if (target && ["INPUT", "SELECT", "TEXTAREA"].includes(target.tagName))
+        return;
+      if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
+      const run = keys[ev.key.toLowerCase()] ?? keys[ev.key];
+      if (run) {
+        ev.preventDefault();
+        run();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+}
 
 /** Grid selection: squares on the overview marked good or bad; a pick within
  * the hit radius of a good one is a hit. */
@@ -367,36 +408,30 @@ function PointsEditor({
   d,
   e,
   saver,
+  info,
 }: {
   d: CaseDetail;
   e: Extract<Editor, { kind: "points" }>;
   saver: Saver;
+  info: ReactNode;
 }) {
   const [good, setGood] = useState(e.good);
   const [bad, setBad] = useState(e.bad);
   const [radius, setRadius] = useState(e.hit_radius_px);
-  const [mode, setMode] = useState<"good" | "bad" | "clear">("good");
+  const [mark, setMark] = useState<Mark>("good");
   useEffect(() => {
     setGood(e.good);
     setBad(e.bad);
     setRadius(e.hit_radius_px);
   }, [e]);
-  useEffect(() => {
-    const onKey = (ev: KeyboardEvent) => {
-      const target = ev.target as HTMLElement | null;
-      if (target && ["INPUT", "SELECT", "TEXTAREA"].includes(target.tagName))
-        return;
-      const m = MODES.find((x) => x.key === ev.key.toLowerCase());
-      if (m && !ev.metaKey && !ev.ctrlKey) setMode(m.mode);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  useKeys({
+    g: () => setMark("good"),
+    b: () => setMark("bad"),
+    c: () => setMark("clear"),
+  });
   if (!e.picture)
     return (
-      <p className="text-[13px] text-destructive">
-        The case's overview is missing.
-      </p>
+      <p className="text-[13px] text-destructive">The overview is missing.</p>
     );
   const changed =
     JSON.stringify(good) !== JSON.stringify(e.good) ||
@@ -405,7 +440,7 @@ function PointsEditor({
   const pick = (x: number, y: number) => {
     const g = near(good, x, y, radius);
     const b = near(bad, x, y, radius);
-    // the square clicked on, if any, keeps what it was (its number) and moves
+    // the square clicked on keeps what it was (its number) and moves
     const hit: Point | null = g >= 0 ? good[g] : b >= 0 ? bad[b] : null;
     const nextGood = good.filter((_, i) => i !== g);
     const nextBad = bad.filter((_, i) => i !== b);
@@ -414,85 +449,73 @@ function PointsEditor({
       y_px: Math.round(y * 10) / 10,
       from: "review",
     };
-    if (mode === "good") nextGood.push(point);
-    if (mode === "bad") nextBad.push(point);
+    if (mark === "good") nextGood.push(point);
+    if (mark === "bad") nextBad.push(point);
     setGood(nextGood);
     setBad(nextBad);
   };
   const stroke = e.picture.size[0] / 400;
+  const circles = (points: Point[], colour: string) =>
+    points.map((p, i) => (
+      <circle
+        key={i}
+        cx={p.x_px}
+        cy={p.y_px}
+        r={radius}
+        fill={`${colour}22`}
+        stroke={colour}
+        strokeWidth={stroke}
+      />
+    ));
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-2 text-[12px] text-muted-foreground">
-        Click a square to mark it:
-        {MODES.map((m) => (
-          <Button
-            key={m.mode}
-            variant={mode === m.mode ? "primary" : "default"}
-            onClick={() => setMode(m.mode)}
-            title={`${m.label} (${m.key.toUpperCase()})`}
-          >
-            {m.label}
-          </Button>
-        ))}
-        <label className="ml-2 flex items-center gap-2">
-          Hit radius
-          <input
-            type="range"
-            min={10}
-            max={Math.round(e.picture.size[0] / 10)}
-            value={radius}
-            onChange={(ev) => setRadius(Number(ev.target.value))}
+    <Split
+      main={
+        <Canvas
+          src={imageUrl(d.id, e.picture.path)}
+          size={e.picture.size}
+          onPick={pick}
+        >
+          {circles(good, GOOD)}
+          {circles(bad, BAD)}
+        </Canvas>
+      }
+      side={
+        <>
+          <Segmented options={MARKS} value={mark} set={setMark} />
+          <label className="flex flex-col gap-1 text-muted-foreground">
+            <span className="flex">
+              Hit radius
+              <span className="ml-auto text-foreground">{radius} px</span>
+            </span>
+            <input
+              type="range"
+              min={10}
+              max={Math.round(e.picture.size[0] / 10)}
+              value={radius}
+              onChange={(ev) => setRadius(Number(ev.target.value))}
+            />
+          </label>
+          <div>
+            <span style={{ color: GOOD }}>{good.length} good</span>
+            <span className="text-muted-foreground"> · </span>
+            <span style={{ color: BAD }}>{bad.length} bad</span>
+          </div>
+          <SaveRow
+            changed={changed}
+            saver={saver}
+            save={() =>
+              saver.save({ ...d.key, good, bad, hit_radius_px: radius })
+            }
+            discard={() => {
+              setGood(e.good);
+              setBad(e.bad);
+              setRadius(e.hit_radius_px);
+            }}
           />
-          {radius} px
-        </label>
-      </div>
-      <Canvas
-        src={imageUrl(d.id, e.picture.path)}
-        size={e.picture.size}
-        onPick={pick}
-      >
-        {good.map((p, i) => (
-          <circle
-            key={`g${i}`}
-            cx={p.x_px}
-            cy={p.y_px}
-            r={radius}
-            fill={`${GOOD}22`}
-            stroke={GOOD}
-            strokeWidth={stroke}
-          />
-        ))}
-        {bad.map((p, i) => (
-          <circle
-            key={`b${i}`}
-            cx={p.x_px}
-            cy={p.y_px}
-            r={radius}
-            fill={`${BAD}22`}
-            stroke={BAD}
-            strokeWidth={stroke}
-          />
-        ))}
-      </Canvas>
-      <SaveBar
-        changed={changed}
-        busy={saver.busy}
-        error={saver.error}
-        save={() => saver.save({ ...d.key, good, bad, hit_radius_px: radius })}
-        discard={() => {
-          setGood(e.good);
-          setBad(e.bad);
-          setRadius(e.hit_radius_px);
-        }}
-        canUndo={saver.canUndo}
-        undo={saver.undo}
-      >
-        <span>
-          <span style={{ color: GOOD }}>{good.length} good</span> ·{" "}
-          <span style={{ color: BAD }}>{bad.length} bad</span>
-        </span>
-      </SaveBar>
-    </div>
+        </>
+      }
+      info={info}
+    />
   );
 }
 
@@ -502,243 +525,346 @@ function TargetEditor({
   d,
   e,
   saver,
+  info,
 }: {
   d: CaseDetail;
   e: Extract<Editor, { kind: "target" }>;
   saver: Saver;
+  info: ReactNode;
 }) {
   const [target, setTarget] = useState(e.target_px);
-  const [masks, setMasks] = useState({ ok: true, bad: true });
+  const [masks, setMasks] = useState(true);
   useEffect(() => setTarget(e.target_px), [e]);
+  useKeys({ m: () => setMasks((m) => !m) });
   if (!e.picture)
     return (
-      <p className="text-[13px] text-destructive">
-        The case's FIB image is missing.
-      </p>
+      <p className="text-[13px] text-destructive">The FIB image is missing.</p>
     );
-  const [w] = e.picture.size;
   const changed = JSON.stringify(target) !== JSON.stringify(e.target_px);
-  const px = e.pixel_size_um ? 1 / e.pixel_size_um : null;
+  const px = e.pixel_size_um ? 1 / e.pixel_size_um : 0;
   const lam = e.lamella_um;
-  const width = px && lam.width ? lam.width * px : 0;
-  const gap = px && lam.spacing ? lam.spacing * px : 0;
-  const upper =
-    px && lam.upper_trench_height ? lam.upper_trench_height * px : 0;
-  const lower =
-    px && lam.lower_trench_height ? lam.lower_trench_height * px : 0;
-  const stroke = w / 400;
+  const um = (name: string) => (lam[name] ?? 0) * px;
+  const [width, gap, upper, lower] = [
+    um("width"),
+    um("spacing"),
+    um("upper_trench_height"),
+    um("lower_trench_height"),
+  ];
+  const [fidX, fidH] = [um("fiducial_offset_x"), um("fiducial_height")];
+  const stroke = e.picture.size[0] / 400;
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-3 text-[12px] text-muted-foreground">
-        Click to move the target.
-        {(["ok", "bad"] as const).map(
-          (m) =>
-            e.masks[m] && (
-              <label key={m} className="flex items-center gap-1.5">
-                <input
-                  type="checkbox"
-                  checked={masks[m]}
-                  onChange={(ev) =>
-                    setMasks({ ...masks, [m]: ev.target.checked })
-                  }
+    <Split
+      main={
+        <Canvas
+          src={imageUrl(d.id, e.picture.path)}
+          size={e.picture.size}
+          onPick={(x, y) => setTarget({ x: Math.round(x), y: Math.round(y) })}
+          layers={
+            masks &&
+            (["ok", "bad"] as const).map(
+              (m) =>
+                e.masks[m] && (
+                  <img
+                    key={m}
+                    src={`${casePath(d.id)}/mask.png?path=${enc(e.masks[m]!)}&tint=${m}`}
+                    alt=""
+                    className="pointer-events-none absolute inset-0 h-full w-full"
+                  />
+                ),
+            )
+          }
+        >
+          {target && (
+            <g
+              fill="none"
+              stroke={changed ? NEW : "#ffffff"}
+              strokeWidth={stroke}
+            >
+              {width > 0 && (
+                <>
+                  <rect
+                    x={target.x - width / 2}
+                    y={target.y - gap / 2 - upper}
+                    width={width}
+                    height={upper}
+                  />
+                  <rect
+                    x={target.x - width / 2}
+                    y={target.y + gap / 2}
+                    width={width}
+                    height={lower}
+                  />
+                </>
+              )}
+              {fidH > 0 && (
+                <rect
+                  x={target.x + fidX - fidH / 2}
+                  y={target.y - fidH / 2}
+                  width={fidH}
+                  height={fidH}
+                  strokeDasharray={`${stroke * 3} ${stroke * 2}`}
                 />
-                <span style={{ color: m === "ok" ? GOOD : BAD }}>
-                  {m === "ok" ? "Fine here" : "Costly here"}
-                </span>
-              </label>
-            ),
-        )}
-      </div>
-      <Canvas
-        src={imageUrl(d.id, e.picture.path)}
-        size={e.picture.size}
-        onPick={(x, y) => setTarget({ x: Math.round(x), y: Math.round(y) })}
-        layers={(["ok", "bad"] as const).map(
-          (m) =>
-            e.masks[m] &&
-            masks[m] && (
-              <img
-                key={m}
-                src={`${casePath(d.id)}/mask.png?path=${enc(e.masks[m]!)}&tint=${m}`}
-                alt=""
-                className="pointer-events-none absolute inset-0 h-full w-full"
+              )}
+              <path
+                d={`M${target.x - stroke * 6} ${target.y}H${target.x + stroke * 6}M${target.x} ${target.y - stroke * 6}V${target.y + stroke * 6}`}
               />
-            ),
-        )}
-      >
-        {target && (
-          <g
-            fill="none"
-            stroke={target === e.target_px ? "#ffffff" : NEW}
-            strokeWidth={stroke}
+            </g>
+          )}
+        </Canvas>
+      }
+      side={
+        <>
+          <div className="text-muted-foreground">
+            Click the image to move the target.
+          </div>
+          <label
+            className="flex items-center gap-2 text-muted-foreground"
+            title="Show the key's masks (M)"
           >
-            {width > 0 && (
-              <>
-                <rect
-                  x={target.x - width / 2}
-                  y={target.y - gap / 2 - upper}
-                  width={width}
-                  height={upper}
-                />
-                <rect
-                  x={target.x - width / 2}
-                  y={target.y + gap / 2}
-                  width={width}
-                  height={lower}
-                />
-              </>
-            )}
-            <path
-              d={`M${target.x - stroke * 6} ${target.y}H${target.x + stroke * 6}M${target.x} ${target.y - stroke * 6}V${target.y + stroke * 6}`}
+            <input
+              type="checkbox"
+              checked={masks}
+              onChange={(ev) => setMasks(ev.target.checked)}
             />
-          </g>
-        )}
-      </Canvas>
-      <SaveBar
-        changed={changed}
-        busy={saver.busy}
-        error={saver.error}
-        save={() => saver.save({ ...d.key, target_px: target })}
-        discard={() => setTarget(e.target_px)}
-        canUndo={saver.canUndo}
-        undo={saver.undo}
-      >
-        {target && (
-          <span>
-            Target ({Math.round(target.x)}, {Math.round(target.y)}) px
-          </span>
-        )}
-      </SaveBar>
-    </div>
+            <span>
+              Masks: <span style={{ color: GOOD }}>fine</span> /{" "}
+              <span style={{ color: BAD }}>costly</span>
+            </span>
+          </label>
+          {target && (
+            <div>
+              Target {Math.round(target.x)}, {Math.round(target.y)} px
+            </div>
+          )}
+          <SaveRow
+            changed={changed}
+            saver={saver}
+            save={() => saver.save({ ...d.key, target_px: target })}
+            discard={() => setTarget(e.target_px)}
+          />
+        </>
+      }
+      info={info}
+    />
   );
 }
 
-/** Polishing: the passes in order; the key is where stopping is right, one
- * pass or a span. A click sets one, shift-click stretches the span. */
+const nm = (value?: number | null) =>
+  value == null ? "-" : `${Math.round(value)} nm`;
+
+/** Polishing: one pass large, the passes below in order. The key is where
+ * stopping is right, one pass or a span. */
 function StopEditor({
   d,
   e,
   saver,
+  info,
 }: {
   d: CaseDetail;
   e: Extract<Editor, { kind: "stop" }>;
   saver: Saver;
+  info: ReactNode;
 }) {
-  const [stop, setStop] = useState(e.stop_after);
-  useEffect(() => setStop(e.stop_after), [e]);
   const names = e.passes.map((p) => p.name);
+  const [stop, setStop] = useState(e.stop_after);
+  const [at, setAt] = useState(() =>
+    Math.max(names.indexOf(e.stop_after[0] ?? ""), 0),
+  );
+  useEffect(() => setStop(e.stop_after), [e]);
+  const step = (by: number) =>
+    setAt((i) => Math.min(Math.max(i + by, 0), names.length - 1));
+  useKeys({ arrowleft: () => step(-1), arrowright: () => step(1) });
+  const pass = e.passes[at];
+  if (!pass)
+    return (
+      <p className="text-[13px] text-destructive">The case has no passes.</p>
+    );
   const changed = JSON.stringify(stop) !== JSON.stringify(e.stop_after);
-  const pick = (name: string, extend: boolean) => {
-    if (!extend || !stop.length) return setStop([name]);
-    const at = [...stop.map((s) => names.indexOf(s)), names.indexOf(name)];
-    setStop(names.slice(Math.min(...at), Math.max(...at) + 1));
+  const span = (name: string) => {
+    if (!stop.length) return [name];
+    const ends = [...stop.map((s) => names.indexOf(s)), names.indexOf(name)];
+    return names.slice(Math.min(...ends), Math.max(...ends) + 1);
   };
+  const beams = (["fib", "sem"] as const).filter((b) => pass.images[b]);
   return (
-    <div className="flex flex-col gap-2">
-      <div className="text-[12px] text-muted-foreground">
-        Click the pass after which stopping is right; shift-click to make it a
-        span.
-        {e.target_nm ? ` Target ${e.target_nm} nm.` : ""}
-      </div>
-      <div className="flex gap-3 overflow-x-auto pb-1">
-        {e.passes.map((p) => {
-          const on = stop.includes(p.name);
-          return (
-            <button
-              key={p.name}
-              onClick={(ev) => pick(p.name, ev.shiftKey)}
-              className={cn(
-                "flex w-[260px] shrink-0 cursor-pointer flex-col gap-1 rounded border-2 bg-transparent p-1.5 text-left",
-                on
-                  ? "border-[#3fb950]"
-                  : "border-border hover:border-muted-foreground",
-              )}
-            >
-              <span className="flex items-center text-[13px] font-semibold">
-                {p.name}
-                {on && (
-                  <span className="ml-auto text-[12px]" style={{ color: GOOD }}>
-                    stop here
-                  </span>
-                )}
-              </span>
-              {(["fib", "sem"] as const).map(
-                (beam) =>
-                  p.images[beam] && (
+    <Split
+      main={
+        <div className="flex flex-col gap-3">
+          <div
+            className="grid gap-2"
+            style={{
+              gridTemplateColumns: `repeat(${beams.length}, minmax(0, 1fr))`,
+            }}
+          >
+            {beams.map((b) => (
+              <img
+                key={b}
+                src={imageUrl(d.id, pass.images[b]!)}
+                alt={`${pass.name} ${b}`}
+                className="w-full rounded bg-black"
+                draggable={false}
+              />
+            ))}
+          </div>
+          <div className="flex gap-1.5 overflow-x-auto pb-1">
+            {e.passes.map((p, i) => {
+              const keyed = stop.includes(p.name);
+              return (
+                <button
+                  key={p.name}
+                  onClick={(ev) =>
+                    ev.shiftKey ? setStop(span(p.name)) : setAt(i)
+                  }
+                  title={`${p.name}: measured ${nm(p.measured_nm)}${p.true_nm != null ? `, true ${nm(p.true_nm)}` : ""}`}
+                  className={cn(
+                    "flex w-[92px] shrink-0 cursor-pointer flex-col gap-1 rounded border-2 bg-transparent p-1 text-left",
+                    i === at
+                      ? "border-primary"
+                      : "border-transparent hover:border-border",
+                  )}
+                >
+                  {p.images.fib && (
                     <img
-                      key={beam}
-                      src={imageUrl(d.id, p.images[beam]!)}
-                      alt={`${p.name} ${beam}`}
+                      src={imageUrl(d.id, p.images.fib)}
+                      alt=""
                       className="w-full rounded bg-black"
                       draggable={false}
                     />
-                  ),
-              )}
-            </button>
-          );
-        })}
-      </div>
-      <SaveBar
-        changed={changed}
-        busy={saver.busy}
-        error={saver.error}
-        save={() =>
-          saver.save({
-            ...d.key,
-            stop_after: stop.length === 1 ? stop[0] : stop,
-          })
-        }
-        discard={() => setStop(e.stop_after)}
-        canUndo={saver.canUndo}
-        undo={saver.undo}
-      >
-        <span>Stop after {stop.join(" – ") || "nothing"}</span>
-      </SaveBar>
-    </div>
+                  )}
+                  <span className="flex items-center gap-1 text-[11px]">
+                    {p.name}
+                    {keyed && (
+                      <Dot colour={GOOD} title="stopping here is right" />
+                    )}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      }
+      side={
+        <>
+          <div className="flex flex-col gap-1">
+            <div className="text-[14px] font-semibold">{pass.name}</div>
+            <div className="text-muted-foreground">
+              measured {nm(pass.measured_nm)}
+              {pass.true_nm != null && <> · true {nm(pass.true_nm)}</>}
+              {e.target_nm ? <> · target {e.target_nm} nm</> : null}
+            </div>
+            {pass.damage && (
+              <div style={{ color: BAD }}>damage: {pass.damage}</div>
+            )}
+          </div>
+          <div className="flex gap-2">
+            <Button
+              variant={
+                stop.length === 1 && stop[0] === pass.name
+                  ? "primary"
+                  : "default"
+              }
+              onClick={() => setStop([pass.name])}
+            >
+              Stop here
+            </Button>
+            <Button
+              variant="ghost"
+              title="Shift-click a pass below to do the same"
+              onClick={() => setStop(span(pass.name))}
+            >
+              Widen to here
+            </Button>
+          </div>
+          <div>
+            Stop after{" "}
+            <span style={{ color: GOOD }}>
+              {stop.length ? stop.join(" – ") : "nothing"}
+            </span>
+          </div>
+          <SaveRow
+            changed={changed}
+            saver={saver}
+            save={() =>
+              saver.save({
+                ...d.key,
+                stop_after: stop.length === 1 ? stop[0] : stop,
+              })
+            }
+            discard={() => setStop(e.stop_after)}
+          />
+        </>
+      }
+      info={info}
+    />
   );
 }
 
 function ViewOnly({
   d,
   e,
+  info,
 }: {
   d: CaseDetail;
   e: Extract<Editor, { kind: "view" }>;
+  info: ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-2">
-      <p className="m-0 text-[12px] text-muted-foreground">
-        No editor for {taskName(d.task)} yet: the key is below, edit it in
-        case.yaml.
-      </p>
-      {e.picture && (
-        <Canvas src={imageUrl(d.id, e.picture.path)} size={e.picture.size} />
-      )}
-    </div>
+    <Split
+      main={
+        e.picture ? (
+          <Canvas src={imageUrl(d.id, e.picture.path)} size={e.picture.size} />
+        ) : null
+      }
+      side={
+        <div className="flex flex-col gap-1">
+          <span className="text-muted-foreground">
+            Key (no editor yet: edit case.yaml)
+          </span>
+          <pre className="m-0 overflow-x-auto text-[11px] whitespace-pre-wrap">
+            {d.key_text}
+          </pre>
+        </div>
+      }
+      info={info}
+    />
   );
 }
 
 // --- one case ---------------------------------------------------------------
 
-function Fold({
-  title,
-  open,
-  children,
-}: {
-  title: string;
-  open?: boolean;
-  children: ReactNode;
-}) {
+/** The brief, and where the case came from, as quiet rows. */
+function Info({ d }: { d: CaseDetail }) {
+  const { run, experiment, item, simulator } = d.source;
+  const sessions = d.source.agent_sessions ?? [];
+  const rows: [string, string | undefined, string?][] = [
+    [
+      "Experiment",
+      experiment?.name,
+      [experiment?.id, experiment?.path].filter(Boolean).join("\n"),
+    ],
+    ...sessions.map((s): [string, string, string?] => [
+      "Agent session",
+      s.id.slice(0, 8),
+      [s.id, s.folder].filter(Boolean).join("\n"),
+    ]),
+    ["Item", item?.name, item?.id],
+    ["Sim seed", simulator?.seed != null ? String(simulator.seed) : undefined],
+    ["Eval run", run?.case, run?.folder],
+  ];
   return (
-    <details
-      open={open}
-      className="rounded-md border border-border bg-card px-4 py-2"
-    >
-      <summary className="cursor-pointer text-[13px] font-semibold text-muted-foreground">
-        {title}
-      </summary>
-      <div className="mt-2 flex flex-col gap-2">{children}</div>
-    </details>
+    <div className="flex flex-col gap-4 border-t border-border pt-4 text-muted-foreground">
+      <p className="m-0 leading-relaxed">{d.brief}</p>
+      <div className="flex flex-col gap-1">
+        {rows
+          .filter(([, value]) => value)
+          .map(([label, value, more], i) => (
+            <div key={i} className="flex gap-2" title={more}>
+              <span className="w-24 shrink-0">{label}</span>
+              <span className="min-w-0 truncate text-foreground">{value}</span>
+            </div>
+          ))}
+      </div>
+    </div>
   );
 }
 
@@ -777,65 +903,31 @@ function CaseView({ id }: { id: string }) {
     undo: () => undo.mutate(),
     canUndo: d.edits > 0 && d.last?.action === "edit",
   };
-  const { run, experiment, item } = d.source;
-  const sessions = d.source.agent_sessions ?? [];
+  const info = <Info d={d} />;
   return (
     <div className="flex flex-col gap-3 p-4">
-      <header className="flex flex-col gap-1">
-        <h2 className="m-0 text-[16px] font-semibold">{taskName(d.task)}</h2>
-        <div className="flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-muted-foreground">
-          <span>{d.id}</span>
-          <Status status={d.status} />
-          <span>{d.tier}</span>
-          {experiment?.name && <span>experiment {experiment.name}</span>}
-          {item?.name && <span>{item.name}</span>}
-          {sessions.length > 0 && (
-            <span title={sessions.map((s) => s.id).join(", ")}>
-              agent session {sessions.map((s) => s.id.slice(0, 8)).join(", ")}
-            </span>
-          )}
-          {d.source.simulator?.seed != null && (
-            <span>sim seed {d.source.simulator.seed}</span>
-          )}
-          {d.edits > 0 && <span>{d.edits} key edits</span>}
-        </div>
-        {d.problems.map((p, i) => (
-          <div key={i} className="text-[13px] text-destructive">
-            {p}
-          </div>
-        ))}
+      <header className="flex items-center gap-2">
+        <Dot colour={statusColour(d.status)} title={d.status || "no status"} />
+        <h2 className="m-0 truncate text-[15px] font-semibold">{d.id}</h2>
+        {d.status && (
+          <span className="text-[12px] text-muted-foreground">{d.status}</span>
+        )}
       </header>
-      <p className="m-0 max-w-[900px] text-[13px]">{d.brief}</p>
-      {e.kind === "points" && <PointsEditor d={d} e={e} saver={saver} />}
-      {e.kind === "target" && <TargetEditor d={d} e={e} saver={saver} />}
-      {e.kind === "stop" && <StopEditor d={d} e={e} saver={saver} />}
-      {e.kind === "view" && <ViewOnly d={d} e={e} />}
-      <Fold title="The key as saved" open={e.kind === "view"}>
-        <pre className="m-0 overflow-x-auto text-[12px] whitespace-pre-wrap">
-          {d.key_text}
-        </pre>
-      </Fold>
-      <Fold title="Where it came from">
-        <pre className="m-0 overflow-x-auto text-[12px] whitespace-pre-wrap">
-          {[
-            experiment?.name && `experiment: ${experiment.name}`,
-            experiment?.id && `experiment id: ${experiment.id}`,
-            experiment?.path && `experiment folder: ${experiment.path}`,
-            ...sessions.map(
-              (s) =>
-                `agent session: ${s.id}${s.folder ? `  (${s.folder})` : ""}`,
-            ),
-            item?.name &&
-              `item: ${item.name}${item.id ? `  (${item.id})` : ""}`,
-            run?.case && `eval run of: ${run.case}`,
-            run?.folder && `eval run folder: ${run.folder}`,
-            d.sample && `sample: ${d.sample}`,
-            d.instrument && `instrument: ${d.instrument}`,
-          ]
-            .filter(Boolean)
-            .join("\n")}
-        </pre>
-      </Fold>
+      {d.problems.map((p, i) => (
+        <div key={i} className="text-[12px] text-destructive">
+          {p}
+        </div>
+      ))}
+      {e.kind === "points" && (
+        <PointsEditor d={d} e={e} saver={saver} info={info} />
+      )}
+      {e.kind === "target" && (
+        <TargetEditor d={d} e={e} saver={saver} info={info} />
+      )}
+      {e.kind === "stop" && (
+        <StopEditor d={d} e={e} saver={saver} info={info} />
+      )}
+      {e.kind === "view" && <ViewOnly d={d} e={e} info={info} />}
     </div>
   );
 }
@@ -872,11 +964,11 @@ export function CasesView() {
       </p>
     );
   return (
-    <div className="flex min-h-0 flex-1 flex-wrap items-stretch overflow-auto">
-      <aside className="flex max-w-[300px] min-w-[240px] flex-[1_1_260px] flex-col gap-2 border-r border-border p-4">
+    <div className="flex min-h-0 flex-1 overflow-auto">
+      <aside className="w-[240px] shrink-0 border-r border-border p-3">
         <CaseList rows={list.data.cases} picked={picked} pick={setPicked} />
       </aside>
-      <div className="min-w-0 flex-[999_1_640px]">
+      <div className="min-w-0 flex-1">
         {picked && <CaseView key={picked} id={picked} />}
       </div>
     </div>

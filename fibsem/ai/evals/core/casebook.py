@@ -101,6 +101,23 @@ def _points(entries: Any) -> List[Dict[str, Any]]:
     return [p for p in entries or [] if isinstance(p, dict) and "x_px" in p]
 
 
+def _pass_truth(case: Case) -> List[Dict[str, Any]]:
+    """A simulator case's true thickness and damage after each pass, from
+    its reference (for the person keying it; never an input)."""
+    path = case.path / "reference" / "passes.yaml"
+    try:
+        rows = yaml.safe_load(path.read_text()) if path.is_file() else None
+    except yaml.YAMLError:
+        rows = None
+    if not isinstance(rows, list):
+        return []
+    return [
+        {"true_nm": r.get("gap_nm"), "damage": r.get("damage")}
+        for r in rows
+        if isinstance(r, dict)
+    ]
+
+
 def editor(case: Case) -> Dict[str, Any]:
     """What the task's editor draws: its picture and the key in its own
     terms. ``kind`` is the editor to use; "view" has none yet."""
@@ -135,6 +152,7 @@ def editor(case: Case) -> Dict[str, Any]:
             "lamella_um": lamella,
         }
     if case.task == "milling-polishing":
+        truth = _pass_truth(case)
         return {
             "kind": "stop",
             "passes": [
@@ -145,8 +163,10 @@ def editor(case: Case) -> Dict[str, Any]:
                         for beam in ("sem", "fib")
                         if p.get(beam) and (case.path / p[beam]).is_file()
                     },
+                    "measured_nm": (p.get("measured") or {}).get("median_nm"),
+                    **(truth[n] if n < len(truth) else {}),
                 }
-                for p in case.data.get("passes") or []
+                for n, p in enumerate(case.data.get("passes") or [])
             ],
             "stop_after": stop_passes(key),
             "target_nm": key.get("target_nm"),
