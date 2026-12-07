@@ -19,7 +19,7 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 import numpy as np
 
 from fibsem.ai.evals import tasks
-from fibsem.ai.evals.core import report
+from fibsem.ai.evals.core import report, trace
 from fibsem.ai.evals.core.cases import (
     Case,
     case_brief,
@@ -528,9 +528,6 @@ def ran_with(results: Iterable[Dict[str, Any]]) -> str:
 
 def write_html(out: Path, cases_root: Optional[Path] = None) -> Path:
     """The page for the run folder *out*, written into it; its path."""
-    # trace reads run folders through this module
-    from fibsem.ai.evals.core import trace
-
     out = Path(out)
     cases = {c.id: c for c in find_cases(cases_root)} if cases_root else {}
     runs = load_runs(out)

@@ -14,7 +14,7 @@ import numpy as np
 import yaml
 from PIL import Image
 
-from fibsem.ai.evals.core import review, visual
+from fibsem.ai.evals.core import review, runner, visual
 from fibsem.ai.evals.core.cases import (
     Case,
     _key_problems,
@@ -211,18 +211,12 @@ def key_edits(case: Case) -> int:
     )
 
 
-def _runner():
-    from fibsem.ai.evals.core import runner
-
-    return runner
-
-
 def _files(case: Case) -> List[Dict[str, Any]]:
     """The agent's files: each one's name as the agent sees it, its path in
     the case (None for one shared from another case), its size and whether
     the page can show it (image, text)."""
     found = []
-    for name, path in _runner().input_files(case).items():
+    for name, path in runner.input_files(case).items():
         try:
             size = path.stat().st_size
             rel = path.resolve().relative_to(case.path.resolve()).as_posix()
@@ -269,7 +263,7 @@ def detail(case: Case) -> Dict[str, Any]:
         # what the agent gets: the files the experiment holds and the values
         # the task text states
         "files": _files(case),
-        "values": [[n, _value(v)] for n, v in _runner().input_values(case)],
+        "values": [[n, _value(v)] for n, v in runner.input_values(case)],
         "last": {"id": last.get("id"), "action": last.get("action")} if last else None,
     }
 
