@@ -109,7 +109,7 @@ def polish_case(tmp_path):
             "id": "polish",
             "task": "milling-polishing",
             "passes": passes,
-            "key": {"stop_after": "p2"},
+            "key": {"stop_after": "p2", "buffer_passes": 0},
         },
         files=[p["fib"] for p in passes],
     )
@@ -141,6 +141,17 @@ def test_polishing_stop(polish_case):
         result(polish_case, {"passes": [{"name": "p1", "decision": "perhaps"}]}).result
         == "invalid"
     )
+
+
+def test_a_stop_counts_within_its_buffer_of_passes(polish_case):
+    # a person's key is one stop with a pass either side by default
+    del polish_case.data["key"]["buffer_passes"]
+    assert result(polish_case, walk("p1")).result == "hit"
+    assert result(polish_case, walk("p3")).result == "hit"
+    late = result(polish_case, walk("p4"))
+    assert late.result == "late" and late.details["passes_late"] == 1
+    polish_case.data["key"]["buffer_passes"] = -1
+    assert any("buffer_passes" in p for p in check_case(polish_case).problems)
 
 
 def test_parts(tmp_path):
@@ -204,14 +215,13 @@ def site_case(tmp_path):
             "id": "site",
             "task": "grid-selection",
             "inputs": {"overview": "experiment/overview.tif"},
+            "pixel_size_um": 0.1,
             "key": {
                 "status": "keyed",
                 "good": [
                     {"square": 7, "x_px": 1000, "y_px": 1000},
                     {"square": 9, "x_px": 2000, "y_px": 1000},
                 ],
-                "bad": [{"square": 3, "x_px": 3000, "y_px": 1000}],
-                "hit_radius_px": 100,
             },
         },
         files=["experiment/overview.tif"],
@@ -220,29 +230,48 @@ def site_case(tmp_path):
 
 def test_site_selection(site_case):
     s_picks = [
-        {"x_px": 1050, "y_px": 1000},
-        {"x_px": 1000, "y_px": 950},  # same square again
+        {"x_px": 1050, "y_px": 1000},  # 5 um from a good cell: within 15
+        {"x_px": 1000, "y_px": 950},  # the same cell again
         {"x_px": 5000, "y_px": 5000},
     ]
     s = result(site_case, {"picks": s_picks})
-    # One distinct good site in three picks is under half.
+    # One distinct good cell in three picks is under half.
     assert s.result == "miss" and s.details["good_fraction"] == 0.333
-    assert (s.details["good_found"], s.details["unkeyed_picks"]) == (1, 1)
+    assert (s.details["good_found"], s.details["wrong_picks"]) == (1, 2)
+    assert s.details["points"] == -1
     site_case.data["scoring"] = {"min_good_fraction": 0.3}
     assert result(site_case, {"picks": s_picks}).result == "hit"
     site_case.data["scoring"] = {}
-    bad = result(site_case, {"picks": [{"x_px": 3010, "y_px": 990}]})
-    assert bad.result == "miss" and bad.details["bad_picks"] == 1
-    # One bad pick in two with a good one is half: still a hit.
+    # 16 um off a good cell is a wrong pick
+    off = result(site_case, {"picks": [{"x_px": 1160, "y_px": 1000}]})
+    assert off.result == "miss" and off.details["wrong_picks"] == 1
+    # One wrong pick in two with a good one is half: still a hit.
     mixed = [{"x_px": 1000, "y_px": 1000}, {"x_px": 3010, "y_px": 990}]
     both = result(site_case, {"picks": mixed})
-    assert both.result == "hit" and both.details["bad_picks"] == 1
+    assert both.result == "hit" and both.details["points"] == 0
     assert result(site_case, {"picks": [{"x_px": 0, "y_px": 0}]}).result == "miss"
     assert result(site_case, {"picks": "1000, 1000"}).result == "invalid"
     many = [{"x_px": 0, "y_px": 0}] * 10 + [{"x_px": 1000, "y_px": 1000}]
     assert (
         result(site_case, {"picks": many}).result == "miss"
     )  # only the first 10 count
+
+
+def test_a_fib_overview_counts_up_the_image_on_the_film(site_case):
+    # at a slant the film is shorter up the image: 100 px up is 20 um
+    site_case.data["foreshortening"] = 0.5
+    up = result(site_case, {"picks": [{"x_px": 1000, "y_px": 1100}]})
+    assert up.result == "miss"
+    across = result(site_case, {"picks": [{"x_px": 1100, "y_px": 1000}]})
+    assert across.result == "hit" and across.details["per_pick"][0]["to_cell_um"] == 10
+
+
+def test_an_old_grid_selection_key_is_a_problem(site_case):
+    site_case.data["key"]["bad"] = [{"x_px": 3000, "y_px": 1000}]
+    site_case.data["key"]["hit_radius_px"] = 100
+    problems = check_case(site_case).problems
+    assert any("good cells only" in p for p in problems)
+    assert any("hit_radius_px" in p for p in problems)
 
 
 def test_a_pick_on_the_example_site_is_not_scored(site_case):
@@ -508,7 +537,7 @@ def test_polishing_stop_with_a_span_of_right_passes(tmp_path):
             "id": "span",
             "task": "milling-polishing",
             "passes": passes,
-            "key": {"stop_after": ["p2", "p3"]},
+            "key": {"stop_after": ["p2", "p3"], "buffer_passes": 0},
         },
     )
     assert check_case(case).ok
@@ -676,10 +705,10 @@ def test_site_coincidence_scores_the_fib_point_within_a_tolerance(tmp_path):
     (folder / "case.yaml").write_text(yaml.safe_dump(data))
     case = load_case(folder)
     assert check_case(case).ok and case_brief(case)
-    # 2 um at 0.5 um/px is 4 px
-    hit = result(case, {"fib_x_px": 103, "fib_y_px": 60})
-    assert hit.result == "hit" and hit.details["to_target_um"] == 1.5
-    assert result(case, {"fib_x_px": 105, "fib_y_px": 60}).result == "miss"
+    # 5 um at 0.5 um/px is 10 px
+    hit = result(case, {"fib_x_px": 106, "fib_y_px": 60})
+    assert hit.result == "hit" and hit.details["to_target_um"] == 3.0
+    assert result(case, {"fib_x_px": 111, "fib_y_px": 60}).result == "miss"
     assert result(case, {"fib_x_px": 100}).result == "invalid"
-    case.data["key"]["tolerance_um"] = 3.0
-    assert result(case, {"fib_x_px": 105, "fib_y_px": 60}).result == "hit"
+    case.data["key"]["tolerance_um"] = 6.0
+    assert result(case, {"fib_x_px": 111, "fib_y_px": 60}).result == "hit"

@@ -116,22 +116,22 @@ def test_the_routes(run):  # noqa: F811
     assert site["open"] == 1 and site["now"] == [["hit"], ["hit"]]
     detail = client.get("/evals/runs/out/cases/site").json()
     assert detail["can_settle"] and len(detail["repeats"]) == 2
-    assert detail["repeats"][0]["did"] == "1 of 2 picks on good squares"
+    assert detail["repeats"][0]["did"] == "1 of 2 picks on good cells, +0 points"
     (item,) = detail["items"]
     figure = client.get("/evals/runs/out/cases/site/figures/0.png")
     assert figure.status_code == 200 and figure.content[:4] == b"\x89PNG"
     close = client.get(f"/evals/runs/out/cases/site/items/{item['id']}.png")
     assert close.status_code == 200 and close.content[:4] == b"\x89PNG"
     settled = client.post(
-        "/evals/runs/out/cases/site/settle", json={"item": item["id"], "action": "bad"}
+        "/evals/runs/out/cases/site/settle", json={"item": item["id"], "action": "good"}
     )
     assert settled.status_code == 200
     assert (
         settled.json()["items"] == []
-        and settled.json()["settled"][0]["action"] == "bad"
+        and settled.json()["settled"][0]["action"] == "good"
     )
     again = client.post(
-        "/evals/runs/out/cases/site/settle", json={"item": item["id"], "action": "bad"}
+        "/evals/runs/out/cases/site/settle", json={"item": item["id"], "action": "good"}
     )
     assert again.status_code == 409
     undone = client.post("/evals/runs/out/cases/site/undo")
@@ -163,7 +163,7 @@ def test_undo_puts_the_key_back_and_asks_again(run):  # noqa: F811
     runs = _runs(out, "site")
     (item,) = review.disagreements(case, runs)
     before = case.key
-    after = review.undo(review.settle(case, runs, item["id"], "bad"))
+    after = review.undo(review.settle(case, runs, item["id"], "good"))
     assert after.key == before
     assert [i["id"] for i in review.disagreements(after, runs)] == [item["id"]]
     # A kept one is asked again after an undo too.

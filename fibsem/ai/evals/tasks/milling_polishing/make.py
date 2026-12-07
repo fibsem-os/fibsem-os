@@ -267,6 +267,8 @@ def write_case(
             "status": "keyed",
             "keyed_by": "simulator",
             "stop_after": [names[i] for i in span] if len(span) > 1 else names[span[0]],
+            # the span is the simulator's truth: no buffer round it
+            "buffer_passes": 0,
             "target_nm": round(target * 1e9),
             "damage_started": None
             if started is None

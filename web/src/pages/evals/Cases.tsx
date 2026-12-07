@@ -46,9 +46,9 @@ type Editor =
       kind: "points";
       picture: Picture | null;
       good: Point[];
-      bad: Point[];
-      hit_radius_px: number;
+      tolerance_um: number;
       pixel_size_um: number | null;
+      foreshortening: number;
       max_picks: number;
       min_good_fraction: number;
     }
@@ -65,6 +65,7 @@ type Editor =
       kind: "stop";
       passes: Pass[];
       stop_after: string[];
+      buffer_passes: number;
       target_nm: number | null;
     }
   | {
@@ -451,42 +452,6 @@ function SaveRow({
   );
 }
 
-function Segmented<T extends string>({
-  options,
-  value,
-  set,
-}: {
-  options: { value: T; label: string; colour?: string; hint?: string }[];
-  value: T;
-  set: (v: T) => void;
-}) {
-  return (
-    <div className="flex rounded border border-border p-0.5">
-      {options.map((o) => (
-        <button
-          key={o.value}
-          title={o.hint}
-          onClick={() => set(o.value)}
-          className={cn(
-            "flex-1 cursor-pointer rounded-sm border-0 px-2 py-1 text-[12px]",
-            value === o.value
-              ? "bg-accent text-foreground"
-              : "bg-transparent text-muted-foreground hover:text-foreground",
-          )}
-        >
-          <span
-            style={
-              value === o.value && o.colour ? { color: o.colour } : undefined
-            }
-          >
-            {o.label}
-          </span>
-        </button>
-      ))}
-    </div>
-  );
-}
-
 /** The page's two parts: the picture, and the column beside it. */
 function Split({
   main,
@@ -511,40 +476,6 @@ function Split({
 
 // --- the editors ------------------------------------------------------------
 
-const near = (points: Point[], x: number, y: number, r: number) => {
-  let best = -1;
-  let bestD = r;
-  points.forEach((p, i) => {
-    const d = Math.hypot(p.x_px - x, p.y_px - y);
-    if (d <= bestD) {
-      best = i;
-      bestD = d;
-    }
-  });
-  return best;
-};
-
-type Mark = "good" | "bad" | "clear";
-const MARKS: { value: Mark; label: string; colour?: string; hint: string }[] = [
-  {
-    value: "good",
-    label: "Good",
-    colour: GOOD,
-    hint: "Click a square to mark it good (G)",
-  },
-  {
-    value: "bad",
-    label: "Bad",
-    colour: BAD,
-    hint: "Click a square to mark it bad (B)",
-  },
-  {
-    value: "clear",
-    label: "Clear",
-    hint: "Click a square to take it out of the key (C)",
-  },
-];
-
 function useKeys(keys: Record<string, () => void>) {
   useEffect(() => {
     const onKey = (ev: KeyboardEvent) => {
@@ -563,8 +494,8 @@ function useKeys(keys: Record<string, () => void>) {
   });
 }
 
-/** Grid selection: squares on the overview marked good or bad; a pick within
- * the hit radius of a good one is a hit. */
+/** Grid selection: the good cells on the overview, the only marks; a pick
+ * within the tolerance of one is right, any other pick wrong. */
 function PointsEditor({
   d,
   e,
@@ -577,88 +508,84 @@ function PointsEditor({
   info: Panel;
 }) {
   const [good, setGood] = useState(e.good);
-  const [bad, setBad] = useState(e.bad);
-  const [radius, setRadius] = useState(e.hit_radius_px);
-  const [mark, setMark] = useState<Mark>("good");
-  useEffect(() => {
+  const [tolerance, setTolerance] = useState(e.tolerance_um);
+  const reset = () => {
     setGood(e.good);
-    setBad(e.bad);
-    setRadius(e.hit_radius_px);
-  }, [e]);
-  useKeys({
-    g: () => setMark("good"),
-    b: () => setMark("bad"),
-    c: () => setMark("clear"),
-  });
+    setTolerance(e.tolerance_um);
+  };
+  useEffect(reset, [e]);
   if (!e.picture)
     return (
       <p className="text-[13px] text-destructive">The overview is missing.</p>
     );
+  if (!e.pixel_size_um)
+    return (
+      <p className="text-[13px] text-destructive">
+        The case has no pixel_size_um for its overview.
+      </p>
+    );
   const changed =
     JSON.stringify(good) !== JSON.stringify(e.good) ||
-    JSON.stringify(bad) !== JSON.stringify(e.bad) ||
-    radius !== e.hit_radius_px;
-  const pick = (x: number, y: number) => {
-    const g = near(good, x, y, radius);
-    const b = near(bad, x, y, radius);
-    // the square clicked on keeps what it was (its number) and moves
-    const hit: Point | null = g >= 0 ? good[g] : b >= 0 ? bad[b] : null;
-    const nextGood = good.filter((_, i) => i !== g);
-    const nextBad = bad.filter((_, i) => i !== b);
-    const point: Point = hit ?? {
-      x_px: Math.round(x * 10) / 10,
-      y_px: Math.round(y * 10) / 10,
-      from: "review",
-    };
-    if (mark === "good") nextGood.push(point);
-    if (mark === "bad") nextBad.push(point);
-    setGood(nextGood);
-    setBad(nextBad);
+    tolerance !== e.tolerance_um;
+  // the ring in image px: across, and up (shorter on a slanted FIB view)
+  const rx = tolerance / e.pixel_size_um;
+  const ry = rx * e.foreshortening;
+  const toggle = (x: number, y: number) => {
+    const at = good.findIndex(
+      (p) => Math.hypot((p.x_px - x) / rx, (p.y_px - y) / ry) <= 1,
+    );
+    if (at >= 0) setGood(good.filter((_, i) => i !== at));
+    else
+      setGood([
+        ...good,
+        {
+          x_px: Math.round(x * 10) / 10,
+          y_px: Math.round(y * 10) / 10,
+          from: "review",
+        },
+      ]);
   };
   const stroke = e.picture.size[0] / 400;
-  const circles = (points: Point[], colour: string) =>
-    points.map((p, i) => (
-      <circle
-        key={i}
-        cx={p.x_px}
-        cy={p.y_px}
-        r={radius}
-        fill={`${colour}22`}
-        stroke={colour}
-        strokeWidth={stroke}
-      />
-    ));
   return (
     <Split
       main={
         <Canvas
           src={imageUrl(d.id, e.picture.path)}
           size={e.picture.size}
-          onPick={pick}
+          onPick={toggle}
         >
-          {circles(good, GOOD)}
-          {circles(bad, BAD)}
+          {good.map((p, i) => (
+            <ellipse
+              key={i}
+              cx={p.x_px}
+              cy={p.y_px}
+              rx={rx}
+              ry={ry}
+              fill={`${GOOD}22`}
+              stroke={GOOD}
+              strokeWidth={stroke}
+            />
+          ))}
         </Canvas>
       }
       side={
         <>
-          <Segmented options={MARKS} value={mark} set={setMark} />
-          <div>
-            <span style={{ color: GOOD }}>{good.length} good</span>
-            <span className="text-muted-foreground"> · </span>
-            <span style={{ color: BAD }}>{bad.length} bad</span>
-          </div>
+          <p className="m-0 text-muted-foreground">
+            Click a cell to mark it good; click a mark to take it off. Mark
+            every cell you would mill: a pick on a cell left unmarked counts as
+            wrong.
+          </p>
+          <div style={{ color: GOOD }}>{good.length} good cells</div>
           <SaveRow
             changed={changed}
             saver={saver}
-            save={() =>
-              saver.save({ ...d.key, good, bad, hit_radius_px: radius })
-            }
-            discard={() => {
-              setGood(e.good);
-              setBad(e.bad);
-              setRadius(e.hit_radius_px);
+            save={() => {
+              const key: Key = { ...d.key, good, tolerance_um: tolerance };
+              delete key.bad;
+              delete key.hit_radius_px;
+              saver.save(key);
             }}
+            discard={reset}
           />
         </>
       }
@@ -666,27 +593,18 @@ function PointsEditor({
         <div className="flex flex-col gap-2">
           <Stepper
             label="A pick hits within"
-            title="How far from a marked square's centre a pick still counts as that square"
-            value={radius}
-            text={
-              e.pixel_size_um
-                ? `${Math.round(radius * e.pixel_size_um)} µm`
-                : `${radius} px`
-            }
-            step={
-              e.pixel_size_um
-                ? Math.max(1, Math.round(5 / e.pixel_size_um))
-                : 10
-            }
+            title="How far from a good cell's mark a pick still counts as that cell, on the film"
+            value={tolerance}
+            text={`${tolerance} µm`}
+            step={5}
             min={5}
-            max={Math.round(e.picture.size[0] / 8)}
-            set={(v) => setRadius(Math.round(v))}
+            max={50}
+            set={setTolerance}
           />
           <p className="m-0 leading-relaxed text-muted-foreground">
-            The agent's first {e.max_picks} picks count. It passes when at least{" "}
-            {Math.round(e.min_good_fraction * 100)}% of them are different good
-            squares, and at least one is. A pick on a bad square or an unmarked
-            one counts against it.
+            The agent's first {e.max_picks} picks count: each on a different
+            good cell is right, any other is wrong. It passes with at least one
+            right and at least {Math.round(e.min_good_fraction * 100)}% right.
           </p>
         </div>
       }
@@ -1075,10 +993,15 @@ function StopEditor({
 }) {
   const names = e.passes.map((p) => p.name);
   const [stop, setStop] = useState(e.stop_after);
+  const [buffer, setBuffer] = useState(e.buffer_passes);
   const [at, setAt] = useState(() =>
     Math.max(names.indexOf(e.stop_after[0] ?? ""), 0),
   );
-  useEffect(() => setStop(e.stop_after), [e]);
+  const reset = () => {
+    setStop(e.stop_after);
+    setBuffer(e.buffer_passes);
+  };
+  useEffect(reset, [e]);
   const step = (by: number) =>
     setAt((i) => Math.min(Math.max(i + by, 0), names.length - 1));
   useKeys({ arrowleft: () => step(-1), arrowright: () => step(1) });
@@ -1087,13 +1010,23 @@ function StopEditor({
     return (
       <p className="text-[13px] text-destructive">The case has no passes.</p>
     );
-  const changed = JSON.stringify(stop) !== JSON.stringify(e.stop_after);
-  const span = (name: string) => {
-    if (!stop.length) return [name];
-    const ends = [...stop.map((s) => names.indexOf(s)), names.indexOf(name)];
-    return names.slice(Math.min(...ends), Math.max(...ends) + 1);
-  };
-  const beams = (["fib", "sem"] as const).filter((b) => pass.images[b]);
+  const changed =
+    JSON.stringify(stop) !== JSON.stringify(e.stop_after) ||
+    buffer !== e.buffer_passes;
+  // the passes that count as right: the stop and the buffer either side
+  const ends = stop.map((s) => names.indexOf(s)).filter((i) => i >= 0);
+  const right = ends.length
+    ? names.slice(
+        Math.max(0, Math.min(...ends) - buffer),
+        Math.max(...ends) + buffer + 1,
+      )
+    : [];
+  const spanText = right.length
+    ? right.length > 1
+      ? `${right[0]} – ${right[right.length - 1]}`
+      : right[0]
+    : "not set";
+  const beams = (["sem", "fib"] as const).filter((b) => pass.images[b]);
   return (
     <Split
       main={
@@ -1114,15 +1047,14 @@ function StopEditor({
               />
             ))}
           </div>
-          <div className="flex gap-1.5 overflow-x-auto pb-1">
+          <div className="flex flex-wrap gap-1.5">
             {e.passes.map((p, i) => {
               const keyed = stop.includes(p.name);
+              const near = !keyed && right.includes(p.name);
               return (
                 <button
                   key={p.name}
-                  onClick={(ev) =>
-                    ev.shiftKey ? setStop(span(p.name)) : setAt(i)
-                  }
+                  onClick={() => setAt(i)}
                   title={`${p.name}: measured ${nm(p.measured_nm)}${p.true_nm != null ? `, true ${nm(p.true_nm)}` : ""}`}
                   className={cn(
                     "flex w-[92px] shrink-0 cursor-pointer flex-col gap-1 rounded border-2 bg-transparent p-1 text-left",
@@ -1141,8 +1073,12 @@ function StopEditor({
                   )}
                   <span className="flex items-center gap-1 text-[11px]">
                     {p.name}
-                    {keyed && (
-                      <Dot colour={GOOD} title="stopping here is right" />
+                    {keyed && <Dot colour={GOOD} title="the key's stop" />}
+                    {near && (
+                      <Dot
+                        colour={`${GOOD}66`}
+                        title="within the buffer: stopping here is right too"
+                      />
                     )}
                   </span>
                 </button>
@@ -1164,25 +1100,15 @@ function StopEditor({
               <div style={{ color: BAD }}>damage: {pass.damage}</div>
             )}
           </div>
-          <div className="flex gap-2">
-            <Button
-              variant={
-                stop.length === 1 && stop[0] === pass.name
-                  ? "primary"
-                  : "default"
-              }
-              onClick={() => setStop([pass.name])}
-            >
-              Stop here
-            </Button>
-            <Button
-              variant="ghost"
-              title="Shift-click a pass below to do the same"
-              onClick={() => setStop(span(pass.name))}
-            >
-              Widen to here
-            </Button>
-          </div>
+          <Button
+            className="self-start"
+            variant={
+              stop.length === 1 && stop[0] === pass.name ? "primary" : "default"
+            }
+            onClick={() => setStop([pass.name])}
+          >
+            Stop here
+          </Button>
           <div>
             Stop after{" "}
             <span style={{ color: GOOD }}>
@@ -1196,18 +1122,31 @@ function StopEditor({
               saver.save({
                 ...d.key,
                 stop_after: stop.length === 1 ? stop[0] : stop,
+                buffer_passes: buffer,
               })
             }
-            discard={() => setStop(e.stop_after)}
+            discard={reset}
           />
         </>
       }
       scoring={
-        <p className="m-0 leading-relaxed text-muted-foreground">
-          The agent passes when the first pass it says stop at is in the stop
-          span ({stop.length ? stop.join(" – ") : "not set"}). Stopping before
-          it scores early, after it late.
-        </p>
+        <div className="flex flex-col gap-2">
+          <Stepper
+            label="Buffer"
+            title="Passes either side of the stop that still count as right"
+            value={buffer}
+            text={`± ${buffer} pass${buffer === 1 ? "" : "es"}`}
+            step={1}
+            min={0}
+            max={3}
+            set={setBuffer}
+          />
+          <p className="m-0 leading-relaxed text-muted-foreground">
+            The agent passes when the first pass it says stop at is in{" "}
+            {spanText}. Stopping before it fails as early, after it fails as
+            late.
+          </p>
+        </div>
       }
       info={info}
     />

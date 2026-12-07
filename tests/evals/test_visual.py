@@ -49,6 +49,7 @@ CASES = {
         {
             "task": "grid-selection",
             "inputs": {"overview": "experiment/overview.tif"},
+            "pixel_size_um": 0.1,
             "key": {"good": [{"square": 1, "x_px": 100, "y_px": 200}]},
         },
         {"picks": [{"x_px": 105, "y_px": 198, "reason": "clear"}]},
@@ -123,7 +124,7 @@ CASES = {
         {
             "task": "milling-polishing",
             "passes": PASSES,
-            "key": {"stop_after": "p2"},
+            "key": {"stop_after": "p2", "buffer_passes": 0},
             "live": {
                 "source": "the real run",
                 "answer": {"passes": [{"name": "p3", "decision": "stop"}]},
@@ -140,7 +141,7 @@ CASES = {
         {
             "task": "milling-polishing",
             "passes": PASSES,
-            "key": {"stop_after": "p2"},
+            "key": {"stop_after": "p2", "buffer_passes": 0},
             "parts": {
                 "a": {
                     "task": "milling-fm-check",

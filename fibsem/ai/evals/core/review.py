@@ -294,8 +294,8 @@ def _changed_key(
         _key_square(key, item)["optional"] = True
     elif item["kind"] == "missed" and action == "remove":
         key["squares"].remove(_key_square(key, item))
-    elif item["kind"] == "site" and action in ("good", "bad"):
-        key.setdefault(action, []).append(
+    elif item["kind"] == "site" and action == "good":
+        key.setdefault("good", []).append(
             {"x_px": item["x_px"], "y_px": item["y_px"], "from": "review"}
         )
     elif item["kind"] == "square" and action == "replace":

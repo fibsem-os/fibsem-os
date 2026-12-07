@@ -24,6 +24,7 @@ from fibsem.ai.evals.core import casebook, review, trace, visual
 from fibsem.ai.evals.core.cases import Case, case_brief, find_cases, pixel_size_um
 from fibsem.ai.evals.core.runner import RESULT
 from fibsem.ai.evals.core.scoring import score_case
+from fibsem.ai.evals.tasks.grid_selection import task as selection_task
 from fibsem.server.web_app import web_app_router
 
 log = logging.getLogger(__name__)
@@ -376,27 +377,29 @@ def _item_png(
     if item["kind"] == "site":
         image = visual._read_image(visual._input(case, "overview"))
         x, y = item["x_px"], item["y_px"]
-        half = int(max(case.key.get("hit_radius_px", 100) * 3, 250))
+        across, up = selection_task._scale(case)
+        tolerance = selection_task.tolerance_um(case, case.key)
+        reach = tolerance / across if across else 100
+        half = int(max(reach * 3, 250))
         h, w = image.shape
         x0, x1 = max(0, int(x) - half), min(w, int(x) + half)
         y0, y1 = max(0, int(y) - half), min(h, int(y) + half)
         fig, ax = visual._figure(6, 6)
         visual._show(ax, image[y0:y1, x0:x1], extent=(x0, x1, y1, y0))
         if item["kind"] == "site":
-            from matplotlib.patches import Circle
+            from matplotlib.patches import Ellipse
 
-            radius = float(case.key.get("hit_radius_px", 100))
-            for kind, colour in (("good", visual.KEY), ("bad", "red")):
-                for s in case.key.get(kind) or []:
-                    ax.add_patch(
-                        Circle(
-                            (s["x_px"], s["y_px"]),
-                            radius,
-                            fill=False,
-                            color=colour,
-                            lw=1.5,
-                        )
+            for s in case.key.get("good") or []:
+                ax.add_patch(
+                    Ellipse(
+                        (s["x_px"], s["y_px"]),
+                        2 * reach,
+                        2 * reach * (across / up if up else 1),
+                        fill=False,
+                        color=visual.KEY,
+                        lw=1.5,
                     )
+                )
             for _result, answer in runs:
                 for pick in (answer or {}).get("picks") or []:
                     try:

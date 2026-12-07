@@ -36,6 +36,7 @@ from fibsem.ai.evals.core.cases import FORMAT, Case, load_case
 from fibsem.ai.evals.sim import live_runs as live
 from fibsem.ai.evals.sim import live_sites
 from fibsem.ai.evals.sim.grid import TIER
+from fibsem.ai.evals.tasks.grid_selection import task_live as live_task
 from fibsem.ai.evals.tasks.milling_polishing import make as polishing_make
 from fibsem.ai.evals.tasks.site_placement import make as placement_make
 from fibsem.ai.evals.tasks.site_placement import task as placement_task
@@ -175,29 +176,44 @@ def grid_selection(
     w, h, pixel = int(block["width"]), int(block["height"]), float(block["pixel_size"])
     key = case.key
     frame = key["frame"]
-    half = (frame["pitch"] - frame["bar_width"]) / 2
     u, v = np.asarray(frame["u"], float), np.asarray(frame["v"], float)
-    corners = [half * (a * u + b * v) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
 
     def px(x: float, y: float) -> Tuple[float, float]:
         point = project(FibsemStagePosition(x=x, y=y, z=at["z"], r=at["r"], t=at["t"]))
         return float(point.x), float(point.y)
 
-    good, bad = [], []
-    for number, square in enumerate(key.get("squares") or [], start=1):
-        centre = np.array([square["x"], square["y"]])
-        edges = [px(*(centre + c)) for c in corners]
-        if not all(0 <= x < w and 0 <= y < h for x, y in edges):
+    # the key marks good cells only: a cell wholly on the film and clear of
+    # the bars, in a square surely good, with no crack by it
+    squares = {tuple(q["index"]): q for q in key.get("squares") or []}
+    good = []
+    for cell in key.get("cells") or []:
+        square = squares.get(tuple(cell["square"]))
+        if not (square and square["label"] == "good" and square.get("certain", True)):
             continue
-        x, y = px(*centre)
-        point = {"square": number, "x_px": round(x, 1), "y_px": round(y, 1)}
-        label, certain = square["label"], square.get("certain", True)
-        if label == "good" and certain:
-            good.append(point)
-        elif label == "damaged" or (label == "thick" and certain):
-            bad.append(point)
+        crack = cell.get("crack_um")
+        if not (cell["on_film"] and cell["clear"]) or (
+            crack is not None and crack <= live_task.CRACK_NEAR_UM
+        ):
+            continue
+        x, y = px(cell["x"], cell["y"])
+        if 0 <= x < w and 0 <= y < h:
+            good.append(
+                {
+                    "square": list(cell["square"]),
+                    "x_px": round(x, 1),
+                    "y_px": round(y, 1),
+                }
+            )
+    # how much shorter the film looks up the image than across (a FIB
+    # overview sees it at a slant): the grid's two sides, as the image shows them
+    origin = np.asarray(frame["origin"], float)
+    sides = [
+        math.hypot(*np.subtract(px(*(origin + frame["pitch"] * d)), px(*origin)))
+        for d in (u, v)
+    ]
+    slant = min(sides) / max(sides) if max(sides) else 1.0
     if not good:
-        log.info("%s: no good square on the overview, no grid-selection case", run)
+        log.info("%s: no good cell on the overview, no grid-selection case", run)
         return None
     folder = out / "grid-selection" / name
     (folder / "experiment").mkdir(parents=True, exist_ok=True)
@@ -213,14 +229,8 @@ def grid_selection(
             "inputs": {"overview": "experiment/overview.tif"},
             "size_px": [w, h],
             "pixel_size_um": round(pixel * 1e6, 4),
-            "key": {
-                "status": "keyed",
-                "keyed_by": "simulator",
-                "good": good,
-                "bad": bad,
-                # a pick anywhere in a good square's opening
-                "hit_radius_px": round(half / pixel),
-            },
+            **({"foreshortening": round(slant, 3)} if slant < 0.98 else {}),
+            "key": {"status": "keyed", "keyed_by": "simulator", "good": good},
         },
     )
 
@@ -448,6 +458,8 @@ def milling_polishing(
                 "stop_after": [names[i] for i in span]
                 if len(span) > 1
                 else names[span[0]],
+                # the span is the simulator's truth: no buffer round it
+                "buffer_passes": 0,
                 "target_nm": round(target * 1e9),
                 "damage_started": next(
                     (

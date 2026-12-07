@@ -580,13 +580,27 @@ def write_cases(
     }
     keyed = {"status": "keyed", "keyed_by": "simulator", "rules": dict(RULES)}
     good = [q for q in squares if q.label == "good" and q.certain]
-    # a torn square is bad however close its call; a thick one only when
-    # certain, so a square on the edge of the ice rule is left unkeyed
-    bad = [
-        q
-        for q in squares
-        if q.in_view and (q.label == "damaged" or (q.label == "thick" and q.certain))
-    ]
+
+    def good_cells(of: List[Square]) -> List[Dict[str, Any]]:
+        """Each clear cell in the good squares, where the overview shows it:
+        the grid-selection key marks good cells only."""
+        cells = []
+        for q in of:
+            for at in q.measures["mid"]["clear_cells_at"]:
+                x, y = overview.px(*at)
+                if 0 <= x < w and 0 <= y < h:
+                    cells.append(
+                        {
+                            "square": q.number,
+                            "x_px": round(float(x), 1),
+                            "y_px": round(float(y), 1),
+                        }
+                    )
+        return cells
+
+    # on a FIB overview the film is seen at a slant: how much shorter a
+    # length on it looks up the image than across
+    slant = {"foreshortening": round(short_px / pitch_px, 3)} if beam == "FIB" else {}
 
     cases = {
         site: {
@@ -595,12 +609,8 @@ def write_cases(
             "inputs": {"overview": "experiment/overview.tif"},
             # the task's brief, or the task's with the scene's note
             **({"brief": selection_task.BRIEF + note} if note else {}),
-            "key": {
-                **keyed,
-                "good": [q.point() for q in good],
-                "bad": [q.point() for q in bad],
-                "hit_radius_px": 100,
-            },
+            **slant,
+            "key": {**keyed, "good": good_cells(good)},
         },
         out / "grid-squares" / name: {
             "id": f"{name}-squares",
@@ -699,7 +709,7 @@ def write_cases(
             ),
             key={
                 **twin["key"],
-                "good": [q.point() for q in good if q is not example],
+                "good": good_cells([q for q in good if q is not example]),
                 "example": point,
             },
         )

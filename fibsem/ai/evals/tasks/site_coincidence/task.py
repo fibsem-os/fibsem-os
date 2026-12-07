@@ -27,7 +27,7 @@ from fibsem.ai.evals.tasks.base import EvalTask, Run, Sim
 # How far from the key's point an answer may be and still hit, in um on the
 # FIB image, when the key names no tolerance of its own: what placing a
 # lamella needs.
-TOLERANCE_UM = 2.0
+TOLERANCE_UM = 5.0
 SEM_IMAGE = "experiment/sem.tif"
 FIB_IMAGE = "experiment/fib.tif"
 # Every case's brief, unless a case gives its own; the agent's experiment

@@ -24,6 +24,8 @@ from fibsem.ai.evals.core.cases import (
     load_case,
     stop_passes,
 )
+from fibsem.ai.evals.tasks.grid_selection import task as selection_task
+from fibsem.ai.evals.tasks.milling_polishing import task as polishing_task
 from fibsem.ai.evals.tasks.site_coincidence import task as coincidence_task
 from fibsem.ai.evals.tasks.site_placement import task as placement_task
 
@@ -137,14 +139,14 @@ def editor(case: Case) -> Dict[str, Any]:
             "kind": "points",
             "picture": _picture(case, inputs.get("overview") or _first_image(case)),
             "good": _points(key.get("good")),
-            "bad": _points(key.get("bad")),
-            "hit_radius_px": key.get("hit_radius_px")
-            or case.scoring.get("hit_radius_px")
-            or 100,
+            # a pick on a good cell counts within this of its mark, on the film
+            "tolerance_um": selection_task.tolerance_um(case, key),
             "example": key.get("example"),
             "pixel_size_um": case.data.get("pixel_size_um"),
+            # a FIB overview sees the film at a slant: up the image is shorter
+            "foreshortening": case.data.get("foreshortening") or 1.0,
             # how the picks are scored: the first max_picks, and at least
-            # min_good_fraction of them distinct good squares
+            # min_good_fraction of them distinct good cells
             "max_picks": int(case.scoring.get("max_picks", 10)),
             "min_good_fraction": float(case.scoring.get("min_good_fraction", 0.5)),
         }
@@ -190,6 +192,8 @@ def editor(case: Case) -> Dict[str, Any]:
                 for n, p in enumerate(case.data.get("passes") or [])
             ],
             "stop_after": stop_passes(key),
+            # passes either side of the stop that still count as right
+            "buffer_passes": polishing_task.buffer_passes(key),
             "target_nm": (case.data.get("inputs") or {}).get("target_nm")
             or key.get("target_nm"),
         }

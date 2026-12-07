@@ -38,10 +38,10 @@ def root(tmp_path):
             "status": "draft",
             "brief": "pick squares",
             "inputs": {"overview": "experiment/overview.tif"},
+            "pixel_size_um": 1.0,
             "key": {
                 "good": [{"square": 1, "x_px": 10.0, "y_px": 10.0}],
-                "bad": [{"square": 2, "x_px": 50.0, "y_px": 40.0}],
-                "hit_radius_px": 8,
+                "tolerance_um": 8,
             },
         },
     )
@@ -95,9 +95,11 @@ def test_every_case_is_listed_with_where_it_stands(root):
 def test_each_task_gets_its_own_editor(root):
     grid = casebook.editor(casebook.find(root, "g1"))
     assert grid["kind"] == "points" and grid["picture"]["size"] == [80, 60]
-    assert grid["hit_radius_px"] == 8 and len(grid["good"]) == 1
+    assert grid["tolerance_um"] == 8 and len(grid["good"]) == 1
+    assert grid["foreshortening"] == 1.0
     stop = casebook.editor(casebook.find(root, "p1"))
     assert stop["kind"] == "stop" and stop["stop_after"] == ["P01"]
+    assert stop["buffer_passes"] == 1
     assert [p["images"] for p in stop["passes"]][1] == {"fib": "experiment/P02-fib.tif"}
     target = casebook.editor(casebook.find(root, "s1"))
     assert target["kind"] == "target" and "mask" not in target
