@@ -101,7 +101,6 @@
         "enabled": true,
         "name": "fm",
         "objective_blocked_axes": [
-          "z",
           "t"
         ],
         "offset": {

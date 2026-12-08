@@ -44,7 +44,7 @@ hardware:                                                   # what the instrumen
         offset:                     {x: 48.8e-3}                # the FM: offset along x from the beams                [metres][SPECIFIED]
         orientations:               [FIB]                       # the objective images the sample in the FIB orientation       [SPECIFIED]
         range:                      {x: 20.0e-3}                # the FM's window, a half-width from its offset         [metres][SPECIFIED]
-        objective_blocked_axes:     [z, t]                      # axes an absolute move holds with the objective in            [SPECIFIED]
+        objective_blocked_axes:     [t]                         # an absolute move keeps z with the objective in               [SPECIFIED]
 calibration:                                                # measured at this instrument
     shuttle_pre_tilt:           35.0                        # the pre-tilt of the shuttle                                   [SPECIFIED]
     devices:                                                # Fluorescence Microscope Travel: slot 1 at the beams and under the objective        [MEASURED]
