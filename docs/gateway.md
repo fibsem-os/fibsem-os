@@ -344,12 +344,13 @@ starts it with:
   first);
 - a **goal** for the session.
 
-Under the goal, the playbook's `description` says what it is for, and its rules are
+Under the goal, the playbook's `description` says what it is for, and its own rules are
 listed: what the agent follows every turn unless the goal or the operator says otherwise,
-so the goal need only say what is new this session.
+so the goal need only say what is new this session. **Edit** opens the playbooks to change
+them (a shipped playbook is saved as the lab's own copy).
 
-**Show configuration** lists what the playbook runs with: the model, budget, skills and
-reminders.
+**Show configuration** lists what the playbook runs with: the model, budget, skills,
+reminders and all its rules, the general ones it builds on included.
 
 Start needs:
 

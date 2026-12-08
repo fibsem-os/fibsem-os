@@ -6,6 +6,7 @@ import { Card, CardTitle, Facts } from "@/components/ui/card";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { ApiError, api as direct, useApi, useReached } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { KnowledgeDialog } from "@/pages/agent/Knowledge";
 
 export interface Session {
   session_id: string | null;
@@ -286,6 +287,15 @@ export function ConfigurationFacts({ name }: { name: string }) {
       </span>
     ),
   ]);
+  if (p.rules.length)
+    rows.push([
+      "All rules",
+      <span className="flex flex-col gap-1">
+        {p.rules.map((rule, i) => (
+          <span key={i}>{rule}</span>
+        ))}
+      </span>,
+    ]);
   return (
     <Facts
       className="border-t border-border pt-2.5 [&_dd]:text-left"
@@ -294,17 +304,57 @@ export function ConfigurationFacts({ name }: { name: string }) {
   );
 }
 
-/** The playbook's standing rules, open before Start so the goal need not
- * repeat them. */
-function Rules({ rules }: { rules: string[] }) {
+/** The playbook's own standing rules, open before Start so the goal need not
+ * repeat them: the shipped base's general rules stay under Show configuration.
+ * Edit opens the playbooks where the page's own server holds them. */
+function Rules({ config }: { config: Configuration }) {
+  const api = useApi();
+  const { prefix } = useReached();
+  const client = useQueryClient();
+  const [editing, setEditing] = useState(false);
+  const base = config.playbook.extends[0];
+  const parent = useQuery({
+    queryKey: ["gateway/agent/playbooks", base],
+    queryFn: () =>
+      api<Configuration>(`/gateway/agent/playbooks/${encodeURIComponent(base)}`),
+    enabled: !!base,
+    staleTime: 30_000,
+  });
+  if (base && !parent.data) return null;
+  const rules = config.playbook.rules.slice(
+    parent.data?.playbook.rules.length ?? 0,
+  );
+  if (!rules.length) return null;
   return (
     <div className="flex flex-col gap-1 text-[13px]">
-      <span className="font-medium">Rules the agent follows</span>
-      <ul className="m-0 flex list-disc flex-col gap-1 pl-5 text-muted-foreground">
+      <span className="flex items-center gap-3">
+        <span className="font-medium">Rules</span>
+        {!prefix && (
+          <button
+            onClick={() => setEditing(true)}
+            className="cursor-pointer border-0 bg-transparent p-0 text-xs text-link hover:underline"
+          >
+            Edit
+          </button>
+        )}
+      </span>
+      <ul className="m-0 flex list-disc flex-col gap-0.5 pl-5 text-muted-foreground">
         {rules.map((rule, i) => (
           <li key={i}>{rule}</li>
         ))}
       </ul>
+      {!prefix && (
+        <KnowledgeDialog
+          open={editing}
+          onOpenChange={(open) => {
+            setEditing(open);
+            // Read the rules again after an edit.
+            if (!open)
+              client.invalidateQueries({ queryKey: ["gateway/agent/playbooks"] });
+          }}
+          start="playbooks"
+        />
+      )}
     </div>
   );
 }
@@ -506,9 +556,7 @@ function Start({
               {config.data.description}
             </p>
           )}
-          {!!config.data?.playbook.rules.length && (
-            <Rules rules={config.data.playbook.rules} />
-          )}
+          {config.data && <Rules config={config.data} />}
           <button
             onClick={() => setShown(!shown)}
             className="w-fit cursor-pointer border-0 bg-transparent p-0 text-xs text-link hover:underline"
