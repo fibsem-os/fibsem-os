@@ -329,8 +329,33 @@ coater.run(30)                     # seconds; grids=[n] where the coater moves t
 
 All of the GIS's parameters are read-only; its commands are `insert(position)`,
 `retract()`, `heater_on(gas)`, `heater_off()`, `open()`, `close()` and
-`purge(seconds)`, which refuses while the needle is in. A deposition is a sequence of
-these with a wait, not a command. The coater's `run` claims the stage as well as the
+`purge(seconds)`, which refuses while the needle is in. `close()` and `retract()` are
+safety commands: they still run during a Safety Halt, so a halt never leaves the valve
+open or the needle in.
+
+A deposition is a sequence of these with a wait, so it lives in the coating service,
+not on the device:
+
+<!-- not run -->
+```python
+coating = microscope.coating
+coating.deposit(30, grid="grid-01")            # move there, insert, warm, open 30 s, close, retract, move back
+coating.deposit(30, grid="grid-01", purge_seconds=5)  # purge with the needle out first
+coating.purge(5)                               # the purge alone; the stage doesn't move
+coating.stop()                                 # close early; a safety command too
+```
+
+`deposit` goes to the grid's GIS position: a fixed one where the instrument has it
+(the Arctis), otherwise the one saved for the grid's holder slot, or for the slot the
+stage is over when `grid` is None. It refuses a slot with none, a stage that didn't
+arrive there (`AT_POSITION_TOLERANCE`, `AT_POSITION_ANGLE_TOLERANCE`), and an FM
+objective that is in or can't be read, all before the needle goes in. A stop ends the
+run as cancelled; a Safety Halt ends the valve's wait, closes it, retracts the needle
+and raises `SafetyHalted`. The panel, the GIS Deposition grid task and the agent all
+call `deposit`, so they share these checks; [GIS deposition](../gis-deposition.md) is
+the operator's page.
+
+The coater's `run` claims the stage as well as the
 coater, because some instruments move the stage to the coater themselves, and takes
 `grids` only where `coats_grids` is true. What an instrument needs around a run (the
 beams on, the voltage put back) is its driver's.

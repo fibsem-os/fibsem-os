@@ -3,7 +3,9 @@
 Five read-only parameters describe it: ``gas``, where the needle is (``state``),
 whether it is ``heated`` and ``opened``, and the heater's ``temperature``. Each
 change is a command, because each moves hardware or waits on it: ``insert``,
-``retract``, ``heater_on``, ``heater_off``, ``open``, ``close`` and ``purge``. A
+``retract``, ``heater_on``, ``heater_off``, ``open``, ``close`` and ``purge``.
+``close`` and ``retract`` are safety commands: they still run during a Safety
+Halt, so a halt never leaves the valve open or the needle in. A
 deposition is a sequence of those with a wait in the middle, so it is an operation
 on top of the device rather than a command of it.
 
@@ -55,7 +57,7 @@ class GasInjector(Device):
             self._insert(position)
             return self.state.get_value()
 
-    @command
+    @command(safety=True)
     def retract(self) -> InsertableDeviceState:
         """Retract. Returns the state afterwards."""
         with self.resources.claim(GIS_RESOURCE):
@@ -85,7 +87,7 @@ class GasInjector(Device):
             self._open()
             return self.opened.get_value()
 
-    @command
+    @command(safety=True)
     def close(self) -> bool:
         """Close the valve. Returns whether still open."""
         with self.resources.claim(GIS_RESOURCE):

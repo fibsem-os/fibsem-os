@@ -10,6 +10,7 @@ import pytest
 
 import fibsem.config as cfg
 from fibsem import utils
+from fibsem.devices.core import SafetyHalted
 from fibsem.services.coating import (
     ARCTIS_DEPOSITION_POSITION,
     CoatingStatus,
@@ -312,3 +313,43 @@ def test_a_purge_refuses_with_the_needle_in(arctis):
     with pytest.raises(RuntimeError, match="retract the needle"):
         arctis.coating.purge(1)
     assert arctis.coating.progress.get_value().status is CoatingStatus.FAILED
+
+
+def test_a_safety_halt_closes_the_valve_and_retracts_the_needle(arctis, monkeypatch):
+    coating = arctis.coating
+    gis = arctis.devices["gis"]
+    _without_a_fixed_position(arctis)
+    waits = []
+
+    def halt_while_open(seconds):
+        waits.append(seconds)
+        assert gis.opened.get_value()
+        gis.safety_halt.set("a test")
+
+    monkeypatch.setattr(coating, "_wait", halt_while_open)
+    try:
+        with pytest.raises(SafetyHalted, match="valve is closed"):
+            coating.deposit(30, grid=GRID)
+        assert waits == [1.0]  # the wait ends at the next poll
+        assert not gis.opened.get_value()
+        assert gis.state.get_value() is InsertableDeviceState.RETRACTED
+        assert coating.progress.get_value().status is CoatingStatus.FAILED
+    finally:
+        gis.safety_halt.clear()
+
+
+def test_close_retract_and_stop_run_during_a_safety_halt(arctis):
+    gis = arctis.devices["gis"]
+    gis.insert()
+    gis.open()
+    gis.safety_halt.set("a test")
+    try:
+        gis.close()
+        gis.retract()
+        arctis.coating.stop()
+        with pytest.raises(SafetyHalted):
+            gis.insert()
+    finally:
+        gis.safety_halt.clear()
+    assert not gis.opened.get_value()
+    assert gis.state.get_value() is InsertableDeviceState.RETRACTED

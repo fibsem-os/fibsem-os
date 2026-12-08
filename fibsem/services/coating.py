@@ -13,6 +13,10 @@ line with the needle still out, so the first gas goes into the chamber rather
 than onto the grid. ``purge(seconds)`` is that purge on its own. The heater is
 left on, as the GIS driver leaves it between grids.
 
+A Safety Halt during a deposition ends the wait at once: the valve is closed, the
+needle retracted and `SafetyHalted` raised. ``stop`` and the GIS's ``close`` and
+``retract`` are safety commands, so they still run during a halt.
+
 ``sputter(seconds)`` coats with the sputter coater, at ``current`` when given. Where
 the instrument moves the stage to the coater and back itself (the Arctis), that is
 the whole procedure.
@@ -42,7 +46,7 @@ from enum import Enum
 from typing import Any, Dict, Optional, Sequence, Type, TypeVar, Union, cast
 
 from fibsem.cancellation import AnyStopEvent
-from fibsem.devices.core import DeviceParameter, Role, command
+from fibsem.devices.core import DeviceParameter, Role, SafetyHalted, command
 from fibsem.devices.gis import GasInjector
 from fibsem.devices.sputter_coater import SputterCoater
 from fibsem.services.core import Service
@@ -96,17 +100,11 @@ class CoatingProgress:
 
 
 def position_text(position: Optional[FibsemStagePosition]) -> str:
-    """ "x 0 µm, y 0 µm, z −990 µm, tilt 10°", or "the grid's GIS position"."""
+    """ "x 12.35 mm, y 0 µm, z 4.1 mm, tilt 20.3°, rotation 107°", or "the grid's GIS
+    position"."""
     if position is None:
         return "the grid's GIS position"
-    parts = [
-        f"{axis} {wording.number(value * 1e6)} µm"
-        for axis, value in (("x", position.x), ("y", position.y), ("z", position.z))
-        if value is not None
-    ]
-    if position.t is not None:
-        parts.append(f"tilt {wording.number(math.degrees(position.t))}°")
-    return ", ".join(parts)
+    return wording.position_text(position.to_dict())
 
 
 # --- A command as the operator reads it, in an agent's request (wording) ---
@@ -222,8 +220,10 @@ class Coating(Service):
         position saved for *grid*'s holder slot (the slot the stage is over when
         *grid* is None), and a deposition without one is refused. It refuses
         with an FM objective in. With *purge_seconds* it warms the gas and
-        purges the line, needle out, before inserting. A stop closes the valve early and ends the run
-        as cancelled; the valve, needle and stage are put back however it ends."""
+        purges the line, needle out, before inserting. A stop closes the valve
+        early and ends the run as cancelled; a Safety Halt closes it early too,
+        retracts the needle and raises `SafetyHalted`. The valve, needle and stage
+        are put back however it ends (the stage not during a halt)."""
         seconds = float(seconds)
         if seconds <= 0:
             raise ValueError(f"A deposition cannot last {seconds} s.")
@@ -268,6 +268,12 @@ class Coating(Service):
             gis.open()
             status = self._hold_open(seconds, stop_event)
             self._close_and_retract(gis)
+            halt = self.safety_halt.reason
+            if halt is not None:
+                raise SafetyHalted(
+                    f"The deposition stopped for a Safety Halt ({halt}); the valve "
+                    "is closed and the needle retracted."
+                )
             if start is not None:
                 self._step("Moving back")
                 self._move_to(start)
@@ -328,7 +334,7 @@ class Coating(Service):
             self._report(CoatingProgress(status=CoatingStatus.FAILED, error=str(e)))
             raise
 
-    @command
+    @command(safety=True)
     def stop(self) -> None:
         """End the deposition in progress as cancelled: the valve closes, the needle
         retracts and the stage moves back. A sputter coat can't be stopped."""
@@ -432,11 +438,14 @@ class Coating(Service):
         stop_event: Optional[Union[threading.Event, AnyStopEvent]],
     ) -> CoatingStatus:
         """Wait *seconds* with the valve open, reporting as it goes. CANCELLED when
-        stopped."""
+        stopped or when a Safety Halt is set."""
         remaining = seconds
         while remaining > 0:
             if self._stopped(stop_event):
                 logger.info("Deposition stopped with the valve open.")
+                return CoatingStatus.CANCELLED
+            if self.safety_halt.reason is not None:
+                logger.warning("Safety Halt with the GIS valve open: closing it.")
                 return CoatingStatus.CANCELLED
             step = min(self.poll_interval, remaining)
             self._wait(step)
