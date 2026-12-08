@@ -26,6 +26,7 @@ from fibsem.ui.widgets.holder_calibration_dialog import (
     GIS,
     HolderCalibrationDialog,
 )
+from fibsem.util import wording
 
 
 @pytest.fixture
@@ -237,7 +238,7 @@ def test_cancel_leaves_the_holder_untouched(qapp, microscope, tmp_path):
 def test_live_position_follows_the_stage_signal(qapp, microscope, tmp_path):
     dialog = _dialog(qapp, microscope, _holder(1), tmp_path)
     dialog._on_stage_moved(FibsemStagePosition(x=1e-3, y=2e-3, z=3e-3, r=0.0, t=0.0))
-    assert dialog.live_position.text() == "1.00, 2.00, 3.00 mm"
+    assert dialog.live_position.text() == "1.00, 2.00, 3.00 mm · r 0°, t 0°"
 
 
 def test_a_configured_holder_named_like_the_built_in_one_stays_editable(
@@ -419,6 +420,12 @@ def test_a_gis_only_pass_keeps_the_slot_positions(qapp, tmp_path):
     assert dialog.set_from_stage("Slot-01", GIS)
     assert dialog._captured == {}
     assert not dialog.line("Slot-01", GIS).tag.isHidden()
+    # saved at any orientation, so the line shows rotation and tilt as well
+    assert (
+        dialog.line("Slot-01", GIS)
+        .value.text()
+        .endswith(f"· r {wording.degrees(gis.r)}, t {wording.degrees(gis.t)}")
+    )
     dialog._save()
 
     assert holder.slots["Slot-01"].position is kept
