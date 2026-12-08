@@ -483,15 +483,24 @@ class Coating(Service):
 
     def _move_to(self, position: FibsemStagePosition) -> None:
         """The safe move, with the FM objective out first: it must not be over the
-        sample while the stage moves."""
+        sample while the stage moves. One already out is left alone."""
         fm = getattr(self.parent, "fm", None)
-        if fm is not None:
+        if fm is not None and not _objective_out(fm.objective):
             fm.objective.retract()
         self.parent.stage_movement.safe_absolute_stage_movement(position)
 
     def _wait(self, seconds: float) -> None:
         """Wait while the valve is open."""
         time.sleep(seconds)
+
+
+def _objective_out(objective: Any) -> bool:
+    """Whether the FM objective reads retracted. One that can't be read isn't, so
+    it is retracted before the stage moves."""
+    try:
+        return objective.state is InsertableDeviceState.RETRACTED
+    except Exception:  # noqa: BLE001 - unread is treated as in
+        return False
 
 
 def _at(here: FibsemStagePosition, there: FibsemStagePosition) -> bool:

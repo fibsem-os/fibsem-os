@@ -228,6 +228,26 @@ def test_at_a_fixed_position_the_objective_is_retracted_first(arctis):
     assert arctis.fm.objective.state is InsertableDeviceState.RETRACTED
 
 
+def test_an_objective_already_out_is_not_retracted_again(arctis, monkeypatch):
+    assert arctis.fm.objective.state is InsertableDeviceState.RETRACTED
+    calls = _calls(arctis.fm.objective, monkeypatch, ["retract"])
+    assert arctis.coating.deposit(1) is CoatingStatus.FINISHED
+    assert calls == []
+
+
+def test_an_objective_that_cannot_be_read_is_retracted_before_the_move(
+    arctis, monkeypatch
+):
+    calls = _calls(arctis.fm.objective, monkeypatch, ["retract"])
+
+    def unreachable(self):
+        raise ConnectionError("the FM computer does not answer")
+
+    monkeypatch.setattr(type(arctis.fm.objective), "state", property(unreachable))
+    arctis.coating._move_to(arctis.stage.position.get_value())
+    assert calls == ["retract"]
+
+
 def test_a_sputter_coat_runs_at_the_current_asked(arctis):
     coater = arctis.devices["sputter_coater"]
     assert arctis.coating.sputter(3, current=2e-7) is CoatingStatus.FINISHED
