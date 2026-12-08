@@ -47,7 +47,7 @@ Try it on one computer:
     python -m fibsem.server.devices --config devices.yaml  # or what a file lists
 
 On a METEOR's Linux PC, serving its real FM to the PC that drives the beams (see
-INSTALLATION.md, "Delmic METEOR"), from a file naming the FM and where to serve it:
+docs/meteor.md), from a file naming the FM and where to serve it:
 
     # ~/.fibsem/device-server.yaml
     info: {manufacturer: Odemis, name: METEOR computer}   # name: what the gateway shows

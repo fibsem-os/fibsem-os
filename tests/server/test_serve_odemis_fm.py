@@ -32,7 +32,7 @@ def odemis_stubs():
 
 
 def _odemis_file(tmp_path):
-    """A Device Server file naming the METEOR's FM, as INSTALLATION.md gives it."""
+    """A Device Server file naming the METEOR's FM, as docs/meteor.md gives it."""
     import yaml
 
     path = tmp_path / "device-server.yaml"

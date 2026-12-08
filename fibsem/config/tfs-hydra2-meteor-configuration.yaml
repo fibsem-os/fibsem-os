@@ -3,7 +3,7 @@
 # SEM orientation is at r -70. Otherwise as tfs-hydra-meteor-configuration.yaml:
 # fibsemOS drives the beams and the stage through AutoScript on this computer, and
 # the FM comes from a Device Server on the METEOR's own Linux computer. See
-# INSTALLATION.md, METEOR.
+# docs/meteor.md.
 #
 # The offset is odemis's CALIB dx, dy for this stage and the orientation is the
 # FM's own, as odemis states them on the METEOR computer; replace them with this

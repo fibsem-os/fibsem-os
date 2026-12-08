@@ -1,6 +1,6 @@
 # A Hydra with a METEOR beside it (deployment B): fibsemOS drives the beams and the
 # stage through AutoScript on this PC, and the FM comes from a Device Server on the
-# METEOR's own Linux PC. See INSTALLATION.md, METEOR.
+# METEOR's own Linux PC. See docs/meteor.md.
 #
 # The FM entry assumes odemis's tfs_3 geometry: the FM images in the FIB pose
 # (r 180, t 17 here) and sits a pure translation from the beams. Its offset is

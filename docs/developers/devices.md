@@ -937,7 +937,7 @@ The file lists what to serve as `hardware.devices` entries, each built by its ow
 driver; an `fm` entry is served as the FM's parts. Its `server:` block says where to
 listen, `127.0.0.1` by default: its own computer only, reached through an SSH tunnel,
 or over a private cable at its address on that link. Not `0.0.0.0`: that listens on
-every network and nothing is encrypted (INSTALLATION.md, "Delmic METEOR"). An entry
+every network and nothing is encrypted ([Setting up a Delmic METEOR](../meteor.md)). An entry
 the server can't serve (a remote one, or an `fm` entry stating keys the host's entry
 owns, such as `offset`) is refused at start-up.
 
@@ -962,7 +962,7 @@ be reached, rather than return a stale value, and `cached` is kept current by th
 server's event stream. A refusal keeps its type across the wire (`ValueError`,
 `ParameterReadOnly`, `DeviceFault`, ...); any other error on the server answers 500
 with the same `error_type` and `message`, its traceback in the server's log. `fibsem/server/devices.py` documents the server's endpoints.
-INSTALLATION.md covers setting up a METEOR.
+[Setting up a Delmic METEOR](../meteor.md) covers the whole setup.
 
 A scan generator can be remote too (`RemoteScanner`): a frame is scanned on the server
 and comes back as the array, and its limits travel in its facts, so a beam bound to it
