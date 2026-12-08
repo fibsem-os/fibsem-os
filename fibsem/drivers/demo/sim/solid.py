@@ -1528,7 +1528,7 @@ def canvas(scene: "SampleScene", beam: str, frame: ViewFrame, u, w, pix, charged
         return shade, None
     # what charges in the SEM: what stands up off the film, less over a bar
     charge = np.clip((z_hit - 0.6) / 3.0, 0, 1) * top
-    charge = sim_shading.calm(shading, charge, hit["cell_under"])
+    charge = sim_shading.calm(shading, which, charge, hit, BAR_RISE)
     charge = (charge + 0.7 * (particle & top)) * (1 - 0.5 * bar)
     if which == 1:
         # the FIB also leaves patches of the ice charged, fixed to the sample
