@@ -125,10 +125,13 @@ CONNECT_FIRST = "connect_first"
 # (`fibsem.gateway.agent_process`).
 NO_SECRET = "server_from_earlier_gateway"
 NO_SECRET_MESSAGE = (
-    "The {server} was started by an earlier gateway and refuses this one's "
-    "calls. Restart it from the gateway's page, or end it and the gateway "
-    "starts a new one."
+    "The {server} was started by an earlier gateway and refuses this one's calls. {fix}"
 )
+NO_SECRET_FIX = {
+    True: "Restart it from the gateway's page, or end it and the gateway starts "
+    "a new one.",
+    False: "Stop the app and start it again from the gateway's page.",
+}
 
 
 def _wants_the_secret(body: bytes) -> bool:
@@ -151,7 +154,9 @@ async def _refused_answer(answer: httpx.Response, to_host: bool) -> Response:
             {
                 "detail": {
                     "error_type": NO_SECRET,
-                    "message": NO_SECRET_MESSAGE.format(server=server),
+                    "message": NO_SECRET_MESSAGE.format(
+                        server=server, fix=NO_SECRET_FIX[to_host]
+                    ),
                 }
             },
             status_code=502,
@@ -509,7 +514,9 @@ class PassThrough:
             server = "Agent Server" if to_host else "App Server"
             return 502, {
                 "error_type": NO_SECRET,
-                "message": NO_SECRET_MESSAGE.format(server=server),
+                "message": NO_SECRET_MESSAGE.format(
+                    server=server, fix=NO_SECRET_FIX[to_host]
+                ),
             }
         return answer.status_code, detail
 

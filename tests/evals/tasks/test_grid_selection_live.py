@@ -329,7 +329,10 @@ def test_a_scripted_run_of_a_live_case_end_to_end(tmp_path, monkeypatch):
     from fibsem.ai.evals.sim import live_runs
     from fibsem.ai.evals.sim import live_sites as sim_sites
 
-    folder = sim_sites.write_case(1, tmp_path / "cases")
+    # The scripted agent finds cells as blobs brighter than the bars, so its
+    # grid keeps the bright cells: a configured simulator's shaded cells are
+    # darker than the film, and on it the scripted agent finds none.
+    folder = sim_sites.write_case(1, tmp_path / "cases", {"cell_shading": 0.0})
     case = load_case(folder)
     config = RunConfig(
         out=tmp_path / "runs",

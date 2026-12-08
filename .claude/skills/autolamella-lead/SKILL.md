@@ -98,8 +98,14 @@ from one list.
 ## The run, phase by phase
 
 0. **Intake**, before the microscope, while the operator is there. Read the
-   session's goal and their messages first, and ask only what they don't
-   already answer. Once you know the sample, read its knowledge base entries
+   session's goal, their messages, the playbook's rules and the protocol
+   (`protocol_get`) first, and ask only what they don't already answer: the
+   rules are the defaults, and the goal only says what is new this run. Then
+   read the instrument (fibsem-microscope, *Get your bearings*) and write in
+   the Brief what you found: the microscope, the holder and its pre-tilt,
+   each slot's grid, whether it is calibrated and whether it has a GIS
+   position. Say at once what doesn't fit the goal, the protocol or the
+   holder. Once you know the sample, read its knowledge base entries
    and say which change the plan. Put the answers in your plan.md
    (fibsem-agent, *Keep a plan*) before they go: the brief and its
    `Sample:` line, the rules, and the phases below as Steps, one box per
@@ -125,6 +131,14 @@ from one list.
    8. Is this a dry run on the Demo microscope?
    9. Hand each grid's sites (picked and checked), each Setup placement and each lamella's
       polishing to a worker (*Workers*)? Default: yes.
+   10. GIS deposition after the sites are picked? Default: no. If yes, for
+      how many seconds, on which grids. Every grid that gets it needs a GIS
+      position on its slot: say now which don't. The answer wins over the
+      protocol: with no, leave its GIS Deposition task out of the grid run
+      (`workflow_start_grids` `task_names`); with yes, set its `seconds`
+      (`protocol_update_grid_task_config`). A protocol with no GIS
+      Deposition task needs the operator to add it in the Grids view before
+      they go.
    Sites, placements, skipping or failing a lamella and switching tasks to
    auto are yours; say so, and that the Verifier checks them. Say too that
    a hardware error stops the run until they're back (fibsem-microscope, *A

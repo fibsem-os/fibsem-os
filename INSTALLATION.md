@@ -153,11 +153,14 @@ used:
    - `autoscript_core` and `autoscript_core-<version>.dist-info`
    - `autoscript_sdb_microscope_client` and
      `autoscript_sdb_microscope_client-<version>.dist-info`
-   - `autoscript_sdb_microscope_client_tests` and
-     `autoscript_sdb_microscope_client_tests-<version>.dist-info`
    - `autoscript_toolkit` and `autoscript_toolkit-<version>.dist-info`
    - `thermoscientific_logging` and
      `thermoscientific_logging-<version>.dist-info`
+
+   Older AutoScript versions also install
+   `autoscript_sdb_microscope_client_tests`. fibsemOS does not need it: copy
+   it if it is there, and skip it if it is not (AutoScript 4.14 does not
+   install it).
 
    With AutoScript 4.7 the versions were 4.7.0 for the `autoscript_*`
    packages and 5.12.0 for `autoscript_core` and `thermoscientific_logging`.

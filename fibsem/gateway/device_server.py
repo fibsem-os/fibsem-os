@@ -26,6 +26,7 @@ import yaml
 from fibsem.api.discovery import DISCOVERY_DIR
 from fibsem.api.operator_token import read_device_token
 from fibsem.gateway import child_secrets
+from fibsem.util.process import ends_with_this_process
 
 logger = logging.getLogger(__name__)
 
@@ -203,6 +204,9 @@ class DeviceServerProcess:
                 return self._state_locked()
             self._since = self._clock()
             child_secrets.keep(self._proc.pid, secret)
+            # Never left running by a gateway that is killed: no later one
+            # holds its secret.
+            ends_with_this_process(self._proc)
             logger.info("Gateway started the Device Server (pid %d)", self._proc.pid)
             return self._state_locked()
 

@@ -37,7 +37,7 @@ def test_the_sample_tab_shows_both_panels(qapp, arctis):
 
 def test_the_arctis_position_is_shown_not_edited(qapp, arctis):
     widget = CoatingWidget(microscope=arctis)
-    assert widget.deposit_position.text() == "x 0 µm, y 0 µm, z −990 µm, tilt 10°"
+    assert widget.deposit_position.text() == "x 0 µm, y 0 µm, z −990 µm, t 10°"
     assert widget.gis_state.text() == "Retracted · Heater off · Closed"
     widget._teardown_connections()
 
