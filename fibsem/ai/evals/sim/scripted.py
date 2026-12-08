@@ -7,7 +7,7 @@ Run as the runner runs fibsem-agent, with the same flags (those it has no
 use for are ignored)::
 
     python -m fibsem.ai.evals.sim.scripted --files <work> \
-        [--task grid-selection-live] [--session-id .. --goal .. ..]
+        [--task grid-selection-interactive] [--session-id .. --goal .. ..]
 
 It finds its run's App Server by ``FIBSEM_DISCOVERY_FILE`` and its task by
 ``FIBSEM_EVAL_TASK`` (or ``--task``), and writes its answer to

@@ -4,6 +4,12 @@ How a run becomes eval cases: the run is captured as it is, cases are created
 from its record afterwards, and the cases are run as evals. Nothing in a run
 changes to suit evals.
 
+Eval tasks are named for the review item they test, with `-static` (saved
+files, one decision) or `-interactive` (the agent drives the simulated
+microscope) after it: the item `site-placement` is tested by
+`site-placement-static`. Each task names its item (`review_item` in its
+`task.py`).
+
 ## Capture
 
 A run already keeps everything a case needs. After a run, copy off together:
@@ -36,15 +42,15 @@ makes, as drafts:
 
 | Case | Inputs | Key |
 |---|---|---|
-| grid-selection | the run's first grid overview, with its tiles (`experiment/overview/`) when it was taken in tiles, and `foreshortening` on a FIB overview | each good cell (wholly on the film, clear of the bars, no crack by it, in a square surely good), projected onto it |
-| site-placement, one per lamella | its last FIB image at the milling angle before its first milling pass | the target at the ok centre (from the scene at that stage position) nearest the image's centre |
-| milling-polishing | each polishing pass's SEM and FIB images | `buffer_passes: 0` and the stop span from each pass's true gap |
+| grid-selection-static | the run's first grid overview, with its tiles (`experiment/overview/`) when it was taken in tiles, and `foreshortening` on a FIB overview | each good cell (wholly on the film, clear of the bars, no crack by it, in a square surely good), projected onto it |
+| site-placement-static, one per lamella | its last FIB image at the milling angle before its first milling pass | the target at the ok centre (from the scene at that stage position) nearest the image's centre |
+| milling-polishing-static | each polishing pass's SEM and FIB images | `buffer_passes: 0` and the stop span from each pass's true gap |
 
 Only one lamella's polishing is keyed: the simulator measures a pass's gap
 from every cut made so far, wherever it was.
 
-site-coincidence has no case from a simulator run yet; make them with
-`python -m fibsem.ai.evals make-sim --task site-coincidence`: the stage sits
+site-coincidence-static has no case from a simulator run yet; make them with
+`python -m fibsem.ai.evals make-sim --task site-coincidence-static`: the stage sits
 over a cell a few µm off coincidence, and the key is where the SEM's centre
 is on the FIB image, exact from the scene.
 
@@ -56,10 +62,10 @@ case with `status: draft`:
 
 | Case | Take as inputs | Key from |
 |---|---|---|
-| grid-selection | the grid overview the agent picked sites on, its full-size tiles in `experiment/overview/` when it was tiled, its `pixel_size_um`, and on a FIB overview `foreshortening` (how much shorter the film looks up the image than across) | a person marks every good cell, and only good cells: a pick within `tolerance_um` (30 µm by default, on the film) of one is right, any other pick is wrong; it passes with at least one right pick and no more wrong than right |
-| site-placement | the FIB image Setup placed the lamella on (`ref_<task>_*_ib.tif`, the last before milling), and the lamella's own task configs from `experiment.yaml` saved as `experiment/task-config.yaml` (inputs `task_config`; the patterns picture and the rules take the lamella's sizes from it); the other lamellae whose milling reaches the image as `inputs.neighbours_px` (`site_placement.make.neighbours_on_image`) | the site-placement answer: Accept keeps the agent's centre (`target_px`), Reject's mark gives where it should go; the agent's lamella passes within `tolerance_um` (2 µm by default), its fiducial by rules (inside the image, clear of its own and its neighbours' milling) |
-| milling-polishing | each pass's SEM and FIB images, in order | the milling-polishing answer and the `site-outcome`: the pass it should have stopped after; a stop within `buffer_passes` (1 by default) either side is right, before it fails as early, after it as late |
-| site-coincidence | an SEM and FIB image pair taken at the milling angle from one stage position, before coincidence was corrected (e.g. Setup's first `ref_*_eb.tif` / `ref_*_ib.tif`), with both pixel sizes and the milling angle | a person marks, on the FIB image, the feature at the SEM image's centre (`target_px`); the answer hits within `tolerance_um` (5 µm by default) |
+| grid-selection-static | the grid overview the agent picked sites on, its full-size tiles in `experiment/overview/` when it was tiled, its `pixel_size_um`, and on a FIB overview `foreshortening` (how much shorter the film looks up the image than across) | a person marks every good cell, and only good cells: a pick within `tolerance_um` (30 µm by default, on the film) of one is right, any other pick is wrong; it passes with at least one right pick and no more wrong than right |
+| site-placement-static | the FIB image Setup placed the lamella on (`ref_<task>_*_ib.tif`, the last before milling), and the lamella's own task configs from `experiment.yaml` saved as `experiment/task-config.yaml` (inputs `task_config`; the patterns picture and the rules take the lamella's sizes from it); the other lamellae whose milling reaches the image as `inputs.neighbours_px` (`site_placement.make.neighbours_on_image`) | the site-placement answer: Accept keeps the agent's centre (`target_px`), Reject's mark gives where it should go; the agent's lamella passes within `tolerance_um` (2 µm by default), its fiducial by rules (inside the image, clear of its own and its neighbours' milling) |
+| milling-polishing-static | each pass's SEM and FIB images, in order | the milling-polishing answer and the `site-outcome`: the pass it should have stopped after; a stop within `buffer_passes` (1 by default) either side is right, before it fails as early, after it as late |
+| site-coincidence-static | an SEM and FIB image pair taken at the milling angle from one stage position, before coincidence was corrected (e.g. Setup's first `ref_*_eb.tif` / `ref_*_ib.tif`), with both pixel sizes and the milling angle | a person marks, on the FIB image, the feature at the SEM image's centre (`target_px`); the answer hits within `tolerance_um` (5 µm by default) |
 
 Either way the case's `source:` says where it came from, so it can be traced
 back: the experiment (`id`, `name`, `path`), the agent sessions that worked on

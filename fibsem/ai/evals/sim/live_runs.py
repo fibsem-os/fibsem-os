@@ -25,8 +25,6 @@ TASK_ENV = "FIBSEM_EVAL_TASK"
 CASE_ENV = "FIBSEM_EVAL_CASE"
 # The agent's review list in its session folder (``review-<session>.jsonl``)
 REVIEW_PREFIX = "review-"
-# What a live task's name ends with after the part it measures
-LIVE = "-live"
 
 
 def scripted_command() -> List[str]:
@@ -186,12 +184,18 @@ def review_items(session: Path) -> List[Dict[str, Any]]:
     return found
 
 
-def mark_recorded(scores, review: Optional[List[Dict[str, Any]]]) -> None:
-    """Whether the run filed a review item for the part each score measures
-    (the task's name less ``-live``), as a run is scored: ``details
-    ["review_item"]`` is recorded or not recorded. A run that left no item
-    still has its result; the report counts not recorded apart from a miss."""
-    filed = {item.get("score") for item in review or []}
+def mark_recorded(
+    scores, review: Optional[List[Dict[str, Any]]], items: Dict[str, Optional[str]]
+) -> None:
+    """Whether the run filed the review item each score's task tests
+    (*items*, task name to its ``review_item``), as a run is scored:
+    ``details["review_item"]`` is recorded or not recorded. A run that left no
+    item still has its result; the report counts not recorded apart from a
+    miss. A task no playbook scores is left unmarked."""
+    filed = {entry.get("score") for entry in review or []}
     for score in scores:
-        part = score.task.removesuffix(LIVE)
-        score.details["review_item"] = "recorded" if part in filed else "not recorded"
+        item = items.get(score.task)
+        if item is not None:
+            score.details["review_item"] = (
+                "recorded" if item in filed else "not recorded"
+            )

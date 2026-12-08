@@ -76,7 +76,7 @@ def _add_make_sim(sub) -> None:
         "and where; milling-rough: a lamella rough milled step by step, some "
         "steps shallow or the lamella broken; milling-fm-check: a lamella "
         "polished through an FM target with a stack each pass, is the target "
-        "still there; a -live task's case is run on the simulator (default "
+        "still there; an -interactive task's case is run on the simulator (default "
         "grid)",
     )
     make_sim.add_argument(

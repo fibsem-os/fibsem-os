@@ -29,10 +29,10 @@ def _tif(path, shape=(60, 80)):
 @pytest.fixture
 def root(tmp_path):
     grid = _case(
-        tmp_path / "grid-selection" / "g1",
+        tmp_path / "grid-selection-static" / "g1",
         {
             "id": "g1",
-            "task": "grid-selection",
+            "task": "grid-selection-static",
             "tier": "sim",
             "format": FORMAT,
             "status": "draft",
@@ -47,10 +47,10 @@ def root(tmp_path):
     )
     _tif(grid / "experiment" / "overview.tif")
     polish = _case(
-        tmp_path / "milling-polishing" / "p1",
+        tmp_path / "milling-polishing-static" / "p1",
         {
             "id": "p1",
-            "task": "milling-polishing",
+            "task": "milling-polishing-static",
             "tier": "sim",
             "format": FORMAT,
             "brief": "stop where",
@@ -64,10 +64,10 @@ def root(tmp_path):
     for name in ("P01", "P02"):
         _tif(polish / "experiment" / f"{name}-fib.tif")
     place = _case(
-        tmp_path / "site-placement" / "s1",
+        tmp_path / "site-placement-static" / "s1",
         {
             "id": "s1",
-            "task": "site-placement",
+            "task": "site-placement-static",
             "tier": "sim",
             "format": FORMAT,
             "status": "draft",
@@ -89,7 +89,7 @@ def test_every_case_is_listed_with_where_it_stands(root):
     rows = {r["id"]: r for r in casebook.listing(root)}
     assert set(rows) == {"g1", "p1", "s1"}
     assert rows["g1"]["status"] == "draft" and rows["p1"]["status"] == ""
-    assert rows["g1"]["folder"] == "grid-selection/g1"
+    assert rows["g1"]["folder"] == "grid-selection-static/g1"
 
 
 def test_each_task_gets_its_own_editor(root):
@@ -170,7 +170,7 @@ def test_the_routes(root):
     )
     outside = client.get(
         "/evals/cases/g1/image.png",
-        params={"path": "../../site-placement/s1/case.yaml"},
+        params={"path": "../../site-placement-static/s1/case.yaml"},
     )
     assert outside.status_code == 409
     assert client.get("/evals/cases/nope").status_code == 404

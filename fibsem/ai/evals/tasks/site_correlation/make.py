@@ -282,7 +282,7 @@ def write_case(
 ) -> Optional[Path]:
     """The correlation case for one seed under ``out/correlation/``, or None
     when no cilium sits in the view."""
-    folder = Path(out) / "site-correlation" / f"sim-{int(seed):04d}"
+    folder = Path(out) / "site-correlation-static" / f"sim-{int(seed):04d}"
     experiment = folder / "experiment"
     rng = np.random.default_rng([int(seed), 913])
     microscope = _arctis()
@@ -364,7 +364,7 @@ def write_case(
     shown = ", ".join(f"({x:.0f}, {y:.0f})" for x, y in burns_fib)
     case = {
         "id": f"sim-{int(seed):04d}-correlation",
-        "task": "site-correlation",
+        "task": "site-correlation-static",
         "tier": TIER,
         "format": FORMAT,
         "sample": "simulated RPE cells, centrin (GFP) and cilia (mCherry) labelled",

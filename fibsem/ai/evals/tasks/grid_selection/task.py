@@ -265,7 +265,8 @@ BRIEF = (
 )
 
 TASK = EvalTask(
-    name="grid-selection",
+    name="grid-selection-static",
+    review_item="grid-selection",
     title="Pick sites for lamellae on a grid overview",
     skill="screen-grids",
     brief=BRIEF,

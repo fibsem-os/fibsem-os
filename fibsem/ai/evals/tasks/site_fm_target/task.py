@@ -104,7 +104,8 @@ def set_point(key: Dict[str, Any], x: float, y: float) -> None:
 
 
 TASK = EvalTask(
-    name="site-fm-target",
+    name="site-fm-target-static",
+    review_item="site-fm-target",
     title="Find the target in an FM stack",
     skill="autolamella-correlative",
     answer_shape={
@@ -122,5 +123,5 @@ TASK = EvalTask(
     pixel_size_um=pixel_size_um,
     key_point=key_point,
     set_point=set_point,
-    sims=(Sim("site-fm-target", "fibsem.ai.evals.tasks.site_fm_target.make"),),
+    sims=(Sim("site-fm-target-static", "fibsem.ai.evals.tasks.site_fm_target.make"),),
 )

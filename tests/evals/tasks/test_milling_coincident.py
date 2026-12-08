@@ -18,7 +18,7 @@ def _case(tmp_path):
     folder.mkdir(parents=True, exist_ok=True)
     data = {
         "id": "live-cm",
-        "task": "milling-coincident-live",
+        "task": "milling-coincident-interactive",
         "tier": "sim",
         "brief": "polish through the cilium",
         "sim_run": {"microscope": "microscope.yaml", "level": "drive"},

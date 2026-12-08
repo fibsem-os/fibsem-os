@@ -232,9 +232,9 @@ def write_case(
     schedule: Tuple[float, ...] = SCHEDULE,
     **render: Any,
 ) -> Optional[Path]:
-    """The milling-polishing case for one seed under ``out/milling-polishing/``,
+    """The milling-polishing case for one seed under ``out/milling-polishing-static/``,
     or None when the lamella was damaged on its first pass."""
-    folder = Path(out) / "milling-polishing" / f"sim-{int(seed):04d}"
+    folder = Path(out) / "milling-polishing-static" / f"sim-{int(seed):04d}"
     passes, records, started = mill_series(
         seed, folder / "experiment", overrides, milling_angle, schedule, **render
     )
@@ -245,7 +245,7 @@ def write_case(
     names = [p["name"] for p in passes]
     case = {
         "id": f"sim-{int(seed):04d}-polishing",
-        "task": "milling-polishing",
+        "task": "milling-polishing-static",
         "tier": TIER,
         "format": FORMAT,
         "sample": f"simulated {scene_options(seed, overrides)['cell_type']} cells",

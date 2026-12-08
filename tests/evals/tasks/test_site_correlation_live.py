@@ -24,7 +24,7 @@ def _case(tmp_path):
     folder.mkdir(parents=True, exist_ok=True)
     data = {
         "id": "live-corr",
-        "task": "site-correlation-live",
+        "task": "site-correlation-interactive",
         "tier": "sim",
         "brief": "correlate and place the lamella",
         "sim_run": {"microscope": "microscope.yaml", "level": "drive"},

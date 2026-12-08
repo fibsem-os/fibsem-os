@@ -134,7 +134,7 @@ def write_case(
     or None when the scene has no target of the seed's kind."""
     import tifffile
 
-    folder = Path(out) / "milling-fm-check" / f"sim-{int(seed):04d}"
+    folder = Path(out) / "milling-fm-check-static" / f"sim-{int(seed):04d}"
     experiment = folder / "experiment"
     rng = np.random.default_rng([int(seed), 977])
     kind = target_kind(seed)
@@ -216,7 +216,7 @@ def write_case(
     lost = next((n for n in names if not present[n]), None)
     case = {
         "id": f"sim-{int(seed):04d}-coincidence",
-        "task": "milling-fm-check",
+        "task": "milling-fm-check-static",
         "tier": TIER,
         "format": FORMAT,
         "sample": "simulated RPE cells, centrin (GFP) and cilia (mCherry) labelled",

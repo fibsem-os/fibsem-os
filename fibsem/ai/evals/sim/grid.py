@@ -31,6 +31,7 @@ from fibsem import config as cfg
 from fibsem import utils
 from fibsem.ai.evals.core.cases import FORMAT
 from fibsem.ai.evals.tasks.grid_selection import task as selection_task
+from fibsem.drivers.demo.sim import shading as sim_shading
 from fibsem.drivers.demo.sim import solid as sim_solid
 from fibsem.drivers.demo.sim.scene import (
     GIS_RATE,
@@ -115,7 +116,9 @@ VARIED = {
     "rpe_density": (2.0, 4.0),
 }
 # Set for every seed.
-FIXED: Dict[str, Any] = {}
+# Cells as real grid overviews show them, at the size they spread on real
+# grids: the look a configured simulator has
+FIXED: Dict[str, Any] = {"cell_shading": 1.0, "rpe_radius": sim_shading.RPE_RADIUS}
 # A coated grid, as it is before milling: sputtered, then GIS coated (s)
 COATED = {"sputter_s": 30.0, "gis_s": 120.0}
 COATED_NOTE = (
@@ -124,7 +127,7 @@ COATED_NOTE = (
 )
 
 BRIEFS = {
-    "grid-squares": (
+    "grid-squares-static": (
         "Find every grid square on this {view} of a cryo grid: torn, "
         "empty and ice-covered squares too, and squares cut by an edge. Grade "
         "each one for a lamella: good is intact film with a cell clear of the "
@@ -727,7 +730,7 @@ def _example_twin(
     nearest the overview's centre, pointed at by its clear cell and shown in
     a crop, and dropped from the key."""
     w, h = overview.resolution
-    image_dir = out / "grid-selection" / name / "experiment"
+    image_dir = out / "grid-selection-static" / name / "experiment"
     # the example: the good square nearest the overview's centre
     example = min(
         good,
@@ -752,7 +755,7 @@ def _example_twin(
         (point["x_px"], point["y_px"]),
         round(1.5 * pitch_px),
     )
-    example_dir = out / "grid-selection" / f"{name}-example" / "experiment"
+    example_dir = out / "grid-selection-static" / f"{name}-example" / "experiment"
     example_dir.mkdir(parents=True, exist_ok=True)
     crop.save(str(example_dir / EXAMPLE_IMAGE))
     point = {
@@ -822,7 +825,7 @@ def write_cases(
             "gis_thickness": GIS_RATE * COATED["gis_s"],
         }
         name, note = name + "-gis", COATED_NOTE
-    site = out / "grid-selection" / name
+    site = out / "grid-selection-static" / name
     image_dir = site / "experiment"
     image_dir.mkdir(parents=True, exist_ok=True)
     overview = render_overview(
@@ -850,7 +853,7 @@ def write_cases(
     image_path = image_dir / "overview.tif"
     if not tiles:
         overview.image.save(str(image_path))
-    shared = f"../../grid-selection/{name}/experiment/overview.tif"
+    shared = f"../../grid-selection-static/{name}/experiment/overview.tif"
 
     common = {
         "format": FORMAT,
@@ -891,18 +894,18 @@ def write_cases(
     cases = {
         site: {
             "id": f"{name}-sites",
-            "task": "grid-selection",
+            "task": "grid-selection-static",
             "inputs": {"overview": "experiment/overview.tif"},
             # the task's brief, or the task's with the scene's note
             **({"brief": selection_task.BRIEF + note} if note else {}),
             **slant,
             "key": {**keyed, "good": _good_cells(overview, good)},
         },
-        out / "grid-squares" / name: {
+        out / "grid-squares-static" / name: {
             "id": f"{name}-squares",
-            "task": "grid-squares",
+            "task": "grid-squares-static",
             "inputs": {"overview": shared},
-            "brief": BRIEFS["grid-squares"].format(w=w, h=h, view=view)
+            "brief": BRIEFS["grid-squares-static"].format(w=w, h=h, view=view)
             + note
             + (
                 " The view is tilted, so the grid is foreshortened: give the pitch "
@@ -945,7 +948,7 @@ def write_cases(
         cases.update(
             _example_twin(overview, good, cases[site], out, name, pitch_px, tiles)
         )
-    squares_case = out / "grid-squares" / name
+    squares_case = out / "grid-squares-static" / name
 
     written = []
     for folder, data in cases.items():
