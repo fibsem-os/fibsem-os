@@ -88,13 +88,13 @@ Everything below is done once, except [Each session](#each-session).
 ## Defining the connection
 
 The support computer reaches the Device Server in one of two ways. Pick one; it sets the
-Device Server's `server.host` on the METEOR computer and the fm entry's `address`, `port`
-and `tunnel` on the support computer.
+Device Server's `server.host` on the METEOR computer and the fm entry's `remote` and
+`tunnel` on the support computer.
 
 | | SSH tunnel (recommended) | Direct link |
 | --- | --- | --- |
 | Device Server listens on | `127.0.0.1` | the METEOR computer's address on the cable |
-| fm entry | `address: 127.0.0.1`, `tunnel: <user>@<meteor-computer>` | `address: <METEOR address>`, no `tunnel` |
+| fm entry | `remote: 127.0.0.1:8765`, `tunnel: <user>@<meteor-computer>` | `remote: <METEOR address>:8765`, no `tunnel` |
 | Encrypted | yes | no: a private cable only, never the lab network |
 | Start and Stop on the row | yes | no: start and stop it at the METEOR computer |
 | One-time setup | an SSH key | the two addresses, and the firewall |
@@ -114,8 +114,7 @@ ssh -o BatchMode=yes <user>@<meteor-computer> exit   # must succeed with no prom
 `device-server.yaml` keeps `host: 127.0.0.1`. The fm entry:
 
 ```yaml
-      address: 127.0.0.1                 # the tunnel brings the port here
-      port: 8765
+      remote: 127.0.0.1:8765             # the tunnel brings the port here
       tunnel: <user>@<meteor-computer>   # the gateway opens and keeps this tunnel
 ```
 
@@ -151,8 +150,7 @@ odemis already uses to reach the microscope. The Device Server can listen on tha
 3. **The fm entry**, with no `tunnel:`:
 
    ```yaml
-         address: 192.168.6.1     # the METEOR computer's address on the cable
-         port: 8765
+         remote: 192.168.6.1:8765   # the METEOR computer's address on the cable
    ```
 
 ## On the support computer
@@ -167,27 +165,33 @@ odemis already uses to reach the microscope. The Device Server can listen on tha
    - `info.ip_address`: the microscope computer's address.
    - The stage's `rotation_reference`: this site's SEM rotation. The FM calibration
      refuses if it is wrong.
-   - The `fm` entry's connection: `address`, `port` and `tunnel` as in
+   - The `fm` entry's connection: `remote` and `tunnel` as in
      [Defining the connection](#defining-the-connection).
 
    ```yaml
        - name: fm
          type: fm
          enabled: true
-         driver: remote
-         address: 127.0.0.1                 # see Defining the connection
-         port: 8765
+         driver: Odemis
+         remote: 127.0.0.1:8765             # see Defining the connection
          tunnel: <user>@<meteor-computer>
          offset: {x: 50.63e-3, y: 4.98e-3}  # CALIB dx, dy; Read from odemis fills it
          range: {x: 10.0e-3, y: 30.0e-3}    # the FM's window, a half-width from its offset
-         available_orientations: [FIB]      # the objective images in the FIB pose
+         orientations: [FIB]                # the objective images in the FIB orientation
+         objective_blocked_axes: [t]        # an absolute move keeps t with the objective in
    ```
 
-   If the objective images at another orientation than FIB's (`FAV_FM_POS_ACTIVE` differs
-   from the FIB pose), replace `available_orientations` with
-   `orientation: {r: 107, t: 20.3}`, in degrees.
+   `range`, `orientations` and `objective_blocked_axes` are required: the configuration
+   is refused without them. If the objective images at another orientation than FIB's
+   (`FAV_FM_POS_ACTIVE` differs from the FIB orientation), write
+   `orientations: [{name: FM, r: 107, t: 20.3}]`, in degrees.
    `tfs-hydra2-meteor-configuration.yaml` is a whole file for such a site. See
    [Devices](developers/devices.md#configuring-devices) for the other keys.
+
+   Once the configuration is added to the gateway, its Configurations page (Edit
+   configurations, then Fluorescence microscope) edits these keys and shows where each
+   value comes from, including the camera tilt it works out. In the app, Read from odemis
+   (Microscope Configuration, Calibration) fills the offset and orientation from odemis.
 
 3. **Start the gateway**, naming the configuration:
 
@@ -250,3 +254,5 @@ odemis-cli --list-prop light | grep power   # [0.0, 0.0] is off
 | Gateway window won't open on Linux (xcb) | `sudo apt install libxcb-cursor0`, or start it from the desktop session. |
 | Light left on | On the METEOR computer: `odemis-cli --set-attr light power "[0.0, 0.0]"` (one value per LED). |
 | Move to FM is greyed out | Run Calibrate Fluorescence Microscope Travel (Calibration tab). |
+| "states available_orientations, which is no longer read" (or `pose`, `orientation`, `driver: remote`) | The configuration uses older keys. Write the one the message names, as in step 2 above. |
+| "is offset from the beams but states no ..." | Add the keys it names to the `fm` entry, or fill them in on the gateway's Fluorescence microscope tab. |
