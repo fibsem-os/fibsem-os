@@ -485,7 +485,7 @@ TOOLS: Tuple[ToolSpec, ...] = (
     ),
     ToolSpec(
         name="microscope_get_info",
-        description="The microscope: manufacturer, model, serial number and software version, which optional hardware is fitted, and its system settings.",
+        description="The microscope: manufacturer, model, serial number and software version, which optional hardware is fitted, its system settings, and the FM camera's tilt with whether the configuration states it or it is derived.",
         method="GET",
         path="/microscope",
         level="watch",

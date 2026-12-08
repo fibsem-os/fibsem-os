@@ -102,6 +102,7 @@ from fibsem.server.kept_reads import KeptReads, read_wait, with_age
 from fibsem.server.knowledge_routes import app_server_knowledge_router
 from fibsem.server.leases import LEASE_HEADER
 from fibsem.server.models import ControlRequest, MicroscopeStateRequest
+from fibsem.services.stage_movement import fm_camera_tilt
 from fibsem.structures.settings import BeamType, MicroscopeState
 from fibsem.util import log_fields
 from fibsem.workflows.actions import ACTION, action_record
@@ -578,6 +579,17 @@ class _AgentActs:
             logger.debug("could not record an agent call", exc_info=True)
 
 
+def _fm_camera_tilt(microscope: Any) -> Optional[Dict[str, Any]]:
+    """The FM camera's tilt and where it comes from; None without an FM."""
+    if getattr(microscope, "fm", None) is None:
+        return None
+    stated = microscope.system.fm.camera_tilt is not None
+    return {
+        "value": fm_camera_tilt(microscope),
+        "source": "file" if stated else "derived",
+    }
+
+
 def _gateway_url() -> Optional[str]:
     """The running gateway's address on this PC, or None."""
     from fibsem.api.discovery import read_gateway_file
@@ -756,6 +768,7 @@ def build_server(
                 # answered it at connect -- so it travels beside it.
                 fitted=Fitted(manipulator=microscope.is_available("manipulator")),
                 system=microscope.system.to_dict(),
+                fm_camera_tilt=_fm_camera_tilt(microscope),
             )
         )
 

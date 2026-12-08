@@ -28,7 +28,11 @@ from fibsem.drivers.registry import (
     normalize_name,
     registered_manufacturers,
 )
-from fibsem.gateway import configuration_parameters, configuration_scene
+from fibsem.gateway import (
+    configuration_fm,
+    configuration_parameters,
+    configuration_scene,
+)
 from fibsem.gateway.device_servers import (
     _HOST,
     _NAME,
@@ -142,6 +146,7 @@ def describe(path: Path) -> Dict[str, Any]:
         "parameters": configuration_parameters.read(path),
         "scene": configuration_scene.read(path),
         "scene_choices": configuration_scene.choices(),
+        "fm": configuration_fm.read(path),
         "editable": editable,
     }
 
@@ -278,6 +283,8 @@ def save(path: Path, body: Dict[str, Any]) -> None:
         configuration_parameters.save(path, body["parameters"])
     if body.get("scene"):
         configuration_scene.save(path, body["scene"])
+    if body.get("fm"):
+        configuration_fm.save(path, body["fm"])
 
 
 def _tcp(address: str, port: int, timeout: float) -> Tuple[bool, str]:
