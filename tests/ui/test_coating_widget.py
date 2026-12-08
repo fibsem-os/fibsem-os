@@ -99,3 +99,48 @@ def test_a_deposit_someone_else_started_shows_here(qapp, arctis, monkeypatch):
     assert widget.deposit_button.text() == "Deposit"
     assert widget.sputter_button.isEnabled()
     widget._teardown_connections()
+
+
+def test_without_a_fixed_position_deposit_waits_for_a_grid_with_a_gis_position(
+    qapp,
+):
+    from fibsem.structures.settings import GIS_DEPOSITION_POSITION, SampleGrid
+    from tests.fixtures.demo_stage import demo_session
+
+    arctis, _ = demo_session(compustage=False, config="sim-arctis-configuration.yaml")
+    arctis.coating._position = None
+    slots = list(arctis.sample_handling.holder.slots.values())
+    slots[0].loaded_grid = SampleGrid(name="grid-a")
+    slots[1].loaded_grid = SampleGrid(name="grid-b")
+    slots[0].named_positions[GIS_DEPOSITION_POSITION] = (
+        arctis.stage.position.get_value()
+    )
+    widget = CoatingWidget(microscope=arctis)
+    combo = widget.deposit_grid
+    assert combo is not None
+    assert [combo.itemText(i) for i in range(combo.count())] == ["grid-a", "grid-b"]
+    # Nothing chosen: the stage is over no calibrated slot.
+    assert combo.currentIndex() == -1
+    assert not widget.deposit_button.isEnabled()
+
+    combo.setCurrentIndex(1)
+    assert not widget.deposit_button.isEnabled()
+    assert "No GIS position is saved" in widget.deposit_note.text()
+
+    combo.setCurrentIndex(0)
+    assert widget.deposit_button.isEnabled()
+    assert not widget.deposit_note.text()
+    assert widget._chosen_grid() == "grid-a"
+    # Purge needs no grid: the stage doesn't move.
+    assert widget.purge_button.isEnabled()
+    widget._teardown_connections()
+    arctis.disconnect()
+
+
+def test_purge_runs_the_service_command(qapp, arctis):
+    widget = CoatingWidget(microscope=arctis)
+    widget.purge_seconds.setValue(1)
+    widget.purge_button.click()
+    assert qt_wait_for(lambda: arctis.devices["gis"].sim_purges == [1.0])
+    assert qt_wait_for(lambda: widget.purge_button.isEnabled())
+    widget._teardown_connections()

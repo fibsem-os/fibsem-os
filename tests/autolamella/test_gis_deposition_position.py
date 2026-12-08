@@ -108,7 +108,9 @@ def test_a_grid_run_with_gis_refuses_a_slot_without_one(microscope, experiment):
     assert check_grid_run(experiment, microscope, _request()).started
 
 
-def test_the_task_refuses_without_one_and_moves_there_with_one(microscope, experiment):
+def test_the_task_refuses_without_one_and_moves_there_with_one(
+    microscope, experiment, monkeypatch
+):
     grid = experiment.grids[0]
     GridTaskManager(microscope, experiment).run([GIS], [grid.name])
     run = grid.task_history[-1]
@@ -116,7 +118,18 @@ def test_the_task_refuses_without_one_and_moves_there_with_one(microscope, exper
     assert "No GIS deposition position" in run.status_message
 
     _register(microscope)
+    before = microscope.stage.position.get_value()
+    movement = microscope.stage_movement
+    move = movement.safe_absolute_stage_movement
+    moves = []
+    monkeypatch.setattr(
+        movement,
+        "safe_absolute_stage_movement",
+        lambda position: (moves.append(position), move(position))[1],
+    )
     GridTaskManager(microscope, experiment).run([GIS], [grid.name])
     run = grid.task_history[-1]
     assert run.status is TaskStatus.Completed, run.status_message
-    assert microscope.stage.position.get_value().x == pytest.approx(1e-3, abs=1e-6)
+    # There to deposit, and back to where it was.
+    assert moves[0].x == pytest.approx(1e-3, abs=1e-6)
+    assert microscope.stage.position.get_value().x == pytest.approx(before.x, abs=1e-6)

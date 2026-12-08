@@ -9,23 +9,42 @@ TOOLS: Tuple[ToolSpec, ...] = (
         name="coating_deposit",
         irreversible=True,
         description=(
-            "Deposit with the GIS, as the Sample tab's Deposit does: move the "
-            "stage to the instrument's deposition position (service_get_parameter "
-            "coating deposition_position; none means where the stage is), insert "
+            "Deposit with the GIS on a grid, as the Sample tab's Deposit does: move "
+            "the stage to the deposition position (service_get_parameter coating "
+            "deposition_position, the instrument's own; with none, the GIS "
+            "position saved for grid's holder slot, or for the slot the stage is "
+            "over when grid is left out; refused where there is none), insert "
             "the needle, warm the gas, open the valve for seconds, close it, "
             "retract and move the stage back. The valve, needle and stage are put "
-            "back however it ends. The GIS's own commands are not the agent's. A "
-            "long command: it answers with its run at once; service_wait_for_run "
-            "coating says how it ended; service_call_command coating stop, with a "
-            "reason, closes the valve early."
+            "back however it ends. It refuses with the FM objective in. The GIS's "
+            "own commands are not the agent's. A long command: it answers with its "
+            "run at once; service_wait_for_run coating says how it ended; "
+            "service_call_command coating stop, with a reason, closes the valve "
+            "early."
         ),
         method="POST",
         path="/microscope/services/coating/commands/deposit",
         result_key="run",
         level="drive",
         hardware=True,
-        params={"seconds": arg("how long the valve stays open, seconds", float)},
-        call=lambda a: ({}, kwargs_body(seconds=float(a["seconds"]))),
+        params={
+            "seconds": arg("how long the valve stays open, seconds", float),
+            "grid": "the grid's name; left out, the grid the stage is over",
+            "purge_seconds": arg(
+                "seconds to purge the line with the needle out before inserting; "
+                "left out, no purge",
+                float,
+            ),
+        },
+        optional=("grid", "purge_seconds"),
+        call=lambda a: (
+            {},
+            kwargs_body(
+                seconds=float(a["seconds"]),
+                grid=a.get("grid") or None,
+                purge_seconds=float(a.get("purge_seconds") or 0.0),
+            ),
+        ),
     ),
     ToolSpec(
         name="coating_sputter",
