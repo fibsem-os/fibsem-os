@@ -1,10 +1,12 @@
 """The secrets the gateway hands the servers it starts (`fibsem.server.gateway_secret`):
 a new one at each start, through the server's environment, kept here in memory
-by the server's process id and never written down. Every call the gateway
-makes to such a server, or passes on to it, carries its secret.
+by the server's process id. Every call the gateway makes to such a server, or
+passes on to it, carries its secret.
 
-A server the gateway didn't start (an App Server whose window was opened by
-hand) has its own secret in its discovery file instead, for agents' calls.
+An App Server writes its secret into its discovery file too, whoever started
+it: one the gateway didn't start (a window opened by hand) its own, for agents'
+calls, and one it did the secret it was handed, so a gateway that replaces a
+killed one finds it there (`for_server`).
 """
 
 from __future__ import annotations
