@@ -143,6 +143,14 @@ def test_polishing_stop(polish_case):
     )
 
 
+def test_a_case_whose_task_is_gone_scores_invalid(polish_case):
+    # a case made before its task was renamed: scored, not a crash
+    polish_case.data["task"] = "polishing"
+    score = result(polish_case, walk("p2"))
+    assert score.result == "invalid"
+    assert "no eval task named 'polishing'" in score.details["error"]
+
+
 def test_a_stop_counts_within_its_buffer_of_passes(polish_case):
     # a person's key is one stop with a pass either side by default
     del polish_case.data["key"]["buffer_passes"]
