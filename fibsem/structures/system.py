@@ -24,7 +24,14 @@ import numpy as np
 
 import fibsem
 from fibsem.codec import NamedEnum, Timestamp, decode, encode, saved
-from fibsem.codec.upgrades.device_keys import older_device_keys
+from fibsem.structures.device_keys import (
+    DEFAULT_DEVICE_RANGE_EXTENT,
+    KNOWN_ORIENTATIONS,  # noqa: F401 (read from here by fibsem.devices.stage)
+    check_offset_fm,
+    is_offset,
+    orientations_from_list,
+    refuse_retired_keys,
+)
 from fibsem.structures.params import Configurable, Display, RangeLimit, param
 from fibsem.structures.settings import (
     BeamSettings,
@@ -83,13 +90,6 @@ class ChamberState(Enum):
 # x/y/z are metres in the configuration, while `rotation_reference` and
 # `shuttle_pre_tilt` are degrees, converted at use.
 DEVICE_AXES = ("x", "y", "z")
-
-
-# The named orientations the microscope derives poses for -- see
-# `StageMovement.update_orientations`. The poses themselves are computed from physical parameters
-# (pre-tilt, column tilt, milling angle); these are the only names a device's
-# `available_orientations` may reference.
-KNOWN_ORIENTATIONS = ("SEM", "FIB", "MILLING", "FM")
 
 
 # The orientations the beams image from, which is also a device's default when it
@@ -275,19 +275,28 @@ class StageDeviceSettings:
         return True
 
     def to_dict(self) -> dict:
-        """The keys a device entry carries for its stage position."""
-        ddict = {
+        """The keys a device entry carries for its stage position. ``orientations``
+        lists the names; the FM's carries its own r and t (degrees) when it has them."""
+        orientations: List[Any] = []
+        for name in self.available_orientations:
+            if name == "FM" and self.pose is not None:
+                orientations.append(
+                    {
+                        "name": name,
+                        **{
+                            axis: float(np.degrees(getattr(self.pose, axis)))
+                            for axis in ("r", "t")
+                        },
+                    }
+                )
+            else:
+                orientations.append(name)
+        ddict: Dict[str, Any] = {
             "offset": device_axes_to_dict(self.offset),
-            "available_orientations": list(self.available_orientations),
+            "orientations": orientations,
         }
         if self.range is not None:
             ddict["range"] = device_axes_to_dict(self.range)
-        if self.pose is not None:
-            ddict["orientation"] = {
-                axis: float(np.degrees(getattr(self.pose, axis)))
-                for axis in ("r", "t")
-                if getattr(self.pose, axis) is not None
-            }
         return ddict
 
     @staticmethod
@@ -297,37 +306,15 @@ class StageDeviceSettings:
     ) -> "StageDeviceSettings":
         """Read a device's stage position.
 
-        `available_orientations` missing is the device type's default; stated empty is
-        an error. `range` missing is 1 mm on each axis the origin sets.
+        `orientations` missing is the device type's default; stated empty is an
+        error. `range` missing is 1 mm on each axis the origin sets.
         """
         origin = device_axes_from_dict(ddict.get("offset"), "device offset")
-        if "available_orientations" in ddict:
-            orientations = [str(o) for o in ddict["available_orientations"] or []]
-            if not orientations:
-                raise ValueError(
-                    "available_orientations is empty: a device that can image from no "
-                    f"orientation. Name at least one of {list(KNOWN_ORIENTATIONS)}, "
-                    "or leave the key out for the device's default."
-                )
-        elif "orientation" in ddict:
-            orientations = ["FM"]
+        if "orientations" in ddict:
+            orientations, pose = orientations_from_list(ddict["orientations"])
         else:
             orientations = list(default_orientations) or list(BEAM_ORIENTATIONS)
-        pose = _device_pose_from_dict(ddict.get("orientation"))
-        if pose is not None and "FM" not in orientations:
-            raise ValueError(
-                f"orientation is the FM orientation, but available_orientations is "
-                f"{orientations}: list FM there, or leave it out."
-            )
-        # Validated here, at the one place configuration enters, because a typo would
-        # otherwise be perfectly quiet: the conjunction that reads this list would
-        # simply never be true, and the instrument would be dead with no error.
-        unknown = [o for o in orientations if o not in KNOWN_ORIENTATIONS]
-        if unknown:
-            raise ValueError(
-                f"Unknown orientation(s) {unknown}. "
-                f"Known orientations: {list(KNOWN_ORIENTATIONS)}"
-            )
+            pose = None
         if ddict.get("range"):
             range_ = device_axes_from_dict(ddict["range"], "device range")
         else:
@@ -341,17 +328,6 @@ class StageDeviceSettings:
         return StageDeviceSettings(
             offset=origin, available_orientations=orientations, range=range_, pose=pose
         )
-
-
-def _device_pose_from_dict(ddict: Optional[dict]) -> Optional[FibsemStagePosition]:
-    """A device entry's ``orientation``: r and t in degrees, read into radians."""
-    if ddict is None:
-        return None
-    if not isinstance(ddict, dict) or not set(ddict) <= {"r", "t"} or not ddict:
-        raise ValueError(f"orientation takes r and t, in degrees: {ddict!r}")
-    return FibsemStagePosition(
-        **{axis: float(np.radians(float(value))) for axis, value in ddict.items()}
-    )
 
 
 def _stage_position_to_dict(position: FibsemStagePosition) -> Dict[str, float]:
@@ -427,11 +403,6 @@ class DeviceCalibration:
             sites=list(ddict.get("sites") or []),
             checked=bool(ddict.get("checked", True)),
         )
-
-
-# What a configured device's range is when it states none: 1 mm on each axis its origin
-# sets.
-DEFAULT_DEVICE_RANGE_EXTENT: float = 1.0e-3
 
 
 def default_device_range(origin: FibsemStagePosition) -> FibsemStagePosition:
@@ -954,9 +925,6 @@ class SystemInfo:
         return decode(SystemInfo, settings)
 
 
-# The one FM driver a configuration names today; see `FluorescenceSystemSettings.driver`.
-FM_DRIVER_REMOTE = "remote"
-
 # A device entry's key naming the Device Server it runs behind (`DeviceEntry.is_remote`).
 REMOTE_KEY = "remote"
 
@@ -991,12 +959,9 @@ class FluorescenceSystemSettings:
 
     # Which driver the FM comes from. `None` follows the microscope's own driver -- the
     # iFLM and the Arctis FM are on the AutoScript connection, the Odemis stack drives
-    # its own -- which is every site today. `FM_DRIVER_REMOTE` is an FM on its own PC,
-    # reached at `address`:`port` (a METEOR beside natively driven beams). The address
-    # belongs to the driver, so it is read only with one.
+    # its own. An FM on its own computer (a METEOR beside natively driven beams) names
+    # its Device Server in `remote`.
     driver: Optional[str] = None
-    address: Optional[str] = None
-    port: Optional[int] = None
     # ``<address>:<port>`` of the Device Server it runs behind, where `driver` is
     # the FM's own (`DeviceEntry.is_remote`); `tunnel`, the gateway's ssh to it.
     remote: Optional[str] = None
@@ -1154,18 +1119,15 @@ class DeviceEntry:
     @property
     def is_remote(self) -> bool:
         """Whether the device runs on another computer, behind its Device Server:
-        a `remote:` key (``remote: meteor-pc:8765``), or the older ``driver:
-        remote`` with `address` and `port`."""
-        return self.options.get(REMOTE_KEY) is not None or self.driver == REMOTE_KEY
+        a `remote:` key (``remote: meteor-pc:8765``)."""
+        return self.options.get(REMOTE_KEY) is not None
 
     def remote_address(self) -> Tuple[Optional[str], Optional[int]]:
-        """Where the Device Server serving it is, as (address, port): from
-        ``remote: <address>:<port>``, else the `address` and `port` keys. Either
-        is None when the entry does not say."""
+        """Where the Device Server serving it is, as (address, port), from
+        ``remote: <address>:<port>``; (None, None) when the entry does not say."""
         where = self.options.get(REMOTE_KEY)
         if where is None:
-            port = self.options.get("port")
-            return self.options.get("address"), int(port) if port is not None else None
+            return None, None
         address, _, port = str(where).rpartition(":")
         if not address or not port.isdigit():
             raise ValueError(
@@ -1222,6 +1184,12 @@ class DeviceEntry:
             key: data.pop(key, None)
             for key in ("enabled", "driver", "required", "roles")
         }
+        if reserved["driver"] == REMOTE_KEY:
+            raise ValueError(
+                f"hardware.devices: '{name}' states driver: remote, which is no "
+                "longer read. Write remote: <address>:<port>, and name the device's "
+                "own driver (Odemis for a METEOR)."
+            )
         return DeviceEntry(
             name=str(name),
             type=str(type_),
@@ -1234,7 +1202,7 @@ class DeviceEntry:
 
 
 # The keys a device entry carries for where the stage travels for it to see the sample.
-STAGE_POSITION_KEYS = ("offset", "available_orientations", "range", "orientation")
+STAGE_POSITION_KEYS = ("offset", "orientations", "range")
 
 
 def read_device_entries(settings: Mapping[str, Any]) -> Dict[str, DeviceEntry]:
@@ -1430,7 +1398,7 @@ class SystemSettings:
         # `available_orientations`, `range`), over the defaults.
         stage_settings = StageSystemSettings.from_dict(stage)
         for name, entry in entries.items():
-            older_device_keys(entry.options, name)
+            refuse_retired_keys(name, entry.options)
             position = {
                 key: entry.options.pop(key)
                 for key in STAGE_POSITION_KEYS
@@ -1443,6 +1411,8 @@ class SystemSettings:
                     f"hardware.devices: '{name}' states "
                     f"{sorted(position)} but no offset."
                 )
+            if entry.type == "fm" and is_offset(position["offset"]):
+                check_offset_fm(name, position, entry.options)
             stage_settings.devices[stage_device_key(name)] = (
                 StageDeviceSettings.from_dict(
                     position,
@@ -1453,13 +1423,6 @@ class SystemSettings:
             )
 
         fm = FluorescenceSystemSettings.from_dict(block("fm"))
-        fm_device = stage_settings.devices.get("FM")
-        if fm.camera_tilt is not None and fm_device is not None and fm_device.pose:
-            # One fact, stated once: the camera sees the sample face on in the pose.
-            raise ValueError(
-                "hardware.devices: 'fm' states both orientation and camera_tilt. The "
-                "camera's tilt follows from the orientation; leave camera_tilt out."
-            )
         objective = calibration.get("objective") or {}
         fm.focus_position = objective.get("focus_position")
         fm.limit_position = objective.get("limit_position")

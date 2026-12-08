@@ -75,7 +75,7 @@ def test_an_unknown_name_says_what_it_could_be():
 
 def test_the_camera_takes_the_mount_from_the_fm_entrys_keys_and_ignores_the_rest():
     devices = bind_demo_fm(
-        config={"mount_transform": "flip-y", "port": 8001, "driver": "remote"},
+        config={"mount_transform": "flip-y", "remote": "10.0.0.2:8001"},
     )
 
     assert devices["camera"].mount_transform.get_value() == "flip-y"

@@ -147,9 +147,7 @@ def _remote_entry(server):
     return DeviceEntry.from_dict(
         {
             "name": "electron",
-            "driver": "remote",
-            "address": "127.0.0.1",
-            "port": server.port,
+            "remote": f"127.0.0.1:{server.port}",
         }
     )
 
@@ -228,9 +226,7 @@ def test_a_device_instrument_serves_its_device_servers_services(scanning_server)
                     {
                         "name": "electron",
                         "type": "beam",
-                        "driver": "remote",
-                        "address": "127.0.0.1",
-                        "port": server.port,
+                        "remote": f"127.0.0.1:{server.port}",
                     }
                 ]
             }
@@ -260,7 +256,7 @@ def test_a_connected_microscope_serves_them_as_its_own(scanning_server, tmp_path
         config = yaml.safe_load(f)
     config["info"]["manufacturer"] = "Demo"
     (electron,) = [e for e in config["hardware"]["devices"] if e["name"] == "electron"]
-    electron.update(driver="remote", address="127.0.0.1", port=server.port)
+    electron.update(remote=f"127.0.0.1:{server.port}")
     path = tmp_path / "configuration.yaml"
     path.write_text(yaml.safe_dump(config))
     microscope, _ = utils.setup_session(setup_logging=False, config_path=str(path))

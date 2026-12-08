@@ -213,10 +213,7 @@ def _device_values(
     on = bool(want.get("on"))
     if not entry or _on(type_, entry.get("enabled")) != on:
         values["enabled"] = on
-    old_form = entry.get("driver") == REMOTE_KEY
     remote = entry.get(REMOTE_KEY)
-    if remote is None and old_form and entry.get("address") is not None:
-        remote = f"{entry.get('address')}:{entry.get('port')}"
     tunnel = entry.get(TUNNEL_KEY)
     served = want.get("served_from")
     if served is None:
@@ -228,8 +225,6 @@ def _device_values(
     if (new_remote, new_tunnel) != (remote, tunnel):
         values[REMOTE_KEY] = new_remote
         values[TUNNEL_KEY] = new_tunnel
-        if old_form:
-            values.update(driver=None, address=None, port=None)
     return values
 
 

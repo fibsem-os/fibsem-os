@@ -82,23 +82,26 @@
         "type": "beam"
       },
       {
-        "address": "127.0.0.1",
-        "available_orientations": [
-          "FIB"
-        ],
-        "driver": "remote",
+        "driver": "Odemis",
         "enabled": true,
         "name": "fm",
+        "objective_blocked_axes": [
+          "t"
+        ],
         "offset": {
           "x": 0.0506252,
           "y": 0.0049832
         },
-        "port": 8765,
+        "orientations": [
+          "FIB"
+        ],
         "range": {
           "x": 0.01,
           "y": 0.03
         },
+        "remote": "127.0.0.1:8765",
         "required": null,
+        "tunnel": "meteor@meteor-computer",
         "type": "fm"
       }
     ]

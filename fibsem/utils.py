@@ -7,7 +7,7 @@ import os
 import sys
 import threading
 from pathlib import Path
-from typing import TYPE_CHECKING, Callable, Dict, List, Optional, Set, Tuple, Union
+from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Set, Tuple, Union
 
 import yaml
 
@@ -897,7 +897,7 @@ def write_fm_placement(
 
     *offset* is (x, y) in metres, the stage travel from the beams; a z the entry
     states is kept. *pose* is (r, t) in
-    degrees, or None for the FIB pose (``available_orientations: [FIB]``).
+    degrees, or None for the FIB orientation (``orientations: [FIB]``).
 
     Raises:
         ValueError: the configuration has no ``fm`` device.
@@ -910,18 +910,14 @@ def write_fm_placement(
     offset_dict = dict(entry.get("offset") or {})
     offset_dict["x"], offset_dict["y"] = float(offset[0]), float(offset[1])
     entry["offset"] = offset_dict
-    entry.pop("pose", None)  # the older name of orientation
-    if pose is None:
-        entry.pop("orientation", None)
-        entry["available_orientations"] = ["FIB"]
-    else:
-        if entry.get("camera_tilt") is not None:
-            raise ValueError(
-                "The fm entry states camera_tilt; an orientation sets the camera "
-                "tilt. Remove camera_tilt first."
-            )
-        entry.pop("available_orientations", None)
-        entry["orientation"] = {"r": float(pose[0]), "t": float(pose[1])}
+    first: Any = (
+        "FIB"
+        if pose is None
+        else {"name": "FM", "r": float(pose[0]), "t": float(pose[1])}
+    )
+    # The default orientation is the first; any others the entry lists are kept.
+    others = list(entry.get("orientations") or [])[1:]
+    entry["orientations"] = [first, *others]
     _write_configuration_file(path, config)
 
 

@@ -180,9 +180,7 @@ def test_a_remote_fm_connects_with_no_microscope(fm_pc, tmp_path):
             {
                 "name": "fm",
                 "type": "fm",
-                "driver": "remote",
-                "address": "127.0.0.1",
-                "port": port,
+                "remote": f"127.0.0.1:{port}",
             }
         ],
     )
@@ -209,4 +207,4 @@ def test_the_shipped_cryo_fm_configuration_lists_a_remote_fm():
     )
     assert configured_kind(settings) == "devices"
     entries = read_device_entries(settings)
-    assert entries["fm"].driver == "remote"
+    assert entries["fm"].is_remote

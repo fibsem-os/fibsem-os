@@ -1053,9 +1053,8 @@ def remote_class(entry_type: str, description: Mapping[str, Any]) -> Optional[ty
 
 
 def build_remote_device(entry: "DeviceEntry", context: "BuildContext") -> Device:
-    """The device a remote entry names (``remote: <address>:<port>``, or the
-    older ``driver: remote`` with ``address`` and ``port``), on that Device
-    Server, made with `remote_class`. An entry that names its own driver
+    """The device a remote entry names (``remote: <address>:<port>``), on that
+    Device Server, made with `remote_class`. An entry that names its own driver
     expects the server's device to be that driver's.
 
     The entry's name is the device's name on the server. Entries at one address share
@@ -1065,9 +1064,7 @@ def build_remote_device(entry: "DeviceEntry", context: "BuildContext") -> Device
     """
     address, port = entry.remote_address()
     if address is None or port is None:
-        raise ValueError(
-            "a remote device needs an `address` and a `port` (remote: <address>:<port>)"
-        )
+        raise ValueError("a remote device needs remote: <address>:<port>")
     client, descriptions = _server(context, str(address), int(port), entry.options)
     description = descriptions.get(entry.name)
     if description is None:
@@ -1127,8 +1124,7 @@ def build_remote_fm(
     address, port = entry.remote_address()
     if address is None or port is None:
         raise ValueError(
-            "the FM is configured as remote but has no `address` and `port` "
-            "(remote: <address>:<port>)"
+            "the FM is configured as remote but has no remote: <address>:<port>"
         )
     microscope = context.microscope
     try:

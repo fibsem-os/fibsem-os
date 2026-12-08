@@ -1186,14 +1186,10 @@ SERVED_FM_DRIVERS = {"fm": "Demo"}
 """The FM ``--serve`` names, and the driver whose fm entry each builds."""
 
 HOST_FM_KEYS = (
-    "address",
-    "port",
     "offset",
-    "origin",  # its older name
     "range",
-    "available_orientations",
-    "orientation",
-    "pose",  # the older name of orientation
+    "orientations",
+    "objective_blocked_axes",
     "focus_position",
     "limit_position",
     "camera_tilt",

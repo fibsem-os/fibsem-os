@@ -435,8 +435,7 @@ def test_save_writes_the_fm_offset_and_pose(qapp, site, toasts):
     (fm,) = [d for d in devices if d["name"] == "fm"]
     assert fm["offset"]["x"] == pytest.approx(48.7852e-3)
     assert fm["offset"]["y"] == pytest.approx(-0.087e-3)
-    assert fm["orientation"] == pytest.approx({"r": 107.0, "t": 20.3})
-    assert "available_orientations" not in fm
+    assert fm["orientations"] == [{"name": "FM", "r": 107.0, "t": 20.3}]
     assert not window.has_unsaved_changes()
     assert "Reconnect to use them" in " ".join(str(t[0]) for t in toasts)
     # and the file reads back with that pose
@@ -460,8 +459,7 @@ def test_a_pose_put_back_to_fib_s_saves_no_pose(qapp, site, toasts):
 
     devices = utils.load_yaml(site.configuration_path)["hardware"]["devices"]
     (fm,) = [d for d in devices if d["name"] == "fm"]
-    assert "pose" not in fm
-    assert fm["available_orientations"] == ["FIB"]
+    assert fm["orientations"] == ["FIB"]
 
 
 def test_clearing_the_pose_goes_back_to_imaging_in_fib(qapp, site, toasts):
@@ -471,8 +469,7 @@ def test_clearing_the_pose_goes_back_to_imaging_in_fib(qapp, site, toasts):
 
     devices = utils.load_yaml(site.configuration_path)["hardware"]["devices"]
     (fm,) = [d for d in devices if d["name"] == "fm"]
-    assert "pose" not in fm
-    assert fm["available_orientations"] == ["FIB"]
+    assert fm["orientations"] == ["FIB"]
 
 
 def test_use_the_stage_s_pose_takes_r_and_t_from_the_stage(qapp, site, toasts):

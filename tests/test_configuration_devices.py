@@ -128,15 +128,14 @@ def test_two_devices_of_one_type_are_two_names():
                 {
                     "name": "manipulator-w",
                     "type": "manipulator",
-                    "driver": "remote",
-                    "port": 9,
+                    "remote": "10.0.0.3:9",
                 },
             ]
         }
     }
     system = SystemSettings.from_dict(config)
     assert [e.name for e in system.other_devices] == ["manipulator", "manipulator-w"]
-    assert system.other_devices[1].options == {"port": 9}
+    assert system.other_devices[1].options == {"remote": "10.0.0.3:9"}
 
 
 # ---------------------------------------------------------------------------
@@ -152,15 +151,9 @@ def test_a_switched_off_column_is_not_enabled():
 
 
 def test_the_fm_entry_names_its_driver_and_its_keys_sit_beside_it():
-    config = {
-        "hardware": {
-            "devices": [
-                {"name": "fm", "driver": "remote", "address": "10.0.0.2", "port": 8001}
-            ]
-        }
-    }
+    config = {"hardware": {"devices": [{"name": "fm", "remote": "10.0.0.2:8001"}]}}
     fm = SystemSettings.from_dict(config).fm
-    assert (fm.driver, fm.address, fm.port) == ("remote", "10.0.0.2", 8001)
+    assert (fm.driver, fm.remote) == (None, "10.0.0.2:8001")
     assert fm.enabled is None, "absent is the backend's default, not false"
 
 
@@ -324,7 +317,7 @@ def test_roles_are_kept_on_every_entry():
 def test_a_beam_or_the_stage_keeps_its_driver_and_its_drivers_keys():
     """A beam on its own PC (`driver: remote`) keeps the driver and where it is on
     save, though the beam's record has no place for them."""
-    remote = {"driver": "remote", "address": "10.0.0.2", "port": 8765}
+    remote = {"remote": "10.0.0.2:8765"}
     config = {
         "hardware": {
             "devices": [
@@ -364,21 +357,27 @@ OFFSET_FM = os.path.join(cfg.SHIPPED_CONFIG_PATH, "sim-iflm-configuration.yaml")
 
 
 def _offset_fm_entry(**keys) -> dict:
-    return {
-        "hardware": {"devices": [dict({"name": "fm", "offset": {"x": 0.05}}, **keys)]}
+    """An FM 50 mm from the beams, stating what an offset FM must."""
+    entry = {
+        "name": "fm",
+        "offset": {"x": 0.05},
+        "range": {"x": 0.01},
+        "orientations": ["FIB"],
+        "objective_blocked_axes": ["t"],
     }
+    return {"hardware": {"devices": [dict(entry, **keys)]}}
 
 
-def test_a_device_s_origin_is_read_as_its_offset():
-    """`origin` is the older name of a device's offset: a file that still says it
-    reads the same, and is upgraded to say `offset`."""
+def test_a_device_s_origin_is_refused_naming_offset():
     old = {"hardware": {"devices": [{"name": "fm", "origin": {"x": 0.05}}]}}
+    with pytest.raises(ValueError, match="states origin, which is no longer read"):
+        SystemSettings.from_dict(old)
 
-    system = SystemSettings.from_dict(old)
-    (entry,) = upgrade(old)["hardware"]["devices"]
 
-    assert system.stage.devices["FM"].offset.x == pytest.approx(0.05)
-    assert entry["offset"] == {"x": 0.05} and "origin" not in entry
+def test_driver_remote_is_refused_naming_the_remote_key():
+    old = {"hardware": {"devices": [{"name": "fm", "driver": "remote"}]}}
+    with pytest.raises(ValueError, match="remote: <address>:<port>"):
+        SystemSettings.from_dict(old)
 
 
 def test_a_version_1_stage_devices_block_is_not_read_and_is_reported():
@@ -413,9 +412,20 @@ def test_the_positions_read_back_as_they_were_written():
 
 
 def test_a_device_that_states_no_range_has_1_mm_on_each_axis_its_origin_sets():
-    fm = SystemSettings.from_dict(_offset_fm_entry()).stage.devices["FM"]
+    config = {"hardware": {"devices": [{"name": "fm", "offset": {"x": 0.5e-3}}]}}
+    fm = SystemSettings.from_dict(config).stage.devices["FM"]
 
     assert (fm.range.x, fm.range.y, fm.range.z) == (1.0e-3, None, None)
+
+
+@pytest.mark.parametrize("missing", ["range", "orientations", "objective_blocked_axes"])
+def test_an_offset_fm_states_what_it_must(missing):
+    config = _offset_fm_entry()
+    del config["hardware"]["devices"][0][missing]
+    with pytest.raises(
+        ValueError, match=f"offset from the beams but states no {missing}"
+    ):
+        SystemSettings.from_dict(config)
 
 
 def test_the_beams_have_no_range():
@@ -423,13 +433,14 @@ def test_the_beams_have_no_range():
 
 
 def test_a_device_that_states_no_orientations_gets_its_types():
-    fm = SystemSettings.from_dict(_offset_fm_entry()).stage.devices["FM"]
+    config = {"hardware": {"devices": [{"name": "fm", "offset": {"x": 0.5e-3}}]}}
+    fm = SystemSettings.from_dict(config).stage.devices["FM"]
     assert fm.available_orientations == ["FM"]
 
 
 def test_an_empty_orientation_list_is_an_error():
     with pytest.raises(ValueError, match="empty"):
-        SystemSettings.from_dict(_offset_fm_entry(available_orientations=[]))
+        SystemSettings.from_dict(_offset_fm_entry(orientations=[]))
 
 
 # ---------------------------------------------------------------------------

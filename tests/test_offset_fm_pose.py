@@ -1,5 +1,5 @@
-"""An offset FM's declared pose: the FM entry's ``pose`` is the "FM"
-orientation, the travel turns to it at the beams, the FM images in it, and the
+"""An offset FM's own orientation: the FM entry's ``{name: FM, r, t}`` item is the
+"FM" orientation, the travel turns to it at the beams, the FM images in it, and the
 camera's tilt follows from it. Without one nothing changes: the FM images in the FIB
 pose. On the iFLM simulator."""
 
@@ -23,7 +23,7 @@ def _config(**fm_keys) -> dict:
     with open(IFLM_CONFIG) as f:
         data = yaml.safe_load(f)
     entry = next(d for d in data["hardware"]["devices"] if d["name"] == "fm")
-    entry.pop("available_orientations")
+    entry.pop("orientations")
     entry.update(fm_keys)
     return data
 
@@ -43,45 +43,51 @@ def _degrees(position):
 
 
 def test_a_declared_pose_is_the_fm_orientation_and_the_fms_default():
-    data = upgrade(_config(orientation={"t": 10}))
+    data = upgrade(_config(orientations=[{"name": "FM", "r": 180, "t": 10}]))
     fm = MicroscopeSettings.from_dict(data).system.stage.devices["FM"]
     assert fm.available_orientations == ["FM"]
-    assert np.degrees(fm.pose.t) == pytest.approx(10) and fm.pose.r is None
-    assert fm.to_dict()["orientation"] == {"t": pytest.approx(10)}
-
-
-def test_the_older_pose_key_is_read_as_orientation():
-    fm = MicroscopeSettings.from_dict(upgrade(_config(pose={"t": 10})))
-    stated = MicroscopeSettings.from_dict(upgrade(_config(orientation={"t": 10})))
-    old, new = (s.system.stage.devices["FM"] for s in (fm, stated))
-    assert old.pose == new.pose and old.available_orientations == ["FM"]
-
-
-def test_orientation_wins_over_the_older_pose():
-    data = upgrade(_config(orientation={"t": 10}, pose={"t": 12}))
-    fm = MicroscopeSettings.from_dict(data).system.stage.devices["FM"]
     assert np.degrees(fm.pose.t) == pytest.approx(10)
+    assert np.degrees(fm.pose.r) == pytest.approx(180)
+    assert fm.to_dict()["orientations"] == [
+        {"name": "FM", "r": pytest.approx(180), "t": pytest.approx(10)}
+    ]
 
 
-def test_the_older_pose_key_is_read_without_the_upgrade():
-    fm = MicroscopeSettings.from_dict(_config(pose={"t": 10})).system.stage
-    assert np.degrees(fm.devices["FM"].pose.t) == pytest.approx(10)
+@pytest.mark.parametrize(
+    "old, new",
+    [
+        ({"pose": {"t": 10}}, "orientations"),
+        ({"orientation": {"t": 10}}, "orientations"),
+        ({"available_orientations": ["FIB"]}, "orientations"),
+        ({"origin": {"x": 48.8e-3}}, "offset"),
+    ],
+)
+def test_an_older_key_is_refused_naming_the_one_to_write(old, new):
+    with pytest.raises(ValueError, match=f"no longer read. Write {new}"):
+        MicroscopeSettings.from_dict(upgrade(_config(**old)))
 
 
-def test_a_pose_with_only_the_fib_orientation_listed_is_refused():
-    data = upgrade(_config(orientation={"t": 10}, available_orientations=["FIB"]))
-    with pytest.raises(ValueError, match="orientation is the FM orientation"):
+def test_only_fm_states_its_own_r_and_t():
+    data = upgrade(_config(orientations=[{"name": "FIB", "r": 180, "t": 10}]))
+    with pytest.raises(ValueError, match="only FM states its own"):
         MicroscopeSettings.from_dict(data)
 
 
-def test_a_pose_and_a_camera_tilt_together_are_refused():
-    data = upgrade(_config(orientation={"t": 10}, camera_tilt=45))
-    with pytest.raises(ValueError, match="leave camera_tilt out"):
+def test_an_fm_orientation_states_both_r_and_t():
+    data = upgrade(_config(orientations=[{"name": "FM", "t": 10}]))
+    with pytest.raises(ValueError, match="takes name, r and t"):
         MicroscopeSettings.from_dict(data)
+
+
+def test_a_camera_tilt_overrides_the_one_the_fm_orientation_gives():
+    data = upgrade(
+        _config(orientations=[{"name": "FM", "r": 180, "t": 10}], camera_tilt=45)
+    )
+    assert MicroscopeSettings.from_dict(data).system.fm.camera_tilt == 45
 
 
 def test_without_a_pose_nothing_changes(tmp_path):
-    microscope = _session(tmp_path, available_orientations=["FIB"])
+    microscope = _session(tmp_path, orientations=["FIB"])
     assert "FM" not in microscope.stage_movement.orientations
     assert fm_camera_tilt(microscope) == pytest.approx(52.0)
     microscope.stage_movement.move_to_device("FM")
@@ -101,7 +107,7 @@ def _fm_click(microscope, dx: float):
 def test_an_fm_pose_off_the_half_turn_is_face_on_so_x_clicks_need_no_height(tmp_path):
     """The FM pose is where the FM sees the shuttle face on: an image-x move there takes
     no y or z, though the pose is 3 degrees short of the beams' half turn."""
-    microscope = _session(tmp_path, orientation={"r": 177, "t": 10})
+    microscope = _session(tmp_path, orientations=[{"name": "FM", "r": 177, "t": 10}])
     microscope.stage_movement.move_to_device("FM")
 
     before = microscope.stage.position.get_value()
@@ -112,7 +118,7 @@ def test_an_fm_pose_off_the_half_turn_is_face_on_so_x_clicks_need_no_height(tmp_
 
 
 def test_away_from_the_fm_pose_an_x_click_still_follows_the_lean(tmp_path):
-    microscope = _session(tmp_path, orientation={"r": 177, "t": 10})
+    microscope = _session(tmp_path, orientations=[{"name": "FM", "r": 177, "t": 10}])
     microscope.stage_movement.move_to_device("FM")
     at_pose = _fm_click(microscope, 100e-6)
     position = microscope.stage.position.get_value()
@@ -125,7 +131,7 @@ def test_away_from_the_fm_pose_an_x_click_still_follows_the_lean(tmp_path):
 
 
 def test_the_fm_is_travelled_to_in_its_pose_and_left_in_the_fib_pose(tmp_path):
-    microscope = _session(tmp_path, orientation={"t": 10})
+    microscope = _session(tmp_path, orientations=[{"name": "FM", "r": 180, "t": 10}])
     movement = microscope.stage_movement
     assert _degrees(movement.orientation("FM")) == (180.0, 10.0)
     # The camera sees the sample face on there: 10 degrees on a 35 degree shuttle.
@@ -149,7 +155,7 @@ def test_the_fm_is_travelled_to_in_its_pose_and_left_in_the_fib_pose(tmp_path):
 
 
 def test_the_fib_pose_at_the_fm_needs_a_repose_when_the_fm_has_its_own(tmp_path):
-    microscope = _session(tmp_path, orientation={"t": 10})
+    microscope = _session(tmp_path, orientations=[{"name": "FM", "r": 180, "t": 10}])
     microscope.stage_movement.move_to_orientation("FIB")
     position = copy.deepcopy(microscope.stage.position.get_value())
     position.x += 48.8e-3
@@ -163,7 +169,7 @@ def test_the_fib_pose_at_the_fm_needs_a_repose_when_the_fm_has_its_own(tmp_path)
 def test_a_pose_stated_as_the_fib_pose_is_fm_at_the_fm_and_fib_at_the_beams(
     tmp_path,
 ):
-    microscope = _session(tmp_path, orientation={"t": 17})
+    microscope = _session(tmp_path, orientations=[{"name": "FM", "r": 180, "t": 17}])
     movement = microscope.stage_movement
     microscope.stage_movement.move_to_orientation("FIB")
     assert microscope.stage_movement.stage_orientation() == "FIB"
