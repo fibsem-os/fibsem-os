@@ -31,7 +31,7 @@ from fibsem.ai.evals.tasks.base import EvalTask, Run
 
 # An unusable square for these reasons, called good, sends a lamella to a
 # square that can't hold one.
-COSTLY_IF_CALLED_GOOD = ("broken", "thick")
+NEVER_GOOD = ("broken", "thick")
 # Each grade's colour on the figures: green, amber, red, each mark outlined
 # in white so it stands out on a grey image.
 GRADE_COLOURS = {"good": THEME.good, "doubtful": THEME.warn, "unusable": THEME.bad}
@@ -185,69 +185,104 @@ def _lattice(
     return details
 
 
+USABLE = ("good", "doubtful")
+
+
 def score_grid_squares(
     case: Case, answer: Dict[str, Any], key: Dict[str, Any]
 ) -> tuple:
-    """Hit when precision and recall over the key's good squares both clear
-    the case's bars. A good square the agent never found, or didn't call
-    good, is a recall miss; a square it called good that the key calls
-    unusable, or that isn't one of the key's squares, is a precision miss,
-    and costly when the key's reason rules a lamella out. A doubtful square
-    called good counts neither way (the doubt is allowed), nor does a square
-    the key leaves ungraded or one cut by the edge (optional)."""
+    """Hit when precision and recall over the key's usable squares (good or
+    doubtful) both clear the case's bars, and it called enough of the key's
+    good squares good: good and doubtful are one side of the line, since a
+    doubtful square gets a closer look, not dropped, but calling everything
+    doubtful doesn't pass. A
+    usable square the agent never found, or called unusable, is a recall
+    miss; a square it called usable that the key calls unusable, or that
+    isn't one of the key's squares, is a precision miss, and listed as bad
+    called good when it called it good and the key's reason rules a lamella
+    out. How far its
+    good and doubtful agree with the key's is detail. A square the key
+    leaves ungraded, or one cut by the edge (optional), counts neither way."""
     calls = _calls(answer)
     points = [(c["x"], c["y"]) for c in calls]
     squares = key["squares"]
     sc = case.scoring
     matched = match_squares(points, squares, key)
-    never_good = set(sc.get("costly_if_called_good", COSTLY_IF_CALLED_GOOD))
-    good = {
-        j
-        for j, sq in enumerate(squares)
-        if key_grade(sq) == "good" and not sq.get("optional")
-    }
-    found_good, called_wrong, bad_called_good, same = set(), [], [], [0, 0]
+    # older cases name the reasons costly_if_called_good
+    never_good = set(
+        sc.get("never_good") or sc.get("costly_if_called_good") or NEVER_GOOD
+    )
+
+    def required(grades):
+        return {
+            j
+            for j, sq in enumerate(squares)
+            if key_grade(sq) in grades and not sq.get("optional")
+        }
+
+    usable, good = required(USABLE), required(("good",))
+    found_usable, found_good, wrong, bad_called_good = set(), set(), [], []
+    said_good, good_lost, same = 0, [], [0, 0]
     for i, call in enumerate(calls):
         j = matched.get(i)
         grade = key_grade(squares[j]) if j is not None else None
         if grade is not None:
             same[0] += call["grade"] == grade
             same[1] += 1
-        if call["grade"] != "good":
+        if call["grade"] == "good":
+            said_good += 1
+            if j in good:
+                found_good.add(j)
+        if call["grade"] == "unusable" and j in good:
+            good_lost.append(_where(squares[j]))
+        if call["grade"] not in USABLE:
             continue
-        if j is None:
-            called_wrong.append(i)
-        elif grade == "good":
-            found_good.add(j)
-        elif grade == "unusable":
-            called_wrong.append(i)
-            if square_grade(squares[j])["reason"] in never_good:
+        if j in usable:
+            found_usable.add(j)
+        elif j is None or grade == "unusable":
+            wrong.append(i)
+            if (
+                call["grade"] == "good"
+                and j is not None
+                and square_grade(squares[j])["reason"] in never_good
+            ):
                 bad_called_good.append(_where(squares[j]))
-    said_good = len(found_good) + len(called_wrong)
-    missed = [_where(squares[j]) for j in sorted(good - found_good)]
-    recall = len(found_good & good) / len(good) if good else 1.0
-    precision = len(found_good) / said_good if said_good else float(not good)
-    required = [j for j, sq in enumerate(squares) if not sq.get("optional")]
-    found_required = len(set(matched.values()) & set(required))
+    said_usable = len(found_usable) + len(wrong)
+    recall = len(found_usable) / len(usable) if usable else 1.0
+    precision = len(found_usable) / said_usable if said_usable else float(not usable)
+    every = [j for j, sq in enumerate(squares) if not sq.get("optional")]
+    found_required = len(set(matched.values()) & set(every))
     details: Dict[str, Any] = {
-        "good_total": len(good),
-        "called_good": said_good,
+        "usable_total": len(usable),
+        "called_usable": said_usable,
         "recall": round(recall, 3),
         "precision": round(precision, 3),
-        "missed_good": missed,
-        "called_good_wrongly": len(called_wrong),
+        "missed_usable": [_where(squares[j]) for j in sorted(usable - found_usable)],
+        "called_usable_wrongly": len(wrong),
         "bad_called_good": bad_called_good,
-        "costly": len(bad_called_good),
-        # every grade, not only good: how often it graded a key square the same
+        # The key's good squares it called unusable: sites lost.
+        "good_called_unusable": good_lost,
+        # Good against doubtful, detail only: the key's good squares it
+        # called good, and the share of its good calls the key calls good.
+        "good_total": len(good),
+        "good_recall": round(len(found_good) / len(good), 3) if good else None,
+        "good_precision": round(len(found_good) / said_good, 3) if said_good else None,
+        # every grade: how often it graded a key square the same
         "same_grade": round(same[0] / same[1], 3) if same[1] else None,
         # How it found the squares, whatever it called them.
         "found": len(points),
-        "squares_found": round(found_required / len(required), 3) if required else None,
+        "squares_found": round(found_required / len(every), 3) if every else None,
         "extra": len(points) - len(matched),
         **_lattice(case, answer, key, points, matched),
     }
-    hit = recall >= float(sc.get("min_recall", 0.8)) and precision >= float(
-        sc.get("min_precision", 0.9)
+    # Calling every square doubtful must not pass: it has to name some of
+    # the good ones good too, a quarter by default, since a good square is
+    # often hard to be sure of on an overview.
+    good_recall = len(found_good) / len(good) if good else 1.0
+    hit = (
+        recall >= float(sc.get("min_recall", 0.8))
+        and precision >= float(sc.get("min_precision", 0.9))
+        and good_recall >= float(sc.get("min_good_recall", 0.25))
     )
     return ("hit" if hit else "miss"), details
 
@@ -302,8 +337,8 @@ def draw_grid_squares(case: Case, runs: List[Run]):
         d = score.get("details", {})
         ax.set_title(
             f"r{result['repeat']}: {score.get('result')}  good squares: recall "
-            f"{d.get('recall')}  precision {d.get('precision')}  costly "
-            f"{d.get('costly')}",
+            f"{d.get('recall')}  precision {d.get('precision')}  bad called good "
+            f"{len(d.get('bad_called_good') or [])}",
             fontsize=9,
         )
     axes[0, 0].text(
@@ -479,9 +514,11 @@ def summary(d: Dict[str, Any]) -> str:
     if "recall" not in d:
         return ""
     text = (
-        f"found {d['recall']:.0%} of the good squares, "
-        f"{d['precision']:.0%} of its good calls right"
+        f"found {d['recall']:.0%} of the usable squares, "
+        f"{d['precision']:.0%} of its usable calls right"
     )
+    if d.get("good_recall") is not None:
+        text += f", {d['good_recall']:.0%} of the good ones called good"
     if d.get("bad_called_good"):
         text += f", unusable called good: {', '.join(d['bad_called_good'])}"
     return text
@@ -513,8 +550,9 @@ TASK = EvalTask(
     },
     answer_notes=(
         "Every square on the overview, each with its centre and its grade, as "
-        "screen-grids grades squares: good (take it), doubtful (usable, with a "
-        "doubt the overview can't settle) or unusable (never). reason says why "
+        "screen-grids grades squares: good (take it), doubtful (potentially "
+        "usable, but a possible defect such as a crack or the cell's position "
+        "needs a closer look) or unusable (never). reason says why "
         "a square is unusable or doubtful, from those shown or in a few words; "
         "a good square needs none. pitch_px is the centre-to-centre distance between "
         "neighbouring squares along a grid bar (not along the image's x or "

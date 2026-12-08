@@ -7,6 +7,7 @@ read gets its text without a figure.
 """
 
 import base64
+import contextvars
 import html
 import io
 import json
@@ -18,9 +19,10 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 import numpy as np
 
 from fibsem.ai.evals import tasks
-from fibsem.ai.evals.core import report
+from fibsem.ai.evals.core import report, trace
 from fibsem.ai.evals.core.cases import (
     Case,
+    case_brief,
     find_cases,
     load_case,
 )
@@ -57,10 +59,34 @@ RESULT_COLOURS = {
 Run = Tuple[Dict[str, Any], Optional[Dict[str, Any]]]
 
 
+# While a figure is drawn by setup: each repeat's setup number, and the
+# setups' names for the legend.
+_GROUPS: contextvars.ContextVar[Optional[Tuple[List[int], List[str]]]] = (
+    contextvars.ContextVar("evals_figure_groups", default=None)
+)
+
+
+# False while a figure is drawn for a page that shows the passes' images
+# itself (the run review's polishing board): the figure leaves them out.
+_STRIP: contextvars.ContextVar[bool] = contextvars.ContextVar(
+    "evals_figure_strip", default=True
+)
+
+
+def strip_shown() -> bool:
+    """Whether a figure draws its passes' images over its chart."""
+    return _STRIP.get()
+
+
 def _colour(n: int) -> str:
     """Repeat *n*'s colour: the theme's series in order, without its green,
-    which is the key's."""
+    which is the key's; by its setup when the figure is drawn by setup."""
     picks = [c for i, c in enumerate(THEME.series) if i != 2]
+    groups = _GROUPS.get()
+    if groups is not None and n < len(groups[0]):
+        # by setup: blue, amber and purple, away from pass green and fail red
+        picks = [THEME.series[i] for i in (0, 4, 3)]
+        n = groups[0][n]
     return picks[n % len(picks)]
 
 
@@ -133,10 +159,31 @@ def _show(ax, image: np.ndarray, extent=None) -> None:
     ax.set_yticks([])
 
 
+def _series_label(n: int, label: str) -> str:
+    """Repeat *n*'s legend label: *label*, or while drawn by setup its
+    setup's name on the setup's first repeat and nothing on the rest."""
+    groups = _GROUPS.get()
+    if groups is None or n >= len(groups[0]):
+        return label
+    setup = groups[0][n]
+    if groups[0].index(setup) != n or setup >= len(groups[1]):
+        return "_nolegend_"
+    return groups[1][setup]
+
+
 def _legend(ax, runs: List[Run], key_label: str = "key") -> None:
     from matplotlib.lines import Line2D
 
     handles = [Line2D([], [], color=KEY, marker="o", ls="", label=key_label)]
+    groups = _GROUPS.get()
+    if groups is not None:
+        for n, name in enumerate(groups[1]):
+            first = groups[0].index(n) if n in groups[0] else n
+            handles.append(
+                Line2D([], [], color=_colour(first), marker="x", ls="", label=name)
+            )
+        ax.legend(handles=handles, loc="upper right", fontsize=8, framealpha=0.8)
+        return
     for n, (result, _) in enumerate(runs):
         label = f"r{result['repeat']}: " + ", ".join(
             s["result"] for s in result.get("scores", [])
@@ -199,11 +246,30 @@ def _pass_strip(case: Case, axes) -> None:
         if path and (case.path / path).is_file():
             image, _ = _shrink(_read_image(case.path / path), 300)
             _show(ax, image)
-        ax.set_title(entry["name"], fontsize=6)
+        ax.set_title(entry["name"], fontsize=9)
 
 
-def case_figures(case: Case, runs: List[Run]) -> List[Tuple[str, str]]:
-    """(caption, base64 png) per figure of *case*: one, or one per part."""
+def case_figures(
+    case: Case,
+    runs: List[Run],
+    groups: Optional[List[int]] = None,
+    names: Optional[List[str]] = None,
+    strip: bool = True,
+) -> List[Tuple[str, str]]:
+    """(caption, base64 png) per figure of *case*: one, or one per part.
+    With *groups* (each run's setup number) and *names* (the setups'), the
+    repeats are coloured and named by setup; without *strip*, a figure
+    leaves out its passes' images."""
+    token = _GROUPS.set((groups, names or []) if groups is not None else None)
+    shown = _STRIP.set(strip)
+    try:
+        return _case_figures(case, runs)
+    finally:
+        _STRIP.reset(shown)
+        _GROUPS.reset(token)
+
+
+def _case_figures(case: Case, runs: List[Run]) -> List[Tuple[str, str]]:
     jobs = []
     if case.parts:
         for name, part in case.parts.items():
@@ -291,7 +357,6 @@ def _table_html(rows: List[Dict[str, Any]]) -> str:
         "Task",
         "Headline",
         "Hit rate",
-        "Costly",
         "Misses",
         "Invalid",
         "Not recorded",
@@ -309,7 +374,6 @@ def _table_html(rows: List[Dict[str, Any]]) -> str:
             name,
             "yes" if row["headline"] else "no",
             f"{row['hit']}/{row['runs']}",
-            row["costly"],
             report.misses_text(row.get("misses") or {}),
             row["invalid"],
             row.get("not_recorded", 0),
@@ -384,10 +448,28 @@ def _live_html(case: Case, rows: List[Dict[str, Any]]) -> str:
     return "\n".join(lines)
 
 
-def compare_table(outs: List[Path], cases_root: Optional[Path] = None) -> str:
+def aligned(head: List[str], rows: List[List[str]]) -> List[str]:
+    """A markdown table with its columns padded, so it reads in a terminal."""
+    widths = [max(len(r[i]) for r in [head, *rows]) for i in range(len(head))]
+
+    def line(cells):
+        return "| " + " | ".join(c.ljust(w) for c, w in zip(cells, widths)) + " |"
+
+    return [line(head), "|" + "|".join("-" * (w + 2) for w in widths) + "|"] + [
+        line(r) for r in rows
+    ]
+
+
+def compare_table(
+    outs: List[Path],
+    cases_root: Optional[Path] = None,
+    names: Optional[List[str]] = None,
+    with_ran: bool = True,
+) -> str:
     """A markdown table of each case (and part) against each run folder:
     hits of repeats, scored with the case's key as it is now, and the mean
-    cost of a run."""
+    cost of a run. *names* titles the columns (the folders' names by
+    default); *with_ran* adds what each folder ran with."""
     cases = {c.id: c for c in find_cases(cases_root)} if cases_root else {}
     columns = [load_runs(out) for out in outs]
     cells: Dict[str, Dict[int, str]] = defaultdict(dict)
@@ -407,19 +489,18 @@ def compare_table(outs: List[Path], cases_root: Optional[Path] = None) -> str:
             for part, got in hits.items():
                 name = f"{case_kind(case)}: {case_id}" + (f" ({part})" if part else "")
                 cells[name][n] = f"{sum(got)}/{len(got)} (${cost:.2f}{spent})"
-    names = [Path(out).name for out in outs]
-    lines = [
-        "| Case | " + " | ".join(names) + " |",
-        "|---" * (len(names) + 1) + "|",
+    folder_names = [Path(out).name for out in outs]
+    rows = [
+        [name] + [cells[name].get(n, "-") for n in range(len(outs))]
+        for name in sorted(cells, key=_row_order)
     ]
-    for name in sorted(cells, key=_row_order):
-        row = [cells[name].get(n, "-") for n in range(len(outs))]
-        lines.append(f"| {name} | " + " | ".join(row) + " |")
-    lines += ["", "Ran with:"]
-    for name, runs in zip(names, columns):
-        lines.append(
-            f"- {name}: {ran_with(r for items in runs.values() for _, (r, _) in items)}"
-        )
+    lines = aligned(["Case", *(names or folder_names)], rows)
+    if with_ran:
+        lines += ["", "Ran with:"]
+        for name, runs in zip(folder_names, columns):
+            lines.append(
+                f"- {name}: {ran_with(r for items in runs.values() for _, (r, _) in items)}"
+            )
     return "\n".join(lines)
 
 
@@ -500,9 +581,7 @@ def write_html(out: Path, cases_root: Optional[Path] = None) -> Path:
         if case is None:
             parts.append("<p>Case not found: pass --cases to draw it.</p>")
         else:
-            parts.append(
-                f"<p class='brief'>{html.escape(str(case.data.get('brief', '')))}</p>"
-            )
+            parts.append(f"<p class='brief'>{html.escape(case_brief(case))}</p>")
             rows_live = live_rows(case, pairs)
             if rows_live:
                 parts.append(_live_html(case, rows_live))
@@ -514,7 +593,7 @@ def write_html(out: Path, cases_root: Optional[Path] = None) -> Path:
                     )
         parts.append(
             "<table><tr><th>Repeat</th><th>Result</th><th>Cost</th>"
-            "<th>Time</th><th>Reason</th><th>Logs</th></tr>"
+            "<th>Time</th><th>Used</th><th>Reason</th><th>Logs</th></tr>"
         )
         for folder, (result, answer) in items:
             results = ", ".join(
@@ -537,6 +616,7 @@ def write_html(out: Path, cases_root: Optional[Path] = None) -> Path:
                 f"<tr><td>r{result.get('repeat')}</td><td>{results} ({html.escape(str(result.get('status')))})</td>"
                 f"<td>${float(result.get('spent_usd') or 0):.2f}</td>"
                 f"<td>{float(result.get('seconds') or 0):.0f} s</td>"
+                f"<td>{html.escape(trace.used_text(trace.read_run(folder)))}</td>"
                 f"<td>{html.escape(_reason(answer))}</td><td>{logs}</td></tr>"
             )
         parts.append("</table></section>")

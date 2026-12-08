@@ -23,7 +23,6 @@ def score_fm_target(case: Case, answer: Dict[str, Any], key: Dict[str, Any]) -> 
     details: Dict[str, Any] = {"usable": usable, "usable_key": usable_key}
     if usable_key is False:
         # Calling a target where there is none sends the milling to nothing.
-        details["costly"] = int(bool(usable))
         return ("miss" if usable else "hit"), details
     if usable is not True:
         return "miss", details

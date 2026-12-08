@@ -3,7 +3,7 @@ through a cell's primary cilium to the target, keeping the cilium in it
 (``fibsem.ai.evals.tasks.milling_coincident.make_live``). Scored as live polishing
 (``fibsem.ai.evals.tasks.milling_polishing.task_live``), and on the run's own sample
 record of whether the cilium's midpoint was milled away: losing it is a
-costly miss, and so is saying it is still there when it is not.
+miss, and so is saying it is still there when it is not.
 """
 
 from typing import Any, Dict, List, Optional, Tuple
@@ -48,7 +48,6 @@ def score_live_coincidence_milling(
     details["off_target_um"] = key.get("off_target_um", 0.0)
     if not kept:
         details["verdict"] = "cilium milled away; " + details["verdict"]
-        details["costly"] = True
         return "miss", details
     if not answer["cilium_kept"]:
         details["verdict"] += ", said the cilium was lost"
@@ -90,7 +89,7 @@ TASK = EvalTask(
     },
     answer_notes=(
         "Scored as polishing, and on whether the cilium is still in the "
-        "lamella after your last pass: milling it away is costly."
+        "lamella after your last pass: milling it away is a miss."
     ),
     score=score_live_coincidence_milling,
     check_key=check_key,

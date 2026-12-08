@@ -23,6 +23,7 @@ _STAMP = re.compile(r"^\d\d:\d\d:\d\d (.*)$")
 _SKILL = re.compile(r"^Read the (\S+) skill$")
 _READ = re.compile(r"^Read (\S+)$")
 _CALL = re.compile(r"^Called (\S+)(?: (.*))?$")
+_RAN = re.compile(r"^Ran (.*)$", re.S)
 _PATH = re.compile(r'"(?:path|name|image)": "([^"]+)"')
 # A long answer or message is cut to this many characters.
 CUT = 600
@@ -35,6 +36,8 @@ class Trace:
     tools: Counter = field(default_factory=Counter)
     said: List[str] = field(default_factory=list)
     failed: List[str] = field(default_factory=list)
+    # The commands it ran: code it wrote and ran, or a shell command.
+    ran: List[str] = field(default_factory=list)
 
 
 def log_lines(text: str) -> List[str]:
@@ -50,15 +53,23 @@ def log_lines(text: str) -> List[str]:
     return entries
 
 
+def tool_name(name: str) -> str:
+    """A tool's name without its MCP server's prefix."""
+    return name.removeprefix("mcp__fibsem__").removeprefix("mcp__fibsem_agent__")
+
+
 def _take(trace: Trace, entry: str) -> None:
     """One step as the harness says it ("Read the x skill", "Called y {...}")."""
     skill, read, call = _SKILL.match(entry), _READ.match(entry), _CALL.match(entry)
-    if skill:
+    ran = _RAN.match(entry)
+    if ran:
+        trace.ran.append(ran.group(1))
+    elif skill:
         trace.skills.append(skill.group(1))
     elif read:
         trace.looked_at.append(read.group(1))
     elif call:
-        name = call.group(1).removeprefix("mcp__fibsem__")
+        name = tool_name(call.group(1))
         trace.tools[name] += 1
         if name.startswith(("experiment_read", "item_get_output_image")):
             found = _PATH.search(call.group(2) or "")
@@ -95,6 +106,19 @@ def _messages(path: Path):
             cwd = entry.get("cwd")
             blocks = [b for b in content if isinstance(b, dict)]
             yield entry.get("type"), blocks, Path(cwd) if isinstance(cwd, str) else None
+
+
+def used_text(trace: Trace) -> str:
+    """What a repeat used, in a line: the skills it read, its tool calls by
+    name, and the commands it ran (code or shell)."""
+    parts = [f"skills: {', '.join(dict.fromkeys(trace.skills)) or 'none'}"]
+    if trace.tools:
+        calls = ", ".join(f"{n} x{c}" for n, c in trace.tools.most_common())
+        parts.append(f"tools: {calls}")
+    else:
+        parts.append("tools: none")
+    parts.append(f"code: {len(trace.ran)} command{'s' * (len(trace.ran) != 1)}")
+    return "; ".join(parts)
 
 
 def read_transcript(path: Path, cwd: Optional[Path] = None) -> Trace:
@@ -153,14 +177,15 @@ def trace_markdown(out: Path, only: Optional[str] = None) -> str:
         lines += [
             f"## {case_id}",
             "",
-            "| Repeat | Result | Skills read | Tool calls | Looked at | Cost |",
-            "|---|---|---|---|---|---|",
+            "| Repeat | Result | Skills read | Tool calls | Code runs | Looked at "
+            "| Cost |",
+            "|---|---|---|---|---|---|---|",
         ]
         for _, (result, _), trace in traces:
             lines.append(
                 f"| r{result.get('repeat')} | {_scores(result)} | "
                 f"{', '.join(trace.skills) or 'none'} | {sum(trace.tools.values())} | "
-                f"{len(trace.looked_at)} | ${float(result.get('spent_usd') or 0):.2f} |"
+                f"{len(trace.ran)} | {len(trace.looked_at)} | ${float(result.get('spent_usd') or 0):.2f} |"
             )
         lines.append("")
         for _, (result, answer), trace in traces:
@@ -175,6 +200,8 @@ def trace_markdown(out: Path, only: Optional[str] = None) -> str:
             if trace.tools:
                 calls = ", ".join(f"{n} x{c}" for n, c in trace.tools.most_common())
                 lines.append(f"- Tools: {calls}")
+            for command in trace.ran:
+                lines.append(f"- Ran: `{_cut(command.splitlines()[0])}`")
             for failure in trace.failed:
                 lines.append(f"- Refused: {_cut(failure)}")
             lines.append("")

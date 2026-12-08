@@ -2,8 +2,7 @@
 
 One scorer per task. Each returns a Score: a result (hit, miss, early, late
 or invalid) and the numbers behind it. A mistake that would cost a lamella or
-a site (a bad site picked, a target milled away) is a miss like any other;
-``details["costly"]`` counts them so a report can call them out.
+a site (a bad site picked, a target milled away) is a miss like any other.
 
 Each task's scorer and answer shape live in ``fibsem.ai.evals.tasks``.
 A case with parts is answered as ``{"parts": {"a": {...}, "b": {...}}}``.
@@ -28,10 +27,6 @@ class Score:
     part: Optional[str] = None
     headline: bool = True
     details: Dict[str, Any] = field(default_factory=dict)
-
-    @property
-    def costly(self) -> int:
-        return int(self.details.get("costly") or 0)
 
     def to_dict(self) -> Dict[str, Any]:
         return {

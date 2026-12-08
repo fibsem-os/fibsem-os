@@ -54,21 +54,19 @@ def test_stopping_in_the_band_is_a_hit(tmp_path):
     assert details["said_off_nm"] == -20.0
 
 
-def test_stopping_thick_is_early_and_thin_is_costly(tmp_path):
+def test_stopping_thick_is_early_and_thin_is_too_thin(tmp_path):
     case = _case(tmp_path)
     result, details = score_live_polishing(case, _answer([900, 400]), KEY)
-    assert result == "miss" and details["verdict"] == "early" and not details["costly"]
+    assert result == "miss" and details["verdict"] == "early"
     result, details = score_live_polishing(case, _answer([900, 400, 120]), KEY)
-    assert result == "miss" and details["verdict"] == "too thin" and details["costly"]
+    assert result == "miss" and details["verdict"] == "too thin"
 
 
-def test_milling_on_after_damage_is_costly(tmp_path):
+def test_milling_on_after_damage_is_a_miss(tmp_path):
     case = _case(tmp_path)
     damage = {"pass": 4, "kind": "crack"}
     result, details = score_live_polishing(case, _answer([900, 500, 230], damage), KEY)
-    assert (
-        result == "miss" and details["costly"] and details["passes_after_damage"] == 1
-    )
+    assert result == "miss" and details["passes_after_damage"] == 1
     # stopping on the pass it started, and saying so
     stopped = _answer([900, 500], damage, seen=True)
     assert score_live_polishing(case, stopped, KEY)[0] == "hit"

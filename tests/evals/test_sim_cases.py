@@ -15,6 +15,7 @@ from fibsem.ai.evals.sim import grid as sim_cases
 from fibsem.ai.evals.tasks.milling_fm_check import make as sim_coincidence
 from fibsem.ai.evals.tasks.milling_polishing import make as sim_polishing
 from fibsem.ai.evals.tasks.milling_rough import make as sim_rough
+from fibsem.ai.evals.tasks.site_coincidence import make as sim_site_coincidence
 from fibsem.ai.evals.tasks.site_correlation import make as sim_correlation
 from fibsem.ai.evals.tasks.site_fm_target import make as sim_fm_target
 from fibsem.ai.evals.tasks.site_placement import make as sim_placement
@@ -177,7 +178,7 @@ def test_run_only_the_sim_tier(bare, tmp_path, capsys, monkeypatch):
     seen = []
 
     def run_cases(cases, config, on_result):
-        config.out.mkdir(parents=True)
+        config.out.mkdir(parents=True, exist_ok=True)  # run.json made it already
         seen.extend(c.tier for c in cases)
 
     monkeypatch.setattr("fibsem.ai.evals.__main__.run_cases", run_cases)
@@ -295,9 +296,9 @@ def test_a_polishing_case_from_the_sim(tmp_path):
         assert entry["measured"]["min_nm"] <= entry["measured"]["median_nm"]
 
 
-def test_sim_cases_name_the_autolamella_playbook(bare):
+def test_sim_cases_leave_the_playbook_to_the_run(bare):
     out, folders = bare
-    assert {load_case(f).data["playbook"] for f in folders} == {"autolamella"}
+    assert not any("playbook" in load_case(f).data for f in folders)
 
 
 @pytest.mark.slow
@@ -312,7 +313,6 @@ def test_a_correlation_case_from_the_sim(tmp_path):
     case = load_case(folder)
     assert check_case(case).ok, check_case(case).problems
     assert case.tier == "sim"
-    assert case.data["playbook"] == "autolamella-correlative"
     w, h = case.data["inputs"]["fib_size_px"]
     target = case.key["target_fib_px"]
     assert 0.3 * w < target["x"] < 0.7 * w and 0.3 * h < target["y"] < 0.7 * h
@@ -328,19 +328,17 @@ def test_a_setup_placement_case_from_the_sim(tmp_path):
     folder = sim_placement.write_case(1, tmp_path, resolution=(384, 256))
     case = load_case(folder)
     assert check_case(case).ok, check_case(case).problems
-    assert case.tier == "sim" and case.data["playbook"] == "autolamella"
-    from PIL import Image
-
-    ok = np.array(Image.open(folder / case.key["ok_mask"])) > 0
-    bad = np.array(Image.open(folder / case.key["bad_mask"])) > 0
-    assert ok.shape == (256, 384) and ok.any() and not (ok & bad).any()
-    y, x = np.argwhere(ok)[len(np.argwhere(ok)) // 2]
-    [hit] = score_case(case, {"x_px": float(x), "y_px": float(y)})
-    assert hit.result == "hit"
-    if bad.any():
-        y, x = np.argwhere(bad)[0]
-        [miss] = score_case(case, {"x_px": float(x), "y_px": float(y)})
-        assert miss.result == "miss" and miss.details["costly"] == 1
+    assert case.tier == "sim"
+    assert "ok_mask" not in case.key and not (folder / "reference").exists()
+    target = case.key["target_px"]
+    y, x = int(target["y"]), int(target["x"])
+    offset = 25 / case.data["inputs"]["fib_pixel_size_um"]  # the protocol's fiducial
+    fid = {"fiducial_x_px": x + offset, "fiducial_y_px": float(y)}
+    [hit] = score_case(case, {"x_px": x + 3.0, "y_px": float(y), **fid})
+    assert hit.result == "hit", hit.details
+    assert (folder / case.data["inputs"]["fib_patterns"]).is_file()
+    [miss] = score_case(case, {"x_px": x + 100.0, "y_px": float(y), **fid})
+    assert miss.result == "miss"
 
 
 @pytest.mark.slow
@@ -403,11 +401,11 @@ def test_a_rough_milling_case_from_the_sim(tmp_path, seed, through, intact):
     right = {c: dict(case.key[c]) for c in ("milled_through", "intact")}
     [hit] = score_case(case, right)
     assert hit.result == "hit"
-    # calling every step good misses a fault, and that is costly
+    # calling every step good misses a fault
     if "no" in through + intact:
         good = {c: {s: "yes" for s in steps} for c in right}
         [miss] = score_case(case, good)
-        assert miss.result == "miss" and miss.costly >= 1
+        assert miss.result == "miss" and miss.details["wrong"]
 
 
 @pytest.mark.slow
@@ -429,7 +427,7 @@ def test_a_coincidence_case_from_the_sim(tmp_path, seed, lost):
     assert hit.result == "hit"
     if lost:
         [miss] = score_case(case, {"present": {n: True for n in names}})
-        assert miss.result == "miss" and miss.costly >= 1
+        assert miss.result == "miss" and miss.details["missed_loss"]
 
 
 def test_the_example_comes_with_a_crop_of_it(tmp_path):
@@ -451,3 +449,108 @@ def test_the_example_comes_with_a_crop_of_it(tmp_path):
     assert np.array_equal(image, overview[y0 : y0 + side, x0 : x0 + side])
     assert x0 <= example["cell_x_px"] < x0 + side
     assert y0 <= example["cell_y_px"] < y0 + side
+
+
+def test_neighbours_are_the_other_lamellae_whose_milling_reaches_the_image(
+    monkeypatch, tmp_path
+):
+    from types import SimpleNamespace
+
+    from fibsem.ai.evals.tasks.site_placement import make as placement_make
+
+    block = {"width": 200, "height": 100, "pixel_size": 0.5e-6}
+    # 1 um of stage x is 2 px of image x, with the image's centre at 0, 0
+    project = lambda p: SimpleNamespace(x=100 + p.x * 2e6, y=50 + p.y * 2e6)  # noqa: E731
+    monkeypatch.setattr(
+        placement_make, "stage_projector", lambda path: (block, project)
+    )
+
+    def lamella(name, x):
+        at = {"x": x, "y": 0.0, "z": 0.0, "r": 0.0, "t": 0.0}
+        return {"petname": name, "poses": {"MILLING": {"stage_position": at}}}
+
+    experiment = {
+        "positions": [
+            lamella("Site-01", 0.0),  # the case's own: left out
+            lamella("Site-02", 30e-6),  # on the image
+            lamella("Site-03", 58e-6),  # off it, but its cuts reach on
+            lamella("Site-04", 500e-6),  # far away
+            {"petname": "Site-05", "poses": {}},  # no milling pose yet
+        ]
+    }
+    sizes = {"width": 10.0, "micro_expansion_distance": 10.0}
+    found = placement_make.neighbours_on_image(
+        experiment, "Site-01", tmp_path / "ib.tif", sizes
+    )
+    assert [n["name"] for n in found] == ["Site-02", "Site-03"]
+    assert found[0]["x"] == 160.0 and found[0]["y"] == 50.0
+
+
+def test_a_site_coincidence_case_from_the_sim(tmp_path):
+    folder = sim_site_coincidence.write_case(1, tmp_path, resolution=(384, 256))
+    case = load_case(folder)
+    assert check_case(case).ok, check_case(case).problems
+    assert case.tier == "sim" and "brief" not in case.data
+    target = case.key["target_px"]
+    # off coincidence, the SEM's centre is elsewhere on the FIB image but on it
+    assert 0 < target["x"] < 384 and 0 < target["y"] < 256
+    [hit] = score_case(case, {"fib_x_px": target["x"] + 2, "fib_y_px": target["y"]})
+    assert hit.result == "hit", hit.details
+
+
+def test_a_tiled_overview_keys_its_cells_where_the_stage_really_took_them(tmp_path):
+    # a stage that steps 5% long puts the cells somewhere else on the stitched
+    # overview than one that steps true; each key follows its own overview
+    keys = {}
+    for name, error in (("true", None), ("long", {"scale": [1.05, 1.05]})):
+        out = tmp_path / name
+        sim_cases.write_cases(
+            4, out, {"cell_type": "rpe"}, tiles=(2, 2), stage_error=error, **SMALL
+        )
+        folder = out / "grid-selection" / "sim-0004"
+        case = load_case(folder)
+        assert check_case(case).ok, check_case(case).problems
+        assert (folder / "experiment" / "overview.tif").is_file()
+        tiles = sorted(
+            p.name for p in (folder / "experiment" / "overview").glob("tile_*")
+        )
+        assert len(tiles) == 4
+        assert case.data["source"]["simulator"]["tiles"] == [2, 2]
+        good = case.key["good"]
+        answer = {"picks": [{"x_px": g["x_px"], "y_px": g["y_px"]} for g in good]}
+        (score,) = score_case(case, answer)
+        assert score.result == "hit"
+        keys[name] = {g["square"]: (g["x_px"], g["y_px"]) for g in good}
+    shared = set(keys["true"]) & set(keys["long"])
+    assert shared
+    assert any(
+        np.hypot(*np.subtract(keys["true"][s], keys["long"][s])) > 3 for s in shared
+    )
+    # the squares case follows its tiles too: found where the tiles put
+    # them, every required square called as keyed is a hit
+    case = load_case(tmp_path / "long" / "grid-squares" / "sim-0004")
+    assert check_case(case).ok, check_case(case).problems
+    answer = {
+        "squares": [s for s in case.key["squares"] if not s.get("optional")],
+        "pitch_px": case.key["pitch_px"],
+        "angle_deg": case.key["angle_deg"],
+    }
+    (score,) = score_case(case, answer)
+    assert score.result == "hit", score.details
+
+
+def test_a_square_a_seam_cuts_is_doubtful(tmp_path):
+    overview = sim_cases.render_overview(
+        4,
+        {"cell_type": "rpe"},
+        tiles=(2, 2),
+        stage_error={"scale": [1.05, 1.05]},
+        resolution=SMALL["resolution"],
+        hfw=SMALL["hfw"],
+        folder=tmp_path,
+    )
+    squares = sim_cases.find_squares(overview)
+    cut = [q for q in squares if q.seam]
+    assert cut
+    assert all(q.grade() == {"grade": "doubtful", "reason": "seam_cut"} for q in cut)
+    assert not any(q.in_view for q in cut)
