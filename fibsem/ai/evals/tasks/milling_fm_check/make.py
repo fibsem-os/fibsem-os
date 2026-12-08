@@ -215,7 +215,7 @@ def write_case(
     names = [p["name"] for p in passes]
     lost = next((n for n in names if not present[n]), None)
     case = {
-        "id": f"sim-{int(seed):04d}-coincidence",
+        "id": f"sim-{int(seed):04d}-milling-fm-check-static",
         "task": "milling-fm-check-static",
         "tier": TIER,
         "format": FORMAT,

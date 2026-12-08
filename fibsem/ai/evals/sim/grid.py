@@ -765,7 +765,7 @@ def _example_twin(
         "crop_px": [x0, y0, x1, y1],
     }
     twin.update(
-        id=f"{name}-sites-example",
+        id=f"{name}-example-grid-selection-static",
         inputs={"overview": f"../{name}/experiment/overview.tif"},
         brief=twin.get("brief", selection_task.BRIEF)
         + EXAMPLE_BRIEF.format(
@@ -893,7 +893,7 @@ def write_cases(
 
     cases = {
         site: {
-            "id": f"{name}-sites",
+            "id": f"{name}-grid-selection-static",
             "task": "grid-selection-static",
             "inputs": {"overview": "experiment/overview.tif"},
             # the task's brief, or the task's with the scene's note
@@ -902,7 +902,7 @@ def write_cases(
             "key": {**keyed, "good": _good_cells(overview, good)},
         },
         out / "grid-squares-static" / name: {
-            "id": f"{name}-squares",
+            "id": f"{name}-grid-squares-static",
             "task": "grid-squares-static",
             "inputs": {"overview": shared},
             "brief": BRIEFS["grid-squares-static"].format(w=w, h=h, view=view)

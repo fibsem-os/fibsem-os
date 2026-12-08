@@ -227,7 +227,7 @@ def grid_selection(
     return _write(
         folder,
         {
-            "id": f"{name}-sites",
+            "id": f"{name}-grid-selection-static",
             "task": "grid-selection-static",
             **_common(case, run, seed, record),
             "status": "draft",
@@ -448,7 +448,7 @@ def milling_polishing(
     return _write(
         folder,
         {
-            "id": f"{name}-{item}-polishing",
+            "id": f"{name}-{item}-milling-polishing-static",
             "task": "milling-polishing-static",
             **_common(case, run, seed, record, _item(record, item)),
             "status": "draft",

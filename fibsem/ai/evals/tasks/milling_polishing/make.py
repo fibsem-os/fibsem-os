@@ -244,7 +244,7 @@ def write_case(
         return None
     names = [p["name"] for p in passes]
     case = {
-        "id": f"sim-{int(seed):04d}-polishing",
+        "id": f"sim-{int(seed):04d}-milling-polishing-static",
         "task": "milling-polishing-static",
         "tier": TIER,
         "format": FORMAT,

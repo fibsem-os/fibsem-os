@@ -363,7 +363,7 @@ def write_case(
 
     shown = ", ".join(f"({x:.0f}, {y:.0f})" for x, y in burns_fib)
     case = {
-        "id": f"sim-{int(seed):04d}-correlation",
+        "id": f"sim-{int(seed):04d}-site-correlation-static",
         "task": "site-correlation-static",
         "tier": TIER,
         "format": FORMAT,
