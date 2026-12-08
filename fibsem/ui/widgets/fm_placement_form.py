@@ -1,19 +1,24 @@
-"""Where an offset FM is from the beams and the pose it images in, edited.
+"""Where an offset FM is from the beams and the orientation it images in.
 
-The ``fm`` entry's ``offset`` (x, y) and ``pose`` (r, t), in the configuration window's
-Geometry tab. Saved by that window's Save into the configuration file
-(`fibsem.utils.write_fm_placement`), and used from the next connect: the session's
-stage keeps the place and pose it was built with until then.
+The ``fm`` entry's ``offset`` (x, y) and its FM orientation (r, t), in the
+configuration window, with the rest of the entry shown read-only beside them and
+where each value comes from. Typing is the gateway's FM page's (Edit opens it):
+here the boxes are filled only by Read from odemis or Use stage pose, and the
+window's Save writes them through the same save as that page
+(`fibsem.gateway.configuration_fm`). Used from the next connect: the session's
+stage keeps the place and orientation it was built with until then.
 """
 
 import logging
-from typing import Optional, Tuple
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 from qtpy.QtCore import Signal
-from qtpy.QtWidgets import QFormLayout, QPushButton, QWidget
+from qtpy.QtWidgets import QFormLayout, QLabel, QPushButton, QWidget
 
-from fibsem import utils
+from fibsem.gateway import configuration_fm
+from fibsem.gateway.launch import open_page
 from fibsem.ui import notification_service, stylesheets
 from fibsem.ui.widgets.custom_widgets import ValueSpinBox
 
@@ -33,10 +38,13 @@ class FMPlacementForm(QWidget):
 
         self.offset_x = ValueSpinBox("mm", -100.0, 100.0, 0.01, 4)
         self.offset_y = ValueSpinBox("mm", -100.0, 100.0, 0.01, 4)
-        self.offset_x.setToolTip("From the beams, along x (odemis CALIB dx).")
-        self.offset_y.setToolTip("From the beams, along y (odemis CALIB dy).")
+        typed = " Typed on the gateway's FM page (Edit)."
+        self.offset_x.setToolTip("From the beams, along x (odemis CALIB dx)." + typed)
+        self.offset_y.setToolTip("From the beams, along y (odemis CALIB dy)." + typed)
         self.pose_r = ValueSpinBox("°", -360.0, 360.0, 0.1, 2)
         self.pose_t = ValueSpinBox("°", -90.0, 90.0, 0.1, 2)
+        for box in (self.offset_x, self.offset_y, self.pose_r, self.pose_t):
+            box.setReadOnly(True)
         self._fib_pose = (
             round(float(np.degrees(fib.r)), 2),
             round(float(np.degrees(fib.t)), 2),
@@ -73,10 +81,35 @@ class FMPlacementForm(QWidget):
         if self.button_vendor is not None:
             form.addRow("", self.button_vendor)
             self.button_vendor.clicked.connect(self.read_from_vendor)
+        self.summary: Dict[str, QLabel] = {}
+        for key, label in SUMMARY:
+            self.summary[key] = QLabel()
+            self.summary[key].setWordWrap(True)
+            form.addRow(label, self.summary[key])
+        self.button_edit = QPushButton("Edit on the gateway page")
+        self.button_edit.setStyleSheet(stylesheets.SECONDARY_BUTTON_STYLESHEET)
+        self.button_edit.setToolTip(
+            "Opens the gateway's page: Edit configurations, then Fluorescence "
+            "microscope. Saved there, used from the next connect."
+        )
+        self.button_edit.clicked.connect(lambda: open_page("gateway"))
+        form.addRow("", self.button_edit)
+        self.show_summary()
 
         for box in (self.offset_x, self.offset_y, self.pose_r, self.pose_t):
             box.valueChanged.connect(self.changed)
         self.button_stage_pose.clicked.connect(self.use_stage_pose)
+
+    def _path(self) -> Optional[Path]:
+        path = getattr(self.microscope, "configuration_path", None)
+        return Path(path) if path else None
+
+    def show_summary(self) -> None:
+        """The rest of the fm entry, from the file, with where each value comes from."""
+        path = self._path()
+        found = configuration_fm.read(path) if path and path.exists() else None
+        for key, label in self.summary.items():
+            label.setText(_summary(found, key) if found else "not in a file")
 
     def values(self) -> Tuple[Tuple[float, float], Optional[Tuple[float, float]]]:
         """((x, y) in metres, (r, t) in degrees, or None while the pose is FIB's)."""
@@ -120,10 +153,10 @@ class FMPlacementForm(QWidget):
             )
 
     def save_to_configuration(self) -> bool:
-        """Write the FM's place and pose into the configuration file. Returns whether
-        it was saved."""
-        path = getattr(self.microscope, "configuration_path", None)
-        if not path:
+        """Write the FM's place and orientation into the configuration file, through
+        the gateway's FM page's save. Returns whether it was saved."""
+        path = self._path()
+        if path is None:
             notification_service.show_toast(
                 "This session was not started from a configuration file, so there is "
                 "nowhere to save the FM's place.",
@@ -132,7 +165,18 @@ class FMPlacementForm(QWidget):
             return False
         offset, pose = self.values()
         try:
-            utils.write_fm_placement(path, offset, pose)
+            found = configuration_fm.read(path) or {"values": {}}
+            listed: List[Any] = list(found["values"].get("orientations") or [])
+            first: Any = (
+                "FIB" if pose is None else {"name": "FM", "r": pose[0], "t": pose[1]}
+            )
+            configuration_fm.save(
+                path,
+                {
+                    "offset": {"x": offset[0], "y": offset[1]},
+                    "orientations": [first, *listed[1:]],
+                },
+            )
         except Exception as e:
             logger.error(f"Could not save the FM's place: {e}")
             notification_service.show_toast(
@@ -141,10 +185,46 @@ class FMPlacementForm(QWidget):
             return False
         pose_changed = pose != self._saved[1]
         self._saved = self.values()
+        self.show_summary()
         self.changed.emit()
-        logger.info(f"FM offset {offset} m and pose {pose} deg saved to {path}")
-        message = "FM offset and pose saved. Reconnect to use them."
+        logger.info(f"FM offset {offset} m and orientation {pose} deg saved to {path}")
+        message = "FM offset and orientation saved. Reconnect to use them."
         if pose_changed and self.microscope.system.stage.fm_calibrated():
-            message += " The Fluorescence Microscope Travel calibration was measured in the old pose: run it again."
+            message += " The Fluorescence Microscope Travel calibration was measured in the old orientation: run it again."
         notification_service.show_toast(message, "info")
         return True
+
+
+# The rest of the fm entry, shown read-only under the boxes.
+SUMMARY = (
+    ("range", "Range"),
+    ("orientations", "Orientations"),
+    ("camera_tilt", "Camera tilt"),
+    ("objective_blocked_axes", "Held with objective in"),
+)
+
+
+def _words(key: str, value: Any) -> str:
+    if key == "range":
+        return ", ".join(f"{a} {v * 1e3:g} mm" for a, v in (value or {}).items())
+    if key == "orientations":
+        return ", ".join(
+            f"FM at r {o['r']:g}°, t {o['t']:g}°" if isinstance(o, dict) else str(o)
+            for o in value
+        )
+    if key == "objective_blocked_axes":
+        return ", ".join(value) or "none"
+    return f"{value:g}°"
+
+
+def _summary(found: Dict[str, Any], key: str) -> str:
+    """One row: the value and where it comes from."""
+    source = found["sources"][key]
+    value = found["values"][key]
+    if source["source"] == "derived":
+        return f"{source['value']:g}°, worked out. {source.get('rule', '')}"
+    if source["source"] == "missing":
+        return "missing: an offset FM states it (Edit)"
+    if value is None:
+        return "not set"
+    return f"{_words(key, value)} (from the file)"

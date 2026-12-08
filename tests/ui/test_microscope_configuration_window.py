@@ -446,8 +446,21 @@ def test_save_writes_the_fm_offset_and_pose(qapp, site, toasts):
     )
 
 
+def _place(path, offset, pose):
+    """Write the FM's place and orientation as the gateway's FM page does."""
+    from pathlib import Path
+
+    from fibsem.gateway import configuration_fm
+
+    first = "FIB" if pose is None else {"name": "FM", "r": pose[0], "t": pose[1]}
+    configuration_fm.save(
+        Path(path),
+        {"offset": {"x": offset[0], "y": offset[1]}, "orientations": [first]},
+    )
+
+
 def test_a_pose_put_back_to_fib_s_saves_no_pose(qapp, site, toasts):
-    utils.write_fm_placement(site.configuration_path, (0.05, 0.0), (107.0, 20.3))
+    _place(site.configuration_path, (0.05, 0.0), (107.0, 20.3))
     window = MicroscopeConfigurationWindow(site)  # the session's FM is still at FIB's
     form = window.fm_place
     form.pose_r.setValue(107.0)
@@ -463,9 +476,9 @@ def test_a_pose_put_back_to_fib_s_saves_no_pose(qapp, site, toasts):
 
 
 def test_clearing_the_pose_goes_back_to_imaging_in_fib(qapp, site, toasts):
-    utils.write_fm_placement(site.configuration_path, (0.05, 0.0), (107.0, 20.3))
+    _place(site.configuration_path, (0.05, 0.0), (107.0, 20.3))
 
-    utils.write_fm_placement(site.configuration_path, (0.05, 0.0), None)
+    _place(site.configuration_path, (0.05, 0.0), None)
 
     devices = utils.load_yaml(site.configuration_path)["hardware"]["devices"]
     (fm,) = [d for d in devices if d["name"] == "fm"]
@@ -518,3 +531,15 @@ def test_a_compustage_has_no_fm_place_to_edit(qapp, toasts):
         assert MicroscopeConfigurationWindow(microscope).fm_place is None
     finally:
         microscope.disconnect()
+
+
+def test_the_rest_of_the_fm_entry_shows_with_its_source(qapp, site, toasts):
+    _place(site.configuration_path, (0.05, 0.0), (107.0, 20.3))
+    window = MicroscopeConfigurationWindow(site)
+    form = window.fm_place
+
+    assert "FM at r 107°, t 20.3°" in form.summary["orientations"].text()
+    assert "worked out" in form.summary["camera_tilt"].text()
+    assert "(from the file)" in form.summary["range"].text()
+    assert form.offset_x.isReadOnly() and form.pose_r.isReadOnly()
+    assert form.button_edit.text() == "Edit on the gateway page"

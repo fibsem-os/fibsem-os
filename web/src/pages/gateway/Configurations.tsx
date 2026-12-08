@@ -8,6 +8,7 @@ import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { FIELD } from "@/pages/gateway/AgentCard";
 import { ParametersTab, type Values } from "@/pages/gateway/ConfigurationParameters";
+import { type FmDescribed, type FmDraft, FmTab, fmBody, fmDraftOf, fmMissing } from "@/pages/gateway/ConfigurationFm";
 import { SceneTab } from "@/pages/gateway/ConfigurationScene";
 import type { GatewayState } from "@/pages/Gateway";
 import { Dot } from "@/pages/hub/Sidebar";
@@ -34,14 +35,16 @@ interface Draft {
   devices: Device[];
   parameters: Values;
   scene: Values;
+  fm: FmDraft | null;
 }
 
-interface Described extends Draft {
+interface Described extends Omit<Draft, "fm"> {
   path: string;
   microscope: Draft["microscope"] & { simulator: boolean };
   manufacturers: string[];
   device_types: string[];
   scene_choices: Record<string, string[]>;
+  fm: FmDescribed | null;
   editable: string | null;
 }
 
@@ -72,6 +75,7 @@ const draftOf = (d: Described): Draft => ({
   devices: d.devices.map(({ name, type, on, served_from }) => ({ name, type, on, served_from })),
   parameters: { ...d.parameters },
   scene: { ...d.scene },
+  fm: d.fm ? fmDraftOf(d.fm) : null,
 });
 
 const computerName = (c: Computer) => c.tunnel || `${c.address}:${c.port}`;
@@ -321,11 +325,12 @@ function Ask({
   );
 }
 
-type Tab = "connection" | "devices" | "parameters" | "scene";
+type Tab = "connection" | "devices" | "parameters" | "fm" | "scene";
 const TABS: Record<Tab, string> = {
   connection: "Connection",
   devices: "Devices",
   parameters: "Parameters",
+  fm: "Fluorescence microscope",
   scene: "Scene",
 };
 
@@ -348,10 +353,17 @@ function Editor({
 }) {
   const client = useQueryClient();
   const [picked, setTab] = useState<Tab>("connection");
-  // A configuration that isn't a simulator has no Scene.
-  const tab = picked === "scene" && !described.microscope.simulator ? "connection" : picked;
+  // A configuration that isn't a simulator has no Scene, one without an FM no FM tab.
+  const shows = (t: Tab) => (t !== "scene" || described.microscope.simulator) && (t !== "fm" || !!described.fm);
+  const tab = shows(picked) ? picked : "connection";
+  const fmBefore = described.fm ? fmDraftOf(described.fm) : null;
+  const fmLacks = draft.fm ? fmMissing(draft.fm) : [];
   const save = useMutation({
-    mutationFn: () => api<Described>(at(name), { method: "PUT", body: JSON.stringify(draft) }),
+    mutationFn: () =>
+      api<Described>(at(name), {
+        method: "PUT",
+        body: JSON.stringify({ ...draft, fm: draft.fm && fmBefore ? fmBody(draft.fm, fmBefore) : null }),
+      }),
     onSuccess: (answer) => {
       client.setQueryData(["gateway/configurations", name], answer);
       client.invalidateQueries({ queryKey: ["gateway"] });
@@ -370,7 +382,7 @@ function Editor({
         </div>
         <div role="tablist" className="flex gap-5 border-b border-border">
           {(Object.keys(TABS) as Tab[])
-            .filter((t) => t !== "scene" || described.microscope.simulator)
+            .filter(shows)
             .map((t) => (
             <button
               key={t}
@@ -397,6 +409,14 @@ function Editor({
               name={name}
               values={draft.parameters}
               setValues={(parameters) => setDraft({ ...draft, parameters })}
+            />
+          ) : tab === "fm" && described.fm && draft.fm ? (
+            <FmTab
+              described={described.fm}
+              fm={draft.fm}
+              setFm={(fm) => setDraft({ ...draft, fm })}
+              parameters={draft.parameters}
+              setParameters={(parameters) => setDraft({ ...draft, parameters })}
             />
           ) : (
             <SceneTab
@@ -425,7 +445,8 @@ function Editor({
             <Button
               variant="primary"
               className="ml-auto"
-              disabled={!dirty || !!locked || save.isPending}
+              disabled={!dirty || !!locked || save.isPending || fmLacks.length > 0}
+              title={fmLacks.length ? "The FM tab is missing a value it needs" : undefined}
               onClick={() => save.mutate()}
             >
               Save

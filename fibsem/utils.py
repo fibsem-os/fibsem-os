@@ -7,7 +7,7 @@ import os
 import sys
 import threading
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Set, Tuple, Union
+from typing import TYPE_CHECKING, Callable, Dict, List, Optional, Set, Tuple, Union
 
 import yaml
 
@@ -884,40 +884,6 @@ def write_device_calibration(
     calibration["rotation_centre_correction"] = [
         float(v) for v in rotation_centre_correction
     ]
-    _write_configuration_file(path, config)
-
-
-def write_fm_placement(
-    path: Union[str, Path],
-    offset: Tuple[float, float],
-    pose: Optional[Tuple[float, float]],
-) -> None:
-    """Record where an offset FM is from the beams and the pose it images in, on the
-    ``fm`` entry of the configuration at *path*.
-
-    *offset* is (x, y) in metres, the stage travel from the beams; a z the entry
-    states is kept. *pose* is (r, t) in
-    degrees, or None for the FIB orientation (``orientations: [FIB]``).
-
-    Raises:
-        ValueError: the configuration has no ``fm`` device.
-    """
-    config = _read_for_writing(path)
-    devices = (config.get("hardware") or {}).get("devices") or []
-    entry = next((d for d in devices if d.get("name") == "fm"), None)
-    if entry is None:
-        raise ValueError(f"{path} has no fm device to write the FM's place into.")
-    offset_dict = dict(entry.get("offset") or {})
-    offset_dict["x"], offset_dict["y"] = float(offset[0]), float(offset[1])
-    entry["offset"] = offset_dict
-    first: Any = (
-        "FIB"
-        if pose is None
-        else {"name": "FM", "r": float(pose[0]), "t": float(pose[1])}
-    )
-    # The default orientation is the first; any others the entry lists are kept.
-    others = list(entry.get("orientations") or [])[1:]
-    entry["orientations"] = [first, *others]
     _write_configuration_file(path, config)
 
 
