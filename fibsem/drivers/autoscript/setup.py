@@ -18,6 +18,8 @@ LIBRARY = SetupLibrary(
     packages=(
         "autoscript_sdb_microscope_client",
         "autoscript_core",
+        # Optional: older AutoScript installs it, 4.14 does not, and nothing here
+        # imports it. A folder needs only one of these packages to be found.
         "autoscript_sdb_microscope_client_tests",
         "autoscript_toolkit",
         "thermoscientific_logging",

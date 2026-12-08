@@ -346,7 +346,8 @@ class FibsemMicroscope(Instrument):
     def _build_coating(self, position: Optional[FibsemStagePosition] = None) -> None:
         """Build the coating service over the GIS and the sputter coater, after
         the devices. *position* is where a deposition moves the stage to; None
-        deposits where the stage is. Without either device there is none."""
+        deposits where the stage is, at a saved GIS position. Without either
+        device there is none."""
         from fibsem.services.coating import bind_coating
 
         self.coating = bind_coating(self, position=position)

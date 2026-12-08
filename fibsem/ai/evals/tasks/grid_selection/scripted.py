@@ -17,6 +17,7 @@ from fibsem.ai.evals.sim.scripted import (
     _sim_run,
     make_coincident,
 )
+from fibsem.ai.evals.tasks.milling_polishing import scripted as polish
 
 log = logging.getLogger(__name__)
 
@@ -195,7 +196,47 @@ def _centre_on_cell(client: LiveClient, name: str, step: float) -> None:
 
 
 def grid_selection(client: LiveClient, work: Path) -> Dict[str, Any]:
-    beam = _sim_run().get("overview_beam", "ELECTRON")
+    sim_run = _sim_run()
+    sites = _pick_sites(client, sim_run, int(sim_run.get("most_sites", MOST_SITES)))
+    if sim_run.get("whole_run"):
+        _mill_best(client, work, sites)
+    return {"sites": sites}
+
+
+SETUP_HFW = 80e-6  # m, Setup's FIB image at the milling angle
+
+
+def _mill_best(client: LiveClient, work: Path, sites: List[Dict[str, Any]]) -> None:
+    """A whole run's milling, on the first site called good (else the
+    first): back to it, to the milling angle, Setup's FIB image, the item's
+    own Rough Milling, then the polishing baseline."""
+    if not sites:
+        return
+    best = next((s for s in sites if s["verdict"] == "good"), sites[0])
+    item = best["item"]
+    at = best["at"]
+    client.call("stage_move_absolute", **{k: at[k] for k in ("x", "y", "z", "r", "t")})
+    client.call("stage_move_to_orientation", orientation="MILLING")
+    client.call(
+        "beam_acquire_image",
+        beam_type="ION",
+        image_settings={"hfw": SETUP_HFW, "resolution": [1536, 1024]},
+        path=item,
+        filename="ref_Setup_position",
+    )
+    config = client.call(
+        "item_get_task_config", item_name=item, task_name="Rough Milling"
+    )
+    client.call(
+        "milling_run_task", config=config["config"]["milling"]["mill_rough"], path=item
+    )
+    best["polishing"] = polish.polishing(client, work, item=item)
+
+
+def _pick_sites(
+    client: LiveClient, sim_run: Dict[str, Any], most: int
+) -> List[Dict[str, Any]]:
+    beam = sim_run.get("overview_beam", "ELECTRON")
     settings: Dict[str, Any] = {}
     if beam == "ION":
         # the FIB foreshortens y: smaller tiles, so the rows stay in reach
@@ -236,7 +277,7 @@ def grid_selection(client: LiveClient, work: Path) -> Dict[str, Any]:
     cells.sort(key=lambda c: (-c["film_share"], -c["area_um2"]))
     sites = []
     for cell in cells:
-        if len(sites) == MOST_SITES:
+        if len(sites) == most:
             break
         at = client.call(
             "analysis_map_pixel_to_stage",
@@ -274,6 +315,7 @@ def grid_selection(client: LiveClient, work: Path) -> Dict[str, Any]:
         make_coincident(client)
         # saved where the stage is now, coincident
         client.call("item_add", name=name)
+        saved_at = client.call("stage_get_position")["value"]
         shot = client.call(
             "beam_acquire_image",
             beam_type="ELECTRON",
@@ -286,5 +328,7 @@ def grid_selection(client: LiveClient, work: Path) -> Dict[str, Any]:
         verdict, reason = assess_site(
             shot_image, SITE_HFW / shot_image.shape[1], bar - film
         )
-        sites.append({"item": name, "verdict": verdict, "reason": reason})
-    return {"sites": sites}
+        sites.append(
+            {"item": name, "verdict": verdict, "reason": reason, "at": saved_at}
+        )
+    return sites

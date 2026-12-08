@@ -148,6 +148,8 @@ class FMControlWidget(QWidget):
         self._fm_pixelsize: Optional[float] = None
         self._fm_image_shape: Optional[tuple] = None
         self._fm_canvas = None  # quad-view FM canvas we connect to (for teardown)
+        # the FM's imaging state the controls were last set from, to log a change
+        self._last_imaging_state: Optional[DeviceImagingState] = None
         self._fm_move_lock = threading.Lock()  # serialize canvas-driven stage moves
 
         # guards the debounced working-state autosave while applying a config
@@ -339,6 +341,11 @@ class FMControlWidget(QWidget):
         stage = getattr(self.microscope, "stage", None)
         if stage is not None:
             stage.position.changed.connect(self._on_stage_moved)
+        # The objective going in or out ends every travel to the FM and back, after
+        # the last stage move. The controls are worked out again then from a fresh
+        # read of the stage, so a stage report that never arrived, or arrived out of
+        # order, does not leave them as they were before the travel.
+        self.fm.objective.position_changed.connect(self._on_objective_moved)
 
         # live parameter updates from channel list
         self.acquisitionSettingsWidget.channels_widget.channel_field_changed.connect(
@@ -410,6 +417,7 @@ class FMControlWidget(QWidget):
             (self.fm.acquisition_progress_signal, self._on_acquisition_progress),
             (self.fm.acquiring_changed, self._on_fm_acquiring_changed),
             (self.fm.acquisition_failed, self._on_live_view_failed),
+            (self.fm.objective.position_changed, self._on_objective_moved),
         ):
             try:
                 signal.disconnect(slot)
@@ -725,6 +733,38 @@ class FMControlWidget(QWidget):
         reported on whichever thread moved or read the stage."""
         self._update_acquisition_button_states(stage_position)
 
+    @ensure_main_thread
+    def _on_objective_moved(self, *_: object) -> None:
+        """The objective moved, went in or came out: work the controls out again,
+        reading where the stage is now."""
+        self._update_acquisition_button_states()
+
+    def showEvent(self, event: QEvent) -> None:
+        """Opening the tab works the controls out again, from where the stage is now."""
+        super().showEvent(event)
+        self._update_acquisition_button_states()
+
+    def _fm_imaging_state(
+        self, stage_position: Optional[FibsemStagePosition]
+    ) -> Optional[DeviceImagingState]:
+        """Whether the FM can image from *stage_position* (the stage's own when None),
+        or None when it could not be worked out, which is logged with its traceback.
+        A change is logged, so a run's log says when the controls came on or went off."""
+        try:
+            state = self.microscope.stage_movement.device_imaging_state(
+                "FM", stage_position
+            )
+        except Exception:  # noqa: BLE001 - the controls stay off; the log says why
+            logger.exception("Could not tell whether the FM can image from here")
+            return None
+        if state is not self._last_imaging_state:
+            logger.info(
+                f"FM controls: {state.value} at "
+                f"{stage_position.pretty if stage_position is not None else 'the stage'}"
+            )
+            self._last_imaging_state = state
+        return state
+
     def start_acquisition(self):
         """Start the fluorescence acquisition."""
 
@@ -1003,9 +1043,8 @@ class FMControlWidget(QWidget):
         # compustage keeps its buttons everywhere (it can never need
         # travel); an offset mount loses them at the beams, where the objective is
         # 48.8 mm from the sample.
-        posed = self.microscope.stage_movement.device_imaging_state(
-            "FM", stage_position
-        ).allows_acquisition
+        state = self._fm_imaging_state(stage_position)
+        posed = state is not None and state.allows_acquisition
         may_start = posed and not acquiring
         may_touch = posed and interactive
 

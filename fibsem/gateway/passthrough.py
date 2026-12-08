@@ -49,6 +49,7 @@ from fibsem.gateway.gateway import asked_from
 from fibsem.gateway.hub_remote import HEADER as HUB_HEADER
 from fibsem.gateway.hub_remote import HubRefused, HubRemote
 from fibsem.server.gateway_secret import HEADER, is_stop
+from fibsem.server.gateway_secret import REFUSED as THROUGH_GATEWAY
 
 logger = logging.getLogger(__name__)
 
@@ -56,6 +57,7 @@ __all__ = [
     "APP_LOST",
     "CONNECT_FIRST",
     "NO_APP",
+    "NO_SECRET",
     "PASSED",
     "ROOT_PASSED",
     "PassThrough",
@@ -116,6 +118,52 @@ APP_LOST = "app_lost"
 # What the App Server answers a connect token with (`fibsem.server.auth`): the
 # client asks to connect, then carries on with the token an Allow gives.
 CONNECT_FIRST = "connect_first"
+
+
+# The server behind refused the gateway's call for want of its secret: one an
+# earlier gateway started, its secret gone with that gateway
+# (`fibsem.gateway.agent_process`).
+NO_SECRET = "server_from_earlier_gateway"
+NO_SECRET_MESSAGE = (
+    "The {server} was started by an earlier gateway and refuses this one's calls. {fix}"
+)
+NO_SECRET_FIX = {
+    True: "Restart it from the gateway's page, or end it and the gateway starts "
+    "a new one.",
+    False: "Stop the app and start it again from the gateway's page.",
+}
+
+
+def _wants_the_secret(body: bytes) -> bool:
+    try:
+        detail = json.loads(body).get("detail")
+    except (ValueError, AttributeError):
+        return False
+    return isinstance(detail, dict) and detail.get("error_type") == THROUGH_GATEWAY
+
+
+async def _refused_answer(answer: httpx.Response, to_host: bool) -> Response:
+    """A server's 401, as the caller gets it: a refusal for the gateway's
+    secret is the gateway's problem, not the caller's token, so a 502 saying
+    so and never the 401 a page reads as unpaired; any other as it came."""
+    body = await answer.aread()
+    await answer.aclose()
+    if _wants_the_secret(body):
+        server = "Agent Server" if to_host else "App Server"
+        return JSONResponse(
+            {
+                "detail": {
+                    "error_type": NO_SECRET,
+                    "message": NO_SECRET_MESSAGE.format(
+                        server=server, fix=NO_SECRET_FIX[to_host]
+                    ),
+                }
+            },
+            status_code=502,
+        )
+    return Response(
+        body, status_code=401, headers=dict(_headers(answer.headers.multi_items()))
+    )
 
 
 def _no_app(status: int, message: str) -> JSONResponse:
@@ -394,6 +442,8 @@ class PassThrough:
                 )
             except Exception:  # noqa: BLE001 - a record never fails the call
                 logger.warning("could not record a passed call", exc_info=True)
+        if answer.status_code == 401:
+            return await _refused_answer(answer, to_host)
         return streamed(answer)
 
     async def ask_app(
@@ -460,6 +510,14 @@ class PassThrough:
             detail = None
         if not isinstance(detail, dict):
             detail = {"error_type": "unauthorized", "message": "Token refused."}
+        if detail.get("error_type") == THROUGH_GATEWAY:
+            server = "Agent Server" if to_host else "App Server"
+            return 502, {
+                "error_type": NO_SECRET,
+                "message": NO_SECRET_MESSAGE.format(
+                    server=server, fix=NO_SECRET_FIX[to_host]
+                ),
+            }
         return answer.status_code, detail
 
     async def _level_now(

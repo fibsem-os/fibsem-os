@@ -122,9 +122,7 @@ class RemoteMicroscope(FibsemMicroscope):
                         {
                             "name": name,
                             "type": description.get("type"),
-                            "driver": REMOTE_DRIVER,
-                            "address": ip_address,
-                            "port": port,
+                            "remote": f"{ip_address}:{port}",
                         }
                     ),
                     REMOTE_DRIVER,

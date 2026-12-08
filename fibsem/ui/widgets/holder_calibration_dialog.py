@@ -54,6 +54,7 @@ from fibsem.ui.control import control_of
 from fibsem.ui.qt.threading import FunctionWorker
 from fibsem.ui.utils import install_wheel_blocker_recursive
 from fibsem.ui.widgets.custom_widgets import ValueSpinBox
+from fibsem.util import wording
 from fibsem.util.timestamps import now
 from fibsem.workflows.grid.coating import needs_registered_position
 
@@ -111,6 +112,15 @@ def _mm(position: FibsemStagePosition) -> str:
     """x, y, z in mm: the short form the list shows."""
     values = [getattr(position, axis, None) for axis in ("x", "y", "z")]
     return ", ".join("—" if v is None else f"{v * 1e3:.2f}" for v in values) + " mm"
+
+
+def _angles(position: FibsemStagePosition) -> str:
+    """Rotation and tilt in degrees: a GIS position is saved at any orientation,
+    so the list shows both."""
+    return ", ".join(
+        f"{label} {'—' if value is None else wording.degrees(value)}"
+        for label, value in (("r", position.r), ("t", position.t))
+    )
 
 
 class _RailRow(QtWidgets.QLabel):
@@ -459,8 +469,8 @@ class HolderCalibrationDialog(QtWidgets.QDialog):
                 _style(line.value, WARN_COLOR if kind == GIS else TEXT_MUTED_COLOR)
             else:
                 text = _mm(position)
-                if kind == GIS and position.t is not None:
-                    text += f" · {math.degrees(position.t):.0f}°"
+                if kind == GIS:
+                    text += f" · {_angles(position)}"
                 line.value.setText(text)
                 line.value.setToolTip(position.pretty)
                 _style(line.value, TEXT_STRONG_COLOR if new else TEXT_MUTED_COLOR)
@@ -549,7 +559,7 @@ class HolderCalibrationDialog(QtWidgets.QDialog):
     def _on_stage_moved(self, position: FibsemStagePosition) -> None:
         if self._closed or position is None:
             return
-        self.live_position.setText(_mm(position))
+        self.live_position.setText(f"{_mm(position)} · {_angles(position)}")
         self.live_position.setToolTip(position.pretty)
         orientation = self._stage_orientation(position)
         self.orientation_label.setText(

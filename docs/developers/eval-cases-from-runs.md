@@ -1,0 +1,106 @@
+# Eval cases from runs
+
+How a run becomes eval cases: the run is captured as it is, cases are created
+from its record afterwards, and the cases are run as evals. Nothing in a run
+changes to suit evals.
+
+## Capture
+
+A run already keeps everything a case needs. After a run, copy off together:
+
+- the **experiment folder** (images, item records, task history, events)
+- the **agent session folder**, `~/.fibsem/agent/sessions/<date>-<id>/` on the
+  microscope computer (transcript, events, the review list)
+
+The two name each other: the session's `agent/experiment.json` names its
+experiment, and the experiment's record names the session
+(`fibsem/ai/agent/files.py`). Keep both whole: nothing pruned or moved.
+
+The **review list** is the answer sheet. After the run a person answers each
+item in the Scores window: the decisions the agent filed (grid-selection,
+site-placement, milling-polishing, ...) and each lamella's `site-outcome`
+(good or failed, with a reason). Those answers are the keys of real cases.
+
+## Create
+
+### From a simulator run (automatic)
+
+A live run on the simulator needs no person for its keys: the simulator knows
+its grid and the true gap of every milling pass.
+
+```
+python -m fibsem.ai.evals create <runs>/<case>/r1 --out <cases>
+```
+
+makes, as drafts:
+
+| Case | Inputs | Key |
+|---|---|---|
+| grid-selection | the run's first grid overview, with its tiles (`experiment/overview/`) when it was taken in tiles, and `foreshortening` on a FIB overview | each good cell (wholly on the film, clear of the bars, no crack by it, in a square surely good), projected onto it |
+| site-placement, one per lamella | its last FIB image at the milling angle before its first milling pass | the target at the ok centre (from the scene at that stage position) nearest the image's centre |
+| milling-polishing | each polishing pass's SEM and FIB images | `buffer_passes: 0` and the stop span from each pass's true gap |
+
+Only one lamella's polishing is keyed: the simulator measures a pass's gap
+from every cut made so far, wherever it was.
+
+site-coincidence has no case from a simulator run yet; make them with
+`python -m fibsem.ai.evals make-sim --task site-coincidence`: the stage sits
+over a cell a few µm off coincidence, and the key is where the SEM's centre
+is on the FIB image, exact from the scene.
+
+### From a real run (an agent, then a person)
+
+Ask a coding agent for the case, naming the decision: "a site-placement case
+from Lamella-03 of this experiment". It reads the two folders and writes a
+case with `status: draft`:
+
+| Case | Take as inputs | Key from |
+|---|---|---|
+| grid-selection | the grid overview the agent picked sites on, its full-size tiles in `experiment/overview/` when it was tiled, its `pixel_size_um`, and on a FIB overview `foreshortening` (how much shorter the film looks up the image than across) | a person marks every good cell, and only good cells: a pick within `tolerance_um` (30 µm by default, on the film) of one is right, any other pick is wrong; it passes with at least one right pick and no more wrong than right |
+| site-placement | the FIB image Setup placed the lamella on (`ref_<task>_*_ib.tif`, the last before milling), and the lamella's own task configs from `experiment.yaml` saved as `experiment/task-config.yaml` (inputs `task_config`; the patterns picture and the rules take the lamella's sizes from it); the other lamellae whose milling reaches the image as `inputs.neighbours_px` (`site_placement.make.neighbours_on_image`) | the site-placement answer: Accept keeps the agent's centre (`target_px`), Reject's mark gives where it should go; the agent's lamella passes within `tolerance_um` (2 µm by default), its fiducial by rules (inside the image, clear of its own and its neighbours' milling) |
+| milling-polishing | each pass's SEM and FIB images, in order | the milling-polishing answer and the `site-outcome`: the pass it should have stopped after; a stop within `buffer_passes` (1 by default) either side is right, before it fails as early, after it as late |
+| site-coincidence | an SEM and FIB image pair taken at the milling angle from one stage position, before coincidence was corrected (e.g. Setup's first `ref_*_eb.tif` / `ref_*_ib.tif`), with both pixel sizes and the milling angle | a person marks, on the FIB image, the feature at the SEM image's centre (`target_px`); the answer hits within `tolerance_um` (5 µm by default) |
+
+Either way the case's `source:` says where it came from, so it can be traced
+back: the experiment (`id`, `name`, `path`), the agent sessions that worked on
+it (`agent_sessions`, each `id` and `folder`, from the experiment's record of
+sessions joining it), and the item (`name`, `id`) for a lamella's case. Cases
+from a sim run add the eval run (`run`) and the simulator's `seed`.
+`fibsem.ai.evals.sim.create.origin(experiment)` reads the first two.
+
+Leave `brief:` out where the task has one (`brief` on the task in
+`fibsem/ai/evals/tasks/<task>/task.py`; site-placement has): every case then
+gets the task's current wording, so a change to it reaches them all. Give a
+case its own `brief:` only when it must say something the task's can't. A
+brief says only what the case shows and what to answer; never the answer, the
+run's own choice, or anything the agent wrote after the decision.
+
+## Check and review
+
+`python -m fibsem.ai.evals check <cases>` checks every case: its files, its
+key's shape. Then a person opens the case on the Cases page
+(`python -m fibsem.ai.evals serve --cases <cases>`, add a runs folder for the
+Results page), looks at the key on its images and corrects it in the task's
+editor: the good cells and their tolerance, the placement target, the
+polishing stop pass or span and its buffer. Each save goes on the case's
+review log with the key as it was, and Undo puts it back. A case made from a
+run must not leak its answer:
+nothing from after the decision goes in `experiment/`, and the knowledge store
+a run starts from must not hold an entry the same run wrote about that
+decision.
+
+## Eval
+
+Cases from a run are cases like any other:
+
+```
+python -m fibsem.ai.evals run <cases> --only <run id> --out <runs>
+```
+
+Sim grid-selection cases can take the overview the way the app does:
+`make-sim --tiles 3x3 --stage-error 1.05 0.01` acquires the same field as
+3 x 3 tiles with the tiled overview, on a simulated stage that steps 5% long
+with 1% jitter, and stitches them where they were meant to go. The key
+follows each cell onto the tile that shows it, so a misplaced tile moves
+its cells' key with it. The grid-squares key does the same, and a square
+a seam cuts is doubtful.

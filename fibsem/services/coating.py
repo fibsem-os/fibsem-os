@@ -4,20 +4,35 @@
 instrument has. The devices keep their single commands (insert, open, run, ...); the
 service runs the sequences the operator and the agent ask for:
 
-``deposit(seconds)`` moves the stage to the deposition position, when the driver
-names one, inserts the needle, warms the gas, opens the valve for ``seconds``,
-closes it, retracts the needle and moves the stage back to where it started. The
-valve is closed, the needle retracted and the stage moved back however the run
-ends, a stop and a failure included. The heater is left on, as the GIS driver
-leaves it between grids.
+``deposit(seconds, grid)`` moves the stage to the deposition position, inserts
+the needle, warms the gas, opens the valve for ``seconds``, closes it, retracts
+the needle and moves the stage back to where it started. The valve is closed,
+the needle retracted and the stage moved back however the run ends, a stop and
+a failure included. With ``purge_seconds`` it first warms the gas and purges the
+line with the needle still out, so the first gas goes into the chamber rather
+than onto the grid. ``purge(seconds)`` is that purge on its own. The heater is
+left on, as the GIS driver leaves it between grids.
+
+A Safety Halt during a deposition ends the wait at once: the valve is closed, the
+needle retracted and `SafetyHalted` raised. ``stop`` and the GIS's ``close`` and
+``retract`` are safety commands, so they still run during a halt.
 
 ``sputter(seconds)`` coats with the sputter coater, at ``current`` when given. Where
 the instrument moves the stage to the coater and back itself (the Arctis), that is
 the whole procedure.
 
-The deposition position is the driver's: on an Arctis it is fixed
-(``ARCTIS_DEPOSITION_POSITION``), and elsewhere there is none and the deposition
-runs where the stage is.
+On an Arctis the deposition position is fixed (``ARCTIS_DEPOSITION_POSITION``)
+and ``grid`` is not needed. Elsewhere it is the GIS position saved for the
+*grid*'s holder slot (`GIS_DEPOSITION_POSITION`, captured in the sample holder
+calibration), or with no *grid* for the slot the stage is over. A deposition
+over no slot, or on a slot with none, is refused before anything moves: the
+instrument's interlock checks the height but not the shuttle's pre-tilt, so only
+a position the operator checked for clearance is used.
+
+Before the needle goes in, the stage must be at the deposition position (within
+``AT_POSITION_TOLERANCE`` and ``AT_POSITION_ANGLE_TOLERANCE``), and an FM
+objective must read retracted: the instrument doesn't know about another vendor's
+objective, and one that can't be read counts as in.
 """
 
 from __future__ import annotations
@@ -31,11 +46,11 @@ from enum import Enum
 from typing import Any, Dict, Optional, Sequence, Type, TypeVar, Union, cast
 
 from fibsem.cancellation import AnyStopEvent
-from fibsem.devices.core import DeviceParameter, Role, command
+from fibsem.devices.core import DeviceParameter, Role, SafetyHalted, command
 from fibsem.devices.gis import GasInjector
 from fibsem.devices.sputter_coater import SputterCoater
 from fibsem.services.core import Service
-from fibsem.structures.settings import FibsemStagePosition
+from fibsem.structures.settings import GIS_DEPOSITION_POSITION, FibsemStagePosition
 from fibsem.structures.system import InsertableDeviceState
 from fibsem.util import wording
 
@@ -47,6 +62,16 @@ ARCTIS_DEPOSITION_POSITION = FibsemStagePosition(
     x=0.0, y=0.0, z=-990e-6, t=math.radians(10), coordinate_system="RAW"
 )
 """Where an Arctis deposits from: x and y 0, z -990 µm, tilted 10°."""
+
+PURGE_SECONDS = 5.0
+"""A purge's default time: the valve open with the needle out, in seconds."""
+
+AT_POSITION_TOLERANCE = 20e-6
+"""Metres: how far the stage may be from a saved GIS position on x, y and z and
+still deposit there."""
+
+AT_POSITION_ANGLE_TOLERANCE = math.radians(0.5)
+"""Radians: the same for rotation and tilt."""
 
 
 class CoatingStatus(str, Enum):
@@ -75,16 +100,20 @@ class CoatingProgress:
 
 
 def position_text(position: Optional[FibsemStagePosition]) -> str:
-    """ "x 0 µm, y 0 µm, z −990 µm, tilt 10°", or "where the stage is"."""
+    """ "x 12.35 mm, y 0 µm, z 4.1 mm, r 107°, t 20.3°", or "the grid's GIS
+    position"."""
     if position is None:
-        return "where the stage is"
+        return "the grid's GIS position"
     parts = [
-        f"{axis} {wording.number(value * 1e6)} µm"
+        f"{axis} {wording.coordinate(value)}"
         for axis, value in (("x", position.x), ("y", position.y), ("z", position.z))
         if value is not None
     ]
-    if position.t is not None:
-        parts.append(f"tilt {wording.number(math.degrees(position.t))}°")
+    parts += [
+        f"{axis} {wording.degrees(value)}"
+        for axis, value in (("r", position.r), ("t", position.t))
+        if value is not None
+    ]
     return ", ".join(parts)
 
 
@@ -92,13 +121,26 @@ def position_text(position: Optional[FibsemStagePosition]) -> str:
 
 
 def _deposit_line(kwargs: Dict[str, Any], ctx: wording.ActionContext) -> Dict[str, Any]:
-    """ "Deposit for 30 s at the deposition position, then move back"."""
+    """ "Deposit on grid-a for 30 s: insert, ..., then move back"."""
     change = "Deposit"
+    if kwargs.get("grid"):
+        change += f" on {kwargs['grid']}"
     if kwargs.get("seconds") is not None:
         change += f" for {wording.seconds(float(kwargs['seconds']))}"
+    steps = "insert, warm, open, close, retract, then move back"
+    if kwargs.get("purge_seconds"):
+        purge = wording.seconds(float(kwargs["purge_seconds"]))
+        steps = f"warm, purge {purge} with the needle out, " + steps
+    return {"what": "GIS deposition", "change": f"{change}: {steps}"}
+
+
+def _purge_line(kwargs: Dict[str, Any], ctx: wording.ActionContext) -> Dict[str, Any]:
+    """ "Purge for 5 s with the needle out"."""
+    seconds = float(kwargs.get("seconds") or PURGE_SECONDS)
     return {
-        "what": "GIS deposition",
-        "change": change + ": insert, warm, open, close, retract, then move back",
+        "what": "GIS purge",
+        "change": f"Warm the gas, then purge for {wording.seconds(seconds)} "
+        "with the needle out",
     }
 
 
@@ -130,7 +172,7 @@ class Coating(Service):
     deposition_position = DeviceParameter(
         FibsemStagePosition,
         doc="Where a deposition moves the stage to, fixed by the instrument; "
-        "absent where it deposits where the stage is.",
+        "absent where it moves to the grid's saved GIS position.",
     )
 
     # How often a deposition reports while the valve is open, in seconds.
@@ -178,37 +220,70 @@ class Coating(Service):
     def deposit(
         self,
         seconds: float,
+        grid: Optional[str] = None,
+        purge_seconds: float = 0.0,
         stop_event: Optional[Union[threading.Event, AnyStopEvent]] = None,
     ) -> CoatingStatus:
-        """Deposit with the GIS for *seconds* with the valve open: move to the
-        deposition position, insert, warm, open, wait, close, retract, and move
-        back. A stop closes the valve early and ends the run as cancelled; the
-        valve, needle and stage are put back however it ends."""
+        """Deposit with the GIS on *grid* for *seconds* with the valve open: move
+        to the deposition position, insert, warm, open, wait, close, retract, and
+        move back. Without a fixed deposition position the position is the GIS
+        position saved for *grid*'s holder slot (the slot the stage is over when
+        *grid* is None), and a deposition without one is refused. It refuses
+        with an FM objective in. With *purge_seconds* it warms the gas and
+        purges the line, needle out, before inserting. A stop closes the valve
+        early and ends the run as cancelled; a Safety Halt closes it early too,
+        retracts the needle and raises `SafetyHalted`. The valve, needle and stage
+        are put back however it ends (the stage not during a halt)."""
         seconds = float(seconds)
         if seconds <= 0:
             raise ValueError(f"A deposition cannot last {seconds} s.")
+        purge_seconds = float(purge_seconds or 0.0)
+        if purge_seconds < 0:
+            raise ValueError(f"A purge cannot last {purge_seconds} s.")
+        target = (
+            self._position
+            if self._position is not None
+            else self._grid_gis_position(grid)
+        )
         self._stop_requested.clear()
         self.session.record(
             "coating_deposit_started",
-            {"seconds": seconds, "position": position_text(self._position)},
+            {
+                "seconds": seconds,
+                "grid": grid,
+                "purge_seconds": purge_seconds,
+                "position": position_text(target),
+            },
         )
         gis = self.gis
         start = None
         try:
-            if self._position is not None:
-                start = self.parent.stage.position.get_value()
-                self._step("Moving to the deposition position")
-                self._move_to(self._position)
+            start = self.parent.stage.position.get_value()
+            self._step("Moving to the deposition position")
+            self._move_to(target)
+            self._refuse_away_from(target)
+            self._refuse_with_the_objective_in()
+            if purge_seconds > 0:
+                self._purge(gis, purge_seconds)
+                if self._stopped(stop_event):
+                    return self._end(CoatingStatus.CANCELLED)
             self._step("Inserting the needle")
             gis.insert()
-            self._step("Warming the gas")
-            gis.heater_on()
+            if purge_seconds <= 0:
+                self._step("Warming the gas")
+                gis.heater_on()
             if self._stopped(stop_event):
                 return self._end(CoatingStatus.CANCELLED)
             self._step("Depositing", seconds, seconds)
             gis.open()
             status = self._hold_open(seconds, stop_event)
             self._close_and_retract(gis)
+            halt = self.safety_halt.reason
+            if halt is not None:
+                raise SafetyHalted(
+                    f"The deposition stopped for a Safety Halt ({halt}); the valve "
+                    "is closed and the needle retracted."
+                )
             if start is not None:
                 self._step("Moving back")
                 self._move_to(start)
@@ -220,6 +295,22 @@ class Coating(Service):
             raise
         finally:
             self._put_back(gis, start)
+
+    @command(available=_has_gis, long=True, line=_purge_line)
+    def purge(self, seconds: float = PURGE_SECONDS) -> CoatingStatus:
+        """Warm the gas, then purge the GIS line: the valve open with the needle
+        retracted for *seconds*, then closed, so the gas goes into the chamber.
+        Refuses with the needle in. The stage doesn't move."""
+        seconds = float(seconds)
+        if seconds <= 0:
+            raise ValueError(f"A purge cannot last {seconds} s.")
+        try:
+            self._purge(self.gis, seconds)
+            return self._end(CoatingStatus.FINISHED)
+        except Exception as e:
+            logger.error(f"The purge failed: {e}")
+            self._report(CoatingProgress(status=CoatingStatus.FAILED, error=str(e)))
+            raise
 
     @command(available=_has_coater, long=True, line=_sputter_line)
     def sputter(
@@ -253,11 +344,74 @@ class Coating(Service):
             self._report(CoatingProgress(status=CoatingStatus.FAILED, error=str(e)))
             raise
 
-    @command
+    @command(safety=True)
     def stop(self) -> None:
         """End the deposition in progress as cancelled: the valve closes, the needle
         retracts and the stage moves back. A sputter coat can't be stopped."""
         self._stop_requested.set()
+
+    # -- what a deposition refuses ------------------------------------------------
+
+    def _grid_gis_position(self, grid: Optional[str]) -> FibsemStagePosition:
+        """The GIS position saved for *grid*'s holder slot, or with no *grid*
+        for the slot the stage is over now. Refuses a grid not in a holder slot,
+        a stage over no slot, and a slot with none saved."""
+        sample_handling = getattr(self.parent, "sample_handling", None)
+        holder = getattr(sample_handling, "holder", None)
+        if sample_handling is None or holder is None:
+            raise ValueError(
+                "No sample holder is defined, so there is no GIS position."
+            )
+        if grid:
+            slot = holder.find_slot_by_grid_name(grid)
+            if slot is None:
+                raise ValueError(
+                    f"Grid '{grid}' is not in a holder slot. Load it first."
+                )
+        else:
+            here = self.parent.stage.position.get_value()
+            slot = sample_handling.slot_at_position(here)
+            if slot is None:
+                raise ValueError(
+                    "The stage is not over a holder slot. Choose the grid to "
+                    "deposit on, or move to it first."
+                )
+        position = slot.named_position(GIS_DEPOSITION_POSITION)
+        if position is None:
+            raise ValueError(
+                f"No GIS deposition position is saved for {slot.name}. "
+                "Save one in the sample holder calibration (the pencil in the "
+                "Sample Holder panel on the Microscope tab) first."
+            )
+        return position
+
+    def _refuse_away_from(self, target: FibsemStagePosition) -> None:
+        """Refuse unless the stage reached *target*."""
+        here = self.parent.stage.position.get_value()
+        if not _at(here, target):
+            raise RuntimeError(
+                "The stage did not reach the deposition position, so the needle "
+                f"stays out: it is at {position_text(here)}, not "
+                f"{position_text(target)}."
+            )
+
+    def _refuse_with_the_objective_in(self) -> None:
+        """Refuse while an FM objective reads anything but retracted, or can't
+        be read."""
+        fm = getattr(self.parent, "fm", None)
+        if fm is None:
+            return
+        try:
+            state = fm.objective.state
+        except Exception as e:
+            raise RuntimeError(
+                f"Can't read the FM objective, so the GIS needle stays out: {e}"
+            ) from e
+        if state is not InsertableDeviceState.RETRACTED:
+            raise RuntimeError(
+                f"The FM objective is {getattr(state, 'value', state)}: retract it "
+                "before a GIS deposition, so the needle can't meet it."
+            )
 
     # -- the run's parts ----------------------------------------------------------
 
@@ -294,17 +448,28 @@ class Coating(Service):
         stop_event: Optional[Union[threading.Event, AnyStopEvent]],
     ) -> CoatingStatus:
         """Wait *seconds* with the valve open, reporting as it goes. CANCELLED when
-        stopped."""
+        stopped or when a Safety Halt is set."""
         remaining = seconds
         while remaining > 0:
             if self._stopped(stop_event):
                 logger.info("Deposition stopped with the valve open.")
+                return CoatingStatus.CANCELLED
+            if self.safety_halt.reason is not None:
+                logger.warning("Safety Halt with the GIS valve open: closing it.")
                 return CoatingStatus.CANCELLED
             step = min(self.poll_interval, remaining)
             self._wait(step)
             remaining -= step
             self._step("Depositing", max(0.0, remaining), seconds)
         return CoatingStatus.FINISHED
+
+    def _purge(self, gis: GasInjector, seconds: float) -> None:
+        """Warm the gas, then purge for *seconds* with the needle out; the device
+        refuses with it in and closes the valve however the wait ends."""
+        self._step("Warming the gas")
+        gis.heater_on()
+        self._step("Purging the line", seconds, seconds)
+        gis.purge(seconds)
 
     def _close_and_retract(self, gis: GasInjector) -> None:
         self._step("Closing the valve")
@@ -337,15 +502,36 @@ class Coating(Service):
 
     def _move_to(self, position: FibsemStagePosition) -> None:
         """The safe move, with the FM objective out first: it must not be over the
-        sample while the stage moves."""
+        sample while the stage moves. One already out is left alone."""
         fm = getattr(self.parent, "fm", None)
-        if fm is not None:
+        if fm is not None and not _objective_out(fm.objective):
             fm.objective.retract()
         self.parent.stage_movement.safe_absolute_stage_movement(position)
 
     def _wait(self, seconds: float) -> None:
         """Wait while the valve is open."""
         time.sleep(seconds)
+
+
+def _objective_out(objective: Any) -> bool:
+    """Whether the FM objective reads retracted. One that can't be read isn't, so
+    it is retracted before the stage moves."""
+    try:
+        return objective.state is InsertableDeviceState.RETRACTED
+    except Exception:  # noqa: BLE001 - unread is treated as in
+        return False
+
+
+def _at(here: FibsemStagePosition, there: FibsemStagePosition) -> bool:
+    """Whether *here* is at *there*: x, y and z within ``AT_POSITION_TOLERANCE``,
+    rotation and tilt within ``AT_POSITION_ANGLE_TOLERANCE``. An axis *there* has
+    no value for isn't compared; one *here* can't read is not at it."""
+    linear = [a for a in ("x", "y", "z") if getattr(there, a) is not None]
+    angular = [a for a in ("r", "t") if getattr(there, a) is not None]
+    return here.is_close2(there, tol=AT_POSITION_TOLERANCE, axes=linear) and (
+        not angular
+        or here.is_close2(there, tol=AT_POSITION_ANGLE_TOLERANCE, axes=angular)
+    )
 
 
 def bind_coating(

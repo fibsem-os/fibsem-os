@@ -73,9 +73,9 @@ def test_every_pixel_has_a_class_and_the_image_agrees(ripped):
     gone = found.classes == labels.ID["broken hole or rip"]
     assert bar.mean() > 0.1 and ice.mean() > 0.05 and gone.sum() > 50
     # the classes are where the image shows them: nothing through a rip, and
-    # a bar under the ice brighter than ice over film
+    # on this uncoated grid the film over the squares glows brighter than a bar
     assert image[gone].mean() < 0.5 * image[ice].mean()
-    assert image[bar].mean() > image[ice].mean()
+    assert image[ice].mean() > image[bar].mean()
 
 
 def test_each_cell_has_its_own_number_and_a_box(microscope):
@@ -192,7 +192,8 @@ def _fm_scene(microscope):
 
 
 def test_the_fm_labels_agree_with_the_fm_image():
-    microscope = _microscope(seed=2, cell_type="rpe")
+    # the cell sizes this seed's layout was chosen with: a target in view
+    microscope = _microscope(seed=2, cell_type="rpe", rpe_radius=[11e-6, 21e-6])
     try:
         scene, position, projection = _fm_scene(microscope)
         found = labels.fm_view(scene, position, (512, 512), projection)

@@ -237,8 +237,8 @@ def autoscript_unavailable_message() -> str:
             + _format_candidate_list(active_env_candidates)
             + ") but they did not import successfully -- check that ALL required "
             "packages were copied (autoscript_core, autoscript_sdb_microscope_client, "
-            "autoscript_sdb_microscope_client_tests, autoscript_toolkit, "
-            "thermoscientific_logging) and that their versions match."
+            "autoscript_toolkit, thermoscientific_logging) and that their versions "
+            "match."
         )
     if other_env_candidates:
         parts.append(
@@ -695,7 +695,8 @@ class ThermoMicroscope(FibsemMicroscope):
 
     def _build_thermo_coating(self) -> None:
         """The coating service, after the GIS and the sputter coater. An Arctis
-        deposits from its fixed position; any other deposits where the stage is."""
+        deposits from its fixed position; any other deposits where the stage is,
+        at a saved GIS position."""
         from fibsem.drivers.autoscript.devices import ARCTIS, thermo_variant
         from fibsem.services.coating import ARCTIS_DEPOSITION_POSITION
 

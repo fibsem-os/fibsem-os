@@ -172,7 +172,10 @@ def _windows_join_job(proc: subprocess.Popen) -> bool:
             ):
                 raise ctypes.WinError(ctypes.get_last_error())
             _job = job
-        handle = int(proc._handle)  # type: ignore[attr-defined]
+        handle = getattr(proc, "_handle", None)
+        if handle is None:
+            return False  # not a real process (a test's stand-in)
+        handle = int(handle)
         if not kernel32.AssignProcessToJobObject(_job, handle):
             raise ctypes.WinError(ctypes.get_last_error())
     return True

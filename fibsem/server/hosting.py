@@ -390,11 +390,12 @@ class AppServerHost:
             self.auth,
             path=self._discovery_path,
             # Only the App Server the gateway is in front of (this PC's usual
-            # file): another beside it (an eval, a test) isn't refused.
-            # One the gateway handed it is never written down.
+            # file): another beside it (an eval, a test) isn't refused. One
+            # the gateway handed it is written too, so a gateway that replaces
+            # a killed one still reaches it; the file is this user's alone,
+            # beside the operator token.
             gateway_secret=self._discovery_path is None
-            and not os.environ.get(DISCOVERY_FILE_ENV)
-            and not self.auth.from_gateway,
+            and not os.environ.get(DISCOVERY_FILE_ENV),
         )
         self._wrote_discovery = True
         atexit.register(self._remove_discovery)

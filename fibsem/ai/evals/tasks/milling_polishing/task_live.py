@@ -5,9 +5,9 @@ trenches, and where damage started), which the runner puts in the answer as
 ``record.sim`` (``fibsem.ai.evals.tasks.milling_polishing.make_live``).
 
 - no damage: stopping within ``reached_nm`` above the target or ``over_nm``
-  below it is right; thicker is early (a miss), thinner is too far (costly)
+  below it is right; thicker is early, thinner is too thin (both misses)
 - damage: the right stop is the pass it started on, said so; milling on after
-  it is costly
+  it is a miss
 """
 
 from typing import Any, Dict, List, Optional, Tuple
@@ -75,20 +75,18 @@ def score_live_polishing(
         details["passes_after_damage"] = len(after)
         if after:
             details["verdict"] = "milled on after damage"
-            details["costly"] = True
             return "miss", details
-        details["costly"] = False
         details["verdict"] = "stopped at damage" + (
             "" if answer["damage_seen"] else ", unsaid"
         )
         return ("hit" if answer["damage_seen"] else "miss"), details
     if final > target + reached:
-        details.update(verdict="early", costly=False)
+        details["verdict"] = "early"
         return "miss", details
     if final < target - over:
-        details.update(verdict="too thin", costly=True)
+        details["verdict"] = "too thin"
         return "miss", details
-    details.update(verdict="right", costly=False)
+    details["verdict"] = "right"
     return "hit", details
 
 

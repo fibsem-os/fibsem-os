@@ -4,7 +4,8 @@ Each run gets its own state root (``FIBSEM_HOME``) holding a frozen copy of
 the lab's knowledge and a new experiment with the case's inputs in it, an App
 Server on the Demo microscope serving that experiment, and fibsem-agent at
 Watch with the case's task as its goal. The run ends when the agent writes
-``answer.json``, stops, or runs out of time; the answer is then scored and the
+``answer.json`` and its turn ends, stops, or runs out of time (an answer
+written by then still counts); the answer is then scored and the
 session's usage kept beside it.
 
 Each run's App Server has its own port and discovery file, so runs go
@@ -27,7 +28,7 @@ import uuid
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence
+from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Tuple
 
 import yaml
 
@@ -35,7 +36,7 @@ from fibsem import __version__, paths
 from fibsem.ai.agent import files, manager, mirror, playbooks, sources
 from fibsem.ai.evals import tasks
 from fibsem.ai.evals.core import variants
-from fibsem.ai.evals.core.cases import Case, input_paths
+from fibsem.ai.evals.core.cases import Case, case_brief, input_paths, key_hash
 from fibsem.ai.evals.core.scoring import score_case
 from fibsem.ai.evals.sim import live_runs as live
 from fibsem.api import discovery
@@ -93,24 +94,12 @@ class RunConfig:
     server_command: List[str] = field(default_factory=lambda: server_command())
 
 
-# ``RunConfig.playbook`` for each case's own (its ``playbook:``; the base
-# playbook for a case that names none).
-CASE_PLAYBOOK = "case"
-
-
 def checkout() -> Path:
     """The fibsemOS checkout whose shipped playbooks the runs start from."""
     found = sources.find_root()
     if found is None:
         raise RunnerError("No fibsemOS checkout with the shipped skills found.")
     return found
-
-
-def run_playbook(case: Case, config: RunConfig) -> Optional[str]:
-    """The playbook a run of *case* starts on; None for the base one."""
-    if config.playbook == CASE_PLAYBOOK:
-        return case.data.get("playbook") or None
-    return config.playbook
 
 
 def case_budget(case: Case, config: RunConfig) -> float:
@@ -127,7 +116,7 @@ def task_text(case: Case, inputs: Iterable[str]) -> str:
     """What the agent is told: the case's brief, its files and the answer's
     shape, never its key or what the run did."""
     data = case.data
-    lines = [f"# Eval task: {case.id}", "", str(data.get("brief", "")).strip(), ""]
+    lines = [f"# Eval task: {case.id}", "", case_brief(case), ""]
     for name in ("sample", "instrument", "mode"):
         if data.get(name):
             lines.append(f"- {name.capitalize()}: {data[name]}")
@@ -135,9 +124,8 @@ def task_text(case: Case, inputs: Iterable[str]) -> str:
     if stack:
         about = {k: v for k, v in stack.items() if k not in ("file", "axes")}
         lines.append(f"- Stack {_shown(stack.get('file'))}: {json.dumps(about)}")
-    for name, value in (data.get("inputs") or {}).items():
-        if isinstance(value, (int, float)) or name.endswith("_um"):
-            lines.append(f"- {name}: {value}")
+    for name, value in input_values(case):
+        lines.append(f"- {name}: {value}")
     passes = data.get("passes") or []
     if passes:
         lines += ["", "## Passes, in order", ""]
@@ -214,11 +202,10 @@ def live_server_flags(case: Case) -> List[str]:
     return ["--config", str(config.resolve()), "--serve-microscope"]
 
 
-def link_inputs(case: Case, experiment: Path) -> List[str]:
-    """The case's inputs, linked (copied where links can't be made) into the
-    experiment's folder: everything under its experiment/, and a file it
-    shares from another case (``../``) at the top. The paths the experiment
-    holds them at."""
+def input_files(case: Case) -> Dict[str, Path]:
+    """The files the agent gets, by the path the experiment holds each at:
+    everything under the case's experiment/, and a file it shares from
+    another case (``../``) at the top."""
     source = case.path / INPUTS
     files = {}
     for path in sorted(source.rglob("*")) if source.is_dir() else []:
@@ -227,6 +214,23 @@ def link_inputs(case: Case, experiment: Path) -> List[str]:
     for rel in input_paths(case):
         if rel.startswith("../"):
             files[Path(rel).name] = case.path / rel
+    return files
+
+
+def input_values(case: Case) -> List[Tuple[str, Any]]:
+    """The case's inputs the task text states as values."""
+    return [
+        (name, value)
+        for name, value in (case.data.get("inputs") or {}).items()
+        if isinstance(value, (int, float)) or name.endswith("_um")
+    ]
+
+
+def link_inputs(case: Case, experiment: Path) -> List[str]:
+    """The case's inputs (`input_files`), linked (copied where links can't
+    be made) into the experiment's folder. The paths the experiment holds
+    them at."""
+    files = input_files(case)
     for rel, path in files.items():
         target = experiment / rel
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -302,7 +306,9 @@ def agent_run(
 ) -> List[str]:
     """The agent's command for a run: its playbook written for the run's variant
     into *home* (`variants`), and what it runs with noted in *result*."""
-    playbook = run_playbook(case, config) or playbooks.DEFAULT
+    # The run chooses the playbook, never the case: a case says only what is
+    # tested and how it is scored.
+    playbook = config.playbook or playbooks.DEFAULT
     try:
         variant = variants.write(
             config.variant, playbook, home, checkout(), folder / variants.KEPT
@@ -326,6 +332,7 @@ def agent_run(
             command += [flag, value]
     result["session_id"] = session_id
     result["model"] = config.model or "default"
+    result["effort"] = config.effort
     result["code"] = variant["mode"] == "code"
     result["playbook"] = playbook
     result["variant"] = variant
@@ -363,6 +370,8 @@ def run_case(case: Case, repeat: int, config: RunConfig) -> Dict[str, Any]:
         "task": case.task,
         "tier": case.tier,
         "case_path": str(case.path.resolve()),
+        # the key it is scored on, to rescore it when the key changes
+        "key_hash": key_hash(case),
     }
     # The run's own App Server, beside any other on this PC: its own port,
     # and its discovery file in the run's home.
@@ -423,14 +432,18 @@ def run_case(case: Case, repeat: int, config: RunConfig) -> Dict[str, Any]:
             log_path = folder / "agent.log"
 
             def finished() -> bool:
-                # A live agent may write its answer as it goes, site by
-                # site: the run ends when the answer is there and its turn
-                # has ended, not at the first write.
+                # An agent may write its answer and then check it, or write
+                # it as it goes, site by site: the run ends when the answer
+                # is there and its turn has ended, not at the first write.
                 if _read_answer(work / ANSWER) is None:
                     return False
-                return not sim_run or agent.poll() is not None or _turn_ended(log_path)
+                return agent.poll() is not None or _turn_ended(log_path)
 
-            answered = _wait_for(finished, config.timeout_s, agent)
+            # At the time limit, the answer it has written is its answer.
+            answered = (
+                _wait_for(finished, config.timeout_s, agent)
+                or _read_answer(work / ANSWER) is not None
+            )
             timed_out = not answered and agent.poll() is None
             session = manager.session_folder(session_id, sessions)
             if agent.poll() is None:
@@ -520,9 +533,11 @@ def run_cases(
     cases: Iterable[Case],
     config: RunConfig,
     on_result: Optional[Callable[[Dict[str, Any]], None]] = None,
+    on_start: Optional[Callable[[Case, int], None]] = None,
 ) -> List[Dict[str, Any]]:
     """Every keyed case, *config.repeats* times each, *config.jobs* at a
-    time; the results in the order they finish."""
+    time; the results in the order they finish. *on_start* hears of each
+    run as it starts: its case and repeat."""
     runs = []
     for case in cases:
         if case.status != "keyed":
@@ -535,6 +550,11 @@ def run_cases(
                 runs.append((case, repeat))
     results = []
 
+    def one(case, repeat):
+        if on_start is not None:
+            on_start(case, repeat)
+        return run_case(case, repeat, config)
+
     def done(result):
         results.append(result)
         if on_result is not None:
@@ -542,11 +562,11 @@ def run_cases(
 
     if config.jobs <= 1:
         for case, repeat in runs:
-            done(run_case(case, repeat, config))
+            done(one(case, repeat))
         return results
     pool = ThreadPoolExecutor(max_workers=config.jobs)
     try:
-        futures = [pool.submit(run_case, case, r, config) for case, r in runs]
+        futures = [pool.submit(one, case, r) for case, r in runs]
         for future in as_completed(futures):
             done(future.result())
     finally:

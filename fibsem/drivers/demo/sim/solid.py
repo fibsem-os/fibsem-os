@@ -28,6 +28,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 from scipy import ndimage as ndi
 
+from fibsem.drivers.demo.sim import shading as sim_shading
 from fibsem.drivers.demo.sim import view as sim_view
 from fibsem.drivers.demo.sim.view import (
     UM,
@@ -1469,6 +1470,8 @@ def canvas(scene: "SampleScene", beam: str, frame: ViewFrame, u, w, pix, charged
         mat_top = mat_top * (1 + 0.12 * (1 - np.exp(-scene.sputter_thickness / 5e-9)))
     mat_top = np.where(particle & hit["bead"], BEAD[which], mat_top)
     shade[top] = (mat_top * tilt)[top]
+    shading = float(scene.cell_shading)
+    shade[top] *= sim_shading.side_light(shading, which, gx, gy)[top]
     if scene.surface_grain > 0:
         grain = sim_view.by_rows(
             lambda y: _grain(scene, {"x": hit["x"], "y": y}, pix, which), hit["y"]
@@ -1478,10 +1481,10 @@ def canvas(scene: "SampleScene", beam: str, frame: ViewFrame, u, w, pix, charged
     bar = hit["bar"]
     under = top & np.isin(hit_m, (ICE, COAT))
     over_bar = bar * np.exp(-np.clip(z_hit, 0, None) / BAR_DEPTH)
-    shade[under] *= (1 + BAR_UNDER[which] * over_bar)[under]
     shade[under] *= (1 - HOLE_UNDER[which] * hit["hole"])[under]
     # so does a cell: the ice over it is thin, and it charges a little
-    shade[under] *= (1 + CELL_UNDER[which] * hit["cell_under"])[under]
+    plain = (BAR_UNDER[which], CELL_UNDER[which])
+    shade[under] *= sim_shading.under_ice(scene, which, plain, over_bar, hit)[under]
     # an ice plate's top is clean crystal: brighter than the sheet it lies on
     shade[under] *= (1 + PLATE_TOP[which] * hit["plate"])[under]
     # a cut face or a wall shows what it was cut from, darker further down
@@ -1525,6 +1528,7 @@ def canvas(scene: "SampleScene", beam: str, frame: ViewFrame, u, w, pix, charged
         return shade, None
     # what charges in the SEM: what stands up off the film, less over a bar
     charge = np.clip((z_hit - 0.6) / 3.0, 0, 1) * top
+    charge = sim_shading.calm(shading, which, charge, hit, BAR_RISE)
     charge = (charge + 0.7 * (particle & top)) * (1 - 0.5 * bar)
     if which == 1:
         # the FIB also leaves patches of the ice charged, fixed to the sample

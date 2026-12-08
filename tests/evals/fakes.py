@@ -3,7 +3,7 @@
 ``server --create EXP ...`` makes EXP/experiment.yaml, writes the discovery
 file and waits to be ended. ``agent --session-id ID --files WORK ...`` writes
 the answer in ``EVAL_FAKE_ANSWER`` (JSON) to WORK/answer.json and stops; with
-none, it waits for its session's stop file.
+none, or with ``EVAL_FAKE_KEEPS_GOING``, it waits for its session's stop file.
 """
 
 import argparse
@@ -91,7 +91,8 @@ def agent(argv):
         sys.exit(2)
     if answer is not None:
         (args.files / "answer.json").write_text(answer)
-    else:
+    if answer is None or os.environ.get("EVAL_FAKE_KEEPS_GOING"):
+        # Works on (after its answer, checking it) until it is stopped.
         while not (folder / "stop").exists():
             time.sleep(0.2)
     record["runs"] = [{"spent_usd": 0.25, "turns": 3, "reason": "stopped"}]

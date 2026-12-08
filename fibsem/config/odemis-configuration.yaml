@@ -34,8 +34,9 @@ hardware:                                                   # what the instrumen
         type: fm
         enabled:                    true                        # this site has a fluorescence microscope                       [USER]
         offset:                     {x: 50.6252e-3, y: 4.9832e-3}  # the FM from the beams: odemis's CALIB dx, dy      [metres][SPECIFIED]
-        available_orientations:     [FIB]                       # the objective images the sample in the FIB pose              [SPECIFIED]
+        orientations:               [FIB]                       # the objective images the sample in the FIB orientation       [SPECIFIED]
         range:                      {x: 10.0e-3, y: 30.0e-3}    # the FM's window, a half-width from its offset         [metres][SPECIFIED]
+        objective_blocked_axes:     [t]                         # an absolute move keeps z with the objective in               [SPECIFIED]
 calibration:                                                # measured at this instrument
     shuttle_pre_tilt:           35.0                        # the pre-tilt of the shuttle                                   [SPECIFIED]
 defaults:                                                   # what a session starts from

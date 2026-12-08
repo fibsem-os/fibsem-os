@@ -38,7 +38,6 @@ from fibsem.structures.settings import FibsemStagePosition
 
 logger = logging.getLogger(__name__)
 
-PLAYBOOK = "autolamella-correlative"
 CHANNELS = [c for c in _ALL_CHANNELS if c.name != "reflection"]
 CLEAR = 8e-6  # m: no other target this close to the target
 OFFSET = (1.5e-6, 3.5e-6)  # m: the site's centre is this far off the target
@@ -234,7 +233,6 @@ def write_case(
         "id": f"sim-{int(seed):04d}-site-fm-target",
         "task": "site-fm-target",
         "tier": TIER,
-        "playbook": PLAYBOOK,
         "format": FORMAT,
         "sample": "simulated RPE cells, centrin (GFP) and cilia (mCherry) labelled",
         "instrument": "Demo Arctis (simulator)",

@@ -7,8 +7,37 @@ import numpy as np
 from fibsem.ai.evals.core.cases import Case, pass_names, stop_passes
 from fibsem.ai.evals.core.review import _kept, _repeat
 from fibsem.ai.evals.core.scoring import InvalidAnswer
-from fibsem.ai.evals.core.visual import KEY, THEME, _colour, _pass_strip, _stops
+from fibsem.ai.evals.core.visual import (
+    KEY,
+    THEME,
+    _colour,
+    _pass_strip,
+    _series_label,
+    _stops,
+    strip_shown,
+)
 from fibsem.ai.evals.tasks.base import EvalTask, Run, Sim
+
+# How many passes either side of the key's stop still count as right; a key
+# may set its own buffer_passes (a simulator key's span is exact: 0).
+BUFFER_PASSES = 1
+
+
+def buffer_passes(key: Dict[str, Any]) -> int:
+    value = key.get("buffer_passes")
+    return BUFFER_PASSES if value is None else int(value)
+
+
+def stop_span(case: Case, key: Dict[str, Any]) -> List[str]:
+    """The passes after which stopping counts as right: the key's stop (or
+    span) and buffer_passes either side of it."""
+    names, stops = pass_names(case), stop_passes(key)
+    wanted = [names.index(s) for s in stops if s in names]
+    if not wanted:
+        return []
+    buffer = buffer_passes(key)
+    first = max(0, min(wanted) - buffer)
+    return names[first : max(wanted) + buffer + 1]
 
 
 def score_polishing_stop(
@@ -30,11 +59,12 @@ def score_polishing_stop(
         if decision == "stop":
             index = names.index(entry["name"])
             stop = index if stop is None else min(stop, index)
-    wanted = [names.index(name) for name in stop_passes(key)]
-    first, last = min(wanted), max(wanted)
+    span = stop_span(case, key)
+    first, last = names.index(span[0]), names.index(span[-1])
     details = {
         "stopped_after": names[stop] if stop is not None else None,
         "key": key["stop_after"],
+        "buffer_passes": buffer_passes(key),
     }
     if stop is not None and first <= stop <= last:
         return "hit", details
@@ -42,7 +72,8 @@ def score_polishing_stop(
         details["passes_early"] = first - stop
         return "early", details
     # Carrying on past the stop: thickness lost, or the target milled away.
-    details["costly"] = 1
+    if stop is not None:
+        details["passes_late"] = stop - last
     return "late", details
 
 
@@ -52,23 +83,31 @@ def draw_polishing_stop(case: Case, runs: List[Run], key=None, part=None):
     passes = case.data.get("passes") or []
     import matplotlib.pyplot as plt
 
-    fig = plt.figure(figsize=(max(8, 1.1 * len(names)), 6))
-    grid = fig.add_gridspec(2, len(names), height_ratios=(1, 2))
-    _pass_strip(case, [fig.add_subplot(grid[0, i]) for i in range(len(names))])
-    ax = fig.add_subplot(grid[1, :])
+    # The passes' images in rows of at most seven, big enough to read, over a
+    # short thickness chart.
+    across = min(len(names), 7) or 1
+    down = -(-len(names) // across) if strip_shown() else 0
+    fig = plt.figure(figsize=(12, 1.8 * down + 3.2))
+    grid = fig.add_gridspec(down + 1, across, height_ratios=(*[1.8] * down, 3.2))
+    if down:
+        _pass_strip(
+            case,
+            [fig.add_subplot(grid[i // across, i % across]) for i in range(len(names))],
+        )
+    ax = fig.add_subplot(grid[down, :])
     xs = np.arange(len(names))
     med = [p.get("measured", {}).get("median_nm", np.nan) for p in passes]
     lo = [p.get("measured", {}).get("min_nm", np.nan) for p in passes]
     hi = [p.get("measured", {}).get("max_nm", np.nan) for p in passes]
     ax.fill_between(xs, lo, hi, color=THEME.grid, label="min-max")
     ax.plot(xs, med, "k.-", label="median")
-    wanted = [names.index(name) for name in stop_passes(key)]
+    wanted = [names.index(name) for name in stop_span(case, key)]
     ax.axvspan(
         min(wanted) - 0.08,
         max(wanted) + 0.08,
         color=KEY,
         alpha=0.4,
-        label="key: stop after " + " or ".join(stop_passes(key)),
+        label="key: stop after " + " or ".join(stop_span(case, key)),
     )
     for n, (result, answer) in enumerate(runs):
         stop = _stops(
@@ -80,7 +119,9 @@ def draw_polishing_stop(case: Case, runs: List[Run], key=None, part=None):
                 stop + 0.04 * (n + 1),
                 color=_colour(n),
                 ls="--",
-                label=f"r{result['repeat']} stops after {names[stop]}",
+                label=_series_label(
+                    n, f"r{result['repeat']} stops after {names[stop]}"
+                ),
             )
         else:
             ax.text(
@@ -109,9 +150,31 @@ def _stop(answer: Optional[Dict[str, Any]], names: List[str]) -> Optional[str]:
     return names[min(stops)] if stops else None
 
 
+def stop_board(case: Case, answers: List[Optional[Dict[str, Any]]]) -> Dict[str, Any]:
+    """What the run review's polishing board draws: each pass with its
+    images and measured thickness, the key's stop and its buffer, and the
+    pass each answer stopped after (None: never stopped)."""
+    names = pass_names(case)
+    return {
+        "passes": [
+            {
+                "name": entry["name"],
+                "nm": (entry.get("measured") or {}).get("median_nm"),
+                "sem": bool(entry.get("sem")),
+                "fib": bool(entry.get("fib")),
+            }
+            for entry in case.data.get("passes") or []
+        ],
+        "stop": [s for s in stop_passes(case.key) if s in names],
+        "span": stop_span(case, case.key),
+        "target_nm": (case.data.get("inputs") or {}).get("target_nm"),
+        "stopped": [_stop(answer, names) for answer in answers],
+    }
+
+
 def _stop_items(case: Case, runs: List[Run]) -> List[Dict[str, Any]]:
     names = pass_names(case)
-    span = stop_passes(case.key)
+    span = stop_span(case, case.key)
     kept = {e.get("id") for e in _kept(case)}
     stops: Dict[str, Dict[str, Any]] = {}
     answers = []
@@ -168,6 +231,9 @@ def check_key(case: Case, key: Dict[str, Any]) -> List[str]:
     names, stops = pass_names(case), stop_passes(key)
     if not stops or any(stop not in names for stop in stops):
         return [f"key stop_after {key.get('stop_after')!r} is not a pass"]
+    buffer = key.get("buffer_passes")
+    if buffer is not None and not (isinstance(buffer, int) and buffer >= 0):
+        return [f"key buffer_passes {buffer!r} is not a whole number of passes"]
     return []
 
 
@@ -179,13 +245,30 @@ def summary(d: Dict[str, Any]) -> str:
 
 
 def key_text(key: Dict[str, Any]) -> str:
-    return "stop after " + " or ".join(stop_passes(key))
+    buffer = buffer_passes(key)
+    return (
+        "stop after "
+        + " or ".join(stop_passes(key))
+        + (f", ± {buffer} pass{'es' if buffer > 1 else ''}" if buffer else "")
+    )
 
+
+# Every case's brief, unless a case gives its own; the target is the case's
+# inputs target_nm, which the task text states.
+BRIEF = (
+    "This lamella was polished in the passes listed below, toward the target "
+    "thickness (target_nm). After each pass there is a FIB image, an SEM image "
+    "where one was taken, and a measured thickness where one was measured "
+    "(which can be off). Say for each pass whether you would carry on or stop "
+    "there: stop once the lamella is thin enough, or before it gets damaged (a "
+    "ragged or eroding front face, a crack, a break). Mark only one pass stop."
+)
 
 TASK = EvalTask(
     name="milling-polishing",
     title="Say when to stop polishing, pass by pass",
     skill="autolamella-polishing",
+    brief=BRIEF,
     answer_shape={
         "passes": [{"name": "<pass>", "decision": "carry_on | stop", "reason": "..."}]
     },

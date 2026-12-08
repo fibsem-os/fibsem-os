@@ -29,10 +29,10 @@ def _session(tmp_path, rotation_reference=-70.0, fm_pose=(107.0, 20.3)):
     stage = next(d for d in devices if d["name"] == "stage")
     stage["rotation_reference"] = rotation_reference
     fm = next(d for d in devices if d["name"] == "fm")
-    fm.pop("available_orientations", None)
+    fm.pop("orientations", None)
     fm.update(
         offset={"x": TRAVEL[0], "y": TRAVEL[1]},
-        pose={"r": fm_pose[0], "t": fm_pose[1]},
+        orientations=[{"name": "FM", "r": fm_pose[0], "t": fm_pose[1]}],
         range={"x": 20e-3, "y": 30e-3},
     )
     data["calibration"]["devices"]["fm"] = {"origin": {"x": TRAVEL[0], "y": TRAVEL[1]}}

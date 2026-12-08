@@ -11,6 +11,7 @@ LOG = """\
 13:50:41 Called plan_set_section {"section": "Brief"}
 13:50:41 failed: Error executing tool plan_set_section: refused (409)
 13:50:41 Called experiment_read_file {"path": "P2b_after_20um_eb.tif"}
+13:50:43 Ran python measure.py
 13:50:44 agent: The band stops thinning after P2b.
 It stays near 340 nm.
 13:51:13 Wrote answer.json
@@ -35,6 +36,11 @@ def test_the_log_says_skills_images_tools_and_words(tmp_path):
     assert got.tools == {"plan_set_section": 1, "experiment_read_file": 1}
     assert got.said == ["The band stops thinning after P2b.\nIt stays near 340 nm."]
     assert got.failed and "refused" in got.failed[0]
+    assert got.ran == ["python measure.py"]
+    assert trace.used_text(got) == (
+        "skills: fibsem-agent, autolamella-polishing; "
+        "tools: plan_set_section x1, experiment_read_file x1; code: 1 command"
+    )
 
 
 def test_the_transcript_gives_the_agents_words_in_full(tmp_path):
@@ -58,8 +64,11 @@ def test_trace_puts_repeats_side_by_side(tmp_path, capsys):
     run_folder(tmp_path, 2, result="late")
     assert main(["trace", str(tmp_path / "out")]) == 0
     text = capsys.readouterr().out
-    assert "| r1 | hit | fibsem-agent, autolamella-polishing | 2 | 2 | $0.40 |" in text
+    assert (
+        "| r1 | hit | fibsem-agent, autolamella-polishing | 2 | 1 | 2 | $0.40 |" in text
+    )
     assert "### r2: late" in text and "> It stays near 340 nm." in text
+    assert "- Ran: `python measure.py`" in text
     assert 'Answer: `{"stop_after": "P2b"}`' in text
 
 

@@ -28,7 +28,11 @@ from fibsem.drivers.registry import (
     normalize_name,
     registered_manufacturers,
 )
-from fibsem.gateway import configuration_parameters, configuration_scene
+from fibsem.gateway import (
+    configuration_fm,
+    configuration_parameters,
+    configuration_scene,
+)
 from fibsem.gateway.device_servers import (
     _HOST,
     _NAME,
@@ -142,6 +146,7 @@ def describe(path: Path) -> Dict[str, Any]:
         "parameters": configuration_parameters.read(path),
         "scene": configuration_scene.read(path),
         "scene_choices": configuration_scene.choices(),
+        "fm": configuration_fm.read(path),
         "editable": editable,
     }
 
@@ -213,10 +218,7 @@ def _device_values(
     on = bool(want.get("on"))
     if not entry or _on(type_, entry.get("enabled")) != on:
         values["enabled"] = on
-    old_form = entry.get("driver") == REMOTE_KEY
     remote = entry.get(REMOTE_KEY)
-    if remote is None and old_form and entry.get("address") is not None:
-        remote = f"{entry.get('address')}:{entry.get('port')}"
     tunnel = entry.get(TUNNEL_KEY)
     served = want.get("served_from")
     if served is None:
@@ -228,8 +230,6 @@ def _device_values(
     if (new_remote, new_tunnel) != (remote, tunnel):
         values[REMOTE_KEY] = new_remote
         values[TUNNEL_KEY] = new_tunnel
-        if old_form:
-            values.update(driver=None, address=None, port=None)
     return values
 
 
@@ -283,6 +283,8 @@ def save(path: Path, body: Dict[str, Any]) -> None:
         configuration_parameters.save(path, body["parameters"])
     if body.get("scene"):
         configuration_scene.save(path, body["scene"])
+    if body.get("fm"):
+        configuration_fm.save(path, body["fm"])
 
 
 def _tcp(address: str, port: int, timeout: float) -> Tuple[bool, str]:

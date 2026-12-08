@@ -465,9 +465,7 @@ def linked():
     entry = DeviceEntry.from_dict(
         {
             "name": "electron",
-            "driver": "remote",
-            "address": "127.0.0.1",
-            "port": server.port,
+            "remote": f"127.0.0.1:{server.port}",
         }
     )
     resolved = resolve_device_entries([], {"electron": entry}, "Demo")

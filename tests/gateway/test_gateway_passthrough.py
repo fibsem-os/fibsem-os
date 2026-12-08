@@ -11,7 +11,7 @@ import uvicorn
 from fastapi.testclient import TestClient
 
 from fibsem.gateway.gateway import Gateway
-from fibsem.gateway.passthrough import CONNECT_FIRST, PassThrough, is_stop
+from fibsem.gateway.passthrough import CONNECT_FIRST, NO_SECRET, PassThrough, is_stop
 from fibsem.gateway.server import GatewayAuth, build_gateway_app
 from fibsem.server.pairing import HUB, OPERATOR, PairedTokens, Pairing
 from tests.waiting import free_port, wait_for
@@ -383,3 +383,42 @@ def test_each_server_gets_its_own_secret(tmp_path):
     app["url"] = "http://app.test"
     through.get("/app/agent/plan", headers=_as(AGENT))
     assert seen == [("host.test", "host-secret"), ("app.test", "app-secret")]
+
+
+def test_a_server_refusing_for_want_of_the_secret_never_unpairs_the_page(tmp_path):
+    """A server an earlier gateway left running refuses this one's calls (401
+    through_gateway): the page gets a 502 saying so, never the 401 it reads as
+    its token refused. A token the server refuses still comes back a 401."""
+    import json
+
+    def server(request):
+        error = (
+            "through_gateway"
+            if request.headers.get("x-fibsem-gateway") is None
+            else "unauthorized"
+        )
+        return httpx.Response(
+            401,
+            headers={"content-type": "application/json"},
+            stream=httpx.ByteStream(
+                json.dumps({"detail": {"error_type": error, "message": "x"}}).encode()
+            ),
+        )
+
+    secret = {"host": None}
+    passthrough = PassThrough(
+        lambda: "http://app.test",
+        transport=httpx.MockTransport(server),
+        secret=lambda: "app-secret",
+        host=lambda: "http://host.test",
+        host_secret=lambda: secret["host"],
+    )
+    through = TestClient(_gateway_app(tmp_path, None, passthrough))
+    answer = through.get("/app/library/playbooks", headers=_as(OPERATOR_TOKEN))
+    assert answer.status_code == 502
+    assert answer.json()["detail"]["error_type"] == NO_SECRET
+    assert "Agent Server" in answer.json()["detail"]["message"]
+    secret["host"] = "host-secret"
+    answer = through.get("/app/library/playbooks", headers=_as(OPERATOR_TOKEN))
+    assert answer.status_code == 401
+    assert answer.json()["detail"]["error_type"] == "unauthorized"

@@ -62,10 +62,9 @@ def _own_orientation(data: dict) -> None:
     devices = data["hardware"]["devices"]
     next(d for d in devices if d["name"] == "stage")["rotation_reference"] = -70
     fm = next(d for d in devices if d["name"] == "fm")
-    fm.pop("available_orientations", None)
     fm.update(
         offset={"x": 48.7852e-3, "y": -0.087e-3},
-        pose={"r": 107, "t": 20.3},
+        orientations=[{"name": "FM", "r": 107, "t": 20.3}],
         range={"x": 20e-3, "y": 30e-3},
     )
     data["calibration"]["devices"]["fm"] = {"origin": {"x": 48.7852e-3, "y": -0.087e-3}}

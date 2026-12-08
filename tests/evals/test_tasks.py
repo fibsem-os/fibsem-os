@@ -49,7 +49,7 @@ def test_each_sim_generator_is_named_once_and_has_a_writer():
 def test_every_task_in_every_folder_is_found():
     folders = Path(tasks.__file__).parent
     modules = [p for p in folders.glob("*/task*.py")]
-    assert len(NAMES) == len(modules) == 13
+    assert len(NAMES) == len(modules) == 14
 
 
 def test_each_scripted_baseline_resolves_to_a_function():

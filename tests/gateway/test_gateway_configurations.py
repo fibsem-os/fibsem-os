@@ -34,9 +34,7 @@ hardware:
         enabled:      true             # the ion column
       - name: fm
         enabled:      true             # the METEOR
-        driver:       remote           # served from its own computer
-        address:      127.0.0.1
-        port:         8765
+        remote:       127.0.0.1:8765   # served from its own computer
 defaults:
     apply_on_connect: false
 """
@@ -107,14 +105,12 @@ def test_a_save_changes_only_its_lines_and_keeps_comments(tmp_path):
     assert len(changed) == 2
 
 
-def test_an_older_remote_entry_is_rewritten_when_its_computer_changes(tmp_path):
+def test_a_remote_entry_gains_a_tunnel_when_its_computer_changes(tmp_path):
     path = tmp_path / "sem.yaml"
     path.write_text(COMMENTED)
     body = _body(configurations.describe(path))
     body["computers"][0]["tunnel"] = "meteor@meteor-pc"
     configurations.save(path, body)
-    text = path.read_text()
-    assert "driver:" not in text and "address:      127.0.0.1" not in text
     fm = {d["name"]: d for d in configurations.describe(path)["devices"]}["fm"]
     assert fm["served_from"] == "127.0.0.1:8765" and fm["on"] is True
     assert configurations.describe(path)["computers"][0]["tunnel"] == "meteor@meteor-pc"

@@ -1,5 +1,6 @@
 """A matrix run: the same cases, on one commit, under every combination of
-model, ablation variant (`variants`) and playbook (the base one or each case's own),
+model, ablation variant (`variants`) and playbook (by name; the base one,
+fibsem-agent, unless more are asked for),
 each combination ("cell") in its own folder. Repeat 1 of every cell runs
 before repeat 2 of any, so a matrix stopped part way is still even; run it
 again into the same folder to carry on."""
@@ -9,15 +10,20 @@ import json
 from collections import defaultdict
 from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import Any, Callable, Dict, Iterable, List, Optional
+from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 
 from fibsem.ai.evals import tasks
-from fibsem.ai.evals.core import trace, visual
+from fibsem.ai.evals.core import trace, variants, visual
 from fibsem.ai.evals.core.cases import Case
-from fibsem.ai.evals.core.runner import CASE_PLAYBOOK, RunConfig, run_cases
+from fibsem.ai.evals.core.runner import (
+    RESULT,
+    RunConfig,
+    case_budget,
+    run_cases,
+    run_dir,
+)
 
 MATRIX = "matrix.json"
-PLAYBOOKS = ("base", CASE_PLAYBOOK)
 
 
 @dataclass(frozen=True)
@@ -36,7 +42,7 @@ class Cell:
             out=Path(out) / self.name,
             model=self.model,
             variant=self.variant,
-            playbook=CASE_PLAYBOOK if self.playbook == CASE_PLAYBOOK else None,
+            playbook=self.playbook,
         )
 
 
@@ -77,14 +83,69 @@ def run_matrix(
     grid: List[Cell],
     base: RunConfig,
     on_result: Optional[Callable[[Dict[str, Any]], None]] = None,
+    on_start: Optional[Callable[[Cell, Case, int], None]] = None,
 ) -> List[Dict[str, Any]]:
-    """Every cell, repeat by repeat; the results in the order they finish."""
+    """Every cell, repeat by repeat; the results in the order they finish.
+    *on_start* hears of each run as it starts: its cell, case and repeat."""
     results = []
     for repeat in range(1, base.repeats + 1):
         for cell in grid:
             config = replace(cell.config(base, out), repeats=repeat)
-            results += run_cases(cases, config, on_result)
+            started = None
+            if on_start is not None:
+                started = lambda case, r, cell=cell: on_start(cell, case, r)  # noqa: E731
+            results += run_cases(cases, config, on_result, started)
     return results
+
+
+def plan_text(cases: List[Case], out: Path, grid: List[Cell], base: RunConfig) -> str:
+    """What a matrix will run, before it starts: a table of models against
+    variants (and playbooks), each with its runs and how many already have
+    their result and are kept; then the cases and the spending cap."""
+    out = Path(out)
+    columns = list(dict.fromkeys((c.variant, c.playbook) for c in grid))
+    models = list(dict.fromkeys(c.model for c in grid))
+    one_playbook = len({p for _, p in columns}) == 1
+    heads = [v if one_playbook else f"{v}, {p}" for v, p in columns]
+    rows = []
+    total = to_run = 0
+    cap = 0.0
+    for model in models:
+        row = []
+        for variant, playbook in columns:
+            cell = Cell(model, variant, playbook)
+            if cell not in grid:
+                row.append("-")
+                continue
+            config = cell.config(base, out)
+            runs = [(case, r) for case in cases for r in range(1, base.repeats + 1)]
+            left = [
+                case
+                for case, r in runs
+                if not (run_dir(config, case, r) / RESULT).is_file()
+            ]
+            total += len(runs)
+            to_run += len(left)
+            cap += sum(case_budget(case, config) for case in left)
+            kept = len(runs) - len(left)
+            row.append(f"{len(runs)} runs" + (f" ({kept} kept)" if kept else ""))
+        rows.append([model, *row])
+    lines = visual.aligned(["Model", *heads], rows)
+    playbook = columns[0][1] if one_playbook else None
+    return "\n".join(
+        [
+            f"Matrix into {out}",
+            f"{len(cases)} cases x {base.repeats} repeats per cell"
+            + (f", playbook: {playbook}" if playbook else ""),
+            "",
+            *lines,
+            "",
+            f"{total} runs: {total - to_run} kept, {to_run} to run, at most "
+            f"${base.budget_usd:.2f} each unless a case sets its own "
+            f"(${cap:.2f} in all).",
+            "Cases: " + ", ".join(c.id for c in cases),
+        ]
+    )
 
 
 def _task_skills(case_id: str, items) -> List[str]:
@@ -95,7 +156,7 @@ def _task_skills(case_id: str, items) -> List[str]:
     return sorted({tasks.get(n).skill for n in names if tasks.get(n)})
 
 
-def skills_table(folders: List[Path]) -> str:
+def skills_table(folders: List[Path], names: Optional[List[str]] = None) -> str:
     """For each case and cell, the repeats that read every skill the case's
     task is decided by."""
     cells_: Dict[str, Dict[int, str]] = defaultdict(dict)
@@ -107,32 +168,76 @@ def skills_table(folders: List[Path]) -> str:
                 for run_folder, _ in items
             ]
             cells_[case_id][n] = f"{sum(read)}/{len(read)}"
-    names = [Path(f).name for f in folders]
-    lines = [
-        "| Case: task skill read | " + " | ".join(names) + " |",
-        "|---" * (len(names) + 1) + "|",
+    return _case_table("Case: task skill read", cells_, folders, names)
+
+
+def code_table(folders: List[Path], names: Optional[List[str]] = None) -> str:
+    """For each case and cell, the repeats that ran code (a command or a
+    script of their own), and how many commands they ran in all."""
+    cells_: Dict[str, Dict[int, str]] = defaultdict(dict)
+    for n, folder in enumerate(folders):
+        for case_id, items in visual.load_runs(folder).items():
+            ran = [len(trace.read_run(run_folder).ran) for run_folder, _ in items]
+            cells_[case_id][n] = f"{sum(r > 0 for r in ran)}/{len(ran)} ({sum(ran)})"
+    return _case_table("Case: ran code (commands)", cells_, folders, names)
+
+
+def _case_table(title, cells_, folders, names) -> str:
+    rows = [
+        [case_id] + [cells_[case_id].get(n, "-") for n in range(len(folders))]
+        for case_id in sorted(cells_)
     ]
-    for case_id in sorted(cells_):
-        row = [cells_[case_id].get(n, "-") for n in range(len(folders))]
-        lines.append(f"| {case_id} | " + " | ".join(row) + " |")
-    return "\n".join(lines)
+    head = [title, *(names or [Path(f).name for f in folders])]
+    return "\n".join(visual.aligned(head, rows))
 
 
 def matrix_markdown(out: Path, cases_root: Optional[Path] = None) -> str:
     """The matrix's results: hits and cost per case and cell, then how often
-    each cell read the task's skill."""
+    each cell read the task's skill and ran code."""
     out = Path(out)
     record = json.loads((out / MATRIX).read_text())
-    folders = [out / name for name in record["cells"] if (out / name).is_dir()]
-    if not folders:
+    names = [n for n in record["cells"] if (out / n).is_dir()]
+    if not names:
         return f"# Matrix: {out.name}\n\nNo runs yet."
+    folders = [out / n for n in names]
+    labels = _labels(names)
     version = record.get("version") or {}
+    runs = [
+        r
+        for folder in folders
+        for items in visual.load_runs(folder).values()
+        for _, (r, _) in items
+    ]
+    spent = sum(float(r.get("spent_usd") or 0) for r in runs)
+    playbooks = {_split(n)[2] for n in names}
     return "\n\n".join(
         [
             f"# Matrix: {out.name}",
-            f"Commit {version.get('commit')}, skills {version.get('skills')}, "
-            f"knowledge {version.get('knowledge')}.",
-            visual.compare_table(folders, cases_root),
-            skills_table(folders),
+            f"{len(runs)} runs, ${spent:.2f} in all. Commit {version.get('commit')}, "
+            f"skills {version.get('skills')}"
+            + (f", playbook {next(iter(playbooks))}" if len(playbooks) == 1 else "")
+            + ".",
+            "Hits of repeats (mean cost of a run), scored on the keys as they are now:",
+            visual.compare_table(folders, cases_root, labels, with_ran=False),
+            skills_table(folders, labels),
+            code_table(folders, labels),
         ]
     )
+
+
+def _labels(names: List[str]) -> List[str]:
+    """Short column titles: "opus code", with the playbook only when the
+    matrix ran more than one."""
+    parts = [_split(n) for n in names]
+    one = len({p[2] for p in parts}) == 1
+    return [f"{m} {v}" if one else f"{m} {v}, {p}" for m, v, p in parts]
+
+
+def _split(name: str) -> Tuple[str, str, str]:
+    """A cell's name back into its model, variant and playbook; a variant's
+    name may hold a dash (no-verifier), a model's may not."""
+    model, rest = name.split("-", 1)
+    for variant in sorted(variants.VARIANTS, key=len, reverse=True):
+        if rest.startswith(variant + "-"):
+            return model, variant, rest[len(variant) + 1 :]
+    return model, rest, ""

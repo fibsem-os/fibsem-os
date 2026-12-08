@@ -2,8 +2,12 @@
 the gateway.
 
 The gateway makes a new secret at each start of a server (the App Server, the
-Agent Server) and hands it through the server's environment (`ENV`), never on
-disk. The server takes it out of its environment at once, so the programs it
+Agent Server) and hands it through the server's environment (`ENV`). The App
+Server also writes it into its discovery file (this user's alone, beside the
+operator token), so a gateway started after a killed one still reaches the app
+it finds running; the Agent Server's is kept in memory only, and a leftover one
+is replaced (`fibsem.gateway.agent_process`). The server takes it out of its
+environment at once, so the programs it
 starts in turn (the agent, a code sandbox) never see it, and while this PC's
 gateway runs it refuses every call that doesn't carry it (`HEADER`), whoever
 makes it: the operator's token or an agent's are still checked as ever, after.
@@ -24,11 +28,13 @@ from typing import Optional
 
 from fibsem.api.discovery import read_gateway_file
 
-__all__ = ["ENV", "HEADER", "GatewayOnly", "is_stop", "take"]
+__all__ = ["ENV", "HEADER", "REFUSED", "GatewayOnly", "is_stop", "take"]
 
 ENV = "FIBSEM_GATEWAY_SECRET"
 # What the gateway adds to every call it passes on or makes itself.
 HEADER = "X-Fibsem-Gateway"
+# The error type of a call refused for not carrying it.
+REFUSED = "through_gateway"
 
 _STOP = re.compile(r"(^|_)(stop|halt|abort)(_|$)")
 # Never refused for coming another way: liveness, and the page's own files.
@@ -65,7 +71,7 @@ def _refusal(gateway: dict) -> bytes:
     return json.dumps(
         {
             "detail": {
-                "error_type": "through_gateway",
+                "error_type": REFUSED,
                 "message": "This PC's gateway started this server, so every call "
                 f"comes through it ({gateway.get('url', 'port 8010')}).",
             }

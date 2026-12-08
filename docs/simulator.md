@@ -584,7 +584,7 @@ are in degrees, ranges are two-element lists, lengths in metres.
 | `cell_type` | rpe | `rpe` (default), `mammalian`, `neuron`, `yeast`, `bacteria`, `mixed`, `none`; in a waffle `yeast`, `rpe`, `celegans`, `none`; in a carrier those and `drosophila` |
 | `extent` | unset | content is grown over +/- extent/2 about the grid centre, on the grid's disc (m); unset fills the whole grid |
 | `rpe_density` | 3 | rpe: cells per 150 x 150 um |
-| `rpe_radius` | [1.1e-05, 2.1e-05] | rpe: cell radius range (m) |
+| `rpe_radius` | [1.4e-05, 2.6e-05] | rpe: cell radius range (m) |
 | `mammalian_density` | 7 | mammalian: cells per 150 x 150 um |
 | `mammalian_radius` | [1.8e-05, 3e-05] | mammalian: body radius range (m) |
 | `nucleus_radius` | [5e-06, 7e-06] | mammalian: nucleus radius range (m) |
@@ -623,6 +623,7 @@ are in degrees, ranges are two-element lists, lengths in metres.
 | `damage_current` | 6e-11 | the milling current `damage_below` is given at (A); 0 and the current makes no difference |
 | `charging` | 1 | SEM charging strength on an uncoated grid (0 = never) |
 | `fib_charging` | 1 | FIB charging strength on an uncoated grid (0 = never) |
+| `cell_shading` | 1 | cells a little darker than the film and lit from the detector's side, as real overviews show them (0 = the old bright cells) |
 | `gis_thickness` | 0 | GIS coat the grid starts with (m) |
 | `sputter_thickness` | 0 | sputter coat the grid starts with (m) |
 

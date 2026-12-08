@@ -117,3 +117,55 @@ def test_the_gateway_hands_each_start_its_own_secret_and_sends_it(
     finally:
         child_secrets.forget(4242)
     assert child_secrets.for_server(found) is None
+
+
+def test_the_gateway_tells_a_server_wanting_a_secret_from_one_started_by_hand(
+    gateway_runs, monkeypatch
+):
+    """`wants_a_secret` asks with no token: a server an earlier gateway
+    started refuses for the secret, one started by hand only for the token."""
+    import httpx
+
+    from fibsem.gateway import agent_process
+
+    def asking(client):
+        def get(url, **kwargs):
+            answer = client.get("/capabilities")
+            return httpx.Response(answer.status_code, content=answer.content)
+
+        return get
+
+    monkeypatch.setattr(httpx, "get", asking(_app()))
+    assert agent_process.wants_a_secret("http://127.0.0.1:8030")
+    plain = FastAPI()
+
+    @plain.get("/capabilities")
+    def refused():
+        from fastapi import HTTPException
+
+        raise HTTPException(401, {"error_type": "unauthorized", "message": "x"})
+
+    monkeypatch.setattr(httpx, "get", asking(TestClient(plain)))
+    assert not agent_process.wants_a_secret("http://127.0.0.1:8030")
+
+    def unreachable(url, **kwargs):
+        raise httpx.ConnectError("no")
+
+    monkeypatch.setattr(httpx, "get", unreachable)
+    assert not agent_process.wants_a_secret("http://127.0.0.1:8030")
+
+
+def test_a_handed_secret_is_written_for_the_next_gateway(tmp_path):
+    """An App Server the gateway started writes the secret it was handed, so a
+    gateway that replaces a killed one finds it."""
+    import json
+
+    from fibsem.api.discovery import write_discovery_file
+
+    auth = SimpleNamespace(gateway_secret=SECRET, from_gateway=True, connect_token=None)
+    path = write_discovery_file(
+        "127.0.0.1", 8001, auth, path=tmp_path / "app.json", gateway_secret=True
+    )
+    found = json.loads(path.read_text())
+    assert found["gateway_secret"] == SECRET
+    assert child_secrets.for_server(found) == SECRET

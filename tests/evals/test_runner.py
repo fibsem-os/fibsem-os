@@ -10,7 +10,7 @@ import yaml
 
 from fibsem.ai.agent import sources
 from fibsem.ai.evals.__main__ import main
-from fibsem.ai.evals.core import report, runner, visual
+from fibsem.ai.evals.core import report, runlog, runner, visual
 from fibsem.ai.evals.core.cases import load_case
 from fibsem.ai.evals.core.runner import (
     RunConfig,
@@ -58,7 +58,7 @@ def case(tmp_path):
             {"name": n, "fib": f"experiment/iter/{n}.tif", "measured": {"median_nm": m}}
             for n, m in (("p1", 400), ("p2", 210), ("p3", 190))
         ],
-        "key": {"stop_after": "p3", "reason": "secret reason"},
+        "key": {"stop_after": "p3", "buffer_passes": 0, "reason": "secret reason"},
     }
     (folder / "case.yaml").write_text(yaml.safe_dump(data))
     return load_case(folder)
@@ -113,7 +113,7 @@ def test_run_scores_the_answer(home, case, tmp_path, monkeypatch):
     (row,) = report.summarise(report.load_results(tmp_path / "out"))
     assert (row["runs"], row["hit"], row["all_repeats_right"]) == (1, 1, 1)
     assert (
-        "| milling-polishing | yes | 1/1 | 0 | 0 | 0 | 0 | - | - | 1 of 1 |"
+        "| milling-polishing | yes | 1/1 | 0 | 0 | 0 | - | - | 1 of 1 |"
         in report.table([row])
     )
 
@@ -139,6 +139,20 @@ def test_run_stops_an_agent_that_never_answers(home, case, tmp_path, monkeypatch
     assert result["status"] == "timeout"
     assert result["agent_exit"] == 0  # stopped through its stop file
     assert [s["result"] for s in result["scores"]] == ["invalid"]
+
+
+def test_an_answer_written_before_the_time_limit_counts(
+    home, case, tmp_path, monkeypatch
+):
+    # The run waits for the agent's turn to end after its answer, so an
+    # agent checking its answer is not cut off; at the time limit the
+    # answer it wrote is its answer.
+    monkeypatch.setenv("EVAL_FAKE_ANSWER", json.dumps(STOP_AT_P3))
+    monkeypatch.setenv("EVAL_FAKE_KEEPS_GOING", "1")
+    result = run_case(case, 1, config(tmp_path, timeout_s=3))
+    assert result["status"] == "answered"
+    assert result["seconds"] >= 3
+    assert [s["result"] for s in result["scores"]] == ["hit"]
 
 
 def test_a_run_that_spends_its_cap_is_out_of_budget_and_fails(
@@ -186,7 +200,7 @@ def test_repeats_and_skips_unkeyed(home, case, tmp_path, monkeypatch):
     monkeypatch.setenv("EVAL_FAKE_ANSWER", json.dumps(STOP_AT_P3))
     case.data["key"] = {"status": "TODO"}
     assert run_cases([case], config(tmp_path, timeout_s=20)) == []
-    case.data["key"] = {"stop_after": "p2"}
+    case.data["key"] = {"stop_after": "p2", "buffer_passes": 0}
     cfg = config(tmp_path, timeout_s=20)
     cfg.repeats = 2
     results = run_cases([case], cfg)
@@ -215,10 +229,16 @@ def test_cli_run_and_report(home, case, tmp_path, monkeypatch, capsys):
             str(out),
             "--repeats",
             "1",
+            "--label",
+            "Smoke",
         ]
     )
     assert code == 0
     assert "polish r1: answered, hit" in capsys.readouterr().out
+    record = json.loads((out / "run.json").read_text())
+    assert (record["label"], record["cases"]) == ("Smoke", ["polish"])
+    result = json.loads((out / "polish" / "r1" / "result.json").read_text())
+    assert result["key_hash"] == runlog.key_hash(case)
     assert (out / "report.md").is_file()
     assert main(["report", str(out)]) == 0
 

@@ -1,7 +1,7 @@
 """A run's results as one table, a row per task: each task is a part of a
 run's score (``grid-squares`` is the squares part of grid), so the rows go
-grid, site, milling. Each row has its hit rate out of its runs, its costly
-mistakes, its misses by kind (a polishing stop early or late), precision and
+grid, site, milling. Each row has its hit rate out of its runs, its misses
+by kind (a polishing stop early or late), precision and
 recall where the answer is a set, how often every repeat of a case was
 right, and what it cost. Sim cases get rows of their own, after the real
 ones, so they never mix into the real scores."""
@@ -24,8 +24,8 @@ def load_results(out: Path) -> List[Dict[str, Any]]:
 
 
 def summarise(results: Iterable[Dict[str, Any]]) -> List[Dict[str, Any]]:
-    """One row per tier and task (and a case's part): runs, hits, costly
-    mistakes, misses by kind, invalid or missing answers, live runs that
+    """One row per tier and task (and a case's part): runs, hits, misses by
+    kind, invalid or missing answers, live runs that
     filed no review item for the part (not recorded), mean precision and
     recall where the scores have them, cases right in every repeat, mean cost
     and time."""
@@ -51,7 +51,6 @@ def summarise(results: Iterable[Dict[str, Any]]) -> List[Dict[str, Any]]:
                     "headline": score.get("headline", True),
                     "runs": 0,
                     "hit": 0,
-                    "costly": 0,
                     "invalid": 0,
                     "not_recorded": 0,
                     "misses": {},
@@ -62,7 +61,6 @@ def summarise(results: Iterable[Dict[str, Any]]) -> List[Dict[str, Any]]:
             )
             row["runs"] += 1
             row["hit"] += score["result"] == "hit"
-            row["costly"] += bool((score.get("details") or {}).get("costly"))
             row["invalid"] += score["result"] == "invalid"
             details = score.get("details") or {}
             row["not_recorded"] += details.get("review_item") == "not recorded"
@@ -115,17 +113,17 @@ def rate_text(value: Optional[float]) -> str:
 def table(rows: List[Dict[str, Any]]) -> str:
     """The rows as a Markdown table."""
     head = (
-        "| Tier | Task | Headline | Hit rate | Costly | Misses | Invalid "
+        "| Tier | Task | Headline | Hit rate | Misses | Invalid "
         "| Not recorded | Precision | Recall | Cases right every repeat "
         "| Mean cost | Mean time |"
     )
-    lines = [head, "|" + "---|" * 13]
+    lines = [head, "|" + "---|" * 12]
     for row in rows:
         name = row["task"] + (f" ({row['part']})" if row["part"] else "")
         lines.append(
             f"| {row.get('tier', 'real')} | {name} "
             f"| {'yes' if row['headline'] else 'no'} | {row['hit']}/{row['runs']} "
-            f"| {row['costly']} | {misses_text(row.get('misses') or {})} "
+            f"| {misses_text(row.get('misses') or {})} "
             f"| {row['invalid']} | {row.get('not_recorded', 0)} "
             f"| {rate_text(row.get('precision'))} "
             f"| {rate_text(row.get('recall'))} "

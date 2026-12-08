@@ -48,7 +48,7 @@ def test_the_serve_flag_is_the_same_one_entry_file():
 def test_a_remote_entry_is_refused(tmp_path):
     path = _server_file(
         tmp_path,
-        {"name": "fm", "type": "fm", "driver": "remote", "address": "10.0.0.2"},
+        {"name": "fm", "type": "fm", "remote": "10.0.0.2:8765"},
     )
     with pytest.raises(ValueError, match="host's configuration"):
         configured_devices(path)

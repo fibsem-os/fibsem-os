@@ -29,7 +29,7 @@ def _microscope(tmp_path, listed=("FIB", "MILLING")):
     """The offset simulator, its FM imaging from *listed*, calibrated in FIB."""
     settings = utils.load_yaml(IFLM_CONFIG)
     (fm,) = [d for d in settings["hardware"]["devices"] if d["name"] == "fm"]
-    fm["available_orientations"] = list(listed)
+    fm["orientations"] = list(listed)
     path = tmp_path / "configuration.yaml"
     utils.save_yaml(path, settings)
     microscope, _ = utils.setup_session(config_path=str(path))

@@ -2,9 +2,11 @@
 
 Each panel runs one command of the coating service (`fibsem.services.coating`),
 the same command the agent's coating tools call, off the GUI thread and in control
-of the microscope. A panel shows only when its device is fitted. The deposition
-position is the instrument's and is shown, not edited. The devices' single commands
-(insert, open, ...) stay in the configuration window's Devices tab.
+of the microscope. A panel shows only when its device is fitted. A fixed
+deposition position (an Arctis) is shown, not edited. Elsewhere the operator
+chooses the grid, and Deposit stays off until the chosen grid's holder slot has a
+saved GIS position. The devices' single commands (insert, open, ...) stay in the
+configuration window's Devices tab.
 """
 
 from __future__ import annotations
@@ -15,6 +17,7 @@ from typing import Any, List, Optional
 from qtpy.QtCore import QTimer
 from qtpy.QtWidgets import (
     QCheckBox,
+    QComboBox,
     QFormLayout,
     QHBoxLayout,
     QLabel,
@@ -24,9 +27,15 @@ from qtpy.QtWidgets import (
 )
 
 from fibsem.devices.runs import RUNNING
-from fibsem.services.coating import CoatingProgress, CoatingStatus, position_text
+from fibsem.services.coating import (
+    PURGE_SECONDS,
+    CoatingProgress,
+    CoatingStatus,
+    position_text,
+)
+from fibsem.structures.settings import GIS_DEPOSITION_POSITION
 from fibsem.structures.system import InsertableDeviceState
-from fibsem.theme.tokens import TEXT_MUTED_COLOR
+from fibsem.theme.tokens import TEXT_MUTED_COLOR, WARN_COLOR
 from fibsem.ui import stylesheets
 from fibsem.ui.control import control_of
 from fibsem.ui.qt.main_thread import ensure_main_thread
@@ -62,6 +71,18 @@ def _muted(text: str) -> QLabel:
     return label
 
 
+class _GridCombo(QComboBox):
+    """The holder's grids, read again each time the list opens."""
+
+    def __init__(self, refresh: Any, parent: Optional[QWidget] = None):
+        super().__init__(parent)
+        self._refresh = refresh
+
+    def showPopup(self) -> None:
+        self._refresh()
+        super().showPopup()
+
+
 def _seconds_box(value: float) -> ValueSpinBox:
     box = ValueSpinBox(suffix="s", minimum=1, maximum=_MAX_SECONDS, step=1, decimals=0)
     box.setValue(value)
@@ -83,6 +104,8 @@ class CoatingWidget(QWidget):
         layout.setSpacing(8)
         self.sputter_panel: Optional[TitledPanel] = None
         self.gis_panel: Optional[TitledPanel] = None
+        self.deposit_grid: Optional[_GridCombo] = None
+        self._holder_signal: Any = None
         if self.coating.commands["sputter"].available:
             self.sputter_panel = self._build_sputter()
             layout.addWidget(self.sputter_panel)
@@ -99,6 +122,12 @@ class CoatingWidget(QWidget):
                 if name in gis.parameters:
                     getattr(gis, name).changed.connect(self._on_gis_changed)
             self._show_gis_state()
+        if self.deposit_grid is not None:
+            self._fill_grids()
+            sample_handling = getattr(microscope, "sample_handling", None)
+            self._holder_signal = getattr(sample_handling, "holder_changed", None)
+            if self._holder_signal is not None:
+                self._holder_signal.connect(self._on_holder_changed)
 
     # -- the panels ----------------------------------------------------------------
 
@@ -147,30 +176,56 @@ class CoatingWidget(QWidget):
         form.addRow("State", self.gis_state)
         self.deposit_seconds = _seconds_box(30)
         form.addRow("Time", self.deposit_seconds)
+        self.purge_seconds = ValueSpinBox(
+            suffix="s", minimum=0, maximum=60, step=1, decimals=0
+        )
+        self.purge_seconds.setValue(0)
+        self.purge_seconds.setToolTip(
+            "Purge the line with the needle out before inserting; 0 for no purge. "
+            f"Purge on its own uses this time, or {PURGE_SECONDS:g} s at 0."
+        )
+        form.addRow("Purge", self.purge_seconds)
         position = None
         if "deposition_position" in self.coating.parameters:
             position = self.coating.deposition_position.get_value()
+        self.deposit_note = QLabel()
+        self.deposit_note.setWordWrap(True)
+        self.deposit_note.setStyleSheet(
+            f"color: {WARN_COLOR}; background: transparent;"
+        )
+        self.deposit_note.setVisible(False)
+        if position is None:
+            self.deposit_grid = _GridCombo(self._fill_grids)
+            self.deposit_grid.currentIndexChanged.connect(self._on_grid_chosen)
+            form.addRow("Grid", self.deposit_grid)
         self.deposit_position = QLabel(position_text(position))
+        self.deposit_position.setWordWrap(True)
         form.addRow("Position", self.deposit_position)
         lay.addLayout(form)
-        if position is not None:
-            lay.addWidget(
-                _muted(
-                    "Moves here, inserts, warms, opens for the time, closes and "
-                    "retracts, then returns the stage to where it started."
-                )
+        lay.addWidget(self.deposit_note)
+        lay.addWidget(
+            _muted(
+                "Moves there, inserts, warms, opens for the time, closes and "
+                "retracts, then returns the stage to where it started."
             )
-        else:
-            lay.addWidget(
-                _muted("Inserts, warms, opens for the time, closes and retracts.")
-            )
+        )
         self.deposit_progress = FibsemProgressWidget(inner)
         self.deposit_progress.setVisible(False)
         lay.addWidget(self.deposit_progress)
+        buttons = QHBoxLayout()
+        self.purge_button = QPushButton("Purge")
+        self.purge_button.setStyleSheet(stylesheets.SECONDARY_BUTTON_STYLESHEET)
+        self.purge_button.setToolTip(
+            "Warm the gas and open the valve with the needle out, so the first gas "
+            "goes into the chamber. The stage doesn't move."
+        )
+        self.purge_button.clicked.connect(self.run_purge)
+        buttons.addWidget(self.purge_button)
         self.deposit_button = QPushButton("Deposit")
         self.deposit_button.setStyleSheet(stylesheets.PRIMARY_BUTTON_STYLESHEET)
         self.deposit_button.clicked.connect(self._on_deposit_clicked)
-        lay.addWidget(self.deposit_button)
+        buttons.addWidget(self.deposit_button, 1)
+        lay.addLayout(buttons)
         return TitledPanel("GIS Deposition", content=inner)
 
     # -- running -------------------------------------------------------------------
@@ -186,7 +241,96 @@ class CoatingWidget(QWidget):
         )
 
     def run_deposit(self) -> None:
-        self._start("deposit", self.coating.deposit, self.deposit_seconds.value())
+        grid = self._chosen_grid()
+        if self.deposit_grid is not None and self._grid_problem(grid) is not None:
+            return
+        self._start(
+            "deposit",
+            self.coating.deposit,
+            self.deposit_seconds.value(),
+            grid=grid,
+            purge_seconds=self.purge_seconds.value(),
+        )
+
+    def run_purge(self) -> None:
+        self._start(
+            "purge", self.coating.purge, self.purge_seconds.value() or PURGE_SECONDS
+        )
+
+    # -- the grid to deposit on ------------------------------------------------------
+
+    def _holder(self) -> Any:
+        sample_handling = getattr(self.microscope, "sample_handling", None)
+        return getattr(sample_handling, "holder", None)
+
+    def _fill_grids(self) -> None:
+        """The holder's loaded grids, keeping the one chosen; with none chosen
+        yet, the grid the stage is over."""
+        combo = self.deposit_grid
+        if combo is None:
+            return
+        holder = self._holder()
+        names = [
+            slot.loaded_grid.name
+            for slot in (holder.occupied_slots if holder is not None else [])
+            if slot.loaded_grid is not None
+        ]
+        chosen = self._chosen_grid() or self._current_grid()
+        combo.blockSignals(True)
+        combo.clear()
+        combo.setPlaceholderText("Choose a grid")
+        combo.addItems(names)
+        combo.setCurrentIndex(names.index(chosen) if chosen in names else -1)
+        combo.blockSignals(False)
+        self._on_grid_chosen()
+
+    def _current_grid(self) -> Optional[str]:
+        sample_handling = getattr(self.microscope, "sample_handling", None)
+        try:
+            grid = sample_handling.current_grid if sample_handling else None
+        except Exception:  # noqa: BLE001 - no position read yet shows no grid
+            logger.debug("could not tell which grid the stage is over", exc_info=True)
+            return None
+        return grid.name if grid is not None else None
+
+    def _chosen_grid(self) -> Optional[str]:
+        combo = self.deposit_grid
+        if combo is None or combo.currentIndex() < 0:
+            return None
+        return combo.currentText() or None
+
+    def _grid_problem(self, grid: Optional[str]) -> Optional[str]:
+        """Why Deposit can't run on *grid*, or None when it can."""
+        if grid is None:
+            return "Choose the grid to deposit on."
+        holder = self._holder()
+        slot = holder.find_slot_by_grid_name(grid) if holder is not None else None
+        if slot is None:
+            return f"{grid} is not in a holder slot."
+        if slot.named_position(GIS_DEPOSITION_POSITION) is None:
+            return (
+                f"No GIS position is saved for {slot.name}. Save one in the "
+                "sample holder calibration (the pencil in the Sample Holder panel)."
+            )
+        return None
+
+    @ensure_main_thread
+    def _on_holder_changed(self, *_: Any) -> None:
+        self._fill_grids()
+
+    def _on_grid_chosen(self, *_: Any) -> None:
+        grid = self._chosen_grid()
+        problem = self._grid_problem(grid)
+        holder = self._holder()
+        slot = holder.find_slot_by_grid_name(grid) if holder and grid else None
+        position = slot.named_position(GIS_DEPOSITION_POSITION) if slot else None
+        self.deposit_position.setText(
+            position_text(position) if position is not None else "-"
+        )
+        # "Choose a grid" is the placeholder's to say; only a real problem shows.
+        self.deposit_note.setText(problem or "")
+        self.deposit_note.setVisible(problem is not None and grid is not None)
+        self._show_running()
 
     def _which(self) -> Optional[str]:
         """ "sputter" or "deposit" while one runs, this panel's or anyone's."""
@@ -194,7 +338,7 @@ class CoatingWidget(QWidget):
             return self._running
         latest = self.coating.runs.latest
         if latest is not None and latest.state == RUNNING:
-            if latest.command in ("sputter", "deposit"):
+            if latest.command in ("sputter", "deposit", "purge"):
                 return latest.command
         return None
 
@@ -211,7 +355,9 @@ class CoatingWidget(QWidget):
         self.worker = FunctionWorker(fn, *args, **kwargs)
         self.worker.returned.connect(self._finished)
         self.worker.errored.connect(self._errored)
-        action = "sputter coat" if which == "sputter" else "GIS deposition"
+        action = {"sputter": "sputter coat", "purge": "GIS purge"}.get(
+            which, "GIS deposition"
+        )
         self.worker.start(control=control_of(self.microscope), action=action)
 
     def _finished(self, _result: Any) -> None:
@@ -231,7 +377,7 @@ class CoatingWidget(QWidget):
         which = which or self._which()
         if which == "sputter" and self.sputter_panel is not None:
             return self.sputter_progress
-        if which == "deposit" and self.gis_panel is not None:
+        if which in ("deposit", "purge") and self.gis_panel is not None:
             return self.deposit_progress
         return None
 
@@ -261,7 +407,12 @@ class CoatingWidget(QWidget):
                 if depositing
                 else stylesheets.PRIMARY_BUTTON_STYLESHEET
             )
-            self.deposit_button.setEnabled(depositing or not busy)
+            ready = (
+                self.deposit_grid is None
+                or self._grid_problem(self._chosen_grid()) is None
+            )
+            self.deposit_button.setEnabled(depositing or (not busy and ready))
+            self.purge_button.setEnabled(not busy)
 
     @ensure_main_thread
     def _on_progress(self, report: CoatingProgress) -> None:
@@ -300,6 +451,12 @@ class CoatingWidget(QWidget):
                 signal.disconnect(slot)
             except Exception:
                 pass
+        if self._holder_signal is not None:
+            try:
+                self._holder_signal.disconnect(self._on_holder_changed)
+            except Exception:
+                pass
+            self._holder_signal = None
         if self.gis_panel is not None:
             gis = self.coating.gis
             for name in ("state", "heated", "opened", "temperature"):

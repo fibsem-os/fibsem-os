@@ -309,6 +309,8 @@ def _text(value: Any) -> str:
         return f"{mantissa}.0e{exponent}" if e and "." not in mantissa else text
     if isinstance(value, (list, tuple)):
         return "[" + ", ".join(_text(v) for v in value) + "]"
+    if isinstance(value, dict):
+        return "{" + ", ".join(f"{k}: {_text(v)}" for k, v in value.items()) + "}"
     return str(value)
 
 
@@ -322,11 +324,28 @@ def _value_replaced(line: str, key: str, value: Any) -> str:
     if found is None:
         return line
     head, old, gap, comment = found.groups()
+    if old.startswith("#"):  # a key whose value runs on below, with a comment
+        old, gap, comment = "", " ", old
     text = _text(value)
     if comment is None:
         return f"{head}{text}\n"
     room = len(old) + len(gap) - len(text)
     return f"{head}{text}{' ' * max(1, room)}{comment}\n"
+
+
+def _nested_end(region: List[str], at: int, indent: int) -> int:
+    """The line after the key at *at* and the lines its value runs on to (a
+    block map or list under it), so a new value replaces all of them."""
+    stop = at + 1
+    for i in range(at + 1, len(region)):
+        if _quiet(region[i]):
+            continue
+        deeper = _indent(region[i]) > indent
+        listed = _indent(region[i]) == indent and region[i].lstrip().startswith("- ")
+        if not (deeper or listed):
+            break
+        stop = i + 1
+    return stop
 
 
 def _edited(text: str, name: str, device: str, values: Dict[str, Any]) -> str:
@@ -386,8 +405,10 @@ def _edited(text: str, name: str, device: str, values: Dict[str, Any]) -> str:
             if match and value is None:
                 if match[0] == 0:
                     raise EntryRefused(f"{name}: {device}'s entry starts with {key}.")
-                del region[match[0]]
+                del region[match[0] : _nested_end(region, match[0], len(keys))]
             elif match:
+                if match[0] > 0:
+                    del region[match[0] + 1 : _nested_end(region, match[0], len(keys))]
                 region[match[0]] = _value_replaced(region[match[0]], key, value)
             elif value is not None:
                 region.insert(1, f"{keys}{key}: {_text(value)}\n")
