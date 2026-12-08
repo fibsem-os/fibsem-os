@@ -91,6 +91,39 @@ def test_without_a_pose_nothing_changes(tmp_path):
     )
 
 
+def _fm_click(microscope, dx: float):
+    movement = microscope.stage_movement
+    return movement.project_fm_stable_move(
+        dx, 0.0, microscope.stage.position.get_value()
+    )
+
+
+def test_an_fm_pose_off_the_half_turn_is_face_on_so_x_clicks_need_no_height(tmp_path):
+    """The FM pose is where the FM sees the shuttle face on: an image-x move there takes
+    no y or z, though the pose is 3 degrees short of the beams' half turn."""
+    microscope = _session(tmp_path, orientation={"r": 177, "t": 10})
+    microscope.stage_movement.move_to_device("FM")
+
+    before = microscope.stage.position.get_value()
+    after = _fm_click(microscope, 100e-6)
+    assert after.x - before.x == pytest.approx(100e-6)
+    assert after.y - before.y == pytest.approx(0.0, abs=1e-12)
+    assert after.z - before.z == pytest.approx(0.0, abs=1e-12)
+
+
+def test_away_from_the_fm_pose_an_x_click_still_follows_the_lean(tmp_path):
+    microscope = _session(tmp_path, orientation={"r": 177, "t": 10})
+    microscope.stage_movement.move_to_device("FM")
+    at_pose = _fm_click(microscope, 100e-6)
+    position = microscope.stage.position.get_value()
+    position.r = np.deg2rad(170)
+    microscope.stage.move_absolute(position)
+
+    off_pose = _fm_click(microscope, 100e-6)
+    assert abs(off_pose.z - position.z) > 1e-7
+    assert at_pose.z != pytest.approx(off_pose.z - position.z)
+
+
 def test_the_fm_is_travelled_to_in_its_pose_and_left_in_the_fib_pose(tmp_path):
     microscope = _session(tmp_path, orientation={"t": 10})
     movement = microscope.stage_movement

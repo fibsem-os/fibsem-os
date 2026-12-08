@@ -13,10 +13,12 @@ The predicate is tested rather than the move: AutoScript is not installed in CI,
 import os
 
 import pytest
+import yaml
 
 import fibsem.config as cfg
 from fibsem import utils
 from fibsem.structures.settings import FibsemStagePosition
+from fibsem.structures.system import FluorescenceSystemSettings
 
 IFLM_CONFIG = os.path.join(cfg.SHIPPED_CONFIG_PATH, "sim-iflm-configuration.yaml")
 ARCTIS_CONFIG = os.path.join(cfg.SHIPPED_CONFIG_PATH, "sim-arctis-configuration.yaml")
@@ -81,6 +83,41 @@ def test_with_the_objective_out_nothing_is_blocked():
     target = FibsemStagePosition(x=1e-3, z=3e-3, t=0.2, coordinate_system="RAW")
 
     assert microscope.stage_movement.without_blocked_axes(target) is target
+
+
+def _iflm_with(tmp_path, **fm_keys):
+    with open(IFLM_CONFIG) as f:
+        data = yaml.safe_load(f)
+    entry = next(d for d in data["hardware"]["devices"] if d["name"] == "fm")
+    entry.update(fm_keys)
+    path = tmp_path / "fm-blocked-axes.yaml"
+    path.write_text(yaml.safe_dump(data))
+    return _microscope(str(path))
+
+
+def test_a_site_stating_t_keeps_z_in_an_absolute_move(tmp_path):
+    """An FM the FIB-SEM does not interlock (a METEOR) states `[t]`: z still moves."""
+    microscope = _iflm_with(tmp_path, objective_blocked_axes=["t"])
+    microscope.stage_movement.move_to_orientation("FIB")
+    microscope.fm.objective.insert()
+    target = FibsemStagePosition(
+        x=1e-3, y=2e-3, z=3e-3, r=0.5, t=0.2, coordinate_system="RAW"
+    )
+
+    assert microscope.stage_movement.blocked_axes() == ("t",)
+    sent = microscope.stage_movement.without_blocked_axes(target)
+    assert (sent.x, sent.y, sent.z, sent.r, sent.t) == (1e-3, 2e-3, 3e-3, 0.5, None)
+
+
+def test_the_stated_axes_round_trip_and_absent_is_not_written():
+    stated = FluorescenceSystemSettings.from_dict({"objective_blocked_axes": ["t"]})
+    assert stated.to_dict()["objective_blocked_axes"] == ["t"]
+    assert "objective_blocked_axes" not in FluorescenceSystemSettings().to_dict()
+
+
+def test_a_stated_axis_that_is_not_a_stage_axis_is_refused():
+    with pytest.raises(ValueError, match="objective_blocked_axes"):
+        FluorescenceSystemSettings.from_dict({"objective_blocked_axes": ["focus"]})
 
 
 def test_a_system_with_no_fluorescence_microscope_does_not_restrict():
