@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { api } from "@/lib/api";
+import { Markdown } from "@/lib/markdown";
 import type { AgentPlan, ReportedSession, TranscriptLine } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { PlaybookDialog, PlaybookLine } from "./PlaybookView";
@@ -441,7 +442,12 @@ export function SidePanel({
     <div className="flex flex-col gap-3.5 text-[13px] leading-[1.45]">
       {goal || deadlines?.length || playbookShown(session) ? (
         <Section title="Goal">
-          {goal && <p className="m-0 break-words">{goal}</p>}
+          {/* The goal as the operator wrote it: its line breaks, lists and bold. */}
+          {goal && (
+            <div className="break-words [&>:first-child]:mt-0 [&>:last-child]:mb-0">
+              <Markdown text={goal} />
+            </div>
+          )}
           {started && !ended && (
             <p className="m-0 mt-1 text-muted-foreground">
               Running for {duration(Math.max(0, Math.floor((now - Date.parse(started)) / 60000)))}
