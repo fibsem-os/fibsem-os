@@ -65,8 +65,12 @@ def _point(answer: Dict[str, Any]) -> tuple:
 
 
 def _score_one(case, task, answer, key, part=None, headline=True) -> Score:
+    eval_task = tasks.get(task)
     try:
-        result, details = tasks.get(task).score(case, answer or {}, key)
+        if eval_task is None:
+            # a case from before a task was renamed or removed
+            raise InvalidAnswer(f"no eval task named {task!r}")
+        result, details = eval_task.score(case, answer or {}, key)
     except InvalidAnswer as e:
         result, details = "invalid", {"error": str(e)}
     return Score(
