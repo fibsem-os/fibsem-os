@@ -47,7 +47,7 @@ Try it on one computer:
     python -m fibsem.server.devices --config devices.yaml  # or what a file lists
 
 On a METEOR's Linux PC, serving its real FM to the PC that drives the beams (see
-INSTALLATION.md, "Delmic METEOR"), from a file naming the FM and where to serve it:
+docs/meteor.md), from a file naming the FM and where to serve it:
 
     # ~/.fibsem/device-server.yaml
     info: {manufacturer: Odemis, name: METEOR computer}   # name: what the gateway shows
@@ -1186,14 +1186,10 @@ SERVED_FM_DRIVERS = {"fm": "Demo"}
 """The FM ``--serve`` names, and the driver whose fm entry each builds."""
 
 HOST_FM_KEYS = (
-    "address",
-    "port",
     "offset",
-    "origin",  # its older name
     "range",
-    "available_orientations",
-    "orientation",
-    "pose",  # the older name of orientation
+    "orientations",
+    "objective_blocked_axes",
     "focus_position",
     "limit_position",
     "camera_tilt",

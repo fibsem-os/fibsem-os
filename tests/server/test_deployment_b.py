@@ -64,9 +64,7 @@ def _host_config(tmp_path, port):
     """``sim-iflm`` with its FM named as remote: where the server is, and where the
     FM sits on the stage."""
     settings = utils.load_yaml(IFLM_CONFIG)
-    utils.configuration_device(settings, "fm").update(
-        driver="remote", address="127.0.0.1", port=port
-    )
+    utils.configuration_device(settings, "fm").update(remote=f"127.0.0.1:{port}")
     path = tmp_path / "host-configuration.yaml"
     utils.save_yaml(path, settings)
     return str(path)

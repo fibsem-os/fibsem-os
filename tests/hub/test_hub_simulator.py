@@ -237,9 +237,7 @@ def test_a_configuration_picked_for_the_simulator_keeps_the_demo_driver(tmp_path
                 {
                     "name": "fm",
                     "type": "fm",
-                    "driver": "remote",
-                    "address": "a",
-                    "port": 1,
+                    "remote": "a:1",
                 }
             ],
             True,

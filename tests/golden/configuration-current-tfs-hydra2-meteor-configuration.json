@@ -82,11 +82,7 @@
         "type": "beam"
       },
       {
-        "address": "127.0.0.1",
-        "available_orientations": [
-          "FM"
-        ],
-        "driver": "remote",
+        "driver": "Odemis",
         "enabled": true,
         "name": "fm",
         "objective_blocked_axes": [
@@ -96,16 +92,20 @@
           "x": 0.0487852,
           "y": -8.7e-05
         },
-        "orientation": {
-          "r": 107.0,
-          "t": 20.3
-        },
-        "port": 8765,
+        "orientations": [
+          {
+            "name": "FM",
+            "r": 107.0,
+            "t": 20.3
+          }
+        ],
         "range": {
           "x": 0.02,
           "y": 0.03
         },
+        "remote": "127.0.0.1:8765",
         "required": null,
+        "tunnel": "meteor@meteor-computer",
         "type": "fm"
       }
     ]

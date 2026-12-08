@@ -592,8 +592,9 @@ def _fm_parts(microscope: FibsemMicroscope, calibrate_sem_to_fm, fm_form) -> Lis
                 attention=False,
                 lines=[
                     (
-                        "Rotation and tilt default to the FIB pose. Applies after "
-                        "reconnecting.",
+                        "This session's place and orientation, filled by Use stage "
+                        "pose or Read; the rows below are the file's. Saved "
+                        "values apply after reconnecting.",
                         False,
                     )
                 ],

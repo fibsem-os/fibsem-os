@@ -18,6 +18,8 @@ export interface Shown {
   unit?: string;
   scale?: number;
   words?: (value: unknown) => string;
+  // An emptied box sets the value to null rather than keeping it.
+  clearable?: boolean;
 }
 
 const resolution = (v: unknown) => (Array.isArray(v) ? `${v[0]} × ${v[1]}` : String(v ?? ""));
@@ -189,6 +191,7 @@ export function Field({
           set={set}
           limits={options?.limits ?? null}
           scale={shown.scale ?? 1}
+          clearable={shown.clearable}
         />
       )}
     </label>
@@ -209,6 +212,7 @@ function Box({
   set,
   limits = null,
   scale = 1,
+  clearable = false,
 }: {
   text: string;
   unit?: string;
@@ -216,6 +220,7 @@ function Box({
   set: (value: unknown) => void;
   limits?: Choices["fields"][string]["limits"];
   scale?: number;
+  clearable?: boolean;
 }) {
   const [typed, setTyped] = useState(text);
   // An outside change (a reload, a discard) shows; the box's own typing stays as typed.
@@ -241,6 +246,7 @@ function Box({
           setTyped(e.target.value);
           const value = parse(e.target.value);
           if (value !== undefined) set(value);
+          else if (clearable && e.target.value.trim() === "") set(null);
         }}
         className="min-w-0 flex-1 border-0 bg-transparent px-2 py-1.5 text-[13px] text-foreground outline-none"
       />

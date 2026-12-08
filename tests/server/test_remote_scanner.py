@@ -96,9 +96,7 @@ def _build(server, name, type_):
         {
             "name": name,
             "type": type_,
-            "driver": "remote",
-            "address": "127.0.0.1",
-            "port": server.port,
+            "remote": f"127.0.0.1:{server.port}",
         }
     )
     cleanups = []

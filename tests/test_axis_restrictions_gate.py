@@ -51,15 +51,15 @@ def test_a_compustage_with_the_objective_out_does_not():
     assert _restricts(microscope) is False
 
 
-def test_an_offset_mount_with_the_objective_in_blocks_z_and_t():
-    """An iFLM has an objective too. It blocks z and t, and leaves the rotation, which
-    is a real axis here, to the move."""
+def test_an_offset_mount_with_the_objective_in_blocks_t_only():
+    """An iFLM has an objective too. It blocks t, and leaves z and the rotation (a
+    real axis here) to the move."""
     microscope = _microscope(IFLM_CONFIG)
     microscope.stage_movement.move_to_orientation("FIB")
     microscope.fm.objective.insert()
 
     assert microscope._fm_is_a_pose() is False
-    assert microscope.stage_movement.blocked_axes() == ("z", "t")
+    assert microscope.stage_movement.blocked_axes() == ("t",)
 
 
 def test_a_move_leaves_the_blocked_axes_alone():
@@ -72,8 +72,8 @@ def test_a_move_leaves_the_blocked_axes_alone():
 
     sent = microscope.stage_movement.without_blocked_axes(target)
 
-    assert (sent.x, sent.y, sent.z, sent.r, sent.t) == (1e-3, 2e-3, None, 0.5, None)
-    assert target.z == 3e-3, "the caller's position is not changed"
+    assert (sent.x, sent.y, sent.z, sent.r, sent.t) == (1e-3, 2e-3, 3e-3, 0.5, None)
+    assert target.t == 0.2, "the caller's position is not changed"
 
 
 def test_with_the_objective_out_nothing_is_blocked():

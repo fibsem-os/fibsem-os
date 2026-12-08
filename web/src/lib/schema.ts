@@ -1529,6 +1529,9 @@ export interface components {
         };
         MicroscopeInfo: {
             fitted: components["schemas"]["Fitted"];
+            fm_camera_tilt: {
+                [key: string]: unknown;
+            } | null;
             manufacturer: string;
             model: string;
             serial_number: string;

@@ -212,7 +212,7 @@ def test_an_offset_fm_with_no_declared_geometry_warns_at_connect(tmp_path):
 
     def drop_devices(data):
         fm = utils.configuration_device(data, "fm")
-        for key in ("offset", "available_orientations", "range"):
+        for key in ("offset", "orientations", "range", "objective_blocked_axes"):
             del fm[key]
 
     path = _write_config(tmp_path, IFLM_CONFIG, drop_devices)

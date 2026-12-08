@@ -1,6 +1,6 @@
 # A Hydra with a METEOR beside it (deployment B): fibsemOS drives the beams and the
 # stage through AutoScript on this PC, and the FM comes from a Device Server on the
-# METEOR's own Linux PC. See INSTALLATION.md, METEOR.
+# METEOR's own Linux computer. See docs/meteor.md.
 #
 # The FM entry assumes odemis's tfs_3 geometry: the FM images in the FIB pose
 # (r 180, t 17 here) and sits a pure translation from the beams. Its offset is
@@ -33,12 +33,13 @@ hardware:                                                   # what the instrumen
       - name: fm
         type: fm
         enabled:                    true                        # this site has a fluorescence microscope                       [USER]
-        driver:                     remote                      # served from the METEOR PC by a Device Server                  [SPECIFIED]
-        address:                    127.0.0.1                   # through the SSH tunnel, else the METEOR PC's address         [USER]
-        port:                       8765                        # the Device Server's port                                      [USER]
+        driver:                     Odemis                      # served from the METEOR computer by a Device Server            [SPECIFIED]
+        remote:                     127.0.0.1:8765              # its Device Server: through the SSH tunnel, else the METEOR computer's address  [USER]
+        tunnel:                     meteor@meteor-computer      # the gateway's ssh to the METEOR computer; leave out for a direct link  [USER]
         offset:                     {x: 50.6252e-3, y: 4.9832e-3}  # the FM from the beams: odemis's CALIB dx, dy      [metres][SPECIFIED]
-        available_orientations:     [FIB]                       # the objective images the sample in the FIB pose              [SPECIFIED]
+        orientations:               [FIB]                       # the objective images the sample in the FIB orientation       [SPECIFIED]
         range:                      {x: 10.0e-3, y: 30.0e-3}    # the FM's window, a half-width from its offset         [metres][SPECIFIED]
+        objective_blocked_axes:     [t]                         # an absolute move keeps z with the objective in               [SPECIFIED]
 calibration:                                                # measured at this instrument
     shuttle_pre_tilt:           35.0                        # the pre-tilt of the shuttle                                   [SPECIFIED]
 defaults:                                                   # what a session starts from

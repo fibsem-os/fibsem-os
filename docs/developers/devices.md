@@ -681,8 +681,30 @@ Each entry has:
 | `required` | Whether connecting fails if the device cannot be built. Defaults to `true` for a device the file lists, since the site says it has it; `false` logs a failed build and leaves the device out. A device only the backend assumes (one the file doesn't list) is logged, left out and marked not fitted. |
 | `roles` | Binds a role of this device to another entry by name (`{scanner: scan_generator}`). Every backend binds it; see [Binding a role from the configuration](#binding-a-role-from-the-configuration). |
 
-Every other key belongs to the device or its driver (`column_tilt`, `address`,
-`port`, ...) and sits beside these in the entry.
+Every other key belongs to the device or its driver (`column_tilt`, ...) and sits
+beside these in the entry.
+
+Where the stage takes a device for it to see the sample:
+
+| Key | Meaning |
+| -- | -- |
+| `offset` | `{x, y}` in metres: the stage travel from the beams' point to the device. |
+| `range` | `{x, y}` in metres: the half-width of the device's region around its offset. |
+| `orientations` | The orientations the device images in; the first is the default. Each item is a name (`SEM`, `FIB`, `MILLING`, `FM`), or `{name: FM, r, t}` (degrees) for an FM objective at its own angle. Only FM states its own r and t; the others follow from the instrument. Absent: the device type's default. |
+
+An `fm` entry whose offset is more than 1 mm from the beams in x or y (an objective
+beside them, such as a METEOR) must state `range`, `orientations` and
+`objective_blocked_axes` (the axes an absolute move holds with the objective in; a
+METEOR's is `[t]`). The camera's tilt is worked out: face on to the sample in an FM
+orientation with its own r and t, parallel to the ion column in the FIB orientation,
+looking up from below on a stage that turns the grid over. `camera_tilt` beside an FM
+orientation with its own r and t is refused. The gateway's Configurations page has a Fluorescence microscope tab
+for these keys, which shows where each value comes from.
+
+Keys no longer read are refused, naming the one to write: `origin` (write `offset`),
+`pose` and `orientation` (`orientations: [{name: FM, r, t}]`),
+`available_orientations` (`orientations`), and `driver: remote` with `address` and
+`port` (`remote: <address>:<port>`, beside the device's own `driver`).
 
 Version 1 files, with one block per device under `hardware:`, still load, and are
 written back as version 2 when the configuration is saved.
@@ -962,7 +984,7 @@ The file lists what to serve as `hardware.devices` entries, each built by its ow
 driver; an `fm` entry is served as the FM's parts. Its `server:` block says where to
 listen, `127.0.0.1` by default: its own computer only, reached through an SSH tunnel,
 or over a private cable at its address on that link. Not `0.0.0.0`: that listens on
-every network and nothing is encrypted (INSTALLATION.md, "Delmic METEOR"). An entry
+every network and nothing is encrypted ([Setting up a Delmic METEOR](../meteor.md)). An entry
 the server can't serve (a remote one, or an `fm` entry stating keys the host's entry
 owns, such as `offset`) is refused at start-up.
 
@@ -970,8 +992,7 @@ On the microscope's computer, the `fm` entry gives the server as
 `remote: <address>:<port>`, as in the example under
 [Configuring devices](#configuring-devices). Where a device runs and which driver makes
 it are two separate keys: `driver` still names the device's own driver (the one the
-server builds it with), and a warning says so when the server's is another. Older
-files that write `driver: remote` with `address` and `port` still work. The FM's devices are then built from what
+server builds it with), and a warning says so when the server's is another. The FM's devices are then built from what
 the server has, backed by HTTP (`fibsem/drivers/remote/devices.py`), and parameters,
 metadata and commands behave as they do locally. Beams, the stage, the chamber, the
 manipulator and the FM's parts can each be an entry with `remote:`; a stage,
@@ -987,7 +1008,7 @@ be reached, rather than return a stale value, and `cached` is kept current by th
 server's event stream. A refusal keeps its type across the wire (`ValueError`,
 `ParameterReadOnly`, `DeviceFault`, ...); any other error on the server answers 500
 with the same `error_type` and `message`, its traceback in the server's log. `fibsem/server/devices.py` documents the server's endpoints.
-INSTALLATION.md covers setting up a METEOR.
+[Setting up a Delmic METEOR](../meteor.md) covers the whole setup.
 
 A scan generator can be remote too (`RemoteScanner`): a frame is scanned on the server
 and comes back as the array, and its limits travel in its facts, so a beam bound to it

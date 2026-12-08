@@ -82,18 +82,19 @@
         "type": "beam"
       },
       {
-        "address": null,
-        "available_orientations": [
-          "FIB"
-        ],
         "driver": null,
         "enabled": true,
         "name": "fm",
+        "objective_blocked_axes": [
+          "t"
+        ],
         "offset": {
           "x": 0.0506252,
           "y": 0.0049832
         },
-        "port": null,
+        "orientations": [
+          "FIB"
+        ],
         "range": {
           "x": 0.01,
           "y": 0.03

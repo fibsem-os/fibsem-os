@@ -34,7 +34,6 @@ import copy
 import logging
 from typing import Any, Dict, List
 
-from fibsem.codec.upgrades.device_keys import older_device_keys
 from fibsem.structures.settings import BeamSettings
 from fibsem.structures.system import (
     CONFIGURATION_VERSION,
@@ -76,8 +75,6 @@ def upgrade(config: Dict[str, Any]) -> Dict[str, Any]:
     calibration = _section(config, "calibration")
 
     entries = _device_list(config, hardware)
-    for entry in entries.values():
-        older_device_keys(entry)
     stage = entries.get("stage")
     if stage is not None:
         for key in CALIBRATION_KEYS:
