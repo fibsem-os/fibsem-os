@@ -13,13 +13,16 @@ task before starting.
 
 ## 1. Find the run
 
-- The **experiment folder** the person names, and its **agent session folders**:
-  `fibsem.ai.evals.sim.create.origin(experiment)` answers the experiment's id and
-  name and each session's id and folder (under `~/.fibsem/agent/sessions/`); it is
-  also the case's `source`.
-- The session's **review list**: the person's answers for this decision (Accept,
-  or Reject with a mark) and the lamella's `site-outcome`. These are the key. A
-  decision the person hasn't answered has no key yet: say so and stop.
+- The **experiment folder** the person names. It is all a case needs: the inputs
+  come only from it. `fibsem.ai.evals.sim.create.origin(experiment)` answers the
+  experiment's id and name and the agent sessions that joined it; it is also the
+  case's `source`.
+- The **agent session folder** (under `~/.fibsem/agent/sessions/`), if the person
+  has it: its **review list** holds the person's answers for this decision
+  (Accept, or Reject with a mark) and the lamella's `site-outcome`, from which
+  you draft the key. It is optional. Without it, or when the decision has no
+  answer yet, write the key as `{status: "todo: <what to mark>"}`: the person
+  marks it on the Cases page, and saving it there keys the case.
 
 ## 2. Write the case
 
@@ -35,6 +38,9 @@ Under `<cases>/<task>/<experiment-date>-<grid or lamella>/`:
   task gives it.
 - Grid selection: the agent can't know the good cells. Write `key: {good: []}` and
   tell the person to mark the cells on the Cases page.
+- Polishing: the passes are the images saved after each pass, in order (an
+  experiment may hold only the FIB ones); the image from before the first pass
+  is not a pass.
 
 Copy the shape from a case `evals create` wrote for the same task, and reuse its
 helpers (`site_placement.make.neighbours_on_image`, the tile folder beside an
@@ -43,6 +49,7 @@ overview) rather than writing them again.
 ## 3. Check and hand over
 
 - `python -m fibsem.ai.evals check <case folder>` passes.
-- Tell the person the case's path and what to look at:
-  `python -m fibsem.ai.evals serve --cases <cases>`, check the key on the Cases page,
-  then Mark ready. A case stays a draft until a person marks it ready.
+- Tell the person the case's path and what to look at: add the cases folder
+  (`python -m fibsem.ai.evals folders add cases <cases>`, or Folders on the Evals
+  page), check or mark the key on the Cases page, then Mark ready. A case stays a
+  draft until a person marks it ready, and it can't be marked ready without a key.

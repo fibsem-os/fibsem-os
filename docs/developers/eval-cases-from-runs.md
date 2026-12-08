@@ -12,11 +12,13 @@ microscope) after it: the item `site-placement` is tested by
 
 ## Capture
 
-A run already keeps everything a case needs. After a run, copy off together:
+A run already keeps everything a case needs. After a run, copy off:
 
-- the **experiment folder** (images, item records, task history, events)
+- the **experiment folder** (images, item records, task history, events): a
+  case's inputs come only from it
 - the **agent session folder**, `~/.fibsem/agent/sessions/<date>-<id>/` on the
-  microscope computer (transcript, events, the review list)
+  microscope computer (transcript, events, the review list), if you have it:
+  optional, it drafts the keys from the person's answers
 
 The two name each other: the session's `agent/experiment.json` names its
 experiment, and the experiment's record names the session
@@ -57,8 +59,11 @@ is on the FIB image, exact from the scene.
 ### From a real run (an agent, then a person)
 
 Ask a coding agent for the case, naming the decision: "a site-placement case
-from Lamella-03 of this experiment". It reads the two folders and writes a
-case with `status: draft`:
+from Lamella-03 of this experiment". It reads the experiment folder (and the
+session folder, when there is one) and writes a case with `status: draft`.
+With no answer to key it from, the key is left to do (`key: {status: "todo:
+..."}`) and the person marks it on the Cases page; saving it there keys the
+case, and a case without a key can't be marked ready.
 
 | Case | Take as inputs | Key from |
 |---|---|---|
@@ -85,8 +90,9 @@ run's own choice, or anything the agent wrote after the decision.
 
 `python -m fibsem.ai.evals check <cases>` checks every case: its files, its
 key's shape. Then a person opens the case on the Cases page
-(`python -m fibsem.ai.evals serve --cases <cases>`, add a runs folder for the
-Results page), looks at the key on its images and corrects it in the task's
+(`python -m fibsem.ai.evals serve`, with the cases folder added under Folders
+or with `evals folders add cases <cases>`; add a runs folder for the Runs
+pages), looks at the key on its images and corrects it in the task's
 editor: the good cells and their tolerance, the placement target, the
 polishing stop pass or span and its buffer. Each save goes on the case's
 review log with the key as it was, and Undo puts it back. A case made from a

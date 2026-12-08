@@ -8,7 +8,7 @@ import tifffile
 import yaml
 from fastapi.testclient import TestClient
 
-from fibsem.ai.evals.core import casebook
+from fibsem.ai.evals.core import casebook, review
 from fibsem.ai.evals.core.cases import FORMAT, load_case
 from fibsem.ai.evals.core.serve import build_app
 
@@ -123,6 +123,18 @@ def test_a_key_edit_is_saved_logged_and_undone(root):
 
     back = review.undo(after)
     assert len(back.key["good"]) == 1 and casebook.key_edits(back) == 0
+
+
+def test_saving_a_draft_key_left_to_do_keys_the_case(root):
+    # a case drafted from a run with no answer to key it from
+    case = casebook.find(root, "p1")
+    review._write_key(case, {"status": "todo: mark the stop"})
+    case = load_case(case.path)
+    assert case.status == "unkeyed"
+    with pytest.raises(casebook.CaseBookError, match="no key yet"):
+        casebook.set_status(case, "ready")
+    after = casebook.save_key(case, {**case.key, "stop_after": "P02"})
+    assert after.status == "keyed" and "status" not in after.key
 
 
 def test_a_key_the_task_cannot_read_is_refused(root):

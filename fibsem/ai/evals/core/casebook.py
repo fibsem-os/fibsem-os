@@ -345,7 +345,8 @@ STATUSES = ("draft", "ready")
 
 
 def set_status(case: Case, status: str, by: str = "") -> Case:
-    """Mark the case draft or ready; ready only once its key has no problems.
+    """Mark the case draft or ready; ready only once it has a key with no
+    problems.
     The old status goes on the review log so Undo puts it back."""
     if status not in STATUSES:
         raise CaseBookError(f"status {status!r} is not one of {', '.join(STATUSES)}")
@@ -354,6 +355,8 @@ def set_status(case: Case, status: str, by: str = "") -> Case:
         return case
     if status == "ready":
         problems = check_case(case).problems
+        if case.status == "unkeyed":
+            problems.insert(0, "it has no key yet")
         if problems:
             raise CaseBookError("not ready: " + "; ".join(problems))
     review._write_status(case, status)
@@ -374,9 +377,13 @@ def set_status(case: Case, status: str, by: str = "") -> Case:
 
 def save_key(case: Case, key: Dict[str, Any], by: str = "") -> Case:
     """Write *key* as the case's key, if its task accepts it; the old key
-    goes on the review log so Undo puts it back."""
+    goes on the review log so Undo puts it back. A key still marked to do
+    (a draft made with no answer to key it from) is keyed by the save."""
     if not isinstance(key, dict):
         raise CaseBookError("a key is a mapping")
+    if str(key.get("status", "")).lower().startswith("todo"):
+        # a person saving the key is what the to-do waited for
+        key = {k: v for k, v in key.items() if k != "status"}
     try:
         problems = _key_problems(Case(path=case.path, data={**case.data, "key": key}))
     except (AttributeError, KeyError, TypeError, ValueError) as e:
