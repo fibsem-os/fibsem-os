@@ -145,13 +145,14 @@ class SemToFmCalibration:
 
     def fm_pose_difference(self) -> Tuple[float, float]:
         """How far the FM's pose is from FIB's, (rotation, tilt) in degrees, refused
-        when either is more than `MAX_FM_POSE_DIFFERENCE`."""
+        when either is more than `MAX_FM_POSE_DIFFERENCE`. An orientation asked
+        for by name is on the FM's list on purpose, and is not refused."""
         fib = self.microscope.stage_movement.orientation("FIB")
         fm = self.microscope.stage_movement.orientation(self.fm_orientation())
         dr = float(np.degrees(np.arctan2(np.sin(fm.r - fib.r), np.cos(fm.r - fib.r))))
         dt = float(np.degrees(fm.t - fib.t))
         for what, difference in (("rotation", dr), ("tilt", dt)):
-            if abs(difference) > MAX_FM_POSE_DIFFERENCE:
+            if self.orientation is None and abs(difference) > MAX_FM_POSE_DIFFERENCE:
                 raise CalibrationRefused(
                     f"The FM's pose is {difference:.1f}° from FIB's in {what}, more "
                     f"than {MAX_FM_POSE_DIFFERENCE:.0f}°: check the FM entry's pose."

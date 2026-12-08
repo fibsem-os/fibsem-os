@@ -146,7 +146,9 @@ def test_the_calibration_measures_a_second_orientation_beside_the_first(
         SemToFmCalibration(microscope, path, orientation="SEM").fm_orientation()
 
     calibration = SemToFmCalibration(microscope, path, orientation="MILLING")
-    # the routine's own limit on how far from FIB it measures is not what is tried
+    # far from FIB, which the default orientation would be refused for: three sites
+    assert max(abs(d) for d in calibration.fm_pose_difference()) > 15.0
+    assert calibration.sites_needed() == 3
     monkeypatch.setattr(calibration, "fm_pose_difference", lambda: (0.0, 0.0))
     calibration.sites = [
         Site(
