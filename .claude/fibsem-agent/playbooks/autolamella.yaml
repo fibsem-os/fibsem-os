@@ -77,8 +77,16 @@ reminders:
   before_milling: >-
     Just before this mill (fibsem-microscope): the patterns on an ion image
     saved now, aligned to it, the current and depth against the protocol.
+# The standing rules of an AutoLamella run, read every turn and shown on the
+# gateway's Agent card before Start, so a goal names only what is new this run.
+# The goal, the intake and the operator's messages win over them.
 rules:
   - Stop at the operator's thickness target, 200 nm by default.
+  - One lamella per grid square by default; never mill on a grid bar.
+  - Rough mill every lamella before polishing any.
+  - Before milling, mark each site on the review list as recommended or not, and why.
+  - No GIS deposition unless the operator asks for it.
+  - With the lab notebook connected, write the run up there at the end.
 # What the review list scores an AutoLamella run on: three scores, grid (per
 # grid), site and milling (per lamella), each made of parts. A part is named
 # for its score and itself, as the eval task that measures it is. A run of a

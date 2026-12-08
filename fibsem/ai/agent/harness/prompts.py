@@ -91,7 +91,8 @@ def system_prompt(
     prompt = harness_prompt(work, code, words, warn, extras, servers, grants)
     if playbook is not None and playbook.rules:
         prompt += (
-            f"\n\nRules of the {playbook.name} playbook you started on:\n"
+            f"\n\nRules of the {playbook.name} playbook you started on, unless "
+            "the goal or the operator says otherwise:\n"
             + "\n".join(f"- {rule}" for rule in playbook.rules)
         )
     return prompt

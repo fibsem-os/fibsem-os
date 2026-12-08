@@ -2,8 +2,12 @@
 the gateway.
 
 The gateway makes a new secret at each start of a server (the App Server, the
-Agent Server) and hands it through the server's environment (`ENV`), never on
-disk. The server takes it out of its environment at once, so the programs it
+Agent Server) and hands it through the server's environment (`ENV`). The App
+Server also writes it into its discovery file (this user's alone, beside the
+operator token), so a gateway started after a killed one still reaches the app
+it finds running; the Agent Server's is kept in memory only, and a leftover one
+is replaced (`fibsem.gateway.agent_process`). The server takes it out of its
+environment at once, so the programs it
 starts in turn (the agent, a code sandbox) never see it, and while this PC's
 gateway runs it refuses every call that doesn't carry it (`HEADER`), whoever
 makes it: the operator's token or an agent's are still checked as ever, after.

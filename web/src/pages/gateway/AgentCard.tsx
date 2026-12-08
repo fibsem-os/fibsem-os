@@ -6,6 +6,7 @@ import { Card, CardTitle, Facts } from "@/components/ui/card";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { ApiError, api as direct, useApi, useReached } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { KnowledgeDialog } from "@/pages/agent/Knowledge";
 
 export interface Session {
   session_id: string | null;
@@ -286,20 +287,69 @@ export function ConfigurationFacts({ name }: { name: string }) {
       </span>
     ),
   ]);
-  if (p.rules.length)
-    rows.push([
-      "Rules",
-      <span className="flex flex-col gap-1">
-        {p.rules.map((rule, i) => (
-          <span key={i}>{rule}</span>
-        ))}
-      </span>,
-    ]);
   return (
     <Facts
       className="border-t border-border pt-2.5 [&_dd]:text-left"
       rows={rows}
     />
+  );
+}
+
+const LINK =
+  "w-fit cursor-pointer border-0 bg-transparent p-0 text-xs text-link hover:underline";
+
+/** The playbook's description, and the rules the agent follows every turn
+ * folded to their count so the goal need not repeat them. Edit opens the
+ * playbooks where the page's own server holds them. */
+function Rules({
+  rules,
+  about,
+  children,
+}: {
+  rules: string[];
+  about?: string | null;
+  children: ReactNode;
+}) {
+  const { prefix } = useReached();
+  const client = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState(false);
+  return (
+    <div className="flex flex-col gap-1 text-[13px]">
+      <span className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        {about && <span className="text-muted-foreground">{about}</span>}
+        {!!rules.length && (
+          <button onClick={() => setOpen(!open)} className={LINK}>
+            {open ? "Hide rules" : `${rules.length} rules`}
+          </button>
+        )}
+        {children}
+      </span>
+      {open && (
+        <ul className="m-0 flex list-disc flex-col gap-0.5 pl-5 text-muted-foreground">
+          {rules.map((rule, i) => (
+            <li key={i}>{rule}</li>
+          ))}
+        </ul>
+      )}
+      {open && !prefix && (
+        <button onClick={() => setEditing(true)} className={LINK}>
+          Edit the playbook
+        </button>
+      )}
+      {!prefix && (
+        <KnowledgeDialog
+          open={editing}
+          onOpenChange={(o) => {
+            setEditing(o);
+            // Read the rules again after an edit.
+            if (!o)
+              client.invalidateQueries({ queryKey: ["gateway/agent/playbooks"] });
+          }}
+          start="playbooks"
+        />
+      )}
+    </div>
   );
 }
 
@@ -481,7 +531,7 @@ function Start({
           <textarea
             value={goal}
             onChange={(event) => setGoal(event.target.value)}
-            placeholder="What the agent should do this session"
+            placeholder="What is new this session; the playbook's rules below hold unless you say otherwise"
             rows={5}
             className={cn(FIELD, "min-h-24 resize-y leading-snug")}
           />
@@ -495,17 +545,14 @@ function Start({
       )}
       {chosen && (
         <div className="flex flex-col gap-2.5">
-          {config.data?.description && (
-            <p className="m-0 text-[13px] text-muted-foreground">
-              {config.data.description}
-            </p>
-          )}
-          <button
-            onClick={() => setShown(!shown)}
-            className="w-fit cursor-pointer border-0 bg-transparent p-0 text-xs text-link hover:underline"
+          <Rules
+            rules={config.data?.playbook.rules ?? []}
+            about={config.data?.description}
           >
-            {shown ? "Hide configuration" : "Show configuration"}
-          </button>
+            <button onClick={() => setShown(!shown)} className={LINK}>
+              {shown ? "Hide configuration" : "Show configuration"}
+            </button>
+          </Rules>
           {shown && <ConfigurationFacts name={chosen} />}
         </div>
       )}
