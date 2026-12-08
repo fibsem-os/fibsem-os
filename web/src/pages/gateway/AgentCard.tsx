@@ -314,11 +314,6 @@ function Rules({ rules, children }: { rules: string[]; children: ReactNode }) {
             {open ? "Hide rules" : `${rules.length} rules`}
           </button>
         )}
-        {!prefix && (
-          <button onClick={() => setEditing(true)} className={LINK}>
-            Edit rules
-          </button>
-        )}
         {children}
       </span>
       {open && (
@@ -327,6 +322,11 @@ function Rules({ rules, children }: { rules: string[]; children: ReactNode }) {
             <li key={i}>{rule}</li>
           ))}
         </ul>
+      )}
+      {open && !prefix && (
+        <button onClick={() => setEditing(true)} className={LINK}>
+          Edit the playbook
+        </button>
       )}
       {!prefix && (
         <KnowledgeDialog

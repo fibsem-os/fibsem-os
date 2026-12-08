@@ -86,7 +86,6 @@ rules:
   - Rough mill every lamella before polishing any.
   - Before milling, mark each site on the review list as recommended or not, and why.
   - No GIS deposition unless the operator asks for it.
-  - "On a hardware error: stop, leave the microscope safe, quote the error to the operator."
   - With the lab notebook connected, write the run up there at the end.
 # What the review list scores an AutoLamella run on: three scores, grid (per
 # grid), site and milling (per lamella), each made of parts. A part is named
