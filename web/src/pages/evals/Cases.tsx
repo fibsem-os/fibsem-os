@@ -12,10 +12,12 @@ import { StopEditor } from "./cases/StopEditor";
 import { ViewOnly } from "./cases/ViewOnly";
 import { CaseBar, Info } from "./cases/Info";
 
-// The cases: every case under the cases folder, viewed and its key edited in
-// its task's own editor. Served by `python -m fibsem.ai.evals serve --cases
-// CASES` on this computer. The picture is the page: the tools, the brief and
-// where the case came from sit in a narrow column beside it.
+// The cases: every case under the cases folders, viewed and its key edited in
+// its task's own editor. Served by `python -m fibsem.ai.evals serve` on this
+// computer, from the folders in its folder list (Folders, top right); a case
+// is addressed by its ref, its id unless two folders hold that id. The
+// picture is the page: the tools, the brief and where the case came from sit
+// in a narrow column beside it.
 
 export function CaseView({ id }: { id: string }) {
   const client = useQueryClient();
@@ -118,11 +120,14 @@ export function CaseView({ id }: { id: string }) {
 export function CasesView() {
   const list = useQuery({
     queryKey: ["evals-casebook-list"],
-    queryFn: () => call<{ root: string; cases: CaseRow[] }>("/evals/cases"),
+    queryFn: () =>
+      call<{ root: string; roots: string[]; cases: CaseRow[] }>(
+        "/evals/cases",
+      ),
   });
   const [picked, setPicked] = useState<string | null>(null);
   useEffect(() => {
-    if (!picked && list.data?.cases.length) setPicked(list.data.cases[0].id);
+    if (!picked && list.data?.cases.length) setPicked(list.data.cases[0].ref);
   }, [picked, list.data]);
   if (list.isError)
     return (
@@ -137,7 +142,8 @@ export function CasesView() {
   if (!list.data.root)
     return (
       <p className="p-4 text-[13px] text-muted-foreground">
-        No cases folder: start serve with --cases CASES.
+        No cases folder yet: add one under Folders (top right), or run{" "}
+        <code>python -m fibsem.ai.evals folders add cases CASES</code>.
       </p>
     );
   if (!list.data.cases.length)

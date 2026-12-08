@@ -15,7 +15,7 @@ import yaml
 from fibsem import paths
 from fibsem.ai.agent import playbooks, sources
 from fibsem.ai.evals import tasks as eval_tasks
-from fibsem.ai.evals.core import labruns, runlog, variants, visual
+from fibsem.ai.evals.core import folders, labruns, runlog, variants, visual
 from fibsem.ai.evals.core import matrix as matrix_mod
 from fibsem.ai.evals.core import replay as replay_mod
 from fibsem.ai.evals.core import report as report_mod
@@ -294,21 +294,61 @@ def _add_record_parsers(sub) -> None:
         "the agent disagreed",
     )
     serve.add_argument(
-        "runs", type=Path, nargs="?", help="a run folder, or a folder of them"
+        "runs",
+        type=Path,
+        nargs="?",
+        help="a run folder, or a folder of them, for this server only "
+        "(the saved folder list is always read)",
     )
-    serve.add_argument("--cases", type=Path, default=None, help="the cases folder")
-    serve.add_argument("--lab", type=Path, default=None, help="the lab runs folder")
+    serve.add_argument("--cases", type=Path, default=None, help="a cases folder")
+    serve.add_argument("--lab", type=Path, default=None, help="a lab runs folder")
     serve.add_argument("--port", type=int, default=8765)
+    listed = sub.add_parser(
+        "folders",
+        help="the folders serve reads, kept in ~/.fibsem/evals/folders.yaml: "
+        "list, add or remove",
+    )
+    listed.add_argument("action", choices=["list", "add", "remove"])
+    listed.add_argument("kind", nargs="?", choices=list(folders.KINDS))
+    listed.add_argument("path", nargs="?", type=Path)
+
+
+def _folders(args) -> int:
+    """List the saved folders, or add or remove one."""
+    if args.action == "list":
+        print(f"# {folders.list_file()}")
+        saved = folders.read()
+        for kind in folders.KINDS:
+            print(f"{kind}:")
+            for path in saved[kind]:
+                there = "" if Path(path).expanduser().is_dir() else "  (not found)"
+                print(f"  {path}{there}")
+        return 0
+    if args.kind is None or args.path is None:
+        print(
+            f"folders {args.action} needs a kind ({', '.join(folders.KINDS)}) and a path"
+        )
+        return 2
+    try:
+        if args.action == "add":
+            print(f"added {folders.add(args.kind, args.path)} to {args.kind}")
+        else:
+            folders.remove(args.kind, args.path)
+            print(f"removed {args.path} from {args.kind}")
+    except folders.FolderError as e:
+        print(e)
+        return 2
+    return 0
 
 
 def _records(args) -> int:
     """rescore, serve, or import-run."""
     if args.command == "serve":
-        if args.runs is None and args.cases is None and args.lab is None:
-            print("serve needs a runs folder, --cases or --lab")
-            return 2
         serve_mod.serve(args.runs, args.cases, args.port, args.lab)
         return 0
+
+    if args.command == "folders":
+        return _folders(args)
 
     if args.command == "rescore":
         changed = runlog.rescore(args.out, args.cases)
@@ -423,7 +463,7 @@ def main(argv=None) -> int:
             print(text)
         return 0
 
-    if args.command in ("rescore", "import-run", "serve"):
+    if args.command in ("rescore", "import-run", "serve", "folders"):
         return _records(args)
 
     if args.command == "matrix-report":

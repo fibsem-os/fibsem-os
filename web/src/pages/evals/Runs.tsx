@@ -216,12 +216,11 @@ function AllRuns({
       {runs.isError && (
         <p className="px-4 text-[13px] text-destructive">
           No eval server here. Start it with: python -m fibsem.ai.evals serve
-          RUNS
         </p>
       )}
       {runs.data && all.length === 0 && (
         <p className="px-4 text-[13px] text-muted-foreground">
-          No runs yet: start serve with the runs folder.
+          No runs yet: add a runs folder under Folders (top right).
         </p>
       )}
       {shown.length > 0 && (

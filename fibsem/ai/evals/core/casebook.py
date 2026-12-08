@@ -14,7 +14,7 @@ import numpy as np
 import yaml
 from PIL import Image
 
-from fibsem.ai.evals.core import review, runner, visual
+from fibsem.ai.evals.core import folders, review, runner, visual
 from fibsem.ai.evals.core.cases import (
     Case,
     _key_problems,
@@ -24,6 +24,7 @@ from fibsem.ai.evals.core.cases import (
     load_case,
     stop_passes,
 )
+from fibsem.ai.evals.core.folders import Roots, paths
 from fibsem.ai.evals.tasks.grid_selection import task as selection_task
 from fibsem.ai.evals.tasks.milling_polishing import task as polishing_task
 from fibsem.ai.evals.tasks.site_coincidence import task as coincidence_task
@@ -46,25 +47,38 @@ class NotFound(CaseBookError):
 # --- finding cases -------------------------------------------------------------
 
 
-def _cases(root: Path) -> Dict[str, Case]:
-    return {c.id: c for c in find_cases(root)}
+def find(roots: Roots, ref: str) -> Case:
+    """The case *ref* names: its id, or ``id@tag`` for the one in the cases
+    folder with that tag (two folders can hold the same id). A bare id is the
+    first folder's."""
+    case_id, _, want = ref.rpartition("@") if "@" in ref else (ref, "", "")
+    for root in paths(roots):
+        if want and folders.tag(root) != want:
+            continue
+        for case in find_cases(root):
+            if case.id == case_id:
+                return case
+    where = ", ".join(str(r) for r in paths(roots)) or "no cases folder"
+    raise NotFound(f"no case {ref!r} in {where}")
 
 
-def find(root: Path, case_id: str) -> Case:
-    case = _cases(root).get(case_id)
-    if case is None:
-        raise NotFound(f"no case {case_id!r} under {root}")
-    return case
-
-
-def listing(root: Path) -> List[Dict[str, Any]]:
-    """One row per case, in folder order."""
+def listing(roots: Roots) -> List[Dict[str, Any]]:
+    """One row per case, folder by folder; a case whose id is also in another
+    folder is addressed by ``id@tag`` (its *ref*)."""
+    found = [(root, case) for root in paths(roots) for case in find_cases(root)]
+    seen: Dict[str, int] = {}
+    for _, case in found:
+        seen[case.id] = seen.get(case.id, 0) + 1
     rows = []
-    for case in find_cases(root):
+    for root, case in found:
         source = case.data.get("source") or {}
         rows.append(
             {
                 "id": case.id,
+                "ref": case.id
+                if seen[case.id] == 1
+                else f"{case.id}@{folders.tag(root)}",
+                "root": str(root),
                 "task": case.task,
                 "tier": case.tier,
                 "folder": case.path.relative_to(root).as_posix(),

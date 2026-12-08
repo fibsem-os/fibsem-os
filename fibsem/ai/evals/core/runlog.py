@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from fibsem.ai.evals.core.cases import Case, find_cases, key_hash, load_case
+from fibsem.ai.evals.core.folders import Roots, paths
 from fibsem.ai.evals.core.runner import run_answer, run_scores
 
 __all__ = ["key_hash"]
@@ -106,11 +107,15 @@ def _answer(run_folder: Path) -> Dict[str, Any]:
 
 
 class Cases:
-    """The cases results are read against: those under a cases folder, else
-    each one where its result says it was."""
+    """The cases results are read against: those under the cases folders
+    (the first folder's, when two hold the same id), else each one where its
+    result says it was."""
 
-    def __init__(self, root: Optional[Path] = None):
-        self.by_id = {c.id: c for c in find_cases(root)} if root else {}
+    def __init__(self, roots: Roots = None):
+        self.by_id: Dict[str, Case] = {}
+        for root in paths(roots):
+            for case in find_cases(root):
+                self.by_id.setdefault(case.id, case)
 
     def find(self, result: Dict[str, Any]) -> Optional[Case]:
         if result.get("case") in self.by_id:
@@ -290,14 +295,18 @@ def _is_eval(path: Path) -> bool:
         return False
 
 
-def list_runs(
-    root: Optional[Path], cases_root: Optional[Path] = None
-) -> List[Dict[str, Any]]:
-    """Every eval run under *root*, newest first."""
-    if root is None:
-        return []
-    cases = Cases(cases_root)
-    runs = [summarise(folder, cases) for folder in run_folders(root)]
+def run_folders_in(roots: Roots) -> List[Path]:
+    """The runs under each of *roots*, each once."""
+    found: List[Path] = []
+    for root in paths(roots):
+        found += [f for f in run_folders(root) if f not in found]
+    return found
+
+
+def list_runs(roots: Roots, cases_roots: Roots = None) -> List[Dict[str, Any]]:
+    """Every eval run under *roots*, newest first."""
+    cases = Cases(cases_roots)
+    runs = [summarise(folder, cases) for folder in run_folders_in(roots)]
     return sorted(runs, key=lambda r: r.get("started") or "", reverse=True)
 
 
@@ -323,15 +332,15 @@ def by_setup(runs: List[Dict[str, Any]]) -> Dict[str, List[Dict[str, Any]]]:
 
 
 def compare(
-    root: Path, ids: Iterable[str], cases_root: Optional[Path] = None
+    roots: Roots, ids: Iterable[str], cases_roots: Roots = None
 ) -> Dict[str, Any]:
     """The results of the runs *ids*, pooled by setup, on the keys as they
     are now: per setup its commit, cost and time per case, and per task and
     tier its hits; per case each repeat's pass or fail, with the run it was
     in. Setups in the order their runs were asked for."""
     wanted = list(ids)
-    folders = {run_id(f): f for f in run_folders(root)}
-    cases = Cases(cases_root)
+    folders = {run_id(f): f for f in run_folders_in(roots)}
+    cases = Cases(cases_roots)
     setups: Dict[str, Dict[str, Any]] = {}
     for one_id in wanted:
         folder = folders.get(one_id)

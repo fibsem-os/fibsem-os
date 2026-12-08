@@ -52,7 +52,7 @@ export function CaseList({
           .includes(w),
       ),
   );
-  const tasks = allTasks.filter((t) => shown.some((r) => r.task === t));
+  const roots = [...new Set(rows.map((r) => r.root))];
   const filtered = only.task !== null || only.status !== null;
   const option = (on: boolean) =>
     cn(
@@ -126,21 +126,54 @@ export function CaseList({
           No cases match.
         </p>
       )}
+      {roots.map((root) => {
+        const inRoot = shown.filter((r) => r.root === root);
+        if (!inRoot.length) return null;
+        return (
+          <div key={root} className="flex flex-col gap-4">
+            {roots.length > 1 && (
+              <div
+                title={root}
+                className="truncate border-b border-border px-2 pb-1 text-[12px] font-medium text-foreground"
+              >
+                {root.split("/").pop()}
+              </div>
+            )}
+            <TaskGroups rows={inRoot} picked={picked} pick={pick} />
+          </div>
+        );
+      })}
+    </nav>
+  );
+}
+
+function TaskGroups({
+  rows,
+  picked,
+  pick,
+}: {
+  rows: CaseRow[];
+  picked: string | null;
+  pick: (ref: string) => void;
+}) {
+  const tasks = [...new Set(rows.map((r) => r.task))];
+  return (
+    <>
       {tasks.map((task) => (
         <div key={task} className="flex flex-col gap-0.5">
           <div className="px-2 pb-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
             {taskName(task)}
           </div>
-          {shown
+          {rows
             .filter((r) => r.task === task)
             .map((r) => (
               <button
-                key={r.id}
-                onClick={() => pick(r.id)}
-                title={r.id}
+                key={r.ref}
+                onClick={() => pick(r.ref)}
+                title={`${r.id}\n${r.root}`}
                 className={cn(
                   "flex cursor-pointer items-center gap-2 rounded border-0 px-2 py-1.5 text-left text-[13px] text-foreground",
-                  r.id === picked
+                  r.ref === picked
                     ? "bg-accent"
                     : "bg-transparent hover:bg-accent",
                 )}
@@ -156,7 +189,7 @@ export function CaseList({
             ))}
         </div>
       ))}
-    </nav>
+    </>
   );
 }
 

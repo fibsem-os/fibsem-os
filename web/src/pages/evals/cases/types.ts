@@ -4,6 +4,11 @@ export type Key = Record<string, unknown>;
 
 export interface CaseRow {
   id: string;
+  /** What the case's routes take: its id, or id@tag when two cases folders
+   * hold that id. */
+  ref: string;
+  /** The cases folder it is in. */
+  root: string;
   task: string;
   status: string;
   problems: number;

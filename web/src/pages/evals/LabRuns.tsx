@@ -120,13 +120,13 @@ export function LabRunsView() {
       {runs.isError && (
         <p className="p-4 text-[13px] text-destructive">
           No eval server here. Start it with: python -m fibsem.ai.evals serve
-          --lab LAB
         </p>
       )}
       {runs.data && !runs.data.folder && (
         <p className="p-4 text-[13px] text-muted-foreground">
-          No lab runs folder: start serve with --lab LAB, and add runs with
-          python -m fibsem.ai.evals import-run EXPERIMENT --out LAB.
+          No lab runs folder yet: add one under Folders (top right), and add
+          runs to it with python -m fibsem.ai.evals import-run EXPERIMENT --out
+          LAB.
         </p>
       )}
       {runs.data?.folder && all.length === 0 && (

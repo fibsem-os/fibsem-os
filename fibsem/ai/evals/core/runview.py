@@ -11,6 +11,7 @@ the keys as they are now (``runlog.now``).
 import base64
 import io
 import json
+import time
 from pathlib import Path
 from typing import Any, Dict, Iterator, List, Optional, Tuple
 
@@ -18,7 +19,7 @@ from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import Response
 
 from fibsem.ai.evals import tasks
-from fibsem.ai.evals.core import review, runlog, trace, visual
+from fibsem.ai.evals.core import folders, review, runlog, trace, visual
 from fibsem.ai.evals.core.cases import Case, case_brief
 from fibsem.ai.evals.core.runner import RESULT
 from fibsem.ai.evals.tasks.milling_polishing.task import stop_board
@@ -26,6 +27,8 @@ from fibsem.util import timestamps
 
 # One repeat: its folder and its (result, answer).
 Repeat = Tuple[Path, visual.Run]
+# How long the cases read for a page are kept before they are read again.
+CASES_FOR = 5.0  # s
 # A tool result's text and a said line are cut to this many characters.
 CUT = 400
 
@@ -46,16 +49,28 @@ def outcome(results: List[str]) -> str:
 
 
 class Runs:
-    """The runs under *root* and the cases they were scored on."""
+    """The runs under the runs folders and the cases they were scored on.
+    *roots* and *cases* are folders, or functions that answer them on each
+    call (the server's folder list)."""
 
-    def __init__(self, root: Optional[Path], cases: Optional[Path]):
-        self.root = Path(root).expanduser().resolve() if root else None
-        self.cases = runlog.Cases(Path(cases).expanduser().resolve() if cases else None)
+    def __init__(self, roots: Any, cases: Any):
+        self._roots = roots if callable(roots) else (lambda: roots)
+        self._case_roots = cases if callable(cases) else (lambda: cases)
+        self._read: Tuple[float, List[Path], Optional[runlog.Cases]] = (0.0, [], None)
+
+    @property
+    def cases(self) -> runlog.Cases:
+        """The cases, read again when the folders change or after a few
+        seconds, so a key edited on the Cases page shows here too."""
+        at, roots, cases = self._read
+        now = folders.paths(self._case_roots())
+        if cases is None or now != roots or time.monotonic() - at > CASES_FOR:
+            cases = runlog.Cases(now)
+            self._read = (time.monotonic(), now, cases)
+        return cases
 
     def folders(self) -> List[Path]:
-        if self.root is None:
-            return []
-        return runlog.run_folders(self.root)
+        return runlog.run_folders_in(self._roots())
 
     def folder(self, run: str) -> Path:
         """The run named *run*: its id, or its folder's name."""
