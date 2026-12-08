@@ -87,6 +87,10 @@ class AgentState:
     slot: Dict[str, Any] = field(default_factory=dict)
     # Whether the Agent Server runs: the agent works with no app through it.
     agent_host: bool = False
+    # The Agent Server an earlier gateway left running (``{pid, started}``),
+    # kept while an agent is in use: it refuses this gateway's calls, so the
+    # page offers to restart it (`fibsem.gateway.agent_process`).
+    agent_host_leftover: Optional[Dict[str, Any]] = None
 
 
 @dataclass
@@ -274,6 +278,8 @@ class GatewayAgent:
         own_url: Optional[str] = None,
         slot_file: Optional[Path] = None,
         host: Callable[[], Optional[dict]] = lambda: None,
+        host_leftover: Callable[[], Optional[dict]] = lambda: None,
+        replace_host: Callable[[], bool] = lambda: False,
         hub_grace_s: Optional[Callable[[], float]] = None,
     ) -> None:
         self._gateway = gateway
@@ -287,6 +293,8 @@ class GatewayAgent:
         # The Agent Server's discovery file (`fibsem.gateway.agent_process`): the
         # agent works through it while no app answers.
         self._host = host
+        self._host_leftover = host_leftover
+        self._replace_host = replace_host
         self._tokens = tokens
         self._discovery = discovery
         self._level = level
@@ -384,7 +392,24 @@ class GatewayAgent:
             microscope=self.microscope,
             slot=self.slot.read(),
             agent_host=self._host_running(),
+            agent_host_leftover=self._leftover(),
         )
+
+    def _leftover(self) -> Optional[Dict[str, Any]]:
+        try:
+            return self._host_leftover()
+        except Exception:  # noqa: BLE001 - the page still shows the rest
+            logger.warning("could not check the Agent Server", exc_info=True)
+            return None
+
+    def restart_host(self) -> AgentState:
+        """End the Agent Server an earlier gateway left running; the gateway
+        starts a new one at once. Refused when there is none."""
+        if not self._replace_host():
+            raise GatewayRefused(
+                409, "no_leftover", "The Agent Server running is this gateway's own."
+            )
+        return self.state()
 
     def sessions(self, limit: int = SESSIONS_PAGE) -> SessionsPage:
         """The newest *limit* sessions, the running one too, for History to

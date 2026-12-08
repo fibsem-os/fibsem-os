@@ -1164,3 +1164,21 @@ def test_with_no_app_and_no_agent_host_start_still_waits(made):
     assert state.running["state"] == "waiting"
     assert not state.agent_host
     agent.end("operator", "page")
+
+
+def test_the_page_hears_of_a_leftover_agent_server_and_restart_replaces_it(made):
+    agent, _, _ = made()
+    left = {"server": {"pid": 77, "started": 1.0}}
+
+    def replace():
+        had = left["server"] is not None
+        left["server"] = None
+        return had
+
+    agent._host_leftover = lambda: left["server"]
+    agent._replace_host = replace
+    assert agent.state().agent_host_leftover == {"pid": 77, "started": 1.0}
+    assert agent.restart_host().agent_host_leftover is None
+    with pytest.raises(GatewayRefused) as refused:
+        agent.restart_host()
+    assert refused.value.error_type == "no_leftover"
