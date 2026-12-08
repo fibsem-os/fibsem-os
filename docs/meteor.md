@@ -15,6 +15,8 @@ Each computer runs a [gateway](gateway.md). The METEOR computer's gateway starts
 watches its Device Server. The support computer's gateway opens the SSH tunnel, keeps it
 open, and pairs with the Device Server. Nothing listens on the network: the Device Server
 stays on its computer's `127.0.0.1`, and the tunnel carries (and encrypts) the traffic.
+On a private cable between the two computers, a [direct link](#a-direct-link-instead-of-the-tunnel)
+works without SSH.
 
 Everything below is done once, except [Each session](#each-session).
 
@@ -153,6 +155,48 @@ Everything below is done once, except [Each session](#each-session).
    - Microscope Configuration, **Calibration** tab: run **Calibrate Fluorescence
      Microscope Travel** at a grid. Move to FM stays off until it is done.
 
+## A direct link instead of the tunnel
+
+The METEOR computer and the support computer are usually joined by their own cable, which
+odemis already uses to reach the microscope. The Device Server can listen on that link, so
+no SSH is needed. Use it only on a private cable, never on the lab network: the traffic is
+not encrypted.
+
+1. **Find the two addresses on the link.** odemis's model file names the support computer:
+
+   ```bash
+   grep MODEL /etc/odemis.conf                 # the model file odemis starts with
+   grep -n "PYRO:" <that model file>           # address: "PYRO:Microscope@<support computer>:4242"
+   ip -4 -br addr                              # this computer's own address on the same subnet
+   ```
+
+   For example, `PYRO:Microscope@192.168.6.10:4242` with `192.168.6.1/24` on the METEOR's
+   cable port. From the support computer, `ping <METEOR address>` should answer.
+
+2. **Listen on the link**, in `~/.fibsem/device-server.yaml` on the METEOR computer, then
+   restart its gateway:
+
+   ```yaml
+   server:
+     host: 192.168.6.1        # the METEOR computer's address on the cable, never 0.0.0.0
+     port: 8765
+   ```
+
+   If Ubuntu's firewall is on (`sudo ufw status`), allow the port from the support computer
+   only: `sudo ufw allow from <support computer> to any port 8765 proto tcp`.
+
+3. **Point the fm entry at it**, on the support computer, with no `tunnel:`:
+
+   ```yaml
+         address: 192.168.6.1     # the METEOR computer's address on the cable
+         port: 8765
+   ```
+
+The row on the support computer's Overview says **Direct link**. Pair and Allow work as
+above. Start and Stop are not offered on a direct row, because they go through the METEOR
+computer's gateway, which only listens on its own computer: start and stop the Device
+Server there.
+
 ## Each session
 
 1. On the METEOR computer: odemis running, then `fibsem-gateway run` (it starts the
@@ -176,6 +220,7 @@ odemis-cli --list-prop light | grep power   # [0.0, 0.0] is off
 
 | You see | What to do |
 | --- | --- |
+| **Not answering** on a direct link | Check `ping <METEOR address>`, the `server.host` in `device-server.yaml`, and the firewall (`sudo ufw status`). |
 | **SSH tunnel down** | ssh failed; click the row for why. Check `ssh -o BatchMode=yes <user>@<meteor-computer> exit` from the support computer. |
 | **Not answering** | The Device Server isn't running. Press **Start** on the row, or start the METEOR computer's gateway. Its log there says why it stopped. |
 | **Another version** | The two computers' Device Server routes differ. Install the same fibsemOS version on both. Other version differences only warn in the log. |
