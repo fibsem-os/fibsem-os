@@ -200,22 +200,21 @@ def test_the_driver_keys_survive_a_round_trip():
     """A remote FM's address must not be dropped when the configuration is saved."""
     block = {
         "enabled": True,
-        "driver": "remote",
-        "address": "10.0.0.2",
-        "port": 8765,
+        "remote": "10.0.0.2:8765",
         "required": True,
     }
 
-    assert FluorescenceSystemSettings.from_dict(block).to_dict() == block
+    assert FluorescenceSystemSettings.from_dict(block).to_dict() == {
+        **block,
+        "driver": None,
+    }
 
 
 def test_the_driver_keys_are_known_configuration_keys():
     """Otherwise loading a remote configuration reports them as ignored."""
     block = {
         "enabled": True,
-        "driver": "remote",
-        "address": "10.0.0.2",
-        "port": 8765,
+        "remote": "10.0.0.2:8765",
         "required": True,
     }
 
@@ -233,13 +232,11 @@ def test_a_remote_fm_is_not_looked_for_on_the_beams_connection(tmp_path):
     from fibsem.drivers.demo.microscope import DemoFluorescenceMicroscope
 
     settings = utils.load_yaml(IFLM_CONFIG)
-    utils.configuration_device(settings, "fm").update(
-        driver="remote", address="127.0.0.1", port=1
-    )
+    utils.configuration_device(settings, "fm").update(remote="127.0.0.1:1")
 
     microscope = _from(settings, tmp_path)
 
-    assert microscope.system.fm.driver == "remote"
+    assert microscope.system.fm.remote == "127.0.0.1:1"
     assert microscope._fluorescence_uses_own_driver() is False
     assert not isinstance(microscope.fm, DemoFluorescenceMicroscope)
     if microscope.fm is not None:
@@ -252,16 +249,16 @@ def test_a_required_remote_fm_that_is_not_served_fails_the_connect(tmp_path):
 
     settings = utils.load_yaml(IFLM_CONFIG)
     utils.configuration_device(settings, "fm").update(
-        driver="remote", address="127.0.0.1", port=1, required=True
+        remote="127.0.0.1:1", required=True
     )
 
     with pytest.raises(RequiredDeviceUnavailable, match="127.0.0.1:1"):
         _from(settings, tmp_path)
 
 
-def test_a_remote_fm_without_an_address_gets_no_fm(tmp_path, caplog):
+def test_a_remote_fm_without_a_port_gets_no_fm(tmp_path, caplog):
     settings = utils.load_yaml(IFLM_CONFIG)
-    utils.configuration_device(settings, "fm")["driver"] = "remote"
+    utils.configuration_device(settings, "fm")["remote"] = "127.0.0.1"
 
     microscope = _from(settings, tmp_path)
 
@@ -269,7 +266,7 @@ def test_a_remote_fm_without_an_address_gets_no_fm(tmp_path, caplog):
     logging.getLogger().addHandler(caplog.handler)
     caplog.clear()
     assert microscope._build_fluorescence("Demo") is None
-    assert "no `address` and `port`" in caplog.text
+    assert "remote is <address>:<port>" in caplog.text
 
 
 def test_an_unknown_driver_gets_no_fm(tmp_path, caplog):

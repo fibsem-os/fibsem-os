@@ -82,11 +82,9 @@
         "type": "beam"
       },
       {
-        "address": null,
         "driver": null,
         "enabled": true,
         "name": "fm",
-        "port": null,
         "required": null,
         "type": "fm"
       },

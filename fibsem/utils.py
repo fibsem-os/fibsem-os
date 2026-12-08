@@ -887,44 +887,6 @@ def write_device_calibration(
     _write_configuration_file(path, config)
 
 
-def write_fm_placement(
-    path: Union[str, Path],
-    offset: Tuple[float, float],
-    pose: Optional[Tuple[float, float]],
-) -> None:
-    """Record where an offset FM is from the beams and the pose it images in, on the
-    ``fm`` entry of the configuration at *path*.
-
-    *offset* is (x, y) in metres, the stage travel from the beams; a z the entry
-    states is kept. *pose* is (r, t) in
-    degrees, or None for the FIB pose (``available_orientations: [FIB]``).
-
-    Raises:
-        ValueError: the configuration has no ``fm`` device.
-    """
-    config = _read_for_writing(path)
-    devices = (config.get("hardware") or {}).get("devices") or []
-    entry = next((d for d in devices if d.get("name") == "fm"), None)
-    if entry is None:
-        raise ValueError(f"{path} has no fm device to write the FM's place into.")
-    offset_dict = dict(entry.get("offset") or {})
-    offset_dict["x"], offset_dict["y"] = float(offset[0]), float(offset[1])
-    entry["offset"] = offset_dict
-    entry.pop("pose", None)  # the older name of orientation
-    if pose is None:
-        entry.pop("orientation", None)
-        entry["available_orientations"] = ["FIB"]
-    else:
-        if entry.get("camera_tilt") is not None:
-            raise ValueError(
-                "The fm entry states camera_tilt; an orientation sets the camera "
-                "tilt. Remove camera_tilt first."
-            )
-        entry.pop("available_orientations", None)
-        entry["orientation"] = {"r": float(pose[0]), "t": float(pose[1])}
-    _write_configuration_file(path, config)
-
-
 def _write_configuration_file(path: Union[str, Path], config: dict) -> None:
     """Write a configuration dict to exactly *path*.
 

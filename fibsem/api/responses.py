@@ -174,6 +174,10 @@ class MicroscopeInfo:
     fitted: Fitted
     # The system configuration, in its file's shape.
     system: Dict[str, Any] = field(default_factory=dict)
+    # The FM camera's tilt from the electron column in degrees, and whether the
+    # configuration states it ("file") or it is worked out ("derived"); None
+    # without an FM.
+    fm_camera_tilt: Optional[Dict[str, Any]] = None
 
 
 @dataclass

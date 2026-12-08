@@ -89,7 +89,7 @@ def _session(tmp_path, **fm_keys):
     with open(IFLM_CONFIG) as f:
         data = yaml.safe_load(f)
     entry = next(d for d in data["hardware"]["devices"] if d["name"] == "fm")
-    entry.pop("available_orientations", None)
+    entry.pop("orientations", None)
     entry.update(fm_keys)
     path = tmp_path / "iflm-fm-pose-rotation.yaml"
     path.write_text(yaml.safe_dump(data))
@@ -99,7 +99,7 @@ def _session(tmp_path, **fm_keys):
 
 
 def test_the_service_turns_x_and_y_into_the_fm_pose(tmp_path):
-    microscope = _session(tmp_path, pose={"r": 177, "t": 20.3})
+    microscope = _session(tmp_path, orientations=[{"name": "FM", "r": 177, "t": 20.3}])
     movement = microscope.stage_movement
     fib = movement.orientation("FIB")
     start = FibsemStagePosition(x=2.0e-3, y=-3.0e-3, z=fib.z, r=fib.r, t=fib.t)
@@ -122,7 +122,7 @@ def test_the_service_turns_x_and_y_into_the_fm_pose(tmp_path):
 
 
 def test_the_service_keeps_the_half_turn_between_sem_and_fib(tmp_path):
-    microscope = _session(tmp_path, pose={"r": 177, "t": 20.3})
+    microscope = _session(tmp_path, orientations=[{"name": "FM", "r": 177, "t": 20.3}])
     movement = microscope.stage_movement
     sem = movement.orientation("SEM")
     start = FibsemStagePosition(x=2.0e-3, y=-3.0e-3, z=sem.z, r=sem.r, t=sem.t)

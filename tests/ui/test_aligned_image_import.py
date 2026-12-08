@@ -395,8 +395,8 @@ class TestTheAssumedCamera:
         for device in data["hardware"]["devices"]:
             if device["name"] == "fm":
                 device["driver"] = "demo"
-                device.pop("address", None)
-                device.pop("port", None)
+                device.pop("remote", None)
+                device.pop("tunnel", None)
         path = str(tmp_path / "meteor.yaml")
         utils.save_yaml(path, data)
         scope = demo_session(path)
@@ -422,11 +422,10 @@ class TestTheAssumedCamera:
         for device in data["hardware"]["devices"]:
             if device["name"] == "fm":
                 device["driver"] = "demo"
-                device.pop("address", None)
-                device.pop("port", None)
+                device.pop("remote", None)
+                device.pop("tunnel", None)
                 device["enabled"] = False
-                device["available_orientations"] = ["FM"]
-                device["orientation"] = {"r": 0.0, "t": 0.0}
+                device["orientations"] = [{"name": "FM", "r": 0.0, "t": 0.0}]
         path = str(tmp_path / "no-fm-fitted.yaml")
         utils.save_yaml(path, data)
         scope = demo_session(path)

@@ -178,7 +178,7 @@ def test_a_misspelt_orientation_is_refused_at_load():
     """
     with pytest.raises(ValueError, match=r"Unknown orientation.*FIBB"):
         StageDeviceSettings.from_dict(
-            {"offset": {"x": 48.8e-3}, "available_orientations": ["FIBB"]}
+            {"offset": {"x": 48.8e-3}, "orientations": ["FIBB"]}
         )
 
 

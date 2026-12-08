@@ -36,8 +36,8 @@ def _uncalibrated(tmp_path, fm_pose=None, **sim):
     settings["sim"].update(sim)
     if fm_pose is not None:
         (fm,) = [d for d in settings["hardware"]["devices"] if d["name"] == "fm"]
-        fm["orientation"] = fm_pose
-        fm["available_orientations"] = ["FM"]
+        # A missing r is the FIB orientation's, 180 on this simulator.
+        fm["orientations"] = [{"name": "FM", "r": 180.0, **fm_pose}]
     path = tmp_path / "configuration.yaml"
     utils.save_yaml(path, settings)
     microscope, _ = utils.setup_session(config_path=str(path))

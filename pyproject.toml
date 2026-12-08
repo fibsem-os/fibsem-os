@@ -20,7 +20,7 @@ classifiers = [
 
 dependencies = [
     "tifffile>=2021.7.2",
-    # numpy 1 only for odemis PCs, through constraints/odemis.txt (INSTALLATION.md).
+    # numpy 1 only for odemis PCs, through constraints/odemis.txt (docs/meteor.md).
     "numpy>=1.26",
     "scipy>=1.10.0",
     "opencv-python-headless>=4.7.0.72",

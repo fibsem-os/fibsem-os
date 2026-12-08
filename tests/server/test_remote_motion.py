@@ -212,9 +212,7 @@ def test_a_remote_stage_entry_is_named_stage(served):
         {
             "name": "stage2",
             "type": "stage",
-            "driver": "remote",
-            "address": "127.0.0.1",
-            "port": port,
+            "remote": f"127.0.0.1:{port}",
         }
     )
     resolved = resolve_device_entries([], {"stage2": entry}, "Demo")
@@ -230,7 +228,7 @@ def test_the_demo_takes_its_stage_chamber_and_needle_from_a_server(tmp_path):
     with open(cfg.DEFAULT_CONFIGURATION_PATH) as f:
         config = yaml.safe_load(f)
     config["info"]["manufacturer"] = "Demo"
-    at = {"driver": "remote", "address": "127.0.0.1", "port": server.port}
+    at = {"remote": f"127.0.0.1:{server.port}"}
     devices = config["hardware"]["devices"]
     for name in ("stage", "chamber", "manipulator"):
         entries = [e for e in devices if e["name"] == name]
