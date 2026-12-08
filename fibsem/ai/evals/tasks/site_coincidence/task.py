@@ -135,7 +135,8 @@ def key_text(key: Dict[str, Any]) -> str:
 
 
 TASK = EvalTask(
-    name="site-coincidence",
+    name="site-coincidence-static",
+    review_item="site-coincidence",
     title="Say where the SEM's centre is on the FIB image",
     skill="fibsem-microscope",
     brief=BRIEF,
@@ -150,5 +151,7 @@ TASK = EvalTask(
     draw=draw_coincidence,
     key_text=key_text,
     pixel_size_um=pixel_size_um,
-    sims=(Sim("site-coincidence", "fibsem.ai.evals.tasks.site_coincidence.make"),),
+    sims=(
+        Sim("site-coincidence-static", "fibsem.ai.evals.tasks.site_coincidence.make"),
+    ),
 )

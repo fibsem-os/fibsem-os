@@ -134,7 +134,7 @@ def editor(case: Case) -> Dict[str, Any]:
     inputs = case.data.get("inputs") or {}
     if case.parts:
         return {"kind": "view", "picture": _picture(case, _first_image(case))}
-    if case.task == "grid-selection":
+    if case.task == "grid-selection-static":
         return {
             "kind": "points",
             "picture": _picture(case, inputs.get("overview") or _first_image(case)),
@@ -150,7 +150,7 @@ def editor(case: Case) -> Dict[str, Any]:
             "max_picks": int(case.scoring.get("max_picks", 10)),
             "min_good_fraction": float(case.scoring.get("min_good_fraction", 0.5)),
         }
-    if case.task == "site-placement":
+    if case.task == "site-placement-static":
         pixel_um = inputs.get("fib_pixel_size_um")
         lamella = placement_task.case_lamella(case)
         return {
@@ -164,7 +164,7 @@ def editor(case: Case) -> Dict[str, Any]:
             "pixel_size_um": pixel_um,
             "lamella_um": lamella,
         }
-    if case.task == "site-coincidence":
+    if case.task == "site-coincidence-static":
         return {
             "kind": "pair",
             # the SEM image whose centre the agent finds on the FIB image
@@ -174,7 +174,7 @@ def editor(case: Case) -> Dict[str, Any]:
             "tolerance_um": key.get("tolerance_um") or coincidence_task.TOLERANCE_UM,
             "pixel_size_um": inputs.get("fib_pixel_size_um"),
         }
-    if case.task == "milling-polishing":
+    if case.task == "milling-polishing-static":
         truth = _pass_truth(case)
         return {
             "kind": "stop",

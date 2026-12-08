@@ -154,7 +154,8 @@ def draw_live_correlation(case: Case, runs: List[Any], **_: Any):
 
 
 TASK = EvalTask(
-    name="site-correlation-live",
+    name="site-correlation-interactive",
+    review_item="site-correlation",
     title="Correlate an FM target into the FIB on the simulator, and place a lamella on it",
     skill="autolamella-correlative",
     answer_shape={
@@ -178,7 +179,8 @@ TASK = EvalTask(
     key_text=key_text,
     sims=(
         Sim(
-            "site-correlation-live", "fibsem.ai.evals.tasks.site_correlation.make_live"
+            "site-correlation-interactive",
+            "fibsem.ai.evals.tasks.site_correlation.make_live",
         ),
     ),
     scripted="fibsem.ai.evals.tasks.site_correlation.scripted:correlation",

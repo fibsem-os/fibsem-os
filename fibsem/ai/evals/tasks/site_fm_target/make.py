@@ -142,11 +142,11 @@ def write_case(
     z_range: Tuple[float, float] = Z_RANGE,
     channels: Optional[List] = None,
 ) -> Optional[Path]:
-    """The FM target case for one seed under ``out/site-fm-target/``, or None when
+    """The FM target case for one seed under ``out/site-fm-target-static/``, or None when
     the scene has no clear site."""
     import tifffile
 
-    folder = Path(out) / "site-fm-target" / f"sim-{int(seed):04d}"
+    folder = Path(out) / "site-fm-target-static" / f"sim-{int(seed):04d}"
     experiment = folder / "experiment"
     rng = np.random.default_rng([int(seed), 271])
     channels = channels or CHANNELS
@@ -230,8 +230,8 @@ def write_case(
         keyed_by="simulator",
     )
     case = {
-        "id": f"sim-{int(seed):04d}-site-fm-target",
-        "task": "site-fm-target",
+        "id": f"sim-{int(seed):04d}-site-fm-target-static",
+        "task": "site-fm-target-static",
         "tier": TIER,
         "format": FORMAT,
         "sample": "simulated RPE cells, centrin (GFP) and cilia (mCherry) labelled",

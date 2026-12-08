@@ -35,7 +35,7 @@ def fm_case(tmp_path):
         {
             **BASE,
             "id": "fm",
-            "task": "site-fm-target",
+            "task": "site-fm-target-static",
             "stack": {"file": "experiment/stack.ome.tiff", "pixel_size_um": 0.1},
             "key": {
                 "usable": "yes",
@@ -79,7 +79,7 @@ def test_correlation(tmp_path):
         {
             **BASE,
             "id": "corr",
-            "task": "site-correlation",
+            "task": "site-correlation-static",
             "inputs": {"fib_image": "experiment/fib.tif", "fib_pixel_size_um": 0.05},
             "key": {"target_fib_px": {"x": 500.0, "y": 300.0}},
             "scoring": {"xy_tolerance_um": 0.5},
@@ -107,7 +107,7 @@ def polish_case(tmp_path):
         {
             **BASE,
             "id": "polish",
-            "task": "milling-polishing",
+            "task": "milling-polishing-static",
             "passes": passes,
             "key": {"stop_after": "p2", "buffer_passes": 0},
         },
@@ -164,15 +164,15 @@ def test_parts(tmp_path):
         {
             **BASE,
             "id": "coinc",
-            "task": "milling-polishing",
+            "task": "milling-polishing-static",
             "passes": passes,
             "parts": {
                 "a": {
-                    "task": "milling-fm-check",
+                    "task": "milling-fm-check-static",
                     "headline": True,
                     "key": {"base": True, "top1": True, "bot1": False},
                 },
-                "b": {"task": "milling-polishing", "headline": False},
+                "b": {"task": "milling-polishing-static", "headline": False},
             },
             "key": {"stop_after": "top1"},
         },
@@ -213,7 +213,7 @@ def site_case(tmp_path):
         {
             **BASE,
             "id": "site",
-            "task": "grid-selection",
+            "task": "grid-selection-static",
             "inputs": {"overview": "experiment/overview.tif"},
             "pixel_size_um": 0.1,
             "key": {
@@ -312,7 +312,7 @@ def test_check_finds_problems(tmp_path, site_case, polish_case):
         {
             **BASE,
             "id": "parked",
-            "task": "grid-selection",
+            "task": "grid-selection-static",
             "inputs": {"overview": "experiment/gone.tif"},
             "key": {"status": "parked: poor grid"},
         },
@@ -356,7 +356,7 @@ def squares_case(tmp_path):
         {
             **BASE,
             "id": "squares",
-            "task": "grid-squares",
+            "task": "grid-squares-static",
             "key": {"squares": squares, "pitch_px": 100, "angle_deg": 0},
         },
     )
@@ -470,7 +470,7 @@ def test_squares_on_a_foreshortened_view_are_matched_along_each_side(tmp_path):
         {
             **BASE,
             "id": "fib",
-            "task": "grid-squares",
+            "task": "grid-squares-static",
             "key": {
                 "squares": squares,
                 "pitch_px": 100,
@@ -509,7 +509,7 @@ def test_grid_squares_key_problems(tmp_path):
         {
             **BASE,
             "id": "bad",
-            "task": "grid-squares",
+            "task": "grid-squares-static",
             "key": {
                 "pitch_px": 100,
                 "angle_deg": 0,
@@ -535,7 +535,7 @@ def test_polishing_stop_with_a_span_of_right_passes(tmp_path):
         {
             **BASE,
             "id": "span",
-            "task": "milling-polishing",
+            "task": "milling-polishing-static",
             "passes": passes,
             "key": {"stop_after": ["p2", "p3"], "buffer_passes": 0},
         },
@@ -573,7 +573,7 @@ def placement_case(tmp_path):
     data = {
         **BASE,
         "id": "place",
-        "task": "site-placement",
+        "task": "site-placement-static",
         # 100 x 50 um at 0.5 um/px
         "inputs": {
             "fib_pixel_size_um": 0.5,
@@ -685,7 +685,7 @@ def test_a_case_without_a_brief_gets_its_task_s(placement_case):
 
 
 def test_site_coincidence_scores_the_fib_point_within_a_tolerance(tmp_path):
-    folder = tmp_path / "site-coincidence" / "c1"
+    folder = tmp_path / "site-coincidence-static" / "c1"
     (folder / "experiment").mkdir(parents=True)
     for name in ("sem.tif", "fib.tif"):
         Image.fromarray(np.zeros((100, 200), np.uint8)).save(
@@ -693,7 +693,7 @@ def test_site_coincidence_scores_the_fib_point_within_a_tolerance(tmp_path):
         )
     data = {
         "id": "c1",
-        "task": "site-coincidence",
+        "task": "site-coincidence-static",
         "format": 0,
         "inputs": {
             "sem_image": "experiment/sem.tif",

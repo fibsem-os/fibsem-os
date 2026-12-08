@@ -499,7 +499,9 @@ def run_scores(case: Case, answer: Optional[Dict[str, Any]], result: Dict[str, A
     it had saved by then: in real use the budget is part of the job."""
     scores = score_case(case, answer or {})
     if case.data.get("sim_run"):
-        live.mark_recorded(scores, ((answer or {}).get("record") or {}).get("review"))
+        review = ((answer or {}).get("record") or {}).get("review")
+        items = {s.task: tasks.get(s.task).review_item for s in scores}
+        live.mark_recorded(scores, review, items)
     if result.get("status") == OUT_OF_BUDGET:
         for score in scores:
             score.details["scored_as"] = score.result

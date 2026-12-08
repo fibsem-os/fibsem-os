@@ -299,7 +299,7 @@ def _view(
     if item["kind"] not in POINT_KINDS:
         return None
     marks: List[Dict[str, Any]] = []
-    if case.task == "grid-squares":
+    if case.task == "grid-squares-static":
         pitch = float(case.key.get("pitch_px") or 100)
         half, radius = pitch * 1.5, pitch / 3
         for sq in case.key.get("squares") or []:
@@ -322,7 +322,7 @@ def _view(
             or 1.0
         )
         radius = max(tol / size, 5)
-        half = max(radius * 6, 80 if case.task == "site-fm-target" else 150)
+        half = max(radius * 6, 80 if case.task == "site-fm-target-static" else 150)
         key_xy = review.key_point(case)
         if key_xy:
             marks.append({"x": key_xy[0], "y": key_xy[1], "kind": "key", "r": radius})
@@ -350,12 +350,12 @@ def _view(
 def _crop_png(case: Case, view: Dict[str, Any]) -> Optional[bytes]:
     """The view's crop as a grey PNG, padded where it runs off the image."""
     x0, y0, x1, y1 = view["x0"], view["y0"], view["x1"], view["y1"]
-    if case.task == "site-fm-target":
+    if case.task == "site-fm-target-static":
         mid = ((x0 + x1) / 2, (y0 + y1) / 2)
         crop, extent = visual._stack_crop(case, mid[0], mid[1], (x1 - x0) // 2)
         cx0, cy0 = extent[0], extent[3]
     else:
-        name = "fib_image" if case.task == "site-correlation" else "overview"
+        name = "fib_image" if case.task == "site-correlation-static" else "overview"
         image = visual._read_image(visual._input(case, name))
         h, w = image.shape
         cx0, cy0 = max(0, x0), max(0, y0)

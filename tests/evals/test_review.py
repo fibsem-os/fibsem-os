@@ -48,7 +48,7 @@ def test_adding_a_site_as_good_changes_the_key_and_logs_the_old_one(run):  # noq
     assert len(entry["key_before"]["good"]) == 1
     # The rest of the case is as it was.
     data = yaml.safe_load((cases_root / "site" / "case.yaml").read_text())
-    assert data["brief"] == "site brief" and data["task"] == "grid-selection"
+    assert data["brief"] == "site brief" and data["task"] == "grid-selection-static"
 
 
 def test_keeping_the_key_changes_nothing_and_is_not_asked_again(run):  # noqa: F811

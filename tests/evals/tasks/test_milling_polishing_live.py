@@ -11,11 +11,11 @@ KEY = {"status": "keyed", "item": "Lam-01"}
 
 
 def _case(tmp_path):
-    folder = tmp_path / "milling-polishing"
+    folder = tmp_path / "milling-polishing-static"
     folder.mkdir(parents=True, exist_ok=True)
     data = {
         "id": "live-p",
-        "task": "milling-polishing-live",
+        "task": "milling-polishing-interactive",
         "tier": "sim",
         "brief": "polish it",
         "sim_run": {"microscope": "microscope.yaml", "level": "drive"},

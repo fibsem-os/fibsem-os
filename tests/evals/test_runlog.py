@@ -23,7 +23,7 @@ def _case(tmp_path, stop_after="p3"):
     folder.mkdir(parents=True, exist_ok=True)
     data = {
         "id": "polish",
-        "task": "milling-polishing",
+        "task": "milling-polishing-static",
         "format": 0,
         "passes": [{"name": n} for n in ("p1", "p2", "p3")],
         "key": {"stop_after": stop_after, "buffer_passes": 0},

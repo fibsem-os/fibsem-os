@@ -294,9 +294,9 @@ def write_case(
     milling_angle: float = MILLING_ANGLE,
     resolution: Tuple[int, int] = RESOLUTION,
 ) -> Optional[Path]:
-    """The setup placement case for one seed under ``out/site-placement/``,
+    """The setup placement case for one seed under ``out/site-placement-static/``,
     or None when no centre is ok."""
-    folder = Path(out) / "site-placement" / f"sim-{int(seed):04d}"
+    folder = Path(out) / "site-placement-static" / f"sim-{int(seed):04d}"
     config = shipped_task_config()
     lamella_um = placement_task.lamella_from_task_config(config)
     rng = np.random.default_rng([int(seed), 271])
@@ -345,8 +345,8 @@ def write_case(
     write_task_config(folder, config)
     write_patterns(folder, np.asarray(image.data, dtype=float), pixel_um, lamella_um)
     case = {
-        "id": f"sim-{int(seed):04d}-site-placement",
-        "task": "site-placement",
+        "id": f"sim-{int(seed):04d}-site-placement-static",
+        "task": "site-placement-static",
         "tier": TIER,
         "format": FORMAT,
         "sample": "simulated RPE cells, GIS coated",

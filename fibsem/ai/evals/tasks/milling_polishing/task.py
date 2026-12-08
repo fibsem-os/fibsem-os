@@ -265,7 +265,8 @@ BRIEF = (
 )
 
 TASK = EvalTask(
-    name="milling-polishing",
+    name="milling-polishing-static",
+    review_item="milling-polishing",
     title="Say when to stop polishing, pass by pass",
     skill="autolamella-polishing",
     brief=BRIEF,
@@ -278,5 +279,7 @@ TASK = EvalTask(
     draw=draw_polishing_stop,
     key_text=key_text,
     disagreements=_stop_items,
-    sims=(Sim("milling-polishing", "fibsem.ai.evals.tasks.milling_polishing.make"),),
+    sims=(
+        Sim("milling-polishing-static", "fibsem.ai.evals.tasks.milling_polishing.make"),
+    ),
 )

@@ -31,7 +31,7 @@ from fibsem.ai.evals.tasks.site_correlation.make import (
 )
 from fibsem.structures.settings import BeamType, FibsemStagePosition
 
-TASK = "site-correlation-live"
+TASK = "site-correlation-interactive"
 ITEM = "Lam-01"
 # the scene's FM labels: cilia red, centrin green; every cell a target
 FM = {
@@ -178,8 +178,8 @@ def write_case(
     seed: int, out: Path, overrides: Optional[Dict[str, Any]] = None, **_: Any
 ) -> Path:
     """The live correlation case for one seed under
-    ``out/site-correlation-live/``."""
-    folder = Path(out) / "site-correlation-live" / f"sim-{int(seed):04d}"
+    ``out/site-correlation-interactive/``."""
+    folder = Path(out) / "site-correlation-interactive" / f"sim-{int(seed):04d}"
     folder.mkdir(parents=True, exist_ok=True)
     config = sim_sites.microscope_config(seed, {**FM, **(overrides or {})})
     (folder / sim_sites.MICROSCOPE).write_text(yaml.safe_dump(config, sort_keys=False))
@@ -195,7 +195,7 @@ def write_case(
     }
     shown = ", ".join(f"({x:.3f}, {y:.3f})" for x, y in target["burns"])
     case = {
-        "id": f"sim-{int(seed):04d}-site-correlation-live",
+        "id": f"sim-{int(seed):04d}-site-correlation-interactive",
         "task": TASK,
         "tier": TIER,
         "format": FORMAT,

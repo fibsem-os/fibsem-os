@@ -1,5 +1,5 @@
 """Live site selection from a FIB overview, at the SEM orientation
-(``make-sim --task grid-selection-live-fib``)."""
+(``make-sim --task grid-selection-interactive-fib``)."""
 
 from pathlib import Path
 from typing import Any, Dict, Optional

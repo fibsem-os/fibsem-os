@@ -99,7 +99,7 @@ def summary(d: Dict[str, Any]) -> str:
 
 
 TASK = EvalTask(
-    name="milling-rough",
+    name="milling-rough-static",
     title="Say if each rough milling step went through and the lamella held",
     skill="autolamella",
     answer_shape={
@@ -111,5 +111,5 @@ TASK = EvalTask(
     check_key=check_key,
     summary=summary,
     draw=draw_rough_milling,
-    sims=(Sim("milling-rough", "fibsem.ai.evals.tasks.milling_rough.make"),),
+    sims=(Sim("milling-rough-static", "fibsem.ai.evals.tasks.milling_rough.make"),),
 )

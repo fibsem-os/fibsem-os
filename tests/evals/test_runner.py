@@ -50,7 +50,7 @@ def case(tmp_path):
     (folder / "reference" / "what-the-run-did.json").write_text("{}")
     data = {
         "id": "polish",
-        "task": "milling-polishing",
+        "task": "milling-polishing-static",
         "format": 0,
         "brief": "Say carry on or stop after each pass.",
         "sample": "test cells",
@@ -113,7 +113,7 @@ def test_run_scores_the_answer(home, case, tmp_path, monkeypatch):
     (row,) = report.summarise(report.load_results(tmp_path / "out"))
     assert (row["runs"], row["hit"], row["all_repeats_right"]) == (1, 1, 1)
     assert (
-        "| milling-polishing | yes | 1/1 | 0 | 0 | 0 | - | - | 1 of 1 |"
+        "| milling-polishing-static | yes | 1/1 | 0 | 0 | 0 | - | - | 1 of 1 |"
         in report.table([row])
     )
 
@@ -316,7 +316,7 @@ def test_running_a_folder_again_keeps_finished_runs(home, case, tmp_path, monkey
 def test_the_grid_squares_task_says_how_pitch_is_measured(tmp_path):
     folder = tmp_path / "finding"
     folder.mkdir()
-    data = {"id": "finding", "task": "grid-squares", "brief": "Find squares."}
+    data = {"id": "finding", "task": "grid-squares-static", "brief": "Find squares."}
     (folder / "case.yaml").write_text(yaml.safe_dump(data))
     assert "along a grid bar" in task_text(load_case(folder), [])
 

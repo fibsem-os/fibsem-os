@@ -47,7 +47,7 @@ LABELLED = [
 CASES = {
     "site": (
         {
-            "task": "grid-selection",
+            "task": "grid-selection-static",
             "inputs": {"overview": "experiment/overview.tif"},
             "pixel_size_um": 0.1,
             "key": {"good": [{"square": 1, "x_px": 100, "y_px": 200}]},
@@ -56,7 +56,7 @@ CASES = {
     ),
     "find": (
         {
-            "task": "grid-squares",
+            "task": "grid-squares-static",
             "inputs": {"overview": "experiment/overview.tif"},
             "key": {"squares": LABELLED, "pitch_px": 100, "angle_deg": 0},
         },
@@ -68,7 +68,7 @@ CASES = {
     ),
     "quality": (
         {
-            "task": "grid-squares",
+            "task": "grid-squares-static",
             "inputs": {"overview": "experiment/overview.tif"},
             "key": {"squares": LABELLED, "pitch_px": 100, "angle_deg": 0},
         },
@@ -84,7 +84,7 @@ CASES = {
     ),
     "fm": (
         {
-            "task": "site-fm-target",
+            "task": "site-fm-target-static",
             "stack": {
                 "file": "experiment/stack.ome.tiff",
                 "shape": [2, 3, 300, 300],
@@ -101,7 +101,7 @@ CASES = {
     ),
     "corr": (
         {
-            "task": "site-correlation",
+            "task": "site-correlation-static",
             "inputs": {
                 "fib_image": "experiment/fib.tif",
                 "fib_pixel_size_um": 0.05,
@@ -122,7 +122,7 @@ CASES = {
     ),
     "polish": (
         {
-            "task": "milling-polishing",
+            "task": "milling-polishing-static",
             "passes": PASSES,
             "key": {"stop_after": "p2", "buffer_passes": 0},
             "live": {
@@ -139,15 +139,15 @@ CASES = {
     ),
     "parts": (
         {
-            "task": "milling-polishing",
+            "task": "milling-polishing-static",
             "passes": PASSES,
             "key": {"stop_after": "p2", "buffer_passes": 0},
             "parts": {
                 "a": {
-                    "task": "milling-fm-check",
+                    "task": "milling-fm-check-static",
                     "key": {"p1": "yes", "p2": "yes", "p3": "no"},
                 },
-                "b": {"task": "milling-polishing", "headline": False},
+                "b": {"task": "milling-polishing-static", "headline": False},
             },
         },
         {
@@ -219,10 +219,10 @@ def test_a_figure_that_fails_leaves_the_rest(run, monkeypatch):
     def broken(case, runs, **kw):
         raise OSError("no such file")
 
-    task = replace(tasks.get("site-correlation"), draw=broken)
-    monkeypatch.setitem(tasks.all_tasks(), "site-correlation", task)
+    task = replace(tasks.get("site-correlation-static"), draw=broken)
+    monkeypatch.setitem(tasks.all_tasks(), "site-correlation-static", task)
     page = visual.write_html(out, cases_root).read_text()
-    assert "correlation: no figure (no such file)" in page
+    assert "site-correlation-static: no figure (no such file)" in page
     assert page.count("data:image/png;base64,") == len(CASES)
 
 

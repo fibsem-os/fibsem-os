@@ -137,7 +137,7 @@ def point_items(case: Case, runs: List[Run]) -> List[Dict[str, Any]]:
     key_xy = key_point(case)
     items = []
     usable_key = case.key.get("usable")
-    if case.task == "site-fm-target" and usable_key is not None:
+    if case.task == "site-fm-target-static" and usable_key is not None:
         # A call on whether there is a usable target at all.
         wanted = str(usable_key).lower() in ("true", "yes", "1")
         said = [

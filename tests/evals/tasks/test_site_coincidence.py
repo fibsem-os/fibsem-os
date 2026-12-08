@@ -27,11 +27,11 @@ KEY = {
 
 
 def _case(tmp_path):
-    folder = tmp_path / "milling-fm-check"
+    folder = tmp_path / "milling-fm-check-static"
     folder.mkdir(parents=True, exist_ok=True)
     data = {
         "id": "live-c",
-        "task": "site-coincidence-live",
+        "task": "site-coincidence-interactive",
         "tier": "sim",
         "brief": "make it coincident",
         "sim_run": {"microscope": "microscope.yaml", "level": "drive"},

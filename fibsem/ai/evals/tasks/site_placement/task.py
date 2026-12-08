@@ -326,7 +326,8 @@ def summary(d: Dict[str, Any]) -> str:
 
 
 TASK = EvalTask(
-    name="site-placement",
+    name="site-placement-static",
+    review_item="site-placement",
     title="Place the lamella on a FIB image at the milling angle",
     skill="autolamella",
     brief=BRIEF,
@@ -347,5 +348,5 @@ TASK = EvalTask(
     summary=summary,
     draw=draw_setup_placement,
     pixel_size_um=pixel_size_um,
-    sims=(Sim("site-placement", "fibsem.ai.evals.tasks.site_placement.make"),),
+    sims=(Sim("site-placement-static", "fibsem.ai.evals.tasks.site_placement.make"),),
 )

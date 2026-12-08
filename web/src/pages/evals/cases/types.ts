@@ -104,11 +104,11 @@ export interface CaseDetail {
 }
 
 export const TASKS: Record<string, string> = {
-  "grid-selection": "Grid selection",
-  "site-placement": "Site placement",
-  "site-coincidence": "Site coincidence",
-  "milling-polishing": "Polishing",
-  "grid-squares": "Grid squares",
+  "grid-selection-static": "Grid selection",
+  "site-placement-static": "Site placement",
+  "site-coincidence-static": "Site coincidence",
+  "milling-polishing-static": "Polishing",
+  "grid-squares-static": "Grid squares",
   coincidence: "Coincidence",
   "fm-target": "FM target",
   correlation: "Correlation",

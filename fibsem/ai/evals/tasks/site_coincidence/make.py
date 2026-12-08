@@ -67,9 +67,9 @@ def write_case(
     milling_angle: float = MILLING_ANGLE,
     resolution: Tuple[int, int] = RESOLUTION,
 ) -> Optional[Path]:
-    """The coincidence case for one seed under ``out/site-coincidence/``, or
+    """The coincidence case for one seed under ``out/site-coincidence-static/``, or
     None when the SEM's centre doesn't land well inside the FIB image."""
-    folder = Path(out) / "site-coincidence" / f"sim-{int(seed):04d}"
+    folder = Path(out) / "site-coincidence-static" / f"sim-{int(seed):04d}"
     rng = np.random.default_rng([int(seed), 331])
     microscope = _arctis()
     try:
@@ -117,8 +117,8 @@ def write_case(
     images[BeamType.ION].save(str(folder / coincidence_task.FIB_IMAGE))
     pixel_um = HFW / resolution[0] * 1e6
     case = {
-        "id": f"sim-{int(seed):04d}-site-coincidence",
-        "task": "site-coincidence",
+        "id": f"sim-{int(seed):04d}-site-coincidence-static",
+        "task": "site-coincidence-static",
         "tier": TIER,
         "format": FORMAT,
         "sample": "simulated RPE cells, GIS coated",

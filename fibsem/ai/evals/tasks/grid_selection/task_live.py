@@ -498,7 +498,8 @@ def key_text(key: Dict[str, Any]) -> str:
 
 
 TASK = EvalTask(
-    name="grid-selection-live",
+    name="grid-selection-interactive",
+    review_item="grid-selection",
     title="Find, visit and judge sites for lamellae on the simulator",
     skill="screen-grids",
     answer_shape={
@@ -514,13 +515,13 @@ TASK = EvalTask(
     draw=draw_live_site_selection,
     key_text=key_text,
     sims=(
-        Sim("grid-selection-live", "fibsem.ai.evals.sim.live_sites"),
+        Sim("grid-selection-interactive", "fibsem.ai.evals.sim.live_sites"),
         Sim(
-            "grid-selection-live-fib",
+            "grid-selection-interactive-fib",
             "fibsem.ai.evals.tasks.grid_selection.make_live_fib",
         ),
         Sim(
-            "grid-selection-live-run",
+            "grid-selection-interactive-run",
             "fibsem.ai.evals.tasks.grid_selection.make_live_run",
         ),
     ),

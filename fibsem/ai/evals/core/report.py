@@ -1,5 +1,5 @@
 """A run's results as one table, a row per task: each task is a part of a
-run's score (``grid-squares`` is the squares part of grid), so the rows go
+run's score (``grid-squares-static`` is the squares part of grid), so the rows go
 grid, site, milling. Each row has its hit rate out of its runs, its misses
 by kind (a polishing stop early or late), precision and
 recall where the answer is a set, how often every repeat of a case was
