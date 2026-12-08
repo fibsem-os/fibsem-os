@@ -287,15 +287,6 @@ export function ConfigurationFacts({ name }: { name: string }) {
       </span>
     ),
   ]);
-  if (p.rules.length)
-    rows.push([
-      "All rules",
-      <span className="flex flex-col gap-1">
-        {p.rules.map((rule, i) => (
-          <span key={i}>{rule}</span>
-        ))}
-      </span>,
-    ]);
   return (
     <Facts
       className="border-t border-border pt-2.5 [&_dd]:text-left"
@@ -304,52 +295,46 @@ export function ConfigurationFacts({ name }: { name: string }) {
   );
 }
 
-/** The playbook's own standing rules, open before Start so the goal need not
- * repeat them: the shipped base's general rules stay under Show configuration.
- * Edit opens the playbooks where the page's own server holds them. */
-function Rules({ config }: { config: Configuration }) {
-  const api = useApi();
+const LINK =
+  "w-fit cursor-pointer border-0 bg-transparent p-0 text-xs text-link hover:underline";
+
+/** The rules the agent follows every turn, folded to their count so the goal
+ * need not repeat them. Edit opens the playbooks where the page's own server
+ * holds them. */
+function Rules({ rules, children }: { rules: string[]; children: ReactNode }) {
   const { prefix } = useReached();
   const client = useQueryClient();
+  const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
-  const base = config.playbook.extends[0];
-  const parent = useQuery({
-    queryKey: ["gateway/agent/playbooks", base],
-    queryFn: () =>
-      api<Configuration>(`/gateway/agent/playbooks/${encodeURIComponent(base)}`),
-    enabled: !!base,
-    staleTime: 30_000,
-  });
-  if (base && !parent.data) return null;
-  const rules = config.playbook.rules.slice(
-    parent.data?.playbook.rules.length ?? 0,
-  );
-  if (!rules.length) return null;
   return (
     <div className="flex flex-col gap-1 text-[13px]">
       <span className="flex items-center gap-3">
-        <span className="font-medium">Rules</span>
-        {!prefix && (
-          <button
-            onClick={() => setEditing(true)}
-            className="cursor-pointer border-0 bg-transparent p-0 text-xs text-link hover:underline"
-          >
-            Edit
+        {!!rules.length && (
+          <button onClick={() => setOpen(!open)} className={LINK}>
+            {open ? "Hide rules" : `${rules.length} rules`}
           </button>
         )}
+        {!prefix && (
+          <button onClick={() => setEditing(true)} className={LINK}>
+            Edit rules
+          </button>
+        )}
+        {children}
       </span>
-      <ul className="m-0 flex list-disc flex-col gap-0.5 pl-5 text-muted-foreground">
-        {rules.map((rule, i) => (
-          <li key={i}>{rule}</li>
-        ))}
-      </ul>
+      {open && (
+        <ul className="m-0 flex list-disc flex-col gap-0.5 pl-5 text-muted-foreground">
+          {rules.map((rule, i) => (
+            <li key={i}>{rule}</li>
+          ))}
+        </ul>
+      )}
       {!prefix && (
         <KnowledgeDialog
           open={editing}
-          onOpenChange={(open) => {
-            setEditing(open);
+          onOpenChange={(o) => {
+            setEditing(o);
             // Read the rules again after an edit.
-            if (!open)
+            if (!o)
               client.invalidateQueries({ queryKey: ["gateway/agent/playbooks"] });
           }}
           start="playbooks"
@@ -556,13 +541,11 @@ function Start({
               {config.data.description}
             </p>
           )}
-          {config.data && <Rules config={config.data} />}
-          <button
-            onClick={() => setShown(!shown)}
-            className="w-fit cursor-pointer border-0 bg-transparent p-0 text-xs text-link hover:underline"
-          >
-            {shown ? "Hide configuration" : "Show configuration"}
-          </button>
+          <Rules rules={config.data?.playbook.rules ?? []}>
+            <button onClick={() => setShown(!shown)} className={LINK}>
+              {shown ? "Hide configuration" : "Show configuration"}
+            </button>
+          </Rules>
           {shown && <ConfigurationFacts name={chosen} />}
         </div>
       )}
