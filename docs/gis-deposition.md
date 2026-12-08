@@ -45,8 +45,8 @@ The **GIS Deposition** panel on the Sample tab has:
 | **Purge** button | A purge on its own: warms the gas and opens the valve with the needle out, so the first gas goes into the chamber. The stage doesn't move. Uses the **Purge** time, or 5 s at 0. |
 | **Deposit** | Runs the deposition. While it runs it reads **Cancel**, which closes the valve early, retracts the needle and moves the stage back. |
 
-Positions read in mm for values of 1 mm and above, and in µm below that, with tilt and
-rotation in degrees.
+Positions read in mm for values of 1 mm and above, and in µm below that, with r and t
+in degrees.
 
 ## 4. Deposit in a grid run
 

@@ -79,7 +79,7 @@ def test_an_arctis_deposits_from_its_position_and_moves_back(arctis, monkeypatch
 
 def test_the_arctis_position_reads_as_its_numbers():
     assert position_text(ARCTIS_DEPOSITION_POSITION) == (
-        "x 0 µm, y 0 µm, z −990 µm, tilt 10°"
+        "x 0 µm, y 0 µm, z −990 µm, t 10°"
     )
     assert position_text(None) == "the grid's GIS position"
     assert math.degrees(ARCTIS_DEPOSITION_POSITION.t) == pytest.approx(10)

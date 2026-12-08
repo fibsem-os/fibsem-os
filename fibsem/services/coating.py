@@ -100,11 +100,21 @@ class CoatingProgress:
 
 
 def position_text(position: Optional[FibsemStagePosition]) -> str:
-    """ "x 12.35 mm, y 0 µm, z 4.1 mm, tilt 20.3°, rotation 107°", or "the grid's GIS
+    """ "x 12.35 mm, y 0 µm, z 4.1 mm, r 107°, t 20.3°", or "the grid's GIS
     position"."""
     if position is None:
         return "the grid's GIS position"
-    return wording.position_text(position.to_dict())
+    parts = [
+        f"{axis} {wording.coordinate(value)}"
+        for axis, value in (("x", position.x), ("y", position.y), ("z", position.z))
+        if value is not None
+    ]
+    parts += [
+        f"{axis} {wording.degrees(value)}"
+        for axis, value in (("r", position.r), ("t", position.t))
+        if value is not None
+    ]
+    return ", ".join(parts)
 
 
 # --- A command as the operator reads it, in an agent's request (wording) ---
