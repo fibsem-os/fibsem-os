@@ -79,6 +79,7 @@ class AgentHostProcess:
         wants_secret: Callable[[str], bool] = wants_a_secret,
         kill: Callable[[int], None] = kill_pid,
         said: Callable[[str], None] = lambda what: None,
+        ends_with_gateway: Callable[[subprocess.Popen], bool] = ends_with_this_process,
     ) -> None:
         self._python = python
         self._home = Path(home) if home is not None else DISCOVERY_DIR
@@ -102,6 +103,7 @@ class AgentHostProcess:
         self._wants_secret = wants_secret
         self._kill = kill
         self._said = said
+        self._ends_with_gateway = ends_with_gateway
         # Each host checked once, by (pid, started): the answer and whether
         # it was said to be kept.
         self._checked: Optional[tuple] = None
@@ -231,7 +233,7 @@ class AgentHostProcess:
             return
         child_secrets.keep(self._proc.pid, secret)
         # Never left running by a gateway that is killed: no later one could reach it.
-        ends_with_this_process(self._proc)
+        self._ends_with_gateway(self._proc)
         logger.info("Gateway started the %s (pid %d)", self._what, self._proc.pid)
 
     def close(self, wait_s: float = STOP_WAIT_S) -> None:

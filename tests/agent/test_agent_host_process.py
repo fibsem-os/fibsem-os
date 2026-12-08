@@ -42,6 +42,7 @@ def _made(tmp_path, found=None):
         found=found or (lambda: None),
         popen=popen,
         clock=lambda: clock[0],
+        ends_with_gateway=lambda proc: False,
     )
     return host, started, clock
 
@@ -127,6 +128,7 @@ def _left(tmp_path, busy=False, wants_secret=True):
         wants_secret=wants,
         kill=kill,
         said=said.append,
+        ends_with_gateway=lambda proc: False,
     )
     return host, started, killed, said, asked
 
@@ -179,3 +181,16 @@ def test_a_pid_now_another_process_is_never_killed(tmp_path, monkeypatch):
     host, _, killed, _, _ = _left(tmp_path)
     host.ensure()
     assert killed == []
+
+
+def test_on_windows_the_gateways_host_ends_with_the_gateway(tmp_path):
+    joined = []
+    host = AgentHostProcess(
+        sys.executable,
+        home=tmp_path,
+        found=lambda: None,
+        popen=lambda command, **kwargs: Proc(command),
+        ends_with_gateway=joined.append,
+    )
+    host.ensure()
+    assert [proc.pid for proc in joined] == [4321]
