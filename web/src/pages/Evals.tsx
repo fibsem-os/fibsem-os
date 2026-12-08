@@ -3,13 +3,15 @@ import { cn } from "@/lib/utils";
 import { CasesView } from "@/pages/evals/Cases";
 import { RunReview } from "@/pages/evals/RunReview";
 import { RunsView } from "@/pages/evals/Runs";
+import { ScoreView } from "@/pages/evals/Score";
 
 // The evals page, served by `python -m fibsem.ai.evals serve` on this
 // computer. Cases: each case viewed, its key edited, and feedback on it.
 // Runs: every eval run, compared and followed over time, and the lab runs;
-// a run opens in its review, and a case of it in the case review.
+// a run opens in its review, and a case of it in the case review. Score: a
+// real run's agent session, its results scored after the run.
 
-const PAGES = ["Cases", "Runs"] as const;
+const PAGES = ["Cases", "Runs", "Score"] as const;
 
 export function EvalsPage() {
   const [page, setPage] = useState<(typeof PAGES)[number]>("Cases");
@@ -33,6 +35,7 @@ export function EvalsPage() {
         ))}
       </header>
       {page === "Cases" && <CasesView />}
+      {page === "Score" && <ScoreView />}
       {page === "Runs" && (
         <RunsView
           review={({ run, caseId, also, back }) => (

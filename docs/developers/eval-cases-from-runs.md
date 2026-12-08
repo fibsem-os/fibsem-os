@@ -26,6 +26,11 @@ The **review list** is the answer sheet. After the run a person answers each
 item in the Scores window: the decisions the agent filed (grid-selection,
 site-placement, milling-polishing, ...) and each lamella's `site-outcome`
 (good or failed, with a reason). Those answers are the keys of real cases.
+With the run over, score it on the evals page's Score tab
+(`python -m fibsem.ai.evals serve`, `--sessions <folder>` for a copied
+sessions folder): it opens the session's list from disk, with no agent or
+microscope, keeps each answer in the same list, and lets you score a result
+the agent filed nothing for (every site it set up is due its `site-outcome`).
 
 ## Create
 

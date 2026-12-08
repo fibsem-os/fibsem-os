@@ -5,6 +5,8 @@ Cases: every case under the cases folder, each viewed and its key edited in
 its task's own editor (``fibsem.ai.evals.core.casebook``). Results: run folders (what ``run --out``
 wrote) under one folder, each case scored with its key as it is now; settling
 a disagreement writes the case's key (``fibsem.ai.evals.core.review``).
+Score: a real run's agent session, its scored items answered after the run
+(``fibsem.ai.evals.core.runscores``).
 """
 
 import base64
@@ -25,6 +27,7 @@ from fibsem.ai.evals.core import (
     labruns,
     review,
     runlog,
+    runscores,
     runview,
     trace,
     visual,
@@ -33,6 +36,7 @@ from fibsem.ai.evals.core.cases import Case, case_brief, find_cases, pixel_size_
 from fibsem.ai.evals.core.runner import RESULT
 from fibsem.ai.evals.core.scoring import score_case
 from fibsem.ai.evals.tasks.grid_selection import task as selection_task
+from fibsem.server.app_routes import build_files_router
 from fibsem.server.web_app import web_app_router
 
 log = logging.getLogger(__name__)
@@ -57,6 +61,18 @@ class KeyEdit(BaseModel):
 class StatusChange(BaseModel):
     status: str
     by: str = ""
+
+
+class ScoreAnswer(BaseModel):
+    choice: str
+    note: str = ""
+    # {image, marks, channels?}: marks on one of the item's pictures.
+    evidence: Optional[Dict[str, Any]] = None
+
+
+class ScoreAdd(ScoreAnswer):
+    kind: str
+    name: str
 
 
 class Reviewer:
@@ -441,7 +457,10 @@ def _item_png(
 
 
 def build_app(
-    runs: Optional[Path], cases: Optional[Path] = None, lab: Optional[Path] = None
+    runs: Optional[Path],
+    cases: Optional[Path] = None,
+    lab: Optional[Path] = None,
+    sessions: Optional[Path] = None,
 ) -> FastAPI:
     reviewer = Reviewer(runs, cases)
     app = FastAPI(title="fibsem evals")
@@ -486,6 +505,12 @@ def build_app(
     app.include_router(lab_router(lab))
     app.include_router(all_runs_router(reviewer.runs, reviewer.cases_root))
     app.include_router(runview.runs_router(runview.Runs(runs, cases)))
+    scoring = runscores.Sessions(sessions)
+    app.include_router(score_router(scoring))
+    # The opened session's pictures, read as the App Server serves them.
+    app.include_router(
+        build_files_router(scoring.experiment_root, lambda *_: None), prefix="/app"
+    )
 
     app.include_router(web_app_router())
 
@@ -524,6 +549,44 @@ def lab_router(root: Optional[Path]) -> APIRouter:
     @api.get("/runs")
     def lab_runs():
         return {"folder": str(folder or ""), "runs": labruns.list_runs(folder)}
+
+    return api
+
+
+def score_router(sessions: runscores.Sessions) -> APIRouter:
+    """The Score tab: the agent sessions on this computer, one opened, and
+    its scored items answered after the run."""
+    api = APIRouter(prefix="/evals/score")
+
+    def doing(do):
+        try:
+            return do()
+        except runscores.ScoreRefused as refusal:
+            raise HTTPException(refusal.status, str(refusal)) from refusal
+
+    @api.get("/sessions")
+    def listing():
+        return {"folder": str(sessions.root), "sessions": sessions.list()}
+
+    @api.get("/sessions/{session_id}")
+    def opened(session_id: str):
+        return doing(lambda: sessions.open(session_id))
+
+    @api.post("/sessions/{session_id}/items/{item_id}/answer")
+    def answer(session_id: str, item_id: str, body: ScoreAnswer):
+        return doing(
+            lambda: sessions.answer(
+                session_id, item_id, body.choice, body.note, body.evidence
+            )
+        )
+
+    @api.post("/sessions/{session_id}/items")
+    def add(session_id: str, body: ScoreAdd):
+        return doing(
+            lambda: sessions.add(
+                session_id, body.kind, body.name, body.choice, body.note, body.evidence
+            )
+        )
 
     return api
 
@@ -602,9 +665,10 @@ def serve(
     cases: Optional[Path] = None,
     port: int = PORT,
     lab: Optional[Path] = None,
+    sessions: Optional[Path] = None,
 ) -> None:
     import uvicorn
 
-    app = build_app(runs, cases, lab)
+    app = build_app(runs, cases, lab, sessions)
     print(f"Evals: http://{HOST}:{port}/ui/evals  (Ctrl+C to stop)")
     uvicorn.run(app, host=HOST, port=port, log_level="warning")

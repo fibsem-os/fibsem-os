@@ -291,23 +291,27 @@ def _add_record_parsers(sub) -> None:
         "serve",
         help="the evals page on this computer: each case, to view and edit "
         "its key; each run's results against the keys, and settling where "
-        "the agent disagreed",
+        "the agent disagreed; and scoring a real run's agent session",
     )
     serve.add_argument(
         "runs", type=Path, nargs="?", help="a run folder, or a folder of them"
     )
     serve.add_argument("--cases", type=Path, default=None, help="the cases folder")
     serve.add_argument("--lab", type=Path, default=None, help="the lab runs folder")
+    serve.add_argument(
+        "--sessions",
+        type=Path,
+        default=None,
+        help="the agent sessions folder, for the Score tab (this computer's "
+        "~/.fibsem/agent/sessions by default)",
+    )
     serve.add_argument("--port", type=int, default=8765)
 
 
 def _records(args) -> int:
     """rescore, serve, or import-run."""
     if args.command == "serve":
-        if args.runs is None and args.cases is None and args.lab is None:
-            print("serve needs a runs folder, --cases or --lab")
-            return 2
-        serve_mod.serve(args.runs, args.cases, args.port, args.lab)
+        serve_mod.serve(args.runs, args.cases, args.port, args.lab, args.sessions)
         return 0
 
     if args.command == "rescore":

@@ -41,16 +41,18 @@ export function toolForKey(key: string): Tool | undefined {
   return TOOLS.find((t) => t.key === key)?.tool;
 }
 
-/** The strip over the image: "Mark for the agent" turns the mode on and off; while
- * it is on, the tools with their keys, and what the picked one does. */
+/** The strip over the image: "Mark for the agent" (*label*) turns the mode on and
+ * off; while it is on, the tools with their keys, and what the picked one does. */
 export function MarkToolbar({
   editor,
   marking,
   mark,
+  label = "Mark for the agent",
 }: {
   editor: MarkEditor;
   marking: boolean;
   mark: (on: boolean) => void;
+  label?: string;
 }) {
   const tool = TOOLS.find((t) => t.tool === editor.tool);
   return (
@@ -60,7 +62,7 @@ export function MarkToolbar({
         className={cn("px-2.5", marking && "border-primary")}
         onClick={() => mark(!marking)}
       >
-        Mark for the agent
+        {label}
       </Button>
       {marking && (
         <>
