@@ -298,17 +298,26 @@ export function ConfigurationFacts({ name }: { name: string }) {
 const LINK =
   "w-fit cursor-pointer border-0 bg-transparent p-0 text-xs text-link hover:underline";
 
-/** The rules the agent follows every turn, folded to their count so the goal
- * need not repeat them. Edit opens the playbooks where the page's own server
- * holds them. */
-function Rules({ rules, children }: { rules: string[]; children: ReactNode }) {
+/** The playbook's description, and the rules the agent follows every turn
+ * folded to their count so the goal need not repeat them. Edit opens the
+ * playbooks where the page's own server holds them. */
+function Rules({
+  rules,
+  about,
+  children,
+}: {
+  rules: string[];
+  about?: string | null;
+  children: ReactNode;
+}) {
   const { prefix } = useReached();
   const client = useQueryClient();
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   return (
     <div className="flex flex-col gap-1 text-[13px]">
-      <span className="flex items-center gap-3">
+      <span className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        {about && <span className="text-muted-foreground">{about}</span>}
         {!!rules.length && (
           <button onClick={() => setOpen(!open)} className={LINK}>
             {open ? "Hide rules" : `${rules.length} rules`}
@@ -536,12 +545,10 @@ function Start({
       )}
       {chosen && (
         <div className="flex flex-col gap-2.5">
-          {config.data?.description && (
-            <p className="m-0 text-[13px] text-muted-foreground">
-              {config.data.description}
-            </p>
-          )}
-          <Rules rules={config.data?.playbook.rules ?? []}>
+          <Rules
+            rules={config.data?.playbook.rules ?? []}
+            about={config.data?.description}
+          >
             <button onClick={() => setShown(!shown)} className={LINK}>
               {shown ? "Hide configuration" : "Show configuration"}
             </button>

@@ -344,7 +344,7 @@ starts it with:
   first);
 - a **goal** for the session.
 
-Under the goal, the playbook's `description` says what it is for. Below it, **N rules**
+Under the goal, the playbook's `description` says what it is for. Beside it, **N rules**
 opens the rules the agent follows every turn (the playbook's and those it builds on)
 unless the goal or the operator says otherwise, so the goal need only say what is new
 this session. Under them, **Edit the playbook** opens the playbooks to change them (editing a shipped playbook
