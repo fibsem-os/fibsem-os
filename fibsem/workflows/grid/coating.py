@@ -3,7 +3,8 @@
 Each runs on one grid, like every grid task, and is turned on per protocol.
 The procedures are the service's (`fibsem.services.coating.Coating`):
 
-* **GIS Deposition** deposits on this grid for ``seconds``. The service moves to
+* **GIS Deposition** deposits on this grid for ``seconds``, after a purge of
+  ``purge_seconds`` with the needle out when it is more than 0. The service moves to
   the deposition position and back: the instrument's fixed one (an Arctis), or
   elsewhere the one registered for the grid's holder slot
   (`GridSlot.named_positions`, ``gis_deposition``), refusing a slot without one.
@@ -49,10 +50,18 @@ class GisDepositionGridTaskConfig(GridTaskConfig):
         doc="How long the valve is open.",
         display=Display("Time", step=1.0, decimals=0),
     )
+    purge_seconds: float = param(
+        0.0,
+        unit="s",
+        limits=RangeLimit(0.0, 60.0),
+        doc="How long to purge the line with the needle out before inserting; "
+        "0 for no purge.",
+        display=Display("Purge", step=1.0, decimals=0),
+    )
 
     @property
     def estimated_duration(self) -> float:
-        return timing.stage_move_cost(2) + self.seconds
+        return timing.stage_move_cost(2) + self.purge_seconds + self.seconds
 
 
 def no_deposition_position_message(slot_name: str) -> str:
@@ -176,7 +185,10 @@ class GisDepositionGridTask(_CoatGridTask):
             "DEPOSIT", f"Depositing on {self.grid.name} for {self.config.seconds:g} s"
         )
         status = coating.deposit(
-            self.config.seconds, grid=self.grid.name, stop_event=self._stop_event
+            self.config.seconds,
+            grid=self.grid.name,
+            purge_seconds=self.config.purge_seconds,
+            stop_event=self._stop_event,
         )
         self.ended(status, "GIS deposition")
 

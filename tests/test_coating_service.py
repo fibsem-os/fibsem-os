@@ -254,3 +254,41 @@ def test_the_agent_may_coat_but_never_drive_the_devices_one_by_one(arctis):
         assert blocked(arctis.coating, "command", command) is None
     assert blocked(arctis.devices["gis"], "command", "open")
     assert blocked(arctis.devices["sputter_coater"], "command", "run")
+
+
+def test_a_purge_warms_and_purges_with_the_needle_out_before_inserting(
+    arctis, monkeypatch
+):
+    coating = arctis.coating
+    gis = arctis.devices["gis"]
+    _without_a_fixed_position(arctis)
+    calls = _calls(gis, monkeypatch, ("heater_on", "purge", "insert", "open"))
+    assert coating.deposit(1, grid=GRID, purge_seconds=2) is CoatingStatus.FINISHED
+    assert calls == ["heater_on", "purge", "insert", "open"]
+    assert gis.sim_purges == [2.0]
+
+
+def test_no_purge_by_default(arctis):
+    gis = arctis.devices["gis"]
+    assert arctis.coating.deposit(1) is CoatingStatus.FINISHED
+    assert gis.sim_purges == []
+
+
+def test_a_purge_on_its_own_leaves_the_needle_out_and_the_stage_put(
+    arctis, monkeypatch
+):
+    gis = arctis.devices["gis"]
+    moves = _moves(arctis, monkeypatch)
+    assert arctis.coating.purge(3) is CoatingStatus.FINISHED
+    assert gis.sim_purges == [3.0]
+    assert gis.state.get_value() is InsertableDeviceState.RETRACTED
+    assert not gis.opened.get_value()
+    assert moves == []
+
+
+def test_a_purge_refuses_with_the_needle_in(arctis):
+    gis = arctis.devices["gis"]
+    gis.insert()
+    with pytest.raises(RuntimeError, match="retract the needle"):
+        arctis.coating.purge(1)
+    assert arctis.coating.progress.get_value().status is CoatingStatus.FAILED

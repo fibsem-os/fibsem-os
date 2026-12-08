@@ -27,7 +27,12 @@ from qtpy.QtWidgets import (
 )
 
 from fibsem.devices.runs import RUNNING
-from fibsem.services.coating import CoatingProgress, CoatingStatus, position_text
+from fibsem.services.coating import (
+    PURGE_SECONDS,
+    CoatingProgress,
+    CoatingStatus,
+    position_text,
+)
 from fibsem.structures.settings import GIS_DEPOSITION_POSITION
 from fibsem.structures.system import InsertableDeviceState
 from fibsem.theme.tokens import TEXT_MUTED_COLOR, WARN_COLOR
@@ -171,6 +176,15 @@ class CoatingWidget(QWidget):
         form.addRow("State", self.gis_state)
         self.deposit_seconds = _seconds_box(30)
         form.addRow("Time", self.deposit_seconds)
+        self.purge_seconds = ValueSpinBox(
+            suffix="s", minimum=0, maximum=60, step=1, decimals=0
+        )
+        self.purge_seconds.setValue(0)
+        self.purge_seconds.setToolTip(
+            "Purge the line with the needle out before inserting; 0 for no purge. "
+            f"Purge on its own uses this time, or {PURGE_SECONDS:g} s at 0."
+        )
+        form.addRow("Purge", self.purge_seconds)
         position = None
         if "deposition_position" in self.coating.parameters:
             position = self.coating.deposition_position.get_value()
@@ -198,10 +212,20 @@ class CoatingWidget(QWidget):
         self.deposit_progress = FibsemProgressWidget(inner)
         self.deposit_progress.setVisible(False)
         lay.addWidget(self.deposit_progress)
+        buttons = QHBoxLayout()
+        self.purge_button = QPushButton("Purge")
+        self.purge_button.setStyleSheet(stylesheets.SECONDARY_BUTTON_STYLESHEET)
+        self.purge_button.setToolTip(
+            "Warm the gas and open the valve with the needle out, so the first gas "
+            "goes into the chamber. The stage doesn't move."
+        )
+        self.purge_button.clicked.connect(self.run_purge)
+        buttons.addWidget(self.purge_button)
         self.deposit_button = QPushButton("Deposit")
         self.deposit_button.setStyleSheet(stylesheets.PRIMARY_BUTTON_STYLESHEET)
         self.deposit_button.clicked.connect(self._on_deposit_clicked)
-        lay.addWidget(self.deposit_button)
+        buttons.addWidget(self.deposit_button, 1)
+        lay.addLayout(buttons)
         return TitledPanel("GIS Deposition", content=inner)
 
     # -- running -------------------------------------------------------------------
@@ -221,7 +245,16 @@ class CoatingWidget(QWidget):
         if self.deposit_grid is not None and self._grid_problem(grid) is not None:
             return
         self._start(
-            "deposit", self.coating.deposit, self.deposit_seconds.value(), grid=grid
+            "deposit",
+            self.coating.deposit,
+            self.deposit_seconds.value(),
+            grid=grid,
+            purge_seconds=self.purge_seconds.value(),
+        )
+
+    def run_purge(self) -> None:
+        self._start(
+            "purge", self.coating.purge, self.purge_seconds.value() or PURGE_SECONDS
         )
 
     # -- the grid to deposit on ------------------------------------------------------
@@ -305,7 +338,7 @@ class CoatingWidget(QWidget):
             return self._running
         latest = self.coating.runs.latest
         if latest is not None and latest.state == RUNNING:
-            if latest.command in ("sputter", "deposit"):
+            if latest.command in ("sputter", "deposit", "purge"):
                 return latest.command
         return None
 
@@ -322,7 +355,9 @@ class CoatingWidget(QWidget):
         self.worker = FunctionWorker(fn, *args, **kwargs)
         self.worker.returned.connect(self._finished)
         self.worker.errored.connect(self._errored)
-        action = "sputter coat" if which == "sputter" else "GIS deposition"
+        action = {"sputter": "sputter coat", "purge": "GIS purge"}.get(
+            which, "GIS deposition"
+        )
         self.worker.start(control=control_of(self.microscope), action=action)
 
     def _finished(self, _result: Any) -> None:
@@ -342,7 +377,7 @@ class CoatingWidget(QWidget):
         which = which or self._which()
         if which == "sputter" and self.sputter_panel is not None:
             return self.sputter_progress
-        if which == "deposit" and self.gis_panel is not None:
+        if which in ("deposit", "purge") and self.gis_panel is not None:
             return self.deposit_progress
         return None
 
@@ -377,6 +412,7 @@ class CoatingWidget(QWidget):
                 or self._grid_problem(self._chosen_grid()) is None
             )
             self.deposit_button.setEnabled(depositing or (not busy and ready))
+            self.purge_button.setEnabled(not busy)
 
     @ensure_main_thread
     def _on_progress(self, report: CoatingProgress) -> None:

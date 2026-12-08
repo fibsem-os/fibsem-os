@@ -8,8 +8,10 @@ service runs the sequences the operator and the agent ask for:
 the needle, warms the gas, opens the valve for ``seconds``, closes it, retracts
 the needle and moves the stage back to where it started. The valve is closed,
 the needle retracted and the stage moved back however the run ends, a stop and
-a failure included. The heater is left on, as the GIS driver
-leaves it between grids.
+a failure included. With ``purge_seconds`` it first warms the gas and purges the
+line with the needle still out, so the first gas goes into the chamber rather
+than onto the grid. ``purge(seconds)`` is that purge on its own. The heater is
+left on, as the GIS driver leaves it between grids.
 
 ``sputter(seconds)`` coats with the sputter coater, at ``current`` when given. Where
 the instrument moves the stage to the coater and back itself (the Arctis), that is
@@ -56,6 +58,9 @@ ARCTIS_DEPOSITION_POSITION = FibsemStagePosition(
     x=0.0, y=0.0, z=-990e-6, t=math.radians(10), coordinate_system="RAW"
 )
 """Where an Arctis deposits from: x and y 0, z -990 µm, tilted 10°."""
+
+PURGE_SECONDS = 5.0
+"""A purge's default time: the valve open with the needle out, in seconds."""
 
 AT_POSITION_TOLERANCE = 20e-6
 """Metres: how far the stage may be from a saved GIS position on x, y and z and
@@ -114,9 +119,20 @@ def _deposit_line(kwargs: Dict[str, Any], ctx: wording.ActionContext) -> Dict[st
         change += f" on {kwargs['grid']}"
     if kwargs.get("seconds") is not None:
         change += f" for {wording.seconds(float(kwargs['seconds']))}"
+    steps = "insert, warm, open, close, retract, then move back"
+    if kwargs.get("purge_seconds"):
+        purge = wording.seconds(float(kwargs["purge_seconds"]))
+        steps = f"warm, purge {purge} with the needle out, " + steps
+    return {"what": "GIS deposition", "change": f"{change}: {steps}"}
+
+
+def _purge_line(kwargs: Dict[str, Any], ctx: wording.ActionContext) -> Dict[str, Any]:
+    """ "Purge for 5 s with the needle out"."""
+    seconds = float(kwargs.get("seconds") or PURGE_SECONDS)
     return {
-        "what": "GIS deposition",
-        "change": change + ": insert, warm, open, close, retract, then move back",
+        "what": "GIS purge",
+        "change": f"Warm the gas, then purge for {wording.seconds(seconds)} "
+        "with the needle out",
     }
 
 
@@ -197,6 +213,7 @@ class Coating(Service):
         self,
         seconds: float,
         grid: Optional[str] = None,
+        purge_seconds: float = 0.0,
         stop_event: Optional[Union[threading.Event, AnyStopEvent]] = None,
     ) -> CoatingStatus:
         """Deposit with the GIS on *grid* for *seconds* with the valve open: move
@@ -204,11 +221,15 @@ class Coating(Service):
         move back. Without a fixed deposition position the position is the GIS
         position saved for *grid*'s holder slot (the slot the stage is over when
         *grid* is None), and a deposition without one is refused. It refuses
-        with an FM objective in. A stop closes the valve early and ends the run
+        with an FM objective in. With *purge_seconds* it warms the gas and
+        purges the line, needle out, before inserting. A stop closes the valve early and ends the run
         as cancelled; the valve, needle and stage are put back however it ends."""
         seconds = float(seconds)
         if seconds <= 0:
             raise ValueError(f"A deposition cannot last {seconds} s.")
+        purge_seconds = float(purge_seconds or 0.0)
+        if purge_seconds < 0:
+            raise ValueError(f"A purge cannot last {purge_seconds} s.")
         target = (
             self._position
             if self._position is not None
@@ -220,6 +241,7 @@ class Coating(Service):
             {
                 "seconds": seconds,
                 "grid": grid,
+                "purge_seconds": purge_seconds,
                 "position": position_text(target),
             },
         )
@@ -231,10 +253,15 @@ class Coating(Service):
             self._move_to(target)
             self._refuse_away_from(target)
             self._refuse_with_the_objective_in()
+            if purge_seconds > 0:
+                self._purge(gis, purge_seconds)
+                if self._stopped(stop_event):
+                    return self._end(CoatingStatus.CANCELLED)
             self._step("Inserting the needle")
             gis.insert()
-            self._step("Warming the gas")
-            gis.heater_on()
+            if purge_seconds <= 0:
+                self._step("Warming the gas")
+                gis.heater_on()
             if self._stopped(stop_event):
                 return self._end(CoatingStatus.CANCELLED)
             self._step("Depositing", seconds, seconds)
@@ -252,6 +279,22 @@ class Coating(Service):
             raise
         finally:
             self._put_back(gis, start)
+
+    @command(available=_has_gis, long=True, line=_purge_line)
+    def purge(self, seconds: float = PURGE_SECONDS) -> CoatingStatus:
+        """Warm the gas, then purge the GIS line: the valve open with the needle
+        retracted for *seconds*, then closed, so the gas goes into the chamber.
+        Refuses with the needle in. The stage doesn't move."""
+        seconds = float(seconds)
+        if seconds <= 0:
+            raise ValueError(f"A purge cannot last {seconds} s.")
+        try:
+            self._purge(self.gis, seconds)
+            return self._end(CoatingStatus.FINISHED)
+        except Exception as e:
+            logger.error(f"The purge failed: {e}")
+            self._report(CoatingProgress(status=CoatingStatus.FAILED, error=str(e)))
+            raise
 
     @command(available=_has_coater, long=True, line=_sputter_line)
     def sputter(
@@ -400,6 +443,14 @@ class Coating(Service):
             remaining -= step
             self._step("Depositing", max(0.0, remaining), seconds)
         return CoatingStatus.FINISHED
+
+    def _purge(self, gis: GasInjector, seconds: float) -> None:
+        """Warm the gas, then purge for *seconds* with the needle out; the device
+        refuses with it in and closes the valve however the wait ends."""
+        self._step("Warming the gas")
+        gis.heater_on()
+        self._step("Purging the line", seconds, seconds)
+        gis.purge(seconds)
 
     def _close_and_retract(self, gis: GasInjector) -> None:
         self._step("Closing the valve")

@@ -30,11 +30,20 @@ TOOLS: Tuple[ToolSpec, ...] = (
         params={
             "seconds": arg("how long the valve stays open, seconds", float),
             "grid": "the grid's name; left out, the grid the stage is over",
+            "purge_seconds": arg(
+                "seconds to purge the line with the needle out before inserting; "
+                "left out, no purge",
+                float,
+            ),
         },
-        optional=("grid",),
+        optional=("grid", "purge_seconds"),
         call=lambda a: (
             {},
-            kwargs_body(seconds=float(a["seconds"]), grid=a.get("grid") or None),
+            kwargs_body(
+                seconds=float(a["seconds"]),
+                grid=a.get("grid") or None,
+                purge_seconds=float(a.get("purge_seconds") or 0.0),
+            ),
         ),
     ),
     ToolSpec(

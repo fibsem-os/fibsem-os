@@ -131,5 +131,16 @@ def test_without_a_fixed_position_deposit_waits_for_a_grid_with_a_gis_position(
     assert widget.deposit_button.isEnabled()
     assert not widget.deposit_note.text()
     assert widget._chosen_grid() == "grid-a"
+    # Purge needs no grid: the stage doesn't move.
+    assert widget.purge_button.isEnabled()
     widget._teardown_connections()
     arctis.disconnect()
+
+
+def test_purge_runs_the_service_command(qapp, arctis):
+    widget = CoatingWidget(microscope=arctis)
+    widget.purge_seconds.setValue(1)
+    widget.purge_button.click()
+    assert qt_wait_for(lambda: arctis.devices["gis"].sim_purges == [1.0])
+    assert qt_wait_for(lambda: widget.purge_button.isEnabled())
+    widget._teardown_connections()
