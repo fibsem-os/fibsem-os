@@ -78,7 +78,7 @@ def camera_tilt_rule(settings: dict) -> Dict[str, Any]:
             ),
         )
         return {
-            "value": round(pose_camera_tilt(model, pose.r, pose.t), 2),
+            "value": round(pose_camera_tilt(model, pose.r or 0.0, pose.t or 0.0), 2),
             "rule": "Sees the sample face on in the FM orientation (its r and t, "
             "the shuttle pre-tilt and the stage's rotation_reference).",
         }
