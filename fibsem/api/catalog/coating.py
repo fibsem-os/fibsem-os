@@ -9,10 +9,11 @@ TOOLS: Tuple[ToolSpec, ...] = (
         name="coating_deposit",
         irreversible=True,
         description=(
-            "Deposit with the GIS, as the Sample tab's Deposit does: move the "
-            "stage to the instrument's deposition position (service_get_parameter "
-            "coating deposition_position; with none, the stage must already be "
-            "at a GIS position saved for a holder slot, or it refuses), insert "
+            "Deposit with the GIS on a grid, as the Sample tab's Deposit does: move "
+            "the stage to the deposition position (service_get_parameter coating "
+            "deposition_position, the instrument's own; with none, the GIS "
+            "position saved for grid's holder slot, or for the slot the stage is "
+            "over when grid is left out; refused where there is none), insert "
             "the needle, warm the gas, open the valve for seconds, close it, "
             "retract and move the stage back. The valve, needle and stage are put "
             "back however it ends. It refuses with the FM objective in. The GIS's "
@@ -26,8 +27,15 @@ TOOLS: Tuple[ToolSpec, ...] = (
         result_key="run",
         level="drive",
         hardware=True,
-        params={"seconds": arg("how long the valve stays open, seconds", float)},
-        call=lambda a: ({}, kwargs_body(seconds=float(a["seconds"]))),
+        params={
+            "seconds": arg("how long the valve stays open, seconds", float),
+            "grid": "the grid's name; left out, the grid the stage is over",
+        },
+        optional=("grid",),
+        call=lambda a: (
+            {},
+            kwargs_body(seconds=float(a["seconds"]), grid=a.get("grid") or None),
+        ),
     ),
     ToolSpec(
         name="coating_sputter",

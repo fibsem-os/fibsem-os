@@ -4,29 +4,29 @@
 instrument has. The devices keep their single commands (insert, open, run, ...); the
 service runs the sequences the operator and the agent ask for:
 
-``deposit(seconds)`` moves the stage to the deposition position, when the driver
-names one, inserts the needle, warms the gas, opens the valve for ``seconds``,
-closes it, retracts the needle and moves the stage back to where it started. The
-valve is closed, the needle retracted and the stage moved back however the run
-ends, a stop and a failure included. The heater is left on, as the GIS driver
+``deposit(seconds, grid)`` moves the stage to the deposition position, inserts
+the needle, warms the gas, opens the valve for ``seconds``, closes it, retracts
+the needle and moves the stage back to where it started. The valve is closed,
+the needle retracted and the stage moved back however the run ends, a stop and
+a failure included. The heater is left on, as the GIS driver
 leaves it between grids.
 
 ``sputter(seconds)`` coats with the sputter coater, at ``current`` when given. Where
 the instrument moves the stage to the coater and back itself (the Arctis), that is
 the whole procedure.
 
-The deposition position is the driver's: on an Arctis it is fixed
-(``ARCTIS_DEPOSITION_POSITION``), and elsewhere there is none and the deposition
-runs where the stage is.
+On an Arctis the deposition position is fixed (``ARCTIS_DEPOSITION_POSITION``)
+and ``grid`` is not needed. Elsewhere it is the GIS position saved for the
+*grid*'s holder slot (`GIS_DEPOSITION_POSITION`, captured in the sample holder
+calibration), or with no *grid* for the slot the stage is over. A deposition
+over no slot, or on a slot with none, is refused before anything moves: the
+instrument's interlock checks the height but not the shuttle's pre-tilt, so only
+a position the operator checked for clearance is used.
 
-Before the needle goes in, a deposition refuses two things the instrument's own
-interlocks don't know about. Where there is no fixed position, the stage must be
-at a GIS position saved for a holder slot (`GIS_DEPOSITION_POSITION`), within
-``AT_POSITION_TOLERANCE`` and ``AT_POSITION_ANGLE_TOLERANCE``: the instrument
-checks the height but not the shuttle's pre-tilt, so only a position the operator
-checked for clearance is trusted. And an FM objective must read retracted: the
-instrument doesn't know about another vendor's objective, and one that can't be
-read counts as in.
+Before the needle goes in, the stage must be at the deposition position (within
+``AT_POSITION_TOLERANCE`` and ``AT_POSITION_ANGLE_TOLERANCE``), and an FM
+objective must read retracted: the instrument doesn't know about another vendor's
+objective, and one that can't be read counts as in.
 """
 
 from __future__ import annotations
@@ -91,10 +91,9 @@ class CoatingProgress:
 
 
 def position_text(position: Optional[FibsemStagePosition]) -> str:
-    """ "x 0 µm, y 0 µm, z −990 µm, tilt 10°", or "where the stage is, at a
-    saved GIS position"."""
+    """ "x 0 µm, y 0 µm, z −990 µm, tilt 10°", or "the grid's GIS position"."""
     if position is None:
-        return "where the stage is, at a saved GIS position"
+        return "the grid's GIS position"
     parts = [
         f"{axis} {wording.number(value * 1e6)} µm"
         for axis, value in (("x", position.x), ("y", position.y), ("z", position.z))
@@ -109,8 +108,10 @@ def position_text(position: Optional[FibsemStagePosition]) -> str:
 
 
 def _deposit_line(kwargs: Dict[str, Any], ctx: wording.ActionContext) -> Dict[str, Any]:
-    """ "Deposit for 30 s at the deposition position, then move back"."""
+    """ "Deposit on grid-a for 30 s: insert, ..., then move back"."""
     change = "Deposit"
+    if kwargs.get("grid"):
+        change += f" on {kwargs['grid']}"
     if kwargs.get("seconds") is not None:
         change += f" for {wording.seconds(float(kwargs['seconds']))}"
     return {
@@ -147,7 +148,7 @@ class Coating(Service):
     deposition_position = DeviceParameter(
         FibsemStagePosition,
         doc="Where a deposition moves the stage to, fixed by the instrument; "
-        "absent where it deposits where the stage is.",
+        "absent where it moves to the grid's saved GIS position.",
     )
 
     # How often a deposition reports while the valve is open, in seconds.
@@ -195,31 +196,40 @@ class Coating(Service):
     def deposit(
         self,
         seconds: float,
+        grid: Optional[str] = None,
         stop_event: Optional[Union[threading.Event, AnyStopEvent]] = None,
     ) -> CoatingStatus:
-        """Deposit with the GIS for *seconds* with the valve open: move to the
-        deposition position, insert, warm, open, wait, close, retract, and move
-        back. Without a fixed deposition position it refuses unless the stage is
-        at a saved GIS position, and it always refuses with an FM objective in.
-        A stop closes the valve early and ends the run as cancelled; the valve,
-        needle and stage are put back however it ends."""
+        """Deposit with the GIS on *grid* for *seconds* with the valve open: move
+        to the deposition position, insert, warm, open, wait, close, retract, and
+        move back. Without a fixed deposition position the position is the GIS
+        position saved for *grid*'s holder slot (the slot the stage is over when
+        *grid* is None), and a deposition without one is refused. It refuses
+        with an FM objective in. A stop closes the valve early and ends the run
+        as cancelled; the valve, needle and stage are put back however it ends."""
         seconds = float(seconds)
         if seconds <= 0:
             raise ValueError(f"A deposition cannot last {seconds} s.")
-        if self._position is None:
-            self._refuse_away_from_a_gis_position()
+        target = (
+            self._position
+            if self._position is not None
+            else self._grid_gis_position(grid)
+        )
         self._stop_requested.clear()
         self.session.record(
             "coating_deposit_started",
-            {"seconds": seconds, "position": position_text(self._position)},
+            {
+                "seconds": seconds,
+                "grid": grid,
+                "position": position_text(target),
+            },
         )
         gis = self.gis
         start = None
         try:
-            if self._position is not None:
-                start = self.parent.stage.position.get_value()
-                self._step("Moving to the deposition position")
-                self._move_to(self._position)
+            start = self.parent.stage.position.get_value()
+            self._step("Moving to the deposition position")
+            self._move_to(target)
+            self._refuse_away_from(target)
             self._refuse_with_the_objective_in()
             self._step("Inserting the needle")
             gis.insert()
@@ -283,30 +293,48 @@ class Coating(Service):
 
     # -- what a deposition refuses ------------------------------------------------
 
-    def _refuse_away_from_a_gis_position(self) -> None:
-        """Refuse unless the stage is at a GIS position saved for a holder slot."""
+    def _grid_gis_position(self, grid: Optional[str]) -> FibsemStagePosition:
+        """The GIS position saved for *grid*'s holder slot, or with no *grid*
+        for the slot the stage is over now. Refuses a grid not in a holder slot,
+        a stage over no slot, and a slot with none saved."""
         sample_handling = getattr(self.parent, "sample_handling", None)
         holder = getattr(sample_handling, "holder", None)
-        saved = [
-            (slot.name, position)
-            for slot in (holder.slots.values() if holder is not None else ())
-            if (position := slot.named_position(GIS_DEPOSITION_POSITION)) is not None
-        ]
-        if not saved:
-            raise RuntimeError(
-                "No GIS deposition position is saved for any holder slot. Save one "
-                "in the sample holder calibration (the pencil in the Sample Holder "
-                "panel on the Microscope tab), then move there to deposit."
+        if sample_handling is None or holder is None:
+            raise ValueError(
+                "No sample holder is defined, so there is no GIS position."
             )
+        if grid:
+            slot = holder.find_slot_by_grid_name(grid)
+            if slot is None:
+                raise ValueError(
+                    f"Grid '{grid}' is not in a holder slot. Load it first."
+                )
+        else:
+            here = self.parent.stage.position.get_value()
+            slot = sample_handling.slot_at_position(here)
+            if slot is None:
+                raise ValueError(
+                    "The stage is not over a holder slot. Choose the grid to "
+                    "deposit on, or move to it first."
+                )
+        position = slot.named_position(GIS_DEPOSITION_POSITION)
+        if position is None:
+            raise ValueError(
+                f"No GIS deposition position is saved for {slot.name}. "
+                "Save one in the sample holder calibration (the pencil in the "
+                "Sample Holder panel on the Microscope tab) first."
+            )
+        return position
+
+    def _refuse_away_from(self, target: FibsemStagePosition) -> None:
+        """Refuse unless the stage reached *target*."""
         here = self.parent.stage.position.get_value()
-        if any(_at(here, position) for _, position in saved):
-            return
-        names = ", ".join(name for name, _ in saved)
-        raise RuntimeError(
-            "The stage is not at a saved GIS deposition position, so the needle "
-            "could meet the shuttle. Move to one first (saved for "
-            f"{names}); GIS Deposition in a grid run moves there itself."
-        )
+        if not _at(here, target):
+            raise RuntimeError(
+                "The stage did not reach the deposition position, so the needle "
+                f"stays out: it is at {position_text(here)}, not "
+                f"{position_text(target)}."
+            )
 
     def _refuse_with_the_objective_in(self) -> None:
         """Refuse while an FM objective reads anything but retracted, or can't

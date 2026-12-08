@@ -3,6 +3,7 @@ clean-up, a sputter coat, and the service built only where a device is."""
 
 import math
 import os
+from copy import deepcopy
 from dataclasses import replace
 
 import pytest
@@ -14,7 +15,7 @@ from fibsem.services.coating import (
     CoatingStatus,
     position_text,
 )
-from fibsem.structures.settings import GIS_DEPOSITION_POSITION
+from fibsem.structures.settings import GIS_DEPOSITION_POSITION, SampleGrid
 from fibsem.structures.system import InsertableDeviceState
 
 
@@ -79,7 +80,7 @@ def test_the_arctis_position_reads_as_its_numbers():
     assert position_text(ARCTIS_DEPOSITION_POSITION) == (
         "x 0 µm, y 0 µm, z −990 µm, tilt 10°"
     )
-    assert position_text(None) == "where the stage is, at a saved GIS position"
+    assert position_text(None) == "the grid's GIS position"
     assert math.degrees(ARCTIS_DEPOSITION_POSITION.t) == pytest.approx(10)
 
 
@@ -119,53 +120,70 @@ def test_a_stop_closes_the_valve_early(arctis, monkeypatch):
     assert gis.state.get_value() is InsertableDeviceState.RETRACTED
 
 
+GRID = "grid-a"
+
+
 def _without_a_fixed_position(microscope):
     """The simulator as an instrument with no fixed deposition position (a
-    Hydra), with the stage at slot 1's saved GIS position."""
+    Hydra), with grid-a in slot 1 and a GIS position saved for that slot, 100 um
+    from where the stage is."""
     microscope.coating._position = None
     slot = next(iter(microscope.sample_handling.holder.slots.values()))
+    slot.loaded_grid = SampleGrid(name=GRID)
     here = microscope.stage.position.get_value()
-    slot.named_positions[GIS_DEPOSITION_POSITION] = here
-    return slot, here
+    slot.position = deepcopy(here)
+    gis = replace(here, x=here.x + 100e-6)
+    slot.named_positions[GIS_DEPOSITION_POSITION] = gis
+    return slot, here, gis
 
 
-def test_a_deposition_without_a_position_stays_put(arctis, monkeypatch):
+def test_without_a_fixed_position_it_deposits_from_the_grids_and_moves_back(
+    arctis, monkeypatch
+):
     coating = arctis.coating
-    _without_a_fixed_position(arctis)
+    _, here, gis = _without_a_fixed_position(arctis)
     moves = _moves(arctis, monkeypatch)
     assert "deposition_position" not in coating.parameters or (
         coating.deposition_position.get_value() is None
     )
+    assert coating.deposit(1, grid=GRID) is CoatingStatus.FINISHED
+    assert moves[0] == gis
+    assert moves[-1].x == pytest.approx(here.x)
+
+
+def test_without_a_grid_it_uses_the_slot_the_stage_is_over(arctis, monkeypatch):
+    coating = arctis.coating
+    slot, _, gis = _without_a_fixed_position(arctis)
+    over = arctis.sample_handling.slot_at_position(arctis.stage.position.get_value())
+    assert over is slot
+    moves = _moves(arctis, monkeypatch)
     assert coating.deposit(1) is CoatingStatus.FINISHED
+    assert moves[0] == gis
+
+
+def test_without_a_fixed_position_it_refuses_before_anything_moves(arctis, monkeypatch):
+    coating = arctis.coating
+    slot, _, _ = _without_a_fixed_position(arctis)
+    calls = _calls(arctis.devices["gis"], monkeypatch, GIS_STEPS)
+    moves = _moves(arctis, monkeypatch)
+
+    with pytest.raises(ValueError, match="not in a holder slot"):
+        coating.deposit(1, grid="grid-z")
+    del slot.named_positions[GIS_DEPOSITION_POSITION]
+    with pytest.raises(ValueError, match="No GIS deposition position is saved"):
+        coating.deposit(1, grid=GRID)
+    assert calls == []
     assert moves == []
 
 
-def test_without_a_fixed_position_it_refuses_away_from_a_saved_one(arctis, monkeypatch):
+def test_it_refuses_where_the_stage_did_not_arrive(arctis, monkeypatch):
     coating = arctis.coating
-    gis = arctis.devices["gis"]
-    slot, here = _without_a_fixed_position(arctis)
-    calls = _calls(gis, monkeypatch, GIS_STEPS)
-
-    slot.named_positions[GIS_DEPOSITION_POSITION] = replace(here, z=here.z + 50e-6)
-    with pytest.raises(RuntimeError, match="not at a saved GIS deposition position"):
-        coating.deposit(1)
-    slot.named_positions[GIS_DEPOSITION_POSITION] = replace(
-        here, t=here.t + math.radians(2)
-    )
-    with pytest.raises(RuntimeError, match="not at a saved GIS deposition position"):
-        coating.deposit(1)
-    assert calls == []
-
-    slot.named_positions[GIS_DEPOSITION_POSITION] = replace(here, x=here.x + 5e-6)
-    assert coating.deposit(1) is CoatingStatus.FINISHED
-
-
-def test_without_a_fixed_position_it_refuses_with_none_saved(arctis, monkeypatch):
-    coating = arctis.coating
+    _without_a_fixed_position(arctis)
     calls = _calls(arctis.devices["gis"], monkeypatch, GIS_STEPS)
-    coating._position = None
-    with pytest.raises(RuntimeError, match="No GIS deposition position is saved"):
-        coating.deposit(1)
+    movement = arctis.stage_movement
+    monkeypatch.setattr(movement, "safe_absolute_stage_movement", lambda p: None)
+    with pytest.raises(RuntimeError, match="did not reach the deposition position"):
+        coating.deposit(1, grid=GRID)
     assert calls == []
 
 
@@ -173,11 +191,17 @@ def test_it_refuses_with_the_objective_in(arctis, monkeypatch):
     coating = arctis.coating
     gis = arctis.devices["gis"]
     _without_a_fixed_position(arctis)
-    arctis.fm.objective.insert()
     calls = _calls(gis, monkeypatch, GIS_STEPS)
+    # The objective goes in after the move, which retracts it.
+    move = coating._move_to
 
+    def move_then_insert(position):
+        move(position)
+        arctis.fm.objective.insert()
+
+    monkeypatch.setattr(coating, "_move_to", move_then_insert)
     with pytest.raises(RuntimeError, match="FM objective is inserted"):
-        coating.deposit(1)
+        coating.deposit(1, grid=GRID)
     assert calls == []
     assert coating.progress.get_value().status is CoatingStatus.FAILED
 
@@ -186,13 +210,15 @@ def test_it_refuses_when_the_objective_cannot_be_read(arctis, monkeypatch):
     coating = arctis.coating
     _without_a_fixed_position(arctis)
     calls = _calls(arctis.devices["gis"], monkeypatch, GIS_STEPS)
+    monkeypatch.setattr(coating, "_move_to", lambda position: None)
+    monkeypatch.setattr(coating, "_refuse_away_from", lambda target: None)
 
     def unreachable(self):
         raise ConnectionError("the FM computer does not answer")
 
     monkeypatch.setattr(type(arctis.fm.objective), "state", property(unreachable))
     with pytest.raises(RuntimeError, match="Can't read the FM objective"):
-        coating.deposit(1)
+        coating.deposit(1, grid=GRID)
     assert calls == []
 
 
