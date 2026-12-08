@@ -670,8 +670,10 @@ Where the stage takes a device for it to see the sample:
 An `fm` entry whose offset is more than 1 mm from the beams in x or y (an objective
 beside them, such as a METEOR) must state `range`, `orientations` and
 `objective_blocked_axes` (the axes an absolute move holds with the objective in; a
-METEOR's is `[t]`). Its `camera_tilt` is optional: absent, it is worked out from the
-FM orientation. The gateway's Configurations page has a Fluorescence microscope tab
+METEOR's is `[t]`). The camera's tilt is worked out: face on to the sample in an FM
+orientation with its own r and t, parallel to the ion column in the FIB orientation,
+looking up from below on a stage that turns the grid over. `camera_tilt` beside an FM
+orientation with its own r and t is refused. The gateway's Configurations page has a Fluorescence microscope tab
 for these keys, which shows where each value comes from.
 
 Keys no longer read are refused, naming the one to write: `origin` (write `offset`),

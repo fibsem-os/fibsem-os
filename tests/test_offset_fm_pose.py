@@ -79,11 +79,12 @@ def test_an_fm_orientation_states_both_r_and_t():
         MicroscopeSettings.from_dict(data)
 
 
-def test_a_camera_tilt_overrides_the_one_the_fm_orientation_gives():
+def test_a_camera_tilt_beside_an_fm_orientation_is_refused():
     data = upgrade(
         _config(orientations=[{"name": "FM", "r": 180, "t": 10}], camera_tilt=45)
     )
-    assert MicroscopeSettings.from_dict(data).system.fm.camera_tilt == 45
+    with pytest.raises(ValueError, match="leave camera_tilt out"):
+        MicroscopeSettings.from_dict(data)
 
 
 def test_without_a_pose_nothing_changes(tmp_path):

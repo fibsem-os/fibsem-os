@@ -98,21 +98,19 @@ def test_a_save_changes_only_its_lines_and_still_loads(hydra2):
         {
             "orientations": [{"name": "FM", "r": 104, "t": 20.3}],
             "offset": {"x": 0.048, "y": -0.0001},
-            "camera_tilt": 55.0,
             "rotation_reference": -69.5,
         },
     )
     after = hydra2.read_text().splitlines()
     changed = [b for a, b in zip(before, after) if a != b]
-    assert len(after) == len(before) + 1  # camera_tilt added
+    assert len(after) == len(before)
     assert any("rotation_reference" in line for line in after)
     assert all("#" in line for line in changed if "orientations" in line)
     entry = _fm_entry(hydra2)
     assert entry["orientations"] == [{"name": "FM", "r": 104.0, "t": 20.3}]
     assert entry["offset"] == {"x": 0.048, "y": -0.0001}
-    assert entry["camera_tilt"] == 55.0
     SystemSettings.from_dict(yaml.safe_load(hydra2.read_text()))
-    assert fm.read(hydra2)["sources"]["camera_tilt"] == {"source": "file"}
+    assert fm.read(hydra2)["sources"]["camera_tilt"]["source"] == "derived"
 
 
 def test_a_value_on_several_lines_is_replaced_whole(blocks):
@@ -138,6 +136,7 @@ def test_an_empty_string_takes_a_removable_key_out(blocks):
         ({"tunnel": "no at sign"}, "user@host"),
         ({"objective_blocked_axes": ["q"]}, "axes"),
         ({"pose": {"r": 1}}, "no FM setting"),
+        ({"camera_tilt": 50.0}, "no FM setting"),
     ],
 )
 def test_a_wrong_value_is_refused_and_nothing_written(blocks, values, words):
@@ -151,6 +150,6 @@ def test_an_offset_fm_cannot_lose_a_required_key(tmp_path):
     path = tmp_path / "missing.yaml"
     path.write_text(BLOCKS.replace("        range: {x: 0.02, y: 0.03}\n", ""))
     with pytest.raises(EntryRefused, match="states range"):
-        fm.save(path, {"camera_tilt": 50.0})
+        fm.save(path, {"objective_blocked_axes": ["t"]})
     fm.save(path, {"range": {"x": 0.02, "y": 0.03}})
     assert _fm_entry(path)["range"] == {"x": 0.02, "y": 0.03}

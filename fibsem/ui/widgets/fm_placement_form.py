@@ -220,7 +220,7 @@ def _words(key: str, value: Any) -> str:
 def _summary(found: Dict[str, Any], key: str) -> str:
     """One row: the value and where it comes from."""
     source = found["sources"][key]
-    value = found["values"][key]
+    value = found["values"].get(key, source.get("value"))
     if source["source"] == "derived":
         return f"{source['value']:g}°, worked out. {source.get('rule', '')}"
     if source["source"] == "missing":

@@ -42,11 +42,10 @@ FIELDS: Dict[str, Where] = {
     "range": ("device", FM, "range"),
     "orientations": ("device", FM, "orientations"),
     "objective_blocked_axes": ("device", FM, "objective_blocked_axes"),
-    "camera_tilt": ("device", FM, "camera_tilt"),
     "rotation_reference": ("device", "stage", "rotation_reference"),
 }
 # Keys a save may take out of the entry, sent as an empty string.
-REMOVABLE = ("tunnel", "camera_tilt")
+REMOVABLE = ("tunnel",)
 # Where the ion column is when the file doesn't say, as the app reads it.
 ION_COLUMN_TILT = 52.0
 FILE, DERIVED, MISSING, NOT_SET = "file", "derived", "missing", "not set"
@@ -132,9 +131,11 @@ def read(path: Path) -> Optional[Dict[str, Any]]:
             sources[key] = {"source": FILE}
         else:
             sources[key] = {"source": MISSING if key in missing else NOT_SET}
-    if values["camera_tilt"] is None:
-        derived = camera_tilt_rule(settings)
-        sources["camera_tilt"] = {"source": DERIVED, **derived}
+    stated = entry.get("camera_tilt")
+    if stated is None:
+        sources["camera_tilt"] = {"source": DERIVED, **camera_tilt_rule(settings)}
+    else:
+        sources["camera_tilt"] = {"source": FILE, "value": stated}
     return {
         "values": values,
         "sources": sources,

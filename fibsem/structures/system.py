@@ -31,6 +31,7 @@ from fibsem.structures.device_keys import (
     is_offset,
     orientations_from_list,
     refuse_retired_keys,
+    refuse_stated_camera_tilt,
 )
 from fibsem.structures.params import Configurable, Display, RangeLimit, param
 from fibsem.structures.settings import (
@@ -1413,6 +1414,7 @@ class SystemSettings:
                 )
             if entry.type == "fm" and is_offset(position["offset"]):
                 check_offset_fm(name, position, entry.options)
+            refuse_stated_camera_tilt(name, position, entry.options)
             stage_settings.devices[stage_device_key(name)] = (
                 StageDeviceSettings.from_dict(
                     position,

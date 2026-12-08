@@ -99,6 +99,20 @@ def is_offset(offset: Any) -> bool:
     )
 
 
+def refuse_stated_camera_tilt(
+    name: str, position: Mapping[str, Any], options: Mapping[str, Any]
+) -> None:
+    """Refuse a camera_tilt beside an FM orientation with its own r and t: the
+    camera sees the sample face on there, so its tilt follows from them."""
+    own = any(isinstance(o, dict) for o in position.get("orientations") or [])
+    if own and options.get("camera_tilt") is not None:
+        raise ValueError(
+            f"hardware.devices: '{name}' states both camera_tilt and an FM "
+            "orientation with its own r and t. The camera's tilt follows from "
+            "them; leave camera_tilt out."
+        )
+
+
 def check_offset_fm(
     name: str, position: Dict[str, Any], options: Mapping[str, Any]
 ) -> None:

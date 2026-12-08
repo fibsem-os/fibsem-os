@@ -15,7 +15,6 @@ export interface FmDraft {
   range: { x: number | null; y: number | null } | null;
   orientations: Orientation[] | null;
   objective_blocked_axes: string[] | null;
-  camera_tilt: number | null;
 }
 
 interface Source {
@@ -60,7 +59,6 @@ export const fmDraftOf = (d: FmDescribed): FmDraft => ({
   range: xy(d.values.range),
   orientations: (d.values.orientations as Orientation[] | null) ?? null,
   objective_blocked_axes: (d.values.objective_blocked_axes as string[] | null) ?? null,
-  camera_tilt: (d.values.camera_tilt as number | null) ?? null,
 });
 
 const isOffset = (fm: FmDraft) =>
@@ -76,13 +74,12 @@ export function fmMissing(fm: FmDraft): string[] {
   return missing;
 }
 
-/** What the save sends: only the keys that changed; a camera tilt taken out
- * is sent as "" so the file goes back to the worked-out value. */
+/** What the save sends: only the keys that changed. */
 export function fmBody(fm: FmDraft, before: FmDraft): Values | null {
   const body: Values = {};
   for (const key of Object.keys(fm) as (keyof FmDraft)[]) {
     if (JSON.stringify(fm[key]) === JSON.stringify(before[key])) continue;
-    body[key] = fm[key] ?? (key === "camera_tilt" ? "" : null);
+    body[key] = fm[key];
   }
   return Object.keys(body).length ? body : null;
 }
@@ -246,22 +243,13 @@ export function FmTab({
         </div>
       </div>
 
-      <Heading note={fm.camera_tilt == null ? <>worked out</> : <>set here, in place of the worked-out value</>}>
+      <Heading note={tilt?.source === "file" ? <>from the file</> : <>worked out from the saved values</>}>
         Camera
       </Heading>
-      <div className="grid max-w-[520px] grid-cols-[minmax(0,1fr)_minmax(0,3fr)] items-end gap-3">
-        <Field
-          name="fm.camera_tilt"
-          value={fm.camera_tilt}
-          shown={{ label: "Tilt from the SEM column", unit: "°", clearable: true }}
-          set={(v) => setFm({ ...fm, camera_tilt: (v as number | undefined) ?? null })}
-        />
-        <span className="pb-2 text-xs text-muted-foreground">
-          {fm.camera_tilt == null && tilt?.value != null
-            ? `${tilt.value}° with the saved values. ${tilt.rule ?? ""} Leave empty to keep it.`
-            : "Empty the box to use the worked-out value."}
-        </span>
-      </div>
+      <span>
+        Tilt from the SEM column: {tilt?.value != null ? `${tilt.value}°` : "can't be worked out"}
+        {tilt?.rule && <span className="text-xs text-muted-foreground"> · {tilt.rule}</span>}
+      </span>
       <span className="pt-1.5 text-xs text-muted-foreground">
         Image flip:{" "}
         {described.remote_fm
