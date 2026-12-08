@@ -3,6 +3,7 @@ on cases and report the results, and make cases from the simulator."""
 
 import argparse
 import importlib
+import itertools
 import json
 import os
 import shlex
@@ -14,15 +15,14 @@ import yaml
 from fibsem import paths
 from fibsem.ai.agent import playbooks, sources
 from fibsem.ai.evals import tasks as eval_tasks
+from fibsem.ai.evals.core import labruns, runlog, variants, visual
 from fibsem.ai.evals.core import matrix as matrix_mod
 from fibsem.ai.evals.core import replay as replay_mod
 from fibsem.ai.evals.core import report as report_mod
 from fibsem.ai.evals.core import serve as serve_mod
 from fibsem.ai.evals.core import trace as trace_mod
-from fibsem.ai.evals.core import variants, visual
 from fibsem.ai.evals.core.cases import check_case, find_cases, load_case
 from fibsem.ai.evals.core.runner import (
-    CASE_PLAYBOOK,
     RunConfig,
     RunnerError,
     code_version,
@@ -37,6 +37,74 @@ def _sims() -> list:
     return [sim for task in eval_tasks.all_tasks().values() for sim in task.sims]
 
 
+def _add_make_sim(sub) -> None:
+    """The make-sim command's options."""
+    make_sim = sub.add_parser(
+        "make-sim",
+        help="make grid cases (squares, labels, sites) from the simulator, one per seed",
+    )
+    make_sim.add_argument("--out", type=Path, required=True, help="the cases folder")
+    make_sim.add_argument("--seeds", type=int, nargs="+", required=True)
+    make_sim.add_argument(
+        "--beam",
+        nargs="+",
+        choices=("SEM", "FIB"),
+        default=["SEM"],
+        help="whose overview: the SEM face on, the FIB at the milling angle, or both",
+    )
+    make_sim.add_argument(
+        "--milling-angle",
+        type=float,
+        default=38.0,
+        help="the FIB overview's milling angle in degrees (default 38)",
+    )
+    make_sim.add_argument(
+        "--coated",
+        action="store_true",
+        help="grid: overviews of a sputtered and GIS coated grid (sim-NNNN-gis)",
+    )
+    make_sim.add_argument(
+        "--task",
+        nargs="+",
+        choices=["grid"] + sorted(sim.name for sim in _sims()),
+        default=["grid"],
+        help="grid: squares, labels and sites from an overview; "
+        "milling-polishing: a lamella milled pass by pass; site-correlation: "
+        "spot burns round an FM target, with the FIB image and FM stack; "
+        "site-placement: where the lamella goes on a FIB image at the milling "
+        "angle; site-fm-target: whether an FM stack has a target at the site, "
+        "and where; milling-rough: a lamella rough milled step by step, some "
+        "steps shallow or the lamella broken; milling-fm-check: a lamella "
+        "polished through an FM target with a stack each pass, is the target "
+        "still there; a -live task's case is run on the simulator (default "
+        "grid)",
+    )
+    make_sim.add_argument(
+        "--tiles",
+        default=None,
+        metavar="RxC",
+        help="grid: take the overview as R x C tiles with the app's tiled "
+        "overview, such as 3x3 (default one image)",
+    )
+    make_sim.add_argument(
+        "--stage-error",
+        type=float,
+        nargs="+",
+        default=None,
+        metavar=("SCALE", "JITTER"),
+        help="grid, with --tiles: the simulator's stage error between tiles, a "
+        "scale (1.05 = moves 5%% long) and an optional jitter (0.01 = each "
+        "move off by about 1%% of its length)",
+    )
+    make_sim.add_argument(
+        "--set",
+        action="append",
+        default=[],
+        metavar="NAME=VALUE",
+        help="a scene option for every seed, such as crack_density=0.5",
+    )
+
+
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="python -m fibsem.ai.evals")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -49,6 +117,11 @@ def _parser() -> argparse.ArgumentParser:
     common.add_argument("root", type=Path)
     common.add_argument(
         "--out", type=Path, required=True, help="a new folder for the runs"
+    )
+    common.add_argument(
+        "--label",
+        default=None,
+        help="what the run is called on the evals page (default: its folder's name)",
     )
     common.add_argument("--repeats", type=int, default=3)
     common.add_argument("--jobs", type=int, default=1, help="runs at once (default 1)")
@@ -100,7 +173,7 @@ def _parser() -> argparse.ArgumentParser:
     run.add_argument(
         "--playbook",
         default=None,
-        help=f"the playbook each run starts on; '{CASE_PLAYBOOK}' for each case's own",
+        help=f"the playbook each run starts on, by name (default {playbooks.DEFAULT})",
     )
     run.add_argument("--model", default=None)
     run.add_argument(
@@ -123,8 +196,9 @@ def _parser() -> argparse.ArgumentParser:
     )
     matrix.add_argument(
         "--playbooks",
-        default=",".join(matrix_mod.PLAYBOOKS),
-        help=f"base (the base playbook) and/or {CASE_PLAYBOOK} (each case's own)",
+        default=playbooks.DEFAULT,
+        help="playbooks by name, such as fibsem-agent (the default) or "
+        "autolamella; each one adds a cell per model and variant",
     )
     matrix.add_argument(
         "--allow-changes",
@@ -136,53 +210,14 @@ def _parser() -> argparse.ArgumentParser:
     )
     matrix_report.add_argument("out", type=Path)
     matrix_report.add_argument("--cases", type=Path, default=None)
-    make_sim = sub.add_parser(
-        "make-sim",
-        help="make grid cases (squares, labels, sites) from the simulator, one per seed",
+    _add_make_sim(sub)
+    create = sub.add_parser(
+        "create",
+        help="static cases from a live simulator run's folder, keyed from the "
+        "simulator: its grid overview, each Setup placement, the polishing",
     )
-    make_sim.add_argument("--out", type=Path, required=True, help="the cases folder")
-    make_sim.add_argument("--seeds", type=int, nargs="+", required=True)
-    make_sim.add_argument(
-        "--beam",
-        nargs="+",
-        choices=("SEM", "FIB"),
-        default=["SEM"],
-        help="whose overview: the SEM face on, the FIB at the milling angle, or both",
-    )
-    make_sim.add_argument(
-        "--milling-angle",
-        type=float,
-        default=38.0,
-        help="the FIB overview's milling angle in degrees (default 38)",
-    )
-    make_sim.add_argument(
-        "--coated",
-        action="store_true",
-        help="grid: overviews of a sputtered and GIS coated grid (sim-NNNN-gis)",
-    )
-    make_sim.add_argument(
-        "--task",
-        nargs="+",
-        choices=["grid"] + sorted(sim.name for sim in _sims()),
-        default=["grid"],
-        help="grid: squares, labels and sites from an overview; "
-        "milling-polishing: a lamella milled pass by pass; site-correlation: "
-        "spot burns round an FM target, with the FIB image and FM stack; "
-        "site-placement: where the lamella goes on a FIB image at the milling "
-        "angle; site-fm-target: whether an FM stack has a target at the site, "
-        "and where; milling-rough: a lamella rough milled step by step, some "
-        "steps shallow or the lamella broken; milling-fm-check: a lamella "
-        "polished through an FM target with a stack each pass, is the target "
-        "still there; a -live task's case is run on the simulator (default "
-        "grid)",
-    )
-    make_sim.add_argument(
-        "--set",
-        action="append",
-        default=[],
-        metavar="NAME=VALUE",
-        help="a scene option for every seed, such as crack_density=0.5",
-    )
+    create.add_argument("run", type=Path, help="one repeat's folder (.../r1)")
+    create.add_argument("--out", type=Path, required=True, help="a cases folder")
     report = sub.add_parser("report", help="the results of a run folder, as a table")
     report.add_argument("out", type=Path)
     report.add_argument(
@@ -218,15 +253,106 @@ def _parser() -> argparse.ArgumentParser:
     )
     replay.add_argument("out", type=Path)
     replay.add_argument("--only", default=None, help="cases whose id contains this")
+    _add_record_parsers(sub)
+    return parser
+
+
+def _add_record_parsers(sub) -> None:
+    """import-run (a lab run), rescore (eval runs on today's keys) and serve
+    (the evals page)."""
+    lab = sub.add_parser(
+        "import-run",
+        help="a lab run from a real AutoLamella experiment: its sites, how "
+        "they turned out and how long they took, for the Lab runs tab",
+    )
+    lab.add_argument("experiment", type=Path, help="the experiment's folder")
+    lab.add_argument("--out", type=Path, required=True, help="the lab runs folder")
+    lab.add_argument(
+        "--session",
+        type=Path,
+        default=None,
+        help="the agent session's folder, for its review list",
+    )
+    lab.add_argument(
+        "--grades",
+        type=Path,
+        default=None,
+        help='a YAML file of site name to good or "failed: why", for a run '
+        "with no agent",
+    )
+    lab.add_argument("--label", default=None, help="the run's name on the page")
+    rescore = sub.add_parser(
+        "rescore",
+        help="the results whose scores differ on their cases' keys as they are now",
+    )
+    rescore.add_argument("out", type=Path, help="a run folder, or a folder of them")
+    rescore.add_argument("--cases", type=Path, default=None, help="the cases folder")
     serve = sub.add_parser(
         "serve",
-        help="the review page on this computer: each run's results against the "
-        "keys, and settling where the agent disagreed",
+        help="the evals page on this computer: each case, to view and edit "
+        "its key; each run's results against the keys, and settling where "
+        "the agent disagreed",
     )
-    serve.add_argument("runs", type=Path, help="a run folder, or a folder of them")
+    serve.add_argument(
+        "runs", type=Path, nargs="?", help="a run folder, or a folder of them"
+    )
     serve.add_argument("--cases", type=Path, default=None, help="the cases folder")
+    serve.add_argument("--lab", type=Path, default=None, help="the lab runs folder")
     serve.add_argument("--port", type=int, default=8765)
-    return parser
+
+
+def _records(args) -> int:
+    """rescore, serve, or import-run."""
+    if args.command == "serve":
+        if args.runs is None and args.cases is None and args.lab is None:
+            print("serve needs a runs folder, --cases or --lab")
+            return 2
+        serve_mod.serve(args.runs, args.cases, args.port, args.lab)
+        return 0
+
+    if args.command == "rescore":
+        changed = runlog.rescore(args.out, args.cases)
+        for one in changed:
+            print(
+                f"{one['case']} r{one['repeat']} [{one['setup']}]: "
+                f"{', '.join(one['then'])} -> {', '.join(one['now'])}"
+            )
+        print(f"{len(changed)} results score differently on the keys as they are now.")
+        return 0
+
+    try:
+        folder = labruns.import_run(
+            args.experiment, args.out, args.session, args.grades, args.label
+        )
+    except (labruns.LabRunError, FileNotFoundError, ValueError) as e:
+        print(e)
+        return 2
+    print(f"Wrote {folder}")
+    return 0
+
+
+def _start_record(args, config, keyed) -> None:
+    """The run's run.json, with its one setup."""
+    knowledge = config.knowledge or paths.state_root() / "knowledge"
+    setup = _setup(
+        config.model or "default",
+        config,
+        config.variant,
+        config.playbook or playbooks.DEFAULT,
+        code_version(knowledge),
+    )
+    runlog.start(args.out, "run", args.label, [setup], keyed, args.repeats)
+
+
+def _setup(model, config, variant, playbook, version) -> dict:
+    """A setup as run.json records it (`runlog.setup_of`)."""
+    return {
+        "model": model,
+        "effort": config.effort,
+        "variant": variant,
+        "playbook": playbook,
+        **{k: version.get(k) for k in runlog.VERSION_KEYS},
+    }
 
 
 def main(argv=None) -> int:
@@ -256,6 +382,7 @@ def main(argv=None) -> int:
         for item in args.set:
             name, _, value = item.partition("=")
             overrides[name.strip()] = yaml.safe_load(value)
+        tiles, stage_error = _tiling(args)
         for seed in args.seeds:
             for sim in _sims():
                 if sim.name in args.task:
@@ -270,9 +397,14 @@ def main(argv=None) -> int:
                     beam=beam,
                     milling_angle=args.milling_angle,
                     coated=args.coated,
+                    tiles=tiles,
+                    stage_error=stage_error,
                 ):
                     print(f"Wrote {folder}")
         return 0
+
+    if args.command == "create":
+        return _create(args)
 
     if args.command == "compare":
         print(visual.compare_table(args.outs, args.cases))
@@ -291,9 +423,8 @@ def main(argv=None) -> int:
             print(text)
         return 0
 
-    if args.command == "serve":
-        serve_mod.serve(args.runs, args.cases, args.port)
-        return 0
+    if args.command in ("rescore", "import-run", "serve"):
+        return _records(args)
 
     if args.command == "matrix-report":
         print(matrix_mod.matrix_markdown(args.out, args.cases))
@@ -352,7 +483,7 @@ def main(argv=None) -> int:
         keyed = [c for c in keyed if getattr(eval_tasks.get(c.task), "scripted", None)]
         print(f"{len(keyed)} cases x {args.repeats} repeats, scripted, into {args.out}")
     else:
-        missing = _missing_playbooks(keyed, args.playbook)
+        missing = _missing_playbooks([args.playbook])
         if missing:
             print(f"error: no playbook {', '.join(missing)}")
             return 1
@@ -360,6 +491,7 @@ def main(argv=None) -> int:
             f"{len(keyed)} cases x {args.repeats} repeats, at most "
             f"${args.budget_usd:.2f} each, into {args.out}"
         )
+    _start_record(args, config, keyed)
     try:
         run_cases(keyed, config, on_result=said)
     except RunnerError as error:
@@ -373,32 +505,61 @@ def main(argv=None) -> int:
     return 0
 
 
-def _missing_playbooks(cases, playbook) -> list:
-    """The playbooks the runs would start on that this checkout lacks."""
-    names = (
-        {c.data.get("playbook") for c in cases} - {None}
-        if playbook == CASE_PLAYBOOK
-        else {playbook} - {None}
-    )
+def _create(args) -> int:
+    """Static cases from a simulator run's folder, each checked."""
+    from fibsem.ai.evals.sim.create import CreateError, create
+
+    try:
+        made = create(args.run, args.out)
+    except CreateError as error:
+        print(error, file=sys.stderr)
+        return 1
+    failed = 0
+    for folder in made:
+        result = check_case(load_case(folder))
+        print(f"{result.case.status:8} {'ok' if result.ok else 'BAD'}  {folder}")
+        for problem in result.problems:
+            print(f"    {problem}")
+        failed += not result.ok
+    if not made:
+        print("No cases: the run left nothing to make one from.")
+    return 1 if failed else 0
+
+
+def _tiling(args):
+    """make-sim's --tiles as (rows, columns) and --stage-error as the
+    simulator's stage_error block, each None when not given."""
+    tiles = None
+    if args.tiles:
+        rows, _, cols = args.tiles.lower().partition("x")
+        tiles = (int(rows), int(cols))
+    stage_error = None
+    if args.stage_error:
+        scale = args.stage_error[0]
+        stage_error = {"scale": [scale, scale]}
+        if len(args.stage_error) > 1:
+            stage_error["jitter"] = args.stage_error[1]
+    return tiles, stage_error
+
+
+def _missing_playbooks(names) -> list:
+    """The playbooks named that this checkout lacks."""
     root = sources.find_root()
-    return sorted(n for n in names if playbooks.find(n, root) is None)
+    return sorted(n for n in set(names) - {None} if playbooks.find(n, root) is None)
 
 
 def _matrix(args, config, keyed, said) -> int:
     grid = matrix_mod.cells(
         args.models.split(","), args.variants.split(","), args.playbooks.split(",")
     )
-    bad = [c.variant for c in grid if c.variant not in variants.VARIANTS] + [
-        c.playbook for c in grid if c.playbook not in matrix_mod.PLAYBOOKS
-    ]
+    bad = [c.variant for c in grid if c.variant not in variants.VARIANTS]
     if bad:
         print(f"error: unknown {', '.join(sorted(set(bad)))}")
         return 1
-    if CASE_PLAYBOOK in args.playbooks.split(","):
-        missing = _missing_playbooks(keyed, CASE_PLAYBOOK)
-        if missing:
-            print(f"error: no playbook {', '.join(missing)}")
-            return 1
+    missing = _missing_playbooks(c.playbook for c in grid)
+    if missing:
+        print(f"error: no playbook {', '.join(missing)}")
+        return 1
     knowledge = config.knowledge or paths.state_root() / "knowledge"
     version = code_version(knowledge)
     if version.get("changed") and not args.allow_changes:
@@ -413,13 +574,24 @@ def _matrix(args, config, keyed, said) -> int:
     except matrix_mod.MatrixError as error:
         print(f"error: {error}")
         return 1
-    print(
-        f"{len(keyed)} cases x {len(grid)} cells x {args.repeats} repeats = "
-        f"{len(keyed) * len(grid) * args.repeats} runs, at most "
-        f"${args.budget_usd:.2f} each, into {args.out}"
+    runlog.start(
+        args.out,
+        "matrix",
+        args.label,
+        [_setup(c.model, config, c.variant, c.playbook, version) for c in grid],
+        keyed,
+        args.repeats,
     )
+    print(matrix_mod.plan_text(keyed, args.out, grid, config))
+    started = itertools.count(1)
+
+    def starting(cell, case, repeat):
+        print(f"[{next(started)}] started {cell.name}: {case.id} r{repeat}", flush=True)
+
     try:
-        matrix_mod.run_matrix(keyed, args.out, grid, config, on_result=said)
+        matrix_mod.run_matrix(
+            keyed, args.out, grid, config, on_result=said, on_start=starting
+        )
     except RunnerError as error:
         print(f"error: {error}")
         return 1

@@ -138,8 +138,9 @@ placement rule where they gave one and these rules where they didn't:
 
 - **good**: intact film, a cell (or the target) in the clear middle, and
   room for the cut footprint (*The cut footprint*);
-- **doubtful**: usable but questionable: the cell near a bar, uneven film, a
-  crack away from the footprint, a doubt the overview can't settle;
+- **doubtful**: potentially usable, but a possible defect needs a closer look:
+  a crack or uneven film, the cell's position (near a bar), a doubt the
+  overview can't settle;
 - **unusable**: never, with its reason: on_bar, broken, thick (ice or a
   sheet over the film) or no_target; group these by reason.
 

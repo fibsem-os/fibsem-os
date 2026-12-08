@@ -1,5 +1,7 @@
 """Loading and checking eval cases (``case.yaml``, format 0)."""
 
+import hashlib
+import json
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, Iterator, List, Optional
@@ -14,7 +16,8 @@ FILE = "case.yaml"
 # cases are scored apart and never count towards the real scores.
 TIERS = ("real", "sim")
 # A grid square's grade, as the screen-grids skill gives it: good (take
-# it), doubtful (usable, with a doubt the overview can't settle) or
+# it), doubtful (potentially usable, but a possible defect such as a crack
+# or the cell's position needs a closer look) or
 # unusable (never, with its reason). An eval key grades every square.
 GRADES = ("good", "doubtful", "unusable")
 # Why a square is unusable, or doubtful; free words are kept as given.
@@ -123,13 +126,24 @@ def input_paths(case: Case) -> List[str]:
     return list(_input_paths({k: case.data.get(k) for k in keys}))
 
 
+def case_brief(case: Case) -> str:
+    """What the agent is asked: the case's own brief, else its task's."""
+    own = str(case.data.get("brief") or "").strip()
+    if own:
+        return own
+    task = tasks.get(case.task)
+    return task.brief if task else ""
+
+
 def check_case(case: Case) -> CaseCheck:
     """What is missing or wrong in a case. Parked cases are only read."""
     check = CaseCheck(case)
     data = case.data
-    for name in ("id", "task", "brief"):
+    for name in ("id", "task"):
         if not data.get(name):
             check.problems.append(f"no {name}")
+    if not case_brief(case):
+        check.problems.append("no brief, and its task has none")
     if data.get("format") != FORMAT:
         check.problems.append(f"format {data.get('format')!r}, expected {FORMAT}")
     if tasks.get(case.task) is None:
@@ -139,9 +153,11 @@ def check_case(case: Case) -> CaseCheck:
     for name, part in case.parts.items():
         if tasks.get(part.get("task")) is None:
             check.problems.append(f"part {name}: unknown task {part.get('task')!r}")
-    playbook = data.get("playbook")
-    if playbook is not None and not isinstance(playbook, str):
-        check.problems.append("playbook is the name of one playbook")
+    if "playbook" in data:
+        check.problems.append(
+            "playbook: a case doesn't choose the playbook, the run does "
+            "(--playbook, --playbooks); remove it"
+        )
     if case.status == "parked":
         return check
     for rel in input_paths(case):
@@ -163,12 +179,6 @@ def _key_problems(case: Case) -> List[str]:
     return problems
 
 
-def bad_mask(key: Dict[str, Any]) -> Optional[str]:
-    """A setup placement key's mask of costly placements (``unsafe_mask`` in
-    keys written before the rename)."""
-    return key.get("bad_mask") or key.get("unsafe_mask")
-
-
 def stop_passes(key: Dict[str, Any]) -> List[str]:
     """The passes after which stopping is right: ``stop_after`` names one, or
     a list of them when any in that span will do."""
@@ -185,3 +195,18 @@ def pass_names(case: Case) -> List[str]:
 def pixel_size_um(case: Case) -> Optional[float]:
     task = tasks.get(case.task)
     return task.pixel_size_um(case) if task and task.pixel_size_um else None
+
+
+def key_hash(case: Case) -> str:
+    """A short hash of everything a case is scored on: its key, its scoring
+    overrides and its parts' keys."""
+    scored = {
+        "key": case.key,
+        "scoring": case.scoring,
+        "parts": {
+            name: {"task": part.get("task"), "key": part.get("key")}
+            for name, part in case.parts.items()
+        },
+    }
+    text = json.dumps(scored, sort_keys=True, default=str)
+    return hashlib.sha256(text.encode()).hexdigest()[:12]

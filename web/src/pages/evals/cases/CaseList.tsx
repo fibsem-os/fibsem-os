@@ -1,0 +1,163 @@
+import { CircleCheck, CircleDashed, ListFilter } from "lucide-react";
+import { useState } from "react";
+import { Popup } from "@/components/ui/popup";
+import { cn } from "@/lib/utils";
+import { CaseRow, GOOD, taskName } from "./types";
+import { SearchBox } from "../ui";
+
+// --- the list ---------------------------------------------------------------
+
+/** A case's status as an icon: ready (checked), draft (dashed), or none. */
+export function StatusIcon({ status }: { status: string }) {
+  if (status === "ready")
+    return (
+      <span title="Ready" className="flex shrink-0">
+        <CircleCheck size={14} color={GOOD} />
+      </span>
+    );
+  if (status === "draft")
+    return (
+      <span title="Draft: not checked yet" className="flex shrink-0">
+        <CircleDashed size={14} className="text-muted-foreground" />
+      </span>
+    );
+  return <span className="w-[14px] shrink-0" />;
+}
+
+export function CaseList({
+  rows,
+  picked,
+  pick,
+}: {
+  rows: CaseRow[];
+  picked: string | null;
+  pick: (id: string) => void;
+}) {
+  const [query, setQuery] = useState("");
+  const [only, setOnly] = useState<{
+    task: string | null;
+    status: string | null;
+  }>({ task: null, status: null });
+  const allTasks = [...new Set(rows.map((r) => r.task))];
+  const statuses = [...new Set(rows.map((r) => r.status || "none"))];
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const shown = rows.filter(
+    (r) =>
+      (only.task === null || r.task === only.task) &&
+      (only.status === null || (r.status || "none") === only.status) &&
+      words.every((w) =>
+        [r.id, r.experiment, r.item, taskName(r.task)]
+          .join(" ")
+          .toLowerCase()
+          .includes(w),
+      ),
+  );
+  const tasks = allTasks.filter((t) => shown.some((r) => r.task === t));
+  const filtered = only.task !== null || only.status !== null;
+  const option = (on: boolean) =>
+    cn(
+      "flex cursor-pointer items-center gap-2 rounded border-0 bg-transparent px-2 py-1.5 text-left text-[13px] text-foreground hover:bg-accent",
+      on && "bg-accent",
+    );
+  const group = (
+    title: string,
+    values: (string | null)[],
+    field: "task" | "status",
+    label: (v: string) => string,
+  ) => (
+    <>
+      <div className="px-2 pt-1 pb-0.5 text-[11px] text-muted-foreground">
+        {title}
+      </div>
+      {values.map((v) => (
+        <button
+          key={v ?? "all"}
+          role="menuitemradio"
+          aria-checked={only[field] === v}
+          className={option(only[field] === v)}
+          onClick={() => setOnly({ ...only, [field]: v })}
+        >
+          {v === null ? "All" : label(v)}
+        </button>
+      ))}
+    </>
+  );
+  return (
+    <nav className="flex flex-col gap-4">
+      <div className="flex items-center gap-1">
+        <SearchBox
+          value={query}
+          set={setQuery}
+          label="Search cases"
+          className="flex-1"
+        />
+        <Popup
+          label="Filter"
+          align="right"
+          side="below"
+          className="top-[calc(100%+4px)] bottom-auto w-48"
+          trigger={(isOpen, toggle) => (
+            <button
+              className={cn(
+                "flex shrink-0 cursor-pointer items-center rounded border-0 bg-transparent p-1.5 hover:bg-accent",
+                filtered ? "text-link" : "text-muted-foreground",
+              )}
+              title="Filter"
+              aria-label="Filter"
+              aria-haspopup="menu"
+              aria-expanded={isOpen}
+              onClick={toggle}
+            >
+              <ListFilter size={16} />
+            </button>
+          )}
+        >
+          {() => (
+            <div role="menu" className="flex flex-col">
+              {group("Task", [null, ...allTasks], "task", taskName)}
+              <div className="my-1 border-t border-border" />
+              {group("Status", [null, ...statuses], "status", (v) => v)}
+            </div>
+          )}
+        </Popup>
+      </div>
+      {!shown.length && (
+        <p className="m-0 px-2 text-[12px] text-muted-foreground">
+          No cases match.
+        </p>
+      )}
+      {tasks.map((task) => (
+        <div key={task} className="flex flex-col gap-0.5">
+          <div className="px-2 pb-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
+            {taskName(task)}
+          </div>
+          {shown
+            .filter((r) => r.task === task)
+            .map((r) => (
+              <button
+                key={r.id}
+                onClick={() => pick(r.id)}
+                title={r.id}
+                className={cn(
+                  "flex cursor-pointer items-center gap-2 rounded border-0 px-2 py-1.5 text-left text-[13px] text-foreground",
+                  r.id === picked
+                    ? "bg-accent"
+                    : "bg-transparent hover:bg-accent",
+                )}
+              >
+                <StatusIcon status={r.status} />
+                <span className="truncate">{r.id}</span>
+                {r.problems > 0 && (
+                  <span className="ml-auto text-[11px] text-destructive">
+                    {r.problems}
+                  </span>
+                )}
+              </button>
+            ))}
+        </div>
+      ))}
+    </nav>
+  );
+}
+
+// --- shared pieces ----------------------------------------------------------

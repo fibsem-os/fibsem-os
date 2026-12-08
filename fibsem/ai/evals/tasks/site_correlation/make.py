@@ -43,7 +43,6 @@ from fibsem.structures.settings import BeamType, FibsemStagePosition, ImageSetti
 
 logger = logging.getLogger(__name__)
 
-PLAYBOOK = "autolamella-correlative"
 MILLING_ANGLE = 15.0  # degrees
 FIB_RESOLUTION = (1536, 1024)
 FIB_HFW = 100e-6  # m
@@ -126,12 +125,13 @@ def _arctis():
 
 
 class _FibMap:
-    """World (m) to FIB image px at one pose, for points on the film or above
-    it: the inverse of the mapping the scene renders the beam with."""
+    """World (m) to FIB image px (or SEM, with *beam*) at one pose, for
+    points on the film or above it: the inverse of the mapping the scene
+    renders the beam with."""
 
-    def __init__(self, microscope, scene, resolution, hfw):
+    def __init__(self, microscope, scene, resolution, hfw, beam=BeamType.ION):
         self.scene = scene
-        self.beam = BeamType.ION
+        self.beam = beam
         self.projection = BeamStageProjection.from_microscope(
             microscope, beam_type=self.beam
         )
@@ -366,7 +366,6 @@ def write_case(
         "id": f"sim-{int(seed):04d}-correlation",
         "task": "site-correlation",
         "tier": TIER,
-        "playbook": PLAYBOOK,
         "format": FORMAT,
         "sample": "simulated RPE cells, centrin (GFP) and cilia (mCherry) labelled",
         "instrument": "Demo Arctis (simulator)",

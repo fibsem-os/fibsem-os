@@ -36,6 +36,9 @@ class EvalTask:
     # draw(case, runs[, key=, part=]) -> a matplotlib figure.
     draw: Callable[..., Any]
     answer_notes: str = ""
+    # The brief every case of the task gets, unless the case gives its own
+    # (``case_brief``): one place to change it for all of them.
+    brief: str = ""
     # key_text(key) -> the key in a few words.
     key_text: Optional[Callable[[Dict[str, Any]], str]] = None
     # disagreements(case, runs) -> what the repeats said that the key doesn't

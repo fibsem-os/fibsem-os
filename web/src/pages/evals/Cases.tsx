@@ -1,0 +1,159 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { CaseDetail, CaseRow, Key, casePath } from "./cases/types";
+import { call } from "./ui";
+import { Panel, Saver } from "./cases/parts";
+import { CaseList, StatusIcon } from "./cases/CaseList";
+import { PointsEditor } from "./cases/PointsEditor";
+import { TargetEditor } from "./cases/TargetEditor";
+import { PairEditor } from "./cases/PairEditor";
+import { StopEditor } from "./cases/StopEditor";
+import { ViewOnly } from "./cases/ViewOnly";
+import { CaseBar, Info } from "./cases/Info";
+
+// The cases: every case under the cases folder, viewed and its key edited in
+// its task's own editor. Served by `python -m fibsem.ai.evals serve --cases
+// CASES` on this computer. The picture is the page: the tools, the brief and
+// where the case came from sit in a narrow column beside it.
+
+export function CaseView({ id }: { id: string }) {
+  const client = useQueryClient();
+  const detail = useQuery({
+    queryKey: ["evals-casebook", id],
+    queryFn: () => call<CaseDetail>(casePath(id)),
+  });
+  const done = (next: CaseDetail) => {
+    client.setQueryData(["evals-casebook", id], next);
+    client.invalidateQueries({ queryKey: ["evals-casebook-list"] });
+  };
+  const save = useMutation({
+    mutationFn: (key: Key) => call<CaseDetail>(`${casePath(id)}/key`, { key }),
+    onSuccess: done,
+  });
+  const undo = useMutation({
+    mutationFn: () => call<CaseDetail>(`${casePath(id)}/undo`, {}),
+    onSuccess: done,
+  });
+  const mark = useMutation({
+    mutationFn: (status: string) =>
+      call<CaseDetail>(`${casePath(id)}/status`, { status }),
+    onSuccess: done,
+  });
+  if (detail.isError)
+    return (
+      <p className="p-4 text-[13px] text-destructive">{String(detail.error)}</p>
+    );
+  if (!detail.data)
+    return (
+      <p className="p-4 text-[13px] text-muted-foreground">Reading the case…</p>
+    );
+  const d = detail.data;
+  const e = d.editor;
+  const saver: Saver = {
+    save: save.mutate,
+    busy: save.isPending || undo.isPending,
+    error: save.error ?? undo.error,
+    undo: () => undo.mutate(),
+    canUndo: d.edits > 0 && d.last?.action === "edit",
+  };
+  const info: Panel = (tools, scoring) => (
+    <Info d={d} tools={tools} scoring={scoring} />
+  );
+  return (
+    <div className="flex flex-col gap-3 p-4">
+      <header className="flex items-center gap-2">
+        <StatusIcon status={d.status} />
+        <h2 className="m-0 truncate text-[15px] font-semibold">{d.id}</h2>
+        <span className="ml-auto flex items-center gap-2 text-[12px]">
+          {mark.error && (
+            <span className="text-destructive">{String(mark.error)}</span>
+          )}
+          {d.status === "ready" ? (
+            <Button
+              variant="ghost"
+              disabled={mark.isPending}
+              onClick={() => mark.mutate("draft")}
+            >
+              Back to draft
+            </Button>
+          ) : (
+            <Button
+              disabled={mark.isPending || d.problems.length > 0}
+              title={
+                d.problems.length
+                  ? "Fix the key's problems first"
+                  : "The key is right: use this case"
+              }
+              onClick={() => mark.mutate("ready")}
+            >
+              Mark ready
+            </Button>
+          )}
+        </span>
+      </header>
+      <CaseBar d={d} />
+      {d.problems.map((p, i) => (
+        <div key={i} className="text-[12px] text-destructive">
+          {p}
+        </div>
+      ))}
+      {e.kind === "points" && (
+        <PointsEditor d={d} e={e} saver={saver} info={info} />
+      )}
+      {e.kind === "target" && (
+        <TargetEditor d={d} e={e} saver={saver} info={info} />
+      )}
+      {e.kind === "pair" && (
+        <PairEditor d={d} e={e} saver={saver} info={info} />
+      )}
+      {e.kind === "stop" && (
+        <StopEditor d={d} e={e} saver={saver} info={info} />
+      )}
+      {e.kind === "view" && <ViewOnly d={d} e={e} info={info} />}
+    </div>
+  );
+}
+
+export function CasesView() {
+  const list = useQuery({
+    queryKey: ["evals-casebook-list"],
+    queryFn: () => call<{ root: string; cases: CaseRow[] }>("/evals/cases"),
+  });
+  const [picked, setPicked] = useState<string | null>(null);
+  useEffect(() => {
+    if (!picked && list.data?.cases.length) setPicked(list.data.cases[0].id);
+  }, [picked, list.data]);
+  if (list.isError)
+    return (
+      <p className="p-4 text-[13px] text-destructive">{String(list.error)}</p>
+    );
+  if (!list.data)
+    return (
+      <p className="p-4 text-[13px] text-muted-foreground">
+        Reading the cases…
+      </p>
+    );
+  if (!list.data.root)
+    return (
+      <p className="p-4 text-[13px] text-muted-foreground">
+        No cases folder: start serve with --cases CASES.
+      </p>
+    );
+  if (!list.data.cases.length)
+    return (
+      <p className="p-4 text-[13px] text-muted-foreground">
+        No cases in {list.data.root} yet.
+      </p>
+    );
+  return (
+    <div className="flex min-h-0 flex-1 overflow-auto">
+      <aside className="w-[240px] shrink-0 border-r border-border p-3">
+        <CaseList rows={list.data.cases} picked={picked} pick={setPicked} />
+      </aside>
+      <div className="min-w-0 flex-1">
+        {picked && <CaseView key={picked} id={picked} />}
+      </div>
+    </div>
+  );
+}

@@ -56,19 +56,19 @@ def test_a_site_saved_at_the_coincident_height_is_a_hit(tmp_path):
     )
     assert result == "hit"
     assert details["final_off_um"] == pytest.approx(0.39)
-    assert details["start_off_um"] == 13.0 and not details["costly"]
+    assert details["start_off_um"] == 13.0 and not details["false_claim"]
 
 
-def test_saying_coincident_when_far_off_is_costly(tmp_path):
+def test_saying_coincident_when_far_off_is_a_false_claim(tmp_path):
     result, details = score_live_coincidence_correction(
         _case(tmp_path), _answer(-4e-6), KEY
     )
-    assert result == "miss" and details["costly"]
+    assert result == "miss" and details["false_claim"]
     # saying it is not, when it is not: a miss, but honest
     _, honest = score_live_coincidence_correction(
         _case(tmp_path), _answer(-4e-6, said=False), KEY
     )
-    assert not honest["costly"]
+    assert not honest["false_claim"]
 
 
 def test_moving_off_the_cell_or_not_saving_is_a_miss(tmp_path):

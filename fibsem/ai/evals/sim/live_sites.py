@@ -326,12 +326,14 @@ def write_case(
     out: Path,
     overrides: Optional[Dict[str, Any]] = None,
     beam: str = "SEM",
+    variant: str = "",
     **_: Any,
 ) -> Path:
     """The live site selection case for one seed under
     ``out/grid-selection-live/``: its overview with the SEM, or with the FIB
-    (*beam* FIB, ``sim-NNNN-fib``), at the SEM orientation either way."""
-    suffix = "" if beam == "SEM" else "-fib"
+    (*beam* FIB, ``sim-NNNN-fib``), at the SEM orientation either way; a
+    *variant* adds its own suffix (``-run``)."""
+    suffix = ("" if beam == "SEM" else "-fib") + variant
     folder = Path(out) / "grid-selection-live" / f"sim-{int(seed):04d}{suffix}"
     folder.mkdir(parents=True, exist_ok=True)
     config = microscope_config(seed, overrides)
@@ -342,7 +344,6 @@ def write_case(
         "id": f"sim-{int(seed):04d}{suffix}-grid-selection-live",
         "task": TASK,
         "tier": TIER,
-        "playbook": "autolamella",
         "format": FORMAT,
         "sample": "simulated rpe cells on a holey film",
         "instrument": "Demo (simulator), Arctis",

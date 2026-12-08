@@ -1,0 +1,128 @@
+import { enc } from "../ui";
+
+export type Key = Record<string, unknown>;
+
+export interface CaseRow {
+  id: string;
+  task: string;
+  status: string;
+  problems: number;
+  experiment: string;
+  item: string;
+}
+
+export interface Picture {
+  path: string;
+  size: [number, number];
+}
+
+export interface Point {
+  x_px: number;
+  y_px: number;
+  [k: string]: unknown;
+}
+
+export interface Pass {
+  name: string;
+  images: { sem?: string; fib?: string };
+  measured_nm?: number | null;
+  true_nm?: number | null;
+  damage?: string | null;
+}
+
+export type Editor =
+  | {
+      kind: "points";
+      picture: Picture | null;
+      good: Point[];
+      tolerance_um: number;
+      pixel_size_um: number | null;
+      foreshortening: number;
+      max_picks: number;
+      min_good_fraction: number;
+    }
+  | {
+      kind: "target";
+      picture: Picture | null;
+      target_px: { x: number; y: number } | null;
+      tolerance_um: number;
+      neighbours_px?: { x: number; y: number }[];
+      pixel_size_um: number | null;
+      lamella_um: Record<string, number>;
+    }
+  | {
+      kind: "stop";
+      passes: Pass[];
+      stop_after: string[];
+      buffer_passes: number;
+      target_nm: number | null;
+    }
+  | {
+      kind: "pair";
+      sem: Picture | null;
+      picture: Picture | null;
+      target_px: { x: number; y: number } | null;
+      tolerance_um: number;
+      pixel_size_um: number | null;
+    }
+  | { kind: "view"; picture: Picture | null };
+
+export interface Source {
+  experiment?: { id?: string; name?: string; path?: string };
+  agent_sessions?: { id: string; folder?: string }[];
+  item?: { name?: string; id?: string };
+  run?: { case?: string; folder?: string };
+  simulator?: { seed?: number };
+}
+
+export interface AgentFile {
+  name: string;
+  path: string | null;
+  bytes: number | null;
+  kind: "image" | "text" | null;
+}
+
+export interface CaseDetail {
+  id: string;
+  task: string;
+  tier: string;
+  folder: string;
+  brief: string;
+  brief_own: boolean;
+  status: string;
+  problems: string[];
+  source: Source;
+  sample: string;
+  instrument: string;
+  key: Key;
+  key_text: string;
+  editor: Editor;
+  edits: number;
+  files: AgentFile[];
+  values: [string, string][];
+  last: { id: string; action: string } | null;
+}
+
+export const TASKS: Record<string, string> = {
+  "grid-selection": "Grid selection",
+  "site-placement": "Site placement",
+  "site-coincidence": "Site coincidence",
+  "milling-polishing": "Polishing",
+  "grid-squares": "Grid squares",
+  coincidence: "Coincidence",
+  "fm-target": "FM target",
+  correlation: "Correlation",
+};
+
+export const taskName = (task: string) => TASKS[task] ?? task;
+
+export const GOOD = "#3fb950";
+
+export const BAD = "#f85149";
+
+export const NEW = "#f0883e";
+
+export const casePath = (id: string) => `/evals/cases/${enc(id)}`;
+
+export const imageUrl = (id: string, path: string) =>
+  `${casePath(id)}/image.png?path=${enc(path)}`;

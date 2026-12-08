@@ -54,12 +54,13 @@ def _measure(client: LiveClient, item: str, n: int) -> Dict[str, Any]:
     }
 
 
-def polishing(client: LiveClient, work: Path) -> Dict[str, Any]:
+def polishing(
+    client: LiveClient, work: Path, item: str = POLISH_ITEM
+) -> Dict[str, Any]:
     """Polish the item pass by pass with its own Polishing task, aligning
     before each pass on the full frame (the passes are at a low current),
     narrowing the gap down a fixed schedule; stop when the band measures at
     the target, or looks broken."""
-    item = POLISH_ITEM
     config = client.call("item_get_task_config", item_name=item, task_name="Polishing")
     task = config["config"]["milling"]["mill_polishing"]
     task["alignment"]["full_frame_below"] = FULL_FRAME_BELOW

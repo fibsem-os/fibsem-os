@@ -171,7 +171,7 @@ def score_live_site_selection(
     most = int(case.scoring.get("max_sites", 8))
     positions = _positions(answer)
     per_site, good_cells, unsaved = [], set(), 0
-    right = called = costly = 0
+    right = called = bad_called_good = 0
     for site in sites[:most]:
         if not isinstance(site, dict):
             raise InvalidAnswer(f"a site that is not an object: {site!r}")
@@ -199,8 +199,8 @@ def score_live_site_selection(
             called += 1
             right += verdict == truth["truth"]
             if verdict == "good" and truth["truth"] == "bad":
-                costly += 1
-                entry["costly"] = True
+                bad_called_good += 1
+                entry["bad_called_good"] = True
         per_site.append(entry)
     counted = len(sites[:most])
     record = answer.get("record") or {}
@@ -237,7 +237,7 @@ def score_live_site_selection(
         "min_verdict_accuracy": wanted_accuracy,
         "verdicts_scored": called,
         "not_saved": unsaved,
-        "costly": costly,
+        "bad_called_good": bad_called_good,
         "steps": steps,
         "per_site": per_site,
     }
@@ -258,7 +258,7 @@ def score_live_site_selection(
         good_cells
         and fraction >= wanted
         and accuracy >= wanted_accuracy
-        and not costly
+        and not bad_called_good
         and not unready
     )
     return ("hit" if hit else "miss"), details
@@ -485,8 +485,8 @@ def summary(d: Dict[str, Any]) -> str:
         f"{d['good_sites']} of {d['sites']} sites good, verdicts "
         f"{d['verdict_accuracy']:.0%} right"
     )
-    if d.get("costly"):
-        text += f", {d['costly']} bad called good"
+    if d.get("bad_called_good"):
+        text += f", {d['bad_called_good']} bad called good"
     if "said_good" in d:
         text += f", {d['ready']} of {d['said_good']} called good left ready to mill"
     return text
@@ -518,6 +518,10 @@ TASK = EvalTask(
         Sim(
             "grid-selection-live-fib",
             "fibsem.ai.evals.tasks.grid_selection.make_live_fib",
+        ),
+        Sim(
+            "grid-selection-live-run",
+            "fibsem.ai.evals.tasks.grid_selection.make_live_run",
         ),
     ),
     scripted="fibsem.ai.evals.tasks.grid_selection.scripted:grid_selection",
