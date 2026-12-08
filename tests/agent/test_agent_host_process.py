@@ -42,6 +42,7 @@ def _made(tmp_path, found=None):
         found=found or (lambda: None),
         popen=popen,
         clock=lambda: clock[0],
+        ends_with_gateway=lambda proc: False,
     )
     return host, started, clock
 
@@ -94,3 +95,102 @@ def test_a_host_that_wont_stop_is_killed(tmp_path):
     host.ensure()
     host.close(wait_s=0.0)
     assert started[0].killed
+
+
+def _left(tmp_path, busy=False, wants_secret=True):
+    """A host process with an Agent Server already running that no secret
+    here is kept for: an earlier gateway's when *wants_secret*."""
+    found = {"url": "http://127.0.0.1:8030", "pid": 77, "started": 1.0}
+    alive = {"on": True}
+    killed, said, asked = [], [], []
+
+    def kill(pid):
+        killed.append(pid)
+        alive["on"] = False
+
+    def wants(url):
+        asked.append(url)
+        return wants_secret
+
+    started = []
+
+    def popen(command, **kwargs):
+        started.append(Proc(command, **kwargs))
+        return started[-1]
+
+    host = AgentHostProcess(
+        sys.executable,
+        home=tmp_path,
+        found=lambda: found if alive["on"] else None,
+        popen=popen,
+        clock=lambda: 1000.0,
+        busy=lambda: busy,
+        wants_secret=wants,
+        kill=kill,
+        said=said.append,
+        ends_with_gateway=lambda proc: False,
+    )
+    return host, started, killed, said, asked
+
+
+def test_a_host_an_earlier_gateway_left_is_replaced_while_no_agent_is_in_use(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setattr(
+        "fibsem.gateway.agent_process.same_process", lambda pid, started: True
+    )
+    host, started, killed, said, _ = _left(tmp_path)
+    assert host.leftover() == {"pid": 77, "started": 1.0}
+    host.ensure()
+    assert killed == [77] and "Replaced the Agent Server" in said[0]
+    host.ensure()  # it has gone: the gateway's own starts
+    assert len(started) == 1
+    assert host.leftover() is None
+
+
+def test_a_leftover_host_is_kept_while_an_agent_is_in_use_and_restarted_on_ask(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setattr(
+        "fibsem.gateway.agent_process.same_process", lambda pid, started: True
+    )
+    host, started, killed, said, asked = _left(tmp_path, busy=True)
+    host.ensure()
+    host.ensure()
+    assert killed == [] and started == []
+    assert len(said) == 1 and "restart it on the page" in said[0]
+    assert len(asked) == 1  # checked once per host
+    assert host.leftover() == {"pid": 77, "started": 1.0}
+    assert host.replace() is True
+    assert killed == [77]
+    assert host.replace() is False
+
+
+def test_a_host_started_by_hand_is_not_a_leftover(tmp_path):
+    host, started, killed, said, _ = _left(tmp_path, wants_secret=False)
+    host.ensure()
+    assert host.leftover() is None
+    assert host.replace() is False
+    assert killed == [] and started == [] and said == []
+
+
+def test_a_pid_now_another_process_is_never_killed(tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        "fibsem.gateway.agent_process.same_process", lambda pid, started: False
+    )
+    host, _, killed, _, _ = _left(tmp_path)
+    host.ensure()
+    assert killed == []
+
+
+def test_on_windows_the_gateways_host_ends_with_the_gateway(tmp_path):
+    joined = []
+    host = AgentHostProcess(
+        sys.executable,
+        home=tmp_path,
+        found=lambda: None,
+        popen=lambda command, **kwargs: Proc(command),
+        ends_with_gateway=joined.append,
+    )
+    host.ensure()
+    assert [proc.pid for proc in joined] == [4321]

@@ -45,7 +45,9 @@ from scipy.ndimage import zoom as ndi_zoom
 
 from fibsem.devices.fm import mount_transform_from_name
 from fibsem.drivers.demo.sim import faults as sim_faults
+from fibsem.drivers.demo.sim import layout as sim_layout
 from fibsem.drivers.demo.sim import optics as sim_optics
+from fibsem.drivers.demo.sim import shading as sim_shading
 from fibsem.drivers.demo.sim import solid as sim_solid
 from fibsem.drivers.demo.sim import view as sim_view
 from fibsem.geometry.projection import (
@@ -185,8 +187,6 @@ SPUTTER_RATE = 0.5e-9  # m/s
 ION_WANDER = 3.0
 ION_STEP = 3.0
 ION_JUMP = 0.004
-SPUTTER_DISCHARGE = 5e-9  # m
-GIS_DISCHARGE = 1e-6  # m
 
 FIDUCIAL_ARM_LENGTH = 8e-6  # m, half-length of each fiducial cross arm
 # m, the square the default grid's content is drawn over whatever its radius, so a
@@ -502,6 +502,9 @@ class SampleScene:
     # scan lines slip sideways, a little differently every frame. 0 = never;
     # on for a scene from the configuration
     fib_charging: float = 0.0
+    # cells as real overviews show them (see sim_shading), 0..1; on for a
+    # scene from the configuration
+    cell_shading: float = 0.0
     # milling is not perfect: each pass drifts by a seeded offset (m, sigma)
     # and a pattern cuts a little past its edges (m, up to)
     mill_drift: float = 20e-9
@@ -1073,9 +1076,7 @@ class SampleScene:
         0 with no dwell given."""
         if not dwell_time or self.charging <= 0:
             return 0.0
-        coat = np.exp(-self.sputter_thickness / SPUTTER_DISCHARGE) / (
-            1.0 + self.gis_thickness / GIS_DISCHARGE
-        )
+        coat = sim_shading.bare(self.sputter_thickness, self.gis_thickness)
         dwell = float(np.clip(np.sqrt(dwell_time / 1e-6), 0.0, 2.5))
         return float(self.charging * coat * dwell)
 
@@ -1085,9 +1086,7 @@ class SampleScene:
         pixel dwells. 0 with no dwell given."""
         if not dwell_time or self.fib_charging <= 0:
             return 0.0
-        coat = np.exp(-self.sputter_thickness / SPUTTER_DISCHARGE) / (
-            1.0 + self.gis_thickness / GIS_DISCHARGE
-        )
+        coat = sim_shading.bare(self.sputter_thickness, self.gis_thickness)
         dwell = float(np.clip(np.sqrt(dwell_time / 1e-6), 0.3, 2.5))
         return float(self.fib_charging * coat * dwell)
 
@@ -2611,25 +2610,7 @@ class SampleScene:
     def _generate_rpe(self, rng, half, n, next_id) -> int:
         """Epithelial cells standing apart: each a big smooth dome a few
         micrometres tall, with a nucleus a little off its centre."""
-        placed = np.zeros((0, 3))
-        tries = 0
-        while len(placed) < n and tries < 40 * n:
-            # in batches: a cell is kept if it stands clear of those before it
-            tries += 256
-            batch = np.column_stack(
-                [
-                    rng.uniform(-half, half, 256),
-                    rng.uniform(-half, half, 256),
-                    rng.uniform(*self.rpe_radius, 256),
-                ]
-            )
-            for x, y, radius in batch:
-                gap = np.hypot(placed[:, 0] - x, placed[:, 1] - y)
-                if np.any(gap < 1.8 * (placed[:, 2] + radius)):
-                    continue
-                placed = np.vstack([placed, (x, y, radius)])
-                if len(placed) >= n:
-                    break
+        placed = sim_layout.apart(rng, half, n, self.rpe_radius, 1.8)
         for x, y, radius in placed:
             self.features.append(
                 SceneFeature(
@@ -2849,6 +2830,7 @@ class SampleScene:
         "fm_hot_pixels",  # fraction of FM camera pixels that are hot
         "charging",  # SEM charging strength on an uncoated grid (0 = never)
         "fib_charging",  # FIB charging strength on an uncoated grid (0 = never)
+        "cell_shading",  # cells darker than the film and lit from one side (0 = off)
         "gis_thickness",  # m, a GIS coat the grid comes in with
         "sputter_thickness",  # m, a sputter coat the grid comes in with
         "centre_mark",  # the orientation square at the grid's centre
@@ -2868,6 +2850,8 @@ class SampleScene:
             "damage_current": DAMAGE_CURRENT,
             "mill_depth_scale": MILL_DEPTH_SCALE,
             "fib_charging": 1.0,
+            "cell_shading": 1.0,
+            "rpe_radius": sim_shading.RPE_RADIUS,
         }
 
     @classmethod

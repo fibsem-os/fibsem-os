@@ -975,9 +975,9 @@ class StageMovement(Service):
         return beam_view_tilt(beam_type, self.parent.hardware_geometry())
 
     def _view_stage_delta(
-        self, dx: float, dy: float, view_tilt: float
+        self, dx: float, dy: float, view_tilt: float, rotation_offset: float = 0.0
     ) -> FibsemStagePosition:
-        """`fibsem.geometry.movement.image_to_stage_delta` at the current pose."""
+        """`image_to_stage_delta` at the current pose, r read `rotation_offset` on."""
         position = self._position()
         return image_to_stage_delta(
             dx,
@@ -985,7 +985,7 @@ class StageMovement(Service):
             view_tilt=view_tilt,
             geometry=self.parent.hardware_geometry(),
             # A position read from the stage has a number on every axis.
-            stage_rotation=cast(float, position.r),
+            stage_rotation=cast(float, position.r) + rotation_offset,
             stage_tilt=cast(float, position.t),
         )
 
@@ -1297,7 +1297,14 @@ class StageMovement(Service):
         inverse, so applying it maps the displacement back.
         """
         dx, dy = self._display_transform(fm).apply_to_delta(dx, dy)
-        return self._view_stage_delta(dx, dy, view_tilt=np.deg2rad(self.camera_tilt))
+        # The FM sees the shuttle face on at its pose, so the lean is taken from there.
+        offset = 0.0
+        if self.travels_to_fm() and "FM" in self.orientations:
+            half_turn = np.deg2rad(self.parent.system.stage.rotation_reference) + np.pi
+            offset = wrap_angle(half_turn - self.orientation("FM").r)
+        return self._view_stage_delta(
+            dx, dy, view_tilt=np.deg2rad(self.camera_tilt), rotation_offset=offset
+        )
 
     @query
     def project_fm_stable_move(
@@ -1378,7 +1385,8 @@ class StageMovement(Service):
         is naturally confined to the stages that declare an FM pose.
 
         The **objective** half: while the objective is inserted, the axes it names
-        (`ObjectiveLens.blocked_axes`, z and t as measured) are left alone. Only a
+        (`ObjectiveLens.blocked_axes`, z and t as measured) are left alone, or the fm
+        entry's `objective_blocked_axes` where the site states them. Only a
         driver whose absolute move asks (`without_blocked_axes`, AutoScript's) drops
         them; an odemis stage moves z with the objective in, as an FM stable move
         must. The objective state is read live, every move: a stale
@@ -1397,7 +1405,9 @@ class StageMovement(Service):
 
         fm = self.parent.fm
         if fm is not None and fm.objective.state is InsertableDeviceState.INSERTED:
-            blocked += [a for a in fm.objective.blocked_axes if a not in blocked]
+            configured = self.parent.system.fm.objective_blocked_axes
+            axes = fm.objective.blocked_axes if configured is None else configured
+            blocked += [a for a in axes if a not in blocked]
         return tuple(blocked)
 
     def without_blocked_axes(

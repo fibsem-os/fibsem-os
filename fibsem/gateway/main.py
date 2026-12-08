@@ -195,7 +195,12 @@ def run(port: int, window: bool, connection: List[str], minimised: bool = False)
     gateway = Gateway(connection)
     auth = GatewayAuth.from_disk()
     # The agent's routes while no app runs: the agent works with no app.
-    agent_host = AgentHostProcess(_python())
+    # One an earlier gateway left running is replaced while no agent is in use.
+    agent_host = AgentHostProcess(
+        _python(),
+        busy=lambda: agent.in_use() is not None,
+        said=lambda what: gateway.record_event(what),
+    )
     # This computer's devices, when it has a device-server.yaml (a device computer).
     device_server = DeviceServerProcess(_python())
     # The Device Servers the microscope reaches, from the remote entries of
@@ -219,6 +224,8 @@ def run(port: int, window: bool, connection: List[str], minimised: bool = False)
         auth.pairing.tokens,
         own_url=f"http://127.0.0.1:{port}",
         host=agent_host.found,
+        host_leftover=agent_host.leftover,
+        replace_host=agent_host.replace,
     )
     microscope = HostMicroscope(agent_host=agent_host.found)
     mcp = _gateway_mcp(auth, port)

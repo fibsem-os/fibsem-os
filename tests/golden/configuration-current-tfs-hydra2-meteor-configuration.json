@@ -89,6 +89,9 @@
         "driver": "remote",
         "enabled": true,
         "name": "fm",
+        "objective_blocked_axes": [
+          "t"
+        ],
         "offset": {
           "x": 0.0487852,
           "y": -8.7e-05

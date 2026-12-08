@@ -392,6 +392,26 @@ def _remote_device_server_acts(
         return remote_act(found, key, "stop")
 
 
+def _agent_server_routes(
+    app: FastAPI,
+    caller: Callable[..., Any],
+    gateway: Gateway,
+    agent: GatewayAgent,
+    operator_only: Callable[[Caller, str], None],
+) -> None:
+    @app.post("/gateway/agent/server/restart", response_model=AgentState)
+    def restart_agent_server(found: Caller = Depends(caller)):
+        """End the Agent Server an earlier gateway left running, which
+        refuses this gateway's calls; a new one starts at once."""
+        operator_only(found, "restarts the Agent Server")
+        try:
+            state = agent.restart_host()
+        except GatewayRefused as refusal:
+            raise _refused(refusal.status, refusal.error_type, str(refusal)) from None
+        gateway.record_access(found.who, found.via, "restarted the Agent Server")
+        return state
+
+
 def _configuration_path(name: str) -> Path:
     """The file of the saved configuration *name*, or 404."""
     found = next((c for c in config.saved_configurations() if c["name"] == name), None)
@@ -828,6 +848,8 @@ def build_gateway_app(
                     window=found.operator,
                 ),
             )
+
+        _agent_server_routes(app, caller, gateway, agent, operator_only)
 
         def hub_caller(found: Caller) -> str:
             if found.operator:

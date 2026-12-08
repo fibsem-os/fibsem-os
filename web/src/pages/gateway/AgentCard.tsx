@@ -67,6 +67,51 @@ export interface AgentState {
   slot?: Slot;
   // Whether the gateway's Agent Server runs: the agent works with no app.
   agent_host?: boolean;
+  // An Agent Server an earlier gateway left running, kept while an agent is
+  // in use: it refuses this gateway's calls (the playbook list among them).
+  agent_host_leftover?: { pid: number; started: number | null } | null;
+}
+
+/** The Agent Server an earlier gateway left running: what it breaks, and
+ * Restart. Kept only while an agent is in use, so Restart asks first. */
+function LeftoverHost({ state }: { state: AgentState | undefined }) {
+  const api = useApi();
+  const client = useQueryClient();
+  const [asking, setAsking] = useState(false);
+  const restart = useMutation({
+    mutationFn: () => api<AgentState>("/gateway/agent/server/restart", { method: "POST" }),
+    onSuccess: (next) => {
+      setAsking(false);
+      client.setQueryData(["gateway/agent"], next);
+    },
+  });
+  const left = state?.agent_host_leftover;
+  if (!left) return null;
+  const since = left.started
+    ? new Date(left.started * 1000).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })
+    : null;
+  return (
+    <div className="flex flex-col gap-1.5 text-[13px]">
+      <p className="m-0 text-[var(--fibsem-semantic-warning-color)]">
+        The Agent Server is left over from an earlier gateway{since ? ` (started ${since})` : ""} and refuses this
+        gateway's calls, so Playbooks and Connectors can't open. It is kept while an agent is in use.
+      </p>
+      {asking ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <span>Restart it now? An agent working with no app loses its connection until the new one starts.</span>
+          <Button variant="primary" disabled={restart.isPending} onClick={() => restart.mutate()}>
+            {restart.isPending ? "Restarting…" : "Restart"}
+          </Button>
+          <Button onClick={() => setAsking(false)}>Cancel</Button>
+        </div>
+      ) : (
+        <Button className="self-start" onClick={() => setAsking(true)}>
+          Restart Agent Server
+        </Button>
+      )}
+      {restart.error && <p className="m-0 text-destructive">{(restart.error as Error).message}</p>}
+    </div>
+  );
 }
 
 export interface Slot {
@@ -752,6 +797,7 @@ export function AgentCard({
         </div>
         <div className="flex flex-col gap-2 py-2.5">
           <Holder slot={state.slot} />
+          <LeftoverHost state={state} />
           {agent.error && (
             <p className="m-0 text-[13px] text-destructive">{(agent.error as Error).message}</p>
           )}
@@ -772,6 +818,7 @@ export function AgentCard({
         <CardTitle>No agent is running</CardTitle>
       </div>
       <Holder slot={state?.slot} />
+      <LeftoverHost state={state} />
       {agent.error && (
         <p className="m-0 text-[13px] text-destructive">
           {(agent.error as Error).message}
