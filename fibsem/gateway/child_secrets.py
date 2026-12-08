@@ -5,22 +5,42 @@ makes to such a server, or passes on to it, carries its secret.
 
 A server the gateway didn't start (an App Server whose window was opened by
 hand) has its own secret in its discovery file instead, for agents' calls.
+
+A gateway's Restart leaves the app running for the next gateway to take back.
+The old gateway hands the secrets it keeps to the new one through the new
+one's environment (`HANDOVER_ENV`, `handover`), never on disk, and the new one
+takes them out of its environment before it starts anything (`take_handover`).
 """
 
 from __future__ import annotations
 
+import json
 import os
 import secrets
 import threading
-from typing import Dict, Optional
+from typing import Dict, MutableMapping, Optional
 
 from fibsem.api import discovery
 from fibsem.server.gateway_secret import ENV, HEADER
 
-__all__ = ["environment", "for_server", "for_url", "forget", "headers", "keep", "make"]
+__all__ = [
+    "HANDOVER_ENV",
+    "environment",
+    "for_server",
+    "for_url",
+    "forget",
+    "handover",
+    "headers",
+    "keep",
+    "make",
+    "take_handover",
+]
 
 _lock = threading.Lock()
 _kept: Dict[int, str] = {}
+
+# The secrets a restarting gateway hands the next one, ``{pid: secret}`` as JSON.
+HANDOVER_ENV = "FIBSEM_GATEWAY_HANDOVER"
 
 
 def make() -> str:
@@ -76,3 +96,31 @@ def headers(url: str) -> dict:
     nothing when it has none."""
     secret = for_url(url)
     return {HEADER: secret} if secret else {}
+
+
+def handover(base: Optional[dict] = None) -> dict:
+    """The environment to start the next gateway with: *base* (else this
+    process's) and the secrets kept here, for the servers it takes back."""
+    env = dict(os.environ if base is None else base)
+    with _lock:
+        kept = {str(pid): secret for pid, secret in _kept.items()}
+    if kept:
+        env[HANDOVER_ENV] = json.dumps(kept)
+    return env
+
+
+def take_handover(environ: Optional[MutableMapping[str, str]] = None) -> int:
+    """Keep the secrets an earlier gateway handed this one, taken out of the
+    environment so nothing it starts sees them. How many were kept."""
+    found = os.environ if environ is None else environ
+    text = found.pop(HANDOVER_ENV, None)
+    if not text:
+        return 0
+    try:
+        handed = json.loads(text)
+        pairs = [(int(pid), str(secret)) for pid, secret in handed.items()]
+    except (ValueError, TypeError, AttributeError):
+        return 0
+    with _lock:
+        _kept.update(pairs)
+    return len(pairs)

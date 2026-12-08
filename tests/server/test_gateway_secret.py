@@ -153,3 +153,23 @@ def test_the_gateway_tells_a_server_wanting_a_secret_from_one_started_by_hand(
 
     monkeypatch.setattr(httpx, "get", unreachable)
     assert not agent_process.wants_a_secret("http://127.0.0.1:8030")
+
+
+def test_a_restarting_gateway_hands_its_secrets_to_the_next_one(monkeypatch):
+    """The app outlives a Restart: the next gateway gets its secret through
+    its environment, and takes it out before it starts anything."""
+    monkeypatch.setattr(child_secrets, "_kept", {})
+    child_secrets.keep(4242, SECRET)
+    env = child_secrets.handover({"PATH": "x"})
+    assert env["PATH"] == "x" and SECRET in env[child_secrets.HANDOVER_ENV]
+    monkeypatch.setattr(child_secrets, "_kept", {})
+    assert child_secrets.take_handover(env) == 1
+    assert child_secrets.HANDOVER_ENV not in env
+    assert child_secrets.for_server({"pid": 4242}) == SECRET
+    assert child_secrets.take_handover({}) == 0
+    assert child_secrets.take_handover({child_secrets.HANDOVER_ENV: "nope"}) == 0
+
+
+def test_with_nothing_kept_nothing_is_handed(monkeypatch):
+    monkeypatch.setattr(child_secrets, "_kept", {})
+    assert child_secrets.HANDOVER_ENV not in child_secrets.handover({})

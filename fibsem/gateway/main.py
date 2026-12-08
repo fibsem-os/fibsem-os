@@ -30,7 +30,7 @@ from fibsem.api.discovery import (
     read_discovery_file,
 )
 from fibsem.api.operator_token import read_operator_token
-from fibsem.gateway import roles
+from fibsem.gateway import child_secrets, roles
 from fibsem.gateway.agent import GatewayAgent
 from fibsem.gateway.agent_process import AgentHostProcess
 from fibsem.gateway.defaults import read_defaults
@@ -342,7 +342,7 @@ def run(port: int, window: bool, connection: List[str], minimised: bool = False)
         flags = [] if window else ["--no-window"]
         if port != gateway_port():
             flags += ["--port", str(port)]
-        start_gateway([*flags, *connection])
+        start_gateway([*flags, *connection], env=child_secrets.handover())
     return 0
 
 
@@ -493,9 +493,9 @@ def pythonw() -> Path:
     return exe.with_name("pythonw" + exe.suffix)
 
 
-def start_gateway(args: Sequence[str] = ()) -> None:
+def start_gateway(args: Sequence[str] = (), env: Optional[dict] = None) -> None:
     """Run the gateway apart from this process, with its window and no
-    connection flags unless *args* say."""
+    connection flags unless *args* say, in *env* (else this process's)."""
     flags: Dict[str, Any]
     if sys.platform == "win32":
         python = pythonw()
@@ -512,6 +512,7 @@ def start_gateway(args: Sequence[str] = ()) -> None:
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
         cwd=str(Path.home()),
+        env=env,
         **flags,
     )
 
@@ -637,6 +638,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     args, extra = _parser().parse_known_args(argv)
     if args.command == "run":
         port = args.port if args.port is not None else gateway_port()
+        # Before anything starts: the secrets of the servers a restarting
+        # gateway left for this one to take back (the app).
+        child_secrets.take_handover()
         return run(port, not args.no_window, _connection(extra), args.minimised)
     if extra:
         _parser().error(f"unrecognized arguments: {' '.join(extra)}")
