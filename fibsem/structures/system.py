@@ -1030,9 +1030,15 @@ class FluorescenceSystemSettings:
     # compustage), the ion column's tilt for an FM beside the FIB column.
     camera_tilt: Optional[float] = None
 
+    # Axes an absolute move holds with the objective in: absent, (z, t); a METEOR, [t].
+    objective_blocked_axes: Optional[List[str]] = None
+
     def __post_init__(self) -> None:
         if self.mount_transform is None:
             self.mount_transform = CameraImageTransform.NONE
+        axes = self.objective_blocked_axes
+        if axes is not None and not set(axes) <= set("xyzrt"):
+            raise ValueError(f"hardware.devices: fm: objective_blocked_axes {axes}")
 
     def to_dict(self) -> dict:
         """The fm entry's own keys, as the configuration writes them and as every FM
@@ -1045,7 +1051,7 @@ class FluorescenceSystemSettings:
             del data["mount_transform"]
         else:
             data["mount_transform"] = self.mount_transform.value
-        for key in ("camera_tilt", "remote", "tunnel"):
+        for key in ("camera_tilt", "remote", "tunnel", "objective_blocked_axes"):
             if data[key] is None:
                 del data[key]
         return data

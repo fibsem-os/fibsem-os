@@ -40,6 +40,7 @@ hardware:                                                   # what the instrumen
         offset:                     {x: 48.7852e-3, y: -0.087e-3}  # the FM from the beams: odemis's CALIB dx, dy      [metres][SPECIFIED]
         orientation:                {r: 107, t: 20.3}           # the r and t the objective images the sample in       [degrees][SPECIFIED]
         range:                      {x: 20.0e-3, y: 30.0e-3}    # the FM's window, a half-width from its offset         [metres][SPECIFIED]
+        objective_blocked_axes:     [t]                         # an absolute move keeps z with the objective in               [SPECIFIED]
 calibration:                                                # measured at this instrument
     shuttle_pre_tilt:           35.0                        # the pre-tilt of the shuttle                                   [SPECIFIED]
 defaults:                                                   # what a session starts from

@@ -550,6 +550,14 @@ SECTION_BLOCKS = ("hardware", "calibration", "defaults")
 
 # Configuration version 2's list of devices, which is policed by device name.
 DEVICE_LIST = "hardware.devices"
+# The fm entry's keys `to_dict` writes only when they are set.
+FM_OPTIONAL_KEYS = (
+    "mount_transform",
+    "camera_tilt",
+    "remote",
+    "tunnel",
+    "objective_blocked_axes",
+)
 
 
 @functools.lru_cache(maxsize=1)
@@ -589,10 +597,7 @@ def written_configuration_keys() -> Set[str]:
                     keys.add(f"{device}.roles")
                     keys.update(f"{device}.{k}" for k in STAGE_POSITION_KEYS)
                     if entry["name"] == "fm":
-                        keys.add(f"{device}.mount_transform")
-                        keys.add(f"{device}.camera_tilt")
-                        keys.add(f"{device}.remote")
-                        keys.add(f"{device}.tunnel")
+                        keys.update(f"{device}.{k}" for k in FM_OPTIONAL_KEYS)
                     keys.update(
                         f"{device}.{k}"
                         for k in entry
