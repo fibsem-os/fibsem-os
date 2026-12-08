@@ -168,7 +168,7 @@ class Runs:
                     "cost_usd": float(result.get("spent_usd") or 0),
                     "seconds": float(result.get("seconds") or 0),
                     "turns": result.get("turns"),
-                    "tokens": result.get("tokens"),
+                    "tokens": _tokens(result),
                     "status": result.get("status"),
                     "key_changed": bool(read.get("key_changed")),
                 }
@@ -190,16 +190,29 @@ class Runs:
             "board": _board(case, [item[1][1] for _, _, item in found]),
         }
 
-    def figure(self, runs: List[str], case_id: str, n: int) -> bytes:
+    def figure(
+        self, runs: List[str], case_id: str, n: int, only: Optional[int] = None
+    ) -> bytes:
+        """Figure *n* of the case with every repeat, or with repeat *only*
+        (its row on the case page) in its setup's colour."""
         case, found = self.repeats(runs, case_id)
         titles = self.titles(runs)
         labels = [_label(r, s, runs, titles) for r, s, _ in found]
         order = list(dict.fromkeys(labels))
+        groups = [order.index(label) for label in labels]
+        names = order
+        if only is not None:
+            if not 0 <= only < len(found):
+                raise HTTPException(status_code=404, detail="no such repeat")
+            group = groups[only]
+            names = [""] * len(order)
+            names[group] = f"{labels[only]} r{found[only][2][1][0].get('repeat')}"
+            found, groups = [found[only]], [group]
         figures = visual.case_figures(
             case,
             [item[1] for _, _, item in found],
-            groups=[order.index(label) for label in labels],
-            names=order,
+            groups=groups,
+            names=names,
             strip=_board(case, []) is None,
         )
         if n >= len(figures) or not figures[n][1]:
@@ -241,7 +254,7 @@ class Runs:
             "said": got.said[-1] if got.said else "",
             "failed": got.failed,
             "turns": result.get("turns"),
-            "tokens": result.get("tokens"),
+            "tokens": _tokens(result),
             "has_log": (folder / trace.TRANSCRIPT).is_file(),
         }
 
@@ -257,7 +270,7 @@ class Runs:
             "cost_usd": float(result.get("spent_usd") or 0),
             "seconds": float(result.get("seconds") or 0),
             "turns": result.get("turns"),
-            "tokens": result.get("tokens"),
+            "tokens": _tokens(result),
             "commit": (result.get("version") or {}).get("commit"),
             "entries": entries,
         }
@@ -291,13 +304,24 @@ def _did(score: Dict[str, Any]) -> str:
     return (f"{score['part']}: " if score.get("part") and text else "") + text
 
 
+def _tokens(result: Dict[str, Any]) -> Optional[int]:
+    """A repeat's tokens in all: the result keeps them by kind (input,
+    output, cache reads and writes)."""
+    tokens = result.get("tokens")
+    if isinstance(tokens, dict):
+        return sum(int(v or 0) for v in tokens.values())
+    return int(tokens) if isinstance(tokens, (int, float)) else None
+
+
 def _key_text(case: Case) -> str:
     task = tasks.get(case.task)
     return task.key_text(case.key) if task and task.key_text else ""
 
 
-def _cut(text: str) -> str:
-    text = " ".join(str(text).split())
+def _cut(text: str, lines: bool = False) -> str:
+    """*text* on one line (or, with *lines*, its line breaks kept), cut to
+    CUT characters."""
+    text = str(text).strip() if lines else " ".join(str(text).split())
     return text if len(text) <= CUT else text[: CUT - 3] + "..."
 
 
@@ -347,7 +371,7 @@ def full_log(path: Path) -> Iterator[Dict[str, Any]]:
                         {
                             "at": seconds,
                             "kind": "said",
-                            "text": _cut(text),
+                            "text": _cut(text, lines=True),
                             "side": side,
                         }
                     )
@@ -405,8 +429,14 @@ def runs_router(runs: Runs) -> APIRouter:
         return runs.case_detail(names(run, also), case_id)
 
     @router.get("/{run}/cases/{case_id}/figures/{n}.png")
-    def figure(run: str, case_id: str, n: int, also: Optional[str] = Query(None)):
-        png = runs.figure(names(run, also), case_id, n)
+    def figure(
+        run: str,
+        case_id: str,
+        n: int,
+        also: Optional[str] = Query(None),
+        only: Optional[int] = Query(None),
+    ):
+        png = runs.figure(names(run, also), case_id, n, only)
         return Response(png, media_type="image/png")
 
     @router.get("/{run}/cases/{case_id}/passes/{n}/{beam}.png")
