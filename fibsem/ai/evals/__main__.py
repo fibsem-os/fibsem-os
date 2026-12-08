@@ -305,13 +305,22 @@ def _add_record_parsers(sub) -> None:
         help="the agent sessions folder, for the Score tab (this computer's "
         "~/.fibsem/agent/sessions by default)",
     )
+    serve.add_argument(
+        "--experiments",
+        type=Path,
+        default=None,
+        help="where copied experiments are: a session's experiment is looked "
+        "for here by its folder's name when its own path isn't on this computer",
+    )
     serve.add_argument("--port", type=int, default=8765)
 
 
 def _records(args) -> int:
     """rescore, serve, or import-run."""
     if args.command == "serve":
-        serve_mod.serve(args.runs, args.cases, args.port, args.lab, args.sessions)
+        serve_mod.serve(
+            args.runs, args.cases, args.port, args.lab, args.sessions, args.experiments
+        )
         return 0
 
     if args.command == "rescore":

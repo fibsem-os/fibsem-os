@@ -208,3 +208,14 @@ def test_score_routes_and_pictures(sessions_root, experiment_dir):
     )
     assert added.status_code == 200
     assert client.get("/evals/score/sessions/nope").status_code == 404
+
+
+def test_finds_a_copied_experiment_by_its_name(tmp_path, sessions_root, experiment_dir):
+    link = sessions_root / f"2026-12-10-090000-{SESSION}" / "agent" / "experiment.json"
+    link.write_text(
+        json.dumps({"session_id": SESSION, "path": "D:\\AutoLamella\\hydra-1"})
+    )
+    assert runscores.Sessions(sessions_root).open(SESSION)["missing"] == []
+    copied = runscores.Sessions(sessions_root, experiment_dir.parent).open(SESSION)
+    assert copied["experiment"]["path"] == str(experiment_dir)
+    assert any(m["kind"] == "site-outcome" for m in copied["missing"])

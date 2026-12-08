@@ -461,6 +461,7 @@ def build_app(
     cases: Optional[Path] = None,
     lab: Optional[Path] = None,
     sessions: Optional[Path] = None,
+    experiments: Optional[Path] = None,
 ) -> FastAPI:
     reviewer = Reviewer(runs, cases)
     app = FastAPI(title="fibsem evals")
@@ -505,7 +506,7 @@ def build_app(
     app.include_router(lab_router(lab))
     app.include_router(all_runs_router(reviewer.runs, reviewer.cases_root))
     app.include_router(runview.runs_router(runview.Runs(runs, cases)))
-    scoring = runscores.Sessions(sessions)
+    scoring = runscores.Sessions(sessions, experiments)
     app.include_router(score_router(scoring))
     # The opened session's pictures, read as the App Server serves them.
     app.include_router(
@@ -666,9 +667,10 @@ def serve(
     port: int = PORT,
     lab: Optional[Path] = None,
     sessions: Optional[Path] = None,
+    experiments: Optional[Path] = None,
 ) -> None:
     import uvicorn
 
-    app = build_app(runs, cases, lab, sessions)
+    app = build_app(runs, cases, lab, sessions, experiments)
     print(f"Evals: http://{HOST}:{port}/ui/evals  (Ctrl+C to stop)")
     uvicorn.run(app, host=HOST, port=port, log_level="warning")

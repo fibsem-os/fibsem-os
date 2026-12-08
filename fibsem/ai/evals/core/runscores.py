@@ -9,7 +9,9 @@ is read as the Agent page reads it (`fibsem.server.agent.review.ReviewStore`),
 with the kinds its playbook scores, and an answer given here is a line of that
 same file, marked as given after the run: nothing is sent to an agent. A
 session still running is scored on its Agent page, so answers here are
-refused while it runs.
+refused while it runs. A session copied to another computer may name an
+experiment path that isn't there: given an experiments folder, the
+experiment is then looked for in it by its folder's name.
 
 A result due with no item filed (a lamella polished with no ``milling-``
 item, say) can be scored here too: the item is added, with the newest
@@ -106,19 +108,30 @@ def _grid_of(experiment: Experiment, item_id: str) -> Optional[str]:
     return grid.name if grid is not None else None
 
 
+def _found(path: Optional[str], experiments: Optional[Path]) -> Optional[str]:
+    """The experiment at *path*; else, when *path* isn't on this computer,
+    the folder of its name in *experiments*; else None."""
+    if path and os.path.isdir(path):
+        return path
+    if not path or experiments is None:
+        return None
+    # A Windows path read on another system is one name: split on either slash.
+    name = path.replace("\\", "/").rstrip("/").split("/")[-1]
+    moved = Path(experiments) / name
+    return str(moved) if name and moved.is_dir() else None
+
+
 class Session:
     """One session's folder, its experiment and its review list."""
 
-    def __init__(self, folder: Path) -> None:
+    def __init__(self, folder: Path, experiments: Optional[Path] = None) -> None:
         self.folder = folder
         self.record = manager.read_json(folder / manager.RECORD)
         self.id: str = self.record.get("session_id") or folder.name.split("-")[-1]
         self.agent = folder / FOLDER
         link = manager.read_json(self.agent / LINK)
         path = link.get("path")
-        self.experiment_path: Optional[str] = (
-            path if path and os.path.isdir(path) else None
-        )
+        self.experiment_path: Optional[str] = _found(path, experiments)
         self.experiment_name: str = link.get("name") or (
             Path(path).name if path else ""
         )
@@ -198,15 +211,18 @@ class Sessions:
     """The agent sessions under *root*, and the one opened last (whose
     experiment the page's pictures are read from)."""
 
-    def __init__(self, root: Optional[Path] = None) -> None:
+    def __init__(
+        self, root: Optional[Path] = None, experiments: Optional[Path] = None
+    ) -> None:
         self.root = Path(root).expanduser() if root else manager.sessions_dir()
+        self.experiments = Path(experiments).expanduser() if experiments else None
         self.opened: Optional[Session] = None
 
     def list(self) -> List[Dict[str, Any]]:
         """Every session with a review list or an experiment, newest first."""
         found = []
         for folder in manager.folders(self.root):
-            session = Session(folder)
+            session = Session(folder, self.experiments)
             if not session.experiment_path and not any(
                 session.agent.glob("review-*.jsonl")
             ):
@@ -218,7 +234,7 @@ class Sessions:
         folder = manager.find_folder(session_id, self.root)
         if folder is None or not (folder / manager.RECORD).is_file():
             raise ScoreRefused(404, f"No session {session_id} in {self.root}.")
-        return Session(folder)
+        return Session(folder, self.experiments)
 
     def open(self, session_id: str) -> Dict[str, Any]:
         """Session *session_id*'s list as the Scores window reads it: its
