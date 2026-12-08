@@ -344,10 +344,12 @@ starts it with:
   first);
 - a **goal** for the session.
 
-Under the goal, the playbook's `description` says what it is for.
+Under the goal, the playbook's `description` says what it is for, and its rules are
+listed: what the agent follows every turn unless the goal or the operator says otherwise,
+so the goal need only say what is new this session.
 
-**Show configuration** lists what the playbook runs with: the model, budget, skills,
-reminders and rules.
+**Show configuration** lists what the playbook runs with: the model, budget, skills and
+reminders.
 
 Start needs:
 

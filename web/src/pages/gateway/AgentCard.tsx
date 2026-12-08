@@ -286,20 +286,26 @@ export function ConfigurationFacts({ name }: { name: string }) {
       </span>
     ),
   ]);
-  if (p.rules.length)
-    rows.push([
-      "Rules",
-      <span className="flex flex-col gap-1">
-        {p.rules.map((rule, i) => (
-          <span key={i}>{rule}</span>
-        ))}
-      </span>,
-    ]);
   return (
     <Facts
       className="border-t border-border pt-2.5 [&_dd]:text-left"
       rows={rows}
     />
+  );
+}
+
+/** The playbook's standing rules, open before Start so the goal need not
+ * repeat them. */
+function Rules({ rules }: { rules: string[] }) {
+  return (
+    <div className="flex flex-col gap-1 text-[13px]">
+      <span className="font-medium">Rules the agent follows</span>
+      <ul className="m-0 flex list-disc flex-col gap-1 pl-5 text-muted-foreground">
+        {rules.map((rule, i) => (
+          <li key={i}>{rule}</li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
@@ -481,7 +487,7 @@ function Start({
           <textarea
             value={goal}
             onChange={(event) => setGoal(event.target.value)}
-            placeholder="What the agent should do this session"
+            placeholder="What is new this session; the playbook's rules below hold unless you say otherwise"
             rows={5}
             className={cn(FIELD, "min-h-24 resize-y leading-snug")}
           />
@@ -499,6 +505,9 @@ function Start({
             <p className="m-0 text-[13px] text-muted-foreground">
               {config.data.description}
             </p>
+          )}
+          {!!config.data?.playbook.rules.length && (
+            <Rules rules={config.data.playbook.rules} />
           )}
           <button
             onClick={() => setShown(!shown)}
