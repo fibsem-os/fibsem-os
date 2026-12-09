@@ -11,7 +11,7 @@ import base64
 import io
 import logging
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 import numpy as np
 from fastapi import APIRouter, FastAPI, HTTPException
@@ -22,6 +22,7 @@ from pydantic import BaseModel
 from fibsem.ai.evals import tasks
 from fibsem.ai.evals.core import (
     casebook,
+    folders,
     labruns,
     review,
     runlog,
@@ -441,9 +442,17 @@ def _item_png(
 
 
 def build_app(
-    runs: Optional[Path], cases: Optional[Path] = None, lab: Optional[Path] = None
+    runs: Optional[Path],
+    cases: Optional[Path] = None,
+    lab: Optional[Path] = None,
+    folder_list: Optional[Path] = None,
 ) -> FastAPI:
+    """The evals server: the saved folder list (*folder_list*, else the
+    default file) read again on every request, with *runs*, *cases* and *lab*
+    added to it for this server only. Every folder is searched for runs,
+    cases and lab runs alike."""
     reviewer = Reviewer(runs, cases)
+    listed = folders.Folders([f for f in (runs, cases, lab) if f], folder_list)
     app = FastAPI(title="fibsem evals")
     api = APIRouter(prefix="/evals")
 
@@ -482,10 +491,11 @@ def build_app(
         return reviewer.undo(run, case_id)
 
     app.include_router(api)
-    app.include_router(cases_router(reviewer.cases_root))
-    app.include_router(lab_router(lab))
-    app.include_router(all_runs_router(reviewer.runs, reviewer.cases_root))
-    app.include_router(runview.runs_router(runview.Runs(runs, cases)))
+    app.include_router(folders_router(listed))
+    app.include_router(cases_router(listed.all))
+    app.include_router(lab_router(listed.all))
+    app.include_router(all_runs_router(listed.all, listed.all))
+    app.include_router(runview.runs_router(runview.Runs(listed.all, listed.all)))
 
     app.include_router(web_app_router())
 
@@ -496,48 +506,110 @@ def build_app(
     return app
 
 
-def all_runs_router(root: Optional[Path], cases: Optional[Path]) -> APIRouter:
-    """Every eval run under *root*, across folders and matrices, scored on the
-    keys as they are now; and each setup's hits over time."""
+def _answer(given: Any) -> Callable[[], List[Path]]:
+    """*given* (a folder, folders, or a function that answers them on each
+    request) as that function."""
+    if callable(given):
+        return given
+    return lambda: folders.paths(given)
+
+
+class FolderChange(BaseModel):
+    path: str
+
+
+def holds(folder: Path) -> Dict[str, int]:
+    """What the server finds in *folder*: eval runs, cases and lab runs."""
+    if not folder.is_dir():
+        return {"runs": 0, "cases": 0, "lab": 0}
+    return {
+        "runs": len(runlog.run_folders(folder)),
+        "cases": sum(1 for _ in find_cases(folder)),
+        "lab": len(labruns.list_runs(folder)),
+    }
+
+
+def folders_router(listed: folders.Folders) -> APIRouter:
+    """The folder list: each folder and what it holds; add one, take one
+    off."""
+    api = APIRouter(prefix="/evals/folders")
+
+    def listing():
+        rows = [{**row, **holds(Path(row["path"]))} for row in listed.rows()]
+        return {"file": str(listed.path or folders.list_file()), "folders": rows}
+
+    def changing(do):
+        try:
+            do()
+        except folders.FolderError as e:
+            raise HTTPException(status_code=409, detail=str(e)) from e
+        return listing()
+
+    @api.get("")
+    def get():
+        return listing()
+
+    @api.post("/add")
+    def add(body: FolderChange):
+        return changing(lambda: folders.add(body.path, listed.path))
+
+    @api.post("/remove")
+    def remove(body: FolderChange):
+        return changing(lambda: folders.remove(body.path, listed.path))
+
+    return api
+
+
+def all_runs_router(roots: Any, cases: Any) -> APIRouter:
+    """Every eval run under the runs folders, across folders and matrices,
+    scored on the keys as they are now; and each setup's hits over time."""
     api = APIRouter(prefix="/evals/all-runs")
+    roots, cases = _answer(roots), _answer(cases)
 
     @api.get("")
     def all_runs():
-        return {"runs": runlog.list_runs(root, cases)}
+        return {"runs": runlog.list_runs(roots(), cases())}
 
     @api.get("/compare")
     def compare(ids: str):
-        return runlog.compare(root, [i for i in ids.split(",") if i], cases)
+        return runlog.compare(roots(), [i for i in ids.split(",") if i], cases())
 
     @api.get("/over-time")
     def over_time():
-        return {"setups": runlog.by_setup(runlog.list_runs(root, cases))}
+        return {"setups": runlog.by_setup(runlog.list_runs(roots(), cases()))}
 
     return api
 
 
-def lab_router(root: Optional[Path]) -> APIRouter:
-    """The Lab runs tab's one route: every lab run under *root*."""
+def lab_router(roots: Any) -> APIRouter:
+    """The Lab runs tab's one route: every lab run under the lab folders."""
     api = APIRouter(prefix="/evals/lab")
-    folder = Path(root).expanduser().resolve() if root else None
+    roots = _answer(roots)
 
     @api.get("/runs")
     def lab_runs():
-        return {"folder": str(folder or ""), "runs": labruns.list_runs(folder)}
+        found = roots()
+        runs = [run for root in found for run in labruns.list_runs(root)]
+        runs.sort(key=lambda r: r.get("date") or "", reverse=True)
+        return {"folder": ", ".join(str(r) for r in found), "runs": runs}
 
     return api
 
 
-def cases_router(root: Optional[Path]) -> APIRouter:
+def cases_router(roots: Any) -> APIRouter:
     """The cases page's routes: list, one case, its images, key edits and
-    undo."""
+    undo. A case is named by its id, or ``id@tag`` when two cases folders
+    hold that id."""
     api = APIRouter(prefix="/evals/cases")
+    roots = _answer(roots)
 
     def case(case_id: str) -> Case:
-        if root is None:
-            raise HTTPException(status_code=404, detail="start serve with --cases")
+        if not roots():
+            raise HTTPException(
+                status_code=404, detail="no cases folder: add one under Folders"
+            )
         try:
-            return casebook.find(root, case_id)
+            return casebook.find(roots(), case_id)
         except casebook.NotFound as e:
             raise HTTPException(status_code=404, detail=str(e)) from e
 
@@ -551,9 +623,11 @@ def cases_router(root: Optional[Path]) -> APIRouter:
 
     @api.get("")
     def listing():
+        found = roots()
         return {
-            "root": str(root or ""),
-            "cases": casebook.listing(root) if root else [],
+            "root": ", ".join(str(r) for r in found),
+            "roots": [str(r) for r in found],
+            "cases": casebook.listing(found),
         }
 
     @api.get("/{case_id}")
@@ -602,9 +676,10 @@ def serve(
     cases: Optional[Path] = None,
     port: int = PORT,
     lab: Optional[Path] = None,
+    folder_list: Optional[Path] = None,
 ) -> None:
     import uvicorn
 
-    app = build_app(runs, cases, lab)
+    app = build_app(runs, cases, lab, folder_list)
     print(f"Evals: http://{HOST}:{port}/ui/evals  (Ctrl+C to stop)")
     uvicorn.run(app, host=HOST, port=port, log_level="warning")

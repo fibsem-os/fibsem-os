@@ -127,6 +127,21 @@ def test_a_case_shows_every_repeat_and_draws_its_figure(tmp_path):
     assert png.content.startswith(b"\x89PNG")
 
 
+def test_a_case_figure_can_show_one_repeat(tmp_path):
+    client, _ = _client(tmp_path)
+    figure = "/evals/results/first/cases/polish/figures/0.png"
+    one = client.get(f"{figure}?only=1")
+    assert one.status_code == 200 and one.content.startswith(b"\x89PNG")
+    assert one.content != client.get(figure).content
+    assert client.get(f"{figure}?only=5").status_code == 404
+
+
+def test_tokens_kept_by_kind_are_shown_in_all():
+    assert runview._tokens({"tokens": {"input": 2, "output": 3, "cache_read": 5}}) == 10
+    assert runview._tokens({"tokens": 7}) == 7
+    assert runview._tokens({}) is None
+
+
 def test_full_log_follows_calls_to_their_results_and_images(tmp_path):
     entries = list(runview.full_log(_transcript(tmp_path)))
     assert [(e["kind"], e["at"]) for e in entries] == [

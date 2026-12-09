@@ -178,6 +178,8 @@ def _legend(ax, runs: List[Run], key_label: str = "key") -> None:
     groups = _GROUPS.get()
     if groups is not None:
         for n, name in enumerate(groups[1]):
+            if not name:  # a setup with no repeat in this figure
+                continue
             first = groups[0].index(n) if n in groups[0] else n
             handles.append(
                 Line2D([], [], color=_colour(first), marker="x", ls="", label=name)

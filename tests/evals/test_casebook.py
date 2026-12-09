@@ -8,7 +8,7 @@ import tifffile
 import yaml
 from fastapi.testclient import TestClient
 
-from fibsem.ai.evals.core import casebook
+from fibsem.ai.evals.core import casebook, review
 from fibsem.ai.evals.core.cases import FORMAT, load_case
 from fibsem.ai.evals.core.serve import build_app
 
@@ -125,6 +125,44 @@ def test_a_key_edit_is_saved_logged_and_undone(root):
     assert len(back.key["good"]) == 1 and casebook.key_edits(back) == 0
 
 
+def test_saving_a_draft_key_left_to_do_keys_the_case(root):
+    # a case drafted from a run with no answer to key it from
+    case = casebook.find(root, "p1")
+    review._write_key(case, {"status": "todo: mark the stop"})
+    case = load_case(case.path)
+    assert case.status == "unkeyed"
+    with pytest.raises(casebook.CaseBookError, match="no key yet"):
+        casebook.set_status(case, "ready")
+    after = casebook.save_key(case, {**case.key, "stop_after": "P02"})
+    assert after.status == "keyed" and "status" not in after.key
+
+
+def test_a_placement_key_keeps_a_moved_fiducial_that_keeps_the_rules(root):
+    case = casebook.find(root, "s1")
+    case.data["inputs"].update(
+        fib_size_px=[80, 60],
+        lamella_um={
+            "width": 1.0,
+            "spacing": 0.5,
+            "upper_trench_height": 0.5,
+            "lower_trench_height": 0.5,
+            "fiducial_height": 0.5,
+            "micro_expansion_width": 0.25,
+            "micro_expansion_height": 1.0,
+            "micro_expansion_distance": 1.0,
+        },
+    )
+    (case.path / "case.yaml").write_text(yaml.safe_dump(case.data, sort_keys=False))
+    case = casebook.find(root, "s1")
+    after = casebook.save_key(case, {**case.key, "fiducial_px": {"x": 72, "y": 30}})
+    assert after.key["fiducial_px"] == {"x": 72, "y": 30}
+    assert casebook.editor(after)["fiducial_px"] == {"x": 72, "y": 30}
+    # on top of the lamella's own milling: refused, the key is kept
+    with pytest.raises(casebook.CaseBookError, match="clear of lamella"):
+        casebook.save_key(after, {**after.key, "fiducial_px": {"x": 40, "y": 30}})
+    assert load_case(after.path).key["fiducial_px"] == {"x": 72, "y": 30}
+
+
 def test_a_key_the_task_cannot_read_is_refused(root):
     case = casebook.find(root, "g1")
     with pytest.raises(casebook.CaseBookError):
@@ -189,6 +227,6 @@ def test_the_routes(root):
 
 
 def test_serve_without_a_cases_folder_says_so(tmp_path):
-    client = TestClient(build_app(tmp_path, None))
-    assert client.get("/evals/cases").json() == {"root": "", "cases": []}
+    client = TestClient(build_app(None, None))
+    assert client.get("/evals/cases").json() == {"root": "", "roots": [], "cases": []}
     assert client.get("/evals/cases/x").status_code == 404
