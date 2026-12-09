@@ -37,6 +37,7 @@ from fibsem.ai.evals.core.scoring import (
     score_case,
     score_live,
 )
+from fibsem.structures.image import display_filter
 from fibsem.theme.plots import DARK, LIGHT, plot_theme
 
 log = logging.getLogger(__name__)
@@ -112,8 +113,6 @@ def displayed(image: np.ndarray) -> np.ndarray:
     """A grey image as the app's image views show it: the display filter
     (`FibsemImage.filtered_data`, a median then a gaussian) at its full size,
     before it is cut down."""
-    from fibsem.structures.image import display_filter
-
     if image.dtype not in (np.uint8, np.uint16):
         image = image.astype(np.float32)
     return display_filter(np.ascontiguousarray(image))
