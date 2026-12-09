@@ -245,7 +245,9 @@ class Runs:
             raise HTTPException(status_code=404, detail="no such pass image")
         from PIL import Image
 
-        image, _ = visual._shrink(visual._read_image(path), max(64, min(most, 2000)))
+        image, _ = visual._shrink(
+            visual.displayed(visual._read_image(path)), max(64, min(most, 2000))
+        )
         pixels = (visual._stretch(image) * 255).astype("uint8")
         buffer = io.BytesIO()
         Image.fromarray(pixels).save(buffer, format="PNG")

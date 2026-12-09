@@ -318,8 +318,9 @@ def _png(array: np.ndarray, mode: Optional[str] = None) -> bytes:
 
 def image_png(case: Case, rel: str) -> bytes:
     """One of the case's images as a PNG at most LARGEST px across; the page
-    stretches it over the image's own px. A grey image is stretched to its
-    own range; a colour one is sent as drawn."""
+    stretches it over the image's own px. A grey image is filtered as the
+    app's image views show it and stretched to its own range; a colour one is
+    sent as drawn."""
     path = _inside(case, rel)
     if path.suffix.lower() not in (".tif", ".tiff"):
         with Image.open(path) as opened:
@@ -333,7 +334,7 @@ def image_png(case: Case, rel: str) -> bytes:
             image = np.asarray(opened.convert("L"))
     else:
         image = visual._read_image(path)
-    image, _ = visual._shrink(image, LARGEST)
+    image, _ = visual._shrink(visual.displayed(image), LARGEST)
     image = image.astype(np.float32)
     lo, hi = np.percentile(image, (0.5, 99.5))
     scaled = np.clip((image - lo) / max(hi - lo, 1e-9), 0, 1)
