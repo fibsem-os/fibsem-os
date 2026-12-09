@@ -161,6 +161,7 @@ fibsem-agent-host = "fibsem.server.agent.host:main"
 fibsem-gateway = "fibsem.gateway.main:main"
 fibsem-device-server = "fibsem.server.devices:main"
 agent-hub = "fibsem.hub.main:main"
+fibsem-eval-server = "fibsem.ai.evals.__main__:serve_main"
 
 # No console: the "fibsemOS Gateway" desktop shortcut runs it.
 [project.gui-scripts]

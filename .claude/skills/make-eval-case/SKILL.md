@@ -50,6 +50,6 @@ overview) rather than writing them again.
 
 - `python -m fibsem.ai.evals check <case folder>` passes.
 - Tell the person the case's path and what to look at: add the cases folder
-  (`python -m fibsem.ai.evals folders add cases <cases>`, or Folders on the Evals
+  (`python -m fibsem.ai.evals folders add <cases>`, or Folders on the Evals
   page), check or mark the key on the Cases page, then Mark ready. A case stays a
   draft until a person marks it ready, and it can't be marked ready without a key.

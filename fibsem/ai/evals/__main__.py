@@ -389,6 +389,11 @@ def _setup(model, config, variant, playbook, version) -> dict:
     }
 
 
+def serve_main(argv=None) -> int:
+    """``fibsem-eval-server``: the same as ``python -m fibsem.ai.evals serve``."""
+    return main(["serve", *(sys.argv[1:] if argv is None else argv)])
+
+
 def main(argv=None) -> int:
     args = _parser().parse_args(argv)
 
