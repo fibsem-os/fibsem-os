@@ -11,6 +11,11 @@ from fibsem.api.headers import headers_for
 
 TOOLS = {spec.name: spec for spec in CATALOG}
 
+# The longest a call waits for its answer, whatever its own estimate says: under
+# the agent's limit on one tool call (`harness.settings.MCP_CALL_LIMIT_MS`), so
+# the agent hears this call's own "no answer in time" rather than the CLI's.
+LONGEST_WAIT_S = 14 * 60.0
+
 
 def send(
     transport: Any,
@@ -58,7 +63,8 @@ def _timeout(spec, arguments: Dict[str, Any], transport: Any) -> Optional[float]
         except ValueError:
             return None
 
-    return spec.timeout(arguments, read)
+    seconds = spec.timeout(arguments, read)
+    return None if seconds is None else min(seconds, LONGEST_WAIT_S)
 
 
 def route(tool: str, arguments: Dict[str, Any]):

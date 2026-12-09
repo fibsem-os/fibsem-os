@@ -39,6 +39,7 @@ from fibsem.ai.agent.harness.settings import (
     DENIED_TOOLS,
     HARNESS_SERVER,
     MAX_BUFFER_SIZE,
+    MCP_CALL_LIMIT_MS,
     PERMISSION_MODE,
     RECORD_SERVER,
     SERVER,
@@ -306,6 +307,7 @@ def build_options(
         "type": "stdio",
         "command": command[0],
         "args": command[1:] + (["--no-record"] if host else []) + always,
+        "timeout": MCP_CALL_LIMIT_MS,
     }
     # In the CLI's environment, which the MCP server inherits: the server entry
     # goes on the CLI's command line, where anyone can list it.

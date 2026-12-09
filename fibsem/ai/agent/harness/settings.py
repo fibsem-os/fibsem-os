@@ -104,6 +104,13 @@ CLI_ENV = {
 
 BACKGROUND_OFF = "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS"
 
+# The longest one fibsem tool call may hold the agent's turn: the CLI gives up
+# on it after this, wall clock (the MCP server entry's ``timeout``). A mill or
+# an overview is a long command that answers at once, so only a stuck call
+# reaches it. A minute above the MCP server's own longest wait
+# (`fibsem.client.tools.LONGEST_WAIT_S`), whose answer says more.
+MCP_CALL_LIMIT_MS = 15 * 60 * 1000
+
 # The lead's next wake, of the operator's message to a running subagent: read
 # by it, or missed because it ended first.
 
