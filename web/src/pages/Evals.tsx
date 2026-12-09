@@ -1,19 +1,24 @@
 import { useState } from "react";
 import { CasesView } from "@/pages/evals/Cases";
 import { FoldersButton } from "@/pages/evals/Folders";
+import { SetsView } from "@/pages/evals/cases/Sets";
 import { RunReview } from "@/pages/evals/RunReview";
 import { RunsView } from "@/pages/evals/Runs";
 import { Tabs } from "@/components/ui/tabs";
 
 // The evals page, served by `python -m fibsem.ai.evals serve` on this
-// computer, from the folders in its folder list (Folders, top right). Cases: each case viewed, its key edited, and feedback on it.
+// computer, from the folders in its folder list (Folders, top right). Cases:
+// each case viewed and its key edited. Sets: the pinned case sets and their
+// cases.
 // Runs: every eval run, compared and followed over time, and the lab runs;
 // a run opens in its review, and a case of it in the case review.
 
-const PAGES = ["Cases", "Runs"] as const;
+const PAGES = ["Cases", "Sets", "Runs"] as const;
 
 export function EvalsPage() {
   const [page, setPage] = useState<(typeof PAGES)[number]>("Cases");
+  // a case opened from the Sets tab
+  const [opened, setOpened] = useState<string | null>(null);
   return (
     <div className="flex h-full flex-col bg-background text-foreground">
       <header className="flex flex-wrap items-center gap-1 border-b border-border px-4 pt-2">
@@ -23,7 +28,15 @@ export function EvalsPage() {
           <FoldersButton />
         </span>
       </header>
-      {page === "Cases" && <CasesView />}
+      {page === "Cases" && <CasesView key={opened} start={opened} />}
+      {page === "Sets" && (
+        <SetsView
+          open={(ref) => {
+            setOpened(ref);
+            setPage("Cases");
+          }}
+        />
+      )}
       {page === "Runs" && (
         <RunsView
           review={({ run, caseId, also, back }) => (

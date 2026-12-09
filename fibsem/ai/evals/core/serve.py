@@ -633,7 +633,11 @@ def sets_router(roots: Any) -> APIRouter:
 
     @api.post("/new")
     def new(body: SetChange):
-        return changing(lambda: casesets.create(roots(), Path(body.folder), body.name))
+        return changing(
+            lambda: casesets.create(
+                roots(), casesets.home(roots(), body.folder), body.name
+            )
+        )
 
     @api.post("/{name}/add")
     def add(name: str, body: SetChange):

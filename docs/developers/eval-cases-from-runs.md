@@ -63,11 +63,13 @@ and lab runs.
    or with a problem can't be marked ready. Runs leave draft cases out
    unless given `--drafts`, so results come only from checked cases.
 8. **Pin them in a set** for results you will compare or publish: on the
-   case, Sets > make a set (e.g. `paper-v1`) and tick it, or
-   `python -m fibsem.ai.evals sets new paper-v1 --in <sets folder>` and
-   `sets add paper-v1 <case id>...`. A set keeps each case's key as it was
-   when it joined; a case whose key changes later is flagged, and the set
-   won't run until it is added again (Pin today's key) or taken out.
+   case, Sets (N) > New set (e.g. `paper-v1`) and tick it, or
+   `python -m fibsem.ai.evals sets new paper-v1` and
+   `sets add paper-v1 <case id>...`. New sets go in the listed folder named
+   `sets` (or `--in <folder>`). A set keeps each case's key as it was when
+   it joined; a case whose key changes later is marked "key changed", and
+   the set won't run until it is pinned again (Pin today's key, on the Sets
+   tab) or taken out. The Sets tab lists every set and its cases.
 9. **Run them** (see Eval), a set with `--set paper-v1`, and review the
    results under Runs, with the runs folder added under Folders too.
 

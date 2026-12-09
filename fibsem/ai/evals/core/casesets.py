@@ -89,6 +89,19 @@ def find(roots: Roots, name: str) -> CaseSet:
     raise SetError(f"no set {name!r} in the listed folders")
 
 
+def home(roots: Roots, folder: str = "") -> Path:
+    """Where a new set goes: *folder* when given, else the listed folder
+    named ``sets``."""
+    if folder:
+        return Path(folder)
+    for root in paths(roots):
+        if root.name == "sets":
+            return root
+    raise SetError(
+        "no folder named sets in the list: add one under Folders, or choose one"
+    )
+
+
 def create(roots: Roots, folder: Path, name: str) -> CaseSet:
     """A new, empty set called *name* in *folder*."""
     if not NAME.match(name):
@@ -126,9 +139,9 @@ def problem(entry: Dict[str, str], case: Optional[Case]) -> str:
     if case is None:
         return "not found"
     if str(case.data.get("status") or "") != "ready":
-        return "no longer ready"
+        return "not ready"
     if entry.get("key_hash") != key_hash(case):
-        return "key changed since it joined"
+        return "key changed"
     return ""
 
 

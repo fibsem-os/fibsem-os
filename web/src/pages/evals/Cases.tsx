@@ -122,7 +122,7 @@ export function CaseView({ id }: { id: string }) {
   );
 }
 
-export function CasesView() {
+export function CasesView({ start = null }: { start?: string | null }) {
   const list = useQuery({
     queryKey: ["evals-casebook-list"],
     queryFn: () =>
@@ -130,7 +130,7 @@ export function CasesView() {
         "/evals/cases",
       ),
   });
-  const [picked, setPicked] = useState<string | null>(null);
+  const [picked, setPicked] = useState<string | null>(start);
   useEffect(() => {
     if (!picked && list.data?.cases.length) setPicked(list.data.cases[0].ref);
   }, [picked, list.data]);

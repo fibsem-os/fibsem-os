@@ -349,7 +349,11 @@ def _add_sets_parser(sub) -> None:
     sets.add_argument("name", nargs="?", help="the set")
     sets.add_argument("cases", nargs="*", help="case ids (add, remove)")
     sets.add_argument(
-        "--in", dest="folder", type=Path, default=None, help="new: the folder"
+        "--in",
+        dest="folder",
+        type=Path,
+        default=None,
+        help="new: the folder (default: the listed folder named sets)",
     )
 
 
@@ -373,10 +377,8 @@ def _sets(args) -> int:
             print(f"sets {args.action} needs a set's name")
             return 2
         if args.action == "new":
-            if args.folder is None:
-                print("sets new needs --in FOLDER")
-                return 2
-            print(f"made {casesets.create(roots, args.folder, args.name).path}")
+            folder = casesets.home(roots, str(args.folder or ""))
+            print(f"made {casesets.create(roots, folder, args.name).path}")
             return 0
         case_set = casesets.find(roots, args.name)
         for ref in args.cases:
