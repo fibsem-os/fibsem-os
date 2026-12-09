@@ -439,7 +439,7 @@ function ChangeRow({
       : null;
   return (
     <li className={ROW}>
-      <span className="w-32 shrink-0 text-muted-foreground">
+      <span className="w-36 shrink-0 whitespace-nowrap text-muted-foreground">
         {c.kind === "field"
           ? "Leaves out"
           : c.kind === "agent"
@@ -591,7 +591,7 @@ function DifferenceRow({ d }: { d: Difference }) {
           </span>
         ))}
         {!gone.length && !came.length && (
-          <span className="text-muted-foreground">entries changed</span>
+          <span className="text-muted-foreground">subagents inside its entries changed</span>
         )}
       </span>
     );
