@@ -1650,8 +1650,8 @@ class OverviewParameters(Configurable):
         display=Display("Autofocus"),
     )
     tile_order: TileOrderStrategy = param(
-        TileOrderStrategy.TYPEWRITER,
-        doc="The order the tiles are visited in.",
+        TileOrderStrategy.SERPENTINE,
+        doc="The order the tiles are visited in. Serpentine turns at the end of each row rather than going back across the grid.",
         display=Display("Tile Order", advanced=True),
     )
     tile_mask: Optional[List[List[bool]]] = param(

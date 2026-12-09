@@ -132,7 +132,7 @@ class GridTask(BaseTask):
         the stage's reach: the image has blanks there, and this says why."""
         if not skipped:
             return
-        tiles = ", ".join(f"({row},{col})" for row, col in skipped)
+        tiles = ", ".join(f"({row},{col})" for row, col in sorted(skipped))
         self.completion_note = (
             f"Finished; {len(skipped)} of {enabled} tiles were past the stage's reach "
             f"and skipped: {tiles}"

@@ -8,8 +8,8 @@ back through the same model.
 
 This measures, from the images alone, how far each neighbour actually is from the
 next. Nothing else is read: no stage positions, beam, tilt or rotation, so the same
-check serves every beam, every view angle and every instrument. It only reports; the
-mosaic is placed as planned either way.
+check serves every beam, every view angle and every instrument. It only measures;
+`registration` aligns the tiles from its pairs.
 
 For each pair of grid neighbours, every offset within a window around the planned one
 is scored by the normalised cross-correlation of the pixels that offset makes them
