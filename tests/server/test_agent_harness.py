@@ -556,6 +556,12 @@ def test_the_agent_has_the_fibsem_tools_and_its_skills_and_nothing_else(tmp_path
     # Not in the server entry, which goes on the CLI's command line: in the
     # CLI's environment, which the MCP server inherits.
     assert "env" not in server
+    # A stuck call gives the turn back; after the MCP server's own answer.
+    from fibsem.client.tools import LONGEST_WAIT_ENV
+
+    limit_min = harness_mod.defaults().call_limit_min
+    assert server["timeout"] == limit_min * 60_000
+    assert float(options.env.pop(LONGEST_WAIT_ENV)) == limit_min * 60 - 60
     assert options.cwd == str(checkout)
     assert options.resume == "abc"
     assert options.verbatim_prompts

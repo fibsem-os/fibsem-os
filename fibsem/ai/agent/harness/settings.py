@@ -104,6 +104,12 @@ CLI_ENV = {
 
 BACKGROUND_OFF = "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS"
 
+# The longest one fibsem tool call may hold the agent's turn, when the playbook
+# doesn't say (`SessionSettings.call_limit_min`): the CLI gives up on it after
+# this, wall clock (the MCP server entry's ``timeout``). A mill or an overview
+# is a long command that answers at once, so only a stuck call reaches it.
+CALL_LIMIT_MIN = 20.0
+
 # The lead's next wake, of the operator's message to a running subagent: read
 # by it, or missed because it ended first.
 
