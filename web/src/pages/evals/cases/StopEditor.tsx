@@ -85,19 +85,31 @@ export function StopEditor({
     buffer !== e.buffer_passes ||
     last !== e.last_pass;
   const lastName = names[names.length - 1];
+  // where stopping is right, before the buffer: from the call on the last
+  // pass (the pass before it, it, or one past the end), else the stop_after
+  const ends = last
+    ? [names.length - 1 + LAST_PASS.findIndex((o) => o.value === last) - 1]
+    : stop.map((s) => names.indexOf(s)).filter((i) => i >= 0);
+  const keyed = ends
+    .filter((i) => i >= 0 && i < names.length)
+    .map((i) => names[i]);
+  const from = Math.min(...ends) - buffer;
+  const to = Math.max(...ends) + buffer;
   // the passes that count as right: the stop and the buffer either side
-  const ends = stop.map((s) => names.indexOf(s)).filter((i) => i >= 0);
   const right = ends.length
-    ? names.slice(
-        Math.max(0, Math.min(...ends) - buffer),
-        Math.max(...ends) + buffer + 1,
-      )
+    ? names.slice(Math.max(0, from), Math.max(0, to + 1))
     : [];
-  const spanText = right.length
-    ? right.length > 1
-      ? `${right[0]} – ${right[right.length - 1]}`
-      : right[0]
-    : "not set";
+  const carryOn = ends.length > 0 && to >= names.length;
+  const spanText = !ends.length
+    ? "not set"
+    : [
+        right.length
+          ? `stop after ${right.length > 1 ? `${right[0]} – ${right[right.length - 1]}` : right[0]}`
+          : "",
+        carryOn ? "carry on through every pass" : "",
+      ]
+        .filter(Boolean)
+        .join(" or ") || "stop before any pass";
   const beams = (["sem", "fib"] as const).filter((b) => pass.images[b]);
   return (
     <Split
@@ -165,8 +177,8 @@ export function StopEditor({
           </div>
           <div className="flex flex-wrap gap-1.5">
             {e.passes.map((p, i) => {
-              const keyed = stop.includes(p.name);
-              const near = !keyed && right.includes(p.name);
+              const isStop = keyed.includes(p.name);
+              const near = !isStop && right.includes(p.name);
               return (
                 <button
                   key={p.name}
@@ -189,7 +201,7 @@ export function StopEditor({
                   )}
                   <span className="flex items-center gap-1 text-[11px]">
                     {p.name}
-                    {keyed && <Dot colour={GOOD} title="the key's stop" />}
+                    {isStop && <Dot colour={GOOD} title="the key's stop" />}
                     {near && (
                       <Dot
                         colour={`${GOOD}66`}
@@ -245,18 +257,34 @@ export function StopEditor({
             </div>
           </div>
           <div className="text-muted-foreground">
-            Key stop after{" "}
-            <span style={{ color: GOOD }}>
-              {stop.length ? stop.join(" – ") : "nothing"}
-            </span>
-            . The last-pass call is collected, not scored yet.
+            {ends.length ? (
+              <>
+                Key:{" "}
+                <span style={{ color: GOOD }}>
+                  {last === "run_another"
+                    ? "carry on through every pass"
+                    : keyed.length
+                      ? `stop after ${keyed.join(" – ")}`
+                      : "stop before any pass"}
+                </span>
+                {!last && " (from the draft; make the call to key it)"}
+              </>
+            ) : (
+              "Make the call on the last pass to key this case."
+            )}
           </div>
           <AutoSave
             next={
-              changed
+              changed && ends.length
                 ? {
                     ...d.key,
-                    stop_after: stop.length === 1 ? stop[0] : stop,
+                    // the call keys the case; a stop_after then would only
+                    // say something it doesn't
+                    stop_after: last
+                      ? undefined
+                      : stop.length === 1
+                        ? stop[0]
+                        : stop,
                     buffer_passes: buffer,
                     last_pass: last ?? undefined,
                   }
@@ -280,9 +308,8 @@ export function StopEditor({
             set={setBuffer}
           />
           <p className="m-0 leading-relaxed text-muted-foreground">
-            The agent passes when the first pass it says stop at is in{" "}
-            {spanText}. Stopping before it fails as early, after it fails as
-            late.
+            The agent passes when it says to {spanText}. Stopping sooner fails
+            as early, later (or not at all) as late.
           </p>
         </div>
       }

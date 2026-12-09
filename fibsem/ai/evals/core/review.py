@@ -305,6 +305,16 @@ def _changed_key(
             square["reason"] = item["reason"]
         elif item["grade"] == "good":
             square.pop("reason", None)
+    elif item["kind"] == "stop" and action == "accept" and key.get("last_pass"):
+        # a key from the call on the last pass widens by its buffer, so the
+        # call stays what the reviewer said
+        from fibsem.ai.evals.tasks.milling_polishing.task import key_stops
+
+        stop = pass_names(case).index(item["pass"])
+        key["buffer_passes"] = max(
+            [int(key.get("buffer_passes") or 0)]
+            + [abs(stop - wanted) for wanted in key_stops(case, key)]
+        )
     elif item["kind"] == "stop" and action == "accept":
         names = pass_names(case)
         wanted = [names.index(s) for s in stop_passes(key)] + [

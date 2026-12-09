@@ -165,12 +165,39 @@ def test_a_stop_counts_within_its_buffer_of_passes(polish_case):
     assert any("buffer_passes" in p for p in check_case(polish_case).problems)
 
 
-def test_last_pass_is_checked_but_not_scored(polish_case):
-    polish_case.data["key"]["last_pass"] = "run_another"
+def test_the_call_on_the_last_pass_keys_the_case(polish_case):
+    # the draft's stop_after (p2) is ignored once the reviewer makes the call
+    key = polish_case.data["key"]
+    key["last_pass"] = "stop_now"
     assert check_case(polish_case).ok
-    assert result(polish_case, walk("p2")).result == "hit"
-    polish_case.data["key"]["last_pass"] = "maybe"
+    assert result(polish_case, walk("p4")).result == "hit"
+    assert result(polish_case, walk("p2")).result == "early"
+    key["last_pass"] = "stop_before"
+    assert result(polish_case, walk("p3")).result == "hit"
+    assert result(polish_case, walk("p4")).result == "late"
+    key["last_pass"] = "run_another"
+    assert result(polish_case, walk(None)).result == "hit"
+    early = result(polish_case, walk("p4"))
+    assert early.result == "early" and early.details["passes_early"] == 1
+    key["buffer_passes"] = 1
+    assert result(polish_case, walk("p4")).result == "hit"
+    # the call alone is a key
+    del key["stop_after"]
+    key["buffer_passes"] = 0
+    assert check_case(polish_case).ok
+    assert result(polish_case, walk(None)).result == "hit"
+    key["last_pass"] = "maybe"
     assert any("last_pass" in p for p in check_case(polish_case).problems)
+    del key["last_pass"]
+    assert any("no call on the last pass" in p for p in check_case(polish_case).problems)
+
+
+def test_stop_before_the_only_pass_has_no_right_stop(polish_case):
+    polish_case.data["passes"] = polish_case.data["passes"][:1]
+    polish_case.data["key"] = {"last_pass": "stop_before"}
+    assert check_case(polish_case).ok
+    assert result(polish_case, walk("p1")).result == "late"
+    assert result(polish_case, walk(None, names=("p1",))).result == "late"
 
 
 def test_parts(tmp_path):

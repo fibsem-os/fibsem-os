@@ -1,6 +1,6 @@
 """Polishing stop: when to stop polishing, pass by pass."""
 
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 
@@ -23,11 +23,9 @@ from fibsem.ai.evals.tasks.base import EvalTask, Run, Sim
 BUFFER_PASSES = 0
 
 # What the reviewer says about a real case's last pass (the one the run
-# stopped after): it went a pass too far, stopping there is right, or it
-# should have polished more. Collected, not scored yet.
-# TODO(eval): score with last_pass. stop_now is stop_after the last pass;
-# stop_before is any earlier pass; run_another has no pass in the case, so
-# stopping at all is early. Until then scoring reads only stop_after.
+# stopped after), looking at its image: they'd have stopped before milling
+# it, stopping after it is right, or they'd have milled another. A key with
+# this call is keyed by it, and its stop_after is ignored.
 LAST_PASS = ("stop_before", "stop_now", "run_another")
 
 
@@ -36,16 +34,51 @@ def buffer_passes(key: Dict[str, Any]) -> int:
     return BUFFER_PASSES if value is None else int(value)
 
 
+def key_stops(case: Case, key: Dict[str, Any]) -> List[int]:
+    """The indexes of the passes after which stopping is right, before the
+    buffer. From the last-pass call: stop_before is the pass before the last
+    (-1 when the last is the only one: stop before any), stop_now the last,
+    run_another one past the end (carry on through every pass). Without the
+    call, the key's stop_after passes."""
+    names = pass_names(case)
+    last = key.get("last_pass")
+    if last in LAST_PASS:
+        return [len(names) - 1 + LAST_PASS.index(last) - 1]
+    return [names.index(s) for s in stop_passes(key) if s in names]
+
+
+def right_range(case: Case, key: Dict[str, Any]) -> Optional[Tuple[int, int]]:
+    """The first and last index where stopping counts as right, buffer
+    included; past the last pass means never stopping is right too."""
+    wanted = key_stops(case, key)
+    if not wanted:
+        return None
+    buffer = buffer_passes(key)
+    return min(wanted) - buffer, max(wanted) + buffer
+
+
 def stop_span(case: Case, key: Dict[str, Any]) -> List[str]:
     """The passes after which stopping counts as right: the key's stop (or
     span) and buffer_passes either side of it."""
-    names, stops = pass_names(case), stop_passes(key)
-    wanted = [names.index(s) for s in stops if s in names]
-    if not wanted:
+    names, right = pass_names(case), right_range(case, key)
+    if right is None:
         return []
-    buffer = buffer_passes(key)
-    first = max(0, min(wanted) - buffer)
-    return names[first : max(wanted) + buffer + 1]
+    return names[max(0, right[0]) : max(0, right[1] + 1)]
+
+
+def carry_on_right(case: Case, key: Dict[str, Any]) -> bool:
+    """Whether never stopping counts as right: the key says mill another
+    (or its buffer reaches past the last pass)."""
+    right = right_range(case, key)
+    return right is not None and right[1] >= len(pass_names(case))
+
+
+def span_text(case: Case, key: Dict[str, Any]) -> str:
+    span = stop_span(case, key)
+    parts = (["stop after " + " or ".join(span)] if span else []) + (
+        ["carry on through every pass"] if carry_on_right(case, key) else []
+    )
+    return " or ".join(parts) or "stop before any pass"
 
 
 def score_polishing_stop(
@@ -67,21 +100,22 @@ def score_polishing_stop(
         if decision == "stop":
             index = names.index(entry["name"])
             stop = index if stop is None else min(stop, index)
-    span = stop_span(case, key)
-    first, last = names.index(span[0]), names.index(span[-1])
+    first, last = right_range(case, key) or (len(names), len(names))
     details = {
         "stopped_after": names[stop] if stop is not None else None,
-        "key": key["stop_after"],
+        "key": key.get("last_pass") or key.get("stop_after"),
         "buffer_passes": buffer_passes(key),
     }
-    if stop is not None and first <= stop <= last:
+    if stop is None:
+        # never stopping is right only when the key says mill another
+        return ("hit" if last >= len(names) else "late"), details
+    if first <= stop <= last:
         return "hit", details
-    if stop is not None and stop < first:
+    if stop < first:
         details["passes_early"] = first - stop
         return "early", details
     # Carrying on past the stop: thickness lost, or the target milled away.
-    if stop is not None:
-        details["passes_late"] = stop - last
+    details["passes_late"] = stop - last
     return "late", details
 
 
@@ -109,14 +143,17 @@ def draw_polishing_stop(case: Case, runs: List[Run], key=None, part=None):
     hi = [p.get("measured", {}).get("max_nm", np.nan) for p in passes]
     ax.fill_between(xs, lo, hi, color=THEME.grid, label="min-max")
     ax.plot(xs, med, "k.-", label="median")
-    wanted = [names.index(name) for name in stop_span(case, key)]
-    ax.axvspan(
-        min(wanted) - 0.08,
-        max(wanted) + 0.08,
-        color=KEY,
-        alpha=0.4,
-        label="key: stop after " + " or ".join(stop_span(case, key)),
-    )
+    right = right_range(case, key)
+    if right is not None:
+        # past the end (mill another) or before the start (stop before any)
+        # shades the edge of the chart
+        ax.axvspan(
+            max(right[0], -0.5) - 0.08,
+            min(right[1], len(names) - 0.5) + 0.08,
+            color=KEY,
+            alpha=0.4,
+            label="key: " + span_text(case, key),
+        )
     for n, (result, answer) in enumerate(runs):
         stop = _stops(
             answer if part is None else ((answer or {}).get("parts") or {}).get(part),
@@ -173,7 +210,7 @@ def stop_board(case: Case, answers: List[Optional[Dict[str, Any]]]) -> Dict[str,
             }
             for entry in case.data.get("passes") or []
         ],
-        "stop": [s for s in stop_passes(case.key) if s in names],
+        "stop": [names[i] for i in key_stops(case, case.key) if 0 <= i < len(names)],
         "span": stop_span(case, case.key),
         "target_nm": (case.data.get("inputs") or {}).get("target_nm"),
         "stopped": [_stop(answer, names) for answer in answers],
@@ -216,7 +253,8 @@ def _stop_items(case: Case, runs: List[Run]) -> List[Dict[str, Any]]:
         item_id = f"stop:{stop}"
         if item_id in kept:
             continue
-        early = span and names.index(stop) < min(names.index(s) for s in span)
+        first = (right_range(case, case.key) or (len(names), len(names)))[0]
+        early = names.index(stop) < first
         items.append(
             {
                 "id": item_id,
@@ -224,9 +262,9 @@ def _stop_items(case: Case, runs: List[Run]) -> List[Dict[str, Any]]:
                 "pass": stop,
                 "key": span,
                 "repeats": sorted(entry["repeats"]),
-                "title": f"Stopped after {stop}, the key's span is {', '.join(span)}"
+                "title": f"Stopped after {stop}, the key says {span_text(case, case.key)}"
                 + (" (early)" if early else " (late)"),
-                "key_text": "Key: stop after " + " or ".join(span),
+                "key_text": "Key: " + span_text(case, case.key),
                 "answers": answers,
                 "said": entry["reasons"][:3],
                 "actions": [{"action": "accept", "label": f"Widen the span to {stop}"}],
@@ -236,15 +274,19 @@ def _stop_items(case: Case, runs: List[Run]) -> List[Dict[str, Any]]:
 
 
 def check_key(case: Case, key: Dict[str, Any]) -> List[str]:
+    """A key is the reviewer's call on the last pass, or stop_after: the
+    pass (or span) after which stopping is right."""
+    last = key.get("last_pass")
+    if last is not None and last not in LAST_PASS:
+        return [f"key last_pass {last!r} is not one of {', '.join(LAST_PASS)}"]
     names, stops = pass_names(case), stop_passes(key)
-    if not stops or any(stop not in names for stop in stops):
+    if last is None and not stops:
+        return ["the key has no call on the last pass and no stop_after"]
+    if last is None and any(stop not in names for stop in stops):
         return [f"key stop_after {key.get('stop_after')!r} is not a pass"]
     buffer = key.get("buffer_passes")
     if buffer is not None and not (isinstance(buffer, int) and buffer >= 0):
         return [f"key buffer_passes {buffer!r} is not a whole number of passes"]
-    last = key.get("last_pass")
-    if last is not None and last not in LAST_PASS:
-        return [f"key last_pass {last!r} is not one of {', '.join(LAST_PASS)}"]
     return []
 
 
@@ -257,14 +299,13 @@ def summary(d: Dict[str, Any]) -> str:
 
 def key_text(key: Dict[str, Any]) -> str:
     buffer = buffer_passes(key)
+    last = key.get("last_pass")
     text = (
-        "stop after "
-        + " or ".join(stop_passes(key))
-        + (f", ± {buffer} pass{'es' if buffer > 1 else ''}" if buffer else "")
+        f"last pass: {str(last).replace('_', ' ')}"
+        if last
+        else "stop after " + " or ".join(stop_passes(key))
     )
-    if key.get("last_pass"):
-        text += f"; last pass: {str(key['last_pass']).replace('_', ' ')}"
-    return text
+    return text + (f", ± {buffer} pass{'es' if buffer > 1 else ''}" if buffer else "")
 
 
 # Every case's brief, unless a case gives its own; the target is the case's
