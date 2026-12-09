@@ -14,6 +14,7 @@ export function Canvas({
   layers,
   legend,
   pixelUm,
+  dim = false,
 }: {
   src: string;
   size: [number, number];
@@ -27,6 +28,8 @@ export function Canvas({
   legend?: LegendItem[];
   /** One image px in µm, for a scale bar. */
   pixelUm?: number | null;
+  /** Greyed out: nothing to mark on it. */
+  dim?: boolean;
 }) {
   const [w, h] = size;
   const [held, setHeld] = useState(false);
@@ -70,7 +73,10 @@ export function Canvas({
       <img
         src={src}
         alt=""
-        className="absolute inset-0 h-full w-full"
+        className={cn(
+          "absolute inset-0 h-full w-full",
+          dim && "opacity-40 grayscale",
+        )}
         draggable={false}
       />
       {layers}

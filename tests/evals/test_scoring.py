@@ -656,6 +656,30 @@ def test_the_fiducial_is_scored_by_its_rules(placement_case):
     assert any("fiducial_height" in p for p in check_case(placement_case).problems)
 
 
+def test_a_site_can_be_rejected_by_the_key_or_the_answer(placement_case):
+    key = placement_case.data["key"]
+    reject = {"reject": True, "reason": "a grid bar under the lamella"}
+    # the key places: an answer that gives the site up misses
+    gave_up = result(placement_case, reject)
+    assert gave_up.result == "miss"
+    assert gave_up.details == {"rejected": True, "wrong": "rejected a good site"}
+    assert result(placement_case, _placed(103, 50)).result == "hit"
+    # the key rejects: only a reject hits
+    del key["target_px"]
+    key["reject"] = True
+    assert check_case(placement_case).ok
+    assert result(placement_case, reject).result == "hit"
+    assert result(placement_case, {"reject": "true"}).result == "hit"
+    placed = result(placement_case, _placed(100, 50))
+    assert placed.result == "miss"
+    assert placed.details["wrong"] == "placed on a rejected site"
+    # a reject key with a mark beside it contradicts itself
+    key["target_px"] = {"x": 100, "y": 50}
+    assert any(
+        "reject key has no target_px" in p for p in check_case(placement_case).problems
+    )
+
+
 def test_the_lamella_sizes_come_from_the_shipped_task_config(placement_case):
     from fibsem.ai.evals.tasks.site_placement import make as placement_make
     from fibsem.ai.evals.tasks.site_placement import task as placement_task
