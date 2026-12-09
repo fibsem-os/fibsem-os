@@ -250,6 +250,15 @@ def always_loaded(playbook: Optional[playbooks.Playbook]) -> List[str]:
     return ["--always-load", ",".join(playbook.tools)]
 
 
+def _limit_calls(server: dict, limit_min: Optional[float]) -> Dict[str, str]:
+    """Set *server*'s per-call limit (`playbooks.SessionSettings.call_limit_min`)
+    and answer the CLI's environment that ends the MCP server's own wait a
+    minute sooner, so its answer comes first."""
+    limit_s = (limit_min or CALL_LIMIT_MIN) * 60
+    server["timeout"] = int(limit_s * 1000)
+    return {LONGEST_WAIT_ENV: f"{max(limit_s - 60, limit_s / 2):g}"}
+
+
 def build_options(
     checkout: Path,
     url: Optional[str] = None,
@@ -317,10 +326,7 @@ def build_options(
         env[BACKGROUND_OFF] = "1"
     settings_now = playbook.session if playbook is not None else base
     env.update(handoff_mod.compact_env(settings_now.compact_window))
-    limit_s = (settings_now.call_limit_min or CALL_LIMIT_MIN) * 60
-    server["timeout"] = int(limit_s * 1000)
-    # The MCP server's own wait ends a minute sooner, so its answer comes first.
-    env[LONGEST_WAIT_ENV] = f"{max(limit_s - 60, limit_s / 2):g}"
+    env.update(_limit_calls(server, settings_now.call_limit_min))
     if url:
         env[SERVER_URL_ENV] = url
     if token:
