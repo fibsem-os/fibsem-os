@@ -8,6 +8,8 @@ import { api, imageUrl } from "@/lib/api";
 import * as fmt from "@/lib/format";
 import type { ItemStack, StackSlice } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { Tabs } from "@/components/ui/tabs";
+import { ErrorLine } from "@/components/ui/status";
 
 // A slice loads small while it is scrubbed past, and full width once it rests.
 const SMALL = 320;
@@ -77,7 +79,7 @@ function Thumb({ name, slice, on, pick }: { name: string; slice: StackSlice; on:
       )}
     >
       {src && <img className="block size-full object-cover" alt="" src={src} />}
-      <span className="absolute bottom-0.5 left-1 text-[11px] text-white [text-shadow:0_0_3px_#000]">
+      <span className="absolute bottom-0.5 left-1 text-[11px] text-white [text-shadow:0_0_3px_black]">
         {number(slice)}
       </span>
     </button>
@@ -150,7 +152,7 @@ export function Scrubber({ name, planned, running }: { name: string; planned?: n
   }, [slice !== undefined]);
 
   if (sem.isPending) return <div className="text-[13px] text-muted-foreground">Reading the slices…</div>;
-  if (sem.error) return <div className="text-[13px] text-destructive">{sem.error.message}</div>;
+  if (sem.error) return <ErrorLine error={sem.error} />;
   if (!slice) return <div className="text-[13px] text-muted-foreground">No slices yet.</div>;
 
   const user = (to: number) => {
@@ -174,29 +176,15 @@ export function Scrubber({ name, planned, running }: { name: string; planned?: n
     >
       <div className="flex flex-wrap items-center gap-2">
         {hasFib && (
-          <div role="tablist" aria-label="Beam" className="flex gap-1">
-            {(
-              [
-                ["sem", "SEM Image"],
-                ["fib", "FIB Image"],
-              ] as const
-            ).map(([key, label]) => (
-              <button
-                key={key}
-                role="tab"
-                aria-selected={beam === key}
-                onClick={() => setBeam(key)}
-                className={cn(
-                  "cursor-pointer border-0 bg-transparent px-2.5 py-1 text-[12px]",
-                  beam === key
-                    ? "text-foreground shadow-[inset_0_-2px_0_var(--primary)]"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+          <Tabs
+            label="Beam"
+            items={[
+              ["sem", "SEM Image"],
+              ["fib", "FIB Image"],
+            ] as const}
+            value={beam}
+            onChange={setBeam}
+          />
         )}
         <span className="ml-auto text-[13px] tabular-nums">{readout(slice, planned)}</span>
       </div>

@@ -47,7 +47,7 @@ export function PairEditor({
             <Canvas src={imageUrl(d.id, e.sem.path)} size={e.sem.size}>
               <path
                 d={`M${sw / 2 - arm} ${sh / 2}H${sw / 2 + arm}M${sw / 2} ${sh / 2 - arm}V${sh / 2 + arm}`}
-                stroke="#ffffff"
+                stroke="white"
                 strokeWidth={semStroke}
               />
             </Canvas>

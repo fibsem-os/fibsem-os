@@ -7,6 +7,8 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { ApiError, api as direct, useApi, useReached } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { KnowledgeDialog } from "@/pages/agent/Knowledge";
+import * as fmt from "@/lib/format";
+import { Reading } from "@/components/ui/status";
 
 export interface Session {
   session_id: string | null;
@@ -88,9 +90,7 @@ function LeftoverHost({ state }: { state: AgentState | undefined }) {
   });
   const left = state?.agent_host_leftover;
   if (!left) return null;
-  const since = left.started
-    ? new Date(left.started * 1000).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })
-    : null;
+  const since = left.started ? fmt.when(left.started) : null;
   return (
     <div className="flex flex-col gap-1.5 text-[13px]">
       <p className="m-0 text-[var(--fibsem-semantic-warning-color)]">
@@ -183,20 +183,6 @@ export const LEVELS = ["watch", "assist", "drive"];
 export const title = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 export const dollars = (value: number) =>
   Number.isInteger(value) ? `$${value}` : `$${value.toFixed(2)}`;
-export const clock = (iso: string | null) =>
-  iso
-    ? new Date(iso).toLocaleTimeString([], {
-        hour: "2-digit",
-        minute: "2-digit",
-      })
-    : "–";
-export const day = (iso: string | null) =>
-  iso
-    ? new Date(iso).toLocaleString([], {
-        dateStyle: "medium",
-        timeStyle: "short",
-      })
-    : "–";
 
 export function Field({
   label,
@@ -656,7 +642,7 @@ function Run({ running, noApp }: { running: Running; noApp?: boolean }) {
     running.budget_usd != null
       ? `${spent} of ${dollars(running.budget_usd)}`
       : spent,
-    `${running.resumed ? "resumed" : "since"} ${clock(running.started)}`,
+    `${running.resumed ? "resumed" : "since"} ${fmt.clock(running.started)}`,
   ].filter(Boolean);
   const lastRestart = running.restarts[running.restarts.length - 1];
   return (
@@ -704,10 +690,7 @@ function Run({ running, noApp }: { running: Running; noApp?: boolean }) {
         <p className="m-0 text-[13px] text-[var(--fibsem-semantic-warning-color)]">
           Restarted {running.restarts.length === 1 ? "once" : `${running.restarts.length} times`}, the last{" "}
           {lastRestart.kind === "app" ? "after an app restart" : "after a crash"} at{" "}
-          {new Date(lastRestart.at * 1000).toLocaleTimeString([], {
-            hour: "2-digit",
-            minute: "2-digit",
-          })}
+          {fmt.clock(lastRestart.at)}
           .
         </p>
       )}
@@ -790,7 +773,7 @@ function LastSession({
   return (
     <div className="flex flex-col gap-1 border-t border-border pt-2.5 text-[13px] text-muted-foreground">
       <span>
-        Last session {day(session.started)}: {session.playbook ?? "no playbook"}
+        Last session {fmt.when(session.started)}: {session.playbook ?? "no playbook"}
         , {session.ended}
         {session.spent_usd != null && `, ${dollars(session.spent_usd)}`}
         {canResume && !open && (
@@ -914,7 +897,7 @@ export function StartForm({
       </p>
     );
   if (!agent.data)
-    return <p className="m-0 text-[13px] text-muted-foreground">Reading…</p>;
+    return <Reading />;
   if (agent.data.running)
     return (
       <>

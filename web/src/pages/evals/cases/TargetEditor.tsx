@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { BAD, CaseDetail, Editor, Key, NEW, imageUrl } from "./types";
 import { Canvas, Panel, SaveRow, Saver, Split, Stepper } from "./parts";
+import { TEXT_MUTED_COLOR } from "@/lib/tokens";
 
 /** The pattern colours of the case's patterns picture (setup_ib_patterns.png). */
 export const PATTERN = {
@@ -217,7 +218,7 @@ export function TargetEditor({
               lam={e.lamella_um}
               px={px}
               stroke={stroke}
-              colour="#8b949e"
+              colour={TEXT_MUTED_COLOR}
               dim
             />
           ))}
@@ -228,7 +229,7 @@ export function TargetEditor({
                 lam={e.lamella_um}
                 px={px}
                 stroke={stroke}
-                colour={moved ? NEW : "#ffffff"}
+                colour={moved ? NEW : "white"}
                 fiducial
                 fiducialPx={fid}
                 fiducialBad={!fits}
@@ -238,7 +239,7 @@ export function TargetEditor({
                 cy={target.y}
                 r={tolerance * px}
                 fill="none"
-                stroke={moved ? NEW : "#ffffff"}
+                stroke={moved ? NEW : "white"}
                 strokeWidth={stroke}
                 strokeDasharray={`${stroke * 2} ${stroke * 2}`}
                 opacity={0.7}

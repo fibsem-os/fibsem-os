@@ -6,6 +6,7 @@ import { Popup } from "@/components/ui/popup";
 import { api } from "@/lib/api";
 import type { DeviceListing } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { tabClass } from "@/components/ui/tabs";
 
 /** One tab of the column, its *icon* beside its label and alone on the folded
  * rail. *menu* sits in the tab row while the tab is open
@@ -234,15 +235,12 @@ export function SideColumn({
           {tabs.map((t) => (
             <div
               key={t.id}
-              className={cn(
-                "-mb-px flex shrink-0 items-center gap-1.5 border-b-2 pb-2 text-[13px]",
-                t.id === active ? "border-foreground text-foreground" : "border-transparent text-muted-foreground",
-              )}
+              className={tabClass(t.id === active)}
             >
               <button
                 role="tab"
                 aria-selected={t.id === active}
-                className="flex cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 text-inherit hover:text-foreground"
+                className="flex cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 text-inherit"
                 onClick={() => setActive(t.id)}
               >
                 {t.icon}

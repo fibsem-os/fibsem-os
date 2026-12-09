@@ -5,11 +5,13 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Popup } from "@/components/ui/popup";
 import { api, imageUrl } from "@/lib/api";
-import { Markdown } from "@/lib/markdown";
+import { Prose } from "@/lib/markdown";
 import { cn } from "@/lib/utils";
 import { AgentRules } from "./Customisation";
 import { Connectors } from "./Connectors";
 import { LibraryBrowser, type LibraryKind } from "./Library";
+import { Tabs } from "@/components/ui/tabs";
+import * as fmt from "@/lib/format";
 
 export type KnowledgeSection = "instrument" | "sample" | "playbook" | "experiment";
 export type KnowledgeLasts = "until fixed" | "ongoing" | "record";
@@ -78,8 +80,7 @@ const SHOW = [
 type Kind = (typeof SHOW)[number][0];
 
 
-const day = (iso: string) =>
-  new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+const day = (iso: string) => (fmt.day(iso) === "Today" ? "today" : fmt.day(iso));
 
 function kindOf(row: Pick<KnowledgeRow, "section" | "tags">): string {
   if (row.section === "sample") return row.tags.sample ?? "Sample";
@@ -309,9 +310,7 @@ function Entry({
               {entry.remind}
             </p>
           )}
-          <div className="mt-3 text-[13px] leading-[1.6]">
-            <Markdown text={entry.text} />
-          </div>
+          <Prose text={entry.text} className="mt-3 text-[13px] leading-[1.6]" />
           {entry.images.length > 0 && (
             <div className="mt-4 flex flex-wrap gap-3">
               {entry.images.map((name) => (
@@ -662,30 +661,15 @@ export function KnowledgeDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent title="Knowledge" className="w-[min(960px,calc(100vw-32px))]">
-        <div role="tablist" className="flex items-stretch gap-4 border-b border-border px-4">
-          {TABS.map((group) => group.filter(([t]) => !only || only.includes(t)))
+        <Tabs
+          items={TABS.map((group) => group.filter(([t]) => !only || only.includes(t)))
             .filter((group) => group.length > 0)
-            .map((group, i) => (
-            <div key={i} className={cn("flex gap-4", i > 0 && "border-l border-border pl-4")}>
-              {group.map(([t, word]) => (
-                <button
-                  key={t}
-                  role="tab"
-                  aria-selected={t === tab}
-                  className={cn(
-                    "-mb-px cursor-pointer border-0 border-b-2 bg-transparent px-0.5 py-2 text-[13px]",
-                    t === tab
-                      ? "border-primary text-foreground"
-                      : "border-transparent text-muted-foreground hover:text-foreground",
-                  )}
-                  onClick={() => setTab(t)}
-                >
-                  {word}
-                </button>
-              ))}
-            </div>
-          ))}
-        </div>
+            .flatMap((group, i) => (i > 0 ? [null, ...group] : group))}
+          value={tab}
+          onChange={setTab}
+          rule
+          className="px-4"
+        />
         {TAB_ABOUT[tab] && tab !== "connectors" && (
           <p className="m-0 border-b border-border px-4 py-2 text-[12px] text-muted-foreground">{TAB_ABOUT[tab]}</p>
         )}

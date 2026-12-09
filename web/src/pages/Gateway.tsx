@@ -4,7 +4,7 @@ import { Loader, Square } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
-import { api, getToken, useApi, useReached } from "@/lib/api";
+import { api, getToken, ownApi, useApi, useReached } from "@/lib/api";
 import * as fmt from "@/lib/format";
 import { Connections } from "@/shell/Settings";
 import { cn } from "@/lib/utils";
@@ -1245,11 +1245,9 @@ function Restarting() {
       await new Promise((r) => setTimeout(r, 2000));
       while (!done) {
         try {
-          const r = await fetch("/health", { cache: "no-store" });
-          if (r.ok) {
-            location.reload();
-            return;
-          }
+          await ownApi("/health", { cache: "no-store" });
+          location.reload();
+          return;
         } catch {
           // still down
         }

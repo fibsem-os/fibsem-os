@@ -77,7 +77,7 @@ export function ZRow({
                     ? "bg-link"
                     : projecting && i >= shown.first && i <= shown.last
                       ? "bg-[var(--fibsem-primary-accent)]"
-                      : "bg-[#414851] hover:bg-[var(--fibsem-gray-highlight-color)]",
+                      : "bg-[var(--fibsem-gray-foreground-color)] hover:bg-[var(--fibsem-gray-highlight-color)]",
                 )}
                 style={{ height: `${Math.max(12, v * 100)}%` }}
               />

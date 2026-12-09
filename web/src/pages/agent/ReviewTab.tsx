@@ -26,7 +26,7 @@ const toScore = (i: ReviewItem) => !!i.score && !i.answer && !i.closed;
 const shows = (i: ReviewItem, show: Show) => show === "all" || (show === "to_score" ? toScore(i) : i.state === show);
 
 // A small dot says what an item wants: orange waits on the operator, grey asks for a look.
-const DOT: Partial<Record<ReviewItem["state"], string>> = { waiting: "#e0a030", to_check: "#8a8f98" };
+const DOT: Partial<Record<ReviewItem["state"], string>> = { waiting: "var(--fibsem-warn-color)", to_check: "var(--fibsem-text-muted-color)" };
 
 /** GET /app/agent/review, read again on any news about the agent. */
 export function useReview() {

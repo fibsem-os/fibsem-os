@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Popup } from "@/components/ui/popup";
 import { cn } from "@/lib/utils";
 import { call } from "./ui";
+import { ErrorLine, Reading } from "@/components/ui/status";
 
 // The folders the eval server reads. One list: each folder is searched for
 // eval runs, cases, lab runs, agent sessions and experiments alike, and the list says what it found. The
@@ -92,9 +93,9 @@ function FoldersPanel() {
     },
   });
   if (list.isError)
-    return <p className="m-0 p-3 text-[13px] text-destructive">{String(list.error)}</p>;
+    return <ErrorLine error={list.error} className="p-3" />;
   if (!list.data)
-    return <p className="m-0 p-3 text-[13px] text-muted-foreground">Reading…</p>;
+    return <Reading className="p-3" />;
   const rows = list.data.folders;
   return (
     <div className="flex flex-col text-[13px]">

@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import { useAct } from "./act";
 import { type AgentFolder, TAKEN, type Attachments } from "./attach";
 import { AttachedChips } from "./Attachments";
+import { Reading } from "@/components/ui/status";
 
 // The server's MESSAGE_LIMIT: past it, pasted text goes as a document instead.
 const LIMIT = 20000;
@@ -18,7 +19,7 @@ const LIMIT = 20000;
 export const LEVEL_COLOUR: Record<AgentLevel, string> = {
   off: "var(--fibsem-gray-secondary-color)",
   watch: "var(--fibsem-gray-text-color)",
-  assist: "#a78bfa",
+  assist: "var(--fibsem-agent-mark-color)",
   drive: "var(--fibsem-purple-color)",
 };
 
@@ -116,7 +117,7 @@ function Connect() {
         <DialogContent title="Connect an agent" className="w-[min(640px,calc(100vw-32px))]">
           <div className="flex flex-col gap-3 p-4 text-[13px]">
             {text === undefined ? (
-              <p className="m-0 text-muted-foreground">Reading…</p>
+              <Reading />
             ) : text ? (
               <>
                 <p className="m-0">
@@ -263,7 +264,7 @@ function PickFile({
             className="rounded border border-input bg-background px-2.5 py-1.5 text-[13px] text-foreground outline-none"
           />
           {failed && <p className="m-0 text-destructive">{failed}</p>}
-          {files === null && !failed && <p className="m-0 text-muted-foreground">Reading…</p>}
+          {files === null && !failed && <Reading />}
           {files && shown.length === 0 && <p className="m-0 text-muted-foreground">No files.</p>}
           <div className="flex max-h-[50vh] flex-col overflow-auto">
             {shown.map((f) => (

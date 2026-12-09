@@ -8,6 +8,7 @@ import { type MarkEditor, useMarkEditor } from "@/components/mark-for-agent";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { api } from "@/lib/api";
 import * as fmt from "@/lib/format";
+import { Prose } from "@/lib/markdown";
 import { type Mark, listMarks, toMarks } from "@/lib/marks";
 import type { ReviewItem, ReviewList, ScoreKind } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -50,25 +51,6 @@ export function useAgentSend(): Send {
 
 // A grid's or lamella's name as the server compares it ("Lamella 01" is "lamella-01").
 const same = (name?: string) => (name ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
-
-/** The agent's text, folded to a few lines when it is long. */
-function Folded({ text }: { text: string }) {
-  const [all, setAll] = useState(false);
-  const long = text.length > 280;
-  return (
-    <div className="flex flex-col items-start gap-1">
-      <p className={cn("m-0 leading-snug whitespace-pre-line", long && !all && "line-clamp-5")}>{text}</p>
-      {long && (
-        <button
-          className="cursor-pointer border-0 bg-transparent p-0 text-[12px] text-muted-foreground underline hover:text-foreground"
-          onClick={() => setAll(!all)}
-        >
-          {all ? "Less" : "More"}
-        </button>
-      )}
-    </div>
-  );
-}
 
 type Result = "pass" | "fail" | "open" | "missing" | "closed" | "redo" | "none";
 const RESULT_WORD: Record<Result, string> = {
@@ -524,7 +506,7 @@ export function Answer({
           .filter(Boolean)
           .join(" · ")}
       </span>
-      {item.text && <Folded text={item.text} />}
+      {item.text && <Prose text={item.text} fold className="leading-snug" />}
       {item.facts.length > 0 && (
         <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[12.5px]">
           {item.facts.map((f) => (

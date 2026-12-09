@@ -60,12 +60,6 @@ export function useMicroscopeShown(): [ShowChoices, (next: ShowChoices) => void]
 
 const on = (shown: ShowChoices, key: string) => shown[key] ?? true;
 
-function clock(iso: string | null | undefined): string {
-  if (!iso) return "";
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? "" : d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
-}
-
 function Section({ title, children, className }: { title: ReactNode; children: ReactNode; className?: string }) {
   return (
     <section className={cn("border-b border-border/60 pb-3.5 last:border-b-0 last:pb-0", className)}>
@@ -113,7 +107,7 @@ function LastImages({ fibsem, shown }: { fibsem: boolean; shown: ShowChoices }) 
               <span className="flex gap-1 text-[12px]">
                 <b className="font-semibold">{label}</b>
                 {image.hfw != null && <span className="text-muted-foreground">· {fmt.length(image.hfw)}</span>}
-                <span className="ml-auto text-muted-foreground">{clock(image.acquired_at)}</span>
+                <span className="ml-auto text-muted-foreground">{fmt.clock(image.acquired_at)}</span>
               </span>
             </button>
           ) : (
@@ -277,7 +271,7 @@ export function MicroscopeMain({
                   <span className="flex gap-1 text-[12px]" style={{ height: LABEL_PX - 4 }}>
                     <b className="font-semibold">{label}</b>
                     {image?.hfw != null && <span className="text-muted-foreground">· {fmt.length(image.hfw)}</span>}
-                    <span className="ml-auto text-muted-foreground">{clock(image?.acquired_at)}</span>
+                    <span className="ml-auto text-muted-foreground">{fmt.clock(image?.acquired_at)}</span>
                   </span>
                   {image ? (
                     <button

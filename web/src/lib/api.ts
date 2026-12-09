@@ -146,6 +146,14 @@ export async function ownApi<T>(path: string, init: RequestInit = {}): Promise<T
   return answer<T>(await call(path, init, ""));
 }
 
+/** The response itself, for an answer that is not JSON (a file, an array of
+ * planes); the server's detail as an ApiError when it fails. */
+export async function apiResponse(path: string, init: RequestInit = {}): Promise<Response> {
+  const response = await call(path, init);
+  if (!response.ok) await answer(response);
+  return response;
+}
+
 /** A file route's bytes, of the server that serves this page itself. */
 export async function ownFile(path: string): Promise<Blob> {
   const response = await call(path, {}, "");

@@ -599,7 +599,7 @@ export function HubSidebar({
   const found = useHubAgents();
   const health = useQuery({
     queryKey: ["hub/health"],
-    queryFn: () => fetch("/health").then((r) => r.json() as Promise<{ version: string }>),
+    queryFn: () => ownApi<{ version: string }>("/health"),
     staleTime: Infinity,
   });
   const instruments = hub.data?.instruments ?? [];

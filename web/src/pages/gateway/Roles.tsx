@@ -5,6 +5,7 @@ import { Card, CardTitle } from "@/components/ui/card";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { FIELD } from "@/pages/gateway/AgentCard";
+import { ErrorLine } from "@/components/ui/status";
 
 export type Role = "microscope" | "device" | "hub";
 export type Part = "app" | "agent" | "devices" | "device_computers";
@@ -233,7 +234,7 @@ export function PartsCard({ state }: { state: RoleState }) {
         A part that is off isn't started and its section is hidden.{" "}
         {here ? "Only someone at this computer can change these." : ELSEWHERE}
       </p>
-      {error && <p className="m-0 pb-2 text-[13px] text-destructive">{error.message}</p>}
+      {error && <ErrorLine error={error} className="pb-2" />}
     </Card>
   );
 }

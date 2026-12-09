@@ -479,7 +479,7 @@ jobs:
       working-directory: web
     - name: Fail if the committed build, theme or types are stale
       run: |
-        STALE="fibsem/server/ui web/src/theme.css web/src/lib/schema.ts"
+        STALE="fibsem/server/ui web/src/theme.css web/src/lib/tokens.ts web/src/lib/schema.ts"
         git status --porcelain -- $STALE
         test -z "$(git status --porcelain -- $STALE)" || {
           echo "Run 'bun run theme && bun run types && bun run build' in web/ and commit the result."
