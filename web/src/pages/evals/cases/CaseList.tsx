@@ -170,6 +170,7 @@ export function CaseList({
           No cases match.
         </p>
       )}
+      {shown.length > 0 && <Counts rows={shown} />}
       {shown.length > 1 && (
         <p className="m-0 px-2 text-[11px] text-muted-foreground">
           ↑ ↓ (or J K) move between cases; R marks one ready.
@@ -210,8 +211,17 @@ function TaskGroups({
     <>
       {tasks.map((task) => (
         <div key={task} className="flex flex-col gap-0.5">
-          <div className="px-2 pb-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
-            {taskName(task)}
+          <div className="flex items-baseline gap-2 px-2 pb-1 text-[11px] text-muted-foreground">
+            <span className="font-semibold tracking-wide uppercase">
+              {taskName(task)}
+            </span>
+            <span
+              className="ml-auto tabular-nums"
+              title="ready of the cases shown"
+            >
+              {ready(rows.filter((r) => r.task === task))}/
+              {rows.filter((r) => r.task === task).length} ready
+            </span>
           </div>
           {rows
             .filter((r) => r.task === task)
@@ -244,6 +254,25 @@ function TaskGroups({
 }
 
 // --- shared pieces ----------------------------------------------------------
+
+const ready = (rows: CaseRow[]) =>
+  rows.filter((r) => r.status === "ready").length;
+
+/** How many of the cases shown are ready, drafts, or have no status. */
+function Counts({ rows }: { rows: CaseRow[] }) {
+  const draft = rows.filter((r) => r.status === "draft").length;
+  const none = rows.length - ready(rows) - draft;
+  return (
+    <p className="m-0 flex flex-wrap gap-x-2 px-2 text-[12px] text-muted-foreground tabular-nums">
+      <span>{rows.length} cases</span>
+      <span className="text-foreground">{ready(rows)} ready</span>
+      <span>{draft} draft</span>
+      {none > 0 && (
+        <span title="no status: made by make-sim">{none} no status</span>
+      )}
+    </p>
+  );
+}
 
 /** *handle* gets each key pressed on the page, unless the person is typing
  * in a field or holds a modifier; it returns true when it used the key. */
