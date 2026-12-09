@@ -99,7 +99,7 @@ def test_each_task_gets_its_own_editor(root):
     assert grid["foreshortening"] == 1.0
     stop = casebook.editor(casebook.find(root, "p1"))
     assert stop["kind"] == "stop" and stop["stop_after"] == ["P01"]
-    assert stop["buffer_passes"] == 0 and stop["last_pass"] is None
+    assert stop["buffer_passes"] == 0
     assert [p["images"] for p in stop["passes"]][1] == {"fib": "experiment/P02-fib.tif"}
     target = casebook.editor(casebook.find(root, "s1"))
     assert target["kind"] == "target" and "mask" not in target
@@ -206,6 +206,35 @@ def test_a_case_is_marked_ready_and_back(root):
         casebook.set_status(broken, "ready")
 
 
+def test_a_case_is_parked_and_taken_back(root):
+    case = casebook.set_status(casebook.find(root, "g1"), "ready")
+    with pytest.raises(casebook.CaseBookError, match="why"):
+        casebook.park(case, "  ")
+    parked = casebook.park(case, "the key needs a second look", by="Ann")
+    assert parked.status == "parked"
+    assert parked.key["status"] == "parked: the key needs a second look"
+    assert parked.data["status"] == "draft"  # runs and sets leave it out
+    with pytest.raises(casebook.CaseBookError, match="parked"):
+        casebook.set_status(parked, "ready")
+    back = casebook.unpark(parked)
+    assert back.key == case.key and back.status == "keyed"
+    with pytest.raises(casebook.CaseBookError, match="isn't parked"):
+        casebook.unpark(back)
+    # Undo of a park puts back both the key and the status
+    again = review.undo(casebook.park(back, "later"))
+    assert again.key == case.key and again.data["status"] == "draft"
+    review.undo(review.undo(again))  # the unpark, then the park
+    assert load_case(case.path).data["status"] == "ready"
+
+
+def test_a_polishing_key_can_have_no_stop(root):
+    case = casebook.find(root, "p1")
+    saved = casebook.save_key(case, {"no_stop": True, "target_nm": 200})
+    stop = casebook.editor(saved)
+    assert stop["no_stop"] is True and stop["stop_after"] == []
+    assert casebook.check_case(saved).problems == []
+
+
 def test_the_routes(root):
     client = TestClient(build_app(None, root))
     listed = client.get("/evals/cases").json()
@@ -242,6 +271,11 @@ def test_the_routes(root):
     assert (
         client.post("/evals/cases/p1/status", json={"status": "x"}).status_code == 409
     )
+    parked = client.post("/evals/cases/p1/park", json={"reason": "wait"}).json()
+    assert parked["key_status"] == "parked" and parked["status"] == "draft"
+    back = client.post("/evals/cases/p1/unpark", json={}).json()
+    assert back["key_status"] == "keyed"
+    assert client.post("/evals/cases/p1/unpark", json={}).status_code == 409
 
 
 def test_serve_without_a_cases_folder_says_so(tmp_path):
@@ -251,24 +285,44 @@ def test_serve_without_a_cases_folder_says_so(tmp_path):
 
 
 def test_an_images_pixel_size_comes_from_its_metadata(tmp_path):
-    """Both ways fibsem has saved it: OpenFIBSEM JSON and OME-XML."""
-    data = np.zeros((20, 30), np.uint8)
-    as_json = tmp_path / "json.tif"
-    tifffile.imwrite(
-        as_json, data, description=json.dumps({"pixel_size": {"x": 2e-9, "y": 3e-9}})
+    """A beam image and a fluorescence stack, read as fibsem saves them."""
+    from fibsem.fm.structures import (
+        FluorescenceChannelMetadata,
+        FluorescenceImage,
+        FluorescenceImageMetadata,
     )
-    assert casebook._image_scale(as_json) == {"size": [30, 20], "pixel_m": [2e-9, 3e-9]}
-    as_ome = tmp_path / "ome.tif"
-    tifffile.imwrite(
-        as_ome,
-        data,
-        ome=True,
-        metadata={"PhysicalSizeX": 0.004, "PhysicalSizeXUnit": "µm",
-                  "PhysicalSizeY": 0.004, "PhysicalSizeYUnit": "µm"},
+    from fibsem.structures.image import FibsemImage
+    from fibsem.structures.settings import Point
+
+    beam = tmp_path / "beam.tif"
+    FibsemImage.generate_blank_image(
+        resolution=(30, 20), pixel_size=Point(2e-9, 2e-9)
+    ).save(str(beam))
+    assert casebook._image_scale(beam) == {"size": [30, 20], "pixel_m": [2e-9, 2e-9]}
+    channel = FluorescenceChannelMetadata(
+        name="GFP",
+        excitation_wavelength=488.0,
+        power=0.5,
+        exposure_time=0.1,
+        gain=1.0,
+        offset=0.0,
+        color="gray",
     )
-    scale = casebook._image_scale(as_ome)
+    metadata = FluorescenceImageMetadata(
+        acquisition_datetime="2026-01-01T00:00:00",
+        pixel_size_x=4e-9,
+        pixel_size_y=4e-9,
+        resolution=(30, 20),
+        channels=[channel],
+        z_positions=[0.0, 3e-7],
+    )
+    stack = tmp_path / "stack.ome.tiff"
+    FluorescenceImage(
+        data=np.zeros((1, 2, 20, 30), np.uint16), metadata=metadata
+    ).save(str(stack))
+    scale = casebook._image_scale(stack)
     assert scale["size"] == [30, 20]
     assert scale["pixel_m"] == pytest.approx([4e-9, 4e-9])
     bare = tmp_path / "bare.tif"
-    tifffile.imwrite(bare, data)
+    tifffile.imwrite(bare, np.zeros((20, 30), np.uint8))
     assert casebook._image_scale(bare) is None

@@ -56,6 +56,7 @@ interface Board {
   passes: { name: string; nm: number | null; sem: boolean; fib: boolean }[];
   stop: string[];
   span: string[];
+  no_stop: boolean;
   target_nm: number | null;
   stopped: (string | null)[];
 }
@@ -296,8 +297,7 @@ function RunPage({
         <div>
           <h2 className="m-0 text-[18px] font-semibold">{d.label}</h2>
           <div className="text-[13px] text-muted-foreground">
-            {d.started &&
-              `${when(d.started)} · `}
+            {d.started && `${when(d.started)} · `}
             {d.cases.length} cases · ${d.cost_usd.toFixed(0)} ·{" "}
             {duration(d.seconds)}
           </div>
@@ -510,10 +510,14 @@ function PolishBoard({
         })}
       </div>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-muted-foreground">
-        <span className="flex items-center gap-1.5">
-          <span className="inline-block h-1 w-4 rounded-full bg-foreground" />{" "}
-          key stop
-        </span>
+        {board.no_stop ? (
+          <span>key: no stop in these passes</span>
+        ) : (
+          <span className="flex items-center gap-1.5">
+            <span className="inline-block h-1 w-4 rounded-full bg-foreground" />{" "}
+            key stop
+          </span>
+        )}
         {buffer.size > 0 && (
           <span className="flex items-center gap-1.5">
             <span className="inline-block h-1 w-4 rounded-full bg-muted-foreground" />{" "}
@@ -647,7 +651,12 @@ function CasePage({ id, nav }: { id: string; nav: Nav }) {
           )}
         </figure>
         <div className="flex min-w-0 flex-[1_1_420px] flex-col gap-3">
-          <Tabs items={["Results", "Brief"] as const} value={tab} onChange={setTab} rule />
+          <Tabs
+            items={["Results", "Brief"] as const}
+            value={tab}
+            onChange={setTab}
+            rule
+          />
           {tab === "Brief" ? (
             <Prose text={d.brief} className="text-[13px]" />
           ) : (

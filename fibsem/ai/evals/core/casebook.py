@@ -115,48 +115,20 @@ def _picture(case: Case, rel: Optional[str]) -> Optional[Dict[str, Any]]:
 
 def _image_scale(path: Path) -> Optional[Dict[str, Any]]:
     """An image's own size in px and one px's size in metres [x, y], from
-    the TIFF's metadata; None when it has no pixel size."""
+    its metadata (a beam image or a fluorescence stack); None when it has no
+    pixel size."""
     if path.suffix.lower() not in (".tif", ".tiff") or not path.is_file():
         return None
-    import tifffile
-
-    from fibsem import image_format
+    from fibsem.geometry.saved_images import image_pixel_size, image_shape
 
     try:
-        with tifffile.TiffFile(path) as tif:
-            shape = tif.pages[0].shape
-            pixel = (image_format.read_metadata_dict(tif) or {}).get("pixel_size")
-            if not isinstance(pixel, dict) or not pixel.get("x"):
-                pixel = _ome_pixel_size(tif.ome_metadata)
-    except Exception:
+        pixel = image_pixel_size(str(path))
+        height, width = image_shape(str(path))
+    except Exception:  # noqa: BLE001 - an image without readable metadata
         return None
-    if not pixel or not pixel.get("x"):
+    if not pixel:
         return None
-    x = float(pixel["x"])
-    return {
-        "size": [int(shape[-1]), int(shape[-2])],
-        "pixel_m": [x, float(pixel.get("y") or x)],
-    }
-
-
-_OME_UNITS = {"m": 1.0, "mm": 1e-3, "µm": 1e-6, "um": 1e-6, "nm": 1e-9}
-
-
-def _ome_pixel_size(xml: Optional[str]) -> Optional[Dict[str, float]]:
-    """The px size in metres an OME-XML's Pixels gives (it defaults to µm)."""
-    import re
-
-    pixels = re.search(r"<(?:\w+:)?Pixels\b[^>]*>", xml or "")
-    if not pixels:
-        return None
-    found = {}
-    for axis in ("X", "Y"):
-        size = re.search(rf'PhysicalSize{axis}="([^"]+)"', pixels.group(0))
-        unit = re.search(rf'PhysicalSize{axis}Unit="([^"]+)"', pixels.group(0))
-        scale = _OME_UNITS.get(unit.group(1) if unit else "µm")
-        if size and scale:
-            found[axis.lower()] = float(size.group(1)) * scale
-    return found or None
+    return {"size": [width, height], "pixel_m": [pixel, pixel]}
 
 
 def _first_image(case: Case) -> Optional[str]:
@@ -265,10 +237,10 @@ def editor(case: Case) -> Dict[str, Any]:
                 for n, p in enumerate(case.data.get("passes") or [])
             ],
             "stop_after": stop_passes(key),
+            # the key says the stop lies past the saved passes
+            "no_stop": polishing_task.no_stop(key),
             # passes either side of the stop that still count as right
             "buffer_passes": polishing_task.buffer_passes(key),
-            # the reviewer's call on the last pass: collected, not scored
-            "last_pass": key.get("last_pass"),
             "target_nm": (case.data.get("inputs") or {}).get("target_nm")
             or key.get("target_nm"),
         }
@@ -373,8 +345,9 @@ def _png(array: np.ndarray, mode: Optional[str] = None) -> bytes:
 
 def image_png(case: Case, rel: str) -> bytes:
     """One of the case's images as a PNG at most LARGEST px across; the page
-    stretches it over the image's own px. A grey image is stretched to its
-    own range; a colour one is sent as drawn."""
+    stretches it over the image's own px. A grey image is filtered as the
+    app's image views show it and stretched to its own range; a colour one is
+    sent as drawn."""
     path = _inside(case, rel)
     if path.suffix.lower() not in (".tif", ".tiff"):
         with Image.open(path) as opened:
@@ -388,7 +361,7 @@ def image_png(case: Case, rel: str) -> bytes:
             image = np.asarray(opened.convert("L"))
     else:
         image = visual._read_image(path)
-    image, _ = visual._shrink(image, LARGEST)
+    image, _ = visual._shrink(visual.displayed(image), LARGEST)
     image = image.astype(np.float32)
     lo, hi = np.percentile(image, (0.5, 99.5))
     scaled = np.clip((image - lo) / max(hi - lo, 1e-9), 0, 1)
@@ -416,7 +389,9 @@ def set_status(case: Case, status: str, by: str = "") -> Case:
         return case
     if status == "ready":
         problems = check_case(case).problems
-        if case.status == "unkeyed":
+        if case.status == "parked":
+            problems.insert(0, "it is parked")
+        elif case.status == "unkeyed":
             problems.insert(0, "it has no key yet")
         if problems:
             raise CaseBookError("not ready: " + "; ".join(problems))
@@ -431,6 +406,44 @@ def set_status(case: Case, status: str, by: str = "") -> Case:
             "by": by,
             "status_before": before,
             "status": status,
+        },
+    )
+    return load_case(case.path)
+
+
+def park(case: Case, reason: str, by: str = "") -> Case:
+    """Set the case aside: its key's status says parked and why, so runs
+    leave it out; a ready case goes back to draft. The old key and status go
+    on the review log."""
+    reason = " ".join(str(reason or "").split())
+    if not reason:
+        raise CaseBookError("say why the case is parked")
+    return _set_aside(case, {**case.key, "status": f"parked: {reason}"}, "park", by)
+
+
+def unpark(case: Case, by: str = "") -> Case:
+    """Take the case back from parked: its key as it was, without the status."""
+    if case.status != "parked":
+        raise CaseBookError("the case isn't parked")
+    key = {k: v for k, v in case.key.items() if k != "status"}
+    return _set_aside(case, key, "unpark", by)
+
+
+def _set_aside(case: Case, key: Dict[str, Any], action: str, by: str) -> Case:
+    before = str(case.data.get("status") or "")
+    review._write_key(case, key)
+    if action == "park" and before == "ready":
+        review._write_status(case, "draft")
+    review._log(
+        case,
+        {
+            "at": _now(),
+            "id": "key",
+            "kind": action,
+            "action": action,
+            "by": by,
+            "key_before": case.key,
+            "status_before": before,
         },
     )
     return load_case(case.path)

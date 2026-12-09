@@ -162,7 +162,9 @@ def _beam_acquire_overview(
     estimate = wording.result_of(
         ctx.get(_IMAGING + "estimate_overview", {"settings": settings})
     )
-    if isinstance(estimate, dict) and estimate.get("scan_time"):
+    if isinstance(estimate, dict) and estimate.get("run_time"):
+        change += f", about {wording.seconds(float(estimate['run_time']))} in all"
+    elif isinstance(estimate, dict) and estimate.get("scan_time"):
         change += f", scanning about {wording.seconds(float(estimate['scan_time']))}"
         change += " and the stage moves"
     table = _image_rows(
@@ -703,7 +705,8 @@ TOOLS: Tuple[ToolSpec, ...] = (
             "service_wait_for_run imaging gives the stitched image (summary, path, "
             "preview), the tiles' paths and the overview: the resolution used, tiles "
             "taken and skipped, how far the tiles' steps were off, whether "
-            "register_tiles moved them (largest_shift, metres) and why, the warning, "
+            "register_tiles aligned them (stretch, rotation_deg, the largest tile's "
+            "largest_shift in metres) and why, the warning, "
             "and the record file with every tile's planned and read-back position; "
             "service_call_command imaging stop, "
             "with a reason, ends it before the next tile."
@@ -717,9 +720,11 @@ TOOLS: Tuple[ToolSpec, ...] = (
             "settings": arg(
                 "OverviewAcquisitionSettings dict: image_settings, nrows, ncols, "
                 "overlap, autofocus_mode, autocontrast_mode, focus_stack_settings, "
-                "register_tiles (experimental: place each tile where its picture "
-                "says it is, not where the stage step put it, when no tile moves "
-                "more than 15 µm; default false)",
+                "tile_order (default serpentine), register_tiles (default true: "
+                "fit the run's stretch and turn from the tiles' overlaps and "
+                "resample each tile onto the planned pixels, so the mosaic is "
+                "seamless and its pixels match the stage; kept as planned when the "
+                "stretch passes 20 % or a tile's own move 15 µm)",
                 dict,
             ),
             "path": "a folder inside the open experiment to save it in",
@@ -749,8 +754,9 @@ TOOLS: Tuple[ToolSpec, ...] = (
             "resolution the beam scans the tiles at (requested_resolution when "
             "it is not the one asked), and the tiles the stage can't reach from "
             "where it is (unreachable, [row, col]: turn them off in tile_mask or "
-            "the run is refused). Not the run's length: the stage moves between "
-            "tiles add to it, often more than the scanning. Moves nothing."
+            "the run is refused), and run_time, the run's length in seconds with "
+            "the stage moves, from the last overview's tiles on this microscope "
+            "(absent until one has run; autofocus not included). Moves nothing."
         ),
         method="POST",
         path="/microscope/services/imaging/queries/estimate_overview",

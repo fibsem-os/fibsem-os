@@ -47,9 +47,17 @@ export function CaseView({ id }: { id: string }) {
       call<CaseDetail>(`${casePath(id)}/status`, { status }),
     onSuccess: done,
   });
+  const park = useMutation({
+    mutationFn: (reason: string | null) =>
+      reason == null
+        ? call<CaseDetail>(`${casePath(id)}/unpark`, {})
+        : call<CaseDetail>(`${casePath(id)}/park`, { reason }),
+    onSuccess: done,
+  });
   const canMark =
     !!detail.data &&
     detail.data.status !== "ready" &&
+    detail.data.key_status !== "parked" &&
     detail.data.problems.length === 0 &&
     !mark.isPending;
   useKey((key) => {
@@ -80,11 +88,18 @@ export function CaseView({ id }: { id: string }) {
         <StatusIcon status={d.status} />
         <h2 className="m-0 truncate text-[15px] font-semibold">{d.id}</h2>
         <span className="ml-auto flex items-center gap-2 text-[12px]">
-          {mark.error && (
-            <span className="text-destructive">{String(mark.error)}</span>
+          {(mark.error || park.error) && (
+            <span className="text-destructive">
+              {String(mark.error ?? park.error)}
+            </span>
           )}
           <SetsButton id={d.id} ready={d.status === "ready"} />
-          {d.status === "ready" ? (
+          <ParkButton
+            parked={d.key_status === "parked"}
+            busy={park.isPending}
+            park={park.mutate}
+          />
+          {d.key_status === "parked" ? null : d.status === "ready" ? (
             <Button
               variant="ghost"
               disabled={mark.isPending}
@@ -108,6 +123,12 @@ export function CaseView({ id }: { id: string }) {
         </span>
       </header>
       <CaseBar d={d} />
+      {d.key_status === "parked" && (
+        <div className="text-[12px] text-muted-foreground">
+          Parked: {String(d.key.status ?? "").replace(/^parked:?\s*/i, "")}.
+          Runs leave this case out.
+        </div>
+      )}
       {d.problems.map((p, i) => (
         <div key={i} className="text-[12px] text-destructive">
           {p}
@@ -127,6 +148,67 @@ export function CaseView({ id }: { id: string }) {
       )}
       {e.kind === "view" && <ViewOnly d={d} e={e} info={info} />}
     </div>
+  );
+}
+
+// Park sets a case aside with a reason (runs leave it out, Mark ready waits);
+// Unpark takes it back as it was.
+function ParkButton({
+  parked,
+  busy,
+  park,
+}: {
+  parked: boolean;
+  busy: boolean;
+  park: (reason: string | null) => void;
+}) {
+  const [asking, setAsking] = useState(false);
+  const [reason, setReason] = useState("");
+  if (parked)
+    return (
+      <Button variant="ghost" disabled={busy} onClick={() => park(null)}>
+        Unpark
+      </Button>
+    );
+  if (!asking)
+    return (
+      <Button
+        variant="ghost"
+        title="Set this case aside: runs leave it out"
+        onClick={() => setAsking(true)}
+      >
+        Park
+      </Button>
+    );
+  const send = () => {
+    if (!reason.trim()) return;
+    park(reason.trim());
+    setAsking(false);
+    setReason("");
+  };
+  return (
+    <form
+      className="flex items-center gap-1"
+      onSubmit={(ev) => {
+        ev.preventDefault();
+        send();
+      }}
+    >
+      <input
+        autoFocus
+        value={reason}
+        onChange={(ev) => setReason(ev.target.value)}
+        onKeyDown={(ev) => ev.key === "Escape" && setAsking(false)}
+        placeholder="Why park it?"
+        className="h-7 w-56 rounded border border-border bg-transparent px-2 text-[12px]"
+      />
+      <Button type="submit" disabled={busy || !reason.trim()}>
+        Park
+      </Button>
+      <Button variant="ghost" type="button" onClick={() => setAsking(false)}>
+        Cancel
+      </Button>
+    </form>
   );
 }
 

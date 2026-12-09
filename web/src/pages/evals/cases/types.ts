@@ -1,6 +1,11 @@
 import type { Scale } from "./Ruler";
 import { enc } from "../ui";
-import { ERROR_TEXT_COLOR, OK_COLOR, ORANGE_COLOR } from "@/lib/tokens";
+import {
+  ERROR_TEXT_COLOR,
+  OK_COLOR,
+  ORANGE_COLOR,
+  SEMANTIC_WARNING_COLOR,
+} from "@/lib/tokens";
 
 export type Key = Record<string, unknown>;
 
@@ -71,9 +76,9 @@ export type Editor =
       kind: "stop";
       passes: Pass[];
       stop_after: string[];
+      /** The key says the stop lies past the saved passes. */
+      no_stop: boolean;
       buffer_passes: number;
-      /** The reviewer's call on the last pass: collected, not scored. */
-      last_pass: LastPass | null;
       target_nm: number | null;
     }
   | {
@@ -109,6 +114,8 @@ export interface CaseDetail {
   brief: string;
   brief_own: boolean;
   status: string;
+  /** keyed, unkeyed or parked (set aside: runs leave it out) */
+  key_status: string;
   problems: string[];
   source: Source;
   sample: string;
@@ -142,11 +149,7 @@ export const BAD = ERROR_TEXT_COLOR;
 export const NEW = ORANGE_COLOR;
 
 /** A second-tier grid cell: one to mill if there were time. */
-export const SECOND = "#ffd600";
-
-/** After the last pass the run polished: a pass too far, stop there, or one
- * more pass. */
-export type LastPass = "stop_before" | "stop_now" | "run_another";
+export const SECOND = SEMANTIC_WARNING_COLOR;
 
 export const casePath = (id: string) => `/evals/cases/${enc(id)}`;
 

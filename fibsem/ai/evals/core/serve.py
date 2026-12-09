@@ -65,6 +65,15 @@ class StatusChange(BaseModel):
     by: str = ""
 
 
+class Park(BaseModel):
+    reason: str
+    by: str = ""
+
+
+class Unpark(BaseModel):
+    by: str = ""
+
+
 class ScoreAnswer(BaseModel):
     choice: str
     note: str = ""
@@ -788,6 +797,18 @@ def cases_router(roots: Any) -> APIRouter:
         return casebook.detail(
             doing(lambda: casebook.set_status(found, body.status, body.by))
         )
+
+    @api.post("/{case_id}/park")
+    def park(case_id: str, body: Park):
+        found = case(case_id)
+        return casebook.detail(
+            doing(lambda: casebook.park(found, body.reason, body.by))
+        )
+
+    @api.post("/{case_id}/unpark")
+    def unpark(case_id: str, body: Unpark):
+        found = case(case_id)
+        return casebook.detail(doing(lambda: casebook.unpark(found, body.by)))
 
     @api.post("/{case_id}/undo")
     def undo(case_id: str):

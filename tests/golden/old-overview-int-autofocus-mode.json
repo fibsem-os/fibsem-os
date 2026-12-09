@@ -6,6 +6,6 @@
   "register_tiles": false,
   "rows": 2,
   "tile_mask": null,
-  "tile_order": "TYPEWRITER",
+  "tile_order": "SERPENTINE",
   "use_zstack": false
 }

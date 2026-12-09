@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { BAD, CaseDetail, Editor, GOOD, LastPass, imageUrl } from "./types";
+import { BAD, CaseDetail, Editor, GOOD, imageUrl } from "./types";
 import { Panel, AutoSave, Saver, Split, Stepper, useKeys } from "./parts";
 import { Zoom } from "./Zoom";
 import { Line, Ruler, lineMetres } from "./Ruler";
@@ -11,27 +11,10 @@ import { Dot } from "../ui";
 export const nm = (value?: number | null) =>
   value == null ? "-" : `${Math.round(value)} nm`;
 
-const LAST_PASS: { value: LastPass; label: string; title: string }[] = [
-  {
-    value: "stop_before",
-    label: "Stop before",
-    title: "The last pass went too far: it should have stopped earlier",
-  },
-  {
-    value: "stop_now",
-    label: "Stop now",
-    title: "Stopping after the last pass is right",
-  },
-  {
-    value: "run_another",
-    label: "Run another",
-    title: "It stopped too soon: polish at least one more pass",
-  },
-];
-
 /** Polishing: one pass large, the passes below in order, opening on the last
- * pass the run polished. The reviewer says whether to stop before it, stop
- * now, or run another; earlier passes are there to look back at. */
+ * pass the run polished. The key is where stopping is right, one pass or a
+ * span, or no stop in these passes. The call on the last pass (stop before,
+ * stop now, run another) sets that key. */
 export function StopEditor({
   d,
   e,
@@ -46,8 +29,9 @@ export function StopEditor({
   const names = e.passes.map((p) => p.name);
   const [stop, setStop] = useState(e.stop_after);
   const [buffer, setBuffer] = useState(e.buffer_passes);
-  const [last, setLast] = useState(e.last_pass);
-  const [at, setAt] = useState(Math.max(names.length - 1, 0));
+  const [noStop, setNoStop] = useState(e.no_stop);
+  const lastAt = Math.max(names.length - 1, 0);
+  const [at, setAt] = useState(lastAt);
   // the ruler: on or off, and one line per beam, kept from pass to pass
   const [measuring, setMeasuring] = useState(false);
   const [lines, setLines] = useState<{ sem?: Line | null; fib?: Line | null }>(
@@ -56,11 +40,11 @@ export function StopEditor({
   const reset = () => {
     setStop(e.stop_after);
     setBuffer(e.buffer_passes);
-    setLast(e.last_pass);
+    setNoStop(e.no_stop);
   };
   useEffect(reset, [e]);
   useEffect(() => {
-    setAt(Math.max(names.length - 1, 0));
+    setAt(Math.max(e.passes.length - 1, 0));
     setLines({});
   }, [e]);
   const measure = (on: boolean) => {
@@ -83,10 +67,11 @@ export function StopEditor({
   const changed =
     JSON.stringify(stop) !== JSON.stringify(e.stop_after) ||
     buffer !== e.buffer_passes ||
-    last !== e.last_pass;
-  const lastName = names[names.length - 1];
+    noStop !== e.no_stop;
   // the passes that count as right: the stop and the buffer either side
-  const ends = stop.map((s) => names.indexOf(s)).filter((i) => i >= 0);
+  const ends = (noStop ? [] : stop)
+    .map((s) => names.indexOf(s))
+    .filter((i) => i >= 0);
   const right = ends.length
     ? names.slice(
         Math.max(0, Math.min(...ends) - buffer),
@@ -99,6 +84,42 @@ export function StopEditor({
       : right[0]
     : "not set";
   const beams = (["sem", "fib"] as const).filter((b) => pass.images[b]);
+  const lastName = names[lastAt];
+  const stopAt = (i: number) => {
+    setStop([names[i]]);
+    setNoStop(false);
+    setAt(i);
+  };
+  // the call on the last pass, read back from the key
+  const call = noStop
+    ? "run_another"
+    : stop.length === 1 && stop[0] === lastName
+      ? "stop_now"
+      : stop.length && names.indexOf(stop[stop.length - 1]) < lastAt
+        ? "stop_before"
+        : null;
+  const calls = [
+    {
+      value: "stop_before",
+      label: "Stop before",
+      title:
+        "The last pass went too far: the stop is an earlier pass (the one before it; pick another with Stop here)",
+      set: () => stopAt(Math.max(lastAt - 1, 0)),
+    },
+    {
+      value: "stop_now",
+      label: "Stop now",
+      title: "Stopping after the last pass is right",
+      set: () => stopAt(lastAt),
+    },
+    {
+      value: "run_another",
+      label: "Run another",
+      title:
+        "It stopped too soon: no stop in these passes, so stopping after any of them is early",
+      set: () => setNoStop(true),
+    },
+  ];
   return (
     <Split
       main={
@@ -124,7 +145,7 @@ export function StopEditor({
                         </span>
                       </span>
                     ))
-                : "Drag on an image to measure; Shift- or right-drag moves it.")}
+                : "Drag on an image to measure; Shift- or right-drag moves the view.")}
           </div>
           <div
             className="grid gap-2"
@@ -165,7 +186,7 @@ export function StopEditor({
           </div>
           <div className="flex flex-wrap gap-1.5">
             {e.passes.map((p, i) => {
-              const keyed = stop.includes(p.name);
+              const keyed = !noStop && stop.includes(p.name);
               const near = !keyed && right.includes(p.name);
               return (
                 <button
@@ -219,12 +240,12 @@ export function StopEditor({
           <div className="flex flex-col gap-1.5">
             <div>
               After the last pass, {lastName}
-              {at !== names.length - 1 && (
+              {at !== lastAt && (
                 <>
                   {" "}
                   <button
                     className="cursor-pointer border-0 bg-transparent p-0 text-primary underline"
-                    onClick={() => setAt(names.length - 1)}
+                    onClick={() => setAt(lastAt)}
                   >
                     (show it)
                   </button>
@@ -232,61 +253,94 @@ export function StopEditor({
               )}
             </div>
             <div className="flex flex-wrap gap-1.5">
-              {LAST_PASS.map((o) => (
+              {calls.map((c) => (
                 <Button
-                  key={o.value}
-                  title={o.title}
-                  variant={last === o.value ? "primary" : "default"}
-                  onClick={() => setLast(last === o.value ? null : o.value)}
+                  key={c.value}
+                  title={c.title}
+                  variant={call === c.value ? "primary" : "default"}
+                  onClick={c.set}
                 >
-                  {o.label}
+                  {c.label}
                 </Button>
               ))}
             </div>
           </div>
-          <div className="text-muted-foreground">
-            Key stop after{" "}
-            <span style={{ color: GOOD }}>
-              {stop.length ? stop.join(" – ") : "nothing"}
-            </span>
-            . The last-pass call is collected, not scored yet.
+          <Button
+            className="self-start"
+            title="Make the pass shown the stop"
+            variant={
+              !noStop && stop.length === 1 && stop[0] === pass.name
+                ? "primary"
+                : "default"
+            }
+            onClick={() => stopAt(at)}
+          >
+            Stop here
+          </Button>
+          <div>
+            {noStop ? (
+              <span style={{ color: GOOD }}>No stop in these passes</span>
+            ) : (
+              <>
+                Stop after{" "}
+                <span style={{ color: GOOD }}>
+                  {stop.length ? stop.join(" – ") : "nothing"}
+                </span>
+              </>
+            )}
           </div>
           <AutoSave
-            next={
-              changed
-                ? {
-                    ...d.key,
-                    stop_after: stop.length === 1 ? stop[0] : stop,
-                    buffer_passes: buffer,
-                    last_pass: last ?? undefined,
-                  }
-                : null
-            }
+            next={changed ? stopKey(d.key, noStop, stop, buffer) : null}
             saver={saver}
             discard={reset}
           />
         </>
       }
       scoring={
-        <div className="flex flex-col gap-2">
-          <Stepper
-            label="Buffer"
-            title="Passes either side of the stop that still count as right"
-            value={buffer}
-            text={`± ${buffer} pass${buffer === 1 ? "" : "es"}`}
-            step={1}
-            min={0}
-            max={3}
-            set={setBuffer}
-          />
+        noStop ? (
           <p className="m-0 leading-relaxed text-muted-foreground">
-            The agent passes when the first pass it says stop at is in{" "}
-            {spanText}. Stopping before it fails as early, after it fails as
-            late.
+            The agent passes when it carries on after every pass. Stopping after
+            any of them fails as early.
           </p>
-        </div>
+        ) : (
+          <div className="flex flex-col gap-2">
+            <Stepper
+              label="Buffer"
+              title="Passes either side of the stop that still count as right"
+              value={buffer}
+              text={`± ${buffer} pass${buffer === 1 ? "" : "es"}`}
+              step={1}
+              min={0}
+              max={3}
+              set={setBuffer}
+            />
+            <p className="m-0 leading-relaxed text-muted-foreground">
+              The agent passes when the first pass it says stop at is in{" "}
+              {spanText}. Stopping before it fails as early, after it fails as
+              late.
+            </p>
+          </div>
+        )
       }
       info={info}
     />
   );
+}
+
+/** The key the editor saves: a stop (one pass or a span) with its buffer,
+ * or no stop in these passes. */
+function stopKey(
+  key: Record<string, unknown>,
+  noStop: boolean,
+  stop: string[],
+  buffer: number,
+): Record<string, unknown> {
+  const { stop_after: _stop, no_stop: _none, buffer_passes: _b, ...rest } = key;
+  return noStop
+    ? { ...rest, no_stop: true }
+    : {
+        ...rest,
+        stop_after: stop.length === 1 ? stop[0] : stop,
+        buffer_passes: buffer,
+      };
 }
