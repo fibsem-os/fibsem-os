@@ -105,6 +105,25 @@ def _add_make_sim(sub) -> None:
     )
 
 
+def _add_case_choice(common: argparse.ArgumentParser) -> None:
+    """Which of the cases a run takes."""
+    common.add_argument(
+        "--only", default=None, help="only cases whose path holds this text"
+    )
+    common.add_argument(
+        "--tier",
+        choices=("real", "sim", "all"),
+        default="all",
+        help="only real cases, or only sim cases (default: both, scored apart)",
+    )
+    common.add_argument(
+        "--drafts",
+        action="store_true",
+        help="run draft cases too (default: only cases a person marked ready, "
+        "and cases with no status, such as make-sim's)",
+    )
+
+
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="python -m fibsem.ai.evals")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -125,21 +144,7 @@ def _parser() -> argparse.ArgumentParser:
     )
     common.add_argument("--repeats", type=int, default=3)
     common.add_argument("--jobs", type=int, default=1, help="runs at once (default 1)")
-    common.add_argument(
-        "--only", default=None, help="only cases whose path holds this text"
-    )
-    common.add_argument(
-        "--tier",
-        choices=("real", "sim", "all"),
-        default="all",
-        help="only real cases, or only sim cases (default: both, scored apart)",
-    )
-    common.add_argument(
-        "--drafts",
-        action="store_true",
-        help="run draft cases too (default: only cases a person marked ready, "
-        "and cases with no status, such as make-sim's)",
-    )
+    _add_case_choice(common)
     common.add_argument("--effort", default=None)
     common.add_argument(
         "--budget-usd",
