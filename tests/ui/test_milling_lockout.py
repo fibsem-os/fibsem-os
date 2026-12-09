@@ -246,3 +246,40 @@ def test_the_lock_survives_the_workflow_enabling_this_widget(widget):
     assert widget.config_widget.isEnabled() is False
     _finish_milling(widget)
     assert widget.config_widget.isEnabled() is True
+
+
+# ── a panel with milling turned off ───────────────────────────────────────────
+
+
+def _stage_edit(widget) -> None:
+    """What any stage change does: the stage list says so."""
+    stages = widget.config_widget.milling_stages_widget
+    stages.stages_changed.emit(stages.get_stages())
+
+
+def test_an_editor_without_milling_stays_editable_through_a_service_mill(microscope):
+    """The Lamella tab's task editor has milling turned off, so it hears no mill end.
+    It used to read the service's run on any stage edit during a mill, lock, and
+    stay locked for every lamella until the app restarted."""
+    w = MillingTaskViewerWidget(
+        microscope=microscope,
+        milling_task_config=_config_with_a_stage(),
+        milling_enabled=False,
+    )
+    try:
+        with microscope.milling.runs.tracking("run_task"):
+            _stage_edit(w)
+            assert w.config_widget.isEnabled() is True
+        _stage_edit(w)
+        assert w.config_widget.isEnabled() is True
+    finally:
+        w.deleteLater()
+
+
+def test_the_milling_panel_still_locks_during_a_service_mill(widget, microscope):
+    """The counterpart: the panel that runs mills still follows anyone's."""
+    with microscope.milling.runs.tracking("run_task"):
+        _stage_edit(widget)
+        assert widget.config_widget.isEnabled() is False
+    widget.milling_widget._update_button_states()
+    assert widget.config_widget.isEnabled() is True

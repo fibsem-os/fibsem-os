@@ -110,7 +110,11 @@ class FibsemMillingWidget(QWidget):
 
     @property
     def _service_run(self) -> bool:
-        """A run on the milling service is going, whoever started it."""
+        """A run on the milling service is going, whoever started it. Not
+        followed by a panel with milling turned off (the Lamella tab's task
+        editor): it hears no run end, so a lock taken here would never lift."""
+        if not getattr(self.parent_widget, "_milling_enabled", True):
+            return False
         runs = getattr(getattr(self.microscope, "milling", None), "runs", None)
         latest = runs.latest if runs is not None else None
         return latest is not None and latest.state == RUNNING
