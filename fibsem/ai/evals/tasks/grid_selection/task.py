@@ -222,7 +222,8 @@ def _site_items(case: Case, runs: List[Run]) -> List[Dict[str, Any]]:
 def check_key(case: Case, key: Dict[str, Any]) -> List[str]:
     problems = [
         f"key cell without x_px, y_px: {cell}"
-        for cell in key.get("good") or []
+        for field in ("good", "second_tier")
+        for cell in key.get(field) or []
         if not {"x_px", "y_px"} <= set(cell)
     ]
     # keys from before cells: squares marked good and bad, a radius in px
@@ -250,7 +251,10 @@ def summary(d: Dict[str, Any]) -> str:
 
 
 def key_text(key: Dict[str, Any]) -> str:
-    return f"{len(key.get('good') or [])} good cells"
+    text = f"{len(key.get('good') or [])} good cells"
+    if key.get("second_tier"):
+        text += f", {len(key['second_tier'])} second-tier"
+    return text
 
 
 # Every case's brief, unless a case gives its own (an example twin, a coated

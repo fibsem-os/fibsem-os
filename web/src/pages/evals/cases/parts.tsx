@@ -18,7 +18,8 @@ export function Canvas({
 }: {
   src: string;
   size: [number, number];
-  onPick?: (x: number, y: number) => void;
+  /** A click: the image px under it, and whether alt (option) was held. */
+  onPick?: (x: number, y: number, alt: boolean) => void;
   /** Press, then move while held: the image px under the pointer, and how
    * many image px one screen px is (to grab a mark near the pointer). */
   onDrag?: (x: number, y: number, first: boolean, perScreenPx: number) => void;
@@ -44,7 +45,7 @@ export function Canvas({
   const click = (e: React.MouseEvent<SVGSVGElement>) => {
     if (!onPick || onDrag) return;
     const [x, y] = at(e);
-    onPick(x, y);
+    onPick(x, y, e.altKey);
   };
   const down = (e: React.PointerEvent<SVGSVGElement>) => {
     if (!onDrag || e.button !== 0) return;

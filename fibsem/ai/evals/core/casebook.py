@@ -153,6 +153,8 @@ def editor(case: Case) -> Dict[str, Any]:
             "kind": "points",
             "picture": _picture(case, inputs.get("overview") or _first_image(case)),
             "good": _points(key.get("good")),
+            # cells worth milling if there were time: collected, not scored
+            "second_tier": _points(key.get("second_tier")),
             # a pick on a good cell counts within this of its mark, on the film
             "tolerance_um": selection_task.tolerance_um(case, key),
             "example": key.get("example"),

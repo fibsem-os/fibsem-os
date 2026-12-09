@@ -43,6 +43,8 @@ export type Editor =
       kind: "points";
       picture: Picture | null;
       good: Point[];
+      /** Cells worth milling if there were time: collected, not scored. */
+      second_tier: Point[];
       tolerance_um: number;
       pixel_size_um: number | null;
       foreshortening: number;
@@ -133,6 +135,9 @@ export const GOOD = OK_COLOR;
 export const BAD = ERROR_TEXT_COLOR;
 
 export const NEW = ORANGE_COLOR;
+
+/** A second-tier grid cell: one to mill if there were time. */
+export const SECOND = "#ffd600";
 
 export const casePath = (id: string) => `/evals/cases/${enc(id)}`;
 
