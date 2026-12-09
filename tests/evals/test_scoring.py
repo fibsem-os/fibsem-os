@@ -162,6 +162,18 @@ def test_a_stop_counts_within_its_buffer_of_passes(polish_case):
     assert any("buffer_passes" in p for p in check_case(polish_case).problems)
 
 
+def test_a_key_can_say_no_pass_is_the_stop(polish_case):
+    # the lamella should have been polished past the last saved pass
+    polish_case.data["key"] = {"no_stop": True}
+    assert check_case(polish_case).problems == []
+    assert result(polish_case, walk(None)).result == "hit"
+    early = result(polish_case, walk("p4"))
+    assert early.result == "early" and early.details["passes_early"] == 1
+    assert early.details["key"] == "no stop"
+    polish_case.data["key"] = {"no_stop": True, "stop_after": "p2"}
+    assert any("no_stop" in p for p in check_case(polish_case).problems)
+
+
 def test_parts(tmp_path):
     passes = [
         {"name": n, "fib": f"experiment/{n}.tif"} for n in ("base", "top1", "bot1")

@@ -230,9 +230,10 @@ class FibsemOverviewSettingsWidget(QWidget):
         self.check_drift_correction = QCheckBox()
         self.check_register_tiles = QCheckBox()
         self.check_register_tiles.setToolTip(
-            "Experimental. Place each tile where it matches its neighbours rather "
-            "than where the grid planned it. Only applied when the tiles match the "
-            "stage steps; otherwise the overview is left as planned."
+            "Align the tiles from their overlaps: the run's stretch and turn is "
+            "fitted, and each tile is resampled so the mosaic has no seams and a "
+            "point picked on it maps to the right stage position. Left as planned "
+            "when the tiles don't match well enough."
         )
 
         form = self._form()

@@ -65,7 +65,9 @@ class OverviewResult:
     tiles turned off), ``requested_resolution`` the size asked for when the
     instrument scans another. ``estimate`` is the run's own estimate in seconds:
     the beam runner's counts the scanning only, the fluorescence runner's the whole
-    run. ``image`` is the mosaic, not part of the record.
+    run. ``run_estimate`` is the beam runner's whole-run estimate, from what the last
+    measured run's tiles took here (`pace`), or None before one. ``image`` is the
+    mosaic, not part of the record.
     """
 
     modality: str  # `MODALITY_BEAM` or `MODALITY_FLUORESCENCE` (tiling.progress)
@@ -86,6 +88,7 @@ class OverviewResult:
     started: Optional[datetime] = None
     ended: Optional[datetime] = None
     estimate: Optional[float] = None
+    run_estimate: Optional[float] = None
     mosaic_path: Optional[str] = None
     tiles_directory: Optional[str] = None
     record_path: Optional[str] = None
@@ -185,6 +188,7 @@ class OverviewResult:
             "ended": _time(self.ended),
             "duration": self.duration,
             "estimate": self.estimate,
+            "run_estimate": self.run_estimate,
             "autofocus": self.autofocus,
             "fluorescence": self.fluorescence,
             "paths": self._paths(),
@@ -220,6 +224,7 @@ class OverviewResult:
             ),
             "duration": self.duration,
             "estimate": self.estimate,
+            "run_estimate": self.run_estimate,
             "paths": self._paths(),
         }
         if self.error:

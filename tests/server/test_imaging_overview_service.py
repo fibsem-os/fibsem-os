@@ -92,10 +92,10 @@ def test_an_overview_runs_on_and_saves_inside_the_experiment(
     assert image["preview"] and image["summary"]["kind"] == "image"
     assert len(result["tile_paths"]) == 4
     assert all(os.path.isfile(path) for path in result["tile_paths"])
-    # Not asked to register: the tiles stay as planned, and the record says so.
+    # Aligning is on by default, and the record says what it did.
     overview = result["overview"]
-    assert overview["registration"]["requested"] is False
-    assert overview["registration"]["applied"] is False
+    assert overview["registration"]["requested"] is True
+    assert overview["registration"]["note"]
     assert overview["tiles_acquired"] == overview["tiles_total"]
     assert os.path.isfile(overview["paths"]["record"])
     # The stage comes back to where it started.

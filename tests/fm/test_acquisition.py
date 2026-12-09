@@ -33,6 +33,7 @@ from fibsem.fm.structures import (
 )
 from fibsem.imaging.reduce import PREVIEW_MAX_DIMENSION
 from fibsem.imaging.tiling.progress import TiledStatus
+from fibsem.imaging.tiling.registration import translation
 from fibsem.structures.settings import FibsemStagePosition, TileOrderStrategy
 from fibsem.structures.system import InsertableDeviceState
 
@@ -704,6 +705,7 @@ def _run_tileset(microscope, rows, cols, overlap=0.1):
             overlap=overlap,
             use_zstack=False,
             autofocus_mode=AutoFocusMode.NONE,
+            tile_order=TileOrderStrategy.TYPEWRITER,
         ),
     ).run()
 
@@ -843,6 +845,7 @@ def _runner(microscope, rows, cols, stop_event=None, overlap=0.1):
             overlap=overlap,
             use_zstack=False,
             autofocus_mode=AutoFocusMode.NONE,
+            tile_order=TileOrderStrategy.TYPEWRITER,
         ),
         stop_event=stop_event,
     )
@@ -2370,7 +2373,7 @@ def test_overview_parameters_align_tiles_is_off_by_default_and_round_trips():
 
 
 def test_stitching_places_each_tile_at_a_given_position(fm_microscope):
-    """With `positions`, a tile lands where it is told, in every channel, and the
+    """With `placements`, a tile lands where it is told, in every channel, and the
     mosaic keeps the size and centre of the planned one."""
     runner = FMTiledAcquisitionRunner(
         microscope=fm_microscope,
@@ -2385,12 +2388,14 @@ def test_stitching_places_each_tile_at_a_given_position(fm_microscope):
     planned = stitch_tileset(tileset, 0.1, centre_position=centre)
     h, w = tileset[0][0].data.shape[-2:]
     step_y, step_x = h - int(h * 0.1), w - int(w * 0.1)
-    positions = {
-        (r, c): (float(r * step_y), float(c * step_x)) for r in (0, 1) for c in (0, 1)
+    placements = {
+        (r, c): translation((float(r * step_y), float(c * step_x)))
+        for r in (0, 1)
+        for c in (0, 1)
     }
-    positions[(1, 1)] = (step_y + 9.0, step_x - 13.0)
+    placements[(1, 1)] = translation((step_y + 9.0, step_x - 13.0))
 
-    moved = stitch_tileset(tileset, 0.1, centre_position=centre, positions=positions)
+    moved = stitch_tileset(tileset, 0.1, centre_position=centre, placements=placements)
 
     assert moved.data.shape == planned.data.shape
     assert moved.metadata.stage_position.x == planned.metadata.stage_position.x

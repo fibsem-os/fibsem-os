@@ -134,7 +134,7 @@ class TestWhatWillBeAcquired:
         assert "3 × 3 grid" in line
         assert "10% overlap" in line
         assert "1400 × 1400" in line
-        assert "typewriter order" in line
+        assert "serpentine order" in line
 
     def test_a_masked_run_counts_only_what_it_will_acquire(self, dialog):
         """The chips are the only place the mask is stated in words."""
