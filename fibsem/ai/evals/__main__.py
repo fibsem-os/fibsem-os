@@ -15,7 +15,7 @@ import yaml
 from fibsem import paths
 from fibsem.ai.agent import playbooks, sources
 from fibsem.ai.evals import tasks as eval_tasks
-from fibsem.ai.evals.core import labruns, runlog, variants, visual
+from fibsem.ai.evals.core import folders, labruns, runlog, variants, visual
 from fibsem.ai.evals.core import matrix as matrix_mod
 from fibsem.ai.evals.core import replay as replay_mod
 from fibsem.ai.evals.core import report as report_mod
@@ -133,6 +133,12 @@ def _parser() -> argparse.ArgumentParser:
         choices=("real", "sim", "all"),
         default="all",
         help="only real cases, or only sim cases (default: both, scored apart)",
+    )
+    common.add_argument(
+        "--drafts",
+        action="store_true",
+        help="run draft cases too (default: only cases a person marked ready, "
+        "and cases with no status, such as make-sim's)",
     )
     common.add_argument("--effort", default=None)
     common.add_argument(
@@ -294,21 +300,55 @@ def _add_record_parsers(sub) -> None:
         "the agent disagreed",
     )
     serve.add_argument(
-        "runs", type=Path, nargs="?", help="a run folder, or a folder of them"
+        "runs",
+        type=Path,
+        nargs="?",
+        help="a run folder, or a folder of them, for this server only "
+        "(the saved folder list is always read)",
     )
-    serve.add_argument("--cases", type=Path, default=None, help="the cases folder")
-    serve.add_argument("--lab", type=Path, default=None, help="the lab runs folder")
+    serve.add_argument("--cases", type=Path, default=None, help="a cases folder")
+    serve.add_argument("--lab", type=Path, default=None, help="a lab runs folder")
     serve.add_argument("--port", type=int, default=8765)
+    listed = sub.add_parser(
+        "folders",
+        help="the folders serve reads (runs, cases and lab runs, found in "
+        "each), kept in ~/.fibsem/evals/folders.yaml: list, add or remove",
+    )
+    listed.add_argument("action", choices=["list", "add", "remove"])
+    listed.add_argument("path", nargs="?", type=Path)
+
+
+def _folders(args) -> int:
+    """List the saved folders, or add or remove one."""
+    if args.action == "list":
+        print(f"# {folders.list_file()}")
+        for path in folders.read():
+            there = "" if Path(path).expanduser().is_dir() else "  (not found)"
+            print(f"{path}{there}")
+        return 0
+    if args.path is None:
+        print(f"folders {args.action} needs a path")
+        return 2
+    try:
+        if args.action == "add":
+            print(f"added {folders.add(args.path)}")
+        else:
+            folders.remove(args.path)
+            print(f"removed {args.path}")
+    except folders.FolderError as e:
+        print(e)
+        return 2
+    return 0
 
 
 def _records(args) -> int:
     """rescore, serve, or import-run."""
     if args.command == "serve":
-        if args.runs is None and args.cases is None and args.lab is None:
-            print("serve needs a runs folder, --cases or --lab")
-            return 2
         serve_mod.serve(args.runs, args.cases, args.port, args.lab)
         return 0
+
+    if args.command == "folders":
+        return _folders(args)
 
     if args.command == "rescore":
         changed = runlog.rescore(args.out, args.cases)
@@ -353,6 +393,11 @@ def _setup(model, config, variant, playbook, version) -> dict:
         "playbook": playbook,
         **{k: version.get(k) for k in runlog.VERSION_KEYS},
     }
+
+
+def serve_main(argv=None) -> int:
+    """``fibsem-eval-server``: the same as ``python -m fibsem.ai.evals serve``."""
+    return main(["serve", *(sys.argv[1:] if argv is None else argv)])
 
 
 def main(argv=None) -> int:
@@ -423,7 +468,7 @@ def main(argv=None) -> int:
             print(text)
         return 0
 
-    if args.command in ("rescore", "import-run", "serve"):
+    if args.command in ("rescore", "import-run", "serve", "folders"):
         return _records(args)
 
     if args.command == "matrix-report":
@@ -442,6 +487,10 @@ def main(argv=None) -> int:
         if (args.only is None or args.only in c.path.as_posix())
         and args.tier in ("all", c.tier)
     ]
+    drafts = [c for c in cases if c.data.get("status") == "draft"]
+    if drafts and not args.drafts:
+        print(f"Leaving out {len(drafts)} draft cases (--drafts runs them too)")
+        cases = [c for c in cases if c not in drafts]
     broken = [c for c in cases if not check_case(c).ok]
     if broken:
         names = ", ".join(c.id for c in broken)

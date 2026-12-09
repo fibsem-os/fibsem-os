@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { CaseDetail, Editor, Key, NEW, imageUrl } from "./types";
+import { BAD, CaseDetail, Editor, Key, NEW, imageUrl } from "./types";
 import { Canvas, Panel, SaveRow, Saver, Split, Stepper } from "./parts";
 
 /** The pattern colours of the case's patterns picture (setup_ib_patterns.png). */
@@ -9,9 +9,75 @@ export const PATTERN = {
   fiducial: "lime",
 };
 
+type Point = { x: number; y: number };
+type Box = [number, number, number, number];
+
+/** A lamella's sizes in image px. */
+function sizes(lam: Record<string, number>, px: number) {
+  const um = (name: string, fallback = 0) => (lam[name] ?? fallback) * px;
+  return {
+    w: um("width"),
+    gap: um("spacing"),
+    up: um("upper_trench_height"),
+    lo: um("lower_trench_height"),
+    mw: um("micro_expansion_width", 0.5),
+    mh: um("micro_expansion_height", 18),
+    md: um("micro_expansion_distance", 10),
+    fx: um("fiducial_offset_x"),
+    fh: um("fiducial_height"),
+  };
+}
+
+/** The box round a lamella's milling at *at*, which a fiducial must clear. */
+function milled(at: Point, lam: Record<string, number>, px: number): Box {
+  const { w, gap, up, lo, mw, mh, md } = sizes(lam, px);
+  return [
+    Math.min(at.x - w / 2, at.x - md - mw / 2),
+    Math.min(at.y - gap / 2 - up, at.y - mh / 2),
+    Math.max(at.x + w / 2, at.x + md + mw / 2),
+    Math.max(at.y + gap / 2 + lo, at.y + mh / 2),
+  ];
+}
+
+const overlap = (a: Box, b: Box) =>
+  a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+
+/** Where the fiducial is: the person's mark, else where the protocol starts
+ * it beside the lamella. */
+function fiducialAt(
+  target: Point,
+  fid: Point | null,
+  lam: Record<string, number>,
+  px: number,
+): Point {
+  return fid ?? { x: target.x + sizes(lam, px).fx, y: target.y };
+}
+
+/** Whether a fiducial at *at* keeps the rules the score applies: inside the
+ * image, clear of its own lamella's milling and of each neighbour's. */
+function fiducialFits(
+  at: Point,
+  target: Point,
+  neighbours: Point[],
+  lam: Record<string, number>,
+  px: number,
+  size: [number, number],
+): boolean {
+  const half = sizes(lam, px).fh / 2;
+  const box: Box = [at.x - half, at.y - half, at.x + half, at.y + half];
+  const inside =
+    box[0] >= 0 && box[1] >= 0 && box[2] <= size[0] && box[3] <= size[1];
+  return (
+    inside &&
+    !overlap(box, milled(target, lam, px)) &&
+    !neighbours.some((n) => overlap(box, milled(n, lam, px)))
+  );
+}
+
 /** A lamella's milling at a point: its trenches and stress-relief cuts, the
  * dashed box around them that a fiducial must stay out of, and (for the
- * lamella being placed) its fiducial where the protocol starts it. */
+ * lamella being placed) its fiducial: at *fiducialPx* when given, else where
+ * the protocol starts it; red when it breaks a rule. */
 export function Footprint({
   at,
   lam,
@@ -19,33 +85,23 @@ export function Footprint({
   stroke,
   colour,
   fiducial,
+  fiducialPx,
+  fiducialBad,
   dim,
 }: {
-  at: { x: number; y: number };
+  at: Point;
   lam: Record<string, number>;
   px: number;
   stroke: number;
   colour: string;
   fiducial?: boolean;
+  fiducialPx?: Point | null;
+  fiducialBad?: boolean;
   dim?: boolean;
 }) {
-  const um = (name: string, fallback = 0) => (lam[name] ?? fallback) * px;
-  const [w, gap, up, lo] = [
-    um("width"),
-    um("spacing"),
-    um("upper_trench_height"),
-    um("lower_trench_height"),
-  ];
-  const [mw, mh, md] = [
-    um("micro_expansion_width", 0.5),
-    um("micro_expansion_height", 18),
-    um("micro_expansion_distance", 10),
-  ];
-  const [fx, fh] = [um("fiducial_offset_x"), um("fiducial_height")];
-  const left = Math.min(at.x - w / 2, at.x - md - mw / 2);
-  const right = Math.max(at.x + w / 2, at.x + md + mw / 2);
-  const top = Math.min(at.y - gap / 2 - up, at.y - mh / 2);
-  const bottom = Math.max(at.y + gap / 2 + lo, at.y + mh / 2);
+  const { w, gap, up, lo, mw, mh, md, fh } = sizes(lam, px);
+  const [left, top, right, bottom] = milled(at, lam, px);
+  const f = fiducialAt(at, fiducialPx ?? null, lam, px);
   return (
     <g fill="none" stroke={colour} strokeWidth={stroke} opacity={dim ? 0.6 : 1}>
       <g stroke={PATTERN.trench}>
@@ -72,9 +128,12 @@ export function Footprint({
       />
       {fiducial && fh > 0 && (
         <path
-          stroke={PATTERN.fiducial}
-          strokeDasharray={`${stroke * 3} ${stroke * 2}`}
-          d={`M${at.x + fx - fh / 2} ${at.y - fh / 2}L${at.x + fx + fh / 2} ${at.y + fh / 2}M${at.x + fx - fh / 2} ${at.y + fh / 2}L${at.x + fx + fh / 2} ${at.y - fh / 2}`}
+          stroke={fiducialBad ? BAD : PATTERN.fiducial}
+          strokeWidth={fiducialPx ? stroke * 1.5 : stroke}
+          strokeDasharray={
+            fiducialPx ? undefined : `${stroke * 3} ${stroke * 2}`
+          }
+          d={`M${f.x - fh / 2} ${f.y - fh / 2}L${f.x + fh / 2} ${f.y + fh / 2}M${f.x - fh / 2} ${f.y + fh / 2}L${f.x + fh / 2} ${f.y - fh / 2}`}
         />
       )}
       <path
@@ -85,7 +144,8 @@ export function Footprint({
 }
 
 /** Site placement: the FIB image and the person's lamella mark with the
- * protocol's milling drawn around it; drag it to move it. */
+ * protocol's milling drawn around it; the lamella and its fiducial (grabbed
+ * near its centre) each move on their own. */
 export function TargetEditor({
   d,
   e,
@@ -98,9 +158,13 @@ export function TargetEditor({
   info: Panel;
 }) {
   const [target, setTarget] = useState(e.target_px);
+  const [fid, setFid] = useState<Point | null>(e.fiducial_px ?? null);
   const [tolerance, setTolerance] = useState(e.tolerance_um);
+  // what a press grabbed: the fiducial or the lamella (each moves alone)
+  const [grabbed, setGrabbed] = useState<"lamella" | "fiducial">("lamella");
   const reset = () => {
     setTarget(e.target_px);
+    setFid(e.fiducial_px ?? null);
     setTolerance(e.tolerance_um);
   };
   useEffect(reset, [e]);
@@ -108,12 +172,36 @@ export function TargetEditor({
     return (
       <p className="text-[13px] text-destructive">The FIB image is missing.</p>
     );
-  const moved = JSON.stringify(target) !== JSON.stringify(e.target_px);
+  const moved =
+    JSON.stringify(target) !== JSON.stringify(e.target_px) ||
+    JSON.stringify(fid) !== JSON.stringify(e.fiducial_px ?? null);
   const changed = moved || tolerance !== e.tolerance_um;
   const px = e.pixel_size_um ? 1 / e.pixel_size_um : 0;
   const stroke = e.picture.size[0] / 400;
-  const drag = (x: number, y: number) =>
-    setTarget({ x: Math.round(x), y: Math.round(y) });
+  const neighbours = e.neighbours_px ?? [];
+  const f = target && px > 0 ? fiducialAt(target, fid, e.lamella_um, px) : null;
+  const fits =
+    !f ||
+    !target ||
+    fiducialFits(f, target, neighbours, e.lamella_um, px, e.picture.size);
+  const drag = (x: number, y: number, first: boolean, perScreenPx: number) => {
+    const at = { x: Math.round(x), y: Math.round(y) };
+    let what = grabbed;
+    if (first) {
+      // a press within reach of the fiducial's centre takes the fiducial
+      const reach = Math.max(sizes(e.lamella_um, px).fh / 2, 12 * perScreenPx);
+      what = f && Math.hypot(x - f.x, y - f.y) <= reach ? "fiducial" : "lamella";
+      setGrabbed(what);
+    }
+    if (what === "fiducial") {
+      setFid(at);
+      return;
+    }
+    if (first && !fid && f)
+      // the two move independently: the fiducial stays where it was
+      setFid({ x: Math.round(f.x), y: Math.round(f.y) });
+    setTarget(at);
+  };
   return (
     <Split
       main={
@@ -122,7 +210,7 @@ export function TargetEditor({
           size={e.picture.size}
           onDrag={drag}
         >
-          {(e.neighbours_px ?? []).map((n, i) => (
+          {neighbours.map((n, i) => (
             <Footprint
               key={i}
               at={n}
@@ -142,6 +230,8 @@ export function TargetEditor({
                 stroke={stroke}
                 colour={moved ? NEW : "#ffffff"}
                 fiducial
+                fiducialPx={fid}
+                fiducialBad={!fits}
               />
               <circle
                 cx={target.x}
@@ -160,14 +250,30 @@ export function TargetEditor({
       side={
         <>
           <p className="m-0 text-muted-foreground">
-            Drag the lamella to where you would place it.
+            Drag the lamella to where you would place it, and the fiducial
+            (the X) to where it should go. Each moves on its own.
           </p>
+          {fid && (
+            <button
+              onClick={() => setFid(null)}
+              className="cursor-pointer self-start border-0 bg-transparent p-0 text-[12px] text-link hover:underline"
+            >
+              Put the fiducial back at the protocol's place
+            </button>
+          )}
+          {!fits && (
+            <p className="m-0 text-[12px] text-destructive">
+              The fiducial breaks a rule: it must be inside the image and clear
+              of the milling (the dashed boxes).
+            </p>
+          )}
           <SaveRow
             changed={changed}
             saver={saver}
             save={() => {
               const key: Key = { ...d.key, target_px: target };
-              delete key.fiducial_px;
+              if (fid) key.fiducial_px = fid;
+              else delete key.fiducial_px;
               key.tolerance_um = tolerance;
               saver.save(key);
             }}

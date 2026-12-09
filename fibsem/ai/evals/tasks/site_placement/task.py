@@ -266,6 +266,9 @@ def draw_setup_placement(case: Case, runs: List[Run]):
             ax.add_patch(
                 Circle((at["x"], at["y"]), radius, fill=False, ec=KEY, ls="--")
             )
+    fid = case.key.get("fiducial_px") or {}
+    if "x" in fid:
+        ax.plot(fid["x"], fid["y"], "+", color=KEY, ms=16, mew=2.5)
     results = []
     for n, (result, answer) in enumerate(runs):
         try:
@@ -280,7 +283,10 @@ def draw_setup_placement(case: Case, runs: List[Run]):
             f"r{result['repeat']} {score_case(case, answer or {})[0].result}"
         )
     ax.set_title(
-        ("FIB image. circle: the lamella's mark and how close an answer must be")
+        (
+            "FIB image. circle: the lamella's mark and how close an answer must be"
+            + ("; +: the marked fiducial" if "x" in fid else "")
+        )
         + (f"\n{'; '.join(results)}" if results else ""),
         fontsize=9,
     )
@@ -311,7 +317,33 @@ def check_key(case: Case, key: Dict[str, Any]) -> List[str]:
         problems.append(f"key tolerance_um {tolerance!r} is not a positive number")
     if not pixel_size_um(case):
         problems.append("no inputs fib_pixel_size_um")
+    problems += _check_fiducial(case, key)
     return problems
+
+
+def _check_fiducial(case: Case, key: Dict[str, Any]) -> List[str]:
+    """A marked fiducial (``fiducial_px``, optional) must be a point that
+    keeps the fiducial rules with the key's lamella."""
+    fid, target = key.get("fiducial_px"), key.get("target_px") or {}
+    if fid is None:
+        return []
+    try:
+        fx, fy = float(fid["x"]), float(fid["y"])
+    except (KeyError, TypeError, ValueError):
+        return ["key fiducial_px has no x, y"]
+    size = pixel_size_um(case)
+    if not size or not {"x", "y"} <= set(target):
+        return []
+    try:
+        box = fiducial_box(case_lamella(case), float(size), fx, fy)
+    except KeyError:
+        return []
+    broken = [
+        r.replace("_", " ")
+        for r, ok in fiducial_rules(case, box, (target["x"], target["y"])).items()
+        if not ok
+    ]
+    return [f"key fiducial_px is not {', '.join(broken)}"] if broken else []
 
 
 def summary(d: Dict[str, Any]) -> str:

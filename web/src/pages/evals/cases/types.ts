@@ -4,6 +4,11 @@ export type Key = Record<string, unknown>;
 
 export interface CaseRow {
   id: string;
+  /** What the case's routes take: its id, or id@tag when two cases folders
+   * hold that id. */
+  ref: string;
+  /** The cases folder it is in. */
+  root: string;
   task: string;
   status: string;
   problems: number;
@@ -45,6 +50,8 @@ export type Editor =
       kind: "target";
       picture: Picture | null;
       target_px: { x: number; y: number } | null;
+      /** The person's fiducial, when they moved it from the protocol's place. */
+      fiducial_px?: { x: number; y: number } | null;
       tolerance_um: number;
       neighbours_px?: { x: number; y: number }[];
       pixel_size_um: number | null;

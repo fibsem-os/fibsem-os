@@ -14,7 +14,7 @@ import numpy as np
 import yaml
 from PIL import Image
 
-from fibsem.ai.evals.core import review, runner, visual
+from fibsem.ai.evals.core import folders, review, runner, visual
 from fibsem.ai.evals.core.cases import (
     Case,
     _key_problems,
@@ -24,6 +24,7 @@ from fibsem.ai.evals.core.cases import (
     load_case,
     stop_passes,
 )
+from fibsem.ai.evals.core.folders import Roots, paths
 from fibsem.ai.evals.tasks.grid_selection import task as selection_task
 from fibsem.ai.evals.tasks.milling_polishing import task as polishing_task
 from fibsem.ai.evals.tasks.site_coincidence import task as coincidence_task
@@ -46,25 +47,38 @@ class NotFound(CaseBookError):
 # --- finding cases -------------------------------------------------------------
 
 
-def _cases(root: Path) -> Dict[str, Case]:
-    return {c.id: c for c in find_cases(root)}
+def find(roots: Roots, ref: str) -> Case:
+    """The case *ref* names: its id, or ``id@tag`` for the one in the cases
+    folder with that tag (two folders can hold the same id). A bare id is the
+    first folder's."""
+    case_id, _, want = ref.rpartition("@") if "@" in ref else (ref, "", "")
+    for root in paths(roots):
+        if want and folders.tag(root) != want:
+            continue
+        for case in find_cases(root):
+            if case.id == case_id:
+                return case
+    where = ", ".join(str(r) for r in paths(roots)) or "no cases folder"
+    raise NotFound(f"no case {ref!r} in {where}")
 
 
-def find(root: Path, case_id: str) -> Case:
-    case = _cases(root).get(case_id)
-    if case is None:
-        raise NotFound(f"no case {case_id!r} under {root}")
-    return case
-
-
-def listing(root: Path) -> List[Dict[str, Any]]:
-    """One row per case, in folder order."""
+def listing(roots: Roots) -> List[Dict[str, Any]]:
+    """One row per case, folder by folder; a case whose id is also in another
+    folder is addressed by ``id@tag`` (its *ref*)."""
+    found = [(root, case) for root in paths(roots) for case in find_cases(root)]
+    seen: Dict[str, int] = {}
+    for _, case in found:
+        seen[case.id] = seen.get(case.id, 0) + 1
     rows = []
-    for case in find_cases(root):
+    for root, case in found:
         source = case.data.get("source") or {}
         rows.append(
             {
                 "id": case.id,
+                "ref": case.id
+                if seen[case.id] == 1
+                else f"{case.id}@{folders.tag(root)}",
+                "root": str(root),
                 "task": case.task,
                 "tier": case.tier,
                 "folder": case.path.relative_to(root).as_posix(),
@@ -157,6 +171,8 @@ def editor(case: Case) -> Dict[str, Any]:
             "kind": "target",
             "picture": _picture(case, inputs.get("fib_image") or _first_image(case)),
             "target_px": key.get("target_px"),
+            # where the person put the fiducial, when not the protocol's place
+            "fiducial_px": key.get("fiducial_px"),
             # an answer hits within this of the lamella mark
             "tolerance_um": key.get("tolerance_um") or placement_task.TOLERANCE_UM,
             # other lamellae on the image, whose milling the fiducial must clear
@@ -331,7 +347,8 @@ STATUSES = ("draft", "ready")
 
 
 def set_status(case: Case, status: str, by: str = "") -> Case:
-    """Mark the case draft or ready; ready only once its key has no problems.
+    """Mark the case draft or ready; ready only once it has a key with no
+    problems.
     The old status goes on the review log so Undo puts it back."""
     if status not in STATUSES:
         raise CaseBookError(f"status {status!r} is not one of {', '.join(STATUSES)}")
@@ -340,6 +357,8 @@ def set_status(case: Case, status: str, by: str = "") -> Case:
         return case
     if status == "ready":
         problems = check_case(case).problems
+        if case.status == "unkeyed":
+            problems.insert(0, "it has no key yet")
         if problems:
             raise CaseBookError("not ready: " + "; ".join(problems))
     review._write_status(case, status)
@@ -360,9 +379,13 @@ def set_status(case: Case, status: str, by: str = "") -> Case:
 
 def save_key(case: Case, key: Dict[str, Any], by: str = "") -> Case:
     """Write *key* as the case's key, if its task accepts it; the old key
-    goes on the review log so Undo puts it back."""
+    goes on the review log so Undo puts it back. A key still marked to do
+    (a draft made with no answer to key it from) is keyed by the save."""
     if not isinstance(key, dict):
         raise CaseBookError("a key is a mapping")
+    if str(key.get("status", "")).lower().startswith("todo"):
+        # a person saving the key is what the to-do waited for
+        key = {k: v for k, v in key.items() if k != "status"}
     try:
         problems = _key_problems(Case(path=case.path, data={**case.data, "key": key}))
     except (AttributeError, KeyError, TypeError, ValueError) as e:

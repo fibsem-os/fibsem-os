@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { CasesView } from "@/pages/evals/Cases";
+import { FoldersButton } from "@/pages/evals/Folders";
 import { RunReview } from "@/pages/evals/RunReview";
 import { RunsView } from "@/pages/evals/Runs";
 
 // The evals page, served by `python -m fibsem.ai.evals serve` on this
-// computer. Cases: each case viewed, its key edited, and feedback on it.
+// computer, from the folders in its folder list (Folders, top right). Cases: each case viewed, its key edited, and feedback on it.
 // Runs: every eval run, compared and followed over time, and the lab runs;
 // a run opens in its review, and a case of it in the case review.
 
@@ -31,6 +32,9 @@ export function EvalsPage() {
             {p}
           </button>
         ))}
+        <span className="ml-auto pb-1">
+          <FoldersButton />
+        </span>
       </header>
       {page === "Cases" && <CasesView />}
       {page === "Runs" && (
