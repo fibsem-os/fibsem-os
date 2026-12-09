@@ -1,6 +1,14 @@
 import { useEffect, useState } from "react";
 import { BAD, CaseDetail, Editor, Key, NEW, imageUrl } from "./types";
-import { Canvas, Panel, SaveRow, Saver, Split, Stepper } from "./parts";
+import {
+  Canvas,
+  LegendItem,
+  Panel,
+  AutoSave,
+  Saver,
+  Split,
+  Stepper,
+} from "./parts";
 import { TEXT_MUTED_COLOR } from "@/lib/tokens";
 
 /** The pattern colours of the case's patterns picture (setup_ib_patterns.png). */
@@ -79,6 +87,96 @@ function fiducialFits(
  * dashed box around them that a fiducial must stay out of, and (for the
  * lamella being placed) its fiducial: at *fiducialPx* when given, else where
  * the protocol starts it; red when it breaks a rule. */
+/** What the placement marks mean. */
+function legend(others: boolean): LegendItem[] {
+  const dash = "3 2";
+  return [
+    {
+      label: "Trenches",
+      mark: <rect x="1" y="2" width="14" height="6" stroke={PATTERN.trench} />,
+    },
+    {
+      label: "Stress relief",
+      mark: <rect x="5" y="1" width="6" height="8" stroke={PATTERN.relief} />,
+    },
+    {
+      label: "Fiducial",
+      mark: <path d="M4 1L12 9M4 9L12 1" stroke={PATTERN.fiducial} />,
+    },
+    {
+      label: "Milled area",
+      mark: (
+        <rect
+          x="1"
+          y="1"
+          width="14"
+          height="8"
+          stroke="white"
+          strokeDasharray={dash}
+        />
+      ),
+    },
+    {
+      label: "Hits within",
+      mark: <circle cx="8" cy="5" r="4" stroke="white" strokeDasharray="2 2" />,
+    },
+    ...(others
+      ? [
+          {
+            label: "Other lamella",
+            mark: (
+              <g stroke={TEXT_MUTED_COLOR}>
+                <rect
+                  x="1"
+                  y="1"
+                  width="14"
+                  height="8"
+                  strokeDasharray={dash}
+                />
+                <path d="M5 5H11M8 2V8" />
+              </g>
+            ),
+          },
+        ]
+      : []),
+  ];
+}
+
+/** Another lamella on the image: its centre and the ground its milling
+ * takes (which this lamella's fiducial must stay clear of), no patterns. */
+function Neighbour({
+  at,
+  lam,
+  px,
+  stroke,
+}: {
+  at: Point;
+  lam: Record<string, number>;
+  px: number;
+  stroke: number;
+}) {
+  const [left, top, right, bottom] = milled(at, lam, px);
+  return (
+    <g
+      pointerEvents="none"
+      fill="none"
+      stroke={TEXT_MUTED_COLOR}
+      strokeWidth={stroke}
+    >
+      <rect
+        x={left}
+        y={top}
+        width={right - left}
+        height={bottom - top}
+        strokeDasharray={`${stroke * 3} ${stroke * 2}`}
+      />
+      <path
+        d={`M${at.x - stroke * 6} ${at.y}H${at.x + stroke * 6}M${at.x} ${at.y - stroke * 6}V${at.y + stroke * 6}`}
+      />
+    </g>
+  );
+}
+
 export function Footprint({
   at,
   lam,
@@ -88,7 +186,6 @@ export function Footprint({
   fiducial,
   fiducialPx,
   fiducialBad,
-  dim,
 }: {
   at: Point;
   lam: Record<string, number>;
@@ -98,13 +195,12 @@ export function Footprint({
   fiducial?: boolean;
   fiducialPx?: Point | null;
   fiducialBad?: boolean;
-  dim?: boolean;
 }) {
   const { w, gap, up, lo, mw, mh, md, fh } = sizes(lam, px);
   const [left, top, right, bottom] = milled(at, lam, px);
   const f = fiducialAt(at, fiducialPx ?? null, lam, px);
   return (
-    <g fill="none" stroke={colour} strokeWidth={stroke} opacity={dim ? 0.6 : 1}>
+    <g fill="none" stroke={colour} strokeWidth={stroke}>
       <g stroke={PATTERN.trench}>
         <rect x={at.x - w / 2} y={at.y - gap / 2 - up} width={w} height={up} />
         <rect x={at.x - w / 2} y={at.y + gap / 2} width={w} height={lo} />
@@ -142,6 +238,20 @@ export function Footprint({
       />
     </g>
   );
+}
+
+/** The key with this lamella place, fiducial mark (none: the protocol's
+ * place) and tolerance. */
+function targetKey(
+  key: Key,
+  target: Point,
+  fid: Point | null,
+  tolerance: number,
+): Key {
+  const next: Key = { ...key, target_px: target, tolerance_um: tolerance };
+  if (fid) next.fiducial_px = fid;
+  else delete next.fiducial_px;
+  return next;
 }
 
 /** Site placement: the FIB image and the person's lamella mark with the
@@ -191,7 +301,8 @@ export function TargetEditor({
     if (first) {
       // a press within reach of the fiducial's centre takes the fiducial
       const reach = Math.max(sizes(e.lamella_um, px).fh / 2, 12 * perScreenPx);
-      what = f && Math.hypot(x - f.x, y - f.y) <= reach ? "fiducial" : "lamella";
+      what =
+        f && Math.hypot(x - f.x, y - f.y) <= reach ? "fiducial" : "lamella";
       setGrabbed(what);
     }
     if (what === "fiducial") {
@@ -210,18 +321,18 @@ export function TargetEditor({
           src={imageUrl(d.id, e.picture.path)}
           size={e.picture.size}
           onDrag={drag}
+          legend={legend(neighbours.length > 0)}
         >
-          {neighbours.map((n, i) => (
-            <Footprint
-              key={i}
-              at={n}
-              lam={e.lamella_um}
-              px={px}
-              stroke={stroke}
-              colour={TEXT_MUTED_COLOR}
-              dim
-            />
-          ))}
+          {px > 0 &&
+            neighbours.map((n, i) => (
+              <Neighbour
+                key={i}
+                at={n}
+                lam={e.lamella_um}
+                px={px}
+                stroke={stroke}
+              />
+            ))}
           {target && px > 0 && (
             <>
               <Footprint
@@ -251,8 +362,8 @@ export function TargetEditor({
       side={
         <>
           <p className="m-0 text-muted-foreground">
-            Drag the lamella to where you would place it, and the fiducial
-            (the X) to where it should go. Each moves on its own.
+            Drag the lamella to where you would place it, and the fiducial (the
+            X) to where it should go. Each moves on its own.
           </p>
           {fid && (
             <button
@@ -268,16 +379,13 @@ export function TargetEditor({
               of the milling (the dashed boxes).
             </p>
           )}
-          <SaveRow
-            changed={changed}
+          <AutoSave
+            next={
+              changed && target
+                ? targetKey(d.key, target, fid, tolerance)
+                : null
+            }
             saver={saver}
-            save={() => {
-              const key: Key = { ...d.key, target_px: target };
-              if (fid) key.fiducial_px = fid;
-              else delete key.fiducial_px;
-              key.tolerance_um = tolerance;
-              saver.save(key);
-            }}
             discard={reset}
           />
         </>
@@ -296,8 +404,8 @@ export function TargetEditor({
           />
           <p className="m-0 leading-relaxed text-muted-foreground">
             The fiducial passes when it is wholly inside the image and clear of
-            this lamella's milling (the dashed box) and each neighbour's. Both
-            must pass.
+            this lamella's milling (the dashed box) and every other lamella's
+            (the grey boxes). Both must pass.
           </p>
         </div>
       }

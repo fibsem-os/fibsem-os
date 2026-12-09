@@ -1,9 +1,10 @@
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { Key } from "./types";
+import { Zoom } from "./Zoom";
 
-/** An image with an SVG over it in the image's own px. */
+/** An image with an SVG over it in the image's own px, zoomable. */
 export function Canvas({
   src,
   size,
@@ -11,6 +12,7 @@ export function Canvas({
   onDrag,
   children,
   layers,
+  legend,
 }: {
   src: string;
   size: [number, number];
@@ -20,6 +22,8 @@ export function Canvas({
   onDrag?: (x: number, y: number, first: boolean, perScreenPx: number) => void;
   children?: ReactNode;
   layers?: ReactNode;
+  /** What the marks mean, over the picture's corner. */
+  legend?: LegendItem[];
 }) {
   const [w, h] = size;
   const [held, setHeld] = useState(false);
@@ -49,12 +53,15 @@ export function Canvas({
     onDrag(x, y, false, scale);
   };
   return (
-    <div
-      className="relative w-full overflow-hidden rounded bg-black"
+    <Zoom
+      className="w-full rounded bg-black"
       style={{
         aspectRatio: `${w} / ${h}`,
         width: `min(100%, calc((100vh - 120px) * ${w / h}))`,
       }}
+      dragMoves={!onPick && !onDrag}
+      reset={src}
+      overlay={legend && <Legend items={legend} />}
     >
       <img
         src={src}
@@ -79,6 +86,25 @@ export function Canvas({
       >
         {children}
       </svg>
+    </Zoom>
+  );
+}
+
+/** One line of a picture's legend: a small drawing of the mark (in a
+ * 16 x 10 SVG box) and what it is. */
+export type LegendItem = { label: string; mark: ReactNode };
+
+function Legend({ items }: { items: LegendItem[] }) {
+  return (
+    <div className="pointer-events-none absolute bottom-2 left-2 flex flex-col gap-0.5 rounded bg-black/70 px-2 py-1.5 text-[11px] leading-tight text-white">
+      {items.map((i) => (
+        <span key={i.label} className="flex items-center gap-1.5">
+          <svg viewBox="0 0 16 10" className="h-2.5 w-4 shrink-0" fill="none">
+            {i.mark}
+          </svg>
+          {i.label}
+        </span>
+      ))}
     </div>
   );
 }
@@ -91,41 +117,65 @@ export type Saver = {
   canUndo: boolean;
 };
 
-/** Save and Discard while there is a change; Undo of the last save when not. */
-export function SaveRow({
-  changed,
+/** Saves the editor's key a moment after the last change (*next*, null
+ * when nothing changed), and once more when the editor closes; Undo steps
+ * back through the saves. A key the case refuses stays unsaved, with why
+ * and a Discard. */
+export function AutoSave({
+  next,
   saver,
-  save,
   discard,
 }: {
-  changed: boolean;
+  next: Key | null;
   saver: Saver;
-  save: () => void;
   discard: () => void;
 }) {
+  const text = next ? JSON.stringify(next) : "";
+  const tried = useRef("");
+  const pending = useRef({ text, save: saver.save });
+  pending.current = { text, save: saver.save };
+  useEffect(() => {
+    if (!text) tried.current = ""; // saved, or back as it was
+    if (!text || text === tried.current) return;
+    const t = setTimeout(() => {
+      tried.current = text;
+      saver.save(JSON.parse(text));
+    }, 600);
+    return () => clearTimeout(t);
+    // saver.save changes every render; the key text is what matters
+  }, [text]);
+  // a change not yet saved when the editor closes (another case opened)
+  useEffect(
+    () => () => {
+      const { text, save } = pending.current;
+      if (text && text !== tried.current) save(JSON.parse(text));
+    },
+    [],
+  );
+  const refused = !!text && text === tried.current && !!saver.error;
   return (
     <div className="flex flex-col gap-1.5">
-      {changed ? (
-        <div className="flex gap-2">
-          <Button disabled={saver.busy} variant="primary" onClick={save}>
-            Save
-          </Button>
-          <Button disabled={saver.busy} variant="ghost" onClick={discard}>
+      <div className="flex items-center gap-2 text-[12px] text-muted-foreground">
+        <span>
+          {saver.busy
+            ? "Saving…"
+            : refused
+              ? "Not saved"
+              : text
+                ? "Changed"
+                : "Saved"}
+        </span>
+        {refused && (
+          <Button variant="ghost" onClick={discard}>
             Discard
           </Button>
-        </div>
-      ) : (
-        saver.canUndo && (
-          <Button
-            className="self-start"
-            disabled={saver.busy}
-            variant="ghost"
-            onClick={saver.undo}
-          >
-            Undo last save
+        )}
+        {!text && saver.canUndo && (
+          <Button variant="ghost" disabled={saver.busy} onClick={saver.undo}>
+            Undo
           </Button>
-        )
-      )}
+        )}
+      </div>
       {saver.error ? (
         <p className="m-0 text-[12px] text-destructive">
           {String(saver.error)}
@@ -266,4 +316,3 @@ export function Section({
 
 /** The side panel, given the editor's tools. */
 export type Panel = (tools: ReactNode, scoring?: ReactNode) => ReactNode;
-
