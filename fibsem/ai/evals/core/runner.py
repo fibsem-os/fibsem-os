@@ -35,7 +35,7 @@ import yaml
 from fibsem import __version__, paths
 from fibsem.ai.agent import files, manager, mirror, playbooks, sources
 from fibsem.ai.evals import tasks
-from fibsem.ai.evals.core import variants
+from fibsem.ai.evals.core import ablations
 from fibsem.ai.evals.core.cases import Case, case_brief, input_paths, key_hash
 from fibsem.ai.evals.core.scoring import score_case
 from fibsem.ai.evals.sim import live_runs as live
@@ -85,9 +85,9 @@ class RunConfig:
     server_wait_s: float = 120.0
     # Runs at once: each has its own App Server, on its own port.
     jobs: int = 1
-    # The ablation variant (`variants.VARIANTS`): the run's playbook with one thing
-    # taken out; ``base`` changes nothing. The playbook decides code mode.
-    variant: str = variants.BASE
+    # The ablation the runs start on (`ablations`), which names its own
+    # playbook; None runs *playbook* as it is. The playbook decides code mode.
+    ablation: Optional[ablations.Ablation] = None
     # The knowledge each run starts from; the lab's own when None.
     knowledge: Optional[Path] = None
     agent_command: List[str] = field(default_factory=lambda: agent_command())
@@ -304,21 +304,23 @@ def agent_run(
     folder: Path,
     result: Dict[str, Any],
 ) -> List[str]:
-    """The agent's command for a run: its playbook written for the run's variant
-    into *home* (`variants`), and what it runs with noted in *result*."""
+    """The agent's command for a run: its playbook, with the run's ablation
+    made, written into *home* (`ablations`), and what it runs with noted in
+    *result*."""
     # The run chooses the playbook, never the case: a case says only what is
     # tested and how it is scored.
-    playbook = config.playbook or playbooks.DEFAULT
+    ablation = config.ablation or ablations.Ablation(
+        playbook=config.playbook or playbooks.DEFAULT
+    )
+    playbook = ablation.playbook
     try:
-        variant = variants.write(
-            config.variant, playbook, home, checkout(), folder / variants.KEPT
-        )
-    except variants.VariantError as error:
+        built = ablations.build(ablation, home, checkout(), folder / ablations.KEPT)
+    except ablations.AblationError as error:
         raise RunnerError(str(error)) from None
     command = config.agent_command + [
         "--session-id",
         session_id,
-        "--code" if variant["mode"] == "code" else "--files",
+        "--code" if built["mode"] == "code" else "--files",
         str(folder / "work"),
         "--goal",
         goal_text(case),
@@ -333,9 +335,9 @@ def agent_run(
     result["session_id"] = session_id
     result["model"] = config.model or "default"
     result["effort"] = config.effort
-    result["code"] = variant["mode"] == "code"
+    result["code"] = built["mode"] == "code"
     result["playbook"] = playbook
-    result["variant"] = variant
+    result["ablation"] = built
     return command
 
 

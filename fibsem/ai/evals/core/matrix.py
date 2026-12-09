@@ -1,6 +1,6 @@
 """A matrix run: the same cases, on one commit, under every combination of
-model, ablation variant (`variants`) and playbook (by name; the base one,
-fibsem-agent, unless more are asked for),
+model and ablation (`ablations`, each naming its playbook), or of model and
+playbook (by name; the base one, fibsem-agent, unless more are asked for),
 each combination ("cell") in its own folder. Repeat 1 of every cell runs
 before repeat 2 of any, so a matrix stopped part way is still even; run it
 again into the same folder to carry on."""
@@ -10,10 +10,11 @@ import json
 from collections import defaultdict
 from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
+from typing import Any, Callable, Dict, Iterable, List, Optional
 
 from fibsem.ai.evals import tasks
-from fibsem.ai.evals.core import trace, variants, visual
+from fibsem.ai.evals.core import trace, visual
+from fibsem.ai.evals.core.ablations import Ablation
 from fibsem.ai.evals.core.cases import Case
 from fibsem.ai.evals.core.runner import (
     RESULT,
@@ -29,27 +30,40 @@ MATRIX = "matrix.json"
 @dataclass(frozen=True)
 class Cell:
     model: str
-    variant: str
     playbook: str
+    ablation: Optional[Ablation] = None
+
+    @property
+    def column(self) -> str:
+        """What the cell runs besides its model: its ablation, else its
+        playbook."""
+        return (self.ablation.name or "") if self.ablation else self.playbook
 
     @property
     def name(self) -> str:
-        return f"{self.model}-{self.variant}-{self.playbook}"
+        return f"{self.model}-{self.column}"
 
     def config(self, base: RunConfig, out: Path) -> RunConfig:
         return replace(
             base,
             out=Path(out) / self.name,
             model=self.model,
-            variant=self.variant,
+            ablation=self.ablation,
             playbook=self.playbook,
         )
 
 
 def cells(
-    models: Iterable[str], variants: Iterable[str], playbooks: Iterable[str]
+    models: Iterable[str],
+    playbooks: Iterable[str] = (),
+    ablations: Iterable[Ablation] = (),
 ) -> List[Cell]:
-    return [Cell(*combo) for combo in itertools.product(models, variants, playbooks)]
+    """Every model with every ablation, when there are any, else with every
+    playbook."""
+    ablations = list(ablations)
+    if ablations:
+        return [Cell(m, a.playbook, a) for m, a in itertools.product(models, ablations)]
+    return [Cell(m, p) for m, p in itertools.product(models, playbooks)]
 
 
 class MatrixError(RuntimeError):
@@ -58,9 +72,19 @@ class MatrixError(RuntimeError):
 
 def start(out: Path, grid: List[Cell], version: Dict[str, Any]) -> None:
     """Write the matrix's record, or check that a matrix already in *out*
-    ran the same code: cells on another commit or skills don't compare."""
+    ran the same code and ablation files: cells on another commit, skills or
+    ablation don't compare."""
     out = Path(out)
     record = out / MATRIX
+    setups = {
+        c.name: {
+            "model": c.model,
+            "column": c.column,
+            "playbook": c.playbook,
+            "ablation_hash": c.ablation.hash if c.ablation else None,
+        }
+        for c in grid
+    }
     if record.is_file():
         before = json.loads(record.read_text())
         old = before.get("version") or {}
@@ -71,9 +95,19 @@ def start(out: Path, grid: List[Cell], version: Dict[str, Any]) -> None:
                     f"{version.get(key)}: give a new --out, or check out "
                     "the matrix's commit."
                 )
+        for name, setup in (before.get("setups") or {}).items():
+            then, now = setup.get("ablation_hash"), (setups.get(name) or {})
+            if then and now and then != now.get("ablation_hash"):
+                raise MatrixError(
+                    f"{out} ran {setup.get('column')} from another version of its "
+                    "ablation file: give a new --out, or put the file back."
+                )
     out.mkdir(parents=True, exist_ok=True)
     record.write_text(
-        json.dumps({"cells": [c.name for c in grid], "version": version}, indent=2)
+        json.dumps(
+            {"cells": [c.name for c in grid], "setups": setups, "version": version},
+            indent=2,
+        )
     )
 
 
@@ -100,20 +134,23 @@ def run_matrix(
 
 def plan_text(cases: List[Case], out: Path, grid: List[Cell], base: RunConfig) -> str:
     """What a matrix will run, before it starts: a table of models against
-    variants (and playbooks), each with its runs and how many already have
+    ablations (or playbooks), each with its runs and how many already have
     their result and are kept; then the cases and the spending cap."""
     out = Path(out)
-    columns = list(dict.fromkeys((c.variant, c.playbook) for c in grid))
+    columns = list(dict.fromkeys((c.ablation, c.playbook) for c in grid))
     models = list(dict.fromkeys(c.model for c in grid))
     one_playbook = len({p for _, p in columns}) == 1
-    heads = [v if one_playbook else f"{v}, {p}" for v, p in columns]
+    heads = [
+        ((a.name or "") if a else p) + (f", {p}" if a and not one_playbook else "")
+        for a, p in columns
+    ]
     rows = []
     total = to_run = 0
     cap = 0.0
     for model in models:
         row = []
-        for variant, playbook in columns:
-            cell = Cell(model, variant, playbook)
+        for ablation, playbook in columns:
+            cell = Cell(model, playbook, ablation)
             if cell not in grid:
                 row.append("-")
                 continue
@@ -200,7 +237,7 @@ def matrix_markdown(out: Path, cases_root: Optional[Path] = None) -> str:
     if not names:
         return f"# Matrix: {out.name}\n\nNo runs yet."
     folders = [out / n for n in names]
-    labels = _labels(names)
+    labels = _labels(names, record.get("setups") or {})
     version = record.get("version") or {}
     runs = [
         r
@@ -209,13 +246,18 @@ def matrix_markdown(out: Path, cases_root: Optional[Path] = None) -> str:
         for _, (r, _) in items
     ]
     spent = sum(float(r.get("spent_usd") or 0) for r in runs)
-    playbooks = {_split(n)[2] for n in names}
+    setups = record.get("setups") or {}
+    playbooks = {(setups.get(n) or {}).get("playbook") for n in names}
     return "\n\n".join(
         [
             f"# Matrix: {out.name}",
             f"{len(runs)} runs, ${spent:.2f} in all. Commit {version.get('commit')}, "
             f"skills {version.get('skills')}"
-            + (f", playbook {next(iter(playbooks))}" if len(playbooks) == 1 else "")
+            + (
+                f", playbook {next(iter(playbooks))}"
+                if len(playbooks) == 1 and None not in playbooks
+                else ""
+            )
             + ".",
             "Hits of repeats (mean cost of a run), scored on the keys as they are now:",
             visual.compare_table(folders, cases_root, labels, with_ran=False),
@@ -225,19 +267,10 @@ def matrix_markdown(out: Path, cases_root: Optional[Path] = None) -> str:
     )
 
 
-def _labels(names: List[str]) -> List[str]:
-    """Short column titles: "opus code", with the playbook only when the
-    matrix ran more than one."""
-    parts = [_split(n) for n in names]
-    one = len({p[2] for p in parts}) == 1
-    return [f"{m} {v}" if one else f"{m} {v}, {p}" for m, v, p in parts]
-
-
-def _split(name: str) -> Tuple[str, str, str]:
-    """A cell's name back into its model, variant and playbook; a variant's
-    name may hold a dash (no-verifier), a model's may not."""
-    model, rest = name.split("-", 1)
-    for variant in sorted(variants.VARIANTS, key=len, reverse=True):
-        if rest.startswith(variant + "-"):
-            return model, variant, rest[len(variant) + 1 :]
-    return model, rest, ""
+def _labels(names: List[str], setups: Dict[str, Dict[str, str]]) -> List[str]:
+    """Short column titles: "opus no-skills"; a cell the record doesn't
+    describe keeps its folder's name."""
+    return [
+        f"{setups[n]['model']} {setups[n]['column']}" if n in setups else n
+        for n in names
+    ]

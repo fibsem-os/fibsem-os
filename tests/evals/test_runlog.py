@@ -43,7 +43,7 @@ def _result(out, case, model, repeat=1, commit="abc"):
         "key_hash": runlog.key_hash(case),
         "model": model,
         "playbook": "fibsem-agent",
-        "variant": {"variant": "base"},
+        "ablation": {"mode": "files", "playbook_hash": "p1"},
         "version": {"commit": commit, "skills": "s1", "knowledge": "k1"},
         "spent_usd": 0.5,
         "seconds": 60,
@@ -114,3 +114,21 @@ def test_compare_pools_the_runs_asked_for_by_setup(tmp_path):
     (polish,) = opus["cases"]
     assert [(r["run"], r["hit"]) for r in polish["repeats"]] == [(a, True), (b, True)]
     assert opus["tasks"] == [{"task": None, "tier": "real", "runs": 2, "hits": 2}]
+
+
+def test_a_setup_names_its_ablation_and_which_version_of_the_file():
+    result = {
+        "model": "opus",
+        "playbook": "autolamella",
+        "ablation": {"name": "no-skills", "hash": "a1b2c3"},
+        "version": {"commit": "abc"},
+    }
+    setup = runlog.setup_of(result)
+    assert runlog.setup_name(setup) == "opus no-skills autolamella @abc #a1b2c3"
+    # followed across commits and edits of the file, it is one setup
+    assert runlog.setup_name(setup, version=False) == "opus no-skills autolamella"
+    # runs from before ablation files named theirs as a variant
+    old = {"model": "opus", "playbook": "fibsem-agent", "variant": {"variant": "code"}}
+    assert runlog.setup_of(old)["ablation"] == "code"
+    base = {**old, "variant": {"variant": "base"}}
+    assert runlog.setup_of(base)["ablation"] is None
