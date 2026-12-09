@@ -113,6 +113,52 @@ def _picture(case: Case, rel: Optional[str]) -> Optional[Dict[str, Any]]:
     return {"path": rel, "size": size} if size else None
 
 
+def _image_scale(path: Path) -> Optional[Dict[str, Any]]:
+    """An image's own size in px and one px's size in metres [x, y], from
+    the TIFF's metadata; None when it has no pixel size."""
+    if path.suffix.lower() not in (".tif", ".tiff") or not path.is_file():
+        return None
+    import tifffile
+
+    from fibsem import image_format
+
+    try:
+        with tifffile.TiffFile(path) as tif:
+            shape = tif.pages[0].shape
+            pixel = (image_format.read_metadata_dict(tif) or {}).get("pixel_size")
+            if not isinstance(pixel, dict) or not pixel.get("x"):
+                pixel = _ome_pixel_size(tif.ome_metadata)
+    except Exception:
+        return None
+    if not pixel or not pixel.get("x"):
+        return None
+    x = float(pixel["x"])
+    return {
+        "size": [int(shape[-1]), int(shape[-2])],
+        "pixel_m": [x, float(pixel.get("y") or x)],
+    }
+
+
+_OME_UNITS = {"m": 1.0, "mm": 1e-3, "µm": 1e-6, "um": 1e-6, "nm": 1e-9}
+
+
+def _ome_pixel_size(xml: Optional[str]) -> Optional[Dict[str, float]]:
+    """The px size in metres an OME-XML's Pixels gives (it defaults to µm)."""
+    import re
+
+    pixels = re.search(r"<(?:\w+:)?Pixels\b[^>]*>", xml or "")
+    if not pixels:
+        return None
+    found = {}
+    for axis in ("X", "Y"):
+        size = re.search(rf'PhysicalSize{axis}="([^"]+)"', pixels.group(0))
+        unit = re.search(rf'PhysicalSize{axis}Unit="([^"]+)"', pixels.group(0))
+        scale = _OME_UNITS.get(unit.group(1) if unit else "µm")
+        if size and scale:
+            found[axis.lower()] = float(size.group(1)) * scale
+    return found or None
+
+
 def _first_image(case: Case) -> Optional[str]:
     for value in (case.data.get("inputs") or {}).values():
         if isinstance(value, str) and value.lower().endswith(IMAGE_SUFFIXES):
@@ -205,6 +251,13 @@ def editor(case: Case) -> Dict[str, Any]:
                         beam: p[beam]
                         for beam in ("sem", "fib")
                         if p.get(beam) and (case.path / p[beam]).is_file()
+                    },
+                    # each image's px size, for the ruler and scale bar
+                    "scale": {
+                        beam: scale
+                        for beam in ("sem", "fib")
+                        if p.get(beam)
+                        and (scale := _image_scale(case.path / p[beam]))
                     },
                     "measured_nm": (p.get("measured") or {}).get("median_nm"),
                     **(truth[n] if n < len(truth) else {}),

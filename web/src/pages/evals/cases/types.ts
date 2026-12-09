@@ -1,3 +1,4 @@
+import type { Scale } from "./Ruler";
 import { enc } from "../ui";
 import { ERROR_TEXT_COLOR, OK_COLOR, ORANGE_COLOR } from "@/lib/tokens";
 
@@ -33,6 +34,8 @@ export interface Point {
 export interface Pass {
   name: string;
   images: { sem?: string; fib?: string };
+  /** Each image's own px size and one px in metres, from its metadata. */
+  scale: { sem?: Scale; fib?: Scale };
   measured_nm?: number | null;
   true_nm?: number | null;
   damage?: string | null;

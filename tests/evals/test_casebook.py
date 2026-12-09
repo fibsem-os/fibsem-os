@@ -248,3 +248,27 @@ def test_serve_without_a_cases_folder_says_so(tmp_path):
     client = TestClient(build_app(None, None))
     assert client.get("/evals/cases").json() == {"root": "", "roots": [], "cases": []}
     assert client.get("/evals/cases/x").status_code == 404
+
+
+def test_an_images_pixel_size_comes_from_its_metadata(tmp_path):
+    """Both ways fibsem has saved it: OpenFIBSEM JSON and OME-XML."""
+    data = np.zeros((20, 30), np.uint8)
+    as_json = tmp_path / "json.tif"
+    tifffile.imwrite(
+        as_json, data, description=json.dumps({"pixel_size": {"x": 2e-9, "y": 3e-9}})
+    )
+    assert casebook._image_scale(as_json) == {"size": [30, 20], "pixel_m": [2e-9, 3e-9]}
+    as_ome = tmp_path / "ome.tif"
+    tifffile.imwrite(
+        as_ome,
+        data,
+        ome=True,
+        metadata={"PhysicalSizeX": 0.004, "PhysicalSizeXUnit": "µm",
+                  "PhysicalSizeY": 0.004, "PhysicalSizeYUnit": "µm"},
+    )
+    scale = casebook._image_scale(as_ome)
+    assert scale["size"] == [30, 20]
+    assert scale["pixel_m"] == pytest.approx([4e-9, 4e-9])
+    bare = tmp_path / "bare.tif"
+    tifffile.imwrite(bare, data)
+    assert casebook._image_scale(bare) is None

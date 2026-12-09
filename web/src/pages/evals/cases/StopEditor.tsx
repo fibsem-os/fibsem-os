@@ -4,6 +4,8 @@ import { cn } from "@/lib/utils";
 import { BAD, CaseDetail, Editor, GOOD, LastPass, imageUrl } from "./types";
 import { Panel, AutoSave, Saver, Split, Stepper, useKeys } from "./parts";
 import { Zoom } from "./Zoom";
+import { Line, Ruler, lineMetres } from "./Ruler";
+import * as fmt from "@/lib/format";
 import { Dot } from "../ui";
 
 export const nm = (value?: number | null) =>
@@ -46,16 +48,33 @@ export function StopEditor({
   const [buffer, setBuffer] = useState(e.buffer_passes);
   const [last, setLast] = useState(e.last_pass);
   const [at, setAt] = useState(Math.max(names.length - 1, 0));
+  // the ruler: on or off, and one line per beam, kept from pass to pass
+  const [measuring, setMeasuring] = useState(false);
+  const [lines, setLines] = useState<{ sem?: Line | null; fib?: Line | null }>(
+    {},
+  );
   const reset = () => {
     setStop(e.stop_after);
     setBuffer(e.buffer_passes);
     setLast(e.last_pass);
   };
   useEffect(reset, [e]);
-  useEffect(() => setAt(Math.max(names.length - 1, 0)), [e]);
+  useEffect(() => {
+    setAt(Math.max(names.length - 1, 0));
+    setLines({});
+  }, [e]);
+  const measure = (on: boolean) => {
+    setMeasuring(on);
+    if (!on) setLines({});
+  };
   const step = (by: number) =>
     setAt((i) => Math.min(Math.max(i + by, 0), names.length - 1));
-  useKeys({ arrowleft: () => step(-1), arrowright: () => step(1) });
+  useKeys({
+    arrowleft: () => step(-1),
+    arrowright: () => step(1),
+    m: () => measure(!measuring),
+    escape: () => measure(false),
+  });
   const pass = e.passes[at];
   if (!pass)
     return (
@@ -84,6 +103,29 @@ export function StopEditor({
     <Split
       main={
         <div className="flex flex-col gap-3">
+          <div className="flex flex-wrap items-center gap-2 text-[12px] text-muted-foreground">
+            <Button
+              variant={measuring ? "primary" : "default"}
+              title="Measure (M): drag on an image to draw a ruler; Esc to stop"
+              disabled={!beams.some((b) => pass.scale?.[b])}
+              onClick={() => measure(!measuring)}
+            >
+              Measure
+            </Button>
+            {measuring &&
+              (beams.some((b) => lines[b])
+                ? beams
+                    .filter((b) => lines[b] && pass.scale?.[b])
+                    .map((b) => (
+                      <span key={b}>
+                        {b.toUpperCase()}{" "}
+                        <span className="text-foreground">
+                          {fmt.length(lineMetres(lines[b]!, pass.scale[b]!))}
+                        </span>
+                      </span>
+                    ))
+                : "Drag on an image to measure; Shift- or right-drag moves it.")}
+          </div>
           <div
             className="grid gap-2"
             style={{
@@ -91,13 +133,33 @@ export function StopEditor({
             }}
           >
             {beams.map((b) => (
-              <Zoom key={b} className="rounded bg-black" dragMoves>
+              <Zoom
+                key={b}
+                className="rounded bg-black"
+                dragMoves={!measuring}
+                scale={
+                  pass.scale?.[b]
+                    ? {
+                        widthPx: pass.scale[b]!.size[0],
+                        metresPerPx: pass.scale[b]!.pixel_m[0],
+                      }
+                    : null
+                }
+              >
                 <img
                   src={imageUrl(d.id, pass.images[b]!)}
                   alt={`${pass.name} ${b}`}
                   className="block w-full"
                   draggable={false}
                 />
+                {pass.scale?.[b] && (
+                  <Ruler
+                    scale={pass.scale[b]!}
+                    line={lines[b] ?? null}
+                    setLine={(l) => setLines((ls) => ({ ...ls, [b]: l }))}
+                    on={measuring}
+                  />
+                )}
               </Zoom>
             ))}
           </div>
