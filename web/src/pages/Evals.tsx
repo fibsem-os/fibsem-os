@@ -4,6 +4,7 @@ import { FoldersButton } from "@/pages/evals/Folders";
 import { SetsView } from "@/pages/evals/cases/Sets";
 import { RunReview } from "@/pages/evals/RunReview";
 import { RunsView } from "@/pages/evals/Runs";
+import { ScoreView } from "@/pages/evals/Score";
 import { Tabs } from "@/components/ui/tabs";
 
 // The evals page, served by `python -m fibsem.ai.evals serve` on this
@@ -11,9 +12,10 @@ import { Tabs } from "@/components/ui/tabs";
 // each case viewed and its key edited. Sets: the pinned case sets and their
 // cases.
 // Runs: every eval run, compared and followed over time, and the lab runs;
-// a run opens in its review, and a case of it in the case review.
+// a run opens in its review, and a case of it in the case review. Score: a
+// real run's agent session, its results scored after the run.
 
-const PAGES = ["Cases", "Sets", "Runs"] as const;
+const PAGES = ["Cases", "Sets", "Runs", "Score"] as const;
 
 export function EvalsPage() {
   const [page, setPage] = useState<(typeof PAGES)[number]>("Cases");
@@ -37,6 +39,7 @@ export function EvalsPage() {
           }}
         />
       )}
+      {page === "Score" && <ScoreView />}
       {page === "Runs" && (
         <RunsView
           review={({ run, caseId, also, back }) => (

@@ -7,7 +7,7 @@ import { call } from "./ui";
 import { ErrorLine, Reading } from "@/components/ui/status";
 
 // The folders the eval server reads. One list: each folder is searched for
-// eval runs, cases and lab runs alike, and the list says what it found. The
+// eval runs, cases, lab runs, agent sessions and experiments alike, and the list says what it found. The
 // list is a file the server reads again on every request (`evals folders
 // list` shows it), so a folder added here shows on every tab at once, no
 // restart. Folders given to `serve` on its command line are for that server
@@ -21,6 +21,8 @@ interface Row {
   runs: number;
   cases: number;
   lab: number;
+  sessions: number;
+  experiments: number;
 }
 
 interface Listing {
@@ -38,6 +40,8 @@ function holds(row: Row): string {
       count(row.runs, "run"),
       count(row.cases, "case"),
       count(row.lab, "lab run"),
+      count(row.sessions, "session"),
+      count(row.experiments, "experiment"),
     ]
       .filter(Boolean)
       .join(" · ") || "nothing yet"
@@ -97,7 +101,7 @@ function FoldersPanel() {
     <div className="flex flex-col text-[13px]">
       {rows.length === 0 && (
         <p className="m-0 px-3 pt-3 text-muted-foreground">
-          No folders yet. Add one with runs, cases or lab runs in it.
+          No folders yet. Add one with runs, cases, lab runs, sessions or experiments in it.
         </p>
       )}
       {rows.length > 0 && (

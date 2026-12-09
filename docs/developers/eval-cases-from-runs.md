@@ -50,7 +50,8 @@ and lab runs.
    http://127.0.0.1:8765/ui/evals, and add the cases folder under Folders (or run
    `python -m fibsem.ai.evals folders add evals/cases/paper`). A server
    that is already running picks the folder up without a restart.
-6. **Mark or correct each key** in the case's editor, then Save:
+6. **Mark or correct each key** in the case's editor (it saves itself a
+   moment after each change; scroll to zoom, right- or Shift-drag to move):
    - grid selection: click every good cell, and only good cells
    - site placement: drag the lamella to where it should go, and the
      fiducial (the X) to where it should go; it turns red when it breaks a
@@ -58,7 +59,9 @@ and lab runs.
    - polishing: pick the pass it should have stopped after, and the buffer
    - coincidence: mark the feature at the SEM image's centre on the FIB image
 
-   Each save is logged and Undo puts the key back.
+   Each save is logged and Undo steps back through them. A key the case
+   refuses (e.g. a fiducial breaking a rule) is not saved: the editor says
+   why and offers Discard.
 7. **Mark ready.** A case stays a draft until then, and a case without a key
    or with a problem can't be marked ready. Runs leave draft cases out
    unless given `--drafts`, so results come only from checked cases.
@@ -93,6 +96,11 @@ The **review list** is the answer sheet. After the run a person answers each
 item in the Scores window: the decisions the agent filed (grid-selection,
 site-placement, milling-polishing, ...) and each lamella's `site-outcome`
 (good or failed, with a reason). Those answers are the keys of real cases.
+With the run over, score it on the evals page's Score tab
+(`python -m fibsem.ai.evals serve`; on another computer, add the copied
+sessions and experiments folders under Folders): it opens the session's list from disk, with no agent or
+microscope, keeps each answer in the same list, and lets you score a result
+the agent filed nothing for (every site it set up is due its `site-outcome`).
 
 ## Create
 

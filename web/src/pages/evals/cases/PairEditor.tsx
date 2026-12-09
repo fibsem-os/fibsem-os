@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { CaseDetail, Editor, GOOD, NEW, imageUrl } from "./types";
-import { Canvas, Panel, SaveRow, Saver, Split, Stepper } from "./parts";
+import { Canvas, Panel, AutoSave, Saver, Split, Stepper } from "./parts";
 
 /** Two images from one stage position: the SEM's centre, and where that
  * point is on the FIB image (the key, dragged). */
@@ -94,16 +94,13 @@ export function PairEditor({
             Drag the mark on the FIB image to the feature at the SEM image's
             centre.
           </p>
-          <SaveRow
-            changed={changed}
-            saver={saver}
-            save={() =>
-              saver.save({
-                ...d.key,
-                target_px: target,
-                tolerance_um: tolerance,
-              })
+          <AutoSave
+            next={
+              changed
+                ? { ...d.key, target_px: target, tolerance_um: tolerance }
+                : null
             }
+            saver={saver}
             discard={reset}
           />
         </>
