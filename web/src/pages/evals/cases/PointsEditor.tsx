@@ -133,8 +133,8 @@ export function PointsEditor({
           </p>
           <p className="m-0 text-muted-foreground">
             Alt-click (option-click) marks a second-tier cell in yellow: one
-            you would mill if there were time. These are collected, not scored:
-            a pick on one still counts as wrong.
+            you would mill if there were time. A pick on one is neither right nor
+            wrong.
           </p>
           <div style={{ color: GOOD }}>{good.length} good cells</div>
           <div style={{ color: SECOND }}>{second.length} second-tier cells</div>

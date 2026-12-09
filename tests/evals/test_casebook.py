@@ -286,19 +286,23 @@ def test_serve_without_a_cases_folder_says_so(tmp_path):
 
 def test_an_images_pixel_size_comes_from_its_metadata(tmp_path):
     """A beam image and a fluorescence stack, read as fibsem saves them."""
+    from fibsem import utils
     from fibsem.fm.structures import (
         FluorescenceChannelMetadata,
         FluorescenceImage,
         FluorescenceImageMetadata,
     )
-    from fibsem.structures.image import FibsemImage
-    from fibsem.structures.settings import Point
+    from fibsem.structures.settings import BeamType, ImageSettings
 
+    microscope, _ = utils.setup_session()
     beam = tmp_path / "beam.tif"
-    FibsemImage.generate_blank_image(
-        resolution=(30, 20), pixel_size=Point(2e-9, 2e-9)
-    ).save(str(beam))
-    assert casebook._image_scale(beam) == {"size": [30, 20], "pixel_m": [2e-9, 2e-9]}
+    settings = ImageSettings(
+        resolution=[30, 20], hfw=60e-9, beam_type=BeamType.ION, save=False
+    )
+    microscope.imaging.acquire(BeamType.ION, settings).save(str(beam))
+    scale = casebook._image_scale(beam)
+    assert scale["size"] == [30, 20]
+    assert scale["pixel_m"] == pytest.approx([2e-9, 2e-9])
     channel = FluorescenceChannelMetadata(
         name="GFP",
         excitation_wavelength=488.0,
@@ -317,9 +321,9 @@ def test_an_images_pixel_size_comes_from_its_metadata(tmp_path):
         z_positions=[0.0, 3e-7],
     )
     stack = tmp_path / "stack.ome.tiff"
-    FluorescenceImage(
-        data=np.zeros((1, 2, 20, 30), np.uint16), metadata=metadata
-    ).save(str(stack))
+    FluorescenceImage(data=np.zeros((1, 2, 20, 30), np.uint16), metadata=metadata).save(
+        str(stack)
+    )
     scale = casebook._image_scale(stack)
     assert scale["size"] == [30, 20]
     assert scale["pixel_m"] == pytest.approx([4e-9, 4e-9])

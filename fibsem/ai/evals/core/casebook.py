@@ -228,8 +228,7 @@ def editor(case: Case) -> Dict[str, Any]:
                     "scale": {
                         beam: scale
                         for beam in ("sem", "fib")
-                        if p.get(beam)
-                        and (scale := _image_scale(case.path / p[beam]))
+                        if p.get(beam) and (scale := _image_scale(case.path / p[beam]))
                     },
                     "measured_nm": (p.get("measured") or {}).get("median_nm"),
                     **(truth[n] if n < len(truth) else {}),
