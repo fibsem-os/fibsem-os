@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { CaseDetail, CaseRow, Key, casePath } from "./cases/types";
 import { call } from "./ui";
 import { Panel, Saver } from "./cases/parts";
+import { Side } from "./Side";
 import { CaseList, StatusIcon, useKey } from "./cases/CaseList";
 import { PointsEditor } from "./cases/PointsEditor";
 import { TargetEditor } from "./cases/TargetEditor";
@@ -161,9 +162,9 @@ export function CasesView({ start = null }: { start?: string | null }) {
     );
   return (
     <div className="flex min-h-0 flex-1 overflow-hidden">
-      <aside className="w-[240px] shrink-0 overflow-y-auto border-r border-border p-3">
+      <Side>
         <CaseList rows={list.data.cases} picked={picked} pick={setPicked} />
-      </aside>
+      </Side>
       <div className="min-w-0 flex-1 overflow-y-auto">
         {picked && <CaseView key={picked} id={picked} />}
       </div>
