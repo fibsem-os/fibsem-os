@@ -24,6 +24,24 @@ task before starting.
   answer yet, write the key as `{status: "todo: <what to mark>"}`: the person
   marks it on the Cases page, and saving it there keys the case.
 
+### Older runs
+
+A run's review list names each answer's kind as its playbook did then. Runs
+from before 2 Dec 2026 (the Arctis runs, Grid-03) use older names; read them
+as today's:
+
+| Older name | Today's | Case |
+|---|---|---|
+| `sites` (before 24 Nov), `site-selection` | `grid-selection` | grid-selection-static |
+| `site-coverage` | `grid-squares` | grid-squares-static |
+| `site-setup` | `site-placement` | site-placement-static |
+| `target` | `site-fm-target` | site-fm-target-static |
+| `polishing` | `milling-polishing` | milling-polishing-static |
+
+Older runs have no `site-outcome`, and may not record which agent sessions
+joined the experiment: leave `source.agent_sessions` empty, and where no
+answer keys the decision, leave the key to do.
+
 ## 2. Write the case
 
 Under `<cases>/<task>/<experiment-date>-<grid or lamella>/`:

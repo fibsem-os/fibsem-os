@@ -10,25 +10,44 @@ microscope) after it: the item `site-placement` is tested by
 `site-placement-static`. Each task names its item (`review_item` in its
 `task.py`).
 
+## Layout
+
+The real experiments and agent sessions stay where they are and are only
+read. Everything evals write goes in one `evals/` folder beside them:
+
+```
+evals/
+  cases/
+    paper/<task>/<date>-<instrument>-<grid or lamella>/   real cases for results
+    examples/<task>/...                                    older runs, practice only
+    sim/<task>/sim-NNNN-.../                               make-sim and evals create
+  runs/<date>-<label>/        eval runs (run / matrix --out)
+  lab/<date>-<experiment>/    real runs brought in with import-run
+```
+
+Add each of these folders under Folders on the Evals page, never `evals/`
+itself or the data folder: every listed folder is searched for runs, cases
+and lab runs.
+
 ## Step by step: cases from a real experiment
 
 1. **Copy the run off the microscope computer.** Copy the experiment folder,
    and the agent session folder if you want the keys drafted for you (see
    Capture). Leave out the session's secrets (`operator-token.json`,
-   `paired.json`). For example, into `~/fibsem-evals/hydra/`.
+   `paired.json`), onto the computer that holds `evals/` (see Layout).
 2. **Answer the review list** (optional, but it drafts the keys). In the
    Scores window answer each decision the agent filed: Accept, or Reject with
    a mark where it should have gone, and each lamella's `site-outcome`.
 3. **Ask a coding agent for the cases**, one decision each, naming the
    experiment and the decision and where the cases go. For example: "make a
-   site-placement case from Lamella-03 of ~/fibsem-evals/hydra/2026-12-08-hydra
-   into ~/fibsem-evals/cases". It follows the `make-eval-case` skill and writes
+   site-placement case from Lamella-03 of <data>/hydra/2026-12-08-hydra
+   into evals/cases/paper". It follows the `make-eval-case` skill and writes
    a draft. A decision with no answer gets a key left to do.
-4. **Check them:** `python -m fibsem.ai.evals check ~/fibsem-evals/cases`.
+4. **Check them:** `python -m fibsem.ai.evals check evals/cases/paper`.
 5. **Open them on the Cases page.** Start the eval server with
    `fibsem-eval-server` (`--port` to change from 8765), open
    http://127.0.0.1:8765/ui/evals, and add the cases folder under Folders (or run
-   `python -m fibsem.ai.evals folders add ~/fibsem-evals/cases`). A server
+   `python -m fibsem.ai.evals folders add evals/cases/paper`). A server
    that is already running picks the folder up without a restart.
 6. **Mark or correct each key** in the case's editor, then Save:
    - grid selection: click every good cell, and only good cells
@@ -108,6 +127,10 @@ case, and a case without a key can't be marked ready.
 | site-placement-static | the FIB image Setup placed the lamella on (`ref_<task>_*_ib.tif`, the last before milling), and the lamella's own task configs from `experiment.yaml` saved as `experiment/task-config.yaml` (inputs `task_config`; the patterns picture and the rules take the lamella's sizes from it); the other lamellae whose milling reaches the image as `inputs.neighbours_px` (`site_placement.make.neighbours_on_image`) | the site-placement answer: Accept keeps the agent's centre (`target_px`), Reject's mark gives where it should go; the agent's lamella passes within `tolerance_um` (2 µm by default), its fiducial by rules (inside the image, clear of its own and its neighbours' milling) |
 | milling-polishing-static | each pass's SEM and FIB images, in order | the milling-polishing answer and the `site-outcome`: the pass it should have stopped after; a stop within `buffer_passes` (1 by default) either side is right, before it fails as early, after it as late |
 | site-coincidence-static | an SEM and FIB image pair taken at the milling angle from one stage position, before coincidence was corrected (e.g. Setup's first `ref_*_eb.tif` / `ref_*_ib.tif`), with both pixel sizes and the milling angle | a person marks, on the FIB image, the feature at the SEM image's centre (`target_px`); the answer hits within `tolerance_um` (5 µm by default) |
+
+Runs from before 2 Dec 2026 name their review items as their playbook did
+then (`site-selection`, `site-coverage`, `site-setup`, `target`, `polishing`);
+the `make-eval-case` skill lists today's name for each.
 
 Either way the case's `source:` says where it came from, so it can be traced
 back: the experiment (`id`, `name`, `path`), the agent sessions that worked on
