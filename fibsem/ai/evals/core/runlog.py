@@ -68,10 +68,11 @@ def start(
     setups: Iterable[Dict[str, Any]],
     cases: Iterable[Case],
     repeats: int,
+    case_set: Optional[Dict[str, str]] = None,
 ) -> Dict[str, Any]:
     """Write *out*'s run.json, or bring it up to date when the run carries on
-    in the same folder: its label (a new one replaces the old), and each time
-    it was started."""
+    in the same folder: its label (a new one replaces the old), each time it
+    was started, and the pinned case set it ran (``set``: name and file)."""
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     path = out / RUN
@@ -89,6 +90,8 @@ def start(
     record["setups"] = list(setups)
     record["cases"] = sorted({case.id for case in cases})
     record["repeats"] = repeats
+    if case_set:
+        record["set"] = case_set
     path.write_text(json.dumps(record, indent=2), encoding="utf-8")
     return record
 

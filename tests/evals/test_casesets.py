@@ -1,0 +1,100 @@
+"""Pinned case sets: made, filled with ready cases, refused when a key moved,
+and run exactly."""
+
+import pytest
+import yaml
+from fastapi.testclient import TestClient
+
+from fibsem.ai.evals.__main__ import main
+from fibsem.ai.evals.core import casebook, casesets, folders
+from fibsem.ai.evals.core.cases import FORMAT, find_cases, load_case
+from fibsem.ai.evals.core.serve import build_app
+
+
+def _case(root, case_id, status="ready"):
+    folder = root / "milling-polishing-static" / case_id
+    (folder / "experiment").mkdir(parents=True)
+    (folder / "experiment" / "P01-fib.tif").write_bytes(b"")
+    data = {
+        "id": case_id,
+        "task": "milling-polishing-static",
+        "tier": "real",
+        "format": FORMAT,
+        "status": status,
+        "passes": [{"name": "P01", "fib": "experiment/P01-fib.tif"}],
+        "key": {"stop_after": "P01"},
+    }
+    (folder / "case.yaml").write_text(yaml.safe_dump(data, sort_keys=False))
+    return folder
+
+
+@pytest.fixture
+def evals(tmp_path):
+    cases, sets = tmp_path / "cases", tmp_path / "sets"
+    sets.mkdir()
+    _case(cases, "a")
+    _case(cases, "b")
+    _case(cases, "c", status="draft")
+    folders.add(cases)
+    folders.add(sets)
+    return cases, sets
+
+
+def test_a_set_takes_ready_cases_and_pins_their_keys(evals):
+    cases, sets = evals
+    roots = [cases, sets]
+    paper = casesets.create(roots, sets, "paper-v1")
+    assert paper.path == sets / "paper-v1.set.yaml"
+    casesets.add(paper, casebook.find(roots, "a"))
+    with pytest.raises(casesets.SetError, match="not ready"):
+        casesets.add(paper, casebook.find(roots, "c"))
+    with pytest.raises(casesets.SetError, match="already"):
+        casesets.create(roots, sets, "paper-v1")
+    found = casesets.find(roots, "paper-v1")
+    assert found.ids == ["a"]
+    all_cases = list(find_cases(cases))
+    assert [c.id for c in casesets.choose(found, all_cases)] == ["a"]
+    # the key moves: the set won't run until the case is added again
+    casebook.save_key(
+        load_case(cases / "milling-polishing-static" / "a"),
+        {"stop_after": "P01", "buffer_passes": 0},
+    )
+    all_cases = list(find_cases(cases))
+    with pytest.raises(casesets.SetError, match="key changed"):
+        casesets.choose(found, all_cases)
+    casesets.add(found, casebook.find(roots, "a"))
+    assert casesets.choose(found, list(find_cases(cases)))
+    casesets.remove(found, "a")
+    assert casesets.find(roots, "paper-v1").ids == []
+
+
+def test_run_set_runs_exactly_the_set(evals, tmp_path, monkeypatch):
+    cases, sets = evals
+    assert main(["sets", "new", "paper-v1", "--in", str(sets)]) == 0
+    assert main(["sets", "add", "paper-v1", "b"]) == 0
+    assert main(["sets", "add", "paper-v1", "c"]) == 2  # a draft can't join
+    seen = []
+
+    def run_cases(chosen, config, on_result):
+        seen.append(sorted(c.id for c in chosen))
+
+    monkeypatch.setattr("fibsem.ai.evals.__main__.run_cases", run_cases)
+    out = tmp_path / "runs" / "one"
+    assert main(["run", str(cases), "--set", "paper-v1", "--out", str(out)]) == 0
+    assert seen == [["b"]]
+    record = yaml.safe_load((out / "run.json").read_text())
+    assert record["set"]["name"] == "paper-v1"
+    assert main(["sets", "list"]) == 0
+
+
+def test_the_routes(evals):
+    cases, sets = evals
+    client = TestClient(build_app(None, None))
+    made = client.post("/evals/sets/new", json={"name": "s1", "folder": str(sets)})
+    assert made.status_code == 200 and made.json()["sets"][0]["name"] == "s1"
+    added = client.post("/evals/sets/s1/add", json={"case": "a"}).json()
+    assert added["sets"][0]["cases"] == [{"id": "a", "problem": ""}]
+    assert client.post("/evals/sets/s1/add", json={"case": "c"}).status_code == 409
+    gone = client.post("/evals/sets/s1/remove", json={"case": "a"}).json()
+    assert gone["sets"][0]["cases"] == []
+    assert client.post("/evals/sets/nope/add", json={"case": "a"}).status_code == 409

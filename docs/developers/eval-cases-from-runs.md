@@ -21,6 +21,7 @@ evals/
     paper/<task>/<date>-<instrument>-<grid or lamella>/   real cases for results
     examples/<task>/...                                    older runs, practice only
     sim/<task>/sim-NNNN-.../                               make-sim and evals create
+  sets/<name>.set.yaml        pinned case sets (sets new, run --set)
   runs/<date>-<label>/        eval runs (run / matrix --out)
   lab/<date>-<experiment>/    real runs brought in with import-run
 ```
@@ -65,8 +66,16 @@ and lab runs.
 7. **Mark ready.** A case stays a draft until then, and a case without a key
    or with a problem can't be marked ready. Runs leave draft cases out
    unless given `--drafts`, so results come only from checked cases.
-8. **Run them** (see Eval) and review the results under Runs, with the runs
-   folder added under Folders too.
+8. **Pin them in a set** for results you will compare or publish: on the
+   case, Sets (N) > New set (e.g. `paper-v1`) and tick it, or
+   `python -m fibsem.ai.evals sets new paper-v1` and
+   `sets add paper-v1 <case id>...`. New sets go in the listed folder named
+   `sets` (or `--in <folder>`). A set keeps each case's key as it was when
+   it joined; a case whose key changes later is marked "key changed", and
+   the set won't run until it is pinned again (Pin today's key, on the Sets
+   tab) or taken out. The Sets tab lists every set and its cases.
+9. **Run them** (see Eval), a set with `--set paper-v1`, and review the
+   results under Runs, with the runs folder added under Folders too.
 
 The sections below are the reference for each step.
 
@@ -177,6 +186,13 @@ Cases from a run are cases like any other:
 
 ```
 python -m fibsem.ai.evals run <cases> --only <run id> --out <runs>
+```
+
+or exactly a pinned set, refused if any of its keys changed since it was
+pinned (the set's name goes in the run's `run.json`):
+
+```
+python -m fibsem.ai.evals run <cases> --set paper-v1 --out <runs>
 ```
 
 Sim grid-selection cases can take the overview the way the app does:

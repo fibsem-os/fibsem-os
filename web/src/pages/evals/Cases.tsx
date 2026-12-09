@@ -12,6 +12,7 @@ import { StopEditor } from "./cases/StopEditor";
 import { ViewOnly } from "./cases/ViewOnly";
 import { CaseBar, Info } from "./cases/Info";
 import { ErrorLine } from "@/components/ui/status";
+import { SETS_KEY, SetsButton } from "./cases/Sets";
 
 // The cases: every case under the cases folders, viewed and its key edited in
 // its task's own editor. Served by `python -m fibsem.ai.evals serve` on this
@@ -29,6 +30,8 @@ export function CaseView({ id }: { id: string }) {
   const done = (next: CaseDetail) => {
     client.setQueryData(["evals-casebook", id], next);
     client.invalidateQueries({ queryKey: ["evals-casebook-list"] });
+    // a set flags a case whose key or status changed since it joined
+    client.invalidateQueries({ queryKey: SETS_KEY });
   };
   const save = useMutation({
     mutationFn: (key: Key) => call<CaseDetail>(`${casePath(id)}/key`, { key }),
@@ -79,6 +82,7 @@ export function CaseView({ id }: { id: string }) {
           {mark.error && (
             <span className="text-destructive">{String(mark.error)}</span>
           )}
+          <SetsButton id={d.id} ready={d.status === "ready"} />
           {d.status === "ready" ? (
             <Button
               variant="ghost"
@@ -125,13 +129,13 @@ export function CaseView({ id }: { id: string }) {
   );
 }
 
-export function CasesView() {
+export function CasesView({ start = null }: { start?: string | null }) {
   const list = useQuery({
     queryKey: ["evals-casebook-list"],
     queryFn: () =>
       call<{ root: string; roots: string[]; cases: CaseRow[] }>("/evals/cases"),
   });
-  const [picked, setPicked] = useState<string | null>(null);
+  const [picked, setPicked] = useState<string | null>(start);
   useEffect(() => {
     if (!picked && list.data?.cases.length) setPicked(list.data.cases[0].ref);
   }, [picked, list.data]);
@@ -146,7 +150,7 @@ export function CasesView() {
     return (
       <p className="p-4 text-[13px] text-muted-foreground">
         No cases folder yet: add one under Folders (top right), or run{" "}
-        <code>python -m fibsem.ai.evals folders add cases CASES</code>.
+        <code>python -m fibsem.ai.evals folders add CASES</code>.
       </p>
     );
   if (!list.data.cases.length)
