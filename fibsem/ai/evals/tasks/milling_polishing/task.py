@@ -19,8 +19,16 @@ from fibsem.ai.evals.core.visual import (
 from fibsem.ai.evals.tasks.base import EvalTask, Run, Sim
 
 # How many passes either side of the key's stop still count as right; a key
-# may set its own buffer_passes (a simulator key's span is exact: 0).
-BUFFER_PASSES = 1
+# may set its own buffer_passes.
+BUFFER_PASSES = 0
+
+# What the reviewer says about a real case's last pass (the one the run
+# stopped after): it went a pass too far, stopping there is right, or it
+# should have polished more. Collected, not scored yet.
+# TODO(eval): score with last_pass. stop_now is stop_after the last pass;
+# stop_before is any earlier pass; run_another has no pass in the case, so
+# stopping at all is early. Until then scoring reads only stop_after.
+LAST_PASS = ("stop_before", "stop_now", "run_another")
 
 
 def buffer_passes(key: Dict[str, Any]) -> int:
@@ -234,6 +242,9 @@ def check_key(case: Case, key: Dict[str, Any]) -> List[str]:
     buffer = key.get("buffer_passes")
     if buffer is not None and not (isinstance(buffer, int) and buffer >= 0):
         return [f"key buffer_passes {buffer!r} is not a whole number of passes"]
+    last = key.get("last_pass")
+    if last is not None and last not in LAST_PASS:
+        return [f"key last_pass {last!r} is not one of {', '.join(LAST_PASS)}"]
     return []
 
 
@@ -246,11 +257,14 @@ def summary(d: Dict[str, Any]) -> str:
 
 def key_text(key: Dict[str, Any]) -> str:
     buffer = buffer_passes(key)
-    return (
+    text = (
         "stop after "
         + " or ".join(stop_passes(key))
         + (f", ± {buffer} pass{'es' if buffer > 1 else ''}" if buffer else "")
     )
+    if key.get("last_pass"):
+        text += f"; last pass: {str(key['last_pass']).replace('_', ' ')}"
+    return text
 
 
 # Every case's brief, unless a case gives its own; the target is the case's

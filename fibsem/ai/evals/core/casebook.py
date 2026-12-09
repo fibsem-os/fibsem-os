@@ -214,6 +214,8 @@ def editor(case: Case) -> Dict[str, Any]:
             "stop_after": stop_passes(key),
             # passes either side of the stop that still count as right
             "buffer_passes": polishing_task.buffer_passes(key),
+            # the reviewer's call on the last pass: collected, not scored
+            "last_pass": key.get("last_pass"),
             "target_nm": (case.data.get("inputs") or {}).get("target_nm")
             or key.get("target_nm"),
         }

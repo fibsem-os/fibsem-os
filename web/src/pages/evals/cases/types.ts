@@ -69,6 +69,8 @@ export type Editor =
       passes: Pass[];
       stop_after: string[];
       buffer_passes: number;
+      /** The reviewer's call on the last pass: collected, not scored. */
+      last_pass: LastPass | null;
       target_nm: number | null;
     }
   | {
@@ -138,6 +140,10 @@ export const NEW = ORANGE_COLOR;
 
 /** A second-tier grid cell: one to mill if there were time. */
 export const SECOND = "#ffd600";
+
+/** After the last pass the run polished: a pass too far, stop there, or one
+ * more pass. */
+export type LastPass = "stop_before" | "stop_now" | "run_another";
 
 export const casePath = (id: string) => `/evals/cases/${enc(id)}`;
 

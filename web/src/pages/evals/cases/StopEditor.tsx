@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { BAD, CaseDetail, Editor, GOOD, imageUrl } from "./types";
+import { BAD, CaseDetail, Editor, GOOD, LastPass, imageUrl } from "./types";
 import { Panel, AutoSave, Saver, Split, Stepper, useKeys } from "./parts";
 import { Zoom } from "./Zoom";
 import { Dot } from "../ui";
@@ -9,8 +9,27 @@ import { Dot } from "../ui";
 export const nm = (value?: number | null) =>
   value == null ? "-" : `${Math.round(value)} nm`;
 
-/** Polishing: one pass large, the passes below in order. The key is where
- * stopping is right, one pass or a span. */
+const LAST_PASS: { value: LastPass; label: string; title: string }[] = [
+  {
+    value: "stop_before",
+    label: "Stop before",
+    title: "The last pass went too far: it should have stopped earlier",
+  },
+  {
+    value: "stop_now",
+    label: "Stop now",
+    title: "Stopping after the last pass is right",
+  },
+  {
+    value: "run_another",
+    label: "Run another",
+    title: "It stopped too soon: polish at least one more pass",
+  },
+];
+
+/** Polishing: one pass large, the passes below in order, opening on the last
+ * pass the run polished. The reviewer says whether to stop before it, stop
+ * now, or run another; earlier passes are there to look back at. */
 export function StopEditor({
   d,
   e,
@@ -25,14 +44,15 @@ export function StopEditor({
   const names = e.passes.map((p) => p.name);
   const [stop, setStop] = useState(e.stop_after);
   const [buffer, setBuffer] = useState(e.buffer_passes);
-  const [at, setAt] = useState(() =>
-    Math.max(names.indexOf(e.stop_after[0] ?? ""), 0),
-  );
+  const [last, setLast] = useState(e.last_pass);
+  const [at, setAt] = useState(Math.max(names.length - 1, 0));
   const reset = () => {
     setStop(e.stop_after);
     setBuffer(e.buffer_passes);
+    setLast(e.last_pass);
   };
   useEffect(reset, [e]);
+  useEffect(() => setAt(Math.max(names.length - 1, 0)), [e]);
   const step = (by: number) =>
     setAt((i) => Math.min(Math.max(i + by, 0), names.length - 1));
   useKeys({ arrowleft: () => step(-1), arrowright: () => step(1) });
@@ -43,7 +63,9 @@ export function StopEditor({
     );
   const changed =
     JSON.stringify(stop) !== JSON.stringify(e.stop_after) ||
-    buffer !== e.buffer_passes;
+    buffer !== e.buffer_passes ||
+    last !== e.last_pass;
+  const lastName = names[names.length - 1];
   // the passes that count as right: the stop and the buffer either side
   const ends = stop.map((s) => names.indexOf(s)).filter((i) => i >= 0);
   const right = ends.length
@@ -132,20 +154,40 @@ export function StopEditor({
               <div style={{ color: BAD }}>damage: {pass.damage}</div>
             )}
           </div>
-          <Button
-            className="self-start"
-            variant={
-              stop.length === 1 && stop[0] === pass.name ? "primary" : "default"
-            }
-            onClick={() => setStop([pass.name])}
-          >
-            Stop here
-          </Button>
-          <div>
-            Stop after{" "}
+          <div className="flex flex-col gap-1.5">
+            <div>
+              After the last pass, {lastName}
+              {at !== names.length - 1 && (
+                <>
+                  {" "}
+                  <button
+                    className="cursor-pointer border-0 bg-transparent p-0 text-primary underline"
+                    onClick={() => setAt(names.length - 1)}
+                  >
+                    (show it)
+                  </button>
+                </>
+              )}
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {LAST_PASS.map((o) => (
+                <Button
+                  key={o.value}
+                  title={o.title}
+                  variant={last === o.value ? "primary" : "default"}
+                  onClick={() => setLast(last === o.value ? null : o.value)}
+                >
+                  {o.label}
+                </Button>
+              ))}
+            </div>
+          </div>
+          <div className="text-muted-foreground">
+            Key stop after{" "}
             <span style={{ color: GOOD }}>
               {stop.length ? stop.join(" – ") : "nothing"}
             </span>
+            . The last-pass call is collected, not scored yet.
           </div>
           <AutoSave
             next={
@@ -154,6 +196,7 @@ export function StopEditor({
                     ...d.key,
                     stop_after: stop.length === 1 ? stop[0] : stop,
                     buffer_passes: buffer,
+                    last_pass: last ?? undefined,
                   }
                 : null
             }

@@ -99,7 +99,7 @@ def test_each_task_gets_its_own_editor(root):
     assert grid["foreshortening"] == 1.0
     stop = casebook.editor(casebook.find(root, "p1"))
     assert stop["kind"] == "stop" and stop["stop_after"] == ["P01"]
-    assert stop["buffer_passes"] == 1
+    assert stop["buffer_passes"] == 0 and stop["last_pass"] is None
     assert [p["images"] for p in stop["passes"]][1] == {"fib": "experiment/P02-fib.tif"}
     target = casebook.editor(casebook.find(root, "s1"))
     assert target["kind"] == "target" and "mask" not in target

@@ -152,14 +152,25 @@ def test_a_case_whose_task_is_gone_scores_invalid(polish_case):
 
 
 def test_a_stop_counts_within_its_buffer_of_passes(polish_case):
-    # a person's key is one stop with a pass either side by default
+    # a person's key is one exact stop by default
     del polish_case.data["key"]["buffer_passes"]
+    assert result(polish_case, walk("p1")).result == "early"
+    assert result(polish_case, walk("p2")).result == "hit"
+    polish_case.data["key"]["buffer_passes"] = 1
     assert result(polish_case, walk("p1")).result == "hit"
     assert result(polish_case, walk("p3")).result == "hit"
     late = result(polish_case, walk("p4"))
     assert late.result == "late" and late.details["passes_late"] == 1
     polish_case.data["key"]["buffer_passes"] = -1
     assert any("buffer_passes" in p for p in check_case(polish_case).problems)
+
+
+def test_last_pass_is_checked_but_not_scored(polish_case):
+    polish_case.data["key"]["last_pass"] = "run_another"
+    assert check_case(polish_case).ok
+    assert result(polish_case, walk("p2")).result == "hit"
+    polish_case.data["key"]["last_pass"] = "maybe"
+    assert any("last_pass" in p for p in check_case(polish_case).problems)
 
 
 def test_parts(tmp_path):
