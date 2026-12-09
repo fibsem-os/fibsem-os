@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Popup } from "@/components/ui/popup";
 import { api, imageUrl } from "@/lib/api";
-import { Markdown } from "@/lib/markdown";
+import { Prose } from "@/lib/markdown";
 import { cn } from "@/lib/utils";
 import { AgentRules } from "./Customisation";
 import { Connectors } from "./Connectors";
@@ -309,9 +309,7 @@ function Entry({
               {entry.remind}
             </p>
           )}
-          <div className="mt-3 text-[13px] leading-[1.6]">
-            <Markdown text={entry.text} />
-          </div>
+          <Prose text={entry.text} className="mt-3 text-[13px] leading-[1.6]" />
           {entry.images.length > 0 && (
             <div className="mt-4 flex flex-wrap gap-3">
               {entry.images.map((name) => (

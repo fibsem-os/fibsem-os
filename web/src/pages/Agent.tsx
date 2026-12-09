@@ -28,7 +28,7 @@ import { Popup } from "@/components/ui/popup";
 import { api, imageUrl } from "@/lib/api";
 import { ago } from "@/lib/format";
 import { onEvents } from "@/lib/events";
-import { Markdown, plain } from "@/lib/markdown";
+import { plain, Prose } from "@/lib/markdown";
 import type {
   ItemSummary,
   ReviewItem,
@@ -180,7 +180,7 @@ function Message({ row, unread }: { row: RecentRow; unread?: [string, string, bo
             )}
             {unread?.[2] && row.message_id && <InterruptNow id={row.message_id} />}
           </div>
-          <div className="whitespace-pre-wrap break-words">{sent.text}</div>
+          <Prose text={sent.text} />
           <SentFiles files={sent.files} />
           {row.evidence && <EvidenceImage id={row.evidence.evidence_id} />}
         </div>
@@ -192,9 +192,7 @@ function Message({ row, unread }: { row: RecentRow; unread?: [string, string, bo
       <div className="min-w-0 flex-1 break-words">
         <div className="text-[12px] font-semibold text-[#c4b5fd]">{row.kind === "note" ? "Agent · note" : "Agent"}</div>
         {/* Softer than headings and a line short enough to read in one sweep. */}
-        <div className="max-w-[72ch] text-[14px] leading-[1.6] text-[var(--fibsem-text-color)]">
-          <Markdown text={row.text} />
-        </div>
+        <Prose text={row.text} className="max-w-[72ch] text-[14px] leading-[1.6] text-[var(--fibsem-text-color)]" />
         {row.evidence && <EvidenceImage id={row.evidence.evidence_id} />}
       </div>
     </div>
@@ -405,9 +403,7 @@ function Lines({
       {lines.map((l, i) => {
         if (l.kind === "said")
           return (
-            <div key={i} className="col-span-2 whitespace-pre-wrap break-words text-muted-foreground italic">
-              {l.text}
-            </div>
+            <Prose key={i} text={l.text} className="col-span-2 text-muted-foreground italic" />
           );
         if (l.kind === "context") {
           const [head, ...rest] = l.text.split(": ");
@@ -625,15 +621,13 @@ function RunCard({
         </div>
       )}
       {answer?.text && (
-        <div className={cn("whitespace-pre-wrap break-words", state.failed ? "text-muted-foreground" : "text-foreground")}>
-          {answer.text}
-        </div>
+        <Prose text={answer.text} className={state.failed ? "text-muted-foreground" : "text-foreground"} />
       )}
       {call.brief && (
         <details className="text-[12px] text-muted-foreground">
           <summary className="w-fit cursor-pointer hover:text-foreground">Brief</summary>
-          <div className="mt-1 max-h-[320px] overflow-y-auto whitespace-pre-wrap break-words rounded-sm bg-muted/40 px-2 py-1.5 text-foreground">
-            {call.brief}
+          <div className="mt-1 max-h-[320px] overflow-y-auto rounded-sm bg-muted/40 px-2 py-1.5 text-foreground">
+            <Prose text={call.brief} />
           </div>
         </details>
       )}

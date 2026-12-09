@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { Markdown, Prose } from "@/lib/markdown";
 import { cn } from "@/lib/utils";
 import { AgentFile, CaseDetail, casePath, imageUrl, taskName } from "./types";
 import { enc } from "../ui";
@@ -43,9 +44,10 @@ export function Info({
         <>
           {tools}
           <Section title={d.brief_own ? "Brief (this case's own)" : "Brief"}>
-            <p className="m-0 leading-relaxed text-muted-foreground">
-              {d.brief}
-            </p>
+            <Prose
+              text={d.brief}
+              className="leading-relaxed text-muted-foreground"
+            />
           </Section>
           {scoring && <Section title="Scoring">{scoring}</Section>}
         </>
@@ -134,6 +136,10 @@ export function FileView({
                 alt={file.name}
                 className="block h-auto max-w-full"
               />
+            ) : file.name.endsWith(".md") && text.data != null ? (
+              <div className="text-[13px]">
+                <Markdown text={text.data} doc />
+              </div>
             ) : (
               <pre className="m-0 whitespace-pre-wrap font-mono text-[12px] leading-snug">
                 {text.isLoading

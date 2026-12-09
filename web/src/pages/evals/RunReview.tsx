@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, Flag } from "lucide-react";
 import { type ReactNode, useState } from "react";
-import { Markdown } from "@/lib/markdown";
+import { Prose } from "@/lib/markdown";
 import { cn } from "@/lib/utils";
 import { call, duration, enc, Filter } from "@/pages/evals/ui";
 
@@ -668,7 +668,7 @@ function CasePage({ id, nav }: { id: string; nav: Nav }) {
             ))}
           </div>
           {tab === "Brief" ? (
-            <p className="m-0 text-[13px] whitespace-pre-wrap">{d.brief}</p>
+            <Prose text={d.brief} className="text-[13px]" />
           ) : (
             <>
               <div className="overflow-x-auto rounded-md border border-border">
@@ -769,11 +769,7 @@ function plural(n: number, word: string): string {
 
 // What the agent said, as the Markdown it wrote (tables, lists, bold).
 function Said({ text }: { text: string }) {
-  return (
-    <div className="min-w-0 break-words text-[13px] [&_table]:text-[12px]">
-      <Markdown text={text} />
-    </div>
-  );
+  return <Prose text={text} className="text-[13px] [&_table]:text-[12px]" />;
 }
 
 function TraceBox({ row, open }: { row: RepeatRow; open: () => void }) {
@@ -948,15 +944,15 @@ function LogPage({
                 {e.kind === "said" ? (
                   <Said text={e.text} />
                 ) : (
-                  <div
+                  <pre
                     className={cn(
-                      "break-words whitespace-pre-wrap font-mono text-[12px]",
+                      "m-0 break-words whitespace-pre-wrap font-mono text-[12px]",
                       e.kind === "refused" &&
                         "text-[var(--fibsem-error-text-color)]",
                     )}
                   >
                     {e.text}
-                  </div>
+                  </pre>
                 )}
                 {e.detail && (
                   <div className="text-[12px] text-muted-foreground">

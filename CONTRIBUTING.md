@@ -105,6 +105,11 @@ in `fibsem/ui/stylesheets.py`. The tokens import without Qt, so a saved figure o
 export uses them too. Render an offscreen screenshot (`widget.grab().save(...)`) to check
 a layout before calling a widget done.
 
+On the web pages, text a person or the agent writes (a message, an answer, a brief, a
+note) goes through `Prose` in `web/src/lib/markdown.tsx`, so its Markdown renders. Text
+the app writes itself stays plain, and a `<pre>` is only for code, a log or a file shown
+as it is (`tests/test_web_text.py`).
+
 ## Times
 
 A recorded time is read on other machines, in other zones, years later. Every stored

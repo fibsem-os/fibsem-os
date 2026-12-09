@@ -9,6 +9,7 @@ import { api, getToken } from "@/lib/api";
 import { useOpenExperiment } from "@/lib/experiment";
 import { encodePath } from "@/lib/files";
 import * as fmt from "@/lib/format";
+import { Markdown } from "@/lib/markdown";
 import type { Capabilities, FileEntry, FileRead, FolderListing } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { Replay } from "./experiment/Replay";
@@ -131,7 +132,12 @@ export function FilePreview({ entry, images }: { entry: FileEntry; images: strin
           )}
         </>
       )}
-      {read.data?.text != null && (
+      {read.data?.text != null && /\.md$/i.test(entry.name) ? (
+        <div className="max-h-[60vh] overflow-auto rounded bg-background p-3 text-[13px]">
+          <Markdown text={read.data.text} doc />
+          {read.data.truncated && <p className="m-0 text-muted-foreground">…</p>}
+        </div>
+      ) : read.data?.text != null && (
         <pre className="m-0 max-h-[60vh] overflow-auto rounded bg-background p-3 text-[12px] whitespace-pre-wrap">
           {read.data.text}
           {read.data.truncated && "\n…"}

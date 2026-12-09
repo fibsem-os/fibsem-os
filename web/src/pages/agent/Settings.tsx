@@ -3,7 +3,7 @@ import { Plus, X } from "lucide-react";
 import { createContext, useContext, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
-import { Markdown } from "@/lib/markdown";
+import { Prose } from "@/lib/markdown";
 import { cn } from "@/lib/utils";
 import { PickSummary } from "./Picker";
 
@@ -563,7 +563,7 @@ export function SubagentSettings({
       // What its answer is to the run: a veto on milling, a decision's second look.
       ["Checks", strings(data.checks).join(", ")],
       ["Tools", strings(data.tools).length ? <PickSummary kind="tools" value={strings(data.tools)} /> : undefined],
-      ["Instructions", data.prompt ? <Markdown text={text(data.prompt)} /> : undefined],
+      ["Instructions", data.prompt ? <Prose text={text(data.prompt)} /> : undefined],
     ];
     return (
       <div>

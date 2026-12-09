@@ -2,6 +2,7 @@ import { Check, ChevronDown, ChevronRight, X } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api } from "@/lib/api";
+import { Prose } from "@/lib/markdown";
 import { Button } from "@/components/ui/button";
 import { suggests } from "@/lib/requests";
 import type { AgentRequest, AgentState, ConnectAsk, RequestAction } from "@/lib/types";
@@ -103,9 +104,9 @@ function Header({ text, summary, folded, fold }: { text: string; summary: string
 
 function Why({ reason }: { reason: string }) {
   return (
-    <div className="text-[13px]">
-      <span className="text-muted-foreground">Why: </span>
-      {reason}
+    <div className="flex gap-1 text-[13px]">
+      <span className="shrink-0 text-muted-foreground">Why:</span>
+      <Prose text={reason} />
     </div>
   );
 }
