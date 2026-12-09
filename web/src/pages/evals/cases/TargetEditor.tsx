@@ -144,8 +144,8 @@ export function Footprint({
 }
 
 /** Site placement: the FIB image and the person's lamella mark with the
- * protocol's milling drawn around it; drag it to move it, and drag its
- * fiducial (grabbed near its centre) to move the fiducial alone. */
+ * protocol's milling drawn around it; the lamella and its fiducial (grabbed
+ * near its centre) each move on their own. */
 export function TargetEditor({
   d,
   e,
@@ -160,7 +160,7 @@ export function TargetEditor({
   const [target, setTarget] = useState(e.target_px);
   const [fid, setFid] = useState<Point | null>(e.fiducial_px ?? null);
   const [tolerance, setTolerance] = useState(e.tolerance_um);
-  // what a press grabbed: the fiducial alone, or the lamella with its fiducial
+  // what a press grabbed: the fiducial or the lamella (each moves alone)
   const [grabbed, setGrabbed] = useState<"lamella" | "fiducial">("lamella");
   const reset = () => {
     setTarget(e.target_px);
@@ -197,9 +197,9 @@ export function TargetEditor({
       setFid(at);
       return;
     }
-    if (fid && target)
-      // the person's fiducial keeps its place beside the lamella
-      setFid({ x: fid.x + at.x - target.x, y: fid.y + at.y - target.y });
+    if (first && !fid && f)
+      // the two move independently: the fiducial stays where it was
+      setFid({ x: Math.round(f.x), y: Math.round(f.y) });
     setTarget(at);
   };
   return (
@@ -250,8 +250,8 @@ export function TargetEditor({
       side={
         <>
           <p className="m-0 text-muted-foreground">
-            Drag the lamella to where you would place it. Drag its fiducial
-            (the X) to move the fiducial on its own.
+            Drag the lamella to where you would place it, and the fiducial
+            (the X) to where it should go. Each moves on its own.
           </p>
           {fid && (
             <button
