@@ -6,7 +6,8 @@ import { type Due, dueId, type Send, Scores } from "@/pages/agent/Scores";
 import { call, enc, SearchBox } from "@/pages/evals/ui";
 
 // Score: a real run scored after it, with no agent or microscope. Every agent
-// session on this computer, newest first; one opens in the Agent page's Scores
+// session on this computer, and in any listed folder that holds sessions (a
+// copy from the microscope computer), newest first; one opens in the Agent page's Scores
 // window, its answers kept in the session's own review list (and so read by
 // the Agent page and `import-run`), never sent to an agent.
 
@@ -36,7 +37,7 @@ export function ScoreView() {
 function SessionList({ pick }: { pick: (id: string) => void }) {
   const sessions = useQuery({
     queryKey: ["evals-score-sessions"],
-    queryFn: () => call<{ folder: string; sessions: Session[] }>("/evals/score/sessions"),
+    queryFn: () => call<{ folders: string[]; sessions: Session[] }>("/evals/score/sessions"),
   });
   const [text, setText] = useState("");
   const all = sessions.data?.sessions ?? [];
@@ -51,13 +52,14 @@ function SessionList({ pick }: { pick: (id: string) => void }) {
       <div className="flex items-center gap-3">
         <SearchBox value={text} set={setText} label="Search sessions" className="w-[280px]" />
         <span className="flex-1 truncate text-muted-foreground">
-          {sessions.data ? `Agent sessions in ${sessions.data.folder}` : ""}
+          {sessions.data ? `Agent sessions in ${sessions.data.folders.join(", ")}` : ""}
         </span>
       </div>
       {sessions.error && <p className="m-0 text-destructive">{String(sessions.error)}</p>}
       {sessions.data && all.length === 0 && (
         <p className="m-0 text-muted-foreground">
-          No agent sessions here. Serve with --sessions to read another computer's sessions folder.
+          No agent sessions here. To score a copy from another computer, add its sessions
+          folder and its experiments folder under Folders.
         </p>
       )}
       {shown.length > 0 && (
@@ -80,7 +82,10 @@ function SessionList({ pick }: { pick: (id: string) => void }) {
                 onClick={() => pick(s.id)}
               >
                 <td className="py-1.5 pr-3 whitespace-nowrap">{when(s.started)}</td>
-                <td className="py-1.5 pr-3">{s.experiment.name || <span className="text-muted-foreground">None</span>}</td>
+                <td className="py-1.5 pr-3">{s.experiment.name || <span className="text-muted-foreground">None</span>}
+                  {s.experiment.name && !s.experiment.path && (
+                    <span className="text-muted-foreground"> · not found: add its folder under Folders</span>
+                  )}</td>
                 <td className="py-1.5 pr-3">{s.playbook}</td>
                 <td className="max-w-[420px] truncate py-1.5 pr-3 text-muted-foreground">
                   {s.running ? "Running · " : ""}

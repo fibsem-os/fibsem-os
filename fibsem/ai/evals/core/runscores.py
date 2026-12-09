@@ -9,9 +9,14 @@ is read as the Agent page reads it (`fibsem.server.agent.review.ReviewStore`),
 with the kinds its playbook scores, and an answer given here is a line of that
 same file, marked as given after the run: nothing is sent to an agent. A
 session still running is scored on its Agent page, so answers here are
-refused while it runs. A session copied to another computer may name an
-experiment path that isn't there: given an experiments folder, the
-experiment is then looked for in it by its folder's name.
+refused while it runs.
+
+Sessions are read from this computer's sessions folder and from every folder
+on the eval server's list (`folders`) that holds session folders, so a copy
+from the microscope computer shows once its folder is added. A copied session
+names an experiment path that isn't on this computer: the experiment is then
+looked for by its folder's name among the listed folders (one of them, or a
+folder directly inside one).
 
 A result due with no item filed (a lamella polished with no ``milling-``
 item, say) can be scored here too: the item is added, with the newest
@@ -23,7 +28,7 @@ outcome counts (`labruns`).
 
 import os
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence
+from typing import Any, Callable, Dict, List, Optional, Sequence
 
 from fibsem.ai.agent import evidence as evidence_record
 from fibsem.ai.agent import manager, playbooks, sources
@@ -108,30 +113,52 @@ def _grid_of(experiment: Experiment, item_id: str) -> Optional[str]:
     return grid.name if grid is not None else None
 
 
-def _found(path: Optional[str], experiments: Optional[Path]) -> Optional[str]:
+Listed = Callable[[], List[Path]]
+EXPERIMENT = "experiment.yaml"
+
+
+def _found(path: Optional[str], listed: Sequence[Path]) -> Optional[str]:
     """The experiment at *path*; else, when *path* isn't on this computer,
-    the folder of its name in *experiments*; else None."""
+    the one of its folder's name among *listed* folders; else None."""
     if path and os.path.isdir(path):
         return path
-    if not path or experiments is None:
+    if not path:
         return None
     # A Windows path read on another system is one name: split on either slash.
     name = path.replace("\\", "/").rstrip("/").split("/")[-1]
-    moved = Path(experiments) / name
-    return str(moved) if name and moved.is_dir() else None
+    for folder in listed if name else ():
+        for moved in (folder, folder / name):
+            if moved.name == name and (moved / EXPERIMENT).is_file():
+                return str(moved)
+    return None
+
+
+def session_count(folder: Path) -> int:
+    """The agent session folders directly in *folder*."""
+    return len(manager.folders(folder))
+
+
+def experiment_count(folder: Path) -> int:
+    """The experiments *folder* is or holds directly."""
+    if (folder / EXPERIMENT).is_file():
+        return 1
+    try:
+        return sum(1 for f in folder.iterdir() if (f / EXPERIMENT).is_file())
+    except OSError:
+        return 0
 
 
 class Session:
     """One session's folder, its experiment and its review list."""
 
-    def __init__(self, folder: Path, experiments: Optional[Path] = None) -> None:
+    def __init__(self, folder: Path, listed: Sequence[Path] = ()) -> None:
         self.folder = folder
         self.record = manager.read_json(folder / manager.RECORD)
         self.id: str = self.record.get("session_id") or folder.name.split("-")[-1]
         self.agent = folder / FOLDER
         link = manager.read_json(self.agent / LINK)
         path = link.get("path")
-        self.experiment_path: Optional[str] = _found(path, experiments)
+        self.experiment_path: Optional[str] = _found(path, listed)
         self.experiment_name: str = link.get("name") or (
             Path(path).name if path else ""
         )
@@ -208,33 +235,53 @@ class Session:
 
 
 class Sessions:
-    """The agent sessions under *root*, and the one opened last (whose
-    experiment the page's pictures are read from)."""
+    """The agent sessions in this computer's sessions folder (*home*) and in
+    the eval server's listed folders (*listed*, read on each call), and the
+    one opened last (whose experiment the page's pictures are read from)."""
 
     def __init__(
-        self, root: Optional[Path] = None, experiments: Optional[Path] = None
+        self, listed: Optional[Listed] = None, home: Optional[Path] = None
     ) -> None:
-        self.root = Path(root).expanduser() if root else manager.sessions_dir()
-        self.experiments = Path(experiments).expanduser() if experiments else None
+        self.listed: Listed = listed or (lambda: [])
+        self.home = Path(home).expanduser() if home else manager.sessions_dir()
         self.opened: Optional[Session] = None
+
+    def roots(self) -> List[Path]:
+        """The folders sessions are read from: *home*, then each listed one
+        that holds any."""
+        found = [self.home]
+        for folder in self.listed():
+            if folder not in found and session_count(folder):
+                found.append(folder)
+        return found
+
+    def _folders(self) -> List[Path]:
+        """Every session's folder, newest first, each session once."""
+        seen: Dict[str, Path] = {}
+        for root in self.roots():
+            for folder in manager.folders(root):
+                seen.setdefault(folder.name, folder)
+        return sorted(seen.values(), key=lambda f: f.name, reverse=True)
 
     def list(self) -> List[Dict[str, Any]]:
         """Every session with a review list or an experiment, newest first."""
+        listed = self.listed()
         found = []
-        for folder in manager.folders(self.root):
-            session = Session(folder, self.experiments)
+        for folder in self._folders():
+            session = Session(folder, listed)
             if not session.experiment_path and not any(
                 session.agent.glob("review-*.jsonl")
             ):
                 continue
-            found.append(session.summary())
+            found.append({**session.summary(), "where": str(folder.parent)})
         return found
 
     def find(self, session_id: str) -> Session:
-        folder = manager.find_folder(session_id, self.root)
-        if folder is None or not (folder / manager.RECORD).is_file():
-            raise ScoreRefused(404, f"No session {session_id} in {self.root}.")
-        return Session(folder, self.experiments)
+        for root in self.roots():
+            folder = manager.find_folder(session_id, root)
+            if folder is not None and (folder / manager.RECORD).is_file():
+                return Session(folder, self.listed())
+        raise ScoreRefused(404, f"No session {session_id}.")
 
     def open(self, session_id: str) -> Dict[str, Any]:
         """Session *session_id*'s list as the Scores window reads it: its

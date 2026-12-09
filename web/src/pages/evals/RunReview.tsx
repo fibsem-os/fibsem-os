@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, Flag } from "lucide-react";
 import { type ReactNode, useState } from "react";
+import { Markdown } from "@/lib/markdown";
 import { cn } from "@/lib/utils";
 import { call, duration, enc, Filter } from "@/pages/evals/ui";
 
@@ -528,6 +529,12 @@ function PolishBoard({
   );
 }
 
+// A figure's address: the runs it compares and, if one, the repeat it shows.
+function figureSrc(path: string, also: string, only: number | null): string {
+  if (only == null) return path + also;
+  return `${path}${also ? `${also}&` : "?"}only=${only}`;
+}
+
 function CasePage({ id, nav }: { id: string; nav: Nav }) {
   const { run, ids, go } = nav;
   const detail = useQuery({
@@ -537,6 +544,8 @@ function CasePage({ id, nav }: { id: string; nav: Nav }) {
   });
   const [tab, setTab] = useState<"Results" | "Brief">("Results");
   const [picked, setPicked] = useState(0);
+  // the picture shows only the picked repeat once a row is clicked
+  const [alone, setAlone] = useState(false);
   const [figure, setFigure] = useState(0);
   const at = ids.indexOf(id);
   const crumbs: [string, (() => void) | null][] = [
@@ -552,7 +561,9 @@ function CasePage({ id, nav }: { id: string; nav: Nav }) {
       </div>
     );
   const d = detail.data;
-  const row = d.repeats[Math.min(picked, d.repeats.length - 1)];
+  const shown = Math.min(picked, d.repeats.length - 1);
+  const row = d.repeats[shown];
+  const only = alone && d.repeats.length > 1 ? shown : null;
   return (
     <div className="flex flex-col gap-3 p-4">
       <div className="flex flex-wrap items-center gap-2">
@@ -577,8 +588,8 @@ function CasePage({ id, nav }: { id: string; nav: Nav }) {
       </div>
       <div className="flex flex-wrap items-start gap-4">
         <figure className="m-0 flex min-w-0 flex-[1_1_560px] flex-col gap-2 rounded-md border border-border bg-card p-3">
-          {d.figures.length > 1 && (
-            <div className="flex gap-1.5">
+          {(d.figures.length > 1 || only != null) && (
+            <div className="flex flex-wrap items-center gap-1.5">
               {d.figures.map((caption, n) => (
                 <button
                   key={n}
@@ -593,6 +604,20 @@ function CasePage({ id, nav }: { id: string; nav: Nav }) {
                   {caption}
                 </button>
               ))}
+              {only != null && (
+                <span className="ml-auto flex items-center gap-2 text-[12px] text-muted-foreground">
+                  <span>
+                    <SetupDot n={row.colour} />
+                    {row.setup} r{row.repeat} only
+                  </span>
+                  <button
+                    onClick={() => setAlone(false)}
+                    className="cursor-pointer border-0 bg-transparent p-0 text-link hover:underline"
+                  >
+                    Show all repeats
+                  </button>
+                </span>
+              )}
             </div>
           )}
           {d.board && (
@@ -607,8 +632,16 @@ function CasePage({ id, nav }: { id: string; nav: Nav }) {
           )}
           {d.figures.length > 0 ? (
             <img
-              src={`${base(run)}/cases/${enc(id)}/figures/${figure}.png${alsoQuery(nav.others)}`}
-              alt={`${d.task_text}: the key and every repeat's answer`}
+              src={figureSrc(
+                `${base(run)}/cases/${enc(id)}/figures/${figure}.png`,
+                alsoQuery(nav.others),
+                only,
+              )}
+              alt={
+                only != null
+                  ? `${d.task_text}: the key and ${row.setup} r${row.repeat}'s answer`
+                  : `${d.task_text}: the key and every repeat's answer`
+              }
               className="w-full rounded bg-black"
             />
           ) : (
@@ -655,7 +688,10 @@ function CasePage({ id, nav }: { id: string; nav: Nav }) {
                     {d.repeats.map((r, n) => (
                       <tr
                         key={`${r.setup}/${r.repeat}`}
-                        onClick={() => setPicked(n)}
+                        onClick={() => {
+                          setPicked(n);
+                          setAlone(true);
+                        }}
                         className={cn(
                           "cursor-pointer hover:bg-accent",
                           r === row && "bg-accent",
@@ -727,6 +763,19 @@ function Line({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
+function plural(n: number, word: string): string {
+  return `${n} ${word}${n === 1 ? "" : "s"}`;
+}
+
+// What the agent said, as the Markdown it wrote (tables, lists, bold).
+function Said({ text }: { text: string }) {
+  return (
+    <div className="min-w-0 break-words text-[13px] [&_table]:text-[12px]">
+      <Markdown text={text} />
+    </div>
+  );
+}
+
 function TraceBox({ row, open }: { row: RepeatRow; open: () => void }) {
   const got = useQuery({
     queryKey: ["evals-trace", row.run, row.folder],
@@ -746,7 +795,7 @@ function TraceBox({ row, open }: { row: RepeatRow; open: () => void }) {
         <div className="grid grid-cols-[80px_minmax(0,1fr)] gap-x-3 gap-y-1">
           <Line label="Did">
             {[
-              t.turns != null && `${t.turns} turns`,
+              t.turns != null && plural(t.turns, "turn"),
               `${t.tools.reduce((n, [, c]) => n + c, 0)} tool calls`,
               `${t.images} images`,
               t.tokens != null && `${Math.round(t.tokens / 1000)}k tokens`,
@@ -754,7 +803,11 @@ function TraceBox({ row, open }: { row: RepeatRow; open: () => void }) {
               .filter(Boolean)
               .join(", ")}
           </Line>
-          {t.said && <Line label="Said">“{t.said}”</Line>}
+          {t.said && (
+            <Line label="Said">
+              <Said text={t.said} />
+            </Line>
+          )}
           <Line label="Skills">{t.skills.join(", ") || "none"}</Line>
           <Line label="Tools">
             {t.tools.map(([n, c]) => (c > 1 ? `${n} ×${c}` : n)).join(", ") ||
@@ -837,7 +890,7 @@ function LogPage({
           <span className="text-[13px] text-muted-foreground">
             {[
               row.answer,
-              l.turns != null && `${l.turns} turns`,
+              l.turns != null && plural(l.turns, "turn"),
               `${l.entries.filter((e) => e.kind !== "said").length} tool calls`,
               l.tokens != null && `${Math.round(l.tokens / 1000)}k tokens`,
               `$${l.cost_usd.toFixed(2)}`,
@@ -892,16 +945,19 @@ function LogPage({
                     subagent
                   </span>
                 )}
-                <div
-                  className={cn(
-                    "break-words whitespace-pre-wrap",
-                    e.kind === "said" ? "text-[13px]" : "font-mono text-[12px]",
-                    e.kind === "refused" &&
-                      "text-[var(--fibsem-error-text-color)]",
-                  )}
-                >
-                  {e.kind === "said" ? `“${e.text}”` : e.text}
-                </div>
+                {e.kind === "said" ? (
+                  <Said text={e.text} />
+                ) : (
+                  <div
+                    className={cn(
+                      "break-words whitespace-pre-wrap font-mono text-[12px]",
+                      e.kind === "refused" &&
+                        "text-[var(--fibsem-error-text-color)]",
+                    )}
+                  >
+                    {e.text}
+                  </div>
+                )}
                 {e.detail && (
                   <div className="text-[12px] text-muted-foreground">
                     {e.kind === "refused" ? "refused: " : ""}

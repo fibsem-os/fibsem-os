@@ -6,6 +6,7 @@ import json
 import numpy as np
 import pytest
 import tifffile
+import yaml
 
 from fibsem.ai.evals.__main__ import main
 from fibsem.ai.evals.core import report
@@ -191,6 +192,24 @@ def test_run_only_the_sim_tier(bare, tmp_path, capsys, monkeypatch):
         main(["run", str(out), "--out", str(tmp_path / "runs2"), "--tier", "sim"]) == 0
     )
     assert seen == ["sim"]
+
+
+def test_draft_cases_run_only_when_asked(bare, tmp_path, monkeypatch):
+    out, _ = bare
+    case = next(out.rglob("case.yaml"))
+    data = yaml.safe_load(case.read_text())
+    case.write_text(yaml.safe_dump({**data, "status": "draft"}))
+    seen = []
+
+    def run_cases(cases, config, on_result):
+        config.out.mkdir(parents=True, exist_ok=True)
+        seen.append(len(cases))
+
+    monkeypatch.setattr("fibsem.ai.evals.__main__.run_cases", run_cases)
+    args = ["run", str(out), "--tier", "sim", "--out"]
+    assert main([*args, str(tmp_path / "a")]) == 0
+    assert main([*args, str(tmp_path / "b"), "--drafts"]) == 0
+    assert seen[1] == seen[0] + 1
 
 
 def test_a_fib_overview_at_the_milling_angle_skips_the_lattice(tmp_path):

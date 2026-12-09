@@ -10,13 +10,52 @@ microscope) after it: the item `site-placement` is tested by
 `site-placement-static`. Each task names its item (`review_item` in its
 `task.py`).
 
+## Step by step: cases from a real experiment
+
+1. **Copy the run off the microscope computer.** Copy the experiment folder,
+   and the agent session folder if you want the keys drafted for you (see
+   Capture). Leave out the session's secrets (`operator-token.json`,
+   `paired.json`). For example, into `~/fibsem-evals/hydra/`.
+2. **Answer the review list** (optional, but it drafts the keys). In the
+   Scores window answer each decision the agent filed: Accept, or Reject with
+   a mark where it should have gone, and each lamella's `site-outcome`.
+3. **Ask a coding agent for the cases**, one decision each, naming the
+   experiment and the decision and where the cases go. For example: "make a
+   site-placement case from Lamella-03 of ~/fibsem-evals/hydra/2026-12-08-hydra
+   into ~/fibsem-evals/cases". It follows the `make-eval-case` skill and writes
+   a draft. A decision with no answer gets a key left to do.
+4. **Check them:** `python -m fibsem.ai.evals check ~/fibsem-evals/cases`.
+5. **Open them on the Cases page.** Start the eval server with
+   `fibsem-eval-server` (`--port` to change from 8765), open
+   http://127.0.0.1:8765/ui/evals, and add the cases folder under Folders (or run
+   `python -m fibsem.ai.evals folders add ~/fibsem-evals/cases`). A server
+   that is already running picks the folder up without a restart.
+6. **Mark or correct each key** in the case's editor, then Save:
+   - grid selection: click every good cell, and only good cells
+   - site placement: drag the lamella to where it should go, and the
+     fiducial (the X) to where it should go; it turns red when it breaks a
+     rule
+   - polishing: pick the pass it should have stopped after, and the buffer
+   - coincidence: mark the feature at the SEM image's centre on the FIB image
+
+   Each save is logged and Undo puts the key back.
+7. **Mark ready.** A case stays a draft until then, and a case without a key
+   or with a problem can't be marked ready. Runs leave draft cases out
+   unless given `--drafts`, so results come only from checked cases.
+8. **Run them** (see Eval) and review the results under Runs, with the runs
+   folder added under Folders too.
+
+The sections below are the reference for each step.
+
 ## Capture
 
-A run already keeps everything a case needs. After a run, copy off together:
+A run already keeps everything a case needs. After a run, copy off:
 
-- the **experiment folder** (images, item records, task history, events)
+- the **experiment folder** (images, item records, task history, events): a
+  case's inputs come only from it
 - the **agent session folder**, `~/.fibsem/agent/sessions/<date>-<id>/` on the
-  microscope computer (transcript, events, the review list)
+  microscope computer (transcript, events, the review list), if you have it:
+  optional, it drafts the keys from the person's answers
 
 The two name each other: the session's `agent/experiment.json` names its
 experiment, and the experiment's record names the session
@@ -27,8 +66,8 @@ item in the Scores window: the decisions the agent filed (grid-selection,
 site-placement, milling-polishing, ...) and each lamella's `site-outcome`
 (good or failed, with a reason). Those answers are the keys of real cases.
 With the run over, score it on the evals page's Score tab
-(`python -m fibsem.ai.evals serve`; on another computer, `--sessions
-<folder>` and `--experiments <folder>` for the copied folders): it opens the session's list from disk, with no agent or
+(`python -m fibsem.ai.evals serve`; on another computer, add the copied
+sessions and experiments folders under Folders): it opens the session's list from disk, with no agent or
 microscope, keeps each answer in the same list, and lets you score a result
 the agent filed nothing for (every site it set up is due its `site-outcome`).
 
@@ -62,8 +101,11 @@ is on the FIB image, exact from the scene.
 ### From a real run (an agent, then a person)
 
 Ask a coding agent for the case, naming the decision: "a site-placement case
-from Lamella-03 of this experiment". It reads the two folders and writes a
-case with `status: draft`:
+from Lamella-03 of this experiment". It reads the experiment folder (and the
+session folder, when there is one) and writes a case with `status: draft`.
+With no answer to key it from, the key is left to do (`key: {status: "todo:
+..."}`) and the person marks it on the Cases page; saving it there keys the
+case, and a case without a key can't be marked ready.
 
 | Case | Take as inputs | Key from |
 |---|---|---|
@@ -90,8 +132,10 @@ run's own choice, or anything the agent wrote after the decision.
 
 `python -m fibsem.ai.evals check <cases>` checks every case: its files, its
 key's shape. Then a person opens the case on the Cases page
-(`python -m fibsem.ai.evals serve --cases <cases>`, add a runs folder for the
-Results page), looks at the key on its images and corrects it in the task's
+(`fibsem-eval-server`, the same as `python -m fibsem.ai.evals serve`, with
+the cases folder added under Folders
+or with `evals folders add <cases>`; add a runs folder for the Runs
+pages), looks at the key on its images and corrects it in the task's
 editor: the good cells and their tolerance, the placement target, the
 polishing stop pass or span and its buffer. Each save goes on the case's
 review log with the key as it was, and Undo puts it back. A case made from a

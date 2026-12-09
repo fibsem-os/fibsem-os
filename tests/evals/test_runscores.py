@@ -8,7 +8,8 @@ from datetime import datetime, timedelta, timezone
 import pytest
 from fastapi.testclient import TestClient
 
-from fibsem.ai.evals.core import labruns, runscores
+from fibsem.ai.agent import manager
+from fibsem.ai.evals.core import folders, labruns, runscores
 from fibsem.ai.evals.core.serve import build_app
 from fibsem.applications.autolamella.structures import (
     AutoLamellaTaskProtocol,
@@ -126,7 +127,7 @@ def sessions_root(tmp_path, experiment_dir):
 
 
 def test_lists_and_opens_a_session_with_what_is_due(sessions_root):
-    sessions = runscores.Sessions(sessions_root)
+    sessions = runscores.Sessions(home=sessions_root)
     (listed,) = sessions.list()
     assert (listed["id"], listed["running"], listed["to_score"]) == (
         SESSION,
@@ -151,7 +152,7 @@ def test_lists_and_opens_a_session_with_what_is_due(sessions_root):
 
 
 def test_answers_and_adds_are_kept_in_the_session_list(sessions_root):
-    sessions = runscores.Sessions(sessions_root)
+    sessions = runscores.Sessions(home=sessions_root)
     answered = sessions.answer(SESSION, "r1", "Reject", "too thick")
     assert answered["answer"]["by"] == runscores.AFTER
     added = sessions.add(SESSION, "site-outcome", "Site 02", "Accept")
@@ -161,7 +162,7 @@ def test_answers_and_adds_are_kept_in_the_session_list(sessions_root):
     picked = sessions.add(SESSION, "grid-selection", "site-01", "Accept")
     assert (picked["about"], picked["item_name"]) == ("Grid-01", "site-01")
     # Read back from disk as the Agent page and import-run read it.
-    opened = runscores.Sessions(sessions_root).open(SESSION)
+    opened = runscores.Sessions(home=sessions_root).open(SESSION)
     tally = opened["counts"]["scores"]
     assert tally["milling-polishing"]["failed"] == 1
     assert tally["site-outcome"]["passed"] == 1
@@ -172,7 +173,7 @@ def test_answers_and_adds_are_kept_in_the_session_list(sessions_root):
 
 
 def test_refuses_what_it_cannot_score(sessions_root):
-    sessions = runscores.Sessions(sessions_root)
+    sessions = runscores.Sessions(home=sessions_root)
     with pytest.raises(runscores.ScoreRefused) as refused:
         sessions.add(SESSION, "site-outcome", "never", "Accept")
     assert refused.value.status == 404
@@ -188,8 +189,9 @@ def test_refuses_what_it_cannot_score(sessions_root):
     assert refused.value.status == 409
 
 
-def test_score_routes_and_pictures(sessions_root, experiment_dir):
-    client = TestClient(build_app(None, sessions=sessions_root))
+def test_score_routes_and_pictures(sessions_root, experiment_dir, monkeypatch):
+    monkeypatch.setenv(manager.SESSIONS_ENV, str(sessions_root))
+    client = TestClient(build_app(None))
     assert client.get("/app/experiment/files").status_code == 404
     listed = client.get("/evals/score/sessions").json()
     assert [s["id"] for s in listed["sessions"]] == [SESSION]
@@ -210,12 +212,28 @@ def test_score_routes_and_pictures(sessions_root, experiment_dir):
     assert client.get("/evals/score/sessions/nope").status_code == 404
 
 
-def test_finds_a_copied_experiment_by_its_name(tmp_path, sessions_root, experiment_dir):
+def test_reads_copied_sessions_and_experiments_from_the_folder_list(
+    tmp_path, sessions_root, experiment_dir, monkeypatch
+):
     link = sessions_root / f"2026-12-10-090000-{SESSION}" / "agent" / "experiment.json"
     link.write_text(
         json.dumps({"session_id": SESSION, "path": "D:\\AutoLamella\\hydra-1"})
     )
-    assert runscores.Sessions(sessions_root).open(SESSION)["missing"] == []
-    copied = runscores.Sessions(sessions_root, experiment_dir.parent).open(SESSION)
-    assert copied["experiment"]["path"] == str(experiment_dir)
-    assert any(m["kind"] == "site-outcome" for m in copied["missing"])
+    home = tmp_path / "home-sessions"
+    assert runscores.Sessions(home=home).list() == []
+    # The copied sessions folder listed: the session shows, its experiment not found.
+    listed = [sessions_root]
+    sessions = runscores.Sessions(lambda: listed, home=home)
+    assert sessions.roots() == [home, sessions_root]
+    assert sessions.open(SESSION)["experiment"]["path"] is None
+    # The copied experiments folder listed too: found by its folder's name.
+    listed.append(experiment_dir.parent)
+    opened = sessions.open(SESSION)
+    assert opened["experiment"]["path"] == str(experiment_dir)
+    assert any(m["kind"] == "site-outcome" for m in opened["missing"])
+    # The Folders panel says what each folder holds.
+    monkeypatch.setenv(manager.SESSIONS_ENV, str(home))
+    for folder in listed:
+        folders.add(folder)
+    rows = TestClient(build_app(None)).get("/evals/folders").json()["folders"]
+    assert [(r["sessions"], r["experiments"]) for r in rows] == [(1, 0), (0, 1)]
