@@ -21,6 +21,7 @@ evals/
     paper/<task>/<date>-<instrument>-<grid or lamella>/   real cases for results
     examples/<task>/...                                    older runs, practice only
     sim/<task>/sim-NNNN-.../                               make-sim and evals create
+  sets/<name>.set.yaml        pinned case sets (sets new, run --set)
   runs/<date>-<label>/        eval runs (run / matrix --out)
   lab/<date>-<experiment>/    real runs brought in with import-run
 ```
