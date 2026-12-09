@@ -222,8 +222,9 @@ Before you decide or place either:
    it back. Do this before placing anything: the image shifts as the WD
    changes, and Setup saves this WD into the lamella's pose for every later
    task. Compare it with the ion `eucentric_height` (`microscope_get_info`)
-   as a sanity check only: more than about 30 µm apart is worth a second
-   look and a sentence to the operator, not a reason to use the eucentric one.
+   as a sanity check only: more than about 30 µm apart, run the series
+   again once and write both values in your note (`experiment_add_note`); it is
+   not a reason to use the eucentric one, nor to wait for the operator.
    Read the milling angle (`stage_get_current_milling_angle`) against the
    Setup task config's `milling_angle`.
 3. Check the target is at the centre of both. If it is not, run the
