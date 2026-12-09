@@ -134,6 +134,12 @@ def _parser() -> argparse.ArgumentParser:
         default="all",
         help="only real cases, or only sim cases (default: both, scored apart)",
     )
+    common.add_argument(
+        "--drafts",
+        action="store_true",
+        help="run draft cases too (default: only cases a person marked ready, "
+        "and cases with no status, such as make-sim's)",
+    )
     common.add_argument("--effort", default=None)
     common.add_argument(
         "--budget-usd",
@@ -481,6 +487,10 @@ def main(argv=None) -> int:
         if (args.only is None or args.only in c.path.as_posix())
         and args.tier in ("all", c.tier)
     ]
+    drafts = [c for c in cases if c.data.get("status") == "draft"]
+    if drafts and not args.drafts:
+        print(f"Leaving out {len(drafts)} draft cases (--drafts runs them too)")
+        cases = [c for c in cases if c not in drafts]
     broken = [c for c in cases if not check_case(c).ok]
     if broken:
         names = ", ".join(c.id for c in broken)

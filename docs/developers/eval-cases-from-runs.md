@@ -40,7 +40,8 @@ microscope) after it: the item `site-placement` is tested by
 
    Each save is logged and Undo puts the key back.
 7. **Mark ready.** A case stays a draft until then, and a case without a key
-   can't be marked ready.
+   or with a problem can't be marked ready. Runs leave draft cases out
+   unless given `--drafts`, so results come only from checked cases.
 8. **Run them** (see Eval) and review the results under Runs, with the runs
    folder added under Folders too.
 
