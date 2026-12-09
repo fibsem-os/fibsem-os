@@ -2,6 +2,7 @@
 rules, the key against the rendered overview, and sim scores kept apart."""
 
 import json
+import shutil
 
 import numpy as np
 import pytest
@@ -10,7 +11,7 @@ import yaml
 
 from fibsem.ai.evals.__main__ import main
 from fibsem.ai.evals.core import report
-from fibsem.ai.evals.core.cases import check_case, load_case
+from fibsem.ai.evals.core.cases import check_case, find_cases, load_case
 from fibsem.ai.evals.core.scoring import score_case
 from fibsem.ai.evals.sim import grid as sim_cases
 from fibsem.ai.evals.tasks.milling_fm_check import make as sim_coincidence
@@ -195,8 +196,11 @@ def test_run_only_the_sim_tier(bare, tmp_path, capsys, monkeypatch):
 
 
 def test_draft_cases_run_only_when_asked(bare, tmp_path, monkeypatch):
-    out, _ = bare
-    case = next(out.rglob("case.yaml"))
+    # a copy: the fixture's cases are shared with other tests
+    out = tmp_path / "cases"
+    shutil.copytree(bare[0], out)
+    keyed = [c for c in find_cases(out) if c.status == "keyed"]
+    case = keyed[0].path / "case.yaml"
     data = yaml.safe_load(case.read_text())
     case.write_text(yaml.safe_dump({**data, "status": "draft"}))
     seen = []
