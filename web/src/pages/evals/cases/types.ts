@@ -50,6 +50,8 @@ export type Editor =
       kind: "target";
       picture: Picture | null;
       target_px: { x: number; y: number } | null;
+      /** The person's fiducial, when they moved it from the protocol's place. */
+      fiducial_px?: { x: number; y: number } | null;
       tolerance_um: number;
       neighbours_px?: { x: number; y: number }[];
       pixel_size_um: number | null;

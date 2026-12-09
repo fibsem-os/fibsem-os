@@ -137,6 +137,32 @@ def test_saving_a_draft_key_left_to_do_keys_the_case(root):
     assert after.status == "keyed" and "status" not in after.key
 
 
+def test_a_placement_key_keeps_a_moved_fiducial_that_keeps_the_rules(root):
+    case = casebook.find(root, "s1")
+    case.data["inputs"].update(
+        fib_size_px=[80, 60],
+        lamella_um={
+            "width": 1.0,
+            "spacing": 0.5,
+            "upper_trench_height": 0.5,
+            "lower_trench_height": 0.5,
+            "fiducial_height": 0.5,
+            "micro_expansion_width": 0.25,
+            "micro_expansion_height": 1.0,
+            "micro_expansion_distance": 1.0,
+        },
+    )
+    (case.path / "case.yaml").write_text(yaml.safe_dump(case.data, sort_keys=False))
+    case = casebook.find(root, "s1")
+    after = casebook.save_key(case, {**case.key, "fiducial_px": {"x": 72, "y": 30}})
+    assert after.key["fiducial_px"] == {"x": 72, "y": 30}
+    assert casebook.editor(after)["fiducial_px"] == {"x": 72, "y": 30}
+    # on top of the lamella's own milling: refused, the key is kept
+    with pytest.raises(casebook.CaseBookError, match="clear of lamella"):
+        casebook.save_key(after, {**after.key, "fiducial_px": {"x": 40, "y": 30}})
+    assert load_case(after.path).key["fiducial_px"] == {"x": 72, "y": 30}
+
+
 def test_a_key_the_task_cannot_read_is_refused(root):
     case = casebook.find(root, "g1")
     with pytest.raises(casebook.CaseBookError):
