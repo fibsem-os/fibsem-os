@@ -56,14 +56,14 @@
       "ncols": 3,
       "nrows": 3,
       "overlap": 0.1,
-      "register_tiles": false,
+      "register_tiles": true,
       "tile_mask": null,
-      "tile_order": "TYPEWRITER"
+      "tile_order": "SERPENTINE"
     },
     "task_name": "SEM Overview",
     "task_type": "BEAM_OVERVIEW_GRID"
   },
   "level": "grid_protocol",
   "task_name": "SEM Overview",
-  "version": "4ca2425fdb8c10ed"
+  "version": "b1cae8a571ee980f"
 }

@@ -1246,8 +1246,8 @@ class OverviewAcquisitionSettings(Configurable):
         display=Display("Auto Contrast"),
     )
     tile_order: TileOrderStrategy = param(
-        TileOrderStrategy.TYPEWRITER,
-        doc="The order the tiles are visited in.",
+        TileOrderStrategy.SERPENTINE,
+        doc="The order the tiles are visited in. Serpentine turns at the end of each row rather than going back across the grid.",
         display=Display("Tile Order", advanced=True),
     )
     tile_mask: Optional[List[List[bool]]] = param(
@@ -1256,8 +1256,8 @@ class OverviewAcquisitionSettings(Configurable):
         display=Display(hidden=True),
     )
     register_tiles: bool = param(
-        False,
-        doc="Experimental. Place each tile where its picture says it is, measured against its neighbours, rather than where the grid planned it. The planned mosaic is kept when the tiles don't match well enough.",
+        True,
+        doc="Align the tiles from their overlaps: the run's stretch and turn is fitted and each tile is resampled onto the planned pixels, so the mosaic is seamless and a point picked on it maps to the right stage position. The planned mosaic is kept when the tiles don't match well enough.",
         display=Display("Register Tiles", advanced=True),
     )
 

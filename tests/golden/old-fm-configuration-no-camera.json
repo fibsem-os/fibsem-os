@@ -54,7 +54,7 @@
     "register_tiles": false,
     "rows": 3,
     "tile_mask": null,
-    "tile_order": "TYPEWRITER",
+    "tile_order": "SERPENTINE",
     "use_zstack": false
   },
   "z_parameters": {

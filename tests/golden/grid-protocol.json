@@ -58,9 +58,9 @@
         "ncols": 4,
         "nrows": 4,
         "overlap": 0.1,
-        "register_tiles": false,
+        "register_tiles": true,
         "tile_mask": null,
-        "tile_order": "TYPEWRITER"
+        "tile_order": "SERPENTINE"
       },
       "task_name": "FIB Overview",
       "task_type": "BEAM_OVERVIEW_GRID"
@@ -121,9 +121,9 @@
         "ncols": 3,
         "nrows": 3,
         "overlap": 0.1,
-        "register_tiles": false,
+        "register_tiles": true,
         "tile_mask": null,
-        "tile_order": "TYPEWRITER"
+        "tile_order": "SERPENTINE"
       },
       "task_name": "SEM Overview",
       "task_type": "BEAM_OVERVIEW_GRID"

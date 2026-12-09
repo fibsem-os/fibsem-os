@@ -602,8 +602,8 @@ class FMTiledAcquisitionRunner:
                 self.overview_parameters.overlap,
                 centre_position=self.centre_position,
                 objective_position=self._tile_objective_position,
-                positions=(
-                    registration.positions
+                placements=(
+                    registration.placements
                     if registration is not None and registration.applied
                     else None
                 ),
@@ -1018,7 +1018,7 @@ class FMTiledAcquisitionRunner:
                 for t in self._ordered
                 if self.tileset[t.row][t.col] is not None
             },
-            tile_size=max(self._image_width, self._image_height),
+            tile_shape=(self._image_height, self._image_width),
             pixel_size=pixel_size_x,
             requested=self.overview_parameters.register_tiles,
         )
@@ -1444,14 +1444,14 @@ def stitch_tileset(
     tile_overlap: float,
     centre_position: FibsemStagePosition,
     objective_position: Optional[float] = None,
-    positions: Optional[Dict[Tuple[int, int], Tuple[float, float]]] = None,
+    placements: Optional[Dict[Tuple[int, int], np.ndarray]] = None,
 ) -> FluorescenceImage:
     """Stitch a tileset of fluorescence images into a single mosaic image.
 
     Supports both single-channel and multi-channel images. For multi-channel images,
     each channel is stitched separately and combined into a single mosaic with
-    dimensions (nc_channel, 1, ny, nx). Overlapping regions are handled by taking
-    pixels from the rightmost/bottommost tile.
+    dimensions (nc_channel, 1, ny, nx). On the planned grid, overlapping regions take
+    the rightmost/bottommost tile's pixels; with `placements`, they are blended.
 
     The result is an ordinary fluorescence image that happens to be large: the same
     metadata a single acquisition carries, describing the whole mosaic. Nothing about
@@ -1472,7 +1472,7 @@ def stitch_tileset(
         objective_position: Objective z for the mosaic, recorded on every channel.
             Every tile is acquired at the run's initial objective position, so that is
             the mosaic's. Without it the first acquired tile's value is kept.
-        positions: Each tile's top-left in the mosaic, (y, x) in pixels, keyed by
+        placements: Each tile's 2 x 3 map from its pixels onto the mosaic, keyed by
             (row, col) -- the registered layout (`register_tiles`). None places tiles
             on the planned grid. The mosaic's size, centre and metadata are the same
             either way; only where the tiles sit within it changes.
@@ -1546,7 +1546,7 @@ def stitch_tileset(
         (nc_channels, 1, mosaic_height, mosaic_width), dtype=ref_tile.data.dtype
     )
 
-    # Place each tile. With `positions`, each tile's (C, Y, X) projection is kept and
+    # Place each tile. With `placements`, each tile's (C, Y, X) projection is kept and
     # placed afterwards, channel by channel, where the registration put it.
     planes: Dict[Tuple[int, int], np.ndarray] = {}
     for row in range(rows):
@@ -1587,8 +1587,8 @@ def stitch_tileset(
             if tile_data.shape[1] > 1:  # Multiple Z planes
                 tile_data = np.max(tile_data, axis=1, keepdims=True)
 
-            if positions is not None:
-                if (row, col) not in positions:
+            if placements is not None:
+                if (row, col) not in placements:
                     # Composed per channel onto a fresh plane, so a tile placed the
                     # planned way here would be painted over.
                     raise ValueError(f"No position for tile ({row}, {col})")
@@ -1602,7 +1602,7 @@ def stitch_tileset(
             break
         mosaic_data[channel, 0] = compose_mosaic(
             {key: plane[channel] for key, plane in planes.items()},
-            positions,
+            placements,
             (mosaic_height, mosaic_width),
             dtype=mosaic_data.dtype,
         )

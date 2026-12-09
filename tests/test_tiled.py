@@ -330,6 +330,7 @@ def _runner_with_recorded_signal(monkeypatch, settings=None):
     runner = TiledAcquisitionRunner.__new__(TiledAcquisitionRunner)
     runner.result = OverviewResult(MODALITY_BEAM)
     runner._layout_check = None
+    runner._intervals, runner._autofocus_seconds = [], 0.0
     runner.microscope = microscope
     microscope.beams = {}
     runner.settings = settings if settings is not None else _make_settings(2, 3)
@@ -882,6 +883,7 @@ def _autofocus_runner(mode, settings=None, af_result=MagicMock(to_dict=dict)):
     runner = TiledAcquisitionRunner.__new__(TiledAcquisitionRunner)
     runner.result = OverviewResult(MODALITY_BEAM)
     runner._layout_check = None
+    runner._intervals, runner._autofocus_seconds = [], 0.0
     runner.microscope = MagicMock(beams={})
     runner.settings = s
     runner.stop_event = None
@@ -1010,6 +1012,7 @@ def test_a_sweep_with_no_enabled_passes_is_refused_before_the_first_tile():
     runner = TiledAcquisitionRunner.__new__(TiledAcquisitionRunner)
     runner.result = OverviewResult(MODALITY_BEAM)
     runner._layout_check = None
+    runner._intervals, runner._autofocus_seconds = [], 0.0
     runner.microscope = MagicMock(beams={})
     runner.settings = s
     with pytest.raises(ValueError, match="every sweep pass is disabled"):
@@ -1040,6 +1043,7 @@ def test_an_all_disabled_sweep_is_fine_when_autofocus_is_off(tmp_path):
     runner = TiledAcquisitionRunner.__new__(TiledAcquisitionRunner)
     runner.result = OverviewResult(MODALITY_BEAM)
     runner._layout_check = None
+    runner._intervals, runner._autofocus_seconds = [], 0.0
     runner.microscope = MagicMock(beams={})
     runner.settings = s
     runner._setup()  # must not raise
@@ -1136,7 +1140,7 @@ def test_an_overview_writes_its_record_beside_the_tiles(tmp_path):
         assert tiles[key]["acquired"] and tiles[key]["path"]
         assert tiles[key]["planned"] and tiles[key]["position"]
     assert len(record["layout"]["pairs"]) == 2
-    assert record["registration"]["requested"] is False
+    assert record["registration"]["requested"] is True
     assert record["paths"]["mosaic"] == result.mosaic_path
     assert record["estimate"] == pytest.approx(settings.scan_time)
     summary = result.summary()

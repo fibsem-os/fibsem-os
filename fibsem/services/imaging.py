@@ -489,14 +489,17 @@ class Imaging(Service):
     ) -> Dict[str, Any]:
         """What a `acquire_overview` with ``settings`` covers and scans: the tiles
         it would acquire, the beam-on time in seconds, and the field of view in
-        metres. Not how long it takes: the stage moves between tiles are not in
-        it (`OverviewAcquisitionSettings.scan_time`).
+        metres. ``run_time`` is how long it should take in seconds, stage moves
+        included, from what the last overview's tiles took on this microscope; it is
+        left out until one has run (`fibsem.imaging.tiling.pace`). Autofocus is in
+        neither.
 
         Also the ``resolution`` the beam scans the tiles at, with the
         ``requested_resolution`` when that is another (the instrument only scans
         the sizes it lists), and the tiles the stage can't reach from where it is
         now, ``unreachable`` as [row, col]: a run with any is refused until they
         are turned off in ``tile_mask``."""
+        from fibsem.imaging.tiling import pace
         from fibsem.imaging.tiling.reach import reachable_overview
 
         settings = copy.deepcopy(settings)
@@ -518,6 +521,13 @@ class Imaging(Service):
             "resolution": list(image_settings.resolution),
             "unreachable": [list(tile) for tile in unreachable],
         }
+        run_time = pace.estimate_run(
+            image_settings.beam_type.name,
+            settings.n_enabled_tiles,
+            image_settings.scan_time,
+        )
+        if run_time is not None:
+            answer["run_time"] = run_time
         if tuple(image_settings.resolution) != asked:
             answer["requested_resolution"] = list(asked)
         return answer

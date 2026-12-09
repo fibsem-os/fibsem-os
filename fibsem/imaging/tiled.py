@@ -3,9 +3,10 @@ from __future__ import annotations
 import logging
 import os
 import threading
+import time
 from copy import deepcopy
 from dataclasses import replace
-from typing import Dict, List, Optional, Tuple, Union
+from typing import List, Optional, Tuple, Union
 
 import numpy as np
 
@@ -22,6 +23,7 @@ from fibsem.devices.beam import scanned_resolution
 # Moved to the `tiling` package; re-exported so existing importers and the
 # public API are unaffected. `fibsem/imaging/__init__.py` star-imports this module.
 from fibsem.imaging.reduce import PreviewMosaic
+from fibsem.imaging.tiling import pace
 from fibsem.imaging.tiling.geometry import (  # noqa: E402,F401
     TilePosition,
     _spiral_order,  # noqa: E402,F401
@@ -148,6 +150,10 @@ class TiledAcquisitionRunner:
         # settings as used, each tile's planned and read-back position, the layout
         # check, the registration, the timing and the files (`OverviewResult`).
         self.result = result if result is not None else OverviewResult(MODALITY_BEAM)
+        # Seconds from one tile acquired to the next, autofocus left out: what the
+        # run's own estimate and the next run's are made from (`pace`).
+        self._intervals: List[float] = []
+        self._autofocus_seconds = 0.0
         # _setup()        → _image_settings, _prev_path, _prev_label,
         #                   _focus_stack_settings, _af_mode
         # _compute_grid() → _tiles, _ordered, _centre_position, _start_state,
@@ -241,9 +247,30 @@ class TiledAcquisitionRunner:
 
     def _end(self, status: str, error: Optional[str] = None) -> None:
         """Close the run's record and write it beside the tiles. A stopped or failed
-        run is recorded too: which tiles it took, and why it ended."""
+        run is recorded too: which tiles it took, and why it ended. Any run's tiles
+        say how long a tile takes here, so each one's pace is kept for the next."""
+        pace.record_run(
+            self.result.beam_type or "",
+            self._intervals,
+            self._image_settings.scan_time,
+        )
         self.result.end(status, error)
         self.result.save(self.result.tiles_directory, self._layout_check)
+
+    def _estimate(self, total_tiles: int) -> Tuple[float, float]:
+        """(total, remaining) seconds for the run: from its own tiles once it has
+        two, before that from the last run measured, and 0 (unknown) before either."""
+        done = self._n_tiles_acquired
+        if len(self._intervals) >= pace.MIN_INTERVALS:
+            per_tile = sum(self._intervals) / len(self._intervals)
+        else:
+            beyond = pace.seconds_beyond_scan(self.result.beam_type or "")
+            if beyond is None:
+                return 0.0, 0.0
+            per_tile = self._image_settings.scan_time + beyond
+        remaining = per_tile * (total_tiles - done)
+        elapsed = time.monotonic() - self._loop_started
+        return elapsed + remaining, remaining
 
     # ── phases ───────────────────────────────────────────────────────────
 
@@ -299,6 +326,11 @@ class TiledAcquisitionRunner:
         self.result.mosaic_path = os.path.join(self._prev_path, self._prev_label)  # type: ignore
         self.result.beam_type = image_settings.beam_type.name
         self.result.estimate = self.settings.scan_time
+        self.result.run_estimate = pace.estimate_run(
+            self.result.beam_type,
+            self.settings.n_enabled_tiles,
+            image_settings.scan_time,
+        )
         # As used: the snapped resolution, and the tile folder and name of this run.
         self.result.settings = self.settings.to_dict()
 
@@ -566,15 +598,13 @@ class TiledAcquisitionRunner:
         # What the layout check found, and what `register_tiles` did, once stitched.
         self.layout_warning: Optional[str] = None
         # Measures how far apart neighbouring tiles really are, from the pictures, as
-        # they arrive. It only reports (`OverviewResult.report_layout`); the
-        # canvas is painted from the plan either way.
+        # they arrive. The live canvas is painted from the plan; the finished mosaic
+        # is aligned from these measurements (`_register`).
         self._layout_check: Optional[TileLayoutCheck] = TileLayoutCheck(
             {(t.row, t.col): (t.canvas_y, t.canvas_x) for t in self._ordered}
         )
-        # Only with `register_tiles`: every tile is needed again at the end, to place
-        # it where its picture says. The canvas is still painted as planned meanwhile,
-        # which is what a run falls back to.
-        self._kept_tiles: Dict[Tuple[int, int], np.ndarray] = {}
+        self._loop_started = time.monotonic()
+        last_tile_at: Optional[float] = None
         prev_row = -1
 
         for tile, stage_pos in zip(self._ordered, self._tile_stage_positions):
@@ -621,9 +651,12 @@ class TiledAcquisitionRunner:
 
             self._paint_preview(tile, image)
             self._measure_layout(tile, image)
-            if self.settings.register_tiles:
-                self._kept_tiles[(tile.row, tile.col)] = image.filtered_data
             self._n_tiles_acquired += 1
+            now = time.monotonic()
+            if last_tile_at is not None:
+                self._intervals.append(now - last_tile_at - self._autofocus_seconds)
+            last_tile_at, self._autofocus_seconds = now, 0.0
+            total_estimate, remaining = self._estimate(total_tiles)
             report_tiled_progress(
                 self.microscope,
                 TiledProgress(
@@ -641,6 +674,8 @@ class TiledAcquisitionRunner:
                     preview=self._preview_image(),
                     completed=self._n_tiles_acquired,
                     total=total_tiles,
+                    estimated_total_seconds=total_estimate,
+                    estimated_remaining_seconds=remaining,
                 ),
             )
 
@@ -680,6 +715,8 @@ class TiledAcquisitionRunner:
         data = self._canvas
         if registration.applied:
             data = self._registered_canvas(registration)
+        if data is not self._canvas:
+            self._save_planned_mosaic()
         image = FibsemImage(data=data, metadata=deepcopy(self._mosaic_metadata))
         # The path is a per-run detail of the request, and the mosaic goes in the parent
         # of the tile folder, so it is taken from the live settings rather than the
@@ -727,7 +764,10 @@ class TiledAcquisitionRunner:
                 for t in self._ordered
                 if self.result.tile(t.row, t.col).acquired
             },
-            tile_size=max(self._image_settings.resolution),
+            tile_shape=(
+                self._image_settings.resolution[1],
+                self._image_settings.resolution[0],
+            ),
             pixel_size=self._mosaic_metadata.pixel_size.x,
             requested=self.settings.register_tiles,
         )
@@ -735,11 +775,17 @@ class TiledAcquisitionRunner:
         return registration
 
     def _registered_canvas(self, registration: Registration) -> np.ndarray:
-        """The mosaic with each tile where its picture says it is."""
-        tiles, self._kept_tiles = self._kept_tiles, {}
+        """The mosaic with each tile where its picture says it is. The tiles are read
+        back from where they were saved rather than held through the run: a large
+        overview's tiles are gigabytes."""
         try:
+            tiles = {
+                (t.row, t.col): FibsemImage.load(t.path).filtered_data
+                for t in self.result.tiles
+                if t.acquired and t.path
+            }
             return compose_mosaic(
-                tiles, registration.positions, self._canvas.shape, self._canvas.dtype
+                tiles, registration.placements, self._canvas.shape, self._canvas.dtype
             )
         except Exception as e:  # noqa: BLE001 - the planned mosaic is still good
             registration.applied = False
@@ -748,6 +794,20 @@ class TiledAcquisitionRunner:
             )
             logger.warning(registration.note)
             return self._canvas
+
+    def _save_planned_mosaic(self) -> None:
+        """Keep the tiles as planned beside them, to compare with the aligned mosaic.
+        Best effort: the aligned mosaic is the run's result either way."""
+        directory = self.result.tiles_directory
+        if not directory:
+            return
+        try:
+            planned = FibsemImage(
+                data=self._canvas, metadata=deepcopy(self._mosaic_metadata)
+            )
+            planned.save(os.path.join(directory, f"{self._prev_label}-as-planned"))
+        except Exception as e:  # noqa: BLE001 - a comparison copy, not the result
+            logger.warning(f"Could not save the as-planned mosaic: {e}")
 
     # ── helpers ──────────────────────────────────────────────────────────
 
@@ -794,6 +854,7 @@ class TiledAcquisitionRunner:
         if self._af_mode is not mode:
             return
 
+        started = time.monotonic()
         result = run_auto_focus(
             self.microscope,
             beam_type=self._image_settings.beam_type,
@@ -801,6 +862,8 @@ class TiledAcquisitionRunner:
             settings=self._af_settings,
             stop_event=self.stop_event,
         )
+        # Left out of the tile pace: it depends on the mode, not on the stage.
+        self._autofocus_seconds += time.monotonic() - started
         if result is not None:
             self.result.autofocus.append({"mode": mode.value, **result.to_dict()})
 

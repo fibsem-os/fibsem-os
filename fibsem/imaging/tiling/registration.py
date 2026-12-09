@@ -1,4 +1,4 @@
-"""Place overview tiles where their pictures say they are (experimental).
+"""Place overview tiles where their pictures say they are.
 
 Uses the pair offsets `layout_check` measures. All tile positions are solved together
 by weighted least squares from the confident pairs, with a weak pull back to the plan,
@@ -6,14 +6,18 @@ so a tile with no confident neighbours stays where it was planned. Pairs the con
 disagrees with are dropped, worst first, so one false match on a repeating grid-bar
 lattice cannot drag its neighbours.
 
-The mean correction is removed, so the mosaic as a whole stays where the plan put it:
-its centre is still the grid centre its metadata records, and its size and pixel size
-do not change. Only the tiles move, relative to each other.
+The solved positions are in the pictures' own pixels. Most of how they differ from the
+plan is one stretch and rotation for the whole run -- the pixel size or the stage
+scale being a few percent out for that view -- and the rest is each tile's own error,
+a few µm of stage repeatability. So a stretch and rotation is fitted to the tile
+centres first, and each tile is resampled through it into the plan's pixels: one
+mosaic pixel is one pixel size of stage travel, wherever it is. That keeps the mosaic
+an ordinary image -- its centre, size and pixel size are the plan's -- so a point
+picked on it goes back through the usual conversion to the right stage position.
 
-What this does not correct is a scale error in the stage model: a click on the mosaic
-is converted back through that model, so a registered tile is off by about as far as
-it was moved. `measure_registration` therefore applies it only while the largest move
-is within `MAX_SHIFT`, and records the moves either way, so a run says how far its
+What is left after the fit is each tile's own move. `measure_registration` applies
+the result only while the largest of those is within `MAX_SHIFT`, and the fitted
+stretch within `MAX_STRETCH`, and records them either way, so a run says how far its
 tiles were off whether or not it was asked to align them.
 """
 
@@ -33,6 +37,7 @@ from typing import (
     Tuple,
 )
 
+import cv2
 import numpy as np
 
 from fibsem.codec import NotSaved, encode
@@ -62,12 +67,25 @@ PRIOR_WEIGHT = 0.01
 # a loop disagree by a few pixels.
 MAX_RESIDUAL = 0.02
 
-# The largest move, in metres, a tile may get from its planned place for the aligned
-# mosaic to be used. A point picked on an aligned mosaic is off
-# by about as far as its tile moved, so beyond this the plan is kept and the run warns.
-# The Arctis's 104 % x 107 % y steps moved the corners of a 3 x 3 of 150 um tiles
-# about 9 um.
+# The largest move, in metres, a tile may get from its planned place, once the run's
+# stretch and rotation are taken out, for the aligned mosaic to be used. What is left
+# is the stage's own repeatability: on a real 3 x 5 of 500 um tiles, 11 % stretched in
+# y, the largest was about 10 um. More than this is more likely a false match.
 MAX_SHIFT = 15e-6
+
+# The largest stretch (as a fraction, either axis) and rotation the fit may find for
+# the aligned mosaic to be used. Beyond these the view's calibration is too far out
+# to correct quietly; the plan is kept and the run warns. The layout check searches
+# up to 35 % of a tile, so a fit past this is still measured and recorded.
+MAX_STRETCH = 0.2
+MAX_ROTATION_DEG = 5.0
+
+# How strongly the fitted stretch and rotation are held to none, per tile, relative
+# to a tile's own size squared. Only matters along an axis the grid does not span (a
+# single row says nothing about the y scale), where it keeps the fit at no stretch.
+FIT_PRIOR_WEIGHT = 1e-3
+
+Placement = np.ndarray  # 2 x 3: canvas (y, x) = M @ (y, x, 1) of the tile's pixel
 
 
 def registered_positions(
@@ -119,20 +137,25 @@ def registered_positions(
 class Registration:
     """Where a run's tiles were measured to be, and whether the mosaic used it.
 
-    ``shifts`` is each tile's move from its planned place, ``"row,col": [dy, dx]`` in
-    metres (y down, as on the canvas), recorded whether or not the tiles were moved.
-    ``positions`` is what the mosaic is composed from when ``applied``; it is in
-    canvas pixels and not part of the record.
+    ``stretch`` is how much longer than planned the pictures' steps were, ``[y, x]``
+    as fractions (1.0 is as planned), and ``rotation_deg`` how far they turned: the
+    run's calibration error for this view, fitted over every tile. ``shifts`` is each
+    tile's own move from its planned place once that is taken out, ``"row,col":
+    [dy, dx]`` in metres (y down, as on the canvas). All are recorded whether or not
+    the tiles were moved. ``placements`` is what the mosaic is composed from when
+    ``applied``: each tile's pixels mapped onto the canvas; not part of the record.
     """
 
     requested: bool
     applied: bool = False
     note: str = ""
     pairs_used: int = 0
+    stretch: Optional[List[float]] = None
+    rotation_deg: Optional[float] = None
     shifts: Dict[str, List[float]] = field(default_factory=dict)
     largest_shift: Optional[float] = None
     limit: float = MAX_SHIFT
-    positions: Annotated[Optional[Dict[TileKey, PixelPosition]], NotSaved] = field(
+    placements: Annotated[Optional[Dict[TileKey, Placement]], NotSaved] = field(
         default=None, repr=False, compare=False
     )
 
@@ -146,17 +169,85 @@ class Registration:
         return out
 
 
+@dataclass
+class TileFit:
+    """The stretch and rotation from the plan's pixels to the pictures', and where
+    that puts each tile back on the plan's canvas."""
+
+    matrix: np.ndarray  # 2 x 2, (y, x): picture = matrix @ planned + offset
+    offset: np.ndarray  # (y, x)
+    placements: Dict[TileKey, Placement]
+    moves: Dict[TileKey, PixelPosition]  # each tile's own move, canvas pixels
+
+    @property
+    def stretch(self) -> Tuple[float, float]:
+        """Along y and x: the length of each of the matrix's columns."""
+        sy, sx = np.hypot(self.matrix[0], self.matrix[1])
+        return float(sy), float(sx)
+
+    @property
+    def rotation_deg(self) -> float:
+        """The mean turn of the two axes; positive is clockwise in image coordinates
+        (y down), as the layout check's angles are."""
+        x_turn = np.arctan2(self.matrix[0, 1], self.matrix[1, 1])
+        y_turn = np.arctan2(-self.matrix[1, 0], self.matrix[0, 0])
+        return float(np.degrees((x_turn + y_turn) / 2))
+
+
+def fit_tiles(
+    planned: Mapping[TileKey, PixelPosition],
+    positions: Mapping[TileKey, PixelPosition],
+    tile_shape: Tuple[int, int],
+) -> TileFit:
+    """Fit one stretch and rotation from the planned tile centres to the solved ones,
+    and place each tile back on the plan's canvas through it.
+
+    A tile's centre is where the stage was told to go, so the fit is made at the
+    centres: the stage's own errors there are each tile's move, and everything else in
+    the tile is placed relative to it. The solved positions' offset is arbitrary
+    (`_solve` removes the mean), and the fit's offset takes it up.
+
+    Args:
+        planned: Each tile's planned top-left, (y, x) canvas pixels.
+        positions: Each tile's solved top-left, (y, x) in the pictures' pixels.
+        tile_shape: (height, width) of a tile.
+    """
+    keys = [k for k in planned if k in positions]
+    centre = np.array(tile_shape, dtype=float) / 2
+    src = np.array([planned[k] for k in keys], dtype=float) + centre
+    dst = np.array([positions[k] for k in keys], dtype=float) + centre
+    src_mean, dst_mean = src.mean(axis=0), dst.mean(axis=0)
+    s, d = src - src_mean, dst - dst_mean
+    # Least squares for d = s @ M.T, held weakly to no stretch (M = I).
+    prior = FIT_PRIOR_WEIGHT * len(keys) * float(max(tile_shape)) ** 2
+    matrix = np.linalg.solve(s.T @ s + prior * np.eye(2), s.T @ d + prior * np.eye(2)).T
+    offset = dst_mean - matrix @ src_mean
+
+    inverse = np.linalg.inv(matrix)
+    placements, moves = {}, {}
+    for k in keys:
+        # Tile pixel u is picture pixel positions[k] + u, which is canvas pixel
+        # inverse @ (positions[k] + u - offset).
+        shift = inverse @ (np.asarray(positions[k], dtype=float) - offset)
+        placements[k] = np.hstack([inverse, shift[:, None]])
+        landed = inverse @ centre + shift
+        moves[k] = tuple(landed - (np.asarray(planned[k], dtype=float) + centre))
+    return TileFit(matrix=matrix, offset=offset, placements=placements, moves=moves)
+
+
 def measure_registration(
     check: Optional[TileLayoutCheck],
     planned: Mapping[TileKey, PixelPosition],
-    tile_size: int,
+    tile_shape: Tuple[int, int],
     pixel_size: Optional[float],
     requested: bool,
     limit: float = MAX_SHIFT,
 ) -> Registration:
-    """Solve where a run's tiles are from its layout check, and decide whether the
-    mosaic uses it: only when ``requested`` (``register_tiles``) and the largest move
-    is within ``limit`` metres. The one step both tiled runners take.
+    """Solve where a run's tiles are from its layout check, fit the run's stretch and
+    rotation, and decide whether the mosaic uses it: only when ``requested``
+    (``register_tiles``), the stretch is within `MAX_STRETCH` and `MAX_ROTATION_DEG`,
+    and the largest tile's own move is within ``limit`` metres. The one step both tiled
+    runners take.
 
     Never raises: a run's tiles are worth more than its registration, so a failure is
     a note in the record, and the plan is kept.
@@ -167,20 +258,21 @@ def measure_registration(
         return _logged(registration)
     try:
         positions, registration.pairs_used, why = registered_positions(
-            planned, check.pairs, tile_size=tile_size
+            planned, check.pairs, tile_size=max(tile_shape)
         )
         if positions is None:
             registration.note = f"Tiles were left as planned: {why}"
             return _logged(registration)
+        fit = fit_tiles(planned, positions, tile_shape)
+        stretch_y, stretch_x = fit.stretch
+        registration.stretch = [stretch_y, stretch_x]
+        registration.rotation_deg = fit.rotation_deg
         scale = pixel_size or 0.0
-        moves = {
-            key: (y - planned[key][0], x - planned[key][1])
-            for key, (y, x) in positions.items()
-        }
         registration.shifts = {
-            f"{r},{c}": [dy * scale, dx * scale] for (r, c), (dy, dx) in moves.items()
+            f"{r},{c}": [float(dy * scale), float(dx * scale)]
+            for (r, c), (dy, dx) in fit.moves.items()
         }
-        largest = max(float(np.hypot(dy, dx)) for dy, dx in moves.values())
+        largest = max(float(np.hypot(dy, dx)) for dy, dx in fit.moves.values())
         if not pixel_size:
             registration.note = (
                 "Tiles were left as planned: the pixel size is unknown, so how far "
@@ -188,22 +280,30 @@ def measure_registration(
             )
             return _logged(registration)
         registration.largest_shift = largest * pixel_size
-        moved = (
-            f"the largest move is {registration.largest_shift * 1e6:.1f} µm "
-            f"({len(moves)} tiles, {registration.pairs_used} matched pairs)"
+        found = (
+            f"steps were {stretch_x - 1:+.1%} in x and {stretch_y - 1:+.1%} in y, "
+            f"turned {fit.rotation_deg:+.1f}°, and the largest tile's own move is "
+            f"{registration.largest_shift * 1e6:.1f} µm ({len(fit.moves)} tiles, "
+            f"{registration.pairs_used} matched pairs)"
         )
+        worst_stretch = max(abs(stretch_y - 1), abs(stretch_x - 1))
         if not requested:
-            registration.note = f"Tiles were left as planned, as asked; {moved}."
+            registration.note = f"Tiles were left as planned, as asked; {found}."
+        elif worst_stretch > MAX_STRETCH or abs(fit.rotation_deg) > MAX_ROTATION_DEG:
+            registration.note = (
+                f"Tiles were left as planned: {found}. That is more stretch or turn "
+                f"than {MAX_STRETCH:.0%} or {MAX_ROTATION_DEG:.0f}° allow; the "
+                "calibration for this view needs a check."
+            )
         elif registration.largest_shift > limit:
             registration.note = (
-                f"Tiles were left as planned: {moved}, more than the "
-                f"{limit * 1e6:.0f} µm limit. The stage or the pixel size is off for "
-                "this view by more than aligning can fix."
+                f"Tiles were left as planned: {found}, more than the "
+                f"{limit * 1e6:.0f} µm limit. A tile may have been matched wrongly."
             )
         else:
             registration.applied = True
-            registration.positions = positions
-            registration.note = f"Tiles aligned: {moved}."
+            registration.placements = fit.placements
+            registration.note = f"Tiles aligned: {found}."
     except Exception as e:  # noqa: BLE001 - the tiles are worth more than this
         registration.note = f"Tiles were left as planned: aligning them failed ({e})."
         logger.warning(registration.note)
@@ -261,53 +361,93 @@ def _solve(
     }
 
 
+def translation(position: PixelPosition) -> Placement:
+    """A tile placed at `position` (its top-left, (y, x)) without resampling."""
+    return np.array([[1.0, 0.0, position[0]], [0.0, 1.0, position[1]]])
+
+
 def compose_mosaic(
     tiles: Mapping[TileKey, np.ndarray],
-    positions: Mapping[TileKey, PixelPosition],
+    placements: Mapping[TileKey, Placement],
     shape: Tuple[int, int],
     dtype=None,
 ) -> np.ndarray:
-    """Paste the tiles onto a canvas of `shape` at `positions`, clipping at its edges.
+    """Resample each tile onto a canvas of `shape` through its placement, blending
+    where tiles overlap.
 
-    Each seam falls halfway across the overlap rather than at the scan edge of
-    whichever tile came last: every tile is pasted whole, then again cropped by half
-    its overlap with each neighbour. The first pass fills any sliver the crop leaves.
-    Where tiles moved apart from the canvas edge, the canvas keeps its zeros.
+    Across an overlap each tile's weight falls off towards its own edges, so a seam
+    is a gradual hand-over rather than the scan edge of whichever tile came last, and
+    a tile's edge pixels (the worst of a scan) count least. Where no tile lands the
+    canvas keeps its zeros. A tile placed by a whole-pixel translation is copied
+    exactly.
     """
     if not tiles:
         raise ValueError("No tiles to compose")
     first = next(iter(tiles.values()))
-    canvas = np.zeros(shape, dtype=dtype or first.dtype)
-    ordered = sorted(k for k in tiles if k in positions)
-
-    for key in ordered:
-        _paste(canvas, tiles[key], positions[key], (0, 0, 0, 0))
-
-    for r, c in ordered:
-        h, w = tiles[(r, c)].shape[:2]
-        y, x = positions[(r, c)]
-        crop = [0, 0, 0, 0]  # top, bottom, left, right
-        neighbours = ((r - 1, c), (r + 1, c), (r, c - 1), (r, c + 1))
-        for side, n in enumerate(neighbours):
-            if n not in positions or n not in tiles:
-                continue
-            ny, nx = positions[n]
-            overlap = h - abs(ny - y) if side < 2 else w - abs(nx - x)
-            crop[side] = max(0, int(overlap // 2))
-        _paste(canvas, tiles[(r, c)], positions[(r, c)], tuple(crop))
-    return canvas
+    dtype = np.dtype(dtype or first.dtype)
+    total = np.zeros(shape, dtype=np.float32)
+    weights = np.zeros(shape, dtype=np.float32)
+    for key in sorted(k for k in tiles if k in placements):
+        _add_tile(total, weights, tiles[key], np.asarray(placements[key], float))
+    covered = weights > 0
+    total[covered] /= weights[covered]
+    if np.issubdtype(dtype, np.integer):
+        info = np.iinfo(dtype)
+        np.clip(np.rint(total, out=total), info.min, info.max, out=total)
+    return total.astype(dtype)
 
 
-def _paste(canvas: np.ndarray, tile: np.ndarray, position: PixelPosition, crop) -> None:
-    top, bottom, left, right = crop
+def _edge_weight(h: int, w: int) -> np.ndarray:
+    """Falls off linearly to each edge: 1 at the edge pixel, highest in the middle."""
+    wy = np.minimum(np.arange(1, h + 1), np.arange(h, 0, -1)).astype(np.float32)
+    wx = np.minimum(np.arange(1, w + 1), np.arange(w, 0, -1)).astype(np.float32)
+    return wy[:, None] * wx[None, :]
+
+
+def _add_tile(
+    total: np.ndarray, weights: np.ndarray, tile: np.ndarray, placement: Placement
+) -> None:
+    """Resample `tile` into the part of the canvas it covers and add it, weighted."""
     h, w = tile.shape[:2]
-    y, x = int(round(position[0])), int(round(position[1]))
-    y0, x0, y1, x1 = y + top, x + left, y + h - bottom, x + w - right
-    cy0, cx0 = max(y0, 0), max(x0, 0)
-    cy1, cx1 = min(y1, canvas.shape[0]), min(x1, canvas.shape[1])
-    if cy1 <= cy0 or cx1 <= cx0:
+    corners = np.array([[0, 0, 1], [0, w, 1], [h, 0, 1], [h, w, 1]], dtype=float)
+    landed = corners @ placement.T
+    y0, x0 = np.floor(landed.min(axis=0)).astype(int)
+    y1, x1 = np.ceil(landed.max(axis=0)).astype(int)
+    y0, x0 = max(y0, 0), max(x0, 0)
+    y1, x1 = min(y1, total.shape[0]), min(x1, total.shape[1])
+    if y1 <= y0 or x1 <= x0:
         return
-    canvas[cy0:cy1, cx0:cx1] = tile[
-        top + cy0 - y0 : top + cy1 - y0,
-        left + cx0 - x0 : left + cx1 - x0,
-    ]
+    # cv2 works in (x, y): swap the axes, and shift to the box's corner.
+    m = placement
+    xy = np.array(
+        [[m[1, 1], m[1, 0], m[1, 2] - x0], [m[0, 1], m[0, 0], m[0, 2] - y0]],
+        dtype=np.float64,
+    )
+    size = (x1 - x0, y1 - y0)
+    if _is_whole_translation(placement):
+        dy, dx = int(round(m[0, 2])) - y0, int(round(m[1, 2])) - x0
+        src = tile[max(0, -dy) : size[1] - dy, max(0, -dx) : size[0] - dx]
+        part = np.zeros((size[1], size[0]), dtype=np.float32)
+        weight = np.zeros_like(part)
+        ty, tx = max(0, dy), max(0, dx)
+        part[ty : ty + src.shape[0], tx : tx + src.shape[1]] = src
+        edge = _edge_weight(h, w)[
+            max(0, -dy) : size[1] - dy, max(0, -dx) : size[0] - dx
+        ]
+        weight[ty : ty + src.shape[0], tx : tx + src.shape[1]] = edge
+    else:
+        part = cv2.warpAffine(
+            tile.astype(np.float32), xy, size, flags=cv2.INTER_LINEAR, borderValue=0
+        )
+        weight = cv2.warpAffine(
+            _edge_weight(h, w), xy, size, flags=cv2.INTER_LINEAR, borderValue=0
+        )
+    total[y0:y1, x0:x1] += part * weight
+    weights[y0:y1, x0:x1] += weight
+
+
+def _is_whole_translation(placement: Placement) -> bool:
+    return bool(
+        np.allclose(placement[:, :2], np.eye(2))
+        and np.allclose(placement[:, 2], np.round(placement[:, 2]))
+    )
