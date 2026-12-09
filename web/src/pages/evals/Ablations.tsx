@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, X } from "lucide-react";
+import { ListFilter, Plus, X } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
@@ -10,7 +10,7 @@ import { WARN_COLOR } from "@/lib/tokens";
 import { cn } from "@/lib/utils";
 import { Side } from "./Side";
 import { Section, Split } from "./cases/parts";
-import { Dot, SELECT, call, percent } from "./ui";
+import { Dot, SELECT, SearchBox, call, percent } from "./ui";
 
 // Ablations: a playbook with one part left out, to measure what that part is
 // worth. Each is a NAME.ablation.yaml in a listed folder (the one named
@@ -70,6 +70,9 @@ type FileData = Record<string, unknown>;
 
 const KEY = ["evals-ablations"];
 
+const ICON =
+  "flex shrink-0 cursor-pointer items-center rounded border-0 bg-transparent p-1.5 hover:bg-accent hover:text-foreground";
+
 function draftOf(data: FileData): Draft {
   const set = (data.set ?? {}) as { session?: Record<string, unknown> };
   return {
@@ -128,7 +131,50 @@ export function AblationsView() {
       call<{ ablations: Ablation[]; folders: string[] }>("/evals/ablations"),
   });
   const [picked, setPicked] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [query, setQuery] = useState("");
+  const [only, setOnly] = useState<{
+    playbook: string | null;
+    runs: string | null;
+  }>({ playbook: null, runs: null });
   const all = list.data?.ablations ?? [];
+  const playbooks = [...new Set(all.map((a) => a.playbook))];
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const shownList = all.filter(
+    (a) =>
+      (only.playbook === null || a.playbook === only.playbook) &&
+      (only.runs === null || (only.runs === "run") === a.runs.length > 0) &&
+      words.every((w) =>
+        [a.name, a.description].join(" ").toLowerCase().includes(w),
+      ),
+  );
+  const filtered = only.playbook !== null || only.runs !== null;
+  const group = (
+    title: string,
+    values: (string | null)[],
+    field: "playbook" | "runs",
+    label: (v: string) => string,
+  ) => (
+    <>
+      <div className="px-2 pt-1 pb-0.5 text-[11px] text-muted-foreground">
+        {title}
+      </div>
+      {values.map((v) => (
+        <button
+          key={v ?? "all"}
+          role="menuitemradio"
+          aria-checked={only[field] === v}
+          className={cn(
+            "flex cursor-pointer items-center gap-2 rounded border-0 bg-transparent px-2 py-1.5 text-left text-[13px] text-foreground hover:bg-accent",
+            only[field] === v && "bg-accent",
+          )}
+          onClick={() => setOnly({ ...only, [field]: v })}
+        >
+          {v === null ? "All" : label(v)}
+        </button>
+      ))}
+    </>
+  );
   useEffect(() => {
     if (!picked && all.length) setPicked(all[0].name);
   }, [picked, all]);
@@ -137,9 +183,70 @@ export function AblationsView() {
   const shown = all.find((a) => a.name === picked) ?? null;
   return (
     <div className="flex min-h-0 flex-1 overflow-hidden">
-      <Side className="flex flex-col gap-3 text-[13px]">
+      <Side className="flex flex-col gap-1 text-[13px]">
+        <div className="flex items-center gap-1 pb-2">
+          <SearchBox
+            value={query}
+            set={setQuery}
+            label="Search ablations"
+            className="flex-1"
+          />
+          <Popup
+            label="Filter"
+            align="right"
+            side="below"
+            className="top-[calc(100%+4px)] bottom-auto w-48"
+            trigger={(isOpen, toggle) => (
+              <button
+                className={cn(
+                  ICON,
+                  filtered ? "text-link" : "text-muted-foreground",
+                )}
+                title="Filter"
+                aria-label="Filter"
+                aria-haspopup="menu"
+                aria-expanded={isOpen}
+                onClick={toggle}
+              >
+                <ListFilter size={16} />
+              </button>
+            )}
+          >
+            {() => (
+              <div role="menu" className="flex flex-col p-1">
+                {group(
+                  "Starts from",
+                  [null, ...playbooks],
+                  "playbook",
+                  (v) => v,
+                )}
+                <div className="my-1 border-t border-border" />
+                {group("Runs", [null, "run", "not run"], "runs", (v) =>
+                  v === "run" ? "Has runs" : "Not run yet",
+                )}
+              </div>
+            )}
+          </Popup>
+          <button
+            onClick={() => setAdding(!adding)}
+            title="New ablation"
+            aria-label="New ablation"
+            className={cn(ICON, "text-muted-foreground")}
+          >
+            <Plus size={16} />
+          </button>
+        </div>
+        {adding && (
+          <NewAblation
+            made={(name) => {
+              setAdding(false);
+              setPicked(name);
+            }}
+            cancel={() => setAdding(false)}
+          />
+        )}
         <nav className="flex flex-col gap-0.5">
-          {all.map((a) => (
+          {shownList.map((a) => (
             <button
               key={a.path}
               onClick={() => setPicked(a.name)}
@@ -158,17 +265,25 @@ export function AblationsView() {
               </span>
             </button>
           ))}
+          {!shownList.length && (
+            <p className="m-0 px-2 text-[12px] text-muted-foreground">
+              No ablations match.
+            </p>
+          )}
         </nav>
-        <div className="border-t border-border pt-3">
-          <NewAblation made={setPicked} />
-        </div>
       </Side>
       {shown && <Page key={`${shown.path}-${shown.hash}`} ablation={shown} />}
     </div>
   );
 }
 
-function NewAblation({ made }: { made: (name: string) => void }) {
+function NewAblation({
+  made,
+  cancel,
+}: {
+  made: (name: string) => void;
+  cancel: () => void;
+}) {
   const client = useQueryClient();
   const [name, setName] = useState("");
   const make = useMutation({
@@ -186,13 +301,16 @@ function NewAblation({ made }: { made: (name: string) => void }) {
   });
   const submit = () => name.trim() && make.mutate(name.trim());
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-1.5 pb-1">
       <div className="flex items-center gap-1.5">
         <input
           value={name}
           onChange={(e) => setName(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && submit()}
-          placeholder="New ablation, e.g. no-verifier"
+          onKeyDown={(e) =>
+            e.key === "Enter" ? submit() : e.key === "Escape" && cancel()
+          }
+          autoFocus
+          placeholder="Name, e.g. no-verifier"
           aria-label="New ablation's name"
           className="min-w-0 flex-1 rounded border border-input bg-background px-2 py-1 text-[13px] text-foreground placeholder:text-muted-foreground"
         />
@@ -591,7 +709,9 @@ function DifferenceRow({ d }: { d: Difference }) {
           </span>
         ))}
         {!gone.length && !came.length && (
-          <span className="text-muted-foreground">subagents inside its entries changed</span>
+          <span className="text-muted-foreground">
+            subagents inside its entries changed
+          </span>
         )}
       </span>
     );
