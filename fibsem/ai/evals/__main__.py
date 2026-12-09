@@ -1,5 +1,5 @@
 """``python -m fibsem.ai.evals``: check cases, score one answer, run the agent
-on cases and report the results, and make cases from the simulator."""
+on cases and report the results, and make cases from the simulator or a real run."""
 
 import argparse
 import importlib
@@ -38,6 +38,57 @@ from fibsem.ai.evals.core.runner import (
     run_cases,
 )
 from fibsem.ai.evals.core.scoring import score_case
+
+
+def _add_from_run(sub) -> None:
+    """The from-run command's options."""
+    from fibsem.ai.evals.real.make import TASKS
+
+    from_run = sub.add_parser(
+        "from-run",
+        help="draft a static case from a real AutoLamella run's decision; with no "
+        "task, list what the run holds for cases",
+    )
+    from_run.add_argument("experiment", type=Path, help="the copied experiment folder")
+    from_run.add_argument("task", nargs="?", choices=TASKS)
+    from_run.add_argument(
+        "item",
+        nargs="?",
+        help="the lamella; the grid for grid-selection; a site check for coincidence",
+    )
+    from_run.add_argument(
+        "--out", type=Path, help="a cases folder (needed with a task)"
+    )
+    from_run.add_argument(
+        "--sessions",
+        type=Path,
+        action="append",
+        default=[],
+        help="a folder the run's agent sessions were copied to (repeat for more); "
+        "this computer's sessions folder and the experiment folder are searched too",
+    )
+    from_run.add_argument(
+        "--sites", action="store_true", help="list the site checks too"
+    )
+    from_run.add_argument(
+        "--target-nm", type=int, help="polishing: the target thickness"
+    )
+    from_run.add_argument("--name", help="grid: the case's name in place of the grid's")
+    from_run.add_argument(
+        "--overview",
+        type=Path,
+        help="grid: this image (relative to the run) in place of its first overview",
+    )
+    from_run.add_argument(
+        "--no-draft",
+        action="store_true",
+        help="site-check coincidence: leave the key undrafted",
+    )
+    from_run.add_argument(
+        "--reject-site",
+        action="store_true",
+        help="placement: the review's Reject means the site shouldn't be milled at all",
+    )
 
 
 def _sims() -> list:
@@ -243,6 +294,7 @@ def _parser() -> argparse.ArgumentParser:
     )
     create.add_argument("run", type=Path, help="one repeat's folder (.../r1)")
     create.add_argument("--out", type=Path, required=True, help="a cases folder")
+    _add_from_run(sub)
     report = sub.add_parser("report", help="the results of a run folder, as a table")
     report.add_argument("out", type=Path)
     report.add_argument(
@@ -564,6 +616,9 @@ def main(argv=None) -> int:
     if args.command == "create":
         return _create(args)
 
+    if args.command == "from-run":
+        return _from_run(args)
+
     if args.command == "compare":
         print(visual.compare_table(args.outs, args.cases))
         return 0
@@ -674,6 +729,55 @@ def _create(args) -> int:
     if not made:
         print("No cases: the run left nothing to make one from.")
     return 1 if failed else 0
+
+
+def _from_run(args) -> int:
+    """List a real run's decisions, or draft one case from it and check it."""
+    from fibsem.ai.evals.real import make, record, sites
+
+    try:
+        roots = [*args.sessions, *record.default_session_roots()]
+        run = record.RunRecord(args.experiment, roots)
+        if not args.task:
+            print(
+                "\n".join(
+                    make.describe(run) + (sites.describe(run) if args.sites else [])
+                )
+            )
+            return 0
+        if not args.item or not args.out:
+            raise record.FromRunError("a task needs its item and --out")
+        out = args.out.expanduser().resolve()
+        if any(
+            out == p or p in out.parents
+            for p in [run.path, *(s.expanduser().resolve() for s in args.sessions)]
+        ):
+            raise record.FromRunError("--out is inside the run: cases never go in it")
+        made = _make_from_run(run, args, out)
+    except record.FromRunError as error:
+        print(error, file=sys.stderr)
+        return 1
+    for note in made.notes:
+        print(f"note: {note}")
+    result = check_case(load_case(made.folder))
+    print(f"{result.case.status:8} {'ok' if result.ok else 'BAD'}  {made.folder}")
+    for problem in result.problems:
+        print(f"    {problem}")
+    return 0 if result.ok else 1
+
+
+def _make_from_run(run, args, out):
+    from fibsem.ai.evals.real import make, sites
+
+    if args.task == "site-placement-static":
+        return make.make_placement(run, args.item, out, args.reject_site)
+    if args.task == "milling-polishing-static":
+        return make.make_polishing(run, args.item, out, args.target_nm)
+    if args.task == "grid-selection-static":
+        return make.make_grid(run, args.item, out, args.name, args.overview)
+    if args.item in run.lamellae:
+        return make.make_coincidence(run, args.item, out)
+    return sites.make_site_pair(run, args.item, out, not args.no_draft)
 
 
 def _tiling(args):
