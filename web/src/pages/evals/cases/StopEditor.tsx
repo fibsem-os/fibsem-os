@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { BAD, CaseDetail, Editor, GOOD, imageUrl } from "./types";
-import { Panel, SaveRow, Saver, Split, Stepper, useKeys } from "./parts";
+import { Panel, AutoSave, Saver, Split, Stepper, useKeys } from "./parts";
+import { Zoom } from "./Zoom";
 import { Dot } from "../ui";
 
 export const nm = (value?: number | null) =>
@@ -68,13 +69,14 @@ export function StopEditor({
             }}
           >
             {beams.map((b) => (
-              <img
-                key={b}
-                src={imageUrl(d.id, pass.images[b]!)}
-                alt={`${pass.name} ${b}`}
-                className="w-full rounded bg-black"
-                draggable={false}
-              />
+              <Zoom key={b} className="rounded bg-black" dragMoves>
+                <img
+                  src={imageUrl(d.id, pass.images[b]!)}
+                  alt={`${pass.name} ${b}`}
+                  className="block w-full"
+                  draggable={false}
+                />
+              </Zoom>
             ))}
           </div>
           <div className="flex flex-wrap gap-1.5">
@@ -145,16 +147,17 @@ export function StopEditor({
               {stop.length ? stop.join(" – ") : "nothing"}
             </span>
           </div>
-          <SaveRow
-            changed={changed}
-            saver={saver}
-            save={() =>
-              saver.save({
-                ...d.key,
-                stop_after: stop.length === 1 ? stop[0] : stop,
-                buffer_passes: buffer,
-              })
+          <AutoSave
+            next={
+              changed
+                ? {
+                    ...d.key,
+                    stop_after: stop.length === 1 ? stop[0] : stop,
+                    buffer_passes: buffer,
+                  }
+                : null
             }
+            saver={saver}
             discard={reset}
           />
         </>

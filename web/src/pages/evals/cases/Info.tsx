@@ -6,6 +6,7 @@ import { AgentFile, CaseDetail, casePath, imageUrl, taskName } from "./types";
 import { callText, enc } from "../ui";
 import { bytes } from "@/lib/format";
 import { Row, Section, folderName } from "./parts";
+import { Zoom } from "./Zoom";
 import { Tabs } from "@/components/ui/tabs";
 
 /** The side panel: the case (its tools, brief and details) or where it came
@@ -26,11 +27,13 @@ export function Info({
   return (
     <>
       <Tabs
-        items={[
-          ["case", "Case"],
-          ["files", "Files"],
-          ["experiment", "Experiment"],
-        ] as const}
+        items={
+          [
+            ["case", "Case"],
+            ["files", "Files"],
+            ["experiment", "Experiment"],
+          ] as const
+        }
         value={tab}
         onChange={setTab}
         rule
@@ -121,11 +124,14 @@ export function FileView({
         >
           <div className="min-h-0 overflow-auto p-4">
             {file.kind === "image" && file.path ? (
-              <img
-                src={imageUrl(id, file.path)}
-                alt={file.name}
-                className="block h-auto max-w-full"
-              />
+              <Zoom className="rounded bg-black" dragMoves reset={file.path}>
+                <img
+                  src={imageUrl(id, file.path)}
+                  alt={file.name}
+                  className="block h-auto max-w-full"
+                  draggable={false}
+                />
+              </Zoom>
             ) : file.name.endsWith(".md") && text.data != null ? (
               <div className="text-[13px]">
                 <Markdown text={text.data} doc />
