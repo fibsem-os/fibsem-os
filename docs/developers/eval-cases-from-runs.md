@@ -34,7 +34,7 @@ and lab runs.
 1. **Copy the run off the microscope computer.** Copy the experiment folder,
    and the agent session folder if you want the keys drafted for you (see
    Capture). Leave out the session's secrets (`operator-token.json`,
-   `paired.json`). For example, into the computer that holds the evals (see Layout).
+   `paired.json`), onto the computer that holds `evals/` (see Layout).
 2. **Answer the review list** (optional, but it drafts the keys). In the
    Scores window answer each decision the agent filed: Accept, or Reject with
    a mark where it should have gone, and each lamella's `site-outcome`.
