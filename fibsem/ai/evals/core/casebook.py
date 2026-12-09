@@ -171,6 +171,8 @@ def editor(case: Case) -> Dict[str, Any]:
             "kind": "target",
             "picture": _picture(case, inputs.get("fib_image") or _first_image(case)),
             "target_px": key.get("target_px"),
+            # no lamella should be milled here: nothing to place
+            "reject": placement_task.rejects(key),
             # where the person put the fiducial, when not the protocol's place
             "fiducial_px": key.get("fiducial_px"),
             # an answer hits within this of the lamella mark

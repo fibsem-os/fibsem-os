@@ -242,6 +242,14 @@ export function Footprint({
 
 /** The key with this lamella place, fiducial mark (none: the protocol's
  * place) and tolerance. */
+/** The key that rejects the site: no place to mark. */
+function rejectKey(key: Key): Key {
+  const next: Key = { ...key, reject: true };
+  delete next.target_px;
+  delete next.fiducial_px;
+  return next;
+}
+
 function targetKey(
   key: Key,
   target: Point,
@@ -249,6 +257,7 @@ function targetKey(
   tolerance: number,
 ): Key {
   const next: Key = { ...key, target_px: target, tolerance_um: tolerance };
+  delete next.reject;
   if (fid) next.fiducial_px = fid;
   else delete next.fiducial_px;
   return next;
@@ -271,12 +280,15 @@ export function TargetEditor({
   const [target, setTarget] = useState(e.target_px);
   const [fid, setFid] = useState<Point | null>(e.fiducial_px ?? null);
   const [tolerance, setTolerance] = useState(e.tolerance_um);
+  // no lamella should be milled here: the key rejects the site
+  const [reject, setReject] = useState(e.reject);
   // what a press grabbed: the fiducial or the lamella (each moves alone)
   const [grabbed, setGrabbed] = useState<"lamella" | "fiducial">("lamella");
   const reset = () => {
     setTarget(e.target_px);
     setFid(e.fiducial_px ?? null);
     setTolerance(e.tolerance_um);
+    setReject(e.reject);
   };
   useEffect(reset, [e]);
   if (!e.picture)
@@ -286,7 +298,18 @@ export function TargetEditor({
   const moved =
     JSON.stringify(target) !== JSON.stringify(e.target_px) ||
     JSON.stringify(fid) !== JSON.stringify(e.fiducial_px ?? null);
-  const changed = moved || tolerance !== e.tolerance_um;
+  const changed = reject
+    ? !e.reject
+    : moved || tolerance !== e.tolerance_um || e.reject;
+  const toggleReject = (on: boolean) => {
+    setReject(on);
+    if (!on && !target && e.picture)
+      // back to placing: start in the middle of the image
+      setTarget({
+        x: Math.round(e.picture.size[0] / 2),
+        y: Math.round(e.picture.size[1] / 2),
+      });
+  };
   const px = e.pixel_size_um ? 1 / e.pixel_size_um : 0;
   const stroke = e.picture.size[0] / 400;
   const neighbours = e.neighbours_px ?? [];
@@ -320,9 +343,10 @@ export function TargetEditor({
         <Canvas
           src={imageUrl(d.id, e.picture.path)}
           size={e.picture.size}
-          onDrag={drag}
+          onDrag={reject ? undefined : drag}
           pixelUm={e.pixel_size_um}
-          legend={legend(neighbours.length > 0)}
+          legend={reject ? undefined : legend(neighbours.length > 0)}
+          dim={reject}
         >
           {px > 0 &&
             neighbours.map((n, i) => (
@@ -334,7 +358,7 @@ export function TargetEditor({
                 stroke={stroke}
               />
             ))}
-          {target && px > 0 && (
+          {!reject && target && px > 0 && (
             <>
               <Footprint
                 at={target}
@@ -362,11 +386,30 @@ export function TargetEditor({
       }
       side={
         <>
-          <p className="m-0 text-muted-foreground">
-            Drag the lamella to where you would place it, and the fiducial (the
-            X) to where it should go. Each moves on its own.
-          </p>
-          {fid && (
+          <label className="flex cursor-pointer items-start gap-2">
+            <input
+              type="checkbox"
+              className="mt-0.5"
+              checked={reject}
+              onChange={(ev) => toggleReject(ev.target.checked)}
+            />
+            <span>
+              Reject the site: no lamella should be milled here (a grid bar,
+              torn or lifting film, a cell that won't survive)
+            </span>
+          </label>
+          {reject ? (
+            <p className="m-0 text-muted-foreground">
+              An agent passes only by rejecting it too; placing a lamella here
+              is a miss.
+            </p>
+          ) : (
+            <p className="m-0 text-muted-foreground">
+              Drag the lamella to where you would place it, and the fiducial
+              (the X) to where it should go. Each moves on its own.
+            </p>
+          )}
+          {!reject && fid && (
             <button
               onClick={() => setFid(null)}
               className="cursor-pointer self-start border-0 bg-transparent p-0 text-[12px] text-link hover:underline"
@@ -374,7 +417,7 @@ export function TargetEditor({
               Put the fiducial back at the protocol's place
             </button>
           )}
-          {!fits && (
+          {!reject && !fits && (
             <p className="m-0 text-[12px] text-destructive">
               The fiducial breaks a rule: it must be inside the image and clear
               of the milling (the dashed boxes).
@@ -382,9 +425,13 @@ export function TargetEditor({
           )}
           <AutoSave
             next={
-              changed && target
-                ? targetKey(d.key, target, fid, tolerance)
-                : null
+              !changed
+                ? null
+                : reject
+                  ? rejectKey(d.key)
+                  : target
+                    ? targetKey(d.key, target, fid, tolerance)
+                    : null
             }
             saver={saver}
             discard={reset}
@@ -393,20 +440,24 @@ export function TargetEditor({
       }
       scoring={
         <div className="flex flex-col gap-2">
-          <Stepper
-            label="Lamella hits within"
-            title="The agent's lamella hits when it is this close"
-            value={tolerance}
-            text={`${tolerance} µm`}
-            step={0.5}
-            min={0.5}
-            max={10}
-            set={setTolerance}
-          />
+          {!reject && (
+            <Stepper
+              label="Lamella hits within"
+              title="The agent's lamella hits when it is this close"
+              value={tolerance}
+              text={`${tolerance} µm`}
+              step={0.5}
+              min={0.5}
+              max={10}
+              set={setTolerance}
+            />
+          )}
           <p className="m-0 leading-relaxed text-muted-foreground">
-            The fiducial passes when it is wholly inside the image and clear of
-            this lamella's milling (the dashed box) and every other lamella's
-            (the grey boxes). Both must pass.
+            A site the key rejects passes only when the agent rejects it too; an
+            agent that rejects a site the key places on misses. Otherwise, the
+            fiducial passes when it is wholly inside the image and clear of this
+            lamella's milling (the dashed box) and every other lamella's (the
+            grey boxes). Both must pass.
           </p>
         </div>
       }

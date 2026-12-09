@@ -137,7 +137,8 @@ def test_saving_a_draft_key_left_to_do_keys_the_case(root):
     assert after.status == "keyed" and "status" not in after.key
 
 
-def test_a_placement_key_keeps_a_moved_fiducial_that_keeps_the_rules(root):
+def _placement(root):
+    """Case s1 with the whole lamella's sizes, as a real case has them."""
     case = casebook.find(root, "s1")
     case.data["inputs"].update(
         fib_size_px=[80, 60],
@@ -153,7 +154,11 @@ def test_a_placement_key_keeps_a_moved_fiducial_that_keeps_the_rules(root):
         },
     )
     (case.path / "case.yaml").write_text(yaml.safe_dump(case.data, sort_keys=False))
-    case = casebook.find(root, "s1")
+    return casebook.find(root, "s1")
+
+
+def test_a_placement_key_keeps_a_moved_fiducial_that_keeps_the_rules(root):
+    case = _placement(root)
     after = casebook.save_key(case, {**case.key, "fiducial_px": {"x": 72, "y": 30}})
     assert after.key["fiducial_px"] == {"x": 72, "y": 30}
     assert casebook.editor(after)["fiducial_px"] == {"x": 72, "y": 30}
@@ -161,6 +166,19 @@ def test_a_placement_key_keeps_a_moved_fiducial_that_keeps_the_rules(root):
     with pytest.raises(casebook.CaseBookError, match="clear of lamella"):
         casebook.save_key(after, {**after.key, "fiducial_px": {"x": 40, "y": 30}})
     assert load_case(after.path).key["fiducial_px"] == {"x": 72, "y": 30}
+
+
+def test_a_placement_key_can_reject_the_site(root):
+    case = _placement(root)
+    key = {k: v for k, v in case.key.items() if k not in ("target_px", "fiducial_px")}
+    after = casebook.save_key(case, {**key, "reject": True})
+    assert after.key["reject"] is True and "target_px" not in after.key
+    assert after.status == "keyed" and casebook.check_case(after).ok
+    assert casebook.editor(after)["reject"] is True
+    assert casebook.editor(case)["reject"] is False
+    # a mark left beside the reject is refused
+    with pytest.raises(casebook.CaseBookError, match="reject key has no target_px"):
+        casebook.save_key(after, {**after.key, "target_px": {"x": 40, "y": 30}})
 
 
 def test_a_key_the_task_cannot_read_is_refused(root):

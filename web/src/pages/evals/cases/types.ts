@@ -53,6 +53,8 @@ export type Editor =
       target_px: { x: number; y: number } | null;
       /** The person's fiducial, when they moved it from the protocol's place. */
       fiducial_px?: { x: number; y: number } | null;
+      /** No lamella should be milled here: the key rejects the site. */
+      reject: boolean;
       tolerance_um: number;
       neighbours_px?: { x: number; y: number }[];
       pixel_size_um: number | null;

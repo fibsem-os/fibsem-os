@@ -56,6 +56,9 @@ Under `<cases>/<task>/<experiment-date>-<grid or lamella>/`:
   task gives it.
 - Grid selection: the agent can't know the good cells. Write `key: {good: []}` and
   tell the person to mark the cells on the Cases page.
+- Site placement: a Reject meaning the site shouldn't be milled (no mark, or
+  the note says so), or an agent's reject the person accepted, keys
+  `reject: true` with no `target_px` or `fiducial_px`.
 - Polishing: the passes are the images saved after each pass, in order (an
   experiment may hold only the FIB ones); the image from before the first pass
   is not a pass.
