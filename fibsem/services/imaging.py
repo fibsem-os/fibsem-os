@@ -84,6 +84,7 @@ from fibsem.imaging.marks import (
     save_drawn,
     side_by_side,
 )
+from fibsem.imaging.tiling import pace
 from fibsem.imaging.tiling.progress import TiledProgress
 from fibsem.services.core import Service, save_beam_conditions
 from fibsem.structures.image import FibsemImage
@@ -499,7 +500,6 @@ class Imaging(Service):
         the sizes it lists), and the tiles the stage can't reach from where it is
         now, ``unreachable`` as [row, col]: a run with any is refused until they
         are turned off in ``tile_mask``."""
-        from fibsem.imaging.tiling import pace
         from fibsem.imaging.tiling.reach import reachable_overview
 
         settings = copy.deepcopy(settings)
