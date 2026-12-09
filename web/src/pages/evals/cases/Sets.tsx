@@ -239,8 +239,8 @@ export function SetsView({ open }: { open: (id: string) => void }) {
   const shown = all.find((s) => s.name === picked);
   const byId = new Map((rows.data?.cases ?? []).map((r) => [r.id, r]));
   return (
-    <div className="flex min-h-0 flex-1 overflow-auto">
-      <aside className="flex w-[240px] shrink-0 flex-col gap-3 border-r border-border p-3 text-[13px]">
+    <div className="flex min-h-0 flex-1 overflow-hidden">
+      <aside className="flex w-[240px] shrink-0 flex-col gap-3 overflow-y-auto border-r border-border p-3 text-[13px]">
         {all.length === 0 && (
           <p className="m-0 px-2 text-[12px] text-muted-foreground">
             No sets yet. A set pins ready cases and their keys, so a run takes
@@ -276,7 +276,7 @@ export function SetsView({ open }: { open: (id: string) => void }) {
           <NewSet folders={sets.data.folders} change={change} />
         </div>
       </aside>
-      <div className="min-w-0 max-w-3xl flex-1 p-4">
+      <div className="min-w-0 max-w-3xl flex-1 overflow-y-auto p-4">
         {shown && (
           <div className="flex flex-col gap-3">
             <header className="flex flex-col gap-0.5">

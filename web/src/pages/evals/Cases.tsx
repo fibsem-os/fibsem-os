@@ -160,11 +160,11 @@ export function CasesView({ start = null }: { start?: string | null }) {
       </p>
     );
   return (
-    <div className="flex min-h-0 flex-1 overflow-auto">
-      <aside className="w-[240px] shrink-0 border-r border-border p-3">
+    <div className="flex min-h-0 flex-1 overflow-hidden">
+      <aside className="w-[240px] shrink-0 overflow-y-auto border-r border-border p-3">
         <CaseList rows={list.data.cases} picked={picked} pick={setPicked} />
       </aside>
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1 overflow-y-auto">
         {picked && <CaseView key={picked} id={picked} />}
       </div>
     </div>
