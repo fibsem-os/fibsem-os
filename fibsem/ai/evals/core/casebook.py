@@ -210,6 +210,8 @@ def editor(case: Case) -> Dict[str, Any]:
                 for n, p in enumerate(case.data.get("passes") or [])
             ],
             "stop_after": stop_passes(key),
+            # the key says the stop lies past the saved passes
+            "no_stop": polishing_task.no_stop(key),
             # passes either side of the stop that still count as right
             "buffer_passes": polishing_task.buffer_passes(key),
             "target_nm": (case.data.get("inputs") or {}).get("target_nm")
@@ -359,7 +361,9 @@ def set_status(case: Case, status: str, by: str = "") -> Case:
         return case
     if status == "ready":
         problems = check_case(case).problems
-        if case.status == "unkeyed":
+        if case.status == "parked":
+            problems.insert(0, "it is parked")
+        elif case.status == "unkeyed":
             problems.insert(0, "it has no key yet")
         if problems:
             raise CaseBookError("not ready: " + "; ".join(problems))
@@ -374,6 +378,44 @@ def set_status(case: Case, status: str, by: str = "") -> Case:
             "by": by,
             "status_before": before,
             "status": status,
+        },
+    )
+    return load_case(case.path)
+
+
+def park(case: Case, reason: str, by: str = "") -> Case:
+    """Set the case aside: its key's status says parked and why, so runs
+    leave it out; a ready case goes back to draft. The old key and status go
+    on the review log."""
+    reason = " ".join(str(reason or "").split())
+    if not reason:
+        raise CaseBookError("say why the case is parked")
+    return _set_aside(case, {**case.key, "status": f"parked: {reason}"}, "park", by)
+
+
+def unpark(case: Case, by: str = "") -> Case:
+    """Take the case back from parked: its key as it was, without the status."""
+    if case.status != "parked":
+        raise CaseBookError("the case isn't parked")
+    key = {k: v for k, v in case.key.items() if k != "status"}
+    return _set_aside(case, key, "unpark", by)
+
+
+def _set_aside(case: Case, key: Dict[str, Any], action: str, by: str) -> Case:
+    before = str(case.data.get("status") or "")
+    review._write_key(case, key)
+    if action == "park" and before == "ready":
+        review._write_status(case, "draft")
+    review._log(
+        case,
+        {
+            "at": _now(),
+            "id": "key",
+            "kind": action,
+            "action": action,
+            "by": by,
+            "key_before": case.key,
+            "status_before": before,
         },
     )
     return load_case(case.path)

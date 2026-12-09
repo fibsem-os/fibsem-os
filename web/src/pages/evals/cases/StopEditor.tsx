@@ -10,7 +10,7 @@ export const nm = (value?: number | null) =>
   value == null ? "-" : `${Math.round(value)} nm`;
 
 /** Polishing: one pass large, the passes below in order. The key is where
- * stopping is right, one pass or a span. */
+ * stopping is right, one pass or a span, or no stop in these passes. */
 export function StopEditor({
   d,
   e,
@@ -25,12 +25,14 @@ export function StopEditor({
   const names = e.passes.map((p) => p.name);
   const [stop, setStop] = useState(e.stop_after);
   const [buffer, setBuffer] = useState(e.buffer_passes);
+  const [noStop, setNoStop] = useState(e.no_stop);
   const [at, setAt] = useState(() =>
     Math.max(names.indexOf(e.stop_after[0] ?? ""), 0),
   );
   const reset = () => {
     setStop(e.stop_after);
     setBuffer(e.buffer_passes);
+    setNoStop(e.no_stop);
   };
   useEffect(reset, [e]);
   const step = (by: number) =>
@@ -43,9 +45,12 @@ export function StopEditor({
     );
   const changed =
     JSON.stringify(stop) !== JSON.stringify(e.stop_after) ||
-    buffer !== e.buffer_passes;
+    buffer !== e.buffer_passes ||
+    noStop !== e.no_stop;
   // the passes that count as right: the stop and the buffer either side
-  const ends = stop.map((s) => names.indexOf(s)).filter((i) => i >= 0);
+  const ends = (noStop ? [] : stop)
+    .map((s) => names.indexOf(s))
+    .filter((i) => i >= 0);
   const right = ends.length
     ? names.slice(
         Math.max(0, Math.min(...ends) - buffer),
@@ -81,7 +86,7 @@ export function StopEditor({
           </div>
           <div className="flex flex-wrap gap-1.5">
             {e.passes.map((p, i) => {
-              const keyed = stop.includes(p.name);
+              const keyed = !noStop && stop.includes(p.name);
               const near = !keyed && right.includes(p.name);
               return (
                 <button
@@ -132,56 +137,92 @@ export function StopEditor({
               <div style={{ color: BAD }}>damage: {pass.damage}</div>
             )}
           </div>
-          <Button
-            className="self-start"
-            variant={
-              stop.length === 1 && stop[0] === pass.name ? "primary" : "default"
-            }
-            onClick={() => setStop([pass.name])}
-          >
-            Stop here
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant={
+                !noStop && stop.length === 1 && stop[0] === pass.name
+                  ? "primary"
+                  : "default"
+              }
+              onClick={() => {
+                setStop([pass.name]);
+                setNoStop(false);
+              }}
+            >
+              Stop here
+            </Button>
+            <Button
+              variant={noStop ? "primary" : "default"}
+              title="The lamella should have been polished further: stopping after any of these passes is early"
+              onClick={() => setNoStop(true)}
+            >
+              No stop in these passes
+            </Button>
+          </div>
           <div>
-            Stop after{" "}
-            <span style={{ color: GOOD }}>
-              {stop.length ? stop.join(" – ") : "nothing"}
-            </span>
+            {noStop ? (
+              <span style={{ color: GOOD }}>No stop in these passes</span>
+            ) : (
+              <>
+                Stop after{" "}
+                <span style={{ color: GOOD }}>
+                  {stop.length ? stop.join(" – ") : "nothing"}
+                </span>
+              </>
+            )}
           </div>
           <AutoSave
-            next={
-              changed
-                ? {
-                    ...d.key,
-                    stop_after: stop.length === 1 ? stop[0] : stop,
-                    buffer_passes: buffer,
-                  }
-                : null
-            }
+            next={changed ? stopKey(d.key, noStop, stop, buffer) : null}
             saver={saver}
             discard={reset}
           />
         </>
       }
       scoring={
-        <div className="flex flex-col gap-2">
-          <Stepper
-            label="Buffer"
-            title="Passes either side of the stop that still count as right"
-            value={buffer}
-            text={`± ${buffer} pass${buffer === 1 ? "" : "es"}`}
-            step={1}
-            min={0}
-            max={3}
-            set={setBuffer}
-          />
+        noStop ? (
           <p className="m-0 leading-relaxed text-muted-foreground">
-            The agent passes when the first pass it says stop at is in{" "}
-            {spanText}. Stopping before it fails as early, after it fails as
-            late.
+            The agent passes when it carries on after every pass. Stopping after
+            any of them fails as early.
           </p>
-        </div>
+        ) : (
+          <div className="flex flex-col gap-2">
+            <Stepper
+              label="Buffer"
+              title="Passes either side of the stop that still count as right"
+              value={buffer}
+              text={`± ${buffer} pass${buffer === 1 ? "" : "es"}`}
+              step={1}
+              min={0}
+              max={3}
+              set={setBuffer}
+            />
+            <p className="m-0 leading-relaxed text-muted-foreground">
+              The agent passes when the first pass it says stop at is in{" "}
+              {spanText}. Stopping before it fails as early, after it fails as
+              late.
+            </p>
+          </div>
+        )
       }
       info={info}
     />
   );
+}
+
+/** The key the editor saves: a stop (one pass or a span) with its buffer,
+ * or no stop in these passes. */
+function stopKey(
+  key: Record<string, unknown>,
+  noStop: boolean,
+  stop: string[],
+  buffer: number,
+): Record<string, unknown> {
+  const { stop_after: _stop, no_stop: _none, buffer_passes: _b, ...rest } = key;
+  return noStop
+    ? { ...rest, no_stop: true }
+    : {
+        ...rest,
+        stop_after: stop.length === 1 ? stop[0] : stop,
+        buffer_passes: buffer,
+      };
 }

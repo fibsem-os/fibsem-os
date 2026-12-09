@@ -206,6 +206,35 @@ def test_a_case_is_marked_ready_and_back(root):
         casebook.set_status(broken, "ready")
 
 
+def test_a_case_is_parked_and_taken_back(root):
+    case = casebook.set_status(casebook.find(root, "g1"), "ready")
+    with pytest.raises(casebook.CaseBookError, match="why"):
+        casebook.park(case, "  ")
+    parked = casebook.park(case, "the key needs a second look", by="Ann")
+    assert parked.status == "parked"
+    assert parked.key["status"] == "parked: the key needs a second look"
+    assert parked.data["status"] == "draft"  # runs and sets leave it out
+    with pytest.raises(casebook.CaseBookError, match="parked"):
+        casebook.set_status(parked, "ready")
+    back = casebook.unpark(parked)
+    assert back.key == case.key and back.status == "keyed"
+    with pytest.raises(casebook.CaseBookError, match="isn't parked"):
+        casebook.unpark(back)
+    # Undo of a park puts back both the key and the status
+    again = review.undo(casebook.park(back, "later"))
+    assert again.key == case.key and again.data["status"] == "draft"
+    review.undo(review.undo(again))  # the unpark, then the park
+    assert load_case(case.path).data["status"] == "ready"
+
+
+def test_a_polishing_key_can_have_no_stop(root):
+    case = casebook.find(root, "p1")
+    saved = casebook.save_key(case, {"no_stop": True, "target_nm": 200})
+    stop = casebook.editor(saved)
+    assert stop["no_stop"] is True and stop["stop_after"] == []
+    assert casebook.check_case(saved).problems == []
+
+
 def test_the_routes(root):
     client = TestClient(build_app(None, root))
     listed = client.get("/evals/cases").json()
@@ -242,6 +271,11 @@ def test_the_routes(root):
     assert (
         client.post("/evals/cases/p1/status", json={"status": "x"}).status_code == 409
     )
+    parked = client.post("/evals/cases/p1/park", json={"reason": "wait"}).json()
+    assert parked["key_status"] == "parked" and parked["status"] == "draft"
+    back = client.post("/evals/cases/p1/unpark", json={}).json()
+    assert back["key_status"] == "keyed"
+    assert client.post("/evals/cases/p1/unpark", json={}).status_code == 409
 
 
 def test_serve_without_a_cases_folder_says_so(tmp_path):
