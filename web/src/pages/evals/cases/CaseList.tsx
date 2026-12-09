@@ -4,6 +4,7 @@ import { Popup } from "@/components/ui/popup";
 import { cn } from "@/lib/utils";
 import { CaseRow, GOOD, taskName } from "./types";
 import { SearchBox } from "../ui";
+import { useSets } from "./Sets";
 
 // --- the list ---------------------------------------------------------------
 
@@ -37,7 +38,12 @@ export function CaseList({
   const [only, setOnly] = useState<{
     task: string | null;
     status: string | null;
-  }>({ task: null, status: null });
+    set: string | null;
+  }>({ task: null, status: null, set: null });
+  const sets = useSets().data?.sets ?? [];
+  const inSet = (id: string) =>
+    only.set === null ||
+    !!sets.find((s) => s.name === only.set)?.cases.some((c) => c.id === id);
   const allTasks = [...new Set(rows.map((r) => r.task))];
   const statuses = [...new Set(rows.map((r) => r.status || "none"))];
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
@@ -45,6 +51,7 @@ export function CaseList({
     (r) =>
       (only.task === null || r.task === only.task) &&
       (only.status === null || (r.status || "none") === only.status) &&
+      inSet(r.id) &&
       words.every((w) =>
         [r.id, r.experiment, r.item, taskName(r.task)]
           .join(" ")
@@ -53,7 +60,8 @@ export function CaseList({
       ),
   );
   const roots = [...new Set(rows.map((r) => r.root))];
-  const filtered = only.task !== null || only.status !== null;
+  const filtered =
+    only.task !== null || only.status !== null || only.set !== null;
   const option = (on: boolean) =>
     cn(
       "flex cursor-pointer items-center gap-2 rounded border-0 bg-transparent px-2 py-1.5 text-left text-[13px] text-foreground hover:bg-accent",
@@ -62,7 +70,7 @@ export function CaseList({
   const group = (
     title: string,
     values: (string | null)[],
-    field: "task" | "status",
+    field: "task" | "status" | "set",
     label: (v: string) => string,
   ) => (
     <>
@@ -117,6 +125,17 @@ export function CaseList({
               {group("Task", [null, ...allTasks], "task", taskName)}
               <div className="my-1 border-t border-border" />
               {group("Status", [null, ...statuses], "status", (v) => v)}
+              {sets.length > 0 && (
+                <>
+                  <div className="my-1 border-t border-border" />
+                  {group(
+                    "Set",
+                    [null, ...sets.map((s) => s.name)],
+                    "set",
+                    (v) => v,
+                  )}
+                </>
+              )}
             </div>
           )}
         </Popup>

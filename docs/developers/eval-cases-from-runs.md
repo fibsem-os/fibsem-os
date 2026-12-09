@@ -42,8 +42,14 @@ microscope) after it: the item `site-placement` is tested by
 7. **Mark ready.** A case stays a draft until then, and a case without a key
    or with a problem can't be marked ready. Runs leave draft cases out
    unless given `--drafts`, so results come only from checked cases.
-8. **Run them** (see Eval) and review the results under Runs, with the runs
-   folder added under Folders too.
+8. **Pin them in a set** for results you will compare or publish: on the
+   case, Sets > make a set (e.g. `paper-v1`) and tick it, or
+   `python -m fibsem.ai.evals sets new paper-v1 --in <sets folder>` and
+   `sets add paper-v1 <case id>...`. A set keeps each case's key as it was
+   when it joined; a case whose key changes later is flagged, and the set
+   won't run until it is added again (Pin today's key) or taken out.
+9. **Run them** (see Eval), a set with `--set paper-v1`, and review the
+   results under Runs, with the runs folder added under Folders too.
 
 The sections below are the reference for each step.
 
@@ -145,6 +151,13 @@ Cases from a run are cases like any other:
 
 ```
 python -m fibsem.ai.evals run <cases> --only <run id> --out <runs>
+```
+
+or exactly a pinned set, refused if any of its keys changed since it was
+pinned (the set's name goes in the run's `run.json`):
+
+```
+python -m fibsem.ai.evals run <cases> --set paper-v1 --out <runs>
 ```
 
 Sim grid-selection cases can take the overview the way the app does:

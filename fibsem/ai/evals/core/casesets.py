@@ -1,0 +1,171 @@
+"""Pinned case sets: a named list of cases, each with its key as it was when
+it joined, so a set runs exactly the cases and keys it was made with.
+
+A set is one file, ``<name>.set.yaml``, at the top of a listed folder (such as
+``evals/sets/``)::
+
+    name: paper-v1
+    cases:
+    - id: 2026-12-08-hydra-lam03-site-placement-static
+      key_hash: 3f9a0c1b2d4e
+
+Only a ready case can join a set. A case whose key has changed since it
+joined, or that is gone or no longer ready, keeps the set from running until
+it is added again (which takes its key as it is now) or taken out.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Sequence
+
+import yaml
+
+from fibsem.ai.evals.core.cases import Case, key_hash
+from fibsem.ai.evals.core.folders import Roots, paths
+
+SUFFIX = ".set.yaml"
+NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
+
+
+class SetError(ValueError):
+    """A set that can't be made, changed or run as asked."""
+
+
+@dataclass
+class CaseSet:
+    name: str
+    path: Path
+    cases: List[Dict[str, str]] = field(default_factory=list)
+
+    @property
+    def ids(self) -> List[str]:
+        return [c["id"] for c in self.cases]
+
+
+def load(path: Path) -> CaseSet:
+    try:
+        data = yaml.safe_load(Path(path).read_text(encoding="utf-8")) or {}
+    except (OSError, yaml.YAMLError) as e:
+        raise SetError(f"can't read the set {path}: {e}") from e
+    name = str(data.get("name") or Path(path).name[: -len(SUFFIX)])
+    cases = [
+        {"id": str(c["id"]), "key_hash": str(c.get("key_hash") or "")}
+        for c in data.get("cases") or []
+        if isinstance(c, dict) and c.get("id")
+    ]
+    return CaseSet(name, Path(path), cases)
+
+
+def save(case_set: CaseSet) -> CaseSet:
+    text = "# A pinned case set: python -m fibsem.ai.evals sets\n" + yaml.safe_dump(
+        {"name": case_set.name, "cases": case_set.cases}, sort_keys=False
+    )
+    case_set.path.write_text(text, encoding="utf-8")
+    return case_set
+
+
+def find_sets(roots: Roots) -> List[CaseSet]:
+    """Every set at the top of the listed folders, in folder order."""
+    found = []
+    for root in paths(roots):
+        for path in sorted(root.glob(f"*{SUFFIX}")):
+            try:
+                found.append(load(path))
+            except SetError:
+                continue
+    return found
+
+
+def find(roots: Roots, name: str) -> CaseSet:
+    """The set called *name* in the listed folders, or the set file *name*."""
+    if name.endswith(SUFFIX) and Path(name).expanduser().is_file():
+        return load(Path(name).expanduser())
+    for case_set in find_sets(roots):
+        if case_set.name == name:
+            return case_set
+    raise SetError(f"no set {name!r} in the listed folders")
+
+
+def create(roots: Roots, folder: Path, name: str) -> CaseSet:
+    """A new, empty set called *name* in *folder*."""
+    if not NAME.match(name):
+        raise SetError(f"{name!r}: a set's name is letters, digits, '.', '_' and '-'")
+    if any(s.name == name for s in find_sets(roots)):
+        raise SetError(f"there is already a set {name!r}")
+    folder = Path(folder).expanduser()
+    if not folder.is_dir():
+        raise SetError(f"{folder} is not a folder")
+    return save(CaseSet(name, folder / f"{name}{SUFFIX}"))
+
+
+def add(case_set: CaseSet, case: Case) -> CaseSet:
+    """*case* in the set with its key as it is now (again, if it was in)."""
+    if str(case.data.get("status") or "") != "ready":
+        raise SetError(f"{case.id} is not ready: mark it ready first")
+    entry = {"id": case.id, "key_hash": key_hash(case)}
+    for n, c in enumerate(case_set.cases):
+        if c["id"] == case.id:
+            case_set.cases[n] = entry
+            return save(case_set)
+    case_set.cases.append(entry)
+    return save(case_set)
+
+
+def remove(case_set: CaseSet, case_id: str) -> CaseSet:
+    if case_id not in case_set.ids:
+        raise SetError(f"{case_id} is not in the set {case_set.name}")
+    case_set.cases = [c for c in case_set.cases if c["id"] != case_id]
+    return save(case_set)
+
+
+def problem(entry: Dict[str, str], case: Optional[Case]) -> str:
+    """Why a set's case can't run as it was pinned, or ''."""
+    if case is None:
+        return "not found"
+    if str(case.data.get("status") or "") != "ready":
+        return "no longer ready"
+    if entry.get("key_hash") != key_hash(case):
+        return "key changed since it joined"
+    return ""
+
+
+def state(case_set: CaseSet, cases: Sequence[Case]) -> List[Dict[str, Any]]:
+    """Each of the set's cases and its problem, if any, among *cases*."""
+    by_id: Dict[str, Case] = {}
+    for case in cases:
+        by_id.setdefault(case.id, case)
+    return [
+        {"id": c["id"], "problem": problem(c, by_id.get(c["id"]))}
+        for c in case_set.cases
+    ]
+
+
+def choose(case_set: CaseSet, cases: Sequence[Case]) -> List[Case]:
+    """The set's cases among *cases*, refused when any can't run as pinned."""
+    rows = state(case_set, cases)
+    bad = [f"{r['id']}: {r['problem']}" for r in rows if r["problem"]]
+    if bad:
+        raise SetError(
+            f"the set {case_set.name} can't run as pinned:\n  " + "\n  ".join(bad)
+        )
+    wanted = set(case_set.ids)
+    chosen, seen = [], set()
+    for case in cases:
+        if case.id in wanted and case.id not in seen:
+            chosen.append(case)
+            seen.add(case.id)
+    return chosen
+
+
+def summary(case_set: CaseSet, cases: Sequence[Case]) -> Dict[str, Any]:
+    """The set as the evals page shows it."""
+    rows = state(case_set, cases)
+    return {
+        "name": case_set.name,
+        "path": str(case_set.path),
+        "cases": rows,
+        "problems": sum(1 for r in rows if r["problem"]),
+    }

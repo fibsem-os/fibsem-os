@@ -44,7 +44,7 @@
     "fibsem/ai/agent/playbooks.py::_read": 107,
     "fibsem/ai/agent/watch.py::watch": 228,
     "fibsem/ai/evals/__main__.py::_parser": 142,
-    "fibsem/ai/evals/__main__.py::main": 142,
+    "fibsem/ai/evals/__main__.py::main": 140,
     "fibsem/ai/evals/core/runner.py::run_case": 136,
     "fibsem/ai/evals/sim/grid.py::write_cases": 179,
     "fibsem/ai/evals/tasks/milling_fm_check/make.py::write_case": 162,

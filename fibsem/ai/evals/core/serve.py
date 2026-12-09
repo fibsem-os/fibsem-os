@@ -22,6 +22,7 @@ from pydantic import BaseModel
 from fibsem.ai.evals import tasks
 from fibsem.ai.evals.core import (
     casebook,
+    casesets,
     folders,
     labruns,
     review,
@@ -493,6 +494,7 @@ def build_app(
     app.include_router(api)
     app.include_router(folders_router(listed))
     app.include_router(cases_router(listed.all))
+    app.include_router(sets_router(listed.all))
     app.include_router(lab_router(listed.all))
     app.include_router(all_runs_router(listed.all, listed.all))
     app.include_router(runview.runs_router(runview.Runs(listed.all, listed.all)))
@@ -592,6 +594,60 @@ def lab_router(roots: Any) -> APIRouter:
         runs = [run for root in found for run in labruns.list_runs(root)]
         runs.sort(key=lambda r: r.get("date") or "", reverse=True)
         return {"folder": ", ".join(str(r) for r in found), "runs": runs}
+
+    return api
+
+
+class SetChange(BaseModel):
+    name: str = ""
+    folder: str = ""
+    case: str = ""
+
+
+def sets_router(roots: Any) -> APIRouter:
+    """Pinned case sets: list them, make one, add a ready case or take one
+    out. A set is found by its name in the listed folders."""
+    api = APIRouter(prefix="/evals/sets")
+    roots = _answer(roots)
+
+    def listing():
+        found = roots()
+        cases = [c for root in found for c in find_cases(root)]
+        return {
+            "sets": [casesets.summary(s, cases) for s in casesets.find_sets(found)],
+            "folders": [str(r) for r in found],
+        }
+
+    def changing(do):
+        try:
+            do()
+        except casebook.NotFound as e:
+            raise HTTPException(status_code=404, detail=str(e)) from e
+        except casesets.SetError as e:
+            raise HTTPException(status_code=409, detail=str(e)) from e
+        return listing()
+
+    @api.get("")
+    def get():
+        return listing()
+
+    @api.post("/new")
+    def new(body: SetChange):
+        return changing(lambda: casesets.create(roots(), Path(body.folder), body.name))
+
+    @api.post("/{name}/add")
+    def add(name: str, body: SetChange):
+        return changing(
+            lambda: casesets.add(
+                casesets.find(roots(), name), casebook.find(roots(), body.case)
+            )
+        )
+
+    @api.post("/{name}/remove")
+    def remove(name: str, body: SetChange):
+        return changing(
+            lambda: casesets.remove(casesets.find(roots(), name), body.case)
+        )
 
     return api
 
