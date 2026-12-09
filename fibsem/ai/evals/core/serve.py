@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 import numpy as np
+import yaml
 from fastapi import APIRouter, FastAPI, HTTPException
 from fastapi.responses import RedirectResponse, Response
 from PIL import Image
@@ -23,6 +24,7 @@ from pydantic import BaseModel
 
 from fibsem.ai.evals import tasks
 from fibsem.ai.evals.core import (
+    ablations,
     casebook,
     casesets,
     folders,
@@ -35,7 +37,7 @@ from fibsem.ai.evals.core import (
     visual,
 )
 from fibsem.ai.evals.core.cases import Case, case_brief, find_cases, pixel_size_um
-from fibsem.ai.evals.core.runner import RESULT
+from fibsem.ai.evals.core.runner import RESULT, RunnerError, checkout
 from fibsem.ai.evals.core.scoring import score_case
 from fibsem.ai.evals.tasks.grid_selection import task as selection_task
 from fibsem.server.app_routes import build_files_router
@@ -520,6 +522,7 @@ def build_app(
     app.include_router(folders_router(listed))
     app.include_router(cases_router(listed.all))
     app.include_router(sets_router(listed.all))
+    app.include_router(ablations_router(listed.all))
     app.include_router(lab_router(listed.all))
     app.include_router(all_runs_router(listed.all, listed.all))
     app.include_router(runview.runs_router(runview.Runs(listed.all, listed.all)))
@@ -688,6 +691,89 @@ def sets_router(roots: Any) -> APIRouter:
         )
 
     return api
+
+
+def ablations_router(roots: Any) -> APIRouter:
+    """The Ablations tab's one route: every ablation in the listed folders,
+    what it changes, and the runs that used it."""
+    api = APIRouter(prefix="/evals/ablations")
+    roots = _answer(roots)
+
+    @api.get("")
+    def listing():
+        found = roots()
+        try:
+            root = checkout()
+        except RunnerError as e:
+            raise HTTPException(status_code=503, detail=str(e)) from e
+        runs = runlog.list_runs(found, found)
+        out = []
+        for ablation in ablations.find_ablations(found):
+            one = ablations.about(ablation, root)
+            one["runs"] = [
+                {
+                    "id": run["id"],
+                    "label": run["label"],
+                    "started": run["started"],
+                    "model": setup["setup"].get("model"),
+                    "commit": setup["setup"].get("commit"),
+                    "runs": setup["runs"],
+                    "hits": setup["hits"],
+                    "spent_usd": setup["spent_usd"],
+                    "file_changed": bool(setup["setup"].get("ablation_hash"))
+                    and setup["setup"].get("ablation_hash") != ablation.hash,
+                }
+                for run in runs
+                for setup in run["setups"]
+                if setup["setup"].get("ablation") == ablation.name
+            ]
+            out.append(one)
+        return {"ablations": out, "folders": [str(r) for r in found]}
+
+    @api.get("/options")
+    def options(playbook: str):
+        try:
+            return ablations.options(playbook, checkout())
+        except (ablations.AblationError, RunnerError) as e:
+            raise HTTPException(status_code=404, detail=str(e)) from e
+
+    @api.get("/{name}/file")
+    def file(name: str):
+        try:
+            ablation = ablations.find(roots(), name)
+        except ablations.AblationError as e:
+            raise HTTPException(status_code=404, detail=str(e)) from e
+        assert ablation.path is not None
+        text = ablation.path.read_text()
+        return {"text": text, "data": yaml.safe_load(text) or {}}
+
+    @api.post("/save")
+    def save(body: AblationSave):
+        found = roots()
+        folder = next((r for r in found if r.name == "ablations"), None)
+        if body.was:
+            folder = ablations.find(found, body.was).path.parent
+        if folder is None:
+            raise HTTPException(
+                status_code=409,
+                detail="no folder named ablations in the list: add one under Folders",
+            )
+        try:
+            saved = ablations.save(folder, body.name, body.data, checkout())
+        except (ablations.AblationError, RunnerError) as e:
+            raise HTTPException(status_code=409, detail=str(e)) from e
+        if body.was and body.was != body.name:
+            ablations.find(found, body.was).path.unlink()
+        return {"name": saved.name}
+
+    return api
+
+
+class AblationSave(BaseModel):
+    name: str
+    # the ablation's name before this edit; empty for a new one
+    was: str = ""
+    data: Dict[str, Any] = {}
 
 
 def score_router(sessions: runscores.Sessions) -> APIRouter:

@@ -259,3 +259,123 @@ def check(ablation: Ablation, checkout: Path) -> Dict[str, Any]:
     what `build` would write, or an `AblationError`."""
     with tempfile.TemporaryDirectory() as scratch:
         return build(ablation, Path(scratch) / "home", checkout, Path(scratch) / KEPT)
+
+
+def _flat(ablation: Ablation, checkout: Path) -> tuple:
+    """*ablation*'s playbook as the agent loads it: its text and its data."""
+    with tempfile.TemporaryDirectory() as scratch:
+        build(ablation, Path(scratch) / "home", checkout, Path(scratch) / KEPT)
+        text = (Path(scratch) / KEPT / FLAT).read_text(encoding="utf-8")
+    return text, yaml.safe_load(text) or {}
+
+
+def _change(ablation: Ablation) -> List[str]:
+    """What *ablation* does, a line each, in words."""
+    lines = []
+    if ablation.remove:
+        lines.append(
+            f"Takes {', '.join(ablation.remove)} out of {ablation.playbook} "
+            f"(not {playbooks.DEFAULT})"
+        )
+    for key, value in ablation.set.items():
+        if isinstance(value, dict):
+            lines += [f"Sets {key}.{k}: {v}" for k, v in value.items()]
+        else:
+            lines.append(f"Sets {key}: {value}")
+    if ablation.remove_agents:
+        lines.append(f"Takes subagent {', '.join(ablation.remove_agents)} out")
+    return lines or [f"Nothing: {ablation.playbook} as it is"]
+
+
+def about(ablation: Ablation, checkout: Path) -> Dict[str, Any]:
+    """*ablation* for the Ablations tab: its file, its change in words, each
+    field of the loaded playbook that differs from the plain one, and the
+    playbook as the agent loads it; or why it can't be built."""
+    found: Dict[str, Any] = {
+        "name": ablation.name,
+        "path": str(ablation.path),
+        "description": ablation.description,
+        "playbook": ablation.playbook,
+        "hash": ablation.hash,
+        "change": _change(ablation),
+        "differences": [],
+        "flat": "",
+        "problem": None,
+    }
+    try:
+        text, mine = _flat(ablation, checkout)
+        _, plain = _flat(Ablation(playbook=ablation.playbook), checkout)
+    except AblationError as error:
+        found["problem"] = str(error)
+        return found
+    found["flat"] = text
+    found["differences"] = _differences(plain, mine)
+    return found
+
+
+def _differences(plain: Dict[str, Any], mine: Dict[str, Any]) -> List[dict]:
+    """Each field that differs, a mapping's (the session's) by its keys."""
+    out = []
+    for key in dict.fromkeys([*plain, *mine]):
+        before, after = plain.get(key), mine.get(key)
+        if key in ("name", "description") or before == after:
+            continue
+        if isinstance(before, dict) and isinstance(after, dict):
+            out += _differences(
+                {f"{key}.{k}": v for k, v in before.items()},
+                {f"{key}.{k}": v for k, v in after.items()},
+            )
+        else:
+            out.append({"field": key, "before": before, "after": after})
+    return out
+
+
+def options(playbook: str, checkout: Path) -> Dict[str, Any]:
+    """What an ablation of *playbook* can change: the fields its chain has
+    (fibsem-agent's left out), its subagents and the session settings."""
+    written = chain(playbook, Path("/nonexistent"), checkout)
+    fields = [
+        f
+        for f in playbooks.FIELDS
+        if f not in (*_FIXED, "description")
+        and any(f in data for name, data in written if name != playbooks.DEFAULT)
+    ]
+    agents: List[str] = []
+    for _, data in written:
+        entries = [
+            data,
+            *(o for o in data.get("optional") or [] if isinstance(o, dict)),
+        ]
+        for entry in entries:
+            agents += [a for a in entry.get("agents") or [] if a not in agents]
+    return {
+        "playbooks": playbooks.available(checkout),
+        "fields": fields,
+        "agents": agents,
+        "session": {
+            "mode": list(playbooks.MODES),
+            "knowledge": list(playbooks.KNOWLEDGE),
+            "numbers": [k for k in playbooks.NUMBERS],
+        },
+    }
+
+
+def text_of(data: Dict[str, Any]) -> str:
+    """An ablation file's text from its fields, in the order a person reads
+    them; empty changes left out."""
+    kept = {k: data[k] for k in FIELDS if data.get(k) not in (None, "", [], {})}
+    return yaml.safe_dump(kept, sort_keys=False, allow_unicode=True)
+
+
+def save(folder: Path, name: str, data: Dict[str, Any], checkout: Path) -> Ablation:
+    """*data* written as ablation *name* in *folder*, once it reads and
+    builds; the file is replaced only then."""
+    if not NAME.match(name or ""):
+        raise AblationError(f"{name!r}: a name is letters, digits, '.', '_' and '-'")
+    path = Path(folder) / f"{name}{SUFFIX}"
+    with tempfile.TemporaryDirectory() as scratch:
+        trial = Path(scratch) / path.name
+        trial.write_text(text_of(data), encoding="utf-8")
+        check(load(trial), checkout)
+        path.write_text(trial.read_text(encoding="utf-8"), encoding="utf-8")
+    return load(path)
