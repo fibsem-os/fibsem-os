@@ -66,6 +66,8 @@ export type Editor =
       kind: "stop";
       passes: Pass[];
       stop_after: string[];
+      /** The key says the stop lies past the saved passes. */
+      no_stop: boolean;
       buffer_passes: number;
       target_nm: number | null;
     }
@@ -102,6 +104,8 @@ export interface CaseDetail {
   brief: string;
   brief_own: boolean;
   status: string;
+  /** keyed, unkeyed or parked (set aside: runs leave it out) */
+  key_status: string;
   problems: string[];
   source: Source;
   sample: string;

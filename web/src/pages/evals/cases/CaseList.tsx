@@ -297,6 +297,11 @@ function TaskGroups({
                   >
                     <StatusIcon status={r.status} />
                     <span className="truncate">{r.id}</span>
+                    {r.key_status === "parked" && (
+                      <span className="text-[11px] text-muted-foreground">
+                        parked
+                      </span>
+                    )}
                     {r.problems > 0 && (
                       <span className="ml-auto text-[11px] text-destructive">
                         {r.problems}
@@ -316,7 +321,8 @@ function TaskGroups({
 /** A case someone still has to look at: a draft, a key left to do, or a
  * check problem. */
 const toReview = (r: CaseRow) =>
-  r.status === "draft" || r.key_status === "unkeyed" || r.problems > 0;
+  r.key_status !== "parked" &&
+  (r.status === "draft" || r.key_status === "unkeyed" || r.problems > 0);
 
 // a task's group of cases in one folder, and the groups folded away, kept
 // per browser
@@ -342,10 +348,12 @@ function keepFolds(folded: Set<string>) {
 const ready = (rows: CaseRow[]) =>
   rows.filter((r) => r.status === "ready").length;
 
-/** How many of the cases shown are ready, drafts, or have no status. */
+/** How many of the cases shown are ready, drafts, or have no status, and
+ * how many are parked. */
 function Counts({ rows }: { rows: CaseRow[] }) {
   const draft = rows.filter((r) => r.status === "draft").length;
   const none = rows.length - ready(rows) - draft;
+  const parked = rows.filter((r) => r.key_status === "parked").length;
   return (
     <p className="m-0 flex flex-wrap gap-x-2 px-2 text-[12px] text-muted-foreground tabular-nums">
       <span>{rows.length} cases</span>
@@ -353,6 +361,9 @@ function Counts({ rows }: { rows: CaseRow[] }) {
       <span>{draft} draft</span>
       {none > 0 && (
         <span title="no status: made by make-sim">{none} no status</span>
+      )}
+      {parked > 0 && (
+        <span title="set aside: runs leave them out">{parked} parked</span>
       )}
     </p>
   );
