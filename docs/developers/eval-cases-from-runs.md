@@ -10,25 +10,44 @@ microscope) after it: the item `site-placement` is tested by
 `site-placement-static`. Each task names its item (`review_item` in its
 `task.py`).
 
+## Layout
+
+The real experiments and agent sessions stay where they are and are only
+read. Everything evals write goes in one `evals/` folder beside them:
+
+```
+evals/
+  cases/
+    paper/<task>/<date>-<instrument>-<grid or lamella>/   real cases for results
+    examples/<task>/...                                    older runs, practice only
+    sim/<task>/sim-NNNN-.../                               make-sim and evals create
+  runs/<date>-<label>/        eval runs (run / matrix --out)
+  lab/<date>-<experiment>/    real runs brought in with import-run
+```
+
+Add each of these folders under Folders on the Evals page, never `evals/`
+itself or the data folder: every listed folder is searched for runs, cases
+and lab runs.
+
 ## Step by step: cases from a real experiment
 
 1. **Copy the run off the microscope computer.** Copy the experiment folder,
    and the agent session folder if you want the keys drafted for you (see
    Capture). Leave out the session's secrets (`operator-token.json`,
-   `paired.json`). For example, into `~/fibsem-evals/hydra/`.
+   `paired.json`). For example, into the computer that holds the evals (see Layout).
 2. **Answer the review list** (optional, but it drafts the keys). In the
    Scores window answer each decision the agent filed: Accept, or Reject with
    a mark where it should have gone, and each lamella's `site-outcome`.
 3. **Ask a coding agent for the cases**, one decision each, naming the
    experiment and the decision and where the cases go. For example: "make a
-   site-placement case from Lamella-03 of ~/fibsem-evals/hydra/2026-12-08-hydra
-   into ~/fibsem-evals/cases". It follows the `make-eval-case` skill and writes
+   site-placement case from Lamella-03 of <data>/hydra/2026-12-08-hydra
+   into evals/cases/paper". It follows the `make-eval-case` skill and writes
    a draft. A decision with no answer gets a key left to do.
-4. **Check them:** `python -m fibsem.ai.evals check ~/fibsem-evals/cases`.
+4. **Check them:** `python -m fibsem.ai.evals check evals/cases/paper`.
 5. **Open them on the Cases page.** Start the eval server with
    `fibsem-eval-server` (`--port` to change from 8765), open
    http://127.0.0.1:8765/ui/evals, and add the cases folder under Folders (or run
-   `python -m fibsem.ai.evals folders add ~/fibsem-evals/cases`). A server
+   `python -m fibsem.ai.evals folders add evals/cases/paper`). A server
    that is already running picks the folder up without a restart.
 6. **Mark or correct each key** in the case's editor, then Save:
    - grid selection: click every good cell, and only good cells
