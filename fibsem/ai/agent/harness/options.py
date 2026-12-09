@@ -35,11 +35,11 @@ from fibsem.ai.agent.harness.settings import (
     ALLOWED_TOOLS,
     BACKGROUND_OFF,
     BUILT_IN_TOOLS,
+    CALL_LIMIT_MIN,
     CLI_ENV,
     DENIED_TOOLS,
     HARNESS_SERVER,
     MAX_BUFFER_SIZE,
-    MCP_CALL_LIMIT_MS,
     PERMISSION_MODE,
     RECORD_SERVER,
     SERVER,
@@ -48,6 +48,7 @@ from fibsem.ai.agent.harness.settings import (
 )
 from fibsem.ai.agent.harness.wakes import Alarm, PlaybookControl, wake_server
 from fibsem.api.catalog import INSTRUMENT_ENV
+from fibsem.client.tools import LONGEST_WAIT_ENV
 from fibsem.client.transport import (
     HOST_TOKEN_ENV,
     SERVER_TOKEN_ENV,
@@ -307,7 +308,6 @@ def build_options(
         "type": "stdio",
         "command": command[0],
         "args": command[1:] + (["--no-record"] if host else []) + always,
-        "timeout": MCP_CALL_LIMIT_MS,
     }
     # In the CLI's environment, which the MCP server inherits: the server entry
     # goes on the CLI's command line, where anyone can list it.
@@ -317,6 +317,10 @@ def build_options(
         env[BACKGROUND_OFF] = "1"
     settings_now = playbook.session if playbook is not None else base
     env.update(handoff_mod.compact_env(settings_now.compact_window))
+    limit_s = (settings_now.call_limit_min or CALL_LIMIT_MIN) * 60
+    server["timeout"] = int(limit_s * 1000)
+    # The MCP server's own wait ends a minute sooner, so its answer comes first.
+    env[LONGEST_WAIT_ENV] = f"{max(limit_s - 60, limit_s / 2):g}"
     if url:
         env[SERVER_URL_ENV] = url
     if token:

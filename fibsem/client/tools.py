@@ -1,6 +1,7 @@
 """The agent's tools as route calls: one tool call, its route as the catalog maps it
 (`fibsem.api.catalog`), sent over a transport."""
 
+import os
 from typing import Any, Dict, Optional
 from urllib.parse import quote
 
@@ -11,10 +12,21 @@ from fibsem.api.headers import headers_for
 
 TOOLS = {spec.name: spec for spec in CATALOG}
 
-# The longest a call waits for its answer, whatever its own estimate says: under
-# the agent's limit on one tool call (`harness.settings.MCP_CALL_LIMIT_MS`), so
-# the agent hears this call's own "no answer in time" rather than the CLI's.
-LONGEST_WAIT_S = 14 * 60.0
+# The longest a call waits for its answer, whatever its own estimate says. The
+# agent's harness sets it a minute under its limit on one tool call
+# (`playbooks.SessionSettings.call_limit_min`), so the agent hears this call's
+# own "no answer in time" rather than the CLI's.
+LONGEST_WAIT_ENV = "FIBSEM_LONGEST_WAIT_S"
+LONGEST_WAIT_S = 19 * 60.0
+
+
+def longest_wait_s() -> float:
+    """The longest a call waits: `LONGEST_WAIT_ENV`'s seconds, else the default."""
+    try:
+        seconds = float(os.environ.get(LONGEST_WAIT_ENV, ""))
+    except ValueError:
+        return LONGEST_WAIT_S
+    return seconds if seconds > 0 else LONGEST_WAIT_S
 
 
 def send(
@@ -64,7 +76,7 @@ def _timeout(spec, arguments: Dict[str, Any], transport: Any) -> Optional[float]
             return None
 
     seconds = spec.timeout(arguments, read)
-    return None if seconds is None else min(seconds, LONGEST_WAIT_S)
+    return None if seconds is None else min(seconds, longest_wait_s())
 
 
 def route(tool: str, arguments: Dict[str, Any]):
