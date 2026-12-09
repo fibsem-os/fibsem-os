@@ -85,6 +85,12 @@ MAX_ROTATION_DEG = 5.0
 # single row says nothing about the y scale), where it keeps the fit at no stretch.
 FIT_PRIOR_WEIGHT = 1e-3
 
+# The share of an axis's neighbour pairs that must match for the fit to say anything
+# about that axis. Below it the tiles along that axis may not overlap at all (a stage
+# that steps much further than planned leaves gaps), and the few pairs left can match
+# the grid bars a period off, which fits a wrong stretch and turn without complaint.
+MIN_AXIS_MATCHED = 0.5
+
 Placement = np.ndarray  # 2 x 3: canvas (y, x) = M @ (y, x, 1) of the tile's pixel
 
 
@@ -245,7 +251,8 @@ def measure_registration(
 ) -> Registration:
     """Solve where a run's tiles are from its layout check, fit the run's stretch and
     rotation, and decide whether the mosaic uses it: only when ``requested``
-    (``register_tiles``), the stretch is within `MAX_STRETCH` and `MAX_ROTATION_DEG`,
+    (``register_tiles``), each axis has `MIN_AXIS_MATCHED` of its pairs matched, the
+    stretch is within `MAX_STRETCH` and `MAX_ROTATION_DEG`,
     and the largest tile's own move is within ``limit`` metres. The one step both tiled
     runners take.
 
@@ -262,6 +269,10 @@ def measure_registration(
         )
         if positions is None:
             registration.note = f"Tiles were left as planned: {why}"
+            return _logged(registration)
+        sparse = _sparse_axes(check.pairs)
+        if sparse:
+            registration.note = f"Tiles were left as planned: {sparse}"
             return _logged(registration)
         fit = fit_tiles(planned, positions, tile_shape)
         stretch_y, stretch_x = fit.stretch
@@ -309,6 +320,20 @@ def measure_registration(
         logger.warning(registration.note)
         return registration
     return _logged(registration)
+
+
+def _sparse_axes(pairs: Sequence[PairMeasurement]) -> str:
+    """Why an axis has too few matched pairs to trust, or "" when both have enough."""
+    for axis, between in (("x", "columns"), ("y", "rows")):
+        along = [p for p in pairs if p.axis == axis]
+        matched = sum(p.is_confident() for p in along)
+        if along and matched < MIN_AXIS_MATCHED * len(along):
+            return (
+                f"only {matched} of {len(along)} pairs between {between} matched, so "
+                f"the {between} may not overlap. The stage may step further than "
+                "planned in this view: check its calibration, or take more overlap."
+            )
+    return ""
 
 
 def _logged(registration: Registration) -> Registration:

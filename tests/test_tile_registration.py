@@ -174,6 +174,24 @@ def test_a_stretch_past_its_limit_keeps_the_plan():
     assert "calibration" in registration.note
 
 
+def test_rows_that_mostly_did_not_match_keep_the_plan():
+    """A stage that steps far past the plan in y leaves the rows apart. The few pairs
+    left across them can match a grid bar a period off, so the run is not aligned on
+    them, and the note points at the calibration and the overlap."""
+    _, planned, _ = _cut(3, 4, {})
+    check = _Measured(planned, (1.03, 1.05))
+    across = [p for p in check.pairs if p.axis == "y"]
+    for pair in across[: len(across) // 2 + 1]:
+        pair.measured, pair.score = None, None
+
+    registration = measure_registration(
+        check, planned, (H, W), PIXEL_SIZE, requested=True
+    )
+
+    assert not registration.applied and registration.placements is None
+    assert "between rows" in registration.note and "overlap" in registration.note
+
+
 def test_a_single_row_fits_no_stretch_in_y():
     """One row says nothing about y: the fit stays at none there."""
     tiles, planned, _ = _cut(1, 4, {}, scale=(1.0, 1.05))
