@@ -12,6 +12,8 @@ export interface CaseRow {
   root: string;
   task: string;
   status: string;
+  /** keyed, unkeyed (no key yet, or one left to do) or parked. */
+  key_status: string;
   problems: number;
   experiment: string;
   item: string;

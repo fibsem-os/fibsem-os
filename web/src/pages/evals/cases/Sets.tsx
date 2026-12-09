@@ -1,3 +1,4 @@
+import { Side } from "../Side";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Layers, X } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -129,7 +130,9 @@ function SetsPanel({ id, ready }: { id: string; ready: boolean }) {
                       body: { case: id },
                     })
                   }
-                  title={entry ? "Take it out of this set" : "Put it in this set"}
+                  title={
+                    entry ? "Take it out of this set" : "Put it in this set"
+                  }
                   className="flex w-full cursor-pointer items-center gap-2 rounded border-0 bg-transparent px-2 py-1.5 text-left text-foreground hover:bg-accent disabled:cursor-default disabled:opacity-50"
                 >
                   <span
@@ -239,8 +242,8 @@ export function SetsView({ open }: { open: (id: string) => void }) {
   const shown = all.find((s) => s.name === picked);
   const byId = new Map((rows.data?.cases ?? []).map((r) => [r.id, r]));
   return (
-    <div className="flex min-h-0 flex-1 overflow-auto">
-      <aside className="flex w-[240px] shrink-0 flex-col gap-3 border-r border-border p-3 text-[13px]">
+    <div className="flex min-h-0 flex-1 overflow-hidden">
+      <Side className="flex flex-col gap-3 text-[13px]">
         {all.length === 0 && (
           <p className="m-0 px-2 text-[12px] text-muted-foreground">
             No sets yet. A set pins ready cases and their keys, so a run takes
@@ -255,7 +258,9 @@ export function SetsView({ open }: { open: (id: string) => void }) {
               title={s.path}
               className={cn(
                 "flex cursor-pointer items-center gap-2 rounded border-0 px-2 py-1.5 text-left text-foreground",
-                s.name === picked ? "bg-accent" : "bg-transparent hover:bg-accent",
+                s.name === picked
+                  ? "bg-accent"
+                  : "bg-transparent hover:bg-accent",
               )}
             >
               <span className="min-w-0 flex-1 truncate">{s.name}</span>
@@ -275,8 +280,8 @@ export function SetsView({ open }: { open: (id: string) => void }) {
         <div className="flex flex-col gap-1.5 border-t border-border pt-3">
           <NewSet folders={sets.data.folders} change={change} />
         </div>
-      </aside>
-      <div className="min-w-0 max-w-3xl flex-1 p-4">
+      </Side>
+      <div className="min-w-0 max-w-3xl flex-1 overflow-y-auto p-4">
         {shown && (
           <div className="flex flex-col gap-3">
             <header className="flex flex-col gap-0.5">
