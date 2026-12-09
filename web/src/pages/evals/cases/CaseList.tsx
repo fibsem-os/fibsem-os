@@ -1,5 +1,5 @@
 import { CircleCheck, CircleDashed, ListFilter } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Popup } from "@/components/ui/popup";
 import { cn } from "@/lib/utils";
 import { CaseRow, GOOD, taskName } from "./types";
@@ -53,6 +53,31 @@ export function CaseList({
       ),
   );
   const roots = [...new Set(rows.map((r) => r.root))];
+  // the cases in the order the list shows them, for the keys
+  const order = roots.flatMap((root) => {
+    const inRoot = shown.filter((r) => r.root === root);
+    return [...new Set(inRoot.map((r) => r.task))].flatMap((task) =>
+      inRoot.filter((r) => r.task === task).map((r) => r.ref),
+    );
+  });
+  useKey((key) => {
+    const by =
+      key === "ArrowDown" || key === "j"
+        ? 1
+        : key === "ArrowUp" || key === "k"
+          ? -1
+          : 0;
+    if (!by || !order.length) return false;
+    const at = picked ? order.indexOf(picked) : -1;
+    const next = order[Math.max(0, Math.min(order.length - 1, at + by))];
+    if (next && next !== picked) {
+      pick(next);
+      document
+        .querySelector(`[data-case="${CSS.escape(next)}"]`)
+        ?.scrollIntoView({ block: "nearest" });
+    }
+    return true;
+  });
   const filtered = only.task !== null || only.status !== null;
   const option = (on: boolean) =>
     cn(
@@ -126,6 +151,11 @@ export function CaseList({
           No cases match.
         </p>
       )}
+      {shown.length > 1 && (
+        <p className="m-0 px-2 text-[11px] text-muted-foreground">
+          ↑ ↓ (or J K) move between cases; R marks one ready.
+        </p>
+      )}
       {roots.map((root) => {
         const inRoot = shown.filter((r) => r.root === root);
         if (!inRoot.length) return null;
@@ -169,6 +199,7 @@ function TaskGroups({
             .map((r) => (
               <button
                 key={r.ref}
+                data-case={r.ref}
                 onClick={() => pick(r.ref)}
                 title={`${r.id}\n${r.root}`}
                 className={cn(
@@ -194,3 +225,25 @@ function TaskGroups({
 }
 
 // --- shared pieces ----------------------------------------------------------
+
+/** *handle* gets each key pressed on the page, unless the person is typing
+ * in a field or holds a modifier; it returns true when it used the key. */
+export function useKey(handle: (key: string) => boolean) {
+  const latest = useRef(handle);
+  latest.current = handle;
+  useEffect(() => {
+    const down = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented) return;
+      const t = e.target as HTMLElement | null;
+      if (
+        t?.closest(
+          "input, textarea, select, [contenteditable=true], [role=dialog], [role=menu]",
+        )
+      )
+        return;
+      if (latest.current(e.key)) e.preventDefault();
+    };
+    window.addEventListener("keydown", down);
+    return () => window.removeEventListener("keydown", down);
+  }, []);
+}

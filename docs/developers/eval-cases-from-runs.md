@@ -50,7 +50,8 @@ and lab runs.
    `python -m fibsem.ai.evals folders add evals/cases/paper`). A server
    that is already running picks the folder up without a restart.
 6. **Mark or correct each key** in the case's editor (it saves itself a
-   moment after each change; scroll to zoom, right- or Shift-drag to move):
+   moment after each change; scroll to zoom, right- or Shift-drag to move;
+   ↑ ↓ or J K go to the next or previous case, R marks it ready):
    - grid selection: click every good cell, and only good cells
    - site placement: drag the lamella to where it should go, and the
      fiducial (the X) to where it should go; it turns red when it breaks a

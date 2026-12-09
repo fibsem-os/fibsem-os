@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { CaseDetail, CaseRow, Key, casePath } from "./cases/types";
 import { call } from "./ui";
 import { Panel, Saver } from "./cases/parts";
-import { CaseList, StatusIcon } from "./cases/CaseList";
+import { CaseList, StatusIcon, useKey } from "./cases/CaseList";
 import { PointsEditor } from "./cases/PointsEditor";
 import { TargetEditor } from "./cases/TargetEditor";
 import { PairEditor } from "./cases/PairEditor";
@@ -43,10 +43,17 @@ export function CaseView({ id }: { id: string }) {
       call<CaseDetail>(`${casePath(id)}/status`, { status }),
     onSuccess: done,
   });
-  if (detail.isError)
-    return (
-      <ErrorLine error={detail.error} className="p-4" />
-    );
+  const canMark =
+    !!detail.data &&
+    detail.data.status !== "ready" &&
+    detail.data.problems.length === 0 &&
+    !mark.isPending;
+  useKey((key) => {
+    if (key !== "r") return false;
+    if (canMark) mark.mutate("ready");
+    return true;
+  });
+  if (detail.isError) return <ErrorLine error={detail.error} className="p-4" />;
   if (!detail.data)
     return (
       <p className="p-4 text-[13px] text-muted-foreground">Reading the case…</p>
@@ -82,11 +89,11 @@ export function CaseView({ id }: { id: string }) {
             </Button>
           ) : (
             <Button
-              disabled={mark.isPending || d.problems.length > 0}
+              disabled={!canMark}
               title={
                 d.problems.length
                   ? "Fix the key's problems first"
-                  : "The key is right: use this case"
+                  : "The key is right: use this case (R)"
               }
               onClick={() => mark.mutate("ready")}
             >
@@ -122,18 +129,13 @@ export function CasesView() {
   const list = useQuery({
     queryKey: ["evals-casebook-list"],
     queryFn: () =>
-      call<{ root: string; roots: string[]; cases: CaseRow[] }>(
-        "/evals/cases",
-      ),
+      call<{ root: string; roots: string[]; cases: CaseRow[] }>("/evals/cases"),
   });
   const [picked, setPicked] = useState<string | null>(null);
   useEffect(() => {
     if (!picked && list.data?.cases.length) setPicked(list.data.cases[0].ref);
   }, [picked, list.data]);
-  if (list.isError)
-    return (
-      <ErrorLine error={list.error} className="p-4" />
-    );
+  if (list.isError) return <ErrorLine error={list.error} className="p-4" />;
   if (!list.data)
     return (
       <p className="p-4 text-[13px] text-muted-foreground">

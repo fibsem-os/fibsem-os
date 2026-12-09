@@ -59,6 +59,7 @@ export function PairEditor({
             <Canvas
               src={imageUrl(d.id, e.picture.path)}
               size={e.picture.size}
+              pixelUm={e.pixel_size_um}
               onDrag={(x, y) =>
                 setTarget({ x: Math.round(x), y: Math.round(y) })
               }

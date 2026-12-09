@@ -13,6 +13,7 @@ export function Canvas({
   children,
   layers,
   legend,
+  pixelUm,
 }: {
   src: string;
   size: [number, number];
@@ -24,6 +25,8 @@ export function Canvas({
   layers?: ReactNode;
   /** What the marks mean, over the picture's corner. */
   legend?: LegendItem[];
+  /** One image px in µm, for a scale bar. */
+  pixelUm?: number | null;
 }) {
   const [w, h] = size;
   const [held, setHeld] = useState(false);
@@ -62,6 +65,7 @@ export function Canvas({
       dragMoves={!onPick && !onDrag}
       reset={src}
       overlay={legend && <Legend items={legend} />}
+      scale={pixelUm ? { widthPx: w, metresPerPx: pixelUm * 1e-6 } : null}
     >
       <img
         src={src}
