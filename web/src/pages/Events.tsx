@@ -378,7 +378,7 @@ export function EventsPage() {
                     "Start of this experiment's record."
                   ) : (
                     <Button variant="ghost" onClick={earlier} disabled={loading}>
-                      {loading ? "Loading…" : "Load earlier events"}
+                      {loading ? "Reading…" : "Load earlier events"}
                     </Button>
                   )}
                 </td>

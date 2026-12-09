@@ -1,17 +1,19 @@
 import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { duration } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { LabRunsView } from "@/pages/evals/LabRuns";
 import {
   call,
-  duration,
   Filter,
   fraction,
   percent,
   SELECT,
   SearchBox,
 } from "@/pages/evals/ui";
+import { ACCENT_COLOR } from "@/lib/tokens";
+import { Tabs } from "@/components/ui/tabs";
 
 // Runs: every eval run under the runs folder, across folders and matrices,
 // scored on the keys as they are now (`python -m fibsem.ai.evals serve RUNS`).
@@ -98,22 +100,14 @@ export function RunsView({
   if (open) return <>{review({ ...open, back: () => setOpen(null) })}</>;
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <nav className="flex gap-1 border-b border-border px-4 py-2">
-        {SUBTABS.map((t) => (
-          <button
-            key={t}
-            onClick={() => setTab(t)}
-            className={cn(
-              "cursor-pointer rounded border-0 px-2.5 py-1 text-[13px]",
-              t === tab
-                ? "bg-accent text-foreground"
-                : "bg-transparent text-muted-foreground hover:text-foreground",
-            )}
-          >
-            {t}
-          </button>
-        ))}
-      </nav>
+      <Tabs
+        label="Runs"
+        items={SUBTABS}
+        value={tab}
+        onChange={setTab}
+        rule
+        className="px-4"
+      />
       {tab === "All runs" && (
         <AllRuns
           compare={(runs) => {
@@ -291,7 +285,7 @@ function AllRuns({
                 <td className="py-1.5 pr-3 text-right tabular-nums">
                   {duration(r.seconds)}
                 </td>
-                <td className="py-1.5 text-[11px] text-[#f0883e]">
+                <td className="py-1.5 text-[11px] text-[var(--fibsem-warn-color)]">
                   {r.key_changed > 0 && `${r.key_changed} rescored`}
                 </td>
               </tr>
@@ -454,12 +448,12 @@ function PassPlot({ points }: { points: Point[] }) {
         <polyline
           points={values.map((v, n) => `${x(n)},${y(v)}`).join(" ")}
           fill="none"
-          stroke="#58a6ff"
+          stroke={ACCENT_COLOR}
           strokeWidth="2"
         />
         {values.map((v, n) => (
           <g key={n}>
-            <circle cx={x(n)} cy={y(v)} r="4" fill="#58a6ff">
+            <circle cx={x(n)} cy={y(v)} r="4" fill={ACCENT_COLOR}>
               <title>
                 {points[n].label}: {fraction(points[n].hits, points[n].runs)}
               </title>
@@ -556,7 +550,7 @@ function Compare({
         </span>
       </header>
       {found.data && found.data.commits.length > 1 && (
-        <p className="m-0 text-[13px] text-[#f0883e]">
+        <p className="m-0 text-[13px] text-[var(--fibsem-warn-color)]">
           The setups ran on different commits ({found.data.commits.join(", ")}
           ): a difference may come from the code, not the setup.
         </p>
@@ -613,7 +607,7 @@ function Compare({
                           </span>
                           <span className="h-2 flex-1 rounded-sm bg-accent">
                             <span
-                              className="block h-2 rounded-sm bg-[#58a6ff]"
+                              className="block h-2 rounded-sm bg-link"
                               style={{ width: `${Math.round(r * 100)}%` }}
                             />
                           </span>
@@ -623,8 +617,8 @@ function Compare({
                                 "w-12 text-right text-[11px] tabular-nums",
                                 Math.abs(diff) >= BIG
                                   ? diff > 0
-                                    ? "text-[#58a6ff]"
-                                    : "text-[#f0883e]"
+                                    ? "text-link"
+                                    : "text-[var(--fibsem-warn-color)]"
                                   : "text-muted-foreground",
                               )}
                             >
@@ -708,8 +702,8 @@ function CaseDots({
                 className={cn(
                   "size-3 cursor-pointer rounded-full border-2 p-0",
                   r.hit
-                    ? "border-[#58a6ff] bg-[#58a6ff]"
-                    : "border-[#f0883e] bg-transparent",
+                    ? "border-link bg-link"
+                    : "border-[var(--fibsem-warn-color)] bg-transparent",
                 )}
               />
             ))}

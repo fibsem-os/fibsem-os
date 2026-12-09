@@ -12,6 +12,7 @@ import { type FmDescribed, type FmDraft, FmTab, fmBody, fmDraftOf, fmMissing } f
 import { SceneTab } from "@/pages/gateway/ConfigurationScene";
 import type { GatewayState } from "@/pages/Gateway";
 import { Dot } from "@/pages/hub/Sidebar";
+import { Tabs } from "@/components/ui/tabs";
 
 /** A device computer as the window edits it: reached through an SSH tunnel
  * (`tunnel` is user@host) or directly at `address`. */
@@ -380,24 +381,12 @@ function Editor({
             {described.microscope.simulator && " · simulator"}
           </span>
         </div>
-        <div role="tablist" className="flex gap-5 border-b border-border">
-          {(Object.keys(TABS) as Tab[])
-            .filter(shows)
-            .map((t) => (
-            <button
-              key={t}
-              role="tab"
-              aria-selected={tab === t}
-              onClick={() => setTab(t)}
-              className={cn(
-                "-mb-px cursor-pointer border-0 border-b-2 bg-transparent px-0.5 py-2 text-[13px]",
-                tab === t ? "border-primary font-semibold text-foreground" : "border-transparent text-muted-foreground",
-              )}
-            >
-              {TABS[t]}
-            </button>
-          ))}
-        </div>
+        <Tabs
+          items={(Object.keys(TABS) as Tab[]).filter(shows).map((t) => [t, TABS[t]] as const)}
+          value={tab}
+          onChange={setTab}
+          rule
+        />
         {locked && <p className="m-0 text-[13px] text-destructive">{locked}</p>}
         <fieldset disabled={!!locked} className="m-0 min-w-0 border-0 p-0">
           {tab === "connection" ? (

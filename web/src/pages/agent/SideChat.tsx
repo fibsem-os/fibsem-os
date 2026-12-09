@@ -1,7 +1,7 @@
 import { Loader } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Markdown } from "@/lib/markdown";
+import { Prose } from "@/lib/markdown";
 import type { AgentState, RecentRow } from "@/lib/types";
 import { useAct } from "./act";
 
@@ -49,17 +49,18 @@ export function SideChat({ rows, agent }: { rows: RecentRow[]; agent: AgentState
         )}
         {rows.map((row) =>
           row.kind === "you" ? (
-            <div key={`${row.at}|${row.message_id}`} className="self-end rounded-md bg-card px-2.5 py-1.5 whitespace-pre-wrap break-words">
-              {row.text.replace(QUESTION, "")}
-            </div>
+            <Prose
+              key={`${row.at}|${row.message_id}`}
+              text={row.text.replace(QUESTION, "")}
+              className="self-end rounded-md bg-card px-2.5 py-1.5"
+            />
           ) : (
             // The main chat's softer reading style for the agent's words.
-            <div
+            <Prose
               key={`${row.at}|${row.text.slice(0, 40)}`}
-              className="break-words leading-[1.6] text-[var(--fibsem-text-color)]"
-            >
-              <Markdown text={row.text.replace(ANSWER, "")} />
-            </div>
+              text={row.text.replace(ANSWER, "")}
+              className="leading-[1.6] text-[var(--fibsem-text-color)]"
+            />
           ),
         )}
         {asking(rows) && (

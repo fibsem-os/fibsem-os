@@ -7,6 +7,9 @@ import { useOpenExperiment } from "@/lib/experiment";
 import type { Go } from "@/lib/route";
 import type { GridDetail, GridMarkers, GridSummary } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { ERROR_COLOR, OK_COLOR } from "@/lib/tokens";
+import { Tabs } from "@/components/ui/tabs";
+import { ErrorLine } from "@/components/ui/status";
 
 // The quality verdict's mark, as the Qt grid card draws it.
 const QUALITY: Record<string, [string, string]> = {
@@ -81,7 +84,7 @@ function GridCard({ grid, picked, onPick }: { grid: GridSummary; picked: boolean
           <img className="block size-full object-contain" alt="" src={src} />
         ) : (
           <div className="flex size-full items-center justify-center text-[12px] text-muted-foreground">
-            {loading ? "Loading overview…" : "No overview yet"}
+            {loading ? "Reading overview…" : "No overview yet"}
           </div>
         )}
       </div>
@@ -133,10 +136,10 @@ function Overview({ grid, filename, onOpen }: { grid: string; filename: string; 
             {m.markers
               .filter((p) => p.inside)
               .map((p) => {
-                const colour = p.is_failure ? "#e05252" : "#4caf50";
+                const colour = p.is_failure ? ERROR_COLOR : OK_COLOR;
                 return (
                   <g key={p.item_name}>
-                    <circle cx={p.x} cy={p.y} r={r} fill="none" stroke="#000" strokeOpacity={0.8} strokeWidth={r * 0.7} />
+                    <circle cx={p.x} cy={p.y} r={r} fill="none" stroke="black" strokeOpacity={0.8} strokeWidth={r * 0.7} />
                     <circle cx={p.x} cy={p.y} r={r} fill="none" stroke={colour} strokeWidth={r * 0.35} />
                     <text
                       x={p.x + r * 1.6}
@@ -144,7 +147,7 @@ function Overview({ grid, filename, onOpen }: { grid: string; filename: string; 
                       fill={colour}
                       fontSize={size}
                       fontWeight="bold"
-                      stroke="#000"
+                      stroke="black"
                       strokeOpacity={0.8}
                       strokeWidth={size / 8}
                       paintOrder="stroke"
@@ -182,26 +185,14 @@ function GridPanel({ name, go }: { name: string; go: Go }) {
         <div className="text-[15px] font-semibold">{name}</div>
         {d?.description && <div className="text-[12px] text-muted-foreground">{d.description}</div>}
       </div>
-      {detail.error && <div className="text-[13px] text-destructive">{detail.error.message}</div>}
+      {detail.error && <ErrorLine error={detail.error} />}
       {overviews.length > 1 && (
-        <div role="tablist" aria-label="Overview" className="flex gap-1">
-          {overviews.map(([label]) => (
-            <button
-              key={label}
-              role="tab"
-              aria-selected={label === shown?.[0]}
-              className={cn(
-                "cursor-pointer border-0 bg-transparent px-2.5 py-1 text-[12px]",
-                label === shown?.[0]
-                  ? "text-foreground shadow-[inset_0_-2px_0_var(--primary)]"
-                  : "text-muted-foreground hover:text-foreground",
-              )}
-              onClick={() => setKind(label)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        <Tabs
+          label="Overview"
+          items={overviews.map(([label]) => label)}
+          value={shown?.[0] ?? ""}
+          onChange={setKind}
+        />
       )}
       {overview ? (
         <Overview grid={name} filename={overview} onOpen={path ? () => setViewing(paths.indexOf(path)) : undefined} />

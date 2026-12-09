@@ -1,4 +1,5 @@
 import { enc } from "../ui";
+import { ERROR_TEXT_COLOR, OK_COLOR, ORANGE_COLOR } from "@/lib/tokens";
 
 export type Key = Record<string, unknown>;
 
@@ -123,11 +124,11 @@ export const TASKS: Record<string, string> = {
 
 export const taskName = (task: string) => TASKS[task] ?? task;
 
-export const GOOD = "#3fb950";
+export const GOOD = OK_COLOR;
 
-export const BAD = "#f85149";
+export const BAD = ERROR_TEXT_COLOR;
 
-export const NEW = "#f0883e";
+export const NEW = ORANGE_COLOR;
 
 export const casePath = (id: string) => `/evals/cases/${enc(id)}`;
 

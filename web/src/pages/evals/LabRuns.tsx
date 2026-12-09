@@ -1,15 +1,16 @@
 import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useMemo, useState } from "react";
+import { duration } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import {
   Bar,
   call,
-  duration,
   Filter,
   fraction,
   percent,
   SearchBox,
 } from "@/pages/evals/ui";
+import { ACCENT_COLOR, TEXT_MUTED_COLOR } from "@/lib/tokens";
 
 // Lab runs: real AutoLamella runs on a microscope, by the agent or by
 // AutoLamella alone, each made into a folder by `python -m fibsem.ai.evals
@@ -48,8 +49,8 @@ interface LabRun {
   sites: Site[];
 }
 
-const AGENT = "#58a6ff";
-const PLAIN = "#8b949e";
+const AGENT = ACCENT_COLOR;
+const PLAIN = TEXT_MUTED_COLOR;
 const colour = (ranBy: string) => (ranBy === "agent" ? AGENT : PLAIN);
 
 const day = (date: string | null) => (date ? date.slice(0, 10) : "undated");
@@ -192,7 +193,7 @@ function RunTable({
             <td className="py-1.5 pr-3 text-right tabular-nums">
               {r.good}/{r.tried}
               {r.graded < r.tried && (
-                <span className="ml-1 text-[11px] text-[#f0883e]">
+                <span className="ml-1 text-[11px] text-[var(--fibsem-warn-color)]">
                   {r.tried - r.graded} to grade
                 </span>
               )}
@@ -284,8 +285,8 @@ function Fact({ name, value }: { name: string; value: ReactNode }) {
 }
 
 const OUTCOME_COLOURS: Record<string, string> = {
-  good: "text-[#3fb950]",
-  failed: "text-[#f85149]",
+  good: "text-[var(--fibsem-ok-color)]",
+  failed: "text-destructive",
   ungraded: "text-muted-foreground",
 };
 

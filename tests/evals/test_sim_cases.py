@@ -195,8 +195,10 @@ def test_run_only_the_sim_tier(bare, tmp_path, capsys, monkeypatch):
 
 
 def test_draft_cases_run_only_when_asked(bare, tmp_path, monkeypatch):
-    out, _ = bare
-    case = next(out.rglob("case.yaml"))
+    out, folders = bare
+    # Only keyed cases run, and the bare grid's grid-selection case is not keyed.
+    folder = next(f for f in folders if load_case(f).status == "keyed")
+    case = folder / "case.yaml"
     data = yaml.safe_load(case.read_text())
     case.write_text(yaml.safe_dump({**data, "status": "draft"}))
     seen = []

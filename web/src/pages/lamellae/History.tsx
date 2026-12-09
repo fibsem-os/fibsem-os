@@ -9,6 +9,7 @@ import { useFileRead } from "@/lib/files";
 import * as fmt from "@/lib/format";
 import type { HistoryFilter, HistoryOperation, HistoryRun, ItemHistory } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { ErrorLine } from "@/components/ui/status";
 
 export const NO_FILTER: HistoryFilter = { show: "all", status: "all", task: null, decided_by: "anyone", order: "oldest" };
 
@@ -28,13 +29,6 @@ const OP_ICON: Record<string, [typeof Check, string]> = {
   skipped: [Circle, "text-muted-foreground"],
 };
 const SEVERITY: Record<string, number> = { failed: 0, cancelled: 1, skipped: 2 };
-
-function duration(seconds: number | null) {
-  if (seconds == null) return "";
-  if (seconds < 60) return `${Math.round(seconds)} s`;
-  if (seconds < 3600) return `${Math.floor(seconds / 60)} min ${Math.round(seconds % 60)} s`;
-  return `${Math.floor(seconds / 3600)} h ${Math.round((seconds % 3600) / 60)} min`;
-}
 
 function OpIcon({ status }: { status: string }) {
   const [Icon, colour] = OP_ICON[status] ?? [Circle, "text-muted-foreground"];
@@ -68,7 +62,7 @@ function Operation({ op, nested }: { op: HistoryOperation; nested?: boolean }) {
         <span className="shrink-0 font-semibold">{op.label}</span>
         <span className="min-w-0 truncate text-muted-foreground">{op.detail}</span>
         <span className="ml-auto shrink-0 pl-2 text-muted-foreground tabular-nums">
-          {duration(op.started_at != null && op.ended_at != null ? op.ended_at - op.started_at : null)}
+          {op.started_at != null && op.ended_at != null && fmt.duration(op.ended_at - op.started_at)}
         </span>
       </button>
       {open && (
@@ -144,7 +138,7 @@ function Operations({ run, show }: { run: HistoryRun; show: HistoryFilter["show"
         {open ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
         <OpIcon status={worst} />
         <span className="min-w-0 flex-1 truncate">{run.operations_summary}</span>
-        {total > 0 && <span className="shrink-0 tabular-nums">{duration(total)} in operations</span>}
+        {total > 0 && <span className="shrink-0 tabular-nums">{fmt.duration(total)} in operations</span>}
       </button>
       {open && (
         <div className="flex flex-col gap-1 pl-5">
@@ -175,7 +169,7 @@ function Run({
       <div className="flex items-center gap-2 text-[13px]">
         <span className="font-semibold">{run.task_name}</span>
         <span className="text-[12px] text-muted-foreground">
-          {[fmt.clock(run.started_at), duration(run.duration)].filter(Boolean).join(" · ")}
+          {[fmt.clock(run.started_at), run.duration != null && fmt.duration(run.duration)].filter(Boolean).join(" · ")}
         </span>
         {!run.outside_task && (
           <span className={cn("ml-auto flex items-center gap-1 text-[12px]", colour)}>
@@ -314,7 +308,7 @@ export function History({ name, filter, setFilter }: { name: string; filter: His
         </div>
         <FilterMenu value={filter} set={setFilter} tasks={history.data?.tasks ?? []} />
       </div>
-      {history.error && <div className="text-[13px] text-destructive">{history.error.message}</div>}
+      {history.error && <ErrorLine error={history.error} />}
       {history.data && !history.data.total && <div className="text-[13px] text-muted-foreground">No task runs yet.</div>}
       {history.data && (history.data.total ?? 0) > 0 && !shown && (
         <div className="text-[13px] text-muted-foreground">

@@ -356,7 +356,7 @@ function PickChoice({ editor, picks, index }: { editor: MarkEditor; picks: Mark[
         background: "rgba(17, 19, 24, 0.9)",
       }}
     >
-      <span className="mr-1 text-[#c4b5fd]">{name}</span>
+      <span className="mr-1 text-[var(--fibsem-agent-text-color)]">{name}</span>
       {(["good", "bad"] as const).map((v) => (
         <Button
           key={v}
@@ -443,7 +443,7 @@ export function MarkingLayer({
           aria-label="Label"
           placeholder="Label, or Enter for none"
           maxLength={MAX_LABEL}
-          className="absolute w-44 rounded-sm border px-1.5 py-0.5 text-[12px] text-[#50a6ff] outline-none"
+          className="absolute w-44 rounded-sm border px-1.5 py-0.5 text-[12px] text-link outline-none"
           style={{
             left: `min(${fx * 100}%, calc(100% - 11rem))`,
             top: `max(0px, calc(${fy * 100}% - 1.6rem))`,
@@ -532,7 +532,7 @@ function PickList({ editor, picks }: { editor: MarkEditor; picks: Mark[] }) {
           const name = markLabel(m) || `Pick ${i + 1}`;
           return (
             <li key={i} className="grid grid-cols-[14px_1fr_auto] items-center gap-x-2">
-              <span className="text-center text-[13px] text-[#a78bfa]">
+              <span className="text-center text-[13px] text-[var(--fibsem-agent-mark-color)]">
                 {GLYPH[m.kind === "line" && m.arrow ? "arrow" : m.kind]}
               </span>
               <span className="min-w-0 truncate text-[13px]">
@@ -718,7 +718,7 @@ export function MarkPanel({
                 i === editor.selected && "text-foreground",
               )}
             >
-              <span className="text-center text-[13px] text-[#50a6ff]">{glyph}</span>
+              <span className="text-center text-[13px] text-link">{glyph}</span>
               {measured ? (
                 <span className="text-[13px]">Measured · {lineLength(m, pixelSize)}</span>
               ) : (

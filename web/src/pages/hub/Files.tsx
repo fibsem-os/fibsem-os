@@ -7,6 +7,7 @@ import { ownApi, ownFile } from "@/lib/api";
 import * as fmt from "@/lib/format";
 import { Markdown } from "@/lib/markdown";
 import { cn } from "@/lib/utils";
+import { ErrorLine, Reading } from "@/components/ui/status";
 
 /** A file in an agent's work folder (`fibsem.hub.files`). */
 interface FileRow {
@@ -96,8 +97,8 @@ function useShown(session: string, file: FileRow): { data?: Shown; error: Error 
 function Preview({ session, file }: { session: string; file: FileRow }) {
   const shown = useShown(session, file);
   const kind = ext(file.path);
-  let body = <p className="m-0 text-[13px] text-muted-foreground">Reading…</p>;
-  if (shown.error) body = <p className="m-0 text-[13px] text-destructive">{shown.error.message}</p>;
+  let body = <Reading />;
+  if (shown.error) body = <ErrorLine error={shown.error} />;
   else if (shown.data && "none" in shown.data)
     body = <p className="m-0 text-[13px] text-muted-foreground">{shown.data.none}</p>;
   else if (shown.data && "image" in shown.data)

@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { ApiError, apiPath, forgetToken, getToken } from "./api";
+import { apiResponse } from "./api";
 import { encodePath } from "./files";
 
 export type Values = Uint8Array | Uint16Array | Float32Array;
@@ -39,14 +39,7 @@ export async function readPlanes(path: string, ask: PlanesAsk): Promise<Planes> 
   if (ask.first != null) query.set("first", String(ask.first));
   if (ask.last != null) query.set("last", String(ask.last));
   if (ask.box) query.set("box", ask.box.join(","));
-  const response = await fetch(apiPath(`/app/experiment/planes/${encodePath(path)}?${query}`), {
-    headers: { Authorization: `Bearer ${getToken()}` },
-  });
-  if (response.status === 401) forgetToken();
-  if (!response.ok) {
-    const body = await response.json().catch(() => ({}));
-    throw new ApiError(response.status, body?.detail?.message ?? response.statusText, body?.detail?.error_type);
-  }
+  const response = await apiResponse(`/app/experiment/planes/${encodePath(path)}?${query}`);
   const header = JSON.parse(response.headers.get("X-Planes") ?? "{}");
   const buffer = await response.arrayBuffer();
   return { ...header, values: new ARRAYS[header.dtype as Planes["dtype"]](buffer) };

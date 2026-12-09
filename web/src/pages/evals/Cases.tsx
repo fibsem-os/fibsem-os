@@ -11,6 +11,7 @@ import { PairEditor } from "./cases/PairEditor";
 import { StopEditor } from "./cases/StopEditor";
 import { ViewOnly } from "./cases/ViewOnly";
 import { CaseBar, Info } from "./cases/Info";
+import { ErrorLine } from "@/components/ui/status";
 
 // The cases: every case under the cases folders, viewed and its key edited in
 // its task's own editor. Served by `python -m fibsem.ai.evals serve` on this
@@ -44,7 +45,7 @@ export function CaseView({ id }: { id: string }) {
   });
   if (detail.isError)
     return (
-      <p className="p-4 text-[13px] text-destructive">{String(detail.error)}</p>
+      <ErrorLine error={detail.error} className="p-4" />
     );
   if (!detail.data)
     return (
@@ -131,7 +132,7 @@ export function CasesView() {
   }, [picked, list.data]);
   if (list.isError)
     return (
-      <p className="p-4 text-[13px] text-destructive">{String(list.error)}</p>
+      <ErrorLine error={list.error} className="p-4" />
     );
   if (!list.data)
     return (

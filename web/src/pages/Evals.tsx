@@ -1,9 +1,9 @@
 import { useState } from "react";
-import { cn } from "@/lib/utils";
 import { CasesView } from "@/pages/evals/Cases";
 import { FoldersButton } from "@/pages/evals/Folders";
 import { RunReview } from "@/pages/evals/RunReview";
 import { RunsView } from "@/pages/evals/Runs";
+import { Tabs } from "@/components/ui/tabs";
 
 // The evals page, served by `python -m fibsem.ai.evals serve` on this
 // computer, from the folders in its folder list (Folders, top right). Cases: each case viewed, its key edited, and feedback on it.
@@ -18,20 +18,7 @@ export function EvalsPage() {
     <div className="flex h-full flex-col bg-background text-foreground">
       <header className="flex flex-wrap items-center gap-1 border-b border-border px-4 pt-2">
         <h1 className="m-0 mr-3 text-[15px] font-semibold">Evals</h1>
-        {PAGES.map((p) => (
-          <button
-            key={p}
-            onClick={() => setPage(p)}
-            className={cn(
-              "cursor-pointer border-0 border-b-2 bg-transparent px-3 py-2 text-[13px]",
-              p === page
-                ? "border-primary text-foreground"
-                : "border-transparent text-muted-foreground hover:text-foreground",
-            )}
-          >
-            {p}
-          </button>
-        ))}
+        <Tabs label="Evals" items={PAGES} value={page} onChange={setPage} />
         <span className="ml-auto pb-1">
           <FoldersButton />
         </span>

@@ -13,6 +13,8 @@ import { useFileRead } from "@/lib/files";
 import * as fmt from "@/lib/format";
 import type { ReplayImage, ReplayRow, ReplayTimeline, ReplayView, WorkflowStatus } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { CURRENT_POSITION_COLOUR, ERROR_COLOR, OK_COLOR, SAVED_POSITION_COLOUR, WARN_COLOR } from "@/lib/tokens";
+import { ErrorLine } from "@/components/ui/status";
 
 const KIND: Record<string, string> = {
   task: "Task",
@@ -34,11 +36,11 @@ const SPEEDS = [1, 10, 60, 600];
 const MIN_STEP_MS = 40;
 const MAX_STEP_MS = 1500;
 
-const PROPOSED = "#f0a030";
-const DECIDED = "#4caf50";
-const STAGE = "#4fc3f7";
-const STAGE_NOW = "#ffd54f";
-const SPOT = "#e05252";
+const PROPOSED = WARN_COLOR;
+const DECIDED = OK_COLOR;
+const STAGE = SAVED_POSITION_COLOUR;
+const STAGE_NOW = CURRENT_POSITION_COLOUR;
+const SPOT = ERROR_COLOR;
 
 const clock = (iso: string) =>
   new Date(iso).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
@@ -361,7 +363,7 @@ export function Replay() {
     return <div className="text-[13px] text-muted-foreground">{timeline.error.message}</div>;
   // A failed re-read keeps the record on screen.
   if (timeline.error && !timeline.data)
-    return <div className="text-[13px] text-destructive">{timeline.error.message}</div>;
+    return <ErrorLine error={timeline.error} />;
   if (!events.length) return <div className="text-[13px] text-muted-foreground">Nothing has been recorded yet.</div>;
 
   const go = (to: number) => {
@@ -391,7 +393,7 @@ export function Replay() {
             </div>
           </div>
         )}
-        {scene.error && <div className="text-[13px] text-destructive">{scene.error.message}</div>}
+        {scene.error && <ErrorLine error={scene.error} />}
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           <Tile label="SEM" path={view?.sem?.path ?? null} image={view?.sem} open={open} />
           <Tile label="FIB" path={view?.fib?.path ?? null} image={view?.fib} open={open} />

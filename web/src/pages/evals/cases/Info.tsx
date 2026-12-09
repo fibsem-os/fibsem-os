@@ -1,10 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
-import { cn } from "@/lib/utils";
+import { Markdown, Prose } from "@/lib/markdown";
 import { AgentFile, CaseDetail, casePath, imageUrl, taskName } from "./types";
-import { enc } from "../ui";
-import { Row, Section, folderName, size } from "./parts";
+import { callText, enc } from "../ui";
+import { bytes } from "@/lib/format";
+import { Row, Section, folderName } from "./parts";
+import { Tabs } from "@/components/ui/tabs";
 
 /** The side panel: the case (its tools, brief and details) or where it came
  * from, as two tabs. */
@@ -23,29 +25,24 @@ export function Info({
   const sessions = d.source.agent_sessions ?? [];
   return (
     <>
-      <div className="flex gap-4 border-b border-border">
-        {(["case", "files", "experiment"] as const).map((t) => (
-          <button
-            key={t}
-            onClick={() => setTab(t)}
-            className={cn(
-              "-mb-px cursor-pointer border-0 border-b-2 bg-transparent px-0 pb-1.5 text-[12px] capitalize",
-              tab === t
-                ? "border-link text-foreground"
-                : "border-transparent text-muted-foreground hover:text-foreground",
-            )}
-          >
-            {t}
-          </button>
-        ))}
-      </div>
+      <Tabs
+        items={[
+          ["case", "Case"],
+          ["files", "Files"],
+          ["experiment", "Experiment"],
+        ] as const}
+        value={tab}
+        onChange={setTab}
+        rule
+      />
       {tab === "case" ? (
         <>
           {tools}
           <Section title={d.brief_own ? "Brief (this case's own)" : "Brief"}>
-            <p className="m-0 leading-relaxed text-muted-foreground">
-              {d.brief}
-            </p>
+            <Prose
+              text={d.brief}
+              className="leading-relaxed text-muted-foreground"
+            />
           </Section>
           {scoring && <Section title="Scoring">{scoring}</Section>}
         </>
@@ -69,7 +66,7 @@ export function Info({
                     <span className="break-all">{f.name}</span>
                   )}
                   <span className="shrink-0 text-muted-foreground">
-                    {size(f.bytes)}
+                    {bytes(f.bytes)}
                   </span>
                 </li>
               ))}
@@ -112,13 +109,8 @@ export function FileView({
   const text = useQuery({
     queryKey: ["case-file", id, file?.path],
     enabled: file?.kind === "text" && !!file.path,
-    queryFn: async () => {
-      const r = await fetch(
-        `${casePath(id)}/text?path=${enc(file?.path ?? "")}`,
-      );
-      if (!r.ok) throw new Error(await r.text());
-      return r.text();
-    },
+    queryFn: () =>
+      callText(`${casePath(id)}/text?path=${enc(file?.path ?? "")}`),
   });
   return (
     <Dialog open={file != null} onOpenChange={(o) => !o && onClose()}>
@@ -134,10 +126,14 @@ export function FileView({
                 alt={file.name}
                 className="block h-auto max-w-full"
               />
+            ) : file.name.endsWith(".md") && text.data != null ? (
+              <div className="text-[13px]">
+                <Markdown text={text.data} doc />
+              </div>
             ) : (
               <pre className="m-0 whitespace-pre-wrap font-mono text-[12px] leading-snug">
                 {text.isLoading
-                  ? "Loading..."
+                  ? "Reading…"
                   : text.error
                     ? String(text.error)
                     : text.data}

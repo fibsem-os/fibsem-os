@@ -60,7 +60,7 @@ function Histogram({ layer, range }: { layer: PanelLayer; range: [number, number
     }
     g.stroke();
   });
-  return <canvas ref={ref} className="mt-2 block h-10 w-full rounded-sm bg-[#17191d]" />;
+  return <canvas ref={ref} className="mt-2 block h-10 w-full rounded-sm bg-background" />;
 }
 
 function useHistogram(values: Values | null, range: [number, number]) {
@@ -107,7 +107,7 @@ function RangeSlider({
     <div ref={groove} className="relative mt-1.5 h-4 touch-none">
       <div className="absolute top-1.5 right-1.5 left-1.5 h-1 rounded-sm bg-border" />
       <div
-        className={cn("absolute top-1.5 h-1", auto ? "bg-[#414851]" : "bg-primary")}
+        className={cn("absolute top-1.5 h-1", auto ? "bg-[var(--fibsem-gray-foreground-color)]" : "bg-primary")}
         style={{ left: left(clim[0]), width: `calc(${left(clim[1])} - ${left(clim[0])})` }}
       />
       {([0, 1] as const).map((end) => (
@@ -121,7 +121,7 @@ function RangeSlider({
           aria-valuemax={ROUND(r1)}
           className={cn(
             "absolute top-px -ml-[6.5px] size-[13px] cursor-ew-resize rounded-full border focus-visible:outline-2 focus-visible:outline-link",
-            auto ? "border-[#5a626c] bg-[#5a626c]" : "border-primary bg-foreground",
+            auto ? "border-[var(--fibsem-gray-primary-color)] bg-[var(--fibsem-gray-primary-color)]" : "border-primary bg-foreground",
           )}
           style={{ left: left(clim[end]) }}
           onPointerDown={grab}
@@ -280,7 +280,7 @@ export function LayersPanel({
             <button
               className={cn(
                 "grid size-4 cursor-pointer place-items-center border-0 bg-transparent p-0",
-                l.visible ? "text-foreground" : "text-[#6b6b6b]",
+                l.visible ? "text-foreground" : "text-[var(--fibsem-disabled-text-color)]",
               )}
               aria-label={`${l.visible ? "Hide" : "Show"} ${l.name}`}
               onClick={(e) => {
@@ -291,7 +291,7 @@ export function LayersPanel({
               {l.visible ? <Eye size={16} /> : <EyeOff size={16} />}
             </button>
             <Swatch color={l.look.color} />
-            <span className={cn("min-w-0 flex-1 truncate", l.visible ? "text-foreground" : "text-[#6b6b6b]")}>
+            <span className={cn("min-w-0 flex-1 truncate", l.visible ? "text-foreground" : "text-[var(--fibsem-disabled-text-color)]")}>
               {l.name}
             </span>
           </div>
