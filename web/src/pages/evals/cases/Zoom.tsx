@@ -5,6 +5,8 @@ import {
   useRef,
   useState,
 } from "react";
+import { roundLength } from "@/components/layer-view";
+import * as fmt from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 type View = { s: number; x: number; y: number };
@@ -42,6 +44,7 @@ export function Zoom({
   dragMoves = false,
   reset,
   overlay,
+  scale,
 }: {
   children: ReactNode;
   /** Drawn over the picture, not zoomed with it (e.g. a legend). */
@@ -51,6 +54,9 @@ export function Zoom({
   dragMoves?: boolean;
   /** Back to the whole picture when this changes (e.g. the image shown). */
   reset?: unknown;
+  /** A scale bar: the picture's width in image px and one px's size in
+   * metres. */
+  scale?: { widthPx: number; metresPerPx: number } | null;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const [view, setView] = useState(FIT);
@@ -58,6 +64,22 @@ export function Zoom({
   const moved = useRef(false);
 
   useEffect(() => setView(FIT), [reset]);
+
+  // the box's width on screen, for the scale bar's length
+  const [across, setAcross] = useState(0);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const seen = new ResizeObserver(() => setAcross(el.clientWidth));
+    seen.observe(el);
+    return () => seen.disconnect();
+  }, []);
+  // metres per screen px, at this zoom
+  const perScreenPx =
+    scale && across > 0
+      ? (scale.metresPerPx * scale.widthPx) / (across * view.s)
+      : null;
+  const bar = perScreenPx ? roundLength((perScreenPx * across) / 5) : null;
 
   // React's wheel listener can't stop the page scrolling
   useEffect(() => {
@@ -152,6 +174,15 @@ export function Zoom({
         {children}
       </div>
       {overlay}
+      {bar && perScreenPx && (
+        <div className="pointer-events-none absolute bottom-2 right-2 flex flex-col items-center gap-1 rounded-sm bg-black/60 px-1.5 py-1 text-[11px] leading-none text-white">
+          <span>{fmt.length(bar)}</span>
+          <span
+            className="block h-1 bg-white"
+            style={{ width: bar / perScreenPx }}
+          />
+        </div>
+      )}
       <div
         className={cn(
           "absolute right-2 top-2 flex items-center gap-0.5 rounded border border-border bg-background/85 p-0.5 text-[11px] text-foreground transition-opacity",

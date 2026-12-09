@@ -69,6 +69,7 @@ export function PointsEditor({
           src={imageUrl(d.id, e.picture.path)}
           size={e.picture.size}
           onPick={toggle}
+          pixelUm={e.pixel_size_um}
         >
           {good.map((p, i) => (
             <ellipse

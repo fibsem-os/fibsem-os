@@ -321,6 +321,7 @@ export function TargetEditor({
           src={imageUrl(d.id, e.picture.path)}
           size={e.picture.size}
           onDrag={drag}
+          pixelUm={e.pixel_size_um}
           legend={legend(neighbours.length > 0)}
         >
           {px > 0 &&
