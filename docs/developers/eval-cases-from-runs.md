@@ -109,6 +109,10 @@ case, and a case without a key can't be marked ready.
 | milling-polishing-static | each pass's SEM and FIB images, in order | the milling-polishing answer and the `site-outcome`: the pass it should have stopped after; a stop within `buffer_passes` (1 by default) either side is right, before it fails as early, after it as late |
 | site-coincidence-static | an SEM and FIB image pair taken at the milling angle from one stage position, before coincidence was corrected (e.g. Setup's first `ref_*_eb.tif` / `ref_*_ib.tif`), with both pixel sizes and the milling angle | a person marks, on the FIB image, the feature at the SEM image's centre (`target_px`); the answer hits within `tolerance_um` (5 µm by default) |
 
+Runs from before 2 Dec 2026 name their review items as their playbook did
+then (`site-selection`, `site-coverage`, `site-setup`, `target`, `polishing`);
+the `make-eval-case` skill lists today's name for each.
+
 Either way the case's `source:` says where it came from, so it can be traced
 back: the experiment (`id`, `name`, `path`), the agent sessions that worked on
 it (`agent_sessions`, each `id` and `folder`, from the experiment's record of
