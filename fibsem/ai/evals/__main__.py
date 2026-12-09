@@ -302,7 +302,7 @@ def _add_record_parsers(sub) -> None:
         "serve",
         help="the evals page on this computer: each case, to view and edit "
         "its key; each run's results against the keys, and settling where "
-        "the agent disagreed",
+        "the agent disagreed; and scoring a real run's agent session",
     )
     serve.add_argument(
         "runs",

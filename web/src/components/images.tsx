@@ -246,6 +246,8 @@ export interface Reply {
  * panel; the operator's marks go with the answer. */
 export interface ReviewSlot {
   title: string;
+  /** What the button that starts marking says ("Mark for the agent"). */
+  markLabel?: string;
   agentMarks?: (path: string) => Mark[] | undefined;
   panel: (ctx: { editor: MarkEditor; path: string; channels: string[] | null }) => ReactNode;
 }
@@ -418,7 +420,7 @@ export function ImageViewer({
           )}
         >
           <div className="flex min-w-0 flex-col self-start">
-            {markable && <MarkToolbar editor={editor} marking={marking} mark={mark} />}
+            {markable && <MarkToolbar editor={editor} marking={marking} mark={mark} label={review?.markLabel} />}
             {gl && path && read.data ? (
               <LayerImage
                 key={path}
