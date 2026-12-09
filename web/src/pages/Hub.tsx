@@ -14,7 +14,7 @@ import { Hint } from "@/components/ui/hint";
 import { Popup } from "@/components/ui/popup";
 import { Choice } from "@/pages/Events";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
-import { api, ApiError, ReachedProvider, useApi } from "@/lib/api";
+import { api, ApiError, ownApi, ReachedProvider, useApi } from "@/lib/api";
 import * as fmt from "@/lib/format";
 import { cn } from "@/lib/utils";
 import {
@@ -48,6 +48,8 @@ import {
 import { Customise } from "@/pages/gateway/Customise";
 import { KeyRow, type Secret } from "@/pages/gateway/Settings";
 import { Connections } from "@/shell/Settings";
+import { Tabs } from "@/components/ui/tabs";
+import { Reading } from "@/components/ui/status";
 
 /** One step of a test of how an instrument is reached: ok, failed (with what
  * to do), or not reached (null). */
@@ -128,7 +130,7 @@ function InstrumentApp({ instrument }: { instrument: Instrument }) {
     return gateway.error ? (
       <p className="m-0 text-[13px] text-destructive">{(gateway.error as Error).message}</p>
     ) : (
-      <p className="m-0 text-[13px] text-muted-foreground">Reading…</p>
+      <Reading />
     );
   const running = state.mode === "running";
   const starting =
@@ -399,19 +401,7 @@ function InstrumentParts({ instrument }: { instrument: Instrument }) {
   });
   return (
     <>
-      <div className="flex gap-1.5" role="tablist" aria-label="Instrument">
-        {PARTS.map(([key, label]) => (
-          <Button
-            key={key}
-            role="tab"
-            aria-selected={part === key}
-            variant={part === key ? "default" : "ghost"}
-            onClick={() => setPart(key)}
-          >
-            {label}
-          </Button>
-        ))}
-      </div>
+      <Tabs label="Instrument" items={PARTS} value={part} onChange={setPart} rule />
       {part === "now" && (
         <>
           <InstrumentApp instrument={instrument} />
@@ -492,7 +482,7 @@ function InstrumentAbout({
       {state ? (
         <Facts className="[&_dd]:text-left" rows={rows} />
       ) : (
-        <p className="m-0 text-[13px] text-muted-foreground">Reading…</p>
+        <Reading />
       )}
     </Card>
   );
@@ -631,7 +621,7 @@ function InstrumentView({
       ) : !instrument.paired ? (
         <PairCard key={instrument.name} instrument={instrument} simulated={simulated} />
       ) : instrument.reachable === null ? (
-        <p className="m-0 text-[13px] text-muted-foreground">Reading…</p>
+        <Reading />
       ) : (
         <>
           {instrument.why && <p className={cn("m-0 text-[13px]", WARN)}>{instrument.why}</p>}
@@ -1125,7 +1115,7 @@ export function HubPage() {
   });
   const health = useQuery({
     queryKey: ["hub/health"],
-    queryFn: () => fetch("/health").then((r) => r.json() as Promise<{ version: string }>),
+    queryFn: () => ownApi<{ version: string }>("/health"),
     staleTime: Infinity,
   });
   const agents = useHubAgents();

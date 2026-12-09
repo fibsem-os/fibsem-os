@@ -342,7 +342,7 @@ function Picked({ item, onDone }: { item: ReviewItem; onDone: () => void }) {
 }
 
 // A small dot says what an item wants: orange waits on the operator, grey asks for a look.
-const DOT: Partial<Record<ReviewItem["state"], string>> = { waiting: "#e0a030", to_check: "#8a8f98" };
+const DOT: Partial<Record<ReviewItem["state"], string>> = { waiting: "var(--fibsem-warn-color)", to_check: "var(--fibsem-text-muted-color)" };
 const SAYS: Record<ReviewItem["state"], string> = {
   waiting: "waiting on you",
   to_check: "to check",

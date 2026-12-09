@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardTitle, Facts } from "@/components/ui/card";
 import { ImageViewer, Legend, metaLine } from "@/components/images";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
-import { api, getToken } from "@/lib/api";
+import { api, apiResponse } from "@/lib/api";
 import { useOpenExperiment } from "@/lib/experiment";
 import { encodePath } from "@/lib/files";
 import * as fmt from "@/lib/format";
@@ -13,6 +13,8 @@ import { Markdown } from "@/lib/markdown";
 import type { Capabilities, FileEntry, FileRead, FolderListing } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { Replay } from "./experiment/Replay";
+import { Tabs } from "@/components/ui/tabs";
+import { ErrorLine, Reading } from "@/components/ui/status";
 
 const ICON = { folder: Folder, image: FileImage, text: FileText, other: FileIcon };
 
@@ -31,10 +33,8 @@ function setParam(key: string, value: string) {
 
 /** The file as it is, through the token: a link can't carry the header. */
 async function download(entry: FileEntry) {
-  const response = await fetch(`/app/experiment/files/${encodePath(entry.path)}?raw=true`, {
-    headers: { Authorization: `Bearer ${getToken()}` },
-  });
-  if (!response.ok) return;
+  const response = await apiResponse(`/app/experiment/files/${encodePath(entry.path)}?raw=true`).catch(() => null);
+  if (!response) return;
   const url = URL.createObjectURL(await response.blob());
   const a = document.createElement("a");
   a.href = url;
@@ -110,8 +110,8 @@ export function FilePreview({ entry, images }: { entry: FileEntry; images: strin
       <div className="text-[12px] text-muted-foreground">
         {[fmt.bytes(entry.size), fmt.when(entry.modified)].filter(Boolean).join(" · ")}
       </div>
-      {read.isLoading && <div className="text-[13px] text-muted-foreground">Reading…</div>}
-      {read.error && <div className="text-[13px] text-destructive">{read.error.message}</div>}
+      {read.isLoading && <Reading />}
+      {read.error && <ErrorLine error={read.error} />}
       {p && (
         <>
           <button className="cursor-zoom-in rounded border-0 bg-black p-0" onClick={() => setBig(true)}>
@@ -189,7 +189,7 @@ function Files() {
           className="w-40 rounded border border-input bg-background px-2 py-1 text-[13px] text-foreground"
         />
       </div>
-      {listing.error && <div className="text-[13px] text-destructive">{listing.error.message}</div>}
+      {listing.error && <ErrorLine error={listing.error} />}
       <div className={cn("grid items-start gap-4", picked && "lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]")}>
         <table className="w-full border-collapse text-[13px]">
           <thead>
@@ -256,27 +256,15 @@ export function ExperimentPage() {
   return (
     <div className="flex flex-col gap-3 p-4 md:p-5">
       {replay && (
-        <div role="tablist" aria-label="View" className="flex gap-1">
-          {VIEWS.map(([key, label]) => (
-            <button
-              key={key}
-              role="tab"
-              aria-selected={shown === key}
-              onClick={() => {
-                setView(key);
-                setParam("view", key === "files" ? "" : key);
-              }}
-              className={cn(
-                "cursor-pointer border-0 bg-transparent px-2.5 py-1 text-[13px]",
-                shown === key
-                  ? "text-foreground shadow-[inset_0_-2px_0_var(--primary)]"
-                  : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        <Tabs
+          label="View"
+          items={VIEWS}
+          value={shown}
+          onChange={(key) => {
+            setView(key);
+            setParam("view", key === "files" ? "" : key);
+          }}
+        />
       )}
       {shown === "files" ? (
         <div className="grid items-start gap-4 lg:grid-cols-[320px_minmax(0,1fr)]">

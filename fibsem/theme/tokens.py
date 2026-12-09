@@ -33,6 +33,17 @@ PURPLE_COLOR = "#7C3AED"
 # Marks on an image: the agent's in a light purple that reads on a dark or
 # grey image (the web's), the operator's in the accent blue.
 AGENT_MARK_COLOR = "#a78bfa"
+# The agent's name and its cards' titles on the web pages: the mark purple,
+# lighter, so it reads as text on a dark surface.
+AGENT_TEXT_COLOR = "#c4b5fd"
+# A good or a bad verdict drawn on an image.
+GOOD_MARK_COLOR = "#4ade80"
+BAD_MARK_COLOR = "#f87171"
+# The series of a chart that compares setups or runs: blue, amber and purple,
+# so they are never read as the pass and fail green and red.
+CHART_1_COLOR = "#3987e5"
+CHART_2_COLOR = "#c98500"
+CHART_3_COLOR = "#9085e9"
 ORANGE_COLOR = "#ff9800"
 DEFECT_ORANGE_COLOR = "#e8a020"
 

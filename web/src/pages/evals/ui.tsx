@@ -18,6 +18,13 @@ export async function call<T>(path: string, body?: unknown): Promise<T> {
   return response.json();
 }
 
+/** GET *path* as text; the server's answer on an error. */
+export async function callText(path: string): Promise<string> {
+  const response = await fetch(path);
+  if (!response.ok) throw new Error(await response.text());
+  return response.text();
+}
+
 export const enc = encodeURIComponent;
 
 /** The look of every dropdown on the evals pages. */
@@ -99,14 +106,6 @@ export function Bar({
       />
     </span>
   );
-}
-
-/** Seconds as minutes, or hours and minutes past an hour. */
-export function duration(seconds: number | null | undefined): string {
-  if (seconds == null) return "–";
-  const minutes = Math.round(seconds / 60);
-  if (minutes < 60) return `${minutes} min`;
-  return `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, "0")}`;
 }
 
 export const percent = (value: number | null | undefined) =>

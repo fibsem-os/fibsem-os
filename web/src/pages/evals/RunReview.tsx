@@ -3,7 +3,10 @@ import { ChevronLeft, ChevronRight, Flag } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { Prose } from "@/lib/markdown";
 import { cn } from "@/lib/utils";
-import { call, duration, enc, Filter } from "@/pages/evals/ui";
+import { duration, when } from "@/lib/format";
+import { call, enc, Filter } from "@/pages/evals/ui";
+import { CHART_1_COLOR, CHART_2_COLOR, CHART_3_COLOR } from "@/lib/tokens";
+import { Tabs } from "@/components/ui/tabs";
 
 // A run's review, opened from Runs: its cases with every setup side by side,
 // one case with every repeat drawn on its picture, and one repeat's whole
@@ -92,7 +95,7 @@ interface Log {
 // key's: a setup has the same colour on the picture and in the tables.
 // The figure's setup colours: blue, amber and purple, away from the green
 // and red that mean pass and fail.
-const SETUP_COLOURS = ["#3987e5", "#c98500", "#9085e9"];
+const SETUP_COLOURS = [CHART_1_COLOR, CHART_2_COLOR, CHART_3_COLOR];
 const setupColour = (n: number) => SETUP_COLOURS[n % SETUP_COLOURS.length];
 function SetupDot({ n }: { n: number }) {
   return (
@@ -294,12 +297,7 @@ function RunPage({
           <h2 className="m-0 text-[18px] font-semibold">{d.label}</h2>
           <div className="text-[13px] text-muted-foreground">
             {d.started &&
-              `${new Date(d.started).toLocaleString(undefined, {
-                day: "numeric",
-                month: "short",
-                hour: "2-digit",
-                minute: "2-digit",
-              })} · `}
+              `${when(d.started)} · `}
             {d.cases.length} cases · ${d.cost_usd.toFixed(0)} ·{" "}
             {duration(d.seconds)}
           </div>
@@ -388,7 +386,7 @@ function KeyFlag({
       href={`/ui/evals?case=${enc(`${task}/${id}`)}&run=${enc(run)}`}
       onClick={(e) => e.stopPropagation()}
       title="Some answers are neither right nor wrong under the key: check it in Cases"
-      className="inline-flex items-center gap-1 rounded-full border border-[#d2992266] px-2 py-0.5 text-[12px] text-[#d29922] no-underline"
+      className="inline-flex items-center gap-1 rounded-full border border-[color-mix(in_srgb,var(--fibsem-warn-color)_40%,transparent)] px-2 py-0.5 text-[12px] text-[var(--fibsem-warn-color)] no-underline"
     >
       <Flag size={12} />
       {label}
@@ -649,24 +647,7 @@ function CasePage({ id, nav }: { id: string; nav: Nav }) {
           )}
         </figure>
         <div className="flex min-w-0 flex-[1_1_420px] flex-col gap-3">
-          <div role="tablist" className="flex gap-1 border-b border-border">
-            {(["Results", "Brief"] as const).map((t) => (
-              <button
-                key={t}
-                role="tab"
-                aria-selected={t === tab}
-                onClick={() => setTab(t)}
-                className={cn(
-                  "cursor-pointer border-0 border-b-2 bg-transparent px-3 py-1.5 text-[13px]",
-                  t === tab
-                    ? "border-foreground font-medium text-foreground"
-                    : "border-transparent text-muted-foreground",
-                )}
-              >
-                {t}
-              </button>
-            ))}
-          </div>
+          <Tabs items={["Results", "Brief"] as const} value={tab} onChange={setTab} rule />
           {tab === "Brief" ? (
             <Prose text={d.brief} className="text-[13px]" />
           ) : (

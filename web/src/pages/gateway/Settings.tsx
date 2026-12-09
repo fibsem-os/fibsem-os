@@ -9,6 +9,7 @@ import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { FIELD, LEVELS, type Playbook, title } from "@/pages/gateway/AgentCard";
 import { PartsCard, type RoleState } from "@/pages/gateway/Roles";
+import { ErrorLine } from "@/components/ui/status";
 
 /** What the page fills in for the next start; unset is the page's own
  * choice. */
@@ -311,7 +312,7 @@ export function KeyRow({
           </span>
         </div>
       )}
-      {error && <p className="m-0 text-xs text-destructive">{error.message}</p>}
+      {error && <ErrorLine error={error} />}
     </div>
   );
 }

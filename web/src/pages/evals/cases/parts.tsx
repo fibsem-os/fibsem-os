@@ -267,11 +267,3 @@ export function Section({
 /** The side panel, given the editor's tools. */
 export type Panel = (tools: ReactNode, scoring?: ReactNode) => ReactNode;
 
-export const size = (bytes: number | null) =>
-  bytes == null
-    ? ""
-    : bytes < 1e3
-      ? `${bytes} B`
-      : bytes < 1e6
-        ? `${Math.round(bytes / 1e3)} kB`
-        : `${(bytes / 1e6).toFixed(1)} MB`;

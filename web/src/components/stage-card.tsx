@@ -11,7 +11,7 @@ const C = {
   plate: "var(--fibsem-neutral-650)",
   shuttle: "var(--fibsem-primary-accent)",
   light: "var(--fibsem-neutral-300)",
-  barrel: "#0d0f12",
+  barrel: "var(--fibsem-neutral-900)",
   edge: "var(--fibsem-neutral-500)",
   muted: "var(--fibsem-text-muted-color)",
   holder: "var(--fibsem-neutral-550)",
@@ -120,7 +120,7 @@ function SideView({ stage, w, h }: { stage: StageDrawing; w: number; h: number }
             fill={C.barrel}
             stroke={C.edge}
           />
-          <rect x={-7} y={-gap - 3} width={14} height={3} fill="#dfe5ec" />
+          <rect x={-7} y={-gap - 3} width={14} height={3} fill="var(--fibsem-neutral-200)" />
           <line x1={0} y1={0} x2={0} y2={-gap} stroke={C.edge} strokeDasharray="1 2" />
         </g>
         <text x={cx} y={cy + gap + length + 24} fill={C.muted} fontSize={11} textAnchor="middle">

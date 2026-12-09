@@ -10,7 +10,7 @@ import { useAct } from "./act";
 import { CardPicture, EvidenceImage } from "./Pictures";
 
 const card = "flex flex-col gap-2.5 rounded-md border border-[var(--fibsem-purple-color)] bg-card p-3";
-const title = "text-[13px] font-semibold text-[#c4b5fd]";
+const title = "text-[13px] font-semibold text-[var(--fibsem-agent-text-color)]";
 
 function Details({ details }: { details: NonNullable<RequestAction["details"]> }) {
   return (
@@ -95,7 +95,7 @@ function Header({ text, summary, folded, fold }: { text: string; summary: string
       aria-expanded={!folded}
       onClick={fold}
     >
-      <Chevron size={14} className="shrink-0 text-[#c4b5fd]" />
+      <Chevron size={14} className="shrink-0 text-[var(--fibsem-agent-text-color)]" />
       <span className={title}>{text}</span>
       {folded && <span className="min-w-0 truncate text-[13px] text-muted-foreground">{summary}</span>}
     </button>

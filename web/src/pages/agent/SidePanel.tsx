@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { api } from "@/lib/api";
+import { clock, duration } from "@/lib/format";
 import { Prose } from "@/lib/markdown";
 import type { AgentPlan, ReportedSession, TranscriptLine } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -35,15 +36,10 @@ function count(n: number): string {
   return `${n}`;
 }
 
-function duration(minutes: number): string {
-  const hours = Math.floor(minutes / 60);
-  return hours ? `${hours} h ${minutes % 60} min` : `${minutes} min`;
-}
-
 function timeLeft(by: string, now: number): { text: string; soon: boolean } {
   const minutes = Math.floor((Date.parse(by) - now) / 60000);
   if (minutes < 0) return { text: "passed", soon: true };
-  return { text: `${duration(minutes)} left`, soon: minutes < SOON_MIN };
+  return { text: `${duration(minutes * 60)} left`, soon: minutes < SOON_MIN };
 }
 
 function useNow(everyMs: number) {
@@ -373,7 +369,7 @@ function ContextDialog({
               {asked && (
                 <p className={cn("m-0 mt-2", WARN)}>
                   Asked at{" "}
-                  {new Date(asked).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}. The agent resets at
+                  {clock(asked)}. The agent resets at
                   its next quiet moment.
                 </p>
               )}
@@ -448,7 +444,7 @@ export function SidePanel({
           )}
           {started && !ended && (
             <p className="m-0 mt-1 text-muted-foreground">
-              Running for {duration(Math.max(0, Math.floor((now - Date.parse(started)) / 60000)))}
+              Running for {duration(Math.max(0, Math.floor((now - Date.parse(started)) / 60000)) * 60)}
             </p>
           )}
           {deadlines?.map((d, i) => {

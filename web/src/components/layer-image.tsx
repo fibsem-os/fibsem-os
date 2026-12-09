@@ -11,6 +11,7 @@ import { type Look, autoClim, cssColor, storeLook, storedLook, tint } from "@/li
 import { type Box, type Planes, type PlanesAsk, type Values, planeOf, project, usePlanes } from "@/lib/planes";
 import type { FileRead, ImageInfo } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { CANVAS_BG, TEXT_COLOR } from "@/lib/tokens";
 
 // A plane is read sharp once the slider rests on it this long.
 const SETTLE_MS = 150;
@@ -83,7 +84,7 @@ function Tool({
   return (
     <button
       className={cn(
-        "grid size-[22px] cursor-pointer place-items-center rounded-[3px] border border-[#555] bg-[rgba(40,41,48,0.7)] p-0 text-[#aaa] hover:bg-[rgba(74,74,74,0.8)]",
+        "grid size-[22px] cursor-pointer place-items-center rounded-[3px] border border-border bg-[rgba(40,41,48,0.7)] p-0 text-muted-foreground hover:bg-[rgba(74,74,74,0.8)]",
         pressed && "border-white bg-[rgba(90,92,100,0.8)] text-white",
       )}
       title={`${label} (${keyName})`}
@@ -134,7 +135,7 @@ async function exportPng({
     const length = roundLength((metresPerPx * w) / 5);
     const px = length / metresPerPx;
     const size = Math.max(11, Math.round(h * 0.025));
-    g.fillStyle = "#fff";
+    g.fillStyle = "white";
     g.fillRect(w - px - size, h - size * 2.2, px, Math.max(3, size / 4));
     g.font = `${size}px sans-serif`;
     g.textAlign = "right";
@@ -142,9 +143,9 @@ async function exportPng({
   }
   if (barHeight && info) {
     const size = Math.round(barHeight * 0.5);
-    g.fillStyle = "#1e2124";
+    g.fillStyle = CANVAS_BG;
     g.fillRect(0, h, w, barHeight);
-    g.fillStyle = "#d6d6d6";
+    g.fillStyle = TEXT_COLOR;
     g.font = `${size}px sans-serif`;
     g.textAlign = "left";
     const text = [

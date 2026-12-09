@@ -2,9 +2,14 @@
 :root {
   --fibsem-accent-color: #50a6ff;
   --fibsem-agent-mark-color: #a78bfa;
+  --fibsem-agent-text-color: #c4b5fd;
   --fibsem-automated-color: #4caf50;
+  --fibsem-bad-mark-color: #f87171;
   --fibsem-border-color: #3d4251;
   --fibsem-canvas-bg: #1e2124;
+  --fibsem-chart-1-color: #3987e5;
+  --fibsem-chart-2-color: #c98500;
+  --fibsem-chart-3-color: #9085e9;
   --fibsem-current-position-colour: #ffee58;
   --fibsem-defect-orange-color: #e8a020;
   --fibsem-defect-red-color: #d04040;
@@ -14,6 +19,7 @@
   --fibsem-error-text-color: #f07070;
   --fibsem-fib-beam-muted-colour: #c49a58;
   --fibsem-field-border-color: #757d87;
+  --fibsem-good-mark-color: #4ade80;
   --fibsem-gray-background-color: #262930;
   --fibsem-gray-canvas-color: #000000;
   --fibsem-gray-console-color: #121212;

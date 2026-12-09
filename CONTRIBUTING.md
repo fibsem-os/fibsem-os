@@ -105,10 +105,19 @@ in `fibsem/ui/stylesheets.py`. The tokens import without Qt, so a saved figure o
 export uses them too. Render an offscreen screenshot (`widget.grab().save(...)`) to check
 a layout before calling a widget done.
 
-On the web pages, text a person or the agent writes (a message, an answer, a brief, a
-note) goes through `Prose` in `web/src/lib/markdown.tsx`, so its Markdown renders. Text
-the app writes itself stays plain, and a `<pre>` is only for code, a log or a file shown
-as it is (`tests/test_web_text.py`).
+The web pages build each shared piece once, and `tests/test_web_conventions.py` holds
+the first three:
+
+- Text a person or the agent writes (a message, an answer, a brief, a note) goes through
+  `Prose` in `web/src/lib/markdown.tsx`, so its Markdown renders. Text the app writes
+  itself stays plain, and a `<pre>` is only for code, a log or a file shown as it is.
+- A colour is a token: its CSS variable in a class, or its constant from
+  `web/src/lib/tokens.ts` on a canvas or a chart. `scripts/web_theme.py` writes both
+  from `fibsem/theme/tokens.py`.
+- A call goes through `web/src/lib/api.ts` (`api`, `apiResponse`, `ownApi`).
+- Tabs are `Tabs` in `web/src/components/ui/tabs.tsx`; times, durations and sizes come
+  from `web/src/lib/format.ts`; a part that is loading or failed shows `Reading` or
+  `ErrorLine` from `web/src/components/ui/status.tsx`.
 
 ## Times
 

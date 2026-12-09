@@ -26,7 +26,7 @@ import {
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Popup } from "@/components/ui/popup";
 import { api, imageUrl } from "@/lib/api";
-import { ago } from "@/lib/format";
+import { ago, duration } from "@/lib/format";
 import { onEvents } from "@/lib/events";
 import { plain, Prose } from "@/lib/markdown";
 import type {
@@ -68,6 +68,7 @@ import {
   useWide,
 } from "./agent/SideColumn";
 import { hasPanel, SidePanel } from "./agent/SidePanel";
+import { ErrorLine } from "@/components/ui/status";
 
 // The agent's news (lib/events.ts) reads it, its session and its plan again at once.
 // Last heard, spend and the transcript move with no news, so they are also read on one
@@ -190,7 +191,7 @@ function Message({ row, unread }: { row: RecentRow; unread?: [string, string, bo
     <div data-row={row.at || undefined} className="my-2 flex gap-2 rounded-md py-1 pl-2.5">
       <Time when={row.when} />
       <div className="min-w-0 flex-1 break-words">
-        <div className="text-[12px] font-semibold text-[#c4b5fd]">{row.kind === "note" ? "Agent · note" : "Agent"}</div>
+        <div className="text-[12px] font-semibold text-[var(--fibsem-agent-text-color)]">{row.kind === "note" ? "Agent · note" : "Agent"}</div>
         {/* Softer than headings and a line short enough to read in one sweep. */}
         <Prose text={row.text} className="max-w-[72ch] text-[14px] leading-[1.6] text-[var(--fibsem-text-color)]" />
         {row.evidence && <EvidenceImage id={row.evidence.evidence_id} />}
@@ -282,13 +283,8 @@ function useClock(on: boolean): number {
   return now;
 }
 
-function took(s: number | undefined): string | null {
-  if (s == null || s < 2) return null;
-  if (s < 60) return `${Math.round(s)} s`;
-  const m = Math.floor(s / 60);
-  const rest = Math.round(s - m * 60);
-  return rest ? `${m} min ${rest} s` : `${m} min`;
-}
+// A step that took under 2 s says nothing about how long.
+const took = (s: number | undefined) => (s == null || s < 2 ? null : duration(s));
 
 /** A step's answer, done or failed, by its session and number. */
 type Answers = Map<string, TranscriptLine>;
@@ -1558,7 +1554,7 @@ export function AgentPage({
 
   const allRuns = useAllRuns(transcript.data?.entries ?? [], shownRun);
   // A failed read keeps the last answer on screen; the top line says why.
-  if (!a) return agent.error ? <div className="p-5 text-destructive">{agent.error.message}</div> : null;
+  if (!a) return agent.error ? <ErrorLine error={agent.error} className="p-5" /> : null;
   const request = a.request && ["pending", "applying"].includes(a.request.status) ? a.request : null;
   const label = SHOWS.find(([key]) => key === show)![1];
   // The newest step, unanswered, is the one the record shows running.
@@ -1613,7 +1609,7 @@ export function AgentPage({
       label: "Review",
       icon: <ClipboardCheck size={14} />,
       badge: review.data.counts.waiting ? (
-        <span className="block size-1.5 rounded-full bg-[#e0a030]" aria-label="waiting on you" />
+        <span className="block size-1.5 rounded-full bg-[var(--fibsem-warn-color)]" aria-label="waiting on you" />
       ) : undefined,
       render: () => <ReviewTab open={reviewOpen} />,
     });
@@ -1625,7 +1621,7 @@ export function AgentPage({
       // Shown on the tab and the folded rail, as the chat may be behind another tab.
       badge:
         request || gatewayAsk ? (
-          <span className="block size-1.5 rounded-full bg-[#e0a030]" aria-label="waiting on you" />
+          <span className="block size-1.5 rounded-full bg-[var(--fibsem-warn-color)]" aria-label="waiting on you" />
         ) : undefined,
       fill: true,
       render: () => chat,

@@ -3,6 +3,7 @@ import { type DrawLayer, LayerRenderer, type Placement } from "@/lib/gl-layers";
 import * as fmt from "@/lib/format";
 import type { Box } from "@/lib/planes";
 import { cn } from "@/lib/utils";
+import { CURRENT_POSITION_COLOUR } from "@/lib/tokens";
 
 /** Where the view looks: the image pixel at its centre, and how far in from fitting. */
 export interface View {
@@ -31,7 +32,7 @@ export interface Tools {
 type Point = [number, number];
 
 // The ruler's and crosshair's colour: the canvas's current-position yellow.
-const MARK = "#ffee58";
+const MARK = CURRENT_POSITION_COLOUR;
 
 // fibsem.imaging.drawing._NICE_NUMBERS
 const NICE = [1, 2, 5];
@@ -271,7 +272,7 @@ export function LayerView({
           <span className="block h-1 bg-white" style={{ width: bar / metresPerPx }} />
         </div>
       )}
-      <span className="pointer-events-none absolute bottom-2 left-2 text-[11px] text-white tabular-nums [text-shadow:0_0_3px_#000]">
+      <span className="pointer-events-none absolute bottom-2 left-2 text-[11px] text-white tabular-nums [text-shadow:0_0_3px_black]">
         {Math.round(view.zoom * 100)}%
       </span>
     </div>
