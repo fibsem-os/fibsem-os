@@ -108,6 +108,17 @@ def _read_image(path: Path) -> np.ndarray:
     return image
 
 
+def displayed(image: np.ndarray) -> np.ndarray:
+    """A grey image as the app's image views show it: the display filter
+    (`FibsemImage.filtered_data`, a median then a gaussian) at its full size,
+    before it is cut down."""
+    from fibsem.structures.image import display_filter
+
+    if image.dtype not in (np.uint8, np.uint16):
+        image = image.astype(np.float32)
+    return display_filter(np.ascontiguousarray(image))
+
+
 def _shrink(image: np.ndarray, most: int = 2000) -> Tuple[np.ndarray, int]:
     """The image cut down to at most *most* px wide, and the step taken."""
     step = max(1, int(np.ceil(max(image.shape) / most)))
