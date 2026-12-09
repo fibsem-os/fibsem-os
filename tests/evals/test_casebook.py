@@ -201,6 +201,6 @@ def test_the_routes(root):
 
 
 def test_serve_without_a_cases_folder_says_so(tmp_path):
-    client = TestClient(build_app(tmp_path, None))
+    client = TestClient(build_app(None, None))
     assert client.get("/evals/cases").json() == {"root": "", "roots": [], "cases": []}
     assert client.get("/evals/cases/x").status_code == 404

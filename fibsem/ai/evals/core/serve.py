@@ -448,10 +448,11 @@ def build_app(
     folder_list: Optional[Path] = None,
 ) -> FastAPI:
     """The evals server: the saved folder list (*folder_list*, else the
-    default file) read again on every request, and *runs*, *cases* and *lab*
-    added to it for this server only."""
+    default file) read again on every request, with *runs*, *cases* and *lab*
+    added to it for this server only. Every folder is searched for runs,
+    cases and lab runs alike."""
     reviewer = Reviewer(runs, cases)
-    listed = folders.Folders({"runs": runs, "cases": cases, "lab": lab}, folder_list)
+    listed = folders.Folders([f for f in (runs, cases, lab) if f], folder_list)
     app = FastAPI(title="fibsem evals")
     api = APIRouter(prefix="/evals")
 
@@ -491,10 +492,10 @@ def build_app(
 
     app.include_router(api)
     app.include_router(folders_router(listed))
-    app.include_router(cases_router(listed.cases))
-    app.include_router(lab_router(listed.lab))
-    app.include_router(all_runs_router(listed.runs, listed.cases))
-    app.include_router(runview.runs_router(runview.Runs(listed.runs, listed.cases)))
+    app.include_router(cases_router(listed.all))
+    app.include_router(lab_router(listed.all))
+    app.include_router(all_runs_router(listed.all, listed.all))
+    app.include_router(runview.runs_router(runview.Runs(listed.all, listed.all)))
 
     app.include_router(web_app_router())
 
@@ -514,32 +515,47 @@ def _answer(given: Any) -> Callable[[], List[Path]]:
 
 
 class FolderChange(BaseModel):
-    kind: str
     path: str
 
 
+def holds(folder: Path) -> Dict[str, int]:
+    """What the server finds in *folder*: eval runs, cases and lab runs."""
+    if not folder.is_dir():
+        return {"runs": 0, "cases": 0, "lab": 0}
+    return {
+        "runs": len(runlog.run_folders(folder)),
+        "cases": sum(1 for _ in find_cases(folder)),
+        "lab": len(labruns.list_runs(folder)),
+    }
+
+
 def folders_router(listed: folders.Folders) -> APIRouter:
-    """The folder list: read it, add a folder to it, take one off."""
+    """The folder list: each folder and what it holds; add one, take one
+    off."""
     api = APIRouter(prefix="/evals/folders")
+
+    def listing():
+        rows = [{**row, **holds(Path(row["path"]))} for row in listed.rows()]
+        return {"file": str(listed.path or folders.list_file()), "folders": rows}
 
     def changing(do):
         try:
             do()
         except folders.FolderError as e:
             raise HTTPException(status_code=409, detail=str(e)) from e
-        return listed.listing()
+        return listing()
 
     @api.get("")
-    def listing():
-        return listed.listing()
+    def get():
+        return listing()
 
     @api.post("/add")
     def add(body: FolderChange):
-        return changing(lambda: folders.add(body.kind, body.path, listed.path))
+        return changing(lambda: folders.add(body.path, listed.path))
 
     @api.post("/remove")
     def remove(body: FolderChange):
-        return changing(lambda: folders.remove(body.kind, body.path, listed.path))
+        return changing(lambda: folders.remove(body.path, listed.path))
 
     return api
 

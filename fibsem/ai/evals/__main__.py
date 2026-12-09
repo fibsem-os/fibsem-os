@@ -305,11 +305,10 @@ def _add_record_parsers(sub) -> None:
     serve.add_argument("--port", type=int, default=8765)
     listed = sub.add_parser(
         "folders",
-        help="the folders serve reads, kept in ~/.fibsem/evals/folders.yaml: "
-        "list, add or remove",
+        help="the folders serve reads (runs, cases and lab runs, found in "
+        "each), kept in ~/.fibsem/evals/folders.yaml: list, add or remove",
     )
     listed.add_argument("action", choices=["list", "add", "remove"])
-    listed.add_argument("kind", nargs="?", choices=list(folders.KINDS))
     listed.add_argument("path", nargs="?", type=Path)
 
 
@@ -317,24 +316,19 @@ def _folders(args) -> int:
     """List the saved folders, or add or remove one."""
     if args.action == "list":
         print(f"# {folders.list_file()}")
-        saved = folders.read()
-        for kind in folders.KINDS:
-            print(f"{kind}:")
-            for path in saved[kind]:
-                there = "" if Path(path).expanduser().is_dir() else "  (not found)"
-                print(f"  {path}{there}")
+        for path in folders.read():
+            there = "" if Path(path).expanduser().is_dir() else "  (not found)"
+            print(f"{path}{there}")
         return 0
-    if args.kind is None or args.path is None:
-        print(
-            f"folders {args.action} needs a kind ({', '.join(folders.KINDS)}) and a path"
-        )
+    if args.path is None:
+        print(f"folders {args.action} needs a path")
         return 2
     try:
         if args.action == "add":
-            print(f"added {folders.add(args.kind, args.path)} to {args.kind}")
+            print(f"added {folders.add(args.path)}")
         else:
-            folders.remove(args.kind, args.path)
-            print(f"removed {args.path} from {args.kind}")
+            folders.remove(args.path)
+            print(f"removed {args.path}")
     except folders.FolderError as e:
         print(e)
         return 2
