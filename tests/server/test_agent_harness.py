@@ -580,6 +580,8 @@ def test_the_agent_has_the_fibsem_tools_and_its_skills_and_nothing_else(tmp_path
         "CLAUDE_CODE_PROMPT_CACHE_TTL": "1h",
         # A worker may start the Verifier.
         "CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH": "2",
+        # The CLI says when it is idle: a merged prompt's turn ends.
+        "CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS": "1",
         # The base playbook's compaction window, the context ceiling's backstop.
         "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "700000",
         "FIBSEM_SERVER_URL": "http://127.0.0.1:9",
