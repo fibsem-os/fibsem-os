@@ -249,6 +249,9 @@ class Harness:
         self._urgent: Optional[asyncio.Event] = None
         # The last turn was cut short by an urgent line.
         self._cut_short = False
+        # Held while a fresh context starts: a turn waits for the new client
+        # (`_swap_lock`, made on the loop that runs).
+        self._swapping = None
         self._wakes = self._new_wakes()
         # The operator's side questions (/btw): answered beside the turns.
         self._asides = aside.Asides(agent, lambda: self._client)
@@ -519,7 +522,8 @@ class Harness:
         self._in_turn, self._live_sent = True, None
         reporter = asyncio.ensure_future(self._report_every())
         try:
-            end = await self._agent.turn(prompt)
+            async with self._swap_lock():
+                end = await self._agent.turn(prompt)
         finally:
             self._in_turn = False
             self._turn_ended_at = time.monotonic()
@@ -669,6 +673,11 @@ class Harness:
             self._stopping.set()
             return
         self._warn_budget()
+        fresh = self._handoff is not None and self._handoff.pending is not None
+        if fresh and not self._in_turn and not self._stopping.is_set():
+            # The agent asked for a fresh context in a turn the CLI started
+            # itself: no turn of the harness's ends to start it.
+            await self._fresh_context()
         await self._report()
 
     async def _keep_unstarted_handoff(self) -> None:
@@ -782,6 +791,16 @@ class Harness:
         """The agent asked for a fresh context this turn: keep its note, start
         a new conversation under the same session, and wake it with the note.
         If the new conversation can't start, the agent carries on in this one."""
+        async with self._swap_lock():
+            await self._start_fresh_context()
+
+    def _swap_lock(self) -> asyncio.Lock:
+        loop = asyncio.get_running_loop()
+        if self._swapping is None or self._swapping[0] is not loop:
+            self._swapping = (loop, asyncio.Lock())
+        return self._swapping[1]
+
+    async def _start_fresh_context(self) -> None:
         handoff = self._handoff
         note = handoff.take()
         # The ids and states it can read itself, so the agent needn't copy them.
