@@ -1074,7 +1074,7 @@ function AgentsLimit() {
         <span className="flex items-center gap-1.5">
           Agents with no instrument at once
           <Hint>
-            How many agents with no instrument this hub computer runs at the same time. An instrument's agent is not counted. Changed only at this computer, on the Hub's own page.
+            How many agents with no instrument this hub computer runs at the same time. An instrument's agent is not counted. Changed only at this computer, on the Hub's own page, or from a browser paired there with agent-hub pair --admin.
           </Hint>
         </span>
         <span className="flex-1" />

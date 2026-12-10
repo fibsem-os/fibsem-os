@@ -24,6 +24,8 @@ function thisComputer(): string | null {
 const ROLE_NAMES: Record<PairingRole, string> = { operator: "Operator", agent: "Agent", hub: "Hub" };
 // A hub may start and stop apps on a gateway only with this grant.
 const SWITCH_MODES = "switch_modes";
+// A browser paired at the hub computer with agent-hub pair --admin.
+const ADMIN = "admin";
 
 function GrantToggle({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) {
   return (
@@ -155,6 +157,7 @@ export function Connections({ roles = ["operator", "agent", "hub"] }: { roles?: 
               </span>
               <span className="text-xs text-muted-foreground">
                 Paired {fmt.when(computer.paired_at)}
+                {computer.grants.includes(ADMIN) && " · admin: may change the agents' setup"}
               </span>
               {computer.role === "hub" && (
                 <GrantToggle

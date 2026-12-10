@@ -238,7 +238,7 @@ function Listed({
 }
 
 /** The Hub's settings for what an agent on this hub computer may be given: changed
- * only at the hub computer, on the Hub's own page. */
+ * only at the hub computer, on the Hub's own page, or from an admin browser. */
 /** What an agent on this hub computer may be given, as a part of the Agents card. */
 export function AgentSettingsPart() {
   const client = useQueryClient();
@@ -259,7 +259,7 @@ export function AgentSettingsPart() {
         on={s.offered}
         disabled={!here || save.isPending}
         onChange={(offered) => save.mutate({ offered })}
-        hint="A data folder to read, connectors, and code execution in the sandbox. Each start is checked against the lists below. Off, the start form offers none of it and a start that asks for it is refused. Changed only at this computer, on the Hub's own page."
+        hint="A data folder to read, connectors, and code execution in the sandbox. Each start is checked against the lists below. Off, the start form offers none of it and a start that asks for it is refused. Changed only at this computer, on the Hub's own page, or from a browser paired there with agent-hub pair --admin."
       >
         Offer a folder, connectors and code execution in the start form
       </Tick>
