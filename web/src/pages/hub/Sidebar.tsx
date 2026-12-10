@@ -121,6 +121,8 @@ export interface HubPcAgent {
   page: boolean;
   /** Whether it asked a person and has stopped until they answer. */
   waits?: boolean;
+  /** Once ended: whether a person asked for the end. */
+  asked?: boolean;
 }
 
 export interface HubPcAgents {
@@ -178,6 +180,7 @@ function instrumentLine(i: Instrument, onHubPc?: HubPcAgent): string {
   if (!i.reachable) return "Not Available";
   if (!i.paired) return "Not paired";
   if (!i.agent && !onHubPc) return "No agent";
+  if (onHubPc?.state === "away") return "Link down, trying again";
   const goal = (onHubPc?.goal ?? i.agent?.goal ?? "").split("\n")[0];
   if ((onHubPc?.state ?? i.agent?.state) === "waiting") return goal ? `Paused · ${goal}` : "Agent paused";
   return goal ? `Agent · ${goal}` : "Agent running";
@@ -605,6 +608,9 @@ export function HubSidebar({
   const instruments = hub.data?.instruments ?? [];
   const agents = found.data?.agents ?? [];
   const onHubPc = (name: string) => agents.find((a) => a.instrument === name && a.state !== "ended");
+  // The agent this hub computer ran for an instrument, when it ended with no person asking.
+  const lostOn = (name: string) =>
+    agents.find((a) => a.instrument === name && a.state === "ended" && a.asked === false);
   const [width, setWidth] = useState(savedWidth);
   const drag = useRef<{ x: number; width: number } | null>(null);
   const [folded, setFolded] = useState(() => loadSide(FOLDED_KEY) === "1");
@@ -690,6 +696,7 @@ export function HubSidebar({
       <div className="flex gap-0.5 overflow-x-auto sm:flex-col sm:overflow-x-visible">
         {instruments.map((i) => {
           const agent = onHubPc(i.name);
+          const lost = !agent && !i.agent && i.reachable !== null ? lostOn(i.name) : undefined;
           const picked = current.instrument === i.name;
           return (
             <div key={i.name} className={cn(ROW, picked && "bg-accent text-foreground")}>
@@ -702,7 +709,13 @@ export function HubSidebar({
                 <Dot colour={colour(i)} />
                 <span className="flex min-w-0 flex-col">
                   <span className="truncate text-foreground">{i.name}</span>
-                  <span className="truncate text-xs text-muted-foreground">{instrumentLine(i, agent)}</span>
+                  {lost ? (
+                    <span className="truncate text-xs text-destructive" title={lost.why ?? undefined}>
+                      Agent ended: {lost.why ?? "no reason given"}
+                    </span>
+                  ) : (
+                    <span className="truncate text-xs text-muted-foreground">{instrumentLine(i, agent)}</span>
+                  )}
                 </span>
               </button>
               {(agent || i.agent) && i.paired && i.reachable && (

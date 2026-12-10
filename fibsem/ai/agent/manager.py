@@ -68,6 +68,9 @@ STOPPED, GONE, BUDGET = 0, 1, 2
 # after a crash (no exit recorded).
 RESTARTS_PER_HOUR = {"app": 3, "crash": 1}
 HOUR_S = 3600.0
+# Why an agent ended that would have been restarted, had it not been restarted
+# too often already: a run that may carry on once its app answers again.
+RESTARTS_USED_UP = "restarts used up"
 END_WAIT_S = 60.0
 # A session found unfinished when a manager starts is resumed by itself only
 # if it was heard from this recently, and its manager wasn't stopped on
@@ -671,7 +674,7 @@ class AgentSessionManager:
             self._finish(agent, reason)
             return
         if not self._may_restart(agent, kind):
-            self._finish(agent, "restarts used up")
+            self._finish(agent, RESTARTS_USED_UP)
             return
         agent.state = "waiting"
         log.info(

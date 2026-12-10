@@ -6,6 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from fibsem.ai.agent.manager import RESTARTS_USED_UP
 from fibsem.gateway.gateway import GatewayRefused
 from fibsem.hub.agents import HubAgents
 from fibsem.hub.hub import Hub, Instrument, crosses_in_clear
@@ -67,6 +68,8 @@ class FakeManager:
 
     def park(self, name):
         self.parked.append(name)
+        if self.agents[name].state == "ended":
+            return self.agents[name]
         # The real manager ends an agent that doesn't stop when asked.
         self.agents[name].state = "ended" if self.stuck else "waiting"
         return self.agents[name]
@@ -298,6 +301,81 @@ def test_a_refusal_to_renew_ends_the_agent(made):
     assert _one(made.agents)["state"] == "ended"
 
 
+def _tries(made, polls, step=1.0):
+    """The times of the renewals asked in *polls* polls, *step* s apart."""
+    at = []
+    for _ in range(polls):
+        made.now[0] += step
+        before = len(made.slot.calls)
+        made.agents.poll()
+        if len(made.slot.calls) > before:
+            at.append(made.now[0])
+    return at
+
+
+def test_a_connection_that_stays_away_is_tried_less_and_less_often(made):
+    _start(made)
+    made.slot.down = True
+    made.now[0] += 11
+    made.agents.poll()
+    tries = _tries(made, 400)
+    gaps = [round(b - a) for a, b in zip(tries, tries[1:])]
+    assert gaps[:6] == [6, 12, 24, 48, 60, 60]
+    # Back: the next drop starts again from the shortest wait.
+    made.slot.down = False
+    _tries(made, 61)
+    assert _one(made.agents)["state"] == "running"
+    made.slot.down = True
+    tries = _tries(made, 30)
+    gaps = [round(b - a) for a, b in zip(tries, tries[1:])]
+    assert gaps[:2] == [3, 6]
+
+
+def _ends_while_away(made, why=RESTARTS_USED_UP):
+    made.slot.down = True
+    made.now[0] += 11
+    made.agents.poll()
+    made.manager.agents["Scope 1"].state = "ended"
+    made.manager.agents["Scope 1"].ended = why
+    made.agents.poll()
+
+
+def test_an_agent_that_stops_while_the_link_is_down_carries_on_once_it_is_back(made):
+    state = _start(made)
+    _ends_while_away(made)
+    assert _one(made.agents)["state"] == "away"
+    assert made.manager.resumed == []
+    made.slot.down = False
+    _tries(made, 10)
+    [(name, session_id, args, env)] = made.manager.resumed
+    assert (name, session_id) == ("Scope 1", state["session_id"])
+    assert args[-1] == "--carry-on"
+    assert env["FIBSEM_SERVER_TOKEN"] == "agent-token"
+    assert _one(made.agents)["state"] == "running"
+    assert "/gateway/agent/slot/release" not in _routes(made)
+
+
+def test_it_carries_on_with_the_new_token_when_the_slot_was_freed_meanwhile(made):
+    _start(made)
+    _ends_while_away(made)
+    made.slot.down = False
+    made.slot.refuse["renew"] = "lost_slot"
+    _tries(made, 10)
+    [(_, _, args, env)] = made.manager.resumed
+    assert args[-1] == "--carry-on"
+    assert env["FIBSEM_SERVER_TOKEN"] == "new-token"
+    assert _one(made.agents)["state"] == "running"
+
+
+def test_an_agent_out_of_budget_while_the_link_is_down_ends_and_says_so(made):
+    _start(made)
+    _ends_while_away(made, why="its budget is spent")
+    row = _one(made.agents)
+    assert row["state"] == "ended" and row["why"] == "its budget is spent"
+    assert row["asked"] is False
+    assert made.manager.resumed == []
+
+
 def test_an_agent_that_ends_by_itself_gives_the_slot_back(made):
     _start(made)
     made.manager.agents["Scope 1"].state = "ended"
@@ -311,6 +389,7 @@ def test_end_stops_the_agent_and_gives_the_slot_back(made):
     session_id = _start(made)["session_id"]
     state = made.agents.end(session_id, "pat")
     assert state["state"] == "ended" and state["why"] == "ended by pat"
+    assert state["asked"] is True
     assert made.manager.agents["Scope 1"].state == "ended"
     assert made.slot.holder is None
     with pytest.raises(GatewayRefused):
