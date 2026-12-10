@@ -100,6 +100,10 @@ CLI_ENV = {
     # A subagent may start one more: a worker asks a checker before it acts
     # (its tools line names only those, `Agent(<name>)`).
     "CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH": "2",
+    # The CLI says when it is running a turn and when it is idle, owing none
+    # (`SdkAgent.turn`): a prompt the CLI merged into a turn of its own gets
+    # no result of its own, and only "idle" says so.
+    "CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS": "1",
 }
 
 BACKGROUND_OFF = "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS"
@@ -121,6 +125,16 @@ SERVER_WAIT_S = 600.0
 
 # How long the CLI has to say how full the context is, after a turn.
 CONTEXT_WAIT_S = 10.0
+
+# A turn whose CLI is idle with no result for it this long is over: an
+# interrupt into an idle CLI, or a prompt it took without answering, gets
+# nothing back. A prompt just sent says "running" well within it.
+IDLE_GRACE_S = 10.0
+
+# A turn the CLI sends nothing at all for this long, with no call running, is
+# over: a backstop for a CLI that doesn't say when it is idle. Longer than the
+# model takes to answer.
+TURN_QUIET_S = 30 * 60.0
 
 # The transcript (`Harness._send_transcript`): sent this soon after a line is
 # printed, so a burst goes together, and again this often while the server

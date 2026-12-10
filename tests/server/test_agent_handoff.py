@@ -167,6 +167,37 @@ def test_a_reset_starts_a_new_conversation_when_the_turn_ends(session):
     assert marker and marker[0]["text"].startswith("Fresh context: the agent started")
 
 
+def test_a_reset_in_a_turn_the_cli_started_itself_starts_the_fresh_context(session):
+    """A background run's answer starts a turn of the CLI's own, and the agent
+    asks for a fresh context in it: no turn of the harness's ends to start it,
+    so the end of the CLI's turn does, and the fresh context's turn follows
+    with no other wake."""
+    handoff = None
+
+    async def reply(prompt):
+        if len(agent.prompts) == 1:
+
+            def own_turn():
+                # The CLI's own turn: the agent calls context_reset in it.
+                handoff.request(NOTE)
+                running.harness._own_turn_ended(TurnEnd(cost_usd=2.0))
+
+            asyncio.get_running_loop().call_later(0.5, own_turn)
+            return TurnEnd(cost_usd=1.0, session_id="scripted")
+        return TurnEnd(cost_usd=20.0, session_id="scripted")
+
+    agent = ResettingAgent(reply)
+    handoff = _handoff()
+    running = _harness(session, agent, budget_usd=10.0, handoff=handoff)
+    assert running.ended(60) == 2
+    assert len(agent.prompts) == 2
+    ((at, _conversation),) = agent.conversations
+    assert at == 1
+    fresh = agent.prompts[1]
+    assert fresh.startswith(START) and "Start Setup on site 01." in fresh
+    assert handoff.contexts == 2
+
+
 def test_a_second_reset_keeps_the_first_note(session):
     async def reply(prompt):
         if len(agent.prompts) <= 2:

@@ -16,12 +16,19 @@ from fibsem.ai.agent import background as background_mod
 from fibsem.ai.agent.harness.prompts import context_parts
 from fibsem.ai.agent.harness.settings import (
     CONTEXT_WAIT_S,
+    IDLE_GRACE_S,
     STEP_ENDED,
     TRANSCRIPT_TEXT,
+    TURN_QUIET_S,
     log,
 )
 from fibsem.ai.agent.harness.show import _origin, _short, _show
 from fibsem.ai.agent.harness.watcher import TurnEnd
+
+# A turn's end when the CLI went idle without answering its prompt, or sent
+# nothing for `TURN_QUIET_S`: the run carries on, waiting for the next wake.
+IDLE_UNANSWERED = "idle_unanswered"
+QUIET_TOO_LONG = "quiet_too_long"
 
 
 class SdkAgent:
@@ -78,6 +85,12 @@ class SdkAgent:
         # Told when a turn the CLI started itself ends (a background run's
         # answer), with its `TurnEnd`.
         self.on_own_turn: Optional[Callable[[TurnEnd], None]] = None
+        # What the CLI last said it is doing: "running" a turn, "idle" owing
+        # none, or "requires_action"; None until it says (an older CLI never
+        # does).
+        self.cli_state: Optional[str] = None
+        self._states_said = False
+        self._states_missing_told = False
 
     def line(self, kind: str, text: str, **extra) -> int:
         """Keep a printed line for the transcript; its number."""
@@ -152,6 +165,7 @@ class SdkAgent:
         self.end_open_steps(STEP_ENDED)
         self._compacting = None
         self._cost_usd = None
+        self.cli_state = None
         self.calls.new_context()
         if old is not None:
             try:
@@ -203,6 +217,7 @@ class SdkAgent:
         assistant message said one."""
         from claude_agent_sdk import AssistantMessage, ToolUseBlock
 
+        self._note_state(message)
         _show(message, self)
         if not isinstance(message, AssistantMessage):
             return None
@@ -218,6 +233,25 @@ class SdkAgent:
             message.parent_tool_use_id,
         )
         return message.error
+
+    def _note_state(self, message) -> Optional[str]:
+        """The state a ``session_state_changed`` message says, kept; None for
+        any other message."""
+        state = _state_of(message)
+        if state is None:
+            return None
+        if not self._states_said:
+            self._states_said = True
+            log.info(
+                "The CLI says when it is idle: a turn it never answers ends once it is."
+            )
+        self.cli_state = state
+        return state
+
+    def _wait_s(self) -> float:
+        """How long a turn waits for the CLI's next message: not long once
+        the CLI says it is idle."""
+        return IDLE_GRACE_S if self.cli_state == "idle" else TURN_QUIET_S
 
     def _own_turn_ended(self, result) -> None:
         """A turn the CLI started itself ended: its spend is known."""
@@ -243,27 +277,68 @@ class SdkAgent:
                 self._own_turn_ended(message)
 
     async def turn(self, prompt: str) -> TurnEnd:
-        from claude_agent_sdk import ResultMessage
+        from claude_agent_sdk import AssistantMessage, ResultMessage
 
         self._messages()
         await self._client.query(prompt)
         end, error, result = TurnEnd(subtype="no_result"), None, None
+        # The end of a turn the CLI started itself, while ours waits: ours
+        # too when the CLI merged our prompt into it, which only its going
+        # idle straight after says. Another turn starting says it wasn't.
+        held = None
         while True:
-            message = await self._next()
+            try:
+                message = await asyncio.wait_for(self._next(), self._wait_s())
+            except asyncio.TimeoutError:
+                if self.cli_state != "idle" and self._steps:
+                    # A call still runs: its own limit ends it, with a
+                    # message (`CALL_LIMIT_MIN`).
+                    continue
+                if held is not None and not self._states_said:
+                    # A CLI that doesn't say its state: the turn it ended
+                    # last most likely took our prompt in.
+                    result, held = held, None
+                    end = self._merged(result)
+                    break
+                end = self._unanswered()
+                break
             if message is None:
                 break
+            state = self._note_state(message)
+            if held is not None:
+                if state == "idle":
+                    result, held = held, None
+                    end = self._merged(result)
+                    break
+                if state == "running" or isinstance(
+                    message, (AssistantMessage, ResultMessage)
+                ):
+                    # The CLI's own turn was its own: ours runs after it.
+                    self._own_turn_ended(held)
+                    held = None
+            if state is not None:
+                continue
             error = self._take(message) or error
             if isinstance(message, ResultMessage):
                 if _origin(message) is not None:
-                    # A turn the CLI started itself, before this one.
-                    self._own_turn_ended(message)
-                    error = None
+                    # A turn the CLI started itself, before this one or with
+                    # this one's prompt in it.
+                    held, error = message, None
                     continue
                 result = message
                 end = TurnEnd(
                     message.subtype, message.total_cost_usd, message.session_id
                 )
                 break
+        if held is not None:
+            self._own_turn_ended(held)
+        if not self._states_said and not self._states_missing_told:
+            self._states_missing_told = True
+            log.warning(
+                "The CLI doesn't say when it is idle (an older version?): a "
+                "turn it never answers ends only after %.0f min with nothing.",
+                TURN_QUIET_S / 60,
+            )
         end.error = error
         # The context first: while the CLI is asked, the turn's tokens are
         # still its own, for a report made meanwhile (`Harness._usage_now`).
@@ -283,6 +358,32 @@ class SdkAgent:
             if result.total_cost_usd is not None:
                 self._cost_usd = result.total_cost_usd
         return end
+
+    def _merged(self, result) -> TurnEnd:
+        """The CLI took the turn's prompt into a turn of its own: that turn's
+        result answers it."""
+        log.info(
+            "The CLI took the prompt into its own turn (%s); its end is this turn's.",
+            _origin(result),
+        )
+        return TurnEnd(result.subtype, result.total_cost_usd, result.session_id)
+
+    def _unanswered(self) -> TurnEnd:
+        """No result will come for the turn: the CLI is idle, or has sent
+        nothing for `TURN_QUIET_S`."""
+        if self.cli_state == "idle":
+            log.warning(
+                "The CLI is idle and never answered the turn; it ends, and "
+                "the next wake starts a new one."
+            )
+            return TurnEnd(subtype=IDLE_UNANSWERED)
+        log.warning(
+            "The CLI sent nothing for %.0f min (%s); the turn ends, and the "
+            "next wake starts a new one.",
+            TURN_QUIET_S / 60,
+            self.cli_state or "no state said",
+        )
+        return TurnEnd(subtype=QUIET_TOO_LONG)
 
     async def _context(self) -> Optional[Dict[str, int]]:
         """How full the context is, from the CLI; the last call's size, if
@@ -354,3 +455,13 @@ class SdkAgent:
                 self.session_id,
                 self.session_id,
             )
+
+
+def _state_of(message) -> Optional[str]:
+    """The state a CLI's ``session_state_changed`` message says; None for any
+    other message."""
+    if getattr(message, "subtype", None) != "session_state_changed":
+        return None
+    data = getattr(message, "data", None) or {}
+    state = data.get("state")
+    return state if isinstance(state, str) else None
