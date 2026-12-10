@@ -50,8 +50,9 @@ __all__ = ["ADMIN", "PAIRED_FILE", "build_hub_app", "hub_auth"]
 PAIRED_FILE = TOKENS_DIR / "_paired.json"
 # A browser paired with this grant changes the agents' setup as the hub's own
 # page does: what they may be given, how many run, and the playbooks, skills
-# and subagents. Never the keys or the connectors. Only this install's token
-# gives it (`agent-hub pair --admin`).
+# and subagents, the keys and the connectors at an address. Never a connector
+# that runs a program here. Only this install's token gives it
+# (`agent-hub pair --admin`).
 ADMIN = "admin"
 
 
@@ -288,15 +289,6 @@ def build_hub_app(
         operator(request)
         _setup_only(auth, request)
 
-    def this_pc_only(request: HTTPConnection) -> None:
-        operator(request)
-        if not at_this_pc(request):
-            raise _refused(
-                403,
-                "at_this_pc_only",
-                "The agent's setup is changed only at this computer, on the Hub's own page.",
-            )
-
     # The playbooks, skills and subagents an agent on this computer runs with: the
     # same routes the Agent page's Knowledge window reads on a microscope computer.
     app.include_router(
@@ -310,11 +302,12 @@ def build_hub_app(
                 "no_key",
                 f"The hub keeps only {API_KEY} and its connectors' tokens.",
             )
-        if not at_this_pc(request):
+        if not _sets_up(auth, request):
             raise _refused(
                 403,
                 "at_this_pc_only",
-                "Keys are set only at this computer, on the Hub's own page.",
+                "Keys are set only at this computer, on the Hub's own page, or "
+                "from a browser paired there with: agent-hub pair --admin",
             )
 
     @app.get("/hub/secrets")
@@ -322,7 +315,7 @@ def build_hub_app(
         """The keys the agents on this hub computer use (the API key, and each
         connector's token): whether each is set and where from, and whether
         this caller may change it. Never a key."""
-        here = at_this_pc(request)
+        here = _sets_up(auth, request)
         return [
             {**row, "can_set": here}
             for row in gateway_settings.key_rows()
@@ -341,20 +334,31 @@ def build_hub_app(
         here may use, as a gateway shows its own."""
         return {**gateway_settings.connectors(), "at_this_pc": at_this_pc(request)}
 
-    @app.put("/hub/connectors/{name}", dependencies=[Depends(this_pc_only)])
-    def put_connector(name: str, body: Dict[str, Any], who: str = Depends(operator)):
+    # An admin browser saves a connector at an address; a program on this
+    # computer is changed only with this install's token.
+    @app.put("/hub/connectors/{name}", dependencies=[Depends(setup_only)])
+    def put_connector(
+        name: str,
+        body: Dict[str, Any],
+        request: Request,
+        who: str = Depends(operator),
+    ):
         body = body or {}
+        here = at_this_pc(request)
         answer = _settings(
             lambda: gateway_settings.save_connector(
-                name, body.get("entry"), True, body.get("confirm")
+                name, body.get("entry"), here, body.get("confirm")
             )
         )
         note(SETUP, f"Saved the connector {name}", who)
         return answer
 
-    @app.delete("/hub/connectors/{name}", dependencies=[Depends(this_pc_only)])
-    def delete_connector(name: str, who: str = Depends(operator)) -> dict:
-        _settings(lambda: gateway_settings.remove_connector(name, True))
+    @app.delete("/hub/connectors/{name}", dependencies=[Depends(setup_only)])
+    def delete_connector(
+        name: str, request: Request, who: str = Depends(operator)
+    ) -> dict:
+        here = at_this_pc(request)
+        _settings(lambda: gateway_settings.remove_connector(name, here))
         note(SETUP, f"Removed the connector {name}", who)
         return {"removed": name}
 

@@ -1,7 +1,7 @@
 """A browser paired with ``agent-hub pair --admin`` changes the agents' setup
-as the Hub's own page does: what an agent may be given, how many run, and the
-library. Never the keys or the connectors, and only this computer's own token
-pairs one."""
+as the Hub's own page does: what an agent may be given, how many run, the
+library, the keys and the connectors at an address. Never a connector that runs
+a program here, and only this computer's own token pairs one."""
 
 import pytest
 from fastapi.testclient import TestClient
@@ -56,22 +56,65 @@ def test_an_admin_browser_changes_the_agents_setup(page):
     assert [line["who"] for line in lines[:3]] == ["admin laptop"] * 3
 
 
-def test_an_admin_browser_never_sets_keys_or_connectors(page):
+@pytest.fixture
+def keys(monkeypatch):
+    from fibsem import keystore
+
+    kept = {}
+    monkeypatch.delenv("NOTEBOOK_TOKEN", raising=False)
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.setattr(keystore, "stored_secret", lambda name: kept.get(name))
+    monkeypatch.setattr(keystore, "set_secret", kept.__setitem__)
+    monkeypatch.setattr(keystore, "delete_secret", lambda name: kept.pop(name, None))
+    monkeypatch.setattr(keystore, "store_name", lambda: "test store")
+    return kept
+
+
+def test_an_admin_browser_sets_keys_and_connectors_at_an_address(page, keys):
     client, here, away, _ = page
     admin = _paired_admin(client, here)
-    assert client.get("/hub/connectors", headers=admin).json()["at_this_pc"] is False
-    connector = client.put(
-        "/hub/connectors/nb",
-        json={"entry": {"url": "https://x.example"}},
-        headers=admin,
-    )
-    assert connector.status_code == 403
-    key = client.put(
-        "/hub/secrets/ANTHROPIC_API_KEY", json={"value": "sk"}, headers=admin
-    )
-    assert key.status_code == 403
+    entry = {
+        "url": "https://notebook.example/mcp",
+        "token": "NOTEBOOK_TOKEN",
+        "level": "watch",
+        "tools": "all",
+    }
+    route = "/hub/connectors/hub-notebook"
+    assert client.put(route, json={"entry": entry}, headers=away).status_code == 403
+    saved = client.put(route, json={"entry": entry}, headers=admin)
+    assert saved.status_code == 200, saved.text
+
     rows = client.get("/hub/secrets", headers=admin).json()
-    assert not any(row["can_set"] for row in rows)
+    assert all(row["can_set"] for row in rows)
+    assert not any(
+        row["can_set"] for row in client.get("/hub/secrets", headers=away).json()
+    )
+    key = "/hub/secrets/NOTEBOOK_TOKEN"
+    assert client.put(key, json={"value": "nb-1"}, headers=away).status_code == 403
+    assert client.put(key, json={"value": "nb-1"}, headers=admin).status_code == 200
+    assert keys["NOTEBOOK_TOKEN"] == "nb-1"
+    api = "/hub/secrets/ANTHROPIC_API_KEY"
+    assert client.put(api, json={"value": "sk-1"}, headers=admin).status_code == 200
+    assert client.delete(route, headers=admin).status_code == 200
+
+
+def test_an_admin_browser_never_adds_or_removes_a_program_here(page, keys):
+    client, here, _, _ = page
+    admin = _paired_admin(client, here)
+    # Its page still shows programs as changed only at this computer.
+    assert client.get("/hub/connectors", headers=admin).json()["at_this_pc"] is False
+    entry = {"command": ["python", "-m", "server"], "level": "watch", "tools": "all"}
+    route = "/hub/connectors/local-tool"
+    refused = client.put(
+        route, json={"entry": entry, "confirm": "python -m server"}, headers=admin
+    )
+    assert refused.status_code == 403, refused.text
+    made = client.put(
+        route, json={"entry": entry, "confirm": "python -m server"}, headers=here
+    )
+    assert made.status_code == 200, made.text
+    assert client.delete(route, headers=admin).status_code == 403
+    assert client.delete(route, headers=here).status_code == 200
 
 
 def test_only_this_computers_token_pairs_an_admin_browser(page):

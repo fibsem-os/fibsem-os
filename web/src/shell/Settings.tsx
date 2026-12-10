@@ -157,7 +157,6 @@ export function Connections({ roles = ["operator", "agent", "hub"] }: { roles?: 
               </span>
               <span className="text-xs text-muted-foreground">
                 Paired {fmt.when(computer.paired_at)}
-                {computer.grants.includes(ADMIN) && " · admin: may change the agents' setup"}
               </span>
               {computer.role === "hub" && (
                 <GrantToggle
@@ -172,7 +171,15 @@ export function Connections({ roles = ["operator", "agent", "hub"] }: { roles?: 
                 />
               )}
             </span>
-            <span className="text-[13px]">{ROLE_NAMES[computer.role]}</span>
+            <span className="text-[13px]">
+              {computer.grants.includes(ADMIN) ? (
+                <span title="May change the agents' setup, keys and connectors at an address, as this computer's own page does">
+                  {ROLE_NAMES[computer.role]} · <span className="font-semibold">Admin</span>
+                </span>
+              ) : (
+                ROLE_NAMES[computer.role]
+              )}
+            </span>
             {unpairing === computer.id ? (
               <span className="flex gap-1">
                 <Button

@@ -42,12 +42,13 @@ browsers paired with a code from `agent-hub pair`. They are kept apart from a ga
 paired computers.
 
 What an agent on this computer may be given (data folders, allowed sites, code execution), how many
-agents with no instrument run at once, and the playbooks, skills and subagents are changed only on
-the page `agent-hub open` opens, or from a browser paired with `agent-hub pair --admin`: run there,
-in a shell on this computer, so only someone who could edit `hub.yaml` makes one. It is the usual
-way in when the Hub is reached over SSH forwarding. The keys and the connectors stay changed only at
-this computer. An admin browser shows "admin" under Pairing, where it can be unpaired, and what it
-changes goes in the History with its name.
+agents with no instrument run at once, the playbooks, skills and subagents, the keys, and the
+connectors at an address are changed only on the page `agent-hub open` opens, or from a browser
+paired with `agent-hub pair --admin`: run there, in a shell on this computer, so only someone who
+could edit `hub.yaml` makes one. It is the usual way in when the Hub is reached over SSH forwarding.
+A connector that runs a program on this computer stays changed only at this computer. An admin
+browser shows "Operator · Admin" under Browsers, where it can be unpaired, and what it changes goes
+in the History with its name.
 
 ## The page
 
