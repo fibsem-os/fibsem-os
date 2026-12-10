@@ -56,6 +56,8 @@ interface Options {
   agents: string[];
   // each subagent's description
   about: Record<string, string>;
+  // each session setting as the playbook loads it; absent is the default
+  now: Record<string, unknown>;
   session: { mode: string[]; knowledge: string[]; numbers: string[] };
 }
 
@@ -747,7 +749,9 @@ function AddChange({
                           onChange={(e) => setValue(name, e.target.value)}
                           className={cn(SELECT, "w-32 text-[12px]")}
                         >
-                          <option value="">as the playbook</option>
+                          <option value="">
+                            {String(options.now[name] ?? "default")}
+                          </option>
                           {choices.map((v) => (
                             <option key={v}>{v}</option>
                           ))}
@@ -757,7 +761,8 @@ function AddChange({
                           value={value(name)}
                           onChange={(e) => setValue(name, e.target.value)}
                           inputMode="numeric"
-                          placeholder="as the playbook"
+                          placeholder={String(options.now[name] ?? "default")}
+                          title="Empty keeps the playbook's own"
                           className="w-32 rounded border border-input bg-background px-2 py-0.5 text-[12px] text-foreground placeholder:text-muted-foreground"
                         />
                       )}

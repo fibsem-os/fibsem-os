@@ -363,6 +363,14 @@ def options(playbook: str, checkout: Path) -> Dict[str, Any]:
         "holds": holds,
         "agents": agents,
         "about": {a: _agent_about(a, checkout) for a in agents},
+        # each session setting as the playbook loads it; None leaves the
+        # harness's own default
+        "now": {
+            "knowledge": "on",
+            **playbooks.load(
+                playbook, checkout, lab=Path("/nonexistent")
+            ).session.as_dict(),
+        },
         "session": {
             "mode": list(playbooks.MODES),
             "knowledge": list(playbooks.KNOWLEDGE),
