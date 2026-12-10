@@ -228,7 +228,7 @@ export function AblationsView() {
             )}
           </Popup>
           <button
-            onClick={() => setAdding(!adding)}
+            onClick={() => setAdding(true)}
             title="New ablation"
             aria-label="New ablation"
             className={cn(ICON, "text-muted-foreground")}
@@ -236,15 +236,14 @@ export function AblationsView() {
             <Plus size={16} />
           </button>
         </div>
-        {adding && (
-          <NewAblation
-            made={(name) => {
-              setAdding(false);
-              setPicked(name);
-            }}
-            cancel={() => setAdding(false)}
-          />
-        )}
+        <NewAblation
+          open={adding}
+          made={(name) => {
+            setAdding(false);
+            setPicked(name);
+          }}
+          cancel={() => setAdding(false)}
+        />
         <nav className="flex flex-col gap-0.5">
           {shownList.map((a) => (
             <button
@@ -277,21 +276,32 @@ export function AblationsView() {
   );
 }
 
+/** The small "New ablation" window: its name and the playbook it starts
+ * from; the changes are added on its page. */
 function NewAblation({
+  open,
   made,
   cancel,
 }: {
+  open: boolean;
   made: (name: string) => void;
   cancel: () => void;
 }) {
   const client = useQueryClient();
   const [name, setName] = useState("");
+  const [playbook, setPlaybook] = useState("autolamella");
+  const playbooks = useQuery({
+    queryKey: ["evals-ablation-options", "autolamella"],
+    enabled: open,
+    queryFn: () =>
+      call<Options>("/evals/ablations/options?playbook=autolamella"),
+  });
   const make = useMutation({
-    mutationFn: (n: string) =>
+    mutationFn: () =>
       call<{ name: string }>("/evals/ablations/save", {
-        name: n,
+        name: name.trim(),
         was: "",
-        data: { playbook: "autolamella" },
+        data: { playbook },
       }),
     onSuccess: async (r) => {
       await client.invalidateQueries({ queryKey: KEY });
@@ -299,33 +309,61 @@ function NewAblation({
       made(r.name);
     },
   });
-  const submit = () => name.trim() && make.mutate(name.trim());
+  const submit = () => name.trim() && make.mutate();
   return (
-    <div className="flex flex-col gap-1.5 pb-1">
-      <div className="flex items-center gap-1.5">
-        <input
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          onKeyDown={(e) =>
-            e.key === "Enter" ? submit() : e.key === "Escape" && cancel()
-          }
-          autoFocus
-          placeholder="Name, e.g. no-verifier"
-          aria-label="New ablation's name"
-          className="min-w-0 flex-1 rounded border border-input bg-background px-2 py-1 text-[13px] text-foreground placeholder:text-muted-foreground"
-        />
-        <button
-          onClick={submit}
-          disabled={make.isPending || !name.trim()}
-          className="shrink-0 cursor-pointer rounded border-0 bg-primary px-2.5 py-1 text-[12px] text-primary-foreground disabled:cursor-default disabled:opacity-40"
+    <Dialog open={open} onOpenChange={(o) => !o && cancel()}>
+      {open && (
+        <DialogContent
+          title="New ablation"
+          className="w-[min(420px,calc(100vw-32px))]"
         >
-          Make
-        </button>
-      </div>
-      {make.error && (
-        <p className="m-0 text-[12px] text-destructive">{make.error.message}</p>
+          <div className="flex flex-col gap-3 p-4 text-[13px]">
+            <label className="flex flex-col gap-1">
+              <span className="text-[12px] text-muted-foreground">Name</span>
+              <input
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && submit()}
+                autoFocus
+                placeholder="e.g. no-verifier"
+                className="rounded border border-input bg-background px-2 py-1 font-mono text-[13px] text-foreground placeholder:text-muted-foreground"
+              />
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="text-[12px] text-muted-foreground">
+                Starts from
+              </span>
+              <select
+                value={playbook}
+                onChange={(e) => setPlaybook(e.target.value)}
+                className={SELECT}
+              >
+                {(playbooks.data?.playbooks ?? [playbook]).map((p) => (
+                  <option key={p}>{p}</option>
+                ))}
+              </select>
+            </label>
+            {make.error && (
+              <p className="m-0 text-[12px] text-destructive">
+                {make.error.message}
+              </p>
+            )}
+            <div className="flex justify-end gap-1.5 pt-1">
+              <Button variant="ghost" onClick={cancel}>
+                Cancel
+              </Button>
+              <Button
+                variant="primary"
+                onClick={submit}
+                disabled={make.isPending || !name.trim()}
+              >
+                Make
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
       )}
-    </div>
+    </Dialog>
   );
 }
 
@@ -470,9 +508,10 @@ function Editor({
           )}
           {draft.changes.map((c, i) => (
             <ChangeRow
-              key={`${c.kind}-${c.name}`}
+              key={i}
               change={c}
               options={options.data}
+              have={draft.changes}
               set={(next) => change(i, next)}
             />
           ))}
@@ -545,12 +584,19 @@ const ROW = "group flex items-center gap-3 rounded px-2 py-1.5 hover:bg-accent";
 function ChangeRow({
   change: c,
   options,
+  have,
   set,
 }: {
   change: Change;
   options?: Options;
+  have: Change[];
   set: (next: Change | null) => void;
 }) {
+  const names = options
+    ? [c.name, ...free(options, have, c.kind)].filter(
+        (n, i, all) => all.indexOf(n) === i,
+      )
+    : [c.name];
   const choices =
     c.kind === "set" && (c.name === "mode" || c.name === "knowledge")
       ? options?.session[c.name]
@@ -562,9 +608,24 @@ function ChangeRow({
           ? "Leaves out"
           : c.kind === "agent"
             ? "Leaves out subagent"
-            : "Sets session"}
+            : "Sets"}
       </span>
-      <span className="font-mono text-[12px]">{c.name}</span>
+      <select
+        value={c.name}
+        onChange={(e) =>
+          set(
+            c.kind === "set"
+              ? { ...c, name: e.target.value, value: start(e.target.value) }
+              : { ...c, name: e.target.value },
+          )
+        }
+        aria-label="What it changes"
+        className={cn(SELECT, "font-mono text-[12px]")}
+      >
+        {names.map((n) => (
+          <option key={n}>{n}</option>
+        ))}
+      </select>
       {c.kind === "set" &&
         (choices ? (
           <select
@@ -599,7 +660,29 @@ function ChangeRow({
   );
 }
 
-/** "Add a change": what the playbook has that isn't changed yet. */
+/** What a change of *kind* could still name: the playbook's parts,
+ * subagents or session settings not changed yet. */
+function free(options: Options, have: Change[], kind: Change["kind"]) {
+  const all =
+    kind === "field"
+      ? options.fields
+      : kind === "agent"
+        ? options.agents
+        : ["mode", "knowledge", ...options.session.numbers];
+  return all.filter((n) => !have.some((c) => c.kind === kind && c.name === n));
+}
+
+/** A new session setting's first value. */
+const start = (name: string) =>
+  name === "mode" ? "code" : name === "knowledge" ? "off" : "";
+
+const KINDS: [Change["kind"], string, string][] = [
+  ["field", "Leave out a part", "skills, tools, rules, reminders…"],
+  ["agent", "Leave out a subagent", "the Verifier, the site finder…"],
+  ["set", "Change a session setting", "mode, knowledge, limits"],
+];
+
+/** "Add a change": pick the kind; the new row then picks what it names. */
 function AddChange({
   options,
   have,
@@ -609,37 +692,6 @@ function AddChange({
   have: Change[];
   add: (c: Change) => void;
 }) {
-  const taken = (kind: Change["kind"], name: string) =>
-    have.some((c) => c.kind === kind && c.name === name);
-  const groups: [string, Change[]][] = [
-    [
-      "Leave out a part",
-      options.fields
-        .filter((f) => !taken("field", f))
-        .map((name) => ({ kind: "field", name })),
-    ],
-    [
-      "Leave out a subagent",
-      options.agents
-        .filter((n) => !taken("agent", n))
-        .map((name) => ({ kind: "agent", name })),
-    ],
-    [
-      "Set a session setting",
-      [
-        ...(["mode", "knowledge"] as const).map(
-          (name): Change => ({
-            kind: "set",
-            name,
-            value: name === "mode" ? "code" : "off",
-          }),
-        ),
-        ...options.session.numbers.map(
-          (name): Change => ({ kind: "set", name, value: "" }),
-        ),
-      ].filter((c) => !taken("set", c.name)),
-    ],
-  ];
   return (
     <Popup
       label="Add a change"
@@ -649,31 +701,34 @@ function AddChange({
           <Plus size={14} /> Add a change
         </Button>
       )}
-      className="w-72"
+      className="w-64"
     >
       {(close) => (
-        <div className="flex flex-col p-1.5 text-[13px]">
-          {groups
-            .filter(([, items]) => items.length)
-            .map(([title, items]) => (
-              <div key={title} className="flex flex-col py-1">
-                <span className="px-2 pb-1 text-[11px] text-muted-foreground">
-                  {title}
+        <div role="menu" className="flex flex-col p-1">
+          {KINDS.map(([kind, title, hint]) => {
+            const first = free(options, have, kind)[0];
+            return (
+              <button
+                key={kind}
+                role="menuitem"
+                disabled={!first}
+                onClick={() => {
+                  add(
+                    kind === "set"
+                      ? { kind, name: first, value: start(first) }
+                      : { kind, name: first },
+                  );
+                  close();
+                }}
+                className="flex cursor-pointer flex-col rounded border-0 bg-transparent px-2 py-1.5 text-left text-foreground hover:bg-accent disabled:cursor-default disabled:opacity-40"
+              >
+                <span className="text-[13px]">{title}</span>
+                <span className="text-[11px] text-muted-foreground">
+                  {hint}
                 </span>
-                {items.map((c) => (
-                  <button
-                    key={c.name}
-                    onClick={() => {
-                      add(c);
-                      close();
-                    }}
-                    className="cursor-pointer rounded border-0 bg-transparent px-2 py-1 text-left font-mono text-[12px] text-foreground hover:bg-accent"
-                  >
-                    {c.name}
-                  </button>
-                ))}
-              </div>
-            ))}
+              </button>
+            );
+          })}
         </div>
       )}
     </Popup>
