@@ -186,7 +186,11 @@ def test_resume_takes_the_slot_for_the_same_session_and_starts_it_again(made):
         "--max-budget-usd",
         "5",
     ]
-    assert env == {"FIBSEM_SERVER_TOKEN": "agent-token", "ANTHROPIC_API_KEY": "key"}
+    assert env == {
+        "FIBSEM_SERVER_TOKEN": "agent-token",
+        "FIBSEM_VIA_HUB": "1",
+        "ANTHROPIC_API_KEY": "key",
+    }
     assert about["resumed"] is True and about["who"] == "pat"
     (line,) = made.history.read()["events"]
     assert line["kind"] == AGENT and line["instrument"] == "Scope 1"

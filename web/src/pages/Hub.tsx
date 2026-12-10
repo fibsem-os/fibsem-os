@@ -617,7 +617,13 @@ function InstrumentView({
         <p className="m-0 text-[13px] text-destructive">{(stop.error as Error).message}</p>
       )}
       {instrument.reachable === false ? (
-        <NotReachable key={instrument.name} instrument={instrument} simulated={simulated} />
+        // A simulator the Hub runs but that doesn't answer is stuck, not
+        // stopped: it is tested like any other, never started a second time.
+        <NotReachable
+          key={instrument.name}
+          instrument={instrument}
+          simulated={simulated && !simulator?.running}
+        />
       ) : !instrument.paired ? (
         <PairCard key={instrument.name} instrument={instrument} simulated={simulated} />
       ) : instrument.reachable === null ? (

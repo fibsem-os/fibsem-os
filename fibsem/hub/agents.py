@@ -64,7 +64,7 @@ from fibsem.ai.agent.manager import (
     write_json,
 )
 from fibsem.api.report import MAX_GOAL
-from fibsem.client.transport import HOST_TOKEN_ENV
+from fibsem.client.transport import HOST_TOKEN_ENV, VIA_HUB_ENV
 from fibsem.gateway.gateway import GatewayRefused
 from fibsem.hub.agent_servers import AT as AGENT_SERVERS_AT
 from fibsem.hub.agent_servers import AgentServers
@@ -188,6 +188,9 @@ class _Held:
     # The agent stopped for good while its gateway couldn't be reached: it
     # carries its session on once the slot is back.
     wakes: bool = False
+    # The Hub's own read found the gateway not answering while away: the
+    # first read that finds it answering again asks for the slot at once.
+    unheard: bool = False
 
 
 class HubAgents:
@@ -413,6 +416,8 @@ class HubAgents:
         env = (
             {HOST_TOKEN_ENV if plain else "FIBSEM_SERVER_TOKEN": token} if token else {}
         )
+        if not plain:
+            env[VIA_HUB_ENV] = "1"
         key = self._api_key()
         if key:
             env[API_KEY] = key
@@ -885,6 +890,8 @@ class HubAgents:
             )
             held.back_at = None
         due = held.lease_s / 3 if held.state == "running" else held.retry_s
+        if held.state != "running" and self._answers_again(name, held):
+            due = 0.0
         if now - max(held.renewed, held.tried) < due:
             return
         held.tried = now
@@ -940,6 +947,20 @@ class HubAgents:
         if held.wakes:
             held.wakes = False
             self._carry_on(name, held, woken=True)
+
+    def _answers_again(self, name: str, held: _Held) -> bool:
+        """Whether *name*'s gateway, which the Hub's own read found not
+        answering while the slot was away, answers again: the slot is asked
+        for at once, not after the rest of a long wait."""
+        answers = self._hub.answers(name)
+        if answers is False:
+            held.unheard = True
+            return False
+        if not answers or not held.unheard:
+            return False
+        held.unheard = False
+        log.info("%s's gateway answers again; asking for the slot now.", name)
+        return True
 
     def _reach_again(self, name: str, held: _Held, agent: Any) -> None:
         """Where the agent reaches its instrument now, in what it is started
