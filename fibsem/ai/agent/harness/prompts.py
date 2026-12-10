@@ -14,10 +14,18 @@ from fibsem.ai.agent import (
     playbooks,
     reminders,
     sources,
+    upload_link,
 )
 from fibsem.ai.agent import handoff as handoff_mod
 from fibsem.ai.agent import watch as watch_mod
-from fibsem.ai.agent.harness.settings import ALARM, BASE_SKILL, NO_CODE, SERVER, log
+from fibsem.ai.agent.harness.settings import (
+    ALARM,
+    BASE_SKILL,
+    NO_CODE,
+    SERVER,
+    UPLOAD_TOOL,
+    log,
+)
 from fibsem.api import report as report_mod
 
 
@@ -55,9 +63,13 @@ def harness_prompt(
     fibsem = not servers or SERVER in servers
     tools = NO_CODE if work is None else code_mode.prompt(work, code, fibsem, grants)
     tools = _name_servers(tools, servers)
-    more = extra_mcp.prompt_lines(extra_mcp.usable()[0] if extras is None else extras)
-    if more:
-        tools += "\n" + more
+    extras = extra_mcp.usable()[0] if extras is None else extras
+    for more in (
+        extra_mcp.prompt_lines(extras),
+        upload_link.prompt_line(extras, UPLOAD_TOOL),
+    ):
+        if more:
+            tools += "\n" + more
     warn = deadline_warn_min or defaults().deadline_warn_min
     return words.prompt.format(tools=tools, deadline_warn_min=f"{warn:g}")
 

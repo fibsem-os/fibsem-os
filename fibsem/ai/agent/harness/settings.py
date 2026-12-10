@@ -4,6 +4,7 @@ import logging
 
 from fibsem.ai.agent import handoff as handoff_mod
 from fibsem.ai.agent import (
+    upload_link,
     wake_policy,
 )
 
@@ -36,6 +37,10 @@ PLAYBOOK_TOOLS = [
 
 # The fresh-context tool (`handoff`), on the same in-process server.
 HANDOFF_TOOL = f"mcp__{HARNESS_SERVER}__{handoff_mod.TOOL}"
+
+# Sending a file to a lab server's upload link (`upload_link`), on the same
+# in-process server: granted only when a lab server gives links.
+UPLOAD_TOOL = f"mcp__{HARNESS_SERVER}__{upload_link.TOOL}"
 
 # The server's level gate decides what the fibsem tools may do, so they need no
 # prompt; ToolSearch only finds them. The session's subagents are added
