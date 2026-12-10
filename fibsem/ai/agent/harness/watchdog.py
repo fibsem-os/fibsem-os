@@ -11,10 +11,11 @@ question anyway.
 """
 
 import time
-from datetime import datetime, timedelta
+from datetime import timedelta
 from typing import List, Optional
 
 from fibsem.ai.agent.harness.settings import RESTARTS_MAX, WATCHDOG_RESTART_S
+from fibsem.util import timestamps
 
 # What `Watchdog.step` says to do.
 CHECK, RESTART, TELL = "check", "restart", "tell"
@@ -104,7 +105,9 @@ def clock(monotonic: Optional[float]) -> str:
     """*monotonic* as this computer's time of day, HH:MM:SS."""
     if monotonic is None:
         return "unknown"
-    when = datetime.now() - timedelta(seconds=time.monotonic() - monotonic)
+    when = timestamps.now().astimezone() - timedelta(
+        seconds=time.monotonic() - monotonic
+    )
     return when.strftime("%H:%M:%S")
 
 
