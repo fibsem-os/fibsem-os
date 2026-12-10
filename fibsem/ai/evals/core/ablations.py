@@ -33,7 +33,7 @@ from typing import Any, Dict, List, Optional
 
 import yaml
 
-from fibsem.ai.agent import playbooks
+from fibsem.ai.agent import playbooks, sources
 from fibsem.ai.evals.core.folders import Roots, paths
 
 SUFFIX = ".ablation.yaml"
@@ -348,16 +348,53 @@ def options(playbook: str, checkout: Path) -> Dict[str, Any]:
         ]
         for entry in entries:
             agents += [a for a in entry.get("agents") or [] if a not in agents]
+    holds = {
+        f: [
+            n
+            for name, data in written
+            if name != playbooks.DEFAULT
+            for n in _entries(data.get(f))
+        ]
+        for f in fields
+    }
     return {
         "playbooks": playbooks.available(checkout),
         "fields": fields,
+        "holds": holds,
         "agents": agents,
+        "about": {a: _agent_about(a, checkout) for a in agents},
         "session": {
             "mode": list(playbooks.MODES),
             "knowledge": list(playbooks.KNOWLEDGE),
             "numbers": [k for k in playbooks.NUMBERS],
         },
     }
+
+
+def _entries(value: Any) -> List[str]:
+    """A playbook field's entries by name, for a short listing."""
+    if isinstance(value, dict):
+        return [str(k) for k in value]
+    if isinstance(value, list):
+        return [
+            str(v.get("skill") or v.get("name") or "an entry")
+            if isinstance(v, dict)
+            else str(v)
+            for v in value
+        ]
+    return [] if value is None else [str(value)]
+
+
+def _agent_about(name: str, checkout: Path) -> str:
+    """A subagent's description, from its file's front matter."""
+    path = sources.agent_file(name, checkout)
+    if path is None:
+        return ""
+    text = path.read_text(encoding="utf-8")
+    if not text.startswith("---"):
+        return ""
+    head = yaml.safe_load(text.split("---", 2)[1]) or {}
+    return str(head.get("description") or "") if isinstance(head, dict) else ""
 
 
 def text_of(data: Dict[str, Any]) -> str:

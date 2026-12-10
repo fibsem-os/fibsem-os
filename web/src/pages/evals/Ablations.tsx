@@ -51,7 +51,11 @@ interface Ablation {
 interface Options {
   playbooks: string[];
   fields: string[];
+  // each part's entries by name, in the playbook and what it extends
+  holds: Record<string, string[]>;
   agents: string[];
+  // each subagent's description
+  about: Record<string, string>;
   session: { mode: string[]; knowledge: string[]; numbers: string[] };
 }
 
@@ -511,7 +515,6 @@ function Editor({
               key={i}
               change={c}
               options={options.data}
-              have={draft.changes}
               set={(next) => change(i, next)}
             />
           ))}
@@ -520,7 +523,7 @@ function Editor({
           <AddChange
             options={options.data}
             have={draft.changes}
-            add={(c) => setDraft({ ...draft, changes: [...draft.changes, c] })}
+            apply={(changes) => setDraft({ ...draft, changes })}
           />
         )}
       </section>
@@ -584,19 +587,12 @@ const ROW = "group flex items-center gap-3 rounded px-2 py-1.5 hover:bg-accent";
 function ChangeRow({
   change: c,
   options,
-  have,
   set,
 }: {
   change: Change;
   options?: Options;
-  have: Change[];
   set: (next: Change | null) => void;
 }) {
-  const names = options
-    ? [c.name, ...free(options, have, c.kind)].filter(
-        (n, i, all) => all.indexOf(n) === i,
-      )
-    : [c.name];
   const choices =
     c.kind === "set" && (c.name === "mode" || c.name === "knowledge")
       ? options?.session[c.name]
@@ -608,24 +604,9 @@ function ChangeRow({
           ? "Leaves out"
           : c.kind === "agent"
             ? "Leaves out subagent"
-            : "Sets"}
+            : "Sets session"}
       </span>
-      <select
-        value={c.name}
-        onChange={(e) =>
-          set(
-            c.kind === "set"
-              ? { ...c, name: e.target.value, value: start(e.target.value) }
-              : { ...c, name: e.target.value },
-          )
-        }
-        aria-label="What it changes"
-        className={cn(SELECT, "font-mono text-[12px]")}
-      >
-        {names.map((n) => (
-          <option key={n}>{n}</option>
-        ))}
-      </select>
+      <span className="font-mono text-[12px]">{c.name}</span>
       {c.kind === "set" &&
         (choices ? (
           <select
@@ -660,78 +641,220 @@ function ChangeRow({
   );
 }
 
-/** What a change of *kind* could still name: the playbook's parts,
- * subagents or session settings not changed yet. */
-function free(options: Options, have: Change[], kind: Change["kind"]) {
-  const all =
-    kind === "field"
-      ? options.fields
-      : kind === "agent"
-        ? options.agents
-        : ["mode", "knowledge", ...options.session.numbers];
-  return all.filter((n) => !have.some((c) => c.kind === kind && c.name === n));
-}
-
-/** A new session setting's first value. */
-const start = (name: string) =>
-  name === "mode" ? "code" : name === "knowledge" ? "off" : "";
-
-const KINDS: [Change["kind"], string, string][] = [
-  ["field", "Leave out a part", "skills, tools, rules, reminders…"],
-  ["agent", "Leave out a subagent", "the Verifier, the site finder…"],
-  ["set", "Change a session setting", "mode, knowledge, limits"],
-];
-
-/** "Add a change": pick the kind; the new row then picks what it names. */
+/** "Add a change": a window with the playbook's parts, its subagents and
+ * the session settings side by side; a click leaves a part or subagent out
+ * (again: keeps it), a setting is set by its control. Done puts the result
+ * on the page, unsaved. */
 function AddChange({
   options,
   have,
-  add,
+  apply,
 }: {
   options: Options;
   have: Change[];
-  add: (c: Change) => void;
+  apply: (changes: Change[]) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [next, setNext] = useState<Change[]>(have);
+  const out = (kind: Change["kind"], name: string) =>
+    next.some((c) => c.kind === kind && c.name === name);
+  const toggle = (kind: "field" | "agent", name: string) =>
+    setNext(
+      out(kind, name)
+        ? next.filter((c) => !(c.kind === kind && c.name === name))
+        : [...next, { kind, name }],
+    );
+  const value = (name: string) => {
+    const found = next.find((c) => c.kind === "set" && c.name === name);
+    return found?.kind === "set" ? found.value : "";
+  };
+  const setValue = (name: string, v: string) =>
+    setNext([
+      ...next.filter((c) => !(c.kind === "set" && c.name === name)),
+      ...(v === "" ? [] : [{ kind: "set" as const, name, value: v }]),
+    ]);
+  const settings = ["mode", "knowledge", ...options.session.numbers];
+  return (
+    <>
+      <Button
+        variant="ghost"
+        className="self-start"
+        onClick={() => {
+          setNext(have);
+          setOpen(true);
+        }}
+      >
+        <Plus size={14} /> Add a change
+      </Button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        {open && (
+          <DialogContent
+            title="Changes to the playbook"
+            className="w-[min(1100px,calc(100vw-32px))]"
+          >
+            <div className="grid min-h-0 flex-1 grid-cols-3 divide-x divide-border overflow-hidden text-[13px]">
+              <Column
+                title="Leave out a part"
+                hint="Click a part to leave it out of the playbook"
+              >
+                {options.fields.map((f) => (
+                  <Pick
+                    key={f}
+                    name={f}
+                    detail={(options.holds[f] ?? []).join(", ")}
+                    out={out("field", f)}
+                    toggle={() => toggle("field", f)}
+                  />
+                ))}
+              </Column>
+              <Column
+                title="Leave out a subagent"
+                hint="Click a subagent to take it out of every entry"
+              >
+                {options.agents.map((a) => (
+                  <Pick
+                    key={a}
+                    name={a}
+                    detail={options.about[a] ?? ""}
+                    out={out("agent", a)}
+                    toggle={() => toggle("agent", a)}
+                  />
+                ))}
+              </Column>
+              <Column
+                title="Change a session setting"
+                hint="Empty keeps the playbook's own"
+              >
+                {settings.map((name) => {
+                  const choices =
+                    name === "mode" || name === "knowledge"
+                      ? options.session[name]
+                      : null;
+                  return (
+                    <label
+                      key={name}
+                      className={cn(
+                        "flex items-center gap-2 rounded px-2 py-1",
+                        value(name) && "bg-accent",
+                      )}
+                    >
+                      <span className="min-w-0 flex-1 truncate font-mono text-[12px]">
+                        {name}
+                      </span>
+                      {choices ? (
+                        <select
+                          value={value(name)}
+                          onChange={(e) => setValue(name, e.target.value)}
+                          className={cn(SELECT, "w-32 text-[12px]")}
+                        >
+                          <option value="">as the playbook</option>
+                          {choices.map((v) => (
+                            <option key={v}>{v}</option>
+                          ))}
+                        </select>
+                      ) : (
+                        <input
+                          value={value(name)}
+                          onChange={(e) => setValue(name, e.target.value)}
+                          inputMode="numeric"
+                          placeholder="as the playbook"
+                          className="w-32 rounded border border-input bg-background px-2 py-0.5 text-[12px] text-foreground placeholder:text-muted-foreground"
+                        />
+                      )}
+                    </label>
+                  );
+                })}
+              </Column>
+            </div>
+            <div className="flex items-center gap-1.5 border-t border-border px-4 py-3">
+              <span className="text-[12px] text-muted-foreground">
+                {next.length} {next.length === 1 ? "change" : "changes"}
+              </span>
+              <Button
+                variant="ghost"
+                className="ml-auto"
+                onClick={() => setOpen(false)}
+              >
+                Cancel
+              </Button>
+              <Button
+                variant="primary"
+                onClick={() => {
+                  apply(next);
+                  setOpen(false);
+                }}
+              >
+                Done
+              </Button>
+            </div>
+          </DialogContent>
+        )}
+      </Dialog>
+    </>
+  );
+}
+
+function Column({
+  title,
+  hint,
+  children,
+}: {
+  title: string;
+  hint: string;
+  children: ReactNode;
 }) {
   return (
-    <Popup
-      label="Add a change"
-      side="below"
-      trigger={(_, toggle) => (
-        <Button variant="ghost" className="self-start" onClick={toggle}>
-          <Plus size={14} /> Add a change
-        </Button>
+    <section className="flex min-h-0 flex-col gap-1 overflow-y-auto p-3">
+      <Heading>{title}</Heading>
+      <p className="m-0 pb-1 text-[11px] text-muted-foreground">{hint}</p>
+      {children}
+    </section>
+  );
+}
+
+/** A part or subagent: a click leaves it out, another keeps it. */
+function Pick({
+  name,
+  detail,
+  out,
+  toggle,
+}: {
+  name: string;
+  detail: string;
+  out: boolean;
+  toggle: () => void;
+}) {
+  return (
+    <button
+      onClick={toggle}
+      aria-pressed={out}
+      title={out ? "Left out: click to keep it" : "Click to leave it out"}
+      className={cn(
+        "flex cursor-pointer flex-col gap-0.5 rounded border-0 px-2 py-1.5 text-left",
+        out ? "bg-accent" : "bg-transparent hover:bg-accent",
       )}
-      className="w-64"
     >
-      {(close) => (
-        <div role="menu" className="flex flex-col p-1">
-          {KINDS.map(([kind, title, hint]) => {
-            const first = free(options, have, kind)[0];
-            return (
-              <button
-                key={kind}
-                role="menuitem"
-                disabled={!first}
-                onClick={() => {
-                  add(
-                    kind === "set"
-                      ? { kind, name: first, value: start(first) }
-                      : { kind, name: first },
-                  );
-                  close();
-                }}
-                className="flex cursor-pointer flex-col rounded border-0 bg-transparent px-2 py-1.5 text-left text-foreground hover:bg-accent disabled:cursor-default disabled:opacity-40"
-              >
-                <span className="text-[13px]">{title}</span>
-                <span className="text-[11px] text-muted-foreground">
-                  {hint}
-                </span>
-              </button>
-            );
-          })}
-        </div>
+      <span className="flex items-center gap-2">
+        <span
+          className={cn(
+            "min-w-0 flex-1 truncate font-mono text-[12px]",
+            out ? "text-muted-foreground line-through" : "text-foreground",
+          )}
+        >
+          {name}
+        </span>
+        {out && (
+          <span className="shrink-0 text-[11px] text-muted-foreground">
+            left out
+          </span>
+        )}
+      </span>
+      {detail && (
+        <span className="line-clamp-2 text-[11px] text-muted-foreground">
+          {detail}
+        </span>
       )}
-    </Popup>
+    </button>
   );
 }
 
