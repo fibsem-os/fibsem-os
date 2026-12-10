@@ -29,6 +29,7 @@ from fibsem.ai.evals.tasks.grid_selection import task as selection_task
 from fibsem.ai.evals.tasks.milling_polishing import task as polishing_task
 from fibsem.ai.evals.tasks.site_coincidence import task as coincidence_task
 from fibsem.ai.evals.tasks.site_placement import task as placement_task
+from fibsem.geometry.saved_images import image_pixel_size, image_shape
 
 LARGEST = 2000  # px, the longest side of an image sent to the page
 IMAGE_SUFFIXES = (".tif", ".tiff", ".png", ".jpg", ".jpeg")
@@ -119,7 +120,6 @@ def _image_scale(path: Path) -> Optional[Dict[str, Any]]:
     pixel size."""
     if path.suffix.lower() not in (".tif", ".tiff") or not path.is_file():
         return None
-    from fibsem.geometry.saved_images import image_pixel_size, image_shape
 
     try:
         pixel = image_pixel_size(str(path))
