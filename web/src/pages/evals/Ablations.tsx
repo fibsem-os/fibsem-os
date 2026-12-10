@@ -77,6 +77,20 @@ type FileData = Record<string, unknown>;
 
 const KEY = ["evals-ablations"];
 
+// A playbook part by what it is; the field's own name where none is given.
+const PART_NAMES: Record<string, string> = {
+  agents: "Subagents",
+  skills: "Skills",
+  optional: "Optional skills",
+  tools: "Tools loaded at the start",
+  mcp: "Lab servers",
+  hooks: "Hooks",
+  reminders: "Reminders",
+  rules: "Rules",
+  scores: "Scored results",
+  second_look: "Second looks",
+};
+
 const ICON =
   "flex shrink-0 cursor-pointer items-center rounded border-0 bg-transparent p-1.5 hover:bg-accent hover:text-foreground";
 
@@ -356,7 +370,7 @@ function NewAblation({
                 onKeyDown={(e) => e.key === "Enter" && submit()}
                 autoFocus
                 placeholder="e.g. no-verifier"
-                className="rounded border border-input bg-background px-2 py-1 font-mono text-[13px] text-foreground placeholder:text-muted-foreground"
+                className="rounded border border-input bg-background px-2 py-1 text-[13px] text-foreground placeholder:text-muted-foreground"
               />
             </label>
             <label className="flex flex-col gap-1">
@@ -555,7 +569,7 @@ function Editor({
       </section>
 
       <section className="flex flex-col gap-2">
-        <Heading>What the agent gets</Heading>
+        <Heading>What the agent loads, against plain {a.playbook}</Heading>
         {dirty ? (
           <p className="m-0 text-muted-foreground">
             Save to see the playbook it builds.
@@ -629,15 +643,22 @@ function ChangeRow({
         {c.kind === "set" ? "Sets session" : "Leaves out"}
       </span>
       {c.kind === "entry" ? (
-        <span className="min-w-0 truncate font-mono text-[12px]" title={c.name}>
-          <span className="text-muted-foreground">{c.field} · </span>
+        <span className="min-w-0 truncate" title={c.name}>
           {c.name}
+          <span className="text-muted-foreground">
+            {" "}
+            from {(PART_NAMES[c.field] ?? c.field).toLowerCase()}
+          </span>
         </span>
       ) : (
-        <span className="font-mono text-[12px]">
-          {c.name}
-          {c.kind === "field" && (
-            <span className="text-muted-foreground"> (all of it)</span>
+        <span>
+          {c.kind === "field" ? (
+            <>
+              {PART_NAMES[c.name] ?? c.name}
+              <span className="text-muted-foreground">, all of it</span>
+            </>
+          ) : (
+            c.name
           )}
         </span>
       )}
@@ -675,10 +696,10 @@ function ChangeRow({
   );
 }
 
-/** "Add a change": a window with the playbook's parts and their entries,
- * its subagents, and the session settings side by side. A click on a part's
- * name leaves all of it out, on an entry just that entry; again keeps it. A
- * setting is set by its control. Done puts the result on the page, unsaved. */
+/** "Add a change": a window of three columns. The playbook's parts (its
+ * subagents one of them); the part picked, its entries, each left out (or
+ * kept again) with a click, or all of it at once; the session settings, each
+ * set by its control. Done puts the result on the page, unsaved. */
 function AddChange({
   options,
   have,
@@ -690,6 +711,7 @@ function AddChange({
 }) {
   const [open, setOpen] = useState(false);
   const [next, setNext] = useState<Change[]>(have);
+  const [picked, setPicked] = useState(options.fields[0] ?? "");
   const wholeOut = (field: string) =>
     next.some((c) => c.kind === "field" && c.name === field);
   const entryOut = (field: string, name: string) =>
@@ -725,18 +747,6 @@ function AddChange({
       ...(v === "" ? [] : [{ kind: "set" as const, name, value: v }]),
     ]);
   const settings = ["mode", "knowledge", ...options.session.numbers];
-  const part = (field: string, about?: Record<string, string>) => (
-    <Part
-      key={field}
-      field={field}
-      entries={options.holds[field] ?? []}
-      about={about}
-      whole={wholeOut(field)}
-      out={(name) => entryOut(field, name)}
-      toggleWhole={() => toggleWhole(field)}
-      toggle={(name) => toggleEntry(field, name)}
-    />
-  );
   return (
     <>
       <Button
@@ -756,20 +766,49 @@ function AddChange({
             className="w-[min(1100px,calc(100vw-32px))]"
           >
             <div className="grid min-h-0 flex-1 grid-cols-3 divide-x divide-border overflow-hidden text-[13px]">
-              <Column
-                title="Leave out"
-                hint="Click a part's name to leave all of it out, or one entry"
-              >
-                {options.fields
-                  .filter((f) => f !== "agents")
-                  .map((f) => part(f))}
+              <Column title="Parts" hint="Pick a part to see what it holds">
+                {options.fields.map((f) => {
+                  const entries = options.holds[f] ?? [];
+                  const some = entries.filter((e) => entryOut(f, e)).length;
+                  return (
+                    <button
+                      key={f}
+                      onClick={() => setPicked(f)}
+                      className={cn(
+                        "flex cursor-pointer items-center gap-2 rounded border-0 px-2 py-1.5 text-left text-foreground",
+                        f === picked
+                          ? "bg-accent"
+                          : "bg-transparent hover:bg-accent",
+                      )}
+                    >
+                      <span className="min-w-0 flex-1 truncate">
+                        {PART_NAMES[f] ?? f}
+                      </span>
+                      <span className="shrink-0 text-[11px] text-muted-foreground">
+                        {wholeOut(f)
+                          ? "all left out"
+                          : some
+                            ? `${some} of ${entries.length} left out`
+                            : entries.length}
+                      </span>
+                    </button>
+                  );
+                })}
               </Column>
               <Column
-                title="Subagents"
-                hint="Taken out wherever they're named, optional skills too"
+                title={PART_NAMES[picked] ?? picked}
+                hint="Click an entry to leave it out; again to keep it"
               >
-                {options.fields.includes("agents") &&
-                  part("agents", options.about)}
+                {picked && (
+                  <Entries
+                    entries={options.holds[picked] ?? []}
+                    about={picked === "agents" ? options.about : undefined}
+                    whole={wholeOut(picked)}
+                    out={(name) => entryOut(picked, name)}
+                    toggleWhole={() => toggleWhole(picked)}
+                    toggle={(name) => toggleEntry(picked, name)}
+                  />
+                )}
               </Column>
               <Column
                 title="Session settings"
@@ -788,9 +827,7 @@ function AddChange({
                         value(name) && "bg-accent",
                       )}
                     >
-                      <span className="min-w-0 flex-1 truncate font-mono text-[12px]">
-                        {name}
-                      </span>
+                      <span className="min-w-0 flex-1 truncate">{name}</span>
                       {choices ? (
                         <select
                           value={value(name)}
@@ -865,10 +902,9 @@ function Column({
   );
 }
 
-/** One part of the playbook: its name (a click: all of it out) over its
- * entries (a click: that one out). Subagents show their descriptions. */
-function Part({
-  field,
+/** A part's entries, each left out or kept with a click, under a switch
+ * for all of it. Subagents show their descriptions. */
+function Entries({
   entries,
   about,
   whole,
@@ -876,7 +912,6 @@ function Part({
   toggleWhole,
   toggle,
 }: {
-  field: string;
   entries: string[];
   about?: Record<string, string>;
   whole: boolean;
@@ -884,71 +919,55 @@ function Part({
   toggleWhole: () => void;
   toggle: (name: string) => void;
 }) {
-  const struck = (on: boolean) =>
-    on ? "text-muted-foreground line-through" : "text-foreground";
   return (
-    <div className="flex flex-col gap-0.5 pb-2">
-      <button
+    <>
+      <Button
+        variant={whole ? "default" : "ghost"}
+        className="mb-1 self-start"
         onClick={toggleWhole}
-        aria-pressed={whole}
-        title={
-          whole
-            ? "All left out: click to keep it"
-            : "Click to leave all of it out"
-        }
-        className={cn(
-          "flex cursor-pointer items-center gap-2 rounded border-0 px-2 py-1 text-left",
-          whole ? "bg-accent" : "bg-transparent hover:bg-accent",
-        )}
       >
-        <span
-          className={cn(
-            "min-w-0 flex-1 font-mono text-[12px] font-semibold",
-            struck(whole),
-          )}
-        >
-          {field}
-        </span>
-        {whole && (
-          <span className="shrink-0 text-[11px] text-muted-foreground">
-            all left out
-          </span>
-        )}
-      </button>
-      <div className={cn("flex gap-1 pl-2", about ? "flex-col" : "flex-wrap")}>
-        {entries.map((name) => {
-          const isOut = whole || out(name);
-          return (
-            <button
-              key={name}
-              disabled={whole}
-              onClick={() => toggle(name)}
-              aria-pressed={isOut}
-              title={
-                isOut ? "Left out: click to keep it" : "Click to leave it out"
-              }
-              className={cn(
-                "flex max-w-full cursor-pointer flex-col rounded border-0 px-1.5 py-0.5 text-left disabled:cursor-default",
-                isOut && !whole
-                  ? "bg-accent"
-                  : "bg-transparent hover:bg-accent",
-              )}
-            >
+        {whole ? "Keep all of it" : "Leave all of it out"}
+      </Button>
+      {entries.map((name) => {
+        const isOut = whole || out(name);
+        return (
+          <button
+            key={name}
+            disabled={whole}
+            onClick={() => toggle(name)}
+            aria-pressed={isOut}
+            title={
+              isOut ? "Left out: click to keep it" : "Click to leave it out"
+            }
+            className={cn(
+              "flex cursor-pointer flex-col gap-0.5 rounded border-0 px-2 py-1.5 text-left disabled:cursor-default",
+              isOut ? "bg-accent" : "bg-transparent hover:bg-accent",
+            )}
+          >
+            <span className="flex items-center gap-2">
               <span
-                className={cn("truncate font-mono text-[11px]", struck(isOut))}
+                className={cn(
+                  "min-w-0 flex-1",
+                  isOut ? "text-muted-foreground" : "text-foreground",
+                )}
               >
                 {name}
               </span>
-              {about?.[name] && (
-                <span className="line-clamp-2 text-[11px] text-muted-foreground">
-                  {about[name]}
+              {isOut && (
+                <span className="shrink-0 text-[11px] text-muted-foreground">
+                  left out
                 </span>
               )}
-            </button>
-          );
-        })}
-      </div>
-    </div>
+            </span>
+            {about?.[name] && (
+              <span className="line-clamp-2 text-[12px] text-muted-foreground">
+                {about[name]}
+              </span>
+            )}
+          </button>
+        );
+      })}
+    </>
   );
 }
 
@@ -967,16 +986,14 @@ function DifferenceRow({ d }: { d: Difference }) {
         {gone.map((n) => (
           <span
             key={`-${n}`}
-            className="rounded bg-accent px-1.5 font-mono text-[12px] text-muted-foreground line-through"
+            className="rounded bg-accent px-1.5 text-[12px]"
+            title="Left out"
           >
-            {n}
+            − {n}
           </span>
         ))}
         {came.map((n) => (
-          <span
-            key={`+${n}`}
-            className="rounded bg-accent px-1.5 font-mono text-[12px]"
-          >
+          <span key={`+${n}`} className="rounded bg-accent px-1.5 text-[12px]">
             + {n}
           </span>
         ))}
@@ -987,7 +1004,7 @@ function DifferenceRow({ d }: { d: Difference }) {
     );
   } else {
     body = (
-      <span className="font-mono text-[12px]">
+      <span>
         <span className="text-muted-foreground">
           {String(d.before ?? "unset")}
         </span>
@@ -998,8 +1015,8 @@ function DifferenceRow({ d }: { d: Difference }) {
   }
   return (
     <li className="flex items-baseline gap-3 px-2">
-      <span className="w-32 shrink-0 font-mono text-[12px] text-muted-foreground">
-        {d.field}
+      <span className="w-40 shrink-0 text-muted-foreground">
+        {PART_NAMES[d.field] ?? d.field}
       </span>
       {body}
     </li>
