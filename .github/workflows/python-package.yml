@@ -151,7 +151,11 @@ jobs:
         part: [1, 2]
     # The first part keeps the plain name, which branch rules may require.
     name: ${{ matrix.part == 1 && 'ui-tests' || 'ui-tests (2 of 2)' }}
-    runs-on: ubuntu-latest
+    # Pinned, not ubuntu-latest: this job installs system packages with apt, and on
+    # the 26.04 image `apt-get update` reads only Microsoft's package list, never
+    # the Ubuntu archive, so libgl1 and libegl1 cannot be found. Move the pin up
+    # once a newer image installs them again.
+    runs-on: ubuntu-24.04
     steps:
     - uses: actions/checkout@v7
     - name: Set up Python
