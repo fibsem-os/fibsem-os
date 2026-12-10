@@ -13,6 +13,7 @@ from typing import Any, Dict, List, Optional
 
 import yaml
 
+from fibsem.ai.evals.core.cases import FORMAT
 from fibsem.ai.evals.real import inputs
 from fibsem.ai.evals.real.record import (
     SETUP,
@@ -23,6 +24,12 @@ from fibsem.ai.evals.real.record import (
     event_time,
     seconds,
 )
+from fibsem.ai.evals.tasks.site_coincidence import task as ct
+from fibsem.ai.evals.tasks.site_placement import make as pm
+from fibsem.ai.evals.tasks.site_placement import task as pt
+from fibsem.geometry.projection import BeamStageProjection, surface_foreshortening
+from fibsem.geometry.saved_images import stage_projector
+from fibsem.structures.image import FibsemImage
 
 TASKS = (
     "site-placement-static",
@@ -64,8 +71,6 @@ def _new(out: Path, task: str, name: str) -> Path:
 
 
 def _write(folder: Path, case: Dict[str, Any]) -> Path:
-    from fibsem.ai.evals.core.cases import FORMAT
-
     head = {"id": case.pop("id"), "task": case.pop("task"), "tier": "real"}
     case = {**head, "format": FORMAT, "status": "draft", **case}
     (folder / "case.yaml").write_text(yaml.safe_dump(case, sort_keys=False, width=100))
@@ -74,8 +79,6 @@ def _write(folder: Path, case: Dict[str, Any]) -> Path:
 
 def _scale(image: Path) -> Dict[str, Any]:
     """The saved image's size and pixel size; refused when it records none."""
-    from fibsem.geometry.saved_images import stage_projector
-
     block, _ = stage_projector(str(image))
     if not block.get("pixel_size"):
         raise FromRunError(f"{image.name} records no pixel size")
@@ -94,8 +97,6 @@ def task_config_at(run: RunRecord, item: str, t: float) -> Dict[str, Any]:
     sizes from *item*'s config at *t* and the protocol's pattern points: the
     lamella's final points would give its placement away. An older protocol
     calls them ``tasks``; with none saved, the lamella's own configs stand in."""
-    from fibsem.ai.evals.tasks.site_placement.make import _plain
-
     tasks = (
         run.protocol.get("task_config")
         or run.protocol.get("tasks")
@@ -120,7 +121,7 @@ def task_config_at(run: RunRecord, item: str, t: float) -> Dict[str, Any]:
                 point = (stage.get("pattern") or {}).get("point")
                 stage["pattern"] = copy.deepcopy(lam["pattern"])
                 stage["pattern"]["point"] = point
-        config[name] = _plain(out)
+        config[name] = pm._plain(out)
     return config
 
 
@@ -167,9 +168,6 @@ def make_placement(
 ) -> Made:
     """*reject_site*: the review's Reject means the site shouldn't be milled at all."""
     import tifffile
-
-    from fibsem.ai.evals.tasks.site_placement import make as pm
-    from fibsem.ai.evals.tasks.site_placement import task as pt
 
     _lamella(run, item)
     image, poi = inputs.placement_inputs(run, item)
@@ -257,8 +255,6 @@ def make_placement(
 
 def make_coincidence(run: RunRecord, item: str, out: Path) -> Made:
     """Setup's post-tilt pair, before coincidence was corrected; the key to mark."""
-    from fibsem.ai.evals.tasks.site_coincidence import task as ct
-    from fibsem.structures.image import FibsemImage
 
     _lamella(run, item)
     pair = inputs.coincidence_pair(run, item)
@@ -372,8 +368,6 @@ def make_polishing(
 def foreshortening(path: Path) -> Optional[float]:
     """How much shorter the film looks up the image than across (1 face on),
     from the saved image's own geometry; None when it has none."""
-    from fibsem.geometry.projection import BeamStageProjection, surface_foreshortening
-    from fibsem.structures.image import FibsemImage
 
     image = FibsemImage.load(str(path))
     projection = BeamStageProjection.from_image(image)

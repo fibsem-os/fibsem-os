@@ -11,6 +11,8 @@ from typing import Any, Dict, Iterable, List, Optional
 
 import yaml
 
+from fibsem.ai.agent import files
+from fibsem.ai.evals import tasks as eval_tasks
 from fibsem.ai.evals.sim.create import origin
 from fibsem.util import timestamps
 
@@ -41,16 +43,12 @@ def event_time(event: Dict[str, Any]) -> float:
 
 def review_names(task: str) -> tuple:
     """The review item scores that answer *task*: its review_item and older names."""
-    from fibsem.ai.evals.tasks import get
-
-    found = get(task)
+    found = eval_tasks.get(task)
     own = (found.review_item,) if found and found.review_item else ()
     return own + OLD_REVIEW_NAMES.get(task, ())
 
 
 def default_session_roots() -> List[Path]:
-    from fibsem.ai.agent import files
-
     return [files.sessions_root()]
 
 
