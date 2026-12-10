@@ -296,6 +296,26 @@ def test_a_drop_the_review_accepted_keys_a_reject(tmp_path, microscope):
     assert key["reject"] is True and "target_px" not in key
 
 
+def test_a_missing_decided_image_leaves_the_placement_to_mark(tmp_path, microscope):
+    run_dir = _write_run(tmp_path, microscope, review={"choice": "Accept"})
+    events = run_dir / "events.jsonl"
+    events.write_text(events.read_text().replace("position_ib.tif", "gone_ib.tif"))
+    made = make.make_placement(_record(run_dir), "01-test", tmp_path / "cases")
+    key = _case(made.folder)["key"]
+    assert key["status"].startswith("todo: mark") and "target_px" not in key
+    assert any("decided image" in n for n in made.notes)
+
+
+@pytest.mark.parametrize("choice, rejects", [("Reject", True), ("Accept", False)])
+def test_reject_site_keys_only_a_reject(tmp_path, microscope, choice, rejects):
+    run = _record(
+        _write_run(tmp_path, microscope, review={"choice": choice, "note": "no"})
+    )
+    made = make.make_placement(run, "01-test", tmp_path / "cases", reject_site=True)
+    assert (_case(made.folder)["key"].get("reject") is True) is rejects
+    assert any("ignored" in n for n in made.notes) is not rejects
+
+
 def test_polishing_passes_are_the_checks_after_each_pass_in_order(tmp_path, microscope):
     run_dir = _write_run(tmp_path, microscope)
     checks = run_dir / "01-test" / "checks"
