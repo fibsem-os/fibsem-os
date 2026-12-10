@@ -138,10 +138,8 @@ def test_the_shipped_playbooks_build_on_the_base(checkout):
         # The plain playbook alone lowers what a run may spend: nobody
         # watches an agent with no instrument.
         budget = 20 if name == "plain" else base.session.max_budget_usd
-        # AutoLamella runs at medium effort: its run time goes on the model.
-        effort = "medium" if name.startswith("autolamella") else base.session.effort
         assert found.session == dataclasses.replace(
-            base.session, max_budget_usd=budget, effort=effort
+            base.session, max_budget_usd=budget
         ), "they keep the base's settings"
         # Another instrument kind's stand on their own: the base's rules are a
         # FIB-SEM's.
