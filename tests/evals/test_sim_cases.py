@@ -2,6 +2,7 @@
 rules, the key against the rendered overview, and sim scores kept apart."""
 
 import json
+import shutil
 
 import numpy as np
 import pytest
@@ -195,7 +196,11 @@ def test_run_only_the_sim_tier(bare, tmp_path, capsys, monkeypatch):
 
 
 def test_draft_cases_run_only_when_asked(bare, tmp_path, monkeypatch):
-    out, folders = bare
+    # A copy, so marking a case as a draft does not reach the other tests that
+    # share the module's cases.
+    out = tmp_path / "cases"
+    shutil.copytree(bare[0], out)
+    folders = [out / f.relative_to(bare[0]) for f in bare[1]]
     # Only keyed cases run, and the bare grid's grid-selection case is not keyed.
     folder = next(f for f in folders if load_case(f).status == "keyed")
     case = folder / "case.yaml"
