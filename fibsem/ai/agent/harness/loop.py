@@ -1265,6 +1265,11 @@ class Harness:
         await self._urgent.wait()
         if self._stopping.is_set():
             return
+        if getattr(self._agent, "cli_state", None) == "idle":
+            # Nothing to cut short: an interrupt into an idle CLI gets no
+            # answer, and the line goes in as the next turn's prompt.
+            log.info("An urgent line while the agent is idle: it is the next turn.")
+            return
         log.info("An urgent line: interrupting the agent's turn.")
         self._cut_short = True
         try:

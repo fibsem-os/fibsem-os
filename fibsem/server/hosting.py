@@ -225,7 +225,9 @@ class AppServerHost:
         Stopping takes no control, so nothing refuses it. A stage move has no
         stop and finishes.
 
-        Returns the stopped action, or None when the agent was doing nothing.
+        Returns the stopped action, or None when the agent was doing nothing:
+        an action the agent has let go of is said as its last, with when it
+        ended, never as running.
         """
         if self.auth is not None:
             self.auth.stop_agent()
@@ -237,7 +239,11 @@ class AppServerHost:
         if acting is None or acting.by != AGENT:
             return None
         _stop_the_microscope(microscope)
-        return acting.action
+        ended = getattr(control, "last_ended", None)
+        if current is not None or ended is None:
+            return acting.action
+        at = time.strftime("%H:%M:%S", time.localtime(ended))
+        return f"last action, ended {at}: {acting.action}"
 
     @property
     def url(self) -> str:
