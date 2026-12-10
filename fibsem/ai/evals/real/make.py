@@ -182,12 +182,22 @@ def make_placement(
     block = _scale(image)
     w, h, pixel = int(block["width"]), int(block["height"]), float(block["pixel_size"])
     target, decision, notes = None, None, []
+    decided_on = (poi or {}).get("payload", {}).get("image")
+    # the POI is in metres from the centre of the image it was picked on:
+    # on any other image it would land in the wrong place
+    fallback = bool(poi) and (not decided_on or run.local(item, decided_on) != image)
+    if fallback:
+        notes.append(
+            f"the decided image ({decided_on or 'not recorded'}) is not in the run: "
+            f"used {image.name}, where the decided POI can't be placed; mark it by hand"
+        )
     if poi:
         at = poi["payload"]["decided"]["poi"]
-        target = {
-            "x": round(w / 2 + float(at["x"]) / pixel, 1),
-            "y": round(h / 2 - float(at["y"]) / pixel, 1),
-        }
+        if not fallback:
+            target = {
+                "x": round(w / 2 + float(at["x"]) / pixel, 1),
+                "y": round(h / 2 - float(at["y"]) / pixel, 1),
+            }
         decision = {
             "task": SETUP,
             "actor": poi["payload"].get("actor"),
@@ -196,13 +206,21 @@ def make_placement(
             "poi_m": at,
         }
     key = _placement_key(review, poi, target)
+    if fallback and key.get("status", "").startswith("todo: mark the lamella"):
+        key["status"] += " (the decided image is missing: not drafted from the POI)"
     if reject_site and review and not dropped(review):
         answer = review["answer"]
-        key = {
-            "status": "keyed",
-            "reject": True,
-            "keyed_by": f"review {review['id']} {answer.get('choice')}: '{answer.get('note')}'",
-        }
+        if answer.get("choice") == "Reject":
+            key = {
+                "status": "keyed",
+                "reject": True,
+                "keyed_by": f"review {review['id']} Reject: '{answer.get('note')}'",
+            }
+        else:
+            notes.append(
+                f"--reject-site ignored: review {review['id']} answered "
+                f"{answer.get('choice')}, not Reject"
+            )
     if key.get("target_px"):
         off_um = (
             ((target["x"] - w / 2) ** 2 + (target["y"] - h / 2) ** 2) ** 0.5
