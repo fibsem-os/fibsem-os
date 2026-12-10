@@ -292,6 +292,7 @@ def _state(name):
 
 
 def test_the_cli_is_busy_while_it_says_a_turn_runs(runs):
+    pytest.importorskip("claude_agent_sdk")
     agent, _ = _agent(runs)
     assert not agent.busy
     for state, busy in (("running", True), ("requires_action", True), ("idle", False)):
