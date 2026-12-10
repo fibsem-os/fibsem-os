@@ -215,7 +215,7 @@ class SessionSettings:
     point (`handoff.natural_point`), that it may call context_reset there."""
     context_ceiling: Optional[int] = None
     """Above this many tokens, a fresh context is due: the agent is asked for
-    one at each natural point, more firmly after a few, until it resets. The
+    one at each natural point, in the same words, until it resets. The
     CLI's compaction (``compact_window``) is the backstop."""
     wake_on_watch: Optional[str] = None
     """What wakes the agent at Watch until it sets its own (`wake_policy`):
