@@ -13,7 +13,8 @@ microscope) after it: the item `site-placement` is tested by
 ## Layout
 
 The real experiments and agent sessions stay where they are and are only
-read. Everything evals write goes in one `evals/` folder beside them:
+read. Everything evals write goes in folders of its own; one way to lay them
+out, in one `evals/` folder beside the data:
 
 ```
 evals/
@@ -30,12 +31,19 @@ Add each of these folders under Folders on the Evals page, never `evals/`
 itself or the data folder: every listed folder is searched for runs, cases
 and lab runs.
 
+The layout is a convention, not a rule: a case can sit in any listed folder.
+Its id is the `id:` in its `case.yaml` (the folder's name only when it has
+none), and a set records ids, so moving or renaming a case's folder changes
+nothing. Group cases for results with sets (e.g. one set of real cases, one
+of practice cases from older runs) rather than by moving folders.
+
 ## Step by step: cases from a real experiment
 
 1. **Copy the run off the microscope computer.** Copy the experiment folder,
    and the agent session folder if you want the keys drafted for you (see
    Capture). Leave out the session's secrets (`operator-token.json`,
-   `paired.json`), onto the computer that holds `evals/` (see Layout).
+   `paired.json`), onto the computer that holds `evals/` (see Layout). Treat
+   the copy as an archive: nothing makes cases by writing into it.
 2. **Answer the review list** (optional, but it drafts the keys). In the
    Scores window answer each decision the agent filed: Accept, or Reject with
    a mark where it should have gone, and each lamella's `site-outcome`.
@@ -43,7 +51,10 @@ and lab runs.
    experiment and the decision and where the cases go. For example: "make a
    site-placement case from Lamella-03 of <data>/hydra/2026-12-08-hydra
    into evals/cases/paper". It follows the `make-eval-case` skill and writes
-   a draft. A decision with no answer gets a key left to do.
+   a draft. A decision with no answer gets a key left to do. The common cases
+   need no agent: `python -m fibsem.ai.evals from-run <experiment>` lists what
+   the run holds, and `from-run <experiment> <task> <lamella or grid> --out
+   <cases>` drafts one (see Create).
 4. **Check them:** `python -m fibsem.ai.evals check evals/cases/paper`.
 5. **Open them on the Cases page.** Start the eval server with
    `fibsem-eval-server` (`--port` to change from 8765), open
@@ -94,6 +105,12 @@ The two name each other: the session's `agent/experiment.json` names its
 experiment, and the experiment's record names the session
 (`fibsem/ai/agent/files.py`). Keep both whole: nothing pruned or moved.
 
+Once copied, the session is rarely where the record says: `origin()` gives the
+folder on the microscope computer (`C:\Users\...\.fibsem\agent\sessions\...`).
+Find it by its id (the folder is named `<date>-<time>-<id>`) wherever the
+sessions were copied: a transfer folder, or inside the experiment folder.
+Older runs may name no sessions at all.
+
 The **review list** is the answer sheet. After the run a person answers each
 item in the Scores window: the decisions the agent filed (grid-selection,
 site-placement, milling-polishing, ...) and each lamella's `site-outcome`
@@ -103,6 +120,9 @@ With the run over, score it on the evals page's Score tab
 sessions and experiments folders under Folders): it opens the session's list from disk, with no agent or
 microscope, keeps each answer in the same list, and lets you score a result
 the agent filed nothing for (every site it set up is due its `site-outcome`).
+It writes into the session's review list, so score a copy you may change, not
+an archive. Without answers, make the cases anyway and key each on the Cases
+page (Create, below): that never touches the run.
 
 ## Create
 
@@ -140,16 +160,81 @@ With no answer to key it from, the key is left to do (`key: {status: "todo:
 ..."}`) and the person marks it on the Cases page; saving it there keys the
 case, and a case without a key can't be marked ready.
 
+`python -m fibsem.ai.evals from-run` does this for the four tasks below,
+by the rules in this section (`fibsem/ai/evals/real/`):
+
+```
+python -m fibsem.ai.evals from-run <experiment> [--sites] [--sessions <folder>]
+python -m fibsem.ai.evals from-run <experiment> <task> <item> --out <cases> [--sessions <folder>]
+```
+
+The first lists the run's sessions, grids and each lamella's decisions (and
+its site checks with `--sites`); the second writes one case and checks it.
+`--sessions` names a folder the run's agent sessions were copied to (this
+computer's sessions folder and the experiment folder are searched too); the
+item is a lamella, a grid for grid-selection, or a site check for
+coincidence. `--target-nm` gives polishing's target (200 nm when not given,
+and it says so), `--overview` and `--name` take another image for a grid
+(a single wide FIB image, say), `--reject-site` keys a placement's Reject (only a Reject) as
+"don't mill here", and `--no-draft` leaves a site check's key undrafted. It
+never writes into the run, and never over a case already made. Prefilling
+from the operator's notes, and anything a run of its own needs, is still by
+hand.
+
 | Case | Take as inputs | Key from |
 |---|---|---|
 | grid-selection-static | the grid overview the agent picked sites on, its full-size tiles in `experiment/overview/` when it was tiled, its `pixel_size_um`, and on a FIB overview `foreshortening` (how much shorter the film looks up the image than across) | a person marks every good cell, and only good cells: a pick within `tolerance_um` (30 µm by default, on the film) of one is right, any other pick is wrong; it passes with at least one right pick and no more wrong than right |
-| site-placement-static | the FIB image Setup placed the lamella on (`ref_<task>_*_ib.tif`, the last before milling), and the lamella's own task configs from `experiment.yaml` saved as `experiment/task-config.yaml` (inputs `task_config`; the patterns picture and the rules take the lamella's sizes from it); the other lamellae whose milling reaches the image as `inputs.neighbours_px` (`site_placement.make.neighbours_on_image`) | the site-placement answer: Accept keeps the agent's centre (`target_px`), Reject's mark gives where it should go; a Reject meaning the site shouldn't be milled, or the agent's own reject accepted, keys `reject: true` (no `target_px`), which only a reject answer passes, and an agent that rejects a site the key places on misses; the agent's lamella passes within `tolerance_um` (2 µm by default), its fiducial by rules (inside the image, clear of its own and its neighbours' milling) |
+| site-placement-static | the FIB image Setup decided on: the `image` of the last `proposal_decided` event for that lamella's Setup with a `decided.poi` (kind `point_of_interest`, or `site_placement` in newer runs), else its last `ref_<task>_*_ib.tif` before milling (the POI is then not projected onto it: the key is marked by hand); a task config saved as `experiment/task-config.yaml` (inputs `task_config`) holding the protocol's Rough Milling and Mill Fiducial with the lamella's pattern sizes as they were at the decision (its edits replayed) and the protocol's pattern points, never the lamella's final config, whose points give the placement away; the other lamellae whose milling reaches the image as `inputs.neighbours_px` (`site_placement.make.neighbours_on_image`), leaving out any made after the decision | the site-placement answer: Accept keeps the agent's centre (`target_px`), Reject's mark gives where it should go; a Reject meaning the site shouldn't be milled, or the agent's own reject accepted, keys `reject: true` (no `target_px`), which only a reject answer passes, and an agent that rejects a site the key places on misses; the agent's lamella passes within `tolerance_um` (2 µm by default), its fiducial by rules (inside the image, clear of its own and its neighbours' milling) |
 | milling-polishing-static | each pass's SEM and FIB images, in order | the milling-polishing answer and the `site-outcome`: the pass it should have stopped after; a stop within `buffer_passes` (1 by default) either side is right, before it fails as early, after it as late |
-| site-coincidence-static | an SEM and FIB image pair taken at the milling angle from one stage position, before coincidence was corrected (e.g. Setup's first `ref_*_eb.tif` / `ref_*_ib.tif`), with both pixel sizes and the milling angle | a person marks, on the FIB image, the feature at the SEM image's centre (`target_px`); the answer hits within `tolerance_um` (5 µm by default) |
+| site-coincidence-static | an SEM and FIB image pair taken from one stage position, before coincidence was corrected (e.g. Setup's first `ref_*_eb.tif` / `ref_*_ib.tif`), with both pixel sizes and the milling angle; a pair from another tilt (a site check before Setup) takes a case `brief:` that gives its tilt | a person marks, on the FIB image, the feature at the SEM image's centre (`target_px`); the answer hits within `tolerance_um` (5 µm by default) |
 
 Runs from before 2 Dec 2026 name their review items as their playbook did
 then (`site-selection`, `site-coverage`, `site-setup`, `target`, `polishing`);
 the `make-eval-case` skill lists today's name for each.
+
+Reading the answers:
+
+- Only a clean Accept (no note) keys a case. An Accept with a note, or a
+  Reject that marks nothing, means the person had more to say: draft the key
+  from it and leave it to do, quoting the note.
+- A Reject with a mark says where it should have gone; a Reject saying the
+  site shouldn't be milled at all is `reject: true`. Read the note to tell
+  them apart.
+- The placement key comes from Setup's decided POI, in metres from the image
+  centre with y up: `x_px = w/2 + x/pixel`, `y_px = h/2 - y/pixel`.
+
+With no answer (no review list, an older run, an item nobody scored):
+
+- A Setup decision the operator made at the microscope (the proposal's actor
+  is the operator) keys the placement.
+- Otherwise prefill the key with the agent's own decision and leave it to do
+  (`{status: "todo: ...", target_px: ...}`, or `stop_after` for polishing),
+  so the person confirms or drags rather than marks from nothing.
+- What the operator said during the run is in the experiment's
+  `events.jsonl`: `note` events by the operator, `evidence` events with the
+  marks they drew on an image, and in newer sessions the transcript's
+  "MESSAGE ... from the operator". It can draft a key (a site they moved, one
+  they said to skip) or a grid's good cells, and it is worth quoting in the
+  case's `source.hints` (free text the checks ignore) for the person keying it.
+  Transcripts are in UTC, the experiment's record in local time.
+
+Cases that need care:
+
+- A placement image centred on the site puts the key at the centre, so
+  answering the centre passes: say so, and prefer an image from before the
+  view was centred.
+- A placement that followed a fluorescence target the FIB image can't show
+  (a correlative run) has no answer in its inputs: park it
+  (`key.status: "parked: ..."`).
+- A FIB overview needs `foreshortening`: `surface_foreshortening` in
+  `fibsem/geometry/projection.py` gives it from the image's own geometry
+  (cos 52° face on to the SEM, much less at the milling angle).
+- A grid case passes only with a right pick, so a grid with no good cell
+  (none visible, or buried) makes no case.
+- A site the run names by stage position (a lamella's pose, a site in the
+  grid's description) lands on the overview through
+  `fibsem.geometry.saved_images.stage_projector`; check it on the image, as a
+  grid reloaded after its overview may sit tens of µm off.
 
 Either way the case's `source:` says where it came from, so it can be traced
 back: the experiment (`id`, `name`, `path`), the agent sessions that worked on
@@ -161,7 +246,8 @@ from a sim run add the eval run (`run`) and the simulator's `seed`.
 Leave `brief:` out where the task has one (`brief` on the task in
 `fibsem/ai/evals/tasks/<task>/task.py`; site-placement has): every case then
 gets the task's current wording, so a change to it reaches them all. Give a
-case its own `brief:` only when it must say something the task's can't. A
+case its own `brief:` only when it must say something the task's can't (a
+coincidence pair not at the milling angle). A
 brief says only what the case shows and what to answer; never the answer, the
 run's own choice, or anything the agent wrote after the decision.
 
