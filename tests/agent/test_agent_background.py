@@ -291,6 +291,49 @@ def _state(name):
     return SystemMessage("session_state_changed", {"state": name})
 
 
+def test_the_cli_is_busy_while_it_says_a_turn_runs(runs):
+    agent, _ = _agent(runs)
+    assert not agent.busy
+    for state, busy in (("running", True), ("requires_action", True), ("idle", False)):
+        agent.cli_state = state
+        assert agent.busy is busy
+
+
+def test_the_clis_own_turn_ends_with_its_tokens_context_and_error(runs):
+    pytest.importorskip("claude_agent_sdk")
+    from claude_agent_sdk import AssistantMessage, TextBlock
+
+    agent, cli = _agent(runs)
+    own = []
+    agent.on_own_turn = own.append
+    counts = {"input_tokens": 10, "output_tokens": 5}
+
+    async def main():
+        reader = asyncio.ensure_future(agent.between_turns())
+        cli.stream.put_nowait(
+            AssistantMessage(
+                [TextBlock("Read the sites.")],
+                "opus",
+                error="rate_limit",
+                usage=counts,
+                message_id="m1",
+            )
+        )
+        cli.stream.put_nowait(_result(1.5, {"kind": "task-notification"}))
+        for _ in range(50):
+            if own:
+                break
+            await asyncio.sleep(0.01)
+        reader.cancel()
+
+    asyncio.run(main())
+    (end,) = own
+    assert end.cost_usd == 1.5 and end.error == "rate_limit"
+    assert end.tokens["input"] == 10 and end.tokens["output"] == 5
+    # Counted with that turn, not carried into the next of the harness's.
+    assert agent.calls.so_far()["input"] == 0
+
+
 def test_a_prompt_the_cli_merged_into_its_own_turn_ends_with_that_turn(runs):
     # A real CLI's order: our prompt, sent while a turn the CLI started itself
     # ran a tool, was answered inside that turn, with one result, and no

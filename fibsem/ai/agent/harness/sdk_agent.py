@@ -30,6 +30,9 @@ from fibsem.ai.agent.harness.watcher import TurnEnd
 IDLE_UNANSWERED = "idle_unanswered"
 QUIET_TOO_LONG = "quiet_too_long"
 
+# What the CLI says while a turn goes on (``session_state_changed``).
+BUSY_STATES = ("running", "requires_action")
+
 
 class SdkAgent:
     """The agent: one ``ClaudeSDKClient`` session, its messages logged."""
@@ -253,28 +256,44 @@ class SdkAgent:
         the CLI says it is idle."""
         return IDLE_GRACE_S if self.cli_state == "idle" else TURN_QUIET_S
 
-    def _own_turn_ended(self, result) -> None:
-        """A turn the CLI started itself ended: its spend is known."""
+    @property
+    def busy(self) -> bool:
+        """Whether the CLI says it is in a turn, the harness's or its own: a
+        prompt sent now would be merged into it. False while it says nothing
+        (an older CLI)."""
+        return self.cli_state in BUSY_STATES
+
+    async def _own_turn_ended(
+        self, result, error: Optional[str] = None, measured: bool = True
+    ) -> None:
+        """A turn the CLI started itself ended: the harness is told as after
+        any turn. *measured*: its tokens and the context's size are its own,
+        not shared with a turn of the harness's still going on."""
         log.info("The agent's own turn ended (%s): %s", _origin(result), result.subtype)
         if result.total_cost_usd is not None:
             self._cost_usd = result.total_cost_usd
+        end = TurnEnd(result.subtype, result.total_cost_usd, result.session_id)
+        end.error = error
+        if measured:
+            end.context = await self._context()
+            end.tokens = self.calls.end_turn()
         if self.on_own_turn is not None:
-            self.on_own_turn(
-                TurnEnd(result.subtype, result.total_cost_usd, result.session_id)
-            )
+            self.on_own_turn(end)
 
     async def between_turns(self) -> None:
         """Read the CLI while no turn of the harness's runs, until cancelled:
         a background run's lines and the turn its answer starts."""
         from claude_agent_sdk import ResultMessage
 
+        error = None
         while True:
             message = await self._next()
             if message is None:
                 return
-            self._take(message)
+            error = self._take(message) or error
             if isinstance(message, ResultMessage):
-                self._own_turn_ended(message)
+                await self._own_turn_ended(message, error)
+                error = None
 
     async def turn(self, prompt: str) -> TurnEnd:
         from claude_agent_sdk import AssistantMessage, ResultMessage
@@ -314,7 +333,7 @@ class SdkAgent:
                     message, (AssistantMessage, ResultMessage)
                 ):
                     # The CLI's own turn was its own: ours runs after it.
-                    self._own_turn_ended(held)
+                    await self._own_turn_ended(held, measured=False)
                     held = None
             if state is not None:
                 continue
@@ -331,7 +350,7 @@ class SdkAgent:
                 )
                 break
         if held is not None:
-            self._own_turn_ended(held)
+            await self._own_turn_ended(held, measured=False)
         if not self._states_said and not self._states_missing_told:
             self._states_missing_told = True
             log.warning(

@@ -136,6 +136,9 @@ IDLE_GRACE_S = 10.0
 # model takes to answer.
 TURN_QUIET_S = 30 * 60.0
 
+# How often a wake waiting for the CLI's own turn to end looks again.
+BUSY_POLL_S = 0.25
+
 # The transcript (`Harness._send_transcript`): sent this soon after a line is
 # printed, so a burst goes together, and again this often while the server
 # can't take it; at most this many lines at once, at most this many kept while
@@ -192,8 +195,12 @@ matching mcp__fibsem__ tool, or say what you can't do."""
 
 log = logging.getLogger("fibsem.agent.harness")
 
-# The kinds of the harness's own wake-ups: the agent's timer, and a deadline.
+# The kinds of the harness's own wake-ups: the agent's timer (and a fresh
+# context starting), a turn cut at its step limit, and a session gone still.
+# Only the timer's asks the agent to read its plan again.
 ALARM = "alarm"
+CARRY_ON_KIND = "carry_on"
+IDLE_KIND = "idle"
 
 
 class SetupRefused(Exception):

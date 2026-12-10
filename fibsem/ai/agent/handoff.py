@@ -127,16 +127,9 @@ DUE = (
     "context is due. At this natural point, bring your plan up to date and call "
     "context_reset with a handoff note. If something you can't hand over is in "
     "flight, say why in one line and carry on; you'll be asked again at the "
-    "next natural point."
+    "next natural point. The CLI compacts the context on its own at {compact}, "
+    "with a generic summary."
 )
-DUE_FIRMLY = (
-    "Context: {used} tokens, above this session's ceiling of {ceiling}, and "
-    "you have been asked {asked} times. Call context_reset now, with a handoff "
-    "note, unless a mill or a move is running this moment. The CLI compacts "
-    "the context on its own at {compact}, with a generic summary."
-)
-# Asked this many times past the ceiling, the ask is firm.
-FIRM_AFTER = 3
 NO_NOTE = "None: no earlier context of this session wrote one."
 
 
@@ -587,8 +580,8 @@ def natural_point(kinds: Iterable[str]) -> bool:
 
 class Ceiling:
     """When the agent is told about its context's size: once past *suggest*,
-    and at every natural point past *ceiling*, more firmly after
-    `FIRM_AFTER`. A fresh context starts the count again."""
+    and at every natural point past *ceiling*, in the same words each time.
+    A fresh context starts again."""
 
     def __init__(
         self,
@@ -600,11 +593,9 @@ class Ceiling:
         self.ceiling = ceiling
         self.compact = compact
         self.suggested = False
-        self.asked = 0
 
     def fresh(self) -> None:
         self.suggested = False
-        self.asked = 0
 
     def line(self, used: Optional[int], kinds: Iterable[str]) -> Optional[str]:
         """What the wake says about the context, or None: only at a natural
@@ -612,12 +603,9 @@ class Ceiling:
         if not used or not natural_point(kinds):
             return None
         if self.ceiling and used >= self.ceiling:
-            self.asked += 1
-            words = DUE_FIRMLY if self.asked > FIRM_AFTER else DUE
-            return words.format(
+            return DUE.format(
                 used=usage.short(used),
                 ceiling=usage.short(self.ceiling),
-                asked=self.asked - 1,
                 compact=usage.short(self.compact) if self.compact else "its window",
             )
         if self.suggest and used >= self.suggest and not self.suggested:

@@ -90,8 +90,7 @@ TOLD_RUN = (
 MISSED_RUN = (
     "MESSAGE id={id} from the operator to the {name}, which ended before it "
     "read it: {text} -- answer with experiment_message_operator "
-    "(reply_to={id}). It is not an approval: your level still decides what you "
-    "may do"
+    "(reply_to={id})."
 )
 LEASE = (
     "{tool} is refused: a subagent in the background doesn't act on the "

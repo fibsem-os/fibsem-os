@@ -50,7 +50,7 @@ session:
   # Above context_suggest (tokens) the agent is told once, at a natural point
   # (a workflow, task or command ended, nothing failed or waiting on it), that
   # it may start a fresh context there (context_reset). Above context_ceiling
-  # one is due: it is asked at each natural point, more firmly after three.
+  # one is due: it is asked at each natural point, in the same words.
   context_suggest: 300000
   context_ceiling: 500000
   # The CLI compacts the context near this window (tokens, 100000 to 1000000):

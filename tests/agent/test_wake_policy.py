@@ -108,6 +108,8 @@ def test_every_line_the_watch_says_is_in_the_table():
         watch_mod.NO_EVENTS,
         watch_mod.UNREACHABLE,
         harness_mod.ALARM,
+        harness_mod.CARRY_ON_KIND,
+        harness_mod.IDLE_KIND,
         harness_mod.DEADLINE,
         fibsem_lines.MILL_STAGE_STARTED,
         fibsem_lines.MILL_ENDED,
