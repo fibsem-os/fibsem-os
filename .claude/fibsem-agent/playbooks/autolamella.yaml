@@ -11,6 +11,10 @@ optional:
   - skill: autolamella-lead
     when: the operator leaves you to run the workflow on your own (Drive)
     reminders:
+      workflow_start: >-
+        Unless you set it already this session, call wake_on with mode
+        digest and wake task_completed,mill_ended (fibsem-agent, The
+        watcher).
       after_task: >-
         Check the task's result before the lamella goes on (autolamella's
         After every task); take its next task out of the queue while you look.
@@ -73,7 +77,9 @@ reminders:
     Before you place this lamella, the precise check here (autolamella's
     Before a position or a POI), and that the site is flat with its cuts on
     film.
-  after_auto: Check the auto step's result on its image before the next step.
+  after_auto: >-
+    Read the auto step's numbers; look at its image where they say doubtful
+    or out of range, and before you mill on it.
   before_milling: >-
     Just before this mill (fibsem-microscope): the patterns on an ion image
     saved now, aligned to it, the current and depth against the protocol.
