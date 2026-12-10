@@ -135,7 +135,8 @@ def test_an_agent_paired_another_way_needs_replace(made):
     tokens.add("someone's agent", role=AGENT)
     with pytest.raises(GatewayRefused) as refused:
         _take(agent)
-    assert refused.value.error_type == hub_agent.BUSY
+    # The start form offers "Disconnect and start" for this refusal only.
+    assert refused.value.error_type == "agent_paired"
     answer = _take(agent, replace=True)
     assert tokens.agent().name == "default via hub-pc" and answer["token"]
 
@@ -211,6 +212,17 @@ def test_the_same_session_comes_back_at_its_last_level(made):
     slot = agent.slot.read()
     assert slot["state"] == "running" and slot["session_id"] == "s-1"
     assert agent.hub.renew("hub-pc", "s-1")
+
+
+def test_a_rejoin_never_replaces_an_agent_paired_meanwhile(made):
+    agent, tokens = made.make()
+    first = _take(agent)
+    _lapse(made, agent)
+    tokens.add("someone's agent", role=AGENT)
+    with pytest.raises(GatewayRefused) as refused:
+        agent.hub.rejoin("hub-pc", "s-1", first["token"])
+    assert refused.value.error_type == hub_agent.BUSY
+    assert tokens.agent().name == "someone's agent"
 
 
 def test_a_rejoin_needs_the_sessions_token(made):
