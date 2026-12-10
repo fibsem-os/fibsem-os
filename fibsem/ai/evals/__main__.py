@@ -38,19 +38,20 @@ from fibsem.ai.evals.core.runner import (
     run_cases,
 )
 from fibsem.ai.evals.core.scoring import score_case
+from fibsem.ai.evals.real import make as real_make
+from fibsem.ai.evals.real import record as real_record
+from fibsem.ai.evals.real import sites as real_sites
 
 
 def _add_from_run(sub) -> None:
     """The from-run command's options."""
-    from fibsem.ai.evals.real.make import TASKS
-
     from_run = sub.add_parser(
         "from-run",
         help="draft a static case from a real AutoLamella run's decision; with no "
         "task, list what the run holds for cases",
     )
     from_run.add_argument("experiment", type=Path, help="the copied experiment folder")
-    from_run.add_argument("task", nargs="?", choices=TASKS)
+    from_run.add_argument("task", nargs="?", choices=real_make.TASKS)
     from_run.add_argument(
         "item",
         nargs="?",
@@ -733,28 +734,29 @@ def _create(args) -> int:
 
 def _from_run(args) -> int:
     """List a real run's decisions, or draft one case from it and check it."""
-    from fibsem.ai.evals.real import make, record, sites
-
     try:
-        roots = [*args.sessions, *record.default_session_roots()]
-        run = record.RunRecord(args.experiment, roots)
+        roots = [*args.sessions, *real_record.default_session_roots()]
+        run = real_record.RunRecord(args.experiment, roots)
         if not args.task:
             print(
                 "\n".join(
-                    make.describe(run) + (sites.describe(run) if args.sites else [])
+                    real_make.describe(run)
+                    + (real_sites.describe(run) if args.sites else [])
                 )
             )
             return 0
         if not args.item or not args.out:
-            raise record.FromRunError("a task needs its item and --out")
+            raise real_record.FromRunError("a task needs its item and --out")
         out = args.out.expanduser().resolve()
         if any(
             out == p or p in out.parents
             for p in [run.path, *(s.expanduser().resolve() for s in args.sessions)]
         ):
-            raise record.FromRunError("--out is inside the run: cases never go in it")
+            raise real_record.FromRunError(
+                "--out is inside the run: cases never go in it"
+            )
         made = _make_from_run(run, args, out)
-    except record.FromRunError as error:
+    except real_record.FromRunError as error:
         print(error, file=sys.stderr)
         return 1
     for note in made.notes:
@@ -767,17 +769,15 @@ def _from_run(args) -> int:
 
 
 def _make_from_run(run, args, out):
-    from fibsem.ai.evals.real import make, sites
-
     if args.task == "site-placement-static":
-        return make.make_placement(run, args.item, out, args.reject_site)
+        return real_make.make_placement(run, args.item, out, args.reject_site)
     if args.task == "milling-polishing-static":
-        return make.make_polishing(run, args.item, out, args.target_nm)
+        return real_make.make_polishing(run, args.item, out, args.target_nm)
     if args.task == "grid-selection-static":
-        return make.make_grid(run, args.item, out, args.name, args.overview)
+        return real_make.make_grid(run, args.item, out, args.name, args.overview)
     if args.item in run.lamellae:
-        return make.make_coincidence(run, args.item, out)
-    return sites.make_site_pair(run, args.item, out, not args.no_draft)
+        return real_make.make_coincidence(run, args.item, out)
+    return real_sites.make_site_pair(run, args.item, out, not args.no_draft)
 
 
 def _tiling(args):

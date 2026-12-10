@@ -13,6 +13,8 @@ import numpy as np
 from fibsem.ai.evals.real import inputs
 from fibsem.ai.evals.real.make import Made, _new, _write, case_date
 from fibsem.ai.evals.real.record import FromRunError, RunRecord
+from fibsem.ai.evals.tasks.site_coincidence import task as ct
+from fibsem.structures.image import FibsemImage
 
 BRIEF = (
     "sem.tif and fib.tif show one site, taken from one stage position at a "
@@ -26,8 +28,6 @@ SAME_Z_UM = 0.05
 
 def pairs(folder: Path) -> List[Dict[str, Any]]:
     """The folder's SEM/FIB pairs taken from one stage position, oldest first."""
-    from fibsem.structures.image import FibsemImage
-
     found = []
     for eb in sorted(folder.glob("*_eb.tif")):
         ib = eb.with_name(eb.name[: -len("_eb.tif")] + "_ib.tif")
@@ -143,8 +143,6 @@ def describe(run: RunRecord) -> List[str]:
 
 def make_site_pair(run: RunRecord, site: str, out: Path, draft: bool = True) -> Made:
     """The site's first pair; *draft* False when the agent moved x/y as well as z."""
-    from fibsem.ai.evals.tasks.site_coincidence import task as ct
-
     folder = inputs.site_folders(run).get(site)
     if folder is None:
         raise FromRunError(f"no site check {site!r}")
