@@ -24,6 +24,7 @@ agent-hub            # run the Hub, on 127.0.0.1:8020
 agent-hub open       # its page, in this computer's browser
 agent-hub status     # the instruments as last read
 agent-hub pair       # a code that signs a browser on another computer in
+agent-hub pair --admin  # the same, for a browser that may also change the agents' setup
 agent-hub shortcut   # an "Agent Hub" shortcut on the Desktop
 agent-hub stop
 ```
@@ -39,6 +40,15 @@ window to the front.
 The Hub listens on its own computer only. Its sign in is its own: the install's operator token, and
 browsers paired with a code from `agent-hub pair`. They are kept apart from a gateway's
 paired computers.
+
+What an agent on this computer may be given (data folders, allowed sites, code execution), how many
+agents with no instrument run at once, the playbooks, skills and subagents, the keys, and the
+connectors at an address are changed only on the page `agent-hub open` opens, or from a browser
+paired with `agent-hub pair --admin`: run there, in a shell on this computer, so only someone who
+could edit `hub.yaml` makes one. It is the usual way in when the Hub is reached over SSH forwarding.
+A connector that runs a program on this computer stays changed only at this computer. An admin
+browser shows "Operator · Admin" under Browsers, where it can be unpaired, and what it changes goes
+in the History with its name.
 
 ## The page
 
