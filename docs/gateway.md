@@ -370,7 +370,8 @@ line, with **Open the Agent page** and **End**. It says so when the agent is wai
 app or has restarted.
 
 - **If the app restarts,** the agent waits for it and resumes the same session. That's at
-  most 3 times an hour after the app restarts, and once an hour after a crash. The gateway
+  most 3 times an hour after the app restarts, and once an hour after a crash; once a
+  restarted agent has run for 15 minutes, its earlier restarts no longer count. The gateway
   sets the level again each time, because the app starts at Watch: the level you last set
   while the agent ran (**Stop agent** counts as Watch), else the Start level. If the app
   kept running, its level is left as it is.

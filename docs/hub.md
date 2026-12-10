@@ -221,6 +221,21 @@ that reason, and Sessions has its Resume. Stopping the Hub
 (`agent-hub stop`, Ctrl-C) still ends every agent it runs and gives the slots back. The
 Hub's log says how long each carry-on took.
 
+### When the link drops
+
+An agent on the hub computer reaches its instrument through the Hub's tunnel, so a drop in
+the network stops both. The microscope carries on: a mill already running finishes, and
+after 2 minutes without the Hub its gateway sets the level to Watch. The Hub asks for the
+slot again 3 seconds after the first miss, then twice as long after each miss, up to once a
+minute, and the instrument's row says "Link down, trying again". When the link is back
+the agent carries on its session; one that stopped meanwhile, after waiting too long for
+its app too many times, is started again on its session and reads where things stand
+before it acts. A restarted agent that then runs for 15 minutes has its restarts
+forgotten, so separate drops over a long run never use them up. An
+agent that ends with no person asking (its budget spent, a rejoin the gateway refused) shows
+why in red on its instrument's row. On a Mac, start the Hub with `caffeinate -i agent-hub run`
+so the computer doesn't sleep; a closed lid still sleeps.
+
 ### Changes
 
 **Changes**, at the bottom of **Settings**, lists what was changed through this Hub, newest
