@@ -407,3 +407,48 @@ def test_what_holds_milling_is_the_subagent_file_s_veto_not_its_name(runs, tmp_p
     assert runs.checks("autolamella-reviewer") == ["second-look"]
     runs.called("r1", "autolamella-reviewer", True)
     assert _call(hook, mill, {}) == {}
+
+
+def _notebook():
+    from fibsem.ai.agent import extra_mcp
+
+    return extra_mcp._server(
+        "notebook",
+        {
+            "url": "https://notebook.example/mcp",
+            "tools": [{"search": "watch"}, {"read_page": "watch"}, "append_entry"],
+            "subagents": ["search", "read_page", "append_entry"],
+        },
+    )
+
+
+def test_a_lab_servers_watch_tools_count_as_reads(tmp_path):
+    from fibsem.ai.agent import subagents
+
+    shutil.copytree(AGENTS, tmp_path / ".claude" / "agents")
+    notebook = _notebook()
+    reads = ["mcp__notebook__search", "mcp__notebook__read_page"]
+    # The harness puts the lab's subagent tools on each copy it starts with.
+    subagents.add_tools(tmp_path, ["autolamella-site-finder"], reads)
+    runs = background.Runs(tmp_path, labs={"notebook": notebook})
+    assert runs.may_run_in_background("autolamella-site-finder")
+    # Without the server's settings, a lab tool may act: no background.
+    assert not background.Runs(tmp_path).may_run_in_background(
+        "autolamella-site-finder"
+    )
+    # A tool that needs Drive on it, or one it doesn't offer, still may act.
+    subagents.add_tools(
+        tmp_path, ["autolamella-auditor"], ["mcp__notebook__append_entry"]
+    )
+    assert not runs.may_run_in_background("autolamella-auditor")
+    assert not background.off_microscope("mcp__notebook__tidy", runs.labs)
+    assert not background.off_microscope("mcp__other__search", runs.labs)
+
+
+def test_a_background_run_may_call_a_lab_servers_reads_only(tmp_path):
+    runs = background.Runs(tmp_path, labs={"notebook": _notebook()})
+    runs.called("b1", "autolamella-site-finder", True)
+    runs.started("b1", "task-b")
+    hook = background.lease_hook(runs)
+    assert _call(hook, "mcp__notebook__search", {}, agent_id="task-b") == {}
+    assert _refused(_call(hook, "mcp__notebook__append_entry", {}, agent_id="task-b"))
