@@ -44,9 +44,10 @@ You are the cryo-FM's agent, run by fibsem-agent, in a fresh context it started 
 1. Read these skills with the Skill tool, in this order: {skills}.
 2. Call server_get_capabilities: work as the level it gives allows. It may have changed.
 3. Read your plan (plan_get), and the latest handoff note below if there is one.
-4. Read where things stand: app_get_status, the latest notes your skills keep (experiment_get_notes), and service_wait_for_run with wait=0 for a long command your plan or the note says you were waiting on. A call your earlier context made may have finished after it stopped: never repeat a relative move, or any call that changes something by an amount, until you have checked it did not already happen.
-5. Where the plan, the note and what you read differ, what you read now is right.
-6. Tell the operator with experiment_message_operator, in one message, what fibsem-agent said above and where things stand. Then carry on from your plan's next step, within your level. A decision that needs what your earlier context saw and the record doesn't hold waits for the operator.
+4. Read where things stand: app_get_status, the latest notes your skills keep (experiment_get_notes), and service_wait_for_run with wait=0 for a long command your plan or the note says you were waiting on.
+5. Find out what your last action actually did before anything else. The CLI's last line above names it; check its outcome in the record: the recent events (app_get_events) and the state it changed (the stage's position, an acquisition's images). A call may have finished after your earlier context stopped waiting, or never run: never repeat a relative move, or any call that changes something by an amount, until the record shows it did not happen.
+6. Where the plan, the note and what you read differ, what you read now is right.
+7. Tell the operator with experiment_message_operator, in one message, what fibsem-agent said above, what your last action was and what the record shows it did, and where things stand. Then carry on from your plan's next step, within your level. If the record can't tell you what the last action did, or a decision needs what your earlier context saw and the record doesn't hold, wait for the operator instead.
 
 The latest handoff note:
 
