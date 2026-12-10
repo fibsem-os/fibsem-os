@@ -2275,6 +2275,36 @@ def test_an_urgent_line_cuts_the_turn_short_and_others_wait(session, caplog):
     assert "from the operator, who stopped your turn to say this: look at 01" in after
 
 
+def test_an_urgent_line_while_the_cli_is_idle_interrupts_nothing(session, caplog):
+    """The harness waits on a turn the idle CLI will never answer: an
+    interrupt would get no answer, and nothing was cut short, so the line is
+    the next turn's prompt without the interrupted preamble."""
+    operator = AgentControl(session)
+
+    async def reply(prompt):
+        if prompt.startswith("You are"):
+            agent.cli_state = "idle"
+            operator.message("/now look at 01")
+            while not _heard(caplog, "MESSAGE"):
+                await asyncio.sleep(0.05)
+            await asyncio.sleep(3 * POLL_S)
+            # The turn ends as `SdkAgent.turn` ends it on an idle CLI.
+            return TurnEnd(subtype="idle_unanswered")
+
+    agent = ScriptedAgent(reply)
+    agent.cli_state = None
+    running = _harness(session, agent)
+    assert wait_for(lambda: len(agent.prompts) >= 2, timeout=20), (
+        "timed out waiting for the turn after the urgent line"
+    )
+    assert running.stop() == 0
+
+    assert agent.interrupts == 0
+    after = agent.prompts[1]
+    assert not after.startswith(harness_mod.INTERRUPTED)
+    assert "look at 01" in after
+
+
 def test_a_note_for_the_record_wakes_nothing_and_comes_with_the_next_turn():
     wakes = Wakes()
     note = watch_mod.Wake(
