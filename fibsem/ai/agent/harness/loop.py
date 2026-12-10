@@ -14,6 +14,7 @@ from fibsem.ai.agent import (
 from fibsem.ai.agent import background as background_mod
 from fibsem.ai.agent import handoff as handoff_mod
 from fibsem.ai.agent import watch as watch_mod
+from fibsem.ai.agent.harness import clock as clock_mod
 from fibsem.ai.agent.harness import watchdog as dog_mod
 from fibsem.ai.agent.harness.prompts import (
     CLI_SAID,
@@ -81,6 +82,12 @@ from fibsem.client.transport import (
 from fibsem.codec import decode
 
 
+def _time_line_on(control: Optional[PlaybookControl]) -> bool:
+    """Whether the session's playbook ends each prompt with the time."""
+    playbook = control.reminders.playbook if control is not None else None
+    return playbook is not None and playbook.session.time_line == "on"
+
+
 class Harness:
     """The wake loop: the kickoff, then one turn per batch of watcher lines,
     until the operator stops it, the budget is spent or the app is gone.
@@ -121,6 +128,9 @@ class Harness:
     # this why (`_agent_turn`).
     _restart_now: Optional[asyncio.Event] = None
     _restart_why: Optional[str] = None
+    # The time each prompt ends with, when the playbook's ``time_line`` is on
+    # (`clock`); None says none.
+    time_line: Optional[clock_mod.TimeLine] = None
 
     def __init__(
         self,
@@ -350,6 +360,8 @@ class Harness:
         self._stopping = asyncio.Event()
         self._urgent = asyncio.Event()
         self._items = asyncio.Queue()
+        if self.time_line is None and _time_line_on(self._playbook):
+            self.time_line = clock_mod.TimeLine()
 
         def ring(line: str) -> None:
             self._put(self._watcher, line)
@@ -399,6 +411,7 @@ class Harness:
                 prompt = self._handoff.into(handoff_mod.RECOVERED_WAKE)
             else:
                 prompt = kickoff(self._resumed, self._goal, self._words)
+            prompt = self._timed(prompt)
             while prompt is not None and await self._turn(prompt):
                 prompt = await self._next_prompt()
         except Exception:
@@ -1080,14 +1093,21 @@ class Harness:
         )
         self._put(self._watcher, watch_mod.Wake(ALARM, handoff_mod.WAKE))
 
+    def _timed(self, prompt: str) -> str:
+        """*prompt* with the time line at its end, when it is on (`clock`)."""
+        if self.time_line is None:
+            return prompt
+        return f"{prompt}\n\n{self.time_line.line(self._deadlines.times)}"
+
     def _where_you_are(self) -> str:
         """The block that ends a wake (`handoff.where_you_are`), when it says
         something the last one this context didn't: an unchanged block is
         still near the end of the context, and saying it again every wake
         would fill it. After a compaction it is said again. A failure costs
         the wake only that block."""
+        seen = self.time_line.saw_step if self.time_line is not None else None
         try:
-            said = handoff_mod.where_you_are(self._client)
+            said = handoff_mod.where_you_are(self._client, seen)
         except Exception:  # noqa: BLE001 - the wake goes on without it
             log.debug("Reading the wake's Where-you-are block failed.", exc_info=True)
             return ""
@@ -1629,7 +1649,7 @@ class Harness:
                 )
                 if said:
                     prompt = f"{prompt}\n\n{said}"
-                return prompt
+                return self._timed(prompt)
 
     async def _rewatch(self, prompt: Optional[str]) -> Optional[str]:
         """The watch gave up: wait for the app to come back and watch again,
