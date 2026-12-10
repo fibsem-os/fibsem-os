@@ -19,8 +19,8 @@ from fibsem.ai.evals.core.visual import (
 from fibsem.ai.evals.tasks.base import EvalTask, Run, Sim
 
 # How many passes either side of the key's stop still count as right; a key
-# may set its own buffer_passes (a simulator key's span is exact: 0).
-BUFFER_PASSES = 1
+# may set its own buffer_passes.
+BUFFER_PASSES = 0
 
 
 def buffer_passes(key: Dict[str, Any]) -> int:

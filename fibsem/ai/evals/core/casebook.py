@@ -29,6 +29,7 @@ from fibsem.ai.evals.tasks.grid_selection import task as selection_task
 from fibsem.ai.evals.tasks.milling_polishing import task as polishing_task
 from fibsem.ai.evals.tasks.site_coincidence import task as coincidence_task
 from fibsem.ai.evals.tasks.site_placement import task as placement_task
+from fibsem.geometry.saved_images import image_pixel_size, image_shape
 
 LARGEST = 2000  # px, the longest side of an image sent to the page
 IMAGE_SUFFIXES = (".tif", ".tiff", ".png", ".jpg", ".jpeg")
@@ -113,6 +114,23 @@ def _picture(case: Case, rel: Optional[str]) -> Optional[Dict[str, Any]]:
     return {"path": rel, "size": size} if size else None
 
 
+def _image_scale(path: Path) -> Optional[Dict[str, Any]]:
+    """An image's own size in px and one px's size in metres [x, y], from
+    its metadata (a beam image or a fluorescence stack); None when it has no
+    pixel size."""
+    if path.suffix.lower() not in (".tif", ".tiff") or not path.is_file():
+        return None
+
+    try:
+        pixel = image_pixel_size(str(path))
+        height, width = image_shape(str(path))
+    except Exception:  # noqa: BLE001 - an image without readable metadata
+        return None
+    if not pixel:
+        return None
+    return {"size": [width, height], "pixel_m": [pixel, pixel]}
+
+
 def _first_image(case: Case) -> Optional[str]:
     for value in (case.data.get("inputs") or {}).values():
         if isinstance(value, str) and value.lower().endswith(IMAGE_SUFFIXES):
@@ -153,6 +171,8 @@ def editor(case: Case) -> Dict[str, Any]:
             "kind": "points",
             "picture": _picture(case, inputs.get("overview") or _first_image(case)),
             "good": _points(key.get("good")),
+            # cells worth milling if there were time: collected, not scored
+            "second_tier": _points(key.get("second_tier")),
             # a pick on a good cell counts within this of its mark, on the film
             "tolerance_um": selection_task.tolerance_um(case, key),
             "example": key.get("example"),
@@ -203,6 +223,12 @@ def editor(case: Case) -> Dict[str, Any]:
                         beam: p[beam]
                         for beam in ("sem", "fib")
                         if p.get(beam) and (case.path / p[beam]).is_file()
+                    },
+                    # each image's px size, for the ruler and scale bar
+                    "scale": {
+                        beam: scale
+                        for beam in ("sem", "fib")
+                        if p.get(beam) and (scale := _image_scale(case.path / p[beam]))
                     },
                     "measured_nm": (p.get("measured") or {}).get("median_nm"),
                     **(truth[n] if n < len(truth) else {}),

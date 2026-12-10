@@ -152,8 +152,11 @@ def test_a_case_whose_task_is_gone_scores_invalid(polish_case):
 
 
 def test_a_stop_counts_within_its_buffer_of_passes(polish_case):
-    # a person's key is one stop with a pass either side by default
+    # a person's key is one exact stop by default
     del polish_case.data["key"]["buffer_passes"]
+    assert result(polish_case, walk("p1")).result == "early"
+    assert result(polish_case, walk("p2")).result == "hit"
+    polish_case.data["key"]["buffer_passes"] = 1
     assert result(polish_case, walk("p1")).result == "hit"
     assert result(polish_case, walk("p3")).result == "hit"
     late = result(polish_case, walk("p4"))
@@ -275,6 +278,22 @@ def test_site_selection(site_case):
     assert (
         result(site_case, {"picks": many}).result == "miss"
     )  # only the first 10 count
+
+
+def test_a_pick_on_a_second_tier_cell_is_neither_right_nor_wrong(site_case):
+    site_case.data["key"]["second_tier"] = [{"x_px": 3000, "y_px": 1000}]
+    picks = [
+        {"x_px": 1000, "y_px": 1000},  # good
+        {"x_px": 3010, "y_px": 1000},  # second-tier: left out
+        {"x_px": 5000, "y_px": 5000},  # wrong
+    ]
+    s = result(site_case, {"picks": picks})
+    assert s.result == "hit" and s.details["good_fraction"] == 0.5
+    assert s.details["wrong_picks"] == 1 and s.details["second_tier_picks"] == 1
+    assert s.details["per_pick"][1] == {"pick": 1, "second_tier": 0}
+    # second-tier picks alone pass nothing
+    alone = result(site_case, {"picks": [{"x_px": 3000, "y_px": 1000}]})
+    assert alone.result == "miss" and alone.details["wrong_picks"] == 0
 
 
 def test_a_fib_overview_counts_up_the_image_on_the_film(site_case):

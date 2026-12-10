@@ -322,18 +322,20 @@ def _polishing_key(review, last: str) -> Dict[str, Any]:
         }
     if not review:
         return {
-            "status": f"todo: the agent stopped after {last}, no review answer: confirm it or "
-            "pick the pass it should have stopped after",
+            "status": f"todo: the agent stopped after {last}, no review answer: Stop now to "
+            "confirm it, Stop before or Stop here for an earlier pass, or Run another "
+            "if it stopped too soon",
             "stop_after": last,
         }
     if answer.get("choice") == "Reject":
         return {
-            "status": f"todo: review {review['id']} Reject ('{note}'): pick the pass it should "
-            "have stopped after; if it stopped too early, no pass here is right"
+            "status": f"todo: review {review['id']} Reject ('{note}'): Stop before or Stop "
+            "here for the pass it should have stopped after, or Run another (no_stop) if "
+            "it stopped too soon"
         }
     return {
-        "status": f"todo: mark the pass it should have stopped after; review {review['id']} "
-        f"accepted the stop with '{note}'"
+        "status": f"todo: say where it should have stopped (Stop now, Stop before, Stop "
+        f"here or Run another); review {review['id']} accepted the stop with '{note}'"
     }
 
 
