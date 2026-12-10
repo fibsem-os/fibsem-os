@@ -231,10 +231,23 @@ set:
   session: {mode: code}
 ```
 
-`remove` takes fields out of every playbook in the chain but fibsem-agent,
-`set` sets fields on the named playbook (merged into a mapping such as
-`session`), and `remove_agents: [autolamella-verifier]` takes subagents out of
-the whole chain. Each ablation is one setup per model:
+`remove` takes fields out of every playbook in the chain but fibsem-agent:
+a list takes whole fields, a mapping takes single entries and keeps the rest
+(`all` for a whole field):
+
+```yaml
+remove:
+  reminders: [site]
+  hooks: [polishing_pass]   # its reminders go with it
+  agents: [autolamella-verifier]
+  skills: all
+```
+
+A reminder or hook goes by its name, a skill entry by its skill, a second
+look by `task/kind`, a rule by its text. `agents` (subagents) are taken out
+of the whole chain, fibsem-agent and each optional skill's included. `set`
+sets fields on the named playbook (merged into a mapping such as
+`session`). Each ablation is one setup per model:
 
 ```
 python -m fibsem.ai.evals matrix <cases> --set paper-v1 --out <runs> \

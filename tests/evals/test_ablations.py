@@ -66,10 +66,28 @@ def test_a_plain_run_writes_the_chain_unchanged_and_keeps_it_flat_too(
         ),
         ({"set": {"session": {"mode": "code"}}}, lambda p: p.session.mode == "code"),
         (
-            {"remove_agents": [VERIFIER]},
+            {"remove": {"agents": [VERIFIER]}},
             lambda p: (
                 VERIFIER not in p.all_agents()
                 and "autolamella-reviewer" in p.all_agents()
+            ),
+        ),
+        (
+            {"remove": {"reminders": ["site"], "hooks": ["polishing_pass"]}},
+            lambda p: (
+                "site" not in [h.when for h in p.hooks]
+                and "workflow_start" in [h.when for h in p.hooks]
+                and "polishing_pass" not in p.defined
+                and "polishing_pass" not in [h.when for h in p.hooks]
+                and "setup_placement" in p.defined
+            ),
+        ),
+        (
+            {"remove": {"second_look": ["setup/alignment_area"], "skills": "all"}},
+            lambda p: (
+                [(s.task, s.kind) for s in p.second_look]
+                == [("setup", "site_placement")]
+                and "autolamella" not in p.skills
             ),
         ),
     ],
@@ -107,7 +125,7 @@ def test_removing_a_subagent_reaches_the_whole_chain(tmp_path, checkout):
             tmp_path,
             "no-verifier",
             playbook="autolamella-correlative",
-            remove_agents=[VERIFIER],
+            remove={"agents": [VERIFIER]},
         )
     )
     _, lab, _ = _built(tmp_path, checkout, ablation)
@@ -159,7 +177,14 @@ def test_a_bad_file_says_why(tmp_path, data, said):
     "data, said",
     [
         ({"playbook": "autolamella", "remove": ["plan"]}, "no plan"),
-        ({"playbook": "autolamella", "remove_agents": ["nobody"]}, "no subagent"),
+        (
+            {"playbook": "autolamella", "remove": {"agents": ["nobody"]}},
+            "no agents entry nobody",
+        ),
+        (
+            {"playbook": "autolamella", "remove": {"reminders": ["nope"]}},
+            "no reminders entry nope",
+        ),
         ({"playbook": "missing"}, "no playbook"),
         (
             {"playbook": "autolamella", "set": {"session": {"mode": "fast"}}},

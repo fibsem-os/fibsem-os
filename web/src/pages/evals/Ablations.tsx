@@ -61,9 +61,10 @@ interface Options {
   session: { mode: string[]; knowledge: string[]; numbers: string[] };
 }
 
+// a whole part left out, one entry of a part, or a session setting
 type Change =
   | { kind: "field"; name: string }
-  | { kind: "agent"; name: string }
+  | { kind: "entry"; field: string; name: string }
   | { kind: "set"; name: string; value: string };
 
 interface Draft {
@@ -81,16 +82,24 @@ const ICON =
 
 function draftOf(data: FileData): Draft {
   const set = (data.set ?? {}) as { session?: Record<string, unknown> };
+  const remove = data.remove ?? [];
+  const removed: Change[] = Array.isArray(remove)
+    ? remove.map((name): Change => ({ kind: "field", name: String(name) }))
+    : Object.entries(remove as Record<string, unknown>).flatMap(
+        ([field, names]): Change[] =>
+          names === "all"
+            ? [{ kind: "field", name: field }]
+            : ((names as string[]) ?? []).map((name) => ({
+                kind: "entry",
+                field,
+                name,
+              })),
+      );
   return {
     description: String(data.description ?? ""),
     playbook: String(data.playbook ?? "autolamella"),
     changes: [
-      ...((data.remove as string[]) ?? []).map(
-        (name): Change => ({ kind: "field", name }),
-      ),
-      ...((data.remove_agents as string[]) ?? []).map(
-        (name): Change => ({ kind: "agent", name }),
-      ),
+      ...removed,
       ...Object.entries(set.session ?? {}).map(
         ([name, v]): Change => ({ kind: "set", name, value: String(v) }),
       ),
@@ -98,10 +107,22 @@ function draftOf(data: FileData): Draft {
   };
 }
 
-/** The draft as the file's fields, the way the server saves it. */
+/** The draft as the file's fields, the way the server saves it: ``remove``
+ * a list of whole parts, or a mapping once single entries are left out. */
 function dataOf(d: Draft, numbers: string[]): FileData {
-  const of = (kind: Change["kind"]) =>
-    d.changes.filter((c) => c.kind === kind).map((c) => c.name);
+  const whole = d.changes.flatMap((c) => (c.kind === "field" ? [c.name] : []));
+  const entries = d.changes.flatMap((c) => (c.kind === "entry" ? [c] : []));
+  const remove = entries.length
+    ? {
+        ...Object.fromEntries(
+          [...new Set(entries.map((e) => e.field))].map((f) => [
+            f,
+            entries.filter((e) => e.field === f).map((e) => e.name),
+          ]),
+        ),
+        ...Object.fromEntries(whole.map((f) => [f, "all"])),
+      }
+    : whole;
   const session = Object.fromEntries(
     d.changes.flatMap((c) =>
       c.kind === "set" && c.value !== ""
@@ -112,17 +133,20 @@ function dataOf(d: Draft, numbers: string[]): FileData {
   return {
     ...(d.description && { description: d.description }),
     playbook: d.playbook,
-    ...(of("field").length && { remove: of("field") }),
+    ...((Array.isArray(remove) ? remove.length : true) && { remove }),
     ...(Object.keys(session).length && { set: { session } }),
-    ...(of("agent").length && { remove_agents: of("agent") }),
   };
 }
 
-/** A list entry by its name: a skill entry by its skill. */
-const named = (v: unknown) =>
-  typeof v === "object" && v && "skill" in v
-    ? String((v as { skill: string }).skill)
-    : String(v);
+/** A list entry of the loaded playbook by its name: a skill entry by its
+ * skill, a reminder by when it is given, a second look by task/kind. */
+const named = (v: unknown): string => {
+  if (typeof v !== "object" || !v) return String(v);
+  const o = v as Record<string, unknown>;
+  if (o.skill ?? o.name ?? o.when) return String(o.skill ?? o.name ?? o.when);
+  if (o.task) return `${o.task}/${o.kind ?? ""}`;
+  return JSON.stringify(v);
+};
 
 const Heading = ({ children }: { children: ReactNode }) => (
   <h3 className="m-0 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
@@ -602,13 +626,21 @@ function ChangeRow({
   return (
     <li className={ROW}>
       <span className="w-36 shrink-0 whitespace-nowrap text-muted-foreground">
-        {c.kind === "field"
-          ? "Leaves out"
-          : c.kind === "agent"
-            ? "Leaves out subagent"
-            : "Sets session"}
+        {c.kind === "set" ? "Sets session" : "Leaves out"}
       </span>
-      <span className="font-mono text-[12px]">{c.name}</span>
+      {c.kind === "entry" ? (
+        <span className="min-w-0 truncate font-mono text-[12px]" title={c.name}>
+          <span className="text-muted-foreground">{c.field} · </span>
+          {c.name}
+        </span>
+      ) : (
+        <span className="font-mono text-[12px]">
+          {c.name}
+          {c.kind === "field" && (
+            <span className="text-muted-foreground"> (all of it)</span>
+          )}
+        </span>
+      )}
       {c.kind === "set" &&
         (choices ? (
           <select
@@ -643,10 +675,10 @@ function ChangeRow({
   );
 }
 
-/** "Add a change": a window with the playbook's parts, its subagents and
- * the session settings side by side; a click leaves a part or subagent out
- * (again: keeps it), a setting is set by its control. Done puts the result
- * on the page, unsaved. */
+/** "Add a change": a window with the playbook's parts and their entries,
+ * its subagents, and the session settings side by side. A click on a part's
+ * name leaves all of it out, on an entry just that entry; again keeps it. A
+ * setting is set by its control. Done puts the result on the page, unsaved. */
 function AddChange({
   options,
   have,
@@ -658,13 +690,30 @@ function AddChange({
 }) {
   const [open, setOpen] = useState(false);
   const [next, setNext] = useState<Change[]>(have);
-  const out = (kind: Change["kind"], name: string) =>
-    next.some((c) => c.kind === kind && c.name === name);
-  const toggle = (kind: "field" | "agent", name: string) =>
+  const wholeOut = (field: string) =>
+    next.some((c) => c.kind === "field" && c.name === field);
+  const entryOut = (field: string, name: string) =>
+    next.some(
+      (c) => c.kind === "entry" && c.field === field && c.name === name,
+    );
+  const toggleWhole = (field: string) =>
     setNext(
-      out(kind, name)
-        ? next.filter((c) => !(c.kind === kind && c.name === name))
-        : [...next, { kind, name }],
+      wholeOut(field)
+        ? next.filter((c) => !(c.kind === "field" && c.name === field))
+        : [
+            // the whole part replaces its single entries
+            ...next.filter((c) => !(c.kind === "entry" && c.field === field)),
+            { kind: "field", name: field },
+          ],
+    );
+  const toggleEntry = (field: string, name: string) =>
+    setNext(
+      entryOut(field, name)
+        ? next.filter(
+            (c) =>
+              !(c.kind === "entry" && c.field === field && c.name === name),
+          )
+        : [...next, { kind: "entry", field, name }],
     );
   const value = (name: string) => {
     const found = next.find((c) => c.kind === "set" && c.name === name);
@@ -676,6 +725,18 @@ function AddChange({
       ...(v === "" ? [] : [{ kind: "set" as const, name, value: v }]),
     ]);
   const settings = ["mode", "knowledge", ...options.session.numbers];
+  const part = (field: string, about?: Record<string, string>) => (
+    <Part
+      key={field}
+      field={field}
+      entries={options.holds[field] ?? []}
+      about={about}
+      whole={wholeOut(field)}
+      out={(name) => entryOut(field, name)}
+      toggleWhole={() => toggleWhole(field)}
+      toggle={(name) => toggleEntry(field, name)}
+    />
+  );
   return (
     <>
       <Button
@@ -696,35 +757,22 @@ function AddChange({
           >
             <div className="grid min-h-0 flex-1 grid-cols-3 divide-x divide-border overflow-hidden text-[13px]">
               <Column
-                title="Leave out a part"
-                hint="Click a part to leave it out of the playbook"
+                title="Leave out"
+                hint="Click a part's name to leave all of it out, or one entry"
               >
-                {options.fields.map((f) => (
-                  <Pick
-                    key={f}
-                    name={f}
-                    detail={(options.holds[f] ?? []).join(", ")}
-                    out={out("field", f)}
-                    toggle={() => toggle("field", f)}
-                  />
-                ))}
+                {options.fields
+                  .filter((f) => f !== "agents")
+                  .map((f) => part(f))}
               </Column>
               <Column
-                title="Leave out a subagent"
-                hint="Click a subagent to take it out of every entry"
+                title="Subagents"
+                hint="Taken out wherever they're named, optional skills too"
               >
-                {options.agents.map((a) => (
-                  <Pick
-                    key={a}
-                    name={a}
-                    detail={options.about[a] ?? ""}
-                    out={out("agent", a)}
-                    toggle={() => toggle("agent", a)}
-                  />
-                ))}
+                {options.fields.includes("agents") &&
+                  part("agents", options.about)}
               </Column>
               <Column
-                title="Change a session setting"
+                title="Session settings"
                 hint="Empty keeps the playbook's own"
               >
                 {settings.map((name) => {
@@ -817,49 +865,90 @@ function Column({
   );
 }
 
-/** A part or subagent: a click leaves it out, another keeps it. */
-function Pick({
-  name,
-  detail,
+/** One part of the playbook: its name (a click: all of it out) over its
+ * entries (a click: that one out). Subagents show their descriptions. */
+function Part({
+  field,
+  entries,
+  about,
+  whole,
   out,
+  toggleWhole,
   toggle,
 }: {
-  name: string;
-  detail: string;
-  out: boolean;
-  toggle: () => void;
+  field: string;
+  entries: string[];
+  about?: Record<string, string>;
+  whole: boolean;
+  out: (name: string) => boolean;
+  toggleWhole: () => void;
+  toggle: (name: string) => void;
 }) {
+  const struck = (on: boolean) =>
+    on ? "text-muted-foreground line-through" : "text-foreground";
   return (
-    <button
-      onClick={toggle}
-      aria-pressed={out}
-      title={out ? "Left out: click to keep it" : "Click to leave it out"}
-      className={cn(
-        "flex cursor-pointer flex-col gap-0.5 rounded border-0 px-2 py-1.5 text-left",
-        out ? "bg-accent" : "bg-transparent hover:bg-accent",
-      )}
-    >
-      <span className="flex items-center gap-2">
+    <div className="flex flex-col gap-0.5 pb-2">
+      <button
+        onClick={toggleWhole}
+        aria-pressed={whole}
+        title={
+          whole
+            ? "All left out: click to keep it"
+            : "Click to leave all of it out"
+        }
+        className={cn(
+          "flex cursor-pointer items-center gap-2 rounded border-0 px-2 py-1 text-left",
+          whole ? "bg-accent" : "bg-transparent hover:bg-accent",
+        )}
+      >
         <span
           className={cn(
-            "min-w-0 flex-1 truncate font-mono text-[12px]",
-            out ? "text-muted-foreground line-through" : "text-foreground",
+            "min-w-0 flex-1 font-mono text-[12px] font-semibold",
+            struck(whole),
           )}
         >
-          {name}
+          {field}
         </span>
-        {out && (
+        {whole && (
           <span className="shrink-0 text-[11px] text-muted-foreground">
-            left out
+            all left out
           </span>
         )}
-      </span>
-      {detail && (
-        <span className="line-clamp-2 text-[11px] text-muted-foreground">
-          {detail}
-        </span>
-      )}
-    </button>
+      </button>
+      <div className={cn("flex gap-1 pl-2", about ? "flex-col" : "flex-wrap")}>
+        {entries.map((name) => {
+          const isOut = whole || out(name);
+          return (
+            <button
+              key={name}
+              disabled={whole}
+              onClick={() => toggle(name)}
+              aria-pressed={isOut}
+              title={
+                isOut ? "Left out: click to keep it" : "Click to leave it out"
+              }
+              className={cn(
+                "flex max-w-full cursor-pointer flex-col rounded border-0 px-1.5 py-0.5 text-left disabled:cursor-default",
+                isOut && !whole
+                  ? "bg-accent"
+                  : "bg-transparent hover:bg-accent",
+              )}
+            >
+              <span
+                className={cn("truncate font-mono text-[11px]", struck(isOut))}
+              >
+                {name}
+              </span>
+              {about?.[name] && (
+                <span className="line-clamp-2 text-[11px] text-muted-foreground">
+                  {about[name]}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+    </div>
   );
 }
 
@@ -892,9 +981,7 @@ function DifferenceRow({ d }: { d: Difference }) {
           </span>
         ))}
         {!gone.length && !came.length && (
-          <span className="text-muted-foreground">
-            subagents inside its entries changed
-          </span>
+          <span className="text-muted-foreground">entries changed</span>
         )}
       </span>
     );

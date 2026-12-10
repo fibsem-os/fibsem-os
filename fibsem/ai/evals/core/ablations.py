@@ -11,11 +11,17 @@ listed folder (such as ``evals/ablations/``)::
 It names the playbook it starts from and its change, in any of:
 
 - ``remove``: fields taken out of every playbook in the chain but the shipped
-  base (fibsem-agent), whose skills are how the agent works at all;
+  base (fibsem-agent), whose skills are how the agent works at all; as a
+  list, whole fields; as a mapping, the named entries of each field (a
+  reminder or hook by its name, a list entry by `entry_name`), or ``all``::
+
+      remove: {reminders: [site], hooks: [polishing_pass], skills: all}
+
+  ``agents`` (subagents) are taken out of the whole chain, fibsem-agent
+  included, from ``agents`` and from each optional skill's;
+
 - ``set``: fields set on the named playbook, a mapping such as ``session``
   merged into what is there;
-- ``remove_agents``: subagents taken out of the whole chain, from ``agents``
-  and from each optional skill's.
 
 A file with no change is the full agent on that playbook. Before each run the
 runner writes the changed chain into the run's own lab folder, where a lab's
@@ -38,7 +44,9 @@ from fibsem.ai.evals.core.folders import Roots, paths
 
 SUFFIX = ".ablation.yaml"
 NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
-FIELDS = ("description", "playbook", "remove", "set", "remove_agents")
+FIELDS = ("description", "playbook", "remove", "set")
+# Subagents: a field the whole chain holds, in optional entries too.
+AGENTS = "agents"
 # The folder, in a run's folder, its playbook files are kept in.
 KEPT = "playbook"
 FLAT = "flat.yaml"
@@ -60,8 +68,9 @@ class Ablation:
     path: Optional[Path] = None
     description: str = ""
     remove: List[str] = field(default_factory=list)
+    # entries taken out of a field, by field: the rest of it stays
+    remove_entries: Dict[str, List[str]] = field(default_factory=dict)
     set: Dict[str, Any] = field(default_factory=dict)
-    remove_agents: List[str] = field(default_factory=list)
     hash: str = ""
 
 
@@ -71,6 +80,46 @@ def _names(value: Any, key: str, path: Path) -> List[str]:
     if not isinstance(value, list) or not all(isinstance(v, str) for v in value):
         raise AblationError(f"{path}: {key} is a list of names")
     return list(value)
+
+
+def _removed(value: Any, path: Path) -> tuple:
+    """``remove`` as whole fields and entries by field."""
+    if not isinstance(value, dict):
+        return _names(value, "remove", path), {}
+    whole: List[str] = []
+    entries: Dict[str, List[str]] = {}
+    for key, names in value.items():
+        if names == "all":
+            whole.append(str(key))
+        else:
+            entries[str(key)] = _names(names, f"remove.{key}", path)
+    return whole, entries
+
+
+def entry_name(value: Any) -> str:
+    """A list entry of a playbook field by name: a skill entry by its skill,
+    a second look by task/kind, text as it is."""
+    if isinstance(value, dict):
+        if "skill" in value or "name" in value:
+            return str(value.get("skill") or value.get("name"))
+        if "task" in value:
+            return f"{value['task']}/{value.get('kind', '')}"
+        return yaml.safe_dump(value, default_flow_style=True).strip()
+    return str(value)
+
+
+def _without_entries(data: Dict[str, Any], key: str, names: List[str]) -> set:
+    """*data*'s field *key* with the entries *names* taken out; those found."""
+    value = data.get(key)
+    if isinstance(value, dict):
+        found = {n for n in names if n in value}
+        data[key] = {k: v for k, v in value.items() if k not in found}
+    elif isinstance(value, list):
+        found = {entry_name(v) for v in value} & set(names)
+        data[key] = [v for v in value if entry_name(v) not in found]
+    else:
+        return set()
+    return found
 
 
 def load(path: Path) -> Ablation:
@@ -90,12 +139,12 @@ def load(path: Path) -> Ablation:
     playbook = data.get("playbook")
     if not isinstance(playbook, str) or not playbook:
         raise AblationError(f"{path}: playbook names the playbook it starts from")
-    remove = _names(data.get("remove"), "remove", path)
+    remove, entries = _removed(data.get("remove"), path)
     changes = data.get("set") or {}
     if not isinstance(changes, dict):
         raise AblationError(f"{path}: set is a mapping of playbook fields")
     allowed = set(playbooks.FIELDS) - set(_FIXED)
-    bad = sorted(k for k in [*remove, *changes] if k not in allowed)
+    bad = sorted(k for k in [*remove, *entries, *changes] if k not in allowed)
     if bad:
         raise AblationError(
             f"{path}: {', '.join(bad)} isn't a playbook field it can change"
@@ -114,8 +163,8 @@ def load(path: Path) -> Ablation:
         path=path,
         description=str(data.get("description") or "").strip(),
         remove=remove,
+        remove_entries=entries,
         set=changes,
-        remove_agents=_names(data.get("remove_agents"), "remove_agents", path),
         hash=hashlib.sha256(raw).hexdigest()[:12],
     )
 
@@ -177,16 +226,42 @@ def _merged(old: Any, new: Any) -> Any:
     return new
 
 
-def _without_agents(data: Dict[str, Any], names: List[str]) -> bool:
-    """*data* with subagents *names* taken out; whether it named any."""
-    found = False
+def _without_agents(data: Dict[str, Any], names: List[str]) -> set:
+    """*data* with subagents *names* taken out; those it named."""
+    found: set = set()
     entries = [data, *(o for o in data.get("optional") or [] if isinstance(o, dict))]
     for entry in entries:
-        agents = entry.get("agents") or []
-        kept = [a for a in agents if a not in names]
-        if len(kept) != len(agents):
-            found = True
-            entry["agents"] = kept
+        agents = entry.get(AGENTS) or []
+        found |= set(agents) & set(names)
+        if any(a in names for a in agents):
+            entry[AGENTS] = [a for a in agents if a not in names]
+    return found
+
+
+def _without_reminders(removable: List[Dict[str, Any]], hooks: List[str]) -> None:
+    """The reminders for *hooks* taken out too, an optional skill's included:
+    a reminder names the hook it is given at."""
+    for data in removable:
+        for entry in [
+            data,
+            *(o for o in data.get("optional") or [] if isinstance(o, dict)),
+        ]:
+            if isinstance(entry.get("reminders"), dict):
+                entry["reminders"] = {
+                    k: v for k, v in entry["reminders"].items() if k not in hooks
+                }
+
+
+def _agents_in(written: List[tuple]) -> List[str]:
+    """Every subagent the chain names, in order."""
+    found: List[str] = []
+    for _, data in written:
+        entries = [
+            data,
+            *(o for o in data.get("optional") or [] if isinstance(o, dict)),
+        ]
+        for entry in entries:
+            found += [a for a in entry.get(AGENTS) or [] if a not in found]
     return found
 
 
@@ -194,7 +269,31 @@ def apply(ablation: Ablation, written: List[tuple]) -> List[tuple]:
     """The chain *written* (child first) with *ablation*'s change made; an
     `AblationError` for a change that takes out something the chain lacks."""
     removable = [data for name, data in written if name != playbooks.DEFAULT]
+    # single entries first, from the chain as written: a subagent named only
+    # in a part also left out (optional) is still found
+    entries = dict(ablation.remove_entries)
+    if AGENTS in ablation.remove:
+        entries[AGENTS] = _agents_in(written)
+    for key, names in entries.items():
+        found = set()
+        if key == AGENTS:
+            for _, data in written:
+                found |= _without_agents(data, names)
+        else:
+            for data in removable:
+                found |= _without_entries(data, key, names)
+        if key == "hooks":
+            _without_reminders(removable, sorted(found))
+        missing = [n for n in names if n not in found]
+        if missing or not names:
+            raise AblationError(
+                f"{ablation.playbook} has no {key} entry {', '.join(missing)}"
+                if missing
+                else f"{ablation.playbook} has no {key} to remove"
+            )
     for key in ablation.remove:
+        if key == AGENTS:
+            continue
         if not any(key in data for data in removable):
             raise AblationError(f"{ablation.playbook} has no {key} to remove")
         for data in removable:
@@ -203,11 +302,6 @@ def apply(ablation: Ablation, written: List[tuple]) -> List[tuple]:
         top = written[0][1]
         for key, value in ablation.set.items():
             top[key] = _merged(top.get(key), value)
-    found = [_without_agents(data, ablation.remove_agents) for _, data in written]
-    if ablation.remove_agents and not any(found):
-        raise AblationError(
-            f"{ablation.playbook} has no subagent {', '.join(ablation.remove_agents)}"
-        )
     return written
 
 
@@ -277,13 +371,13 @@ def _change(ablation: Ablation) -> List[str]:
             f"Takes {', '.join(ablation.remove)} out of {ablation.playbook} "
             f"(not {playbooks.DEFAULT})"
         )
+    for key, names in ablation.remove_entries.items():
+        lines.append(f"Takes {key} {', '.join(names)} out")
     for key, value in ablation.set.items():
         if isinstance(value, dict):
             lines += [f"Sets {key}.{k}: {v}" for k, v in value.items()]
         else:
             lines.append(f"Sets {key}: {value}")
-    if ablation.remove_agents:
-        lines.append(f"Takes subagent {', '.join(ablation.remove_agents)} out")
     return lines or [f"Nothing: {ablation.playbook} as it is"]
 
 
@@ -340,23 +434,19 @@ def options(playbook: str, checkout: Path) -> Dict[str, Any]:
         if f not in (*_FIXED, "description")
         and any(f in data for name, data in written if name != playbooks.DEFAULT)
     ]
-    agents: List[str] = []
-    for _, data in written:
-        entries = [
-            data,
-            *(o for o in data.get("optional") or [] if isinstance(o, dict)),
-        ]
-        for entry in entries:
-            agents += [a for a in entry.get("agents") or [] if a not in agents]
+    agents = _agents_in(written)
+    if agents and AGENTS not in fields:
+        fields.append(AGENTS)
     holds = {
         f: [
             n
             for name, data in written
             if name != playbooks.DEFAULT
-            for n in _entries(data.get(f))
+            for n in _field_entries(data.get(f))
         ]
         for f in fields
     }
+    holds[AGENTS] = agents
     return {
         "playbooks": playbooks.available(checkout),
         "fields": fields,
@@ -379,17 +469,13 @@ def options(playbook: str, checkout: Path) -> Dict[str, Any]:
     }
 
 
-def _entries(value: Any) -> List[str]:
-    """A playbook field's entries by name, for a short listing."""
+def _field_entries(value: Any) -> List[str]:
+    """A playbook field's entries by name: a mapping's keys, a list's
+    entries (`entry_name`)."""
     if isinstance(value, dict):
         return [str(k) for k in value]
     if isinstance(value, list):
-        return [
-            str(v.get("skill") or v.get("name") or "an entry")
-            if isinstance(v, dict)
-            else str(v)
-            for v in value
-        ]
+        return [entry_name(v) for v in value]
     return [] if value is None else [str(value)]
 
 
@@ -409,7 +495,9 @@ def text_of(data: Dict[str, Any]) -> str:
     """An ablation file's text from its fields, in the order a person reads
     them; empty changes left out."""
     kept = {k: data[k] for k in FIELDS if data.get(k) not in (None, "", [], {})}
-    return yaml.safe_dump(kept, sort_keys=False, allow_unicode=True)
+    return yaml.safe_dump(
+        kept, sort_keys=False, allow_unicode=True, default_flow_style=None, width=1000
+    )
 
 
 def save(folder: Path, name: str, data: Dict[str, Any], checkout: Path) -> Ablation:
