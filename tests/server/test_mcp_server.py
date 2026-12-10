@@ -386,6 +386,25 @@ def test_a_hardware_refusal_is_an_error_with_the_server_s_text():
     assert "level" in text
 
 
+class _Refused:
+    status_code = 401
+    text = ""
+
+    def json(self):
+        return {"detail": {"error_type": "unauthorized", "message": "No token."}}
+
+
+def test_a_401_to_an_agent_a_hub_runs_says_to_wait_for_the_hub(monkeypatch):
+    from fibsem.ai.agent.mcp.server import LAPSED_VIA_HUB, _refusal
+    from fibsem.client.transport import VIA_HUB_ENV
+
+    monkeypatch.delenv(VIA_HUB_ENV, raising=False)
+    assert LAPSED_VIA_HUB not in _refusal(_Refused())
+    monkeypatch.setenv(VIA_HUB_ENV, "1")
+    text = _refusal(_Refused())
+    assert text.startswith("refused (401): ") and text.endswith(LAPSED_VIA_HUB)
+
+
 def test_service_query_tool_round_trip(armed_mcp_server):
     """A service query was reachable over raw HTTP only."""
     here = asyncio.run(armed_mcp_server.call_tool("stage_get_position", {}))

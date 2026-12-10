@@ -133,7 +133,11 @@ def test_start_takes_the_slot_and_gives_the_agent_the_gateways_token(made):
     assert body["session_id"] == state["session_id"] and body["level"] == "suggest"
     name, session_id, args, env = made.manager.started[0]
     assert args[:4] == ["--playbook", "fibsem-agent", "--url", URL]
-    assert env == {"FIBSEM_SERVER_TOKEN": "agent-token", "ANTHROPIC_API_KEY": "key"}
+    assert env == {
+        "FIBSEM_SERVER_TOKEN": "agent-token",
+        "FIBSEM_VIA_HUB": "1",
+        "ANTHROPIC_API_KEY": "key",
+    }
 
 
 def test_a_start_gives_the_agent_what_it_was_given_beyond_its_folder(made):
@@ -329,6 +333,22 @@ def test_a_connection_that_stays_away_is_tried_less_and_less_often(made):
     tries = _tries(made, 30)
     gaps = [round(b - a) for a, b in zip(tries, tries[1:])]
     assert gaps[:2] == [3, 6]
+
+
+def test_the_slot_is_asked_for_at_once_when_the_gateway_answers_again(made):
+    _start(made)
+    made.slot.down = True
+    made.now[0] += 11
+    made.agents.poll()
+    _tries(made, 100)
+    # Deep in the wait: the next try is up to a minute away.
+    read = made.hub._read
+    read["Scope 1"] = SimpleNamespace(reachable=False)
+    made.agents.poll()
+    made.slot.down = False
+    read["Scope 1"] = SimpleNamespace(reachable=True)
+    assert _tries(made, 1)
+    assert _one(made.agents)["state"] == "running"
 
 
 def _ends_while_away(made, why=RESTARTS_USED_UP):
