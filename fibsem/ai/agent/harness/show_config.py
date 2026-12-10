@@ -18,6 +18,7 @@ from fibsem.ai.agent.harness.settings import (
     EFFORTS,
     RECORD_SERVER,
     SERVER,
+    WATCHDOG_MIN,
 )
 
 
@@ -64,6 +65,7 @@ def show_config(
         "wake_max_min": playbook.session.wake_max_min,
         "deadline_warn_min": playbook.session.deadline_warn_min,
         "quiet_min": playbook.session.quiet_min,
+        "watchdog_min": playbook.session.watchdog_min or WATCHDOG_MIN,
         # What wakes the agent at each level, until it sets its own
         # (`wake_policy`): every line, or routine ones held for a digest.
         "wake_on": {
@@ -206,7 +208,8 @@ def _config_text(config: dict) -> str:
         f"{config['max_turns']} tool calls per wake-up",
         f"Timers:   wake-ups up to {config['wake_max_min']:g} min, deadlines "
         f"warned {config['deadline_warn_min']:g} min before, a quiet workflow "
-        f"looked at after {config['quiet_min']:g} min",
+        f"looked at after {config['quiet_min']:g} min, a silent turn cut short "
+        f"after {config['watchdog_min']:g} min",
         _wake_on_text(config["wake_on"]),
         f"Instrument: {config['instrument']}",
         f"Mode:     {config['mode']}"

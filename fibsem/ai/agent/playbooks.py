@@ -18,6 +18,7 @@
       wake_max_min: 240              # the longest wake-up the agent can set
       deadline_warn_min: 30          # a deadline wakes it this long before
       quiet_min: 20                  # a quiet running workflow wakes it after
+      watchdog_min: 60               # a turn owed and silent this long is cut short
       wake_on_watch: digest          # what wakes it at Watch: all or digest
       wake_on_assist: all            # ... at Assist
       wake_on_drive: all             # ... at Drive
@@ -135,6 +136,7 @@ SESSION = (
     "deadline_warn_min",
     "quiet_min",
     "call_limit_min",
+    "watchdog_min",
     "context_marks",
     "compact_window",
     "resume_max_context",
@@ -156,6 +158,7 @@ NUMBERS = {
     "deadline_warn_min": float,
     "quiet_min": float,
     "call_limit_min": float,
+    "watchdog_min": float,
     "compact_window": int,
     "resume_max_context": int,
     "context_suggest": int,
@@ -199,6 +202,10 @@ class SessionSettings:
     """The longest one fibsem tool call may hold the agent's turn, in minutes:
     a call still unanswered then comes back as an error. None is
     `harness.settings.CALL_LIMIT_MIN`."""
+    watchdog_min: Optional[float] = None
+    """A turn owed with nothing from the agent's CLI this many minutes is cut
+    short, and then the CLI restarted (`harness.watchdog`). None is
+    `harness.settings.WATCHDOG_MIN`."""
     context_marks: Optional[List[int]] = None
     """Context sizes, in tokens, at which the agent is told once how full its
     context is (`handoff.Marks`)."""
