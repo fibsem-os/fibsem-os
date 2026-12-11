@@ -99,6 +99,7 @@ NOT_TOOLS: Dict[str, str] = {
     "PUT /app/simple/shape": "The operator's simple mode page; the agent works through the item, protocol and workflow tools.",
     "POST /app/simple/lamellae/{item_name}/decide": "The operator's simple mode page; the agent works through the item, protocol and workflow tools.",
     "POST /app/simple/start": "The operator's simple mode page; the agent works through the item, protocol and workflow tools.",
+    "GET /app/simple/lamellae/{item_name}/correlation": "The operator's simple mode page; the agent works through the correlation tools.",
     "GET /app/experiment/replay": "The web page's replay timeline; app_get_events and item_get_history give the agent the same record.",
     "GET /app/experiment/replay/{index}": "The web page's replay scene, images and overlays at one recorded action; the agent reads the record and images directly.",
     "GET /health": "Open liveness check, no token; the agent's first read is server_get_capabilities.",

@@ -197,3 +197,33 @@ def test_a_refused_start_leaves_the_protocol_as_it_was(client, host, monkeypatch
     )
     assert client.post("/app/simple/start", json={"step": "place"}).status_code == 409
     assert protocol.get_attention(task) is Attention.supervised
+
+
+def test_correlation_opens_on_the_fm_stack_and_the_last_fib_image(client, host):
+    lamella = host.experiment.positions[0]
+    open(os.path.join(str(lamella.path), "stack.ome.tiff"), "wb").close()
+    start = client.get(f"/app/simple/lamellae/{lamella.name}/correlation").json()
+    assert start["fm"] == os.path.join(lamella.name, "stack.ome.tiff")
+    assert start["fib"] == os.path.join(lamella.name, "ref_ion_ib.tif")
+    assert start["run"] is None and start["fib_points"] == []
+
+
+def test_correlation_keeps_the_last_run_s_points(client, host):
+    from fibsem.correlation.history import new_run_dir, save_run
+    from fibsem.correlation.structures import (
+        Coordinate,
+        CorrelationInputData,
+        CorrelationState,
+        PointType,
+        PointXYZ,
+    )
+
+    lamella = host.experiment.positions[0]
+    run = new_run_dir(str(lamella.path))
+    points = [
+        Coordinate(PointXYZ(10.0 * i, 20.0, 0.0), PointType.FIB) for i in range(4)
+    ]
+    save_run(run, CorrelationState(CorrelationInputData(fib_coordinates=points)))
+    start = client.get(f"/app/simple/lamellae/{lamella.name}/correlation").json()
+    assert start["run"] == os.path.relpath(run, str(host.experiment.path))
+    assert start["fib_points"][3] == [30.0, 20.0]

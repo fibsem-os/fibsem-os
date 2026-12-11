@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { type PointerEvent, useEffect, useRef, useState } from "react";
+import { type PointerEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ErrorLine, Reading } from "@/components/ui/status";
 import { imageUrl } from "@/lib/api";
@@ -12,6 +12,7 @@ import {
   useSimpleActs,
   useSite,
 } from "@/lib/simple";
+import { CorrelateTab, CorrelateViews, type Fit, type Picks, useCorrelation } from "./Correlate";
 import { LamellaList } from "./LamellaList";
 import { Panel } from "./Panel";
 import { ShapeForm } from "./ShapeForm";
@@ -155,6 +156,18 @@ export function SiteSetup({ state, next }: { state: SimpleState; next: () => voi
   const approved = state.lamellae.filter((l) => l.approved && l.stage === "placed").length;
   const busy = lamella ? lamella.placement.tone === "active" : false;
   const s = site.data?.shape;
+  const [tab, setTab] = useState("sites");
+  const correlation = useCorrelation(lamella && lamella.stage !== "new" ? name : null);
+  const [picks, setPicks] = useState<Picks>({ fib: [], fm: [], poi: [] });
+  const [target, setTarget] = useState(false);
+  const [fit, setFit] = useState<Fit | null>(null);
+  // The points the lamella's last correlation kept, when it opens.
+  const kept = correlation.data;
+  useEffect(() => {
+    setPicks({ fib: kept?.fib_points ?? [], fm: kept?.fm_points ?? [], poi: kept?.poi_points ?? [] });
+    setTarget(false);
+  }, [kept]);
+  const correlating = tab === "correlate" && !!kept?.fm;
   return (
     <div className="flex min-h-0 flex-1">
       <div className="flex min-w-0 flex-1 flex-col gap-2 overflow-auto p-3">
@@ -165,7 +178,10 @@ export function SiteSetup({ state, next }: { state: SimpleState; next: () => voi
         {site.isLoading && <Reading />}
         {site.error && <ErrorLine error={site.error} />}
         {site.data && !site.data.outlines && <p className="m-0 text-[13px] text-muted-foreground">No FIB image yet.</p>}
-        {site.data?.outlines && image.data && (
+        {correlating && kept && (
+          <CorrelateViews start={kept} picks={picks} setPicks={setPicks} target={target} setTarget={setTarget} fit={fit} />
+        )}
+        {!correlating && site.data?.outlines && image.data && (
           <>
             <Canvas
               src={image.data}
@@ -194,7 +210,27 @@ export function SiteSetup({ state, next }: { state: SimpleState; next: () => voi
               />
             ) : null,
           ],
+          ...(kept?.fm && name
+            ? ([
+                [
+                  "correlate",
+                  "Correlate",
+                  <CorrelateTab
+                    name={name}
+                    start={kept}
+                    picks={picks}
+                    setPicks={setPicks}
+                    target={target}
+                    setTarget={setTarget}
+                    fit={fit}
+                    setFit={setFit}
+                  />,
+                ],
+              ] as [string, string, ReactNode][])
+            : []),
         ]}
+        value={tab}
+        onChange={setTab}
         actions={
           <>
             {lamella && lamella.stage === "placed" && (

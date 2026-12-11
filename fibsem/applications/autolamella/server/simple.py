@@ -33,6 +33,12 @@ from fibsem.applications.autolamella.task_outputs import (
     lamella_images,
     latest_task_image,
 )
+from fibsem.correlation.history import (
+    LamellaCorrelation,
+    correlation_dir,
+    discover_project,
+    recorded_image_basename,
+)
 from fibsem.milling.patterning.plotting import COLOURS
 from fibsem.server.app_context import find_item
 from fibsem.structures.attention import Attention
@@ -177,6 +183,70 @@ def _fib_image(lamella):
         return "", None
 
 
+def _xy(coordinates) -> List[List[float]]:
+    return [[c.point.x, c.point.y] for c in coordinates]
+
+
+def _xyz(coordinates) -> List[List[float]]:
+    return [[c.point.x, c.point.y, c.point.z] for c in coordinates]
+
+
+def correlation_start(lamella, root: str) -> Dict[str, Any]:
+    """What the lamella's correlation starts from: its last run's images and
+    points when it has one (the points it kept), else its newest FM stack and
+    the FIB image its fiducials would be on (the spot-burn task's final one,
+    else the last final one, else its last). Paths are relative to the experiment folder at *root*."""
+
+    def rel(path: Optional[str]) -> Optional[str]:
+        return os.path.relpath(path, root) if path else None
+
+    answer: Dict[str, Any] = {
+        "fib": None,
+        "fm": None,
+        "run": None,
+        "fib_points": [],
+        "fm_points": [],
+        "poi_points": [],
+        "rms_error_px": None,
+    }
+    run = LamellaCorrelation.discover(correlation_dir(str(lamella.path))).latest()
+    if run is not None:
+        found = discover_project(run.path)
+        data = run.state.input_data
+        result = run.state.result
+        # A task's image sits in its run folder, not the lamella's: find the
+        # one the run records among the lamella's images.
+        for key, recorded, suffixes in (
+            ("fib", data.stored_fib_image_filename, ("_ib.tif",)),
+            ("fm", data.stored_fm_image_filename, (".ome.tiff", ".ome.tif")),
+        ):
+            base = recorded_image_basename(recorded)
+            if found[key] or not base:
+                continue
+            names = [n for x in suffixes for n in lamella_images(lamella, x)]
+            hit = next((n for n in names if os.path.basename(n) == base), None)
+            found[key] = os.path.join(str(lamella.path), hit) if hit else None
+        answer.update(
+            fib=rel(found["fib"]),
+            fm=rel(found["fm"]),
+            run=rel(run.path),
+            fib_points=_xy(data.fib_coordinates),
+            fm_points=_xyz(data.fm_coordinates),
+            poi_points=_xyz(data.poi_coordinates),
+            rms_error_px=None if result is None else result.rms_error,
+        )
+        return answer
+    fm = lamella_images(lamella, ".ome.tiff") + lamella_images(lamella, ".ome.tif")
+    fibs = [f for f in lamella_images(lamella, "_ib.tif") if "alignment" not in f]
+    finals = [f for f in fibs if "final" in f.lower()]
+    burns = [f for f in finals if "spot burn" in f.lower()]
+    fib = (burns or finals or fibs or [None])[-1]
+    folder = str(lamella.path)
+    answer["fm"] = rel(os.path.join(folder, fm[-1])) if fm else None
+    answer["fib"] = rel(os.path.join(folder, fib)) if fib else None
+    return answer
+
+
 class SimpleMode:
     """The simple-mode part of the AutoLamella App Server context."""
 
@@ -271,6 +341,14 @@ class SimpleMode:
             answer["image"] = filename
             answer["outlines"] = outlines(lamella.task_config, shape, base, image)
         return answer
+
+    def simple_correlation(self, item_name: str) -> Union[Dict[str, Any], Refusal]:
+        """The images and points the lamella's Correlate tab opens with."""
+        experiment = self._experiment
+        lamella, why = find_item(experiment, item_name)
+        if why is not None:
+            return why
+        return correlation_start(lamella, str(experiment.path))
 
     # -- editing ----------------------------------------------------------
 

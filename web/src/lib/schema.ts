@@ -2629,6 +2629,17 @@ export interface components {
             method?: string | null;
             reference: string;
         };
+        /** @description What a lamella's correlation starts from: its FIB image and FM stack
+         *     (paths in the experiment), and its last run's points and RMS error. */
+        SimpleCorrelation: {
+            fib: string | null;
+            fib_points: number[][];
+            fm: string | null;
+            fm_points: number[][];
+            poi_points: number[][];
+            rms_error_px: number | null;
+            run: string | null;
+        };
         /** @description A lamella in simple mode: how far it got, whether it was approved or
          *     left out, its shape, and how each step's list shows it (a chip's word,
          *     tone and line). */
