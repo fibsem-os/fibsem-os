@@ -37,6 +37,7 @@ from fibsem.milling.patterning.plotting import COLOURS
 from fibsem.server.app_context import find_item
 from fibsem.structures.attention import Attention
 from fibsem.structures.image import FibsemImage
+from fibsem.structures.settings import BeamType
 from fibsem.workflows.changed import CONFIG
 from fibsem.workflows.runner import ITEMS, RunRequest
 from fibsem.workflows.task_configs import save_experiment
@@ -54,6 +55,8 @@ HANDLES = {
     "band_bottom": ("rough_thickness", -1, 2.0),
 }
 SMALLEST = {"width": 1e-6, "trench_height": 0.5e-6, "rough_thickness": 0.2e-6}
+# Fields that are a size or a current: refused below zero.
+POSITIVE = ("rough_depth", "polish_depth", "rough_current", "polish_current")
 
 DECISIONS = ("approve", "skip", "clear")
 STEPS = ("place", "through", "all")
@@ -66,6 +69,9 @@ def _shape_of(values: Dict[str, Any], start: LamellaShape) -> LamellaShape:
         if name not in out.as_dict():
             raise ValueError(f"a lamella shape has no {name}")
         setattr(out, name, type(getattr(out, name))(value))
+    for name in POSITIVE:
+        if getattr(out, name) is not None and getattr(out, name) <= 0:
+            raise ValueError(f"{name} must be above zero")
     for name, smallest in SMALLEST.items():
         setattr(out, name, max(smallest, getattr(out, name)))
     return out
@@ -154,6 +160,7 @@ class SimpleMode:
     if TYPE_CHECKING:  # given by AppContext, which this mixes into
         _experiment: Any
         _runner: Any
+        _microscope: Any
         _session: Any
         _running: bool
 
@@ -240,6 +247,16 @@ class SimpleMode:
 
     # -- editing ----------------------------------------------------------
 
+    def _ion_currents(self) -> List[float]:
+        """The FIB's currents, for later rough passes one step down; none
+        without a microscope (they keep their own)."""
+        microscope = self._microscope
+        beam = None if microscope is None else microscope.beams.get(BeamType.ION)
+        parameter = None if beam is None else beam.parameters.get("current")
+        if parameter is None or parameter.choices is None:
+            return []
+        return [float(c) for c in parameter.choices]
+
     def _simple_edit(self, item_name: str, edit, what: str):
         """Run *edit(experiment, lamella)* where the session edits the
         experiment, refused while the run is on the lamella."""
@@ -278,9 +295,14 @@ class SimpleMode:
         except (TypeError, ValueError) as error:
             return refused("invalid", str(error))
 
+        currents = self._ion_currents()
+
         def edit(experiment, lamella):
             write_shape(
-                lamella.task_config, shape, experiment.task_protocol.task_config
+                lamella.task_config,
+                shape,
+                experiment.task_protocol.task_config,
+                currents,
             )
             if dx or dy:
                 move_shape(lamella.task_config, float(dx), float(dy))
@@ -307,6 +329,8 @@ class SimpleMode:
         except (TypeError, ValueError) as error:
             return refused("invalid", str(error))
 
+        currents = self._ion_currents()
+
         def apply():
             phases = steps.workflow_phases(experiment)
             follow = [
@@ -315,9 +339,9 @@ class SimpleMode:
                 if steps.stage_of(lam, phases) == steps.NEW
                 and not is_customised(lam.task_config, base)
             ]
-            write_shape(base, shape, base)
+            write_shape(base, shape, base, currents)
             for lamella in follow:
-                write_shape(lamella.task_config, shape, base)
+                write_shape(lamella.task_config, shape, base, currents)
             save_experiment(experiment, "simple default", save_protocol=True)
             self._session.changed.emit(
                 CONFIG, {"level": "protocol", "simple": "default"}

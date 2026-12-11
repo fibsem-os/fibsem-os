@@ -11,7 +11,7 @@ from psygnal.containers import EventedDict
 
 import fibsem.applications.autolamella as autolamella
 from fibsem.applications.autolamella.server import AutoLamellaAppContext
-from fibsem.applications.autolamella.simple.shape import read_shape
+from fibsem.applications.autolamella.simple.shape import read_shape, shape_stages
 from fibsem.applications.autolamella.structures import (
     AutoLamellaTaskProtocol,
     Experiment,
@@ -147,3 +147,28 @@ def test_milling_with_nothing_approved_is_refused(client):
     assert answer.status_code == 422
     assert "ready" in answer.text
     assert client.post("/app/simple/start", json={"step": "mill"}).status_code == 422
+
+
+def test_a_negative_depth_is_refused(client, host):
+    name = host.experiment.positions[0].name
+    answer = client.put(
+        f"/app/simple/lamellae/{name}/shape", json={"values": {"rough_depth": -1e-6}}
+    )
+    assert answer.status_code == 422
+
+
+def test_later_rough_passes_take_the_fib_current_one_step_down(
+    client, host, microscope
+):
+    from fibsem.structures.settings import BeamType
+
+    choices = sorted(microscope.beams[BeamType.ION].parameters["current"].choices)
+    lamella = host.experiment.positions[0]
+    rough = choices[-2]
+    path = f"/app/simple/lamellae/{lamella.name}/shape"
+    assert (
+        client.put(path, json={"values": {"rough_current": rough}}).status_code == 200
+    )
+    stages = shape_stages(lamella.task_config)
+    assert stages[0].milling.milling_current == pytest.approx(rough)
+    assert stages[1].milling.milling_current == pytest.approx(choices[-3])
