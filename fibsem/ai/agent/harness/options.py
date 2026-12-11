@@ -9,7 +9,7 @@ import sys
 import sysconfig
 import urllib.request
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Any, Dict, List, Optional
 
 from fibsem.ai.agent import background as background_mod
 from fibsem.ai.agent import (
@@ -39,6 +39,8 @@ from fibsem.ai.agent.harness.settings import (
     CLI_ENV,
     DENIED_TOOLS,
     HARNESS_SERVER,
+    HUB_SERVER,
+    HUB_URL_ENV,
     MAX_BUFFER_SIZE,
     PERMISSION_MODE,
     RECORD_SERVER,
@@ -84,7 +86,14 @@ def mcp_names(
         names = (
             list(playbook.mcp) if playbook is not None and playbook.mcp else [SERVER]
         )
-    missing = [n for n in names if n != SERVER and n not in extras]
+    missing = [n for n in names if n not in (SERVER, HUB_SERVER) and n not in extras]
+    if playbook is not None and HUB_SERVER in names and not os.environ.get(HUB_URL_ENV):
+        # Only an agent the Hub starts, with a playbook that names it, has it.
+        log.warning(
+            f"The {playbook.name} playbook uses the {HUB_SERVER} server, which "
+            "only an agent the Hub runs has; the agent starts without it."
+        )
+        names = [n for n in names if n != HUB_SERVER]
     if missing:
         # Not set up, or set up wrong (`extra_mcp.usable`): the session runs
         # without it, and the skills say what to do then.
@@ -112,17 +121,72 @@ def used_servers(
 
 
 def granted_tools(
-    loaded: Loaded, extras, host: bool = False, fibsem: bool = True
+    loaded: Loaded,
+    extras,
+    host: bool = False,
+    fibsem: bool = True,
+    hub: bool = False,
 ) -> List[str]:
     """The tools allowed without asking: the fibsem tools (with *fibsem*, the
     MCP server among the session's servers), the harness's, the subagents', the
-    lab servers' and, with an agent host, the record tools."""
+    lab servers', with an agent host the record tools and with *hub* the
+    Hub's reads."""
     mcp_server = f"mcp__{SERVER}__*"
     own = [t for t in ALLOWED_TOOLS if fibsem or t != mcp_server]
     granted = own + subagent_tools(loaded.agents) + extra_mcp.allowed(extras)
     if host:
         granted = granted + [f"mcp__{RECORD_SERVER}__*"]
+    if hub:
+        granted = granted + [f"mcp__{HUB_SERVER}__*"]
     return granted
+
+
+def _servers(
+    names: List[str],
+    server: Dict[str, Any],
+    extras: Dict[str, extra_mcp.Server],
+    host: Optional[str],
+    command: List[str],
+    always: List[str],
+) -> Dict[str, Any]:
+    """The session's MCP servers by name: those *names* names, and with an
+    agent *host* the record server there."""
+    servers: Dict[str, Any] = {}
+    lab = extra_mcp.definitions(extras)
+    for name in names:
+        if name == HUB_SERVER:
+            servers[name] = hub_server(host is not None)
+        else:
+            servers[name] = server if name == SERVER else lab[name]
+    if host:
+        # The address goes on the command line; its token, by name only.
+        servers[RECORD_SERVER] = {
+            "type": "stdio",
+            "command": command[0],
+            "args": command[1:]
+            + ["--url", host, "--token-env", HOST_TOKEN_ENV, "--record-only"]
+            + always,
+        }
+    return servers
+
+
+def hub_server(host: bool) -> Dict[str, Any]:
+    """The Hub's read-only server (`fibsem.hub.see_mcp`): its address on the
+    command line, and the agent's own token (the Agent Server's with a *host*,
+    else the gateway's) by the name of the variable that holds it."""
+    return {
+        "type": "stdio",
+        "command": sys.executable,
+        "args": [
+            "-I",
+            "-m",
+            "fibsem.hub.see_mcp",
+            "--url",
+            os.environ.get(HUB_URL_ENV, ""),
+            "--token-env",
+            HOST_TOKEN_ENV if host else SERVER_TOKEN_ENV,
+        ],
+    }
 
 
 def _hidden(extras, secrets: Dict[str, str]) -> List[str]:
@@ -345,7 +409,9 @@ def build_options(
     env.update(secrets)
     if host_token:
         env[HOST_TOKEN_ENV] = host_token
-    granted = granted_tools(loaded, extras, host is not None, SERVER in names)
+    granted = granted_tools(
+        loaded, extras, host is not None, SERVER in names, HUB_SERVER in names
+    )
     tools, allowed, denied = BUILT_IN_TOOLS, granted, DENIED_TOOLS
     settings = None
     if work is not None:
@@ -358,19 +424,7 @@ def build_options(
     denied = denied + _hidden(extras, secrets)
     if playbook is not None and playbook.session.knowledge == "off":
         denied = denied + [f"mcp__{SERVER}__{t}" for t in playbooks.KNOWLEDGE_TOOLS]
-    servers = {}
-    lab = extra_mcp.definitions(extras)
-    for name in names:
-        servers[name] = server if name == SERVER else lab[name]
-    if host:
-        # The address goes on the command line; its token, by name only.
-        servers[RECORD_SERVER] = {
-            "type": "stdio",
-            "command": command[0],
-            "args": command[1:]
-            + ["--url", host, "--token-env", HOST_TOKEN_ENV, "--record-only"]
-            + always,
-        }
+    servers = _servers(names, server, extras, host, command, always)
     if alarm is not None:
         servers[HARNESS_SERVER] = wake_server(alarm, control, handoff, wake_on)
     return ClaudeAgentOptions(
@@ -398,7 +452,9 @@ def build_options(
                 playbook,
                 words,
                 extras,
-                names + [RECORD_SERVER] if host else None,
+                [n for n in names if n != HUB_SERVER] + [RECORD_SERVER]
+                if host
+                else None,
                 grants,
             ),
         },

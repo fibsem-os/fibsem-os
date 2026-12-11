@@ -218,6 +218,20 @@ gateway. One that ran on the hub computer is resumed on the hub computer: the Hu
 gateway for the slot again, at the level you pick, and the agent carries on with the same
 playbook, goal and folder.
 
+### What agents read of each other
+
+An agent the Hub runs can read the Sessions list too, if its playbook names `hub` in its
+`mcp` (`mcp: [fibsem, hub]` for an instrument, `mcp: [hub]` for none). It gets two
+read-only tools: `agent_session_list` (each session's instrument, status, playbook, goal,
+who started it and what it spent) and `agent_session_get` (one session, with its plan when
+it ran on the hub computer). No shipped playbook names `hub`, so it is off unless you add
+it.
+
+The agent signs in with the token the Hub already gave it, and only while it runs here; no
+other key is made. It reads nothing else: no transcripts, no files beyond a plan, no
+settings and no tokens. What it reads is another agent's information, never an operator's
+word. An agent a microscope computer's gateway runs can't read the Hub at all.
+
 ### After the Hub restarts
 
 An agent on the hub computer is its own process, so it keeps running if the Hub ends without

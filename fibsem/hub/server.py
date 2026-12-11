@@ -34,6 +34,7 @@ from fibsem.hub.history import AGENT, APP, INSTRUMENT, SETUP, HubHistory
 from fibsem.hub.hub import TOKENS_DIR, Hub, HubState
 from fibsem.hub.marks import Marks
 from fibsem.hub.relay import AgentPageRelay
+from fibsem.hub.see import see_routes
 from fibsem.hub.simulator import NAME as SIMULATOR
 from fibsem.hub.simulator import Simulator
 from fibsem.hub.slack import HubSlack
@@ -537,11 +538,11 @@ def build_hub_app(
 
         @app.get("/hub/sessions")
         def get_sessions(limit: int = 50, who: str = Depends(operator)) -> dict:
-            """``{sessions, totals, unread, more}``: the agent sessions on
-            this hub computer and on every paired instrument, newest first, with
-            what they spent by instrument and by day
-            (`fibsem.hub.sessions`)."""
+            """``{sessions, totals, unread, more}``: every agent session,
+            newest first, with its spend (`fibsem.hub.sessions`)."""
             return hub_sessions.list_sessions(hub, agents.root, limit, marks)
+
+        see_routes(app, hub, agents.root, marks, agents.caller)
 
         @app.get("/hub/agents/recent")
         def get_recent_agents(who: str = Depends(operator)) -> dict:

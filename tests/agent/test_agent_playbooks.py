@@ -415,6 +415,28 @@ def test_the_session_gets_the_playbooks_servers_and_no_other_of_the_labs(lab, ch
     assert "mcp__library__" not in options.system_prompt["append"]
 
 
+def test_hub_is_on_only_for_an_agent_the_hub_runs(lab, checkout, monkeypatch):
+    """A playbook may name hub; the session has it only when the Hub gave
+    the agent its address, and its token goes by name, never by value."""
+    write(lab, "sees", "mcp: [fibsem, hub]\n")
+    playbook = playbooks.load("sees", checkout)
+    monkeypatch.delenv(harness_mod.HUB_URL_ENV, raising=False)
+    assert harness_mod.mcp_names(playbook, {}) == [SERVER]
+    monkeypatch.setenv(harness_mod.HUB_URL_ENV, "http://127.0.0.1:8020")
+    assert harness_mod.mcp_names(playbook, {}) == [SERVER, "hub"]
+    pytest.importorskip("claude_agent_sdk")
+    options = harness_mod.build_options(checkout, playbook=playbook, extras={})
+    hub = options.mcp_servers["hub"]
+    assert hub["args"][-4:] == [
+        "--url",
+        "http://127.0.0.1:8020",
+        "--token-env",
+        "FIBSEM_SERVER_TOKEN",
+    ]
+    assert "mcp__hub__*" in options.allowed_tools
+    assert "mcp__hub__" not in options.system_prompt["append"]
+
+
 def test_show_config_names_the_lab_servers_a_playbook_leaves_off(lab, checkout):
     import argparse
 

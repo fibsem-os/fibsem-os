@@ -37,6 +37,7 @@ stopped by the next Hub and carries its session on with a new token.
 
 from __future__ import annotations
 
+import hmac
 import logging
 import os
 import shutil
@@ -50,6 +51,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple, cast
 
 from fibsem.ai.agent import playbooks, sources
+from fibsem.ai.agent.harness.settings import HUB_SERVER, HUB_URL_ENV
 from fibsem.ai.agent.manager import (
     MANAGED,
     RECORD,
@@ -145,6 +147,19 @@ def default_budget_usd() -> Optional[float]:
     return playbooks.load(PLAYBOOK, checkout).session.max_budget_usd
 
 
+def names_hub(playbook: str) -> bool:
+    """Whether *playbook* names the Hub's server (`HUB_SERVER`) in its
+    ``mcp``; False for one that can't be read here."""
+    checkout = sources.find_root(None, playbooks.DEFAULT)
+    if checkout is None:
+        return False
+    try:
+        return HUB_SERVER in playbooks.load(playbook, checkout).mcp
+    except Exception:  # noqa: BLE001 - unread is not granted
+        log.debug("could not read the %s playbook", playbook, exc_info=True)
+        return False
+
+
 def instrument_of(managed: Dict[str, Any]) -> Optional[str]:
     """The instrument a session on this hub computer is for, from its
     ``manager.json``; None for a session with no instrument."""
@@ -191,6 +206,9 @@ class _Held:
     # The Hub's own read found the gateway not answering while away: the
     # first read that finds it answering again asks for the slot at once.
     unheard: bool = False
+    # Its playbook names hub in its mcp: it may read the other sessions here
+    # (`fibsem.hub.see`) with its token.
+    sees: bool = False
 
 
 class HubAgents:
@@ -399,6 +417,19 @@ class HubAgents:
                     return {**held.about, "session_id": session_id}
         return {}
 
+    def caller(self, token: Optional[str]) -> Optional[Tuple[str, bool]]:
+        """The session of the agent running here that holds *token*, and
+        whether its playbook names hub (`fibsem.hub.see`); None for a token
+        no running agent here holds."""
+        if not token:
+            return None
+        with self._lock:
+            held = list(self._held.values())
+        for one in held:
+            if one.token and hmac.compare_digest(one.token.encode(), token.encode()):
+                return one.session_id, one.sees
+        return None
+
     def waiting(self) -> Dict[str, Dict[str, Any]]:
         """The running agents with no instrument that wait on a person now,
         by session, with what each was started with."""
@@ -438,11 +469,14 @@ class HubAgents:
             held = self._held.get(name)
             token = held.token if held is not None else None
             plain = held is not None and held.instrument is None
+            sees = held is not None and held.sees
         env = (
             {HOST_TOKEN_ENV if plain else "FIBSEM_SERVER_TOKEN": token} if token else {}
         )
         if not plain:
             env[VIA_HUB_ENV] = "1"
+        if sees and self._url is not None:
+            env[HUB_URL_ENV] = self._url().rstrip("/")
         key = self._api_key()
         if key:
             env[API_KEY] = key
@@ -514,6 +548,9 @@ class HubAgents:
             if not resumed or (had is not None and (had / WORK).is_dir()):
                 more = [*more, "--files"]
         instrument = self._may_run(name) if name is not None else None
+        sees = self._url is not None and names_hub(
+            PLAYBOOK if name is None else playbook
+        )
         slot: Optional[Tuple[str, Any]] = None
         if name is not None:
             slot = self._take(
@@ -565,6 +602,7 @@ class HubAgents:
                 about,
                 args=list(args),
                 instrument=name,
+                sees=sees,
             )
             self._ended.pop(key, None)
             self._failing.pop(key, None)
