@@ -172,3 +172,28 @@ def test_later_rough_passes_take_the_fib_current_one_step_down(
     stages = shape_stages(lamella.task_config)
     assert stages[0].milling.milling_current == pytest.approx(rough)
     assert stages[1].milling.milling_current == pytest.approx(choices[-3])
+
+
+def test_a_value_that_is_not_a_finite_number_is_refused(client, host):
+    path = f"/app/simple/lamellae/{host.experiment.positions[0].name}/shape"
+    for body in ('{"values": {"width": NaN}}', '{"values": {"fiducial": "false"}}'):
+        answer = client.put(
+            path, content=body, headers={"Content-Type": "application/json"}
+        )
+        assert answer.status_code == 422, body
+
+
+def test_a_refused_start_leaves_the_protocol_as_it_was(client, host, monkeypatch):
+    from fibsem.api.responses import refused
+    from fibsem.structures.attention import Attention
+
+    protocol = host.experiment.task_protocol
+    task = "Setup Lamella Position"
+    protocol.set_attention(task, Attention.supervised)
+    monkeypatch.setattr(
+        AutoLamellaAppContext,
+        "_start_run",
+        lambda self, *a, **k: refused("task_running", "busy"),
+    )
+    assert client.post("/app/simple/start", json={"step": "place"}).status_code == 409
+    assert protocol.get_attention(task) is Attention.supervised

@@ -30,6 +30,9 @@ APPROVALS_FILE = "simple-mode.json"
 NEW, PLACED, MILLED, DONE, FAILED = "new", "placed", "milled", "done", "failed"
 _ORDER = (NEW, PLACED, MILLED, DONE)
 
+# What a lamella not finished has got to, as the Lamellae view says it.
+_STAGE_LINE = {NEW: "not placed", PLACED: "placed", MILLED: "milled"}
+
 # A chip's tone: how a page colours it.
 QUIET, ACTIVE, ATTENTION, OK, BAD = "quiet", "active", "attention", "ok", "bad"
 
@@ -115,7 +118,9 @@ def placement_chip(lamella, phases, approved, skipped) -> Chip:
     if running(lamella, phases[PLACE]):
         return Chip("Placing…", ACTIVE)
     stage = stage_of(lamella, phases)
-    if stage == FAILED or (stage == NEW and needs_person(lamella)):
+    if stage == FAILED:
+        return Chip("Failed", BAD, "marked as failure", True)
+    if stage == NEW and needs_person(lamella):
         return Chip("Needs you", ATTENTION)
     if stage == NEW:
         return Chip("Waiting", QUIET)
@@ -139,13 +144,13 @@ def phase_chip(lamella, phases, phase: str, skipped) -> Chip:
     stage = stage_of(lamella, phases)
     if stage == FAILED:
         return Chip("Failed", BAD, "marked as failure", True)
+    if stage == NEW:
+        return Chip("Not placed", QUIET, dimmed=True)
     if needs_person(lamella):
         return Chip("Needs you", ATTENTION, f"{lamella.task_state.name} did not finish")
     done = MILLED if phase == MILL else DONE
     if _ORDER.index(stage) >= _ORDER.index(done):
         return Chip("Milled" if phase == MILL else "Polished", OK, _last_task(lamella))
-    if stage == NEW:
-        return Chip("Not placed", QUIET, dimmed=True)
     return Chip("Waiting", QUIET)
 
 
@@ -168,7 +173,7 @@ def review_chip(lamella, phases, skipped) -> Chip:
         return Chip("Done", OK)
     if needs_person(lamella):
         return Chip("Needs you", ATTENTION, f"{lamella.task_state.name} did not finish")
-    return Chip("Not finished", QUIET, stage)
+    return Chip("Not finished", QUIET, _STAGE_LINE.get(stage, ""))
 
 
 def through_todo(
@@ -193,11 +198,14 @@ class Approvals:
         self.skipped: Set[str] = set()
 
     def load(self, experiment: Any) -> "Approvals":
-        path = os.path.join(str(getattr(experiment, "path", "")), APPROVALS_FILE)
+        folder = str(getattr(experiment, "path", "") or "")
+        path = os.path.join(folder, APPROVALS_FILE) if folder else ""
         if path == self._path:
             return self
         self._path = path
         self.approved, self.skipped = set(), set()
+        if not path:
+            return self
         try:
             with open(path) as f:
                 data = json.load(f)
@@ -210,10 +218,15 @@ class Approvals:
         return self
 
     def _save(self) -> None:
+        if not self._path:
+            return
         data = {"approved": sorted(self.approved), "skipped": sorted(self.skipped)}
+        # Written beside and moved over, so a crash never leaves half a file.
+        partial = f"{self._path}.partial"
         try:
-            with open(self._path, "w") as f:
+            with open(partial, "w") as f:
                 json.dump(data, f, indent=2)
+            os.replace(partial, self._path)
         except Exception:  # noqa: BLE001 - the approval stands in memory
             logger.exception("could not write %s", self._path)
 

@@ -54,12 +54,27 @@ HANDLES = {
     "band_top": ("rough_thickness", 1, 2.0),
     "band_bottom": ("rough_thickness", -1, 2.0),
 }
-SMALLEST = {"width": 1e-6, "trench_height": 0.5e-6, "rough_thickness": 0.2e-6}
+SMALLEST = {
+    "width": 1e-6,
+    "trench_height": 0.5e-6,
+    "rough_thickness": 0.2e-6,
+    "final_thickness": 5e-9,
+}
+# The milling angle a lamella can be set to, in degrees.
+ANGLES = (0.0, 90.0)
 # Fields that are a size or a current: refused below zero.
 POSITIVE = ("rough_depth", "polish_depth", "rough_current", "polish_current")
 
 DECISIONS = ("approve", "skip", "clear")
 STEPS = ("place", "through", "all")
+
+
+def _number(name: str, value: Any) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError(f"{name} must be a number")
+    if not math.isfinite(value):
+        raise ValueError(f"{name} must be a finite number")
+    return float(value)
 
 
 def _shape_of(values: Dict[str, Any], start: LamellaShape) -> LamellaShape:
@@ -68,10 +83,17 @@ def _shape_of(values: Dict[str, Any], start: LamellaShape) -> LamellaShape:
     for name, value in values.items():
         if name not in out.as_dict():
             raise ValueError(f"a lamella shape has no {name}")
-        setattr(out, name, type(getattr(out, name))(value))
+        if isinstance(getattr(out, name), bool):
+            if not isinstance(value, bool):
+                raise ValueError(f"{name} must be true or false")
+            setattr(out, name, value)
+        else:
+            setattr(out, name, _number(name, value))
     for name in POSITIVE:
         if getattr(out, name) is not None and getattr(out, name) <= 0:
             raise ValueError(f"{name} must be above zero")
+    if not ANGLES[0] <= out.milling_angle <= ANGLES[1]:
+        raise ValueError(f"milling_angle must be between {ANGLES[0]} and {ANGLES[1]}")
     for name, smallest in SMALLEST.items():
         setattr(out, name, max(smallest, getattr(out, name)))
     return out
@@ -99,7 +121,10 @@ def outlines(configs, shape: LamellaShape, base, image) -> Dict[str, Any]:
     centre = (width / 2, height / 2)
     shaped = shaped_copy(configs, shape, base)
     stages = []
-    for i, stage in enumerate(s for s in shape_stages(shaped) if s.enabled):
+    # Coloured by the stage's place, so turning one off keeps the others' colours.
+    for i, stage in enumerate(shape_stages(shaped)):
+        if not stage.enabled:
+            continue
         rects = [r for r in stage.pattern.define() if hasattr(r, "width")]
         stages.append(
             {
@@ -230,6 +255,8 @@ class SimpleMode:
         lamella, why = find_item(experiment, item_name)
         if why is not None:
             return why
+        if experiment.task_protocol is None:
+            return no_experiment()
         base = experiment.task_protocol.task_config
         shape = read_shape(lamella.task_config)
         if shape is None:
@@ -292,9 +319,9 @@ class SimpleMode:
             return refused("invalid", "This lamella has no rough and polishing trench.")
         try:
             shape = _shape_of(values, start)
+            dx, dy = _number("dx", dx), _number("dy", dy)
         except (TypeError, ValueError) as error:
             return refused("invalid", str(error))
-
         currents = self._ion_currents()
 
         def edit(experiment, lamella):
@@ -305,7 +332,7 @@ class SimpleMode:
                 currents,
             )
             if dx or dy:
-                move_shape(lamella.task_config, float(dx), float(dy))
+                move_shape(lamella.task_config, dx, dy)
             self._approvals().clear(lamella.id)
 
         return self._simple_edit(item_name, edit, "edit the lamella's shape")
@@ -362,7 +389,7 @@ class SimpleMode:
         if why is not None:
             return why
         approvals = self._approvals()
-        getattr(approvals, decision)(lamella.id)
+        self._agent_call(lambda: getattr(approvals, decision)(lamella.id))
         if decision == "approve" and self._running:
             self._join_run(lamella)
         return self.simple_state()
@@ -402,44 +429,66 @@ class SimpleMode:
         elif step == "through":
             tasks, todo = steps.through_todo(lamellae, phases, approvals)
         else:
+            # Only lamellae not yet placed: the runner runs every task asked,
+            # so one further on would be placed and milled again.
             tasks = tuple(phases[PLACE] + phases[MILL] + phases[POLISH])
-            todo = [
-                lam
-                for lam in lamellae
-                if lam.id not in approvals.skipped
-                and steps.stage_of(lam, phases) not in (steps.DONE, steps.FAILED)
-            ]
+            todo = steps.ready_for(PLACE, lamellae, phases, skipped=approvals.skipped)
         if not tasks or not todo:
             return refused("invalid", "No lamella is ready for this step.")
-        self._hands_off(tasks)
+        before = self._hands_off(tasks)
         result = self._start_run(
             RunRequest(kind=ITEMS, task_names=tasks, names=tuple(l.name for l in todo)),
             15.0,
         )
-        if not isinstance(result, Refusal):
-            self.record_event(
-                "workflow_start",
-                {"task_names": list(tasks), "item_names": [l.name for l in todo]},
-            )
-            if step == "all":
+        if isinstance(result, Refusal):
+            self._restore_attention(before)
+            return result
+        self.record_event(
+            "workflow_start",
+            {"task_names": list(tasks), "item_names": [l.name for l in todo]},
+        )
+        if step == "all":
+
+            def approve_all():
                 for lamella in todo:
                     approvals.approve(lamella.id)
+
+            self._agent_call(approve_all)
         return result
 
-    def _hands_off(self, tasks) -> None:
+    def _hands_off(self, tasks) -> Dict[str, Attention]:
         """Set the run's tasks automated on this experiment's protocol: simple
         mode places, mills and polishes without stopping (a placement is
-        checked after, at Site Setup), and full mode shows it."""
+        checked after, at Site Setup), and full mode shows it. Answers what
+        each changed task was before."""
         experiment = self._experiment
         protocol = experiment.task_protocol
-        changed = [
-            name
-            for name in tasks
-            if protocol.get_attention(name) is not Attention.automated
-            and not protocol.set_attention(name, Attention.automated)
-        ]
-        if changed:
-            self._agent_call(
-                lambda: save_experiment(experiment, "simple run", save_protocol=True)
-            )
-            logger.info("Simple run: %s set to automated", ", ".join(changed))
+
+        def apply() -> Dict[str, Attention]:
+            before = {}
+            for name in tasks:
+                was = protocol.get_attention(name)
+                if was is not Attention.automated and not protocol.set_attention(
+                    name, Attention.automated
+                ):
+                    before[name] = was
+            if before:
+                save_experiment(experiment, "simple run", save_protocol=True)
+                logger.info("Simple run: %s set to automated", ", ".join(before))
+            return before
+
+        return self._agent_call(apply)
+
+    def _restore_attention(self, before: Dict[str, Attention]) -> None:
+        """Undo `_hands_off` for a run that did not start."""
+        if not before:
+            return
+        experiment = self._experiment
+        protocol = experiment.task_protocol
+
+        def apply():
+            for name, attention in before.items():
+                protocol.set_attention(name, attention)
+            save_experiment(experiment, "simple run not started", save_protocol=True)
+
+        self._agent_call(apply)
