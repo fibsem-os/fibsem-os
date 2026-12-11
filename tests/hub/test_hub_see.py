@@ -4,6 +4,7 @@ with which token, and what it answers when the Hub refuses or is away."""
 import asyncio
 
 import httpx
+import pytest
 
 from fibsem.hub import see
 from fibsem.hub.see_mcp import HubReader, build_server
@@ -47,6 +48,7 @@ def test_a_hub_that_doesnt_answer_is_said():
 
 
 def test_it_offers_the_two_reads_only():
+    pytest.importorskip("mcp")
     server = build_server(_reader({}))
     tools = asyncio.run(server.list_tools())
     assert sorted(t.name for t in tools) == ["agent_session_get", "agent_session_list"]
