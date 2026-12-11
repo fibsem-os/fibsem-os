@@ -1,12 +1,12 @@
 import { Folder } from "lucide-react";
 import { useEffect, useMemo } from "react";
 import { useEventLoop } from "@/lib/events";
-import { ownApi } from "@/lib/api";
+import { ownApi, setAgentBase } from "@/lib/api";
 import { AgentPage } from "@/pages/Agent";
 import type { AgentFolder } from "@/pages/agent/attach";
 import type { ColumnTab } from "@/pages/agent/SideColumn";
 import { FilesTab } from "@/pages/hub/Files";
-import { agentPagePath, hubPath, sessionPagePath } from "@/pages/hub/paths";
+import { agentPagePath, hubPath, sessionApiBase, sessionPagePath } from "@/pages/hub/paths";
 import { HubSidebar, useHubAgents } from "@/pages/hub/Sidebar";
 
 export { agentInstrument, agentPagePath, agentSession, sessionApiBase, sessionPagePath } from "@/pages/hub/paths";
@@ -51,11 +51,25 @@ export function InstrumentAgentPage({ name, session }: { name?: string; session?
         : [],
     [onHubPc],
   );
+  // An instrument's newest agent here: one that keeps its record on this hub
+  // computer is read here, and only acts through the gateway.
+  const row = name !== undefined ? agents.data?.agents.find((a) => a.instrument === name) : undefined;
+  const recordHere = row?.record_at === "hub" ? row.session_id : null;
+  if (name !== undefined && agents.isPending) return null;
+  setAgentBase(recordHere ? sessionApiBase(recordHere) : null);
   return (
     <div className="flex h-full flex-col overflow-hidden sm:flex-row">
       <HubSidebar current={{ instrument: name, session }} go={(to) => location.assign(hubPath(to))} />
-      <div className="min-h-0 min-w-0 flex-1 overflow-auto">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-auto">
+        {recordHere && row?.state === "away" && (
+          <div className="border-b px-4 py-2 text-[13px] text-[var(--fibsem-warn-color)]">
+            {row.why === "waiting for the instrument"
+              ? `Waiting for ${name}: the agent can read, plan and talk, and acts once ${name} answers.`
+              : `${name} is out of reach: the agent can read, plan and talk, but can't act until it's back.`}
+          </div>
+        )}
         <AgentPage
+          key={recordHere ?? "gateway"}
           extraTabs={extraTabs}
           noInstrument={name === undefined}
           folder={folder}

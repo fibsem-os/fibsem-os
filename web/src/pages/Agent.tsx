@@ -41,7 +41,7 @@ import type {
 } from "@/lib/types";
 import { cn, scrollMotion } from "@/lib/utils";
 import { Announce } from "./agent/Announce";
-import { ConnectCard, RequestCard, useGatewayAsk } from "./agent/Cards";
+import { ConnectCard, RequestCard, useChatOnHub, useGatewayAsk } from "./agent/Cards";
 import { type AgentFolder, carriesFiles, splitAttached, useAttachments } from "./agent/attach";
 import { SentFiles } from "./agent/Attachments";
 import { useAct } from "./agent/act";
@@ -1368,6 +1368,7 @@ export function AgentPage({
   const fibsem = (caps.data?.instruments?.[0] ?? "fibsem") === "fibsem";
   const safety = useSafetyActions(instrument);
   const gatewayAsk = useGatewayAsk();
+  const chatOnHub = useChatOnHub();
   const [shown, setShown] = useMicroscopeShown();
   // The chat or the microscope in the main area, the other in the side column;
   // the chat stays main where there is no microscope or no room for the column.
@@ -1894,6 +1895,11 @@ export function AgentPage({
               <span className="text-muted-foreground">· {a.waiting.who}</span>
             </div>
           ))}
+        {chatOnHub && (
+          <p className="m-0 text-[13px] text-muted-foreground">
+            This agent runs from {chatOnHub}: its chat, plan and messages are there.
+          </p>
+        )}
         {gatewayAsk && <ConnectCard key={gatewayAsk.id} ask={gatewayAsk} />}
         {request && <RequestCard key={request.request_id} request={request} agent={a} />}
         <Announce rows={recent.data?.rows.filter((r) => !r.aside)} request={request} />

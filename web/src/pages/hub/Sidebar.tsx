@@ -123,6 +123,8 @@ export interface HubPcAgent {
   waits?: boolean;
   /** Once ended: whether a person asked for the end. */
   asked?: boolean;
+  /** "hub": an instrument's agent that keeps its chat, plan and record on this hub computer. */
+  record_at?: string;
 }
 
 export interface HubPcAgents {

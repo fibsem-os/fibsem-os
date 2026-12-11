@@ -911,6 +911,7 @@ def build_gateway_app(
                     str(body.get("level") or "watch"),
                     budget_usd=budget,
                     replace=bool(body.get("replace", False)),
+                    record_at="hub" if body.get("record_at") == "hub" else None,
                 )
             )
 

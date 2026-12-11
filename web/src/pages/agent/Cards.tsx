@@ -216,6 +216,20 @@ export function useGatewayAsk(): ConnectAsk | null {
   return asks.data?.asking ?? null;
 }
 
+/** The Hub that runs this instrument's agent and keeps its chat, plan and
+ * messages, as this computer's gateway says; null for any other agent, and
+ * where the gateway isn't read (the Hub's own page). */
+export function useChatOnHub(): string | null {
+  const agent = useQuery({
+    queryKey: ["gateway/agent"],
+    queryFn: () => api<{ running: { hub?: string; record_at?: string | null } | null }>("/gateway/agent"),
+    refetchInterval: 5000,
+    retry: false,
+  });
+  const running = agent.data?.running;
+  return running?.record_at === "hub" ? (running.hub ?? "the Hub") : null;
+}
+
 /** An agent on this computer asking to connect: until it is allowed it reaches nothing.
  * Allow and Deny go to the gateway, which holds the door. */
 export function ConnectCard({ ask }: { ask: ConnectAsk }) {

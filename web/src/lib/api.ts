@@ -22,13 +22,34 @@ let token: string | null = null;
 // that instrument's (its Agent page) served by the Hub.
 let base = "";
 
+// On the Hub's page of an instrument whose agent keeps its record on the hub
+// computer: where the agent's own calls go, its Agent Server there.
+let agentBase: string | null = null;
+
 /** Send every call of this page through *prefix*. Set before the page renders. */
 export function setApiBase(prefix: string) {
   base = prefix;
 }
 
+/** Send the agent's own calls (its chat, plan, record, events and library)
+ * to *prefix*, the rest still through `setApiBase`'s; null for none. A request
+ * the agent made and a level change stay the instrument's: its gateway
+ * decides them. */
+export function setAgentBase(prefix: string | null) {
+  agentBase = prefix;
+}
+
+const AGENT_SERVER = /^\/app\/(agent|events|library)(\/|$|\?)/;
+const INSTRUMENTS = /^\/app\/agent\/(requests|connect)(\/|$|\?)/;
+
+function baseFor(path: string, method: string = "GET"): string {
+  if (agentBase === null || !AGENT_SERVER.test(path) || INSTRUMENTS.test(path)) return base;
+  if (/^\/app\/agent\/level(\/|$|\?)/.test(path) && method !== "GET") return base;
+  return agentBase;
+}
+
 /** *path* as this page reaches it, for a fetch made outside `api`. */
-export const apiPath = (path: string) => base + path;
+export const apiPath = (path: string) => baseFor(path) + path;
 
 /** fetch, with no answer at all (the server down, the network gone) an ApiError
  * that says so, status 0, rather than the browser's "Failed to fetch". */
@@ -120,7 +141,7 @@ export const BUSY_MESSAGE = "The microscope is busy. Readings resume when it is 
 const isInstrumentRead = (path: string, init: RequestInit) =>
   (init.method ?? "GET") === "GET" && /^\/microscope(\/|$|\?)/.test(path);
 
-async function call(path: string, init: RequestInit, at: string = base): Promise<Response> {
+async function call(path: string, init: RequestInit, at: string = baseFor(path, init.method)): Promise<Response> {
   const read = isInstrumentRead(path, init);
   const headers: Record<string, string> = { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
   if (read) headers["X-Fibsem-Read-Wait"] = String(READ_WAIT_S);

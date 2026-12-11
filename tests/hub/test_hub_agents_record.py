@@ -88,6 +88,8 @@ def test_the_agent_keeps_its_record_on_the_hub_and_acts_through_the_gateway(made
     assert (link.url, link.token, link.name) == (URL, "hub-token", "Scope 1")
     assert link.address() == URL
     assert row[RECORD_AT] == HUB
+    # The gateway's page says where its chat is.
+    assert made.slot.calls[0][1][RECORD_AT] == HUB
 
 
 def test_its_server_is_let_go_when_it_ends(made):

@@ -415,9 +415,9 @@ class HubAgents:
                 )
         for row in rows:
             row["page"] = row.get("instrument") is None
-            # An agent with no instrument that asked a person and stopped.
+            # An agent kept here that asked a person and stopped.
             row["waits"] = bool(
-                row["page"]
+                (row["page"] or row.get(RECORD_AT) == HUB)
                 and row["state"] == "running"
                 and self.servers is not None
                 and self.servers.waits(row["session_id"])
@@ -537,6 +537,7 @@ class HubAgents:
         slot: Tuple[Optional[str], Any, Optional[Dict[str, Any]]] = (None, {}, None)
         if name is not None:
             body = _slot_body(session_id, playbook, goal, level, budget_usd, replace)
+            body.update({RECORD_AT: HUB} if on_hub else {})
             slot = self._take_or_wait(name, session_id, body, on_hub)
         with self._lock:
             # Held from the asking until the agent is kept, with no gap.

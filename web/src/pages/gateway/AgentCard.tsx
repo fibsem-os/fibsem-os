@@ -50,6 +50,8 @@ export interface Running extends Session {
   restarts: { at: number; kind: "app" | "crash" }[];
   // The Hub running it on its own computer, for an agent the gateway didn't start.
   hub?: string;
+  // "hub": its chat, plan and messages are kept on that Hub, not here.
+  record_at?: string | null;
 }
 
 // An agent the gateway didn't start, connected to the app.
@@ -620,8 +622,9 @@ function Run({ running, noApp }: { running: Running; noApp?: boolean }) {
   const page = useQuery({
     queryKey: ["gateway/app/agent-page"],
     queryFn: () => api<{ url: string }>("/gateway/app/agent-page"),
-    // Only where the page is the gateway's own: through the hub there is none.
-    enabled: running.state === "running" && !prefix,
+    // Only where the page is the gateway's own: through the hub there is
+    // none, and an agent that keeps its chat on the Hub has none here.
+    enabled: running.state === "running" && !prefix && running.record_at !== "hub",
     retry: false,
   });
   const [confirm, setConfirm] = useState(false);
@@ -662,6 +665,9 @@ function Run({ running, noApp }: { running: Running; noApp?: boolean }) {
             {running.goal ?? "No goal given"}
           </p>
           <p className="m-0 text-muted-foreground">{about.join(" · ")}</p>
+          {running.record_at === "hub" && (
+            <p className="m-0 text-muted-foreground">Its chat, plan and messages are on {running.hub}.</p>
+          )}
         </div>
         <span className="flex gap-2.5">
           {page.data && (
