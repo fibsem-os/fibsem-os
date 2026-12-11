@@ -140,7 +140,7 @@ def checked(changed: Dict[str, Any]) -> Dict[str, Any]:
                     f"No Hub event {', '.join(map(str, unknown))}.",
                 )
             value = [e for e in EVENTS if e in value]
-        if key == "wait_minutes" and float(value) < 0:
+        if key == "wait_minutes" and isinstance(value, (int, float)) and value < 0:
             raise GatewayRefused(422, "wrong_type", "The wait is never negative.")
         out[key] = value.strip() if isinstance(value, str) else value
     if "channel" in out:
