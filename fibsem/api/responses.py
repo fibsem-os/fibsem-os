@@ -1262,6 +1262,47 @@ class RunStarted:
 
 
 @dataclass
+class SimpleLamella:
+    """A lamella in simple mode: how far it got, whether it was approved or
+    left out, its shape, and how each step's list shows it (a chip's word,
+    tone and line)."""
+
+    name: str
+    id: str
+    stage: str
+    approved: bool
+    skipped: bool
+    customised: bool
+    shape: Optional[Dict[str, Any]]
+    placement: Dict[str, Any]
+    mill: Dict[str, Any]
+    polish: Dict[str, Any]
+    review: Dict[str, Any]
+
+
+@dataclass
+class SimpleState:
+    """The protocol's lamella shape and its tasks by step, and each lamella."""
+
+    protocol: str
+    supported: bool
+    shape: Optional[Dict[str, Any]]
+    phases: Dict[str, List[str]]
+    running: bool
+    lamellae: List[SimpleLamella]
+
+
+@dataclass
+class SimpleSite:
+    """A lamella's shape, and where its stages and handles sit on its last FIB
+    image, in that image's pixels (None with no image)."""
+
+    shape: Dict[str, Any]
+    image: Optional[str]
+    outlines: Optional[Dict[str, Any]]
+
+
+@dataclass
 class Requeued:
     queued: bool
     item_id: Optional[str] = None

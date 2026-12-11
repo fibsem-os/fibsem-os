@@ -15,9 +15,7 @@ An observer never makes the app poll the instrument. The few reads that do
 reach the instrument are an action's own: :meth:`set_item_pose` reads the microscope
 state it stores, and :meth:`add_grids`, :meth:`rename_grid` and requeueing read
 the grid inventory, as the window's own buttons do. None of them writes to the
-instrument.
-
-Vocabulary: the surface speaks ``item_name`` throughout.
+instrument. The surface speaks ``item_name`` throughout.
 
 The facade reads the session (``fibsem.applications.session.AppSession``): the
 experiment, the microscope, the runner, the responder and the latest images,
@@ -80,6 +78,7 @@ from fibsem.applications.autolamella.run_edits import (
     grid_edit_refusal,
     lamella_edit_refusal,
 )
+from fibsem.applications.autolamella.server.simple import SimpleMode
 from fibsem.applications.autolamella.structures import (
     AutoLamellaTaskProtocol,
     LamellaDefaultConfig,
@@ -289,7 +288,7 @@ def _grid_task_version(grid_protocol: Any, task_name: str, config: Any) -> str:
     return content_hash([config_version(config), attention])
 
 
-class AutoLamellaAppContext(AppContext):
+class AutoLamellaAppContext(SimpleMode, AppContext):
     """Read-only facade over a running (or resting) AutoLamella session."""
 
     app_name = "AutoLamella"
