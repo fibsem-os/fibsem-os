@@ -580,7 +580,9 @@ class HubAgents:
                 instrument=name,
                 host_token=host_token,
                 pending=pending,
-                **({"state": "away", "why": WAITING} if pending else {}),
+                state="away" if pending else "running",
+                why=WAITING if pending else None,
+                away_since=now,
             )
             self._ended.pop(key, None)
             self._failing.pop(key, None)
