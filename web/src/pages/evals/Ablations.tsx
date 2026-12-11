@@ -531,7 +531,7 @@ function Editor({
           <select
             value={draft.playbook}
             onChange={(e) =>
-              setDraft({ ...draft, playbook: e.target.value, changes: [] })
+              setDraft({ ...draft, playbook: e.target.value })
             }
             aria-label="The playbook it starts from"
             className={cn(

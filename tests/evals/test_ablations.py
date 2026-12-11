@@ -3,10 +3,12 @@ built into each run's own playbook."""
 
 import pytest
 import yaml
+from fastapi.testclient import TestClient
 
 from fibsem.ai.agent import harness as harness_mod
 from fibsem.ai.agent import playbooks
-from fibsem.ai.evals.core import ablations
+from fibsem.ai.evals.core import ablations, folders
+from fibsem.ai.evals.core.serve import build_app
 
 VERIFIER = "autolamella-verifier"
 
@@ -198,3 +200,58 @@ def test_a_change_the_playbook_cannot_take_stops_before_a_run(
     ablation = ablations.load(_file(tmp_path, "bad", **data))
     with pytest.raises(ablations.AblationError, match=said):
         ablations.check(ablation, checkout)
+
+
+def test_the_tab_routes_list_read_offer_and_save(tmp_path, checkout):
+    home = tmp_path / "ablations"
+    _file(home, "no-skills", playbook="autolamella", remove=["skills", "optional"])
+    folders.add(home)
+    client = TestClient(build_app(None, None))
+
+    listed = client.get("/evals/ablations").json()["ablations"]
+    assert [a["name"] for a in listed] == ["no-skills"]
+    assert {d["field"] for d in listed[0]["differences"]} >= {"skills", "optional"}
+    assert listed[0]["runs"] == [] and listed[0]["problem"] is None
+
+    file = client.get("/evals/ablations/no-skills/file").json()
+    assert file["data"]["remove"] == ["skills", "optional"]
+    assert client.get("/evals/ablations/nope/file").status_code == 404
+
+    offered = client.get("/evals/ablations/options?playbook=autolamella").json()
+    assert "agents" in offered["fields"] and VERIFIER in offered["holds"]["agents"]
+    assert "site" in offered["holds"]["reminders"]
+    assert offered["now"]["mode"] == "files" and offered["now"]["knowledge"] == "on"
+
+    saved = client.post(
+        "/evals/ablations/save",
+        json={
+            "name": "no-verifier",
+            "was": "",
+            "data": {"playbook": "autolamella", "remove": {"agents": [VERIFIER]}},
+        },
+    )
+    assert saved.status_code == 200
+    assert (home / f"no-verifier{ablations.SUFFIX}").is_file()
+
+    refused = client.post(
+        "/evals/ablations/save",
+        json={
+            "name": "bad",
+            "was": "",
+            "data": {"playbook": "autolamella", "remove": {"reminders": ["nope"]}},
+        },
+    )
+    assert refused.status_code == 409 and "nope" in refused.json()["detail"]
+    assert not (home / f"bad{ablations.SUFFIX}").exists()
+
+    renamed = client.post(
+        "/evals/ablations/save",
+        json={
+            "name": "no-verifier-2",
+            "was": "no-verifier",
+            "data": {"playbook": "autolamella"},
+        },
+    )
+    assert renamed.status_code == 200
+    assert not (home / f"no-verifier{ablations.SUFFIX}").exists()
+    assert (home / f"no-verifier-2{ablations.SUFFIX}").is_file()
