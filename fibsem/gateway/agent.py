@@ -28,6 +28,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple, cast
 
+from fibsem import liveness
 from fibsem.ai.agent.manager import (
     END_WAIT_S,
     MANAGED,
@@ -51,7 +52,7 @@ from fibsem.gateway.health import STARTING
 from fibsem.gateway.host import call_host
 from fibsem.gateway.hub_agent import HubAgents
 from fibsem.keystore import stored_secret
-from fibsem.server.access.levels import AGENT_LISTENING_S, AgentLevel
+from fibsem.server.access.levels import AgentLevel
 from fibsem.server.pairing import AGENT, PairedTokens
 from fibsem.util import timestamps
 
@@ -71,6 +72,9 @@ SESSIONS_MAX = 1000
 # While the agent runs, the App Server's level is noted this often, so a
 # resume comes back at the level the operator last set.
 LEVEL_READ_S = 5.0
+# An outside agent not heard from this long is shown as not answering; the
+# slot and level wait until it is lost (`fibsem.liveness`).
+NOTICE_S = 30.0
 LEVELS = {level.value for level in AgentLevel}
 
 
@@ -150,16 +154,28 @@ def heard(url: str) -> dict:
 
 
 def quiet_note(seconds: Optional[float]) -> Optional[str]:
-    """What the page says about an agent the app hasn't heard from in a
-    while, None while it is listening."""
+    """What the page says about an agent the app hasn't heard from: said
+    from `NOTICE_S`, so the page shows it at once; only the consequences wait
+    until it is lost (`fibsem.liveness`). None while it is listening."""
     if seconds is None:
         return "Not heard from since the app started."
-    if seconds < AGENT_LISTENING_S:
+    if seconds < NOTICE_S:
         return None
+    lost = liveness.lost_s()
+    if seconds < lost:
+        return (
+            f"Not answering for {_for(seconds)}. It counts as lost after "
+            f"{lost / 60:g} min."
+        )
     return (
-        f"Not heard from for {int(seconds // 60)} min. If it runs on another "
-        "computer, its SSH tunnel may be down."
+        f"{liveness.lost_words(lost).capitalize()}: not heard from for "
+        f"{_for(seconds)}. If it runs on another computer, its SSH tunnel may "
+        "be down."
     )
+
+
+def _for(seconds: float) -> str:
+    return f"{int(seconds)} s" if seconds < 60 else f"{int(seconds // 60)} min"
 
 
 def _spent(record: dict) -> Optional[float]:
@@ -482,8 +498,8 @@ class GatewayAgent:
         """The agent holding this instrument's one slot and in use: the one
         the gateway started while it runs, a Hub's while it holds the slot,
         else one paired another way that
-        the app heard from in the last `AGENT_LISTENING_S`. None when the slot
-        is free or its agent has gone quiet."""
+        the app heard from before it was lost (`fibsem.liveness`). None when
+        the slot is free or its agent was lost."""
         own = self.own_running()
         if own is not None:
             return own
@@ -492,7 +508,7 @@ class GatewayAgent:
             return hub
         connected = self._connected()
         seconds = connected.get("last_heard_s") if connected else None
-        if connected and seconds is not None and seconds < AGENT_LISTENING_S:
+        if connected and seconds is not None and seconds < liveness.lost_s():
             return connected["name"]
         return None
 
@@ -846,7 +862,7 @@ class GatewayAgent:
 
     def _follow_allowed(self) -> None:
         """An agent that came in by Allow holds the slot while it stays paired
-        and the app has heard from it in the last `AGENT_LISTENING_S`; asked
+        and the app has heard from it before it was lost; asked
         every `LEVEL_READ_S`. When it stops holding it, the level goes to
         Watch, as for a hub's agent: one that comes back carries on at Watch
         until the operator raises it."""
@@ -863,13 +879,14 @@ class GatewayAgent:
             return
         connected = self._connected()
         seconds = connected.get("last_heard_s") if connected else None
-        if seconds is not None and seconds < AGENT_LISTENING_S:
+        lost = liveness.lost_s()
+        if seconds is not None and seconds < lost:
             self.slot.change(state=slot_mod.RUNNING, why=held.get("why"))
-        elif time.monotonic() - self._allowed_at < AGENT_LISTENING_S:
+        elif time.monotonic() - self._allowed_at < lost:
             return  # just allowed: give it time to call
         elif held.get("state") != slot_mod.ENDED:
             why = (
-                f"not heard from for {AGENT_LISTENING_S / 60:.0f} min"
+                liveness.lost_words(lost)
                 if self._url() is not None
                 else "the app is not answering"
             )

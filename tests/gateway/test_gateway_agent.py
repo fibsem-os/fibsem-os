@@ -20,7 +20,13 @@ from fibsem.ai.agent.manager import (
     folders,
     read_json,
 )
-from fibsem.gateway.agent import AGENT_NAME, API_KEY, SESSIONS_SHOWN, GatewayAgent
+from fibsem.gateway.agent import (
+    AGENT_NAME,
+    API_KEY,
+    SESSIONS_SHOWN,
+    GatewayAgent,
+    quiet_note,
+)
 from fibsem.gateway.gateway import OFF, RUNNING, GatewayRefused, GatewayState
 from fibsem.server.pairing import AGENT, PairedTokens
 
@@ -1029,11 +1035,15 @@ def test_an_allowed_agent_leaves_the_slot_when_unpaired_or_quiet(made, tmp_path)
     agent._allowed_at = agent._allowed_read = float("-inf")
     agent._follow_slot()
     assert agent.slot.read()["state"] == "running"
+    app.last_heard_s = 200.0  # not answering, not yet lost: it keeps the slot
+    agent._allowed_read = float("-inf")
+    agent._follow_slot()
+    assert agent.slot.read()["state"] == "running"
     app.last_heard_s = 600.0
     agent._allowed_read = float("-inf")
     agent._follow_slot()
     held = agent.slot.read()
-    assert held["state"] == "ended" and held["why"].startswith("not heard from")
+    assert held == {**held, "state": "ended", "why": "lost (no answer for 5 min)"}
     # Watch, as for a hub's agent, and only once.
     assert app.levels == [(URL, "watch")]
     agent._allowed_read = float("-inf")
@@ -1050,6 +1060,17 @@ def test_an_allowed_agent_leaves_the_slot_when_unpaired_or_quiet(made, tmp_path)
     held = agent.slot.read()
     assert (held["state"], held["why"]) == ("ended", "no longer paired")
     assert app.levels == [(URL, "watch"), (URL, "watch")]
+
+
+def test_the_page_says_not_answering_at_once_and_lost_after_5_min():
+    assert quiet_note(4.0) is None
+    assert quiet_note(40.0) == "Not answering for 40 s. It counts as lost after 5 min."
+    assert (
+        quiet_note(200.0) == "Not answering for 3 min. It counts as lost after 5 min."
+    )
+    assert quiet_note(400.0).startswith(
+        "Lost (no answer for 5 min): not heard from for 6 min."
+    )
 
 
 def test_a_new_gateway_frees_a_slot_and_pairing_nothing_carries_on(made, tmp_path):

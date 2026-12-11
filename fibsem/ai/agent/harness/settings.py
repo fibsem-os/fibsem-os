@@ -131,10 +131,6 @@ CONTEXT_WAIT_S = 10.0
 # nothing back. A prompt just sent says "running" well within it.
 IDLE_GRACE_S = 10.0
 
-# A turn the CLI sends nothing at all for this long, with no call running, is
-# over: a backstop for a CLI that doesn't say when it is idle. Longer than the
-# model takes to answer.
-TURN_QUIET_S = 30 * 60.0
 
 # The transcript (`Harness._send_transcript`): sent this soon after a line is
 # printed, so a burst goes together, and again this often while the server
