@@ -135,3 +135,22 @@ def test_a_fiducial_placed_by_setup_is_not_customised(protocol):
     shape.width = 14e-6
     write_shape(configs, shape, base)
     assert fid.x == pytest.approx(34.5e-6)  # same gap from the wider edge
+
+
+def test_a_rough_current_sets_the_second_pass_one_step_below(protocol):
+    base = protocol.task_config
+    configs = _copy(base)
+    shape = read_shape(base)
+    shape.rough_current = 3e-9
+    write_shape(configs, shape, base, currents=[60e-12, 740e-12, 1e-9, 3e-9])
+    rough = configs["Rough Milling"].milling["mill_rough"].stages
+    assert rough[0].milling.milling_current == pytest.approx(3e-9)
+    assert rough[1].milling.milling_current == pytest.approx(1e-9)
+    # Without the FIB's currents the second pass keeps its own.
+    configs = _copy(base)
+    write_shape(configs, shape, base)
+    assert configs["Rough Milling"].milling["mill_rough"].stages[
+        1
+    ].milling.milling_current == pytest.approx(
+        base["Rough Milling"].milling["mill_rough"].stages[1].milling.milling_current
+    )

@@ -14,6 +14,7 @@ edited stage by stage, and is ``customised``.
 from __future__ import annotations
 
 import copy
+import math
 from dataclasses import asdict, dataclass
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
@@ -22,8 +23,10 @@ FIDUCIAL = "MILL_FIDUCIAL"
 ROUGH = "MILL_ROUGH"
 POLISHING = "MILL_POLISHING"
 
-# Two sizes closer than this are the same size: configs round-trip through yaml.
-_TOLERANCE = 1e-9
+# Two values this close are the same (configs round-trip through yaml): within a
+# millionth of each other, or this far apart near zero. Absolute alone would make
+# 60 pA and 740 pA the same.
+_TOLERANCE = 1e-12
 
 
 @dataclass
@@ -37,6 +40,12 @@ class LamellaShape:
     stress_relief: bool = True
     fiducial: bool = True
     milling_angle: float = 15.0
+    # Milling: the rough trench's depth and current (stress relief and the
+    # fiducial mill at the rough current too), and polishing's. None: as read.
+    rough_depth: Optional[float] = None
+    polish_depth: Optional[float] = None
+    rough_current: Optional[float] = None
+    polish_current: Optional[float] = None
 
     def as_dict(self) -> Dict[str, Any]:
         return asdict(self)
@@ -111,6 +120,10 @@ def read_shape(configs: Mapping[str, Any]) -> Optional[LamellaShape]:
         stress_relief=bool(found.stress_relief and found.stress_relief.enabled),
         fiducial=bool(found.fiducial and found.fiducial.enabled),
         milling_angle=float(getattr(found.setup, "milling_angle", 15.0) or 15.0),
+        rough_depth=float(first.depth),
+        polish_depth=float(found.polishing[0].pattern.depth),
+        rough_current=float(found.rough[0].milling.milling_current),
+        polish_current=float(found.polishing[0].milling.milling_current),
     )
 
 
@@ -124,6 +137,8 @@ class _Offsets:
     polish_width: List[float]  # each polishing stage's width minus the first rough's
     polish_spacing: List[float]  # each polishing stage's spacing minus the last's
     relief_distance: float  # stress relief distance minus the lamella width
+    rough_depth: List[float]  # each rough stage's depth minus the first's
+    polish_depth: List[float]  # each polishing stage's depth minus the first's
 
 
 def _offsets(base: Mapping[str, Any]) -> _Offsets:
@@ -149,6 +164,11 @@ def _offsets(base: Mapping[str, Any]) -> _Offsets:
             if found.stress_relief is not None
             else 0.0
         ),
+        rough_depth=[float(s.pattern.depth) - first.depth for s in found.rough],
+        polish_depth=[
+            float(s.pattern.depth) - found.polishing[0].pattern.depth
+            for s in found.polishing
+        ],
     )
 
 
@@ -173,12 +193,16 @@ def _expected(
             (p, "upper_trench_height", height),
             (p, "lower_trench_height", height),
         ]
+        if shape.rough_depth is not None:
+            out.append((p, "depth", shape.rough_depth + _at(offsets.rough_depth, i)))
     for i, stage in enumerate(found.polishing):
         p = stage.pattern
         out += [
             (p, "width", shape.width + _at(offsets.polish_width, i)),
             (p, "spacing", shape.final_thickness + _at(offsets.polish_spacing, i)),
         ]
+        if shape.polish_depth is not None:
+            out.append((p, "depth", shape.polish_depth + _at(offsets.polish_depth, i)))
     if found.stress_relief is not None:
         out += [
             (found.stress_relief, "enabled", shape.stress_relief),
@@ -201,16 +225,29 @@ def _same(a: Any, b: Any) -> bool:
     if isinstance(a, bool) or isinstance(b, bool):
         return bool(a) == bool(b)
     try:
-        return abs(float(a) - float(b)) <= _TOLERANCE
+        return math.isclose(float(a), float(b), rel_tol=1e-6, abs_tol=_TOLERANCE)
     except (TypeError, ValueError):
         return a == b
 
 
+def step_down(current: float, choices: Sequence[float]) -> float:
+    """The largest of *choices* below *current*; *current* when none is."""
+    lower = [
+        float(c) for c in choices if float(c) < float(current) and not _same(c, current)
+    ]
+    return max(lower) if lower else float(current)
+
+
 def write_shape(
-    configs: Mapping[str, Any], shape: LamellaShape, base: Mapping[str, Any]
+    configs: Mapping[str, Any],
+    shape: LamellaShape,
+    base: Mapping[str, Any],
+    currents: Sequence[float] = (),
 ) -> int:
     """Set *shape* on *configs* (a lamella's task configs, edited in place), with
-    every other size keeping its offset in *base* (the protocol's). How many
+    every other size keeping its offset in *base* (the protocol's). A chosen
+    rough current also sets the later rough passes one step below it in
+    *currents* (the FIB's currents; none given: they keep theirs). How many
     values changed."""
     offsets = _offsets(base)
     found = _find(configs)
@@ -220,6 +257,28 @@ def write_shape(
         if not _same(getattr(obj, name), value):
             setattr(obj, name, value)
             changed += 1
+    # Currents are written only when chosen: a protocol's stages may each have
+    # their own, and a size change must not flatten them.
+    if before is not None:
+        rough = [found.rough[0]] if found.rough else []
+        rough += [s for s in (found.stress_relief, found.fiducial) if s is not None]
+        for stages, new, old in (
+            (rough, shape.rough_current, before.rough_current),
+            (found.polishing, shape.polish_current, before.polish_current),
+        ):
+            if new is None or _same(new, old):
+                continue
+            for stage in stages:
+                if not _same(stage.milling.milling_current, new):
+                    stage.milling.milling_current = new
+                    changed += 1
+        new = shape.rough_current
+        if currents and new is not None and not _same(new, before.rough_current):
+            finer = step_down(new, currents)
+            for stage in found.rough[1:]:
+                if not _same(stage.milling.milling_current, finer):
+                    stage.milling.milling_current = finer
+                    changed += 1
     if before is not None and found.fiducial is not None and found.rough:
         # A wider or narrower lamella keeps the fiducial as far from its edge.
         point = found.fiducial.pattern.point
