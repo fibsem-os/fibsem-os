@@ -9,6 +9,11 @@ stored one, `fibsem.keystore`).
 Off unless set up: nothing is sent while notifications are off, no token is
 set, no channel is named, or the settings can't be read. What happened
 meanwhile is not sent later.
+
+The agent's notification (`Alerts.notify`) is sent at once, from the route the
+agent calls, so its answer says where it went or why it didn't: at most
+`NOTIFY_PER_HOUR` an hour, `NOTIFY_MAX_CHARS` characters each, and the same
+text not twice in an hour.
 """
 
 from __future__ import annotations
@@ -16,17 +21,14 @@ from __future__ import annotations
 import logging
 import threading
 import time
+import uuid
 from typing import Any, Callable, Dict, List, Optional
 
-from fibsem.alerts.rules import (
-    AGENT_MESSAGE,
-    ANSWER,
-    FAILED,
-    FINISHED,
-    Alert,
-    AlertRules,
-)
-from fibsem.alerts.slack import SlackChannel
+import httpx
+
+from fibsem.alerts.rules import AGENT, Alert, AlertRules
+from fibsem.alerts.slack import SlackChannel, SlackError
+from fibsem.api.responses import Notified
 from fibsem.config import NotificationPreferences, load_user_preferences
 from fibsem.keystore import get_secret
 
@@ -35,13 +37,11 @@ logger = logging.getLogger(__name__)
 TOKEN_ENV = "FIBSEM_SLACK_TOKEN"
 POLL_S = 3.0
 
-# Which setting turns each kind on.
-_SETTING = {
-    ANSWER: "answers",
-    AGENT_MESSAGE: "messages",
-    FAILED: "failures",
-    FINISHED: "run_finished",
-}
+# The agent's notifications: how many an hour, how long each, and how long
+# the same text is refused after it was sent.
+NOTIFY_PER_HOUR = 6
+NOTIFY_MAX_CHARS = 500
+HOUR_S = 3600.0
 
 
 def slack_token() -> str:
@@ -53,11 +53,32 @@ def notification_settings() -> NotificationPreferences:
 
 
 def wanted(settings: NotificationPreferences, alert: Alert) -> bool:
-    return bool(getattr(settings, _SETTING.get(alert.kind, ""), False))
+    """The agent's notification when the agent may notify; an event when it
+    is ticked."""
+    if alert.kind == AGENT:
+        return bool(settings.agent)
+    return alert.kind in (settings.events or [])
 
 
 def _channel_name(settings: NotificationPreferences) -> str:
     return (settings.channel_id or settings.channel).strip()
+
+
+def _not_set_up(settings: NotificationPreferences, token: str) -> str:
+    """Why the agent's notification can't go from this computer; "" when it can."""
+    if not settings.enabled:
+        return "Slack notifications are off on this computer"
+    if not settings.agent:
+        return "the agent's notifications are turned off on this computer"
+    if not token:
+        return f"no Slack token ({TOKEN_ENV}) is set on this computer"
+    if not _channel_name(settings):
+        return "no Slack channel is named on this computer"
+    return ""
+
+
+def _clock(t: float) -> str:
+    return time.strftime("%H:%M", time.localtime(t))
 
 
 def send_test(
@@ -128,6 +149,10 @@ class Alerts:
         self._poster_for: Optional[tuple] = None
         self._stop = threading.Event()
         self._thread: Optional[threading.Thread] = None
+        # One sender at a time: the passes and the agent's notifications.
+        self._lock = threading.Lock()
+        # The agent's notifications sent in the last hour: (when, text).
+        self._notified: List[tuple] = []
 
     # --- running -------------------------------------------------------------
 
@@ -193,14 +218,84 @@ class Alerts:
         due = self._rules.due(wait_s, asks)
         if settings is None or not settings.enabled or not self._token:
             return []
-        poster = self._poster_of(settings)
-        if poster is None:
-            return []
         sent = []
-        for alert in due:
-            if wanted(settings, alert) and self._send(poster, alert, settings.images):
-                sent.append(alert)
+        with self._lock:
+            poster = self._poster_of(settings)
+            if poster is None:
+                return []
+            for alert in due:
+                if wanted(settings, alert) and self._send(
+                    poster, alert, settings.images
+                ):
+                    sent.append(alert)
         return sent
+
+    # --- the agent's notification -------------------------------------------
+
+    def notify(
+        self, text: str, image: Optional[Callable[[], Optional[bytes]]] = None
+    ) -> Notified:
+        """Send the agent's notification now, if this computer lets it: where
+        it went, or why it didn't. *image* draws its picture, sent only when
+        images are on. Raises ``ValueError`` for an empty or too long text."""
+        text = str(text).strip()
+        if not text:
+            raise ValueError("A notification needs its text.")
+        if len(text) > NOTIFY_MAX_CHARS:
+            raise ValueError(
+                f"A notification is at most {NOTIFY_MAX_CHARS} characters; "
+                f"this one is {len(text)}."
+            )
+        try:
+            settings = self._settings()
+        except Exception:  # noqa: BLE001 - unreadable settings send nothing
+            logger.warning(
+                "Slack notifications: could not read the settings", exc_info=True
+            )
+            return Notified(False, why="the Slack settings can't be read here")
+        why = _not_set_up(settings, self._token)
+        if why:
+            return Notified(False, why=why)
+        with self._lock:
+            now = self._now()
+            self._notified = [(t, x) for t, x in self._notified if now - t < HOUR_S]
+            same = [t for t, x in self._notified if x == text]
+            if same:
+                return Notified(
+                    False,
+                    why=f"the same text was sent at {_clock(same[-1])}; "
+                    f"it can go again after {_clock(same[-1] + HOUR_S)}",
+                )
+            if len(self._notified) >= NOTIFY_PER_HOUR:
+                first = self._notified[0][0]
+                return Notified(
+                    False,
+                    why=f"{NOTIFY_PER_HOUR} were sent in the last hour; the next "
+                    f"can go after {_clock(first + HOUR_S)}",
+                )
+            poster = self._poster_of(settings)
+            if poster is None:
+                return Notified(False, why="no Slack channel is named on this computer")
+            alert = self._rules.notification(f"notify|{uuid.uuid4().hex}", text)
+            alert.image = image
+            picture = None
+            if settings.images and image is not None:
+                try:
+                    picture = image()
+                except Exception:  # noqa: BLE001 - send it without the picture
+                    logger.debug("Slack notifications: no picture", exc_info=True)
+            try:
+                poster.send(alert, picture)
+            except SlackError as e:
+                logger.warning("Slack notifications: Slack refused: %s", e.error)
+                return Notified(False, why=f"Slack refused it ({e.error})")
+            except httpx.HTTPError as e:
+                logger.warning(
+                    "Slack notifications: could not reach Slack: %s", type(e).__name__
+                )
+                return Notified(False, why="Slack couldn't be reached")
+            self._notified.append((now, text))
+        return Notified(True, to=settings.channel or settings.channel_id)
 
     def _poster_of(self, settings: NotificationPreferences) -> Optional[Any]:
         name = _channel_name(settings)

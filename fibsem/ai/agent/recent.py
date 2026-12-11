@@ -410,6 +410,20 @@ class RecentActions:
                 self._evidence.popitem(last=False)
         return False
 
+    def _on_agent_notified(self, record, p, agent):
+        """Its notification to Slack: sent, to where; or not, and why."""
+        if not agent:
+            return False
+        sent = bool(p.get("sent"))
+        return self._put(
+            ("notified", record.get("seq")),
+            record,
+            f"Notified on Slack: {p.get('text', '')}",
+            f"sent to {p.get('to')}" if sent else "not sent",
+            OK if sent else MUTED,
+            why="" if sent else str(p.get("why") or ""),
+        )
+
     def _on_note(self, record, p, agent):
         if agent:
             return self._on_agent_note(record, p, agent)

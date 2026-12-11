@@ -661,6 +661,16 @@ TOOLS: Tuple[ToolSpec, ...] = (
         optional=("item_name", "reply_to", "waits"),
     ),
     ToolSpec(
+        name="notify_operator",
+        returns="Notified",
+        description="Tell the operator on Slack, because they aren't at the instrument: the only way your words reach Slack (your messages, waits and requests stay on the Agent page). Use it when the run is unattended or the operator has left and you need them; when you waited and nobody had answered by the time you woke; when the operator asked to hear about something; and once when you have finished every step of your plan or the session is ending, with the outcome and where to look. Never for progress. Short and plain, at most 500 characters: what happened, what you need, and where to look. Answers sent and the channel, or not sent and why (Slack off on this computer, no channel, the agent's notifications turned off, or over its limit of 6 an hour or the same text twice in an hour): then leave a message with waits on the Agent page instead. Sent or not, it is on the record and the Agent page shows it.",
+        method="POST",
+        path="/app/agent/notify",
+        level="watch",  # Watch tells the operator: a notification changes nothing
+        router="app",
+        params={"text": "what to tell the operator, at most 500 characters"},
+    ),
+    ToolSpec(
         name="request_create",
         returns="AgentRequestView",
         description="At Assist, ask the operator to approve one or more actions: each is {tool, arguments}, the tool you would call and the arguments you would give it, run in order once approved. Give the reason the operator reads before deciding. One request waits at a time (409 request_pending names it): to change it, withdraw it (request_withdraw) and file again. Answers the request, status pending; follow it with request_get or the events (request_decided, an action record per action, request_finished, or request_cancelled). Each request is on the experiment's event record; with no experiment open it is refused (409 no_experiment). Approved actions run through their own routes, so each is checked and can be refused as a direct call would be; the first refusal stops the batch. A rejection carries the operator's reason. An action the agent may never use (agent_false in device_list) is refused at filing (403 not_allowed). Changing the level or Stop agent cancels a waiting request. A decision on a pending proposal (proposal_decide) goes in a request too, after any actions it needs first (a move to check coincidence). Filed alone it is your suggestion: the card says 'Agent suggests', with the value drawn on the proposal's image, and Approve decides it as you asked, as your decision approved by the operator; deciding the proposal any other way cancels it. A suggestion may be filed at Drive too, for a decision that is the operator's to make. Reads need no request, nor does stopping your own mill (milling_stop): call those directly. Stopping anything else (workflow_stop, someone else's mill) goes in a request.",

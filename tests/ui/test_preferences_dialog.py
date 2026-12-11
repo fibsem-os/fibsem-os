@@ -141,10 +141,8 @@ def _every_field_changed() -> UserPreferences:
     n.channel = "#microscope-alerts"
     n.channel_id = "C0123"
     n.wait_minutes = 10.0
-    n.answers = False
-    n.messages = False
-    n.failures = False
-    n.run_finished = True
+    n.agent = False
+    n.events = ["run_failed", "run_finished"]
     n.images = True
     n.link = "http://localhost:8001/ui"
     prefs.install.vendor_libraries = {"Vendor": "/opt/vendor/site-packages"}

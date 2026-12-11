@@ -923,6 +923,16 @@ class NoteBody:
 
 
 @dataclass
+class NotifyBody:
+    """POST /app/agent/notify: the agent's notification to the operator, on
+    Slack."""
+
+    __pydantic_config__ = STRICT
+
+    text: str
+
+
+@dataclass
 class OperatorMessageBody(NoteBody):
     """POST /app/experiment/messages: the agent's message to the operator,
     ``reply_to`` the message it answers; ``waits``, it has stopped until the

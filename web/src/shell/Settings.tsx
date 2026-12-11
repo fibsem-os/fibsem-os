@@ -243,7 +243,9 @@ function SlackCard() {
   const agent = useAgentReleased();
   // Not the operator (an agent), or a host without the routes.
   if (!slack.data) return null;
-  const { settings: s, token_set, token_from } = slack.data;
+  const { settings: s, token_set, token_from, events } = slack.data;
+  // The agent's events only where this install has the agent.
+  const shown = events.filter(({ name }) => agent || !name.startsWith("agent_"));
   const set = (change: Partial<Slack>) => {
     test.reset();
     put.mutate(change);
@@ -295,32 +297,46 @@ function SlackCard() {
           <span className="text-muted-foreground">your end of the SSH tunnel</span>
         </span>
       </div>
-      <span className="text-xs font-semibold text-muted-foreground">Send</span>
-      <label className="flex items-center gap-2">
-        <input
-          type="checkbox"
-          className="accent-primary"
-          checked={s.answers}
-          onChange={(e) => set({ answers: e.target.checked })}
-        />
-        Unanswered for
-        <input
-          key={s.wait_minutes}
-          type="number"
-          min={0}
-          aria-label="Minutes"
-          defaultValue={s.wait_minutes}
-          className={cn(FIELD, "w-16 tabular-nums")}
-          onBlur={(e) => {
-            const minutes = Number(e.target.value);
-            if (e.target.value !== "" && minutes >= 0 && minutes !== s.wait_minutes) set({ wait_minutes: minutes });
-          }}
-        />
-        min
-      </label>
-      {agent && check("messages", "The agent's messages")}
-      {check("failures", "Something failed")}
-      {check("run_finished", "A run finished")}
+      {agent && (
+        <>
+          <span className="text-xs font-semibold text-muted-foreground">The agent may notify</span>
+          {check("agent", "When it needs you and you aren't here, and when it has finished")}
+        </>
+      )}
+      <span className="text-xs font-semibold text-muted-foreground">Tell me when</span>
+      {shown.map(({ name, label }) => (
+        <label key={name} className="flex items-center gap-2">
+          <input
+            type="checkbox"
+            className="accent-primary"
+            checked={s.events.includes(name)}
+            onChange={(e) =>
+              set({
+                events: e.target.checked ? [...s.events, name] : s.events.filter((n) => n !== name),
+              })
+            }
+          />
+          {label}
+          {name === "run_waiting" && (
+            <>
+              <span className="text-muted-foreground">for</span>
+              <input
+                key={s.wait_minutes}
+                type="number"
+                min={0}
+                aria-label="Minutes"
+                defaultValue={s.wait_minutes}
+                className={cn(FIELD, "w-16 tabular-nums")}
+                onBlur={(e) => {
+                  const minutes = Number(e.target.value);
+                  if (e.target.value !== "" && minutes >= 0 && minutes !== s.wait_minutes) set({ wait_minutes: minutes });
+                }}
+              />
+              <span className="text-muted-foreground">min</span>
+            </>
+          )}
+        </label>
+      ))}
       {check(
         "images",
         <span>

@@ -526,8 +526,8 @@ class GatewayPreferences:
 @dataclass
 class NotificationPreferences:
     """Messages to Slack for someone away from this instrument
-    (``fibsem.alerts``): what needs an answer, the agent's messages, what
-    failed and, when asked for, a finished run.
+    (``fibsem.alerts``): what the agent sends with its notify tool, and the
+    events ticked in ``events``.
 
     Off unless enabled and the ``FIBSEM_SLACK_TOKEN`` environment variable is
     set; the token is never stored here. A section that can't be read is these
@@ -539,16 +539,45 @@ class NotificationPreferences:
     # which survives a rename. The ID wins when both are set.
     channel: str = ""
     channel_id: str = ""
-    # How long an ask waits for someone at the computer before anyone is told.
+    # How long a run waits on an answer before anyone is told.
     wait_minutes: float = 5.0
-    answers: bool = True
-    messages: bool = True
-    failures: bool = True
-    run_finished: bool = False
+    # The agent may notify (its notify_operator tool).
+    agent: bool = True
+    # The events that post, by name (`fibsem.alerts.rules.EVENTS`); none by
+    # default. Retired: ``answers``, ``messages``, ``failures`` and
+    # ``run_finished``, which an older file's events are made from.
+    events: List[str] = field(default_factory=list)
     images: bool = False
     # The web app's address as the reader reaches it, for the Open button;
     # empty sends no button.
     link: str = ""
+
+
+# The events an older notifications section's switches stood for, each with
+# the switch's old default: a file with no ``events`` gets these.
+_OLD_NOTIFICATIONS = {
+    "failures": (True, ("run_failed", "run_stalled", "agent_action_failed")),
+    "run_finished": (False, ("run_finished",)),
+    "answers": (True, ("run_waiting",)),
+}
+
+
+def _notifications(d: dict) -> "NotificationPreferences":
+    """The notifications section, with an older one's switches turned into
+    ``events`` the first time it is read."""
+    d = dict(d)
+    if d and "events" not in d:
+        d["events"] = [
+            event
+            for key, (default, events) in _OLD_NOTIFICATIONS.items()
+            if d.get(key, default)
+            for event in events
+        ]
+    found = _sub_from_dict(NotificationPreferences, d)
+    if not isinstance(found.events, list):
+        found.events = []
+    found.events = [str(e) for e in found.events if isinstance(e, str)]
+    return found
 
 
 @dataclass
@@ -661,7 +690,7 @@ class UserPreferences:
         install = _sub_from_dict(InstallPreferences, sections["install"])
         install.app_server = _sub_from_dict(AppServerPreferences, app_server)
         install.gateway = _sub_from_dict(GatewayPreferences, gateway)
-        install.notifications = _sub_from_dict(NotificationPreferences, notifications)
+        install.notifications = _notifications(notifications)
         return cls(
             shared=_sub_from_dict(SharedPreferences, sections["shared"]),
             qt=_sub_from_dict(QtPreferences, sections["qt"]),

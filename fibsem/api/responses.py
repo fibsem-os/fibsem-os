@@ -1645,14 +1645,24 @@ class EvidenceView:
 
 
 @dataclass
+class NotificationEvent:
+    """One event that can be ticked to post to Slack: its name in the
+    settings, and what Settings calls it."""
+
+    name: str
+    label: str
+
+
+@dataclass
 class NotificationSettings:
-    """This instrument's Slack notifications, and whether the bot token is
-    set (it is never served)."""
+    """This instrument's Slack notifications, whether the bot token is set
+    (it is never served), and the events that can be ticked."""
 
     settings: NotificationPreferences
     token_set: bool
     # Where the token is read from: an environment variable on this computer.
     token_from: str
+    events: List[NotificationEvent] = field(default_factory=list)
 
 
 @dataclass
@@ -1671,6 +1681,17 @@ class RunningApp:
     instrument_serial: Optional[str] = None
     # the agent session the app is serving
     agent_session: Optional[str] = None
+
+
+@dataclass
+class Notified:
+    """What became of the agent's notification (``notify_operator``): sent,
+    and the channel it went to; or not sent, and why. A notification that
+    wasn't sent was still put on the record, and the Agent page shows it."""
+
+    sent: bool
+    to: str = ""
+    why: str = ""
 
 
 @dataclass

@@ -254,6 +254,16 @@ def _note(p: Payload, record: Payload, asked: Asked) -> Text:
     )
 
 
+@_says(k.AGENT_NOTIFIED)
+def _notified(p: Payload, record: Payload, asked: Asked) -> Text:
+    sent = bool(p.get("sent"))
+    return _text(
+        "notified" if sent else "not notified",
+        detail=p.get("text"),
+        note=f"to {p.get('to')}" if sent else p.get("why"),
+    )
+
+
 @_says(k.EVIDENCE)
 def _evidence(p: Payload, record: Payload, asked: Asked) -> Text:
     own = " (the agent's own)" if p.get("uploaded") else ""

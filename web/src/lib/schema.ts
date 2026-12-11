@@ -1690,44 +1690,61 @@ export interface components {
             item_name?: string | null;
             text: string;
         };
+        /** @description One event that can be ticked to post to Slack: its name in the
+         *     settings, and what Settings calls it. */
+        NotificationEvent: {
+            label: string;
+            name: string;
+        };
         /** @description Messages to Slack for someone away from this instrument
-         *     (``fibsem.alerts``): what needs an answer, the agent's messages, what
-         *     failed and, when asked for, a finished run.
+         *     (``fibsem.alerts``): what the agent sends with its notify tool, and the
+         *     events ticked in ``events``.
          *
          *     Off unless enabled and the ``FIBSEM_SLACK_TOKEN`` environment variable is
          *     set; the token is never stored here. A section that can't be read is these
          *     defaults, so nothing is sent. */
         NotificationPreferences: {
             /** @default true */
-            answers: boolean;
+            agent: boolean;
             /** @default  */
             channel: string;
             /** @default  */
             channel_id: string;
             /** @default false */
             enabled: boolean;
-            /** @default true */
-            failures: boolean;
+            events: string[];
             /** @default false */
             images: boolean;
             /** @default  */
             link: string;
-            /** @default true */
-            messages: boolean;
-            /** @default false */
-            run_finished: boolean;
             /** @default 5 */
             wait_minutes: number;
         };
-        /** @description This instrument's Slack notifications, and whether the bot token is
-         *     set (it is never served). */
+        /** @description This instrument's Slack notifications, whether the bot token is set
+         *     (it is never served), and the events that can be ticked. */
         NotificationSettings: {
+            events: components["schemas"]["NotificationEvent"][];
             settings: components["schemas"]["NotificationPreferences"];
             token_from: string;
             token_set: boolean;
         };
         NotificationTest: {
             channel_id: string;
+        };
+        /** @description What became of the agent's notification (``notify_operator``): sent,
+         *     and the channel it went to; or not sent, and why. A notification that
+         *     wasn't sent was still put on the record, and the Agent page shows it. */
+        Notified: {
+            sent: boolean;
+            /** @default  */
+            to: string;
+            /** @default  */
+            why: string;
+        };
+        /** @description POST /app/agent/notify: the agent's notification to the operator, on
+         *     Slack. */
+        NotifyBody: {
+            text: string;
         };
         OneEvent: {
             event: {

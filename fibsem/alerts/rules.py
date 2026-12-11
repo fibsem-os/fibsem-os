@@ -1,33 +1,53 @@
-"""What is worth telling someone who is not at the instrument.
+"""What fibsemOS tells someone who is not at the instrument.
 
-The same rule as the web app's notices: something needs an answer, or
-something failed. An answer waits `wait_minutes` first, so someone at the PC
+Two kinds of post. The agent's own notifications (`AGENT`), which it sends
+with its notify tool when the operator isn't there (`fibsem.alerts.service`);
+its messages, waits and requests stay on the Agent page and are never posted.
+And events (`EVENTS`), each posted only when ticked in Settings: a run that
+failed, stalled, waits on an answer or finished, an action of the agent's that
+failed, and the agent's session ending or nearly spending its budget. A run
+waiting on an answer waits `wait_minutes` first, so someone at the computer
 answers it before anyone is told, and it is dropped if answered meanwhile.
-The agent's messages and what failed are told at once; a finished run only
-when asked for.
 
 Read from the session's record, the same records the agent card's rows come
-from (``fibsem.ai.agent.recent``), so the card, the web notices and an alert
-agree about what the agent said and what failed. What waits for an answer is
-read from the session as it is now: the agent's request (its suggestion
-among them) and the run held on a decision.
+from (``fibsem.ai.agent.recent``), so the card and a post agree about what
+failed. Each post names who it is from (`sender`): the agent, on this
+instrument, with its playbook; or fibsemOS, for an event.
 """
 
 from __future__ import annotations
 
 import os
+import socket
 import time
 from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from fibsem.ai.agent import evidence as evidence_record
 from fibsem.ai.agent.drawing import evidence_png
-from fibsem.ai.agent.recent import ACTION, MESSAGE, RecentActions
-from fibsem.server.access.levels import suggests
+from fibsem.ai.agent.recent import ACTION, RecentActions
 from fibsem.workflows.events import kinds as event_kinds
 
-# What an alert is about, and the setting that turns it on.
-ANSWER, AGENT_MESSAGE, FAILED, FINISHED = "answer", "message", "failed", "finished"
+# The agent's notification: turned on by the ``agent`` setting.
+AGENT = "agent"
+# The events, each turned on by its name in the ``events`` setting, and what
+# Settings calls it. Fixed here: a new event is added in code.
+RUN_FAILED = "run_failed"
+RUN_STALLED = "run_stalled"
+RUN_WAITING = "run_waiting"
+RUN_FINISHED = "run_finished"
+AGENT_ACTION_FAILED = "agent_action_failed"
+AGENT_SESSION_ENDED = "agent_session_ended"
+AGENT_SESSION_BUDGET = "agent_session_budget"
+EVENTS: Dict[str, str] = {
+    RUN_FAILED: "A run failed",
+    RUN_STALLED: "A run stalled on decisions",
+    RUN_WAITING: "A run is waiting for an answer",
+    RUN_FINISHED: "A run finished",
+    AGENT_ACTION_FAILED: "An action of the agent's failed",
+    AGENT_SESSION_ENDED: "The agent's session ended",
+    AGENT_SESSION_BUDGET: "The agent has nearly used its budget",
+}
 
 # Where in the web app each is answered or shown (a page under its /ui).
 AGENT_PAGE, EXPERIMENT_PAGE = "agent", "experiment"
@@ -47,10 +67,44 @@ class Alert:
     # Draws the picture when one is sent: images are off by default, and
     # drawing reads an image from disk.
     image: Optional[Callable[[], Optional[bytes]]] = None
+    # Who it is from (`sender`), never the agent's own words.
+    sender: str = ""
 
 
 def _words(name: Any) -> str:
     return str(name or "").replace("_", " ")
+
+
+def _amount(value: Any) -> Optional[float]:
+    """*value* as a number; None for anything else, a flag among them."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    return float(value)
+
+
+def _dollars(value: Any) -> str:
+    amount = _amount(value)
+    return "" if amount is None else f"${amount:.2f}"
+
+
+def _instrument_name(session: Any) -> str:
+    """This instrument as people call it: its microscope's configured name,
+    else this computer's."""
+    info = getattr(
+        getattr(getattr(session, "microscope", None), "system", None), "info", None
+    )
+    name = getattr(info, "name", None)
+    if isinstance(name, str) and name.strip() and name != "Unknown":
+        return name.strip()
+    return socket.gethostname() or "this instrument"
+
+
+# The records that carry the agent's session, its playbook among it.
+_SESSION_KINDS = (
+    event_kinds.AGENT_SESSION_STARTED,
+    event_kinds.AGENT_SESSION_ENDED,
+    event_kinds.AGENT_SESSION_BUDGET,
+)
 
 
 def _row_key(row: Any) -> str:
@@ -76,6 +130,8 @@ class AlertRules:
         self._waiting: Dict[str, Tuple[float, Alert]] = {}
         # The run held on a decision: (item, task) to the alert, while held.
         self._held: Dict[Tuple[str, str], Alert] = {}
+        # The playbook of the agent's session, as its record last named it.
+        self._playbook = ""
 
     # --- the record ------------------------------------------------------------
 
@@ -90,7 +146,13 @@ class AlertRules:
                 if news and alert is not None:
                     self._ready.append(alert)
         kind = record.get("kind")
-        p = record.get("payload") if isinstance(record.get("payload"), dict) else {}
+        payload = record.get("payload")
+        p: Dict[str, Any] = payload if isinstance(payload, dict) else {}
+        key = f"{kind}|{record.get('seq')}|{record.get('t')}"
+        if kind in _SESSION_KINDS:
+            playbook = p.get("playbook")
+            if isinstance(playbook, dict):
+                self._playbook = str(playbook.get("name") or "")
         if kind == event_kinds.PROPOSAL_HELD:
             names = (str(p.get("item_name") or ""), str(p.get("task_name") or ""))
             self._held[names] = self._held_alert(*names)
@@ -98,42 +160,45 @@ class AlertRules:
             self._held.pop(
                 (str(p.get("item_name") or ""), str(p.get("task_name") or "")), None
             )
-        elif news and kind in (
+        elif not news:
+            return
+        elif kind in (
             event_kinds.WORKFLOW_FAILED,
             event_kinds.WORKFLOW_STALLED,
+            event_kinds.WORKFLOW_COMPLETED,
         ):
-            self._ready.append(self._run_alert(kind, p, record))
-        elif news and kind == event_kinds.WORKFLOW_COMPLETED:
-            self._ready.append(self._run_alert(kind, p, record))
-        elif news and kind == event_kinds.FOLLOW_ON_REFUSED:
+            self._ready.append(self._run_alert(kind, p, key))
+        elif kind == event_kinds.FOLLOW_ON_REFUSED:
             self._ready.append(
-                Alert(
-                    f"{kind}|{record.get('seq')}|{record.get('t')}",
-                    FAILED,
+                self._event(
+                    key,
+                    RUN_FAILED,
                     "The lamella workflow did not start after the grid run",
                     [str(p.get("reason") or "")],
                     p.get("experiment_name") or self._experiment_name(),
                     EXPERIMENT_PAGE,
                 )
             )
+        elif kind == event_kinds.AGENT_SESSION_ENDED:
+            self._ready.append(self._ended_alert(p, key))
+        elif kind == event_kinds.AGENT_SESSION_BUDGET:
+            self._ready.append(self._budget_alert(p, key))
+
+    def _event(self, key: str, kind: str, headline: str, *rest: Any, **more: Any):
+        """An event's alert, from fibsemOS on this instrument."""
+        alert = Alert(key, kind, headline, *rest, **more)
+        alert.lines = [line for line in alert.lines if line]
+        alert.sender = self.sender(agent=False)
+        return alert
 
     def _row_alert(self, row: Any, key: str) -> Optional[Alert]:
-        evidence = (row.evidence or {}).get("evidence_id")
-        if row.kind == MESSAGE:
-            return Alert(
-                key,
-                ANSWER if row.waits else AGENT_MESSAGE,
-                "The agent is waiting for you"
-                if row.waits
-                else "Message from the agent",
-                [row.text],
-                self._context(row.level),
-                image=self._evidence_image(evidence),
-            )
+        # The agent's messages and waits stay on the Agent page: it posts
+        # only with its notify tool.
         if row.kind == ACTION and row.outcome == "failed":
-            return Alert(
+            evidence = (row.evidence or {}).get("evidence_id")
+            return self._event(
                 key,
-                FAILED,
+                AGENT_ACTION_FAILED,
                 f"The agent's action failed: {row.text}",
                 [row.why] if row.why else [],
                 self._context(row.level),
@@ -141,9 +206,8 @@ class AlertRules:
             )
         return None
 
-    def _run_alert(self, kind: str, p: Dict[str, Any], record: Dict[str, Any]) -> Alert:
+    def _run_alert(self, kind: str, p: Dict[str, Any], key: str) -> Alert:
         name = p.get("experiment_name") or self._experiment_name()
-        key = f"{kind}|{record.get('seq')}|{record.get('t')}"
         counts = p.get("task_counts") or {}
         done = ", ".join(f"{n} {_words(s)}" for s, n in counts.items() if n)
         if kind == event_kinds.WORKFLOW_FAILED:
@@ -153,26 +217,26 @@ class AlertRules:
                 lines.append(
                     f"{remaining} tasks won't run until the run is started again."
                 )
-            return Alert(
+            return self._event(
                 key,
-                FAILED,
+                RUN_FAILED,
                 "The run stopped with an error",
                 lines,
                 name,
                 EXPERIMENT_PAGE,
             )
         if kind == event_kinds.WORKFLOW_STALLED:
-            return Alert(
+            return self._event(
                 key,
-                FAILED,
+                RUN_STALLED,
                 "The run stalled: decisions are waiting",
                 ["Nothing failed, but the rest of the run waits on a decision."],
                 name,
                 EXPERIMENT_PAGE,
             )
-        return Alert(
+        return self._event(
             key,
-            FINISHED,
+            RUN_FINISHED,
             f"Run finished: {name}" if name else "Run finished",
             [done] if done else [],
             name,
@@ -181,9 +245,9 @@ class AlertRules:
 
     def _held_alert(self, item: str, task: str) -> Alert:
         what = " on ".join(x for x in (_words(task), item) if x)
-        return Alert(
+        return self._event(
             f"held|{item}|{task}",
-            ANSWER,
+            RUN_WAITING,
             f"The run is waiting for an answer: {what}"
             if what
             else "The run is waiting for an answer",
@@ -192,33 +256,57 @@ class AlertRules:
             EXPERIMENT_PAGE,
         )
 
+    def _ended_alert(self, p: Dict[str, Any], key: str) -> Alert:
+        lines = [str(p.get("reason") or "")]
+        spent = _dollars(p.get("spent_usd"))
+        if spent:
+            budget = _dollars(p.get("budget_usd"))
+            lines.append(f"Spent {spent}" + (f" of {budget}." if budget else "."))
+        return self._event(
+            key,
+            AGENT_SESSION_ENDED,
+            "The agent's session ended",
+            lines,
+            self._context(),
+        )
+
+    def _budget_alert(self, p: Dict[str, Any], key: str) -> Alert:
+        budget, spent = _amount(p.get("budget_usd")), _amount(p.get("spent_usd"))
+        line = ""
+        if budget and spent is not None:
+            line = (
+                f"It has used {round(100 * spent / budget)}% of its "
+                f"{_dollars(budget)} budget."
+            )
+        return self._event(
+            key,
+            AGENT_SESSION_BUDGET,
+            "The agent has nearly used its budget",
+            [line],
+            self._context(),
+        )
+
+    def notification(self, key: str, text: str) -> Alert:
+        """The agent's own notification, from the agent on this instrument."""
+        alert = Alert(key, AGENT, "From the agent", [text], self._context())
+        alert.sender = self.sender(agent=True)
+        return alert
+
+    def sender(self, agent: bool) -> str:
+        """Who a post is from: ``Agent: Hydra-2 · autolamella lead`` for the
+        agent, ``fibsemOS: Hydra-2`` for an event."""
+        where = _instrument_name(self._session)
+        if not agent:
+            return f"fibsemOS: {where}"
+        playbook = self._playbook.replace("-", " ").replace("_", " ")
+        return " · ".join(x for x in (f"Agent: {where}", playbook) if x)
+
     # --- what waits now ----------------------------------------------------------
 
     def asks(self) -> List[Alert]:
-        """What waits for an answer now, as alerts: the agent's request (its
-        suggestion among them) and the run held on a decision."""
-        agent = self._session.agent
-        found: List[Alert] = list(self._held.values())
-        request = agent.current()
-        if request is not None and getattr(request, "status", "") == "pending":
-            view = request.to_dict()
-            actions = [
-                a.get("what") or a.get("tool") for a in view.get("actions") or []
-            ]
-            found.append(
-                Alert(
-                    f"request|{view.get('request_id')}",
-                    ANSWER,
-                    ("The agent suggests: " if suggests(view) else "The agent asks: ")
-                    + ", ".join(str(a) for a in actions if a),
-                    [str(view.get("reason") or "")],
-                    self._context(),
-                    image=self._picture("request"),
-                )
-            )
-        for alert in found:
-            alert.lines = [line for line in alert.lines if line]
-        return found
+        """What waits for an answer now, as alerts: the run held on a
+        decision. The agent's own requests wait on the Agent page."""
+        return list(self._held.values())
 
     def due(self, wait_s: float, asks: Optional[List[Alert]] = None) -> List[Alert]:
         """What to send now: everything that happened since the last call,
@@ -250,15 +338,6 @@ class AlertRules:
     def _context(self, level: str = "") -> str:
         parts = [level.capitalize() if level else "", self._experiment_name()]
         return " · ".join(p for p in parts if p)
-
-    def _picture(self, kind: str) -> Callable[[], Optional[bytes]]:
-        agent = self._session.agent
-
-        def draw() -> Optional[bytes]:
-            picture = agent.picture(kind)
-            return picture.get("png") if picture else None
-
-        return draw
 
     def _evidence_image(
         self, evidence_id: Any

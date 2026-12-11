@@ -93,9 +93,27 @@ def test_the_operator_changes_a_setting_and_the_rest_stay(client):
     assert (saved.channel, saved.enabled, saved.wait_minutes) == ("#alerts", True, 10)
 
 
+def test_the_operator_ticks_events_and_turns_the_agents_off(client):
+    listed = client.get("/app/notifications").json()["events"]
+    assert {"name": "run_failed", "label": "A run failed"} in listed
+    answer = client.put(
+        "/app/notifications",
+        json={"events": ["run_finished", "run_failed", "run_failed"], "agent": False},
+    )
+    assert answer.status_code == 200, answer.text
+    saved = _saved()
+    # Each once, in the order Settings lists them.
+    assert saved.events == ["run_failed", "run_finished"]
+    assert saved.agent is False
+
+
 @pytest.mark.parametrize(
     "body, error",
     [
+        ({"events": ["run_exploded"]}, "unknown_event"),
+        ({"events": "run_failed"}, "wrong_type"),
+        ({"events": [1]}, "wrong_type"),
+        ({"messages": True}, "unknown_field"),
         ({"token": "xoxb-1"}, "unknown_field"),
         ({"enabled": "yes"}, "wrong_type"),
         ({"wait_minutes": True}, "wrong_type"),
@@ -172,10 +190,10 @@ def test_the_cli_sets_up_tests_and_turns_off(capsys, slack):
     saved = _saved()
     assert (saved.enabled, saved.channel, saved.channel_id) == (True, "#alerts", "C123")
     assert _cli("status") == 0
-    assert (
-        "on. Channel: #alerts (C123). FIBSEM_SLACK_TOKEN: set."
-        in capsys.readouterr().out
-    )
+    out = capsys.readouterr().out
+    assert "on. Channel: #alerts (C123). FIBSEM_SLACK_TOKEN: set." in out
+    assert "The agent may notify: yes." in out
+    assert "Tell me when: nothing." in out
     assert _cli("off") == 0
     assert _saved().enabled is False
     assert SLACK_TOKEN not in capsys.readouterr().out
