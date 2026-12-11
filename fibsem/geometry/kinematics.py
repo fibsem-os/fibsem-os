@@ -36,13 +36,6 @@ X_AXIS = np.array([1.0, 0.0, 0.0])
 _ACTIVE: Optional[bool] = None
 
 
-def rigid_pitch() -> bool:
-    """Whether a step on the tree turns the surface the way sites turn. Off, the
-    default, it turns it the way today's step does, so the two agree at every
-    rotation; ``FIBSEM_STAGE_MODEL_PITCH=rigid`` turns it on."""
-    return os.environ.get("FIBSEM_STAGE_MODEL_PITCH") == "rigid"
-
-
 def stage_model_active(part: str = "") -> bool:
     """Whether callers take their geometry from the tree, not from today's rules.
 
@@ -122,8 +115,9 @@ class StageTree:
         rotation_sense: +1 where the sample turns counter-clockwise in stage x-y as
             ``r`` grows, -1 where it turns clockwise.
         surface_sense: which way ``r`` turns the surface a step slides along. None
-            is the sense sites turn by, which is what a rigid stage does; the other
-            sign is what today's step uses.
+            is the sense sites turn by; the other sign is the one a move along the
+            sample uses (`sample_tree`), which keeps focus on an instrument whose
+            FM images three degrees from the half turn.
         translation_sense: -1 where a growing stage coordinate carries the sample
             against the chamber's axis (the stage reports where the beams are on the
             sample), +1 where it carries it along.
@@ -491,14 +485,12 @@ def shadow_device(movement, position: FibsemStagePosition, today: Optional[str])
 
 
 def sample_tree(shuttle_pre_tilt: float, rotation_reference: float) -> StageTree:
-    """The tree for a shuttle alone (radians), its surface turning the way
-    `rigid_pitch` says: what a move along the sample and a milling angle are read
-    from."""
+    """The tree for a shuttle alone (radians), its surface turning the way a move
+    along the sample has been measured to keep focus: what such a move and a
+    milling angle are read from."""
     tree = StageTree(
         shuttle_pre_tilt=shuttle_pre_tilt, rotation_reference=rotation_reference
     )
-    if rigid_pitch():
-        return tree
     return replace(tree, surface_sense=-tree.rotation_sense)
 
 

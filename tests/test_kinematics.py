@@ -129,11 +129,17 @@ def test_a_step_is_todays_at_the_reference_and_its_half_turn(orientation):
     )
 
 
-def test_the_pitch_away_from_the_half_turn_is_the_open_question():
-    """Three degrees from the half turn the tree pitches the surface (turns it about
-    y) the other way from today's step: twice the pitch, in the surface normal."""
+def test_a_move_along_the_sample_pitches_the_surface_the_measured_way():
+    """Three degrees from the half turn a move along the sample pitches the surface
+    (turns it about y) as today's does, which kept focus on the instrument: the
+    other way from the turn a change of orientation gives a site, by twice the
+    pitch."""
     tree, today = _tree(), StageModel(R(35), SEM[0])
     args = (120 * UM, 0.0, R(55.26), *FM)
+    moving = kinematics.sample_tree(tree.shuttle_pre_tilt, tree.rotation_reference)
+    assert moving.move_along_sample(*args) == pytest.approx(
+        in_plane_slide(today, *args), abs=1e-12
+    )
     gap = np.subtract(tree.move_along_sample(*args), in_plane_slide(today, *args))
     pitch = 120 * UM * math.sin(R(3)) * math.sin(R(35))
     assert np.linalg.norm(gap) == pytest.approx(2 * pitch, rel=0.02)
@@ -167,7 +173,7 @@ def test_the_board_names_every_difference():
     assert kinds == {
         "orientation": "match",
         "device": "match",
-        "step": "open",
+        "step": "match",
         "image": "fixed",
         "map": "match",
         "milling": "fixed",
@@ -278,20 +284,6 @@ def test_a_click_moves_the_stage_as_today_at_every_orientation(orientation, view
         (today.x, today.y, today.z), abs=1e-12
     )
     assert moved_y == pytest.approx(today_y, abs=1e-12)
-
-
-def test_a_click_with_the_rigid_pitch_differs_only_off_the_half_turn(
-    on_the_tree, monkeypatch
-):
-    geometry = _beam_view().geometry
-    monkeypatch.setenv("FIBSEM_STAGE_MODEL_PITCH", "rigid")
-    rigid_fib = image_to_stage_delta(120 * UM, 0.0, R(52), geometry, *FIB)
-    rigid_fm = image_to_stage_delta(120 * UM, 0.0, R(55.26), geometry, *FM)
-    monkeypatch.delenv("FIBSEM_STAGE_MODEL_PITCH")
-    fib = image_to_stage_delta(120 * UM, 0.0, R(52), geometry, *FIB)
-    fm = image_to_stage_delta(120 * UM, 0.0, R(55.26), geometry, *FM)
-    assert rigid_fib.z == pytest.approx(fib.z, abs=1e-12)
-    assert abs(rigid_fm.z - fm.z) > 1 * UM
 
 
 @pytest.mark.parametrize("exact", [False, True])

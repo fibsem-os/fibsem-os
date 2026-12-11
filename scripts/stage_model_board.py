@@ -29,7 +29,12 @@ import yaml
 import fibsem.config as cfg
 from fibsem import utils
 from fibsem.geometry.frames import StageModel, in_plane_slide
-from fibsem.geometry.kinematics import BEAMS, StageTree, stage_model
+from fibsem.geometry.kinematics import (
+    BEAMS,
+    StageTree,
+    sample_move_tree,
+    stage_model,
+)
 from fibsem.geometry.movement import _image_y_flip
 from fibsem.geometry.projection import BeamStageProjection
 from fibsem.geometry.stage_places import StagePlane
@@ -178,6 +183,7 @@ def _collect(microscope) -> Dict[str, dict]:
             _add(cells["device"], today, model, None if exact else "tilt")
 
     todays = StageModel.from_geometry(geometry)
+    moving = sample_move_tree(geometry)
     views = (0.0, math.radians(geometry.fib_column_tilt), tree.devices["FM"].view_tilt)
     for name in names:
         r, t = movement.orientation(name).r, movement.orientation(name).t
@@ -185,14 +191,11 @@ def _collect(microscope) -> Dict[str, dict]:
             for dx, dy in STEPS:
                 try:
                     today = in_plane_slide(todays, dx, dy, view, r, t)
-                    model = tree.move_along_sample(dx, dy, view, r, t)
+                    model = moving.move_along_sample(dx, dy, view, r, t)
                 except np.linalg.LinAlgError:
                     continue
                 gap = max(abs(p - q) for p, q in zip(today, model)) / UM
-                reason = (
-                    None if _half_or_no_turn(r, tree.rotation_reference) else "pitch"
-                )
-                _record(cells["step"], list(today), gap, reason)
+                _record(cells["step"], list(today), gap)
 
     for base_name, beam in (("SEM", BeamType.ELECTRON), ("FIB", BeamType.ION)):
         if not held[base_name]:
@@ -269,13 +272,6 @@ def _record(cell, today, gap, reason=None) -> None:
 
 
 REASONS = {
-    "pitch": (
-        "open",
-        "Sign of the surface's pitch (its turn about y, which tilts it along image "
-        "x) away from the reference rotation. The tree turns the surface the way a "
-        "change of orientation turns a site; today's step turns it the other way. "
-        "To settle at the instrument.",
-    ),
     "turn": (
         "fixed",
         "Today's image projection ignores a rotation that is not a half turn, so the "
@@ -297,7 +293,6 @@ REASONS = {
 LABELS = {
     "match": "matches",
     "fixed": "fixes a known bug",
-    "open": "open question",
     "differs": "differs",
     "none": "not covered",
 }
@@ -309,7 +304,7 @@ def status(cell: dict, unit: str = "um") -> Tuple[str, str]:
         return "none", "No case for this configuration."
     if not cell["reasons"]:
         return "match", f"{cell['cases']} cases, all within {MATCH_UM} {unit}."
-    order = ("unexplained", "pitch", "tilt", "turn", "search")
+    order = ("unexplained", "tilt", "turn", "search")
     worst = next(key for key in order if key in cell["reasons"])
     kind, why = REASONS[worst]
     notes = [
@@ -378,8 +373,8 @@ CALLERS = (
     (
         "Click to move, stable moves, tiles",
         "movement.image_to_stage_delta, view_corrected_stage_movement",
-        "Same result by default. FIBSEM_STAGE_MODEL_PITCH=rigid turns the surface "
-        "the way sites turn, the open question.",
+        "Same result. The sign of the surface's pitch away from the half turn is "
+        "today's, which kept focus over an image-x move on the instrument.",
     ),
     (
         "Change orientation",
@@ -424,7 +419,7 @@ th, td {{ border: 1px solid #8884; padding: 8px 10px; text-align: left;
   vertical-align: top; }}
 td span {{ display: block; font-size: 12px; opacity: .8; margin-top: 2px; }}
 td.match b {{ color: #2a8a4a; }} td.fixed b {{ color: #2f6fd0; }}
-td.open b {{ color: #c07a00; }} td.differs b {{ color: #c03030; }}
+td.differs b {{ color: #c03030; }}
 td.none b {{ opacity: .5; }}
 h2 {{ font-size: 16px; margin-top: 28px; }}
 </style></head><body>
