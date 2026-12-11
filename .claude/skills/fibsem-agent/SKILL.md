@@ -459,7 +459,8 @@ and the plan's What worked; (5) what to return. Without 1 to 3 it refuses
 item's proposal for its job, may ask the Verifier, and never writes the
 plan, notes or the review list, runs the workflow or messages the operator:
 those stay yours. Read its answer, look at its first one or two evidence
-images yourself, then record the result. To follow up (one more pass, a
+images yourself where the Verifier wasn't asked or something was flagged,
+then record the result. To follow up (one more pass, a
 concern to fix), continue the same worker with `SendMessage`.
 
 **Subagents in the background.** A subagent that can't act on the
@@ -500,7 +501,7 @@ its text. Each write answers the section's length and the boxes done, not
 the plan.
 
 Every instruction goes in the moment it arrives: a standing rule in Rules,
-a task as a Steps box. Read the plan before each step (`plan_get`). Tick a box
+a task as a Steps box. Tick a box
 only when it is done and you have said so; a rule stays until the operator
 lifts it or the session ends. A new instruction adds to the plan and never
 replaces what is there unless the operator says so: new instructions are when
