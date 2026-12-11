@@ -10,6 +10,7 @@ from __future__ import annotations
 import math
 from typing import Any, Callable, Dict, Mapping, Optional
 
+from fibsem.util.durations import format_duration_rounded
 from fibsem.workflows.events import kinds as k
 
 Text = Dict[str, Any]
@@ -293,6 +294,20 @@ def _plan_edited(p: Payload, record: Payload, asked: Asked) -> Text:
 @_says(k.AGENT_CONTEXT_RESET_ASKED)
 def _context_reset(p: Payload, record: Payload, asked: Asked) -> Text:
     return _text("context reset", detail="You asked the agent for a fresh context")
+
+
+@_says(k.INSTRUMENT_LINK)
+def _instrument_link(p: Payload, record: Payload, asked: Asked) -> Text:
+    name = p.get("instrument") or "the instrument"
+    state = p.get("state")
+    if state == "down":
+        return _text("link down", detail=f"{name} is out of reach", failed=True)
+    if state == "back":
+        away = format_duration_rounded(p.get("away_s"))
+        return _text("link back", detail=f"{name} answers again after {away}")
+    if state == "restarted":
+        return _text("app restarted", detail=f"{name}'s app started again")
+    return _text("events lost", detail=f"some of {name}'s events were lost")
 
 
 @_says(k.AGENT_SAMPLE_SET)

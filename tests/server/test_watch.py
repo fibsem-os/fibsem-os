@@ -1418,3 +1418,23 @@ def test_the_mill_lines_are_the_fibsem_kind_s_alone():
         said.clear()
         watch_mod._print_events([mill], 0, said.append, lines=lines)
         assert [line.kind for line in said] == [fibsem_lines.MILL_ENDED]
+
+
+def _link(**payload):
+    lines = []
+    watch_mod._print_events(
+        [{"seq": 1, "kind": "instrument_link", "payload": payload}], 0, lines.append
+    )
+    return lines
+
+
+def test_the_agent_hears_its_instruments_link_go_down_and_come_back():
+    (down,) = _link(state="down", instrument="Hydra 2", away_s=61)
+    assert down.kind == watch_mod.LINK
+    assert down.startswith("LINK DOWN: Hydra 2 has not answered for 1m 1s")
+    (back,) = _link(state="back", instrument="Hydra 2", away_s=185, restarted=True)
+    assert back.startswith("LINK BACK: Hydra 2 answers again after 3m 5s.")
+    assert "never repeat a relative move or a mill unchecked" in back
+    assert back.endswith("Its app started again: what it did since follows.")
+    (gap,) = _link(state="gap", instrument="Hydra 2", gap=True)
+    assert gap.startswith("LINK: Hydra 2. GAP: events were lost")

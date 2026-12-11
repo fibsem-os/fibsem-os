@@ -173,6 +173,11 @@ AGENT_CONTEXT_RESET_ASKED = _kind(
     "The operator asked the agent for a fresh context.",
 )
 AGENT_SAMPLE_SET = _kind("agent_sample_set", OTHER, "The agent set the sample.")
+INSTRUMENT_LINK = _kind(
+    "instrument_link",
+    OTHER,
+    "An Agent Server lost or found again the instrument it follows.",
+)
 
 # --- requests (the agent's actions held for the operator) ----------------------------
 REQUEST_RAISED = _kind("request_raised", REQUESTS, "The agent asked to act.")

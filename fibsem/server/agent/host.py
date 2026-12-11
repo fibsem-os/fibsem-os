@@ -124,6 +124,11 @@ INSTRUMENT_STOP = "/app/agent/stop"
 # fails before the next.
 RELAY_POLL_S = 25.0
 RELAY_RETRY_S = 5.0
+# How long the instrument doesn't answer before the agent is told its link
+# is down: a blip says nothing.
+LINK_DOWN_S = 60.0
+# What the record of the link says (`AgentHost.link_changed`).
+DOWN, BACK, RESTARTED, GAP = "down", "back", "restarted", "gap"
 
 
 @dataclass
@@ -228,19 +233,46 @@ class _Relay:
     def _run(self) -> None:
         stream: Optional[str] = None
         since = 0
+        # Since when the instrument hasn't answered, and whether the agent
+        # was told.
+        lost: Optional[float] = None
+        said = False
         while not self._stopping.is_set():
-            # A new stream (the instrument started again) is followed from
-            # its tail, as the watch does.
             answer_ = self._poll(since, 0.0 if stream is None else RELAY_POLL_S)
             if answer_ is None or not answer_.get("available", True):
+                now = time.monotonic()
+                lost = now if lost is None else lost
+                if not said and now - lost >= LINK_DOWN_S:
+                    self._host.link_changed(DOWN, now - lost)
+                    said = True
                 self._stopping.wait(RELAY_RETRY_S)
                 if answer_ is None:
                     self._reconnect()
                 continue
+            back = (time.monotonic() - lost) if said and lost is not None else None
+            lost, said = None, False
             if answer_.get("stream") != stream:
-                stream, since = answer_.get("stream"), answer_.get("latest_seq") or 0
+                first = stream is None
+                stream = answer_.get("stream")
                 self.following.set()
+                if first:
+                    # Followed from its tail: what came before is not news.
+                    since = answer_.get("latest_seq") or 0
+                    if back is not None:
+                        self._host.link_changed(BACK, back)
+                else:
+                    # Its app started again: all of the new stream is news.
+                    since = 0
+                    self._host.link_changed(
+                        BACK if back is not None else RESTARTED, back, restarted=True
+                    )
                 continue
+            oldest = answer_.get("oldest_available")
+            gap = oldest is not None and oldest > since + 1
+            if back is not None or gap:
+                self._host.link_changed(
+                    BACK if back is not None else GAP, back, gap=gap
+                )
             for record in answer_.get("events") or []:
                 since = max(since, record.get("seq") or since)
                 self._host.relayed(record, self._link.name)
@@ -348,6 +380,31 @@ class AgentHost:
     def following(self) -> bool:
         """Whether the host follows the instrument's events now."""
         return self._relay is not None and self._relay.following.is_set()
+
+    def link_changed(
+        self,
+        state: str,
+        away_s: Optional[float] = None,
+        restarted: bool = False,
+        gap: bool = False,
+    ) -> None:
+        """Put on the record that the instrument followed was lost (``down``,
+        *away_s* after it stopped answering) or found again (``back``), or
+        that its app started again or events were lost meanwhile: the agent
+        wakes on it."""
+        link = cast("InstrumentLink", self.instrument)
+        logger.info("%s link %s", link.name, state)
+        said = {
+            "state": state,
+            "instrument": link.name,
+            "away_s": round(away_s, 1) if away_s is not None else None,
+            "restarted": restarted or None,
+            "gap": gap or None,
+        }
+        self.record(
+            event_kinds.INSTRUMENT_LINK,
+            {key: value for key, value in said.items() if value is not None},
+        )
 
     def relayed(self, record: Dict[str, Any], source: str) -> None:
         """A record from the instrument's stream, onto the host's: its kind,
