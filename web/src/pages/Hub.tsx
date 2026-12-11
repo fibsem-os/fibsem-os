@@ -40,6 +40,7 @@ import {
   type HubState,
   HubSidebar,
   type Instrument,
+  instrumentLine,
   NO_INSTRUMENT,
   type Piece,
   UNWELL,
@@ -1119,6 +1120,56 @@ function AgentsLimit() {
   );
 }
 
+/** The Hub's home: one card per instrument, its dot, its app and its agent
+ * in a line each. A card opens that instrument. */
+function HubOverview({
+  instruments,
+  agents,
+  open,
+}: {
+  instruments: Instrument[];
+  agents: HubPcAgent[];
+  open: (name: string) => void;
+}) {
+  return (
+    <>
+      <h1 className="m-0 text-[17px] font-semibold">Instruments</h1>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        {instruments.map((i) => {
+          const onHubPc = agents.find((a) => a.instrument === i.name && a.state !== "ended");
+          const app = i.gateway?.mode === "running" ? (i.gateway.app ?? "App running") : "App not running";
+          const microscope = i.health?.microscope;
+          return (
+            <button
+              key={i.name}
+              type="button"
+              onClick={() => open(i.name)}
+              className="flex cursor-pointer flex-col gap-1.5 rounded-lg border border-border bg-card p-4 text-left text-inherit hover:border-foreground/40"
+            >
+              <span className="flex items-center gap-2 text-[15px] font-semibold">
+                <Dot colour={colour(i)} />
+                {i.name}
+                {onHubPc && (
+                  <span className="text-xs font-normal text-muted-foreground">· agent on this hub computer</span>
+                )}
+              </span>
+              <span className="text-[13px]">{instrumentLine(i, onHubPc)}</span>
+              {!i.reachable && i.why && <span className="text-xs text-muted-foreground">{i.why}</span>}
+              {i.reachable && i.paired && (
+                <span className="text-xs text-muted-foreground">
+                  {app}
+                  {i.gateway?.experiment && ` · ${i.gateway.experiment}`}
+                  {microscope && ` · microscope ${UNWELL[microscope.status] ?? microscope.status}`}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+    </>
+  );
+}
+
 /** The Hub's page: its sidebar (the instruments, the agents with no
  * instrument, its other pages), and what is picked there beside it: an
  * instrument as its own gateway shows it, or one of those pages. */
@@ -1150,7 +1201,8 @@ export function HubPage() {
     setTab("instruments");
   });
   const instruments = hub.data?.instruments ?? [];
-  const instrument = instruments.find((i) => i.name === picked) ?? instruments[0] ?? null;
+  // None picked: the overview of them all.
+  const instrument = instruments.find((i) => i.name === picked) ?? null;
   useEffect(() => {
     // The address says what is shown, so a reload or a link comes back to it.
     const here = hubPath({ tab, instrument: tab === "instruments" ? (picked ?? undefined) : undefined });
@@ -1160,6 +1212,7 @@ export function HubPage() {
   const go = (to: Go) => {
     if ("add" in to) return to.add === "agent" ? setAddingAgent(true) : setAdding(true);
     if (to.instrument) setPicked(to.instrument);
+    if (to.overview) setPicked(null);
     setTab(to.tab);
   };
   return (
@@ -1187,6 +1240,12 @@ export function HubPage() {
                 instrument={instrument}
                 simulator={hub.data?.simulator ?? null}
                 onRemoved={() => setPicked(null)}
+              />
+            ) : instruments.length > 0 ? (
+              <HubOverview
+                instruments={instruments}
+                agents={agents.data?.agents ?? []}
+                open={(name) => go({ tab: "instruments", instrument: name })}
               />
             ) : (
               hub.data && (
