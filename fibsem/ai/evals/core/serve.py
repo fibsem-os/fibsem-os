@@ -758,6 +758,12 @@ def ablations_router(roots: Any) -> APIRouter:
                 status_code=409,
                 detail="no folder named ablations in the list: add one under Folders",
             )
+        if body.name != body.was and any(
+            a.name == body.name for a in ablations.find_ablations(found)
+        ):
+            raise HTTPException(
+                status_code=409, detail=f"there is already an ablation {body.name}"
+            )
         try:
             saved = ablations.save(folder, body.name, body.data, checkout())
         except (ablations.AblationError, RunnerError) as e:

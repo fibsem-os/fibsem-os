@@ -168,6 +168,7 @@ def test_an_ablation_is_found_by_name_and_kept_with_its_run(tmp_path, checkout):
         ({"playbook": "autolamella", "remove": ["extends"]}, "can change"),
         ({"playbook": "autolamella", "set": {"session": {"speed": 2}}}, "no session"),
         ({"playbook": "autolamella", "remove": "skills"}, "list of names"),
+        ({"playbook": "autolamella", "remove": {"reminders": None}}, "or is all"),
     ],
 )
 def test_a_bad_file_says_why(tmp_path, data, said):
@@ -243,6 +244,12 @@ def test_the_tab_routes_list_read_offer_and_save(tmp_path, checkout):
     )
     assert refused.status_code == 409 and "nope" in refused.json()["detail"]
     assert not (home / f"bad{ablations.SUFFIX}").exists()
+
+    taken = client.post(
+        "/evals/ablations/save",
+        json={"name": "no-skills", "was": "", "data": {"playbook": "autolamella"}},
+    )
+    assert taken.status_code == 409 and "already" in taken.json()["detail"]
 
     renamed = client.post(
         "/evals/ablations/save",

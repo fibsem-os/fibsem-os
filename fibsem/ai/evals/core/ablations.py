@@ -91,6 +91,8 @@ def _removed(value: Any, path: Path) -> tuple:
     for key, names in value.items():
         if names == "all":
             whole.append(str(key))
+        elif not names:
+            raise AblationError(f"{path}: remove.{key} lists entries, or is all")
         else:
             entries[str(key)] = _names(names, f"remove.{key}", path)
     return whole, entries
@@ -226,11 +228,16 @@ def _merged(old: Any, new: Any) -> Any:
     return new
 
 
+def _with_optional(data: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """A playbook's data and each optional skill's entry: each can hold its
+    own subagents and reminders."""
+    return [data, *(o for o in data.get("optional") or [] if isinstance(o, dict))]
+
+
 def _without_agents(data: Dict[str, Any], names: List[str]) -> set:
     """*data* with subagents *names* taken out; those it named."""
     found: set = set()
-    entries = [data, *(o for o in data.get("optional") or [] if isinstance(o, dict))]
-    for entry in entries:
+    for entry in _with_optional(data):
         agents = entry.get(AGENTS) or []
         found |= set(agents) & set(names)
         if any(a in names for a in agents):
@@ -242,10 +249,7 @@ def _without_reminders(removable: List[Dict[str, Any]], hooks: List[str]) -> Non
     """The reminders for *hooks* taken out too, an optional skill's included:
     a reminder names the hook it is given at."""
     for data in removable:
-        for entry in [
-            data,
-            *(o for o in data.get("optional") or [] if isinstance(o, dict)),
-        ]:
+        for entry in _with_optional(data):
             if isinstance(entry.get("reminders"), dict):
                 entry["reminders"] = {
                     k: v for k, v in entry["reminders"].items() if k not in hooks
@@ -256,11 +260,7 @@ def _agents_in(written: List[tuple]) -> List[str]:
     """Every subagent the chain names, in order."""
     found: List[str] = []
     for _, data in written:
-        entries = [
-            data,
-            *(o for o in data.get("optional") or [] if isinstance(o, dict)),
-        ]
-        for entry in entries:
+        for entry in _with_optional(data):
             found += [a for a in entry.get(AGENTS) or [] if a not in found]
     return found
 
@@ -363,35 +363,16 @@ def _flat(ablation: Ablation, checkout: Path) -> tuple:
     return text, yaml.safe_load(text) or {}
 
 
-def _change(ablation: Ablation) -> List[str]:
-    """What *ablation* does, a line each, in words."""
-    lines = []
-    if ablation.remove:
-        lines.append(
-            f"Takes {', '.join(ablation.remove)} out of {ablation.playbook} "
-            f"(not {playbooks.DEFAULT})"
-        )
-    for key, names in ablation.remove_entries.items():
-        lines.append(f"Takes {key} {', '.join(names)} out")
-    for key, value in ablation.set.items():
-        if isinstance(value, dict):
-            lines += [f"Sets {key}.{k}: {v}" for k, v in value.items()]
-        else:
-            lines.append(f"Sets {key}: {value}")
-    return lines or [f"Nothing: {ablation.playbook} as it is"]
-
-
 def about(ablation: Ablation, checkout: Path) -> Dict[str, Any]:
-    """*ablation* for the Ablations tab: its file, its change in words, each
-    field of the loaded playbook that differs from the plain one, and the
-    playbook as the agent loads it; or why it can't be built."""
+    """*ablation* for the Ablations tab: its file, each field of the loaded
+    playbook that differs from the plain one, and the playbook as the agent
+    loads it; or why it can't be built."""
     found: Dict[str, Any] = {
         "name": ablation.name,
         "path": str(ablation.path),
         "description": ablation.description,
         "playbook": ablation.playbook,
         "hash": ablation.hash,
-        "change": _change(ablation),
         "differences": [],
         "flat": "",
         "problem": None,
