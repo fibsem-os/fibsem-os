@@ -22,8 +22,9 @@ from fibsem.alerts.rules import (
     RUN_WAITING,
     Alert,
 )
-from fibsem.alerts.service import NOTIFY_PER_HOUR, Notified
+from fibsem.alerts.service import NOTIFY_PER_HOUR, post_event
 from fibsem.alerts.slack import SlackChannel, SlackError, blocks
+from fibsem.api.responses import Notified
 from fibsem.config import NotificationPreferences, UserPreferences
 from fibsem.workflows.events import EventBuffer
 
@@ -607,6 +608,38 @@ def test_an_event_list_that_doesnt_read_is_none():
         {"install": {"notifications": {"events": "run_failed"}}}
     )
     assert found.install.notifications.events == []
+
+
+def _gave_up():
+    return Alert(
+        "gave_up|s1",
+        AGENT_SESSION_ENDED,
+        "The agent's session ended",
+        ["restarted too often"],
+        sender="fibsemOS: Hydra-2",
+    )
+
+
+def test_an_event_from_outside_a_session_posts_only_when_ticked():
+    slack = FakeSlack()
+    ticked = _settings(events=[AGENT_SESSION_ENDED])
+    assert post_event(_gave_up(), ticked, TOKEN, _channel(slack))
+    assert _texts(slack) == ["fibsemOS: Hydra-2: The agent's session ended"]
+    for settings, token in (
+        (_settings(), TOKEN),
+        (_settings(enabled=False, events=[AGENT_SESSION_ENDED]), TOKEN),
+        (ticked, ""),
+    ):
+        assert not post_event(_gave_up(), settings, token, _channel(slack))
+    assert len(slack.posts()) == 1
+
+
+def test_an_event_from_outside_a_session_that_slack_refuses_is_logged(caplog):
+    slack = FakeSlack(error="not_in_channel")
+    ticked = _settings(events=[AGENT_SESSION_ENDED])
+    with caplog.at_level(logging.WARNING):
+        assert not post_event(_gave_up(), ticked, TOKEN, _channel(slack))
+    assert "not_in_channel" in caplog.text and TOKEN not in caplog.text
 
 
 def test_with_no_token_nothing_runs():

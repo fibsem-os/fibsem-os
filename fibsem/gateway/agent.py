@@ -40,6 +40,8 @@ from fibsem.ai.agent.manager import (
     read_json,
     sessions_dir,
 )
+from fibsem.alerts.rules import AGENT_SESSION_ENDED, Alert
+from fibsem.alerts.service import post_event
 from fibsem.api.discovery import read_discovery_file
 from fibsem.api.report import MAX_GOAL
 from fibsem.gateway import records
@@ -316,6 +318,7 @@ class GatewayAgent:
             reachable=lambda _: self._url() is not None,
             env_for=lambda _: self._pair(),
             on_resume=lambda _, about: self._again(about),
+            gave_up=self._gave_up,
         )
         gateway.before_stop.append(self._for_switch)
         gateway.watchers.append(self._unpark)
@@ -935,6 +938,25 @@ class GatewayAgent:
         if level in LEVELS:
             self._manager.note(self.microscope, level_now=level, app_pid=pid)
             self.slot.change(session_id=agent.session_id, level=level)
+
+    def _gave_up(self, microscope: str, session_id: str) -> None:
+        """The agent crashed or lost its app too often and is not restarted:
+        say so on Slack, from here, as its App Server may be the one gone.
+        Posted on a thread of its own, so the manager never waits on Slack."""
+        alert = Alert(
+            f"gave_up|{session_id}",
+            AGENT_SESSION_ENDED,
+            "The agent's session ended",
+            [
+                "It stopped and was restarted too often in the last hour, so "
+                "it won't be restarted again. Resume it from the Agent page.",
+                f"Session {session_id}",
+            ],
+            sender=f"fibsemOS: {self.microscope}",
+        )
+        threading.Thread(
+            target=post_event, args=(alert,), name="fibsem-gave-up", daemon=True
+        ).start()
 
     def _again(self, about: dict) -> None:
         """Before a resume by itself. An App Server that kept running holds

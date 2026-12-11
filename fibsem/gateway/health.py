@@ -220,6 +220,9 @@ class HealthWatch:
         # The gateway's run (pid, since) whose App Server has answered.
         self._answered: Optional[Tuple[Any, Any]] = None
         self._closed = threading.Event()
+        # Told of each change of status, outside the lock: (piece, from, to,
+        # detail), the piece ``app`` or ``microscope``.
+        self.on_change: List[Callable[[str, str, str, Any], None]] = []
 
     # -- reading -----------------------------------------------------------
 
@@ -249,7 +252,8 @@ class HealthWatch:
                     since=since,
                 ),
             )
-            if status != was.status:
+            changed = status != was.status
+            if changed:
                 log = (
                     logger.info if status in (OK, STOPPED, STARTING) else logger.warning
                 )
@@ -262,6 +266,12 @@ class HealthWatch:
                         "detail": detail,
                     }
                 )
+        if changed:
+            for told in list(self.on_change):
+                try:
+                    told(which.strip("_"), was.status, status, detail)
+                except Exception:  # noqa: BLE001 - the watch never dies
+                    logger.exception("Telling of a health change failed")
 
     def _found(self) -> Optional[dict]:
         try:

@@ -39,6 +39,8 @@ RUN_FINISHED = "run_finished"
 AGENT_ACTION_FAILED = "agent_action_failed"
 AGENT_SESSION_ENDED = "agent_session_ended"
 AGENT_SESSION_BUDGET = "agent_session_budget"
+# Posted by the gateway, which watches the App Server from outside.
+MICROSCOPE_NOT_ANSWERING = "microscope_not_answering"
 EVENTS: Dict[str, str] = {
     RUN_FAILED: "A run failed",
     RUN_STALLED: "A run stalled on decisions",
@@ -47,6 +49,7 @@ EVENTS: Dict[str, str] = {
     AGENT_ACTION_FAILED: "An action of the agent's failed",
     AGENT_SESSION_ENDED: "The agent's session ended",
     AGENT_SESSION_BUDGET: "The agent has nearly used its budget",
+    MICROSCOPE_NOT_ANSWERING: "The microscope stopped answering",
 }
 
 # Where in the web app each is answered or shown (a page under its /ui).
