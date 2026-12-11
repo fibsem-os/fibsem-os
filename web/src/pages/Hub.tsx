@@ -28,7 +28,8 @@ import {
 } from "@/pages/gateway/AgentCard";
 import { History } from "@/pages/gateway/History";
 import { SetupAt } from "@/pages/agent/Connectors";
-import { AppCard, type GatewayState } from "@/pages/Gateway";
+import { AppCard, type DeviceServerState, type GatewayState } from "@/pages/Gateway";
+import { keyOf } from "@/pages/gateway/RemotePair";
 import { AgentSettingsPart, type Given, GivenFields } from "@/pages/hub/Given";
 import { HubSessions } from "@/pages/hub/Sessions";
 import { agentPagePath, askedOfHub, type Go, hubPath, type Tab } from "@/pages/hub/paths";
@@ -462,15 +463,18 @@ function InstrumentAbout({
     for (const server of state.device_servers ?? [])
       rows.push([
         `Device Server: ${server.name}`,
-        <>
-          {title(server.status)}
-          {server.devices.length > 0 && (
-            <span className="text-muted-foreground">
-              {" "}
-              · {server.devices.map((d) => (d.ok ? d.name : `${d.name} (not well)`)).join(", ")}
-            </span>
-          )}
-        </>,
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span>
+            {title(server.status)}
+            {server.devices.length > 0 && (
+              <span className="text-muted-foreground">
+                {" "}
+                · {server.devices.map((d) => (d.ok ? d.name : `${d.name} (not well)`)).join(", ")}
+              </span>
+            )}
+          </span>
+          <DeviceServerSwitch instrument={instrument.name} server={server} />
+        </span>,
       ]);
   }
   return (
@@ -485,6 +489,36 @@ function InstrumentAbout({
         <Reading />
       )}
     </Card>
+  );
+}
+
+/** Start or stop one of the instrument's paired Device Servers through its
+ * gateway, as its own page does. Its gateway refuses a Hub that may not start
+ * and stop apps, and says so here. */
+function DeviceServerSwitch({ instrument, server }: { instrument: string; server: DeviceServerState }) {
+  const client = useQueryClient();
+  const up = server.status === "running";
+  const act = useMutation({
+    mutationFn: () =>
+      api(
+        `/hub/instruments/${encodeURIComponent(instrument)}/gateway/device-servers/${encodeURIComponent(keyOf(server))}/${up ? "stop" : "start"}`,
+        { method: "POST", body: "{}" },
+      ),
+    onSuccess: () => client.invalidateQueries(),
+  });
+  if (server.kind !== "remote" || !server.tunnel || !server.starts) return null;
+  return (
+    <>
+      <Button
+        variant={up ? "danger" : "default"}
+        className="px-2 py-0.5 text-xs"
+        disabled={act.isPending}
+        onClick={() => act.mutate()}
+      >
+        {up ? "Stop" : "Start"}
+      </Button>
+      {act.error && <span className="text-xs text-destructive">{(act.error as Error).message}</span>}
+    </>
   );
 }
 

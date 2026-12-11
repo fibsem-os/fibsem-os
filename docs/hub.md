@@ -82,8 +82,13 @@ These are asked of the instrument's gateway, which decides. The agent runs on th
 computer, and the gateway refuses a Hub that was not given "May start and stop apps" when it was
 paired.
 
+**About** lists the instrument's Device Servers. One on another computer that its gateway has
+paired (such as an FM computer) has **Start** or **Stop** beside it, asked of the gateway in the
+same way and written in the Hub's Changes. Pairing a Device Server is done at the microscope
+computer.
+
 Nothing else of an instrument is changed through the Hub: not its app's other pages, its
-microscope's connection, its settings, its keys or its pairing.
+microscope's connection, its settings, its keys or its pairing, nor its Device Servers' pairing.
 
 ### The Agent page
 

@@ -573,7 +573,9 @@ to this microscope computer: a hub reaches it only after it is paired here.
 
 Pair a hub with a 4-digit code from `fibsem-gateway pair --hub --may-switch`, or pick
 **Hub** under **Pairing → Pair a computer…** on the page. With **May start and stop apps** a
-hub can also connect and disconnect the microscope. Without that grant a hub can only read
+hub can also connect and disconnect the microscope, and start and stop a Device Server on
+another computer that this gateway has paired (Pair, then Allow there); pairing one stays the
+operator's. Without that grant a hub can only read
 the gateway. Untick **May start and stop apps** on the page to take it back, or unpair the
 hub. A hub can never force a stop past a running workflow; only the operator at the computer
 can.
