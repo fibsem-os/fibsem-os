@@ -361,7 +361,7 @@ export interface TranscriptLine {
   /** context: what fibsem-agent says of the session, "Playbook set: autolamella, ...".
    * done: the step it names finished, so it no longer shows as running.
    * picture: an image a lab's tool answered the step with, at *path*. */
-  kind: "said" | "step" | "done" | "failed" | "context" | "picture";
+  kind: "said" | "thought" | "step" | "done" | "failed" | "context" | "picture";
   text: string;
   verb?: string;
   seq?: number;

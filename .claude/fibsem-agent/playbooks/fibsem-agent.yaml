@@ -51,6 +51,10 @@ session:
   # later, the CLI restarts in a fresh context (3 a run), then the operator is
   # told. A workflow is never stopped.
   watchdog_min: 60
+  # on: each prompt ends with the time, as facts: the clock, how long this run
+  # and the plan's current step have gone, and the plan's next deadline. Never
+  # a budget or a countdown. Off until runs with and without it are compared.
+  time_line: off
   # Every turn re-reads the whole context, so a large one costs more each step.
   # Above context_suggest (tokens) the agent is told once, at a natural point
   # (a workflow, task or command ended, nothing failed or waiting on it), that

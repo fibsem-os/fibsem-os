@@ -19,6 +19,7 @@
       deadline_warn_min: 30          # a deadline wakes it this long before
       quiet_min: 20                  # a quiet running workflow wakes it after
       watchdog_min: 60               # a turn owed and silent this long is cut short
+      time_line: off                 # on: each prompt ends with the time (`harness.clock`)
       wake_on_watch: digest          # what wakes it at Watch: all or digest
       wake_on_assist: all            # ... at Assist
       wake_on_drive: all             # ... at Drive
@@ -137,6 +138,7 @@ SESSION = (
     "quiet_min",
     "call_limit_min",
     "watchdog_min",
+    "time_line",
     "context_marks",
     "compact_window",
     "resume_max_context",
@@ -169,6 +171,9 @@ NUMBERS = {
 MODES = ("none", "files", "code")
 # Whether the agent reads and writes the lab's knowledge (the knowledge_* tools).
 KNOWLEDGE = ("on", "off")
+# The session settings that are on or off: YAML reads a bare on or off as
+# true or false.
+ON_OFF = ("knowledge", "time_line")
 KNOWLEDGE_TOOLS = ("knowledge_list", "knowledge_get", "knowledge_write")
 LEVELS = ("watch", "assist", "drive")
 
@@ -206,6 +211,10 @@ class SessionSettings:
     """A turn owed with nothing from the agent's CLI this many minutes is cut
     short, and then the CLI restarted (`harness.watchdog`). None is
     `harness.settings.WATCHDOG_MIN`."""
+    time_line: Optional[str] = None
+    """``on`` ends each prompt with the time: the clock, how long the run and
+    the plan's current step have gone, and the next deadline
+    (`harness.clock`). None is off."""
     context_marks: Optional[List[int]] = None
     """Context sizes, in tokens, at which the agent is told once how full its
     context is (`handoff.Marks`)."""
@@ -664,12 +673,11 @@ def _session(value: Any, path: Path, efforts=()) -> SessionSettings:
     if unknown:
         raise PlaybookError(f"{path}: unknown session setting(s) {', '.join(unknown)}")
     found = {}
-    for key in ("level", "model", "effort", "mode", "knowledge", "folder", *WAKE_ON):
+    for key in ("level", "model", "effort", "mode", "folder", *ON_OFF, *WAKE_ON):
         given = value.get(key)
         if given is None:
             continue
-        if isinstance(given, bool) and key == "knowledge":
-            # YAML reads a bare on or off as true or false
+        if isinstance(given, bool) and key in ON_OFF:
             given = "on" if given else "off"
         if not isinstance(given, str) or not given.strip():
             raise PlaybookError(f"{path}: session {key} must be text")
@@ -694,8 +702,9 @@ def _session(value: Any, path: Path, efforts=()) -> SessionSettings:
         raise PlaybookError(f"{path}: session level is one of {', '.join(LEVELS)}")
     if found.get("mode", "none") not in MODES:
         raise PlaybookError(f"{path}: session mode is one of {', '.join(MODES)}")
-    if found.get("knowledge", "on") not in KNOWLEDGE:
-        raise PlaybookError(f"{path}: session knowledge is on or off")
+    for key in ON_OFF:
+        if found.get(key, "on") not in KNOWLEDGE:
+            raise PlaybookError(f"{path}: session {key} is on or off")
     for key in WAKE_ON:
         if found.get(key, "all") not in wake_lines.WAKE_MODES:
             raise PlaybookError(

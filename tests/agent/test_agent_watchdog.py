@@ -64,3 +64,20 @@ def test_the_facts_name_the_clis_last_line_and_the_lines_waiting():
     assert "was step: beam_acquire_image SEM" in said
     assert "3 watcher line(s) were waiting" in said
     assert dog_mod.facts([], 0) == "0 watcher line(s) were waiting for you."
+
+
+def test_a_question_waiting_behind_a_turn_is_due_once():
+    questions = dog_mod.Questions(wait_s=600)
+    assert questions.due(0.0) is None
+    questions.came("PROPOSAL item=01 task=setup", 100.0)
+    questions.came("PROPOSAL item=02 task=setup", 300.0)
+    assert questions.due(650.0) is None
+    said = questions.due(700.0)
+    assert said.startswith("QUESTION WAITING: the workflow asked 10 min ago")
+    assert "item=01" in said and "item=02" in said
+    assert questions.due(900.0) is None
+    # Given to the agent: a new one counts afresh.
+    questions.given()
+    questions.came("PROPOSAL item=03 task=polish", 1000.0)
+    assert questions.due(1500.0) is None
+    assert "item=03" in questions.due(1600.0)

@@ -775,3 +775,32 @@ def test_the_where_you_are_block_says_only_what_it_could_read():
     assert handoff_mod.where_you_are(gone) == ""
     assert len(gone.asked) == 1
     assert handoff_mod.where_you_are(None) == ""
+
+
+def test_the_where_you_are_block_says_which_step_the_plan_is_on():
+    seen = []
+    server = _Server(
+        {
+            "/app/agent/plan": _Answer(
+                200,
+                {
+                    "steps": [
+                        {"group": "", "text": "A", "done": True},
+                        {"group": "Sites", "text": "B", "done": False},
+                    ]
+                },
+            )
+        }
+    )
+    handoff_mod.where_you_are(server, seen.append)
+    assert seen == ['"Sites: B"']
+    done = _Server(
+        {"/app/agent/plan": _Answer(200, {"steps": [{"text": "A", "done": True}]})}
+    )
+    handoff_mod.where_you_are(done, seen.append)
+    assert seen[-1] is None
+    # No plan read, nothing said.
+    handoff_mod.where_you_are(
+        _Server({"/app/agent/plan": ConnectionError("x")}), seen.append
+    )
+    assert len(seen) == 2

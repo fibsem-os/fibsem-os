@@ -368,7 +368,9 @@ def _step(step: Dict[str, Any]) -> str:
     return f'"{group}: {text}"' if group else f'"{text}"'
 
 
-def where_you_are(client) -> str:
+def where_you_are(
+    client, on_step: Optional[Callable[[Optional[str]], None]] = None
+) -> str:
     """The block the harness ends every wake with: the plan's steps done,
     the one it is on and the next (`/app/agent/plan`), the workflow while it
     runs (`/app/workflow/status`), and what waits on the operator: review
@@ -376,7 +378,8 @@ def where_you_are(client) -> str:
     sent, so the agent sees where it is in its plan at the end of every
     prompt, the place it attends to most. "" when there is nothing to say or
     no App Server; a read that fails is left out, not said: the wake's own
-    lines come first. Blocking."""
+    lines come first. *on_step* is told the step it is on (None for none)
+    when the plan could be read (`clock.TimeLine`). Blocking."""
     if client is None:
         return ""
     lines: List[str] = []
@@ -385,8 +388,10 @@ def where_you_are(client) -> str:
         # No answer at all: the other reads would only wait as long again.
         return ""
     steps = (plan or {}).get("steps") or []
+    open_steps = [step for step in steps if not step.get("done")]
+    if on_step is not None and isinstance(plan, dict):
+        on_step(_step(open_steps[0]) if open_steps else None)
     if steps:
-        open_steps = [step for step in steps if not step.get("done")]
         said = f"Plan: {len(steps) - len(open_steps)} of {len(steps)} steps done"
         if open_steps:
             said += f"; now {_step(open_steps[0])}"

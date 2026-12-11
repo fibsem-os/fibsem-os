@@ -14,6 +14,7 @@ from fibsem.ai.agent import (
 from fibsem.ai.agent import background as background_mod
 from fibsem.ai.agent import handoff as handoff_mod
 from fibsem.ai.agent import watch as watch_mod
+from fibsem.ai.agent.harness import clock as clock_mod
 from fibsem.ai.agent.harness import watchdog as dog_mod
 from fibsem.ai.agent.harness.prompts import (
     CLI_SAID,
@@ -81,6 +82,12 @@ from fibsem.client.transport import (
 from fibsem.codec import decode
 
 
+def _time_line_on(control: Optional[PlaybookControl]) -> bool:
+    """Whether the session's playbook ends each prompt with the time."""
+    playbook = control.reminders.playbook if control is not None else None
+    return playbook is not None and playbook.session.time_line == "on"
+
+
 class Harness:
     """The wake loop: the kickoff, then one turn per batch of watcher lines,
     until the operator stops it, the budget is spent or the app is gone.
@@ -121,6 +128,13 @@ class Harness:
     # this why (`_agent_turn`).
     _restart_now: Optional[asyncio.Event] = None
     _restart_why: Optional[str] = None
+    # The time each prompt ends with, when the playbook's ``time_line`` is on
+    # (`clock`); None says none.
+    time_line: Optional[clock_mod.TimeLine] = None
+    # The workflow's questions waiting behind a turn (`watchdog.Questions`).
+    _questions: Optional[dog_mod.Questions] = None
+    # The operator was told the model declined a turn (`_declined`).
+    _declined_told = False
 
     def __init__(
         self,
@@ -350,6 +364,9 @@ class Harness:
         self._stopping = asyncio.Event()
         self._urgent = asyncio.Event()
         self._items = asyncio.Queue()
+        if self.time_line is None and _time_line_on(self._playbook):
+            self.time_line = clock_mod.TimeLine()
+        self._questions = dog_mod.Questions()
 
         def ring(line: str) -> None:
             self._put(self._watcher, line)
@@ -399,6 +416,7 @@ class Harness:
                 prompt = self._handoff.into(handoff_mod.RECOVERED_WAKE)
             else:
                 prompt = kickoff(self._resumed, self._goal, self._words)
+            prompt = self._timed(prompt)
             while prompt is not None and await self._turn(prompt):
                 prompt = await self._next_prompt()
         except Exception:
@@ -447,6 +465,12 @@ class Harness:
                 # call (`background.deliver_hook`), not the lead.
                 log.info("The operator's message %s waits for its subagent.", ids[0])
                 return
+        if self._questions is not None and watcher is self._watcher:
+            kind = getattr(item, "kind", None)
+            if kind == watch_mod.PROPOSAL:
+                self._questions.came(item, time.monotonic())
+            elif kind == watch_mod.PROPOSAL_RELEASED:
+                self._questions.given()
         if isinstance(item, _Cursor) and self._items.empty():
             # Its lines come before it and have all been taken, by the turn
             # going on or an earlier one: it is that turn's to keep. Queued, it
@@ -693,6 +717,8 @@ class Harness:
             )
             self._code = 2
             return False
+        if end.stop_reason == "refusal":
+            await self._declined()
         self._warn_budget()
         return True
 
@@ -784,6 +810,11 @@ class Harness:
 
     async def _watch_over(self) -> None:
         now = time.monotonic()
+        said = self._questions.due(now) if self._questions is not None else None
+        runs = getattr(self._agent, "background", None)
+        if said and runs is not None:
+            log.info("A workflow question waits behind the turn; telling the agent.")
+            runs.tell_foreground(said)
         heard = getattr(self._agent, "last_heard", None) or 0.0
         step = self._dog.step(now, self._owed(), heard)
         if step == dog_mod.CHECK:
@@ -887,6 +918,19 @@ class Harness:
         self._dog.told = True
         text = dog_mod.TOLD.format(what=what, why=why)
         log.error("Watchdog: %s", text)
+        await self._message_operator(text)
+
+    async def _declined(self) -> None:
+        """The model declined a turn: the operator is told once a run, and the
+        run goes on."""
+        log.warning("The model declined its turn (refusal); the run goes on.")
+        if self._declined_told:
+            return
+        self._declined_told = True
+        await self._message_operator(dog_mod.DECLINED)
+
+    async def _message_operator(self, text: str) -> None:
+        """*text* to the operator, as a message on the record."""
         client = self._client
         if client is None:
             return
@@ -1080,14 +1124,21 @@ class Harness:
         )
         self._put(self._watcher, watch_mod.Wake(ALARM, handoff_mod.WAKE))
 
+    def _timed(self, prompt: str) -> str:
+        """*prompt* with the time line at its end, when it is on (`clock`)."""
+        if self.time_line is None:
+            return prompt
+        return f"{prompt}\n\n{self.time_line.line(self._deadlines.times)}"
+
     def _where_you_are(self) -> str:
         """The block that ends a wake (`handoff.where_you_are`), when it says
         something the last one this context didn't: an unchanged block is
         still near the end of the context, and saying it again every wake
         would fill it. After a compaction it is said again. A failure costs
         the wake only that block."""
+        seen = self.time_line.saw_step if self.time_line is not None else None
         try:
-            said = handoff_mod.where_you_are(self._client)
+            said = handoff_mod.where_you_are(self._client, seen)
         except Exception:  # noqa: BLE001 - the wake goes on without it
             log.debug("Reading the wake's Where-you-are block failed.", exc_info=True)
             return ""
@@ -1582,6 +1633,8 @@ class Harness:
             # cuts the next turn short.
             self._urgent.clear()
             batch = [item] + self._drain()
+            if self._questions is not None:
+                self._questions.given()
             ended = any(isinstance(line, _WatchEnded) for line in batch)
             if not ended and _last_line(batch):
                 # Its end comes right after: one turn, not two.
@@ -1629,7 +1682,7 @@ class Harness:
                 )
                 if said:
                     prompt = f"{prompt}\n\n{said}"
-                return prompt
+                return self._timed(prompt)
 
     async def _rewatch(self, prompt: Optional[str]) -> Optional[str]:
         """The watch gave up: wait for the app to come back and watch again,

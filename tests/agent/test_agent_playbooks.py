@@ -753,3 +753,22 @@ def test_the_session_sends_its_playbook_whole_once_and_its_servers_as_they_chang
     third = client.bodies[-1]
     assert third["playbook_about"]["name"] == "autolamella-correlative"
     assert [s["name"] for s in third["servers"]] == ["fibsem"]
+
+
+def test_the_time_line_is_off_unless_the_playbook_turns_it_on(lab, checkout):
+    from fibsem.ai.agent.harness import loop as loop_mod
+    from fibsem.ai.agent.harness.wakes import PlaybookControl
+
+    write(lab, "timed", "extends: fibsem-agent\nsession:\n  time_line: on\n")
+    write(
+        lab, "badly-timed", "extends: fibsem-agent\nsession:\n  time_line: yes please\n"
+    )
+    control = PlaybookControl(playbooks.Reminders(), checkout)
+    control.reminders.set(playbooks.load(playbooks.DEFAULT, checkout), "the launch")
+    assert control.reminders.playbook.session.time_line == "off"
+    assert not loop_mod._time_line_on(control)
+    control.reminders.set(playbooks.load("timed", checkout), "the launch")
+    assert loop_mod._time_line_on(control)
+    assert not loop_mod._time_line_on(None)
+    with pytest.raises(playbooks.PlaybookError, match="time_line is on or off"):
+        playbooks.load("badly-timed", checkout)
