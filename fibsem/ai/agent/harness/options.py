@@ -43,6 +43,7 @@ from fibsem.ai.agent.harness.settings import (
     PERMISSION_MODE,
     RECORD_SERVER,
     SERVER,
+    THINKING,
     SetupRefused,
     log,
 )
@@ -438,6 +439,7 @@ def build_options(
         max_turns=max_turns or base.max_turns,
         model=model,
         effort=effort or base.effort,
+        thinking=THINKING,
         resume=resume,
         session_id=session_id,
         session_store=(

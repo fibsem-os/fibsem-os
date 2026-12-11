@@ -108,6 +108,12 @@ CLI_ENV = {
 
 BACKGROUND_OFF = "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS"
 
+# What the model's thinking comes back as. On Opus 5.5 a note it writes between
+# tool calls (what it found, what it does next) comes back as a thinking
+# block, empty unless a display is asked for; summarized keeps those notes on
+# the Agent page (`show._show`), with summaries of its reasoning among them.
+THINKING = {"type": "adaptive", "display": "summarized"}
+
 # The longest one fibsem tool call may hold the agent's turn, when the playbook
 # doesn't say (`SessionSettings.call_limit_min`): the CLI gives up on it after
 # this, wall clock (the MCP server entry's ``timeout``). A mill or an overview
