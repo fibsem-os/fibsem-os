@@ -31,6 +31,7 @@ import { SetupAt } from "@/pages/agent/Connectors";
 import { AppCard, type GatewayState } from "@/pages/Gateway";
 import { AgentSettingsPart, type Given, GivenFields } from "@/pages/hub/Given";
 import { HubSessions } from "@/pages/hub/Sessions";
+import { HubSlackCard } from "@/pages/hub/Slack";
 import { agentPagePath, askedOfHub, type Go, hubPath, type Tab } from "@/pages/hub/paths";
 import {
   colour,
@@ -1244,6 +1245,7 @@ export function HubPage() {
                 <div className="flex min-w-0 flex-col gap-3">
                   <HubKeys />
                   <AgentsLimit />
+                  <HubSlackCard badge={<AdminOnly />} />
                   <HubSettings version={health.data?.version} onQuit={() => setStopped(Date.now())} />
                 </div>
                 <HubChanges />

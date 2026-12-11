@@ -35,8 +35,10 @@ from fibsem.gateway.main import pythonw
 from fibsem.hub.agents import HubAgents, stored_key
 from fibsem.hub.history import HubHistory
 from fibsem.hub.hub import Hub
+from fibsem.hub.marks import Marks
 from fibsem.hub.server import ADMIN, build_hub_app, hub_auth
 from fibsem.hub.simulator import Simulator
+from fibsem.hub.slack import HubSlack
 from fibsem.server.uvicorn_server import Server
 from fibsem.tools.apps import HUB
 from fibsem.tools.desktop_shortcut import create_desktop_shortcut
@@ -145,6 +147,18 @@ def run(port: int, window: bool = True, minimised: bool = False) -> int:
         auth=auth,
         url=lambda: f"http://127.0.0.1:{port}",
     )
+    marks = Marks(agents.root)
+    slack = HubSlack(
+        hub,
+        agents.root,
+        title=lambda session_id: marks.of(session_id).get("title"),
+        link=lambda: f"http://127.0.0.1:{port}/ui",
+    )
+    agents.on_ended = slack.ended_later
+    if agents.servers is not None:
+        agents.servers.notify = lambda session_id, text: slack.notify(
+            session_id, text, agents.about(session_id)
+        )
     simulator = Simulator(hub)
     stopping = threading.Event()
     # The window sets *has_window* once up; the shortcut sets *bring_forward*.
@@ -158,7 +172,16 @@ def run(port: int, window: bool = True, minimised: bool = False) -> int:
 
     server = Server(
         uvicorn.Config(
-            build_hub_app(hub, auth, stopping.set, agents, simulator, history, on_show),
+            build_hub_app(
+                hub,
+                auth,
+                stopping.set,
+                agents,
+                simulator,
+                history,
+                on_show,
+                slack=slack,
+            ),
             host="127.0.0.1",
             port=port,
             log_level="warning",
@@ -175,6 +198,7 @@ def run(port: int, window: bool = True, minimised: bool = False) -> int:
     )
     hub.start()
     agents.start_keeping()
+    slack.start(lambda: (hub.state(), agents.waiting()))
     _stop_on_signals(stopping)
     print(f"Hub at http://127.0.0.1:{port}. Its page: agent-hub open")
     try:
@@ -198,6 +222,7 @@ def run(port: int, window: bool = True, minimised: bool = False) -> int:
     finally:
         # Before the tunnels close: each slot is given back through one.
         agents.stop()
+        slack.stop()
         simulator.stop()
         hub.stop()
         server.should_exit = True

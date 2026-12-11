@@ -491,7 +491,7 @@ def test_what_slack_refuses_is_said_and_not_counted():
     alerts = _alerts(session, FakeSlack(error="not_in_channel"))
     answer = alerts.notify("Done")
     assert answer == Notified(False, why="Slack refused it (not_in_channel)")
-    assert alerts._notified == []
+    assert len(alerts._notified) == 0
 
 
 def test_a_notifications_picture_only_when_images_are_on():

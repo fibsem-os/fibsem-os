@@ -81,6 +81,54 @@ def _clock(t: float) -> str:
     return time.strftime("%H:%M", time.localtime(t))
 
 
+def check_text(text: str) -> str:
+    """The notification's text, stripped. Raises ``ValueError`` for an
+    empty one or one over `NOTIFY_MAX_CHARS`."""
+    text = str(text).strip()
+    if not text:
+        raise ValueError("A notification needs its text.")
+    if len(text) > NOTIFY_MAX_CHARS:
+        raise ValueError(
+            f"A notification is at most {NOTIFY_MAX_CHARS} characters; "
+            f"this one is {len(text)}."
+        )
+    return text
+
+
+class NotifyLimit:
+    """One sender's notifications in the last hour: at most
+    `NOTIFY_PER_HOUR`, and the same text not twice. Not thread-safe: its
+    owner holds a lock around `refusal` and `sent`."""
+
+    def __init__(self, now: Callable[[], float] = time.time) -> None:
+        self._now = now
+        self._sent: List[tuple] = []
+
+    def refusal(self, text: str) -> str:
+        """Why *text* can't go now; "" when it can."""
+        now = self._now()
+        self._sent = [(t, x) for t, x in self._sent if now - t < HOUR_S]
+        same = [t for t, x in self._sent if x == text]
+        if same:
+            return (
+                f"the same text was sent at {_clock(same[-1])}; "
+                f"it can go again after {_clock(same[-1] + HOUR_S)}"
+            )
+        if len(self._sent) >= NOTIFY_PER_HOUR:
+            first = self._sent[0][0]
+            return (
+                f"{NOTIFY_PER_HOUR} were sent in the last hour; the next "
+                f"can go after {_clock(first + HOUR_S)}"
+            )
+        return ""
+
+    def sent(self, text: str) -> None:
+        self._sent.append((self._now(), text))
+
+    def __len__(self) -> int:
+        return len(self._sent)
+
+
 def send_test(
     settings: NotificationPreferences,
     token: Optional[str] = None,
@@ -187,8 +235,8 @@ class Alerts:
         self._thread: Optional[threading.Thread] = None
         # One sender at a time: the passes and the agent's notifications.
         self._lock = threading.Lock()
-        # The agent's notifications sent in the last hour: (when, text).
-        self._notified: List[tuple] = []
+        # The agent's notifications sent in the last hour.
+        self._notified = NotifyLimit(now)
 
     # --- running -------------------------------------------------------------
 
@@ -274,14 +322,7 @@ class Alerts:
         """Send the agent's notification now, if this computer lets it: where
         it went, or why it didn't. *image* draws its picture, sent only when
         images are on. Raises ``ValueError`` for an empty or too long text."""
-        text = str(text).strip()
-        if not text:
-            raise ValueError("A notification needs its text.")
-        if len(text) > NOTIFY_MAX_CHARS:
-            raise ValueError(
-                f"A notification is at most {NOTIFY_MAX_CHARS} characters; "
-                f"this one is {len(text)}."
-            )
+        text = check_text(text)
         try:
             settings = self._settings()
         except Exception:  # noqa: BLE001 - unreadable settings send nothing
@@ -293,22 +334,9 @@ class Alerts:
         if why:
             return Notified(False, why=why)
         with self._lock:
-            now = self._now()
-            self._notified = [(t, x) for t, x in self._notified if now - t < HOUR_S]
-            same = [t for t, x in self._notified if x == text]
-            if same:
-                return Notified(
-                    False,
-                    why=f"the same text was sent at {_clock(same[-1])}; "
-                    f"it can go again after {_clock(same[-1] + HOUR_S)}",
-                )
-            if len(self._notified) >= NOTIFY_PER_HOUR:
-                first = self._notified[0][0]
-                return Notified(
-                    False,
-                    why=f"{NOTIFY_PER_HOUR} were sent in the last hour; the next "
-                    f"can go after {_clock(first + HOUR_S)}",
-                )
+            refused = self._notified.refusal(text)
+            if refused:
+                return Notified(False, why=refused)
             poster = self._poster_of(settings)
             if poster is None:
                 return Notified(False, why="no Slack channel is named on this computer")
@@ -330,7 +358,7 @@ class Alerts:
                     "Slack notifications: could not reach Slack: %s", type(e).__name__
                 )
                 return Notified(False, why="Slack couldn't be reached")
-            self._notified.append((now, text))
+            self._notified.sent(text)
         return Notified(True, to=settings.channel or settings.channel_id)
 
     def _poster_of(self, settings: NotificationPreferences) -> Optional[Any]:

@@ -36,6 +36,7 @@ from fibsem.hub.marks import Marks
 from fibsem.hub.relay import AgentPageRelay
 from fibsem.hub.simulator import NAME as SIMULATOR
 from fibsem.hub.simulator import Simulator
+from fibsem.hub.slack import HubSlack
 from fibsem.server.agent.library import build_library_router
 from fibsem.server.auth import AuthConfig, _bearer_token, _matches
 from fibsem.server.bodies import refuse_invalid_requests
@@ -144,6 +145,7 @@ def build_hub_app(
     history: Optional[HubHistory] = None,
     on_show: Optional[Callable[[], bool]] = None,
     relay_transport: Any = None,
+    slack: Optional[HubSlack] = None,
 ) -> FastAPI:
     app = FastAPI(title="fibsem hub")
     refuse_invalid_requests(app)
@@ -406,6 +408,37 @@ def build_hub_app(
         if history is None:
             return {"events": [], "more": False}
         return history.read(limit, [kind for kind in without.split(",") if kind])
+
+    if slack is not None:
+
+        @app.get("/hub/slack")
+        def get_slack(request: Request, who: str = Depends(operator)) -> dict:
+            """The Hub's own Slack messages (`fibsem.hub.slack`): the settings,
+            whether the token is set (never the token), and the events."""
+            return {**slack.view(), "at_this_pc": _sets_up(auth, request)}
+
+        @app.put("/hub/slack", dependencies=[Depends(setup_only)])
+        def put_slack(body: Dict[str, Any], who: str = Depends(operator)) -> dict:
+            """Change the Hub's Slack settings: at this computer, or from an
+            admin browser."""
+            noted(
+                SETUP,
+                "Changed the Hub's Slack messages ("
+                + ", ".join(sorted(body or {}))
+                + ")",
+                who,
+                None,
+                lambda: _act(lambda: slack.save(**(body or {}))),
+            )
+            return {**slack.view(), "at_this_pc": True}
+
+        @app.post("/hub/slack/test", dependencies=[Depends(setup_only)])
+        def test_slack(who: str = Depends(operator)) -> dict:
+            """Post a test to the channel, and keep the ID Slack answered."""
+            channel = noted(
+                SETUP, "Sent a Slack test", who, None, lambda: _act(slack.test)
+            )
+            return {"channel_id": channel}
 
     @app.get("/hub/agent-settings")
     def get_agent_settings(request: Request, who: str = Depends(operator)) -> dict:

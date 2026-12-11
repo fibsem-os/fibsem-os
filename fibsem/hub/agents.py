@@ -250,6 +250,9 @@ class HubAgents:
         )
         self._stop = threading.Event()
         self._thread: Optional[threading.Thread] = None
+        # Told when an agent ends: its row, and whether its gateway took the
+        # slot (`fibsem.hub.slack.HubSlack.ended`).
+        self.on_ended: Optional[Callable[[Dict[str, Any], bool], None]] = None
         self._adopt()
 
     @property
@@ -386,6 +389,28 @@ class HubAgents:
         rows.sort(key=lambda row: str(row.get("started") or ""), reverse=True)
         rows.sort(key=lambda row: row["state"] == "ended")
         return {"limit": self.limit(), "agents": rows}
+
+    def about(self, session_id: str) -> Dict[str, Any]:
+        """What session *session_id* was started with, while it runs here:
+        its instrument, playbook, goal and who started it; empty for none."""
+        with self._lock:
+            for held in self._held.values():
+                if held.session_id == session_id:
+                    return {**held.about, "session_id": session_id}
+        return {}
+
+    def waiting(self) -> Dict[str, Dict[str, Any]]:
+        """The running agents with no instrument that wait on a person now,
+        by session, with what each was started with."""
+        with self._lock:
+            plain = [h for h in self._held.values() if h.instrument is None]
+        if self.servers is None:
+            return {}
+        return {
+            h.session_id: {**h.about, "session_id": h.session_id}
+            for h in plain
+            if self.servers.waits(h.session_id)
+        }
 
     def _row(self, session_id: str) -> Dict[str, Any]:
         rows = self.state()["agents"]
@@ -765,9 +790,15 @@ class HubAgents:
                 "asked": who != BY_HUB,
                 "ended": timestamps.now().isoformat(),
             }
+            ended = dict(self._ended[name])
             plain = [key for key, row in self._ended.items() if not row["instrument"]]
             for key in plain[: max(0, len(plain) - ENDED_MAX)]:
                 del self._ended[key]
+        if self.on_ended is not None:
+            try:
+                self.on_ended(ended, not release)
+            except Exception:  # noqa: BLE001 - telling never stops the end
+                log.warning("Telling of an agent's end failed.", exc_info=True)
         if held.instrument is None:
             if self.servers is not None:
                 self.servers.close(held.session_id)

@@ -498,6 +498,9 @@ def build_mcp_server(
             for t in tools_for_capabilities(capabilities or {})
             if t.router in ("analysis", "files")
         }
+        # A host that sends the agent's notifications (the Hub's).
+        if (capabilities or {}).get("notify"):
+            offered.add("notify_operator")
     else:
         offered = {
             t.name

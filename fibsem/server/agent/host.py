@@ -73,6 +73,7 @@ from fibsem.keystore import get_secret
 from fibsem.server import gateway_secret
 from fibsem.server.agent.handoff import build_agent_handoff_router
 from fibsem.server.agent.library import build_library_router
+from fibsem.server.agent.notify import Notify, build_agent_notify_router
 from fibsem.server.agent.operator import build_operator_router
 from fibsem.server.agent.plan import (
     PlanStore,
@@ -500,9 +501,14 @@ def build_agent_host(
     instrument: Optional["InstrumentLink"] = None,
     data: Optional[Path] = None,
     sessions: Optional[Path] = None,
+    notify: Optional[Notify] = None,
 ) -> FastAPI:
     """The Agent Server as a FastAPI app; its :class:`AgentHost` is
     ``app.state.host``, which its owner closes when done with it.
+
+    With *notify*, it also serves the agent's ``notify_operator``
+    (`build_agent_notify_router`): the Hub's, for an agent with no
+    instrument, whose notifications only the Hub can send.
 
     With *data*, a folder of saved images and files, it also serves the
     App Server's image tools (`fibsem.analysis`) and file reads over that
@@ -548,6 +554,8 @@ def build_agent_host(
             "agent": auth.agent_allowed,
             "connected": False,
             "instruments": [],
+            # Whether it serves the agent's notify_operator (the Hub's Slack).
+            "notify": notify is not None,
             # The instrument server the agent works on, by name; None for none.
             "instrument": instrument.name if instrument is not None else None,
             "fibsem": {"version": __version__, "path": fibsem_folder()},
@@ -573,6 +581,14 @@ def build_agent_host(
     app.include_router(build_agent_review_router(lambda: None, host.record))
     app.include_router(build_agent_transcript_router(lambda: None, host.record))
     app.include_router(build_agent_handoff_router(lambda: None))
+    if notify is not None:
+        app.include_router(
+            build_agent_notify_router(
+                notify,
+                host.record,
+                lambda request: cited_evidence(host, request),
+            )
+        )
     # The operator's side, what the Agent page does: the App Server's own
     # routes, over the host as a session (`_HostSession`).
     app.include_router(
