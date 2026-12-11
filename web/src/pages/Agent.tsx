@@ -38,7 +38,6 @@ import type {
   RecentRow,
   ReportedSession,
   TranscriptLine,
-  WorkflowStatus,
 } from "@/lib/types";
 import { cn, scrollMotion } from "@/lib/utils";
 import { Announce } from "./agent/Announce";
@@ -49,6 +48,8 @@ import { useAct } from "./agent/act";
 import { COMMANDS, compose, Composer } from "./agent/Composer";
 import { KnowledgeDialog } from "./agent/Knowledge";
 import { MicroscopeCustomise, MicroscopeMain, MicroscopeTab, useMicroscopeShown } from "./agent/MicroscopeTab";
+import { LiveLine } from "./agent/Now";
+import { SessionMain } from "./agent/SessionMain";
 import { Enlargeable, EvidenceImage } from "./agent/Pictures";
 import { Palette, PALETTE_KEY, type PaletteEntry, usePaletteKey } from "./agent/Palette";
 import { PlanDialog } from "./agent/PlanDialog";
@@ -1122,84 +1123,6 @@ function Record({
   return <>{out}</>;
 }
 
-// While something runs, its progress is read this often, as the top line reads it.
-const RUNNING_EVERY_MS = 2000;
-
-/** 75 s as "1:15", an hour and more as "1:02:05". */
-function elapsed(seconds: number): string {
-  const s = Math.max(0, Math.floor(seconds));
-  const two = (n: number) => String(n).padStart(2, "0");
-  const h = Math.floor(s / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  return h ? `${h}:${two(m)}:${two(s % 60)}` : `${m}:${two(s % 60)}`;
-}
-
-/** Above the message box: what runs on the microscope, live. A run's task or
- * the agent's mill turns with a spinner, its bar fills and its time counts, and
- * while the agent is heard it says the agent watches. Nothing running, the
- * agent's now line, as before. */
-function LiveLine({ agent, heard, hide }: { agent: AgentState; heard: boolean; hide: boolean }) {
-  const status = useQuery({
-    queryKey: ["app/workflow/status"],
-    queryFn: () => api<WorkflowStatus>("/app/workflow/status"),
-    refetchInterval: (query) =>
-      query.state.data?.workflow.running || query.state.data?.progress ? RUNNING_EVERY_MS : false,
-  });
-  const workflow = status.data?.workflow;
-  const progress = status.data?.progress && !status.data.progress.outcome ? status.data.progress : null;
-  const task = workflow?.running
-    ? [workflow.current_task ?? "A task", workflow.current_item].filter(Boolean).join(" on ")
-    : null;
-  const text = [task ?? progress?.label ?? (progress ? null : agent.now), progress?.step, progress?.numbers]
-    .filter(Boolean)
-    .join(" · ");
-  const running = !!(task || progress);
-  // A task counts from when it started, as the status says; the agent's own
-  // mill has no start time, so it counts from when this page first saw it.
-  const key = task ?? progress?.label ?? null;
-  const since = useRef<{ key: string | null; at: number }>({ key: null, at: 0 });
-  if (since.current.key !== key) since.current = { key, at: Date.now() };
-  const started = task && workflow?.task_started ? Date.parse(workflow.task_started) : NaN;
-  const from = Number.isNaN(started) ? since.current.at : started;
-  const [now, setNow] = useState(Date.now());
-  useEffect(() => {
-    if (!running) return;
-    const tick = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(tick);
-  }, [running]);
-  if (!running)
-    return (agent.session || agent.now) && !hide ? (
-      <div className="min-h-5 text-[13px] text-muted-foreground">{agent.now}</div>
-    ) : null;
-  return (
-    <div className="flex flex-col gap-1">
-      <div className="flex min-h-5 items-center gap-1.5 text-[13px] text-muted-foreground">
-        <Loader size={13} className="shrink-0 animate-spin" aria-hidden />
-        {/* Only the words are live: the clock beside them would be read out every second. */}
-        <span className="min-w-0 truncate" title={text} aria-live="polite">
-          {text}
-        </span>
-        <span className="ml-auto shrink-0 tabular-nums" title="How long it has run">
-          {elapsed((now - from) / 1000)}
-        </span>
-        {heard && (
-          <span className="shrink-0" title="The agent waits on the microscope's events and wakes on the next one">
-            · Agent watching
-          </span>
-        )}
-      </div>
-      {progress?.fraction != null && (
-        <div className="h-[2px] rounded-sm bg-accent">
-          <div
-            className="h-full rounded-sm bg-[var(--fibsem-primary-color)] transition-[width] duration-1000"
-            style={{ width: `${Math.min(100, 100 * progress.fraction)}%` }}
-          />
-        </div>
-      )}
-    </div>
-  );
-}
-
 // How long a message found by the quick search stays lit.
 const FOUND_MS = 1600;
 
@@ -1574,6 +1497,18 @@ export function AgentPage({
     setShownRun(stepKey(call.session_id, call.seq));
     setFocus("subagents");
   };
+  // The subagents running: the one the lead waits on, and how many in the background.
+  const runsLine = (
+    <RunsLine
+      running={idx.calls.filter((c) => !idx.answered.has(stepKey(c.session_id, c.seq)) && idx.running(c))}
+      name={(c) => agentName(c.subagent ?? "")}
+      onOpen={openRun}
+      onList={() => {
+        setShownRun(null);
+        setFocus("subagents");
+      }}
+    />
+  );
   const panel = hasPanel(session) ? (
     <SidePanel
       session={session}
@@ -1587,7 +1522,7 @@ export function AgentPage({
   const switchMain = (view: MainView) => {
     setMainChoice(view);
     // What leaves the main area comes to the front of the column.
-    setFocus(view === "microscope" ? "chat" : "microscope");
+    setFocus(main);
   };
   const switcher = instrument && wide ? <MainSwitch view={main} onChange={switchMain} /> : null;
   const tabs: ColumnTab[] = [
@@ -1613,7 +1548,7 @@ export function AgentPage({
       ) : undefined,
       render: () => <ReviewTab open={reviewOpen} />,
     });
-  if (main === "microscope")
+  if (main !== "chat")
     tabs.unshift({
       id: "chat",
       label: "Chat",
@@ -1626,7 +1561,7 @@ export function AgentPage({
       fill: true,
       render: () => chat,
     });
-  else if (instrument)
+  if (main !== "microscope" && instrument)
     tabs.push({
       id: "microscope",
       label: "Microscope",
@@ -1697,7 +1632,7 @@ export function AgentPage({
   }
   // A message found in the quick search: shown (Actions alone hides messages), scrolled to and lit briefly.
   const jumpTo = (at: string) => {
-    if (main === "microscope") setFocus("chat");
+    if (main !== "chat") setFocus("chat");
     if (show === "actions") setShow("all");
     pinned.current = false;
     setTimeout(() => {
@@ -1937,15 +1872,7 @@ export function AgentPage({
             Live while something runs; else the running step says it in the record, and
             here only when no step shows it. */}
         <LiveLine agent={a} heard={isWorking && !a.stopped} hide={nowOnStep} />
-        <RunsLine
-          running={idx.calls.filter((c) => !idx.answered.has(stepKey(c.session_id, c.seq)) && idx.running(c))}
-          name={(c) => agentName(c.subagent ?? "")}
-          onOpen={openRun}
-          onList={() => {
-            setShownRun(null);
-            setFocus("subagents");
-          }}
-        />
+        {runsLine}
         {a.waiting &&
           (a.waiting.agent_reviewing ? (
             <div className="text-[13px]">
@@ -1984,9 +1911,33 @@ export function AgentPage({
       </div>
     </div>
   );
+  // The question the agent waits on, as the Session main view shows it.
+  const sessionAsk = request ? (
+    <RequestCard key={request.request_id} request={request} agent={a} />
+  ) : waits ? (
+    <div className="flex flex-col gap-2">
+      <span className="line-clamp-4 text-[15px] break-words text-foreground">{plain(waits.text)}</span>
+      <button
+        className="cursor-pointer self-start border-0 bg-transparent p-0 text-[13px] text-link underline-offset-2 hover:underline"
+        onClick={() => setFocus("chat")}
+      >
+        Reply in the chat
+      </button>
+    </div>
+  ) : null;
   return (
     <div className="flex h-full">
-      {main === "microscope" ? (
+      {main === "session" ? (
+        <SessionMain
+          agent={a}
+          session={session}
+          plan={plan.data}
+          asking={sessionAsk}
+          runs={runsLine}
+          switcher={switcher}
+          onOpenPlan={() => setPlanOpen(true)}
+        />
+      ) : main === "microscope" ? (
         <MicroscopeMain
           fibsem={fibsem}
           shown={shown}
