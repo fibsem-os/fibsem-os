@@ -253,9 +253,10 @@ image.
 
 **Recording sites.** For AutoLamella, each site is a lamella: `item_add`
 without `name`, so it gets the app's usual name, and how to find it again
-(grid, square, rank, why it was chosen) in its description, as
-autolamella's *A lamella's record* says. Without AutoLamella, save each
-as a position (`stage_save_position`). Show the operator what you picked:
+(grid, square, rank, why it was chosen) in its `description`, as
+autolamella's *A lamella's record* says. Add all the kept sites in one
+`item_add` call (`sites`), and drop several with one `item_remove`. Without
+AutoLamella, save each as a position (`stage_save_position`). Show the operator what you picked:
 `experiment_render_markers` draws the items on any beam image in the
 experiment, your own overview included, and its `path` is the evidence of
 the note that reports them (`experiment_add_note` with `evidence: {image:

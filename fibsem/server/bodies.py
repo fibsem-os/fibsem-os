@@ -170,11 +170,12 @@ class PlanStepBody:
 
 @dataclass
 class ReviewAddBody:
-    """POST /app/agent/review: an item for the operator's review list."""
+    """POST /app/agent/review: an item for the operator's review list, or
+    several (``items``, each with these fields) added in one call."""
 
     __pydantic_config__ = STRICT
 
-    title: str
+    title: str = ""
     level: str = "done"
     text: str = ""
     about: str = ""
@@ -185,6 +186,7 @@ class ReviewAddBody:
     score: str = ""
     item_name: str = ""
     task_name: str = ""
+    items: Optional[List[Dict[str, Any]]] = None
 
 
 @dataclass
@@ -596,9 +598,21 @@ class PlaceBody:
 @dataclass
 class NewItemBody(PlaceBody):
     """POST /app/experiment/items: neither place is the stage now; the app
-    names it unless ``name`` is given."""
+    names it unless ``name`` is given. ``sites`` adds several in one call,
+    each ``{name?, stage_position | overview, description?}``."""
 
     name: Optional[str] = None
+    description: Optional[str] = None
+    sites: Optional[List[Dict[str, Any]]] = None
+
+
+@dataclass
+class ItemNamesBody:
+    """POST /app/experiment/items/remove: the items to remove."""
+
+    __pydantic_config__ = STRICT
+
+    item_names: List[str]
 
 
 @dataclass
