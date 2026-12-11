@@ -29,6 +29,7 @@ from fibsem.ai.evals.core import (
     casesets,
     folders,
     labruns,
+    launch,
     review,
     runlog,
     runscores,
@@ -523,6 +524,7 @@ def build_app(
     app.include_router(cases_router(listed.all))
     app.include_router(sets_router(listed.all))
     app.include_router(ablations_router(listed.all))
+    app.include_router(launch.router(listed.all))
     app.include_router(lab_router(listed.all))
     app.include_router(all_runs_router(listed.all, listed.all))
     app.include_router(runview.runs_router(runview.Runs(listed.all, listed.all)))
