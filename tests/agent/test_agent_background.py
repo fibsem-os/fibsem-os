@@ -139,6 +139,24 @@ def test_the_operators_message_goes_to_its_run_after_its_next_call(runs):
     assert missed == [("autolamella-site-finder", "m2", "and D")]
 
 
+def test_the_harness_says_its_note_at_the_next_foreground_call(runs):
+    runs.called("b1", "autolamella-site-finder", True)
+    runs.started("b1", "task-b")
+    runs.called("w1", "fibsem-worker", False)
+    runs.started("w1", "task-w")
+    hook = background.deliver_hook(runs)
+    runs.tell_foreground("QUESTION WAITING: x")
+    # A background run's call doesn't take it.
+    assert _call(hook, "Read", {}, agent_id="task-b") == {}
+    # The lead's or a foreground worker's does, once.
+    said = _call(hook, "mcp__fibsem__grid_get", {}, agent_id="task-w")
+    assert said["hookSpecificOutput"]["additionalContext"] == "QUESTION WAITING: x"
+    assert _call(hook, "Read", {}) == {}
+    runs.tell_foreground("QUESTION WAITING: y")
+    said = _call(hook, "Read", {})
+    assert "QUESTION WAITING: y" in said["hookSpecificOutput"]["additionalContext"]
+
+
 def test_the_message_line_to_a_run_carries_it():
     line = watch_mod._message_line({"id": "ab12", "text": "hurry", "run": "toolu_9"})
     assert line.kind == watch_mod.MESSAGE

@@ -149,6 +149,9 @@ WATCHDOG_RESTART_S = 10 * 60.0
 RESTARTS_MAX = 3
 # How often the watchdog looks.
 WATCHDOG_POLL_S = 30.0
+# A workflow question still waiting behind the agent's turn this long is said
+# to the agent at its next tool call; the turn is not cut short.
+QUESTION_WAIT_S = 20 * 60.0
 
 # The transcript (`Harness._send_transcript`): sent this soon after a line is
 # printed, so a burst goes together, and again this often while the server
