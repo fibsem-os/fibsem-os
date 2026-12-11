@@ -36,6 +36,15 @@ def test_a_host_serving_a_data_folder_adds_the_image_and_file_tools():
     assert not any(name.startswith(("item_", "workflow_")) for name in offered)
 
 
+def test_a_host_that_sends_notifications_adds_notify_operator():
+    """The Hub's Agent Server of an agent with no instrument sends its
+    notify_operator; a host that doesn't offers none."""
+    routers = {"app": False}
+    assert "notify_operator" in _offered(True, {"routers": routers, "notify": True})
+    assert "notify_operator" not in _offered(True, {"routers": routers})
+    assert "notify_operator" not in RECORD_TOOLS
+
+
 def test_an_instrument_agent_on_the_gateways_agent_host_keeps_every_tool():
     """The gateway passes its calls to the agent host while the app is off:
     the app's tools stay offered, for when the app answers."""

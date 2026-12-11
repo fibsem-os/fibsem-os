@@ -26,6 +26,7 @@ from collections import OrderedDict
 from pathlib import Path
 from typing import Any, Callable, Optional
 
+from fibsem.api.responses import Notified
 from fibsem.server.agent.host import build_agent_host
 from fibsem.server.auth import AuthConfig
 from fibsem.server.pairing import AGENT, OPERATOR
@@ -57,24 +58,43 @@ class AgentServers:
         auth: Any,
         root: Path,
         folder: Callable[[str], Optional[Path]] = lambda session_id: None,
+        notify: Optional[Callable[[str, str], Any]] = None,
     ) -> None:
         self._auth = auth
         self._root = root
         self._folder = folder
+        # The Hub's Slack (`fibsem.hub.slack.HubSlack.notify`): a running
+        # agent's notify_operator, by its session.
+        self.notify = notify
         self._lock = threading.RLock()
         # The servers of running agents, and the last few opened for reading.
         self._running: dict = {}
         self._reading: "OrderedDict[str, Any]" = OrderedDict()
 
-    def _build(self, folder: Path, token: str) -> Any:
+    def _build(self, folder: Path, token: str, session_id: str = "") -> Any:
         auth = AuthConfig(
             token=token,
             operator_token=self._auth.token,
             pairing=self._auth.pairing,
         )
         return build_agent_host(
-            auth, folder / HOST_FOLDER, name="Agent Hub", sessions=self._root
+            auth,
+            folder / HOST_FOLDER,
+            name="Agent Hub",
+            sessions=self._root,
+            notify=self._notifier(session_id) if session_id else None,
         )
+
+    def _notifier(self, session_id: str) -> Callable[..., Notified]:
+        """A running session's notify_operator: the Hub's Slack, else not
+        sent and why."""
+
+        def notify(text: str, image: Any = None) -> Notified:
+            if self.notify is None:
+                return Notified(False, why="the Hub sends no Slack notifications")
+            return self.notify(session_id, text)
+
+        return notify
 
     @staticmethod
     def _shut(server: Any) -> None:
@@ -89,7 +109,7 @@ class AgentServers:
         with self._lock:
             self.close(session_id)
             token = secrets.token_urlsafe(32)
-            self._running[session_id] = self._build(folder, token)
+            self._running[session_id] = self._build(folder, token, session_id)
             return token
 
     def close(self, session_id: str) -> None:

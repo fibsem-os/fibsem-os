@@ -207,10 +207,10 @@ export function Connections({ roles = ["operator", "agent", "hub"] }: { roles?: 
 
 type Slack = NotificationSettings["settings"];
 
-const FIELD = "rounded border border-input bg-background px-2 py-1 text-[13px] text-foreground";
+export const FIELD = "rounded border border-input bg-background px-2 py-1 text-[13px] text-foreground";
 
 /** A text setting, saved when the field is left. */
-function SlackText({ value, save, ...rest }: { value: string; save: (v: string) => void } & Record<string, unknown>) {
+export function SlackText({ value, save, ...rest }: { value: string; save: (v: string) => void } & Record<string, unknown>) {
   return (
     <input
       key={value}

@@ -19,6 +19,7 @@ from fibsem.ai.agent.manager import (
     read_json,
     write_json,
 )
+from fibsem.api.responses import Notified
 from fibsem.gateway.gateway import GatewayRefused
 from fibsem.hub import agents as hub_agents
 from fibsem.hub import sessions as hub_sessions
@@ -558,3 +559,48 @@ def test_the_history_is_read_without_the_kinds_left_out(tmp_path):
     assert [e["what"] for e in found["events"]] == ["Saved the connector notes"]
     assert found["more"] is False
     assert len(history.read(10)["events"]) == 3
+
+
+def test_a_sessions_notify_operator_goes_to_the_hubs_slack(made):
+    """An agent with no instrument has no App Server: its notify_operator is
+    the Hub's to send, with what its session was started with, and it is on
+    its record either way."""
+    told = []
+
+    def notify(session_id, text):
+        told.append((session_id, text, made.agents.about(session_id)["goal"]))
+        return Notified(True, to="#lab-agents")
+
+    made.agents.servers.notify = notify
+    client = _client(made)
+    one = _go(made, "One")["session_id"]
+    agent = {"Authorization": f"Bearer {_started(made)['token']}"}
+    assert client.get(f"{AT}/{one}/capabilities", headers=agent).json()["notify"]
+    answer = client.post(
+        f"{AT}/{one}/app/agent/notify", json={"text": "Done."}, headers=agent
+    )
+    assert answer.status_code == 200
+    assert answer.json() == {"sent": True, "to": "#lab-agents", "why": ""}
+    assert told == [(one, "Done.", "One")]
+    events = client.get(f"{AT}/{one}/app/events?since=0", headers=agent).json()
+    assert "agent_notified" in json.dumps(events)
+
+
+def test_with_no_slack_the_notification_says_why(made):
+    client = _client(made)
+    one = _go(made, "One")["session_id"]
+    agent = {"Authorization": f"Bearer {_started(made)['token']}"}
+    answer = client.post(
+        f"{AT}/{one}/app/agent/notify", json={"text": "Done."}, headers=agent
+    )
+    assert answer.json()["sent"] is False
+    assert answer.json()["why"] == "the Hub sends no Slack notifications"
+
+
+def test_an_end_nobody_asked_for_is_told_and_one_asked_for_too(made):
+    ended = []
+    made.agents.on_ended = lambda row, lost: ended.append((row["asked"], lost))
+    row = _go(made, "One")
+    _started(made)
+    made.agents.end(row["session_id"], "pat")
+    assert ended == [(True, False)]
