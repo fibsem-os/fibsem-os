@@ -28,6 +28,7 @@ const LIVE = new Set([
   "app/agent",
   "app/agent/recent",
   "app/experiment/images",
+  "app/simple",
   "microscope",
 ]);
 
