@@ -30,12 +30,12 @@ def test_the_suggestion_is_said_once_and_only_at_a_natural_point():
     assert ceiling.line(320_000, ENDED)
 
 
-def test_past_the_ceiling_it_is_due_at_each_natural_point_then_firmly():
+def test_past_the_ceiling_it_is_due_at_each_natural_point_in_the_same_words():
     ceiling = handoff_mod.Ceiling(300_000, 500_000, 700_000)
-    said = [ceiling.line(520_000, ENDED) for _ in range(4)]
-    assert all("ceiling of 500k" in line for line in said)
-    assert all("is due" in line for line in said[:3])
-    assert "asked 3 times" in said[3] and "compacts" in said[3] and "700k" in said[3]
+    said = [ceiling.line(520_000, ENDED) for _ in range(5)]
+    assert len(set(said)) == 1
+    assert "ceiling of 500k" in said[0] and "is due" in said[0]
+    assert "compacts" in said[0] and "700k" in said[0]
     # Not between natural points.
     assert ceiling.line(530_000, ["proposal", "task_completed"]) is None
     ceiling.fresh()

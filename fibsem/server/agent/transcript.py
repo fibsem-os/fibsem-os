@@ -59,7 +59,9 @@ FOLDER = "agent"
 # picture: an image a step answered with (its ``step``), saved beside.
 # turn: a turn ended, how long it took (``took_s``) and the model's share
 # (``model_s``); kept for the session's time use, not shown on the page.
-KINDS = ("said", "step", "done", "failed", "context", "picture", "turn")
+# "thought": a note the model wrote between tool calls that came back as a
+# thinking block (its summary), not as text.
+KINDS = ("said", "thought", "step", "done", "failed", "context", "picture", "turn")
 # Kept but not shown on the page: what the time use reads.
 HIDDEN = ("turn",)
 # What a subagent's done line says of a decision it was asked to check.

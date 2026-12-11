@@ -39,6 +39,7 @@ from fibsem.ai.agent.harness.settings import (
     EFFORTS,
     SERVER,
     SERVER_WAIT_S,
+    WATCHDOG_MIN,
     SetupRefused,
     log,
 )
@@ -654,6 +655,7 @@ def _main(argv, opened: List["sessions.SessionFolder"]) -> int:
         words=words,
         deadline_warn_s=playbook.session.deadline_warn_min * 60,
         quiet_s=playbook.session.quiet_min * 60,
+        watchdog_s=(playbook.session.watchdog_min or WATCHDOG_MIN) * 60,
         after=record.get(sessions.EVENT_AFTER),
         keep_cursor=session.keep_event_cursor,
         keep_where=session.keep_where,

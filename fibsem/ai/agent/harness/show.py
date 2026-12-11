@@ -211,6 +211,7 @@ def _show(message, agent: "SdkAgent") -> None:
         AssistantMessage,
         SystemMessage,
         TextBlock,
+        ThinkingBlock,
         ToolResultBlock,
         ToolUseBlock,
         UserMessage,
@@ -289,6 +290,10 @@ def _show(message, agent: "SdkAgent") -> None:
             if isinstance(block, TextBlock) and block.text.strip():
                 log.info("%s: %s", "subagent" if run else "agent", block.text.strip())
                 _line(agent, "said", block.text.strip(), **run)
+            elif isinstance(block, ThinkingBlock) and block.thinking.strip():
+                # A note between tool calls, on newer models (`THINKING`).
+                log.info("thought: %s", block.thinking.strip())
+                _line(agent, "thought", block.thinking.strip(), **run)
             elif isinstance(block, ToolUseBlock):
                 skill = block.input.get("skill") if block.name == "Skill" else None
                 if skill and skill not in agent.skills_read:

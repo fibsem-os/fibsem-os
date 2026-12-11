@@ -108,6 +108,12 @@ CLI_ENV = {
 
 BACKGROUND_OFF = "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS"
 
+# What the model's thinking comes back as. On Opus 5.5 a note it writes between
+# tool calls (what it found, what it does next) comes back as a thinking
+# block, empty unless a display is asked for; summarized keeps those notes on
+# the Agent page (`show._show`), with summaries of its reasoning among them.
+THINKING = {"type": "adaptive", "display": "summarized"}
+
 # The longest one fibsem tool call may hold the agent's turn, when the playbook
 # doesn't say (`SessionSettings.call_limit_min`): the CLI gives up on it after
 # this, wall clock (the MCP server entry's ``timeout``). A mill or an overview
@@ -135,6 +141,23 @@ IDLE_GRACE_S = 10.0
 # over: a backstop for a CLI that doesn't say when it is idle. Longer than the
 # model takes to answer.
 TURN_QUIET_S = 30 * 60.0
+
+# How often a wake waiting for the CLI's own turn to end looks again.
+BUSY_POLL_S = 0.25
+
+# The watchdog (`harness.watchdog`): a turn owed with nothing from the CLI for
+# this many minutes is cut short with a CHECK line, when the playbook doesn't
+# say (`SessionSettings.watchdog_min`). Longer than any one call may take.
+WATCHDOG_MIN = 60.0
+# Still nothing this long after the CHECK: the CLI is restarted.
+WATCHDOG_RESTART_S = 10 * 60.0
+# The most restarts in one run; then the operator is told.
+RESTARTS_MAX = 3
+# How often the watchdog looks.
+WATCHDOG_POLL_S = 30.0
+# A workflow question still waiting behind the agent's turn this long is said
+# to the agent at its next tool call; the turn is not cut short.
+QUESTION_WAIT_S = 20 * 60.0
 
 # The transcript (`Harness._send_transcript`): sent this soon after a line is
 # printed, so a burst goes together, and again this often while the server
@@ -192,8 +215,15 @@ matching mcp__fibsem__ tool, or say what you can't do."""
 
 log = logging.getLogger("fibsem.agent.harness")
 
-# The kinds of the harness's own wake-ups: the agent's timer, and a deadline.
+# The kinds of the harness's own wake-ups: the agent's timer (and a fresh
+# context starting), a turn cut at its step limit, a session gone still, and
+# a silent turn the watchdog cut short.
+# Only the timer's asks the agent to read its plan again.
 ALARM = "alarm"
+CARRY_ON_KIND = "carry_on"
+IDLE_KIND = "idle"
+# The watchdog cut a silent turn short.
+CHECK_KIND = "check"
 
 
 class SetupRefused(Exception):

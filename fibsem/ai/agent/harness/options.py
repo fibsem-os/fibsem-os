@@ -43,6 +43,7 @@ from fibsem.ai.agent.harness.settings import (
     PERMISSION_MODE,
     RECORD_SERVER,
     SERVER,
+    THINKING,
     SetupRefused,
     log,
 )
@@ -374,9 +375,8 @@ def build_options(
     if alarm is not None:
         servers[HARNESS_SERVER] = wake_server(alarm, control, handoff, wake_on)
     return ClaudeAgentOptions(
-        # Its .claude holds the session's skills (`sources.assemble`; CLAUDE.md
-        # is off, see CLI_ENV), and none of ~/.claude: the user's own
-        # settings, hooks and skills stay out.
+        # Its .claude holds the session's skills (`sources.assemble`; no CLAUDE.md,
+        # CLI_ENV); none of ~/.claude: the user's settings, hooks, skills.
         cwd=str(work or cwd or checkout),
         setting_sources=["project"],
         skills=list(loaded.skills),
@@ -438,6 +438,7 @@ def build_options(
         max_turns=max_turns or base.max_turns,
         model=model,
         effort=effort or base.effort,
+        thinking=THINKING,
         resume=resume,
         session_id=session_id,
         session_store=(

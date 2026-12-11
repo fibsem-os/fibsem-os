@@ -14,6 +14,8 @@ from fibsem.ai.agent import (
 from fibsem.ai.agent import background as background_mod
 from fibsem.ai.agent import handoff as handoff_mod
 from fibsem.ai.agent import watch as watch_mod
+from fibsem.ai.agent.harness import clock as clock_mod
+from fibsem.ai.agent.harness import watchdog as dog_mod
 from fibsem.ai.agent.harness.prompts import (
     CLI_SAID,
     _last_said,
@@ -27,6 +29,9 @@ from fibsem.ai.agent.harness.settings import (
     ALARM,
     API_KEY,
     BASE_SKILL,
+    BUSY_POLL_S,
+    CARRY_ON_KIND,
+    CHECK_KIND,
     FATAL_ERRORS,
     PICTURES_WAITING,
     REPORT_EVERY_S,
@@ -39,6 +44,9 @@ from fibsem.ai.agent.harness.settings import (
     TRANSCRIPT_EVERY_S,
     TRANSCRIPT_KEEP,
     TRANSCRIPT_SOON_S,
+    TURN_QUIET_S,
+    WATCHDOG_MIN,
+    WATCHDOG_POLL_S,
     log,
 )
 from fibsem.ai.agent.harness.show import _line, _one_picture
@@ -74,6 +82,12 @@ from fibsem.client.transport import (
 from fibsem.codec import decode
 
 
+def _time_line_on(control: Optional[PlaybookControl]) -> bool:
+    """Whether the session's playbook ends each prompt with the time."""
+    playbook = control.reminders.playbook if control is not None else None
+    return playbook is not None and playbook.session.time_line == "on"
+
+
 class Harness:
     """The wake loop: the kickoff, then one turn per batch of watcher lines,
     until the operator stops it, the budget is spent or the app is gone.
@@ -104,7 +118,23 @@ class Harness:
     meanwhile wait in the queue for that turn. The CLI's running total starts
     again with each conversation: *spent_carried_usd* is the session's spend
     before the current one, added to it.
+
+    A watchdog (`watchdog`) cuts short a turn owed with nothing from the CLI
+    for *watchdog_s*, then restarts the CLI in a fresh context, at most
+    `RESTARTS_MAX` times a run, then tells the operator.
     """
+
+    # Set by the watchdog to end the turn going on, and restart the CLI with
+    # this why (`_agent_turn`).
+    _restart_now: Optional[asyncio.Event] = None
+    _restart_why: Optional[str] = None
+    # The time each prompt ends with, when the playbook's ``time_line`` is on
+    # (`clock`); None says none.
+    time_line: Optional[clock_mod.TimeLine] = None
+    # The workflow's questions waiting behind a turn (`watchdog.Questions`).
+    _questions: Optional[dog_mod.Questions] = None
+    # The operator was told the model declined a turn (`_declined`).
+    _declined_told = False
 
     def __init__(
         self,
@@ -136,6 +166,7 @@ class Harness:
         recover: Optional[str] = None,
         latest_note: Optional[Callable[[], Optional[str]]] = None,
         ceiling: Optional[handoff_mod.Ceiling] = None,
+        watchdog_s: Optional[float] = None,
     ) -> None:
         self._agent = agent
         # Fresh contexts (`handoff`); None for a session that can't start one.
@@ -149,6 +180,8 @@ class Harness:
         self._latest_note = latest_note or (lambda: None)
         # What the agent is told about its context's size, at natural points.
         self._ceiling = ceiling
+        # The backstop for an agent gone silent with a turn owed (`watchdog`).
+        self._dog = dog_mod.Watchdog(watchdog_s or WATCHDOG_MIN * 60)
         # The last "Where you are" block said this context: it is said again
         # only when it changes (`_where_you_are`).
         self._where_said: Optional[str] = None
@@ -163,6 +196,9 @@ class Harness:
         self._report_every_s = report_every_s
         # A turn is going on: its tokens so far are the agent's to say.
         self._in_turn = False
+        # The end of a turn the CLI started itself, being taken
+        # (`_after_own_turn`): a wake waits for it.
+        self._own_ending: Optional[asyncio.Future] = None
         # Reports go one at a time, in order: (its loop, the lock).
         self._reporting: Optional[Tuple[Any, asyncio.Lock]] = None
         # The tokens and context last reported while a turn went on.
@@ -276,7 +312,7 @@ class Harness:
         """Seconds since the agent's last turn ended, and its context's size."""
         idle = (
             None
-            if self._in_turn or self._turn_ended_at is None
+            if self._busy or self._turn_ended_at is None
             else time.monotonic() - self._turn_ended_at
         )
         return idle, (self._context or {}).get("used")
@@ -285,7 +321,7 @@ class Harness:
         """Whether nothing is going on that will wake the agent: no turn, no
         wake-up set, a level it acts at, and no workflow running (a running
         one has its QUIET line)."""
-        if self._in_turn or self._wakes.off or self._client is None:
+        if self._busy or self._wakes.off or self._client is None:
             return False
         if self._alarm is not None and self._alarm.set_for is not None:
             return False
@@ -295,7 +331,13 @@ class Harness:
             None, watch_mod._run_is_live, self._client
         )
         # A turn may have started while the App Server answered.
-        return live is False and not self._in_turn
+        return live is False and not self._busy
+
+    @property
+    def _busy(self) -> bool:
+        """Whether the agent is in a turn: one the harness sent, or one the
+        CLI started itself (a background run's answer)."""
+        return self._in_turn or bool(getattr(self._agent, "busy", False))
 
     def outcome(self) -> dict:
         """How the run ended, for its session's record."""
@@ -322,6 +364,9 @@ class Harness:
         self._stopping = asyncio.Event()
         self._urgent = asyncio.Event()
         self._items = asyncio.Queue()
+        if self.time_line is None and _time_line_on(self._playbook):
+            self.time_line = clock_mod.TimeLine()
+        self._questions = dog_mod.Questions()
 
         def ring(line: str) -> None:
             self._put(self._watcher, line)
@@ -346,7 +391,7 @@ class Harness:
         # it has to hold its place before the agent acts.
         if not await self._watch():
             return self._code
-        asides = None
+        asides = dog = None
         try:
             recovered = False
             try:
@@ -363,6 +408,7 @@ class Harness:
                 await self._recover(self._recover_why, reconnect=False)
                 recovered = True
             asides = asyncio.ensure_future(self._asides.run())
+            dog = asyncio.ensure_future(self._watchdog())
             # The session's id is known before its first turn: reporting it
             # now lets that turn already write the plan.
             await self._report()
@@ -370,6 +416,7 @@ class Harness:
                 prompt = self._handoff.into(handoff_mod.RECOVERED_WAKE)
             else:
                 prompt = kickoff(self._resumed, self._goal, self._words)
+            prompt = self._timed(prompt)
             while prompt is not None and await self._turn(prompt):
                 prompt = await self._next_prompt()
         except Exception:
@@ -378,8 +425,9 @@ class Harness:
                 raise
             log.debug("The agent's process ended as it stopped.", exc_info=True)
         finally:
-            if asides is not None:
-                asides.cancel()
+            for task in (asides, dog):
+                if task is not None:
+                    task.cancel()
             if self._alarm is not None:
                 self._alarm.cancel()
             self._deadlines.cancel()
@@ -417,6 +465,12 @@ class Harness:
                 # call (`background.deliver_hook`), not the lead.
                 log.info("The operator's message %s waits for its subagent.", ids[0])
                 return
+        if self._questions is not None and watcher is self._watcher:
+            kind = getattr(item, "kind", None)
+            if kind == watch_mod.PROPOSAL:
+                self._questions.came(item, time.monotonic())
+            elif kind == watch_mod.PROPOSAL_RELEASED:
+                self._questions.given()
         if isinstance(item, _Cursor) and self._items.empty():
             # Its lines come before it and have all been taken, by the turn
             # going on or an earlier one: it is that turn's to keep. Queued, it
@@ -523,7 +577,7 @@ class Harness:
         reporter = asyncio.ensure_future(self._report_every())
         try:
             async with self._swap_lock():
-                end = await self._agent.turn(prompt)
+                end = await self._agent_turn(prompt)
         finally:
             self._in_turn = False
             self._turn_ended_at = time.monotonic()
@@ -535,6 +589,94 @@ class Harness:
         self._turns += 1
         self._keep_given_cursor()
         self._after_turn = True
+        if not await self._turn_ended(end):
+            return False
+        session = end.session_id or getattr(self._agent, "session_id", None)
+        if (
+            end.subtype == "no_result"
+            and self._turns == 1
+            and cannot_load(end.error or "", "\n".join(CLI_SAID))
+            and self._may_recover()
+        ):
+            # The resumed conversation died on its first turn: carry the
+            # session on in a fresh context instead of stopping.
+            try:
+                await self._recover(
+                    handoff_mod.RELOAD_FAILED.format(
+                        why=_last_said()
+                        or "the agent's process ended on its first turn"
+                    ),
+                    reconnect=True,
+                )
+            except Exception as error:  # noqa: BLE001 - it stops as before
+                log.warning("A fresh context could not start: %s", error)
+            else:
+                self._put(
+                    self._watcher, watch_mod.Wake(ALARM, handoff_mod.RECOVERED_WAKE)
+                )
+                return True
+        if end.subtype == dog_mod.RESTART_DUE:
+            await self._restart(self._restart_why or "")
+            return not self._stopping.is_set()
+        if end.subtype == "no_result" and await self._restart_crashed(end):
+            return True
+        if end.subtype == "no_result":
+            self._end_reason = "the agent's process ended"
+            log.error(
+                "The agent's process ended without finishing its turn; "
+                "fibsem-agent stops. --resume %s carries the session on.",
+                session,
+            )
+            self._code = 1
+            return False
+        fresh = self._handoff is not None and self._handoff.pending is not None
+        if end.subtype == "error_max_turns" and not fresh:
+            # The limit is a checkpoint, not a stop: the next turn starts at
+            # once, with any lines that came in. Waiting for a line instead
+            # stalls a run nobody is watching.
+            log.warning(
+                "The turn hit --max-turns before it finished; a new one starts."
+            )
+            self._put(self._watcher, watch_mod.Wake(CARRY_ON_KIND, CARRY_ON))
+        elif end.subtype != "success":
+            log.warning("The turn ended with %s.", end.subtype)
+        if fresh:
+            await self._fresh_context()
+        await self._report()
+        return True
+
+    def _run_read(self, run, message_id: str, text: str) -> None:
+        """A running subagent read the operator's message: on its run's
+        lines, marked read, and told to the lead with its next wake."""
+        _line(self._agent, "context", f"The operator: {text}", run=run.seq)
+        self._runs_told.append(
+            background_mod.TOLD_RUN.format(name=run.subagent, id=message_id, text=text)
+        )
+        client = self._client
+        if client is not None:
+            self._loop.run_in_executor(
+                None, watch_mod.report_read, client, [message_id]
+            )
+
+    def _run_missed(self, run, message_id: str, text: str) -> None:
+        """A subagent ended before it read the operator's message: the lead
+        reads it, as a message of its own."""
+        self._put(
+            self._watcher,
+            watch_mod.Wake(
+                watch_mod.MESSAGE,
+                background_mod.MISSED_RUN.format(
+                    name=run.subagent, id=message_id, text=text
+                ),
+                [message_id],
+            ),
+        )
+
+    async def _turn_ended(self, end: TurnEnd) -> bool:
+        """What every turn's end does, one the harness sent or one the CLI
+        started itself: its spend, tokens and context's size count, and a
+        model that can't answer or a spent budget ends the run. False when
+        the run is over."""
         spent_before = self._spent_usd
         if end.cost_usd is not None:
             self._count_spend(end.cost_usd + self._carried_usd)
@@ -575,110 +717,236 @@ class Harness:
             )
             self._code = 2
             return False
+        if end.stop_reason == "refusal":
+            await self._declined()
         self._warn_budget()
-        if (
-            end.subtype == "no_result"
-            and self._turns == 1
-            and cannot_load(end.error or "", "\n".join(CLI_SAID))
-            and self._may_recover()
-        ):
-            # The resumed conversation died on its first turn: carry the
-            # session on in a fresh context instead of stopping.
-            try:
-                await self._recover(
-                    handoff_mod.RELOAD_FAILED.format(
-                        why=_last_said()
-                        or "the agent's process ended on its first turn"
-                    ),
-                    reconnect=True,
-                )
-            except Exception as error:  # noqa: BLE001 - it stops as before
-                log.warning("A fresh context could not start: %s", error)
-            else:
-                self._put(
-                    self._watcher, watch_mod.Wake(ALARM, handoff_mod.RECOVERED_WAKE)
-                )
-                return True
-        if end.subtype == "no_result":
-            self._end_reason = "the agent's process ended"
-            log.error(
-                "The agent's process ended without finishing its turn; "
-                "fibsem-agent stops. --resume %s carries the session on.",
-                session,
-            )
-            self._code = 1
-            return False
-        fresh = self._handoff is not None and self._handoff.pending is not None
-        if end.subtype == "error_max_turns" and not fresh:
-            # The limit is a checkpoint, not a stop: the next turn starts at
-            # once, with any lines that came in. Waiting for a line instead
-            # stalls a run nobody is watching.
-            log.warning(
-                "The turn hit --max-turns before it finished; a new one starts."
-            )
-            self._put(self._watcher, watch_mod.Wake(ALARM, CARRY_ON))
-        elif end.subtype != "success":
-            log.warning("The turn ended with %s.", end.subtype)
-        if fresh:
-            await self._fresh_context()
-        await self._report()
         return True
 
-    def _run_read(self, run, message_id: str, text: str) -> None:
-        """A running subagent read the operator's message: on its run's
-        lines, marked read, and told to the lead with its next wake."""
-        _line(self._agent, "context", f"The operator: {text}", run=run.seq)
-        self._runs_told.append(
-            background_mod.TOLD_RUN.format(name=run.subagent, id=message_id, text=text)
-        )
-        client = self._client
-        if client is not None:
-            self._loop.run_in_executor(
-                None, watch_mod.report_read, client, [message_id]
-            )
-
-    def _run_missed(self, run, message_id: str, text: str) -> None:
-        """A subagent ended before it read the operator's message: the lead
-        reads it, as a message of its own."""
-        self._put(
-            self._watcher,
-            watch_mod.Wake(
-                watch_mod.MESSAGE,
-                background_mod.MISSED_RUN.format(
-                    name=run.subagent, id=message_id, text=text
-                ),
-                [message_id],
-            ),
-        )
-
     def _own_turn_ended(self, end: TurnEnd) -> None:
-        """The CLI ended a turn of its own (a background run's answer): its
-        spend counts, and a spent budget ends the run as after any turn."""
-        if end.cost_usd is not None:
-            self._count_spend(end.cost_usd + self._carried_usd)
-        asyncio.ensure_future(self._after_own_turn())
+        """The CLI ended a turn of its own (a background run's answer): it
+        ends as any turn does (`_turn_ended`), after the CLI's reader has
+        moved on."""
+        self._own_ending = asyncio.ensure_future(self._after_own_turn(end))
 
-    async def _after_own_turn(self) -> None:
-        if self._over_budget():
-            await self._reread_budget()
-        if self._over_budget() and not self._stopping.is_set():
-            self._end_reason = "its budget is spent"
-            log.error(
-                "The budget is spent ($%.2f of $%g this run, --max-budget-usd); "
-                "fibsem-agent stops.",
-                self._run_spent(),
-                self._budget_usd,
-            )
-            self._code = 2
+    async def _after_own_turn(self, end: TurnEnd) -> None:
+        if not await self._turn_ended(end):
             self._stopping.set()
             return
-        self._warn_budget()
+        if not self._in_turn:
+            # The agent's stillness counts from this turn's end too.
+            self._turn_ended_at = time.monotonic()
+            self._idle.restart()
         fresh = self._handoff is not None and self._handoff.pending is not None
         if fresh and not self._in_turn and not self._stopping.is_set():
             # The agent asked for a fresh context in a turn the CLI started
             # itself: no turn of the harness's ends to start it.
             await self._fresh_context()
         await self._report()
+
+    async def _until_cli_idle(self) -> bool:
+        """Wait while the CLI runs a turn of its own, and until its end is
+        taken: a wake goes into an idle CLI, never into its turn. An urgent
+        line cuts that turn short. False once the run is stopped."""
+        began, told = time.monotonic(), False
+        while getattr(self._agent, "busy", False):
+            if not told:
+                log.info("The agent is in a turn of its own: the wake waits for it.")
+                told = True
+            if self._urgent.is_set() and not self._cut_short:
+                log.info("An urgent line: interrupting the agent's own turn.")
+                self._cut_short = True
+                try:
+                    await self._agent.interrupt()
+                except Exception:
+                    log.debug("Interrupting the turn failed.", exc_info=True)
+            if time.monotonic() - began > TURN_QUIET_S:
+                log.warning(
+                    "The agent's own turn has gone on for %.0f min: the wake "
+                    "goes in anyway.",
+                    TURN_QUIET_S / 60,
+                )
+                break
+            if not await self._pause(BUSY_POLL_S):
+                return False
+        ending, self._own_ending = self._own_ending, None
+        if ending is not None:
+            await asyncio.gather(ending, return_exceptions=True)
+        return not self._stopping.is_set()
+
+    async def _agent_turn(self, prompt: str) -> TurnEnd:
+        """The agent's turn, unless the watchdog ends it first to restart the
+        CLI (`dog_mod.RESTART_DUE`)."""
+        self._restart_now = asyncio.Event()
+        turn = asyncio.ensure_future(self._agent.turn(prompt))
+        restart = asyncio.ensure_future(self._restart_now.wait())
+        try:
+            done, _ = await asyncio.wait(
+                {turn, restart}, return_when=asyncio.FIRST_COMPLETED
+            )
+        except BaseException:
+            turn.cancel()
+            raise
+        finally:
+            restart.cancel()
+        if turn in done:
+            return turn.result()
+        turn.cancel()
+        await asyncio.gather(turn, return_exceptions=True)
+        return TurnEnd(subtype=dog_mod.RESTART_DUE)
+
+    def _owed(self) -> bool:
+        """Whether the agent owes a turn: one is going on, or lines wait."""
+        return self._busy or not self._items.empty()
+
+    async def _watchdog(self) -> None:
+        """The backstop for an agent gone silent with a turn owed, outside the
+        turn loop: it reads only whether a turn is owed and when the CLI last
+        said anything (`watchdog`)."""
+        while await self._pause(WATCHDOG_POLL_S):
+            try:
+                await self._watch_over()
+            except Exception:  # noqa: BLE001 - the backstop must not end the run
+                log.warning("The watchdog's look failed.", exc_info=True)
+
+    async def _watch_over(self) -> None:
+        now = time.monotonic()
+        said = self._questions.due(now) if self._questions is not None else None
+        runs = getattr(self._agent, "background", None)
+        if said and runs is not None:
+            log.info("A workflow question waits behind the turn; telling the agent.")
+            runs.tell_foreground(said)
+        heard = getattr(self._agent, "last_heard", None) or 0.0
+        step = self._dog.step(now, self._owed(), heard)
+        if step == dog_mod.CHECK:
+            await self._check(now)
+        elif step == dog_mod.RESTART:
+            why = dog_mod.STUCK.format(
+                n=self._dog.restarts + 1,
+                max=self._dog.restarts_max,
+                minutes=self._dog.after_s / 60,
+                checked=dog_mod.clock(self._dog.checked_at),
+                facts=self._facts(),
+            )
+            if self._in_turn and self._restart_now is not None:
+                # The turn ends (`_agent_turn`), and restarts the CLI.
+                self._restart_why = why
+                self._restart_now.set()
+            else:
+                await self._restart(why)
+        elif step == dog_mod.TELL:
+            await self._tell(
+                self._silent(), dog_mod.USED_UP.format(max=self._dog.restarts_max)
+            )
+
+    async def _check(self, now: float) -> None:
+        """Cut the silent turn short; the CHECK line wakes the agent next."""
+        minutes = self._dog.after_s / 60
+        log.warning(
+            "Watchdog: nothing from the agent's CLI for %g min with a turn owed; "
+            "interrupting it.",
+            minutes,
+        )
+        self._dog.checked(now)
+        if self._busy:
+            self._cut_short = True
+            try:
+                await self._agent.interrupt()
+            except Exception:
+                log.debug("Interrupting the turn failed.", exc_info=True)
+        self._put(
+            self._watcher,
+            watch_mod.Wake(CHECK_KIND, dog_mod.CHECK_LINE.format(minutes=minutes)),
+        )
+
+    def _facts(self) -> str:
+        return dog_mod.facts(
+            getattr(self._agent, "transcript", None) or [], self._items.qsize()
+        )
+
+    async def _restart_crashed(self, end: TurnEnd) -> bool:
+        """The CLI's process ended mid-turn: restart it, while restarts are
+        left; False when none is. One that ends on the run's first turn is
+        most likely set up wrong, and the run stops as it always has."""
+        if self._turns <= 1:
+            return False
+        if not self._dog.may_restart:
+            await self._tell(
+                dog_mod.ENDED, dog_mod.USED_UP.format(max=self._dog.restarts_max)
+            )
+            return False
+        why = dog_mod.CRASHED.format(
+            n=self._dog.restarts + 1,
+            max=self._dog.restarts_max,
+            why=_last_said() or end.error or "it said nothing",
+            facts=self._facts(),
+        )
+        return await self._restart(why, dog_mod.ENDED)
+
+    def _silent(self) -> str:
+        return dog_mod.SILENT.format(minutes=self._dog.after_s / 60)
+
+    async def _restart(self, why: str, what: str = "") -> bool:
+        """A new CLI conversation in the same session, its first turn
+        rebuilding from the record with *why*, the facts the harness saw;
+        the operator is told when it can't. False when it didn't start."""
+        what = what or self._silent()
+        if self._handoff is None or not self._dog.may_restart:
+            await self._tell(what, dog_mod.USED_UP.format(max=self._dog.restarts_max))
+            return False
+        n = self._dog.restarted()
+        log.warning(
+            "Watchdog: restarting the agent's CLI (%d of %d).",
+            n,
+            self._dog.restarts_max,
+        )
+        try:
+            async with self._swap_lock():
+                await self._recover(why, reconnect=True, restarted=True)
+        except Exception as error:  # noqa: BLE001 - told, and the run goes on
+            log.warning("The CLI could not restart: %s", error, exc_info=True)
+            await self._tell(what, dog_mod.FAILED.format(error=error))
+            return False
+        self._put(self._watcher, watch_mod.Wake(ALARM, handoff_mod.RECOVERED_WAKE))
+        return True
+
+    async def _tell(self, what: str, why: str) -> None:
+        """Tell the operator the agent is stuck (*what*, *why* no restart
+        helps), once until it is heard again. A running workflow is left to
+        wait at its next question."""
+        if self._dog.told:
+            return
+        self._dog.told = True
+        text = dog_mod.TOLD.format(what=what, why=why)
+        log.error("Watchdog: %s", text)
+        await self._message_operator(text)
+
+    async def _declined(self) -> None:
+        """The model declined a turn: the operator is told once a run, and the
+        run goes on."""
+        log.warning("The model declined its turn (refusal); the run goes on.")
+        if self._declined_told:
+            return
+        self._declined_told = True
+        await self._message_operator(dog_mod.DECLINED)
+
+    async def _message_operator(self, text: str) -> None:
+        """*text* to the operator, as a message on the record."""
+        client = self._client
+        if client is None:
+            return
+
+        def post() -> None:
+            try:
+                client.request(
+                    "POST",
+                    "/app/experiment/messages",
+                    json={"text": text},
+                    timeout=10.0,
+                )
+            except Exception:  # noqa: BLE001 - logged above; the run goes on
+                log.warning("Telling the operator failed.", exc_info=True)
+
+        await asyncio.get_running_loop().run_in_executor(None, post)
 
     async def _keep_unstarted_handoff(self) -> None:
         """A handoff note the agent wrote in the turn the run ended on: kept
@@ -734,7 +1002,9 @@ class Harness:
         self._recovery_tried = True
         return True
 
-    async def _recover(self, why: str, reconnect: bool) -> None:
+    async def _recover(
+        self, why: str, reconnect: bool, restarted: bool = False
+    ) -> None:
         """Carry the session on in a fresh context fibsem-agent starts itself,
         *why* (a resume that can't reload the last conversation): with *reconnect*, start a new
         conversation now; without, the agent started in one `main` chose.
@@ -765,7 +1035,7 @@ class Harness:
         except Exception:  # noqa: BLE001 - the record is read without it
             log.debug("Reading the latest handoff note failed.", exc_info=True)
             note = None
-        self._handoff.recovered(why, skills, note)
+        self._handoff.recovered(why, skills, note, restarted=restarted)
         if self._ceiling is not None:
             self._ceiling.fresh()
         # The earlier context's size is not this one's, nor what it was told.
@@ -854,14 +1124,21 @@ class Harness:
         )
         self._put(self._watcher, watch_mod.Wake(ALARM, handoff_mod.WAKE))
 
+    def _timed(self, prompt: str) -> str:
+        """*prompt* with the time line at its end, when it is on (`clock`)."""
+        if self.time_line is None:
+            return prompt
+        return f"{prompt}\n\n{self.time_line.line(self._deadlines.times)}"
+
     def _where_you_are(self) -> str:
         """The block that ends a wake (`handoff.where_you_are`), when it says
         something the last one this context didn't: an unchanged block is
         still near the end of the context, and saying it again every wake
         would fill it. After a compaction it is said again. A failure costs
         the wake only that block."""
+        seen = self.time_line.saw_step if self.time_line is not None else None
         try:
-            said = handoff_mod.where_you_are(self._client)
+            said = handoff_mod.where_you_are(self._client, seen)
         except Exception:  # noqa: BLE001 - the wake goes on without it
             log.debug("Reading the wake's Where-you-are block failed.", exc_info=True)
             return ""
@@ -1098,7 +1375,7 @@ class Harness:
         or, while a turn goes on, with what it has used so far."""
         tokens, context = self._tokens, self._context
         calls = getattr(self._agent, "calls", None)
-        if self._in_turn and calls is not None:
+        if self._busy and calls is not None:
             tokens = usage.add(tokens or usage.zero(), calls.so_far())
             used = calls.reading()
             if used:
@@ -1350,12 +1627,14 @@ class Harness:
         while True:
             item = await self._get()
             self._after_turn = False
-            if item is None:
+            if item is None or not await self._until_cli_idle():
                 return None
             # Everything waiting is taken now: an urgent line after this
             # cuts the next turn short.
             self._urgent.clear()
             batch = [item] + self._drain()
+            if self._questions is not None:
+                self._questions.given()
             ended = any(isinstance(line, _WatchEnded) for line in batch)
             if not ended and _last_line(batch):
                 # Its end comes right after: one turn, not two.
@@ -1403,7 +1682,7 @@ class Harness:
                 )
                 if said:
                     prompt = f"{prompt}\n\n{said}"
-                return prompt
+                return self._timed(prompt)
 
     async def _rewatch(self, prompt: Optional[str]) -> Optional[str]:
         """The watch gave up: wait for the app to come back and watch again,

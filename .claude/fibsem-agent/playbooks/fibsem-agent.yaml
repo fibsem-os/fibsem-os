@@ -46,11 +46,20 @@ session:
   # One fibsem tool call still unanswered after this many minutes comes back
   # to the agent as an error. Mills and overviews answer at once and run on.
   call_limit_min: 20
+  # A turn owed (going on, or lines waiting) with nothing from the agent's CLI
+  # for this many minutes is cut short with a CHECK line; still nothing 10 min
+  # later, the CLI restarts in a fresh context (3 a run), then the operator is
+  # told. A workflow is never stopped.
+  watchdog_min: 60
+  # on: each prompt ends with the time, as facts: the clock, how long this run
+  # and the plan's current step have gone, and the plan's next deadline. Never
+  # a budget or a countdown. Off until runs with and without it are compared.
+  time_line: off
   # Every turn re-reads the whole context, so a large one costs more each step.
   # Above context_suggest (tokens) the agent is told once, at a natural point
   # (a workflow, task or command ended, nothing failed or waiting on it), that
   # it may start a fresh context there (context_reset). Above context_ceiling
-  # one is due: it is asked at each natural point, more firmly after three.
+  # one is due: it is asked at each natural point, in the same words.
   context_suggest: 300000
   context_ceiling: 500000
   # The CLI compacts the context near this window (tokens, 100000 to 1000000):

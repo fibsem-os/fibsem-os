@@ -139,6 +139,24 @@ def test_the_operators_message_goes_to_its_run_after_its_next_call(runs):
     assert missed == [("autolamella-site-finder", "m2", "and D")]
 
 
+def test_the_harness_says_its_note_at_the_next_foreground_call(runs):
+    runs.called("b1", "autolamella-site-finder", True)
+    runs.started("b1", "task-b")
+    runs.called("w1", "fibsem-worker", False)
+    runs.started("w1", "task-w")
+    hook = background.deliver_hook(runs)
+    runs.tell_foreground("QUESTION WAITING: x")
+    # A background run's call doesn't take it.
+    assert _call(hook, "Read", {}, agent_id="task-b") == {}
+    # The lead's or a foreground worker's does, once.
+    said = _call(hook, "mcp__fibsem__grid_get", {}, agent_id="task-w")
+    assert said["hookSpecificOutput"]["additionalContext"] == "QUESTION WAITING: x"
+    assert _call(hook, "Read", {}) == {}
+    runs.tell_foreground("QUESTION WAITING: y")
+    said = _call(hook, "Read", {})
+    assert "QUESTION WAITING: y" in said["hookSpecificOutput"]["additionalContext"]
+
+
 def test_the_message_line_to_a_run_carries_it():
     line = watch_mod._message_line({"id": "ab12", "text": "hurry", "run": "toolu_9"})
     assert line.kind == watch_mod.MESSAGE
@@ -289,6 +307,50 @@ def _state(name):
     from claude_agent_sdk import SystemMessage
 
     return SystemMessage("session_state_changed", {"state": name})
+
+
+def test_the_cli_is_busy_while_it_says_a_turn_runs(runs):
+    pytest.importorskip("claude_agent_sdk")
+    agent, _ = _agent(runs)
+    assert not agent.busy
+    for state, busy in (("running", True), ("requires_action", True), ("idle", False)):
+        agent.cli_state = state
+        assert agent.busy is busy
+
+
+def test_the_clis_own_turn_ends_with_its_tokens_context_and_error(runs):
+    pytest.importorskip("claude_agent_sdk")
+    from claude_agent_sdk import AssistantMessage, TextBlock
+
+    agent, cli = _agent(runs)
+    own = []
+    agent.on_own_turn = own.append
+    counts = {"input_tokens": 10, "output_tokens": 5}
+
+    async def main():
+        reader = asyncio.ensure_future(agent.between_turns())
+        cli.stream.put_nowait(
+            AssistantMessage(
+                [TextBlock("Read the sites.")],
+                "opus",
+                error="rate_limit",
+                usage=counts,
+                message_id="m1",
+            )
+        )
+        cli.stream.put_nowait(_result(1.5, {"kind": "task-notification"}))
+        for _ in range(50):
+            if own:
+                break
+            await asyncio.sleep(0.01)
+        reader.cancel()
+
+    asyncio.run(main())
+    (end,) = own
+    assert end.cost_usd == 1.5 and end.error == "rate_limit"
+    assert end.tokens["input"] == 10 and end.tokens["output"] == 5
+    # Counted with that turn, not carried into the next of the harness's.
+    assert agent.calls.so_far()["input"] == 0
 
 
 def test_a_prompt_the_cli_merged_into_its_own_turn_ends_with_that_turn(runs):

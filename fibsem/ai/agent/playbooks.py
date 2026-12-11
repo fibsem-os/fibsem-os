@@ -18,6 +18,8 @@
       wake_max_min: 240              # the longest wake-up the agent can set
       deadline_warn_min: 30          # a deadline wakes it this long before
       quiet_min: 20                  # a quiet running workflow wakes it after
+      watchdog_min: 60               # a turn owed and silent this long is cut short
+      time_line: off                 # on: each prompt ends with the time (`harness.clock`)
       wake_on_watch: digest          # what wakes it at Watch: all or digest
       wake_on_assist: all            # ... at Assist
       wake_on_drive: all             # ... at Drive
@@ -135,6 +137,8 @@ SESSION = (
     "deadline_warn_min",
     "quiet_min",
     "call_limit_min",
+    "watchdog_min",
+    "time_line",
     "context_marks",
     "compact_window",
     "resume_max_context",
@@ -156,6 +160,7 @@ NUMBERS = {
     "deadline_warn_min": float,
     "quiet_min": float,
     "call_limit_min": float,
+    "watchdog_min": float,
     "compact_window": int,
     "resume_max_context": int,
     "context_suggest": int,
@@ -166,6 +171,9 @@ NUMBERS = {
 MODES = ("none", "files", "code")
 # Whether the agent reads and writes the lab's knowledge (the knowledge_* tools).
 KNOWLEDGE = ("on", "off")
+# The session settings that are on or off: YAML reads a bare on or off as
+# true or false.
+ON_OFF = ("knowledge", "time_line")
 KNOWLEDGE_TOOLS = ("knowledge_list", "knowledge_get", "knowledge_write")
 LEVELS = ("watch", "assist", "drive")
 
@@ -199,6 +207,14 @@ class SessionSettings:
     """The longest one fibsem tool call may hold the agent's turn, in minutes:
     a call still unanswered then comes back as an error. None is
     `harness.settings.CALL_LIMIT_MIN`."""
+    watchdog_min: Optional[float] = None
+    """A turn owed with nothing from the agent's CLI this many minutes is cut
+    short, and then the CLI restarted (`harness.watchdog`). None is
+    `harness.settings.WATCHDOG_MIN`."""
+    time_line: Optional[str] = None
+    """``on`` ends each prompt with the time: the clock, how long the run and
+    the plan's current step have gone, and the next deadline
+    (`harness.clock`). None is off."""
     context_marks: Optional[List[int]] = None
     """Context sizes, in tokens, at which the agent is told once how full its
     context is (`handoff.Marks`)."""
@@ -215,7 +231,7 @@ class SessionSettings:
     point (`handoff.natural_point`), that it may call context_reset there."""
     context_ceiling: Optional[int] = None
     """Above this many tokens, a fresh context is due: the agent is asked for
-    one at each natural point, more firmly after a few, until it resets. The
+    one at each natural point, in the same words, until it resets. The
     CLI's compaction (``compact_window``) is the backstop."""
     wake_on_watch: Optional[str] = None
     """What wakes the agent at Watch until it sets its own (`wake_policy`):
@@ -657,12 +673,11 @@ def _session(value: Any, path: Path, efforts=()) -> SessionSettings:
     if unknown:
         raise PlaybookError(f"{path}: unknown session setting(s) {', '.join(unknown)}")
     found = {}
-    for key in ("level", "model", "effort", "mode", "knowledge", "folder", *WAKE_ON):
+    for key in ("level", "model", "effort", "mode", "folder", *ON_OFF, *WAKE_ON):
         given = value.get(key)
         if given is None:
             continue
-        if isinstance(given, bool) and key == "knowledge":
-            # YAML reads a bare on or off as true or false
+        if isinstance(given, bool) and key in ON_OFF:
             given = "on" if given else "off"
         if not isinstance(given, str) or not given.strip():
             raise PlaybookError(f"{path}: session {key} must be text")
@@ -687,8 +702,9 @@ def _session(value: Any, path: Path, efforts=()) -> SessionSettings:
         raise PlaybookError(f"{path}: session level is one of {', '.join(LEVELS)}")
     if found.get("mode", "none") not in MODES:
         raise PlaybookError(f"{path}: session mode is one of {', '.join(MODES)}")
-    if found.get("knowledge", "on") not in KNOWLEDGE:
-        raise PlaybookError(f"{path}: session knowledge is on or off")
+    for key in ON_OFF:
+        if found.get(key, "on") not in KNOWLEDGE:
+            raise PlaybookError(f"{path}: session {key} is on or off")
     for key in WAKE_ON:
         if found.get(key, "all") not in wake_lines.WAKE_MODES:
             raise PlaybookError(
