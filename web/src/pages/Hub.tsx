@@ -6,7 +6,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { Check, ListFilter, Minus, Plus, Square, Trash2, X } from "lucide-react";
+import { Check, ListFilter, Lock, Minus, Plus, Square, Trash2, X } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardTitle, Facts } from "@/components/ui/card";
@@ -617,7 +617,13 @@ function InstrumentView({
         <p className="m-0 text-[13px] text-destructive">{(stop.error as Error).message}</p>
       )}
       {instrument.reachable === false ? (
-        <NotReachable key={instrument.name} instrument={instrument} simulated={simulated} />
+        // A simulator the Hub runs but that doesn't answer is stuck, not
+        // stopped: it is tested like any other, never started a second time.
+        <NotReachable
+          key={instrument.name}
+          instrument={instrument}
+          simulated={simulated && !simulator?.running}
+        />
       ) : !instrument.paired ? (
         <PairCard key={instrument.name} instrument={instrument} simulated={simulated} />
       ) : instrument.reachable === null ? (
@@ -754,6 +760,20 @@ function NewInstrument({
 }
 
 /** The key the agents on this hub computer use. Write-only, as a gateway's keys. */
+/** Beside a card's title: what it holds is changed only at this computer or
+ * from a browser paired there as admin. */
+function AdminOnly() {
+  return (
+    <span
+      className="flex items-center gap-1 rounded border border-border px-1.5 py-0.5 text-[11px] font-normal text-muted-foreground"
+      title="Changed only at this computer, on the Hub's own page, or from a browser paired there with agent-hub pair --admin."
+    >
+      <Lock size={11} />
+      Admin only
+    </span>
+  );
+}
+
 function HubKeys() {
   const secrets = useQuery({
     queryKey: ["hub/secrets"],
@@ -761,7 +781,10 @@ function HubKeys() {
   });
   return (
     <Card className="flex flex-col gap-1">
-      <CardTitle className="mb-1.5">Keys</CardTitle>
+      <CardTitle className="mb-1.5 flex items-center gap-2">
+        Keys
+        <AdminOnly />
+      </CardTitle>
       {secrets.error && (
         <p className="m-0 text-[13px] text-destructive">{(secrets.error as Error).message}</p>
       )}
@@ -903,15 +926,15 @@ function HubChanges() {
         {events.map((e, i) => (
           <div
             key={`${e.at}-${i}`}
-            className="grid grid-cols-1 gap-0.5 border-t border-border py-2 text-[13px] sm:grid-cols-[170px_84px_minmax(0,1fr)_auto] sm:gap-3"
+            className="flex flex-col gap-0.5 border-t border-border py-2 text-[13px]"
           >
-            <span className="text-muted-foreground tabular-nums">{fmt.when(e.at)}</span>
-            <span className="text-muted-foreground">{EVENT_KINDS[e.kind] ?? e.kind}</span>
             <span className={cn("min-w-0 break-words", !e.ok && WARN)}>
               {e.instrument && <span className="font-semibold">{e.instrument}: </span>}
               {e.what}
             </span>
-            <span className="text-muted-foreground">{e.who}</span>
+            <span className="text-xs text-muted-foreground">
+              <span className="tabular-nums">{fmt.when(e.at)}</span> · {EVENT_KINDS[e.kind] ?? e.kind} · {e.who}
+            </span>
           </div>
         ))}
         {history.data?.more && (
@@ -1063,12 +1086,15 @@ function AgentsLimit() {
   const wanted = /^\d+$/.test(value.trim()) ? Number(value.trim()) : null;
   return (
     <Card className="flex flex-col gap-2">
-      <CardTitle>Agents</CardTitle>
+      <CardTitle className="flex items-center gap-2">
+        Agents
+        <AdminOnly />
+      </CardTitle>
       <div className="flex flex-wrap items-center gap-2.5 text-[13px]">
         <span className="flex items-center gap-1.5">
           Agents with no instrument at once
           <Hint>
-            How many agents with no instrument this hub computer runs at the same time. An instrument's agent is not counted. Changed only at this computer, on the Hub's own page.
+            How many agents with no instrument this hub computer runs at the same time. An instrument's agent is not counted.
           </Hint>
         </span>
         <span className="flex-1" />
@@ -1144,7 +1170,12 @@ export function HubPage() {
         simulator={{ pending: simulator.isPending, hint: SIMULATOR_HINT, start: () => simulator.mutate("start") }}
       />
       <main className="min-w-0 flex-1 overflow-auto">
-        <div className="flex max-w-[860px] flex-col gap-3 px-4 py-5 sm:px-6">
+        <div
+          className={cn(
+            "flex flex-col gap-3 px-4 py-5 sm:px-6",
+            tab === "settings" ? "max-w-[1200px]" : "max-w-[860px]",
+          )}
+        >
           {(hub.error ?? simulator.error) && (
             <p className="m-0 text-[13px] text-destructive">
               {((hub.error ?? simulator.error) as Error).message}
@@ -1209,10 +1240,14 @@ export function HubPage() {
           {tab === "settings" && (
             <>
               <h1 className="m-0 text-[17px] font-semibold">Settings</h1>
-              <HubKeys />
-              <AgentsLimit />
-              <HubSettings version={health.data?.version} onQuit={() => setStopped(Date.now())} />
-              <HubChanges />
+              <div className="grid grid-cols-1 items-start gap-3 xl:grid-cols-[minmax(0,1fr)_320px]">
+                <div className="flex min-w-0 flex-col gap-3">
+                  <HubKeys />
+                  <AgentsLimit />
+                  <HubSettings version={health.data?.version} onQuit={() => setStopped(Date.now())} />
+                </div>
+                <HubChanges />
+              </div>
             </>
           )}
         </div>

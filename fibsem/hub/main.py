@@ -4,7 +4,8 @@
 Hub's rows), or until Ctrl-C with ``--no-window`` or where no window can open.
 ``open`` opens its page in this computer's browser, ``status`` lists the instruments
 as the running hub last read them, ``pair`` shows a code that signs a browser
-on another computer in, ``shortcut`` puts an "Agent Hub" shortcut on the
+on another computer in (``--admin``: one that may also change the agents'
+setup), ``shortcut`` puts an "Agent Hub" shortcut on the
 Desktop, and ``stop`` stops it. The shortcut runs ``agent-hub-open``: it starts
 the Hub when none runs and brings its window to the front.
 """
@@ -34,7 +35,7 @@ from fibsem.gateway.main import pythonw
 from fibsem.hub.agents import HubAgents, stored_key
 from fibsem.hub.history import HubHistory
 from fibsem.hub.hub import Hub
-from fibsem.hub.server import build_hub_app, hub_auth
+from fibsem.hub.server import ADMIN, build_hub_app, hub_auth
 from fibsem.hub.simulator import Simulator
 from fibsem.server.uvicorn_server import Server
 from fibsem.tools.apps import HUB
@@ -96,7 +97,12 @@ def _parser() -> argparse.ArgumentParser:
     )
     commands.add_parser("open", help="Open the hub's page in this computer's browser.")
     commands.add_parser("status", help="List the instruments as last read.")
-    commands.add_parser("pair", help="Show a code that signs a browser in.")
+    pair_ = commands.add_parser("pair", help="Show a code that signs a browser in.")
+    pair_.add_argument(
+        "--admin",
+        action="store_true",
+        help="A browser that may also change the agents' setup, as this computer's page does.",
+    )
     commands.add_parser(
         "shortcut", help='Put an "Agent Hub" shortcut on the Desktop that opens it.'
     )
@@ -382,11 +388,17 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         if args.command == "status":
             return _status()
         if args.command == "pair":
-            answer = _ask("/pairing", "POST", {"role": "operator"})
+            admin = getattr(args, "admin", False)
+            answer = _ask(
+                "/pairing",
+                "POST",
+                {"role": "operator", "grants": [ADMIN] if admin else []},
+            )
             if answer is None:
                 print("No hub runs here. Start it with: agent-hub")
                 return 1
-            print(f"Pairing code: {answer['code']} (5 minutes).")
+            what = " for an admin browser" if admin else ""
+            print(f"Pairing code{what}: {answer['code']} (5 minutes).")
             return 0
         if args.command == "stop":
             if _ask("/hub/quit", "POST", {}) is None:

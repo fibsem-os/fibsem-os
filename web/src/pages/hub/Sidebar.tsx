@@ -177,7 +177,8 @@ const ROW_ACTION =
 /** An instrument in one line: why it can't be used, else its agent. */
 function instrumentLine(i: Instrument, onHubPc?: HubPcAgent): string {
   if (i.reachable === null) return "Reading…";
-  if (!i.reachable) return "Not Available";
+  // Its agent here keeps going and asks for the slot again once it answers.
+  if (!i.reachable) return onHubPc ? "Link down, trying again" : "Not Available";
   if (!i.paired) return "Not paired";
   if (!i.agent && !onHubPc) return "No agent";
   if (onHubPc?.state === "away") return "Link down, trying again";
@@ -679,7 +680,14 @@ export function HubSidebar({
     <nav className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto border-b border-border px-3 py-3 sm:border-r sm:border-b-0 sm:py-5">
       <div className="flex items-start px-3 pb-3">
         <div className="min-w-0 flex-1">
-          <div className="text-[15px] font-semibold">Agent Hub</div>
+          <button
+            type="button"
+            title="The Hub's page"
+            onClick={() => go({ tab: "instruments" })}
+            className="cursor-pointer border-0 bg-transparent p-0 text-left text-[15px] font-semibold text-inherit hover:underline"
+          >
+            Agent Hub
+          </button>
           <div className="truncate text-xs text-muted-foreground">{location.host}</div>
         </div>
         <Button
