@@ -306,6 +306,8 @@ class SimpleMode(Protocol):
 
     def start_simple(self, step: str) -> Dict[str, Any]: ...
 
+    def simple_correlation(self, item_name: str) -> Dict[str, Any]: ...
+
 
 PARTS = {
     ITEMS: Items,

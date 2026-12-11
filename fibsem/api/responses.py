@@ -1303,6 +1303,20 @@ class SimpleSite:
 
 
 @dataclass
+class SimpleCorrelation:
+    """What a lamella's correlation starts from: its FIB image and FM stack
+    (paths in the experiment), and its last run's points and RMS error."""
+
+    fib: Optional[str]
+    fm: Optional[str]
+    run: Optional[str]
+    fib_points: List[List[float]]
+    fm_points: List[List[float]]
+    poi_points: List[List[float]]
+    rms_error_px: Optional[float]
+
+
+@dataclass
 class Requeued:
     queued: bool
     item_id: Optional[str] = None

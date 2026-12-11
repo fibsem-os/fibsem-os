@@ -13,7 +13,12 @@ from typing import TYPE_CHECKING, Any, Dict, Optional
 from pydantic import BaseModel, Field
 
 from fibsem.api.parts import SIMPLE_MODE
-from fibsem.api.responses import RunStarted, SimpleSite, SimpleState
+from fibsem.api.responses import (
+    RunStarted,
+    SimpleCorrelation,
+    SimpleSite,
+    SimpleState,
+)
 from fibsem.server.app_routes import _router, _served, _typed
 
 if TYPE_CHECKING:
@@ -66,6 +71,16 @@ def build_simple_read_router(context: "AppContext") -> "APIRouter":
     def simple_preview(item_name: str, body: Optional[ShapeBody] = None):
         # A POST because the shape is a body; it saves nothing.
         return _typed(simple.simple_site(item_name, (body or ShapeBody()).values))
+
+    @router.get(
+        "/simple/items/{item_name}/correlation",
+        response_model=SimpleCorrelation,
+        tags=[SIMPLE_MODE],
+    )
+    def simple_correlation(item_name: str):
+        """The lamella's FIB image and FM stack to correlate, and the points
+        its last correlation kept."""
+        return _typed(simple.simple_correlation(item_name))
 
     return _served(router, context)
 

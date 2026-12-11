@@ -18,6 +18,7 @@ from qtpy.QtWidgets import QAction, QDialog, QMainWindow, QMessageBox, QTabWidge
 import fibsem.config as fibsem_cfg
 from fibsem import unreleased
 from fibsem.applications.autolamella.ui.coincidence.menu import CoincidenceMenu
+from fibsem.gateway.launch import open_page
 from fibsem.structures.settings import BeamType
 from fibsem.theme.tokens import GRAY_ICON_COLOR
 from fibsem.tools.apps import AUTOLAMELLA, GATEWAY, App, apps
@@ -214,6 +215,11 @@ class MainMenuBar(QObject):
             self._actions.fm_image_viewer
         )
         view_menu.addAction(self.action_open_fm_image_viewer)
+
+        # The guided web version of this app, for this experiment and microscope.
+        self.action_open_simple_mode = QAction("Simple Mode in Browser...", self._host)
+        self.action_open_simple_mode.triggered.connect(_open_simple_mode)
+        view_menu.addAction(self.action_open_simple_mode)
 
         view_menu.addSeparator()
         self.action_toast_problems_only = QAction(
@@ -805,3 +811,8 @@ class MainMenuBar(QObject):
             )
         )
         worker.start()
+
+
+def _open_simple_mode() -> None:
+    """Simple mode's web page, from the gateway, signed in as the operator."""
+    open_page("simple")
