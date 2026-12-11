@@ -109,8 +109,15 @@ class SemToFmCalibration:
     session's, and Cancel puts it back (`restore`).
     """
 
-    def __init__(self, microscope: Any, configuration_path: Optional[str] = None):
+    def __init__(
+        self,
+        microscope: Any,
+        configuration_path: Optional[str] = None,
+        orientation: Optional[str] = None,
+    ):
         self.microscope = microscope
+        # The orientation to measure the travel in: None for the FM's first listed.
+        self.orientation = orientation
         self.movement = microscope.stage_movement
         self.configuration_path = configuration_path or getattr(
             microscope, "configuration_path", None
@@ -127,18 +134,25 @@ class SemToFmCalibration:
     # -- where the stage is -------------------------------------------------------
 
     def fm_orientation(self) -> str:
-        """The orientation the FM images from: the first its device names."""
-        return self.microscope.system.stage.devices["FM"].available_orientations[0]
+        """The orientation the travel is measured in: the one asked for, which the
+        FM's device has to list, else the first it lists."""
+        listed = self.microscope.system.stage.devices["FM"].available_orientations
+        if self.orientation is not None and self.orientation not in listed:
+            raise CalibrationRefused(
+                f"The FM images from {' or '.join(listed)}, not {self.orientation}."
+            )
+        return self.orientation or listed[0]
 
     def fm_pose_difference(self) -> Tuple[float, float]:
         """How far the FM's pose is from FIB's, (rotation, tilt) in degrees, refused
-        when either is more than `MAX_FM_POSE_DIFFERENCE`."""
+        when either is more than `MAX_FM_POSE_DIFFERENCE`. An orientation asked
+        for by name is on the FM's list on purpose, and is not refused."""
         fib = self.microscope.stage_movement.orientation("FIB")
         fm = self.microscope.stage_movement.orientation(self.fm_orientation())
         dr = float(np.degrees(np.arctan2(np.sin(fm.r - fib.r), np.cos(fm.r - fib.r))))
         dt = float(np.degrees(fm.t - fib.t))
         for what, difference in (("rotation", dr), ("tilt", dt)):
-            if abs(difference) > MAX_FM_POSE_DIFFERENCE:
+            if self.orientation is None and abs(difference) > MAX_FM_POSE_DIFFERENCE:
                 raise CalibrationRefused(
                     f"The FM's pose is {difference:.1f}° from FIB's in {what}, more "
                     f"than {MAX_FM_POSE_DIFFERENCE:.0f}°: check the FM entry's pose."
@@ -249,7 +263,7 @@ class SemToFmCalibration:
         the FM entry's nominal origin. The one travel the gate lets through."""
         self._require_at_beams(self.fm_orientation())
         with self.movement.calibrating():
-            self.movement.move_to_device("FM")
+            self.movement.move_to_device("FM", orientation=self.orientation)
 
     def capture_fm(self) -> Site:
         """The site under the objective, once the operator has centred it."""
@@ -312,7 +326,7 @@ class SemToFmCalibration:
                 ]
             if move == "travel":
                 with movement.calibrating():
-                    steps = movement.plan_move_to_device("FM")
+                    steps = movement.plan_move_to_device("FM", self.orientation)
             elif move == "back":
                 site = self.sites[-1] if self.sites else None
                 if site is None or site.fm is None:
@@ -423,6 +437,7 @@ class SemToFmCalibration:
             when=now_iso(),
             sites=summary["sites"],
             checked=summary["checked"],
+            orientation=self.orientation,
         )
 
     def save(self) -> DeviceCalibration:
@@ -430,13 +445,21 @@ class SemToFmCalibration:
         the configuration, and use them from now on."""
         calibration = self.result()
         stage = self.microscope.system.stage
+        # One record for each orientation: the first measured holds the others.
+        main, record = stage.device_calibration, calibration
+        default = stage.devices["FM"].available_orientations[0]
+        if main is not None and self.fm_orientation() != (main.orientation or default):
+            main.others[self.fm_orientation()] = calibration
+            record = main
+        elif main is not None:
+            calibration.others = dict(main.others)
         if self.configuration_path:
             utils.write_device_calibration(
                 self.configuration_path,
-                calibration.to_dict(),
+                record.to_dict(),
                 tuple(stage.rotation_centre_correction),
             )
-        stage.device_calibration = calibration
+        stage.device_calibration = record
         self._correction_before = tuple(stage.rotation_centre_correction)
         logger.info(
             f"Saved the Fluorescence Microscope Travel calibration: travel {calibration.translation()}"

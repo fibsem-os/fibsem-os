@@ -31,6 +31,11 @@ from fibsem.geometry.frames import (
     in_plane_slide,
     views_back,
 )
+from fibsem.geometry.kinematics import (
+    StageTree,
+    sample_move_tree,
+    stage_model_active,
+)
 from fibsem.structures.settings import BeamType, FibsemStagePosition
 from fibsem.structures.system import FibsemHardwareGeometry
 
@@ -88,6 +93,11 @@ def view_corrected_stage_movement(
         (dy, dz) stage movement, in metres.
     """
     flip = _image_y_flip(geometry, view_tilt, stage_rotation, stage_tilt)
+    if stage_model_active("moves"):
+        _, y_move, z_move = sample_move_tree(geometry).move_along_sample(
+            0.0, flip * expected_y, view_tilt, stage_rotation, stage_tilt
+        )
+        return y_move, z_move
     return in_plane_move(
         StageModel.from_geometry(geometry),
         flip * expected_y,
@@ -200,6 +210,11 @@ def image_to_stage_delta(
         FibsemStagePosition: relative movement along the stage axes.
     """
     flip = _image_y_flip(geometry, view_tilt, stage_rotation, stage_tilt)
+    if stage_model_active("moves"):
+        x_move, y_move, z_move = sample_move_tree(geometry).move_along_sample(
+            dx, flip * dy, view_tilt, stage_rotation, stage_tilt
+        )
+        return FibsemStagePosition(x=x_move, y=y_move, z=z_move, r=0, t=0)
     x_move, y_move, z_move = in_plane_slide(
         StageModel.from_geometry(geometry),
         dx,
@@ -250,6 +265,12 @@ def vertical_move_delta(
     if turned_over:
         dy *= -1.0
 
+    if stage_model_active("along_view"):
+        # Along the electron view, so far that the ion view sees dy.
+        _, y_move, z_move = StageTree().move_along_view(
+            0.0, stage_tilt, seen_tilt=column_tilt, dy=dy * relaxation
+        )
+        return FibsemStagePosition(x=dx, y=y_move, z=z_move)
     z_move = dy / np.sin(column_tilt) * relaxation
 
     return FibsemStagePosition(

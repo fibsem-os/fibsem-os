@@ -64,6 +64,7 @@ def test_fib_to_fm_and_back_round_trips():
     assert (back.r, back.t) == (FIB.r, FIB.t)
 
 
+@pytest.mark.usefixtures("todays_rules")
 def test_without_exact_rotation_the_few_degrees_leave_x_and_y():
     start = _at(2038.0, -3013.42, FIB)
     moved = repose(start, FIB, FM, HYDRA_CENTRE)

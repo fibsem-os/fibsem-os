@@ -27,6 +27,7 @@ from qtpy.QtWidgets import (
 )
 
 from fibsem import constants
+from fibsem.geometry.kinematics import looks_from_below
 from fibsem.imaging.export import image_fields, z_stack
 from fibsem.structures.image import FibsemImage
 from fibsem.structures.settings import BeamType
@@ -1151,7 +1152,7 @@ class MicroscopeViewController(QObject):
             stage = microscope.system.stage
             # Only an objective under the stage: an offset FM is a station the stage
             # drives to, not something in this view.
-            objective_below = microscope.fm is not None and microscope._fm_is_a_pose()
+            objective_below = microscope.fm is not None and looks_from_below(microscope)
             chamber.set_stage(
                 stage_position,
                 orientation=orientation,

@@ -32,7 +32,9 @@ from typing import TYPE_CHECKING, Optional, Protocol, Tuple
 import numpy as np
 
 from fibsem.fm.reprojection import project_image_point, project_stage_position
+from fibsem.geometry.kinematics import DeviceFrame, StageTree, stage_model_active
 from fibsem.geometry.movement import (
+    _image_y_flip,
     beam_view_tilt,
     inverse_view_corrected_dy,
     view_corrected_stage_movement,
@@ -122,6 +124,8 @@ class FMStageProjection:
     geometry: "FibsemHardwareGeometry"
     pixel_size: float
     shape: Tuple[int, int]  # (height, width)
+    # Where the objective focuses, for the stage tree; None reads as the beams' focus.
+    device: Optional[DeviceFrame] = None
 
     @classmethod
     def from_microscope(
@@ -152,6 +156,7 @@ class FMStageProjection:
                 geometry=microscope.fm_image_geometry(),
                 pixel_size=pixel_size,
                 shape=(height, width),
+                device=StageTree.from_microscope(microscope).devices.get("FM"),
             )
         except Exception as e:
             logger.debug(f"Could not read the live FM geometry: {e}")
@@ -179,7 +184,7 @@ class FMStageProjection:
         self, position: FibsemStagePosition, base: FibsemStagePosition
     ) -> Tuple[float, float]:
         point = project_stage_position(
-            position, base, self.pixel_size, self.shape, self.geometry
+            position, base, self.pixel_size, self.shape, self.geometry, self.device
         )
         # `project_stage_position` answers in pixels measured from the corner; the
         # frame wants metres measured from the centre.
@@ -293,6 +298,14 @@ class BeamStageProjection:
     def to_plane(
         self, position: FibsemStagePosition, base: FibsemStagePosition
     ) -> Tuple[float, float]:
+        if stage_model_active("drawing"):
+            # The tree carries the site through both positions' rotation and tilt, so
+            # any turn between them is drawn, not only a half turn.
+            view = self._view_tilt()
+            tree = StageTree.from_geometry(self.geometry)
+            x, y = tree.project(position, base, view)
+            flip = _image_y_flip(self.geometry, view, base.r or 0.0, base.t or 0.0)
+            return self._scan_rotated(x, -flip * y)
         position = self._compucentric_corrected(
             position, base, self.geometry.rotation_centre
         )
@@ -362,6 +375,15 @@ class BeamStageProjection:
 
         if position.r is None or base.r is None:
             return position
+        if stage_model_active("drawing"):
+            if np.isclose(position.r, base.r, atol=1e-12):
+                return position
+            # The same site at the base's rotation, for any turn between the two.
+            cx, cy = rotation_centre or (0.0, 0.0)
+            tree = StageTree(rotation_centre=(cx, cy))
+            placed = tree.move_to_view(position, (base.r, position.t or 0.0))
+            placed.t = position.t
+            return placed
         dr = abs(np.rad2deg(base.r - position.r))
         if not np.isclose(dr, 180, atol=2):
             return position
