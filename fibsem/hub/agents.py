@@ -11,7 +11,9 @@ chat, plan and record are kept here, on an Agent Server the Hub holds for
 the session (`fibsem.hub.agent_servers`), which follows the instrument's
 events: people see and message the agent while the gateway is out of reach.
 A session started before that kept them at the instrument, and is carried
-on there (`RECORD_AT`). The gateway still owns
+on there (`RECORD_AT`). Such an agent may also start while its gateway
+doesn't answer: it waits for the instrument, and its slot is asked for until
+given. The gateway still owns
 the instrument's one agent slot. The hub asks it for the slot
 (``POST /gateway/agent/slot``), and the gateway answers the agent's token,
 made as it makes a local agent's, once: it is kept in memory and in the
@@ -136,6 +138,8 @@ _AWAY = ("lost_slot",)
 _LATER = ("busy", "not_ready")
 # Who did what the Hub does by itself, in its history.
 BY_HUB = "the Hub"
+# Why an agent started while its gateway didn't answer is away.
+WAITING = "waiting for the instrument"
 # Where an instrument session keeps its chat, plan and record, in its
 # ``about``: here (`HUB`). One without it, started before, keeps them at
 # the instrument, and is carried on so.
@@ -206,6 +210,9 @@ class _Held:
     # An instrument's agent's token at its Agent Server here, in memory only;
     # None for one that keeps its record at the instrument.
     host_token: Optional[str] = None
+    # What its slot is asked for with, until the gateway first gives it: an
+    # agent started while its gateway didn't answer.
+    pending: Optional[Dict[str, Any]] = None
 
 
 class HubAgents:
@@ -527,21 +534,20 @@ class HubAgents:
             if not resumed or (had is not None and (had / WORK).is_dir()):
                 more = [*more, "--files"]
         instrument = self._may_run(name) if name is not None else None
-        slot: Optional[Tuple[str, Any]] = None
+        slot: Tuple[Optional[str], Any, Optional[Dict[str, Any]]] = (None, {}, None)
         if name is not None:
-            slot = self._take(
-                name, session_id, playbook, goal, level, budget_usd, replace
-            )
+            body = _slot_body(session_id, playbook, goal, level, budget_usd, replace)
+            slot = self._take_or_wait(name, session_id, body, on_hub)
         with self._lock:
             # Held from the asking until the agent is kept, with no gap.
             self._starting.discard(name)
+            token, answer, pending = slot
             if name is None:
                 key, playbook, lease, host_token = session_id, PLAYBOOK, 0.0, None
                 token = self._open_plain(session_id)
                 reach = ["--host", self._address(session_id)]
             else:
                 key = name
-                token, answer = cast(Tuple[str, Any], slot)
                 if self._stop.is_set():
                     self._release(name, session_id)
                     raise GatewayRefused(
@@ -553,18 +559,9 @@ class HubAgents:
                     name, cast(Instrument, instrument), session_id, on_hub
                 )
             now = self._clock()
-            about = {
-                "started": timestamps.now().isoformat(),
-                "instrument": name,
-                "playbook": playbook,
-                "goal": goal,
-                **({"level": level} if name is not None else {}),
-                **({RECORD_AT: HUB} if name is not None and on_hub else {}),
-                "who": who,
-                "budget_usd": budget_usd,
-                **({"resumed": True} if resumed else {}),
-                **({"settings": settings} if settings else {}),
-            }
+            about = _about(name, playbook, goal, level, who, budget_usd, on_hub)
+            about.update({"resumed": True} if resumed else {})
+            about.update({"settings": settings} if settings else {})
             args = ["--playbook", playbook, *reach]
             for option in ("model", "effort"):
                 if resumed and record.get(option):
@@ -582,6 +579,8 @@ class HubAgents:
                 args=list(args),
                 instrument=name,
                 host_token=host_token,
+                pending=pending,
+                **({"state": "away", "why": WAITING} if pending else {}),
             )
             self._ended.pop(key, None)
             self._failing.pop(key, None)
@@ -685,14 +684,23 @@ class HubAgents:
         """How the agent of *name* reaches its instrument, and *on_hub* its
         Agent Server here: its arguments for that, and its token there. Not
         *on_hub*: a session that kept its record at the instrument, or a Hub
-        started without what an Agent Server needs."""
-        reach = ["--url", self._hub.reach(instrument)]
+        started without what an Agent Server needs. Raises `GatewayRefused`
+        when the instrument can't be reached and never was."""
+        try:
+            url: Optional[str] = self._hub.reach(instrument)
+        except OSError as down:
+            # Started while its gateway doesn't answer (`_take_or_wait`):
+            # where it was last reached, made right once the slot is given.
+            url = self._hub.kept_reach(instrument) if on_hub else None
+            if url is None:
+                raise GatewayRefused(503, "unreachable", str(down)) from None
+        reach = ["--url", url]
         if not on_hub:
             return reach, None
-        token = self._open_linked(name, session_id)
+        token = self._open_linked(name, session_id, url)
         return [*reach, "--host", self._address(session_id)], token
 
-    def _open_linked(self, name: str, session_id: str) -> str:
+    def _open_linked(self, name: str, session_id: str, url: str) -> str:
         """The agent's token at the Agent Server opened for session
         *session_id* of instrument *name*. The server follows the
         instrument's events and presses its Stop through its gateway, with
@@ -707,7 +715,7 @@ class HubAgents:
                 409, "not_paired", f"This Hub is not paired with {name}'s gateway."
             )
         link = InstrumentLink(
-            hub.reach(hub.instrument(name)),
+            url,
             token,
             name=name,
             find=lambda: hub.reach(hub.instrument(name)),
@@ -730,37 +738,36 @@ class HubAgents:
                 f"An agent for {name} already runs on this computer: end it first.",
             )
 
-    def _take(
-        self,
-        name: str,
-        session_id: str,
-        playbook: str,
-        goal: Optional[str],
-        level: str,
-        budget_usd: Optional[float],
-        replace: bool,
-    ):
+    def _take_or_wait(
+        self, name: str, session_id: str, body: Dict[str, Any], on_hub: bool
+    ) -> Tuple[Optional[str], Any, Optional[Dict[str, Any]]]:
         """Ask *name*'s gateway for its slot: the agent's token and the
-        gateway's answer. No lock is held while it answers; *name* is marked
-        as starting meanwhile, and stays so for the caller when the slot was
-        given."""
+        gateway's answer. An agent that keeps its record here (*on_hub*) may
+        start while the gateway doesn't answer: it reads, plans and talks,
+        and its slot is asked for again until given (the last, *body*).
+        *name* stays marked as starting for the caller."""
+        try:
+            token, answer = self._take(name, session_id, body)
+        except GatewayRefused as refusal:
+            if not on_hub or refusal.status != 503:
+                raise
+            with self._lock:
+                self._free(name)
+                self._starting.add(name)
+            log.info("%s doesn't answer; its agent starts and waits: %s", name, refusal)
+            return None, {}, body
+        return token, answer, None
+
+    def _take(self, name: str, session_id: str, body: Dict[str, Any]):
+        """Ask *name*'s gateway for its slot (*body*): the agent's token and
+        the gateway's answer. No lock is held while it answers; *name* is
+        marked as starting meanwhile, and stays so for the caller when the
+        slot was given."""
         with self._lock:
             self._free(name)
             self._starting.add(name)
         try:
-            answer = self._hub.ask(
-                name,
-                "POST",
-                SLOT,
-                {
-                    "session_id": session_id,
-                    "playbook": playbook,
-                    "goal": goal or None,
-                    "level": level,
-                    "budget_usd": budget_usd,
-                    "replace": replace,
-                },
-            )
+            answer = self._hub.ask(name, "POST", SLOT, body)
             token = answer.get("token") if isinstance(answer, dict) else None
             if not isinstance(token, str) or not token:
                 self._release(name, session_id)
@@ -981,7 +988,9 @@ class HubAgents:
         held.tried = now
         body: Dict[str, Any] = {"session_id": held.session_id}
         route = f"{SLOT}/renew"
-        if held.why == "rejoin":
+        if held.pending is not None:
+            route, body = SLOT, dict(held.pending)
+        elif held.why == "rejoin":
             route, body = SLOT, {**body, "rejoin": True, "token": held.token}
         try:
             answer = self._hub.ask(
@@ -1001,7 +1010,7 @@ class HubAgents:
                 name,
             )
             with self._lock:
-                held.token = fresh
+                held.token, held.pending = fresh, None
                 held.back_at = self._clock()
             self._reach_again(name, held, agent)
             asked = self._clock()
@@ -1135,7 +1144,8 @@ class HubAgents:
                 else:
                     held.retry_s = min(held.retry_s * 2, RETRY_MAX_S)
                 held.state = "away"
-                held.why = "rejoin" if held.why == "rejoin" else str(refusal)
+                kept = held.why in ("rejoin", WAITING)
+                held.why = held.why if kept else str(refusal)
             return
         if reason in _AWAY and held.why != "rejoin":
             # The slot was freed while this hub was away: ask for it again as
@@ -1184,6 +1194,47 @@ class HubAgents:
         while not self._stop.is_set():
             self._kept("every", lambda _: self.poll(wait=False))
             self._stop.wait(POLL_S)
+
+
+def _slot_body(
+    session_id: str,
+    playbook: str,
+    goal: Optional[str],
+    level: str,
+    budget_usd: Optional[float],
+    replace: bool,
+) -> Dict[str, Any]:
+    """What a start asks an instrument's gateway for its slot with."""
+    return {
+        "session_id": session_id,
+        "playbook": playbook,
+        "goal": goal or None,
+        "level": level,
+        "budget_usd": budget_usd,
+        "replace": replace,
+    }
+
+
+def _about(
+    name: Optional[str],
+    playbook: str,
+    goal: Optional[str],
+    level: str,
+    who: str,
+    budget_usd: Optional[float],
+    on_hub: bool,
+) -> Dict[str, Any]:
+    """A session's ``about`` as its start says it: kept in its folder."""
+    return {
+        "started": timestamps.now().isoformat(),
+        "instrument": name,
+        "playbook": playbook,
+        "goal": goal,
+        **({"level": level} if name is not None else {}),
+        **({RECORD_AT: HUB} if name is not None and on_hub else {}),
+        "who": who,
+        "budget_usd": budget_usd,
+    }
 
 
 def _lease(answer: Any, default: float = 30.0) -> float:

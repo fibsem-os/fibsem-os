@@ -8,6 +8,7 @@ from types import SimpleNamespace
 import pytest
 
 from fibsem.ai.agent.manager import MANAGED, RECORD, write_json
+from fibsem.gateway.gateway import GatewayRefused
 from fibsem.hub.agent_servers import AT
 from fibsem.hub.agents import HUB, RECORD_AT, HubAgents
 from fibsem.hub.hub import Hub
@@ -165,3 +166,43 @@ def test_one_from_before_is_taken_back_when_the_hub_restarts(made, tmp_path):
     again = made.build()
     assert made.manager.agents["Scope 1"].state == "running"
     assert again.state()["agents"][0]["session_id"] == session_id
+
+
+def test_it_starts_while_its_gateway_does_not_answer_and_waits_for_the_slot(made):
+    made.slot.down = True
+    row = _start(made)
+    assert row["state"] == "away" and row["why"] == "waiting for the instrument"
+    _, _, args, env = made.manager.started[0]
+    # It reads, plans and talks on the Hub; nothing acts on the instrument yet.
+    assert "FIBSEM_SERVER_TOKEN" not in env and env["FIBSEM_HOST_TOKEN"]
+    assert args[args.index("--url") + 1] == URL
+    made.slot.down = False
+    made.now[0] += 4
+    made.agents.poll()
+    route, body = made.slot.calls[-1]
+    assert route == "/gateway/agent/slot" and body["level"] == "suggest"
+    assert "rejoin" not in body
+    # Given: it carries on with the slot's token.
+    assert made.manager.parked == ["Scope 1"]
+    assert made.manager.agents["Scope 1"].env["FIBSEM_SERVER_TOKEN"] == "agent-token"
+    row = made.agents._row(row["session_id"])
+    assert row["state"] == "running" and row["why"] is None
+
+
+def test_a_gateway_that_refuses_the_waiting_agent_ends_it(made):
+    made.slot.down = True
+    _start(made)
+    made.slot.down = False
+    made.slot.refuse["slot"] = "agent_running"
+    made.now[0] += 4
+    made.agents.poll()
+    assert made.manager.agents["Scope 1"].state == "ended"
+
+
+def test_without_its_record_here_it_does_not_start_while_the_gateway_is_away(made):
+    made.agents.servers = None
+    made.slot.down = True
+    with pytest.raises(GatewayRefused) as refused:
+        _start(made)
+    assert refused.value.status == 503
+    assert made.manager.started == []
