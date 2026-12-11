@@ -197,7 +197,7 @@ export function SessionMain({
     <div className="flex h-full min-w-0 flex-1 flex-col text-[13px] leading-[1.45]">
       <div className="flex min-h-[30px] items-center justify-end gap-2 px-4 pt-2.5 md:px-5">{switcher}</div>
       <div className="min-h-0 flex-1 overflow-auto">
-        <div className="mx-auto flex max-w-[720px] flex-col gap-10 px-6 pt-10 pb-8">
+        <div className="mx-auto flex min-h-full max-w-[720px] flex-col gap-10 px-6 pt-10 pb-6">
           <section className="flex flex-col gap-2" aria-live="polite">
             <div className="flex items-center gap-2 text-[12.5px] text-muted-foreground">
               <span className={cn("block size-2 shrink-0 rounded-full", DOT[tone])} aria-hidden />
@@ -219,7 +219,8 @@ export function SessionMain({
             {!ended && runs && <div className="mt-2">{runs}</div>}
           </section>
           {plan?.steps.length ? <PlanList plan={plan} onOpen={onOpenPlan} /> : null}
-          {setup.row}
+          {/* At the foot of the page, however short the plan. */}
+          {setup.row && <div className="mt-auto">{setup.row}</div>}
         </div>
       </div>
     </div>
