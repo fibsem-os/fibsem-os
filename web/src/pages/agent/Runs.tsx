@@ -16,7 +16,9 @@ export function RunTag({ call, running }: { call: TranscriptLine; running: boole
     <span
       className={cn(
         "rounded-full px-2 py-px text-[11px] font-semibold",
-        call.background ? "bg-primary/15 text-link" : "bg-muted text-muted-foreground",
+        call.background
+          ? "bg-primary/15 text-link"
+          : "bg-[color-mix(in_srgb,var(--fibsem-purple-color)_30%,transparent)] text-[color-mix(in_srgb,var(--fibsem-purple-color),white_45%)]",
       )}
       title={
         call.background
