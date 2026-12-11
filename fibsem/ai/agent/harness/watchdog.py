@@ -8,13 +8,21 @@ a CHECK line; still nothing `WATCHDOG_RESTART_S` later, the CLI is restarted
 in a fresh context of the same session (`RESTARTS_MAX` a run); past that, the
 operator is told once. It never stops a workflow: one waits at its next
 question anyway.
+
+It also watches the workflow's questions (`Questions`): one still waiting
+behind a long turn after `QUESTION_WAIT_S` is said to the agent at its next
+tool call, without cutting the turn short.
 """
 
 import time
 from datetime import timedelta
-from typing import List, Optional
+from typing import List, Optional, Tuple
 
-from fibsem.ai.agent.harness.settings import RESTARTS_MAX, WATCHDOG_RESTART_S
+from fibsem.ai.agent.harness.settings import (
+    QUESTION_WAIT_S,
+    RESTARTS_MAX,
+    WATCHDOG_RESTART_S,
+)
 from fibsem.util import timestamps
 
 # What `Watchdog.step` says to do.
@@ -124,3 +132,39 @@ def facts(transcript: List[dict], waiting: int) -> str:
         )
     said.append(f"{waiting} watcher line(s) were waiting for you.")
     return " ".join(said)
+
+
+# A workflow question still waiting behind the agent's turn: said once, at the
+# agent's next tool call (`background.Runs.tell_foreground`).
+QUESTION_WAITING = (
+    "QUESTION WAITING: the workflow asked {minutes:g} min ago and waits for an "
+    "answer while this turn goes on: {lines}. Answer it when you reach a point "
+    "where you can (proposal_list)."
+)
+
+
+class Questions:
+    """The workflow's questions (PROPOSAL lines) not yet given to the agent,
+    each since it came; one past `QUESTION_WAIT_S` is due once."""
+
+    def __init__(self, wait_s: float = QUESTION_WAIT_S) -> None:
+        self.wait_s = wait_s
+        self._waiting: List[Tuple[float, str]] = []
+        self._said = False
+
+    def came(self, line: str, now: float) -> None:
+        self._waiting.append((now, str(line)))
+
+    def given(self) -> None:
+        """The agent's next prompt took them, or the workflow took them back."""
+        self._waiting, self._said = [], False
+
+    def due(self, now: float) -> Optional[str]:
+        """The words for the agent, once, when the oldest has waited long enough."""
+        if self._said or not self._waiting or now - self._waiting[0][0] < self.wait_s:
+            return None
+        self._said = True
+        return QUESTION_WAITING.format(
+            minutes=round((now - self._waiting[0][0]) / 60),
+            lines="; ".join(line for _, line in self._waiting),
+        )

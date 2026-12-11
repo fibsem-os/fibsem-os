@@ -89,3 +89,37 @@ def test_past_its_restarts_the_operator_is_told_and_the_run_ends(session, caplog
     with _http(session) as http:
         events = http.get("/app/events", params={"since": 0}).json()
     assert "restarts this run are used up" in str(events)
+
+
+def test_a_question_waiting_behind_a_long_turn_is_said_at_the_next_call(
+    session, monkeypatch
+):
+    from fibsem.ai.agent import background
+    from fibsem.ai.agent import watch as watch_mod
+
+    monkeypatch.setattr(loop_mod, "WATCHDOG_POLL_S", 0.05)
+    told = []
+
+    async def reply(prompt):
+        if len(agent.prompts) == 1:
+            # A long turn: the question waits behind it, and is said to the
+            # agent at its next call instead of cutting it short.
+            while not agent.background._foreground:
+                await asyncio.sleep(0.05)
+            told.extend(agent.background.take_foreground(None))
+        return TurnEnd(cost_usd=1.0, session_id="scripted")
+
+    agent = ResettingAgent(reply)
+    agent.background = background.Runs()
+    running = _harness(session, agent, handoff=_handoff())
+    assert wait_for(lambda: agent.prompts, timeout=20)
+    harness = running.harness
+    harness._questions = dog_mod.Questions(wait_s=0.2)
+    line = watch_mod.Wake(watch_mod.PROPOSAL, "PROPOSAL item=01 task=setup")
+    harness._loop.call_soon_threadsafe(harness._put, harness._watcher, line)
+    assert wait_for(lambda: len(agent.prompts) >= 2, timeout=20)
+    assert running.stop() == 0
+    assert agent.interrupts == 0
+    assert told and told[0].startswith("QUESTION WAITING:") and "item=01" in told[0]
+    # The question itself still comes as the next prompt.
+    assert "PROPOSAL item=01 task=setup" in agent.prompts[1]
