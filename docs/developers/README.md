@@ -12,6 +12,7 @@ operating the application is at [fibsemos.org/docs](https://www.fibsemos.org/doc
 | [Model inference](../model-inference.md) | Model folders and cards, exporting a segmentation model (nnU-Net, smp or other) to ONNX, running it from Python and the app, and adding a backend. |
 | [Finding lamella sites with a model](../finding-lamella-sites.md) | The roles a model needs, and finding lamella sites on a grid with it, from the app or the command line. |
 | [GIS deposition](../gis-deposition.md) | Saving a GIS position per holder slot, depositing from the panel, the grid task or the agent, and what a deposition refuses, including during a Safety Halt. |
+| [Slack notifications](../slack-notifications.md) | Making the Slack app, storing the bot token, choosing the channel and the events, what the agent may post with `notify_operator` and its limits, and what a failed test means. |
 | [Scripting experiments](../../SCRIPTING.md) | Reading and modifying experiment data from Python, in a notebook or from the application. |
 | [The simulator](../simulator.md) | What the Demo microscope images, the scene configuration keys, and how the figures are generated. |
 | [The screenshot harness](screenshot-harness.md) | How the user guide's screenshots are rendered from the application, and how to add a page. |
