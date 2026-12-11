@@ -1304,14 +1304,14 @@ def build_app_control_router(context: "AppContext", agent: AgentPart) -> APIRout
             **({"evidence": cited["evidence_id"]} if cited else {}),
         )
         if wanted is not None and _applied(result):
-            # The playbook wants a second look before this; a decision made
-            # without one goes on the review list for the operator.
+            # Wanted a second look: one decided without goes on the review list.
             agent.flag_unchecked_decision(
                 request,
                 lambda: context.experiment_path,
                 wanted[0],
                 body.task_name,
                 wanted[1],
+                emit=context.record_event,
             )
         return _answer_or_refusal(result)
 

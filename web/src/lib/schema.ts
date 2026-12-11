@@ -2245,6 +2245,7 @@ export interface components {
             playbook: components["schemas"]["PlaybookState"] | null;
             playbook_about: components["schemas"]["PlaybookAbout"] | null;
             reason: string | null;
+            record_at: string | null;
             reset_asked_at: string | null;
             reset_asked_in: number | null;
             resumed: boolean | null;

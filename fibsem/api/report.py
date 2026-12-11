@@ -41,6 +41,10 @@ Long = Annotated[str, StringConstraints(max_length=MAX_LONG, strip_whitespace=Tr
 Goal = Annotated[str, StringConstraints(max_length=MAX_GOAL, strip_whitespace=True)]
 
 
+# A session report's ``record_at`` when the record is kept on an Agent Server.
+RECORD_ELSEWHERE = "host"
+
+
 @dataclass
 class Tokens:
     """Tokens its model calls used."""
@@ -205,6 +209,10 @@ class SessionReport:
     playbook_about: Optional[PlaybookAbout] = None
     servers: Optional[Annotated[List[McpServer], Field(max_length=MAX_SERVERS)]] = None
     ended: Optional[Flag] = None
+    # `RECORD_ELSEWHERE` when the session's record is kept on an Agent
+    # Server, not here: the App Server is told the session only to know
+    # whose it is.
+    record_at: Optional[Text] = None
 
 
 @dataclass

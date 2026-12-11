@@ -67,7 +67,7 @@ from fibsem.ai.agent.harness.watcher import (
 )
 from fibsem.ai.agent.session import BUDGET_WARNING
 from fibsem.api.discovery import ApiMismatch
-from fibsem.api.report import SessionReport, plain
+from fibsem.api.report import RECORD_ELSEWHERE, SessionReport, plain
 from fibsem.client.transport import (
     unreachable_why,
 )
@@ -133,6 +133,7 @@ class Harness:
         keep_context: Optional[Callable[[str, float], None]] = None,
         spent_carried_usd: float = 0.0,
         wake_on: Optional[wake_policy.WakeOn] = None,
+        also_report: Optional[Callable[[], Optional[object]]] = None,
         recover: Optional[str] = None,
         latest_note: Optional[Callable[[], Optional[str]]] = None,
         ceiling: Optional[handoff_mod.Ceiling] = None,
@@ -236,6 +237,11 @@ class Harness:
         # False when resuming can't help: the model can't answer.
         self._resumable = True
         self._connect = connect
+        # With the record kept on an agent host: the instrument's App Server,
+        # which is told the session too, so its checks and the experiment
+        # know whose it is.
+        self._also_report = also_report
+        self._also = None
         self._resumed = resumed
         self._server_wait_s = server_wait_s
         self._poll_s = poll_s
@@ -928,25 +934,9 @@ class Harness:
             self._servers_sent = servers
         if ended:
             body.update(ended=True, reason=self._end_reason)
-        try:
-            body = plain(decode(SessionReport, body, strict=True))
-        except ValueError as error:
-            # Never silent, and never the whole report: without it the App
-            # Server holds no session and refuses the plan. Sent again with
-            # only the fields that always read.
-            log.error(
-                "The session report did not read, sent without its extras: %s", error
-            )
-            body = {
-                key: body[key]
-                for key in ("session_id", "model", "budget_usd", "spent_usd", "ended")
-                if body.get(key) is not None
-            }
-            try:
-                body = plain(decode(SessionReport, body, strict=True))
-            except ValueError:
-                log.error("The session report did not read at all.", exc_info=True)
-                return
+        body = _readable(body)
+        if body is None:
+            return
         self._goal_sent = True
 
         def post():
@@ -966,6 +956,11 @@ class Harness:
                 log.debug("Reporting the session failed.", exc_info=True)
             return None
 
+        def both():
+            reported = post()
+            self._report_also(body)
+            return reported
+
         loop = asyncio.get_running_loop()
         if self._reporting is None or self._reporting[0] is not loop:
             self._reporting = (loop, asyncio.Lock())
@@ -976,7 +971,7 @@ class Harness:
             # the one made as it ended. Shielded, so a report that has started
             # holds the lock until its answer, even when its turn ends.
             async with lock:
-                return await loop.run_in_executor(None, post)
+                return await loop.run_in_executor(None, both)
 
         reported = await asyncio.shield(send())
         self._adopt_budget(reported)
@@ -985,6 +980,30 @@ class Harness:
         if isinstance(reported, dict) and not ended:
             self._deadlines.set(reported.get("deadlines"))
         await self._send_transcript()
+
+    def _report_also(self, body: dict) -> None:
+        """*body* to the instrument's App Server as well, when the record is
+        kept elsewhere; its answer changes nothing here."""
+        if self._also_report is None:
+            return
+        try:
+            if self._also is None:
+                self._also = self._also_report()
+            also: Any = self._also
+            if also is None:
+                return
+            response = also.request(
+                "POST",
+                "/app/agent/session",
+                json={**body, "record_at": RECORD_ELSEWHERE},
+                timeout=10.0,
+            )
+            if response.status_code != 200:
+                self._report_refused(f"instrument {response.status_code}")
+        except Exception as error:  # noqa: BLE001 - asked again with the next report
+            self._also = None
+            self._report_refused(f"instrument {type(error).__name__}")
+            log.debug("Reporting the session to the instrument failed.", exc_info=True)
 
     def _servers(self) -> List[dict]:
         """The agent's MCP servers, each with what it is."""
@@ -1474,4 +1493,25 @@ class Harness:
             if not await self._pause(min(delay, remaining)):
                 return None
             delay = min(delay * 2, RETRY_MAX_S)
+        return None
+
+
+def _readable(body: dict) -> Optional[dict]:
+    """*body* as a `SessionReport` reads it; None when it can't."""
+    try:
+        return plain(decode(SessionReport, body, strict=True))
+    except ValueError as error:
+        # Never silent, and never the whole report: without it the App
+        # Server holds no session and refuses the plan. Sent again with
+        # only the fields that always read.
+        log.error("The session report did not read, sent without its extras: %s", error)
+    body = {
+        key: body[key]
+        for key in ("session_id", "model", "budget_usd", "spent_usd", "ended")
+        if body.get(key) is not None
+    }
+    try:
+        return plain(decode(SessionReport, body, strict=True))
+    except ValueError:
+        log.error("The session report did not read at all.", exc_info=True)
         return None

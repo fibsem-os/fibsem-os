@@ -453,6 +453,14 @@ def _failed(error: Exception, opened: List["sessions.SessionFolder"]) -> None:
             log.debug("Could not record the run's end.", exc_info=True)
 
 
+def _instrument_report(args, token):
+    """With the record on an agent host and an instrument to act on: how to
+    reach the instrument's App Server, which is told the session too."""
+    if not (args.host and args.url):
+        return None
+    return lambda: watch_mod.connect(args.url, token)
+
+
 def _main(argv, opened: List["sessions.SessionFolder"]) -> int:
     refuse("fibsem-agent")
     diagnostics.install("fibsem-agent")
@@ -650,6 +658,7 @@ def _main(argv, opened: List["sessions.SessionFolder"]) -> int:
             else (lambda: watch_mod.connect(args.url, token))
         ),
         url=args.host or args.url,
+        also_report=_instrument_report(args, token),
         resumed=args.resume is not None,
         server_wait_s=args.server_wait,
         goal=args.goal,

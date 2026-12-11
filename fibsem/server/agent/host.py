@@ -81,9 +81,16 @@ from fibsem.server.agent.plan import (
     running_session,
 )
 from fibsem.server.agent.record import build_evidence_router, cited_evidence
-from fibsem.server.agent.review import build_agent_review_router
-from fibsem.server.agent.session import build_agent_session_router
+from fibsem.server.agent.review import build_agent_review_router, store_in
+from fibsem.server.agent.session import (
+    SESSION_BUDGET,
+    SESSION_ENDED,
+    SESSION_GOAL,
+    SESSION_STARTED,
+    build_agent_session_router,
+)
 from fibsem.server.agent.transcript import build_agent_transcript_router
+from fibsem.server.agent.unchecked import flag_in
 from fibsem.server.app_routes import build_analysis_router, build_files_router
 from fibsem.server.auth import (
     AuthConfig,
@@ -116,6 +123,11 @@ EVENTS_FILENAME = "events.jsonl"
 # The host's own Stop coming back from the instrument within this long is
 # not recorded again.
 STOP_ECHO_S = 30.0
+# What the instrument records of a session it is told: this host records
+# its own session's itself.
+_OWN_SESSION_KINDS = frozenset(
+    (SESSION_STARTED, SESSION_GOAL, SESSION_BUDGET, SESSION_ENDED)
+)
 
 
 # The instrument's routes the host calls: the App Server's paths.
@@ -228,7 +240,9 @@ class _Relay:
     def _poll(self, since: int, timeout: float) -> Optional[Dict[str, Any]]:
         try:
             response = self._client.get(
-                self._link.events_path, params={"since": since, "timeout": timeout}
+                self._link.events_path,
+                params={"since": since, "timeout": timeout},
+                timeout=timeout + 10.0,
             )
             if response.status_code >= 400:
                 logger.warning(
@@ -251,10 +265,17 @@ class _Relay:
         lost: Optional[float] = None
         said = False
         while not self._stopping.is_set():
-            answer_ = self._poll(since, 0.0 if stream is None else RELAY_POLL_S)
+            # No parking until it answers: a parked ask sent while it stalls
+            # is answered late and would count as one more miss.
+            parks = stream is not None and lost is None
+            asked = time.monotonic()
+            answer_ = self._poll(since, RELAY_POLL_S if parks else 0.0)
             if answer_ is None or not answer_.get("available", True):
                 now = time.monotonic()
-                lost = now if lost is None else lost
+                # Lost from when it should have answered, not from when the
+                # ask gave up.
+                due = min(now, asked + (RELAY_POLL_S if parks else 0.0))
+                lost = due if lost is None else lost
                 if not said and now - lost >= LINK_DOWN_S:
                     self._host.link_changed(DOWN, now - lost)
                     said = True
@@ -314,6 +335,8 @@ class AgentHost:
         self.auth = auth
         self.name = name
         self.instrument = instrument
+        # The app serving this host, once built: its review list is kept there.
+        self.state: Optional[Any] = None
         self.folder = Path(folder) if folder is not None else default_folder()
         self.folder.mkdir(parents=True, exist_ok=True)
         self.events_file = self.folder / EVENTS_FILENAME
@@ -440,8 +463,17 @@ class AgentHost:
         kind = record.get("kind")
         if not kind or kind in event_kinds.LIVE_KINDS:
             return
+        payload = record.get("payload") or {}
+        if kind in _OWN_SESSION_KINDS and payload.get("session_id") == running_session(
+            self.auth
+        ):
+            # This host's session, as told to the instrument too: its own
+            # record already says so.
+            return
         if kind == event_kinds.AGENT_LEVEL_SET:
             self.mirror_level((record.get("payload") or {}).get("level"))
+        if kind == event_kinds.AGENT_SECOND_LOOK_DUE:
+            self._second_look(record.get("payload") or {})
         if _is_agent_stop(record):
             self.auth.stop_agent()
             # The host's own Stop, coming back: its record is already here.
@@ -453,6 +485,29 @@ class AgentHost:
             actor=record.get("actor"),
             envelope={**record, "instrument": source},
         )
+
+    def _second_look(self, due: Dict[str, Any]) -> None:
+        """A decision the instrument says wants a second look: checked here,
+        where the session's transcript is, and flagged on its review list
+        when none ran. Never raises."""
+        session_id = running_session(self.auth)
+        if (
+            self.state is None
+            or session_id is None
+            or due.get("session_id") != session_id
+        ):
+            return
+        try:
+            flag_in(
+                session_id,
+                self.files,
+                store_in(self.state, lambda: None),
+                str(due.get("item_name") or ""),
+                str(due.get("task_name") or ""),
+                due.get("asked_at"),
+            )
+        except Exception:  # noqa: BLE001 - the record goes on without the flag
+            logger.warning("could not check the decision's second look", exc_info=True)
 
     # --- the agent's notes, messages and evidence (`fibsem.server.record_routes`) ---
 
@@ -624,6 +679,7 @@ def build_agent_host(
     host = AgentHost(auth, folder, name, instrument, sessions)
     app = FastAPI(title="fibsemOS Agent Server", version=__version__)
     app.state.host = host
+    host.state = app.state
     app.state.auth = auth
     app.state.app_name = name
     # The routes shared with the App Server read these.

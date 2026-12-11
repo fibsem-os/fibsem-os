@@ -173,6 +173,12 @@ AGENT_CONTEXT_RESET_ASKED = _kind(
     "The operator asked the agent for a fresh context.",
 )
 AGENT_SAMPLE_SET = _kind("agent_sample_set", OTHER, "The agent set the sample.")
+AGENT_SECOND_LOOK_DUE = _kind(
+    "agent_second_look_due",
+    OTHER,
+    "The agent decided a question that wants a second look, for the Agent "
+    "Server that keeps its record to check.",
+)
 INSTRUMENT_LINK = _kind(
     "instrument_link",
     OTHER,

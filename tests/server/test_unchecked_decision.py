@@ -134,3 +134,47 @@ def test_a_site_placement_wants_a_second_look_under_the_shipped_playbook(
         "Lamella-03",
         ASKED,
     )
+
+
+def test_a_session_kept_on_an_agent_server_is_checked_there(tmp_path):
+    """The App Server, told the session only, puts the question on the record;
+    the Agent Server that keeps the transcript checks it when it is relayed."""
+    from fibsem.server.auth import AuthConfig
+    from fibsem.server.agent.host import AgentHost
+    from fibsem.server.agent.review import store_in
+    from fibsem.workflows.events.kinds import AGENT_SECOND_LOOK_DUE
+
+    request = _request(tmp_path, [])
+    request.app.state.auth.agent_session = {"session_id": SESSION, "record_at": "host"}
+    told = []
+    added = flag_unchecked_decision(
+        request,
+        lambda: None,
+        "Lamella-03",
+        "Setup Lamella Position",
+        ASKED,
+        emit=lambda kind, payload, actor=None: told.append((kind, payload)),
+    )
+    assert added is None
+    assert store_of(request, lambda: None).current(SESSION) == []
+    [(kind, due)] = told
+    assert kind == AGENT_SECOND_LOOK_DUE and due["session_id"] == SESSION
+
+    # On the Agent Server: its own transcript shows no second look.
+    auth = AuthConfig("t", agent_session={"session_id": SESSION})
+    host = AgentHost(auth, tmp_path / "host")
+    host.files = request.app.state.agent_files
+    host.state = SimpleNamespace(agent_files=host.files)
+    host.relayed({"kind": kind, "payload": due}, "Scope 1")
+    assert [
+        i["title"] for i in store_in(host.state, lambda: None).current(SESSION)
+    ] == [TITLE]
+    # Another session's question is not this one's.
+    host.relayed({"kind": kind, "payload": {**due, "session_id": "S2"}}, "Scope 1")
+    assert len(store_in(host.state, lambda: None).current(SESSION)) == 1
+    # What the instrument records of this session is already on its record here.
+    seq = host.buffer.wait_for()["latest_seq"]
+    started = {"kind": "agent_session_started", "payload": {"session_id": SESSION}}
+    host.relayed(started, "Scope 1")
+    assert host.buffer.wait_for()["latest_seq"] == seq
+    host.close()

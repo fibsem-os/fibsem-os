@@ -125,6 +125,18 @@ class PlanEdited(Payload):
 
 
 @dataclass(frozen=True)
+class SecondLookDue(Payload):
+    """A decision an agent made that its playbook wants a second look on,
+    told to the Agent Server that keeps the agent's record."""
+
+    session_id: Optional[str] = None
+    item_name: Optional[str] = None
+    task_name: Optional[str] = None
+    # When the question was asked (ISO 8601).
+    asked_at: Optional[str] = None
+
+
+@dataclass(frozen=True)
 class InstrumentLink(Payload):
     """An Agent Server lost the instrument it follows (``down``), found it
     again (``back``), or found its app started again or events lost while it
@@ -189,6 +201,7 @@ PAYLOADS: Dict[str, Type[Payload]] = {
     k.AGENT_LEVEL_SET: LevelSet,
     k.AGENT_PLAN_EDITED: PlanEdited,
     k.INSTRUMENT_LINK: InstrumentLink,
+    k.AGENT_SECOND_LOOK_DUE: SecondLookDue,
     k.MILLING_STAGE_STARTED: MillingStageStarted,
     k.MILLING: Milling,
 }
