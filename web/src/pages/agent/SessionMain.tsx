@@ -51,7 +51,7 @@ function useSetup(agent: AgentState, session?: ReportedSession | null) {
   ].filter((p): p is string => !!p);
   const level = agent.level ? agent.level[0].toUpperCase() + agent.level.slice(1) : null;
   const row = (
-    <div className="flex flex-wrap items-center gap-x-6 gap-y-1 rounded-md border border-border bg-panel px-4 py-2.5 text-[13px]">
+    <div className="flex flex-wrap items-center gap-x-6 gap-y-1 border-t border-border pt-3 text-[13px]">
       {c && (
         <span className="flex items-center gap-2" title={c.error ?? undefined}>
           <span className="text-muted-foreground">Microscope</span>
