@@ -11,8 +11,9 @@ same file, marked as given after the run: nothing is sent to an agent. A
 session still running is scored on its Agent page, so answers here are
 refused while it runs.
 
-Sessions are read from this computer's sessions folder and from every folder
-on the eval server's list (`folders`) that holds session folders, so a copy
+Sessions are read from this computer's sessions folder, its Hub's (an agent
+the Hub ran keeps its record there, `fibsem.hub.agents`), and from every
+folder on the eval server's list (`folders`) that holds session folders, so a copy
 from the microscope computer shows once its folder is added. A copied session
 names an experiment path that isn't on this computer: the experiment is then
 looked for by its folder's name among the listed folders (one of them, or a
@@ -37,6 +38,7 @@ from fibsem.ai.agent.review_rules import ScoreKind
 from fibsem.ai.evals.core import labruns
 from fibsem.analysis.root import FileRefusal
 from fibsem.applications.autolamella.structures import Experiment
+from fibsem.hub.agents import SESSIONS_DIR as HUB_SESSIONS
 from fibsem.imaging.evidence import OPERATOR, EvidenceRefused
 from fibsem.server.agent import review
 from fibsem.util.process import same_process
@@ -240,17 +242,21 @@ class Sessions:
     one opened last (whose experiment the page's pictures are read from)."""
 
     def __init__(
-        self, listed: Optional[Listed] = None, home: Optional[Path] = None
+        self,
+        listed: Optional[Listed] = None,
+        home: Optional[Path] = None,
+        hub: Optional[Path] = None,
     ) -> None:
         self.listed: Listed = listed or (lambda: [])
         self.home = Path(home).expanduser() if home else manager.sessions_dir()
+        self.hub = Path(hub).expanduser() if hub else HUB_SESSIONS
         self.opened: Optional[Session] = None
 
     def roots(self) -> List[Path]:
-        """The folders sessions are read from: *home*, then each listed one
-        that holds any."""
+        """The folders sessions are read from: *home*, then this computer's
+        Hub's and each listed one, where they hold any."""
         found = [self.home]
-        for folder in self.listed():
+        for folder in [self.hub, *self.listed()]:
             if folder not in found and session_count(folder):
                 found.append(folder)
         return found
