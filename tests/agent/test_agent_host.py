@@ -356,6 +356,40 @@ def test_the_instrument_s_events_are_passed_on(linked):
     assert relayed[0]["payload"] == {"item_name": "01"}
 
 
+def test_an_instrument_found_again_at_another_address_is_followed(
+    tmp_path, monkeypatch
+):
+    # A tunnel opened again may have another port: the relay asks where the
+    # instrument is at each new connection.
+    monkeypatch.setenv("FIBSEM_HOME", str(tmp_path / "home"))
+    monkeypatch.setattr("fibsem.server.agent.host.RELAY_RETRY_S", 0.1)
+    monkeypatch.setattr("fibsem.server.agent.host.RELAY_POLL_S", 1.0)
+    instrument = build_agent_host(
+        AuthConfig(token="its-agent", operator_token="its-operator"),
+        tmp_path / "instrument",
+    )
+    server, thread, url = _serve(instrument)
+    where = ["http://127.0.0.1:9"]
+    link = InstrumentLink(where[0], "its-operator", name="fib-1", find=lambda: where[0])
+    host = build_agent_host(
+        AuthConfig(token=AGENT, operator_token=OPERATOR),
+        tmp_path / "host",
+        instrument=link,
+    )
+    try:
+        time.sleep(0.3)
+        assert not host.state.host.following
+        where[0] = url
+        _wait_for(lambda: host.state.host.following)
+        instrument.state.host.record("task_started", {"item_name": "01"})
+        _wait_for(lambda: _kinds(host, "task_started"))
+    finally:
+        host.state.host.close()
+        server.should_exit = True
+        thread.join(timeout=5)
+        instrument.state.host.close()
+
+
 def test_stop_here_presses_the_instrument_s_stop(linked):
     host, instrument = linked
     instrument.state.auth.set_level(AgentLevel.DRIVE)

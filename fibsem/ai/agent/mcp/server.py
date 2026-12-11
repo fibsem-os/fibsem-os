@@ -48,6 +48,7 @@ from fibsem.api.catalog import (
     CATALOG,
     EVIDENCE_PARAM,
     INSTRUMENT_ENV,
+    INSTRUMENT_RECORD_TOOLS,
     RECORD_TOOLS,
     tools_for_capabilities,
 )
@@ -506,7 +507,9 @@ def build_mcp_server(
             )
         }
     if record is False:
-        offered -= RECORD_TOOLS
+        offered -= RECORD_TOOLS - INSTRUMENT_RECORD_TOOLS
+    elif record is True and instrument and instrument != instruments.NONE:
+        offered -= INSTRUMENT_RECORD_TOOLS
     by_name = {t.name: t for t in CATALOG}
     # The open experiment's files as resources, beside the tools that read them.
     files_offered = "experiment_read_file" in offered

@@ -3,17 +3,17 @@ instrument whose agent keeps its record on a host."""
 
 import pytest
 
-from fibsem.api.catalog import RECORD_TOOLS
+from fibsem.api.catalog import INSTRUMENT_RECORD_TOOLS, RECORD_TOOLS
 
 pytest.importorskip("mcp")
 
 
-def _offered(record, capabilities=None):
+def _offered(record, capabilities=None, instrument=None):
     import asyncio
 
     from fibsem.ai.agent.mcp.server import build_mcp_server
 
-    server = build_mcp_server(object(), capabilities, record=record)
+    server = build_mcp_server(object(), capabilities, instrument, record=record)
     return {tool.name for tool in asyncio.run(server.list_tools())}
 
 
@@ -21,10 +21,16 @@ def test_a_host_s_mcp_server_offers_the_record_tools_alone():
     assert _offered(True) == set(RECORD_TOOLS)
 
 
-def test_an_instrument_s_mcp_server_leaves_them_to_the_host():
+def test_an_instrument_s_mcp_server_leaves_them_to_the_host_but_its_notes():
     every, without = _offered(None), _offered(False)
     assert RECORD_TOOLS <= every
-    assert without == every - RECORD_TOOLS
+    # A note goes on the instrument's experiment, beside the items it names.
+    assert without == every - (RECORD_TOOLS - INSTRUMENT_RECORD_TOOLS)
+
+
+def test_with_an_instrument_the_host_s_server_leaves_notes_to_it():
+    assert _offered(True, instrument="fibsem") == RECORD_TOOLS - INSTRUMENT_RECORD_TOOLS
+    assert _offered(True, instrument="none") == set(RECORD_TOOLS)
 
 
 def test_a_host_serving_a_data_folder_adds_the_image_and_file_tools():

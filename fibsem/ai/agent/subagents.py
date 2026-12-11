@@ -20,7 +20,7 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 import yaml
 
 from fibsem.ai.agent import code_mode, extra_mcp, sources
-from fibsem.api.catalog import CATALOG
+from fibsem.api.catalog import CATALOG, INSTRUMENT_RECORD_TOOLS, RECORD_TOOLS
 
 SERVER = "fibsem"
 # Front matter a subagent may set; the CLI reads the same names but
@@ -251,4 +251,27 @@ def add_tools(folder: Path, agents: Iterable[str], tools: Iterable[str]) -> None
         more = [tool for tool in tools if tool not in listed]
         if listed and more:
             data["tools"] = listed + more
+            path.write_text(render(data, body), encoding="utf-8")
+
+
+def record_on_host(folder: Path, agents: Iterable[str], instrument: bool) -> None:
+    """Name the record tools on the ``tools`` line of each of *agents* copied
+    into ``folder/.claude/agents/`` by the server that offers them with an
+    agent host: the record server's (``fibsem_record``), not the
+    instrument's. With an *instrument*, a note stays on its experiment
+    (`INSTRUMENT_RECORD_TOOLS`). Only a session folder's copies change."""
+    # The harness imports this module: its name is read here, when called.
+    from fibsem.ai.agent.harness.settings import RECORD_SERVER
+
+    moved = RECORD_TOOLS - (INSTRUMENT_RECORD_TOOLS if instrument else frozenset())
+    renames = {f"mcp__{SERVER}__{t}": f"mcp__{RECORD_SERVER}__{t}" for t in moved}
+    for name in agents:
+        path = folder / sources.CLAUDE / "agents" / f"{name}.md"
+        if not path.is_file():
+            continue
+        data, body = front_matter(path.read_text(encoding="utf-8"))
+        listed = names(data.get("tools")) if data else []
+        renamed = [renames.get(tool, tool) for tool in listed]
+        if data is not None and renamed != listed:
+            data["tools"] = renamed
             path.write_text(render(data, body), encoding="utf-8")

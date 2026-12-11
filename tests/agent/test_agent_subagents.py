@@ -203,6 +203,32 @@ def test_a_specialist_gets_the_tools_an_extra_server_gives_specialists(
     assert (copied / "anything.md").read_text("utf-8") == anything
 
 
+def test_with_a_host_the_record_tools_are_named_by_its_server(checkout, tmp_path):
+    run = tmp_path / "run"
+    agents = ["autolamella-auditor", "autolamella-verifier"]
+    sources.assemble(run, checkout, ["fibsem-agent"], agents)
+    copied = run / ".claude" / "agents"
+    subagents.record_on_host(run, agents, instrument=True)
+    auditor, _ = subagents.front_matter((copied / "autolamella-auditor.md").read_text())
+    verifier, _ = subagents.front_matter(
+        (copied / "autolamella-verifier.md").read_text()
+    )
+    tools = subagents.names(auditor["tools"])
+    assert "mcp__fibsem_record__plan_get" in tools
+    assert "mcp__fibsem__plan_get" not in tools
+    assert "mcp__fibsem__app_get_log" in tools
+    # A note stays on the instrument's experiment.
+    assert "mcp__fibsem__experiment_add_note" in subagents.names(verifier["tools"])
+    subagents.record_on_host(run, agents, instrument=False)
+    verifier, _ = subagents.front_matter(
+        (copied / "autolamella-verifier.md").read_text()
+    )
+    # With no instrument, the host keeps notes too.
+    assert "mcp__fibsem_record__experiment_add_note" in subagents.names(
+        verifier["tools"]
+    )
+
+
 def _worker(checkout):
     data, body = subagents.front_matter(
         (checkout / ".claude" / "agents" / f"{subagents.WORKER}.md").read_text(

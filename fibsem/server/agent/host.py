@@ -137,10 +137,22 @@ class InstrumentLink:
     name: str = "instrument"
     events_path: str = INSTRUMENT_EVENTS
     stop_path: str = INSTRUMENT_STOP
+    # Where the instrument is now, when that can change (a tunnel opened
+    # again on another port): asked each time a client is made, *url* when
+    # it fails.
+    find: Optional[Callable[[], str]] = None
+
+    def address(self) -> str:
+        if self.find is not None:
+            try:
+                return self.find()
+            except Exception as error:  # noqa: BLE001 - the last address is tried
+                logger.info("%s isn't reachable now: %s", self.name, error)
+        return self.url
 
     def client(self, timeout: float) -> httpx.Client:
         return httpx.Client(
-            base_url=self.url.rstrip("/"),
+            base_url=self.address().rstrip("/"),
             headers={"Authorization": f"Bearer {self.token}"},
             timeout=timeout,
         )
@@ -182,6 +194,19 @@ class _Relay:
         if self._thread.is_alive() and self._thread is not threading.current_thread():
             self._thread.join(2.0)
 
+    def _reconnect(self) -> None:
+        """A new client after a failed poll, for an instrument whose address
+        can change."""
+        if self._link.find is None or self._stopping.is_set():
+            return
+        old, self._client = self._client, self._link.client(RELAY_POLL_S + 10.0)
+        for client in (old, self._client if self._stopping.is_set() else None):
+            try:
+                if client is not None:
+                    client.close()
+            except Exception:  # noqa: BLE001 - a client is let go anyway
+                pass
+
     def _poll(self, since: int, timeout: float) -> Optional[Dict[str, Any]]:
         try:
             response = self._client.get(
@@ -209,6 +234,8 @@ class _Relay:
             answer_ = self._poll(since, 0.0 if stream is None else RELAY_POLL_S)
             if answer_ is None or not answer_.get("available", True):
                 self._stopping.wait(RELAY_RETRY_S)
+                if answer_ is None:
+                    self._reconnect()
                 continue
             if answer_.get("stream") != stream:
                 stream, since = answer_.get("stream"), answer_.get("latest_seq") or 0

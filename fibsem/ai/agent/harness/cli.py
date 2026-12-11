@@ -549,6 +549,12 @@ def _main(argv, opened: List["sessions.SessionFolder"]) -> int:
     elif run != checkout:
         sources.assemble(run, checkout, loaded.skills, loaded.agents, pinned)
         subagents.add_tools(run, loaded.agents, extra_tools)
+    if args.host is not None and (work is not None or run != checkout):
+        subagents.record_on_host(
+            work if work is not None else run,
+            loaded.agents,
+            playbook.instrument != instruments.NONE,
+        )
 
     alarm = Alarm(playbook.session.wake_max_min)
     wake_on = wake_policy.WakeOn(
