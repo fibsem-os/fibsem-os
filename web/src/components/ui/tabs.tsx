@@ -34,7 +34,7 @@ export function Tabs<T extends string>({
     <div
       role="tablist"
       aria-label={label}
-      className={cn("flex min-w-0 items-stretch gap-4 overflow-x-auto", rule && "border-b border-border", className)}
+      className={cn("flex min-w-0 items-stretch gap-4 overflow-x-auto pb-px", rule && "border-b border-border", className)}
     >
       {items.map((item, i) => {
         if (item === null) return <span key={`divider-${i}`} className="my-1.5 w-px shrink-0 bg-border" aria-hidden />;

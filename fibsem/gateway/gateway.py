@@ -22,6 +22,7 @@ import sys
 import threading
 import time
 from dataclasses import asdict, dataclass, field, replace
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Mapping, Optional, Tuple, cast
 
@@ -188,6 +189,9 @@ class GatewayState:
     """When this gateway started: a page sees a restart by it changing."""
     role: Optional[Dict[str, Any]] = None
     """``{role, suggested, parts}`` (`fibsem.gateway.roles.state`)."""
+    utc_offset_min: Optional[int] = None
+    """This computer's clock offset from UTC in minutes, so a page elsewhere
+    stamps a new experiment's name with the time here."""
 
 
 @dataclass
@@ -221,6 +225,12 @@ class History:
     switches: List[Switch] = field(default_factory=list)
     # Whether the file holds older starts and stops than these.
     more: bool = False
+
+
+def _utc_offset_min() -> int:
+    """This computer's local time zone offset from UTC now, in minutes."""
+    offset = datetime.now().astimezone().utcoffset()
+    return round(offset.total_seconds() / 60) if offset is not None else 0
 
 
 def close_file(pid: Optional[int], home: Path = DISCOVERY_DIR) -> Path:
@@ -485,6 +495,7 @@ class Gateway:
             state.switch = self._switch
             state.switching = self._switch is not None
         state.other_host = self._other_host()
+        state.utc_offset_min = _utc_offset_min()
         facts = self._facts if self._facts is not None else self.refresh_facts()
         state.apps = [
             GatewayApp(

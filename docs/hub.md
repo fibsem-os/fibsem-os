@@ -82,8 +82,13 @@ These are asked of the instrument's gateway, which decides. The agent runs on th
 computer, and the gateway refuses a Hub that was not given "May start and stop apps" when it was
 paired.
 
+**About** lists the instrument's Device Servers. One on another computer that its gateway has
+paired (such as an FM computer) has **Start** or **Stop** beside it, asked of the gateway in the
+same way and written in the Hub's Changes. Pairing a Device Server is done at the microscope
+computer.
+
 Nothing else of an instrument is changed through the Hub: not its app's other pages, its
-microscope's connection, its settings, its keys or its pairing.
+microscope's connection, its settings, its keys or its pairing, nor its Device Servers' pairing.
 
 ### The Agent page
 
@@ -261,7 +266,7 @@ ended and what it spent. All of it, the agents' starts and ends too, is kept in
 The list is `~/.fibsem/hub.yaml`: each instrument's name and where SSH connects to it
 (`user@host`). The Hub opens one tunnel per instrument, to its gateway and nothing else: the
 gateway is the one way onto an instrument, so the Hub never talks to an App Server or a
-microscope server directly. It picks the local port, and opens a tunnel again when it drops. A tunnel that keeps failing is tried less and less often: after 15 seconds, then 30, then a minute, up to every 10 minutes. **Test** tries at once. SSH runs in batch mode: it never asks for a password, and a host
+microscope server directly. It picks the local port, and opens a tunnel again when it drops. A tunnel that keeps failing is tried less and less often: after 15 seconds, then 30, then a minute, up to every 5 minutes. **Test** tries at once. SSH runs in batch mode: it never asks for a password, and a host
 this computer has not met is refused until a person has connected to it by hand once. See
 [SSH tunnel](ssh-tunnel.md) for setting up the key on a microscope computer. If your SSH configuration
 gives that host its own forwards (`LocalForward`), give the Hub a host name that has none: ssh
