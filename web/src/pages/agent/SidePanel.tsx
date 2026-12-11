@@ -105,7 +105,7 @@ export function hasPanel(session: ReportedSession | null | undefined): session i
 type Group = { name: string; steps: AgentPlan["steps"]; done: number };
 
 // A box's "(task: Name)", which links it to the record's counts: shown as them.
-const TASK_TAG = /\s*\(task:[^()]*\)\s*$/i;
+export const TASK_TAG = /\s*\(task:[^()]*\)\s*$/i;
 
 /** "1 of 4 done" for an open box whose task the record counts. */
 function taskCount(step: AgentPlan["steps"][number]): string | null {
