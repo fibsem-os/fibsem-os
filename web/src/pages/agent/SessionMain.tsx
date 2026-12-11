@@ -1,9 +1,12 @@
+import { useQuery } from "@tanstack/react-query";
 import { Check, Circle } from "lucide-react";
 import type { ReactNode } from "react";
+import { api } from "@/lib/api";
 import { clock, duration } from "@/lib/format";
-import type { AgentPlan, AgentState, ReportedSession } from "@/lib/types";
+import type { AgentPlan, AgentState, Connection, ReportedSession } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { ProgressBar, useTicking, useWorkNow } from "./Now";
+import { up } from "./PlaybookView";
 import { TASK_TAG } from "./SidePanel";
 
 type Tone = "running" | "waiting" | "stopped" | "ended" | "idle";
@@ -15,6 +18,71 @@ const DOT: Record<Tone, string> = {
   ended: "bg-muted-foreground",
   idle: "bg-muted-foreground",
 };
+
+const WARN = "text-[var(--fibsem-warn-color)]";
+
+function Dot({ ok }: { ok: boolean }) {
+  return (
+    <span
+      className={cn(
+        "inline-block size-[7px] shrink-0 rounded-full",
+        ok ? "bg-[var(--fibsem-ok-color)]" : "bg-[var(--fibsem-warn-color)]",
+      )}
+      aria-hidden
+    />
+  );
+}
+
+/** The microscope, the agent's level and playbook, and its servers: one quiet
+ * row under the plan. What is down also goes in *problems*, for the status line. */
+function useSetup(agent: AgentState, session?: ReportedSession | null) {
+  const connection = useQuery({
+    queryKey: ["/microscope/connection"],
+    queryFn: () => api<Connection>("/microscope/connection"),
+    retry: false,
+  });
+  const c = connection.data;
+  const name = c?.configuration?.name || c?.configuration?.model || c?.configuration?.instrument || "Microscope";
+  const servers = session?.servers ?? [];
+  const down = servers.filter((s) => !up(s));
+  const problems = [
+    c && !c.connected ? "microscope not connected" : null,
+    ...down.map((s) => `${s.name} server down`),
+  ].filter((p): p is string => !!p);
+  const level = agent.level ? agent.level[0].toUpperCase() + agent.level.slice(1) : null;
+  const row = (
+    <div className="flex flex-wrap items-center gap-x-6 gap-y-1 rounded-md border border-border bg-panel px-4 py-2.5 text-[13px]">
+      {c && (
+        <span className="flex items-center gap-2" title={c.error ?? undefined}>
+          <span className="text-muted-foreground">Microscope</span>
+          <Dot ok={c.connected} />
+          <span className={cn(!c.connected && WARN)}>{c.connected ? name : `${name} not connected`}</span>
+        </span>
+      )}
+      {level && (
+        <span className="flex items-center gap-2">
+          <span className="text-muted-foreground">Agent</span>
+          <span>
+            {level}
+            {session?.playbook?.name && <span className="text-muted-foreground"> · {session.playbook.name}</span>}
+          </span>
+        </span>
+      )}
+      {servers.length > 0 && (
+        <span className="flex items-center gap-2" title={servers.map((s) => `${s.name}: ${s.status}`).join("\n")}>
+          <span className="text-muted-foreground">Servers</span>
+          <Dot ok={!down.length} />
+          <span className={cn(down.length > 0 && WARN)}>
+            {down.length
+              ? `${servers.length - down.length} of ${servers.length} · ${down.map((s) => s.name).join(", ")} down`
+              : `${servers.length} connected`}
+          </span>
+        </span>
+      )}
+    </div>
+  );
+  return { row: c || level || servers.length ? row : null, problems };
+}
 
 /** The soonest of the plan's deadlines still to come, else the last one passed. */
 function deadline(session?: ReportedSession): string | null {
@@ -85,6 +153,7 @@ export function SessionMain({
   onOpenPlan: () => void;
 }) {
   const { workflow, progress, task, running } = useWorkNow();
+  const setup = useSetup(agent, session);
   const ended = !!session?.ended;
   const now = useTicking(!ended && !!session?.started);
   const last = workflow?.last_run;
@@ -133,6 +202,7 @@ export function SessionMain({
             <div className="flex items-center gap-2 text-[12.5px] text-muted-foreground">
               <span className={cn("block size-2 shrink-0 rounded-full", DOT[tone])} aria-hidden />
               {status}
+              {setup.problems.length > 0 && <span className={WARN}>· {setup.problems.join(" · ")}</span>}
             </div>
             {big && <div className="text-[22px] leading-tight font-semibold text-foreground">{big}</div>}
             {tone === "waiting" && asking}
@@ -149,6 +219,7 @@ export function SessionMain({
             {!ended && runs && <div className="mt-2">{runs}</div>}
           </section>
           {plan?.steps.length ? <PlanList plan={plan} onOpen={onOpenPlan} /> : null}
+          {setup.row}
         </div>
       </div>
     </div>
