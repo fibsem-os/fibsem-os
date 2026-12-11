@@ -95,14 +95,13 @@ def ready_for(
     skipped: AbstractSet[str] = frozenset(),
 ) -> List[Any]:
     """The lamellae a step runs on: those that finished the step before and not
-    this one, are not failed, stopped or skipped, and (milling) were approved."""
+    this one, are not failed or skipped, and (milling) were approved. One the
+    last run stopped on runs again: the person started the step."""
     want = {PLACE: NEW, MILL: PLACED, POLISH: MILLED}[step]
     out = [
         lam
         for lam in lamellae
-        if stage_of(lam, phases) == want
-        and lam.id not in skipped
-        and not needs_person(lam)
+        if stage_of(lam, phases) == want and lam.id not in skipped
     ]
     if step == MILL and approved is not None:
         out = [lam for lam in out if lam.id in approved]
