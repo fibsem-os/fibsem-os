@@ -456,6 +456,7 @@ class AgentSessionManager:
         end_wait_s: float = END_WAIT_S,
         env_for: Callable[[str], Dict[str, str]] = lambda microscope: {},
         on_resume: Callable[[str, dict], None] = lambda microscope, about: None,
+        gave_up: Callable[[str, str], None] = lambda microscope, session_id: None,
     ) -> None:
         self._root = root or sessions_dir()
         self._command = command or agent_command()
@@ -464,6 +465,9 @@ class AgentSessionManager:
         self._end_wait_s = end_wait_s
         self._env_for = env_for
         self._on_resume = on_resume
+        # Told when an agent that crashed or lost its app is not restarted
+        # again: its restarts are used up, and nobody may be watching.
+        self._gave_up = gave_up
         self._lock = threading.RLock()
         self._agents: Dict[str, Agent] = {}
         self._adopt()
@@ -685,6 +689,10 @@ class AgentSessionManager:
             return
         if not self._may_restart(agent, kind):
             self._finish(agent, RESTARTS_USED_UP)
+            try:
+                self._gave_up(agent.microscope, agent.session_id)
+            except Exception:  # noqa: BLE001 - telling never stops the manager
+                log.exception("Telling that the agent for %s ended", agent.microscope)
             return
         agent.state = "waiting"
         log.info(

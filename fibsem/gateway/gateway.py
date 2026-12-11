@@ -17,6 +17,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import socket
 import subprocess
 import sys
 import threading
@@ -26,6 +27,8 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Mapping, Optional, Tuple, cast
 
 import fibsem
+from fibsem.alerts.rules import MICROSCOPE_NOT_ANSWERING, Alert
+from fibsem.alerts.service import post_event
 from fibsem.api.discovery import (
     DISCOVERY_DIR,
     GATEWAY_FILE,
@@ -35,7 +38,14 @@ from fibsem.api.discovery import (
     this_process,
 )
 from fibsem.gateway import child_secrets
-from fibsem.gateway.health import HealthWatch, ServersHealth
+from fibsem.gateway.health import (
+    NOT_ANSWERING,
+    OK,
+    SHARED,
+    SLOW,
+    HealthWatch,
+    ServersHealth,
+)
 from fibsem.tools.apps import App, apps
 from fibsem.update_check import Newer, check_newer
 from fibsem.util.files import write_atomic
@@ -454,6 +464,8 @@ class Gateway:
         self._watcher: Optional[threading.Thread] = None
         # Asked on its own thread from `start`; the state carries its last.
         self.health = health or HealthWatch(self.mode, discovery)
+        if isinstance(self.health, HealthWatch):
+            self.health.on_change.append(self._health_changed)
         self._closed = threading.Event()
         # Run before the app stops, once the stop is sure (the agent's end).
         self.before_stop: List[Callable[[], None]] = []
@@ -518,6 +530,33 @@ class Gateway:
         state.started = self._started
         state.role = self.role()
         return state
+
+    def _health_changed(self, piece: str, was: str, now: str, detail: Any) -> None:
+        """Say on Slack when the microscope stops answering, and when it
+        answers again: from here, as the App Server may be the one stuck.
+        Posted on a thread of its own, so the health watch never waits."""
+        if piece != "microscope":
+            return
+        if now == NOT_ANSWERING:
+            headline = "The microscope isn't answering"
+            lines = [
+                str(detail or ""),
+                "Nothing the agent or a run asks of it gets an answer.",
+            ]
+        elif was == NOT_ANSWERING and now in (OK, SLOW, SHARED):
+            headline, lines = "The microscope answers again", []
+        else:
+            return
+        alert = Alert(
+            f"health|{piece}|{now}|{time.time()}",
+            MICROSCOPE_NOT_ANSWERING,
+            headline,
+            [line for line in lines if line],
+            sender=f"fibsemOS: {socket.gethostname()}",
+        )
+        threading.Thread(
+            target=post_event, args=(alert,), name="fibsem-health-post", daemon=True
+        ).start()
 
     def refresh_facts(self) -> dict:
         """Read the facts that come from disk again. One that fails keeps its

@@ -113,6 +113,42 @@ def send_test(
         poster.close()
 
 
+def post_event(
+    alert: Alert,
+    settings: Optional[NotificationPreferences] = None,
+    token: Optional[str] = None,
+    channel: Optional[Callable[..., Any]] = None,
+    link: str = "",
+) -> bool:
+    """Post one event from outside a session (the gateway's, with no App
+    Server to send it), if its event is ticked and Slack is set up here.
+    True when it went; failures are logged, never raised."""
+    try:
+        settings = notification_settings() if settings is None else settings
+    except Exception:  # noqa: BLE001 - unreadable settings send nothing
+        logger.warning(
+            "Slack notifications: could not read the settings", exc_info=True
+        )
+        return False
+    token = slack_token() if token is None else token
+    name = _channel_name(settings)
+    if not (settings.enabled and token and name and wanted(settings, alert)):
+        return False
+    poster = (channel or SlackChannel)(token, name, settings.link or link)
+    try:
+        poster.send(alert)
+        return True
+    except Exception as e:  # noqa: BLE001 - say why, never the token
+        logger.warning(
+            "Slack notifications: could not send %r: %s",
+            alert.headline,
+            type(e).__name__ + f": {e}",
+        )
+        return False
+    finally:
+        poster.close()
+
+
 class Alerts:
     """Reads the session and posts what is due; ``tick`` is one pass."""
 
