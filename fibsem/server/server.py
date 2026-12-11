@@ -102,6 +102,10 @@ from fibsem.server.kept_reads import KeptReads, read_wait, with_age
 from fibsem.server.knowledge_routes import app_server_knowledge_router
 from fibsem.server.leases import LEASE_HEADER
 from fibsem.server.models import ControlRequest, MicroscopeStateRequest
+from fibsem.server.simple_routes import (
+    build_simple_act_router,
+    build_simple_read_router,
+)
 from fibsem.services.stage_movement import fm_camera_tilt
 from fibsem.structures.settings import BeamType, MicroscopeState
 from fibsem.util import log_fields
@@ -598,6 +602,26 @@ def _gateway_url() -> Optional[str]:
     return found["url"] if found else None
 
 
+def _include_app_routers(app: FastAPI, app_context: "AppContext", agent) -> None:
+    """The ``/app`` routes. The gate applied here so auth stays in one place;
+    each router is a thin pass-through over the context's JSON-able snapshots."""
+    read = [Depends(require_monitoring())]
+    # Acting on the session (answering prompts, editing configuration, simple
+    # mode's steps): Drive, or an approved request at Assist.
+    act = [Depends(_drive)]
+    app.include_router(build_app_router(app_context, agent), dependencies=read)
+    app.include_router(build_simple_read_router(app_context), dependencies=read)
+    app.include_router(build_app_control_router(app_context, agent), dependencies=act)
+    app.include_router(build_app_config_router(app_context, agent), dependencies=act)
+    app.include_router(build_simple_act_router(app_context), dependencies=act)
+    # Stopping the workflow: never the agent's own, so Drive, or a request
+    # the operator approved at Assist; with a reason.
+    app.include_router(
+        build_app_stop_router(app_context),
+        dependencies=[Depends(_drive), Depends(_stop_reason, scope="function")],
+    )
+
+
 def build_server(
     microscope: Optional[FibsemMicroscope] = None,
     app_context: Optional["AppContext"] = None,
@@ -960,27 +984,7 @@ def build_server(
         # "Not Found" reads as a wrong path, not as the operator's choice.
         app.include_router(_microscope_off_router())
     if app_context is not None:
-        # The gate applied here so auth stays in one place; the router itself
-        # is a thin pass-through over the context's JSON-able snapshots. These
-        # are the monitoring routes.
-        app.include_router(
-            build_app_router(app_context, agent),
-            dependencies=[Depends(require_monitoring())],
-        )
-        # Acting on the session (answering prompts, editing configuration):
-        # Drive, or an approved request at Assist.
-        app.include_router(
-            build_app_control_router(app_context, agent), dependencies=[Depends(_drive)]
-        )
-        app.include_router(
-            build_app_config_router(app_context, agent), dependencies=[Depends(_drive)]
-        )
-        # Stopping the workflow: never the agent's own, so Drive, or a request
-        # the operator approved at Assist; with a reason.
-        app.include_router(
-            build_app_stop_router(app_context),
-            dependencies=[Depends(_drive), Depends(_stop_reason, scope="function")],
-        )
+        _include_app_routers(app, app_context, agent)
         # The agent's requests (run through the routes above), session,
         # plan and transcript. The library is the Agent Server's alone.
         mounted = (

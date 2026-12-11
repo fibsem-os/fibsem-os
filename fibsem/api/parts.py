@@ -33,6 +33,8 @@ __all__ = [
     "Poses",
     "REPLAY",
     "Replay",
+    "SIMPLE_MODE",
+    "SimpleMode",
     "served_parts",
 ]
 
@@ -42,6 +44,7 @@ GRIDS = "grids"
 MILLING_STAGES = "milling_stages"
 LAMELLAE = "lamellae"
 REPLAY = "replay"
+SIMPLE_MODE = "simple_mode"
 
 
 @runtime_checkable
@@ -282,6 +285,28 @@ class Replay(Protocol):
     def replay_scene(self, index: int, item: Optional[str] = None) -> Any: ...
 
 
+@runtime_checkable
+class SimpleMode(Protocol):
+    """The guided run: the lamella as one shape, approvals, and steps that start
+    ordinary runs of the protocol's tasks."""
+
+    def simple_state(self) -> Dict[str, Any]: ...
+
+    def simple_site(
+        self, item_name: str, values: Optional[Dict[str, Any]] = None
+    ) -> Dict[str, Any]: ...
+
+    def set_simple_shape(
+        self, item_name: str, values: Dict[str, Any], dx: float = 0.0, dy: float = 0.0
+    ) -> Dict[str, Any]: ...
+
+    def set_simple_default(self, values: Dict[str, Any]) -> Dict[str, Any]: ...
+
+    def decide_simple(self, item_name: str, decision: str) -> Dict[str, Any]: ...
+
+    def start_simple(self, step: str) -> Dict[str, Any]: ...
+
+
 PARTS = {
     ITEMS: Items,
     POSES: Poses,
@@ -289,6 +314,7 @@ PARTS = {
     MILLING_STAGES: MillingStages,
     LAMELLAE: Lamellae,
     REPLAY: Replay,
+    SIMPLE_MODE: SimpleMode,
 }
 
 

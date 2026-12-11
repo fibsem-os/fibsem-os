@@ -137,7 +137,7 @@
     "fibsem/server/devices.py::main": 117,
     "fibsem/server/hosting.py::AppServerHost._start": 139,
     "fibsem/server/pairing_routes.py::build_pairing_router": 135,
-    "fibsem/server/server.py::build_server": 409,
+    "fibsem/server/server.py::build_server": 392,
     "fibsem/services/correlation.py::Correlation.correlate": 133,
     "fibsem/services/imaging.py::Imaging.auto_brightness_contrast": 149,
     "fibsem/services/stage_movement.py::StageMovement.target_position": 140,

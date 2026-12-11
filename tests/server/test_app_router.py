@@ -74,6 +74,7 @@ def test_capabilities_reports_the_app_router(client):
         "milling_stages",
         "lamellae",
         "replay",
+        "simple_mode",
     ]
     assert body["app_name"] == "AutoLamella"
 
