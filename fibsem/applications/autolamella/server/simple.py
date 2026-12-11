@@ -33,6 +33,7 @@ from fibsem.applications.autolamella.task_outputs import (
     lamella_images,
     latest_task_image,
 )
+from fibsem.milling.patterning.plotting import COLOURS
 from fibsem.server.app_context import find_item
 from fibsem.structures.attention import Attention
 from fibsem.structures.image import FibsemImage
@@ -97,7 +98,7 @@ def outlines(configs, shape: LamellaShape, base, image) -> Dict[str, Any]:
         stages.append(
             {
                 "name": stage.name,
-                "colour": i,
+                "colour": COLOURS[i % len(COLOURS)],
                 "polygons": [_corners(r, centre, pixel) for r in rects],
             }
         )
