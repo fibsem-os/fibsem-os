@@ -22,6 +22,7 @@ evals/
     examples/<task>/...                                    older runs, practice only
     sim/<task>/sim-NNNN-.../                               make-sim and evals create
   sets/<name>.set.yaml        pinned case sets (sets new, run --set)
+  ablations/<name>.ablation.yaml  a playbook with one part left out (--ablations)
   runs/<date>-<label>/        eval runs (run / matrix --out)
   lab/<date>-<experiment>/    real runs brought in with import-run
 ```
@@ -195,6 +196,72 @@ pinned (the set's name goes in the run's `run.json`):
 ```
 python -m fibsem.ai.evals run <cases> --set paper-v1 --out <runs>
 ```
+
+### Ablations
+
+An ablation is a playbook with one part left out, to measure what that part
+is worth. Each is one short file in the listed `ablations/` folder, naming the
+playbook it starts from and its change:
+
+```yaml
+# ablations/full.ablation.yaml: nothing left out
+playbook: autolamella
+```
+
+```yaml
+# ablations/no-skills.ablation.yaml
+description: Without the task skills; only fibsem-agent and fibsem-microscope.
+playbook: autolamella
+remove: [skills, optional]
+```
+
+```yaml
+# ablations/no-knowledge.ablation.yaml
+description: Without the lab's knowledge base.
+playbook: autolamella
+set:
+  session: {knowledge: "off"}
+```
+
+```yaml
+# ablations/code.ablation.yaml
+description: May write and run code.
+playbook: autolamella
+set:
+  session: {mode: code}
+```
+
+`remove` takes fields out of every playbook in the chain but fibsem-agent:
+a list takes whole fields, a mapping takes single entries and keeps the rest
+(`all` for a whole field):
+
+```yaml
+remove:
+  reminders: [site]
+  hooks: [polishing_pass]   # its reminders go with it
+  agents: [autolamella-verifier]
+  skills: all
+```
+
+A reminder or hook goes by its name, a skill entry by its skill, a second
+look by `task/kind`, a rule by its text. `agents` (subagents) are taken out
+of the whole chain, fibsem-agent and each optional skill's included. `set`
+sets fields on the named playbook (merged into a mapping such as
+`session`). Each ablation is one setup per model:
+
+```
+python -m fibsem.ai.evals matrix <cases> --set paper-v1 --out <runs> \
+  --ablations full,no-skills,no-knowledge,code --models opus \
+  --knowledge <frozen knowledge folder>
+```
+
+Every ablation is built once before anything runs, so a change its playbook
+can't take stops the matrix first. Each run then gets the playbook with the
+change made, as a whole file in its own lab folder, and keeps in its
+`playbook/` folder the ablation file, the playbooks it ran on and
+`flat.yaml`, the playbook as the agent loaded it with fibsem-agent merged
+in. Its result names the ablation and the file's hash, so an edited file is
+another setup, and a matrix refuses to carry on with one.
 
 Sim grid-selection cases can take the overview the way the app does:
 `make-sim --tiles 3x3 --stage-error 1.05 0.01` acquires the same field as

@@ -3,7 +3,7 @@
 Every ``run`` and ``matrix`` writes ``run.json`` in its folder: its id (random,
 never changed: what links name), its label (a readable name, changed at will), when
 it started, its setups and the cases it ran. A **setup** is what an agent ran
-with: model, effort, variant, playbook, and the version of the code, skills
+with: model, effort, ablation, playbook, and the version of the code, skills
 and knowledge. Each result carries the hash of the key it was scored on, so a
 result is read against its case's key as it is now: rescored when the key has
 changed since, with its first score kept beside.
@@ -34,13 +34,14 @@ VERSION_KEYS = ("commit", "skills", "knowledge")
 def setup_of(result: Dict[str, Any]) -> Dict[str, Any]:
     """What a result's agent ran with."""
     version = result.get("version") or {}
-    variant = result.get("variant")
-    if isinstance(variant, dict):
-        variant = variant.get("variant")
+    ablation = result.get("ablation") or {}
+    # Runs from before ablation files named theirs as a "variant", base for none.
+    old = (result.get("variant") or {}).get("variant")
     return {
         "model": result.get("model") or "default",
         "effort": result.get("effort"),
-        "variant": variant or "base",
+        "ablation": ablation.get("name") or (old if old != "base" else None),
+        "ablation_hash": ablation.get("hash"),
         "playbook": result.get("playbook"),
         **{key: version.get(key) for key in VERSION_KEYS},
     }
@@ -52,12 +53,14 @@ def setup_name(setup: Dict[str, Any], version: bool = True) -> str:
     parts = [setup.get("model") or "default"]
     if setup.get("effort"):
         parts.append(str(setup["effort"]))
-    if setup.get("variant") and setup["variant"] != "base":
-        parts.append(str(setup["variant"]))
+    if setup.get("ablation"):
+        parts.append(str(setup["ablation"]))
     if setup.get("playbook"):
         parts.append(str(setup["playbook"]))
     if version and setup.get("commit"):
         parts.append(f"@{setup['commit']}")
+    if version and setup.get("ablation_hash"):
+        parts.append(f"#{setup['ablation_hash']}")
     return " ".join(parts)
 
 
