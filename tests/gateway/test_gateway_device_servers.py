@@ -481,3 +481,34 @@ def test_a_device_server_coming_up_or_going_down_is_said_once(config):
     answer[0] = (200, HEALTH)
     servers.check()
     assert said[-1].endswith("is up") and len(said) == 4
+
+
+def test_a_hub_that_may_start_apps_starts_a_paired_device_server(config, tmp_path):
+    from fibsem.server.pairing import SWITCH_MODES
+
+    token_file = tmp_path / "operator-token.json"
+    token_file.write_text(json.dumps({"token": OPERATOR_TOKEN}))
+    auth = GatewayAuth.from_disk(token_file, tmp_path / "gateway-paired.json")
+    servers, _ = _watcher(config)
+    servers.check()
+    client = TestClient(build_gateway_app(FakeGateway(), auth, remote_servers=servers))
+    fm = next(s for s in servers.state() if s["serves"] == ["fm"])
+    key = fm["url"].removeprefix("http://")
+    reads_only = _pair_hub(client, [])
+    r = client.post(
+        f"/gateway/device-servers/{key}/start", headers=_as(reads_only["token"])
+    )
+    assert (r.status_code, r.json()["detail"]["error_type"]) == (403, "no_grant")
+    switches = _pair_hub(client, [SWITCH_MODES])
+    # Past the grant: here it is refused only because nobody paired it yet.
+    for act in ("start", "stop"):
+        r = client.post(
+            f"/gateway/device-servers/{key}/{act}", headers=_as(switches["token"])
+        )
+        assert r.status_code == 409, r.text
+        assert "needs Pair, then Allow" in r.json()["detail"]["message"]
+    # Pairing stays the operator's.
+    r = client.post(
+        f"/gateway/device-servers/{key}/pair", headers=_as(switches["token"])
+    )
+    assert (r.status_code, r.json()["detail"]["error_type"]) == (403, "operator_only")
