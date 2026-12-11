@@ -582,13 +582,7 @@ def build_agent_host(
     app.include_router(build_agent_transcript_router(lambda: None, host.record))
     app.include_router(build_agent_handoff_router(lambda: None))
     if notify is not None:
-        app.include_router(
-            build_agent_notify_router(
-                notify,
-                host.record,
-                lambda request: cited_evidence(host, request),
-            )
-        )
+        _serve_notify(app, host, notify)
     # The operator's side, what the Agent page does: the App Server's own
     # routes, over the host as a session (`_HostSession`).
     app.include_router(
@@ -600,6 +594,15 @@ def build_agent_host(
     if data is not None:
         _serve_data(app, host, Path(data))
     return app
+
+
+def _serve_notify(app: FastAPI, host: "AgentHost", notify: Notify) -> None:
+    """The agent's ``notify_operator`` over *notify*, on the host's record."""
+    app.include_router(
+        build_agent_notify_router(
+            notify, host.record, lambda request: cited_evidence(host, request)
+        )
+    )
 
 
 def _serve_data(app: FastAPI, host: "AgentHost", data: Path) -> None:

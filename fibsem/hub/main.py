@@ -147,18 +147,7 @@ def run(port: int, window: bool = True, minimised: bool = False) -> int:
         auth=auth,
         url=lambda: f"http://127.0.0.1:{port}",
     )
-    marks = Marks(agents.root)
-    slack = HubSlack(
-        hub,
-        agents.root,
-        title=lambda session_id: marks.of(session_id).get("title"),
-        link=lambda: f"http://127.0.0.1:{port}/ui",
-    )
-    agents.on_ended = slack.ended_later
-    if agents.servers is not None:
-        agents.servers.notify = lambda session_id, text: slack.notify(
-            session_id, text, agents.about(session_id)
-        )
+    slack = _slack(hub, agents, port)
     simulator = Simulator(hub)
     stopping = threading.Event()
     # The window sets *has_window* once up; the shortcut sets *bring_forward*.
@@ -264,6 +253,24 @@ def move_old_settings(hub: Hub, preferences: Optional[Path] = None) -> None:
     }
     if moved:
         hub.set_settings(**moved)
+
+
+def _slack(hub: Hub, agents: HubAgents, port: int) -> HubSlack:
+    """The Hub's own Slack messages, told of each agent's end and sending
+    the notifications of agents with no instrument."""
+    marks = Marks(agents.root)
+    slack = HubSlack(
+        hub,
+        agents.root,
+        title=lambda session_id: marks.of(session_id).get("title"),
+        link=lambda: f"http://127.0.0.1:{port}/ui",
+    )
+    agents.on_ended = slack.ended_later
+    if agents.servers is not None:
+        agents.servers.notify = lambda session_id, text: slack.notify(
+            session_id, text, agents.about(session_id)
+        )
+    return slack
 
 
 def _run_window(hub, auth, port, agents, stopping, minimised, shown) -> bool:

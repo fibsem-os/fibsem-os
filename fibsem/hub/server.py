@@ -193,15 +193,13 @@ def build_hub_app(
 
     @app.get("/hub", response_model=HubState)
     def get_hub(who: str = Depends(operator)):
-        """Each instrument in the list as it was last read, and whether this
-        Hub runs its simulator."""
+        """Each instrument as it was last read, and whether this Hub runs its simulator."""
         return _state()
 
     @app.post("/hub/test")
     def test_address(body: Dict[str, Any], who: str = Depends(operator)) -> dict:
-        """``{ssh | url}``: try reaching an instrument there before adding
-        it. ``{ok, steps}``, each step ok, failed with what to do, or not
-        reached."""
+        """``{ssh | url}``: try reaching an instrument there before adding it.
+        ``{ok, steps}``, each step ok, failed with what to do, or not reached."""
         return _act(
             lambda: hub.test(
                 url=str(body.get("url") or "") or None,
@@ -409,42 +407,12 @@ def build_hub_app(
             return {"events": [], "more": False}
         return history.read(limit, [kind for kind in without.split(",") if kind])
 
-    if slack is not None:
-
-        @app.get("/hub/slack")
-        def get_slack(request: Request, who: str = Depends(operator)) -> dict:
-            """The Hub's own Slack messages (`fibsem.hub.slack`): the settings,
-            whether the token is set (never the token), and the events."""
-            return {**slack.view(), "at_this_pc": _sets_up(auth, request)}
-
-        @app.put("/hub/slack", dependencies=[Depends(setup_only)])
-        def put_slack(body: Dict[str, Any], who: str = Depends(operator)) -> dict:
-            """Change the Hub's Slack settings: at this computer, or from an
-            admin browser."""
-            noted(
-                SETUP,
-                "Changed the Hub's Slack messages ("
-                + ", ".join(sorted(body or {}))
-                + ")",
-                who,
-                None,
-                lambda: _act(lambda: slack.save(**(body or {}))),
-            )
-            return {**slack.view(), "at_this_pc": True}
-
-        @app.post("/hub/slack/test", dependencies=[Depends(setup_only)])
-        def test_slack(who: str = Depends(operator)) -> dict:
-            """Post a test to the channel, and keep the ID Slack answered."""
-            channel = noted(
-                SETUP, "Sent a Slack test", who, None, lambda: _act(slack.test)
-            )
-            return {"channel_id": channel}
+    _slack_routes(app, slack, operator, setup_only, noted, _act, auth)
 
     @app.get("/hub/agent-settings")
     def get_agent_settings(request: Request, who: str = Depends(operator)) -> dict:
-        """What an agent started on this hub computer may be given beyond its own
-        folder: the data folders, the allowed sites, the usable connectors,
-        and whether the start form offers them (`fibsem.hub.agent_settings`)."""
+        """What an agent started here may be given beyond its own folder: data
+        folders, sites, connectors, and whether the start form offers them."""
         return {**agent_settings.read(hub), "at_this_pc": _sets_up(auth, request)}
 
     @app.put("/hub/agent-settings", dependencies=[Depends(setup_only)])
@@ -767,3 +735,36 @@ def build_hub_app(
     )
     app.include_router(web_app_router())
     return app
+
+
+def _slack_routes(
+    app: FastAPI, slack: Optional[HubSlack], operator, setup_only, noted, act, auth
+) -> None:
+    """The Hub's own Slack messages (`fibsem.hub.slack`): read by any
+    operator, changed and tested only at this computer or from an admin
+    browser, each change in the history."""
+    if slack is None:
+        return
+
+    @app.get("/hub/slack")
+    def get_slack(request: Request, who: str = Depends(operator)) -> dict:
+        """The settings, whether the token is set (never the token), and the
+        events."""
+        return {**slack.view(), "at_this_pc": _sets_up(auth, request)}
+
+    @app.put("/hub/slack", dependencies=[Depends(setup_only)])
+    def put_slack(body: Dict[str, Any], who: str = Depends(operator)) -> dict:
+        noted(
+            SETUP,
+            "Changed the Hub's Slack messages (" + ", ".join(sorted(body or {})) + ")",
+            who,
+            None,
+            lambda: act(lambda: slack.save(**(body or {}))),
+        )
+        return {**slack.view(), "at_this_pc": True}
+
+    @app.post("/hub/slack/test", dependencies=[Depends(setup_only)])
+    def test_slack(who: str = Depends(operator)) -> dict:
+        """Post a test to the channel, and keep the ID Slack answered."""
+        channel = noted(SETUP, "Sent a Slack test", who, None, lambda: act(slack.test))
+        return {"channel_id": channel}
