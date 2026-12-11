@@ -80,7 +80,7 @@ def test_state_lists_each_lamella_waiting_to_be_placed(client, host):
 
 def test_site_draws_the_shape_in_the_image_s_pixels(client, host):
     name = host.experiment.positions[0].name
-    site = client.get(f"/app/simple/lamellae/{name}").json()
+    site = client.get(f"/app/simple/items/{name}").json()
     drawn = site["outlines"]
     assert (drawn["width"], drawn["height"]) == (384, 256)
     assert drawn["stages"] and all(s["polygons"] for s in drawn["stages"])
@@ -91,14 +91,14 @@ def test_site_draws_the_shape_in_the_image_s_pixels(client, host):
 
 def test_a_lamella_with_no_image_has_its_shape_and_no_outlines(client, host):
     name = host.experiment.positions[1].name
-    site = client.get(f"/app/simple/lamellae/{name}").json()
+    site = client.get(f"/app/simple/items/{name}").json()
     assert site["outlines"] is None and site["shape"]["width"] > 0
 
 
 def test_preview_saves_nothing_and_put_writes_the_task_configs(client, host):
     lamella = host.experiment.positions[0]
     width = read_shape(lamella.task_config).width
-    path = f"/app/simple/lamellae/{lamella.name}"
+    path = f"/app/simple/items/{lamella.name}"
     preview = client.post(f"{path}/preview", json={"values": {"width": width * 2}})
     assert preview.json()["shape"]["width"] == pytest.approx(width * 2)
     assert read_shape(lamella.task_config).width == pytest.approx(width)
@@ -110,13 +110,13 @@ def test_preview_saves_nothing_and_put_writes_the_task_configs(client, host):
 
 def test_a_shape_field_it_does_not_have_is_refused(client, host):
     name = host.experiment.positions[0].name
-    answer = client.put(f"/app/simple/lamellae/{name}/shape", json={"values": {"x": 1}})
+    answer = client.put(f"/app/simple/items/{name}/shape", json={"values": {"x": 1}})
     assert answer.status_code == 422
 
 
 def test_approve_then_skip_is_kept_beside_the_experiment(client, host):
     lamella = host.experiment.positions[0]
-    path = f"/app/simple/lamellae/{lamella.name}/decide"
+    path = f"/app/simple/items/{lamella.name}/decide"
     client.post(path, json={"decision": "approve"})
     client.post(path, json={"decision": "skip"})
     state = client.get("/app/simple").json()
@@ -137,7 +137,7 @@ def test_the_agent_at_watch_reads_but_does_not_act(client, host):
     name = host.experiment.positions[0].name
     assert client.get("/app/simple").status_code == 200
     answer = client.post(
-        f"/app/simple/lamellae/{name}/decide", json={"decision": "approve"}
+        f"/app/simple/items/{name}/decide", json={"decision": "approve"}
     )
     assert answer.status_code == 403
 
@@ -152,7 +152,7 @@ def test_milling_with_nothing_approved_is_refused(client):
 def test_a_negative_depth_is_refused(client, host):
     name = host.experiment.positions[0].name
     answer = client.put(
-        f"/app/simple/lamellae/{name}/shape", json={"values": {"rough_depth": -1e-6}}
+        f"/app/simple/items/{name}/shape", json={"values": {"rough_depth": -1e-6}}
     )
     assert answer.status_code == 422
 
@@ -165,7 +165,7 @@ def test_later_rough_passes_take_the_fib_current_one_step_down(
     choices = sorted(microscope.beams[BeamType.ION].parameters["current"].choices)
     lamella = host.experiment.positions[0]
     rough = choices[-2]
-    path = f"/app/simple/lamellae/{lamella.name}/shape"
+    path = f"/app/simple/items/{lamella.name}/shape"
     assert (
         client.put(path, json={"values": {"rough_current": rough}}).status_code == 200
     )
@@ -175,7 +175,7 @@ def test_later_rough_passes_take_the_fib_current_one_step_down(
 
 
 def test_a_value_that_is_not_a_finite_number_is_refused(client, host):
-    path = f"/app/simple/lamellae/{host.experiment.positions[0].name}/shape"
+    path = f"/app/simple/items/{host.experiment.positions[0].name}/shape"
     for body in ('{"values": {"width": NaN}}', '{"values": {"fiducial": "false"}}'):
         answer = client.put(
             path, content=body, headers={"Content-Type": "application/json"}
