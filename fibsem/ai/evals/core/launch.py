@@ -17,7 +17,6 @@ import re
 import signal
 import subprocess
 import sys
-from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
@@ -29,7 +28,7 @@ from fibsem.ai.evals.core import ablations, casesets
 from fibsem.ai.evals.core.cases import find_cases
 from fibsem.ai.evals.core.folders import Roots, paths
 from fibsem.ai.evals.core.runner import RESULT, code_version
-from fibsem.util import process
+from fibsem.util import process, timestamps
 
 LAUNCH = "launch.json"
 LOG = "launch.log"
@@ -88,7 +87,7 @@ def plan(roots: Roots, ask: Dict[str, Any]) -> Dict[str, Any]:
     columns = max(len(chosen), 1)
     each = sum(float(c.data.get("budget_usd") or budget) for c in cases)
     label = str(ask.get("label") or "").strip()
-    name = _slug(label) or f"{case_set.name}-{datetime.now():%Y%m%d-%H%M}"
+    name = _slug(label) or f"{case_set.name}-{timestamps.now():%Y%m%d-%H%M}"
     out = runs_home(roots) / name
     if out.exists():
         raise LaunchError(f"there is already a run folder {name}: give another name")
@@ -155,7 +154,7 @@ def start(roots: Roots, ask: Dict[str, Any]) -> Dict[str, Any]:
     record = {
         "pid": proc.pid,
         "started_at": process.process_started(proc.pid),
-        "started": datetime.now().astimezone().isoformat(timespec="seconds"),
+        "started": timestamps.now_iso(),
         "runs": planned["runs"],
         "most_usd": planned["most_usd"],
         "command": planned["command"],
