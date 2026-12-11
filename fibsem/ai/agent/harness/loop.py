@@ -133,6 +133,8 @@ class Harness:
     time_line: Optional[clock_mod.TimeLine] = None
     # The workflow's questions waiting behind a turn (`watchdog.Questions`).
     _questions: Optional[dog_mod.Questions] = None
+    # The operator was told the model declined a turn (`_declined`).
+    _declined_told = False
 
     def __init__(
         self,
@@ -715,6 +717,8 @@ class Harness:
             )
             self._code = 2
             return False
+        if end.stop_reason == "refusal":
+            await self._declined()
         self._warn_budget()
         return True
 
@@ -914,6 +918,19 @@ class Harness:
         self._dog.told = True
         text = dog_mod.TOLD.format(what=what, why=why)
         log.error("Watchdog: %s", text)
+        await self._message_operator(text)
+
+    async def _declined(self) -> None:
+        """The model declined a turn: the operator is told once a run, and the
+        run goes on."""
+        log.warning("The model declined its turn (refusal); the run goes on.")
+        if self._declined_told:
+            return
+        self._declined_told = True
+        await self._message_operator(dog_mod.DECLINED)
+
+    async def _message_operator(self, text: str) -> None:
+        """*text* to the operator, as a message on the record."""
         client = self._client
         if client is None:
             return

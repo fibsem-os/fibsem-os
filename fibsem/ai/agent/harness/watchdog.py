@@ -53,6 +53,13 @@ TOLD = (
 SILENT = "the agent has sent nothing for {minutes:g} min with a turn owed"
 ENDED = "the agent's CLI process ended in the middle of a turn"
 USED_UP = "and its restarts this run are used up ({max})"
+# The model declined a turn (stop_reason "refusal"): the operator is told
+# once a run; the run goes on, and the next wake may go through.
+DECLINED = (
+    "fibsem-agent: the model declined its last turn (a safety check refused "
+    "it). The run goes on and the next wake tries again; a running workflow "
+    "waits at its next question."
+)
 FAILED = "and restarting it failed ({error})"
 
 

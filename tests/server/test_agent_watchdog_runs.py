@@ -123,3 +123,22 @@ def test_a_question_waiting_behind_a_long_turn_is_said_at_the_next_call(
     assert told and told[0].startswith("QUESTION WAITING:") and "item=01" in told[0]
     # The question itself still comes as the next prompt.
     assert "PROPOSAL item=01 task=setup" in agent.prompts[1]
+
+
+def test_a_declined_turn_is_told_to_the_operator_once_and_the_run_goes_on(session):
+    async def reply(prompt):
+        if len(agent.prompts) <= 2:
+            return TurnEnd(cost_usd=1.0, session_id="scripted", stop_reason="refusal")
+        return TurnEnd(cost_usd=1.0, session_id="scripted")
+
+    agent = ResettingAgent(reply)
+    running = _harness(session, agent, handoff=_handoff())
+    _line_after_the_first_turn(running, agent)
+    assert wait_for(lambda: len(agent.prompts) >= 2, timeout=20)
+    harness = running.harness
+    harness._loop.call_soon_threadsafe(harness._put, harness._watcher, "EVENT y")
+    assert wait_for(lambda: len(agent.prompts) >= 3, timeout=20)
+    assert running.stop() == 0
+    with _http(session) as http:
+        events = str(http.get("/app/events", params={"since": 0}).json())
+    assert events.count("the model declined its last turn") == 1
