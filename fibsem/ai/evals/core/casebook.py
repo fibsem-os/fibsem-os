@@ -14,7 +14,7 @@ import numpy as np
 import yaml
 from PIL import Image
 
-from fibsem.ai.evals.core import review, runner, visual
+from fibsem.ai.evals.core import folders, review, runner, visual
 from fibsem.ai.evals.core.cases import (
     Case,
     _key_problems,
@@ -24,6 +24,7 @@ from fibsem.ai.evals.core.cases import (
     load_case,
     stop_passes,
 )
+from fibsem.ai.evals.core.folders import Roots, paths
 from fibsem.ai.evals.tasks.grid_selection import task as selection_task
 from fibsem.ai.evals.tasks.milling_polishing import task as polishing_task
 from fibsem.ai.evals.tasks.site_coincidence import task as coincidence_task
@@ -46,25 +47,38 @@ class NotFound(CaseBookError):
 # --- finding cases -------------------------------------------------------------
 
 
-def _cases(root: Path) -> Dict[str, Case]:
-    return {c.id: c for c in find_cases(root)}
+def find(roots: Roots, ref: str) -> Case:
+    """The case *ref* names: its id, or ``id@tag`` for the one in the cases
+    folder with that tag (two folders can hold the same id). A bare id is the
+    first folder's."""
+    case_id, _, want = ref.rpartition("@") if "@" in ref else (ref, "", "")
+    for root in paths(roots):
+        if want and folders.tag(root) != want:
+            continue
+        for case in find_cases(root):
+            if case.id == case_id:
+                return case
+    where = ", ".join(str(r) for r in paths(roots)) or "no cases folder"
+    raise NotFound(f"no case {ref!r} in {where}")
 
 
-def find(root: Path, case_id: str) -> Case:
-    case = _cases(root).get(case_id)
-    if case is None:
-        raise NotFound(f"no case {case_id!r} under {root}")
-    return case
-
-
-def listing(root: Path) -> List[Dict[str, Any]]:
-    """One row per case, in folder order."""
+def listing(roots: Roots) -> List[Dict[str, Any]]:
+    """One row per case, folder by folder; a case whose id is also in another
+    folder is addressed by ``id@tag`` (its *ref*)."""
+    found = [(root, case) for root in paths(roots) for case in find_cases(root)]
+    seen: Dict[str, int] = {}
+    for _, case in found:
+        seen[case.id] = seen.get(case.id, 0) + 1
     rows = []
-    for case in find_cases(root):
+    for root, case in found:
         source = case.data.get("source") or {}
         rows.append(
             {
                 "id": case.id,
+                "ref": case.id
+                if seen[case.id] == 1
+                else f"{case.id}@{folders.tag(root)}",
+                "root": str(root),
                 "task": case.task,
                 "tier": case.tier,
                 "folder": case.path.relative_to(root).as_posix(),
@@ -134,7 +148,7 @@ def editor(case: Case) -> Dict[str, Any]:
     inputs = case.data.get("inputs") or {}
     if case.parts:
         return {"kind": "view", "picture": _picture(case, _first_image(case))}
-    if case.task == "grid-selection":
+    if case.task == "grid-selection-static":
         return {
             "kind": "points",
             "picture": _picture(case, inputs.get("overview") or _first_image(case)),
@@ -150,13 +164,17 @@ def editor(case: Case) -> Dict[str, Any]:
             "max_picks": int(case.scoring.get("max_picks", 10)),
             "min_good_fraction": float(case.scoring.get("min_good_fraction", 0.5)),
         }
-    if case.task == "site-placement":
+    if case.task == "site-placement-static":
         pixel_um = inputs.get("fib_pixel_size_um")
         lamella = placement_task.case_lamella(case)
         return {
             "kind": "target",
             "picture": _picture(case, inputs.get("fib_image") or _first_image(case)),
             "target_px": key.get("target_px"),
+            # no lamella should be milled here: nothing to place
+            "reject": placement_task.rejects(key),
+            # where the person put the fiducial, when not the protocol's place
+            "fiducial_px": key.get("fiducial_px"),
             # an answer hits within this of the lamella mark
             "tolerance_um": key.get("tolerance_um") or placement_task.TOLERANCE_UM,
             # other lamellae on the image, whose milling the fiducial must clear
@@ -164,7 +182,7 @@ def editor(case: Case) -> Dict[str, Any]:
             "pixel_size_um": pixel_um,
             "lamella_um": lamella,
         }
-    if case.task == "site-coincidence":
+    if case.task == "site-coincidence-static":
         return {
             "kind": "pair",
             # the SEM image whose centre the agent finds on the FIB image
@@ -174,7 +192,7 @@ def editor(case: Case) -> Dict[str, Any]:
             "tolerance_um": key.get("tolerance_um") or coincidence_task.TOLERANCE_UM,
             "pixel_size_um": inputs.get("fib_pixel_size_um"),
         }
-    if case.task == "milling-polishing":
+    if case.task == "milling-polishing-static":
         truth = _pass_truth(case)
         return {
             "kind": "stop",
@@ -192,6 +210,8 @@ def editor(case: Case) -> Dict[str, Any]:
                 for n, p in enumerate(case.data.get("passes") or [])
             ],
             "stop_after": stop_passes(key),
+            # the key says the stop lies past the saved passes
+            "no_stop": polishing_task.no_stop(key),
             # passes either side of the stop that still count as right
             "buffer_passes": polishing_task.buffer_passes(key),
             "target_nm": (case.data.get("inputs") or {}).get("target_nm")
@@ -298,8 +318,9 @@ def _png(array: np.ndarray, mode: Optional[str] = None) -> bytes:
 
 def image_png(case: Case, rel: str) -> bytes:
     """One of the case's images as a PNG at most LARGEST px across; the page
-    stretches it over the image's own px. A grey image is stretched to its
-    own range; a colour one is sent as drawn."""
+    stretches it over the image's own px. A grey image is filtered as the
+    app's image views show it and stretched to its own range; a colour one is
+    sent as drawn."""
     path = _inside(case, rel)
     if path.suffix.lower() not in (".tif", ".tiff"):
         with Image.open(path) as opened:
@@ -313,7 +334,7 @@ def image_png(case: Case, rel: str) -> bytes:
             image = np.asarray(opened.convert("L"))
     else:
         image = visual._read_image(path)
-    image, _ = visual._shrink(image, LARGEST)
+    image, _ = visual._shrink(visual.displayed(image), LARGEST)
     image = image.astype(np.float32)
     lo, hi = np.percentile(image, (0.5, 99.5))
     scaled = np.clip((image - lo) / max(hi - lo, 1e-9), 0, 1)
@@ -331,7 +352,8 @@ STATUSES = ("draft", "ready")
 
 
 def set_status(case: Case, status: str, by: str = "") -> Case:
-    """Mark the case draft or ready; ready only once its key has no problems.
+    """Mark the case draft or ready; ready only once it has a key with no
+    problems.
     The old status goes on the review log so Undo puts it back."""
     if status not in STATUSES:
         raise CaseBookError(f"status {status!r} is not one of {', '.join(STATUSES)}")
@@ -340,6 +362,10 @@ def set_status(case: Case, status: str, by: str = "") -> Case:
         return case
     if status == "ready":
         problems = check_case(case).problems
+        if case.status == "parked":
+            problems.insert(0, "it is parked")
+        elif case.status == "unkeyed":
+            problems.insert(0, "it has no key yet")
         if problems:
             raise CaseBookError("not ready: " + "; ".join(problems))
     review._write_status(case, status)
@@ -358,11 +384,53 @@ def set_status(case: Case, status: str, by: str = "") -> Case:
     return load_case(case.path)
 
 
+def park(case: Case, reason: str, by: str = "") -> Case:
+    """Set the case aside: its key's status says parked and why, so runs
+    leave it out; a ready case goes back to draft. The old key and status go
+    on the review log."""
+    reason = " ".join(str(reason or "").split())
+    if not reason:
+        raise CaseBookError("say why the case is parked")
+    return _set_aside(case, {**case.key, "status": f"parked: {reason}"}, "park", by)
+
+
+def unpark(case: Case, by: str = "") -> Case:
+    """Take the case back from parked: its key as it was, without the status."""
+    if case.status != "parked":
+        raise CaseBookError("the case isn't parked")
+    key = {k: v for k, v in case.key.items() if k != "status"}
+    return _set_aside(case, key, "unpark", by)
+
+
+def _set_aside(case: Case, key: Dict[str, Any], action: str, by: str) -> Case:
+    before = str(case.data.get("status") or "")
+    review._write_key(case, key)
+    if action == "park" and before == "ready":
+        review._write_status(case, "draft")
+    review._log(
+        case,
+        {
+            "at": _now(),
+            "id": "key",
+            "kind": action,
+            "action": action,
+            "by": by,
+            "key_before": case.key,
+            "status_before": before,
+        },
+    )
+    return load_case(case.path)
+
+
 def save_key(case: Case, key: Dict[str, Any], by: str = "") -> Case:
     """Write *key* as the case's key, if its task accepts it; the old key
-    goes on the review log so Undo puts it back."""
+    goes on the review log so Undo puts it back. A key still marked to do
+    (a draft made with no answer to key it from) is keyed by the save."""
     if not isinstance(key, dict):
         raise CaseBookError("a key is a mapping")
+    if str(key.get("status", "")).lower().startswith("todo"):
+        # a person saving the key is what the to-do waited for
+        key = {k: v for k, v in key.items() if k != "status"}
     try:
         problems = _key_problems(Case(path=case.path, data={**case.data, "key": key}))
     except (AttributeError, KeyError, TypeError, ValueError) as e:

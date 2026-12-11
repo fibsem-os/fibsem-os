@@ -76,7 +76,8 @@ def key_text(key: Dict[str, Any]) -> str:
 
 
 TASK = EvalTask(
-    name="milling-coincident-live",
+    name="milling-coincident-interactive",
+    review_item="milling-coincident",
     title="Polish through an FM target on the simulator, keeping it in the lamella",
     skill="autolamella-coincidence-milling",
     answer_shape={
@@ -98,7 +99,7 @@ TASK = EvalTask(
     key_text=key_text,
     sims=(
         Sim(
-            "milling-coincident-live",
+            "milling-coincident-interactive",
             "fibsem.ai.evals.tasks.milling_coincident.make_live",
         ),
     ),

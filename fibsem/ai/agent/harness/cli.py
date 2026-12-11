@@ -534,11 +534,10 @@ def _main(argv, opened: List["sessions.SessionFolder"]) -> int:
     # The specialists' tools on the extra servers go on their copies in the
     # folder just assembled; with nothing assembled (run is the checkout),
     # the files are the shipped ones and stay as they are.
-    extra_tools = extra_mcp.subagent_allowed(
-        used_servers(
-            extras, mcp_names(playbook, extras, getattr(args, "host", None) is not None)
-        )
+    labs = used_servers(
+        extras, mcp_names(playbook, extras, getattr(args, "host", None) is not None)
     )
+    extra_tools = extra_mcp.subagent_allowed(labs)
     # The skills and specialists the session started with, kept in its own
     # folder: a resume runs on them, not on today's files.
     pinned = session.folder / PINNED
@@ -591,8 +590,9 @@ def _main(argv, opened: List["sessions.SessionFolder"]) -> int:
     fresh_conversation = str(uuid.uuid4()) if recover else None
     # The agent's own wake policy, if it set one before a resume.
     wake_on.restore(record.get(sessions.WAKE_ON))
-    # The subagents that only read may run in the background.
-    runs = background_mod.Runs()
+    # The subagents that only read may run in the background, the lab
+    # servers' Watch tools counting as reads.
+    runs = background_mod.Runs(labs=labs)
     options = build_options(
         checkout,
         alarm=alarm,

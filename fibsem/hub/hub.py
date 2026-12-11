@@ -624,6 +624,13 @@ class Hub:
             found.since = before.since if same and before is not None else now
             self._read[instrument.name] = found
 
+    def answers(self, name: str) -> Optional[bool]:
+        """Whether *name*'s gateway answered the last read; None before the
+        first."""
+        with self._lock:
+            found = self._read.get(name)
+        return found.reachable if found is not None else None
+
     def _read_gateway(self, found: InstrumentState, url: str, token: str) -> None:
         """What a gateway that answered says of itself and of its agent.
         Each read fails by itself: a slow one never makes an instrument

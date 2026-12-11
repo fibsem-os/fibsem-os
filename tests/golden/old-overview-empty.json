@@ -51,7 +51,7 @@
   "ncols": 3,
   "nrows": 3,
   "overlap": 0.1,
-  "register_tiles": false,
+  "register_tiles": true,
   "tile_mask": null,
-  "tile_order": "TYPEWRITER"
+  "tile_order": "SERPENTINE"
 }

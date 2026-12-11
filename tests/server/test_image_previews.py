@@ -222,11 +222,38 @@ def test_the_tool_call_sends_its_timeout():
     tools.send(
         Transport(),
         "beam_acquire_image",
-        {"image_settings": {"line_integration": 32}},
+        {"image_settings": {"line_integration": 16}},
     )
     method, path, kwargs = sent[-1]
     assert path == "/microscope/services/imaging/commands/acquire"
-    assert kwargs["timeout"].read == pytest.approx(60 + 2 * 3072 * 2048 * 2e-6 * 32)
+    assert kwargs["timeout"].read == pytest.approx(60 + 2 * 3072 * 2048 * 2e-6 * 16)
+
+
+def test_a_call_never_waits_longer_than_the_longest_wait():
+    from fibsem.client import tools
+
+    sent = []
+
+    class Transport:
+        def request(self, method, path, **kwargs):
+            sent.append((method, path, kwargs))
+            if method == "GET":
+                # A dwell time in the wrong units: hours of scan time.
+                value = [3072, 2048] if path.endswith("resolution") else 2.0
+                return _Answer({"value": value})
+            return _Answer({"result": None})
+
+    tools.send(Transport(), "beam_acquire_image", {})
+    assert sent[-1][2]["timeout"].read == tools.LONGEST_WAIT_S
+
+
+def test_the_longest_wait_follows_the_harness(monkeypatch):
+    from fibsem.client import tools
+
+    monkeypatch.setenv(tools.LONGEST_WAIT_ENV, "3540")
+    assert tools.longest_wait_s() == 3540
+    monkeypatch.setenv(tools.LONGEST_WAIT_ENV, "nonsense")
+    assert tools.longest_wait_s() == tools.LONGEST_WAIT_S
 
 
 class _Answer:

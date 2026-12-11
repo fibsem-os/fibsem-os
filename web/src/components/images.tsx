@@ -33,12 +33,6 @@ export function imageKind(path: string, beam?: unknown): string {
   return "Image";
 }
 
-function clock(iso: unknown): string {
-  if (typeof iso !== "string") return "";
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? "" : d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
-}
-
 /** One line under a preview, as the Qt image bar says it: the beam or the
  * channels, field width, pixel size, dwell or exposure, the time, and for FM
  * the z planes and their step. */
@@ -57,7 +51,7 @@ export function metaLine(path: string, summary: Record<string, unknown> | undefi
       pixel ? `${fmt.length(pixel)}/px` : "",
       exposures.length === 1 ? `${fmt.seconds(exposures[0])} exposure` : "",
       `${fm.z_planes} ${fm.z_planes === 1 ? "plane" : "planes"}${fm.z_step != null ? ` × ${fmt.length(fm.z_step)}` : ""}`,
-      clock(fm.acquired_at),
+      fmt.clock(fm.acquired_at as string | undefined),
     );
   } else {
     const beam = (summary.beam ?? {}) as Record<string, number | null>;
@@ -65,7 +59,7 @@ export function metaLine(path: string, summary: Record<string, unknown> | undefi
       fmt.length(width),
       pixel ? `${fmt.length(pixel)}/px` : "",
       beam.dwell_time ? `${fmt.seconds(beam.dwell_time)} dwell` : "",
-      clock(summary.acquired_at),
+      fmt.clock(summary.acquired_at as string | undefined),
     );
   }
   return [imageKind(path, summary.beam_type), ...parts.filter((p) => p && p !== "–")].join(" · ");
@@ -215,7 +209,7 @@ function JpegImage({
         )}
         {shown ? (
           <div
-            className={cn("relative", marking && "outline outline-1 outline-[#50a6ff]")}
+            className={cn("relative", marking && "outline outline-1 outline-link")}
             style={{
               aspectRatio: `${fullWidth} / ${fullHeight}`,
               // the dialog's height less its header, the toolbar and the bar
@@ -252,6 +246,8 @@ export interface Reply {
  * panel; the operator's marks go with the answer. */
 export interface ReviewSlot {
   title: string;
+  /** What the button that starts marking says ("Mark for the agent"). */
+  markLabel?: string;
   agentMarks?: (path: string) => Mark[] | undefined;
   panel: (ctx: { editor: MarkEditor; path: string; channels: string[] | null }) => ReactNode;
 }
@@ -424,7 +420,7 @@ export function ImageViewer({
           )}
         >
           <div className="flex min-w-0 flex-col self-start">
-            {markable && <MarkToolbar editor={editor} marking={marking} mark={mark} />}
+            {markable && <MarkToolbar editor={editor} marking={marking} mark={mark} label={review?.markLabel} />}
             {gl && path && read.data ? (
               <LayerImage
                 key={path}

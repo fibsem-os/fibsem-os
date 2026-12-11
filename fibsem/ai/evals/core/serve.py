@@ -5,13 +5,15 @@ Cases: every case under the cases folder, each viewed and its key edited in
 its task's own editor (``fibsem.ai.evals.core.casebook``). Results: run folders (what ``run --out``
 wrote) under one folder, each case scored with its key as it is now; settling
 a disagreement writes the case's key (``fibsem.ai.evals.core.review``).
+Score: a real run's agent session, its scored items answered after the run
+(``fibsem.ai.evals.core.runscores``).
 """
 
 import base64
 import io
 import logging
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 import numpy as np
 from fastapi import APIRouter, FastAPI, HTTPException
@@ -22,9 +24,12 @@ from pydantic import BaseModel
 from fibsem.ai.evals import tasks
 from fibsem.ai.evals.core import (
     casebook,
+    casesets,
+    folders,
     labruns,
     review,
     runlog,
+    runscores,
     runview,
     trace,
     visual,
@@ -33,6 +38,7 @@ from fibsem.ai.evals.core.cases import Case, case_brief, find_cases, pixel_size_
 from fibsem.ai.evals.core.runner import RESULT
 from fibsem.ai.evals.core.scoring import score_case
 from fibsem.ai.evals.tasks.grid_selection import task as selection_task
+from fibsem.server.app_routes import build_files_router
 from fibsem.server.web_app import web_app_router
 
 log = logging.getLogger(__name__)
@@ -57,6 +63,27 @@ class KeyEdit(BaseModel):
 class StatusChange(BaseModel):
     status: str
     by: str = ""
+
+
+class Park(BaseModel):
+    reason: str
+    by: str = ""
+
+
+class Unpark(BaseModel):
+    by: str = ""
+
+
+class ScoreAnswer(BaseModel):
+    choice: str
+    note: str = ""
+    # {image, marks, channels?}: marks on one of the item's pictures.
+    evidence: Optional[Dict[str, Any]] = None
+
+
+class ScoreAdd(ScoreAnswer):
+    kind: str
+    name: str
 
 
 class Reviewer:
@@ -299,7 +326,7 @@ def _view(
     if item["kind"] not in POINT_KINDS:
         return None
     marks: List[Dict[str, Any]] = []
-    if case.task == "grid-squares":
+    if case.task == "grid-squares-static":
         pitch = float(case.key.get("pitch_px") or 100)
         half, radius = pitch * 1.5, pitch / 3
         for sq in case.key.get("squares") or []:
@@ -322,7 +349,7 @@ def _view(
             or 1.0
         )
         radius = max(tol / size, 5)
-        half = max(radius * 6, 80 if case.task == "site-fm-target" else 150)
+        half = max(radius * 6, 80 if case.task == "site-fm-target-static" else 150)
         key_xy = review.key_point(case)
         if key_xy:
             marks.append({"x": key_xy[0], "y": key_xy[1], "kind": "key", "r": radius})
@@ -350,12 +377,12 @@ def _view(
 def _crop_png(case: Case, view: Dict[str, Any]) -> Optional[bytes]:
     """The view's crop as a grey PNG, padded where it runs off the image."""
     x0, y0, x1, y1 = view["x0"], view["y0"], view["x1"], view["y1"]
-    if case.task == "site-fm-target":
+    if case.task == "site-fm-target-static":
         mid = ((x0 + x1) / 2, (y0 + y1) / 2)
         crop, extent = visual._stack_crop(case, mid[0], mid[1], (x1 - x0) // 2)
         cx0, cy0 = extent[0], extent[3]
     else:
-        name = "fib_image" if case.task == "site-correlation" else "overview"
+        name = "fib_image" if case.task == "site-correlation-static" else "overview"
         image = visual._read_image(visual._input(case, name))
         h, w = image.shape
         cx0, cy0 = max(0, x0), max(0, y0)
@@ -441,9 +468,17 @@ def _item_png(
 
 
 def build_app(
-    runs: Optional[Path], cases: Optional[Path] = None, lab: Optional[Path] = None
+    runs: Optional[Path],
+    cases: Optional[Path] = None,
+    lab: Optional[Path] = None,
+    folder_list: Optional[Path] = None,
 ) -> FastAPI:
+    """The evals server: the saved folder list (*folder_list*, else the
+    default file) read again on every request, with *runs*, *cases* and *lab*
+    added to it for this server only. Every folder is searched for runs,
+    cases and lab runs alike."""
     reviewer = Reviewer(runs, cases)
+    listed = folders.Folders([f for f in (runs, cases, lab) if f], folder_list)
     app = FastAPI(title="fibsem evals")
     api = APIRouter(prefix="/evals")
 
@@ -482,10 +517,18 @@ def build_app(
         return reviewer.undo(run, case_id)
 
     app.include_router(api)
-    app.include_router(cases_router(reviewer.cases_root))
-    app.include_router(lab_router(lab))
-    app.include_router(all_runs_router(reviewer.runs, reviewer.cases_root))
-    app.include_router(runview.runs_router(runview.Runs(runs, cases)))
+    app.include_router(folders_router(listed))
+    app.include_router(cases_router(listed.all))
+    app.include_router(sets_router(listed.all))
+    app.include_router(lab_router(listed.all))
+    app.include_router(all_runs_router(listed.all, listed.all))
+    app.include_router(runview.runs_router(runview.Runs(listed.all, listed.all)))
+    scoring = runscores.Sessions(listed.all)
+    app.include_router(score_router(scoring))
+    # The opened session's pictures, read as the App Server serves them.
+    app.include_router(
+        build_files_router(scoring.experiment_root, lambda *_: None), prefix="/app"
+    )
 
     app.include_router(web_app_router())
 
@@ -496,48 +539,212 @@ def build_app(
     return app
 
 
-def all_runs_router(root: Optional[Path], cases: Optional[Path]) -> APIRouter:
-    """Every eval run under *root*, across folders and matrices, scored on the
-    keys as they are now; and each setup's hits over time."""
+def _answer(given: Any) -> Callable[[], List[Path]]:
+    """*given* (a folder, folders, or a function that answers them on each
+    request) as that function."""
+    if callable(given):
+        return given
+    return lambda: folders.paths(given)
+
+
+class FolderChange(BaseModel):
+    path: str
+
+
+def holds(folder: Path) -> Dict[str, int]:
+    """What the server finds in *folder*: eval runs, cases, lab runs, agent
+    sessions and experiments (the Score tab's)."""
+    if not folder.is_dir():
+        return {"runs": 0, "cases": 0, "lab": 0, "sessions": 0, "experiments": 0}
+    return {
+        "runs": len(runlog.run_folders(folder)),
+        "cases": sum(1 for _ in find_cases(folder)),
+        "lab": len(labruns.list_runs(folder)),
+        "sessions": runscores.session_count(folder),
+        "experiments": runscores.experiment_count(folder),
+    }
+
+
+def folders_router(listed: folders.Folders) -> APIRouter:
+    """The folder list: each folder and what it holds; add one, take one
+    off."""
+    api = APIRouter(prefix="/evals/folders")
+
+    def listing():
+        rows = [{**row, **holds(Path(row["path"]))} for row in listed.rows()]
+        return {"file": str(listed.path or folders.list_file()), "folders": rows}
+
+    def changing(do):
+        try:
+            do()
+        except folders.FolderError as e:
+            raise HTTPException(status_code=409, detail=str(e)) from e
+        return listing()
+
+    @api.get("")
+    def get():
+        return listing()
+
+    @api.post("/add")
+    def add(body: FolderChange):
+        return changing(lambda: folders.add(body.path, listed.path))
+
+    @api.post("/remove")
+    def remove(body: FolderChange):
+        return changing(lambda: folders.remove(body.path, listed.path))
+
+    return api
+
+
+def all_runs_router(roots: Any, cases: Any) -> APIRouter:
+    """Every eval run under the runs folders, across folders and matrices,
+    scored on the keys as they are now; and each setup's hits over time."""
     api = APIRouter(prefix="/evals/all-runs")
+    roots, cases = _answer(roots), _answer(cases)
 
     @api.get("")
     def all_runs():
-        return {"runs": runlog.list_runs(root, cases)}
+        return {"runs": runlog.list_runs(roots(), cases())}
 
     @api.get("/compare")
     def compare(ids: str):
-        return runlog.compare(root, [i for i in ids.split(",") if i], cases)
+        return runlog.compare(roots(), [i for i in ids.split(",") if i], cases())
 
     @api.get("/over-time")
     def over_time():
-        return {"setups": runlog.by_setup(runlog.list_runs(root, cases))}
+        return {"setups": runlog.by_setup(runlog.list_runs(roots(), cases()))}
 
     return api
 
 
-def lab_router(root: Optional[Path]) -> APIRouter:
-    """The Lab runs tab's one route: every lab run under *root*."""
+def lab_router(roots: Any) -> APIRouter:
+    """The Lab runs tab's one route: every lab run under the lab folders."""
     api = APIRouter(prefix="/evals/lab")
-    folder = Path(root).expanduser().resolve() if root else None
+    roots = _answer(roots)
 
     @api.get("/runs")
     def lab_runs():
-        return {"folder": str(folder or ""), "runs": labruns.list_runs(folder)}
+        found = roots()
+        runs = [run for root in found for run in labruns.list_runs(root)]
+        runs.sort(key=lambda r: r.get("date") or "", reverse=True)
+        return {"folder": ", ".join(str(r) for r in found), "runs": runs}
 
     return api
 
 
-def cases_router(root: Optional[Path]) -> APIRouter:
+class SetChange(BaseModel):
+    name: str = ""
+    folder: str = ""
+    case: str = ""
+
+
+def sets_router(roots: Any) -> APIRouter:
+    """Pinned case sets: list them, make one, add a ready case or take one
+    out. A set is found by its name in the listed folders."""
+    api = APIRouter(prefix="/evals/sets")
+    roots = _answer(roots)
+
+    def listing():
+        found = roots()
+        cases = [c for root in found for c in find_cases(root)]
+        return {
+            "sets": [casesets.summary(s, cases) for s in casesets.find_sets(found)],
+            "folders": [str(r) for r in found],
+        }
+
+    def changing(do):
+        try:
+            do()
+        except casebook.NotFound as e:
+            raise HTTPException(status_code=404, detail=str(e)) from e
+        except casesets.SetError as e:
+            raise HTTPException(status_code=409, detail=str(e)) from e
+        return listing()
+
+    @api.get("")
+    def get():
+        return listing()
+
+    @api.post("/new")
+    def new(body: SetChange):
+        return changing(
+            lambda: casesets.create(
+                roots(), casesets.home(roots(), body.folder), body.name
+            )
+        )
+
+    @api.post("/{name}/add")
+    def add(name: str, body: SetChange):
+        return changing(
+            lambda: casesets.add(
+                casesets.find(roots(), name), casebook.find(roots(), body.case)
+            )
+        )
+
+    @api.post("/{name}/remove")
+    def remove(name: str, body: SetChange):
+        return changing(
+            lambda: casesets.remove(casesets.find(roots(), name), body.case)
+        )
+
+    return api
+
+
+def score_router(sessions: runscores.Sessions) -> APIRouter:
+    """The Score tab: the agent sessions on this computer, one opened, and
+    its scored items answered after the run."""
+    api = APIRouter(prefix="/evals/score")
+
+    def doing(do):
+        try:
+            return do()
+        except runscores.ScoreRefused as refusal:
+            raise HTTPException(refusal.status, str(refusal)) from refusal
+
+    @api.get("/sessions")
+    def listing():
+        return {
+            "folders": [str(f) for f in sessions.roots()],
+            "sessions": sessions.list(),
+        }
+
+    @api.get("/sessions/{session_id}")
+    def opened(session_id: str):
+        return doing(lambda: sessions.open(session_id))
+
+    @api.post("/sessions/{session_id}/items/{item_id}/answer")
+    def answer(session_id: str, item_id: str, body: ScoreAnswer):
+        return doing(
+            lambda: sessions.answer(
+                session_id, item_id, body.choice, body.note, body.evidence
+            )
+        )
+
+    @api.post("/sessions/{session_id}/items")
+    def add(session_id: str, body: ScoreAdd):
+        return doing(
+            lambda: sessions.add(
+                session_id, body.kind, body.name, body.choice, body.note, body.evidence
+            )
+        )
+
+    return api
+
+
+def cases_router(roots: Any) -> APIRouter:
     """The cases page's routes: list, one case, its images, key edits and
-    undo."""
+    undo. A case is named by its id, or ``id@tag`` when two cases folders
+    hold that id."""
     api = APIRouter(prefix="/evals/cases")
+    roots = _answer(roots)
 
     def case(case_id: str) -> Case:
-        if root is None:
-            raise HTTPException(status_code=404, detail="start serve with --cases")
+        if not roots():
+            raise HTTPException(
+                status_code=404, detail="no cases folder: add one under Folders"
+            )
         try:
-            return casebook.find(root, case_id)
+            return casebook.find(roots(), case_id)
         except casebook.NotFound as e:
             raise HTTPException(status_code=404, detail=str(e)) from e
 
@@ -551,9 +758,11 @@ def cases_router(root: Optional[Path]) -> APIRouter:
 
     @api.get("")
     def listing():
+        found = roots()
         return {
-            "root": str(root or ""),
-            "cases": casebook.listing(root) if root else [],
+            "root": ", ".join(str(r) for r in found),
+            "roots": [str(r) for r in found],
+            "cases": casebook.listing(found),
         }
 
     @api.get("/{case_id}")
@@ -589,6 +798,18 @@ def cases_router(root: Optional[Path]) -> APIRouter:
             doing(lambda: casebook.set_status(found, body.status, body.by))
         )
 
+    @api.post("/{case_id}/park")
+    def park(case_id: str, body: Park):
+        found = case(case_id)
+        return casebook.detail(
+            doing(lambda: casebook.park(found, body.reason, body.by))
+        )
+
+    @api.post("/{case_id}/unpark")
+    def unpark(case_id: str, body: Unpark):
+        found = case(case_id)
+        return casebook.detail(doing(lambda: casebook.unpark(found, body.by)))
+
     @api.post("/{case_id}/undo")
     def undo(case_id: str):
         found = case(case_id)
@@ -602,9 +823,10 @@ def serve(
     cases: Optional[Path] = None,
     port: int = PORT,
     lab: Optional[Path] = None,
+    folder_list: Optional[Path] = None,
 ) -> None:
     import uvicorn
 
-    app = build_app(runs, cases, lab)
+    app = build_app(runs, cases, lab, folder_list)
     print(f"Evals: http://{HOST}:{port}/ui/evals  (Ctrl+C to stop)")
     uvicorn.run(app, host=HOST, port=port, log_level="warning")

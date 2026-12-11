@@ -11,6 +11,7 @@ the keys as they are now (``runlog.now``).
 import base64
 import io
 import json
+import time
 from pathlib import Path
 from typing import Any, Dict, Iterator, List, Optional, Tuple
 
@@ -18,7 +19,7 @@ from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import Response
 
 from fibsem.ai.evals import tasks
-from fibsem.ai.evals.core import review, runlog, trace, visual
+from fibsem.ai.evals.core import folders, review, runlog, trace, visual
 from fibsem.ai.evals.core.cases import Case, case_brief
 from fibsem.ai.evals.core.runner import RESULT
 from fibsem.ai.evals.tasks.milling_polishing.task import stop_board
@@ -26,6 +27,8 @@ from fibsem.util import timestamps
 
 # One repeat: its folder and its (result, answer).
 Repeat = Tuple[Path, visual.Run]
+# How long the cases read for a page are kept before they are read again.
+CASES_FOR = 5.0  # s
 # A tool result's text and a said line are cut to this many characters.
 CUT = 400
 
@@ -46,16 +49,28 @@ def outcome(results: List[str]) -> str:
 
 
 class Runs:
-    """The runs under *root* and the cases they were scored on."""
+    """The runs under the runs folders and the cases they were scored on.
+    *roots* and *cases* are folders, or functions that answer them on each
+    call (the server's folder list)."""
 
-    def __init__(self, root: Optional[Path], cases: Optional[Path]):
-        self.root = Path(root).expanduser().resolve() if root else None
-        self.cases = runlog.Cases(Path(cases).expanduser().resolve() if cases else None)
+    def __init__(self, roots: Any, cases: Any):
+        self._roots = roots if callable(roots) else (lambda: roots)
+        self._case_roots = cases if callable(cases) else (lambda: cases)
+        self._read: Tuple[float, List[Path], Optional[runlog.Cases]] = (0.0, [], None)
+
+    @property
+    def cases(self) -> runlog.Cases:
+        """The cases, read again when the folders change or after a few
+        seconds, so a key edited on the Cases page shows here too."""
+        at, roots, cases = self._read
+        now = folders.paths(self._case_roots())
+        if cases is None or now != roots or time.monotonic() - at > CASES_FOR:
+            cases = runlog.Cases(now)
+            self._read = (time.monotonic(), now, cases)
+        return cases
 
     def folders(self) -> List[Path]:
-        if self.root is None:
-            return []
-        return runlog.run_folders(self.root)
+        return runlog.run_folders_in(self._roots())
 
     def folder(self, run: str) -> Path:
         """The run named *run*: its id, or its folder's name."""
@@ -168,7 +183,7 @@ class Runs:
                     "cost_usd": float(result.get("spent_usd") or 0),
                     "seconds": float(result.get("seconds") or 0),
                     "turns": result.get("turns"),
-                    "tokens": result.get("tokens"),
+                    "tokens": _tokens(result),
                     "status": result.get("status"),
                     "key_changed": bool(read.get("key_changed")),
                 }
@@ -190,16 +205,29 @@ class Runs:
             "board": _board(case, [item[1][1] for _, _, item in found]),
         }
 
-    def figure(self, runs: List[str], case_id: str, n: int) -> bytes:
+    def figure(
+        self, runs: List[str], case_id: str, n: int, only: Optional[int] = None
+    ) -> bytes:
+        """Figure *n* of the case with every repeat, or with repeat *only*
+        (its row on the case page) in its setup's colour."""
         case, found = self.repeats(runs, case_id)
         titles = self.titles(runs)
         labels = [_label(r, s, runs, titles) for r, s, _ in found]
         order = list(dict.fromkeys(labels))
+        groups = [order.index(label) for label in labels]
+        names = order
+        if only is not None:
+            if not 0 <= only < len(found):
+                raise HTTPException(status_code=404, detail="no such repeat")
+            group = groups[only]
+            names = [""] * len(order)
+            names[group] = f"{labels[only]} r{found[only][2][1][0].get('repeat')}"
+            found, groups = [found[only]], [group]
         figures = visual.case_figures(
             case,
             [item[1] for _, _, item in found],
-            groups=[order.index(label) for label in labels],
-            names=order,
+            groups=groups,
+            names=names,
             strip=_board(case, []) is None,
         )
         if n >= len(figures) or not figures[n][1]:
@@ -217,7 +245,9 @@ class Runs:
             raise HTTPException(status_code=404, detail="no such pass image")
         from PIL import Image
 
-        image, _ = visual._shrink(visual._read_image(path), max(64, min(most, 2000)))
+        image, _ = visual._shrink(
+            visual.displayed(visual._read_image(path)), max(64, min(most, 2000))
+        )
         pixels = (visual._stretch(image) * 255).astype("uint8")
         buffer = io.BytesIO()
         Image.fromarray(pixels).save(buffer, format="PNG")
@@ -241,7 +271,7 @@ class Runs:
             "said": got.said[-1] if got.said else "",
             "failed": got.failed,
             "turns": result.get("turns"),
-            "tokens": result.get("tokens"),
+            "tokens": _tokens(result),
             "has_log": (folder / trace.TRANSCRIPT).is_file(),
         }
 
@@ -257,7 +287,7 @@ class Runs:
             "cost_usd": float(result.get("spent_usd") or 0),
             "seconds": float(result.get("seconds") or 0),
             "turns": result.get("turns"),
-            "tokens": result.get("tokens"),
+            "tokens": _tokens(result),
             "commit": (result.get("version") or {}).get("commit"),
             "entries": entries,
         }
@@ -275,7 +305,7 @@ class Runs:
 def _board(case: Case, answers: List[Optional[Dict[str, Any]]]) -> Optional[Dict]:
     """The polishing board of a whole-case polishing stop: its passes, the
     key's stop and buffer, and where each answer stopped; else None."""
-    if case.task != "milling-polishing" or case.parts:
+    if case.task != "milling-polishing-static" or case.parts:
         return None
     return stop_board(case, answers)
 
@@ -291,13 +321,24 @@ def _did(score: Dict[str, Any]) -> str:
     return (f"{score['part']}: " if score.get("part") and text else "") + text
 
 
+def _tokens(result: Dict[str, Any]) -> Optional[int]:
+    """A repeat's tokens in all: the result keeps them by kind (input,
+    output, cache reads and writes)."""
+    tokens = result.get("tokens")
+    if isinstance(tokens, dict):
+        return sum(int(v or 0) for v in tokens.values())
+    return int(tokens) if isinstance(tokens, (int, float)) else None
+
+
 def _key_text(case: Case) -> str:
     task = tasks.get(case.task)
     return task.key_text(case.key) if task and task.key_text else ""
 
 
-def _cut(text: str) -> str:
-    text = " ".join(str(text).split())
+def _cut(text: str, lines: bool = False) -> str:
+    """*text* on one line (or, with *lines*, its line breaks kept), cut to
+    CUT characters."""
+    text = str(text).strip() if lines else " ".join(str(text).split())
     return text if len(text) <= CUT else text[: CUT - 3] + "..."
 
 
@@ -347,7 +388,7 @@ def full_log(path: Path) -> Iterator[Dict[str, Any]]:
                         {
                             "at": seconds,
                             "kind": "said",
-                            "text": _cut(text),
+                            "text": _cut(text, lines=True),
                             "side": side,
                         }
                     )
@@ -405,8 +446,14 @@ def runs_router(runs: Runs) -> APIRouter:
         return runs.case_detail(names(run, also), case_id)
 
     @router.get("/{run}/cases/{case_id}/figures/{n}.png")
-    def figure(run: str, case_id: str, n: int, also: Optional[str] = Query(None)):
-        png = runs.figure(names(run, also), case_id, n)
+    def figure(
+        run: str,
+        case_id: str,
+        n: int,
+        also: Optional[str] = Query(None),
+        only: Optional[int] = Query(None),
+    ):
+        png = runs.figure(names(run, also), case_id, n, only)
         return Response(png, media_type="image/png")
 
     @router.get("/{run}/cases/{case_id}/passes/{n}/{beam}.png")

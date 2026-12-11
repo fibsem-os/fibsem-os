@@ -216,7 +216,7 @@ def grid_selection(
     if not good:
         log.info("%s: no good cell on the overview, no grid-selection case", run)
         return None
-    folder = out / "grid-selection" / name
+    folder = out / "grid-selection-static" / name
     (folder / "experiment").mkdir(parents=True, exist_ok=True)
     shutil.copy2(source, folder / "experiment" / "overview.tif")
     tiles = source.with_suffix("")
@@ -227,8 +227,8 @@ def grid_selection(
     return _write(
         folder,
         {
-            "id": f"{name}-sites",
-            "task": "grid-selection",
+            "id": f"{name}-grid-selection-static",
+            "task": "grid-selection-static",
             **_common(case, run, seed, record),
             "status": "draft",
             "inputs": {"overview": "experiment/overview.tif"},
@@ -326,7 +326,7 @@ def site_placement(
     if not ok.any():
         log.info("%s: no ok placement on %s's Setup image", run, item)
         return None
-    folder = out / "site-placement" / f"{name}-{item}"
+    folder = out / "site-placement-static" / f"{name}-{item}"
     (folder / "experiment").mkdir(parents=True, exist_ok=True)
     shutil.copy2(source, folder / "experiment" / "setup_ib.tif")
     pixel_um = hfw / resolution[0] * 1e6
@@ -360,8 +360,8 @@ def site_placement(
     return _write(
         folder,
         {
-            "id": f"{name}-{item}-site-placement",
-            "task": "site-placement",
+            "id": f"{name}-{item}-site-placement-static",
+            "task": "site-placement-static",
             **_common(case, run, seed, record, _item(record, item)),
             "status": "draft",
             "inputs": inputs,
@@ -403,7 +403,7 @@ def milling_polishing(
         )
     experiment = Path(record["experiment"])
     images = _item_images(record, item)
-    folder = out / "milling-polishing" / f"{name}-{item}"
+    folder = out / "milling-polishing-static" / f"{name}-{item}"
     (folder / "experiment").mkdir(parents=True, exist_ok=True)
     entries, records = [], []
     for n, p in enumerate(polishing):
@@ -448,8 +448,8 @@ def milling_polishing(
     return _write(
         folder,
         {
-            "id": f"{name}-{item}-polishing",
-            "task": "milling-polishing",
+            "id": f"{name}-{item}-milling-polishing-static",
+            "task": "milling-polishing-static",
             **_common(case, run, seed, record, _item(record, item)),
             "status": "draft",
             "inputs": {"target_nm": round(target * 1e9)},

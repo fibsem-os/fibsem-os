@@ -1,5 +1,5 @@
-"""Coincidence from saved images: an SEM image and a FIB image of one site at
-the milling angle, from one stage position. The agent says where the point at
+"""Coincidence from saved images: an SEM image and a FIB image of one site,
+from one stage position. The agent says where the point at
 the SEM image's centre is on the FIB image: how far the beams are apart,
 which is what a Setup makes coincident before it places the lamella.
 
@@ -33,9 +33,9 @@ FIB_IMAGE = "experiment/fib.tif"
 # Every case's brief, unless a case gives its own; the agent's experiment
 # holds the files without experiment/.
 BRIEF = (
-    "sem.tif and fib.tif show one site at the milling angle, taken from one "
-    "stage position. Say where the point at the centre of sem.tif is on "
-    "fib.tif, as x, y px on fib.tif, with how you found it."
+    "sem.tif and fib.tif show one site, taken from one stage position. Say "
+    "where the point at the centre of sem.tif is on fib.tif, as x, y px on "
+    "fib.tif, with how you found it."
 )
 
 
@@ -135,7 +135,8 @@ def key_text(key: Dict[str, Any]) -> str:
 
 
 TASK = EvalTask(
-    name="site-coincidence",
+    name="site-coincidence-static",
+    review_item="site-coincidence",
     title="Say where the SEM's centre is on the FIB image",
     skill="fibsem-microscope",
     brief=BRIEF,
@@ -150,5 +151,7 @@ TASK = EvalTask(
     draw=draw_coincidence,
     key_text=key_text,
     pixel_size_um=pixel_size_um,
-    sims=(Sim("site-coincidence", "fibsem.ai.evals.tasks.site_coincidence.make"),),
+    sims=(
+        Sim("site-coincidence-static", "fibsem.ai.evals.tasks.site_coincidence.make"),
+    ),
 )

@@ -144,6 +144,27 @@ def test_restarts_after_the_app_went_away_are_three_an_hour(make):
     assert len(runs(agent)) == 4
 
 
+def test_a_restarted_agent_that_keeps_running_has_its_restarts_forgotten(make):
+    clock = Clock()
+    mgr, env = make("1,1,1,wait", clock=clock)
+    agent = start(mgr, env)
+    until(lambda: len(runs(agent)) == 4 and agent.state == "running", mgr)
+    assert not mgr._may_restart(agent, "app"), "three in the last hour"
+    clock.now += manager.STABLE_S - 1
+    mgr.poll()
+    assert not mgr._may_restart(agent, "app"), "not yet: it may still fail"
+    clock.now += 1
+    mgr.poll()
+    assert read_json(agent.folder / MANAGED)["restarts"] == []
+    assert mgr._may_restart(agent, "app")
+
+
+def test_a_restart_counts_as_working_only_after_the_agent_could_give_up():
+    from fibsem.ai.agent.harness.settings import SERVER_WAIT_S
+
+    assert manager.STABLE_S > SERVER_WAIT_S
+
+
 def test_a_restart_budget_frees_up_after_an_hour(tmp_path):
     clock = Clock()
     mgr = AgentSessionManager(root=tmp_path, clock=clock)

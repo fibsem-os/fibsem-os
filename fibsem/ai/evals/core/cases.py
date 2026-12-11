@@ -78,7 +78,7 @@ class Case:
             return "parked"
         if status.startswith("todo") or not self.key:
             return "unkeyed"
-        if self.task == "grid-selection" and not self.key.get("good"):
+        if self.task == "grid-selection-static" and not self.key.get("good"):
             return "unkeyed"
         return "keyed"
 

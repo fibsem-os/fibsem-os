@@ -335,8 +335,9 @@ def test_overview_acquisition_tile_order_round_trip():
         assert restored.tile_order is strategy
 
 
-def test_overview_acquisition_tile_order_legacy_default():
-    """Dicts without tile_order key default to TYPEWRITER."""
+def test_overview_acquisition_tile_order_default():
+    """Dicts without tile_order key default to SERPENTINE: no trip back across the
+    grid at every row."""
     d = {
         "image_settings": ImageSettings().to_dict(),
         "nrows": 3,
@@ -345,7 +346,7 @@ def test_overview_acquisition_tile_order_legacy_default():
         "use_focus_stack": False,
     }
     s = OverviewAcquisitionSettings.from_dict(d)
-    assert s.tile_order is TileOrderStrategy.TYPEWRITER
+    assert s.tile_order is TileOrderStrategy.SERPENTINE
 
 
 def test_scan_time_is_dwell_over_every_pixel():

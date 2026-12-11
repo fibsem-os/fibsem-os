@@ -68,6 +68,15 @@ STOPPED, GONE, BUDGET = 0, 1, 2
 # after a crash (no exit recorded).
 RESTARTS_PER_HOUR = {"app": 3, "crash": 1}
 HOUR_S = 3600.0
+# Why an agent ended that would have been restarted, had it not been restarted
+# too often already: a run that may carry on once its app answers again.
+RESTARTS_USED_UP = "restarts used up"
+# A restarted agent that has run this long is working again: its restarts no
+# longer count, so separate drops over a long run never use them up, while
+# one that fails again soon after each restart still stops. Longer than
+# fibsem-agent waits for its app, so an agent restarted against an app that
+# doesn't answer exits before it counts as working.
+STABLE_S = 900.0
 END_WAIT_S = 60.0
 # A session found unfinished when a manager starts is resumed by itself only
 # if it was heard from this recently, and its manager wasn't stopped on
@@ -397,6 +406,8 @@ class Agent:
     parked: bool = False
     # A start waiting for its app: the first run's command, not yet run.
     launch: Optional[List[str]] = None
+    # When the manager last restarted it, until it has run `STABLE_S` since.
+    restarted_at: Optional[float] = None
 
 
 def _detached() -> dict:
@@ -615,6 +626,8 @@ class AgentSessionManager:
                         agent.state = "waiting"
                     else:
                         self._exited(agent)
+                elif agent.state == "running":
+                    self._settled(agent)
                 if (
                     agent.state == "waiting"
                     and not agent.parked
@@ -671,7 +684,7 @@ class AgentSessionManager:
             self._finish(agent, reason)
             return
         if not self._may_restart(agent, kind):
-            self._finish(agent, "restarts used up")
+            self._finish(agent, RESTARTS_USED_UP)
             return
         agent.state = "waiting"
         log.info(
@@ -686,6 +699,25 @@ class AgentSessionManager:
         restarts = read_json(agent.folder / MANAGED).get("restarts", [])
         recent = [r for r in restarts if r.get("kind") == kind and r["at"] >= since]
         return len(recent) < RESTARTS_PER_HOUR[kind]
+
+    def _settled(self, agent: Agent) -> None:
+        """Forget *agent*'s restarts once it has run `STABLE_S` since the
+        last one."""
+        if agent.restarted_at is None:
+            return
+        if self._clock() - agent.restarted_at < STABLE_S:
+            return
+        agent.restarted_at = None
+        managed = read_json(agent.folder / MANAGED)
+        if managed.get("restarts"):
+            managed["restarts"] = []
+            write_json(agent.folder / MANAGED, managed)
+            log.info(
+                "The agent for %s has run %.0f s since it was restarted; its "
+                "restarts no longer count.",
+                agent.microscope,
+                STABLE_S,
+            )
 
     def _note_restart(self, agent: Agent, kind: str) -> None:
         managed = read_json(agent.folder / MANAGED)
@@ -723,7 +755,7 @@ class AgentSessionManager:
         except Exception:  # noqa: BLE001 - the host's step never stops the resume
             log.exception("Before resuming the agent for %s", agent.microscope)
         agent.process = self._spawn(args, env, agent.folder)
-        agent.state = "running"
+        agent.state, agent.restarted_at = "running", self._clock()
         log.info(
             "Resumed the agent for %s (session %s).", agent.microscope, agent.session_id
         )

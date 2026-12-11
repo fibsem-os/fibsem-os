@@ -24,7 +24,7 @@ from fibsem.ai.evals.tasks.milling_polishing import make_live as sim_polish
 from fibsem.ai.evals.tasks.site_correlation.make import FIB_HFW, _FibMap
 from fibsem.structures.settings import BeamType, FibsemStagePosition
 
-TASK = "milling-coincident-live"
+TASK = "milling-coincident-interactive"
 # the scene's FM labels: red on cilia, green on centrin; every cell a target
 FM = {
     "fm_red": "cilia",
@@ -123,8 +123,8 @@ def write_case(
     seed: int, out: Path, overrides: Optional[Dict[str, Any]] = None, **_: Any
 ) -> Path:
     """The live coincidence milling case for one seed under
-    ``out/milling-coincident-live/``."""
-    folder = Path(out) / "milling-coincident-live" / f"sim-{int(seed):04d}"
+    ``out/milling-coincident-interactive/``."""
+    folder = Path(out) / "milling-coincident-interactive" / f"sim-{int(seed):04d}"
     folder.mkdir(parents=True, exist_ok=True)
     config = sim_sites.microscope_config(seed, {**FM, **(overrides or {})})
     (folder / sim_sites.MICROSCOPE).write_text(yaml.safe_dump(config, sort_keys=False))
@@ -140,7 +140,7 @@ def write_case(
     }
     item = sim_polish.ITEM
     case = {
-        "id": f"sim-{int(seed):04d}-milling-coincident-live",
+        "id": f"sim-{int(seed):04d}-milling-coincident-interactive",
         "task": TASK,
         "tier": TIER,
         "format": FORMAT,

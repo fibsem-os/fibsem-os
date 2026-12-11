@@ -1,11 +1,19 @@
 import { enc } from "../ui";
+import { ERROR_TEXT_COLOR, OK_COLOR, ORANGE_COLOR } from "@/lib/tokens";
 
 export type Key = Record<string, unknown>;
 
 export interface CaseRow {
   id: string;
+  /** What the case's routes take: its id, or id@tag when two cases folders
+   * hold that id. */
+  ref: string;
+  /** The cases folder it is in. */
+  root: string;
   task: string;
   status: string;
+  /** keyed, unkeyed (no key yet, or one left to do) or parked. */
+  key_status: string;
   problems: number;
   experiment: string;
   item: string;
@@ -45,6 +53,10 @@ export type Editor =
       kind: "target";
       picture: Picture | null;
       target_px: { x: number; y: number } | null;
+      /** The person's fiducial, when they moved it from the protocol's place. */
+      fiducial_px?: { x: number; y: number } | null;
+      /** No lamella should be milled here: the key rejects the site. */
+      reject: boolean;
       tolerance_um: number;
       neighbours_px?: { x: number; y: number }[];
       pixel_size_um: number | null;
@@ -54,6 +66,8 @@ export type Editor =
       kind: "stop";
       passes: Pass[];
       stop_after: string[];
+      /** The key says the stop lies past the saved passes. */
+      no_stop: boolean;
       buffer_passes: number;
       target_nm: number | null;
     }
@@ -90,6 +104,8 @@ export interface CaseDetail {
   brief: string;
   brief_own: boolean;
   status: string;
+  /** keyed, unkeyed or parked (set aside: runs leave it out) */
+  key_status: string;
   problems: string[];
   source: Source;
   sample: string;
@@ -104,11 +120,11 @@ export interface CaseDetail {
 }
 
 export const TASKS: Record<string, string> = {
-  "grid-selection": "Grid selection",
-  "site-placement": "Site placement",
-  "site-coincidence": "Site coincidence",
-  "milling-polishing": "Polishing",
-  "grid-squares": "Grid squares",
+  "grid-selection-static": "Grid selection",
+  "site-placement-static": "Site placement",
+  "site-coincidence-static": "Site coincidence",
+  "milling-polishing-static": "Polishing",
+  "grid-squares-static": "Grid squares",
   coincidence: "Coincidence",
   "fm-target": "FM target",
   correlation: "Correlation",
@@ -116,11 +132,11 @@ export const TASKS: Record<string, string> = {
 
 export const taskName = (task: string) => TASKS[task] ?? task;
 
-export const GOOD = "#3fb950";
+export const GOOD = OK_COLOR;
 
-export const BAD = "#f85149";
+export const BAD = ERROR_TEXT_COLOR;
 
-export const NEW = "#f0883e";
+export const NEW = ORANGE_COLOR;
 
 export const casePath = (id: string) => `/evals/cases/${enc(id)}`;
 

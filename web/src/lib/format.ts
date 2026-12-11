@@ -43,6 +43,19 @@ export function ago(iso: string | null | undefined, now = Date.now()): string {
   return `${Math.round(s / 86400)} d ago`;
 }
 
+/** How long something took: "45 s", "4 min 5 s", "25 min", "2 h 5 min". */
+export function duration(seconds: number | null | undefined): string {
+  if (seconds == null) return "–";
+  const s = Math.round(seconds);
+  if (s < 60) return `${s} s`;
+  if (s < 3600) {
+    const m = Math.floor(s / 60);
+    return m < 10 && s % 60 ? `${m} min ${s % 60} s` : `${Math.round(s / 60)} min`;
+  }
+  const m = Math.round(s / 60);
+  return m % 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m / 60} h`;
+}
+
 export function bytes(size: number | null | undefined): string {
   if (size == null) return "";
   if (size < 1024) return `${size} B`;

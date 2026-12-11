@@ -1,6 +1,14 @@
 import { useEffect, useState } from "react";
 import { CaseDetail, Editor, GOOD, Key, imageUrl } from "./types";
-import { Canvas, Panel, SaveRow, Saver, Split, Stepper } from "./parts";
+import { Canvas, Panel, AutoSave, Saver, Split, Stepper } from "./parts";
+
+/** The key with these good cells: the old bad-cell fields go. */
+function pointsKey(key: Key, good: unknown, tolerance: number): Key {
+  const next: Key = { ...key, good, tolerance_um: tolerance };
+  delete next.bad;
+  delete next.hit_radius_px;
+  return next;
+}
 
 /** Grid selection: the good cells on the overview, the only marks; a pick
  * within the tolerance of one is right, any other pick wrong. */
@@ -61,6 +69,7 @@ export function PointsEditor({
           src={imageUrl(d.id, e.picture.path)}
           size={e.picture.size}
           onPick={toggle}
+          pixelUm={e.pixel_size_um}
         >
           {good.map((p, i) => (
             <ellipse
@@ -84,15 +93,9 @@ export function PointsEditor({
             wrong.
           </p>
           <div style={{ color: GOOD }}>{good.length} good cells</div>
-          <SaveRow
-            changed={changed}
+          <AutoSave
+            next={changed ? pointsKey(d.key, good, tolerance) : null}
             saver={saver}
-            save={() => {
-              const key: Key = { ...d.key, good, tolerance_um: tolerance };
-              delete key.bad;
-              delete key.hit_radius_px;
-              saver.save(key);
-            }}
             discard={reset}
           />
         </>

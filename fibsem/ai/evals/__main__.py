@@ -9,19 +9,28 @@ import os
 import shlex
 import sys
 from pathlib import Path
+from typing import List, Optional
 
 import yaml
 
 from fibsem import paths
 from fibsem.ai.agent import playbooks, sources
 from fibsem.ai.evals import tasks as eval_tasks
-from fibsem.ai.evals.core import labruns, runlog, variants, visual
+from fibsem.ai.evals.core import (
+    casebook,
+    casesets,
+    folders,
+    labruns,
+    runlog,
+    variants,
+    visual,
+)
 from fibsem.ai.evals.core import matrix as matrix_mod
 from fibsem.ai.evals.core import replay as replay_mod
 from fibsem.ai.evals.core import report as report_mod
 from fibsem.ai.evals.core import serve as serve_mod
 from fibsem.ai.evals.core import trace as trace_mod
-from fibsem.ai.evals.core.cases import check_case, find_cases, load_case
+from fibsem.ai.evals.core.cases import Case, check_case, find_cases, load_case
 from fibsem.ai.evals.core.runner import (
     RunConfig,
     RunnerError,
@@ -76,7 +85,7 @@ def _add_make_sim(sub) -> None:
         "and where; milling-rough: a lamella rough milled step by step, some "
         "steps shallow or the lamella broken; milling-fm-check: a lamella "
         "polished through an FM target with a stack each pass, is the target "
-        "still there; a -live task's case is run on the simulator (default "
+        "still there; an -interactive task's case is run on the simulator (default "
         "grid)",
     )
     make_sim.add_argument(
@@ -105,6 +114,30 @@ def _add_make_sim(sub) -> None:
     )
 
 
+def _add_case_choice(common: argparse.ArgumentParser) -> None:
+    """Which of the cases a run takes."""
+    common.add_argument(
+        "--only", default=None, help="only cases whose path holds this text"
+    )
+    common.add_argument(
+        "--tier",
+        choices=("real", "sim", "all"),
+        default="all",
+        help="only real cases, or only sim cases (default: both, scored apart)",
+    )
+    common.add_argument(
+        "--set",
+        default=None,
+        help="run exactly this pinned case set (a set's name, or its .set.yaml)",
+    )
+    common.add_argument(
+        "--drafts",
+        action="store_true",
+        help="run draft cases too (default: only cases a person marked ready, "
+        "and cases with no status, such as make-sim's)",
+    )
+
+
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="python -m fibsem.ai.evals")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -125,15 +158,7 @@ def _parser() -> argparse.ArgumentParser:
     )
     common.add_argument("--repeats", type=int, default=3)
     common.add_argument("--jobs", type=int, default=1, help="runs at once (default 1)")
-    common.add_argument(
-        "--only", default=None, help="only cases whose path holds this text"
-    )
-    common.add_argument(
-        "--tier",
-        choices=("real", "sim", "all"),
-        default="all",
-        help="only real cases, or only sim cases (default: both, scored apart)",
-    )
+    _add_case_choice(common)
     common.add_argument("--effort", default=None)
     common.add_argument(
         "--budget-usd",
@@ -258,8 +283,9 @@ def _parser() -> argparse.ArgumentParser:
 
 
 def _add_record_parsers(sub) -> None:
-    """import-run (a lab run), rescore (eval runs on today's keys) and serve
-    (the evals page)."""
+    """import-run (a lab run), rescore (eval runs on today's keys), serve
+    (the evals page), folders and sets."""
+    _add_sets_parser(sub)
     lab = sub.add_parser(
         "import-run",
         help="a lab run from a real AutoLamella experiment: its sites, how "
@@ -291,24 +317,116 @@ def _add_record_parsers(sub) -> None:
         "serve",
         help="the evals page on this computer: each case, to view and edit "
         "its key; each run's results against the keys, and settling where "
-        "the agent disagreed",
+        "the agent disagreed; and scoring a real run's agent session",
     )
     serve.add_argument(
-        "runs", type=Path, nargs="?", help="a run folder, or a folder of them"
+        "runs",
+        type=Path,
+        nargs="?",
+        help="a run folder, or a folder of them, for this server only "
+        "(the saved folder list is always read)",
     )
-    serve.add_argument("--cases", type=Path, default=None, help="the cases folder")
-    serve.add_argument("--lab", type=Path, default=None, help="the lab runs folder")
+    serve.add_argument("--cases", type=Path, default=None, help="a cases folder")
+    serve.add_argument("--lab", type=Path, default=None, help="a lab runs folder")
     serve.add_argument("--port", type=int, default=8765)
+    listed = sub.add_parser(
+        "folders",
+        help="the folders serve reads (runs, cases and lab runs, found in "
+        "each), kept in ~/.fibsem/evals/folders.yaml: list, add or remove",
+    )
+    listed.add_argument("action", choices=["list", "add", "remove"])
+    listed.add_argument("path", nargs="?", type=Path)
+
+
+def _add_sets_parser(sub) -> None:
+    sets = sub.add_parser(
+        "sets",
+        help="pinned case sets (NAME.set.yaml in a listed folder): list them, "
+        "make one, add ready cases (with their keys as they are) or take "
+        "cases out; run --set NAME runs exactly a set",
+    )
+    sets.add_argument("action", choices=["list", "new", "add", "remove"])
+    sets.add_argument("name", nargs="?", help="the set")
+    sets.add_argument("cases", nargs="*", help="case ids (add, remove)")
+    sets.add_argument(
+        "--in",
+        dest="folder",
+        type=Path,
+        default=None,
+        help="new: the folder (default: the listed folder named sets)",
+    )
+
+
+def _sets(args) -> int:
+    """List the sets, make one, or add or take out cases."""
+    roots = folders.Folders().all()
+    cases = [c for root in roots for c in find_cases(root)]
+    try:
+        if args.action == "list":
+            for case_set in casesets.find_sets(roots):
+                row = casesets.summary(case_set, cases)
+                print(
+                    f"{row['name']}: {len(row['cases'])} cases, "
+                    f"{row['problems']} can't run as pinned  ({row['path']})"
+                )
+                for r in row["cases"]:
+                    if r["problem"]:
+                        print(f"    {r['id']}: {r['problem']}")
+            return 0
+        if not args.name:
+            print(f"sets {args.action} needs a set's name")
+            return 2
+        if args.action == "new":
+            folder = casesets.home(roots, str(args.folder or ""))
+            print(f"made {casesets.create(roots, folder, args.name).path}")
+            return 0
+        case_set = casesets.find(roots, args.name)
+        for ref in args.cases:
+            if args.action == "add":
+                casesets.add(case_set, casebook.find(roots, ref))
+            else:
+                casesets.remove(case_set, ref)
+        print(f"{case_set.name}: {len(case_set.cases)} cases")
+    except (casesets.SetError, casebook.NotFound) as e:
+        print(f"error: {e}")
+        return 2
+    return 0
+
+
+def _folders(args) -> int:
+    """List the saved folders, or add or remove one."""
+    if args.action == "list":
+        print(f"# {folders.list_file()}")
+        for path in folders.read():
+            there = "" if Path(path).expanduser().is_dir() else "  (not found)"
+            print(f"{path}{there}")
+        return 0
+    if args.path is None:
+        print(f"folders {args.action} needs a path")
+        return 2
+    try:
+        if args.action == "add":
+            print(f"added {folders.add(args.path)}")
+        else:
+            folders.remove(args.path)
+            print(f"removed {args.path}")
+    except folders.FolderError as e:
+        print(e)
+        return 2
+    return 0
 
 
 def _records(args) -> int:
     """rescore, serve, or import-run."""
     if args.command == "serve":
-        if args.runs is None and args.cases is None and args.lab is None:
-            print("serve needs a runs folder, --cases or --lab")
-            return 2
         serve_mod.serve(args.runs, args.cases, args.port, args.lab)
         return 0
+
+    if args.command == "folders":
+        return _folders(args)
+
+    if args.command == "sets":
+        return _sets(args)
 
     if args.command == "rescore":
         changed = runlog.rescore(args.out, args.cases)
@@ -341,7 +459,9 @@ def _start_record(args, config, keyed) -> None:
         config.playbook or playbooks.DEFAULT,
         code_version(knowledge),
     )
-    runlog.start(args.out, "run", args.label, [setup], keyed, args.repeats)
+    runlog.start(
+        args.out, "run", args.label, [setup], keyed, args.repeats, args.chosen_set
+    )
 
 
 def _setup(model, config, variant, playbook, version) -> dict:
@@ -353,6 +473,44 @@ def _setup(model, config, variant, playbook, version) -> dict:
         "playbook": playbook,
         **{k: version.get(k) for k in runlog.VERSION_KEYS},
     }
+
+
+def _chosen(args) -> Optional[List[Case]]:
+    """The cases a run takes: under its folder, narrowed by --only and
+    --tier, drafts left out unless --drafts, or exactly the pinned --set.
+    None, having said why, when they can't run."""
+    cases = [
+        c
+        for c in find_cases(args.root)
+        if (args.only is None or args.only in c.path.as_posix())
+        and args.tier in ("all", c.tier)
+    ]
+    args.chosen_set = None
+    if args.set:
+        try:
+            case_set = casesets.find(folders.Folders().all(), args.set)
+            cases = casesets.choose(case_set, cases)
+        except casesets.SetError as e:
+            print(f"error: {e}")
+            return None
+        args.chosen_set = {"name": case_set.name, "path": str(case_set.path)}
+        print(f"The set {case_set.name}: {len(cases)} cases")
+    else:
+        drafts = [c for c in cases if c.data.get("status") == "draft"]
+        if drafts and not args.drafts:
+            print(f"Leaving out {len(drafts)} draft cases (--drafts runs them too)")
+            cases = [c for c in cases if c not in drafts]
+    broken = [c for c in cases if not check_case(c).ok]
+    if broken:
+        names = ", ".join(c.id for c in broken)
+        print(f"Cases with problems (python -m fibsem.ai.evals check): {names}")
+        return None
+    return cases
+
+
+def serve_main(argv=None) -> int:
+    """``fibsem-eval-server``: the same as ``python -m fibsem.ai.evals serve``."""
+    return main(["serve", *(sys.argv[1:] if argv is None else argv)])
 
 
 def main(argv=None) -> int:
@@ -423,7 +581,7 @@ def main(argv=None) -> int:
             print(text)
         return 0
 
-    if args.command in ("rescore", "import-run", "serve"):
+    if args.command in ("rescore", "import-run", "serve", "folders", "sets"):
         return _records(args)
 
     if args.command == "matrix-report":
@@ -436,16 +594,8 @@ def main(argv=None) -> int:
             print(f"Wrote {visual.write_html(args.out, args.cases)}")
         return 0
 
-    cases = [
-        c
-        for c in find_cases(args.root)
-        if (args.only is None or args.only in c.path.as_posix())
-        and args.tier in ("all", c.tier)
-    ]
-    broken = [c for c in cases if not check_case(c).ok]
-    if broken:
-        names = ", ".join(c.id for c in broken)
-        print(f"Cases with problems (python -m fibsem.ai.evals check): {names}")
+    cases = _chosen(args)
+    if cases is None:
         return 1
     config = RunConfig(
         out=args.out,
@@ -581,6 +731,7 @@ def _matrix(args, config, keyed, said) -> int:
         [_setup(c.model, config, c.variant, c.playbook, version) for c in grid],
         keyed,
         args.repeats,
+        args.chosen_set,
     )
     print(matrix_mod.plan_text(keyed, args.out, grid, config))
     started = itertools.count(1)

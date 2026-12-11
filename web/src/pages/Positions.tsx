@@ -3,10 +3,10 @@ import { useState } from "react";
 import { Card } from "@/components/ui/card";
 import { api, ApiError, imageUrl } from "@/lib/api";
 import type { HistoryFilter, ItemSummary } from "@/lib/types";
-import { cn } from "@/lib/utils";
 import { History, NO_FILTER } from "./lamellae/History";
 import { ItemCard, ItemListPage, type TaskRun, useItemList } from "./lamellae/ItemList";
 import { Scrubber, useStack } from "./positions/Scrubber";
+import { Tabs } from "@/components/ui/tabs";
 
 const itemPath = (name: string) => `/app/experiment/items/${encodeURIComponent(name)}`;
 
@@ -40,7 +40,7 @@ function PositionCard(props: {
           <img className="block size-full object-contain" alt="" src={image.data} />
         ) : (
           <div className="flex size-full items-center justify-center text-[12px] text-muted-foreground">
-            {newest ? "Loading slice…" : "No slices yet"}
+            {newest ? "Reading slice…" : "No slices yet"}
           </div>
         )
       }
@@ -95,24 +95,7 @@ export function PositionsPage() {
             <div className="flex flex-wrap items-center gap-3">
               <span className="min-w-0 truncate text-[15px] font-semibold">{name}</span>
               {historyServed && (
-                <div role="tablist" aria-label="Position" className="flex gap-1">
-                  {TABS.map(([key, label]) => (
-                    <button
-                      key={key}
-                      role="tab"
-                      aria-selected={shown === key}
-                      onClick={() => setTab(key)}
-                      className={cn(
-                        "cursor-pointer border-0 bg-transparent px-2.5 py-1 text-[13px]",
-                        shown === key
-                          ? "text-foreground shadow-[inset_0_-2px_0_var(--primary)]"
-                          : "text-muted-foreground hover:text-foreground",
-                      )}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
+                <Tabs label="Position" items={TABS} value={shown} onChange={setTab} />
               )}
             </div>
             {shown === "slices" ? (

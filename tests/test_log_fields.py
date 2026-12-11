@@ -169,6 +169,24 @@ def test_a_large_file_is_kept_as_the_older_one(tmp_path):
     assert "last run" in (tmp_path / "logfile.1.jsonl").read_text("utf-8")
 
 
+def test_a_closed_log_stays_closed_unless_it_reopens(tmp_path):
+    # A thread part way through sending a record to a handler as it is closed
+    # must not open its file again: nothing would close it.
+    shut = log_fields.json_handler(tmp_path / "shut.log")
+    shut.close()
+    shut.handle(_record())
+    assert shut.stream is None
+    assert not (tmp_path / "shut.jsonl").exists()
+
+    # The program log's is put back after a close, and writes again.
+    kept = log_fields.json_handler(tmp_path / "kept.log", reopens=True)
+    kept.close()
+    kept.handle(_record())
+    assert kept.stream is not None
+    kept.close()
+    assert (tmp_path / "kept.jsonl").read_text().strip()
+
+
 def test_core_logging_knows_nothing_of_the_agent_or_the_server():
     code = (
         "import sys, fibsem.util.log_fields; "

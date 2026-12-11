@@ -22,7 +22,7 @@ from fibsem.ai.evals.sim.grid import TIER
 from fibsem.ai.evals.sim.live_client import LiveClient
 from fibsem.ai.evals.tasks.site_coincidence.make_live import _pick_cell
 
-TASK = "milling-polishing-live"
+TASK = "milling-polishing-interactive"
 ITEM = "Lam-01"
 TARGET_NM = 200
 # within this above the target counts as there; thinner than the target by
@@ -57,8 +57,8 @@ def rough_mill(operator: LiveClient, case: Case) -> None:
 def write_case(
     seed: int, out: Path, overrides: Optional[Dict[str, Any]] = None, **_: Any
 ) -> Path:
-    """The live polishing case for one seed under ``out/milling-polishing-live/``."""
-    folder = Path(out) / "milling-polishing-live" / f"sim-{int(seed):04d}"
+    """The live polishing case for one seed under ``out/milling-polishing-interactive/``."""
+    folder = Path(out) / "milling-polishing-interactive" / f"sim-{int(seed):04d}"
     folder.mkdir(parents=True, exist_ok=True)
     config = sim_sites.microscope_config(seed, overrides)
     (folder / sim_sites.MICROSCOPE).write_text(yaml.safe_dump(config, sort_keys=False))
@@ -77,7 +77,7 @@ def write_case(
         "t": 0.0,
     }
     case = {
-        "id": f"sim-{int(seed):04d}-milling-polishing-live",
+        "id": f"sim-{int(seed):04d}-milling-polishing-interactive",
         "task": TASK,
         "tier": TIER,
         "format": FORMAT,

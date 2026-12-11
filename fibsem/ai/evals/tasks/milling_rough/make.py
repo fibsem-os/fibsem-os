@@ -215,8 +215,8 @@ def write_case(
     milling_angle: float = MILLING_ANGLE,
     **render: Any,
 ) -> Path:
-    """The milling-rough case for one seed under ``out/milling-rough/``."""
-    folder = Path(out) / "milling-rough" / f"sim-{int(seed):04d}"
+    """The milling-rough case for one seed under ``out/milling-rough-static/``."""
+    folder = Path(out) / "milling-rough-static" / f"sim-{int(seed):04d}"
     entries, records = mill_steps(
         seed, folder / "experiment", overrides, milling_angle, **render
     )
@@ -224,8 +224,8 @@ def write_case(
     intact = {r["step"]: "no" if r["damage"] else "yes" for r in records}
     options = scene_options(seed, overrides)
     case = {
-        "id": f"sim-{int(seed):04d}-milling-rough",
-        "task": "milling-rough",
+        "id": f"sim-{int(seed):04d}-milling-rough-static",
+        "task": "milling-rough-static",
         "tier": TIER,
         "format": FORMAT,
         "sample": f"simulated {options['cell_type']} cells",

@@ -134,6 +134,7 @@ SESSION = (
     "wake_max_min",
     "deadline_warn_min",
     "quiet_min",
+    "call_limit_min",
     "context_marks",
     "compact_window",
     "resume_max_context",
@@ -154,6 +155,7 @@ NUMBERS = {
     "wake_max_min": float,
     "deadline_warn_min": float,
     "quiet_min": float,
+    "call_limit_min": float,
     "compact_window": int,
     "resume_max_context": int,
     "context_suggest": int,
@@ -193,6 +195,10 @@ class SessionSettings:
     """A deadline wakes the agent this many minutes before it, and at it."""
     quiet_min: Optional[float] = None
     """A running workflow quiet this many minutes wakes the agent, once."""
+    call_limit_min: Optional[float] = None
+    """The longest one fibsem tool call may hold the agent's turn, in minutes:
+    a call still unanswered then comes back as an error. None is
+    `harness.settings.CALL_LIMIT_MIN`."""
     context_marks: Optional[List[int]] = None
     """Context sizes, in tokens, at which the agent is told once how full its
     context is (`handoff.Marks`)."""

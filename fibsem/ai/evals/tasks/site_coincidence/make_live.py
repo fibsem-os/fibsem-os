@@ -19,7 +19,7 @@ from fibsem.ai.evals.core.cases import FORMAT
 from fibsem.ai.evals.sim import live_sites as sim_sites
 from fibsem.ai.evals.sim.grid import TIER
 
-TASK = "site-coincidence-live"
+TASK = "site-coincidence-interactive"
 SITE = "Site-01"
 # How far off the coincident height the stage starts (m): far enough that
 # the beams' centres are tens of microns apart, so a site image may not
@@ -74,8 +74,8 @@ def write_case(
     seed: int, out: Path, overrides: Optional[Dict[str, Any]] = None, **_: Any
 ) -> Path:
     """The live coincidence case for one seed under
-    ``out/site-coincidence-live/sim-NNNN``."""
-    folder = Path(out) / "site-coincidence-live" / f"sim-{int(seed):04d}"
+    ``out/site-coincidence-interactive/sim-NNNN``."""
+    folder = Path(out) / "site-coincidence-interactive" / f"sim-{int(seed):04d}"
     folder.mkdir(parents=True, exist_ok=True)
     config = realistic_config(seed, overrides)
     (folder / sim_sites.MICROSCOPE).write_text(yaml.safe_dump(config, sort_keys=False))
@@ -92,7 +92,7 @@ def write_case(
     start = {"x": cell["x"], "y": cell["y"], "z": round(start_z, 9), "r": 0.0, "t": 0.0}
     off_um = optics["coincidence_per_z"] * abs(start_z - optics["coincident_z"]) * 1e6
     case = {
-        "id": f"sim-{int(seed):04d}-site-coincidence-live",
+        "id": f"sim-{int(seed):04d}-site-coincidence-interactive",
         "task": TASK,
         "tier": TIER,
         "format": FORMAT,

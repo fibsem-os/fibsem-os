@@ -37,6 +37,7 @@ from fibsem.ai.evals.core.scoring import (
     score_case,
     score_live,
 )
+from fibsem.structures.image import display_filter
 from fibsem.theme.plots import DARK, LIGHT, plot_theme
 
 log = logging.getLogger(__name__)
@@ -106,6 +107,15 @@ def _read_image(path: Path) -> np.ndarray:
     while image.ndim > 2:
         image = image[0]
     return image
+
+
+def displayed(image: np.ndarray) -> np.ndarray:
+    """A grey image as the app's image views show it: the display filter
+    (`FibsemImage.filtered_data`, a median then a gaussian) at its full size,
+    before it is cut down."""
+    if image.dtype not in (np.uint8, np.uint16):
+        image = image.astype(np.float32)
+    return display_filter(np.ascontiguousarray(image))
 
 
 def _shrink(image: np.ndarray, most: int = 2000) -> Tuple[np.ndarray, int]:
@@ -178,6 +188,8 @@ def _legend(ax, runs: List[Run], key_label: str = "key") -> None:
     groups = _GROUPS.get()
     if groups is not None:
         for n, name in enumerate(groups[1]):
+            if not name:  # a setup with no repeat in this figure
+                continue
             first = groups[0].index(n) if n in groups[0] else n
             handles.append(
                 Line2D([], [], color=_colour(first), marker="x", ls="", label=name)

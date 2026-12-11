@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { CaseDetail, Editor, GOOD, NEW, imageUrl } from "./types";
-import { Canvas, Panel, SaveRow, Saver, Split, Stepper } from "./parts";
+import { Canvas, Panel, AutoSave, Saver, Split, Stepper } from "./parts";
 
 /** Two images from one stage position: the SEM's centre, and where that
  * point is on the FIB image (the key, dragged). */
@@ -47,7 +47,7 @@ export function PairEditor({
             <Canvas src={imageUrl(d.id, e.sem.path)} size={e.sem.size}>
               <path
                 d={`M${sw / 2 - arm} ${sh / 2}H${sw / 2 + arm}M${sw / 2} ${sh / 2 - arm}V${sh / 2 + arm}`}
-                stroke="#ffffff"
+                stroke="white"
                 strokeWidth={semStroke}
               />
             </Canvas>
@@ -59,6 +59,7 @@ export function PairEditor({
             <Canvas
               src={imageUrl(d.id, e.picture.path)}
               size={e.picture.size}
+              pixelUm={e.pixel_size_um}
               onDrag={(x, y) =>
                 setTarget({ x: Math.round(x), y: Math.round(y) })
               }
@@ -94,16 +95,13 @@ export function PairEditor({
             Drag the mark on the FIB image to the feature at the SEM image's
             centre.
           </p>
-          <SaveRow
-            changed={changed}
-            saver={saver}
-            save={() =>
-              saver.save({
-                ...d.key,
-                target_px: target,
-                tolerance_um: tolerance,
-              })
+          <AutoSave
+            next={
+              changed
+                ? { ...d.key, target_px: target, tolerance_um: tolerance }
+                : null
             }
+            saver={saver}
             discard={reset}
           />
         </>

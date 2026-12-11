@@ -1,4 +1,5 @@
 import * as fmt from "./format";
+import { ACCENT_COLOR, AGENT_MARK_COLOR, BAD_MARK_COLOR, GOOD_MARK_COLOR } from "@/lib/tokens";
 
 /** Marks on an image, as evidence records keep them: full-resolution source
  * pixels, origin top left (plans/agent-drawing, "Marks schema"). */
@@ -78,15 +79,15 @@ export const KIND_LIST = {
 
 export const MAX_CORNERS = 64;
 export const VERDICT_SIGN: Record<Verdict, string> = { good: "\u2713", bad: "\u2717" };
-export const GOOD_MARK = "#4ade80";
-export const BAD_MARK = "#f87171";
+export const GOOD_MARK = GOOD_MARK_COLOR;
+export const BAD_MARK = BAD_MARK_COLOR;
 
 export const MAX_MARKS = 50;
 export const MAX_LABEL = 32;
 
 /** The agent's purple and the operator's blue (the app's accent). */
-export const AGENT_MARK = "#a78bfa";
-export const OPERATOR_MARK = "#50a6ff";
+export const AGENT_MARK = AGENT_MARK_COLOR;
+export const OPERATOR_MARK = ACCENT_COLOR;
 
 /** *marks* as one list, in kind order. */
 export function listMarks(marks: Marks | null | undefined): Mark[] {

@@ -7,6 +7,7 @@ import { Markdown } from "@/lib/markdown";
 import type { McpServer, PlaybookAbout, ReportedSession, TranscriptLine } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import type { LibraryFile, LibraryItem } from "./Library";
+import { Reading } from "@/components/ui/status";
 
 // The card names up to this many servers; more are counted.
 const NAMED_SERVERS = 3;
@@ -18,7 +19,7 @@ const SOURCE: Record<string, string> = {
   plugin: "From a plugin",
 };
 
-const up = (server: McpServer) => server.status === "connected";
+export const up = (server: McpServer) => server.status === "connected";
 
 function Dot({ colour }: { colour: string }) {
   return <span className="inline-block size-[7px] shrink-0 rounded-full" style={{ background: colour }} />;
@@ -389,7 +390,7 @@ function DetailView({
       )}
       <div className="border-t border-border pt-3">
         {file.isLoading ? (
-          <p className="m-0 text-muted-foreground">Reading…</p>
+          <Reading />
         ) : file.isError ? (
           <p className="m-0 text-muted-foreground">Not in the library on this computer.</p>
         ) : (

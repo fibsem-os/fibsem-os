@@ -13,7 +13,11 @@ NAMES = tasks.names()
 
 
 def test_the_tasks_are_found():
-    assert {"grid-selection", "milling-polishing", "milling-rough"} <= set(NAMES)
+    assert {
+        "grid-selection-static",
+        "milling-polishing-static",
+        "milling-rough-static",
+    } <= set(NAMES)
 
 
 @pytest.mark.parametrize("name", NAMES)
@@ -60,20 +64,18 @@ def test_each_scripted_baseline_resolves_to_a_function():
         name for name, task in tasks.all_tasks().items() if task.scripted
     }
     assert all(callable(run) for run in found.values())
-    assert {n for n in NAMES if n.endswith("-live")} == set(found)
+    assert {n for n in NAMES if n.endswith("-interactive")} == set(found)
 
 
-# Measured by an eval, not yet a review item on a run.
-NOT_REVIEWED_YET = {"milling-rough"}
 # A review item a person answers after the run, with no eval: the lamella's
 # end result, not a decision the agent makes.
 NOT_MEASURED = {"site-outcome"}
 
 
 def test_the_evals_and_the_review_list_name_the_same_parts():
-    """Each eval task is named for the part of a run's score it measures
-    (its live twin with -live after), and each part a run is scored on has
-    an eval."""
+    """Each eval task is static or interactive and names the review item it
+    tests, one the playbooks score; each part a run is scored on has an
+    eval."""
     from fibsem.ai.agent import playbooks
     from fibsem.ai.agent.sources import find_root
 
@@ -83,8 +85,8 @@ def test_the_evals_and_the_review_list_name_the_same_parts():
         for name in ("autolamella", "autolamella-correlative")
         for kind in playbooks.load(name, root).scores
     }
-    measured = {name.removesuffix("-live") for name in NAMES}
-    assert measured - NOT_REVIEWED_YET == set(parts) - NOT_MEASURED
+    measured = {tasks.get(name).review_item for name in NAMES} - {None}
+    assert measured == set(parts) - NOT_MEASURED
     for name in NAMES:
-        score = name.split("-")[0]
-        assert score in {"grid", "site", "milling"}, name
+        assert name.endswith(("-static", "-interactive")), name
+        assert name.split("-")[0] in {"grid", "site", "milling"}, name

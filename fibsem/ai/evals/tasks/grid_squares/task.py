@@ -531,7 +531,8 @@ def key_text(key: Dict[str, Any]) -> str:
 
 
 TASK = EvalTask(
-    name="grid-squares",
+    name="grid-squares-static",
+    review_item="grid-squares",
     title="Find every grid square and grade each good, doubtful or unusable",
     skill="screen-grids",
     answer_shape={

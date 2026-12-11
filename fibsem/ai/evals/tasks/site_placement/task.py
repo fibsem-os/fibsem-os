@@ -38,7 +38,10 @@ BRIEF = (
     "Place the milling patterns for this lamella and its fiducial on "
     "setup_ib.tif as Setup would, and answer the lamella's and the "
     "fiducial's centres in px. Its task config is task-config.yaml; "
-    "setup_ib_patterns.png shows its patterns at their starting place."
+    "setup_ib_patterns.png shows its patterns at their starting place. If "
+    "no lamella should be milled here (it would cut a grid bar, the film is "
+    "torn or lifting, the cell won't survive), answer reject: true with your "
+    "reason instead of a place."
 )
 LAMELLA_SIZES = (
     "width",
@@ -221,12 +224,29 @@ def _fiducial(answer: Dict[str, Any]) -> tuple:
         raise InvalidAnswer(f"no fiducial_x_px, fiducial_y_px: {e}") from e
 
 
+def rejects(value: Dict[str, Any]) -> bool:
+    """An answer or key that says no lamella should be milled here."""
+    flag = value.get("reject")
+    return flag is True or str(flag).strip().lower() == "true"
+
+
 def score_setup_placement(
     case: Case, answer: Dict[str, Any], key: Dict[str, Any]
 ) -> tuple:
     """Pass or fail. A hit when the lamella's centre lands within the
     tolerance of the key's mark (``target_px``) and the answer's fiducial
-    keeps every rule (``fiducial_rules``); else a miss."""
+    keeps every rule (``fiducial_rules``); else a miss. A site the key
+    rejects (``reject: true``) is a hit only for an answer that rejects it
+    too; an answer that rejects a site the key places on is a miss, so
+    giving up costs as much as a bad place."""
+    if rejects(key) or rejects(answer):
+        said: Dict[str, Any] = {"rejected": rejects(answer)}
+        if rejects(key) and rejects(answer):
+            return "hit", said
+        said["wrong"] = (
+            "rejected a good site" if rejects(answer) else "placed on a rejected site"
+        )
+        return "miss", said
     x, y = _point(answer)
     size = float(pixel_size_um(case))
     target = key["target_px"]
@@ -259,15 +279,23 @@ def draw_setup_placement(case: Case, runs: List[Run]):
     radius = float(case.key.get("tolerance_um") or TOLERANCE_UM) / size if size else 0
     from matplotlib.patches import Circle
 
-    at = case.key.get("target_px") or {}
+    at = {} if rejects(case.key) else case.key.get("target_px") or {}
     if "x" in at:
         ax.plot(at["x"], at["y"], "o", mfc="none", mec=KEY, ms=16, mew=2.5)
         if radius:
             ax.add_patch(
                 Circle((at["x"], at["y"]), radius, fill=False, ec=KEY, ls="--")
             )
+    fid = case.key.get("fiducial_px") or {}
+    if "x" in fid:
+        ax.plot(fid["x"], fid["y"], "+", color=KEY, ms=16, mew=2.5)
     results = []
     for n, (result, answer) in enumerate(runs):
+        said = score_case(case, answer or {})[0].result
+        if rejects(answer or {}):
+            # nothing to plot: the title says it
+            results.append(f"r{result['repeat']} {said} (rejected)")
+            continue
         try:
             x, y = float(answer["x_px"]), float(answer["y_px"])
             ax.plot(x, y, "x", color=_colour(n), ms=14, mew=3)
@@ -276,11 +304,14 @@ def draw_setup_placement(case: Case, runs: List[Run]):
                 ax.plot(fx, fy, "+", color=_colour(n), ms=14, mew=3)
         except (KeyError, TypeError, ValueError):
             pass
-        results.append(
-            f"r{result['repeat']} {score_case(case, answer or {})[0].result}"
-        )
+        results.append(f"r{result['repeat']} {said}")
     ax.set_title(
-        ("FIB image. circle: the lamella's mark and how close an answer must be")
+        (
+            "FIB image. key: reject site (no lamella should be milled here)"
+            if rejects(case.key)
+            else "FIB image. circle: the lamella's mark and how close an answer must be"
+            + ("; +: the marked fiducial" if "x" in fid else "")
+        )
         + (f"\n{'; '.join(results)}" if results else ""),
         fontsize=9,
     )
@@ -294,7 +325,14 @@ def pixel_size_um(case: Case) -> Optional[float]:
 
 def check_key(case: Case, key: Dict[str, Any]) -> List[str]:
     problems = []
-    if not {"x", "y"} <= set(key.get("target_px") or {}):
+    if rejects(key):
+        # nothing to place: a mark left beside the reject would contradict it
+        problems += [
+            f"a reject key has no {name}"
+            for name in ("target_px", "fiducial_px")
+            if key.get(name) is not None
+        ]
+    elif not {"x", "y"} <= set(key.get("target_px") or {}):
         problems.append("key has no target_px x, y")
     rel = (case.data.get("inputs") or {}).get("task_config")
     if rel and not (case.path / rel).is_file():
@@ -311,10 +349,41 @@ def check_key(case: Case, key: Dict[str, Any]) -> List[str]:
         problems.append(f"key tolerance_um {tolerance!r} is not a positive number")
     if not pixel_size_um(case):
         problems.append("no inputs fib_pixel_size_um")
+    if not rejects(key):
+        problems += _check_fiducial(case, key)
     return problems
 
 
+def _check_fiducial(case: Case, key: Dict[str, Any]) -> List[str]:
+    """A marked fiducial (``fiducial_px``, optional) must be a point that
+    keeps the fiducial rules with the key's lamella."""
+    fid, target = key.get("fiducial_px"), key.get("target_px") or {}
+    if fid is None:
+        return []
+    try:
+        fx, fy = float(fid["x"]), float(fid["y"])
+    except (KeyError, TypeError, ValueError):
+        return ["key fiducial_px has no x, y"]
+    size = pixel_size_um(case)
+    if not size or not {"x", "y"} <= set(target):
+        return []
+    try:
+        box = fiducial_box(case_lamella(case), float(size), fx, fy)
+    except KeyError:
+        return []
+    broken = [
+        r.replace("_", " ")
+        for r, ok in fiducial_rules(case, box, (target["x"], target["y"])).items()
+        if not ok
+    ]
+    return [f"key fiducial_px is not {', '.join(broken)}"] if broken else []
+
+
 def summary(d: Dict[str, Any]) -> str:
+    if d.get("wrong"):
+        return d["wrong"]
+    if d.get("rejected"):
+        return "rejected the site, as the key does"
     if "to_target_um" not in d:
         return ""
     text = f"{d['to_target_um']} um from the target"
@@ -326,7 +395,8 @@ def summary(d: Dict[str, Any]) -> str:
 
 
 TASK = EvalTask(
-    name="site-placement",
+    name="site-placement-static",
+    review_item="site-placement",
     title="Place the lamella on a FIB image at the milling angle",
     skill="autolamella",
     brief=BRIEF,
@@ -340,12 +410,14 @@ TASK = EvalTask(
     answer_notes=(
         "x_px, y_px is the lamella's centre on the FIB image; the trenches sit "
         "above and below it as the protocol sets. fiducial_x_px, fiducial_y_px "
-        "is the fiducial's centre, where Setup's alignment area would put it."
+        "is the fiducial's centre, where Setup's alignment area would put it. "
+        'To reject the site, answer {"reject": true, "reason": "..."} in place '
+        "of the coordinates."
     ),
     score=score_setup_placement,
     check_key=check_key,
     summary=summary,
     draw=draw_setup_placement,
     pixel_size_um=pixel_size_um,
-    sims=(Sim("site-placement", "fibsem.ai.evals.tasks.site_placement.make"),),
+    sims=(Sim("site-placement-static", "fibsem.ai.evals.tasks.site_placement.make"),),
 )

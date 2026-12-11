@@ -6,6 +6,7 @@ import { Popup } from "@/components/ui/popup";
 import { api } from "@/lib/api";
 import type { AgentCustomisation, ToolRow } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { ErrorLine, Reading } from "@/components/ui/status";
 
 export const LEVEL_WORD: Record<ToolRow["level"], string> = { watch: "Any level", assist: "Asks", drive: "Acts" };
 export const acts = (tool: ToolRow) => tool.level !== "watch";
@@ -240,7 +241,7 @@ export function AgentRules({ enabled }: { enabled: boolean }) {
       {data.data ? (
         <Tools data={data.data} />
       ) : (
-        <p className="m-0 text-muted-foreground">{data.error ? String(data.error) : "Reading…"}</p>
+        data.error ? <ErrorLine error={data.error} /> : <Reading />
       )}
     </div>
   );

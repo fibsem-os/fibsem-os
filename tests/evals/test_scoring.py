@@ -35,7 +35,7 @@ def fm_case(tmp_path):
         {
             **BASE,
             "id": "fm",
-            "task": "site-fm-target",
+            "task": "site-fm-target-static",
             "stack": {"file": "experiment/stack.ome.tiff", "pixel_size_um": 0.1},
             "key": {
                 "usable": "yes",
@@ -79,7 +79,7 @@ def test_correlation(tmp_path):
         {
             **BASE,
             "id": "corr",
-            "task": "site-correlation",
+            "task": "site-correlation-static",
             "inputs": {"fib_image": "experiment/fib.tif", "fib_pixel_size_um": 0.05},
             "key": {"target_fib_px": {"x": 500.0, "y": 300.0}},
             "scoring": {"xy_tolerance_um": 0.5},
@@ -107,7 +107,7 @@ def polish_case(tmp_path):
         {
             **BASE,
             "id": "polish",
-            "task": "milling-polishing",
+            "task": "milling-polishing-static",
             "passes": passes,
             "key": {"stop_after": "p2", "buffer_passes": 0},
         },
@@ -143,6 +143,14 @@ def test_polishing_stop(polish_case):
     )
 
 
+def test_a_case_whose_task_is_gone_scores_invalid(polish_case):
+    # a case made before its task was renamed: scored, not a crash
+    polish_case.data["task"] = "polishing"
+    score = result(polish_case, walk("p2"))
+    assert score.result == "invalid"
+    assert "no eval task named 'polishing'" in score.details["error"]
+
+
 def test_a_stop_counts_within_its_buffer_of_passes(polish_case):
     # a person's key is one stop with a pass either side by default
     del polish_case.data["key"]["buffer_passes"]
@@ -152,6 +160,18 @@ def test_a_stop_counts_within_its_buffer_of_passes(polish_case):
     assert late.result == "late" and late.details["passes_late"] == 1
     polish_case.data["key"]["buffer_passes"] = -1
     assert any("buffer_passes" in p for p in check_case(polish_case).problems)
+
+
+def test_a_key_can_say_no_pass_is_the_stop(polish_case):
+    # the lamella should have been polished past the last saved pass
+    polish_case.data["key"] = {"no_stop": True}
+    assert check_case(polish_case).problems == []
+    assert result(polish_case, walk(None)).result == "hit"
+    early = result(polish_case, walk("p4"))
+    assert early.result == "early" and early.details["passes_early"] == 1
+    assert early.details["key"] == "no stop"
+    polish_case.data["key"] = {"no_stop": True, "stop_after": "p2"}
+    assert any("no_stop" in p for p in check_case(polish_case).problems)
 
 
 def test_parts(tmp_path):
@@ -164,15 +184,15 @@ def test_parts(tmp_path):
         {
             **BASE,
             "id": "coinc",
-            "task": "milling-polishing",
+            "task": "milling-polishing-static",
             "passes": passes,
             "parts": {
                 "a": {
-                    "task": "milling-fm-check",
+                    "task": "milling-fm-check-static",
                     "headline": True,
                     "key": {"base": True, "top1": True, "bot1": False},
                 },
-                "b": {"task": "milling-polishing", "headline": False},
+                "b": {"task": "milling-polishing-static", "headline": False},
             },
             "key": {"stop_after": "top1"},
         },
@@ -213,7 +233,7 @@ def site_case(tmp_path):
         {
             **BASE,
             "id": "site",
-            "task": "grid-selection",
+            "task": "grid-selection-static",
             "inputs": {"overview": "experiment/overview.tif"},
             "pixel_size_um": 0.1,
             "key": {
@@ -312,7 +332,7 @@ def test_check_finds_problems(tmp_path, site_case, polish_case):
         {
             **BASE,
             "id": "parked",
-            "task": "grid-selection",
+            "task": "grid-selection-static",
             "inputs": {"overview": "experiment/gone.tif"},
             "key": {"status": "parked: poor grid"},
         },
@@ -356,7 +376,7 @@ def squares_case(tmp_path):
         {
             **BASE,
             "id": "squares",
-            "task": "grid-squares",
+            "task": "grid-squares-static",
             "key": {"squares": squares, "pitch_px": 100, "angle_deg": 0},
         },
     )
@@ -470,7 +490,7 @@ def test_squares_on_a_foreshortened_view_are_matched_along_each_side(tmp_path):
         {
             **BASE,
             "id": "fib",
-            "task": "grid-squares",
+            "task": "grid-squares-static",
             "key": {
                 "squares": squares,
                 "pitch_px": 100,
@@ -509,7 +529,7 @@ def test_grid_squares_key_problems(tmp_path):
         {
             **BASE,
             "id": "bad",
-            "task": "grid-squares",
+            "task": "grid-squares-static",
             "key": {
                 "pitch_px": 100,
                 "angle_deg": 0,
@@ -535,7 +555,7 @@ def test_polishing_stop_with_a_span_of_right_passes(tmp_path):
         {
             **BASE,
             "id": "span",
-            "task": "milling-polishing",
+            "task": "milling-polishing-static",
             "passes": passes,
             "key": {"stop_after": ["p2", "p3"], "buffer_passes": 0},
         },
@@ -573,7 +593,7 @@ def placement_case(tmp_path):
     data = {
         **BASE,
         "id": "place",
-        "task": "site-placement",
+        "task": "site-placement-static",
         # 100 x 50 um at 0.5 um/px
         "inputs": {
             "fib_pixel_size_um": 0.5,
@@ -648,6 +668,30 @@ def test_the_fiducial_is_scored_by_its_rules(placement_case):
     assert any("fiducial_height" in p for p in check_case(placement_case).problems)
 
 
+def test_a_site_can_be_rejected_by_the_key_or_the_answer(placement_case):
+    key = placement_case.data["key"]
+    reject = {"reject": True, "reason": "a grid bar under the lamella"}
+    # the key places: an answer that gives the site up misses
+    gave_up = result(placement_case, reject)
+    assert gave_up.result == "miss"
+    assert gave_up.details == {"rejected": True, "wrong": "rejected a good site"}
+    assert result(placement_case, _placed(103, 50)).result == "hit"
+    # the key rejects: only a reject hits
+    del key["target_px"]
+    key["reject"] = True
+    assert check_case(placement_case).ok
+    assert result(placement_case, reject).result == "hit"
+    assert result(placement_case, {"reject": "true"}).result == "hit"
+    placed = result(placement_case, _placed(100, 50))
+    assert placed.result == "miss"
+    assert placed.details["wrong"] == "placed on a rejected site"
+    # a reject key with a mark beside it contradicts itself
+    key["target_px"] = {"x": 100, "y": 50}
+    assert any(
+        "reject key has no target_px" in p for p in check_case(placement_case).problems
+    )
+
+
 def test_the_lamella_sizes_come_from_the_shipped_task_config(placement_case):
     from fibsem.ai.evals.tasks.site_placement import make as placement_make
     from fibsem.ai.evals.tasks.site_placement import task as placement_task
@@ -685,7 +729,7 @@ def test_a_case_without_a_brief_gets_its_task_s(placement_case):
 
 
 def test_site_coincidence_scores_the_fib_point_within_a_tolerance(tmp_path):
-    folder = tmp_path / "site-coincidence" / "c1"
+    folder = tmp_path / "site-coincidence-static" / "c1"
     (folder / "experiment").mkdir(parents=True)
     for name in ("sem.tif", "fib.tif"):
         Image.fromarray(np.zeros((100, 200), np.uint8)).save(
@@ -693,7 +737,7 @@ def test_site_coincidence_scores_the_fib_point_within_a_tolerance(tmp_path):
         )
     data = {
         "id": "c1",
-        "task": "site-coincidence",
+        "task": "site-coincidence-static",
         "format": 0,
         "inputs": {
             "sem_image": "experiment/sem.tif",

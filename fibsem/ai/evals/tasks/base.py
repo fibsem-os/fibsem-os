@@ -36,6 +36,9 @@ class EvalTask:
     # draw(case, runs[, key=, part=]) -> a matplotlib figure.
     draw: Callable[..., Any]
     answer_notes: str = ""
+    # The playbook review item the task tests (the item a run files for the
+    # decision); None for a task no playbook scores.
+    review_item: Optional[str] = None
     # The brief every case of the task gets, unless the case gives its own
     # (``case_brief``): one place to change it for all of them.
     brief: str = ""

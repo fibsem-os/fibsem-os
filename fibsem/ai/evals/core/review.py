@@ -137,7 +137,7 @@ def point_items(case: Case, runs: List[Run]) -> List[Dict[str, Any]]:
     key_xy = key_point(case)
     items = []
     usable_key = case.key.get("usable")
-    if case.task == "site-fm-target" and usable_key is not None:
+    if case.task == "site-fm-target-static" and usable_key is not None:
         # A call on whether there is a usable target at all.
         wanted = str(usable_key).lower() in ("true", "yes", "1")
         said = [
@@ -307,6 +307,7 @@ def _changed_key(
             square.pop("reason", None)
     elif item["kind"] == "stop" and action == "accept":
         names = pass_names(case)
+        key.pop("no_stop", None)
         wanted = [names.index(s) for s in stop_passes(key)] + [
             names.index(item["pass"])
         ]
@@ -359,6 +360,8 @@ def undo(case: Case, run: str = "") -> Case:
         _write_status(case, last.get("status_before") or "")
     elif last.get("action") != "keep" and "key_before" in last:
         _write_key(case, last["key_before"])
+        if "status_before" in last:
+            _write_status(case, last["status_before"])
     _log(
         case,
         {

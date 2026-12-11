@@ -2,10 +2,12 @@
 rules, the key against the rendered overview, and sim scores kept apart."""
 
 import json
+import shutil
 
 import numpy as np
 import pytest
 import tifffile
+import yaml
 
 from fibsem.ai.evals.__main__ import main
 from fibsem.ai.evals.core import report
@@ -94,19 +96,19 @@ def test_two_checked_cases_in_the_sim_tier(bare):
         assert case.tier == "sim"
         tasks.add(case.task)
         # a bare grid has no good square to pick, so no site to key
-        expected = "unkeyed" if case.task == "grid-selection" else "keyed"
+        expected = "unkeyed" if case.task == "grid-selection-static" else "keyed"
         assert case.status == expected
-    assert tasks == {"grid-selection", "grid-squares"}
-    reference = out / "grid-squares" / "sim-0003" / "reference"
+    assert tasks == {"grid-selection-static", "grid-squares-static"}
+    reference = out / "grid-squares-static" / "sim-0003" / "reference"
     assert (reference / "preview-key.jpg").exists()
     assert json.loads((reference / "measures.json").read_text())
 
 
 def test_the_key_puts_each_square_on_film_and_its_pitch_on_the_bars(bare):
     out, _ = bare
-    case = load_case(out / "grid-squares" / "sim-0003")
+    case = load_case(out / "grid-squares-static" / "sim-0003")
     image = tifffile.imread(
-        out / "grid-selection" / "sim-0003" / "experiment" / "overview.tif"
+        out / "grid-selection-static" / "sim-0003" / "experiment" / "overview.tif"
     )
     key = case.key
     h, w = image.shape
@@ -122,21 +124,22 @@ def test_the_key_puts_each_square_on_film_and_its_pitch_on_the_bars(bare):
             continue
         centre = image[int(y) - 3 : int(y) + 4, int(x) - 3 : int(x) + 4].mean()
         bar = image[int(by) - 3 : int(by) + 4, int(bx) - 3 : int(bx) + 4].mean()
-        # the centre is on the film, darker than the bar half a pitch away
-        assert centre < film < bar
-        assert bar - centre > 10
+        # the centre is on the open film, which glows brighter in the SEM
+        # than the bar half a pitch away
+        assert bar < film < centre
+        assert centre - bar > 10
         checked += 1
     assert checked >= 3
 
 
 def test_a_bare_grid_has_no_cells_anywhere(bare):
     out, _ = bare
-    case = load_case(out / "grid-squares" / "sim-0003")
+    case = load_case(out / "grid-squares-static" / "sim-0003")
     grades = {
         (sq["grade"], sq.get("reason")) for sq in case.key["squares"] if "grade" in sq
     }
     assert grades == {("unusable", "no_target")}
-    assert not load_case(out / "grid-selection" / "sim-0003").key["good"]
+    assert not load_case(out / "grid-selection-static" / "sim-0003").key["good"]
 
 
 def _result(tier, result="hit"):
@@ -145,7 +148,7 @@ def _result(tier, result="hit"):
         "tier": tier,
         "spent_usd": 0.1,
         "seconds": 10,
-        "scores": [{"task": "grid-squares", "result": result, "headline": True}],
+        "scores": [{"task": "grid-squares-static", "result": result, "headline": True}],
     }
 
 
@@ -192,12 +195,36 @@ def test_run_only_the_sim_tier(bare, tmp_path, capsys, monkeypatch):
     assert seen == ["sim"]
 
 
+def test_draft_cases_run_only_when_asked(bare, tmp_path, monkeypatch):
+    # A copy, so marking a case as a draft does not reach the other tests that
+    # share the module's cases.
+    out = tmp_path / "cases"
+    shutil.copytree(bare[0], out)
+    folders = [out / f.relative_to(bare[0]) for f in bare[1]]
+    # Only keyed cases run, and the bare grid's grid-selection case is not keyed.
+    folder = next(f for f in folders if load_case(f).status == "keyed")
+    case = folder / "case.yaml"
+    data = yaml.safe_load(case.read_text())
+    case.write_text(yaml.safe_dump({**data, "status": "draft"}))
+    seen = []
+
+    def run_cases(cases, config, on_result):
+        config.out.mkdir(parents=True, exist_ok=True)
+        seen.append(len(cases))
+
+    monkeypatch.setattr("fibsem.ai.evals.__main__.run_cases", run_cases)
+    args = ["run", str(out), "--tier", "sim", "--out"]
+    assert main([*args, str(tmp_path / "a")]) == 0
+    assert main([*args, str(tmp_path / "b"), "--drafts"]) == 0
+    assert seen[1] == seen[0] + 1
+
+
 def test_a_fib_overview_at_the_milling_angle_skips_the_lattice(tmp_path):
     folders = sim_cases.write_cases(
         3, tmp_path, BARE, beam="FIB", milling_angle=38.0, **SMALL
     )
     assert [f.name for f in folders] == ["sim-0003-fib"] * 2
-    case = load_case(tmp_path / "grid-squares" / "sim-0003-fib")
+    case = load_case(tmp_path / "grid-squares-static" / "sim-0003-fib")
     assert check_case(case).ok, check_case(case).problems
     assert case.data["beam"] == "FIB"
     # foreshortened: the short side is shorter than the long one
@@ -221,7 +248,7 @@ def test_a_coated_grid_keys_only_the_tears_its_coat_leaves_open(tmp_path):
     torn = {**BARE, "rip_fraction": 0.1}
     folders = sim_cases.write_cases(3, tmp_path, torn, coated=True, **SMALL)
     assert [f.name for f in folders] == ["sim-0003-gis"] * 2
-    case = load_case(tmp_path / "grid-selection" / "sim-0003-gis")
+    case = load_case(tmp_path / "grid-selection-static" / "sim-0003-gis")
     assert check_case(case).ok, check_case(case).problems
     assert case.data["brief"].endswith(sim_cases.COATED_NOTE)
     gis = case.data["source"]["simulator"]["scene"]["gis_thickness"]
@@ -416,7 +443,7 @@ def test_a_coincidence_case_from_the_sim(tmp_path, seed, lost):
     )
     case = load_case(folder)
     assert check_case(case).ok, check_case(case).problems
-    assert case.task == "milling-fm-check" and case.tier == "sim"
+    assert case.task == "milling-fm-check-static" and case.tier == "sim"
     names = [p["name"] for p in case.data["passes"]]
     assert list(case.key) == names and case.key[names[0]] is True
     assert (False in case.key.values()) == lost
@@ -432,14 +459,14 @@ def test_a_coincidence_case_from_the_sim(tmp_path, seed, lost):
 
 def test_the_example_comes_with_a_crop_of_it(tmp_path):
     sim_cases.write_cases(2, tmp_path, None, **SMALL)
-    folder = tmp_path / "grid-selection" / "sim-0002-example"
+    folder = tmp_path / "grid-selection-static" / "sim-0002-example"
     case = load_case(folder)
     example = case.key["example"]
     crop = folder / "experiment" / sim_cases.EXAMPLE_IMAGE
     assert crop.exists()
     # the crop is a piece of the overview, with the example's cell in it
     overview = tifffile.imread(
-        tmp_path / "grid-selection" / "sim-0002" / "experiment" / "overview.tif"
+        tmp_path / "grid-selection-static" / "sim-0002" / "experiment" / "overview.tif"
     )
     image = tifffile.imread(crop)
     x0, y0, x1, y1 = example["crop_px"]
@@ -505,9 +532,9 @@ def test_a_tiled_overview_keys_its_cells_where_the_stage_really_took_them(tmp_pa
     for name, error in (("true", None), ("long", {"scale": [1.05, 1.05]})):
         out = tmp_path / name
         sim_cases.write_cases(
-            4, out, {"cell_type": "rpe"}, tiles=(2, 2), stage_error=error, **SMALL
+            6, out, {"cell_type": "rpe"}, tiles=(2, 2), stage_error=error, **SMALL
         )
-        folder = out / "grid-selection" / "sim-0004"
+        folder = out / "grid-selection-static" / "sim-0006"
         case = load_case(folder)
         assert check_case(case).ok, check_case(case).problems
         assert (folder / "experiment" / "overview.tif").is_file()
@@ -528,7 +555,7 @@ def test_a_tiled_overview_keys_its_cells_where_the_stage_really_took_them(tmp_pa
     )
     # the squares case follows its tiles too: found where the tiles put
     # them, every required square called as keyed is a hit
-    case = load_case(tmp_path / "long" / "grid-squares" / "sim-0004")
+    case = load_case(tmp_path / "long" / "grid-squares-static" / "sim-0006")
     assert check_case(case).ok, check_case(case).problems
     answer = {
         "squares": [s for s in case.key["squares"] if not s.get("optional")],

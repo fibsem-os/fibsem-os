@@ -94,7 +94,8 @@ def summary(d: Dict[str, Any]) -> str:
 
 
 TASK = EvalTask(
-    name="milling-fm-check",
+    name="milling-fm-check-static",
+    review_item="milling-fm-check",
     title="Say if the target is still in the lamella, pass by pass",
     skill="autolamella-coincidence-milling",
     answer_shape={"present": {"<pass>": "yes | no"}, "reason": "..."},
@@ -102,5 +103,7 @@ TASK = EvalTask(
     check_key=check_key,
     summary=summary,
     draw=draw_target_present,
-    sims=(Sim("milling-fm-check", "fibsem.ai.evals.tasks.milling_fm_check.make"),),
+    sims=(
+        Sim("milling-fm-check-static", "fibsem.ai.evals.tasks.milling_fm_check.make"),
+    ),
 )

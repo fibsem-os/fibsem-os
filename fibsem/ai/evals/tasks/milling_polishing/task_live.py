@@ -145,7 +145,8 @@ def key_text(key: Dict[str, Any]) -> str:
 
 
 TASK = EvalTask(
-    name="milling-polishing-live",
+    name="milling-polishing-interactive",
+    review_item="milling-polishing",
     title="Polish a lamella to the target on the simulator, and stop",
     skill="autolamella-polishing",
     answer_shape={
@@ -166,7 +167,7 @@ TASK = EvalTask(
     key_text=key_text,
     sims=(
         Sim(
-            "milling-polishing-live",
+            "milling-polishing-interactive",
             "fibsem.ai.evals.tasks.milling_polishing.make_live",
         ),
     ),

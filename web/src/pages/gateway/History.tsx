@@ -12,6 +12,7 @@ import {
   ResumeForm,
   type Session,
 } from "@/pages/gateway/AgentCard";
+import { ErrorLine } from "@/components/ui/status";
 
 /** One start or stop of the app, as the gateway's history file has it. */
 export interface Switch {
@@ -348,7 +349,7 @@ export function History({
         ))}
       </div>
       {error && (
-        <p className="m-0 text-[13px] text-destructive">{error.message}</p>
+        <ErrorLine error={error} />
       )}
       {entries.length === 0 && !error && (
         <p className="m-0 text-[13px] text-muted-foreground">

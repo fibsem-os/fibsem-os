@@ -2,6 +2,7 @@ import { Check, ChevronDown, ChevronRight, X } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api } from "@/lib/api";
+import { Prose } from "@/lib/markdown";
 import { Button } from "@/components/ui/button";
 import { suggests } from "@/lib/requests";
 import type { AgentRequest, AgentState, ConnectAsk, RequestAction } from "@/lib/types";
@@ -9,7 +10,7 @@ import { useAct } from "./act";
 import { CardPicture, EvidenceImage } from "./Pictures";
 
 const card = "flex flex-col gap-2.5 rounded-md border border-[var(--fibsem-purple-color)] bg-card p-3";
-const title = "text-[13px] font-semibold text-[#c4b5fd]";
+const title = "text-[13px] font-semibold text-[var(--fibsem-agent-text-color)]";
 
 function Details({ details }: { details: NonNullable<RequestAction["details"]> }) {
   return (
@@ -94,7 +95,7 @@ function Header({ text, summary, folded, fold }: { text: string; summary: string
       aria-expanded={!folded}
       onClick={fold}
     >
-      <Chevron size={14} className="shrink-0 text-[#c4b5fd]" />
+      <Chevron size={14} className="shrink-0 text-[var(--fibsem-agent-text-color)]" />
       <span className={title}>{text}</span>
       {folded && <span className="min-w-0 truncate text-[13px] text-muted-foreground">{summary}</span>}
     </button>
@@ -103,9 +104,9 @@ function Header({ text, summary, folded, fold }: { text: string; summary: string
 
 function Why({ reason }: { reason: string }) {
   return (
-    <div className="text-[13px]">
-      <span className="text-muted-foreground">Why: </span>
-      {reason}
+    <div className="flex gap-1 text-[13px]">
+      <span className="shrink-0 text-muted-foreground">Why:</span>
+      <Prose text={reason} />
     </div>
   );
 }

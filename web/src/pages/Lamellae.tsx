@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Card } from "@/components/ui/card";
 import { api } from "@/lib/api";
 import { useFileRead } from "@/lib/files";
+import { Prose } from "@/lib/markdown";
 import type { HistoryFilter, ItemDetail, ItemSummary } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { History, NO_FILTER } from "./lamellae/History";
@@ -65,11 +66,11 @@ function About({ name }: { name: string }) {
   if (!description && !notes) return null;
   return (
     <div className="flex flex-col gap-2 border-b border-border pb-3 text-[13px]">
-      {description && <div className="whitespace-pre-wrap">{description}</div>}
+      {description && <Prose text={description} />}
       {notes && (
         <div>
           <div className="text-[12px] font-semibold text-muted-foreground">Working notes</div>
-          <div className="whitespace-pre-wrap">{notes}</div>
+          <Prose text={notes} />
         </div>
       )}
     </div>

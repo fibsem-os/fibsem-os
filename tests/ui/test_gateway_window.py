@@ -228,6 +228,18 @@ def test_a_linux_display_counts_only_once_qt_starts_there(monkeypatch):
     assert module.has_display() is True
 
 
+def test_a_mac_reached_over_ssh_counts_only_once_qt_starts_there(monkeypatch):
+    monkeypatch.setattr(module.sys, "platform", "darwin")
+    monkeypatch.delenv("SSH_CONNECTION", raising=False)
+    monkeypatch.setattr(module, "qt_starts", lambda: pytest.fail("tried Qt"))
+    assert module.has_display() is True
+    monkeypatch.setenv("SSH_CONNECTION", "10.0.0.2 50000 10.0.0.1 22")
+    monkeypatch.setattr(module, "qt_starts", lambda: False)
+    assert module.has_display() is False
+    monkeypatch.setattr(module, "qt_starts", lambda: True)
+    assert module.has_display() is True
+
+
 def test_qt_that_fails_to_start_is_logged(caplog):
     import subprocess
 

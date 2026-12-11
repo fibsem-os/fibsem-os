@@ -34,7 +34,7 @@ from fibsem.drivers.demo.sim.scene import SampleScene
 from fibsem.geometry.projection import BeamStageProjection
 from fibsem.structures.settings import BeamType, FibsemStagePosition
 
-TASK = "grid-selection-live"
+TASK = "grid-selection-interactive"
 ARCTIS = Path(cfg.SHIPPED_CONFIG_PATH) / "sim-arctis-configuration.yaml"
 MICROSCOPE = "microscope.yaml"
 GRID = "Grid-01"
@@ -330,18 +330,18 @@ def write_case(
     **_: Any,
 ) -> Path:
     """The live site selection case for one seed under
-    ``out/grid-selection-live/``: its overview with the SEM, or with the FIB
+    ``out/grid-selection-interactive/``: its overview with the SEM, or with the FIB
     (*beam* FIB, ``sim-NNNN-fib``), at the SEM orientation either way; a
     *variant* adds its own suffix (``-run``)."""
     suffix = ("" if beam == "SEM" else "-fib") + variant
-    folder = Path(out) / "grid-selection-live" / f"sim-{int(seed):04d}{suffix}"
+    folder = Path(out) / "grid-selection-interactive" / f"sim-{int(seed):04d}{suffix}"
     folder.mkdir(parents=True, exist_ok=True)
     config = microscope_config(seed, overrides)
     (folder / MICROSCOPE).write_text(yaml.safe_dump(config, sort_keys=False))
     key = build_key(folder / MICROSCOPE)
     good = sum(1 for q in key["squares"] if q["label"] == "good")
     case = {
-        "id": f"sim-{int(seed):04d}{suffix}-grid-selection-live",
+        "id": f"sim-{int(seed):04d}{suffix}-grid-selection-interactive",
         "task": TASK,
         "tier": TIER,
         "format": FORMAT,

@@ -162,7 +162,8 @@ def set_point(key: Dict[str, Any], x: float, y: float) -> None:
 
 
 TASK = EvalTask(
-    name="site-correlation",
+    name="site-correlation-static",
+    review_item="site-correlation",
     title="Place the FM target on the FIB image",
     skill="autolamella-correlative",
     answer_shape={
@@ -180,5 +181,7 @@ TASK = EvalTask(
     pixel_size_um=pixel_size_um,
     key_point=key_point,
     set_point=set_point,
-    sims=(Sim("site-correlation", "fibsem.ai.evals.tasks.site_correlation.make"),),
+    sims=(
+        Sim("site-correlation-static", "fibsem.ai.evals.tasks.site_correlation.make"),
+    ),
 )

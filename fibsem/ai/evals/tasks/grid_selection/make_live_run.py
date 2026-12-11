@@ -1,5 +1,5 @@
 """A whole AutoLamella run on the simulator (``make-sim --task
-grid-selection-live-run``): the live site selection case's seeded grid, with a
+grid-selection-interactive-run``): the live site selection case's seeded grid, with a
 brief that carries on past the picks through Setup, rough milling and
 polishing.
 
@@ -39,7 +39,7 @@ BRIEF = (
 def write_case(
     seed: int, out: Path, overrides: Optional[Dict[str, Any]] = None, **_: Any
 ) -> Path:
-    """The whole-run case for one seed: ``out/grid-selection-live/sim-NNNN-run``."""
+    """The whole-run case for one seed: ``out/grid-selection-interactive/sim-NNNN-run``."""
     folder = sim_sites.write_case(seed, out, overrides, variant="-run")
     case = yaml.safe_load((folder / "case.yaml").read_text())
     case["brief"] = BRIEF.format(grid=sim_sites.GRID, most=MOST)

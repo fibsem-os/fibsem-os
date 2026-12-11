@@ -126,7 +126,8 @@ def key_text(key: Dict[str, Any]) -> str:
 
 
 TASK = EvalTask(
-    name="site-coincidence-live",
+    name="site-coincidence-interactive",
+    review_item="site-coincidence",
     title="Make a site coincident on the simulator, and check it",
     skill="fibsem-microscope",
     answer_shape={"site": "Site-01", "coincident": True, "how": "..."},
@@ -141,7 +142,7 @@ TASK = EvalTask(
     key_text=key_text,
     sims=(
         Sim(
-            "site-coincidence-live",
+            "site-coincidence-interactive",
             "fibsem.ai.evals.tasks.site_coincidence.make_live",
         ),
     ),

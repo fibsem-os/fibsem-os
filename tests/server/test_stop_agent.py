@@ -1,6 +1,8 @@
 """Stop agent stops what the agent is doing on the microscope, and
 nothing anyone else is doing."""
 
+import re
+
 import pytest
 
 from fibsem.acting import AGENT, SCRIPT, WORKFLOW
@@ -48,7 +50,11 @@ def test_what_the_agent_started_and_left_running_is_stopped(host, microscope, st
     # start_milling returns, and lets go of control, while the mill runs on.
     with microscope.control.take(AGENT, "POST /start_milling"):
         pass
-    assert host.stop_agent(microscope) == "POST /start_milling"
+    # Said as the agent's last action, ended, never as one still running.
+    assert re.fullmatch(
+        r"last action, ended \d\d:\d\d:\d\d: POST /start_milling",
+        host.stop_agent(microscope),
+    )
     assert "milling" in stops
 
 

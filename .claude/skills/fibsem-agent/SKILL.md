@@ -285,9 +285,11 @@ top of a later wake, `Held for you ...`; anything that needs you (messages,
 the level, proposals, failures, skipped tasks, deadlines, your wake-ups)
 wakes you at once whatever you set. The playbook's default is digest at
 Watch and all at Assist and Drive; once you set your own it holds until you
-change it. Choose by your job: leading a run you check every result as it
-comes, so keep `all`; watching the operator's run, a digest tells you what
-went well and you still hear what didn't. A digest cut at its size says
+change it. Choose by your job: leading a run, set `digest` with `wake`
+task_completed and mill_ended, so each finished task and mill still wakes you
+to check it while task starts, stage starts and passed checks wait (each wake
+re-reads your whole context); watching the operator's run, a digest tells you
+what went well and you still hear what didn't. A digest cut at its size says
 so; `app_get_events` has the record, one line per event (narrow it with
 `groups` or `item`, and `app_get_event` gives one in full).
 

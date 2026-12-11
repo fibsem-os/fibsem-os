@@ -85,7 +85,7 @@ def _case(tmp_path, **scoring):
     folder.mkdir(parents=True)
     data = {
         "id": "live-1",
-        "task": "grid-selection-live",
+        "task": "grid-selection-interactive",
         "tier": "sim",
         "brief": "find sites",
         "sim_run": {"microscope": "microscope.yaml", "level": "drive"},
@@ -387,7 +387,7 @@ def test_a_whole_run_case_carries_on_past_the_picks(tmp_path, monkeypatch):
     from fibsem.ai.evals.tasks.grid_selection import make_live_run
 
     def fake(seed, out, overrides=None, beam="SEM", variant=""):
-        folder = out / "grid-selection-live" / f"sim-{seed:04d}{variant}"
+        folder = out / "grid-selection-interactive" / f"sim-{seed:04d}{variant}"
         folder.mkdir(parents=True)
         case = {
             "id": f"sim-{seed:04d}{variant}-x",

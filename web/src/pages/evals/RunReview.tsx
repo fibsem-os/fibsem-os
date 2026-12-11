@@ -1,8 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, Flag } from "lucide-react";
 import { type ReactNode, useState } from "react";
+import { Prose } from "@/lib/markdown";
 import { cn } from "@/lib/utils";
-import { call, duration, enc, Filter } from "@/pages/evals/ui";
+import { duration, when } from "@/lib/format";
+import { call, enc, Filter } from "@/pages/evals/ui";
+import { CHART_1_COLOR, CHART_2_COLOR, CHART_3_COLOR } from "@/lib/tokens";
+import { Tabs } from "@/components/ui/tabs";
 
 // A run's review, opened from Runs: its cases with every setup side by side,
 // one case with every repeat drawn on its picture, and one repeat's whole
@@ -52,6 +56,7 @@ interface Board {
   passes: { name: string; nm: number | null; sem: boolean; fib: boolean }[];
   stop: string[];
   span: string[];
+  no_stop: boolean;
   target_nm: number | null;
   stopped: (string | null)[];
 }
@@ -91,7 +96,7 @@ interface Log {
 // key's: a setup has the same colour on the picture and in the tables.
 // The figure's setup colours: blue, amber and purple, away from the green
 // and red that mean pass and fail.
-const SETUP_COLOURS = ["#3987e5", "#c98500", "#9085e9"];
+const SETUP_COLOURS = [CHART_1_COLOR, CHART_2_COLOR, CHART_3_COLOR];
 const setupColour = (n: number) => SETUP_COLOURS[n % SETUP_COLOURS.length];
 function SetupDot({ n }: { n: number }) {
   return (
@@ -292,13 +297,7 @@ function RunPage({
         <div>
           <h2 className="m-0 text-[18px] font-semibold">{d.label}</h2>
           <div className="text-[13px] text-muted-foreground">
-            {d.started &&
-              `${new Date(d.started).toLocaleString(undefined, {
-                day: "numeric",
-                month: "short",
-                hour: "2-digit",
-                minute: "2-digit",
-              })} · `}
+            {d.started && `${when(d.started)} · `}
             {d.cases.length} cases · ${d.cost_usd.toFixed(0)} ·{" "}
             {duration(d.seconds)}
           </div>
@@ -387,7 +386,7 @@ function KeyFlag({
       href={`/ui/evals?case=${enc(`${task}/${id}`)}&run=${enc(run)}`}
       onClick={(e) => e.stopPropagation()}
       title="Some answers are neither right nor wrong under the key: check it in Cases"
-      className="inline-flex items-center gap-1 rounded-full border border-[#d2992266] px-2 py-0.5 text-[12px] text-[#d29922] no-underline"
+      className="inline-flex items-center gap-1 rounded-full border border-[color-mix(in_srgb,var(--fibsem-warn-color)_40%,transparent)] px-2 py-0.5 text-[12px] text-[var(--fibsem-warn-color)] no-underline"
     >
       <Flag size={12} />
       {label}
@@ -511,10 +510,14 @@ function PolishBoard({
         })}
       </div>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-muted-foreground">
-        <span className="flex items-center gap-1.5">
-          <span className="inline-block h-1 w-4 rounded-full bg-foreground" />{" "}
-          key stop
-        </span>
+        {board.no_stop ? (
+          <span>key: no stop in these passes</span>
+        ) : (
+          <span className="flex items-center gap-1.5">
+            <span className="inline-block h-1 w-4 rounded-full bg-foreground" />{" "}
+            key stop
+          </span>
+        )}
         {buffer.size > 0 && (
           <span className="flex items-center gap-1.5">
             <span className="inline-block h-1 w-4 rounded-full bg-muted-foreground" />{" "}
@@ -528,6 +531,12 @@ function PolishBoard({
   );
 }
 
+// A figure's address: the runs it compares and, if one, the repeat it shows.
+function figureSrc(path: string, also: string, only: number | null): string {
+  if (only == null) return path + also;
+  return `${path}${also ? `${also}&` : "?"}only=${only}`;
+}
+
 function CasePage({ id, nav }: { id: string; nav: Nav }) {
   const { run, ids, go } = nav;
   const detail = useQuery({
@@ -537,6 +546,8 @@ function CasePage({ id, nav }: { id: string; nav: Nav }) {
   });
   const [tab, setTab] = useState<"Results" | "Brief">("Results");
   const [picked, setPicked] = useState(0);
+  // the picture shows only the picked repeat once a row is clicked
+  const [alone, setAlone] = useState(false);
   const [figure, setFigure] = useState(0);
   const at = ids.indexOf(id);
   const crumbs: [string, (() => void) | null][] = [
@@ -552,7 +563,9 @@ function CasePage({ id, nav }: { id: string; nav: Nav }) {
       </div>
     );
   const d = detail.data;
-  const row = d.repeats[Math.min(picked, d.repeats.length - 1)];
+  const shown = Math.min(picked, d.repeats.length - 1);
+  const row = d.repeats[shown];
+  const only = alone && d.repeats.length > 1 ? shown : null;
   return (
     <div className="flex flex-col gap-3 p-4">
       <div className="flex flex-wrap items-center gap-2">
@@ -577,8 +590,8 @@ function CasePage({ id, nav }: { id: string; nav: Nav }) {
       </div>
       <div className="flex flex-wrap items-start gap-4">
         <figure className="m-0 flex min-w-0 flex-[1_1_560px] flex-col gap-2 rounded-md border border-border bg-card p-3">
-          {d.figures.length > 1 && (
-            <div className="flex gap-1.5">
+          {(d.figures.length > 1 || only != null) && (
+            <div className="flex flex-wrap items-center gap-1.5">
               {d.figures.map((caption, n) => (
                 <button
                   key={n}
@@ -593,6 +606,20 @@ function CasePage({ id, nav }: { id: string; nav: Nav }) {
                   {caption}
                 </button>
               ))}
+              {only != null && (
+                <span className="ml-auto flex items-center gap-2 text-[12px] text-muted-foreground">
+                  <span>
+                    <SetupDot n={row.colour} />
+                    {row.setup} r{row.repeat} only
+                  </span>
+                  <button
+                    onClick={() => setAlone(false)}
+                    className="cursor-pointer border-0 bg-transparent p-0 text-link hover:underline"
+                  >
+                    Show all repeats
+                  </button>
+                </span>
+              )}
             </div>
           )}
           {d.board && (
@@ -607,8 +634,16 @@ function CasePage({ id, nav }: { id: string; nav: Nav }) {
           )}
           {d.figures.length > 0 ? (
             <img
-              src={`${base(run)}/cases/${enc(id)}/figures/${figure}.png${alsoQuery(nav.others)}`}
-              alt={`${d.task_text}: the key and every repeat's answer`}
+              src={figureSrc(
+                `${base(run)}/cases/${enc(id)}/figures/${figure}.png`,
+                alsoQuery(nav.others),
+                only,
+              )}
+              alt={
+                only != null
+                  ? `${d.task_text}: the key and ${row.setup} r${row.repeat}'s answer`
+                  : `${d.task_text}: the key and every repeat's answer`
+              }
               className="w-full rounded bg-black"
             />
           ) : (
@@ -616,26 +651,14 @@ function CasePage({ id, nav }: { id: string; nav: Nav }) {
           )}
         </figure>
         <div className="flex min-w-0 flex-[1_1_420px] flex-col gap-3">
-          <div role="tablist" className="flex gap-1 border-b border-border">
-            {(["Results", "Brief"] as const).map((t) => (
-              <button
-                key={t}
-                role="tab"
-                aria-selected={t === tab}
-                onClick={() => setTab(t)}
-                className={cn(
-                  "cursor-pointer border-0 border-b-2 bg-transparent px-3 py-1.5 text-[13px]",
-                  t === tab
-                    ? "border-foreground font-medium text-foreground"
-                    : "border-transparent text-muted-foreground",
-                )}
-              >
-                {t}
-              </button>
-            ))}
-          </div>
+          <Tabs
+            items={["Results", "Brief"] as const}
+            value={tab}
+            onChange={setTab}
+            rule
+          />
           {tab === "Brief" ? (
-            <p className="m-0 text-[13px] whitespace-pre-wrap">{d.brief}</p>
+            <Prose text={d.brief} className="text-[13px]" />
           ) : (
             <>
               <div className="overflow-x-auto rounded-md border border-border">
@@ -655,7 +678,10 @@ function CasePage({ id, nav }: { id: string; nav: Nav }) {
                     {d.repeats.map((r, n) => (
                       <tr
                         key={`${r.setup}/${r.repeat}`}
-                        onClick={() => setPicked(n)}
+                        onClick={() => {
+                          setPicked(n);
+                          setAlone(true);
+                        }}
                         className={cn(
                           "cursor-pointer hover:bg-accent",
                           r === row && "bg-accent",
@@ -727,6 +753,15 @@ function Line({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
+function plural(n: number, word: string): string {
+  return `${n} ${word}${n === 1 ? "" : "s"}`;
+}
+
+// What the agent said, as the Markdown it wrote (tables, lists, bold).
+function Said({ text }: { text: string }) {
+  return <Prose text={text} className="text-[13px] [&_table]:text-[12px]" />;
+}
+
 function TraceBox({ row, open }: { row: RepeatRow; open: () => void }) {
   const got = useQuery({
     queryKey: ["evals-trace", row.run, row.folder],
@@ -746,7 +781,7 @@ function TraceBox({ row, open }: { row: RepeatRow; open: () => void }) {
         <div className="grid grid-cols-[80px_minmax(0,1fr)] gap-x-3 gap-y-1">
           <Line label="Did">
             {[
-              t.turns != null && `${t.turns} turns`,
+              t.turns != null && plural(t.turns, "turn"),
               `${t.tools.reduce((n, [, c]) => n + c, 0)} tool calls`,
               `${t.images} images`,
               t.tokens != null && `${Math.round(t.tokens / 1000)}k tokens`,
@@ -754,7 +789,11 @@ function TraceBox({ row, open }: { row: RepeatRow; open: () => void }) {
               .filter(Boolean)
               .join(", ")}
           </Line>
-          {t.said && <Line label="Said">“{t.said}”</Line>}
+          {t.said && (
+            <Line label="Said">
+              <Said text={t.said} />
+            </Line>
+          )}
           <Line label="Skills">{t.skills.join(", ") || "none"}</Line>
           <Line label="Tools">
             {t.tools.map(([n, c]) => (c > 1 ? `${n} ×${c}` : n)).join(", ") ||
@@ -837,7 +876,7 @@ function LogPage({
           <span className="text-[13px] text-muted-foreground">
             {[
               row.answer,
-              l.turns != null && `${l.turns} turns`,
+              l.turns != null && plural(l.turns, "turn"),
               `${l.entries.filter((e) => e.kind !== "said").length} tool calls`,
               l.tokens != null && `${Math.round(l.tokens / 1000)}k tokens`,
               `$${l.cost_usd.toFixed(2)}`,
@@ -892,16 +931,19 @@ function LogPage({
                     subagent
                   </span>
                 )}
-                <div
-                  className={cn(
-                    "break-words whitespace-pre-wrap",
-                    e.kind === "said" ? "text-[13px]" : "font-mono text-[12px]",
-                    e.kind === "refused" &&
-                      "text-[var(--fibsem-error-text-color)]",
-                  )}
-                >
-                  {e.kind === "said" ? `“${e.text}”` : e.text}
-                </div>
+                {e.kind === "said" ? (
+                  <Said text={e.text} />
+                ) : (
+                  <pre
+                    className={cn(
+                      "m-0 break-words whitespace-pre-wrap font-mono text-[12px]",
+                      e.kind === "refused" &&
+                        "text-[var(--fibsem-error-text-color)]",
+                    )}
+                  >
+                    {e.text}
+                  </pre>
+                )}
                 {e.detail && (
                   <div className="text-[12px] text-muted-foreground">
                     {e.kind === "refused" ? "refused: " : ""}

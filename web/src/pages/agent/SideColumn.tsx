@@ -1,11 +1,12 @@
 import { useQueries, useQueryClient } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight, MessageSquare, Microscope, ShieldAlert, Square, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, ListChecks, MessageSquare, Microscope, ShieldAlert, Square, X } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Popup } from "@/components/ui/popup";
 import { api } from "@/lib/api";
 import type { DeviceListing } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { tabClass } from "@/components/ui/tabs";
 
 /** One tab of the column, its *icon* beside its label and alone on the folded
  * rail. *menu* sits in the tab row while the tab is open
@@ -23,13 +24,13 @@ export interface ColumnTab {
   render: () => ReactNode;
 }
 
-/** What the agent page shows in its main area; the other sits in the side column. */
-export type MainView = "chat" | "microscope";
+/** What the agent page shows in its main area; the others sit in the side column. */
+export type MainView = "chat" | "microscope" | "session";
 const MAIN_KEY = "fibsem.agent.main";
 
 /** The main view chosen last in this browser, the chat at first. */
 export function useMainView(): [MainView, (view: MainView) => void] {
-  const [view, setView] = useState<MainView>(() => (load(MAIN_KEY) === "microscope" ? "microscope" : "chat"));
+  const [view, setView] = useState<MainView>(() => VIEWS.find(([key]) => key === load(MAIN_KEY))?.[0] ?? "chat");
   return [
     view,
     (next) => {
@@ -55,9 +56,10 @@ export function useWide(): boolean {
 const VIEWS: [MainView, string, ReactNode][] = [
   ["chat", "Chat as the main view", <MessageSquare key="chat" size={14} />],
   ["microscope", "Microscope as the main view", <Microscope key="microscope" size={14} />],
+  ["session", "Session as the main view", <ListChecks key="session" size={14} />],
 ];
 
-/** The small switcher at the top right of the main area: chat or microscope main. */
+/** The small switcher at the top right of the main area: chat, microscope or session main. */
 export function MainSwitch({ view, onChange }: { view: MainView; onChange: (view: MainView) => void }) {
   return (
     <div role="radiogroup" aria-label="Main view" className="flex shrink-0 rounded border border-input p-0.5">
@@ -234,15 +236,12 @@ export function SideColumn({
           {tabs.map((t) => (
             <div
               key={t.id}
-              className={cn(
-                "-mb-px flex shrink-0 items-center gap-1.5 border-b-2 pb-2 text-[13px]",
-                t.id === active ? "border-foreground text-foreground" : "border-transparent text-muted-foreground",
-              )}
+              className={tabClass(t.id === active)}
             >
               <button
                 role="tab"
                 aria-selected={t.id === active}
-                className="flex cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 text-inherit hover:text-foreground"
+                className="flex cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 text-inherit"
                 onClick={() => setActive(t.id)}
               >
                 {t.icon}
