@@ -276,7 +276,7 @@ class SdkAgent:
         if result.total_cost_usd is not None:
             self._cost_usd = result.total_cost_usd
         end = TurnEnd(result.subtype, result.total_cost_usd, result.session_id)
-        end.error = error
+        end.error, end.stop_reason = error, result.stop_reason
         if measured:
             end.context = await self._context()
             end.tokens = self.calls.end_turn()
@@ -351,6 +351,7 @@ class SdkAgent:
                 end = TurnEnd(
                     message.subtype, message.total_cost_usd, message.session_id
                 )
+                end.stop_reason = message.stop_reason
                 break
         if held is not None:
             await self._own_turn_ended(held, measured=False)
@@ -388,7 +389,9 @@ class SdkAgent:
             "The CLI took the prompt into its own turn (%s); its end is this turn's.",
             _origin(result),
         )
-        return TurnEnd(result.subtype, result.total_cost_usd, result.session_id)
+        end = TurnEnd(result.subtype, result.total_cost_usd, result.session_id)
+        end.stop_reason = result.stop_reason
+        return end
 
     def _unanswered(self) -> TurnEnd:
         """No result will come for the turn: the CLI is idle, or has sent
