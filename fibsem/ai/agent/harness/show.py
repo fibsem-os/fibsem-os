@@ -291,10 +291,8 @@ def _show(message, agent: "SdkAgent") -> None:
                 log.info("%s: %s", "subagent" if run else "agent", block.text.strip())
                 _line(agent, "said", block.text.strip(), **run)
             elif isinstance(block, ThinkingBlock) and block.thinking.strip():
-                # Notes between tool calls come back as thinking blocks on
-                # newer models: their summary (`options.THINKING`).
-                who = "subagent" if run else "agent"
-                log.info("%s thought: %s", who, block.thinking.strip())
+                # A note between tool calls, on newer models (`THINKING`).
+                log.info("thought: %s", block.thinking.strip())
                 _line(agent, "thought", block.thinking.strip(), **run)
             elif isinstance(block, ToolUseBlock):
                 skill = block.input.get("skill") if block.name == "Skill" else None
