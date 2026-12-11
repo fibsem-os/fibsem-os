@@ -51,7 +51,7 @@ def build_simple_read_router(context: "AppContext") -> "APIRouter":
         return _typed(simple.simple_state())
 
     @router.get(
-        "/simple/lamellae/{item_name}", response_model=SimpleSite, tags=[SIMPLE_MODE]
+        "/simple/items/{item_name}", response_model=SimpleSite, tags=[SIMPLE_MODE]
     )
     def simple_site(item_name: str):
         """The lamella's shape, drawn on its last FIB image in that image's
@@ -59,7 +59,7 @@ def build_simple_read_router(context: "AppContext") -> "APIRouter":
         return _typed(simple.simple_site(item_name))
 
     @router.post(
-        "/simple/lamellae/{item_name}/preview",
+        "/simple/items/{item_name}/preview",
         response_model=SimpleSite,
         tags=[SIMPLE_MODE],
     )
@@ -75,7 +75,7 @@ def build_simple_act_router(context: "AppContext") -> "APIRouter":
     router = _router()
 
     @router.put(
-        "/simple/lamellae/{item_name}/shape",
+        "/simple/items/{item_name}/shape",
         response_model=SimpleSite,
         tags=[SIMPLE_MODE],
     )
@@ -87,7 +87,7 @@ def build_simple_act_router(context: "AppContext") -> "APIRouter":
         return _typed(simple.set_simple_default(body.values))
 
     @router.post(
-        "/simple/lamellae/{item_name}/decide",
+        "/simple/items/{item_name}/decide",
         response_model=SimpleState,
         tags=[SIMPLE_MODE],
     )

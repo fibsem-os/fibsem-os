@@ -93,11 +93,11 @@ CATALOG: Tuple[ToolSpec, ...] = (
 # someone decides. Path parameter names don't matter.
 NOT_TOOLS: Dict[str, str] = {
     "GET /app/simple": "The operator's simple mode page; the agent works through the item, protocol and workflow tools.",
-    "GET /app/simple/lamellae/{item_name}": "The operator's simple mode page; the agent works through the item, protocol and workflow tools.",
-    "POST /app/simple/lamellae/{item_name}/preview": "The operator's simple mode page; the agent works through the item, protocol and workflow tools.",
-    "PUT /app/simple/lamellae/{item_name}/shape": "The operator's simple mode page; the agent works through the item, protocol and workflow tools.",
+    "GET /app/simple/items/{item_name}": "The operator's simple mode page; the agent works through the item, protocol and workflow tools.",
+    "POST /app/simple/items/{item_name}/preview": "The operator's simple mode page; the agent works through the item, protocol and workflow tools.",
+    "PUT /app/simple/items/{item_name}/shape": "The operator's simple mode page; the agent works through the item, protocol and workflow tools.",
     "PUT /app/simple/shape": "The operator's simple mode page; the agent works through the item, protocol and workflow tools.",
-    "POST /app/simple/lamellae/{item_name}/decide": "The operator's simple mode page; the agent works through the item, protocol and workflow tools.",
+    "POST /app/simple/items/{item_name}/decide": "The operator's simple mode page; the agent works through the item, protocol and workflow tools.",
     "POST /app/simple/start": "The operator's simple mode page; the agent works through the item, protocol and workflow tools.",
     "GET /app/experiment/replay": "The web page's replay timeline; app_get_events and item_get_history give the agent the same record.",
     "GET /app/experiment/replay/{index}": "The web page's replay scene, images and overlays at one recorded action; the agent reads the record and images directly.",
