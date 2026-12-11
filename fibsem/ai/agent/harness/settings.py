@@ -17,6 +17,12 @@ SERVER = "fibsem"
 # notes and messages (`catalog.RECORD_TOOLS`), from a second MCP server.
 RECORD_SERVER = "fibsem_record"
 
+# The Hub's read-only view of the other agent sessions, for an agent the Hub
+# runs whose playbook names it in ``mcp`` (`fibsem.hub.see`). The Hub gives
+# the agent its address in HUB_URL_ENV, and only then is the server on.
+HUB_SERVER = "hub"
+HUB_URL_ENV = "FIBSEM_HUB_URL"
+
 # What the Agent page says the instrument's own server is.
 SERVER_ABOUT = "This instrument's App Server"
 
