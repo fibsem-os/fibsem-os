@@ -477,6 +477,25 @@ def test_an_app_started_again_is_followed_from_its_first_event(moving):
         again.state.host.close()
 
 
+def test_the_instrument_s_level_is_the_level_here(linked):
+    host, instrument = linked
+    operator = TestClient(instrument, headers=_as("its-operator"))
+    operator.put("/app/agent/level", json={"level": "assist"})
+    _wait_for(lambda: host.state.auth.level is AgentLevel.ASSIST)
+    operator.put("/app/agent/level", json={"level": "watch"})
+    _wait_for(lambda: host.state.auth.level is AgentLevel.WATCH)
+
+
+def test_the_level_is_read_when_the_instrument_is_found(moving):
+    moving.stop_serving()
+    moving.where[0] = "http://127.0.0.1:9"
+    _wait_for(lambda: _links(moving.host))
+    # Changed with no event, as a gateway's own grace may.
+    moving.instrument.state.auth.set_level(AgentLevel.DRIVE)
+    moving.where[0] = moving.serve(moving.instrument)
+    _wait_for(lambda: moving.host.state.auth.level is AgentLevel.DRIVE)
+
+
 def test_stop_here_presses_the_instrument_s_stop(linked):
     host, instrument = linked
     instrument.state.auth.set_level(AgentLevel.DRIVE)

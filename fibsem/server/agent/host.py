@@ -71,6 +71,7 @@ from fibsem.client.transport import HOST_TOKEN_ENV
 from fibsem.imaging.evidence import EVIDENCE
 from fibsem.keystore import get_secret
 from fibsem.server import gateway_secret
+from fibsem.server.access.levels import AgentLevel
 from fibsem.server.agent.handoff import build_agent_handoff_router
 from fibsem.server.agent.library import build_library_router
 from fibsem.server.agent.operator import build_operator_router
@@ -142,6 +143,8 @@ class InstrumentLink:
     name: str = "instrument"
     events_path: str = INSTRUMENT_EVENTS
     stop_path: str = INSTRUMENT_STOP
+    # Where its agent level is read.
+    level_path: str = "/capabilities"
     # Where the instrument is now, when that can change (a tunnel opened
     # again on another port): asked each time a client is made, *url* when
     # it fails.
@@ -212,6 +215,16 @@ class _Relay:
             except Exception:  # noqa: BLE001 - a client is let go anyway
                 pass
 
+    def _level(self) -> Optional[str]:
+        """The instrument's agent level, None when it can't be read."""
+        try:
+            response = self._client.get(self._link.level_path, timeout=10.0)
+            level = response.json().get("level") if response.status_code < 400 else None
+        except (httpx.HTTPError, ValueError, AttributeError) as error:
+            logger.info("%s's level wasn't read: %s", self._link.name, error)
+            return None
+        return level if isinstance(level, str) else None
+
     def _poll(self, since: int, timeout: float) -> Optional[Dict[str, Any]]:
         try:
             response = self._client.get(
@@ -251,6 +264,9 @@ class _Relay:
                 continue
             back = (time.monotonic() - lost) if said and lost is not None else None
             lost, said = None, False
+            if back is not None or answer_.get("stream") != stream:
+                # The level may have changed while nothing was followed.
+                self._host.mirror_level(self._level())
             if answer_.get("stream") != stream:
                 first = stream is None
                 stream = answer_.get("stream")
@@ -406,6 +422,16 @@ class AgentHost:
             {key: value for key, value in said.items() if value is not None},
         )
 
+    def mirror_level(self, level: Optional[str]) -> None:
+        """The instrument's agent *level*, here too: the instrument's gateway
+        decides it, and the agent and its page read it here."""
+        try:
+            wanted = AgentLevel(level) if level else None
+        except ValueError:
+            wanted = None
+        if wanted is not None and wanted is not self.auth.level:
+            self.auth.set_level(wanted)
+
     def relayed(self, record: Dict[str, Any], source: str) -> None:
         """A record from the instrument's stream, onto the host's: its kind,
         payload and envelope (who acted, the item, the task), with the
@@ -414,6 +440,8 @@ class AgentHost:
         kind = record.get("kind")
         if not kind or kind in event_kinds.LIVE_KINDS:
             return
+        if kind == event_kinds.AGENT_LEVEL_SET:
+            self.mirror_level((record.get("payload") or {}).get("level"))
         if _is_agent_stop(record):
             self.auth.stop_agent()
             # The host's own Stop, coming back: its record is already here.
