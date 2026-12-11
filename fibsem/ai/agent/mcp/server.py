@@ -55,7 +55,7 @@ from fibsem.api.catalog.spec import lenient
 from fibsem.api.discovery import api_mismatch, code_mismatch
 from fibsem.api.headers import headers_for
 from fibsem.client import tools
-from fibsem.client.transport import ServerUnreachable, Transport
+from fibsem.client.transport import VIA_HUB_ENV, ServerUnreachable, Transport
 from fibsem.extras import missing_extra_message
 from fibsem.unreleased import refuse
 
@@ -334,13 +334,25 @@ def _with_blobs(content):
         yield ReadResourceContents(content=jpeg, mime_type="image/jpeg")
 
 
+# Said after a 401 to an agent a Hub runs, which the operator can't fix.
+LAPSED_VIA_HUB = (
+    " You run on a Hub: this is your token lapsing while the Hub's link to the "
+    "gateway was down. The Hub asks for the slot again by itself and starts you "
+    "again with a new token on the same session; nobody needs to allow you. "
+    "Wait a few minutes before asking the operator for anything."
+)
+
+
 def _refusal(resp):
     try:
         detail = resp.json().get("detail", resp.text)
     except (ValueError, AttributeError):
         detail = resp.text
     said = "failed" if resp.status_code >= 500 else "refused"
-    return _Failure(f"{said} ({resp.status_code}): {json.dumps(detail)}")
+    text = f"{said} ({resp.status_code}): {json.dumps(detail)}"
+    if resp.status_code == 401 and os.environ.get(VIA_HUB_ENV):
+        text += LAPSED_VIA_HUB
+    return _Failure(text)
 
 
 def _call(client, method, path, payload=None):

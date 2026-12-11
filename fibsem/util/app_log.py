@@ -73,7 +73,8 @@ def start(app: str) -> Optional[Path]:
     root.addHandler(new)
     _handler = new
     log_fields.set_fields(program=app)
-    _json_handler = log_fields.json_handler(path, logging.INFO)
+    # Reopens: `restart` puts it back after `configure_logging` closed it.
+    _json_handler = log_fields.json_handler(path, logging.INFO, reopens=True)
     if _json_handler is not None:
         root.addHandler(_json_handler)
     return path

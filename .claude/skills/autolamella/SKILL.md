@@ -211,6 +211,20 @@ Before you decide or place either:
    with each image's contrast and focus measures. Check both are in focus and their brightness and
    contrast let you read them; fix them first if not (fibsem-microscope,
    *Don't judge a poor image*), and check what Setup's own autofocus did.
+   Check the FIB's focus with a working distance series, not by eye or
+   the focus measure alone: on dark FIB views both have preferred a WD tens of µm
+   out. At the field of view the patterns are placed at, set the ion
+   `working_distance` (`device_set_parameter`, device `ion`) from 60 µm
+   below the current one to 60 µm above it in 20 µm steps, one FIB image at each,
+   then 5 µm steps around the sharpest. Judge only the detail near the POI
+   (a cell's outline, ice, surface grains) on crops of the same place: at
+   the milling angle focus changes down the frame. Set the sharpest and read
+   it back. Do this before placing anything: the image shifts as the WD
+   changes, and Setup saves this WD into the lamella's pose for every later
+   task. Compare it with the ion `eucentric_height` (`microscope_get_info`)
+   as a sanity check only: more than about 30 µm apart, run the series
+   again once and write both values in your note (`experiment_add_note`); it is
+   not a reason to use the eucentric one, nor to wait for the operator.
    Read the milling angle (`stage_get_current_milling_angle`) against the
    Setup task config's `milling_angle`.
 3. Check the target is at the centre of both. If it is not, run the
@@ -560,8 +574,11 @@ These add to fibsem-microscope's *Using the microscope*.
 
 **Setup's own autofocus** (`use_autofocus`, on by default) applies its best
 working distance without the check fibsem-microscope asks for: on dark FIB views
-it has picked a wrong one, so read the working distance after Setup and
-compare.
+it has picked a wrong one, and its `passed` is no proof. Setup saves the WD it
+ends with into the lamella's MILLING pose, and every later task puts that WD
+back, so check the FIB focus at the position question (*Before a position or
+a POI*). A focus you correct in a later task is not kept: the next task puts
+the pose's WD back, so set it again there or save the pose (`item_set_pose`).
 
 **What tasks move for you.** Some tasks edit other configs as they run, so
 check the next one before you rely on an edit you made by hand. Setup moves

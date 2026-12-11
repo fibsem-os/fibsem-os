@@ -45,9 +45,15 @@ from fibsem.server.web_app import web_app_router
 
 logger = logging.getLogger(__name__)
 
-__all__ = ["PAIRED_FILE", "build_hub_app", "hub_auth"]
+__all__ = ["ADMIN", "PAIRED_FILE", "build_hub_app", "hub_auth"]
 
 PAIRED_FILE = TOKENS_DIR / "_paired.json"
+# A browser paired with this grant changes the agents' setup as the hub's own
+# page does: what they may be given, how many run, and the playbooks, skills
+# and subagents, the keys and the connectors at an address. Never a connector
+# that runs a program here. Only this install's token gives it
+# (`agent-hub pair --admin`).
+ADMIN = "admin"
 
 
 def hub_auth(
@@ -62,8 +68,8 @@ def hub_auth(
 
 
 # What the hub's page reads of an instrument's gateway, and what it asks of
-# one: start and stop its app, and start, resume and end its agent. Nothing
-# else of a gateway is reached through the hub.
+# one: start and stop its app and its paired Device Servers, and start, resume
+# and end its agent. Nothing else of a gateway is reached through the hub.
 _READS = re.compile(r"^gateway(/history|/agent(/sessions|/playbooks(/[^/]+)?)?)?$")
 _ACTS = (
     "gateway/start",
@@ -72,6 +78,7 @@ _ACTS = (
     "gateway/agent/resume",
     "gateway/agent/end",
 )
+_DEVICE_SERVER_ACT = re.compile(r"^gateway/device-servers/([^/]+)/(start|stop)$")
 
 
 def _asked(route: str, body: Dict[str, Any]) -> str:
@@ -88,11 +95,50 @@ def _asked(route: str, body: Dict[str, Any]) -> str:
         )
     if route == "gateway/agent/resume":
         return f"Resumed a session on the microscope computer ({body.get('level') or 'watch'})"
+    device_server = _DEVICE_SERVER_ACT.match(route)
+    if device_server:
+        key, act = device_server.groups()
+        done = "Started" if act == "start" else "Stopped"
+        return f"{done} the Device Server at {key}"
     return "Ended the agent on the microscope computer"
 
 
 def _refused(status: int, error_type: str, message: str) -> HTTPException:
     return HTTPException(status, detail={"error_type": error_type, "message": message})
+
+
+def _at_this_pc(auth: GatewayAuth, request: HTTPConnection) -> bool:
+    """Whether the caller holds this install's own token: the hub's page as
+    ``agent-hub open`` opens it, never a paired browser."""
+    return _matches(_bearer_token(request), auth.token)
+
+
+def _sets_up(auth: GatewayAuth, request: HTTPConnection) -> bool:
+    """Whether the caller may change the agents' setup: this install's token,
+    or a browser paired with `ADMIN`."""
+    if _at_this_pc(auth, request):
+        return True
+    computer = auth.pairing.tokens.match(_bearer_token(request))
+    return computer is not None and ADMIN in computer.grants
+
+
+def _setup_only(auth: GatewayAuth, request: HTTPConnection) -> None:
+    if not _sets_up(auth, request):
+        raise _refused(
+            403,
+            "at_this_pc_only",
+            "The agent's setup is changed only at this computer, or from a "
+            "browser paired there with: agent-hub pair --admin",
+        )
+
+
+def _admin_paired_here(auth: GatewayAuth, request: HTTPConnection) -> None:
+    if not _at_this_pc(auth, request):
+        raise _refused(
+            403,
+            "at_this_pc_only",
+            "An admin browser is paired only at this computer: agent-hub pair --admin",
+        )
 
 
 def build_hub_app(
@@ -243,23 +289,16 @@ def build_hub_app(
         )
 
     def at_this_pc(request: HTTPConnection) -> bool:
-        """Whether the caller holds this install's own token: the hub's page
-        as ``agent-hub open`` opens it, never a paired browser."""
-        return _matches(_bearer_token(request), auth.token)
+        return _at_this_pc(auth, request)
 
-    def this_pc_only(request: HTTPConnection) -> None:
+    def setup_only(request: HTTPConnection) -> None:
         operator(request)
-        if not at_this_pc(request):
-            raise _refused(
-                403,
-                "at_this_pc_only",
-                "The agent's setup is changed only at this computer, on the Hub's own page.",
-            )
+        _setup_only(auth, request)
 
     # The playbooks, skills and subagents an agent on this computer runs with: the
     # same routes the Agent page's Knowledge window reads on a microscope computer.
     app.include_router(
-        build_library_router(read=[Depends(operator)], write=[Depends(this_pc_only)])
+        build_library_router(read=[Depends(operator)], write=[Depends(setup_only)])
     )
 
     def _key(name: str, request: HTTPConnection) -> None:
@@ -269,11 +308,12 @@ def build_hub_app(
                 "no_key",
                 f"The hub keeps only {API_KEY} and its connectors' tokens.",
             )
-        if not at_this_pc(request):
+        if not _sets_up(auth, request):
             raise _refused(
                 403,
                 "at_this_pc_only",
-                "Keys are set only at this computer, on the Hub's own page.",
+                "Keys are set only at this computer, on the Hub's own page, or "
+                "from a browser paired there with: agent-hub pair --admin",
             )
 
     @app.get("/hub/secrets")
@@ -281,7 +321,7 @@ def build_hub_app(
         """The keys the agents on this hub computer use (the API key, and each
         connector's token): whether each is set and where from, and whether
         this caller may change it. Never a key."""
-        here = at_this_pc(request)
+        here = _sets_up(auth, request)
         return [
             {**row, "can_set": here}
             for row in gateway_settings.key_rows()
@@ -300,20 +340,31 @@ def build_hub_app(
         here may use, as a gateway shows its own."""
         return {**gateway_settings.connectors(), "at_this_pc": at_this_pc(request)}
 
-    @app.put("/hub/connectors/{name}", dependencies=[Depends(this_pc_only)])
-    def put_connector(name: str, body: Dict[str, Any], who: str = Depends(operator)):
+    # An admin browser saves a connector at an address; a program on this
+    # computer is changed only with this install's token.
+    @app.put("/hub/connectors/{name}", dependencies=[Depends(setup_only)])
+    def put_connector(
+        name: str,
+        body: Dict[str, Any],
+        request: Request,
+        who: str = Depends(operator),
+    ):
         body = body or {}
+        here = at_this_pc(request)
         answer = _settings(
             lambda: gateway_settings.save_connector(
-                name, body.get("entry"), True, body.get("confirm")
+                name, body.get("entry"), here, body.get("confirm")
             )
         )
         note(SETUP, f"Saved the connector {name}", who)
         return answer
 
-    @app.delete("/hub/connectors/{name}", dependencies=[Depends(this_pc_only)])
-    def delete_connector(name: str, who: str = Depends(operator)) -> dict:
-        _settings(lambda: gateway_settings.remove_connector(name, True))
+    @app.delete("/hub/connectors/{name}", dependencies=[Depends(setup_only)])
+    def delete_connector(
+        name: str, request: Request, who: str = Depends(operator)
+    ) -> dict:
+        here = at_this_pc(request)
+        _settings(lambda: gateway_settings.remove_connector(name, here))
         note(SETUP, f"Removed the connector {name}", who)
         return {"removed": name}
 
@@ -367,13 +418,13 @@ def build_hub_app(
         """What an agent started on this hub computer may be given beyond its own
         folder: the data folders, the allowed sites, the usable connectors,
         and whether the start form offers them (`fibsem.hub.agent_settings`)."""
-        return {**agent_settings.read(hub), "at_this_pc": at_this_pc(request)}
+        return {**agent_settings.read(hub), "at_this_pc": _sets_up(auth, request)}
 
-    @app.put("/hub/agent-settings", dependencies=[Depends(this_pc_only)])
+    @app.put("/hub/agent-settings", dependencies=[Depends(setup_only)])
     def put_agent_settings(body: Dict[str, Any], who: str = Depends(operator)):
         """``{data_folders, allowed_sites, offered}``: changed only at this
-        computer. A folder that isn't one, and a site that is a local address, are
-        refused."""
+        computer, or from an admin browser. A folder that isn't one, and a site
+        that is a local address, are refused."""
         answer = noted(
             SETUP,
             "Changed what agents on this hub computer may be given ("
@@ -399,9 +450,8 @@ def build_hub_app(
                 and response.status_code < 400
             ):
                 verb = "Removed" if request.method == "DELETE" else "Saved"
-                history.write(
-                    SETUP, f"{verb} {path[len('/app/library/') :]}", "operator"
-                )
+                who = auth.operator(_bearer_token(request)) or "operator"
+                history.write(SETUP, f"{verb} {path[len('/app/library/') :]}", who)
             return response
 
     if agents is not None:
@@ -434,7 +484,7 @@ def build_hub_app(
             instrument may run at once."""
             return {
                 **agents.state(),
-                "at_this_pc": at_this_pc(request),
+                "at_this_pc": _sets_up(auth, request),
                 "default_budget_usd": default_budget(),
             }
 
@@ -482,10 +532,10 @@ def build_hub_app(
             slot is given back to its gateway."""
             return _act(lambda: agents.end(session_id, who))
 
-        @app.put("/hub/agents/limit", dependencies=[Depends(this_pc_only)])
+        @app.put("/hub/agents/limit", dependencies=[Depends(setup_only)])
         def put_agents_limit(body: Dict[str, Any], who: str = Depends(operator)):
             """``{limit}``: how many agents with no instrument run here at
-            once. Changed only at this computer."""
+            once. Changed only at this computer, or from an admin browser."""
             answer = _act(lambda: agents.set_limit((body or {}).get("limit")))
             note(SETUP, f"Set the limit of agents with no instrument to {answer}", who)
             return {"limit": answer}
@@ -648,11 +698,10 @@ def build_hub_app(
         body: Optional[Dict[str, Any]] = None,
         who: str = Depends(operator),
     ):
-        """Start or stop an instrument's app (its gateway's ``/gateway/start``
-        and ``stop``), and start, resume or end its agent (``/gateway/agent/
-        start``, ``resume`` and ``end``). Its gateway decides whether this
-        hub may, and never lets one force a stop or close a window."""
-        if route not in _ACTS:
+        """One of `_ACTS`, or a paired Device Server's start or stop
+        (`_DEVICE_SERVER_ACT`), asked of the instrument's gateway. It decides
+        whether this hub may, and never lets one force a stop or close a window."""
+        if route not in _ACTS and not _DEVICE_SERVER_ACT.match(route):
             raise _refused(404, "not_found", "The hub asks no such thing.")
         body = body or {}
         kind = AGENT if "/agent/" in route else APP
@@ -683,6 +732,10 @@ def build_hub_app(
         return {"shown": bool(on_show and on_show())}
 
     # GatewayAuth has what the pairing routes read from an AuthConfig.
-    app.include_router(build_pairing_router(cast(AuthConfig, auth)))
+    app.include_router(
+        build_pairing_router(
+            cast(AuthConfig, auth), (ADMIN,), lambda r, _: _admin_paired_here(auth, r)
+        )
+    )
     app.include_router(web_app_router())
     return app

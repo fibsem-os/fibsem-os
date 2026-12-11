@@ -53,6 +53,7 @@ from fibsem.ai.agent import playbooks, sources
 from fibsem.ai.agent.manager import (
     MANAGED,
     RECORD,
+    RESTARTS_USED_UP,
     WORK,
     AgentRunning,
     AgentSessionManager,
@@ -63,7 +64,7 @@ from fibsem.ai.agent.manager import (
     write_json,
 )
 from fibsem.api.report import MAX_GOAL
-from fibsem.client.transport import HOST_TOKEN_ENV
+from fibsem.client.transport import HOST_TOKEN_ENV, VIA_HUB_ENV
 from fibsem.gateway.gateway import GatewayRefused
 from fibsem.hub.agent_servers import AT as AGENT_SERVERS_AT
 from fibsem.hub.agent_servers import AgentServers
@@ -110,8 +111,10 @@ SLOT = "/gateway/agent/slot"
 # A renewal, a release: short, so one instrument's dead connection never holds
 # the others' renewals for long.
 RENEW_S = 5.0
-# The least time between two tries while the connection is away.
+# The time between two tries while the connection is away: the first, doubled
+# after each try that fails, up to the most.
 RETRY_S = 3.0
+RETRY_MAX_S = 60.0
 POLL_S = 1.0
 # How many instruments' slots are kept at once: each on a thread of its own, so
 # a gateway that doesn't answer never holds another instrument's renewal.
@@ -124,6 +127,8 @@ ENDED_MAX = 50
 _AWAY = ("lost_slot",)
 # A gateway that is busy or not ready is asked again, as one that didn't answer.
 _LATER = ("busy", "not_ready")
+# Who did what the Hub does by itself, in its history.
+BY_HUB = "the Hub"
 
 
 def stored_key() -> Optional[str]:
@@ -178,6 +183,14 @@ class _Held:
     # with it: how long carrying on took, for the log.
     back_at: Optional[float] = None
     instrument: Optional[str] = None
+    # How long until the next try while away.
+    retry_s: float = RETRY_S
+    # The agent stopped for good while its gateway couldn't be reached: it
+    # carries its session on once the slot is back.
+    wakes: bool = False
+    # The Hub's own read found the gateway not answering while away: the
+    # first read that finds it answering again asks for the slot at once.
+    unheard: bool = False
 
 
 class HubAgents:
@@ -310,7 +323,7 @@ class HubAgents:
             self._note(
                 instrument.name,
                 "Took the agent back after the Hub restarted",
-                "the Hub",
+                BY_HUB,
             )
         # One with no instrument: nothing waits on it, and nobody asked for
         # it again, so it is not carried on. It is ended (stopped, where its
@@ -332,7 +345,7 @@ class HubAgents:
             self._note(
                 None,
                 "Ended an agent with no instrument left from before the Hub restarted",
-                "the Hub",
+                BY_HUB,
             )
 
     # -- what the page shows -------------------------------------------------
@@ -403,6 +416,8 @@ class HubAgents:
         env = (
             {HOST_TOKEN_ENV if plain else "FIBSEM_SERVER_TOKEN": token} if token else {}
         )
+        if not plain:
+            env[VIA_HUB_ENV] = "1"
         key = self._api_key()
         if key:
             env[API_KEY] = key
@@ -726,7 +741,7 @@ class HubAgents:
         return self._row(session_id)
 
     def _finish(
-        self, name: str, why: str, release: bool = True, who: str = "the Hub"
+        self, name: str, why: str, release: bool = True, who: str = BY_HUB
     ) -> None:
         """Stop the agent kept by *name* and forget its token. An
         instrument's slot is given back (with *release*: never while the
@@ -745,6 +760,9 @@ class HubAgents:
                 "session_id": held.session_id,
                 "state": "ended",
                 "why": why,
+                # False when no person asked for the end: a refused rejoin,
+                # a spent budget, a crash.
+                "asked": who != BY_HUB,
                 "ended": timestamps.now().isoformat(),
             }
             plain = [key for key, row in self._ended.items() if not row["instrument"]]
@@ -849,7 +867,9 @@ class HubAgents:
         if held is None:
             return
         agent = self._manager.agent(name)
-        if agent is None or agent.state == "ended":
+        if agent is None or (
+            agent.state == "ended" and not self._wakes_later(name, held, agent)
+        ):
             why = (agent.ended if agent is not None else None) or "it ended"
             self._finish(name, why)
             return
@@ -869,7 +889,9 @@ class HubAgents:
                 now - held.back_at,
             )
             held.back_at = None
-        due = held.lease_s / 3 if held.state == "running" else RETRY_S
+        due = held.lease_s / 3 if held.state == "running" else held.retry_s
+        if held.state != "running" and self._answers_again(name, held):
+            due = 0.0
         if now - max(held.renewed, held.tried) < due:
             return
         held.tried = now
@@ -909,8 +931,9 @@ class HubAgents:
             if parked is agent and agent.state != "ended":
                 agent.env = self._env(name)
                 self._manager.unpark(name)
-            elif not self._carry_on(name, held):
+            elif not self._carry_on(name, held, woken=held.wakes):
                 return
+            held.wakes = False
         with self._lock:
             held.renewed = self._clock()
             held.lease_s = _lease(answer, held.lease_s)
@@ -920,7 +943,24 @@ class HubAgents:
                     name,
                     self._clock() - held.away_since,
                 )
-            held.state, held.why = "running", None
+            held.state, held.why, held.retry_s = "running", None, RETRY_S
+        if held.wakes:
+            held.wakes = False
+            self._carry_on(name, held, woken=True)
+
+    def _answers_again(self, name: str, held: _Held) -> bool:
+        """Whether *name*'s gateway, which the Hub's own read found not
+        answering while the slot was away, answers again: the slot is asked
+        for at once, not after the rest of a long wait."""
+        answers = self._hub.answers(name)
+        if answers is False:
+            held.unheard = True
+            return False
+        if not answers or not held.unheard:
+            return False
+        held.unheard = False
+        log.info("%s's gateway answers again; asking for the slot now.", name)
+        return True
 
     def _reach_again(self, name: str, held: _Held, agent: Any) -> None:
         """Where the agent reaches its instrument now, in what it is started
@@ -938,9 +978,32 @@ class HubAgents:
                 managed["args"] = list(args)
                 write_json(agent.folder / MANAGED, managed)
 
-    def _carry_on(self, name: str, held: _Held) -> bool:
-        """Start *name*'s agent again on its session: it didn't stop when
-        asked and was ended, and the session is all there in its folder."""
+    def _wakes_later(self, name: str, held: _Held, agent: Any) -> bool:
+        """Whether *name*'s agent, which ended, carries its session on once
+        its slot is back: it ended only because the link stayed down past
+        its restarts, while this hub couldn't reach its gateway either."""
+        if held.wakes:
+            return True
+        if held.state != "away" or agent.ended != RESTARTS_USED_UP:
+            return False
+        held.wakes = True
+        log.warning(
+            "The hub's agent for %s stopped while its gateway couldn't be "
+            "reached; it carries its session on once the slot is back.",
+            name,
+        )
+        self._note(
+            name,
+            "The agent on this hub computer stopped while the link was down; "
+            "it carries on once the link is back",
+            BY_HUB,
+        )
+        return True
+
+    def _carry_on(self, name: str, held: _Held, woken: bool = False) -> bool:
+        """Start *name*'s agent again on its session, which is all there in
+        its folder: it didn't stop when asked and was ended, or (*woken*) it
+        stopped while the link was down."""
         try:
             self._manager.resume(
                 name,
@@ -952,11 +1015,19 @@ class HubAgents:
         except (AgentRunning, OSError) as error:
             self._finish(name, f"it could not carry on: {error}")
             return False
-        log.warning(
-            "The hub's agent for %s didn't stop when asked; it was started "
-            "again on its session.",
-            name,
-        )
+        if woken:
+            log.warning(
+                "The hub's agent for %s carries its session on: the link is "
+                "back after %.0f s.",
+                name,
+                self._clock() - held.away_since,
+            )
+        else:
+            log.warning(
+                "The hub's agent for %s didn't stop when asked; it was started "
+                "again on its session.",
+                name,
+            )
         return True
 
     def _refused(self, name: str, held: _Held, refusal: GatewayRefused) -> None:
@@ -967,13 +1038,18 @@ class HubAgents:
             with self._lock:
                 if held.state == "running":
                     held.away_since = self._clock()
+                    held.retry_s = RETRY_S
                     log.warning(
                         "%s's gateway doesn't answer the hub's agent's renewal "
-                        "(%s); trying again every %g s.",
+                        "(%s); trying again after %g s, then less often, up "
+                        "to every %g s.",
                         name,
                         refusal,
                         RETRY_S,
+                        RETRY_MAX_S,
                     )
+                else:
+                    held.retry_s = min(held.retry_s * 2, RETRY_MAX_S)
                 held.state = "away"
                 held.why = "rejoin" if held.why == "rejoin" else str(refusal)
             return

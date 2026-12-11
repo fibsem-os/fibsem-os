@@ -161,6 +161,16 @@ def test_the_state_lists_recent_experiments_and_where_new_ones_go(tmp_path, fake
     assert state.experiments_folder == "/experiments"
 
 
+def test_the_state_says_this_computers_offset_from_utc(tmp_path, fakes):
+    # A page in another time zone stamps a new experiment's name with it.
+    from datetime import datetime
+
+    offset = datetime.now().astimezone().utcoffset()
+    assert _gateway(tmp_path, fakes).state().utc_offset_min == round(
+        offset.total_seconds() / 60
+    )
+
+
 def test_the_state_gives_the_running_apps_address(tmp_path, fakes):
     gateway = _gateway(tmp_path, fakes)
     assert gateway.state().app_url is None

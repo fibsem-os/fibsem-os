@@ -24,6 +24,7 @@ agent-hub            # run the Hub, on 127.0.0.1:8020
 agent-hub open       # its page, in this computer's browser
 agent-hub status     # the instruments as last read
 agent-hub pair       # a code that signs a browser on another computer in
+agent-hub pair --admin  # the same, for a browser that may also change the agents' setup
 agent-hub shortcut   # an "Agent Hub" shortcut on the Desktop
 agent-hub stop
 ```
@@ -39,6 +40,15 @@ window to the front.
 The Hub listens on its own computer only. Its sign in is its own: the install's operator token, and
 browsers paired with a code from `agent-hub pair`. They are kept apart from a gateway's
 paired computers.
+
+What an agent on this computer may be given (data folders, allowed sites, code execution), how many
+agents with no instrument run at once, the playbooks, skills and subagents, the keys, and the
+connectors at an address are changed only on the page `agent-hub open` opens, or from a browser
+paired with `agent-hub pair --admin`: run there, in a shell on this computer, so only someone who
+could edit `hub.yaml` makes one. It is the usual way in when the Hub is reached over SSH forwarding.
+A connector that runs a program on this computer stays changed only at this computer. An admin
+browser shows "Operator · Admin" under Browsers, where it can be unpaired, and what it changes goes
+in the History with its name.
 
 ## The page
 
@@ -72,8 +82,13 @@ These are asked of the instrument's gateway, which decides. The agent runs on th
 computer, and the gateway refuses a Hub that was not given "May start and stop apps" when it was
 paired.
 
+**About** lists the instrument's Device Servers. One on another computer that its gateway has
+paired (such as an FM computer) has **Start** or **Stop** beside it, asked of the gateway in the
+same way and written in the Hub's Changes. Pairing a Device Server is done at the microscope
+computer.
+
 Nothing else of an instrument is changed through the Hub: not its app's other pages, its
-microscope's connection, its settings, its keys or its pairing.
+microscope's connection, its settings, its keys or its pairing, nor its Device Servers' pairing.
 
 ### The Agent page
 
@@ -221,6 +236,21 @@ that reason, and Sessions has its Resume. Stopping the Hub
 (`agent-hub stop`, Ctrl-C) still ends every agent it runs and gives the slots back. The
 Hub's log says how long each carry-on took.
 
+### When the link drops
+
+An agent on the hub computer reaches its instrument through the Hub's tunnel, so a drop in
+the network stops both. The microscope carries on: a mill already running finishes, and
+after 2 minutes without the Hub its gateway sets the level to Watch. The Hub asks for the
+slot again 3 seconds after the first miss, then twice as long after each miss, up to once a
+minute, and the instrument's row says "Link down, trying again". When the link is back
+the agent carries on its session; one that stopped meanwhile, after waiting too long for
+its app too many times, is started again on its session and reads where things stand
+before it acts. A restarted agent that then runs for 15 minutes has its restarts
+forgotten, so separate drops over a long run never use them up. An
+agent that ends with no person asking (its budget spent, a rejoin the gateway refused) shows
+why in red on its instrument's row. On a Mac, start the Hub with `caffeinate -i agent-hub run`
+so the computer doesn't sleep; a closed lid still sleeps.
+
 ### Changes
 
 **Changes**, at the bottom of **Settings**, lists what was changed through this Hub, newest
@@ -236,7 +266,7 @@ ended and what it spent. All of it, the agents' starts and ends too, is kept in
 The list is `~/.fibsem/hub.yaml`: each instrument's name and where SSH connects to it
 (`user@host`). The Hub opens one tunnel per instrument, to its gateway and nothing else: the
 gateway is the one way onto an instrument, so the Hub never talks to an App Server or a
-microscope server directly. It picks the local port, and opens a tunnel again when it drops. A tunnel that keeps failing is tried less and less often: after 15 seconds, then 30, then a minute, up to every 10 minutes. **Test** tries at once. SSH runs in batch mode: it never asks for a password, and a host
+microscope server directly. It picks the local port, and opens a tunnel again when it drops. A tunnel that keeps failing is tried less and less often: after 15 seconds, then 30, then a minute, up to every 5 minutes. **Test** tries at once. SSH runs in batch mode: it never asks for a password, and a host
 this computer has not met is refused until a person has connected to it by hand once. See
 [SSH tunnel](ssh-tunnel.md) for setting up the key on a microscope computer. If your SSH configuration
 gives that host its own forwards (`LocalForward`), give the Hub a host name that has none: ssh

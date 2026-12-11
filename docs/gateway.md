@@ -370,7 +370,8 @@ line, with **Open the Agent page** and **End**. It says so when the agent is wai
 app or has restarted.
 
 - **If the app restarts,** the agent waits for it and resumes the same session. That's at
-  most 3 times an hour after the app restarts, and once an hour after a crash. The gateway
+  most 3 times an hour after the app restarts, and once an hour after a crash; once a
+  restarted agent has run for 15 minutes, its earlier restarts no longer count. The gateway
   sets the level again each time, because the app starts at Watch: the level you last set
   while the agent ran (**Stop agent** counts as Watch), else the Start level. If the app
   kept running, its level is left as it is.
@@ -572,7 +573,9 @@ to this microscope computer: a hub reaches it only after it is paired here.
 
 Pair a hub with a 4-digit code from `fibsem-gateway pair --hub --may-switch`, or pick
 **Hub** under **Pairing → Pair a computer…** on the page. With **May start and stop apps** a
-hub can also connect and disconnect the microscope. Without that grant a hub can only read
+hub can also connect and disconnect the microscope, and start and stop a Device Server on
+another computer that this gateway has paired (Pair, then Allow there); pairing one stays the
+operator's. Without that grant a hub can only read
 the gateway. Untick **May start and stop apps** on the page to take it back, or unpair the
 hub. A hub can never force a stop past a running workflow; only the operator at the computer
 can.

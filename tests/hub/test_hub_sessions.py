@@ -186,7 +186,11 @@ def test_resume_takes_the_slot_for_the_same_session_and_starts_it_again(made):
         "--max-budget-usd",
         "5",
     ]
-    assert env == {"FIBSEM_SERVER_TOKEN": "agent-token", "ANTHROPIC_API_KEY": "key"}
+    assert env == {
+        "FIBSEM_SERVER_TOKEN": "agent-token",
+        "FIBSEM_VIA_HUB": "1",
+        "ANTHROPIC_API_KEY": "key",
+    }
     assert about["resumed"] is True and about["who"] == "pat"
     (line,) = made.history.read()["events"]
     assert line["kind"] == AGENT and line["instrument"] == "Scope 1"
@@ -558,4 +562,27 @@ def test_a_session_on_the_hub_pc_lists_its_runs_each_with_its_own_spend(made):
     assert [(run["reason"], run["spent_usd"]) for run in row["runs"]] == [
         ("ended by pat", 1.0),
         ("ended by pat", 0.75),
+    ]
+
+
+def test_a_paired_device_server_is_started_and_stopped_through_the_hub(made, page):
+    at = "/hub/instruments/Scope 1/gateway/device-servers"
+    started = page.post(f"{at}/10.0.0.5:8765/start", json={}, headers=OPERATOR)
+    assert started.status_code == 200, started.text
+    assert (
+        page.post(f"{at}/10.0.0.5:8765/stop", json={}, headers=OPERATOR).status_code
+        == 200
+    )
+    assert _routes(made)[-2:] == [
+        "/gateway/device-servers/10.0.0.5:8765/start",
+        "/gateway/device-servers/10.0.0.5:8765/stop",
+    ]
+    # Pairing, and anything else of its Device Servers, is not asked through the Hub.
+    for route in ("10.0.0.5:8765/pair", "10.0.0.5:8765/pair/cancel", ""):
+        asked = page.post(f"{at}/{route}".rstrip("/"), json={}, headers=OPERATOR)
+        assert asked.status_code == 404
+    events = page.get("/hub/history", headers=OPERATOR).json()["events"]
+    assert [e["what"] for e in reversed(events)][-2:] == [
+        "Started the Device Server at 10.0.0.5:8765",
+        "Stopped the Device Server at 10.0.0.5:8765",
     ]

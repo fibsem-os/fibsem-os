@@ -253,7 +253,7 @@ def configure_logging(
     """Log to the terminal and to file simultaneously."""
     logfile = os.path.join(path, f"{log_filename}.log")
 
-    file_handler = logging.FileHandler(logfile, encoding="utf-8")
+    file_handler = log_fields.ClosedFileHandler(logfile, encoding="utf-8")
     stream_handler = logging.StreamHandler(sys.stdout)
     stream_handler.setLevel(logging.INFO if _DEBUG is False else logging.DEBUG)
     # The same lines as JSON, beside the text log (fibsem.util.log_fields).

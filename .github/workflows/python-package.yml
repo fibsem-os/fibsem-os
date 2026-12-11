@@ -83,11 +83,22 @@ jobs:
         # the install step above would silently skip the entry point tests and
         # leave the build green -- the exact silent breakage they exist to catch.
         FIBSEM_REQUIRE_PLUGIN_FIXTURE: "1"
+        # The per-test time budget (tests/conftest.py) is off on Windows when the
+        # slow tests run too. Beside them on four workers an ordinary test there
+        # takes four to seven times as long as on Linux, and goes over the budget
+        # on load alone. Pull requests still hold every leg to it.
+        FIBSEM_TEST_TIME_BUDGET_S: ${{ (github.event_name != 'pull_request' && matrix.os == 'windows-latest') && '0' || '30' }}
       # Tests marked `slow` (simulated alignment and FM acquisition, 15 to 120 s each)
       # run once on a pull request, in the slow-tests job below, beside this one
       # rather than inside it; the nightly and release runs keep them on every leg.
       # --durations: the slowest tests on each platform, so one creeping up is seen.
-      run: pytest tests/ -n auto --dist worksteal --timeout=300 --durations=20 ${{ github.event_name == 'pull_request' && '-m "not slow"' || '' }}
+      #
+      # --timeout is 900 s on Windows when the slow tests run: their end-to-end runs
+      # take 100 to 200 s on Linux and three to four times that there. On Windows
+      # pytest-timeout ends the whole worker process, with no traceback (the
+      # test's captured output goes with it), so a test over the limit shows only
+      # as "worker crashed".
+      run: pytest tests/ -n auto --dist worksteal --timeout=${{ (github.event_name != 'pull_request' && matrix.os == 'windows-latest') && '900' || '300' }} --durations=20 ${{ github.event_name == 'pull_request' && '-m "not slow"' || '' }}
 
   slow-tests:
     # A pull request's `slow` tests, on Linux 3.10 only. They exercise the simulator
@@ -151,7 +162,11 @@ jobs:
         part: [1, 2]
     # The first part keeps the plain name, which branch rules may require.
     name: ${{ matrix.part == 1 && 'ui-tests' || 'ui-tests (2 of 2)' }}
-    runs-on: ubuntu-latest
+    # Pinned, not ubuntu-latest: this job installs system packages with apt, and on
+    # the 26.04 image `apt-get update` reads only Microsoft's package list, never
+    # the Ubuntu archive, so libgl1 and libegl1 cannot be found. Move the pin up
+    # once a newer image installs them again.
+    runs-on: ubuntu-24.04
     steps:
     - uses: actions/checkout@v7
     - name: Set up Python

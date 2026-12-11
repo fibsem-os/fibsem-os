@@ -254,7 +254,7 @@ class HubAgents:
                     "The agent was stopped at the computer before it went quiet.",
                 )
             away = self._clock() - held.renewed
-            level, url = self._ready(held.level, replace=False)
+            level, url = self._ready(held.level, replace=False, rejoin=True)
             now = self._level_now(url)
             if now is not None and now != AgentLevel.WATCH.value:
                 raise _lose(
@@ -367,12 +367,16 @@ class HubAgents:
 
     # -- inside ----------------------------------------------------------------
 
-    def _ready(self, level: str, replace: bool):
+    def _ready(self, level: str, replace: bool, rejoin: bool = False):
         """The instrument's checks of a start, not the computer's own (its API key,
-        code mode): those are the hub computer's."""
+        code mode): those are the hub computer's. A start refused for an agent
+        paired another way says so, since asking again with *replace* takes
+        the slot; a rejoin never replaces one, so it is told only busy."""
         try:
             return self._agent._ready(level, None, replace, hub=True)
         except GatewayRefused as refusal:
+            if refusal.error_type == "agent_paired" and not rejoin:
+                raise
             if refusal.error_type in ("agent_running", "agent_paired"):
                 raise GatewayRefused(409, BUSY, str(refusal)) from None
             if refusal.error_type in ("no_app", "app_starting"):
