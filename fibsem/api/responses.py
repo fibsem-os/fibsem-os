@@ -1403,6 +1403,9 @@ class ItemEdit(Edit, Generic[D]):
 
     item_name: Optional[str] = None
     item: Optional[D] = None
+    # several added or removed in one call, in order
+    added: Optional[List[D]] = None
+    removed: Optional[List[str]] = None
     pose: Optional[str] = None
     stage_position: Optional[FibsemStagePosition] = None
     fluorescence_pose_followed: Optional[bool] = None

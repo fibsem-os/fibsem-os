@@ -440,9 +440,11 @@ you mean*):
   (`item_draw_milling`) for where the cuts go.
 
 Where a site came from (grid, square, rank, why it was chosen) belongs on the
-lamella, not in a note: `item_update` with `{"patch": {"description":
-"..."}, "version": "..."}`, the version from `item_get`. When you add a lamella (`item_add`), leave `name` out so it gets the
-app's usual name.
+lamella, not in a note: give it as `description` when you add the lamella
+(`item_add`), or later with `item_update` (`{"patch": {"description":
+"..."}, "version": "..."}`, the version from `item_get`). Leave `name` out so
+it gets the app's usual name. Add the sites of a screen in one call
+(`sites`), and put their results on the review list in one call (`items`).
 
 `description` is what the lamella is, set once at intake. Where it stands
 now goes in its `notes`: a few lines (state, what is held and why, what

@@ -420,13 +420,13 @@ TOOLS: Tuple[ToolSpec, ...] = (
     ),
     ToolSpec(
         name="review_add",
-        description="Put a piece of finished work on the operator's review list, with its pictures, so they see what was done without reading the chat: one item per result worth seeing (a lamella thinned, a site placed, a screen done), not per call. level: done, a record (they may still reject it); check, you want a look and carry on; wait, you hold that piece of work until they answer (other work goes on), for a rule that says to ask, a first-of-a-kind decision, something outside the plan's rules or that you are unsure of. Keep waits rare. images: up to 4 experiment images, the key one first, any with your marks. Their answer comes as a MESSAGE naming the item ('Review r3 ...: Reject. ...'), with any marks they drew. Answers the item with its id. Keep the plan's Progress to one line per block of work: the detail goes here.",
+        description="Put a piece of finished work on the operator's review list, with its pictures, so they see what was done without reading the chat: one item per result worth seeing (a lamella thinned, a site placed, a screen done), not per call. level: done, a record (they may still reject it); check, you want a look and carry on; wait, you hold that piece of work until they answer (other work goes on), for a rule that says to ask, a first-of-a-kind decision, something outside the plan's rules or that you are unsure of. Keep waits rare. images: up to 4 experiment images, the key one first, any with your marks. Their answer comes as a MESSAGE naming the item ('Review r3 ...: Reject. ...'), with any marks they drew. Answers the item with its id. Several results at once (the sites of a screen, the lamellae of a pass) go in one call: items, up to 10, each with the fields one item takes; all are checked first, so a refusal adds none, and the answer lists them in order. Keep the plan's Progress to one line per block of work: the detail goes here.",
         method="POST",
         path="/app/agent/review",
         level="watch",
         router="app",
         params={
-            "title": "what was done or what you ask, one line ('Polished to 290 nm', 'Keep site 3 or move it 1 µm in?')",
+            "title": "what was done or what you ask, one line ('Polished to 290 nm', 'Keep site 3 or move it 1 µm in?'); required unless items is given",
             "level": "done (default), check or wait",
             "text": "optional: a sentence or two on what you did and saw",
             "about": "optional: what it is about, as the operator names it ('Lamella 01', 'Setup')",
@@ -445,8 +445,13 @@ TOOLS: Tuple[ToolSpec, ...] = (
             "score": "optional: the kind of result this item scores, when your skill asks for one: one of the kinds review_list answers (your playbook's), with item_name = the item it scores (required), or about = the grid for a kind scored per grid; refused when your playbook scores nothing. The operator's Accept is a pass and Reject a fail; no options",
             "item_name": "optional: the experiment item it is about, exactly as the experiment names it; the server adds its id (refused 404, with item_names, for a name the experiment hasn't). Required for a score not per grid; about defaults to it",
             "task_name": "optional: with item_name, the task run it is about ('Polishing'); a score of a kind scored on a task takes the item's latest run of it when left out (refused 404, with task_names, for one the item hasn't run)",
+            "items": arg(
+                "optional: instead of the fields above, up to 10 items to add in one call, each {title, level?, text?, about?, images?, facts?, options?, score?, item_name?, task_name?}",
+                List[Dict[str, Any]],
+            ),
         },
         optional=(
+            "title",
             "level",
             "text",
             "about",
@@ -456,6 +461,7 @@ TOOLS: Tuple[ToolSpec, ...] = (
             "score",
             "item_name",
             "task_name",
+            "items",
         ),
     ),
     ToolSpec(

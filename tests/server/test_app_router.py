@@ -2028,6 +2028,66 @@ def test_an_item_is_removed_but_not_the_one_a_run_is_on(driver, host):
     assert host.experiment.get_lamella_by_name("spare") is None
 
 
+def test_several_items_are_added_with_their_descriptions_in_one_call(driver, host):
+    at = {"x": 1e-4, "y": 0, "z": 0, "r": 0, "t": 0}
+    resp = driver.post(
+        "/app/experiment/items",
+        json={
+            "sites": [
+                {"name": "b-1", "stage_position": at, "description": "square B3"},
+                {"name": "b-2", "stage_position": {**at, "y": 1e-4}},
+            ]
+        },
+    )
+    assert resp.status_code == 200, resp.text
+    assert [i["item_name"] for i in resp.json()["added"]] == ["b-1", "b-2"]
+    assert host.experiment.get_lamella_by_name("b-1").description == "square B3"
+    assert resp.json()["added"][0]["description"] == "square B3"
+
+
+def test_a_refused_site_stops_the_rest_and_names_those_added(driver, host):
+    at = {"x": 1e-4, "y": 0, "z": 0, "r": 0, "t": 0}
+    host.experiment.add_new_lamella(MicroscopeState(), EventedDict(), name="taken")
+    sites = [
+        {"name": "c-1", "stage_position": at},
+        {"name": "taken", "stage_position": at},
+        {"name": "c-3", "stage_position": at},
+    ]
+    refused = driver.post("/app/experiment/items", json={"sites": sites})
+    assert refused.status_code == 422
+    detail = refused.json()["detail"]
+    assert detail["message"].startswith("Site 2:")
+    assert detail["added"] == ["c-1"]
+    assert host.experiment.get_lamella_by_name("c-3") is None
+    # Never where the stage is, and never beside one item's own fields.
+    here = driver.post("/app/experiment/items", json={"sites": [{"name": "x"}]})
+    assert here.status_code == 422
+    both = driver.post("/app/experiment/items", json={"name": "y", "sites": [sites[2]]})
+    assert both.status_code == 422
+    assert host.experiment.get_lamella_by_name("c-3") is None
+
+
+def test_several_items_are_removed_until_one_is_refused(driver, host):
+    for name in ("d-1", "d-2", "d-3"):
+        host.experiment.add_new_lamella(MicroscopeState(), EventedDict(), name=name)
+    with run_working_on(host.runner, "d-2"):
+        refused = driver.post(
+            "/app/experiment/items/remove", json={"item_names": ["d-1", "d-2", "d-3"]}
+        )
+    assert refused.status_code == 409
+    assert refused.json()["detail"]["removed"] == ["d-1"]
+    removed = driver.post(
+        "/app/experiment/items/remove", json={"item_names": ["d-2", "d-3"]}
+    )
+    assert removed.status_code == 200, removed.text
+    assert removed.json()["removed"] == ["d-2", "d-3"]
+    assert [host.experiment.get_lamella_by_name(n) for n in ("d-1", "d-2", "d-3")] == [
+        None,
+        None,
+        None,
+    ]
+
+
 def test_an_item_is_not_added_where_the_stage_is_while_a_run_is_on(driver, host):
     """The run has moved the stage, so "here" is wherever it left it; a given
     stage_position is still taken."""

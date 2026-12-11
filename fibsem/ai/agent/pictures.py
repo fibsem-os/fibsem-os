@@ -952,21 +952,25 @@ class AgentPictures:
 
         item = arguments.get("item_name")
         if tool == "item_add":
-            overview = arguments.get("overview")
-            position = arguments.get("stage_position")
-            if isinstance(overview, dict):
-                image = self._overview_image(
-                    overview.get("grid_name"), overview.get("filename")
-                )
-                pixel = _overview_pixel(image, overview)
-                if pixel is not None:
-                    add(ITEM_MARK, BeamType.ELECTRON, "new item", [(image, pixel)])
-            elif isinstance(position, dict):
-                stage = _stage_position(position)
-                if stage is not None:
-                    add(ITEM_MARK, BeamType.ION, "new item", [(None, at(stage))])
-            else:
-                add(ITEM_MARK, BeamType.ION, "new item", [(None, centre)])
+            sites = arguments.get("sites")
+            for site in sites if isinstance(sites, list) else [arguments]:
+                if not isinstance(site, dict):
+                    continue
+                overview = site.get("overview")
+                position = site.get("stage_position")
+                if isinstance(overview, dict):
+                    image = self._overview_image(
+                        overview.get("grid_name"), overview.get("filename")
+                    )
+                    pixel = _overview_pixel(image, overview)
+                    if pixel is not None:
+                        add(ITEM_MARK, BeamType.ELECTRON, "new item", [(image, pixel)])
+                elif isinstance(position, dict):
+                    stage = _stage_position(position)
+                    if stage is not None:
+                        add(ITEM_MARK, BeamType.ION, "new item", [(None, at(stage))])
+                elif not isinstance(sites, list):
+                    add(ITEM_MARK, BeamType.ION, "new item", [(None, centre)])
         elif tool == "item_move_to_pose":
             pose = arguments.get("pose")
             stage = self._item_pose(item, pose)

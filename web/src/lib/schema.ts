@@ -1223,6 +1223,7 @@ export interface components {
         };
         /** @description An edit to one item; ``item`` is its detail after, when it answers it. */
         ItemEdit_LamellaDetail_: {
+            added: components["schemas"]["LamellaDetail"][] | null;
             /** @default false */
             applied: boolean;
             changes: components["schemas"]["Change"][] | null;
@@ -1233,6 +1234,7 @@ export interface components {
             items: number | null;
             objective_position: number | null;
             pose: string | null;
+            removed: string[] | null;
             save_error: string | null;
             saved: boolean | null;
             skipped: string[] | null;
@@ -1261,6 +1263,10 @@ export interface components {
             };
             stages: string[];
             task_names: string[];
+        };
+        /** @description POST /app/experiment/items/remove: the items to remove. */
+        ItemNamesBody: {
+            item_names: string[];
         };
         /** @description The images an item's runs recorded under one role, as a stack. */
         ItemStack: {
@@ -1670,12 +1676,17 @@ export interface components {
             sample?: string | null;
         };
         /** @description POST /app/experiment/items: neither place is the stage now; the app
-         *     names it unless ``name`` is given. */
+         *     names it unless ``name`` is given. ``sites`` adds several in one call,
+         *     each ``{name?, stage_position | overview, description?}``. */
         NewItemBody: {
+            description?: string | null;
             name?: string | null;
             overview?: {
                 [key: string]: unknown;
             } | null;
+            sites?: {
+                [key: string]: unknown;
+            }[] | null;
             stage_position?: {
                 [key: string]: unknown;
             } | null;
@@ -2276,7 +2287,8 @@ export interface components {
         ResultAnswer: {
             result: unknown;
         };
-        /** @description POST /app/agent/review: an item for the operator's review list. */
+        /** @description POST /app/agent/review: an item for the operator's review list, or
+         *     several (``items``, each with these fields) added in one call. */
         ReviewAddBody: {
             /** @default  */
             about?: string;
@@ -2288,6 +2300,9 @@ export interface components {
             })[] | null;
             /** @default  */
             item_name?: string;
+            items?: {
+                [key: string]: unknown;
+            }[] | null;
             /** @default done */
             level?: string;
             options?: string[] | null;
@@ -2297,7 +2312,8 @@ export interface components {
             task_name?: string;
             /** @default  */
             text?: string;
-            title: string;
+            /** @default  */
+            title?: string;
         };
         /** @description POST /app/agent/review/{id}/answer: the operator's answer, a note and
          *     marks on one of its pictures. */

@@ -36,7 +36,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple, cast
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 
 from fibsem.ai.agent import evidence as evidence_record
 from fibsem.ai.agent.files import AgentFiles
@@ -71,6 +71,7 @@ MAX_OPTIONS = 4
 MAX_IMAGES = 4
 MAX_FACTS = 4
 MAX_NOTE = 4000
+MAX_ITEMS = 10
 
 
 def _invalid(message: str) -> Exception:
@@ -620,6 +621,56 @@ def _score_kind(
     return kind
 
 
+def _bodies(body: ReviewAddBody) -> List[ReviewAddBody]:
+    """The items *body* adds: itself, or each of its ``items``."""
+    if body.items is None:
+        return [body]
+    if body != ReviewAddBody(items=body.items):
+        raise _invalid("Give items, or one item's fields, not both.")
+    if not 1 <= len(body.items) <= MAX_ITEMS:
+        raise _invalid(f"items is 1 to {MAX_ITEMS} items.")
+    bodies = []
+    for n, entry in enumerate(body.items, start=1):
+        if not isinstance(entry, dict) or "items" in entry:
+            raise _invalid(f"Item {n}: each is an item's fields, as one add takes.")
+        try:
+            bodies.append(ReviewAddBody(**entry))
+        except (TypeError, ValueError) as exc:
+            raise _invalid(f"Item {n}: {exc}") from None
+    return bodies
+
+
+def _each(
+    bodies: List[ReviewAddBody],
+    check: Callable[[ReviewAddBody], Dict[str, Any]],
+    batched: Optional[List[Dict[str, Any]]],
+) -> List[Dict[str, Any]]:
+    """Each of *bodies* checked as the item it adds; in a *batched* call a
+    refusal names the item it was for."""
+    checked = []
+    for n, one in enumerate(bodies, start=1):
+        try:
+            checked.append(check(one))
+        except HTTPException as exc:
+            if batched is not None and isinstance(exc.detail, dict):
+                said = exc.detail.get("message", "")
+                exc.detail["message"] = f"Item {n}: {said} Nothing was added."
+            raise
+    return checked
+
+
+def _added_record(added: Dict[str, Any], session_id: str) -> Dict[str, Any]:
+    return {
+        "id": added["id"],
+        "level": added["level"],
+        "title": added["title"],
+        "about": added["about"],
+        "score": added.get("score", ""),
+        **{k: added[k] for k in TIED if added.get(k)},
+        "session_id": session_id,
+    }
+
+
 def build_agent_review_router(
     experiment_path: Callable[[], Optional[str]],
     emit: Optional[Callable[..., None]] = None,
@@ -715,9 +766,8 @@ def build_agent_review_router(
             "kinds": [kind.view() for kind in known],
         }
 
-    @router.post("/review")
-    def add_review(request: Request, body: ReviewAddBody):
-        session_id = _agent_session(request)
+    def _checked(request: Request, body: ReviewAddBody) -> Dict[str, Any]:
+        """*body* as the item to add, refused (422) when it is not one."""
         if body.level not in LEVELS:
             raise _invalid(f"level is one of {list(LEVELS)}.")
         if len(body.text) > MAX_TEXT:
@@ -741,21 +791,21 @@ def build_agent_review_router(
         if score:
             item["score"] = score
         item.update({k: v for k, v in found.items() if v is not None})
+        return item
+
+    @router.post("/review")
+    def add_review(request: Request, body: ReviewAddBody):
+        session_id = _agent_session(request)
+        bodies = _bodies(body)
+        # Every item is checked before any is added: a refusal adds none.
+        checked = _each(bodies, lambda one: _checked(request, one), body.items)
         store = store_of(request, experiment_path)
-        added = store.add(session_id, item)
-        _record(
-            ADDED,
-            {
-                "id": added["id"],
-                "level": added["level"],
-                "title": added["title"],
-                "about": added["about"],
-                "score": added.get("score", ""),
-                **{k: added[k] for k in TIED if added.get(k)},
-                "session_id": session_id,
-            },
-        )
-        return store.view(added)
+        views = []
+        for item in checked:
+            added = store.add(session_id, item)
+            _record(ADDED, _added_record(added, session_id))
+            views.append(store.view(added))
+        return views[0] if body.items is None else {"items": views}
 
     @router.post("/review/{item_id}/close")
     def close_review(request: Request, item_id: str, body: ReviewCloseBody):

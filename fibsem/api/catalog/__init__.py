@@ -98,6 +98,7 @@ NOT_TOOLS: Dict[str, str] = {
     "GET /app/agent/session": "The agent's own report, read back by the app and the dashboard; the agent knows what it reported.",
     "GET /app/agent/playbook-file": "For the Agent page's playbook view: whether the playbook's file changed since the session started; the agent follows the copy it loaded.",
     "GET /app/knowledge/{section}/{id}/images/{name}": "One knowledge image as a file, for the web page; knowledge_get answers the agent its images as pictures.",
+    "DELETE /app/experiment/items/{item_name}": "The web page's Remove of one row; the agent's item_remove takes several (POST /app/experiment/items/remove).",
     "DELETE /app/knowledge/{section}/{id}": "Removing a knowledge entry is the operator's only (operator token).",
     "POST /app/knowledge/{section}/{id}/keep": "Keeping an entry the agent wrote is the operator's only (operator token).",
     "POST /app/knowledge/{section}/{id}/resolve": "Marking a fault fixed is the operator's only (operator token); the agent rewrites the entry with what the operator says.",
