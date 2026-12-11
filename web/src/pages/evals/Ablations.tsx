@@ -784,12 +784,12 @@ function AddChange({
                       <span className="min-w-0 flex-1 truncate">
                         {PART_NAMES[f] ?? f}
                       </span>
-                      <span className="shrink-0 text-[11px] text-muted-foreground">
-                        {wholeOut(f)
-                          ? "all left out"
-                          : some
-                            ? `${some} of ${entries.length} left out`
-                            : entries.length}
+                      <span
+                        className="shrink-0 text-[11px] tabular-nums text-muted-foreground"
+                        title="kept of all it holds"
+                      >
+                        {wholeOut(f) ? 0 : entries.length - some}/
+                        {entries.length}
                       </span>
                     </button>
                   );
