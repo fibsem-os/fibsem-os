@@ -136,7 +136,7 @@ def test_a_strategy_spinbox_edit_reaches_the_config(qapp):
 
 def test_a_strategy_checkbox_edit_reaches_the_config(qapp):
     """A checkbox emits toggled(bool) -- another payload-carrying signal."""
-    widget = FibsemStrategySettingsWidget(get_strategy_config("Overtilt"))
+    widget = FibsemStrategySettingsWidget(get_strategy_config("CoincidenceMilling"))
     emitted = []
     widget.strategy_changed.connect(emitted.append)
 
