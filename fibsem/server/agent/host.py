@@ -471,9 +471,9 @@ class AgentHost:
             # record already says so.
             return
         if kind == event_kinds.AGENT_LEVEL_SET:
-            self.mirror_level((record.get("payload") or {}).get("level"))
+            self.mirror_level(payload.get("level"))
         if kind == event_kinds.AGENT_SECOND_LOOK_DUE:
-            self._second_look(record.get("payload") or {})
+            self._second_look(payload)
         if _is_agent_stop(record):
             self.auth.stop_agent()
             # The host's own Stop, coming back: its record is already here.
@@ -481,7 +481,7 @@ class AgentHost:
                 return
         self.buffer.append(
             kind,
-            record.get("payload") or {},
+            payload,
             actor=record.get("actor"),
             envelope={**record, "instrument": source},
         )
