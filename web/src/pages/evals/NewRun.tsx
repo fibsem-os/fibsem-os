@@ -210,7 +210,9 @@ export function NewRun({ open, close }: { open: boolean; close: () => void }) {
                 <Field label="Name">
                   <input
                     value={ask.label}
-                    placeholder={ask.set || "name"}
+                    placeholder={
+                      ask.label ? "" : (p?.out.split(/[\\/]/).pop() ?? "")
+                    }
                     onChange={(e) => change({ label: e.target.value })}
                     className={INPUT}
                   />
