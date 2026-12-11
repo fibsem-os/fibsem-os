@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { duration } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { LabRunsView } from "@/pages/evals/LabRuns";
+import { NewRun, Running } from "@/pages/evals/NewRun";
 import {
   call,
   Filter,
@@ -143,9 +144,7 @@ function useRuns() {
 }
 
 const setupText = (s: Setup) =>
-  [s.model, s.effort, s.ablation, s.playbook]
-    .filter(Boolean)
-    .join(" ");
+  [s.model, s.effort, s.ablation, s.playbook].filter(Boolean).join(" ");
 
 function AllRuns({
   compare,
@@ -160,6 +159,7 @@ function AllRuns({
   const [tier, setTier] = useState("");
   const [model, setModel] = useState("");
   const [ticked, setTicked] = useState<string[]>([]);
+  const [starting, setStarting] = useState(false);
   const shown = all.filter(
     (r) =>
       (!tier || r.tiers.includes(tier)) &&
@@ -206,7 +206,12 @@ function AllRuns({
         <Button disabled={!chosen.length} onClick={() => compare(chosen)}>
           Compare runs
         </Button>
+        <Button variant="primary" onClick={() => setStarting(true)}>
+          New run
+        </Button>
+        <NewRun open={starting} close={() => setStarting(false)} />
       </header>
+      <Running />
       {runs.isError && (
         <p className="px-4 text-[13px] text-destructive">
           No eval server here. Start it with: python -m fibsem.ai.evals serve
@@ -479,7 +484,12 @@ interface CompareCase {
   case: string;
   task: string | null;
   tier: string;
-  repeats: { run: string; repeat: number; hit: boolean; key_changed: boolean }[];
+  repeats: {
+    run: string;
+    repeat: number;
+    hit: boolean;
+    key_changed: boolean;
+  }[];
 }
 
 interface CompareSetup {
@@ -656,8 +666,8 @@ function Compare({
         />
       )}
       <p className="m-0 text-[12px] text-muted-foreground">
-        Pass is on the keys as they are now. Differences of {BIG} points or
-        more are coloured.
+        Pass is on the keys as they are now. Differences of {BIG} points or more
+        are coloured.
       </p>
     </div>
   );
