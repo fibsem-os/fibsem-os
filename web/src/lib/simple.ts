@@ -71,7 +71,7 @@ export interface SimpleSite {
 export type Step = "place" | "through" | "all";
 
 const json = (method: string, body: unknown): RequestInit => ({ method, body: JSON.stringify(body) });
-export const lamellaPath = (name: string) => `/app/simple/lamellae/${encodeURIComponent(name)}`;
+export const lamellaPath = (name: string) => `/app/simple/items/${encodeURIComponent(name)}`;
 
 export function useSimple() {
   return useQuery({ queryKey: ["app/simple"], queryFn: () => api<SimpleState>("/app/simple") });
