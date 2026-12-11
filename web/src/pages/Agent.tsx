@@ -76,7 +76,7 @@ import { ErrorLine } from "@/components/ui/status";
 // clock: every 10 s while the agent works, every minute while none is heard.
 const WORKING_EVERY_MS = 10000;
 const IDLE_EVERY_MS = 60000;
-// Heard this recently: working (fibsem.server.access.levels.AGENT_LISTENING_S).
+// Heard this recently: working. Shorter than lost (fibsem.liveness), which ends its slot.
 const WORKING_S = 120;
 // While it works, the app's events also read the transcript, at most this often;
 // fibsem-agent's own agent_transcript event reads it at once.

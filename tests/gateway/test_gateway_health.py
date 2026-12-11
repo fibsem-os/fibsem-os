@@ -185,8 +185,10 @@ def test_a_call_running_long_is_slow_then_not_answering_but_a_mill_is_not():
     move = {"call": "move_absolute", "since": now - 200}
     assert h.microscope_health(_stage(running=[move]), now)[0] == h.SLOW
     move["since"] = now - 700
+    assert h.microscope_health(_stage(running=[move]), now)[0] == h.SLOW
+    move["since"] = now - 1300
     status, detail = h.microscope_health(_stage(running=[move]), now)
-    assert status == h.NOT_ANSWERING and "stage.move_absolute" in detail
+    assert status == h.NOT_ANSWERING and "stage.move_absolute is stuck" in detail
     mill = {"call": "run", "since": now - 3600, "long": True}
     answer = {"connected": True, "services": {"milling": {"running": [mill]}}}
     assert h.microscope_health(answer, now)[0] == h.OK

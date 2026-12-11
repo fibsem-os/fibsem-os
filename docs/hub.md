@@ -235,7 +235,7 @@ Hub's log says how long each carry-on took.
 
 An agent on the hub computer reaches its instrument through the Hub's tunnel, so a drop in
 the network stops both. The microscope carries on: a mill already running finishes, and
-after 2 minutes without the Hub its gateway sets the level to Watch. The Hub asks for the
+after 5 minutes without the Hub (lost) its gateway sets the level to Watch. The Hub asks for the
 slot again 3 seconds after the first miss, then twice as long after each miss, up to once a
 minute, and the instrument's row says "Link down, trying again". When the link is back
 the agent carries on its session; one that stopped meanwhile, after waiting too long for

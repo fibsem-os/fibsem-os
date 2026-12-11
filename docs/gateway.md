@@ -69,12 +69,13 @@ One agent holds the microscope's slot at a time: the one the gateway started, or
 another way. Taking the slot from an agent in use is always the operator's choice. Start
 asks before it disconnects an agent paired another way. The Allow card says when allowing
 ends the agent the gateway started, and Allow then ends it as its End does. Always allow
-never replaces an agent in use (the gateway's running agent, or one the app heard from in
-the last two minutes): the ask waits on the card instead. Every Allow and Deny, by the
+never replaces an agent in use (the gateway's running agent, or one the app heard from
+before it was lost: 5 minutes): the ask waits on the card instead. Every Allow and Deny, by the
 operator or by the setting, goes on the History.
 
 An allowed agent (Claude Code on a laptop, say) holds the slot while it stays paired and the
-app has heard from it in the last two minutes. When it stops holding it, the gateway sets
+app has heard from it in the last 5 minutes (until it is lost). The page says "Not answering"
+from 30 seconds; only the slot and the level wait for the 5 minutes. When it stops holding it, the gateway sets
 the level to Watch, as it does for a hub's agent. If it comes back, it carries on at Watch
 until the operator raises the level.
 
@@ -197,7 +198,7 @@ last heard from). Neither reaches the hardware: both are what the App Server alr
 so asking never takes the microscope's locks or switches its imaging channel. "Last heard
 from" is kept from the calls a run already makes: when one last came back, the last that
 failed in the driver (a refusal such as a value out of range doesn't count), and the calls
-running now. A call running over 2 minutes is slow and over 10 minutes not answering (a long
+running now. A call running over 2 minutes is slow, and once stuck, over 20 minutes, not answering (a long
 command, such as a mill, never is); a driver error in the last 30 minutes with no call back
 since is a fault. Noting a call never raises into it or holds it up. Each answers in one shape, at `GET /gateway/health` and in `GET /gateway`'s
 `health`: a status (`ok`, `slow`, `not_answering`, `stopped`, `starting`, and for the
@@ -220,6 +221,27 @@ The bottom of the list says when there is newer code: "fibsemOS 0.6.3 available"
 newer release is on PyPI, or "Update available" for a source checkout behind GitHub's
 `main` (hover it for how many changes). The gateway asks when it starts and once a day after. Offline, or with a commit that
 was never pushed, it shows nothing.
+
+### Lost and stuck
+
+One rule decides when a part has gone, everywhere:
+
+- **Lost**: no answer for 5 minutes, so we can't reach it. A hub's agent whose link dropped, or
+  an allowed agent the app no longer hears, then loses the slot and the level goes to Watch.
+- **Stuck**: nothing moving for 20 minutes, though we reach it. A device call running that long
+  makes the microscope not answering, and an agent turn its CLI never answers ends.
+
+Pages say "not answering" at once; only the consequences wait. Each computer may change both, in
+its preferences:
+
+```yaml
+install:
+  liveness:
+    lost_min: 5
+    stuck_min: 20
+```
+
+A playbook may still give its own slow work longer (`call_limit_min`, `quiet_min`).
 
 ### The Device Server
 
@@ -589,8 +611,8 @@ the token to the hub in that answer, once. The agent's calls come back through t
 tunnel to the gateway, so the Agent page here shows it as it shows the gateway's own agent,
 under the name "playbook via hub". End on the page ends it.
 
-The hub renews the slot every 10 s (`/gateway/agent/slot/renew`). If it goes quiet for 2 minutes
-(`install.gateway.hub_agent_grace_s` in the preferences), the gateway sets Watch, unpairs the
+The hub renews the slot every 10 s (`/gateway/agent/slot/renew`). If it goes quiet until it is
+lost, 5 minutes (`install.liveness.lost_min` in the preferences), the gateway sets Watch, unpairs the
 token and frees the slot. The same session can come back with the token it was given, at the
 level it last ran at. A hub that was restarted no longer has that token: the same paired hub
 gets the slot back for the same session without it, and a new token. It doesn't come back if the level was changed here since, if the agent
