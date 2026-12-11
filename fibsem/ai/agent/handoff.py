@@ -521,13 +521,21 @@ class Handoff:
         # A size said of the earlier context is not this one's.
         self._lines = []
 
-    def recovered(self, why: str, skills: List[str], note: Optional[str]) -> None:
-        """A resume started a fresh context instead of reloading the last
-        conversation, *why*: its first turn rebuilds from the record and
-        *note*, the session's latest handoff note."""
+    def recovered(
+        self,
+        why: str,
+        skills: List[str],
+        note: Optional[str],
+        restarted: bool = False,
+    ) -> None:
+        """fibsem-agent started a fresh context itself, *why*: a resume that
+        can't reload the last conversation, or (*restarted*) the watchdog
+        restarting a CLI gone silent or ended. Its first turn rebuilds from
+        the record and *note*, the session's latest handoff note."""
         self.contexts += 1
         self.pending = None
-        self._prompt = self.words.handoff_recovered.format(
+        words = self.words.handoff_restarted if restarted else ""
+        self._prompt = (words or self.words.handoff_recovered).format(
             why=why,
             skills=", ".join(skills) or "none",
             note=(note or "").strip() or NO_NOTE,

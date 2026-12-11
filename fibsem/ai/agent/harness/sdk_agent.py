@@ -94,6 +94,8 @@ class SdkAgent:
         self.cli_state: Optional[str] = None
         self._states_said = False
         self._states_missing_told = False
+        # When the CLI last sent anything (monotonic), for the watchdog.
+        self.last_heard: Optional[float] = None
 
     def line(self, kind: str, text: str, **extra) -> int:
         """Keep a printed line for the transcript; its number."""
@@ -208,6 +210,7 @@ class SdkAgent:
     async def _next(self):
         """The CLI's next message; None once its stream has ended."""
         message = await self._messages().get()
+        self.last_heard = time.monotonic()
         if message is None or isinstance(message, Exception):
             # Read again from the start next time: a CLI that is gone says so.
             self._stop_reading()

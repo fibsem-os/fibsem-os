@@ -97,6 +97,7 @@ ALWAYS = frozenset(
         "alarm",
         "carry_on",
         "idle",
+        "check",
         "deadline",
     }
 )
@@ -130,10 +131,12 @@ NEEDS = {
     "no_events": WAKE,
     "unreachable": WAKE,
     # The agent's own timer, a turn cut at its step limit, a session gone
-    # still, a deadline, and a running workflow that has gone quiet.
+    # still, a silent turn the watchdog cut short, a deadline, and a running
+    # workflow that has gone quiet.
     "alarm": WAKE,
     "carry_on": WAKE,
     "idle": WAKE,
+    "check": WAKE,
     "deadline": WAKE,
     "quiet": WAKE,
     # What waits on the agent, or answers it: a run stopped on a proposal, one

@@ -136,6 +136,7 @@ from fibsem.ai.agent.harness.settings import (
     BASE_SKILL,
     BUILT_IN_TOOLS,
     CARRY_ON_KIND,
+    CHECK_KIND,
     CLI_ENV,
     CONTEXT_WAIT_S,
     DENIED_TOOLS,
