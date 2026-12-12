@@ -83,6 +83,7 @@ from fibsem.devices.stage import (
 from fibsem.devices.wire import Frame
 from fibsem.drivers.autoscript import images
 from fibsem.fm import microscope as fm_api
+from fibsem.fm.models import MODELS, FluorescenceModel
 from fibsem.fm.structures import (
     REFLECTION,
     ChannelSettings,
@@ -1996,38 +1997,22 @@ def _color_to_wavelength() -> Dict[Any, float]:
     )
 
 
-# specs:
-# arctis: https://assets.thermofisher.com/TFS-Assets/MSD/Datasheets/arctis-cryo-plasma-fib-ds0384-en.pdf
-# - 100x magnification
-# - 0.75 NA
-# - 150 um fov
-# - 4mm working distance
-# - light source: 365 nm, 450 nm, 550 nm, 635 nm
-# iflm: https://assets.thermofisher.com/TFS-Assets/MSD/Datasheets/iflm-correlative-system-ds0499.pdf
-# - 20x magnification
-# - 0.7 NA
-# - 500 um fov
-# - 1.3 mm working distance
-# - light source: 365 nm, 450 nm, 550 nm, 635 nm
+FM_MODELS = {ARCTIS: "arctis"}
+"""The fluorescence microscope a Thermo instrument carries, by ``thermo_variant`` and
+as ``fibsem.fm.models`` names it. An instrument not here has none that is supported."""
 
-ARCTIS_CONFIGURATION = {
-    "name": "ARCTIS",
-    "magnification": 100.0,
-    "numerical_aperture": 0.75,
-    "working_distance": 4e-3,
-    "pixel_size": (2.74822695035461e-08, 2.74822695035461e-08),
-    "resolution": (4512, 4512),
-    "focus_position": 8.0e-3,  # 8000 microns
-    # Where the detector's own insert and retract put it; AutoScript can't say.
-    "insert_position": 6.0e-3,  # 6000 microns
-    "retract_position": -12.0e-3,  # -12000 microns
-    "limit_position": 8.6e-3,  # 8600 microns
-}
 
-# 2.74822695035461e-08
-DEFAULT_CONFIGURATION = ARCTIS_CONFIGURATION
-
-HFW = 150e-6  # Horizontal field width for ARCTIS (diagonal)
+def thermo_fm_model(microscope: ThermoMicroscope) -> FluorescenceModel:
+    """The model of *microscope*'s fluorescence microscope: what AutoScript can't
+    report of it. Raises for an instrument whose fluorescence microscope is not
+    supported."""
+    variant = thermo_variant(microscope)
+    if variant not in FM_MODELS:
+        raise ValueError(
+            "a Thermo fluorescence microscope is supported on an Arctis only, not on "
+            f"{microscope.system.info.model!r}"
+        )
+    return MODELS[FM_MODELS[variant]]
 
 
 class AutoscriptFMChannel:
@@ -2236,8 +2221,7 @@ class AutoscriptFMFilterSet(_OnTheFMChannel, FilterSet):
 
 class AutoscriptFMCamera(_OnTheFMChannel, Camera):
     """The FM camera's settings. Gain is the detector's contrast; offset is a setting
-    kept here; pixel size and resolution are the objective's
-    configuration over the binning."""
+    kept here; pixel size and resolution are the *model*'s over the binning."""
 
     needs_channel = frozenset({"exposure_time", "binning", "gain"})
 
@@ -2245,14 +2229,15 @@ class AutoscriptFMCamera(_OnTheFMChannel, Camera):
         self,
         channel: AutoscriptFMChannel,
         filter_set: AutoscriptFMFilterSet,
+        model: FluorescenceModel,
         **kwargs: Any,
     ):
         super().__init__("camera", channel, **kwargs)
         self._filter_set = filter_set
         # AutoScript has no camera offset to set, so it is kept here, from zero.
         self._offset = 0.0
-        self._pixel_size: Tuple[float, float] = DEFAULT_CONFIGURATION["pixel_size"]
-        self._resolution: Tuple[int, int] = DEFAULT_CONFIGURATION["resolution"]
+        self._pixel_size: Tuple[float, float] = model.pixel_size
+        self._resolution: Tuple[int, int] = model.resolution
 
     def _exposure_time_limits(self) -> Tuple[float, float]:
         with self._channel.scope():
@@ -2412,19 +2397,19 @@ _OBJECTIVE_STATES = {
 
 class AutoscriptFMObjective(_OnTheFMChannel, Objective):
     """The objective: its focus is the camera's focus setting, and inserting or
-    retracting it is the detector's. Magnification and numerical aperture are the
-    configuration's; ``limit_position`` is the furthest a move may go in."""
+    retracting it is the detector's. Magnification, numerical aperture and where
+    insert and retract put it are the *model*'s; ``limit_position`` is the furthest
+    a move may go in."""
 
     needs_channel = frozenset({"position", "state"})
 
-    def __init__(self, channel: AutoscriptFMChannel, **kwargs: Any):
+    def __init__(
+        self, channel: AutoscriptFMChannel, model: FluorescenceModel, **kwargs: Any
+    ):
         super().__init__("objective", channel, **kwargs)
-        self._magnification = DEFAULT_CONFIGURATION["magnification"]
-        self._numerical_aperture = DEFAULT_CONFIGURATION["numerical_aperture"]
-        self._limit_position: float = DEFAULT_CONFIGURATION.get(
-            "limit_position", 8.6e-3
-        )
-        self._focus_position = DEFAULT_CONFIGURATION["focus_position"]
+        self._model = model
+        self._limit_position: float = model.limit_position
+        self._focus_position = model.focus_position
 
     def _focus_limits(self) -> Tuple[float, float]:
         with self._channel.scope():
@@ -2443,16 +2428,16 @@ class AutoscriptFMObjective(_OnTheFMChannel, Objective):
         return _OBJECTIVE_STATES.get(state, InsertableDeviceState.UNKNOWN)
 
     def read_magnification(self) -> float:
-        return self._magnification
+        return self._model.magnification
 
     def read_numerical_aperture(self) -> float:
-        return self._numerical_aperture
+        return self._model.numerical_aperture
 
     def read_insert_position(self) -> float:
-        return DEFAULT_CONFIGURATION["insert_position"]
+        return self._model.insert_position
 
     def read_retract_position(self) -> float:
-        return DEFAULT_CONFIGURATION["retract_position"]
+        return self._model.retract_position
 
     def read_limit_position(self) -> float:
         return self._limit_position
@@ -2675,12 +2660,13 @@ def bind_autoscript_fm(
         microscope._connection, resources.lock(IMAGING_CHANNEL)
     )
     common = {"parent": microscope, "resources": resources}
+    model = thermo_fm_model(microscope)
     filter_set = AutoscriptFMFilterSet(channel, **common)
     parts: Dict[str, Device] = {
-        "camera": AutoscriptFMCamera(channel, filter_set, **common),
+        "camera": AutoscriptFMCamera(channel, filter_set, model, **common),
         "light_source": AutoscriptFMLightSource(channel, filter_set, **common),
         "filter_set": filter_set,
-        "objective": AutoscriptFMObjective(channel, **common),
+        "objective": AutoscriptFMObjective(channel, model, **common),
     }
     parts["camera"].configure(config)
     group = AutoscriptFM(channel, **common).fill_roles(**parts)

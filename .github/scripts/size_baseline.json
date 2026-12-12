@@ -3,7 +3,7 @@
     "docs/developers/render_user_guide.py": 3268,
     "fibsem/applications/autolamella/server/context.py": 2381,
     "fibsem/applications/autolamella/ui/coincidence/viewer.py": 2235,
-    "fibsem/drivers/autoscript/devices.py": 2706,
+    "fibsem/drivers/autoscript/devices.py": 2692,
     "fibsem/drivers/demo/sim/scene.py": 3989,
     "fibsem/drivers/demo/sim/solid.py": 2055,
     "fibsem/microscope.py": 2170,
