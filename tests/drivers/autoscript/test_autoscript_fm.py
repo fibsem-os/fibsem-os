@@ -370,6 +370,17 @@ def test_the_drivers_are_the_fm_devices(facts):
     assert {"acquire_frame", "start_live", "stop_live"} <= set(facts["commands"]["fm"])
 
 
+def test_the_fm_is_built_on_an_arctis_only(facts):
+    """AutoScript can't report the objective or the pixel size, so the drivers take
+    the model's that the microscope carries, and only an Arctis's is known. Every
+    pinned case above runs on a microscope that reports itself an Arctis."""
+    refusals = facts["refusals"]
+    assert refusals["Arctis"] is None
+    for model in ("Aquilos", "Hydra"):
+        assert "supported on an Arctis only" in refusals[model]
+        assert repr(model) in refusals[model]
+
+
 def test_the_fm_shares_the_microscope_lock_with_the_beams(facts):
     assert facts["shares_the_microscope_lock"]
 
