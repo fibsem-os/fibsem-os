@@ -163,23 +163,10 @@ def _placement_key(review, poi, target) -> Dict[str, Any]:
     }
 
 
-def make_placement(
-    run: RunRecord, item: str, out: Path, reject_site: bool = False
-) -> Made:
-    """*reject_site*: the review's Reject means the site shouldn't be milled at all."""
-    import tifffile
-
-    _lamella(run, item)
-    image, poi = inputs.placement_inputs(run, item)
-    if image is None:
-        raise FromRunError(f"{item}: no Setup FIB image")
-    ends = [
-        seconds(h.get("end_timestamp") or h.get("end_time"))
-        for h in run.task_runs(item, SETUP)
-    ]
-    t = event_time(poi) if poi else (max([0.0, *ends]) or float("inf"))
-    review = run.review_for("site-placement-static", item)
-    block = _scale(image)
+def _decided_target(run: RunRecord, item: str, image: Path, poi, block):
+    """Setup's decided POI as px on *image* (None when *image* isn't the one
+    it was picked on), the decision for the case's source, whether *image*
+    is a fallback, and notes."""
     w, h, pixel = int(block["width"]), int(block["height"]), float(block["pixel_size"])
     target, decision, notes = None, None, []
     decided_on = (poi or {}).get("payload", {}).get("image")
@@ -205,6 +192,28 @@ def make_placement(
             "outcome": poi["payload"].get("outcome"),
             "poi_m": at,
         }
+    return target, decision, fallback, notes
+
+
+def make_placement(
+    run: RunRecord, item: str, out: Path, reject_site: bool = False
+) -> Made:
+    """*reject_site*: the review's Reject means the site shouldn't be milled at all."""
+    import tifffile
+
+    _lamella(run, item)
+    image, poi = inputs.placement_inputs(run, item)
+    if image is None:
+        raise FromRunError(f"{item}: no Setup FIB image")
+    ends = [
+        seconds(h.get("end_timestamp") or h.get("end_time"))
+        for h in run.task_runs(item, SETUP)
+    ]
+    t = event_time(poi) if poi else (max([0.0, *ends]) or float("inf"))
+    review = run.review_for("site-placement-static", item)
+    block = _scale(image)
+    w, h, pixel = int(block["width"]), int(block["height"]), float(block["pixel_size"])
+    target, decision, fallback, notes = _decided_target(run, item, image, poi, block)
     key = _placement_key(review, poi, target)
     if fallback and key.get("status", "").startswith("todo: mark the lamella"):
         key["status"] += " (the decided image is missing: not drafted from the POI)"
