@@ -28,8 +28,9 @@ export type Tab = "instruments" | "sessions" | "pairing" | "customise" | "settin
 const TABS: Tab[] = ["instruments", "sessions", "pairing", "customise", "settings"];
 
 /** Where the Hub's sidebar leads: a part of the Hub's page (an instrument's,
- * with its name), or one of its two New forms. */
-export type Go = { tab: Tab; instrument?: string } | { add: "instrument" | "agent" };
+ * with its name; the overview of all of them with *overview*), or one of its
+ * two New forms. */
+export type Go = { tab: Tab; instrument?: string; overview?: boolean } | { add: "instrument" | "agent" };
 
 /** The Hub's page, opened at *to*. */
 export function hubPath(to: Go): string {
