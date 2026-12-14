@@ -99,7 +99,7 @@ def test_each_task_gets_its_own_editor(root):
     assert grid["foreshortening"] == 1.0
     stop = casebook.editor(casebook.find(root, "p1"))
     assert stop["kind"] == "stop" and stop["stop_after"] == ["P01"]
-    assert stop["buffer_passes"] == 1
+    assert stop["buffer_passes"] == 0
     assert [p["images"] for p in stop["passes"]][1] == {"fib": "experiment/P02-fib.tif"}
     target = casebook.editor(casebook.find(root, "s1"))
     assert target["kind"] == "target" and "mask" not in target
@@ -282,3 +282,51 @@ def test_serve_without_a_cases_folder_says_so(tmp_path):
     client = TestClient(build_app(None, None))
     assert client.get("/evals/cases").json() == {"root": "", "roots": [], "cases": []}
     assert client.get("/evals/cases/x").status_code == 404
+
+
+def test_an_images_pixel_size_comes_from_its_metadata(tmp_path):
+    """A beam image and a fluorescence stack, read as fibsem saves them."""
+    from fibsem import utils
+    from fibsem.fm.structures import (
+        FluorescenceChannelMetadata,
+        FluorescenceImage,
+        FluorescenceImageMetadata,
+    )
+    from fibsem.structures.settings import BeamType, ImageSettings
+
+    microscope, _ = utils.setup_session()
+    beam = tmp_path / "beam.tif"
+    settings = ImageSettings(
+        resolution=[30, 20], hfw=60e-9, beam_type=BeamType.ION, save=False
+    )
+    microscope.imaging.acquire(BeamType.ION, settings).save(str(beam))
+    scale = casebook._image_scale(beam)
+    assert scale["size"] == [30, 20]
+    assert scale["pixel_m"] == pytest.approx([2e-9, 2e-9])
+    channel = FluorescenceChannelMetadata(
+        name="GFP",
+        excitation_wavelength=488.0,
+        power=0.5,
+        exposure_time=0.1,
+        gain=1.0,
+        offset=0.0,
+        color="gray",
+    )
+    metadata = FluorescenceImageMetadata(
+        acquisition_datetime="2026-01-01T00:00:00",
+        pixel_size_x=4e-9,
+        pixel_size_y=4e-9,
+        resolution=(30, 20),
+        channels=[channel],
+        z_positions=[0.0, 3e-7],
+    )
+    stack = tmp_path / "stack.ome.tiff"
+    FluorescenceImage(data=np.zeros((1, 2, 20, 30), np.uint16), metadata=metadata).save(
+        str(stack)
+    )
+    scale = casebook._image_scale(stack)
+    assert scale["size"] == [30, 20]
+    assert scale["pixel_m"] == pytest.approx([4e-9, 4e-9])
+    bare = tmp_path / "bare.tif"
+    tifffile.imwrite(bare, np.zeros((20, 30), np.uint8))
+    assert casebook._image_scale(bare) is None

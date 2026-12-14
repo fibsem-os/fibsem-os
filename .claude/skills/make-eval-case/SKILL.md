@@ -85,7 +85,9 @@ cases are grouped by sets, not folders):
   or prefill the sites the run names (the grid's description, the operator's
   marks, lamellae milled on that grid) in a to-do key, projected with
   `stage_projector` and checked on the image; tell the person to mark the cells
-  on the Cases page. On a FIB overview set `foreshortening` from the image's
+  on the Cases page: a click marks a good cell, an alt-click a second-tier one
+  (`key.second_tier`: worth milling if there were time; a pick on one is
+  neither right nor wrong). On a FIB overview set `foreshortening` from the image's
   geometry (`surface_foreshortening`). A grid with no good cell makes no case.
 - Site placement: the image and the POI are Setup's decision (the last
   `proposal_decided` with a `decided.poi`: its `image`, and the POI in metres
@@ -101,6 +103,10 @@ cases are grouped by sets, not folders):
   experiment may hold only the FIB ones); the image from before the first pass
   is not a pass. The target thickness is the operator's for that grid when the
   run says one (notes, transcript); otherwise say which default you used.
+  The key is `stop_after` (the exact pass: `buffer_passes` is 0 unless set),
+  or `no_stop: true` when it stopped too soon and no saved pass is right. On
+  the Cases page: Stop now, Stop before or Stop here set `stop_after`; Run
+  another sets `no_stop`.
 - Coincidence: a pair not at the milling angle (a site check) takes a case
   `brief:` with its stage tilt.
 
