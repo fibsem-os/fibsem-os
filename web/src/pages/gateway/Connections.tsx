@@ -58,12 +58,7 @@ const lastSeen = (p: Paired) =>
 
 /** Every computer and program this one reaches or is reached by, as nodes
  * around it. */
-function nodes(
-  state: GatewayState,
-  microscope: string | null,
-  agentOn: boolean,
-  paired: Paired[],
-): Node[] {
+function nodes(state: GatewayState, microscope: string | null, agentOn: boolean, paired: Paired[]): Node[] {
   const found: Node[] = [];
   if (microscope !== null)
     found.push({
@@ -81,17 +76,10 @@ function nodes(
       name: s.tunnel ?? s.name,
       line: (s.serves ?? []).join(", ") || "Device Server",
       link: `${s.tunnel ? "SSH tunnel" : "direct"} · ${asking ? "asking" : s.paired ? "paired" : "not paired"}`,
-      tone: asking
-        ? "wait"
-        : s.status === "running"
-          ? "ok"
-          : s.status === "not_checked"
-            ? "idle"
-            : "down",
+      tone: asking ? "wait" : s.status === "running" ? "ok" : s.status === "not_checked" ? "idle" : "down",
     });
   }
-  if (agentOn)
-    found.push({ key: "agent", name: "Agent", line: "running", link: "this computer", tone: "ok" });
+  if (agentOn) found.push({ key: "agent", name: "Agent", line: "running", link: "this computer", tone: "ok" });
   for (const p of paired) {
     if (p.role === "operator") continue;
     found.push({
@@ -117,12 +105,7 @@ function Diagram({ around, centre }: { around: Node[]; centre: string }) {
     return { n, x: cx + r * Math.cos(a) * 1.25, y: cy + r * Math.sin(a) };
   });
   return (
-    <svg
-      viewBox={`0 0 ${W} ${H}`}
-      className="h-auto w-full"
-      role="img"
-      aria-label="What this computer is connected to"
-    >
+    <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label="What this computer is connected to">
       {placed.map(({ n, x, y }) => (
         <g key={`l-${n.key}`}>
           <line
@@ -163,14 +146,7 @@ function Diagram({ around, centre }: { around: Node[]; centre: string }) {
       </text>
       {placed.map(({ n, x, y }) => (
         <g key={`n-${n.key}`}>
-          <rect
-            x={x - 75}
-            y={y - 22}
-            width={150}
-            height={44}
-            rx={7}
-            className="fill-card stroke-border"
-          />
+          <rect x={x - 75} y={y - 22} width={150} height={44} rx={7} className="fill-card stroke-border" />
           <circle cx={x - 62} cy={y - 7} r={4} fill={STROKE[n.tone]} />
           <text x={x - 53} y={y - 3} className="fill-foreground text-[12px] font-medium">
             {n.name.length > 20 ? `${n.name.slice(0, 19)}…` : n.name}
@@ -190,15 +166,7 @@ function Diagram({ around, centre }: { around: Node[]; centre: string }) {
 }
 
 /** One computer: its name, then each fact on its own line. */
-function Row({
-  name,
-  lines,
-  unpair,
-}: {
-  name: string;
-  lines: (string | false)[];
-  unpair?: () => void;
-}) {
+function Row({ name, lines, unpair }: { name: string; lines: (string | false)[]; unpair?: () => void }) {
   return (
     <li className="flex items-start justify-between gap-2 border-b border-border py-2 text-[13px] last:border-b-0">
       <span className="min-w-0">
@@ -210,10 +178,7 @@ function Row({
         ))}
       </span>
       {unpair && (
-        <button
-          className="shrink-0 cursor-pointer border-0 bg-transparent p-0 text-xs text-link"
-          onClick={unpair}
-        >
+        <button className="shrink-0 cursor-pointer border-0 bg-transparent p-0 text-xs text-link" onClick={unpair}>
           Unpair
         </button>
       )}
@@ -251,8 +216,7 @@ export function ConnectionsButton({
     retry: false,
   });
   const unpair = useMutation({
-    mutationFn: (id: string) =>
-      api(`/pairing/computers/${encodeURIComponent(id)}`, { method: "DELETE" }),
+    mutationFn: (id: string) => api(`/pairing/computers/${encodeURIComponent(id)}`, { method: "DELETE" }),
     onSuccess: () => client.invalidateQueries({ queryKey: ["pairing"] }),
   });
   const paired = pairing.data?.computers ?? [];
@@ -274,24 +238,15 @@ export function ConnectionsButton({
           <div className="flex min-h-0 flex-col overflow-auto md:flex-row">
             <div className="min-w-0 flex-1 p-4">
               <p className="m-0 pb-2 text-[13px] text-muted-foreground">
-                What is connected, how, and who has access. A solid line is up; a
-                dashed one is waiting, down, or paired but not connected now.
+                What is connected, how, and who has access. A solid line is up; a dashed one is waiting, down, or paired
+                but not connected now.
               </p>
-              <Diagram
-                around={nodes(state, microscope, agentOn, paired)}
-                centre={centre}
-              />
+              <Diagram around={nodes(state, microscope, agentOn, paired)} centre={centre} />
             </div>
             <aside className="flex w-full shrink-0 flex-col gap-4 border-t border-border p-4 md:w-[340px] md:border-t-0 md:border-l">
               <section>
-                <h3 className="m-0 pb-1 text-[13px] font-semibold">
-                  Who can reach this computer
-                </h3>
-                {pairing.error && (
-                  <p className="m-0 text-xs text-destructive">
-                    {(pairing.error as Error).message}
-                  </p>
-                )}
+                <h3 className="m-0 pb-1 text-[13px] font-semibold">Who can reach this computer</h3>
+                {pairing.error && <p className="m-0 text-xs text-destructive">{(pairing.error as Error).message}</p>}
                 <ul className="m-0 list-none p-0">
                   {paired.map((p) => (
                     <Row
@@ -299,8 +254,7 @@ export function ConnectionsButton({
                       name={p.name}
                       lines={[
                         ROLE_WORDS[p.role] ?? p.role,
-                        p.grants.length > 0 &&
-                          `May ${p.grants.map((g) => GRANT_WORDS[g] ?? g).join(", ")}`,
+                        p.grants.length > 0 && `May ${p.grants.map((g) => GRANT_WORDS[g] ?? g).join(", ")}`,
                         `Paired ${fmt.day(p.paired_at)} · ${lastSeen(p)}`,
                       ]}
                       unpair={() => unpair.mutate(p.id)}
@@ -310,24 +264,17 @@ export function ConnectionsButton({
                     <Row
                       key={`d-${p.id}`}
                       name={p.name}
-                      lines={[
-                        "Uses this computer's devices",
-                        `Paired ${fmt.day(p.paired_at)} · ${lastSeen(p)}`,
-                      ]}
+                      lines={["Uses this computer's devices", `Paired ${fmt.day(p.paired_at)} · ${lastSeen(p)}`]}
                     />
                   ))}
                   {paired.length === 0 && !(here.data ?? []).length && (
-                    <li className="py-2 text-[13px] text-muted-foreground">
-                      Only someone at this computer.
-                    </li>
+                    <li className="py-2 text-[13px] text-muted-foreground">Only someone at this computer.</li>
                   )}
                 </ul>
               </section>
               {remote.length > 0 && (
                 <section>
-                  <h3 className="m-0 pb-1 text-[13px] font-semibold">
-                    What this computer is paired with
-                  </h3>
+                  <h3 className="m-0 pb-1 text-[13px] font-semibold">What this computer is paired with</h3>
                   <ul className="m-0 list-none p-0">
                     {remote.map((s) => (
                       <Row
@@ -348,11 +295,7 @@ export function ConnectionsButton({
                   </ul>
                 </section>
               )}
-              {unpair.error && (
-                <p className="m-0 text-xs text-destructive">
-                  {(unpair.error as Error).message}
-                </p>
-              )}
+              {unpair.error && <p className="m-0 text-xs text-destructive">{(unpair.error as Error).message}</p>}
             </aside>
           </div>
         </DialogContent>

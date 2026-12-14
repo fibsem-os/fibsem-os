@@ -124,18 +124,63 @@ export function SettingsForm({
   const set = (field: Field) => (value: number | boolean) => onSave({ [field]: value });
   return (
     <div className="flex flex-col gap-4">
-      <NumberField label="Milling angle" value={settings.milling_angle} scale={1} unit="°" onSave={set("milling_angle")} disabled={disabled} />
+      <NumberField
+        label="Milling angle"
+        value={settings.milling_angle}
+        scale={1}
+        unit="°"
+        onSave={set("milling_angle")}
+        disabled={disabled}
+      />
       <Section title="Lamella">
-        <NumberField label="Width" value={settings.width} scale={UM} unit="µm" onSave={set("width")} disabled={disabled} />
-        <NumberField label="Final thickness" value={settings.final_thickness} scale={NM} unit="nm" onSave={set("final_thickness")} disabled={disabled} />
+        <NumberField
+          label="Width"
+          value={settings.width}
+          scale={UM}
+          unit="µm"
+          onSave={set("width")}
+          disabled={disabled}
+        />
+        <NumberField
+          label="Final thickness"
+          value={settings.final_thickness}
+          scale={NM}
+          unit="nm"
+          onSave={set("final_thickness")}
+          disabled={disabled}
+        />
       </Section>
       <Section title="Rough Milling">
-        <CurrentField label="Current" value={settings.rough_current} onSave={set("rough_current")} disabled={disabled} />
-        <NumberField label="Depth" value={settings.rough_depth} scale={UM} unit="µm" onSave={set("rough_depth")} disabled={disabled} />
+        <CurrentField
+          label="Current"
+          value={settings.rough_current}
+          onSave={set("rough_current")}
+          disabled={disabled}
+        />
+        <NumberField
+          label="Depth"
+          value={settings.rough_depth}
+          scale={UM}
+          unit="µm"
+          onSave={set("rough_depth")}
+          disabled={disabled}
+        />
       </Section>
       <Section title="Polishing">
-        <CurrentField label="Current" value={settings.polish_current} onSave={set("polish_current")} disabled={disabled} />
-        <NumberField label="Depth" value={settings.polish_depth} scale={UM} unit="µm" onSave={set("polish_depth")} disabled={disabled} />
+        <CurrentField
+          label="Current"
+          value={settings.polish_current}
+          onSave={set("polish_current")}
+          disabled={disabled}
+        />
+        <NumberField
+          label="Depth"
+          value={settings.polish_depth}
+          scale={UM}
+          unit="µm"
+          onSave={set("polish_depth")}
+          disabled={disabled}
+        />
       </Section>
       <section className="flex flex-col gap-1.5">
         {(
@@ -145,7 +190,12 @@ export function SettingsForm({
           ] as const
         ).map(([field, label]) => (
           <label key={field} className="flex items-center gap-2">
-            <input type="checkbox" checked={settings[field]} disabled={disabled} onChange={(event) => set(field)(event.target.checked)} />
+            <input
+              type="checkbox"
+              checked={settings[field]}
+              disabled={disabled}
+              onChange={(event) => set(field)(event.target.checked)}
+            />
             {label}
           </label>
         ))}

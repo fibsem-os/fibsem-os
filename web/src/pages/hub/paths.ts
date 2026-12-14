@@ -45,7 +45,11 @@ export function hubPath(to: Go): string {
 }
 
 /** What `hubPath` asked for, read back from the page's address. */
-export function askedOfHub(search: string): { tab: Tab; instrument: string | null; add: "instrument" | "agent" | null } {
+export function askedOfHub(search: string): {
+  tab: Tab;
+  instrument: string | null;
+  add: "instrument" | "agent" | null;
+} {
   const query = new URLSearchParams(search);
   const tab = query.get("tab") as Tab | null;
   const add = query.get("new");

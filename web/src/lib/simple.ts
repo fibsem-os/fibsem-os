@@ -99,8 +99,17 @@ export function useSimpleActs() {
     ...after,
   });
   const settings = useMutation({
-    mutationFn: ({ name, values, dx = 0, dy = 0 }: { name: string; values: Partial<LamellaSettings>; dx?: number; dy?: number }) =>
-      api<SimpleSite>(`${lamellaPath(name)}/settings`, json("PUT", { values, dx, dy })),
+    mutationFn: ({
+      name,
+      values,
+      dx = 0,
+      dy = 0,
+    }: {
+      name: string;
+      values: Partial<LamellaSettings>;
+      dx?: number;
+      dy?: number;
+    }) => api<SimpleSite>(`${lamellaPath(name)}/settings`, json("PUT", { values, dx, dy })),
     ...after,
   });
   const defaults = useMutation({

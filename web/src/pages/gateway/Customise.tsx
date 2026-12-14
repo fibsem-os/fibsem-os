@@ -6,26 +6,10 @@ import { KnowledgeDialog, type KnowledgeTab } from "@/pages/agent/Knowledge";
 const OPENS: [KnowledgeTab, string, string][] = [
   ["playbooks", "Playbooks", "How each kind of job runs."],
   ["skills", "Skills", "How to do a kind of task."],
-  [
-    "agents",
-    "Subagents",
-    "Second opinions and analysis, each in a fresh context.",
-  ],
-  [
-    "connectors",
-    "Connectors",
-    "MCP servers the agent may use, such as the lab notebook.",
-  ],
-  [
-    "tools",
-    "Tools",
-    "What the agent may do at each level, and what it never touches.",
-  ],
-  [
-    "entries",
-    "Entries",
-    "What the lab knows about its instrument, samples and runs (with the app running).",
-  ],
+  ["agents", "Subagents", "Second opinions and analysis, each in a fresh context."],
+  ["connectors", "Connectors", "MCP servers the agent may use, such as the lab notebook."],
+  ["tools", "Tools", "What the agent may do at each level, and what it never touches."],
+  ["entries", "Entries", "What the lab knows about its instrument, samples and runs (with the app running)."],
 ];
 
 /** What shapes the agent's work on this computer: the Agent page's Knowledge

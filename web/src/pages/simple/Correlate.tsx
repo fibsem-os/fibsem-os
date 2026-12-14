@@ -69,7 +69,9 @@ function PickView({
   if (read.error) return <ErrorLine error={read.error} />;
   if (!preview)
     return (
-      <div className="flex aspect-[3/2] items-center justify-center bg-panel text-[13px] text-muted-foreground">No {label} image</div>
+      <div className="flex aspect-[3/2] items-center justify-center bg-panel text-[13px] text-muted-foreground">
+        No {label} image
+      </div>
     );
   const W = preview.full_width ?? preview.width;
   const H = preview.full_height ?? preview.height;
@@ -128,8 +130,7 @@ export function CorrelateViews({
     let point = [x, y, sharpest];
     try {
       const fitted = (await query("refine_point", { image_path: start.fm, x, y, beam: "fm" })).point as
-        | { status: string; x: number; y: number; z: number }
-        | undefined;
+        { status: string; x: number; y: number; z: number } | undefined;
       if (fitted?.status === "ok") point = [fitted.x, fitted.y, fitted.z];
     } catch {
       // the pick as made
@@ -236,7 +237,9 @@ export function CorrelateTab({
           Clear
         </Button>
       </div>
-      {burns.data && !burns.data.fib_px && <p className="m-0 text-muted-foreground">{burns.data.reason || "No spot burns."}</p>}
+      {burns.data && !burns.data.fib_px && (
+        <p className="m-0 text-muted-foreground">{burns.data.reason || "No spot burns."}</p>
+      )}
       {fit && (
         <p className="m-0">
           Error {fit.rms_error_nm != null ? `${fit.rms_error_nm.toFixed(0)} nm` : `${fit.rms_error_px.toFixed(1)} px`}
@@ -248,7 +251,12 @@ export function CorrelateTab({
         <Button className="flex-1" disabled={!ready || correlate.isPending} onClick={() => correlate.mutate()}>
           Correlate
         </Button>
-        <Button variant="primary" className="flex-1" disabled={!fit?.run_path || apply.isPending} onClick={() => apply.mutate()}>
+        <Button
+          variant="primary"
+          className="flex-1"
+          disabled={!fit?.run_path || apply.isPending}
+          onClick={() => apply.mutate()}
+        >
           {apply.isSuccess ? "Applied" : "Apply"}
         </Button>
       </div>

@@ -19,7 +19,9 @@ export function LastImages({ name, tasks }: { name: string; tasks: string[] }) {
     queryKey: ["app/experiment/items", name, "outputs"],
     queryFn: () => api<Outputs>(`${itemPath(name)}/outputs`),
   });
-  const task = [...(outputs.data?.tasks ?? [])].reverse().find((t) => tasks.includes(t.name) && t.files.final_sem?.length);
+  const task = [...(outputs.data?.tasks ?? [])]
+    .reverse()
+    .find((t) => tasks.includes(t.name) && t.files.final_sem?.length);
   const last = (key: string) => task?.files[key]?.slice(-1)[0] ?? null;
   const pair = [
     ["SEM", last("final_sem")],
@@ -49,7 +51,11 @@ export function Picture({ name, file, label }: { name: string; file: string; lab
     queryFn: () => imageUrl(`${itemPath(name)}/outputs/${encodeURIComponent(file)}?width=960`),
     staleTime: Infinity,
   });
-  return src.data ? <img src={src.data} alt={`${label} ${name}`} className="block w-full bg-black" /> : <div className="aspect-[3/2] bg-black" />;
+  return src.data ? (
+    <img src={src.data} alt={`${label} ${name}`} className="block w-full bg-black" />
+  ) : (
+    <div className="aspect-[3/2] bg-black" />
+  );
 }
 
 /** Mill or Polish: what each lamella is doing, its last images, and the

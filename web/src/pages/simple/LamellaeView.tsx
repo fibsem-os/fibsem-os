@@ -14,7 +14,9 @@ function TaskImages({ name }: { name: string }) {
     queryFn: () => api<Outputs>(`/app/experiment/items/${encodeURIComponent(name)}/outputs`),
   });
   if (outputs.isPending) return <Reading />;
-  const tasks = [...(outputs.data?.tasks ?? [])].reverse().filter((t) => t.files.final_sem?.length || t.files.final_fib?.length);
+  const tasks = [...(outputs.data?.tasks ?? [])]
+    .reverse()
+    .filter((t) => t.files.final_sem?.length || t.files.final_fib?.length);
   if (!tasks.length) return <p className="m-0 text-[13px] text-muted-foreground">No images yet.</p>;
   return (
     <div className="flex flex-col gap-4">
@@ -24,7 +26,11 @@ function TaskImages({ name }: { name: string }) {
           <div className="grid grid-cols-2 gap-3">
             {(["final_sem", "final_fib"] as const).map((key) => {
               const file = task.files[key]?.slice(-1)[0];
-              return file ? <Picture key={key} name={name} file={file} label={key === "final_sem" ? "SEM" : "FIB"} /> : <div key={key} />;
+              return file ? (
+                <Picture key={key} name={name} file={file} label={key === "final_sem" ? "SEM" : "FIB"} />
+              ) : (
+                <div key={key} />
+              );
             })}
           </div>
         </section>
@@ -42,7 +48,15 @@ export function LamellaeView({ state }: { state: SimpleState }) {
       <div className="flex min-w-0 flex-1 flex-col gap-3 overflow-auto p-3">
         {name ? <TaskImages name={name} /> : <p className="m-0 text-[13px] text-muted-foreground">No lamellae yet.</p>}
       </div>
-      <Panel tabs={[["lamellae", "Lamellae", <LamellaList lamellae={state.lamellae} chip={(l) => l.review} picked={name} pick={pick} />]]} />
+      <Panel
+        tabs={[
+          [
+            "lamellae",
+            "Lamellae",
+            <LamellaList lamellae={state.lamellae} chip={(l) => l.review} picked={name} pick={pick} />,
+          ],
+        ]}
+      />
     </div>
   );
 }

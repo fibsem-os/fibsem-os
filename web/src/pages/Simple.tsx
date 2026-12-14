@@ -107,7 +107,9 @@ function StepBar({ view, go }: { view: View; go: (view: View) => void }) {
       onClick={() => go(key)}
       className={cn(
         "cursor-pointer border-0 border-b-2 bg-transparent px-3 py-2.5 text-[13px]",
-        view === key ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
+        view === key
+          ? "border-primary text-foreground"
+          : "border-transparent text-muted-foreground hover:text-foreground",
       )}
     >
       {label}

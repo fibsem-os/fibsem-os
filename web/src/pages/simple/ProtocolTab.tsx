@@ -18,11 +18,23 @@ const post = (path: string, body: unknown) => api(path, { method: "POST", body: 
 /** Which protocol runs, and its tasks in order. */
 export function ProtocolTab({ disabled }: { disabled: boolean }) {
   const client = useQueryClient();
-  const listed = useQuery({ queryKey: ["app/experiment/protocols"], queryFn: () => api<Listed>("/app/experiment/protocols") });
-  const protocol = useQuery({ queryKey: ["app/experiment/protocol"], queryFn: () => api<Protocol>("/app/experiment/protocol") });
+  const listed = useQuery({
+    queryKey: ["app/experiment/protocols"],
+    queryFn: () => api<Listed>("/app/experiment/protocols"),
+  });
+  const protocol = useQuery({
+    queryKey: ["app/experiment/protocol"],
+    queryFn: () => api<Protocol>("/app/experiment/protocol"),
+  });
   const after = { onSettled: () => client.invalidateQueries() };
-  const load = useMutation({ mutationFn: (name: string) => post("/app/experiment/protocol/load", { protocol: name }), ...after });
-  const order = useMutation({ mutationFn: (names: string[]) => post("/app/experiment/protocol/tasks/reorder", { order: names }), ...after });
+  const load = useMutation({
+    mutationFn: (name: string) => post("/app/experiment/protocol/load", { protocol: name }),
+    ...after,
+  });
+  const order = useMutation({
+    mutationFn: (names: string[]) => post("/app/experiment/protocol/tasks/reorder", { order: names }),
+    ...after,
+  });
   const tasks = protocol.data?.tasks ?? [];
   const move = (i: number, by: number) => {
     const names = tasks.map((t) => t.name);

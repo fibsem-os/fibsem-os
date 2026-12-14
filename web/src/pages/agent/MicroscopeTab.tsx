@@ -211,7 +211,11 @@ export function MicroscopeTab({
       )}
       {on(shown, "stage") && stage && (
         <Section title="Stage">
-          {stage.values ? <Facts rows={stageRows(stage.values)} /> : <p className="m-0 text-muted-foreground">Reading…</p>}
+          {stage.values ? (
+            <Facts rows={stageRows(stage.values)} />
+          ) : (
+            <p className="m-0 text-muted-foreground">Reading…</p>
+          )}
         </Section>
       )}
       <button

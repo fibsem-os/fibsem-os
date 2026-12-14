@@ -1,11 +1,6 @@
 import type { Scale } from "./Ruler";
 import { enc } from "../ui";
-import {
-  ERROR_TEXT_COLOR,
-  OK_COLOR,
-  ORANGE_COLOR,
-  SEMANTIC_WARNING_COLOR,
-} from "@/lib/tokens";
+import { ERROR_TEXT_COLOR, OK_COLOR, ORANGE_COLOR, SEMANTIC_WARNING_COLOR } from "@/lib/tokens";
 
 export type Key = Record<string, unknown>;
 
@@ -152,5 +147,4 @@ export const SECOND = SEMANTIC_WARNING_COLOR;
 
 export const casePath = (id: string) => `/evals/cases/${enc(id)}`;
 
-export const imageUrl = (id: string, path: string) =>
-  `${casePath(id)}/image.png?path=${enc(path)}`;
+export const imageUrl = (id: string, path: string) => `${casePath(id)}/image.png?path=${enc(path)}`;

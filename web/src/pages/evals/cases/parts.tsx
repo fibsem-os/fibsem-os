@@ -36,11 +36,7 @@ export function Canvas({
   const [held, setHeld] = useState(false);
   const at = (e: React.MouseEvent<SVGSVGElement>) => {
     const box = e.currentTarget.getBoundingClientRect();
-    return [
-      ((e.clientX - box.left) / box.width) * w,
-      ((e.clientY - box.top) / box.height) * h,
-      w / box.width,
-    ] as const;
+    return [((e.clientX - box.left) / box.width) * w, ((e.clientY - box.top) / box.height) * h, w / box.width] as const;
   };
   const click = (e: React.MouseEvent<SVGSVGElement>) => {
     if (!onPick || onDrag) return;
@@ -74,10 +70,7 @@ export function Canvas({
       <img
         src={src}
         alt=""
-        className={cn(
-          "absolute inset-0 h-full w-full",
-          dim && "opacity-40 grayscale",
-        )}
+        className={cn("absolute inset-0 h-full w-full", dim && "opacity-40 grayscale")}
         draggable={false}
       />
       {layers}
@@ -132,15 +125,7 @@ export type Saver = {
  * when nothing changed), and once more when the editor closes; Undo steps
  * back through the saves. A key the case refuses stays unsaved, with why
  * and a Discard. */
-export function AutoSave({
-  next,
-  saver,
-  discard,
-}: {
-  next: Key | null;
-  saver: Saver;
-  discard: () => void;
-}) {
+export function AutoSave({ next, saver, discard }: { next: Key | null; saver: Saver; discard: () => void }) {
   const text = next ? JSON.stringify(next) : "";
   const tried = useRef("");
   const pending = useRef({ text, save: saver.save });
@@ -167,15 +152,7 @@ export function AutoSave({
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-center gap-2 text-[12px] text-muted-foreground">
-        <span>
-          {saver.busy
-            ? "Saving…"
-            : refused
-              ? "Not saved"
-              : text
-                ? "Changed"
-                : "Saved"}
-        </span>
+        <span>{saver.busy ? "Saving…" : refused ? "Not saved" : text ? "Changed" : "Saved"}</span>
         {refused && (
           <Button variant="ghost" onClick={discard}>
             Discard
@@ -187,11 +164,7 @@ export function AutoSave({
           </Button>
         )}
       </div>
-      {saver.error ? (
-        <p className="m-0 text-[12px] text-destructive">
-          {String(saver.error)}
-        </p>
-      ) : null}
+      {saver.error ? <p className="m-0 text-[12px] text-destructive">{String(saver.error)}</p> : null}
     </div>
   );
 }
@@ -211,9 +184,7 @@ export function Split({
   return (
     <div className="flex min-h-0 flex-1 flex-wrap gap-4">
       <div className="min-w-0 flex-[999_1_560px]">{main}</div>
-      <aside className="flex flex-[1_1_240px] flex-col gap-5 text-[12px] lg:max-w-[280px]">
-        {info(side, scoring)}
-      </aside>
+      <aside className="flex flex-[1_1_240px] flex-col gap-5 text-[12px] lg:max-w-[280px]">{info(side, scoring)}</aside>
     </div>
   );
 }
@@ -224,8 +195,7 @@ export function useKeys(keys: Record<string, () => void>) {
   useEffect(() => {
     const onKey = (ev: KeyboardEvent) => {
       const target = ev.target as HTMLElement | null;
-      if (target && ["INPUT", "SELECT", "TEXTAREA"].includes(target.tagName))
-        return;
+      if (target && ["INPUT", "SELECT", "TEXTAREA"].includes(target.tagName)) return;
       if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
       const run = keys[ev.key.toLowerCase()] ?? keys[ev.key];
       if (run) {
@@ -269,16 +239,12 @@ export function Stepper({
               "h-6 w-6 cursor-pointer border-0 bg-transparent text-foreground hover:bg-muted",
               i === 1 && "order-last",
             )}
-            onClick={() =>
-              set(Math.min(max, Math.max(min, +(value + d).toFixed(3))))
-            }
+            onClick={() => set(Math.min(max, Math.max(min, +(value + d).toFixed(3))))}
           >
             {d < 0 ? "−" : "+"}
           </button>
         ))}
-        <span className="min-w-12 px-1 text-center text-foreground">
-          {text}
-        </span>
+        <span className="min-w-12 px-1 text-center text-foreground">{text}</span>
       </span>
     </div>
   );
@@ -288,36 +254,23 @@ export function Stepper({
 export type Row = [string, string | null | undefined];
 
 /** A folder by its last part; the whole path shows on hover. */
-export const folderName = (path?: string | null) =>
-  path ? path.replace(/\/+$/, "").split(/[\\/]/).pop() : path;
+export const folderName = (path?: string | null) => (path ? path.replace(/\/+$/, "").split(/[\\/]/).pop() : path);
 
 /** One titled group of rows: each label over its value. */
-export function Section({
-  title,
-  rows,
-  children,
-}: {
-  title: string;
-  rows?: Row[];
-  children?: ReactNode;
-}) {
+export function Section({ title, rows, children }: { title: string; rows?: Row[]; children?: ReactNode }) {
   const shown = (rows ?? []).filter(([, value]) => value);
   if (!shown.length && !children) return null;
   return (
     <section className="flex flex-col gap-2">
       {title && (
-        <h3 className="m-0 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
-          {title}
-        </h3>
+        <h3 className="m-0 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{title}</h3>
       )}
       {children}
       {shown.map(([label, value], i) => (
         <div key={i} className="flex flex-col">
           <span className="text-[11px] text-muted-foreground">{label}</span>
           <span className="truncate" title={value ?? undefined}>
-            {label.endsWith("folder") || label === "Made from"
-              ? folderName(value)
-              : value}
+            {label.endsWith("folder") || label === "Made from" ? folderName(value) : value}
           </span>
         </div>
       ))}

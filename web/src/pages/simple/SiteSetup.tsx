@@ -20,10 +20,24 @@ import { SettingsForm } from "./SettingsForm";
 // How often a drag asks the server for the settings it would make.
 const PREVIEW_EVERY_MS = 120;
 
-type Drag = { handle: Handle | null; x0: number; y0: number; start: LamellaSettings; dx: number; dy: number; values: Partial<LamellaSettings> };
+type Drag = {
+  handle: Handle | null;
+  x0: number;
+  y0: number;
+  start: LamellaSettings;
+  dx: number;
+  dy: number;
+  values: Partial<LamellaSettings>;
+};
 
 /** The new value of the field *handle* changes, dragged *dx*, *dy* image pixels. */
-function dragged(handle: Handle, start: LamellaSettings, dx: number, dy: number, pixel: number): Partial<LamellaSettings> {
+function dragged(
+  handle: Handle,
+  start: LamellaSettings,
+  dx: number,
+  dy: number,
+  pixel: number,
+): Partial<LamellaSettings> {
   const along = handle.name === "left" || handle.name === "right" ? dx : -dy;
   const value = (start[handle.field] as number) + handle.sign * handle.rate * along * pixel;
   return { [handle.field]: value };
@@ -55,7 +69,10 @@ function Canvas({
   // Image pixels from a pointer event.
   const at = (event: PointerEvent) => {
     const box = svg.current!.getBoundingClientRect();
-    return [((event.clientX - box.left) / box.width) * outlines.width, ((event.clientY - box.top) / box.height) * outlines.height];
+    return [
+      ((event.clientX - box.left) / box.width) * outlines.width,
+      ((event.clientY - box.top) / box.height) * outlines.height,
+    ];
   };
   const down = (handle: Handle | null) => (event: PointerEvent) => {
     if (disabled) return;
@@ -74,7 +91,10 @@ function Canvas({
     const now = Date.now();
     if (drag.handle && now - asked.current > PREVIEW_EVERY_MS) {
       asked.current = now;
-      previewSite(name, values).then((site) => site.outlines && setPreview(site.outlines), () => {});
+      previewSite(name, values).then(
+        (site) => site.outlines && setPreview(site.outlines),
+        () => {},
+      );
     }
   };
   const up = () => {
@@ -149,7 +169,8 @@ export function SiteSetup({ state, next }: { state: SimpleState; next: () => voi
   const site = useSite(lamella && lamella.stage !== "new" ? name : null);
   const image = useQuery({
     queryKey: ["app/simple", "image", name, site.data?.image],
-    queryFn: () => imageUrl(`/app/experiment/items/${encodeURIComponent(name!)}/outputs/${encodeURIComponent(site.data!.image!)}`),
+    queryFn: () =>
+      imageUrl(`/app/experiment/items/${encodeURIComponent(name!)}/outputs/${encodeURIComponent(site.data!.image!)}`),
     enabled: !!site.data?.image,
   });
   const { decide, settings, start } = useSimpleActs();
@@ -179,7 +200,14 @@ export function SiteSetup({ state, next }: { state: SimpleState; next: () => voi
         {site.error && <ErrorLine error={site.error} />}
         {site.data && !site.data.outlines && <p className="m-0 text-[13px] text-muted-foreground">No FIB image yet.</p>}
         {correlating && kept && (
-          <CorrelateViews start={kept} picks={picks} setPicks={setPicks} target={target} setTarget={setTarget} fit={fit} />
+          <CorrelateViews
+            start={kept}
+            picks={picks}
+            setPicks={setPicks}
+            target={target}
+            setTarget={setTarget}
+            fit={fit}
+          />
         )}
         {!correlating && site.data?.outlines && image.data && (
           <>
@@ -198,7 +226,11 @@ export function SiteSetup({ state, next }: { state: SimpleState; next: () => voi
       </div>
       <Panel
         tabs={[
-          ["sites", "Sites", <LamellaList lamellae={state.lamellae} chip={(l) => l.placement} picked={name} pick={pick} />],
+          [
+            "sites",
+            "Sites",
+            <LamellaList lamellae={state.lamellae} chip={(l) => l.placement} picked={name} pick={pick} />,
+          ],
           [
             "lamella",
             "Lamella",
@@ -239,7 +271,9 @@ export function SiteSetup({ state, next }: { state: SimpleState; next: () => voi
                   variant={lamella.approved ? "default" : "primary"}
                   className="flex-1"
                   disabled={decide.isPending}
-                  onClick={() => decide.mutate({ name: lamella.name, decision: lamella.approved ? "clear" : "approve" })}
+                  onClick={() =>
+                    decide.mutate({ name: lamella.name, decision: lamella.approved ? "clear" : "approve" })
+                  }
                 >
                   {lamella.approved ? "Approved" : "Approve"}
                 </Button>

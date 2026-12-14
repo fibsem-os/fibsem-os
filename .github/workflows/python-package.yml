@@ -493,6 +493,9 @@ jobs:
     - run: python scripts/web_theme.py
     - run: bun install --frozen-lockfile
       working-directory: web
+    - name: Formatting (bun run format in web/ fixes it)
+      run: bun run check
+      working-directory: web
     - run: bun run types
       working-directory: web
     - run: bun run build

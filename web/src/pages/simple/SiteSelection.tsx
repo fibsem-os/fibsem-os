@@ -13,7 +13,15 @@ import { ProtocolTab } from "./ProtocolTab";
 import { SettingsForm } from "./SettingsForm";
 
 /** One beam's last image; a double-click moves there. */
-function View({ image, label, onMove }: { image: ImagePayload | null; label: string; onMove: (dx: number, dy: number) => void }) {
+function View({
+  image,
+  label,
+  onMove,
+}: {
+  image: ImagePayload | null;
+  label: string;
+  onMove: (dx: number, dy: number) => void;
+}) {
   if (!image)
     return (
       <div className="flex aspect-[3/2] w-full items-center justify-center rounded-sm bg-panel text-[13px] text-muted-foreground">
@@ -48,7 +56,10 @@ function View({ image, label, onMove }: { image: ImagePayload | null; label: str
  * images fill the page; the controls are in tabs on the right. */
 export function SiteSelection({ state, next }: { state: SimpleState; next: () => void }) {
   const client = useQueryClient();
-  const images = useQuery({ queryKey: ["app/experiment/images"], queryFn: () => api<DisplayImages>("/app/experiment/images") });
+  const images = useQuery({
+    queryKey: ["app/experiment/images"],
+    queryFn: () => api<DisplayImages>("/app/experiment/images"),
+  });
   const controls = useControls();
   const { start, defaults } = useSimpleActs();
   const add = useMutation({
@@ -114,7 +125,11 @@ export function SiteSelection({ state, next }: { state: SimpleState; next: () =>
               {state.settings && (
                 <section className="flex flex-col gap-2 border-t border-border pt-3">
                   <h3 className="m-0 text-[12px] font-semibold text-muted-foreground">New lamellae</h3>
-                  <SettingsForm settings={state.settings} disabled={busy || defaults.isPending} onSave={(values) => defaults.mutate(values)} />
+                  <SettingsForm
+                    settings={state.settings}
+                    disabled={busy || defaults.isPending}
+                    onSave={(values) => defaults.mutate(values)}
+                  />
                   {defaults.error && <ErrorLine error={defaults.error} />}
                 </section>
               )}

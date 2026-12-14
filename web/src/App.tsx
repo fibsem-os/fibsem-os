@@ -5,12 +5,7 @@ import { EventsPage } from "@/pages/Events";
 import { ExperimentPage } from "@/pages/Experiment";
 import { GatewayPage } from "@/pages/Gateway";
 import { HubPage } from "@/pages/Hub";
-import {
-  agentInstrument,
-  agentSession,
-  InstrumentAgentPage,
-  sessionApiBase,
-} from "@/pages/hub/InstrumentAgent";
+import { agentInstrument, agentSession, InstrumentAgentPage, sessionApiBase } from "@/pages/hub/InstrumentAgent";
 import { GridsPage } from "@/pages/Grids";
 import { LamellaePage } from "@/pages/Lamellae";
 import { MicroscopePage } from "@/pages/Microscope";

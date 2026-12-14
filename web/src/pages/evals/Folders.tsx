@@ -30,8 +30,7 @@ interface Listing {
   folders: Row[];
 }
 
-const count = (n: number, one: string, many = `${one}s`) =>
-  n ? `${n} ${n === 1 ? one : many}` : "";
+const count = (n: number, one: string, many = `${one}s`) => (n ? `${n} ${n === 1 ? one : many}` : "");
 
 function holds(row: Row): string {
   if (!row.found) return "not found";
@@ -92,10 +91,8 @@ function FoldersPanel() {
       });
     },
   });
-  if (list.isError)
-    return <ErrorLine error={list.error} className="p-3" />;
-  if (!list.data)
-    return <Reading className="p-3" />;
+  if (list.isError) return <ErrorLine error={list.error} className="p-3" />;
+  if (!list.data) return <Reading className="p-3" />;
   const rows = list.data.folders;
   return (
     <div className="flex flex-col text-[13px]">
@@ -107,18 +104,10 @@ function FoldersPanel() {
       {rows.length > 0 && (
         <ul className="m-0 flex list-none flex-col p-1.5">
           {rows.map((row) => (
-            <li
-              key={row.path}
-              className="group flex items-center gap-2.5 rounded px-2 py-1.5 hover:bg-accent"
-            >
+            <li key={row.path} className="group flex items-center gap-2.5 rounded px-2 py-1.5 hover:bg-accent">
               <Folder size={15} className="shrink-0 text-muted-foreground" />
               <div className="flex min-w-0 flex-1 flex-col" title={row.path}>
-                <span
-                  className={cn(
-                    "truncate font-medium",
-                    !row.found && "text-muted-foreground line-through",
-                  )}
-                >
+                <span className={cn("truncate font-medium", !row.found && "text-muted-foreground line-through")}>
                   {row.path.split("/").pop()}
                 </span>
                 <span className="truncate text-[11px] text-muted-foreground">
@@ -142,13 +131,8 @@ function FoldersPanel() {
         </ul>
       )}
       <div className="flex flex-col gap-1.5 border-t border-border p-3">
-        <AddFolder
-          busy={change.isPending}
-          add={(path) => change.mutate({ to: "add", path })}
-        />
-        {change.error && (
-          <p className="m-0 text-[12px] text-destructive">{change.error.message}</p>
-        )}
+        <AddFolder busy={change.isPending} add={(path) => change.mutate({ to: "add", path })} />
+        {change.error && <p className="m-0 text-[12px] text-destructive">{change.error.message}</p>}
       </div>
     </div>
   );

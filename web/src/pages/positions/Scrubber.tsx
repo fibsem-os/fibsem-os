@@ -178,10 +178,12 @@ export function Scrubber({ name, planned, running }: { name: string; planned?: n
         {hasFib && (
           <Tabs
             label="Beam"
-            items={[
-              ["sem", "SEM Image"],
-              ["fib", "FIB Image"],
-            ] as const}
+            items={
+              [
+                ["sem", "SEM Image"],
+                ["fib", "FIB Image"],
+              ] as const
+            }
             value={beam}
             onChange={setBeam}
           />

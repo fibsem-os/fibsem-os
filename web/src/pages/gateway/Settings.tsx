@@ -39,10 +39,7 @@ export interface AppFacts {
 }
 
 /** *key*'s own saved choices: its entry, else the saved ones when they are its. */
-export function forApp(
-  d: Defaults | undefined,
-  key: string | null | undefined,
-): Defaults | undefined {
+export function forApp(d: Defaults | undefined, key: string | null | undefined): Defaults | undefined {
   if (!d || !key) return undefined;
   return d.apps?.[key] ?? (d.app === key ? d : undefined);
 }
@@ -103,11 +100,7 @@ function CopyCommand({ command }: { command: string }) {
       }
     >
       <Copy size={13} />
-      {copied === "yes"
-        ? "Copied"
-        : copied === "no"
-          ? "Couldn't copy"
-          : "Copy command"}
+      {copied === "yes" ? "Copied" : copied === "no" ? "Couldn't copy" : "Copy command"}
     </Button>
   );
 }
@@ -157,60 +150,35 @@ export function KeyRow({
   const error = (save.error ?? remove.error) as Error | null;
   const about = s.about.charAt(0).toUpperCase() + s.about.slice(1);
   return (
-    <div
-      className={cn(
-        "flex flex-col gap-1.5 text-[13px]",
-        !inline && "border-t border-border py-2",
-      )}
-    >
+    <div className={cn("flex flex-col gap-1.5 text-[13px]", !inline && "border-t border-border py-2")}>
       <div
         className={cn(
           "items-center gap-1",
-          inline
-            ? "flex flex-wrap gap-3"
-            : "grid grid-cols-1 sm:grid-cols-[190px_minmax(0,1fr)_auto] sm:gap-3",
+          inline ? "flex flex-wrap gap-3" : "grid grid-cols-1 sm:grid-cols-[190px_minmax(0,1fr)_auto] sm:gap-3",
         )}
       >
         {!inline && (
-          <span
-            className="font-mono text-xs text-muted-foreground"
-            title={about}
-          >
+          <span className="font-mono text-xs text-muted-foreground" title={about}>
             {s.name}
           </span>
         )}
         <span className="min-w-0" title={inline ? about : undefined}>
           <Dot on={s.set} />
-          {s.set ? (
-            `Set · from ${s.source}`
-          ) : (
-            <span className="text-muted-foreground">Not set</span>
-          )}
-          <span
-            className={cn(
-              "block text-xs text-muted-foreground",
-              inline && "hidden",
-            )}
-          >
+          {s.set ? `Set · from ${s.source}` : <span className="text-muted-foreground">Not set</span>}
+          <span className={cn("block text-xs text-muted-foreground", inline && "hidden")}>
             {about}
             {s.sent_to?.length ? ` · sent only to ${s.sent_to.join(", ")}` : ""}
           </span>
-          {s.set &&
-          s.goes_to?.length &&
-          s.sent_to?.length &&
-          s.goes_to.some((place) => !s.sent_to?.includes(place)) ? (
+          {s.set && s.goes_to?.length && s.sent_to?.length && s.goes_to.some((place) => !s.sent_to?.includes(place)) ? (
             <span className={cn("block text-xs", WARN)}>
-              Its connector now points at {s.goes_to.join(", ")}: set the token
-              again to send it there.
+              Its connector now points at {s.goes_to.join(", ")}: set the token again to send it there.
             </span>
           ) : null}
         </span>
         <span className="flex items-center gap-2">
           {s.can_set ? (
             s.source === "environment" ? (
-              <span className="text-xs text-muted-foreground">
-                Set in the environment
-              </span>
+              <span className="text-xs text-muted-foreground">Set in the environment</span>
             ) : (
               <>
                 <Button type="button" onClick={() => setEditing(!editing)}>
@@ -218,12 +186,7 @@ export function KeyRow({
                 </Button>
                 {s.set &&
                   (confirm ? (
-                    <Button
-                      type="button"
-                      variant="danger"
-                      disabled={remove.isPending}
-                      onClick={() => remove.mutate()}
-                    >
+                    <Button type="button" variant="danger" disabled={remove.isPending} onClick={() => remove.mutate()}>
                       Remove it
                     </Button>
                   ) : (
@@ -248,7 +211,8 @@ export function KeyRow({
                 }
               >
                 <p className="m-0 text-[13px]">
-                  Keys are set only at this computer: on {page} there, or with <span className="font-mono text-xs">{command}</span>.
+                  Keys are set only at this computer: on {page} there, or with{" "}
+                  <span className="font-mono text-xs">{command}</span>.
                 </p>
               </HoverCard>
             </>
@@ -306,9 +270,7 @@ export function KeyRow({
           </Button>
           <span className="w-full text-xs text-muted-foreground">
             Stored in this computer's key store; it isn't shown again.
-            {s.goes_to?.length
-              ? ` It is sent only to ${s.goes_to.join(", ")}.`
-              : ""}
+            {s.goes_to?.length ? ` It is sent only to ${s.goes_to.join(", ")}.` : ""}
           </span>
         </div>
       )}
@@ -327,11 +289,7 @@ function Secrets() {
   return (
     <Card className="flex flex-col gap-1">
       <CardTitle className="mb-1.5">Keys</CardTitle>
-      {secrets.error && (
-        <p className="m-0 text-[13px] text-destructive">
-          {(secrets.error as Error).message}
-        </p>
-      )}
+      {secrets.error && <p className="m-0 text-[13px] text-destructive">{(secrets.error as Error).message}</p>}
       {secrets.data?.map((s) => (
         <KeyRow key={s.name} s={s} />
       ))}
@@ -339,20 +297,9 @@ function Secrets() {
   );
 }
 
-function SubHeading({
-  first,
-  children,
-}: {
-  first?: boolean;
-  children: string;
-}) {
+function SubHeading({ first, children }: { first?: boolean; children: string }) {
   return (
-    <h3
-      className={cn(
-        "m-0 pb-1 text-sm font-semibold text-foreground",
-        !first && "mt-2 border-t border-border pt-3",
-      )}
-    >
+    <h3 className={cn("m-0 pb-1 text-sm font-semibold text-foreground", !first && "mt-2 border-t border-border pt-3")}>
       {children}
     </h3>
   );
@@ -394,9 +341,7 @@ function DefaultsCard({
   if (!d)
     return saved.error ? (
       <Card>
-        <p className="m-0 text-[13px] text-destructive">
-          {(saved.error as Error).message}
-        </p>
+        <p className="m-0 text-[13px] text-destructive">{(saved.error as Error).message}</p>
       </Card>
     ) : null;
   const set = (change: Partial<Defaults>) => setEdit({ ...d, ...change });
@@ -409,8 +354,7 @@ function DefaultsCard({
       app,
     });
   const facts = apps.find((a) => a.key === (d.app ?? apps[0]?.key));
-  const shownBudget =
-    budget ?? (d.budget_usd != null ? String(d.budget_usd) : "");
+  const shownBudget = budget ?? (d.budget_usd != null ? String(d.budget_usd) : "");
   const changed = edit !== null || budget !== null;
   const usable = (playbooks.data ?? []).filter((p) => !p.error);
   const select = (
@@ -440,9 +384,7 @@ function DefaultsCard({
       <p className="m-0 pb-2 text-[13px] text-muted-foreground">
         What Overview fills in, for each app. You can still change each start.
       </p>
-      {facts?.connects_microscope !== false && (
-        <SubHeading first>Microscope</SubHeading>
-      )}
+      {facts?.connects_microscope !== false && <SubHeading first>Microscope</SubHeading>}
       {facts?.connects_microscope !== false && (
         <Row label="Configuration">
           {select(
@@ -528,11 +470,7 @@ function DefaultsCard({
           className={cn(FIELD, "w-full sm:w-32")}
         />
       </Row>
-      {save.error && (
-        <p className="m-0 text-[13px] text-destructive">
-          {(save.error as Error).message}
-        </p>
-      )}
+      {save.error && <p className="m-0 text-[13px] text-destructive">{(save.error as Error).message}</p>}
       <div className="flex justify-end gap-2.5 pt-2">
         {changed && (
           <Button
@@ -551,8 +489,7 @@ function DefaultsCard({
           onClick={() =>
             save.mutate({
               ...d,
-              budget_usd:
-                budget !== null ? budget.trim() || null : d.budget_usd,
+              budget_usd: budget !== null ? budget.trim() || null : d.budget_usd,
             })
           }
         >
@@ -602,9 +539,7 @@ function ThisPcCard() {
   if (!d)
     return shown.error ? (
       <Card>
-        <p className="m-0 text-[13px] text-destructive">
-          {(shown.error as Error).message}
-        </p>
+        <p className="m-0 text-[13px] text-destructive">{(shown.error as Error).message}</p>
       </Card>
     ) : null;
   const toggle = (name: keyof ThisPc, label: string, disabled = false) => (
@@ -620,13 +555,10 @@ function ThisPcCard() {
   return (
     <Card className="flex flex-col gap-1">
       <CardTitle className="mb-1.5">This computer</CardTitle>
-      <Row label="Agents may use the microscope">
-        {toggle("microscope", "Agents may use the microscope")}
-      </Row>
+      <Row label="Agents may use the microscope">{toggle("microscope", "Agents may use the microscope")}</Row>
       <p className="m-0 pb-1 text-xs text-muted-foreground">
-        Off: agents see the app and the experiment, but not the stage, beams or
-        milling. Used from the app's next start; the agent's level still decides
-        what it may do.
+        Off: agents see the app and the experiment, but not the stage, beams or milling. Used from the app's next start;
+        the agent's level still decides what it may do.
       </p>
       <Row label="Agents on this computer connect without a click">
         <span className="flex items-center gap-2">
@@ -635,24 +567,17 @@ function ThisPcCard() {
             checked={d.allow_local_agents}
             disabled={!d.at_this_pc || save.isPending}
             onChange={(event) =>
-              event.target.checked
-                ? setAskAgents(true)
-                : save.mutate({ allow_local_agents: false })
+              event.target.checked ? setAskAgents(true) : save.mutate({ allow_local_agents: false })
             }
             aria-label="Agents on this computer connect without a click"
           />
-          {!d.at_this_pc && (
-            <span className="text-xs text-muted-foreground">
-              Set at this computer only
-            </span>
-          )}
+          {!d.at_this_pc && <span className="text-xs text-muted-foreground">Set at this computer only</span>}
         </span>
       </Row>
       {askAgents && (
         <div className="flex flex-col gap-2 rounded-md border border-border px-3 py-2 text-[13px]">
           <p className={cn("m-0", WARN)}>
-            Any program on this computer that asks to connect is then let in at once,
-            with no Allow from you.
+            Any program on this computer that asks to connect is then let in at once, with no Allow from you.
           </p>
           <div className="flex justify-end gap-2.5">
             <Button onClick={() => setAskAgents(false)}>Cancel</Button>
@@ -671,9 +596,7 @@ function ThisPcCard() {
           <select
             value={d.hub_remote}
             disabled={!d.at_this_pc || save.isPending}
-            onChange={(event) =>
-              save.mutate({ hub_remote: event.target.value as ThisPc["hub_remote"] })
-            }
+            onChange={(event) => save.mutate({ hub_remote: event.target.value as ThisPc["hub_remote"] })}
             aria-label="Remote control from a Hub"
             title="What a person at a paired Hub may do to this computer's agent from the Hub's Agent page. They can always read it, and lower the level when remote control is on."
             className={cn(FIELD, "w-auto")}
@@ -683,11 +606,7 @@ function ThisPcCard() {
             <option value="assist">Also raise the level to Assist</option>
             <option value="drive">Also raise the level to Drive</option>
           </select>
-          {!d.at_this_pc && (
-            <span className="text-xs text-muted-foreground">
-              Set at this computer only
-            </span>
-          )}
+          {!d.at_this_pc && <span className="text-xs text-muted-foreground">Set at this computer only</span>}
         </span>
       </Row>
       <Row label="Gateway port">
@@ -700,28 +619,18 @@ function ThisPcCard() {
             className={cn(FIELD, "w-24")}
           />
           {portChanged && (
-            <Button
-              disabled={save.isPending}
-              onClick={() => save.mutate({ port: Number(port!.trim()) })}
-            >
+            <Button disabled={save.isPending} onClick={() => save.mutate({ port: Number(port!.trim()) })}>
               Save
             </Button>
           )}
         </span>
       </Row>
       <p className="m-0 pb-1 text-xs text-muted-foreground">
-        A new port is used once the gateway restarts (Gateway, below). This page
-        then opens at the new port, and your computer's SSH forward must
-        name it.
+        A new port is used once the gateway restarts (Gateway, below). This page then opens at the new port, and your
+        computer's SSH forward must name it.
       </p>
-      <Row label="Check for a newer fibsemOS">
-        {toggle("update_check", "Check for a newer fibsemOS")}
-      </Row>
-      {save.error && (
-        <p className="m-0 text-[13px] text-destructive">
-          {(save.error as Error).message}
-        </p>
-      )}
+      <Row label="Check for a newer fibsemOS">{toggle("update_check", "Check for a newer fibsemOS")}</Row>
+      {save.error && <p className="m-0 text-[13px] text-destructive">{(save.error as Error).message}</p>}
     </Card>
   );
 }
@@ -754,9 +663,7 @@ function GatewayCard({
       onQuit(answer.restart);
     },
   });
-  const stops = running
-    ? `This stops ${running} and any agent run.`
-    : "Nothing is running.";
+  const stops = running ? `This stops ${running} and any agent run.` : "Nothing is running.";
   return (
     <Card className="flex flex-col gap-1">
       <CardTitle className="mb-1.5">Gateway</CardTitle>
@@ -791,19 +698,11 @@ function GatewayCard({
           <div className="flex flex-col gap-2 px-4 py-3.5 text-[13px]">
             <p className="m-0">{stops}</p>
             {ask === "stop" ? (
-              <p className={cn("m-0", WARN)}>
-                You need to start it again at the computer.
-              </p>
+              <p className={cn("m-0", WARN)}>You need to start it again at the computer.</p>
             ) : (
-              <p className="m-0 text-muted-foreground">
-                The gateway starts again on its own, and this page reloads.
-              </p>
+              <p className="m-0 text-muted-foreground">The gateway starts again on its own, and this page reloads.</p>
             )}
-            {quit.error && (
-              <p className="m-0 text-destructive">
-                {(quit.error as Error).message}
-              </p>
-            )}
+            {quit.error && <p className="m-0 text-destructive">{(quit.error as Error).message}</p>}
             <div className="flex justify-end gap-2.5 pt-2">
               <Button onClick={() => setAsk(null)}>Cancel</Button>
               <Button
@@ -844,12 +743,7 @@ export function Settings({
       <Secrets />
       <ThisPcCard />
       <DefaultsCard apps={apps} configurations={configurations} />
-      <GatewayCard
-        version={version}
-        newer={newer}
-        running={running}
-        onQuit={onQuit}
-      />
+      <GatewayCard version={version} newer={newer} running={running} onQuit={onQuit} />
     </div>
   );
 }

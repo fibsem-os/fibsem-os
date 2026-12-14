@@ -1,14 +1,6 @@
 import { useEffect, useState } from "react";
 import { BAD, CaseDetail, Editor, Key, NEW, imageUrl } from "./types";
-import {
-  Canvas,
-  LegendItem,
-  Panel,
-  AutoSave,
-  Saver,
-  Split,
-  Stepper,
-} from "./parts";
+import { Canvas, LegendItem, Panel, AutoSave, Saver, Split, Stepper } from "./parts";
 import { TEXT_MUTED_COLOR } from "@/lib/tokens";
 
 /** The pattern colours of the case's patterns picture (setup_ib_patterns.png). */
@@ -48,17 +40,11 @@ function milled(at: Point, lam: Record<string, number>, px: number): Box {
   ];
 }
 
-const overlap = (a: Box, b: Box) =>
-  a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+const overlap = (a: Box, b: Box) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
 
 /** Where the fiducial is: the person's mark, else where the protocol starts
  * it beside the lamella. */
-function fiducialAt(
-  target: Point,
-  fid: Point | null,
-  lam: Record<string, number>,
-  px: number,
-): Point {
+function fiducialAt(target: Point, fid: Point | null, lam: Record<string, number>, px: number): Point {
   return fid ?? { x: target.x + sizes(lam, px).fx, y: target.y };
 }
 
@@ -74,13 +60,8 @@ function fiducialFits(
 ): boolean {
   const half = sizes(lam, px).fh / 2;
   const box: Box = [at.x - half, at.y - half, at.x + half, at.y + half];
-  const inside =
-    box[0] >= 0 && box[1] >= 0 && box[2] <= size[0] && box[3] <= size[1];
-  return (
-    inside &&
-    !overlap(box, milled(target, lam, px)) &&
-    !neighbours.some((n) => overlap(box, milled(n, lam, px)))
-  );
+  const inside = box[0] >= 0 && box[1] >= 0 && box[2] <= size[0] && box[3] <= size[1];
+  return inside && !overlap(box, milled(target, lam, px)) && !neighbours.some((n) => overlap(box, milled(n, lam, px)));
 }
 
 /** A lamella's milling at a point: its trenches and stress-relief cuts, the
@@ -105,16 +86,7 @@ function legend(others: boolean): LegendItem[] {
     },
     {
       label: "Milled area",
-      mark: (
-        <rect
-          x="1"
-          y="1"
-          width="14"
-          height="8"
-          stroke="white"
-          strokeDasharray={dash}
-        />
-      ),
+      mark: <rect x="1" y="1" width="14" height="8" stroke="white" strokeDasharray={dash} />,
     },
     {
       label: "Hits within",
@@ -126,13 +98,7 @@ function legend(others: boolean): LegendItem[] {
             label: "Other lamella",
             mark: (
               <g stroke={TEXT_MUTED_COLOR}>
-                <rect
-                  x="1"
-                  y="1"
-                  width="14"
-                  height="8"
-                  strokeDasharray={dash}
-                />
+                <rect x="1" y="1" width="14" height="8" strokeDasharray={dash} />
                 <path d="M5 5H11M8 2V8" />
               </g>
             ),
@@ -144,25 +110,10 @@ function legend(others: boolean): LegendItem[] {
 
 /** Another lamella on the image: its centre and the ground its milling
  * takes (which this lamella's fiducial must stay clear of), no patterns. */
-function Neighbour({
-  at,
-  lam,
-  px,
-  stroke,
-}: {
-  at: Point;
-  lam: Record<string, number>;
-  px: number;
-  stroke: number;
-}) {
+function Neighbour({ at, lam, px, stroke }: { at: Point; lam: Record<string, number>; px: number; stroke: number }) {
   const [left, top, right, bottom] = milled(at, lam, px);
   return (
-    <g
-      pointerEvents="none"
-      fill="none"
-      stroke={TEXT_MUTED_COLOR}
-      strokeWidth={stroke}
-    >
+    <g pointerEvents="none" fill="none" stroke={TEXT_MUTED_COLOR} strokeWidth={stroke}>
       <rect
         x={left}
         y={top}
@@ -227,9 +178,7 @@ export function Footprint({
         <path
           stroke={fiducialBad ? BAD : PATTERN.fiducial}
           strokeWidth={fiducialPx ? stroke * 1.5 : stroke}
-          strokeDasharray={
-            fiducialPx ? undefined : `${stroke * 3} ${stroke * 2}`
-          }
+          strokeDasharray={fiducialPx ? undefined : `${stroke * 3} ${stroke * 2}`}
           d={`M${f.x - fh / 2} ${f.y - fh / 2}L${f.x + fh / 2} ${f.y + fh / 2}M${f.x - fh / 2} ${f.y + fh / 2}L${f.x + fh / 2} ${f.y - fh / 2}`}
         />
       )}
@@ -250,12 +199,7 @@ function rejectKey(key: Key): Key {
   return next;
 }
 
-function targetKey(
-  key: Key,
-  target: Point,
-  fid: Point | null,
-  tolerance: number,
-): Key {
+function targetKey(key: Key, target: Point, fid: Point | null, tolerance: number): Key {
   const next: Key = { ...key, target_px: target, tolerance_um: tolerance };
   delete next.reject;
   if (fid) next.fiducial_px = fid;
@@ -291,16 +235,11 @@ export function TargetEditor({
     setReject(e.reject);
   };
   useEffect(reset, [e]);
-  if (!e.picture)
-    return (
-      <p className="text-[13px] text-destructive">The FIB image is missing.</p>
-    );
+  if (!e.picture) return <p className="text-[13px] text-destructive">The FIB image is missing.</p>;
   const moved =
     JSON.stringify(target) !== JSON.stringify(e.target_px) ||
     JSON.stringify(fid) !== JSON.stringify(e.fiducial_px ?? null);
-  const changed = reject
-    ? !e.reject
-    : moved || tolerance !== e.tolerance_um || e.reject;
+  const changed = reject ? !e.reject : moved || tolerance !== e.tolerance_um || e.reject;
   const toggleReject = (on: boolean) => {
     setReject(on);
     if (!on && !target && e.picture)
@@ -314,18 +253,14 @@ export function TargetEditor({
   const stroke = e.picture.size[0] / 400;
   const neighbours = e.neighbours_px ?? [];
   const f = target && px > 0 ? fiducialAt(target, fid, e.lamella_um, px) : null;
-  const fits =
-    !f ||
-    !target ||
-    fiducialFits(f, target, neighbours, e.lamella_um, px, e.picture.size);
+  const fits = !f || !target || fiducialFits(f, target, neighbours, e.lamella_um, px, e.picture.size);
   const drag = (x: number, y: number, first: boolean, perScreenPx: number) => {
     const at = { x: Math.round(x), y: Math.round(y) };
     let what = grabbed;
     if (first) {
       // a press within reach of the fiducial's centre takes the fiducial
       const reach = Math.max(sizes(e.lamella_um, px).fh / 2, 12 * perScreenPx);
-      what =
-        f && Math.hypot(x - f.x, y - f.y) <= reach ? "fiducial" : "lamella";
+      what = f && Math.hypot(x - f.x, y - f.y) <= reach ? "fiducial" : "lamella";
       setGrabbed(what);
     }
     if (what === "fiducial") {
@@ -348,16 +283,7 @@ export function TargetEditor({
           legend={reject ? undefined : legend(neighbours.length > 0)}
           dim={reject}
         >
-          {px > 0 &&
-            neighbours.map((n, i) => (
-              <Neighbour
-                key={i}
-                at={n}
-                lam={e.lamella_um}
-                px={px}
-                stroke={stroke}
-              />
-            ))}
+          {px > 0 && neighbours.map((n, i) => <Neighbour key={i} at={n} lam={e.lamella_um} px={px} stroke={stroke} />)}
           {!reject && target && px > 0 && (
             <>
               <Footprint
@@ -394,19 +320,18 @@ export function TargetEditor({
               onChange={(ev) => toggleReject(ev.target.checked)}
             />
             <span>
-              Reject the site: no lamella should be milled here (a grid bar,
-              torn or lifting film, a cell that won't survive)
+              Reject the site: no lamella should be milled here (a grid bar, torn or lifting film, a cell that won't
+              survive)
             </span>
           </label>
           {reject ? (
             <p className="m-0 text-muted-foreground">
-              An agent passes only by rejecting it too; placing a lamella here
-              is a miss.
+              An agent passes only by rejecting it too; placing a lamella here is a miss.
             </p>
           ) : (
             <p className="m-0 text-muted-foreground">
-              Drag the lamella to where you would place it, and the fiducial
-              (the X) to where it should go. Each moves on its own.
+              Drag the lamella to where you would place it, and the fiducial (the X) to where it should go. Each moves
+              on its own.
             </p>
           )}
           {!reject && fid && (
@@ -419,19 +344,12 @@ export function TargetEditor({
           )}
           {!reject && !fits && (
             <p className="m-0 text-[12px] text-destructive">
-              The fiducial breaks a rule: it must be inside the image and clear
-              of the milling (the dashed boxes).
+              The fiducial breaks a rule: it must be inside the image and clear of the milling (the dashed boxes).
             </p>
           )}
           <AutoSave
             next={
-              !changed
-                ? null
-                : reject
-                  ? rejectKey(d.key)
-                  : target
-                    ? targetKey(d.key, target, fid, tolerance)
-                    : null
+              !changed ? null : reject ? rejectKey(d.key) : target ? targetKey(d.key, target, fid, tolerance) : null
             }
             saver={saver}
             discard={reset}
@@ -453,11 +371,9 @@ export function TargetEditor({
             />
           )}
           <p className="m-0 leading-relaxed text-muted-foreground">
-            A site the key rejects passes only when the agent rejects it too; an
-            agent that rejects a site the key places on misses. Otherwise, the
-            fiducial passes when it is wholly inside the image and clear of this
-            lamella's milling (the dashed box) and every other lamella's (the
-            grey boxes). Both must pass.
+            A site the key rejects passes only when the agent rejects it too; an agent that rejects a site the key
+            places on misses. Otherwise, the fiducial passes when it is wholly inside the image and clear of this
+            lamella's milling (the dashed box) and every other lamella's (the grey boxes). Both must pass.
           </p>
         </div>
       }

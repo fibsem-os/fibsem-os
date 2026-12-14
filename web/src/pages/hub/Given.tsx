@@ -213,7 +213,12 @@ function Listed({
             variant="ghost"
             aria-label={`Remove ${entry}`}
             disabled={!here || busy}
-            onClick={() => onSave(entries.filter((e) => e !== entry), () => undefined)}
+            onClick={() =>
+              onSave(
+                entries.filter((e) => e !== entry),
+                () => undefined,
+              )
+            }
           >
             <X size={13} />
           </Button>
@@ -246,8 +251,7 @@ export function AgentSettingsPart() {
   const save = useMutation({
     mutationFn: (
       body: Partial<{ offered: boolean; data_folders: string[]; writable_folders: string[]; allowed_sites: string[] }>,
-    ) =>
-      api<AgentSettings>("/hub/agent-settings", { method: "PUT", body: JSON.stringify(body) }),
+    ) => api<AgentSettings>("/hub/agent-settings", { method: "PUT", body: JSON.stringify(body) }),
     onSuccess: () => client.invalidateQueries({ queryKey: KEY }),
   });
   const s = settings.data;
@@ -282,9 +286,7 @@ export function AgentSettingsPart() {
           on: s.writable_folders,
           onChange: (folder, on) =>
             save.mutate({
-              writable_folders: on
-                ? [...s.writable_folders, folder]
-                : s.writable_folders.filter((f) => f !== folder),
+              writable_folders: on ? [...s.writable_folders, folder] : s.writable_folders.filter((f) => f !== folder),
             }),
         }}
       />

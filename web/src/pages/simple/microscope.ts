@@ -28,7 +28,8 @@ export function useControls() {
     error: run.error,
     takeImages: () => go("Taking images", acquire("ELECTRON"), acquire("ION")),
     takeImage: (beam: Beam) => go(beam === "ELECTRON" ? "Taking SEM image" : "Taking FIB image", acquire(beam)),
-    autoFocus: () => go("Focusing", () => command("imaging", "auto_focus", { beam_type: "ELECTRON" }), acquire("ELECTRON")),
+    autoFocus: () =>
+      go("Focusing", () => command("imaging", "auto_focus", { beam_type: "ELECTRON" }), acquire("ELECTRON")),
     autoContrast: () =>
       go(
         "Adjusting contrast",
