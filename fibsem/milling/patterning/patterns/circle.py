@@ -25,9 +25,9 @@ class CirclePattern(BasePattern[FibsemCircleSettings]):
     thickness: float = param(
         0,
         distance_param(
-            "Thickness",
-            "Width of the ring, in from the radius. 0, or the radius or more, "
-            "mills a solid circle.",
+            "Ring Width",
+            "Width of the ring, in from the radius. 0 = filled (a solid circle), "
+            "as is a width of the radius or more.",
             limits=RangeLimit(0.0e-6, 1000.0e-6),
         ),
     )
