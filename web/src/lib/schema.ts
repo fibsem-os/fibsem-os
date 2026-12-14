@@ -389,6 +389,9 @@ export interface components {
             saved: boolean | null;
             synced_tasks: string[] | null;
         };
+        DecisionBody: {
+            decision: string;
+        };
         DisplayImages: {
             devices: {
                 [key: string]: components["schemas"]["ImagePayload"];
@@ -2623,6 +2626,17 @@ export interface components {
             model: string;
             path: string;
         };
+        /** @description The lamella settings to change, lengths in metres; *dx*, *dy* move
+         *     the lamella on its image, in metres. */
+        SettingsBody: {
+            /** @default 0 */
+            dx?: number;
+            /** @default 0 */
+            dy?: number;
+            values?: {
+                [key: string]: unknown;
+            };
+        };
         /** @description POST /app/experiment/analysis/shift: two saved beam images; *compare*
          *     measures by every method too. */
         ShiftBody: {
@@ -2631,6 +2645,67 @@ export interface components {
             image: string;
             method?: string | null;
             reference: string;
+        };
+        /** @description What a lamella's correlation starts from: its FIB image and FM stack
+         *     (paths in the experiment), and its last run's points and RMS error. */
+        SimpleCorrelation: {
+            fib: string | null;
+            fib_points: number[][];
+            fm: string | null;
+            fm_points: number[][];
+            poi_points: number[][];
+            rms_error_px: number | null;
+            run: string | null;
+        };
+        /** @description A lamella in simple mode: how far it got, whether it was approved or
+         *     left out, its settings, and how each step's list shows it (a chip's word,
+         *     tone and line). */
+        SimpleLamella: {
+            approved: boolean;
+            customised: boolean;
+            id: string;
+            mill: {
+                [key: string]: unknown;
+            };
+            name: string;
+            placement: {
+                [key: string]: unknown;
+            };
+            polish: {
+                [key: string]: unknown;
+            };
+            review: {
+                [key: string]: unknown;
+            };
+            settings: {
+                [key: string]: unknown;
+            } | null;
+            skipped: boolean;
+            stage: string;
+        };
+        /** @description A lamella's settings, and where its stages and handles sit on its last FIB
+         *     image, in that image's pixels (None with no image). */
+        SimpleSite: {
+            image: string | null;
+            outlines: {
+                [key: string]: unknown;
+            } | null;
+            settings: {
+                [key: string]: unknown;
+            };
+        };
+        /** @description The protocol's lamella settings and its tasks by step, and each lamella. */
+        SimpleState: {
+            lamellae: components["schemas"]["SimpleLamella"][];
+            phases: {
+                [key: string]: string[];
+            };
+            protocol: string;
+            running: boolean;
+            settings: {
+                [key: string]: unknown;
+            } | null;
+            supported: boolean;
         };
         /** @description One candidate site on a grid. */
         SiteCandidate: {
@@ -2712,6 +2787,9 @@ export interface components {
         Status: {
             /** @default ok */
             status: string;
+        };
+        StepBody: {
+            step: string;
         };
         /** @description POST /app/workflow/stop: why, for the record (the agent must say). */
         StopBody: {

@@ -59,6 +59,7 @@ def test_the_app_offers_the_core_and_its_parts(client):
         "milling_stages",
         "lamellae",
         "replay",
+        "simple_mode",
     ]
     assert {"app_get_status", "proposal_list", "item_get", "grid_list"} <= set(
         app.tools
