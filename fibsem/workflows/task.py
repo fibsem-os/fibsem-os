@@ -129,7 +129,8 @@ LIFECYCLE_STEPS = {"STARTED", "FINISHED"}
 # The alignment reference is taken at the listed resolution nearest this.
 ALIGNMENT_REFERENCE_RESOLUTION = (1536, 1024)
 # The FIB reference a site's tasks align to, in its folder.
-ALIGNMENT_REFERENCE_IMAGE_FILENAME = "ref_alignment_ib.tif"
+ALIGNMENT_REFERENCE_NAME = "ref_alignment"
+ALIGNMENT_REFERENCE_IMAGE_FILENAME = f"{ALIGNMENT_REFERENCE_NAME}_ib.tif"
 MAX_ALIGNMENT_ATTEMPTS = 3
 
 
@@ -700,7 +701,7 @@ class BaseTask(ABC):
         settings.save = True
         settings.hfw = field_of_view
         settings.path = str(self.path)
-        settings.filename = "ref_alignment"
+        settings.filename = ALIGNMENT_REFERENCE_NAME
         settings.resolution = self._alignment_resolution(beam_type)
         settings.dwell_time = 1e-6
         settings.autocontrast = True

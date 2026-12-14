@@ -53,6 +53,13 @@ UNSUPPORTED_ORIENTATION = "NONE"
 BEAMS_DEVICE = "FIBSEM"
 FM_DEVICE = "FM"
 
+# A milling pose that moves less than this keeps its alignment reference: a
+# stage arriving at a pose misses it by about this much anyway.
+POSE_MOVED_M = 1e-6
+
+# The alignment reference a moved milling pose replaced, beside the new one.
+PREVIOUS_REFERENCE_FILENAME = "ref_alignment_prev_ib.tif"
+
 
 def build_lamella_poses(
     microscope: "FibsemMicroscope",
@@ -397,13 +404,18 @@ def set_lamella_pose(
     The objective position of an existing pose is kept: the microscope state does
     not capture it, so replacing the pose outright would wipe its focus. Replacing
     the milling pose moves the lamella, so what derives from it follows: the
-    milling angle, and the fluorescence pose of the same piece of sample. The
+    milling angle, the fluorescence pose of the same piece of sample, and, when
+    it moved more than `POSE_MOVED_M`, the alignment reference
+    (:func:`retake_alignment_reference`), which later tasks align back to. The
     experiment's positions emit changed: the overview canvases draw the poses
     themselves, and a pose written in place emits nothing on its own.
     """
     existing = lamella.poses.get(pose_name)
     if existing is not None and existing.objective_position is not None:
         state.objective_position = existing.objective_position
+    moved = pose_name == "MILLING" and stage_moved(
+        None if existing is None else existing.stage_position, state.stage_position
+    )
     lamella.poses[pose_name] = state
     if pose_name == FLUORESCENCE_POSE:
         lamella.fluorescence_pose_set_at_fm = True
@@ -411,10 +423,80 @@ def set_lamella_pose(
     if pose_name == "MILLING":
         lamella.update_milling_angle(microscope)
         followed = sync_fluorescence_pose(microscope, lamella)
+        if moved:
+            retake_alignment_reference(microscope, lamella)
     if experiment is not None:
         experiment.save()
         experiment.positions.events.changed.emit()
     return followed
+
+
+def stage_moved(
+    before: Optional[FibsemStagePosition], after: Optional[FibsemStagePosition]
+) -> bool:
+    """Whether the stage position *after* is more than `POSE_MOVED_M` from
+    *before* in x, y or z; True when either is unknown."""
+    if before is None or after is None:
+        return True
+    for a, b in ((before.x, after.x), (before.y, after.y), (before.z, after.z)):
+        if a is None or b is None or abs(b - a) > POSE_MOVED_M:
+            return True
+    return False
+
+
+def retake_alignment_reference(microscope: "FibsemMicroscope", lamella) -> bool:
+    """Take *lamella*'s alignment reference again where the stage is, with the
+    settings the reference it replaces was taken with, in the lamella's
+    alignment area, keeping the old one as `PREVIOUS_REFERENCE_FILENAME`.
+
+    The detector is left as it is: the position was set looking at this sample,
+    and a pose set from a button should not wait on the instrument's auto
+    contrast. Returns False, with nothing changed, when the lamella has no
+    reference yet (Setup takes the first) or the stage is not at its milling
+    pose; on a failed acquisition the old reference is put back.
+    """
+    from fibsem import acquire
+    from fibsem.structures.image import FibsemImage
+    from fibsem.workflows.task import (
+        ALIGNMENT_REFERENCE_IMAGE_FILENAME,
+        ALIGNMENT_REFERENCE_NAME,
+    )
+
+    name = getattr(lamella, "name", "?")
+    path = os.path.join(str(lamella.path), ALIGNMENT_REFERENCE_IMAGE_FILENAME)
+    if not os.path.isfile(path):
+        return False
+    pose = lamella.milling_pose
+    here = microscope.stage.position.get_value()
+    if pose is None or stage_moved(pose.stage_position, here):
+        logger.warning(
+            f"Kept the alignment reference of {name}: the stage is not at its "
+            "milling pose, so it may no longer match."
+        )
+        return False
+    metadata = FibsemImage.load(path).metadata
+    if metadata is None or metadata.image_settings is None:
+        logger.warning(f"Kept the alignment reference of {name}: no settings in it.")
+        return False
+    settings = deepcopy(metadata.image_settings)
+    settings.path = str(lamella.path)
+    settings.filename = ALIGNMENT_REFERENCE_NAME
+    settings.save = True
+    settings.autocontrast = False
+    settings.reduced_area = lamella.alignment_area
+    previous = os.path.join(str(lamella.path), PREVIOUS_REFERENCE_FILENAME)
+    os.replace(path, previous)
+    try:
+        acquire.acquire_image(microscope, settings)
+    except Exception:
+        os.replace(previous, path)
+        logger.exception(f"Could not retake the alignment reference of {name}.")
+        return False
+    logger.info(
+        f"Retook the alignment reference of {name} at its new milling pose; "
+        f"the previous one is {PREVIOUS_REFERENCE_FILENAME}."
+    )
+    return True
 
 
 def fluorescence_move(

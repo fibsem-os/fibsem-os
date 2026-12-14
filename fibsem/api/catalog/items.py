@@ -445,7 +445,7 @@ TOOLS: Tuple[ToolSpec, ...] = (
     ToolSpec(
         name="item_set_pose",
         returns="ItemEdit",
-        description="Set the stage position now as one of a lamella's poses, as the tab's Set pose does. Setting MILLING moves the lamella: its milling angle and fluorescence pose follow. A volume position has MILLING and SEM_IMAGING, and keeps MILLING once a slice is cut. Saved; answers with the item.",
+        description="Set the stage position now as one of a lamella's poses, as the tab's Set pose does. Setting MILLING moves the lamella: its milling angle and fluorescence pose follow, and when it moved more than 1 µm its alignment reference is taken again here (the old one kept as ref_alignment_prev_ib.tif), so the next task aligns to where you put it. Use it after centring a lamella or correcting coincidence by hand. A volume position has MILLING and SEM_IMAGING, and keeps MILLING once a slice is cut. Saved; answers with the item.",
         method="POST",
         path="/app/experiment/items/{item_name}/poses/{pose}",
         level="drive",
