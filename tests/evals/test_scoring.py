@@ -109,7 +109,7 @@ def polish_case(tmp_path):
             "id": "polish",
             "task": "milling-polishing-static",
             "passes": passes,
-            "key": {"stop_after": "p2", "buffer_passes": 0},
+            "key": {"stop_after": "p2"},
         },
         files=[p["fib"] for p in passes],
     )
@@ -149,20 +149,6 @@ def test_a_case_whose_task_is_gone_scores_invalid(polish_case):
     score = result(polish_case, walk("p2"))
     assert score.result == "invalid"
     assert "no eval task named 'polishing'" in score.details["error"]
-
-
-def test_a_stop_counts_within_its_buffer_of_passes(polish_case):
-    # a person's key is one exact stop by default
-    del polish_case.data["key"]["buffer_passes"]
-    assert result(polish_case, walk("p1")).result == "early"
-    assert result(polish_case, walk("p2")).result == "hit"
-    polish_case.data["key"]["buffer_passes"] = 1
-    assert result(polish_case, walk("p1")).result == "hit"
-    assert result(polish_case, walk("p3")).result == "hit"
-    late = result(polish_case, walk("p4"))
-    assert late.result == "late" and late.details["passes_late"] == 1
-    polish_case.data["key"]["buffer_passes"] = -1
-    assert any("buffer_passes" in p for p in check_case(polish_case).problems)
 
 
 def test_a_key_can_say_no_pass_is_the_stop(polish_case):
@@ -576,7 +562,7 @@ def test_polishing_stop_with_a_span_of_right_passes(tmp_path):
             "id": "span",
             "task": "milling-polishing-static",
             "passes": passes,
-            "key": {"stop_after": ["p2", "p3"], "buffer_passes": 0},
+            "key": {"stop_after": ["p2", "p3"]},
         },
     )
     assert check_case(case).ok

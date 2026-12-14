@@ -17,8 +17,8 @@ only watches, in the background, and the answer is in ``GET /gateway``.
 
 from __future__ import annotations
 
+import locale
 import logging
-import os
 import re
 import socket
 import threading
@@ -41,6 +41,7 @@ from fibsem.structures.system import (
     REMOTE_KEY,
     read_device_entries,
 )
+from fibsem.util.files import write_atomic
 from fibsem.util.tunnels import TunnelDown, Tunnels, valid_destination
 
 logger = logging.getLogger(__name__)
@@ -431,9 +432,7 @@ def _write(path: Path, text: str) -> None:
     backup = path.with_name(path.name + ".bak")
     if not backup.exists():
         backup.write_bytes(path.read_bytes())
-    partial = path.with_name(path.name + ".partial")
-    partial.write_text(text)
-    os.replace(partial, path)
+    write_atomic(path, text, encoding=locale.getpreferredencoding(False))
 
 
 def _read(path: Path) -> str:

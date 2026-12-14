@@ -103,7 +103,7 @@ cases are grouped by sets, not folders):
   experiment may hold only the FIB ones); the image from before the first pass
   is not a pass. The target thickness is the operator's for that grid when the
   run says one (notes, transcript); otherwise say which default you used.
-  The key is `stop_after` (the exact pass: `buffer_passes` is 0 unless set),
+  The key is `stop_after` (the exact pass),
   or `no_stop: true` when it stopped too soon and no saved pass is right. On
   the Cases page: Stop now, Stop before or Stop here set `stop_after`; Run
   another sets `no_stop`.

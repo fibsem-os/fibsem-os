@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ListFilter, Plus, X } from "lucide-react";
+import { ListFilter, Plus, Trash2, X } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
@@ -315,7 +315,13 @@ export function AblationsView() {
           )}
         </nav>
       </Side>
-      {shown && <Page key={`${shown.path}-${shown.hash}`} ablation={shown} />}
+      {shown && (
+        <Page
+          key={shown.path}
+          ablation={shown}
+          moved={setPicked}
+        />
+      )}
     </div>
   );
 }
@@ -413,7 +419,13 @@ function NewAblation({
 
 /** One ablation: its changes edited in place, what the agent gets, the file,
  * and the runs that used it on the right. */
-function Page({ ablation: a }: { ablation: Ablation }) {
+function Page({
+  ablation: a,
+  moved,
+}: {
+  ablation: Ablation;
+  moved: (name: string | null) => void;
+}) {
   const file = useQuery({
     queryKey: ["evals-ablation-file", a.path, a.hash],
     queryFn: () =>
@@ -426,7 +438,12 @@ function Page({ ablation: a }: { ablation: Ablation }) {
       <Split
         main={
           file.data ? (
-            <Editor ablation={a} text={file.data.text} data={file.data.data} />
+            <Editor
+              ablation={a}
+              text={file.data.text}
+              data={file.data.data}
+              moved={moved}
+            />
           ) : file.isError ? (
             <ErrorLine error={file.error} />
           ) : (
@@ -444,14 +461,19 @@ function Editor({
   ablation: a,
   text,
   data,
+  moved,
 }: {
   ablation: Ablation;
   text: string;
   data: FileData;
+  // the ablation now has this name, or none once deleted
+  moved: (name: string | null) => void;
 }) {
   const client = useQueryClient();
   const saved = draftOf(data);
   const [draft, setDraft] = useState(saved);
+  const [name, setName] = useState(a.name);
+  const [deleting, setDeleting] = useState(false);
   const [flat, setFlat] = useState(false);
   const options = useQuery({
     queryKey: ["evals-ablation-options", draft.playbook],
@@ -464,14 +486,40 @@ function Editor({
   const dirty =
     JSON.stringify(dataOf(draft, numbers)) !==
     JSON.stringify(dataOf(saved, numbers));
+  // Every edit is saved as it is made: there is no Save to forget.
   const save = useMutation({
-    mutationFn: () =>
+    mutationFn: (to: { draft: Draft; name: string }) =>
       call<{ name: string }>("/evals/ablations/save", {
-        name: a.name,
+        name: to.name,
         was: a.name,
-        data: dataOf(draft, numbers),
+        data: dataOf(to.draft, numbers),
       }),
-    onSuccess: () => client.invalidateQueries({ queryKey: KEY }),
+    onSuccess: async (r) => {
+      await client.invalidateQueries({ queryKey: KEY });
+      if (r.name !== a.name) moved(r.name);
+    },
+  });
+  useEffect(() => {
+    if (!dirty || !options.data) return;
+    const wait = setTimeout(() => save.mutate({ draft, name: a.name }), 600);
+    return () => clearTimeout(wait);
+  }, [draft]);
+  const rename = () => {
+    const to = name.trim();
+    if (to && to !== a.name) save.mutate({ draft, name: to });
+  };
+  const remove = useMutation({
+    mutationFn: () =>
+      call<{ name: string }>(
+        `/evals/ablations/${encodeURIComponent(a.name)}`,
+        undefined,
+        "DELETE",
+      ),
+    onSuccess: async () => {
+      setDeleting(false);
+      moved(null);
+      await client.invalidateQueries({ queryKey: KEY });
+    },
   });
   const change = (i: number, next: Change | null) =>
     setDraft({
@@ -484,7 +532,19 @@ function Editor({
     <div className="flex max-w-3xl flex-col gap-6 text-[13px]">
       <header className="flex items-start gap-3">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <h2 className="m-0 text-[15px] font-semibold">{a.name}</h2>
+          <input
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            onBlur={rename}
+            onKeyDown={(e) => e.key === "Enter" && rename()}
+            aria-label="Name"
+            title={
+              a.runs.length
+                ? "Renaming: its runs keep the old name"
+                : "Click to rename"
+            }
+            className="-mx-1 rounded border border-transparent bg-transparent px-1 py-0.5 text-[15px] font-semibold text-foreground hover:border-input focus:border-input focus:outline-none"
+          />
           <input
             value={draft.description}
             onChange={(e) =>
@@ -499,31 +559,70 @@ function Editor({
             <span className="font-mono">{a.hash}</span>
           </span>
         </div>
-        {dirty && (
-          <div className="flex shrink-0 items-center gap-1.5">
-            <Button
-              variant="ghost"
-              onClick={() => setDraft(saved)}
-              disabled={save.isPending}
-            >
-              Discard
-            </Button>
-            <Button
-              variant="primary"
-              onClick={() => save.mutate()}
-              disabled={save.isPending}
-              title="Saving changes the file's hash: later runs are a new setup"
-            >
-              {save.isPending ? "Saving…" : "Save"}
-            </Button>
-          </div>
+        {save.isPending && (
+          <span className="shrink-0 pt-1.5 text-[12px] text-muted-foreground">
+            Saving…
+          </span>
         )}
+        {save.isError && (
+          <Button
+            variant="ghost"
+            onClick={() => {
+              save.reset();
+              setDraft(saved);
+              setName(a.name);
+            }}
+          >
+            Undo
+          </Button>
+        )}
+        <button
+          onClick={() => setDeleting(true)}
+          title="Delete"
+          aria-label="Delete"
+          className={cn(ICON, "text-muted-foreground")}
+        >
+          <Trash2 size={16} />
+        </button>
       </header>
       {save.error && (
         <p className="m-0 -mt-4 text-[12px] text-destructive">
           {save.error.message}
         </p>
       )}
+      <Dialog open={deleting} onOpenChange={setDeleting}>
+        {deleting && (
+          <DialogContent
+            title={`Delete ${a.name}?`}
+            className="w-[min(420px,calc(100vw-32px))]"
+          >
+            <div className="flex flex-col gap-3 p-4 text-[13px]">
+              <p className="m-0">
+                Its file is deleted.
+                {a.runs.length > 0 &&
+                  " The runs that used it keep their own copy."}
+              </p>
+              {remove.error && (
+                <p className="m-0 text-[12px] text-destructive">
+                  {remove.error.message}
+                </p>
+              )}
+              <div className="flex justify-end gap-1.5">
+                <Button variant="ghost" onClick={() => setDeleting(false)}>
+                  Cancel
+                </Button>
+                <Button
+                  variant="danger"
+                  onClick={() => remove.mutate()}
+                  disabled={remove.isPending}
+                >
+                  Delete
+                </Button>
+              </div>
+            </div>
+          </DialogContent>
+        )}
+      </Dialog>
 
       <section className="flex flex-col gap-2">
         <Heading>
@@ -572,7 +671,7 @@ function Editor({
         <Heading>What the agent loads, against plain {a.playbook}</Heading>
         {dirty ? (
           <p className="m-0 text-muted-foreground">
-            Save to see the playbook it builds.
+            {save.isError ? "Not saved: see above." : "Saving…"}
           </p>
         ) : a.problem ? (
           <p className="m-0 text-destructive">{a.problem}</p>

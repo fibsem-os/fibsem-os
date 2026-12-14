@@ -238,8 +238,6 @@ def editor(case: Case) -> Dict[str, Any]:
             "stop_after": stop_passes(key),
             # the key says the stop lies past the saved passes
             "no_stop": polishing_task.no_stop(key),
-            # passes either side of the stop that still count as right
-            "buffer_passes": polishing_task.buffer_passes(key),
             "target_nm": (case.data.get("inputs") or {}).get("target_nm")
             or key.get("target_nm"),
         }
