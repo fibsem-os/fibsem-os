@@ -4,12 +4,7 @@ import { Canvas, Panel, AutoSave, Saver, Split, Stepper } from "./parts";
 
 /** The key with these good and second-tier cells: the old bad-cell fields
  * go, and second_tier only when there are some. */
-function pointsKey(
-  key: Key,
-  good: Point[],
-  second: Point[],
-  tolerance: number,
-): Key {
+function pointsKey(key: Key, good: Point[], second: Point[], tolerance: number): Key {
   const next: Key = { ...key, good, tolerance_um: tolerance };
   if (second.length) next.second_tier = second;
   else delete next.second_tier;
@@ -40,16 +35,9 @@ export function PointsEditor({
     setTolerance(e.tolerance_um);
   };
   useEffect(reset, [e]);
-  if (!e.picture)
-    return (
-      <p className="text-[13px] text-destructive">The overview is missing.</p>
-    );
+  if (!e.picture) return <p className="text-[13px] text-destructive">The overview is missing.</p>;
   if (!e.pixel_size_um)
-    return (
-      <p className="text-[13px] text-destructive">
-        The case has no pixel_size_um for its overview.
-      </p>
-    );
+    return <p className="text-[13px] text-destructive">The case has no pixel_size_um for its overview.</p>;
   const changed =
     JSON.stringify(good) !== JSON.stringify(e.good) ||
     JSON.stringify(second) !== JSON.stringify(e.second_tier ?? []) ||
@@ -58,9 +46,7 @@ export function PointsEditor({
   const rx = tolerance / e.pixel_size_um;
   const ry = rx * e.foreshortening;
   const near = (list: Point[], x: number, y: number) =>
-    list.findIndex(
-      (p) => Math.hypot((p.x_px - x) / rx, (p.y_px - y) / ry) <= 1,
-    );
+    list.findIndex((p) => Math.hypot((p.x_px - x) / rx, (p.y_px - y) / ry) <= 1);
   // a click marks a good cell, an alt-click a second-tier one; clicking a
   // mark of the same kind takes it off, of the other kind switches it
   const toggle = (x: number, y: number, alt: boolean) => {
@@ -92,12 +78,7 @@ export function PointsEditor({
   return (
     <Split
       main={
-        <Canvas
-          src={imageUrl(d.id, e.picture.path)}
-          size={e.picture.size}
-          onPick={toggle}
-          pixelUm={e.pixel_size_um}
-        >
+        <Canvas src={imageUrl(d.id, e.picture.path)} size={e.picture.size} onPick={toggle} pixelUm={e.pixel_size_um}>
           {good.map((p, i) => (
             <ellipse
               key={i}
@@ -127,22 +108,16 @@ export function PointsEditor({
       side={
         <>
           <p className="m-0 text-muted-foreground">
-            Click a cell to mark it good; click a mark to take it off. Mark
-            every cell you would mill: a pick on a cell left unmarked counts as
-            wrong.
+            Click a cell to mark it good; click a mark to take it off. Mark every cell you would mill: a pick on a cell
+            left unmarked counts as wrong.
           </p>
           <p className="m-0 text-muted-foreground">
-            Alt-click (option-click) marks a second-tier cell in yellow: one
-            you would mill if there were time. A pick on one is neither right nor
-            wrong.
+            Alt-click (option-click) marks a second-tier cell in yellow: one you would mill if there were time. A pick
+            on one is neither right nor wrong.
           </p>
           <div style={{ color: GOOD }}>{good.length} good cells</div>
           <div style={{ color: SECOND }}>{second.length} second-tier cells</div>
-          <AutoSave
-            next={changed ? pointsKey(d.key, good, second, tolerance) : null}
-            saver={saver}
-            discard={reset}
-          />
+          <AutoSave next={changed ? pointsKey(d.key, good, second, tolerance) : null} saver={saver} discard={reset} />
         </>
       }
       scoring={
@@ -158,9 +133,8 @@ export function PointsEditor({
             set={setTolerance}
           />
           <p className="m-0 leading-relaxed text-muted-foreground">
-            The agent's first {e.max_picks} picks count: each on a different
-            good cell is right, any other is wrong. It passes with at least one
-            right and at least {Math.round(e.min_good_fraction * 100)}% right.
+            The agent's first {e.max_picks} picks count: each on a different good cell is right, any other is wrong. It
+            passes with at least one right and at least {Math.round(e.min_good_fraction * 100)}% right.
           </p>
         </div>
       }

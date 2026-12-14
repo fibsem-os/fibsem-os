@@ -12,10 +12,7 @@ export type Scale = { size: [number, number]; pixel_m: [number, number] };
 
 /** How long *line* is on the sample, in metres. */
 export const lineMetres = (line: Line, scale: Scale) =>
-  Math.hypot(
-    (line.x2 - line.x1) * scale.pixel_m[0],
-    (line.y2 - line.y1) * scale.pixel_m[1],
-  );
+  Math.hypot((line.x2 - line.x1) * scale.pixel_m[0], (line.y2 - line.y1) * scale.pixel_m[1]);
 
 /**
  * An SVG over an image (in the image's px) for measuring: when *on*, a
@@ -60,8 +57,7 @@ export function Ruler({
   const up = () => {
     held.current = false;
     // a click, not a drag: no ruler
-    if (line && Math.hypot(line.x2 - line.x1, line.y2 - line.y1) < 2 * k)
-      setLine(null);
+    if (line && Math.hypot(line.x2 - line.x1, line.y2 - line.y1) < 2 * k) setLine(null);
   };
   const angle = line ? Math.atan2(line.y2 - line.y1, line.x2 - line.x1) : 0;
   const tick = (x: number, y: number) => {
@@ -80,10 +76,7 @@ export function Ruler({
     <svg
       viewBox={`0 0 ${w} ${h}`}
       preserveAspectRatio="none"
-      className={cn(
-        "absolute inset-0 h-full w-full",
-        on ? "cursor-crosshair" : "pointer-events-none",
-      )}
+      className={cn("absolute inset-0 h-full w-full", on ? "cursor-crosshair" : "pointer-events-none")}
       onPointerDown={down}
       onPointerMove={move}
       onPointerUp={up}

@@ -23,11 +23,7 @@ export function PairEditor({
   };
   useEffect(reset, [e]);
   if (!e.picture || !e.sem)
-    return (
-      <p className="text-[13px] text-destructive">
-        The {e.sem ? "FIB" : "SEM"} image is missing.
-      </p>
-    );
+    return <p className="text-[13px] text-destructive">The {e.sem ? "FIB" : "SEM"} image is missing.</p>;
   const moved = JSON.stringify(target) !== JSON.stringify(e.target_px);
   const changed = moved || tolerance !== e.tolerance_um;
   const px = e.pixel_size_um ? 1 / e.pixel_size_um : 0;
@@ -41,9 +37,7 @@ export function PairEditor({
       main={
         <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
           <div className="flex flex-col gap-1">
-            <span className="text-[12px] text-muted-foreground">
-              SEM: its centre
-            </span>
+            <span className="text-[12px] text-muted-foreground">SEM: its centre</span>
             <Canvas src={imageUrl(d.id, e.sem.path)} size={e.sem.size}>
               <path
                 d={`M${sw / 2 - arm} ${sh / 2}H${sw / 2 + arm}M${sw / 2} ${sh / 2 - arm}V${sh / 2 + arm}`}
@@ -53,16 +47,12 @@ export function PairEditor({
             </Canvas>
           </div>
           <div className="flex flex-col gap-1">
-            <span className="text-[12px] text-muted-foreground">
-              FIB: the same point
-            </span>
+            <span className="text-[12px] text-muted-foreground">FIB: the same point</span>
             <Canvas
               src={imageUrl(d.id, e.picture.path)}
               size={e.picture.size}
               pixelUm={e.pixel_size_um}
-              onDrag={(x, y) =>
-                setTarget({ x: Math.round(x), y: Math.round(y) })
-              }
+              onDrag={(x, y) => setTarget({ x: Math.round(x), y: Math.round(y) })}
             >
               {target && (
                 <>
@@ -92,15 +82,10 @@ export function PairEditor({
       side={
         <>
           <p className="m-0 text-muted-foreground">
-            Drag the mark on the FIB image to the feature at the SEM image's
-            centre.
+            Drag the mark on the FIB image to the feature at the SEM image's centre.
           </p>
           <AutoSave
-            next={
-              changed
-                ? { ...d.key, target_px: target, tolerance_um: tolerance }
-                : null
-            }
+            next={changed ? { ...d.key, target_px: target, tolerance_um: tolerance } : null}
             saver={saver}
             discard={reset}
           />

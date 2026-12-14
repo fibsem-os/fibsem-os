@@ -43,8 +43,7 @@ export function CaseView({ id }: { id: string }) {
     onSuccess: done,
   });
   const mark = useMutation({
-    mutationFn: (status: string) =>
-      call<CaseDetail>(`${casePath(id)}/status`, { status }),
+    mutationFn: (status: string) => call<CaseDetail>(`${casePath(id)}/status`, { status }),
     onSuccess: done,
   });
   const park = useMutation({
@@ -66,10 +65,7 @@ export function CaseView({ id }: { id: string }) {
     return true;
   });
   if (detail.isError) return <ErrorLine error={detail.error} className="p-4" />;
-  if (!detail.data)
-    return (
-      <p className="p-4 text-[13px] text-muted-foreground">Reading the case…</p>
-    );
+  if (!detail.data) return <p className="p-4 text-[13px] text-muted-foreground">Reading the case…</p>;
   const d = detail.data;
   const e = d.editor;
   const saver: Saver = {
@@ -79,42 +75,24 @@ export function CaseView({ id }: { id: string }) {
     undo: () => undo.mutate(),
     canUndo: d.edits > 0 && d.last?.action === "edit",
   };
-  const info: Panel = (tools, scoring) => (
-    <Info d={d} tools={tools} scoring={scoring} />
-  );
+  const info: Panel = (tools, scoring) => <Info d={d} tools={tools} scoring={scoring} />;
   return (
     <div className="flex flex-col gap-3 p-4">
       <header className="flex items-center gap-2">
         <StatusIcon status={d.status} />
         <h2 className="m-0 truncate text-[15px] font-semibold">{d.id}</h2>
         <span className="ml-auto flex items-center gap-2 text-[12px]">
-          {(mark.error || park.error) && (
-            <span className="text-destructive">
-              {String(mark.error ?? park.error)}
-            </span>
-          )}
+          {(mark.error || park.error) && <span className="text-destructive">{String(mark.error ?? park.error)}</span>}
           <SetsButton id={d.id} ready={d.status === "ready"} />
-          <ParkButton
-            parked={d.key_status === "parked"}
-            busy={park.isPending}
-            park={park.mutate}
-          />
+          <ParkButton parked={d.key_status === "parked"} busy={park.isPending} park={park.mutate} />
           {d.key_status === "parked" ? null : d.status === "ready" ? (
-            <Button
-              variant="ghost"
-              disabled={mark.isPending}
-              onClick={() => mark.mutate("draft")}
-            >
+            <Button variant="ghost" disabled={mark.isPending} onClick={() => mark.mutate("draft")}>
               Back to draft
             </Button>
           ) : (
             <Button
               disabled={!canMark}
-              title={
-                d.problems.length
-                  ? "Fix the key's problems first"
-                  : "The key is right: use this case (R)"
-              }
+              title={d.problems.length ? "Fix the key's problems first" : "The key is right: use this case (R)"}
               onClick={() => mark.mutate("ready")}
             >
               Mark ready
@@ -125,8 +103,7 @@ export function CaseView({ id }: { id: string }) {
       <CaseBar d={d} />
       {d.key_status === "parked" && (
         <div className="text-[12px] text-muted-foreground">
-          Parked: {String(d.key.status ?? "").replace(/^parked:?\s*/i, "")}.
-          Runs leave this case out.
+          Parked: {String(d.key.status ?? "").replace(/^parked:?\s*/i, "")}. Runs leave this case out.
         </div>
       )}
       {d.problems.map((p, i) => (
@@ -134,18 +111,10 @@ export function CaseView({ id }: { id: string }) {
           {p}
         </div>
       ))}
-      {e.kind === "points" && (
-        <PointsEditor d={d} e={e} saver={saver} info={info} />
-      )}
-      {e.kind === "target" && (
-        <TargetEditor d={d} e={e} saver={saver} info={info} />
-      )}
-      {e.kind === "pair" && (
-        <PairEditor d={d} e={e} saver={saver} info={info} />
-      )}
-      {e.kind === "stop" && (
-        <StopEditor d={d} e={e} saver={saver} info={info} />
-      )}
+      {e.kind === "points" && <PointsEditor d={d} e={e} saver={saver} info={info} />}
+      {e.kind === "target" && <TargetEditor d={d} e={e} saver={saver} info={info} />}
+      {e.kind === "pair" && <PairEditor d={d} e={e} saver={saver} info={info} />}
+      {e.kind === "stop" && <StopEditor d={d} e={e} saver={saver} info={info} />}
       {e.kind === "view" && <ViewOnly d={d} e={e} info={info} />}
     </div>
   );
@@ -153,15 +122,7 @@ export function CaseView({ id }: { id: string }) {
 
 // Park sets a case aside with a reason (runs leave it out, Mark ready waits);
 // Unpark takes it back as it was.
-function ParkButton({
-  parked,
-  busy,
-  park,
-}: {
-  parked: boolean;
-  busy: boolean;
-  park: (reason: string | null) => void;
-}) {
+function ParkButton({ parked, busy, park }: { parked: boolean; busy: boolean; park: (reason: string | null) => void }) {
   const [asking, setAsking] = useState(false);
   const [reason, setReason] = useState("");
   if (parked)
@@ -172,11 +133,7 @@ function ParkButton({
     );
   if (!asking)
     return (
-      <Button
-        variant="ghost"
-        title="Set this case aside: runs leave it out"
-        onClick={() => setAsking(true)}
-      >
+      <Button variant="ghost" title="Set this case aside: runs leave it out" onClick={() => setAsking(true)}>
         Park
       </Button>
     );
@@ -215,20 +172,14 @@ function ParkButton({
 export function CasesView({ start = null }: { start?: string | null }) {
   const list = useQuery({
     queryKey: ["evals-casebook-list"],
-    queryFn: () =>
-      call<{ root: string; roots: string[]; cases: CaseRow[] }>("/evals/cases"),
+    queryFn: () => call<{ root: string; roots: string[]; cases: CaseRow[] }>("/evals/cases"),
   });
   const [picked, setPicked] = useState<string | null>(start);
   useEffect(() => {
     if (!picked && list.data?.cases.length) setPicked(list.data.cases[0].ref);
   }, [picked, list.data]);
   if (list.isError) return <ErrorLine error={list.error} className="p-4" />;
-  if (!list.data)
-    return (
-      <p className="p-4 text-[13px] text-muted-foreground">
-        Reading the cases…
-      </p>
-    );
+  if (!list.data) return <p className="p-4 text-[13px] text-muted-foreground">Reading the cases…</p>;
   if (!list.data.root)
     return (
       <p className="p-4 text-[13px] text-muted-foreground">
@@ -237,19 +188,13 @@ export function CasesView({ start = null }: { start?: string | null }) {
       </p>
     );
   if (!list.data.cases.length)
-    return (
-      <p className="p-4 text-[13px] text-muted-foreground">
-        No cases in {list.data.root} yet.
-      </p>
-    );
+    return <p className="p-4 text-[13px] text-muted-foreground">No cases in {list.data.root} yet.</p>;
   return (
     <div className="flex min-h-0 flex-1 overflow-hidden">
       <Side>
         <CaseList rows={list.data.cases} picked={picked} pick={setPicked} />
       </Side>
-      <div className="min-w-0 flex-1 overflow-y-auto">
-        {picked && <CaseView key={picked} id={picked} />}
-      </div>
+      <div className="min-w-0 flex-1 overflow-y-auto">{picked && <CaseView key={picked} id={picked} />}</div>
     </div>
   );
 }

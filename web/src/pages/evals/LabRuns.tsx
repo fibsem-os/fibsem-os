@@ -2,14 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useMemo, useState } from "react";
 import { duration } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import {
-  Bar,
-  call,
-  Filter,
-  fraction,
-  percent,
-  SearchBox,
-} from "@/pages/evals/ui";
+import { Bar, call, Filter, fraction, percent, SearchBox } from "@/pages/evals/ui";
 import { ACCENT_COLOR, TEXT_MUTED_COLOR } from "@/lib/tokens";
 
 // Lab runs: real AutoLamella runs on a microscope, by the agent or by
@@ -55,8 +48,7 @@ const colour = (ranBy: string) => (ranBy === "agent" ? AGENT : PLAIN);
 
 const day = (date: string | null) => (date ? date.slice(0, 10) : "undated");
 
-const distinct = (runs: LabRun[], pick: (r: LabRun) => string) =>
-  [...new Set(runs.map(pick))].sort();
+const distinct = (runs: LabRun[], pick: (r: LabRun) => string) => [...new Set(runs.map(pick))].sort();
 
 export function LabRunsView() {
   const runs = useQuery({
@@ -78,10 +70,7 @@ export function LabRunsView() {
           (!sample || r.sample === sample) &&
           (!month || day(r.date).startsWith(month)) &&
           (!ranBy || r.ran_by === ranBy) &&
-          (!text ||
-            `${r.label} ${r.experiment.name} ${r.folder}`
-              .toLowerCase()
-              .includes(text.toLowerCase())),
+          (!text || `${r.label} ${r.experiment.name} ${r.folder}`.toLowerCase().includes(text.toLowerCase())),
       ),
     [all, instrument, sample, month, ranBy, text],
   );
@@ -96,24 +85,9 @@ export function LabRunsView() {
           options={distinct(all, (r) => r.instrument)}
           set={setInstrument}
         />
-        <Filter
-          label="Sample"
-          value={sample}
-          options={distinct(all, (r) => r.sample)}
-          set={setSample}
-        />
-        <Filter
-          label="Month"
-          value={month}
-          options={distinct(all, (r) => day(r.date).slice(0, 7))}
-          set={setMonth}
-        />
-        <Filter
-          label="Ran by"
-          value={ranBy}
-          options={distinct(all, (r) => r.ran_by)}
-          set={setRanBy}
-        />
+        <Filter label="Sample" value={sample} options={distinct(all, (r) => r.sample)} set={setSample} />
+        <Filter label="Month" value={month} options={distinct(all, (r) => day(r.date).slice(0, 7))} set={setMonth} />
+        <Filter label="Ran by" value={ranBy} options={distinct(all, (r) => r.ran_by)} set={setRanBy} />
         <span className="ml-auto text-[12px] text-muted-foreground">
           {shown.length} of {all.length} runs
         </span>
@@ -125,15 +99,14 @@ export function LabRunsView() {
       )}
       {runs.data && !runs.data.folder && (
         <p className="p-4 text-[13px] text-muted-foreground">
-          No lab runs folder yet: add one under Folders (top right), and add
-          runs to it with python -m fibsem.ai.evals import-run EXPERIMENT --out
-          LAB.
+          No lab runs folder yet: add one under Folders (top right), and add runs to it with python -m fibsem.ai.evals
+          import-run EXPERIMENT --out LAB.
         </p>
       )}
       {runs.data?.folder && all.length === 0 && (
         <p className="p-4 text-[13px] text-muted-foreground">
-          No lab runs in {runs.data.folder} yet. Add one with python -m
-          fibsem.ai.evals import-run EXPERIMENT --out {runs.data.folder}.
+          No lab runs in {runs.data.folder} yet. Add one with python -m fibsem.ai.evals import-run EXPERIMENT --out{" "}
+          {runs.data.folder}.
         </p>
       )}
       {shown.length > 0 && (
@@ -147,15 +120,7 @@ export function LabRunsView() {
   );
 }
 
-function RunTable({
-  runs,
-  picked,
-  pick,
-}: {
-  runs: LabRun[];
-  picked?: string;
-  pick: (folder: string) => void;
-}) {
+function RunTable({ runs, picked, pick }: { runs: LabRun[]; picked?: string; pick: (folder: string) => void }) {
   return (
     <table className="min-w-[520px] flex-[1_1_520px] border-collapse text-[13px]">
       <thead>
@@ -172,10 +137,7 @@ function RunTable({
           <tr
             key={r.folder}
             onClick={() => pick(r.folder)}
-            className={cn(
-              "cursor-pointer border-t border-border hover:bg-accent",
-              r.folder === picked && "bg-accent",
-            )}
+            className={cn("cursor-pointer border-t border-border hover:bg-accent", r.folder === picked && "bg-accent")}
           >
             <td className="py-1.5 pr-3">
               <div>{r.label}</div>
@@ -184,26 +146,17 @@ function RunTable({
               </div>
             </td>
             <td className="py-1.5 pr-3">
-              <span
-                className="mr-1.5 inline-block size-2 rounded-full"
-                style={{ background: colour(r.ran_by) }}
-              />
+              <span className="mr-1.5 inline-block size-2 rounded-full" style={{ background: colour(r.ran_by) }} />
               {r.ran_by}
             </td>
             <td className="py-1.5 pr-3 text-right tabular-nums">
               {r.good}/{r.tried}
               {r.graded < r.tried && (
-                <span className="ml-1 text-[11px] text-[var(--fibsem-warn-color)]">
-                  {r.tried - r.graded} to grade
-                </span>
+                <span className="ml-1 text-[11px] text-[var(--fibsem-warn-color)]">{r.tried - r.graded} to grade</span>
               )}
             </td>
-            <td className="py-1.5 pr-3 text-right tabular-nums">
-              {percent(r.yield)}
-            </td>
-            <td className="py-1.5 text-right tabular-nums">
-              {duration(r.total_s)}
-            </td>
+            <td className="py-1.5 pr-3 text-right tabular-nums">{percent(r.yield)}</td>
+            <td className="py-1.5 text-right tabular-nums">{duration(r.total_s)}</td>
           </tr>
         ))}
       </tbody>
@@ -211,31 +164,17 @@ function RunTable({
   );
 }
 
-function YieldBars({
-  runs,
-  picked,
-  pick,
-}: {
-  runs: LabRun[];
-  picked?: string;
-  pick: (folder: string) => void;
-}) {
+function YieldBars({ runs, picked, pick }: { runs: LabRun[]; picked?: string; pick: (folder: string) => void }) {
   return (
     <figure className="m-0 min-w-[240px] flex-[1_1_260px]">
       <figcaption className="mb-2 flex gap-3 text-[12px] text-muted-foreground">
         Yield per run
         <span>
-          <span
-            className="mr-1 inline-block size-2 rounded-sm"
-            style={{ background: AGENT }}
-          />
+          <span className="mr-1 inline-block size-2 rounded-sm" style={{ background: AGENT }} />
           agent
         </span>
         <span>
-          <span
-            className="mr-1 inline-block size-2 rounded-sm"
-            style={{ background: PLAIN }}
-          />
+          <span className="mr-1 inline-block size-2 rounded-sm" style={{ background: PLAIN }} />
           AutoLamella
         </span>
       </figcaption>
@@ -249,13 +188,9 @@ function YieldBars({
             r.folder === picked ? "opacity-100" : "opacity-70 hover:opacity-100",
           )}
         >
-          <span className="w-24 truncate text-[11px] text-muted-foreground">
-            {r.label}
-          </span>
+          <span className="w-24 truncate text-[11px] text-muted-foreground">{r.label}</span>
           <Bar fraction={r.yield ?? 0} colour={colour(r.ran_by)} />
-          <span className="w-9 text-right text-[11px] tabular-nums">
-            {percent(r.yield)}
-          </span>
+          <span className="w-9 text-right text-[11px] tabular-nums">{percent(r.yield)}</span>
         </button>
       ))}
     </figure>
@@ -265,12 +200,8 @@ function YieldBars({
 function Box({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="min-w-[200px] flex-1 rounded border border-border p-3">
-      <h3 className="m-0 mb-2 text-[12px] font-semibold text-muted-foreground">
-        {title}
-      </h3>
-      <dl className="m-0 grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-[13px]">
-        {children}
-      </dl>
+      <h3 className="m-0 mb-2 text-[12px] font-semibold text-muted-foreground">{title}</h3>
+      <dl className="m-0 grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-[13px]">{children}</dl>
     </section>
   );
 }
@@ -299,8 +230,7 @@ function Details({ run }: { run: LabRun }) {
       <h2 className="m-0 text-[14px] font-semibold">
         {run.label}
         <span className="ml-2 text-[12px] font-normal text-muted-foreground">
-          {run.experiment.name} · {day(run.date)} · {run.instrument} ·{" "}
-          {run.sample}
+          {run.experiment.name} · {day(run.date)} · {run.instrument} · {run.sample}
         </span>
       </h2>
       <div className="flex flex-wrap gap-3">
@@ -311,22 +241,13 @@ function Details({ run }: { run: LabRun }) {
         </Box>
         <Box title="Time">
           <Fact name="Per good site" value={duration(run.per_good_site_s)} />
-          <Fact
-            name="Screening per grid"
-            value={duration(run.screening_per_grid_s)}
-          />
+          <Fact name="Screening per grid" value={duration(run.screening_per_grid_s)} />
           <Fact name="Total" value={duration(run.total_s)} />
         </Box>
         {agent && (
           <Box title="Agent">
-            <Fact
-              name="Agreed with outcome"
-              value={fraction(run.agreement.agreed, run.agreement.of)}
-            />
-            <Fact
-              name="Decisions passed"
-              value={fraction(run.decisions.passed, run.decisions.of)}
-            />
+            <Fact name="Agreed with outcome" value={fraction(run.agreement.agreed, run.agreement.of)} />
+            <Fact name="Decisions passed" value={fraction(run.decisions.passed, run.decisions.of)} />
           </Box>
         )}
       </div>
@@ -346,38 +267,22 @@ function Details({ run }: { run: LabRun }) {
                 <td className="py-1 pr-3">{s.name}</td>
                 <td className={cn("py-1 pr-3", OUTCOME_COLOURS[s.outcome])}>
                   {s.outcome}
-                  {s.why && (
-                    <span className="ml-1 text-muted-foreground">
-                      · {s.why}
-                    </span>
-                  )}
+                  {s.why && <span className="ml-1 text-muted-foreground">· {s.why}</span>}
                 </td>
-                {agent && (
-                  <td className="py-1 pr-3 text-muted-foreground">
-                    {s.agent ?? "–"}
-                  </td>
-                )}
-                <td className="py-1 text-right tabular-nums">
-                  {duration(s.seconds)}
-                </td>
+                {agent && <td className="py-1 pr-3 text-muted-foreground">{s.agent ?? "–"}</td>}
+                <td className="py-1 text-right tabular-nums">{duration(s.seconds)}</td>
               </tr>
             ))}
           </tbody>
         </table>
         {tasks.length > 0 && (
           <figure className="m-0 min-w-[240px] flex-[1_1_260px]">
-            <figcaption className="mb-2 text-[12px] text-muted-foreground">
-              Time per site by task (mean)
-            </figcaption>
+            <figcaption className="mb-2 text-[12px] text-muted-foreground">Time per site by task (mean)</figcaption>
             {tasks.map(([task, seconds]) => (
               <div key={task} className="flex items-center gap-2 py-0.5">
-                <span className="w-28 truncate text-[11px] text-muted-foreground">
-                  {task}
-                </span>
+                <span className="w-28 truncate text-[11px] text-muted-foreground">{task}</span>
                 <Bar fraction={seconds / longest} colour={colour(run.ran_by)} />
-                <span className="w-14 text-right text-[11px] tabular-nums">
-                  {duration(seconds)}
-                </span>
+                <span className="w-14 text-right text-[11px] tabular-nums">{duration(seconds)}</span>
               </div>
             ))}
           </figure>

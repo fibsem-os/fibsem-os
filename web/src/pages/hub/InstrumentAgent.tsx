@@ -22,8 +22,7 @@ export function InstrumentAgentPage({ name, session }: { name?: string; session?
   useEventLoop();
   const agents = useHubAgents();
   // The session on this hub computer, whose files the Hub can show.
-  const onHubPc =
-    session ?? agents.data?.agents.find((a) => a.instrument === name && a.state !== "ended")?.session_id;
+  const onHubPc = session ?? agents.data?.agents.find((a) => a.instrument === name && a.state !== "ended")?.session_id;
   const here = name !== undefined ? agentPagePath(name) : sessionPagePath(session ?? "");
   useEffect(() => {
     // A link on the page to another page (the microscope, a lamella): those
@@ -55,11 +54,7 @@ export function InstrumentAgentPage({ name, session }: { name?: string; session?
     <div className="flex h-full flex-col overflow-hidden sm:flex-row">
       <HubSidebar current={{ instrument: name, session }} go={(to) => location.assign(hubPath(to))} />
       <div className="min-h-0 min-w-0 flex-1 overflow-auto">
-        <AgentPage
-          extraTabs={extraTabs}
-          noInstrument={name === undefined}
-          folder={folder}
-        />
+        <AgentPage extraTabs={extraTabs} noInstrument={name === undefined} folder={folder} />
       </div>
     </div>
   );

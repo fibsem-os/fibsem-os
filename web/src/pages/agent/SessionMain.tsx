@@ -118,7 +118,9 @@ function PlanList({ plan, onOpen }: { plan: AgentPlan; onOpen: () => void }) {
                   <Circle size={9} className={cn(on && "text-primary")} fill={on ? "currentColor" : "none"} />
                 )}
               </span>
-              <span className={cn("min-w-0 flex-1 break-words", step.done ? "text-muted-foreground" : on && "font-medium")}>
+              <span
+                className={cn("min-w-0 flex-1 break-words", step.done ? "text-muted-foreground" : on && "font-medium")}
+              >
                 {step.text.replace(TASK_TAG, "")}
               </span>
               {count && <span className="shrink-0 text-[12.5px] text-muted-foreground">{count}</span>}
@@ -171,9 +173,13 @@ export function SessionMain({
             : "idle";
   const started = session?.started ? Date.parse(session.started) : NaN;
   const status = [
-    { running: "Running", waiting: "Waiting on you", stopped: "Run stopped", ended: "Session ended", idle: "No session" }[
-      tone
-    ],
+    {
+      running: "Running",
+      waiting: "Waiting on you",
+      stopped: "Run stopped",
+      ended: "Session ended",
+      idle: "No session",
+    }[tone],
     tone === "stopped" && workflow?.failed?.at ? clock(workflow.failed.at, true) : null,
     !ended && !Number.isNaN(started) ? duration((now - started) / 1000) : null,
     ended ? null : deadline(session ?? undefined),

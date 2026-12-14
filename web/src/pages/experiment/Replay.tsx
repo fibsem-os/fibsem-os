@@ -362,8 +362,7 @@ export function Replay() {
   if (timeline.error instanceof ApiError && timeline.error.status === 404)
     return <div className="text-[13px] text-muted-foreground">{timeline.error.message}</div>;
   // A failed re-read keeps the record on screen.
-  if (timeline.error && !timeline.data)
-    return <ErrorLine error={timeline.error} />;
+  if (timeline.error && !timeline.data) return <ErrorLine error={timeline.error} />;
   if (!events.length) return <div className="text-[13px] text-muted-foreground">Nothing has been recorded yet.</div>;
 
   const go = (to: number) => {

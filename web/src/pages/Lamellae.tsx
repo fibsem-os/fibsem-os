@@ -37,13 +37,22 @@ function LamellaCard(props: {
       {...props}
       picture={
         <>
-          {p && <img className="block size-full object-contain" alt="" src={`data:image/jpeg;base64,${p.image_b64_jpeg}`} />}
-          {thumb.isError && <div className="flex size-full items-center justify-center text-[12px] text-muted-foreground">No thumbnail yet</div>}
+          {p && (
+            <img className="block size-full object-contain" alt="" src={`data:image/jpeg;base64,${p.image_b64_jpeg}`} />
+          )}
+          {thumb.isError && (
+            <div className="flex size-full items-center justify-center text-[12px] text-muted-foreground">
+              No thumbnail yet
+            </div>
+          )}
         </>
       }
       badge={
         verdict && (
-          <span className="flex items-center gap-1.5 text-[12px] text-muted-foreground" title={defect?.reason || undefined}>
+          <span
+            className="flex items-center gap-1.5 text-[12px] text-muted-foreground"
+            title={defect?.reason || undefined}
+          >
             <span className={cn("inline-block size-2.5 rounded-full", verdict[1])} />
             {verdict[0]}
           </span>

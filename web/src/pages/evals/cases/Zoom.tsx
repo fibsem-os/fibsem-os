@@ -1,10 +1,4 @@
-import {
-  type CSSProperties,
-  type ReactNode,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
 import { roundLength } from "@/components/layer-view";
 import * as fmt from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -22,8 +16,7 @@ function zoomed(view: View, by: number, box: DOMRect, px: number, py: number) {
 
 /** *view* moved back so the picture still covers the whole box. */
 function held(view: View, box: DOMRect): View {
-  const clamp = (v: number, size: number) =>
-    Math.min(0, Math.max(size * (1 - view.s), v));
+  const clamp = (v: number, size: number) => Math.min(0, Math.max(size * (1 - view.s), v));
   return {
     s: view.s,
     x: clamp(view.x, box.width),
@@ -75,10 +68,7 @@ export function Zoom({
     return () => seen.disconnect();
   }, []);
   // metres per screen px, at this zoom
-  const perScreenPx =
-    scale && across > 0
-      ? (scale.metresPerPx * scale.widthPx) / (across * view.s)
-      : null;
+  const perScreenPx = scale && across > 0 ? (scale.metresPerPx * scale.widthPx) / (across * view.s) : null;
   const bar = perScreenPx ? roundLength((perScreenPx * across) / 5) : null;
 
   // React's wheel listener can't stop the page scrolling
@@ -89,11 +79,7 @@ export function Zoom({
       e.preventDefault();
       const r = el.getBoundingClientRect();
       // a pinch comes as a wheel with ctrl held, in small steps
-      const by = e.ctrlKey
-        ? Math.exp(-e.deltaY * 0.01)
-        : e.deltaY < 0
-          ? 1.2
-          : 1 / 1.2;
+      const by = e.ctrlKey ? Math.exp(-e.deltaY * 0.01) : e.deltaY < 0 ? 1.2 : 1 / 1.2;
       setView((v) => zoomed(v, by, r, e.clientX - r.left, e.clientY - r.top));
     };
     el.addEventListener("wheel", wheel, { passive: false });
@@ -109,17 +95,11 @@ export function Zoom({
   return (
     <div
       ref={box}
-      className={cn(
-        "group/zoom relative touch-none overflow-hidden",
-        className,
-      )}
+      className={cn("group/zoom relative touch-none overflow-hidden", className)}
       style={style}
       onContextMenu={(e) => e.preventDefault()}
       onPointerDownCapture={(e) => {
-        const moves =
-          e.button === 1 ||
-          e.button === 2 ||
-          (e.button === 0 && (e.shiftKey || dragMoves));
+        const moves = e.button === 1 || e.button === 2 || (e.button === 0 && (e.shiftKey || dragMoves));
         if (!moves || !zoomedIn) return;
         e.stopPropagation();
         e.preventDefault();
@@ -153,11 +133,7 @@ export function Zoom({
       onDoubleClick={(e) => {
         if (dragMoves) {
           const r = e.currentTarget.getBoundingClientRect();
-          setView((v) =>
-            v.s > 1
-              ? FIT
-              : zoomed(v, 3, r, e.clientX - r.left, e.clientY - r.top),
-          );
+          setView((v) => (v.s > 1 ? FIT : zoomed(v, 3, r, e.clientX - r.left, e.clientY - r.top)));
         }
       }}
     >
@@ -177,10 +153,7 @@ export function Zoom({
       {bar && perScreenPx && (
         <div className="pointer-events-none absolute bottom-2 right-2 flex flex-col items-center gap-1 rounded-sm bg-black/60 px-1.5 py-1 text-[11px] leading-none text-white">
           <span>{fmt.length(bar)}</span>
-          <span
-            className="block h-1 bg-white"
-            style={{ width: bar / perScreenPx }}
-          />
+          <span className="block h-1 bg-white" style={{ width: bar / perScreenPx }} />
         </div>
       )}
       <div
@@ -188,19 +161,13 @@ export function Zoom({
           "absolute right-2 top-2 flex items-center gap-0.5 rounded border border-border bg-background/85 p-0.5 text-[11px] text-foreground transition-opacity",
           !zoomedIn && "opacity-0 group-hover/zoom:opacity-100",
         )}
-        title={
-          dragMoves
-            ? "Scroll to zoom; drag to move"
-            : "Scroll to zoom; right-drag or Shift-drag to move"
-        }
+        title={dragMoves ? "Scroll to zoom; drag to move" : "Scroll to zoom; right-drag or Shift-drag to move"}
         onPointerDownCapture={(e) => e.stopPropagation()}
       >
         <ZoomButton label="Zoom out" onClick={() => step(1 / 1.5)}>
           −
         </ZoomButton>
-        <span className="w-9 text-center tabular-nums">
-          {Math.round(view.s * 100)}%
-        </span>
+        <span className="w-9 text-center tabular-nums">{Math.round(view.s * 100)}%</span>
         <ZoomButton label="Zoom in" onClick={() => step(1.5)}>
           +
         </ZoomButton>
@@ -212,15 +179,7 @@ export function Zoom({
   );
 }
 
-function ZoomButton({
-  label,
-  onClick,
-  children,
-}: {
-  label: string;
-  onClick: () => void;
-  children: ReactNode;
-}) {
+function ZoomButton({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {
   return (
     <button
       type="button"

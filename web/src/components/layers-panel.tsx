@@ -121,7 +121,9 @@ function RangeSlider({
           aria-valuemax={ROUND(r1)}
           className={cn(
             "absolute top-px -ml-[6.5px] size-[13px] cursor-ew-resize rounded-full border focus-visible:outline-2 focus-visible:outline-link",
-            auto ? "border-[var(--fibsem-gray-primary-color)] bg-[var(--fibsem-gray-primary-color)]" : "border-primary bg-foreground",
+            auto
+              ? "border-[var(--fibsem-gray-primary-color)] bg-[var(--fibsem-gray-primary-color)]"
+              : "border-primary bg-foreground",
           )}
           style={{ left: left(clim[end]) }}
           onPointerDown={grab}
@@ -291,7 +293,12 @@ export function LayersPanel({
               {l.visible ? <Eye size={16} /> : <EyeOff size={16} />}
             </button>
             <Swatch color={l.look.color} />
-            <span className={cn("min-w-0 flex-1 truncate", l.visible ? "text-foreground" : "text-[var(--fibsem-disabled-text-color)]")}>
+            <span
+              className={cn(
+                "min-w-0 flex-1 truncate",
+                l.visible ? "text-foreground" : "text-[var(--fibsem-disabled-text-color)]",
+              )}
+            >
               {l.name}
             </span>
           </div>

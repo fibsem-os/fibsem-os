@@ -8,8 +8,7 @@ import { Line, Ruler, lineMetres } from "./Ruler";
 import * as fmt from "@/lib/format";
 import { Dot } from "../ui";
 
-export const nm = (value?: number | null) =>
-  value == null ? "-" : `${Math.round(value)} nm`;
+export const nm = (value?: number | null) => (value == null ? "-" : `${Math.round(value)} nm`);
 
 /** Polishing: one pass large, the passes below in order, opening on the last
  * pass the run polished. The key is where stopping is right, one pass or a
@@ -33,9 +32,7 @@ export function StopEditor({
   const [at, setAt] = useState(lastAt);
   // the ruler: on or off, and one line per beam, kept from pass to pass
   const [measuring, setMeasuring] = useState(false);
-  const [lines, setLines] = useState<{ sem?: Line | null; fib?: Line | null }>(
-    {},
-  );
+  const [lines, setLines] = useState<{ sem?: Line | null; fib?: Line | null }>({});
   const reset = () => {
     setStop(e.stop_after);
     setNoStop(e.no_stop);
@@ -49,8 +46,7 @@ export function StopEditor({
     setMeasuring(on);
     if (!on) setLines({});
   };
-  const step = (by: number) =>
-    setAt((i) => Math.min(Math.max(i + by, 0), names.length - 1));
+  const step = (by: number) => setAt((i) => Math.min(Math.max(i + by, 0), names.length - 1));
   useKeys({
     arrowleft: () => step(-1),
     arrowright: () => step(1),
@@ -58,20 +54,11 @@ export function StopEditor({
     escape: () => measure(false),
   });
   const pass = e.passes[at];
-  if (!pass)
-    return (
-      <p className="text-[13px] text-destructive">The case has no passes.</p>
-    );
-  const changed =
-    JSON.stringify(stop) !== JSON.stringify(e.stop_after) ||
-    noStop !== e.no_stop;
+  if (!pass) return <p className="text-[13px] text-destructive">The case has no passes.</p>;
+  const changed = JSON.stringify(stop) !== JSON.stringify(e.stop_after) || noStop !== e.no_stop;
   // the passes that count as right: the stop, or every pass of its span
-  const ends = (noStop ? [] : stop)
-    .map((s) => names.indexOf(s))
-    .filter((i) => i >= 0);
-  const right = ends.length
-    ? names.slice(Math.min(...ends), Math.max(...ends) + 1)
-    : [];
+  const ends = (noStop ? [] : stop).map((s) => names.indexOf(s)).filter((i) => i >= 0);
+  const right = ends.length ? names.slice(Math.min(...ends), Math.max(...ends) + 1) : [];
   const spanText = right.length
     ? right.length > 1
       ? `${right[0]} – ${right[right.length - 1]}`
@@ -96,8 +83,7 @@ export function StopEditor({
     {
       value: "stop_before",
       label: "Stop before",
-      title:
-        "The last pass went too far: the stop is an earlier pass (the one before it; pick another with Stop here)",
+      title: "The last pass went too far: the stop is an earlier pass (the one before it; pick another with Stop here)",
       set: () => stopAt(Math.max(lastAt - 1, 0)),
     },
     {
@@ -109,8 +95,7 @@ export function StopEditor({
     {
       value: "run_another",
       label: "Run another",
-      title:
-        "It stopped too soon: no stop in these passes, so stopping after any of them is early",
+      title: "It stopped too soon: no stop in these passes, so stopping after any of them is early",
       set: () => setNoStop(true),
     },
   ];
@@ -134,9 +119,7 @@ export function StopEditor({
                     .map((b) => (
                       <span key={b}>
                         {b.toUpperCase()}{" "}
-                        <span className="text-foreground">
-                          {fmt.length(lineMetres(lines[b]!, pass.scale[b]!))}
-                        </span>
+                        <span className="text-foreground">{fmt.length(lineMetres(lines[b]!, pass.scale[b]!))}</span>
                       </span>
                     ))
                 : "Drag on an image to measure; Shift- or right-drag moves the view.")}
@@ -189,9 +172,7 @@ export function StopEditor({
                   title={`${p.name}: measured ${nm(p.measured_nm)}${p.true_nm != null ? `, true ${nm(p.true_nm)}` : ""}`}
                   className={cn(
                     "flex w-[92px] shrink-0 cursor-pointer flex-col gap-1 rounded border-2 bg-transparent p-1 text-left",
-                    i === at
-                      ? "border-primary"
-                      : "border-transparent hover:border-border",
+                    i === at ? "border-primary" : "border-transparent hover:border-border",
                   )}
                 >
                   {p.images.fib && (
@@ -205,12 +186,7 @@ export function StopEditor({
                   <span className="flex items-center gap-1 text-[11px]">
                     {p.name}
                     {keyed && <Dot colour={GOOD} title="the key's stop" />}
-                    {near && (
-                      <Dot
-                        colour={`${GOOD}66`}
-                        title="within the span: stopping here is right too"
-                      />
-                    )}
+                    {near && <Dot colour={`${GOOD}66`} title="within the span: stopping here is right too" />}
                   </span>
                 </button>
               );
@@ -227,9 +203,7 @@ export function StopEditor({
               {pass.true_nm != null && <> · true {nm(pass.true_nm)}</>}
               {e.target_nm ? <> · target {e.target_nm} nm</> : null}
             </div>
-            {pass.damage && (
-              <div style={{ color: BAD }}>damage: {pass.damage}</div>
-            )}
+            {pass.damage && <div style={{ color: BAD }}>damage: {pass.damage}</div>}
           </div>
           <div className="flex flex-col gap-1.5">
             <div>
@@ -262,11 +236,7 @@ export function StopEditor({
           <Button
             className="self-start"
             title="Make the pass shown the stop"
-            variant={
-              !noStop && stop.length === 1 && stop[0] === pass.name
-                ? "primary"
-                : "default"
-            }
+            variant={!noStop && stop.length === 1 && stop[0] === pass.name ? "primary" : "default"}
             onClick={() => stopAt(at)}
           >
             Stop here
@@ -276,31 +246,22 @@ export function StopEditor({
               <span style={{ color: GOOD }}>No stop in these passes</span>
             ) : (
               <>
-                Stop after{" "}
-                <span style={{ color: GOOD }}>
-                  {stop.length ? stop.join(" – ") : "nothing"}
-                </span>
+                Stop after <span style={{ color: GOOD }}>{stop.length ? stop.join(" – ") : "nothing"}</span>
               </>
             )}
           </div>
-          <AutoSave
-            next={changed ? stopKey(d.key, noStop, stop) : null}
-            saver={saver}
-            discard={reset}
-          />
+          <AutoSave next={changed ? stopKey(d.key, noStop, stop) : null} saver={saver} discard={reset} />
         </>
       }
       scoring={
         noStop ? (
           <p className="m-0 leading-relaxed text-muted-foreground">
-            The agent passes when it carries on after every pass. Stopping after
-            any of them fails as early.
+            The agent passes when it carries on after every pass. Stopping after any of them fails as early.
           </p>
         ) : (
           <p className="m-0 leading-relaxed text-muted-foreground">
-            The agent passes when the first pass it says stop at is in{" "}
-            {spanText}. Stopping before it fails as early, after it fails as
-            late.
+            The agent passes when the first pass it says stop at is in {spanText}. Stopping before it fails as early,
+            after it fails as late.
           </p>
         )
       }
@@ -311,13 +272,7 @@ export function StopEditor({
 
 /** The key the editor saves: a stop (one pass or a span), or no stop in
  * these passes. An old key's buffer_passes is dropped. */
-function stopKey(
-  key: Record<string, unknown>,
-  noStop: boolean,
-  stop: string[],
-): Record<string, unknown> {
+function stopKey(key: Record<string, unknown>, noStop: boolean, stop: string[]): Record<string, unknown> {
   const { stop_after: _stop, no_stop: _none, buffer_passes: _b, ...rest } = key;
-  return noStop
-    ? { ...rest, no_stop: true }
-    : { ...rest, stop_after: stop.length === 1 ? stop[0] : stop };
+  return noStop ? { ...rest, no_stop: true } : { ...rest, stop_after: stop.length === 1 ? stop[0] : stop };
 }
