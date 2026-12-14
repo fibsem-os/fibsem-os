@@ -28,7 +28,10 @@ from fibsem.applications.autolamella.tools.replay import (
     proposal_marks,
 )
 
-NOTHING_TO_REPLAY = "This experiment has no events.jsonl or log to replay."
+NOTHING_TO_REPLAY = (
+    "This experiment has no events.jsonl to replay: it was recorded before the "
+    "event stream."
+)
 from fibsem.structures.settings import FibsemStagePosition
 from fibsem.workflows.events.recording import EVENTS_FILENAME
 

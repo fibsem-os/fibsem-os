@@ -64,7 +64,6 @@
     "fibsem/applications/autolamella/structures.py::Experiment.apply_lamella_config": 103,
     "fibsem/applications/autolamella/tools/event_tables.py::event_tables": 143,
     "fibsem/applications/autolamella/tools/replay.py::_load_from_events": 291,
-    "fibsem/applications/autolamella/tools/replay.py::_load_from_log": 125,
     "fibsem/applications/autolamella/tools/report_v2.py::_timeline": 106,
     "fibsem/applications/autolamella/ui/coincidence/viewer.py::FluorescenceCoincidenceViewerWidget._build_bottom_bar": 114,
     "fibsem/applications/autolamella/ui/dialogs/create_experiment.py::AutoLamellaCreateExperimentWidget._setup_ui": 127,
