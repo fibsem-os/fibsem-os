@@ -463,6 +463,22 @@ def test_an_annulus_is_drawn_with_its_inner_diameter(microscope):
     assert parameters["inner_diameter"] == pytest.approx(8e-6)
 
 
+def test_a_thickness_of_the_radius_or_more_draws_the_whole_disc(microscope):
+    microscope.milling.draw(
+        [
+            FibsemCircleSettings(
+                radius=5e-6, depth=1e-6, centre_x=0, centre_y=0, thickness=6e-6
+            )
+        ]
+    )
+    (parameters,) = [
+        call[1]
+        for call in microscope._connection.sdk.calls
+        if call[0] == "create_circle"
+    ]
+    assert parameters["inner_diameter"] == 0.0
+
+
 def test_a_move_to_an_orientation_carries_x_and_y_round_the_rotation_centre(microscope):
     """Delmic's adapter turns compucentric rotation off, so the driver gives
     the centre and the move itself carries x and y round it. Seen on the odemis sim:

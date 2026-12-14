@@ -99,10 +99,6 @@ def key_point(key: Dict[str, Any]) -> Optional[Tuple[float, float]]:
     return _xy(key.get("target") or {})
 
 
-def set_point(key: Dict[str, Any], x: float, y: float) -> None:
-    key.setdefault("target", {}).update(x_px=x, y_px=y)
-
-
 TASK = EvalTask(
     name="site-fm-target-static",
     review_item="site-fm-target",
@@ -122,6 +118,5 @@ TASK = EvalTask(
     disagreements=point_items,
     pixel_size_um=pixel_size_um,
     key_point=key_point,
-    set_point=set_point,
     sims=(Sim("site-fm-target-static", "fibsem.ai.evals.tasks.site_fm_target.make"),),
 )

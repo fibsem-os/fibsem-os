@@ -117,7 +117,6 @@ def _circle_pattern_to_image_pixels(
         Tuple[float, float, float, float, float, float]: Parameters (center_x, center_y, radius, inner_radius, start_angle, end_angle) in image pixel coordinates.
     """
     radius = pattern.radius
-    thickness = pattern.thickness
     mx, my = pattern.centre_x, pattern.centre_y
     start_angle = pattern.start_angle
     end_angle = pattern.end_angle
@@ -127,7 +126,7 @@ def _circle_pattern_to_image_pixels(
     )
 
     radius_px = radius / pixel_size
-    inner_radius_px = max(0, (radius - thickness) / pixel_size) if thickness > 0 else 0
+    inner_radius_px = pattern.inner_radius / pixel_size
 
     return centre.x, centre.y, radius_px, inner_radius_px, start_angle, end_angle
 
@@ -825,15 +824,12 @@ def draw_annulus_shape(
     pixelsize_x, pixelsize_y = pixelsize, pixelsize
 
     radius = pattern_settings.radius
-    thickness = pattern_settings.thickness
     center_x = pattern_settings.centre_x
     center_y = pattern_settings.centre_y
 
     radius_px = radius / pixelsize_x  # isotropic
     shape = int(2 * radius_px)
-    inner_radius_ratio = 0  # full circle
-    if not np.isclose(thickness, 0):
-        inner_radius_ratio = (radius - thickness) / radius
+    inner_radius_ratio = pattern_settings.inner_radius / radius  # 0: full circle
 
     annulus_shape = _create_annulus_shape(
         width=shape, height=shape, inner_radius=inner_radius_ratio, outer_radius=1

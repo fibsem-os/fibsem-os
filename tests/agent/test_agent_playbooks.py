@@ -13,6 +13,7 @@ from fibsem.ai.agent import harness as harness_mod
 from fibsem.ai.agent import playbooks
 from fibsem.ai.agent import reminders as reminder_mod
 from fibsem.ai.agent import watch as watch_mod
+from fibsem.ai.agent.harness.prompts import NO_SKILLS
 
 SERVER = harness_mod.SERVER
 
@@ -219,6 +220,7 @@ def test_a_session_setting_that_cant_be_used_says_why(lab, checkout):
         ("session:\n  api_key: sk\n", "unknown session setting(s) api_key"),
         ("session:\n  mode: everything\n", "mode is one of"),
         ("session:\n  knowledge: some\n", "knowledge is on or off"),
+        ("session:\n  isolated: yes please\n", "isolated is true or false"),
         ("session:\n  effort: huge\n", "effort is one of"),
         ("session:\n  max_budget_usd: -1\n", "above 0"),
         ("session: [a]\n", "a mapping"),
@@ -243,6 +245,11 @@ def test_session_settings_add_up_along_extends_the_child_winning(lab, checkout):
     base = playbooks.shipped_base(checkout).session
     assert summary["max_budget_usd"] == base.max_budget_usd
     assert summary["wake_max_min"] == base.wake_max_min
+
+
+def test_an_isolated_session_without_skills_is_told_it_has_none():
+    assert NO_SKILLS not in harness_mod.kickoff()
+    assert harness_mod.kickoff(skills=False).endswith(NO_SKILLS)
 
 
 def test_knowledge_off_takes_the_knowledge_tools_away(lab, checkout):
