@@ -29,10 +29,16 @@ from typing import TYPE_CHECKING, Optional, Sequence
 
 import numpy as np
 
+from fibsem import acquire
+from fibsem.structures.image import FibsemImage
 from fibsem.structures.settings import FibsemStagePosition, MicroscopeState
 from fibsem.structures.system import DeviceImagingState, InsertableDeviceState
 from fibsem.workflows.item import FLUORESCENCE_POSE
 from fibsem.workflows.proposals import ItemPoses
+from fibsem.workflows.task import (
+    ALIGNMENT_REFERENCE_IMAGE_FILENAME,
+    ALIGNMENT_REFERENCE_NAME,
+)
 
 if TYPE_CHECKING:  # pragma: no cover - annotation only
     from fibsem.microscope import FibsemMicroscope
@@ -455,13 +461,6 @@ def retake_alignment_reference(microscope: "FibsemMicroscope", lamella) -> bool:
     reference yet (Setup takes the first) or the stage is not at its milling
     pose; on a failed acquisition the old reference is put back.
     """
-    from fibsem import acquire
-    from fibsem.structures.image import FibsemImage
-    from fibsem.workflows.task import (
-        ALIGNMENT_REFERENCE_IMAGE_FILENAME,
-        ALIGNMENT_REFERENCE_NAME,
-    )
-
     name = getattr(lamella, "name", "?")
     path = os.path.join(str(lamella.path), ALIGNMENT_REFERENCE_IMAGE_FILENAME)
     if not os.path.isfile(path):
