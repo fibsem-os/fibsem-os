@@ -15,6 +15,7 @@
       max_turns: 40
       mode: files                    # none, files or code
       knowledge: on                  # off: no knowledge_* tools, for an eval ablation
+      isolated: false                # true: load only this chain's skills, for an eval run
       wake_max_min: 240              # the longest wake-up the agent can set
       deadline_warn_min: 30          # a deadline wakes it this long before
       quiet_min: 20                  # a quiet running workflow wakes it after
@@ -130,6 +131,7 @@ SESSION = (
     "max_turns",
     "mode",
     "knowledge",
+    "isolated",
     "folder",
     "wake_max_min",
     "deadline_warn_min",
@@ -188,6 +190,11 @@ class SessionSettings:
     knowledge: Optional[str] = None
     """``off`` takes the knowledge_* tools away: an eval ablation's, to measure
     what the lab's knowledge is worth. None is on."""
+    isolated: Optional[bool] = None
+    """True: the session loads only the skills and subagents this playbook's
+    own chain names, not the shipped base's beneath a lab copy of it, the
+    playbooks built on it or the lab's own: an eval run's, so an ablation
+    measures only what it left out."""
     folder: Optional[str] = None
     wake_max_min: Optional[float] = None
     """The longest wake-up the agent can set, in minutes."""
@@ -457,7 +464,8 @@ def load(
         # The base's skills and servers are for its instrument kind: a
         # playbook for another kind names its own.
         if playbook.instrument == base.instrument:
-            playbook.skills = _merge(base.skills, playbook.skills)
+            if not playbook.session.isolated:
+                playbook.skills = _merge(base.skills, playbook.skills)
             playbook.mcp = _merge(base.mcp, playbook.mcp)
             playbook.tools = _merge(base.tools, playbook.tools)
         playbook.session = base.session.merged(playbook.session)
@@ -686,6 +694,11 @@ def _session(value: Any, path: Path, efforts=()) -> SessionSettings:
         if isinstance(given, bool) or not isinstance(given, (int, float)) or given <= 0:
             raise PlaybookError(f"{path}: session {key} must be a number above 0")
         found[key] = kind(given)
+    isolated = value.get("isolated")
+    if isolated is not None:
+        if not isinstance(isolated, bool):
+            raise PlaybookError(f"{path}: session isolated is true or false")
+        found["isolated"] = isolated
     marks = value.get("context_marks")
     if marks is not None:
         if not isinstance(marks, list) or not all(
